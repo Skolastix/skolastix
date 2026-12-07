@@ -2088,6 +2088,144 @@ installer selon la machine visée.
   portabilité multi-architecture, pas seulement le portage serveur/Wasm — rien à reconcevoir ici,
   seulement à compiler deux fois.
 
+### 3.3 Installateur Windows sans droits admin, auto-mis à jour
+
+**Pourquoi cette phase existe et pourquoi elle est atteignable maintenant** : un poste d'établissement
+n'a pas toujours un utilisateur administrateur local disponible — un serveur Klepsydrix qui s'installe
+et se met à jour sans élévation UAC est un vrai cas d'usage, pas un confort superflu. Cette phase était
+plus difficile avant ce plan : embarquer une JVM (Timefold) dans un paquet Windows sans admin alourdit
+nettement le paquet et consomme de la RAM pour un poste qui n'en a pas toujours à revendre. Depuis la
+bascule de `SOLVER_ENGINE` vers `"solverforge"` (§3.1, déjà en production) — un binaire natif Rust/PyO3,
+zéro JDK/JRE à embarquer — ce frein a disparu. De même, `database.backend=sqlite` (`backend/app/core/
+config.py::DatabaseConfig`, déjà le réglage par défaut) évite tout service Windows PostgreSQL, qui
+demande généralement des droits admin — zéro nouveau code pour ce point, juste choisir ce réglage
+existant pour ce mode de distribution.
+
+**Décision de périmètre pour ce mode** : `database.backend=sqlite` et `SOLVER_ENGINE="solverforge"`
+uniquement — pas PostgreSQL (service Windows), pas Timefold (JVM à embarquer). Un poste qui a besoin
+de l'un des deux reste sur l'installation serveur/Linux classique ; ce n'est pas une régression de
+fonctionnalité, juste un mode de distribution supplémentaire pour un cas d'usage différent (poste
+autonome, établissement sans infra serveur).
+
+**1. Format de paquet — runtime Python autonome, PAS un exécutable auto-extractible** :
+- Embarquer un interpréteur CPython officiel précompilé pour Windows (`python-build-standalone`,
+  obtenu via `uv python install --install-dir ...`) + un dossier de dépendances pré-installées
+  (FastAPI, Uvicorn, SQLAlchemy, et la roue `klepsydrix_solver_py` déjà produite par `maturin build`
+  côté Windows — voir §3.2 pour l'équivalent Linux, même principe de wheel par architecture) —
+  PAS un exécutable PyInstaller `--onefile` ni Nuitka : ces deux heuristiques sont régulièrement
+  signalées par Windows Defender/SmartScreen (bootloader auto-extractible dans `%TEMP%`,
+  réputation par association avec des exécutables du même moule), pour un gain de simplicité
+  marginal face au nombre d'extensions natives déjà présentes dans ce projet (PyO3/SolverForge).
+- Script de lancement (`start.bat`/`start.ps1`, PAS un `.exe`) qui fixe `PYTHONPATH`, lance
+  `uvicorn` sur `127.0.0.1:<port>` (JAMAIS `0.0.0.0` — l'écoute loopback n'ouvre aucune invite de
+  pare-feu Windows, contrairement à une écoute réseau) et redirige les logs plutôt que d'ouvrir une
+  fenêtre console visible.
+- **Vérification** : lancer `start.bat` sur une session Windows standard non-admin, depuis un
+  chemin ne contenant ni Python global ni JDK, et vérifier que l'API répond en local.
+
+**2. Séparer code et données (`%LOCALAPPDATA%`)** :
+- `instance.yaml` (`DatabaseConfig.directory`, déjà le mécanisme existant pour le backend SQLite)
+  pointé vers `%LOCALAPPDATA%\Klepsydrix\data` — zéro nouveau code de configuration, juste la bonne
+  valeur pour ce mode de distribution.
+- Logs : **à ajouter** (pas encore configurable aujourd'hui, contrairement à `database.directory`)
+  — un réglage équivalent (variable d'environnement ou clé `instance.yaml`) pointant vers
+  `%LOCALAPPDATA%\Klepsydrix\logs`, pour que les mises à jour (point 5) puissent remplacer le
+  dossier applicatif sans jamais toucher aux données/logs utilisateur.
+- **Vérification** : lancer le serveur avec ce réglage pointant vers un dossier temporaire et
+  vérifier qu'aucune écriture ne se produit ailleurs (ni dans le dossier d'installation, ni à la
+  racine du dépôt).
+
+**3. Installateur « Current User », sans invite UAC** :
+- Inno Setup configuré `PrivilegesRequired=lowest` (ou NSIS en mode utilisateur) : installe dans
+  `{localappdata}\Programs\Klepsydrix`, raccourci dans le menu Démarrer de l'utilisateur courant
+  uniquement — jamais `C:\Program Files` ni la branche `HKLM` du registre.
+- Alternative plus simple encore (pas d'installateur du tout) : une archive ZIP/7z portable
+  extraite par l'utilisateur dans n'importe quel dossier — zéro configuration de packaging
+  supplémentaire, au prix d'une mise à jour manuelle (remplacement de dossier) si le mécanisme du
+  point 5 n'est pas encore en place. Un point de départ raisonnable avant l'installateur, pas une
+  impasse.
+- **Vérification** : installer/extraire sur une session Windows standard non-admin et confirmer
+  l'absence de toute fenêtre UAC, du premier clic jusqu'au serveur qui répond.
+
+**4. Limiter les faux positifs antivirus** (conséquence directe du choix de format au point 1,
+  plus quelques réglages indépendants) :
+- Pas de compression UPX des exécutables/DLL (gain de taille marginal, détection heuristique en
+  nette hausse).
+- Renseigner le `VersionInfo` Windows de tout exécutable produit (nom du produit, éditeur,
+  description, numéro de version cohérent avec `workspace.package.version`, §2.3) — un exécutable
+  sans métadonnées est traité plus sévèrement par les analyses statiques.
+- Signature de code (certificat EV ou service type Azure Trusted Signing) sur l'installateur et
+  tout exécutable produit — établit une réputation auprès de SmartScreen, pas strictement
+  bloquant pour un premier jet mais à prévoir avant une diffusion large.
+- Avant toute diffusion : tester le paquet sur VirusTotal (ou un poste à jour) et soumettre les
+  faux positifs rencontrés via le portail Microsoft Security Intelligence.
+- Ne jamais écrire dans le pare-feu, le registre système ou un dossier hors `%LOCALAPPDATA%` au
+  démarrage — comportement « suspect » classique pour les heuristiques antivirus, indépendamment
+  de la question de signature.
+
+**5. Mise à jour automatique, sans droits admin** :
+- **Dossier versionné + pointeur** (`%LOCALAPPDATA%\Klepsydrix\app-0.2.0`, un pointeur/fichier
+  `current` vers la version active) : chaque mise à jour extrait une NOUVELLE version dans son
+  propre dossier plutôt que d'écraser des fichiers en cours d'exécution (Windows verrouille un
+  `.exe`/une `.dll` activement chargée) — donne aussi un retour arrière immédiat en cas de
+  régression, gratuit avec cette structure.
+- **Updater sidecar** : le serveur (ou son lanceur tray, point 7) vérifie périodiquement un petit
+  manifeste JSON (`latest.json` : `version`, `url`, `sha256`, `min_version`) publié sur GitHub
+  Releases (déjà l'hébergeur de ce dépôt) aux côtés de l'archive `.zip` et d'un fichier
+  `SHA256SUMS` ; télécharge la nouvelle version dans `%TEMP%\Klepsydrix\update`, **vérifie
+  systématiquement le hash SHA-256** (et la signature si les exécutables sont signés) avant
+  d'attendre la fermeture du processus serveur et de remplacer le dossier versionné.
+- **Arrêt propre avant remplacement** : vérifier qu'aucune résolution n'est en cours avant de
+  couper le serveur pour le mettre à jour — ce projet a déjà le mécanisme (`SolverState`/
+  `.terminate_early()`, voir `engine_protocol.py`) qu'il suffit de réutiliser ici plutôt que
+  d'en inventer un second.
+- **Opt-in, jamais silencieux en plein usage** : vérification au démarrage du serveur (pas en
+  tâche de fond pendant une session active), avec possibilité de reporter ou de désactiver —
+  une mise à jour imposée au milieu d'une séance de saisie d'emploi du temps serait pire que
+  l'absence de mise à jour automatique.
+- **Vérification** : publier une version factice sur un flux de test, lancer l'ancienne version,
+  confirmer qu'elle détecte la nouvelle, télécharge, vérifie le hash, remplace le dossier
+  versionné et redémarre — puis couper le réseau pendant la vérification et confirmer qu'aucune
+  mise à jour n'est appliquée sans hash valide.
+
+**6. Lancement automatique à l'ouverture de session** (sans tourner comme service Windows système
+  `LocalSystem`, impossible sans élévation — mais pas nécessaire pour un serveur local mono-poste) :
+- Raccourci dans le dossier Démarrage utilisateur (`shell:startup` /
+  `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`) ou entrée
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` — les deux posables par un installateur
+  `PrivilegesRequired=lowest`, sans élévation.
+- Lanceur **idempotent** : vérifier qu'aucun processus/port `127.0.0.1:<port>` n'est déjà actif
+  avant de démarrer (fichier verrou dans `%LOCALAPPDATA%\Klepsydrix`) — sinon un double lancement
+  (session verrouillée/déverrouillée, relance manuelle après fermeture) échoue sur un conflit de
+  port au lieu de se comporter proprement.
+- Option explicite (case à cocher dans l'installateur, ou bascule dans le menu de l'icône de
+  notification du point 7) pour activer/désactiver ce lancement automatique — l'utilisateur garde
+  la main, cohérent avec le principe « opt-in » du point 5.
+- **Vérification** : fermer/rouvrir la session Windows sans intervention manuelle et confirmer que
+  le serveur est actif en local, sans erreur de permissions ni conflit de port dans les logs.
+
+**7. Icône dans la zone de notification (tray)** — pas indispensable à un mode minimal viable (points
+  1-6 suffisent à un serveur fonctionnel), mais évite une fenêtre console permanente et donne un accès
+  rapide à l'état du serveur :
+- Deux options, aucune tranchée ici : **`pystray`** dans le processus Python (quelques dizaines de
+  lignes, mais la boucle d'icône système a souvent besoin du thread principal — lancer `uvicorn`
+  dans un thread d'arrière-plan pendant que `pystray` tourne au premier plan, ou l'inverse selon la
+  bibliothèque) ; ou **un petit lanceur natif séparé** (Rust, cohérent avec l'expertise déjà
+  acquise sur ce dépôt via la migration SolverForge — zéro nouvel outillage à apprendre) qui gère
+  l'icône, surveille le processus Python via un endpoint `/health` et isole l'interface système du
+  serveur lui-même.
+- Menu minimal : ouvrir l'application (`http://127.0.0.1:<port>` dans le navigateur par défaut),
+  état du serveur/résolution en cours (pour ne pas couper un job par mégarde), ouvrir le dossier de
+  données/logs, redémarrer/arrêter le serveur, quitter (arrêt propre, port libéré).
+- **Vérification** : cliquer "Ouvrir" puis "Quitter" et confirmer qu'aucun processus Python/serveur
+  résiduel n'occupe encore le port local après fermeture.
+
+**À ne pas construire maintenant (même principe que §2.3/§3.2)** : un vrai service Windows
+`LocalSystem` (demande une élévation, contraire à l'objectif même de cette phase), un mécanisme de
+mise à jour différentiel/delta (le remplacement de dossier complet suffit tant que la taille du
+paquet ne devient pas un problème mesuré), et un canal de distribution propriétaire (GitHub Releases
+suffit tant que la diffusion reste interne/pilote).
+
 ---
 
 ## Phase 4 — Mise à jour d'`architecture.md`
