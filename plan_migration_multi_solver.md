@@ -2285,6 +2285,63 @@ Aucune des deux n'a de raison d'être entreprise tant que le grain de quelques s
 démontré être insuffisant en usage réel — **le périmètre `§5.1`–`§5.5` est maintenant intégralement
 atteignable**, placement automatique et attribution des salles compris.
 
+### 5.6 Tenir le binaire WASM à jour dans le navigateur sans le re-télécharger inutilement
+
+Demande explicite de ce même plan de migration : le binaire (`klepsydrix_solver_wasm_bg.wasm`,
+~8 Mio une fois `strip = true` appliqué, voir §2.3) doit se re-télécharger SI ET SEULEMENT SI la
+version déjà présente dans le navigateur n'est plus la dernière disponible côté serveur — jamais à
+chaque connexion par défaut.
+
+**Principe retenu : laisser le NOM DU FICHIER porter la version, pas une vérification active.**
+Un fichier dont l'URL change à chaque contenu différent (nom "content-hashé", ex.
+`klepsydrix_solver_wasm_bg-a1b2c3d4.wasm`) peut être mis en cache par le navigateur avec
+`Cache-Control: public, max-age=31536000, immutable` — JAMAIS re-vérifié ni re-téléchargé tant que
+l'URL ne change pas, et l'URL ne change QUE si le contenu a changé. "Télécharger seulement si pas
+déjà la dernière version" devient alors une propriété automatique du cache HTTP standard, sans
+code de vérification à écrire ni à maintenir — pas une astuce propre à WASM, le mécanisme que tout
+bundler de production (webpack, Vite...) applique déjà à chaque script/image qu'il construit.
+
+**Pourquoi ce mécanisme précis, PAS un autre, pour CE dépôt** : `frontend/` est déjà un projet
+Vite (`frontend/vite.config.ts`), dont le build de production hash DÉJÀ les noms de fichiers de
+tout asset importé — c'est l'infrastructure existante, pas une nouvelle à construire. Brancher le
+binaire WASM dessus est donc une question d'INTÉGRATION, pas de conception :
+1. Déplacer `klepsydrix_solver_wasm_bg.wasm`/`klepsydrix_solver_wasm.js` (sortie de `wasm-bindgen`,
+   voir §2.3) dans l'arborescence `frontend/src/` plutôt que de les servir comme fichiers statiques
+   bruts (`public/`, qui échappe au hashing de Vite).
+2. Les importer explicitement plutôt que de les laisser servis tels quels : `import wasmUrl from
+   './klepsydrix_solver_wasm_bg.wasm?url'` — Vite reconnaît le suffixe `?url`, traite le fichier
+   comme un asset de son pipeline standard (hashé en production, résolu en URL absolue), sans
+   plugin supplémentaire.
+3. Passer cette URL explicitement à la fonction `init()` générée par `wasm-bindgen --target web`
+   (elle l'accepte en paramètre, au lieu de résoudre une URL relative fixe par défaut) :
+   `await init({ module_or_path: wasmUrl })` — un seul point d'intégration, dans le module qui
+   charge le Worker (`worker.js` ou son équivalent de production).
+4. Le reverse proxy de production (architecture.md §20.C, déjà en place pour tout le reste des
+   assets Vite) sert ce fichier hashé avec les mêmes en-têtes `Cache-Control` que n'importe quel
+   autre asset buildé — aucune configuration supplémentaire à écrire spécifiquement pour le WASM.
+
+**Ce que ça donne concrètement** : à chaque déploiement d'une nouvelle version du moteur
+(recompilation Rust, régénération du glue `wasm-bindgen`), le hash — donc l'URL — change
+automatiquement ; les navigateurs déjà ouverts sur l'ancienne version de la page continuent
+d'utiliser leur copie en cache (cohérent, pas de rupture en plein chargement) ; un rechargement de
+page récupère le nouveau `index.html`/bundle JS (qui, lui, n'est PAS mis en cache à long terme —
+convention Vite standard, `index.html` reste `Cache-Control: no-cache`) référençant la nouvelle
+URL hashée, donc le nouveau binaire — téléchargé une seule fois, puis cache "immutable" jusqu'au
+déploiement suivant.
+
+**Ce qu'il ne faut PAS construire maintenant (abstraction prématurée, même principe que §2.3)** :
+- Un Service Worker + Cache API pour un VRAI mode hors-ligne (fonctionne même sans réseau DU TOUT,
+  pas seulement "mis en cache jusqu'à expiration") — pertinent seulement si le besoin "solveur
+  client 100% hors-ligne" se confirme un jour (déjà noté comme hors-périmètre en §2.3 : "La
+  persistance IndexedDB... appartient strictement à l'adaptateur Wasm futur"). Le mécanisme
+  content-hash + cache HTTP standard ci-dessus n'empêche PAS d'ajouter un Service Worker plus tard
+  par-dessus — ce n'est pas un choix exclusif, juste un ordre de priorité.
+- Un numéro de version explicite dans un fichier manifeste séparé (`version.json`) interrogé
+  activement par le client avant de décider de télécharger : le content-hash rend cette étape
+  inutile (l'URL EST la version), et un manifeste séparé introduirait un point de désynchronisation
+  possible (manifeste pas encore mis à jour alors que le binaire l'est déjà, ou l'inverse) que le
+  hashing automatique élimine par construction.
+
 ---
 
 ## Annexe — Récapitulatif des décisions tranchées
