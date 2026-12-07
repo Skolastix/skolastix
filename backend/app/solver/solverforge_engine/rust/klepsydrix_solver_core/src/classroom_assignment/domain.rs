@@ -210,7 +210,7 @@ pub struct Schedule {
 /// défaut — aucune structuration par-variable à perdre. `course_placement_solver_config` applique
 /// le même correctif pour COURSE_PLACEMENT (deux variables scalaires, donc deux étapes explicites
 /// ciblées au lieu d'une) — voir son commentaire pour le détail de ce cas, plus délicat.
-fn classroom_assignment_solver_config(solution: &Schedule, mut config: SolverConfig) -> SolverConfig {
+pub fn classroom_assignment_solver_config(solution: &Schedule, mut config: SolverConfig) -> SolverConfig {
     config.termination = Some(solverforge::config::TerminationConfig {
         seconds_spent_limit: Some(solution.spent_limit_seconds),
         best_score_limit: solution

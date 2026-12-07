@@ -1,0 +1,135 @@
+use std::any::TypeId;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+use solverforge_core::domain::{
+    EntityCollectionExtractor, EntityDescriptor, PlanningSolution, SolutionDescriptor,
+};
+use solverforge_core::score::SoftScore;
+use solverforge_scoring::ScoreDirector;
+
+use super::*;
+use crate::builder::context::list::usize_element_source_key;
+use crate::manager::SolverTerminalReason;
+use crate::phase::Phase;
+use crate::scope::{SolverProgressKind, SolverProgressRef, SolverScope};
+
+#[derive(Clone)]
+struct Plan {
+    elements: Vec<usize>,
+    routes: Vec<Vec<usize>>,
+    score: Option<SoftScore>,
+}
+
+impl PlanningSolution for Plan {
+    type Score = SoftScore;
+
+    fn score(&self) -> Option<Self::Score> {
+        self.score
+    }
+
+    fn set_score(&mut self, score: Option<Self::Score>) {
+        self.score = score;
+    }
+}
+
+fn phase() -> ListConstructionPhase<Plan, usize> {
+    ListConstructionPhase::<Plan, usize>::new(
+        |plan| plan.elements.len(),
+        |plan| plan.routes.iter().flatten().copied().collect(),
+        |plan| plan.routes.len(),
+        |plan, entity, element| plan.routes[entity].push(element),
+        |plan, source_index| plan.elements[source_index],
+        usize_element_source_key,
+        0,
+    )
+}
+
+#[test]
+fn round_robin_keeps_a_pinned_route_unchanged() {
+    let plan = Plan {
+        elements: vec![9, 0, 1],
+        routes: vec![vec![9], vec![]],
+        score: None,
+    };
+    let descriptor = SolutionDescriptor::new("Plan", TypeId::of::<Plan>()).with_entity(
+        EntityDescriptor::new("Route", TypeId::of::<Vec<usize>>(), "routes")
+            .with_extractor(Box::new(EntityCollectionExtractor::new(
+                "Route",
+                "routes",
+                |plan: &Plan| &plan.routes,
+                |plan: &mut Plan| &mut plan.routes,
+            )))
+            .with_pin_predicate(|entity| entity.downcast_ref::<Vec<usize>>().unwrap().contains(&9)),
+    );
+    let director = ScoreDirector::simple(plan, descriptor, |plan, _| plan.routes.len());
+    let mut scope = SolverScope::new(director);
+    scope.start_solving();
+
+    phase().solve(&mut scope);
+
+    assert_eq!(scope.working_solution().routes, vec![vec![9], vec![0, 1]]);
+}
+
+#[test]
+fn public_round_robin_observes_ordinary_limits() {
+    let plan = Plan {
+        elements: vec![0, 1, 2],
+        routes: vec![Vec::new()],
+        score: None,
+    };
+    let descriptor = SolutionDescriptor::new("Plan", TypeId::of::<Plan>());
+    let director = ScoreDirector::simple(plan, descriptor, |plan, _| plan.routes.len());
+    let mut scope = SolverScope::new(director);
+    scope.start_solving();
+    scope.inphase_step_count_limit = Some(0);
+    let mut phase = phase();
+
+    phase.solve(&mut scope);
+
+    assert_eq!(scope.working_solution().routes[0].len(), 0);
+    assert_eq!(
+        scope.terminal_reason(),
+        SolverTerminalReason::TerminatedByConfig
+    );
+}
+
+#[test]
+fn public_round_robin_streams_progress_from_the_first_candidate() {
+    let plan = Plan {
+        elements: vec![0],
+        routes: vec![Vec::new()],
+        score: None,
+    };
+    let descriptor = SolutionDescriptor::new("Plan", TypeId::of::<Plan>());
+    let director = ScoreDirector::simple(plan, descriptor, |plan, _| plan.routes.len());
+    let progress_events = Arc::new(AtomicUsize::new(0));
+    let captured = Arc::clone(&progress_events);
+    let mut scope = SolverScope::new_with_callback(
+        director,
+        move |progress: SolverProgressRef<'_, Plan>| {
+            if progress.kind == SolverProgressKind::Progress {
+                let phase = progress
+                    .telemetry
+                    .phases
+                    .last()
+                    .cloned()
+                    .expect("construction progress should include phase telemetry");
+                assert_eq!(phase.phase_type, "Round-Robin List Construction");
+                assert!(phase.moves_generated > 0);
+                assert!(phase.moves_evaluated > 0);
+                captured.fetch_add(1, Ordering::SeqCst);
+            }
+        },
+        None,
+        None,
+    );
+    scope.start_solving();
+    let mut phase = phase();
+
+    phase.solve(&mut scope);
+
+    assert!(progress_events.load(Ordering::SeqCst) > 0);
+    assert!(scope.stats().moves_accepted() > 0);
+    assert!(scope.stats().moves_applied() > 0);
+}

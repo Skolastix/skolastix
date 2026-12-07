@@ -1,0 +1,270 @@
+//! Streamed distance-pruned relocation cursor.
+
+use solverforge_core::domain::PlanningSolution;
+
+use crate::heuristic::selector::list_support::ordered_index;
+use crate::heuristic::selector::move_selector::{
+    CandidateId, CandidateStore, MoveCandidateRef, MoveCursor, MoveStreamContext,
+};
+use crate::heuristic::selector::nearby_list_support::BoundedNearbyCandidates;
+use crate::heuristic::selector::precedence_route::PrecedenceRouteGraph;
+use crate::list_placement::OwnerRestriction;
+
+use super::{ChangeEmitter, NearbyChangeProbe};
+
+pub(crate) const STATIC_NEARBY_CHANGE_ENTITY_SALT: u64 = 0xA1EA_2B17_C4A4_0001;
+pub(crate) const STATIC_NEARBY_CHANGE_SOURCE_SALT: u64 = 0xA1EA_2B17_C4A4_0002;
+
+/// Canonical distance-pruned relocation cursor.
+pub(crate) struct NearbyChangeCursor<S, E, P>
+where
+    S: PlanningSolution,
+    E: ChangeEmitter<S>,
+    P: NearbyChangeProbe<S>,
+{
+    pub(crate) store: CandidateStore<S, E::Move>,
+    emitter: E,
+    probe: P,
+    entities: Vec<usize>,
+    route_lens: Vec<usize>,
+    entity_count: usize,
+    context: MoveStreamContext,
+    source_idx: usize,
+    source_pos_offset: usize,
+    current_source: (usize, usize),
+    destinations: BoundedNearbyCandidates,
+    destination_offset: usize,
+    fixed_to_current_entity: bool,
+    precedence_route_graph: Option<PrecedenceRouteGraph>,
+    descriptor_index: usize,
+    source_salt: u64,
+}
+
+impl<S, E, P> NearbyChangeCursor<S, E, P>
+where
+    S: PlanningSolution,
+    E: ChangeEmitter<S>,
+    P: NearbyChangeProbe<S>,
+{
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        emitter: E,
+        probe: P,
+        entities: Vec<usize>,
+        route_lens: Vec<usize>,
+        entity_count: usize,
+        context: MoveStreamContext,
+        fixed_to_current_entity: bool,
+        max_nearby: usize,
+        descriptor_index: usize,
+        source_salt: u64,
+    ) -> Self {
+        Self {
+            store: CandidateStore::new(),
+            emitter,
+            probe,
+            entities,
+            route_lens,
+            entity_count,
+            context,
+            source_idx: 0,
+            source_pos_offset: 0,
+            current_source: (0, 0),
+            destinations: BoundedNearbyCandidates::new(max_nearby),
+            destination_offset: 0,
+            fixed_to_current_entity,
+            precedence_route_graph: None,
+            descriptor_index,
+            source_salt,
+        }
+    }
+
+    pub(crate) fn with_precedence_route_graph(
+        mut self,
+        precedence_route_graph: Option<PrecedenceRouteGraph>,
+    ) -> Self {
+        self.precedence_route_graph = precedence_route_graph;
+        self
+    }
+
+    fn restriction_at(
+        &self,
+        solution: &S,
+        entity: usize,
+        position: usize,
+    ) -> Option<OwnerRestriction> {
+        self.probe
+            .owner_restriction(solution, self.entity_count, entity, position)
+    }
+
+    fn load_next_source(&mut self, solution: &S) -> bool {
+        while self.source_idx < self.entities.len() {
+            let source_entity = self.entities[self.source_idx];
+            let source_len = self.route_lens[self.source_idx];
+            if source_len == 0 {
+                self.source_idx += 1;
+                self.source_pos_offset = 0;
+                continue;
+            }
+
+            while self.source_pos_offset < source_len {
+                let source_position = ordered_index(
+                    self.source_pos_offset,
+                    source_len,
+                    self.context,
+                    self.source_salt ^ source_entity as u64 ^ self.descriptor_index as u64,
+                );
+                self.source_pos_offset += 1;
+
+                let source_restriction = self
+                    .probe
+                    .has_owner_binding()
+                    .then(|| self.restriction_at(solution, source_entity, source_position))
+                    .flatten();
+                if self.probe.has_owner_binding() && source_restriction.is_none() {
+                    continue;
+                }
+
+                self.destinations.clear();
+                let source_allowed =
+                    source_restriction.is_none_or(|restriction| restriction.allows(source_entity));
+                if source_allowed {
+                    // Exclusive bound: `0..=len` compiles to an extra exhausted check per step.
+                    for destination_position in 0..source_len + 1 {
+                        if destination_position == source_position
+                            || destination_position == source_position + 1
+                        {
+                            continue;
+                        }
+                        if self.precedence_route_graph.as_mut().is_some_and(|graph| {
+                            graph.intra_list_change_introduces_cycle(
+                                source_entity,
+                                source_position,
+                                destination_position,
+                            )
+                        }) {
+                            continue;
+                        }
+                        let distance = self.probe.distance(
+                            solution,
+                            source_entity,
+                            source_position,
+                            source_entity,
+                            destination_position.min(source_len.saturating_sub(1)),
+                        );
+                        if distance.is_finite() {
+                            self.destinations.offer((
+                                source_entity,
+                                destination_position,
+                                distance,
+                            ));
+                        }
+                    }
+                }
+
+                if !self.fixed_to_current_entity {
+                    for (destination_idx, &destination_entity) in self.entities.iter().enumerate() {
+                        if destination_idx == self.source_idx {
+                            continue;
+                        }
+                        // The owner restriction depends only on the destination entity.
+                        if source_restriction
+                            .is_some_and(|restriction| !restriction.allows(destination_entity))
+                        {
+                            continue;
+                        }
+                        let destination_len = self.route_lens[destination_idx];
+                        for destination_position in 0..destination_len + 1 {
+                            let reference_position =
+                                destination_position.min(destination_len.saturating_sub(1));
+                            let distance = self.probe.distance(
+                                solution,
+                                source_entity,
+                                source_position,
+                                destination_entity,
+                                reference_position,
+                            );
+                            if distance.is_finite() {
+                                self.destinations.offer((
+                                    destination_entity,
+                                    destination_position,
+                                    distance,
+                                ));
+                            }
+                        }
+                    }
+                }
+
+                if self.destinations.is_empty() {
+                    continue;
+                }
+                self.current_source = (source_entity, source_position);
+                self.destination_offset = 0;
+                return true;
+            }
+
+            self.source_idx += 1;
+            self.source_pos_offset = 0;
+        }
+        false
+    }
+
+    #[inline(always)]
+    fn next_move(&mut self, solution: &S) -> Option<E::Move> {
+        if self.destination_offset >= self.destinations.len() && !self.load_next_source(solution) {
+            return None;
+        }
+        let (source_entity, source_position) = self.current_source;
+        let (destination_entity, destination_position) =
+            self.destinations.destination(self.destination_offset);
+        self.destination_offset += 1;
+        Some(self.emitter.emit_change(
+            source_entity,
+            source_position,
+            destination_entity,
+            destination_position,
+        ))
+    }
+}
+
+impl<S, E, P> MoveCursor<S, E::Move> for NearbyChangeCursor<S, E, P>
+where
+    S: PlanningSolution,
+    E: ChangeEmitter<S>,
+    P: NearbyChangeProbe<S>,
+{
+    fn next_candidate(&mut self, solution: &S) -> Option<CandidateId> {
+        self.next_move(solution).map(|mov| self.store.push(mov))
+    }
+
+    fn candidate(&self, id: CandidateId) -> Option<MoveCandidateRef<'_, S, E::Move>> {
+        self.store.candidate(id)
+    }
+
+    fn take_candidate(&mut self, id: CandidateId) -> E::Move {
+        self.store.take_candidate(id)
+    }
+
+    #[inline(always)]
+    fn next_owned_candidate(&mut self, solution: &S) -> Option<E::Move> {
+        self.next_move(solution)
+    }
+
+    #[inline(always)]
+    fn next_owned_candidate_matching(
+        &mut self,
+        solution: &S,
+        predicate: for<'a> fn(MoveCandidateRef<'a, S, E::Move>) -> bool,
+    ) -> Option<E::Move> {
+        loop {
+            let mov = self.next_move(solution)?;
+            if predicate(MoveCandidateRef::Borrowed(&mov)) {
+                return Some(mov);
+            }
+        }
+    }
+
+    fn release_candidate(&mut self, id: CandidateId) -> bool {
+        self.store.release_candidate(id)
+    }
+}

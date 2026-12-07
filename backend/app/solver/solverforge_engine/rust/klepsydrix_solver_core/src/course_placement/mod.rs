@@ -49,8 +49,8 @@ solverforge::planning_model! {
         weeks_overlap,
     };
     pub use domain::{
-        ClassPartLink, Course, CourseToCourseConstraint, Division, GroupDemand, Preference,
-        ResourceConstraint, Schedule, Teacher, Timeslot,
+        course_placement_solver_config, ClassPartLink, Course, CourseToCourseConstraint, Division,
+        GroupDemand, Preference, ResourceConstraint, Schedule, Teacher, Timeslot,
     };
 }
 

@@ -4,9 +4,14 @@
 <meta charset="utf-8" />
 <title>klepsydrix_solver_wasm — test runtime</title>
 <!--
-  Verdict déjà tranché (plan_migration_multi_solver.md §2.3 point 1 / §5.5) : KO, receiver.blocking_recv()
-  panique sous wasm32-unknown-unknown ("condvar wait not supported"). Cette page reste pour la
-  reproduire/ré-expérimenter après un futur contournement (sondage non bloquant ou wasm-bindgen-rayon).
+  Verdict (plan_migration_multi_solver.md §2.3 point 1 / §5.5) : ÇA MARCHE. Deux blocages levés —
+  SolverManager::solve (receiver.blocking_recv()) panique sous wasm32-unknown-unknown ("condvar wait
+  not supported", contourné via Schedule::solve_with_config, générée par #[planning_solution], jamais
+  de SolverManager) ; std::time::Instant::now() y panique AUSSI ("time not implemented on this
+  platform", contourné via un fork local patché de solverforge-solver vers web-time, voir
+  vendor/solverforge-solver-0.32.0-wasm-time-patch/). solve_with_config tourne en boucle de petits
+  paquets (voir lib.rs/worker.js) — un seul appel Rust reste synchrone (pas de vrais threads), donc
+  progression et annulation ne sont possibles qu'ENTRE deux paquets, jamais pendant.
 
   Pour régénérer :
   - pkg/ (glue JS + .wasm, ignoré par git) :
@@ -28,16 +33,36 @@
   .ok { color: #166534; }
   .err { color: #b91c1c; }
   .pending { color: #92400e; }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(255,255,255,0.75);
+    display: none; align-items: center; justify-content: center; flex-direction: column;
+    font-family: system-ui, sans-serif; z-index: 10;
+  }
+  .overlay.active { display: flex; }
+  .spinner {
+    width: 48px; height: 48px; border: 5px solid #ddd; border-top-color: #92400e;
+    border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 1rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay button { margin-top: 1rem; }
 </style>
 </head>
 <body>
+
+<div class="overlay" id="overlay">
+  <div class="spinner"></div>
+  <p id="overlay-text">En cours…</p>
+  <button id="btn-cancel">Annuler</button>
+</div>
+
 <h1>klepsydrix_solver_wasm — test runtime</h1>
 <p>
-  Vérifie si <code>solverforge::SolverManager::solve</code> (donc <code>rayon::spawn</code>) s'exécute
-  réellement sous <code>wasm32-unknown-unknown</code> (plan_migration_multi_solver.md §2.3 point 1 —
-  ça compile, mais ce n'était pas vérifié au runtime). Données du jeu de démo réel
-  (<code>timetable.db</code>). Chaque bouton tourne dans un Web Worker dédié : si l'appel bloque
-  indéfiniment, seul le Worker gèle, pas cette page.
+  Vérifie si un vrai solve (<code>Schedule::solve_with_config</code>, sans <code>SolverManager</code>)
+  s'exécute réellement sous <code>wasm32-unknown-unknown</code>. Données du jeu de démo réel
+  (<code>timetable.db</code>). Chaque bouton tourne dans un Web Worker dédié par petits paquets
+  (voir <code>worker.js</code>) : la page reste réactive, la progression et l'annulation sont
+  granulées à la durée d'un paquet.
 </p>
 
 <h2>COURSE_PLACEMENT</h2>
@@ -51,69 +76,82 @@
 <pre id="result-ca"></pre>
 
 <script>
-const TIMEOUT_MS = 20000;
+const CHUNK_SECONDS = 5;
+const TOTAL_SECONDS = 20;
+
+let activeWorker = null;
+
+function setOverlay(active, text) {
+  document.getElementById("overlay").classList.toggle("active", active);
+  if (text) document.getElementById("overlay-text").textContent = text;
+}
 
 function run(domain, jsonFile) {
-  const statusEl = document.getElementById(`status-${domain === "course_placement" ? "cp" : "ca"}`);
-  const resultEl = document.getElementById(`result-${domain === "course_placement" ? "cp" : "ca"}`);
-  const btnEl = document.getElementById(`btn-${domain === "course_placement" ? "cp" : "ca"}`);
+  const suffix = domain === "course_placement" ? "cp" : "ca";
+  const statusEl = document.getElementById(`status-${suffix}`);
+  const resultEl = document.getElementById(`result-${suffix}`);
+  const btnEl = document.getElementById(`btn-${suffix}`);
 
   btnEl.disabled = true;
   resultEl.textContent = "";
   statusEl.className = "status pending";
   statusEl.textContent = "En cours…";
+  setOverlay(true, "Démarrage…");
 
-  const worker = new Worker("worker.js", { type: "module" });
+  const worker = new Worker(`worker.js?v=${Date.now()}`, { type: "module" });
+  activeWorker = worker;
   const start = performance.now();
-  let settled = false;
-
-  const timeoutId = setTimeout(() => {
-    if (settled) return;
-    settled = true;
-    statusEl.className = "status err";
-    statusEl.textContent = `Aucune réponse après ${TIMEOUT_MS / 1000}s — confirme l'hypothèse du plan : ` +
-      "rayon::spawn ne s'exécute pas sous wasm32-unknown-unknown (mode de repli mono-thread sans " +
-      "appel broadcast/join pour le débloquer).";
-    btnEl.disabled = false;
-    worker.terminate();
-  }, TIMEOUT_MS);
 
   worker.onmessage = (event) => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timeoutId);
-    const elapsed = ((performance.now() - start) / 1000).toFixed(2);
-    if (event.data.ok) {
-      statusEl.className = "status ok";
-      statusEl.textContent = `Résolu en ${elapsed}s.`;
-      resultEl.textContent = event.data.result;
-    } else {
-      statusEl.className = "status err";
-      const hint = event.data.error === "unreachable"
-        ? " (panic Rust — voir la console du navigateur pour le message complet ; verdict connu : "
-          + "receiver.blocking_recv() panique avec \"condvar wait not supported\", wasm32-unknown-unknown "
-          + "n'a pas de vraies variables de condition sans threads)"
-        : "";
-      statusEl.textContent = `Erreur après ${elapsed}s : ${event.data.error}${hint}`;
+    const elapsedWall = ((performance.now() - start) / 1000).toFixed(2);
+
+    if (event.data.type === "progress") {
+      const { elapsed, totalSeconds, score } = event.data;
+      const label = `Paquet ${elapsed}/${totalSeconds}s — hard=${score?.hard ?? "?"} soft=${score?.soft ?? "?"}`;
+      statusEl.textContent = label;
+      setOverlay(true, label);
+      return;
     }
+
+    if (event.data.type === "error") {
+      statusEl.className = "status err";
+      statusEl.textContent = `Erreur après ${elapsedWall}s : ${event.data.error}`;
+      setOverlay(false);
+      btnEl.disabled = false;
+      worker.terminate();
+      activeWorker = null;
+      return;
+    }
+
+    // type === "done"
+    const parsed = JSON.parse(event.data.result);
+    statusEl.className = "status ok";
+    statusEl.textContent = event.data.cancelled
+      ? `Annulé après ${event.data.elapsed}s — meilleur résultat conservé (hard=${parsed.score?.hard}, soft=${parsed.score?.soft}).`
+      : `Résolu en ${event.data.elapsed}s (hard=${parsed.score?.hard}, soft=${parsed.score?.soft}).`;
+    resultEl.textContent = event.data.result;
+    setOverlay(false);
     btnEl.disabled = false;
     worker.terminate();
+    activeWorker = null;
   };
 
   worker.onerror = (event) => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(timeoutId);
     statusEl.className = "status err";
     statusEl.textContent = `Erreur Worker : ${event.message}`;
+    setOverlay(false);
     btnEl.disabled = false;
+    activeWorker = null;
   };
 
   fetch(jsonFile)
     .then((r) => r.text())
-    .then((json) => worker.postMessage({ domain, json }));
+    .then((json) => worker.postMessage({ domain, json, chunkSeconds: CHUNK_SECONDS, totalSeconds: TOTAL_SECONDS }));
 }
 
+document.getElementById("btn-cancel").addEventListener("click", () => {
+  if (activeWorker) activeWorker.postMessage({ type: "cancel" });
+});
 document.getElementById("btn-cp").addEventListener("click", () => run("course_placement", "course_placement_demo.json"));
 document.getElementById("btn-ca").addEventListener("click", () => run("classroom_assignment", "classroom_assignment_demo.json"));
 </script>

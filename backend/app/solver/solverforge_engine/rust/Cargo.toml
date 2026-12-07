@@ -20,3 +20,12 @@ edition = "2021"
 # `wasm-bindgen` sur ce genre de code, pas un bug de ce portage.
 [profile.release]
 strip = true
+
+# Fork local de `solverforge-solver` (voir vendor/solverforge-solver-0.32.0-wasm-time-patch/
+# Cargo.toml pour la justification complète) — `std::time::Instant` y panique inconditionnellement
+# sous wasm32-unknown-unknown ("time not implemented on this platform"), seule façon de le corriger
+# sans patcher la std elle-même. `[patch.crates-io]` s'applique à TOUT le workspace (donc aussi
+# klepsydrix_solver_core/klepsydrix_solver_py, cible native) — zéro risque : la branche native du
+# fork reste `std::time::Instant`, bit à bit identique à la version crates.io d'origine.
+[patch.crates-io]
+solverforge-solver = { path = "vendor/solverforge-solver-0.32.0-wasm-time-patch" }

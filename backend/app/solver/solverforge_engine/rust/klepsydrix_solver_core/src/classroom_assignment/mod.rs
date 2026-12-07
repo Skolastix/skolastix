@@ -24,7 +24,8 @@ solverforge::planning_model! {
         unassigned_room_assignment_penalty,
     };
     pub use domain::{
-        Classroom, FixedRoomBooking, Preference, RoomAssignment, RoomOptimizationSettings, Schedule,
+        classroom_assignment_solver_config, Classroom, FixedRoomBooking, Preference, RoomAssignment,
+        RoomOptimizationSettings, Schedule,
     };
 }
 

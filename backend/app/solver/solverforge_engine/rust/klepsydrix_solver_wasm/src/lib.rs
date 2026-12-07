@@ -1,29 +1,60 @@
-//! Harnais de test runtime (plan_migration_multi_solver.md §2.3 point 1) — PAS le protocole
-//! postMessage/Web Worker réel (voir le commentaire du `Cargo.toml` de ce crate) : juste deux
-//! fonctions JSON-in/JSON-out, une par domaine, qui appellent la VRAIE résolution
-//! (`solverforge::SolverManager::solve`, exactement le chemin déjà exercé par `klepsydrix_solver_
-//! py`/les tests Rust autonomes) pour vérifier EMPIRIQUEMENT la réserve documentée au plan.
+//! Harnais de test runtime (plan_migration_multi_solver.md §2.3 point 1 / §5.5) — PAS le protocole
+//! postMessage/Web Worker complet (voir le commentaire du `Cargo.toml` de ce crate).
 //!
-//! **VERDICT (tranché par ce harnais, dans un vrai navigateur, sur le jeu de démo réel)** : NON,
-//! `SolverManager::solve` ne peut PAS s'exécuter sous `wasm32-unknown-unknown` en l'état — PAS à
+//! **VERDICT FINAL (tranché par ce harnais, dans un vrai navigateur, sur le jeu de démo réel)** :
+//! OUI, un vrai solve s'exécute dans le navigateur, avec la MÊME qualité que le solve serveur —
+//! mais PAS via `solverforge::SolverManager::solve`, bloqué sous `wasm32-unknown-unknown` : PAS à
 //! cause de `rayon::spawn`/du pool global (dont le mode de repli mono-thread se comporte
 //! correctement une fois qu'on ne le court-circuite pas, voir `klepsydrix_solver_core::
-//! ensure_large_stack_rayon_pool`), mais parce que `receiver.blocking_recv()` (le mécanisme
-//! d'attente de `SolverManager`, identique côté PyO3) finit par appeler `std::sync::Condvar::wait`
-//! pour parquer le thread appelant jusqu'au message suivant — et la std de ce target n'implémente
-//! PAS les variables de condition sans vrais threads : panique IMMÉDIATE et reproductible, "panicked
-//! at .../std/src/sys/sync/condvar/no_threads.rs:23:9: condvar wait not supported", vérifié sur
-//! COURSE_PLACEMENT (48 cours réels) ET CLASSROOM_ASSIGNMENT (jeu vide), même résultat en ~0.1s à
-//! chaque fois — pas un blocage silencieux à budget variable, un échec dur et systématique.
+//! ensure_large_stack_rayon_pool`), mais parce que `receiver.blocking_recv()` appelle
+//! `std::sync::Condvar::wait`, non implémenté sans vrais threads sur cette cible — panique
+//! immédiate et systématique ("condvar wait not supported").
 //!
-//! Pas un bug de ce portage : c'est une limite FONDAMENTALE de `wasm32-unknown-unknown` (la cible
-//! standard, sans threads). La lever exigerait soit (a) `wasm32-unknown-unknown` + la feature
-//! `atomics`/`bulk-memory` + un vrai pool de Web Workers partageant un `SharedArrayBuffer`
-//! (threads WASM réels — `wasm-bindgen-rayon` existe pour ça, mais exige les en-têtes COOP/COEP
-//! du serveur et une configuration de build bien plus lourde), soit (b) remplacer `blocking_recv()`
-//! par un sondage non bloquant (`try_recv()` dans une boucle `async`/`setTimeout`, qui rendrait la
-//! main loop JS entre deux essais) — les deux sont des chantiers à part entière, hors de la portée
-//! "harnais minimaliste" de ce crate ; non entrepris ici, documentés comme suite possible.
+//! **Contournement appliqué ici** : la macro `#[planning_solution]` génère, sur CHAQUE `Schedule`
+//! (voir `course_placement::Schedule`/`classroom_assignment::Schedule`, `klepsydrix_solver_core`),
+//! une méthode PUBLIQUE qui ne passe JAMAIS par `SolverManager` — `Schedule::solve_with_config`
+//! (`solverforge-macros-0.32.0/src/planning_solution/runtime/solve.rs::generate_runtime_
+//! solve_internal` : "Solves this solution on the calling thread ... nothing is published to a
+//! SolverManager") : zéro canal, zéro `rayon::spawn`, zéro `blocking_recv` — un simple appel Rust
+//! bloquant qui renvoie le `Schedule` résolu comme valeur de retour normale. C'est ce que les deux
+//! fonctions `solve_*_chunk` ci-dessous appellent.
+//!
+//! **SECOND blocage, découvert UNE FOIS LE PREMIER contourné** (pas théorique — rencontré en
+//! testant réellement dans le navigateur) : `solve_with_config` panique À SON TOUR, immédiatement
+//! ("panicked at .../std/src/sys/time/unsupported.rs:13:9: time not implemented on this
+//! platform") — `SolverStats::start()` (`solverforge-solver`) appelle `std::time::Instant::now()`
+//! inconditionnellement au tout début de CHAQUE solve (simple comptabilité "depuis quand ce solve
+//! tourne-t-il", rien à voir avec une limite de temps configurée), et `wasm32-unknown-unknown` n'a
+//! PAS d'horloge dans sa std (confirmé en lisant la vraie source : `library/std/src/sys/time/
+//! mod.rs` sélectionne le backend PAR `target_os`, jamais par `target_feature` — `+atomics` n'y
+//! aurait rien changé). **Contourné par un fork local patché de `solverforge-solver`**
+//! (`vendor/solverforge-solver-0.32.0-wasm-time-patch/`, branché via `[patch.crates-io]` dans le
+//! `Cargo.toml` du workspace) : chaque usage direct de `std::time::Instant` y est remplacé par un
+//! import conditionnel vers [`web-time`](https://github.com/daxpedda/web-time) (la solution
+//! standard de l'écosystème pour ce problème précis, pas une astuce maison) UNIQUEMENT sous
+//! `wasm32` — zéro changement de comportement natif (suite Rust + Python complètes vérifiées
+//! après ce patch). Voir le commentaire du `Cargo.toml` de ce fork pour le détail complet.
+//!
+//! **Pourquoi un "chunk" (petit paquet de quelques secondes) et pas un seul appel au budget
+//! complet** : un appel `solve_with_config` est un seul appel Rust SYNCHRONE — pendant qu'il
+//! tourne, le Worker JS qui l'exécute ne peut RIEN envoyer ni recevoir (sa propre boucle
+//! d'événements est bloquée, exactement comme le thread principal le serait). Ni progression en
+//! direct, ni annulation réelle ne sont possibles avec UN seul appel au budget complet. En
+//! répétant plusieurs appels COURTS (chacun reprenant le `Schedule` renvoyé par le précédent comme
+//! point de départ — un cours déjà placé n'est jamais reconstruit depuis zéro, la recherche locale
+//! continue simplement là où elle s'était arrêtée), le Worker retrouve une fenêtre entre deux
+//! paquets pour publier le score courant (progression, au grain de la durée d'un paquet) et
+//! vérifier si une annulation a été demandée (annulation réelle, granulée à cette même durée) —
+//! c'est le harnais HTML (`demo/worker.js`) qui orchestre cette boucle, PAS ce crate : chaque appel
+//! ici ne fait qu'UN paquet, sans état entre deux appels (le `Schedule` JSON porte tout l'état).
+//!
+//! Alternative plus lourde, pas nécessaire ici : un vrai multithreading WASM (`wasm-bindgen-rayon`
+//! + `SharedArrayBuffer` + en-têtes serveur `COOP`/`COEP`) ferait fonctionner le code `SolverManager`
+//! d'origine tel quel (annulation/progression fines, pas au grain du paquet) — mais n'aurait PAS,
+//! à elle seule, réglé le second blocage ci-dessus (`+atomics` ne change rien à la sélection du
+//! backend `std::time`, qui se fait par `target_os`) : le fork `web-time` resterait nécessaire dans
+//! tous les cas. Documentée dans le plan comme suite possible si le grain du paquet s'avère un jour
+//! insuffisant.
 
 use wasm_bindgen::prelude::*;
 
@@ -33,53 +64,48 @@ fn install_panic_hook() {
     console_error_panic_hook::set_once();
 }
 
-fn run_solve<S>(manager: &'static solverforge::SolverManager<S>, json: &str) -> Result<String, JsValue>
-where
-    S: solverforge::Solvable + serde::de::DeserializeOwned + serde::Serialize,
-{
-    klepsydrix_solver_core::ensure_large_stack_rayon_pool();
+/// `chunk_seconds` REMPLACE `spent_limit_seconds` porté par le JSON d'entrée (qui reste le budget
+/// TOTAL visé par l'appelant, géré par sa propre boucle de paquets) ; `best_score_feasible`/
+/// `unimproved_spent_limit_seconds` restent ceux du JSON, inchangés — `best_score_feasible=true`
+/// (COURSE_PLACEMENT, réglage réel de "Générer") permet donc à un paquet de s'arrêter plus tôt que
+/// `chunk_seconds` dès que `hard=0`, exactement comme en production.
+#[wasm_bindgen]
+pub fn solve_course_placement_chunk(json: &str, chunk_seconds: u32) -> Result<String, JsValue> {
+    install_panic_hook();
+    use klepsydrix_solver_core::course_placement::{course_placement_solver_config, Schedule};
 
-    let schedule: S = serde_json::from_str(json)
+    let mut schedule: Schedule = serde_json::from_str(json)
         .map_err(|error| JsValue::from_str(&format!("JSON d'entrée invalide : {error}")))?;
+    schedule.spent_limit_seconds = chunk_seconds as u64;
+    let config = course_placement_solver_config(&schedule, solverforge::SolverConfig::default());
 
-    let (job_id, mut receiver) = manager
-        .solve(schedule)
-        .map_err(|error| JsValue::from_str(&format!("le job de résolution n'a pas démarré : {error}")))?;
+    let solved = schedule
+        .solve_with_config(config)
+        .map_err(|error| JsValue::from_str(&format!("la résolution a échoué : {error}")))?;
 
-    let solution = loop {
-        match receiver
-            .blocking_recv()
-            .ok_or_else(|| JsValue::from_str("le canal d'événements s'est fermé sans événement terminal"))?
-        {
-            solverforge::SolverEvent::Completed { solution, .. } => break solution,
-            solverforge::SolverEvent::Failed { error, .. } => {
-                return Err(JsValue::from_str(&format!("la résolution a échoué : {error}")))
-            }
-            solverforge::SolverEvent::Cancelled { .. } => {
-                return Err(JsValue::from_str("la résolution a été annulée"))
-            }
-            _ => continue,
-        }
-    };
-    let _ = manager.delete(job_id);
-
-    serde_json::to_string(&solution)
+    serde_json::to_string(&solved)
         .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du résultat : {error}")))
 }
 
 #[wasm_bindgen]
-pub fn solve_course_placement(json: &str) -> Result<String, JsValue> {
+pub fn solve_classroom_assignment_chunk(json: &str, chunk_seconds: u32) -> Result<String, JsValue> {
     install_panic_hook();
-    run_solve(&klepsydrix_solver_core::course_placement::MANAGER, json)
-}
+    use klepsydrix_solver_core::classroom_assignment::{classroom_assignment_solver_config, Schedule};
 
-#[wasm_bindgen]
-pub fn solve_classroom_assignment(json: &str) -> Result<String, JsValue> {
-    install_panic_hook();
-    run_solve(&klepsydrix_solver_core::classroom_assignment::MANAGER, json)
+    let mut schedule: Schedule = serde_json::from_str(json)
+        .map_err(|error| JsValue::from_str(&format!("JSON d'entrée invalide : {error}")))?;
+    schedule.spent_limit_seconds = chunk_seconds as u64;
+    let config = classroom_assignment_solver_config(&schedule, solverforge::SolverConfig::default());
+
+    let solved = schedule
+        .solve_with_config(config)
+        .map_err(|error| JsValue::from_str(&format!("la résolution a échoué : {error}")))?;
+
+    serde_json::to_string(&solved)
+        .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du résultat : {error}")))
 }
 
 #[wasm_bindgen]
 pub fn ping() -> String {
-    "klepsydrix_solver_wasm: prêt (solve_course_placement/solve_classroom_assignment)".to_string()
+    "klepsydrix_solver_wasm: prêt (solve_course_placement_chunk/solve_classroom_assignment_chunk)".to_string()
 }

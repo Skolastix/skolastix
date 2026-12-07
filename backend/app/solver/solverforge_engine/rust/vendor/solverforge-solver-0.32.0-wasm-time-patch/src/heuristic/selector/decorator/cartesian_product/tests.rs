@@ -1,0 +1,351 @@
+use super::*;
+use crate::heuristic::r#move::{ChangeMove, Move};
+use crate::heuristic::selector::move_selector::{
+    ArenaMoveCursor, CandidateId, MoveCandidateRef, MoveCursor,
+};
+use crate::heuristic::selector::MoveSelector;
+use crate::phase::localsearch::{Acceptor, TabuSearchAcceptor, TabuSearchPolicy};
+use solverforge_core::domain::{EntityCollectionExtractor, EntityDescriptor, SolutionDescriptor};
+use solverforge_core::score::SoftScore;
+use solverforge_scoring::ScoreDirector;
+use std::any::TypeId;
+
+mod streaming;
+
+#[derive(Clone, Debug)]
+struct Task {
+    x: Option<i32>,
+    y: Option<i32>,
+    shadow_y_target: Option<i32>,
+}
+
+#[derive(Clone, Debug)]
+struct Sol {
+    tasks: Vec<Task>,
+    score: Option<SoftScore>,
+}
+
+impl PlanningSolution for Sol {
+    type Score = SoftScore;
+
+    fn score(&self) -> Option<Self::Score> {
+        self.score
+    }
+
+    fn set_score(&mut self, score: Option<Self::Score>) {
+        self.score = score;
+    }
+
+    fn update_entity_shadows(&mut self, descriptor_index: usize, entity_index: usize) {
+        if descriptor_index != 0 {
+            return;
+        }
+
+        if let Some(task) = self.tasks.get_mut(entity_index) {
+            task.shadow_y_target = task.x.map(|value| value + 10);
+        }
+    }
+
+    fn update_all_shadows(&mut self) {
+        for entity_index in 0..self.tasks.len() {
+            self.update_entity_shadows(0, entity_index);
+        }
+    }
+}
+
+fn get_tasks(s: &Sol) -> &Vec<Task> {
+    &s.tasks
+}
+
+fn get_tasks_mut(s: &mut Sol) -> &mut Vec<Task> {
+    &mut s.tasks
+}
+
+fn get_x(s: &Sol, i: usize, _variable_index: usize) -> Option<i32> {
+    s.tasks.get(i).and_then(|t| t.x)
+}
+
+fn set_x(s: &mut Sol, i: usize, _variable_index: usize, v: Option<i32>) {
+    if let Some(t) = s.tasks.get_mut(i) {
+        t.x = v;
+    }
+}
+
+fn get_y(s: &Sol, i: usize, _variable_index: usize) -> Option<i32> {
+    s.tasks.get(i).and_then(|t| t.y)
+}
+
+fn set_y(s: &mut Sol, i: usize, _variable_index: usize, v: Option<i32>) {
+    if let Some(t) = s.tasks.get_mut(i) {
+        t.y = v;
+    }
+}
+
+fn create_director(tasks: Vec<Task>) -> ScoreDirector<Sol, ()> {
+    let mut solution = Sol { tasks, score: None };
+    solution.update_all_shadows();
+    let extractor = Box::new(EntityCollectionExtractor::new(
+        "Task",
+        "tasks",
+        get_tasks,
+        get_tasks_mut,
+    ));
+    let entity_desc =
+        EntityDescriptor::new("Task", TypeId::of::<Task>(), "tasks").with_extractor(extractor);
+    let descriptor = SolutionDescriptor::new("Sol", TypeId::of::<Sol>()).with_entity(entity_desc);
+    ScoreDirector::simple(solution, descriptor, |s, _| s.tasks.len())
+}
+
+#[derive(Clone, Copy, Debug)]
+struct TestSelector {
+    build: fn(&Sol) -> Vec<ChangeMove<Sol, i32>>,
+}
+
+impl MoveSelector<Sol, ChangeMove<Sol, i32>> for TestSelector {
+    type Cursor<'a>
+        = ArenaMoveCursor<Sol, ChangeMove<Sol, i32>>
+    where
+        Self: 'a;
+
+    fn open_cursor<'a, D: solverforge_scoring::Director<Sol>>(
+        &'a self,
+        score_director: &D,
+    ) -> Self::Cursor<'a> {
+        ArenaMoveCursor::from_moves((self.build)(score_director.working_solution()))
+    }
+
+    fn size<D: solverforge_scoring::Director<Sol>>(&self, score_director: &D) -> usize {
+        (self.build)(score_director.working_solution()).len()
+    }
+}
+
+fn collect_indices<D: Director<Sol>, C: MoveCursor<Sol, ChangeMove<Sol, i32>>>(
+    cursor: &mut C,
+    director: &mut D,
+) -> Vec<CandidateId> {
+    let mut indices = Vec::new();
+    while let Some(id) = cursor.next_candidate_with_director(director) {
+        indices.push(id);
+    }
+    indices
+}
+
+fn x_move(value: i32) -> ChangeMove<Sol, i32> {
+    ChangeMove::new(0, Some(value), get_x, set_x, 0, "x", 0)
+}
+
+fn y_move(value: i32) -> ChangeMove<Sol, i32> {
+    ChangeMove::new(0, Some(value), get_y, set_y, 0, "y", 0)
+}
+
+fn left_x_to_one_then_two(_solution: &Sol) -> Vec<ChangeMove<Sol, i32>> {
+    vec![x_move(1), x_move(2)]
+}
+
+fn right_x_to_one(_solution: &Sol) -> Vec<ChangeMove<Sol, i32>> {
+    vec![x_move(1)]
+}
+
+fn right_y_to_ten(_solution: &Sol) -> Vec<ChangeMove<Sol, i32>> {
+    vec![y_move(10)]
+}
+
+fn right_y_to_ten_then_twenty(_solution: &Sol) -> Vec<ChangeMove<Sol, i32>> {
+    vec![y_move(10), y_move(20)]
+}
+
+fn right_shadow_backed_y(solution: &Sol) -> Vec<ChangeMove<Sol, i32>> {
+    solution.tasks[0]
+        .shadow_y_target
+        .map(y_move)
+        .into_iter()
+        .collect()
+}
+
+fn left_increment_x(solution: &Sol) -> Vec<ChangeMove<Sol, i32>> {
+    solution.tasks[0]
+        .x
+        .map(|value| x_move(value + 1))
+        .into_iter()
+        .collect()
+}
+
+#[test]
+fn cartesian_product_skips_rows_with_illegal_left_moves() {
+    let mut director = create_director(vec![Task {
+        x: Some(1),
+        y: Some(0),
+        shadow_y_target: None,
+    }]);
+    let selector = CartesianProductSelector::new(
+        TestSelector {
+            build: left_x_to_one_then_two,
+        },
+        TestSelector {
+            build: right_y_to_ten,
+        },
+    );
+
+    let mut cursor = selector.open_cursor(&director);
+    let indices = collect_indices(&mut cursor, &mut director);
+
+    assert_eq!(selector.size(&director), 2);
+    assert_eq!(indices.len(), 1);
+    assert!(indices.iter().all(|&index| {
+        cursor
+            .candidate(index)
+            .is_some_and(|mov| mov.is_doable(&director))
+    }));
+
+    cursor.apply_owned_candidate(indices[0], &mut director);
+    assert!(cursor.candidate(indices[0]).is_none());
+    assert_eq!(get_x(director.working_solution(), 0, 0), Some(2));
+    assert_eq!(get_y(director.working_solution(), 0, 0), Some(10));
+}
+
+#[test]
+fn cartesian_product_skips_pairs_with_illegal_right_moves() {
+    let mut director = create_director(vec![Task {
+        x: Some(0),
+        y: Some(0),
+        shadow_y_target: None,
+    }]);
+    let selector = CartesianProductSelector::new(
+        TestSelector {
+            build: left_x_to_one_then_two,
+        },
+        TestSelector {
+            build: right_x_to_one,
+        },
+    );
+
+    let mut cursor = selector.open_cursor(&director);
+    let indices = collect_indices(&mut cursor, &mut director);
+
+    assert_eq!(selector.size(&director), 2);
+    assert_eq!(indices.len(), 1);
+    assert!(matches!(
+        cursor.candidate(indices[0]),
+        Some(MoveCandidateRef::Sequential(_))
+    ));
+    assert!(indices.iter().all(|&index| {
+        cursor
+            .candidate(index)
+            .is_some_and(|mov| mov.is_doable(&director))
+    }));
+
+    cursor
+        .candidate(indices[0])
+        .expect("cartesian candidate must remain valid")
+        .do_move(&mut director);
+    assert_eq!(get_x(director.working_solution(), 0, 0), Some(1));
+}
+
+#[test]
+fn cartesian_product_preview_updates_shadows_before_building_right_row() {
+    let mut director = create_director(vec![Task {
+        x: Some(1),
+        y: Some(0),
+        shadow_y_target: None,
+    }]);
+    let selector = CartesianProductSelector::new(
+        TestSelector {
+            build: |_: &Sol| vec![x_move(2)],
+        },
+        TestSelector {
+            build: right_shadow_backed_y,
+        },
+    );
+
+    let mut cursor = selector.open_cursor(&director);
+    let indices = collect_indices(&mut cursor, &mut director);
+
+    assert_eq!(selector.size(&director), 1);
+    assert_eq!(indices.len(), 1);
+    assert!(indices.iter().all(|&index| {
+        cursor
+            .candidate(index)
+            .is_some_and(|mov| mov.is_doable(&director))
+    }));
+
+    let _ = director.calculate_score();
+    cursor
+        .candidate(indices[0])
+        .expect("cartesian candidate must remain valid")
+        .do_move(&mut director);
+    assert_eq!(get_x(director.working_solution(), 0, 0), Some(2));
+    assert_eq!(get_y(director.working_solution(), 0, 0), Some(12));
+    assert_eq!(
+        director.working_solution().tasks[0].shadow_y_target,
+        Some(12)
+    );
+}
+
+#[test]
+fn cartesian_product_moves_remain_stable_after_selector_reuse() {
+    let mut director = create_director(vec![Task {
+        x: Some(0),
+        y: Some(0),
+        shadow_y_target: None,
+    }]);
+    let selector = CartesianProductSelector::new(
+        TestSelector {
+            build: left_increment_x,
+        },
+        TestSelector {
+            build: right_shadow_backed_y,
+        },
+    );
+
+    let mut first_cursor = selector.open_cursor(&director);
+    let first_indices = collect_indices(&mut first_cursor, &mut director);
+    assert_eq!(first_indices.len(), 1);
+
+    set_x(director.working_solution_mut(), 0, 0, Some(5));
+    director.working_solution_mut().update_entity_shadows(0, 0);
+
+    let mut second_cursor = selector.open_cursor(&director);
+    let second_indices = collect_indices(&mut second_cursor, &mut director);
+    assert_eq!(second_indices.len(), 1);
+
+    first_cursor
+        .candidate(first_indices[0])
+        .expect("first cartesian candidate must remain valid")
+        .do_move(&mut director);
+    assert_eq!(get_x(director.working_solution(), 0, 0), Some(1));
+    assert_eq!(get_y(director.working_solution(), 0, 0), Some(11));
+}
+
+#[derive(Debug)]
+struct CountingSelector {
+    open_count: std::cell::Cell<usize>,
+    build: fn(&Sol) -> Vec<ChangeMove<Sol, i32>>,
+}
+
+impl CountingSelector {
+    fn new(build: fn(&Sol) -> Vec<ChangeMove<Sol, i32>>) -> Self {
+        Self {
+            open_count: std::cell::Cell::new(0),
+            build,
+        }
+    }
+}
+
+impl MoveSelector<Sol, ChangeMove<Sol, i32>> for CountingSelector {
+    type Cursor<'a>
+        = ArenaMoveCursor<Sol, ChangeMove<Sol, i32>>
+    where
+        Self: 'a;
+
+    fn open_cursor<'a, D: solverforge_scoring::Director<Sol>>(
+        &'a self,
+        score_director: &D,
+    ) -> Self::Cursor<'a> {
+        self.open_count.set(self.open_count.get() + 1);
+        ArenaMoveCursor::from_moves((self.build)(score_director.working_solution()))
+    }
+
+    fn size<D: solverforge_scoring::Director<Sol>>(&self, score_director: &D) -> usize {
+        (self.build)(score_director.working_solution()).len()
+    }
+}

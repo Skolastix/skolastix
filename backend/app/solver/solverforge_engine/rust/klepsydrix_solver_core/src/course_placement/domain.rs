@@ -396,7 +396,7 @@ pub struct Schedule {
 /// une comparaison empirique (script `verify_unimproved_course_placement_quality.py`, scratchpad) :
 /// score moyen inchangé entre l'ancien profil implicite et ce profil explicite sur un jeu
 /// représentatif, à plusieurs budgets.
-fn course_placement_solver_config(solution: &Schedule, mut config: SolverConfig) -> SolverConfig {
+pub fn course_placement_solver_config(solution: &Schedule, mut config: SolverConfig) -> SolverConfig {
     config.termination = Some(solverforge::config::TerminationConfig {
         seconds_spent_limit: Some(solution.spent_limit_seconds),
         best_score_limit: solution
