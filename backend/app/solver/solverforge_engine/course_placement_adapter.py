@@ -26,7 +26,7 @@ from backend.app.models.course import Course
 from backend.app.models.timeslot import Timeslot
 from backend.app.solver.course_placement_common import gather_course_placement_data
 from backend.app.solver.engine_protocol import SolverEngine, TerminationPolicy
-from klepsydrix_solver_py import solve_course_placement
+from klepsydrix_solver_py import score_course_placement, solve_course_placement
 
 
 @dataclass
@@ -204,12 +204,78 @@ def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlace
         db_course.recompute_status()
 
 
+def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id: Optional[int] = None) -> dict:
+    """Implémentation SolverForge de `SolverEngine.compute_heatmap` (engine_protocol.py) — comblait
+    un manquement réel (pas une hypothèse) : avant cette fonction, `SOLVERFORGE_COURSE_PLACEMENT.
+    compute_heatmap` valait `None`, et la façade (`course_placement_solver.py::calculate_course_
+    heatmap`) appelait `TIMEFOLD_COURSE_PLACEMENT.compute_heatmap` SANS PASSER PAR `resolve_engine`
+    — en prod, avec `SOLVER_ENGINE="solverforge"`, la heatmap tournait donc quand même sur
+    Timefold/Java, silencieusement. Les deux sont corrigés ensemble (voir la façade) : il aurait été
+    dangereux de brancher `resolve_engine` seul sans ceci, `compute_heatmap=None` aurait fait
+    planter tout appel à la heatmap en prod.
+
+    AUCUN nouveau moteur de scoring Rust nécessaire : `score_course_placement` (`klepsydrix_solver_py`)
+    fait déjà exactement ce qu'il faut — un simple `Analyzable::analyze()` (auto-généré par la macro
+    `#[planning_solution(constraints = ...)]`, `solverforge-solver`, PAS une résolution, jamais
+    `run_solve`), déjà exposé et testé (`test_solver.py`) mais jusqu'ici jamais branché à un endpoint
+    de production. Même algorithme que `HeatmapEvaluator.calculateIsofunctionalHeatmap` (Java,
+    `java_heatmap_hook/`) : score de base (cours cible non assigné), puis un score par créneau
+    candidat, delta = courant − (base + 1) en hard (le "+1" annule la pénalité `ONE_HARD` de
+    `penalize_unassigned_course`, constraints.rs — mirroir exact, même nom de contrainte, du
+    "Pénaliser les cours non assignés (Overconstrained Planning)" côté Java) et delta = courant − base
+    en soft. `week_type` n'est jamais varié (identique à Java) — et CONTRAIREMENT à Java, aucun repli
+    manuel n'est nécessaire pour un cours "Q" non résolu : `Course::week_type()` (domain.rs) applique
+    déjà ce repli en interne (`week_type_range[0]`), `week_type_choice_idx=None` est un état d'entrée
+    valide tel quel, jamais vu par les contraintes.
+    """
+    problem = _build_course_placement_problem(db, school_id)
+    target = next((c for c in problem.courses if c.id == course_id), None)
+    if target is None:
+        return {}
+
+    def _score_with_target_timeslot_idx(timeslot_idx):
+        courses = [
+            c if c.id != course_id else types.SimpleNamespace(**{**vars(c), "timeslot_idx": timeslot_idx})
+            for c in problem.courses
+        ]
+        return score_course_placement(
+            problem.timeslots, courses,
+            preferences=problem.preferences, class_part_links=problem.class_part_links,
+            teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
+            divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
+            group_demands=problem.group_demands,
+        )
+
+    base_hard, base_soft, base_breakdown = _score_with_target_timeslot_idx(None)
+
+    heatmap: Dict[str, Any] = {}
+    for ts in problem.timeslots:
+        cur_hard, cur_soft, cur_breakdown = _score_with_target_timeslot_idx(ts.index)
+        delta_hard = cur_hard - (base_hard + 1)
+        delta_soft = cur_soft - base_soft
+
+        reasons = []
+        if delta_hard < 0 or delta_soft < 0:
+            for name, (cur_h, cur_s, _count) in cur_breakdown.items():
+                base_h, base_s, _ = base_breakdown.get(name, (0, 0, 0))
+                diff_hard = cur_h - base_h
+                diff_soft = cur_s - base_s
+                if diff_hard < 0 or diff_soft < 0:
+                    reasons.append({"name": name, "impact_hard": diff_hard, "impact_soft": diff_soft})
+
+        real_timeslot_id = problem.timeslot_id_by_index[ts.index]
+        heatmap[str(real_timeslot_id)] = {"hard": delta_hard, "soft": delta_soft, "reasons": reasons}
+
+    return heatmap
+
+
 # SolverEngine (engine_protocol.py) pour le domaine COURSE_PLACEMENT, implémentation SolverForge —
 # consommé par course_placement_solver.py (registre {"timefold": ..., "solverforge": ...}, voir
-# plan_migration_multi_solver.md §2.1.b). `explain`/`compute_heatmap` restent `None` : SolverForge
-# n'a ni l'un ni l'autre encore (voir engine_protocol.py — optionnels pour cette raison même).
+# plan_migration_multi_solver.md §2.1.b). `explain` reste `None` (pas demandé, pas construit) ;
+# `compute_heatmap` est maintenant implémenté ci-dessus (voir son commentaire).
 SOLVERFORGE_COURSE_PLACEMENT = SolverEngine(
     build_problem=_build_course_placement_problem,
     run_solve=_run_solve,
     write_back=_write_back_course_placement,
+    compute_heatmap=_calculate_course_heatmap_solverforge,
 )

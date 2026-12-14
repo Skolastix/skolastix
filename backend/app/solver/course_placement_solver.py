@@ -60,5 +60,10 @@ def explain_timetable_score(db, school_id: Optional[int] = None) -> dict:
 
 def calculate_course_heatmap(db, course_id: int, school_id: Optional[int] = None) -> dict:
     """Façade — la logique réelle vit dans course_placement_adapter.py (voir engine_protocol.py,
-    SolverEngine.compute_heatmap)."""
-    return TIMEFOLD_COURSE_PLACEMENT.compute_heatmap(db, course_id, school_id)
+    SolverEngine.compute_heatmap). Corrigé : appelait `TIMEFOLD_COURSE_PLACEMENT.compute_heatmap`
+    EN DUR, sans passer par `resolve_engine`/`SOLVER_ENGINE` — en prod (`SOLVER_ENGINE="solverforge"`),
+    la heatmap tournait donc silencieusement sur Timefold/Java quel que soit le moteur de résolution
+    réellement utilisé pour Générer/Optimiser. Passe maintenant par le même registre `_ENGINES` que
+    `start_course_placement_async` ci-dessus, cohérent avec le reste de ce fichier."""
+    engine = resolve_engine(_ENGINES, SOLVER_ENGINE)
+    return engine.compute_heatmap(db, course_id, school_id)

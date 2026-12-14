@@ -2538,6 +2538,43 @@ def test_teacher_conflict_matches_rust_port(db_session: Session):
     assert breakdown_unplaced.get("Teacher conflict", (0, 0, 0))[:2] == (0, 0)
 
 
+def test_solverforge_heatmap_matches_timefold_heatmap(db_session: Session):
+    """`SOLVERFORGE_COURSE_PLACEMENT.compute_heatmap` comblait un manquement réel : il valait `None`
+    (plan_migration_multi_solver.md §5.4) et la heatmap tournait donc TOUJOURS sur Timefold/Java en
+    prod, même avec SOLVER_ENGINE="solverforge". Ce test compare les DEUX adaptateurs réels (pas des
+    fixtures Rust construites à la main) sur le même scénario de conflit professeur que
+    `test_teacher_conflict_matches_rust_port` — même conflit, même créneau sans conflit, mêmes
+    reasons attendues des deux côtés."""
+    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SFHM", "first_name": "Prof", "last_name": "SFHM", "school_id": school.id})
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    ts2 = Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
+
+    other_course = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 60,
+        "teacher_ids": [teacher.id], "timeslot_id": ts1.id,
+    })
+    target_course = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 60,
+        "teacher_ids": [teacher.id],
+    })
+    db_session.commit()
+
+    timefold_heatmap = calculate_course_heatmap(db_session, target_course.id, school.id)
+    solverforge_heatmap = SOLVERFORGE_COURSE_PLACEMENT.compute_heatmap(db_session, target_course.id, school.id)
+
+    for ts_id in (ts1.id, ts2.id):
+        tf = timefold_heatmap[str(ts_id)]
+        sf = solverforge_heatmap[str(ts_id)]
+        assert sf["hard"] == tf["hard"]
+        assert sf["soft"] == tf["soft"]
+        assert {r["name"] for r in sf["reasons"]} == {r["name"] for r in tf["reasons"]}
+
+
 def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
     """Même stratégie que `test_teacher_conflict_matches_rust_port` — `non_teaching_staff_conflict`
     est une copie structurelle de `teacher_conflict`, seul le champ partagé change (personnel non
