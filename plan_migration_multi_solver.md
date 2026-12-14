@@ -1,6 +1,15 @@
 # Plan de Migration — Architecture Multi-Solveurs (Timefold / SolverForge)
 
-**Statut** : Brouillon de planification, non tranché — à valider avant exécution.
+**Statut** : Majoritairement exécuté et vérifié, pas un brouillon. `SOLVER_ENGINE="solverforge"` est
+en production (`solver_orchestration.py`) pour les trois points d'entrée (COURSE_PLACEMENT,
+CLASSROOM_ASSIGNMENT, "Optimiser") ; les deux domaines sont intégralement portés et vérifiés contre
+l'oracle Timefold (§2.2) ; un vrai solve tourne aussi dans le navigateur via WASM, avec la même
+qualité qu'en natif (§2.3/§5.5) ; l'installateur Windows sans droits admin est documenté (§3.3).
+§5.1-§5.3 (architecture serveur/navigateur pour brancher ce WASM dans l'IHM — paramètre système
+découvert par le client, endpoints génériques `/api/solver/{kind}/problem`+`/result`, write-back
+mutualisé entre moteurs, pipeline "Optimiser" compris) sont tranchés et documentés, mais PAS encore
+implémentés. Restent ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas
+encore écrit), et l'implémentation effective de §5.1-§5.3.
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2267,9 +2276,23 @@ annulation ne sont possibles qu'au GRAIN d'un paquet de quelques secondes (pas e
 Java/GraalVM, et le détaille jusqu'au niveau endpoint/IHM. Les sections 5.1 à 5.5 peuvent toutes
 être tranchées et préparées dès maintenant.
 
-### 5.1 Qui décide « serveur » vs « navigateur » ? (point ouvert)
+### 5.1 Qui décide « serveur » vs « navigateur » ? — tranché pour la v1 : paramètre système, découvert par le client
 
-Quatre granularités sont possibles pour ce réglage, pas nécessairement exclusives :
+**Décidé** (2026-12) : pour cette première version, ce réglage est un **paramètre système unique
+pour tout le déploiement** (même ligne du tableau ci-dessous que `SOLVER_ENGINE`, §0 — pas de
+granularité par établissement ni par utilisateur pour l'instant). Le point qui compte
+architecturalement n'est pas la valeur retenue aujourd'hui, mais **qui la connaît** : le
+**navigateur ne doit JAMAIS coder en dur son propre choix** — il le découvre à chaque fois auprès
+du serveur, via un nouveau endpoint générique en lecture, `GET /api/solver/mode` (pas un endpoint
+par domaine, voir §5.2/§5.3 pour ce même principe de généricité), qui renvoie la valeur de la
+nouvelle constante serveur (ex. `SOLVER_EXECUTION_MODE = "server" | "client"`, posée à côté de
+`SOLVER_ENGINE` dans `solver_orchestration.py`). Ainsi, le jour où la granularité doit changer
+(par établissement, par utilisateur, ou toute autre règle plus fine — voir tableau ci-dessous,
+toujours valable comme options futures), **seul le serveur change** ; le frontend n'a jamais à
+être redéployé pour ça, puisqu'il n'a jamais fait d'hypothèse sur la granularité elle-même, juste
+sur le fait qu'il existe une valeur à lire avant d'agir.
+
+Quatre granularités restent possibles pour une évolution future de ce réglage, pas nécessairement exclusives :
 
 | Granularité | Où | Avantage | Inconvénient |
 |---|---|---|---|
@@ -2294,9 +2317,15 @@ choisir une seule granularité :
    le précédent `idees_optimisation_multi_etablissement.md`.
 Le bouton IHM par action reste utile, mais comme outil de **diagnostic/comparaison** (réservé à un
 rôle admin, pour mesurer/déboguer les deux chemins côte à côte, cf. §3.1 sur ce même principe « à
-budget égal ») plutôt que comme réglage destiné à l'utilisateur final. **Reste un point ouvert** :
-l'arbitrage final (établissement vs système seul) est une décision produit, pas uniquement
-technique — à valider avant l'implémentation, pas verrouillée par ce plan.
+budget égal ») plutôt que comme réglage destiné à l'utilisateur final.
+
+**Tranché pour la v1** : seule l'étape 1 (feature flag système) est implémentée pour commencer —
+pas d'étage « par établissement » tout de suite, pour ne pas complexifier ce premier portage avant
+d'en avoir le besoin réel. L'étage 2 (réglage par établissement) reste une évolution future
+possible, pas un point bloquant : grâce à la découverte dynamique décrite ci-dessus (le client lit
+`GET /api/solver/mode`, il ne décide jamais lui-même), l'ajouter plus tard ne touchera que
+l'implémentation serveur de cet endpoint (ex. résoudre la valeur par établissement plutôt que
+globalement), jamais le frontend.
 
 ### 5.2 Frontière JSON identique serveur/navigateur
 
@@ -2318,39 +2347,89 @@ incohérents sans qu'aucun test ne le détecte, sauf comparaison explicite).
   domaine — **une seule fois**, réutilisée par les deux adaptateurs PyO3 (server) et par le futur
   crate `klepsydrix_solver_wasm` (navigateur), au lieu d'un mapping PyO3 d'un côté et d'un JSON
   manuel de l'autre.
-- **Nouveaux endpoints GET** (un par domaine, miroir des POST `/api/timetable/course-placement` et
-  `/api/timetable/classroom-assignment` existants, §3 — mêmes droits `_require_course_access`,
-  lecture donc `perm_read`) qui exposent ce JSON : construisent la dataclass Python existante
-  (réutilisant `build_problem`, aucune nouvelle logique de collecte) puis la sérialisent — à
-  valider : sérialiser la dataclass Python directement (rapide, mais sa forme peut diverger
-  silencieusement de la forme Rust si les deux évoluent séparément) vs. faire transiter la
-  construction par un unique schéma Pydantic/JSON Schema généré depuis les mêmes types Rust
-  (`serde` → JSON Schema via un crate comme `schemars`), plus robuste mais plus de plomberie. Pas
-  trancher avant d'avoir un besoin réel qui force la main (heatmap, §5.4, suffit pour commencer).
+- **Un seul endpoint GET générique, paramétré par domaine** — `GET /api/solver/{kind}/problem` —
+  plutôt qu'un endpoint par domaine (principe retenu pour toute cette phase, voir aussi §5.3 :
+  **éviter de démultiplier les endpoints spécifiques, dériver le comportement d'une méthode déjà
+  exposée par un objet serveur** plutôt qu'écrire N variantes quasi identiques). `{kind}` résout
+  vers l'objet `SolverEngine` déjà construit par les registres existants (`_COURSE_PLACEMENT_ENGINES`/
+  `_CLASSROOM_ASSIGNMENT_ENGINES`, `course_placement_solver.py`/`classroom_assignment_solver.py`/
+  `optimize_pipeline_solver.py`, §1.E/§1.D) — le endpoint ne fait qu'appeler `engine.build_problem(...)`
+  (réutilisant la dataclass Python existante, aucune nouvelle logique de collecte) puis le sérialise.
+  Ajouter un domaine WASM-portable de plus demain = une entrée de registre en plus, zéro nouveau
+  endpoint à écrire. Reste à trancher (pas bloquant pour commencer) : sérialiser la dataclass
+  Python directement (rapide, mais sa forme peut diverger silencieusement de la forme Rust si les
+  deux évoluent séparément) vs. faire transiter la construction par un unique schéma
+  Pydantic/JSON Schema généré depuis les mêmes types Rust (`serde` → JSON Schema via un crate
+  comme `schemars`), plus robuste mais plus de plomberie — pas à trancher avant d'avoir un besoin
+  réel qui force la main (heatmap, §5.4, suffit pour commencer).
 - **Risque explicitement nommé** : sans un mécanisme qui échoue bruyamment (test de contrat, pas
   seulement une convention documentée) quand la forme JSON et la forme Rust divergent, cette
   frontière peut dériver sans que personne ne le remarque avant un bug de production difficile à
   diagnostiquer — à couvrir par un test dès que ce chemin existe, pas une fois qu'il casse.
 
-### 5.3 Endpoint de réception du résultat (write-back)
+### 5.3 Endpoint de réception du résultat (write-back) — générique, write-back mutualisé, pipeline compris
 
-Un nouveau **POST** par domaine (mêmes droits `perm_write` que les POST existants, §3) qui reçoit
-le résultat calculé côté navigateur et le persiste — réutilisant directement les fonctions
-`write_back` déjà écrites pour le chemin serveur (`engine_protocol.py::SolverEngine.write_back`,
-déjà implémentées dans les deux adaptateurs SolverForge, §2.1.b), pas une nouvelle logique
-d'écriture : le write-back ne sait pas d'où vient la solution qu'il persiste.
+Un seul **POST générique, paramétré par domaine** — `POST /api/solver/{kind}/result` (même
+principe de généricité que §5.2, mêmes droits `perm_write` que les POST existants, §3) — qui
+reçoit le résultat calculé côté navigateur et le persiste. `{kind}` résout vers le même objet
+`SolverEngine` que §5.2 ; le endpoint ne fait qu'appeler `engine.write_back(db, school_id,
+solution)` — il ne connaît jamais lui-même la logique d'écriture, exactement comme il ne connaît
+jamais la logique de collecte en §5.2.
 
-- **Point ouvert** : la forme du JSON reçu doit-elle exposer l'espace d'index interne Rust
-  (`timeslot_idx`, `week_type_choice_idx`, etc. — rappel du §2.1.b/CLASSROOM_ASSIGNMENT :
-  `timeslot_idx` n'est PAS un simple index malgré son nom) ou toujours des identifiants réels de
-  BDD ? **Recommandation** : toujours des ids réels dans le contrat JSON exposé au navigateur — la
+**Mutualisation du write-back lui-même (pas seulement de l'endpoint)** : aujourd'hui,
+`_write_back_course_placement`/`_write_back_classroom_assignment` existent CHACUN EN DOUBLE —
+une version dans `timefold_engine/*_adapter.py`, une version dans `solverforge_engine/*_adapter.py`
+— et sont quasi identiques (confirmé en lisant les deux versions côte à côte : même boucle, même
+filet multi-établissement, même cascade aux cours composés, même `recompute_status` ; seule
+diffère la façon de lire l'assignation depuis l'objet `solution` propre à chaque moteur). Cette
+duplication n'est plus acceptable au moment où on construit un chemin générique dessus — tout
+comme `gather_course_placement_data`/`gather_classroom_assignment_data` sont déjà mutualisées à la
+racine de `backend/app/solver/` pour la LECTURE (principe « zéro duplication de lecture
+SQLAlchemy »), la boucle d'ÉCRITURE + cascade doit être remontée au même endroit
+(`course_placement_common.py`/`classroom_assignment_common.py`), sous une forme commune aux deux
+moteurs — ex. pour COURSE_PLACEMENT : `_write_back_course_placement_assignments(db, school_id,
+assignments: dict[course_id, tuple[timeslot_id_réel | None, week_type]])`, qui porte TOUT le code
+aujourd'hui dupliqué. Chaque adaptateur ne garde plus qu'une **petite fonction de traduction**
+("surcharge", par moteur) de sa forme de solution propre vers cette forme commune, avant d'appeler
+la fonction partagée :
+- **Timefold** : `{pc.id: (pc.timeslot.id if pc.timeslot else None, pc.week_type) for pc in
+  solution.courses}`.
+- **SolverForge** : `{course_id: (timeslot_id_by_index[idx] if idx is not None else None,
+  week_type) for course_id, (idx, week_type) in solution.assignments.items()}` — c'est ici,
+  précisément, que se fait le transtypage index Rust → id BDD réel.
+
+Bénéfice : plus aucune divergence possible entre les deux cascades (le même risque de dérive
+silencieuse déjà nommé en §5.2 pour la lecture s'appliquait tout autant à l'écriture avant ce
+changement). Même principe pour CLASSROOM_ASSIGNMENT. Le contrat `SolverEngine.write_back`
+(`engine_protocol.py`) ne change pas — seul son corps, par moteur, devient : traduire, puis
+déléguer à la fonction commune.
+
+- La forme du JSON reçu par ce endpoint expose toujours des **identifiants réels de BDD**, jamais
+  l'espace d'index interne Rust (`timeslot_idx`, `week_type_choice_idx` — rappel du
+  §2.1.b/CLASSROOM_ASSIGNMENT : `timeslot_idx` n'est PAS un simple index malgré son nom) : la
   traduction index-interne ↔ id-BDD reste un détail d'implémentation du binding (PyO3 aujourd'hui,
-  wasm-bindgen demain), au même titre que pour le chemin serveur actuel ; l'exposer au frontend
-  romprait l'encapsulation pour un gain nul côté IHM, et lierait le contrat JSON à un détail
-  d'implémentation Rust qui peut changer.
+  wasm-bindgen demain), exactement comme pour le chemin serveur actuel — l'exposer au frontend
+  romprait l'encapsulation pour un gain nul côté IHM.
 - Le navigateur ne doit jamais écrire en base directement (pas d'accès BDD depuis le wasm, par
   construction) — ce POST est le seul chemin d'écriture, exactement comme le serveur aujourd'hui
   écrit via `_run_job`/`write_back` après une résolution serveur.
+
+**Cas pipeline (« Optimiser », 2 phases, `optimize_pipeline_solver.py`) — WASM de bout en bout
+aussi, pas serveur-only.** Hypothèse écartée en cours de route : garder ce cas côté serveur parce
+que sa mutation intermédiaire (`_reset_classroom_requirements_to_groups`, 4a→4b, « remplacer les
+salles par leur groupe ») a besoin d'un accès BDD. En relisant cette fonction
+(`optimize_pipeline_solver.py:85-121`), elle ne lit JAMAIS le résultat du solve — seulement la
+table `CourseClassroomRequirement`, indépendamment de ce que la phase 1 a produit — donc elle
+n'oblige pas à garder tout le pipeline côté serveur, juste à garder CETTE étape côté serveur
+(accès BDD oblige), ce qui est bon marché et compatible avec le endpoint générique ci-dessus :
+après le `write_back` de la phase `OPTIMIZE_COURSE_PLACEMENT`, si ce `kind` a une phase suivante
+déclarée — en réutilisant telle quelle la structure `phases`/`mutation_before` déjà définie dans
+`optimize_pipeline_solver.py:51-71`, pas une nouvelle structure parallèle — le endpoint exécute la
+mutation puis renvoie directement, dans la MÊME réponse (champ `next`), le JSON du problème de la
+phase suivante (`OPTIMIZE_CLASSROOM_ASSIGNMENT`, construit via `engine.build_problem`, §5.2). Le
+navigateur boucle alors simplement : résout phase 1 → POST résultat (reçoit le problème phase 2 en
+retour, un seul aller-retour) → résout phase 2 → POST résultat (pas de `next`, pipeline terminé).
+Aucun troisième endpoint dédié à ce cas.
 
 ### 5.4 Cas particulier : heatmap interactive, calcul local (recommandé en premier)
 
@@ -2641,3 +2720,28 @@ déploiement suivant.
     appelés directement par ses propres `run_solve`/`explain`/`compute_heatmap` (qui vivent dans le
     même fichier) — jamais exposés comme membre du contrat `SolverEngine`, dont la signature de
     `run_solve` perd son paramètre `factory` (`(problem, policy, on_progress) -> solution`).
+22. **Phase 5 (§5.1-§5.3) — paramètre système découvert par le client, endpoints génériques,
+    write-back mutualisé, pipeline inclus** → Détail en §5.1/§5.2/§5.3. Trois décisions prises
+    ensemble le même jour :
+    (a) §5.1 : le choix serveur/navigateur est un paramètre système pour cette v1 (pas de
+    granularité par établissement tout de suite), mais le navigateur ne le code JAMAIS en dur — il
+    le lit via `GET /api/solver/mode`, pour que changer de granularité plus tard ne touche que le
+    serveur ;
+    (b) §5.2/§5.3 : un seul endpoint générique par sens (`GET /api/solver/{kind}/problem`, `POST
+    /api/solver/{kind}/result`), paramétré par domaine et résolu via les registres `SolverEngine`
+    déjà en place, plutôt qu'un endpoint par domaine — principe explicitement demandé : dériver le
+    comportement d'une méthode déjà exposée par un objet serveur plutôt que démultiplier les
+    endpoints ;
+    (c) §5.3 : une première proposition d'appeler directement le `write_back` SolverForge depuis ce
+    nouveau endpoint a été écartée — elle aurait pérennisé la duplication déjà réelle entre
+    `timefold_engine/*_adapter.py` et `solverforge_engine/*_adapter.py` (vérifié : boucle +
+    cascade cours composé quasi identiques, seule la lecture de l'assignation diffère). Corrigé :
+    la boucle d'écriture elle-même remonte dans `course_placement_common.py`/
+    `classroom_assignment_common.py` (même endroit que `gather_*`), chaque moteur ne gardant qu'une
+    petite fonction de traduction vers une forme commune en ids BDD réels (la "surcharge" qui
+    transtype l'index Rust côté SolverForge). Une hypothèse intermédiaire — garder le pipeline
+    "Optimiser" (`optimize_pipeline_solver.py`) serveur-only à cause de sa mutation intermédiaire
+    `_reset_classroom_requirements_to_groups` — a aussi été écartée : cette mutation ne lit jamais
+    le résultat du solve (seulement `CourseClassroomRequirement`), donc seule CETTE étape reste
+    côté serveur, repliée dans le même endpoint générique via la structure `phases`/
+    `mutation_before` déjà existante, pas un troisième endpoint ni tout le pipeline.
