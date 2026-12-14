@@ -297,6 +297,22 @@ class Settings(BaseSettings):
     # déjà observé sur ce poste de dev avec Playwright).
     SOLVER_JVM_MAX_HEAP_MB: int = 2048
 
+    # Choix du moteur de résolution, toutes bases confondues (voir plan_migration_multi_solver.md
+    # §0) — chaîne brute (pas un import d'engine_protocol.SolverEngine ni d'un module concret de
+    # moteur) : `solver_orchestration.py` la lit une fois au chargement et reste 100% générique,
+    # chaque fichier d'entrée la résolvant dans SON PROPRE registre via resolve_engine(). Remontée
+    # ici (ÉTAIT une constante codée en dur dans solver_orchestration.py) pour que changer de
+    # moteur n'exige plus un commit + redéploiement, seulement une édition d'instance.yaml.
+    SOLVER_ENGINE: str = "solverforge"
+
+    # Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md
+    # §5.1) — "server" (comportement actuel, inchangé) ou "client" (navigateur). Paramètre système
+    # unique pour tout le déploiement ; le navigateur le découvre via GET /api/solver/mode plutôt
+    # que de le coder en dur, pour qu'une granularité plus fine (par établissement...) n'exige
+    # plus tard qu'un changement serveur. Aucun consommateur pour l'instant (futur endpoint, même
+    # plan §5.2/§5.3).
+    SOLVER_EXECUTION_MODE: str = "server"
+
     model_config = SettingsConfigDict(
         yaml_file=os.environ.get("KLEPSYDRIX_CONFIG", str(REPO_ROOT / "instance.yaml")),
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
@@ -308,7 +324,11 @@ class Settings(BaseSettings):
     @classmethod
     def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
         # Priorité : arguments explicites > variables d'environnement > instance.yaml > .env
-        # (le .env ne porte plus que SOLVER_*, la config BDD vit désormais dans instance.yaml).
+        # (le .env ne porte plus AUCUNE variable applicative — SOLVER_* l'a rejoint dans
+        # instance.yaml, voir sa section dédiée en fin de fichier ; aucun backend/.env n'existe
+        # plus par défaut dans ce dépôt. La source dotenv reste câblée ci-dessous, à sa priorité
+        # la plus basse, pour une éventuelle surcharge locale ponctuelle — jamais nécessaire tant
+        # qu'instance.yaml/une vraie variable d'environnement suffit).
         return (
             init_settings,
             env_settings,

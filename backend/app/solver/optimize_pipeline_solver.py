@@ -16,8 +16,9 @@ from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVE
 # Registres PROPRES à ce fichier d'entrée, un par domaine — construits directement depuis les
 # adaptateurs timefold_engine/, jamais en important course_placement_solver.py ou
 # classroom_assignment_solver.py (voir engine_protocol.py : les 3 fichiers d'entrée sont des
-# "peers", ils ne s'importent jamais entre eux). SOLVER_ENGINE (solver_orchestration.py) reste
-# figée à "timefold" — ajouter "solverforge" ici ne change aucun comportement de production.
+# "peers", ils ne s'importent jamais entre eux). SOLVER_ENGINE (solver_orchestration.py, lue
+# depuis settings.SOLVER_ENGINE/instance.yaml) vaut "solverforge" en production depuis le
+# basculement — ces registres couvrent les deux valeurs possibles, pas seulement celle active.
 _COURSE_PLACEMENT_ENGINES = {
     "timefold": TIMEFOLD_COURSE_PLACEMENT,
     "solverforge": SOLVERFORGE_COURSE_PLACEMENT,

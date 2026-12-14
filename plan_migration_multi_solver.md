@@ -10,10 +10,13 @@ découvert par le client, endpoints génériques `/api/solver/{kind}/problem`+`/
 mutualisé entre moteurs, pipeline "Optimiser" compris) sont tranchés et documentés ; le write-back
 mutualisé (§5.3, annexe point 22) est désormais IMPLÉMENTÉ et vérifié (`course_placement_common.py`/
 `classroom_assignment_common.py`, 1067 tests verts) — chaque adaptateur ne fait plus que traduire sa
-forme propre vers la forme commune. Restent ouverts : §3.2 (script de compilation CI, stratégie
-écrite mais script pas encore écrit), le flag de mode (§5.1) et les endpoints génériques
-`/api/solver/mode`+`/{kind}/problem`+`/{kind}/result` (§5.2/§5.3) eux-mêmes, et le câblage navigateur
-réel.
+forme propre vers la forme commune. `SOLVER_ENGINE`/`SOLVER_EXECUTION_MODE` (§5.1) sont désormais de
+vrais champs `Settings` lus depuis `instance.yaml` (`config.py`) — `SOLVER_ENGINE` n'est plus une
+constante codée en dur dans `solver_orchestration.py`, et les 4 réglages solveur ont quitté
+`backend/.env` (supprimé) pour `instance.yaml`, seul fichier de config applicative restant. Restent
+ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit), les
+endpoints génériques `/api/solver/mode`+`/{kind}/problem`+`/{kind}/result` (§5.2/§5.3) eux-mêmes
+(la variable existe, aucun endpoint ne la lit encore), et le câblage navigateur réel.
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2749,3 +2752,22 @@ déploiement suivant.
     le résultat du solve (seulement `CourseClassroomRequirement`), donc seule CETTE étape reste
     côté serveur, repliée dans le même endpoint générique via la structure `phases`/
     `mutation_before` déjà existante, pas un troisième endpoint ni tout le pipeline.
+23. **`SOLVER_ENGINE`/`SOLVER_EXECUTION_MODE` remontés en vrais champs `Settings`, `.env` supprimé
+    au profit d'`instance.yaml`** → Détail en §5.1. Question posée en cours de route : pourquoi
+    3 sources de config (`.env`, `instance.yaml`, défauts `Settings`) ? Réponse : `instance.yaml`
+    peut déjà tout ce que `.env` fait (structures imbriquées en plus, et son propre mécanisme
+    `${env:NOM_VAR}` pour aller chercher un secret dans une vraie variable d'environnement sans
+    l'écrire en clair) — le découpage ".env = tuning solveur, instance.yaml = le reste" était un
+    vestige historique (la config BDD avait déjà fait ce chemin inverse, voir `config.py`), pas une
+    séparation voulue. Corrigé : les 4 réglages solveur déjà présents (`SOLVER_TIME_LIMIT_SECONDS`,
+    `SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS`, `SOLVER_MAX_CONCURRENT_SOLVES`,
+    `SOLVER_JVM_MAX_HEAP_MB`) migrent vers `instance.yaml` (clés en MAJUSCULES, volontairement —
+    ce sont les noms exacts des champs `Settings`, pas des sous-objets imbriqués comme
+    `database`/`server`) ; `backend/.env`/`.env.example` supprimés, plus aucune variable
+    applicative n'y vit. Dans la foulée, `SOLVER_ENGINE` — jusqu'ici une constante Python codée en
+    dur dans `solver_orchestration.py`, seul réglage `SOLVER_*` resté en dehors de `Settings` —
+    devient `settings.SOLVER_ENGINE` (même mécanisme), et le nouveau `SOLVER_EXECUTION_MODE` (§5.1)
+    est posé dès maintenant au même endroit, avant même d'avoir un consommateur (le futur `GET
+    /api/solver/mode`). Comportement de production inchangé (mêmes valeurs, 1067 tests verts) ;
+    seul change COMMENT on les change désormais — une édition d'`instance.yaml`, plus un commit +
+    redéploiement pour `SOLVER_ENGINE`.

@@ -10,13 +10,20 @@ from backend.app.solver.engine_protocol import SolverEngine, TerminationPolicy
 
 logger = logging.getLogger(__name__)
 
-# Nom du moteur de résolution actif, toutes bases confondues — chaîne brute volontairement (pas un
-# import d'engine_protocol.SolverEngine ni d'un module concret de moteur) : ce fichier reste
-# 100% générique, il ne connaît ni domaine ni moteur (voir plan_migration_multi_solver.md §0,
-# principe d'injection de dépendance). Chacun des 3 fichiers d'entrée (course_placement_solver.py,
-# classroom_assignment_solver.py, optimize_pipeline_solver.py) lit cette constante et la résout
-# dans SON PROPRE registre via resolve_engine().
-SOLVER_ENGINE = "solverforge"
+# Nom du moteur de résolution actif, toutes bases confondues — lu depuis settings.SOLVER_ENGINE
+# (instance.yaml, voir config.py) plutôt que codé en dur ici (ancien état, corrigé) : ce fichier
+# reste 100% générique, il ne connaît ni domaine ni moteur (voir plan_migration_multi_solver.md
+# §0, principe d'injection de dépendance). Chacun des 3 fichiers d'entrée (course_placement_
+# solver.py, classroom_assignment_solver.py, optimize_pipeline_solver.py) lit cette constante et
+# la résout dans SON PROPRE registre via resolve_engine(). Capturée une fois au chargement du
+# module, même moment que `settings` lui-même — ni l'un ni l'autre ne change en cours de process.
+SOLVER_ENGINE = settings.SOLVER_ENGINE
+
+# Mode d'exécution ("server"/"client") pour les actions portables en WASM (plan_migration_multi_
+# solver.md §5.1) — lu depuis settings.SOLVER_EXECUTION_MODE. Aucun consommateur pour l'instant :
+# posée ici en prévision du futur endpoint générique GET /api/solver/mode (§5.2/§5.3), pas encore
+# implémenté.
+SOLVER_EXECUTION_MODE = settings.SOLVER_EXECUTION_MODE
 
 
 class _PerDbSolverState:

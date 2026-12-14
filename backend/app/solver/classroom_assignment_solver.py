@@ -11,8 +11,9 @@ from backend.app.solver.timefold_engine.classroom_assignment_adapter import TIME
 from backend.app.solver.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
 
 # Registre PROPRE à ce fichier d'entrée — voir course_placement_solver.py pour le même principe.
-# SOLVER_ENGINE (solver_orchestration.py) reste figée à "timefold" — ajouter "solverforge" ici ne
-# change aucun comportement de production tant qu'elle n'est pas basculée.
+# SOLVER_ENGINE (solver_orchestration.py, lue depuis settings.SOLVER_ENGINE/instance.yaml) vaut
+# "solverforge" en production depuis le basculement — ce registre couvre les deux valeurs
+# possibles, pas seulement celle active aujourd'hui.
 _ENGINES = {
     "timefold": TIMEFOLD_CLASSROOM_ASSIGNMENT,
     "solverforge": SOLVERFORGE_CLASSROOM_ASSIGNMENT,
