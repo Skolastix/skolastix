@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from backend.app.models.course import Course
 from backend.app.models.classroom import Classroom
 from backend.app.models.classroom_closure import leaf_classroom_ids_under
+from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
 from backend.app.models.preference import ResourcePreference
 from backend.app.solver.course_placement_common import PreferenceData
 
@@ -234,3 +235,42 @@ def gather_classroom_assignment_data(
         assignments=assignments,
         optimize_target=optimize_target,
     )
+
+
+def write_back_classroom_assignment_requirements(db: Session, assignments: dict) -> None:
+    """Écrit le résultat d'un solve CLASSROOM_ASSIGNMENT en base — mutualisée entre `timefold_
+    engine/classroom_assignment_adapter.py` et `solverforge_engine/classroom_assignment_adapter.py`
+    (plan_migration_multi_solver.md §5.3, annexe point 22) : jusqu'ici dupliquée quasi à l'identique
+    entre les deux. `assignments` est la forme commune : `{assignment_id: classroom_id réel ou
+    None}` — toujours un id BDD réel, jamais un index interne au moteur (chaque adaptateur traduit
+    sa propre forme vers celle-ci avant d'appeler cette fonction).
+
+    Mécanisme de sortie de domaine (Option 1, décidée en amont) : chaque assignation résolue passe
+    par `CourseClassroomRequirement.create()`/`update()` (CRUDMixin normal, PAS une écriture
+    directe) pour que la cascade de décrémentation (§1.5) se déclenche naturellement. Ne fait PAS
+    le commit — à la charge de l'appelant.
+
+    Toujours une scission (jamais de transformation en place) : `classroom_id` est immuable après
+    création (voir `CourseClassroomRequirement._validate_classroom_id_immutable`) — une ligne de
+    groupe résolue devient donc systématiquement une NOUVELLE ligne précise à `quantity=1`, la
+    ligne d'origine étant décrémentée (ou supprimée si elle tombe à 0). `_skip_ancestor_decrement=
+    True` sur la nouvelle ligne : cette unité de besoin a déjà été décomptée auprès d'un éventuel
+    ancêtre au moment de la création de la ligne d'origine (voir `_cascade_decrement_parent_group_
+    line`) — la recompter ici la compterait deux fois pour un seul besoin réel (bug déjà corrigé)."""
+    for assignment_id, classroom_id in assignments.items():
+        if classroom_id is None:
+            continue
+        req_id = assignment_id // 100
+        req = db.get(CourseClassroomRequirement, req_id)
+        if req is None:
+            continue  # ligne déjà transformée lors d'une itération précédente
+        CourseClassroomRequirement.create(db, {
+            "course_id": req.course_id,
+            "classroom_id": classroom_id,
+            "quantity": 1,
+            "_skip_ancestor_decrement": True,
+        })
+        if req.quantity > 1:
+            req.update(db, {"quantity": req.quantity - 1})
+        else:
+            req.delete(db)

@@ -6,9 +6,7 @@ from sqlalchemy.orm import Session
 from timefold.solver import SolverFactory, SolutionManager
 from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDirectorFactoryConfig, EnvironmentMode
 
-from backend.app.models.timeslot import Timeslot
-from backend.app.models.course import Course
-from backend.app.solver.course_placement_common import gather_course_placement_data
+from backend.app.solver.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.solver.engine_protocol import SolverEngine, TerminationPolicy
 from backend.app.solver.timefold_engine._termination import to_timefold_termination_config
 from backend.app.solver.timefold_engine.constraints import (
@@ -138,66 +136,16 @@ def _get_solver_factory():
 
 
 def _write_back_course_placement(db, school_id, solution):
-    """Écrit le résultat d'un solve COURSE_PLACEMENT (timeslot + week_type) en base.
-
-    ATTENTION ARCHITECTURE : Le solveur n'appelle JAMAIS la méthode Course.update() du CRUDMixin
-    pour des raisons de performances (éviter de déclencher des milliers de validations Pydantic/
-    Python). Il assigne directement les attributs (Direct Attribute Assignment) et laisse
-    l'appelant faire le commit. CONSÉQUENCE : Toute règle métier vérifiée dans
-    `Course.validate_placement_conflicts()` (ex: débordement de grille) DOIT obligatoirement être
-    dupliquée en tant que contrainte Timefold dans `constraints.py`, sinon l'IA contournera la
-    sécurité lors de la sauvegarde. Ne fait PAS le commit — à la charge de l'appelant.
-    """
-    for pc in solution.courses:
-        db_course = db.get(Course, pc.id)
-        if not db_course:
-            continue
-        # Filet de sécurité (US2, multi-établissement) : un cours d'une autre école que
-        # celle demandée est déjà épinglé (donc jamais réellement déplacé, voir
-        # _build_course_placement_problem) — mais on n'écrit quand même jamais son résultat en
-        # retour, pour ne dépendre d'aucune garantie interne au solveur pour protéger les
-        # données d'une école qu'on n'est pas censé modifier.
-        if school_id is not None and db_course.school_id != school_id:
-            continue
-        db_course._via_crud_mixin_update = True
-        db_course.timeslot_id = pc.timeslot.id if pc.timeslot else None
-        # week_type_before : capturé AVANT l'écriture ci-dessous, pour pouvoir détecter
-        # une résolution/permutation réelle (Q->A/B ou A<->B) et déclencher la cascade
-        # aux enfants d'un cours composé (voir plus bas) — sans quoi on écraserait la
-        # référence nécessaire à la comparaison. Pour un cours en W, pc.week_type_range
-        # n'a jamais eu qu'une seule valeur légale (voir _build_course_placement_problem), donc
-        # pc.week_type est structurellement resté égal à sa valeur d'entrée : l'écriture
-        # est un no-op sans risque dans ce cas.
-        week_type_before = db_course.week_type.value
-        db_course.week_type = pc.week_type
-        # Salle : plus écrite ici — COURSE_PLACEMENT ne résout plus que timeslot/
-        # week_type (voir plan salles §2). L'attribution des salles précises est du
-        # ressort du domaine CLASSROOM_ASSIGNMENT (classroom_assignment_adapter.py).
-        if db_course.is_composed:
-            # Synchroniser le timeslot de chaque cours enfant par rapport au parent
-            from backend.app.models.timeslot import Timeslot
-            parent_ts = db.get(Timeslot, db_course.timeslot_id) if db_course.timeslot_id else None
-            # Cascade du week_type aux enfants : seulement si le solveur a réellement
-            # changé le week_type du parent pendant le solving (Q->A, Q->B, ou A<->B —
-            # peu importe lequel, il suffit de comparer à la valeur d'avant solve) — pas
-            # à chaque solve, sinon un cours composé stable (resté sur sa lettre) verrait
-            # ses enfants réécrits sans raison. Sûr car _sync_parent_week_type garantit
-            # qu'un parent affichant une valeur singleton (A/B/Q) avant résolution la
-            # partageait avec 100% de ses enfants (voir attribution_week_type_auto.md,
-            # Échange 18/19/20) : reporter la même lettre à tous, sans distinction, est
-            # donc toujours correct ici.
-            week_type_changed = pc.week_type != week_type_before
-            for child in db_course.children:
-                child._via_crud_mixin_update = True
-                if parent_ts:
-                    child.timeslot_id = parent_ts.get_offset_timeslot(db, child.parent_timeslot_offset)
-                else:
-                    child.timeslot_id = None
-                if week_type_changed:
-                    child.week_type = pc.week_type
-                child.recompute_status()
-
-        db_course.recompute_status()
+    """Implémentation Timefold de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
+    traduire `solution.courses` (liste de `PlanningCourse`) vers la forme commune `{course_id:
+    (timeslot_id réel ou None, week_type)}`, puis délègue à `write_back_course_placement_
+    assignments` (course_placement_common.py, plan_migration_multi_solver.md §5.3, annexe point
+    22) — la boucle + la cascade cours composé, qui vivaient ICI en double avec l'adaptateur
+    SolverForge, sont désormais mutualisées là-bas. Salle : jamais écrite ici — COURSE_PLACEMENT
+    ne résout plus que timeslot/week_type (voir plan salles §2), l'attribution des salles précises
+    est du ressort du domaine CLASSROOM_ASSIGNMENT (classroom_assignment_adapter.py)."""
+    assignments = {pc.id: (pc.timeslot.id if pc.timeslot else None, pc.week_type) for pc in solution.courses}
+    write_back_course_placement_assignments(db, school_id, assignments)
 
 
 def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started):

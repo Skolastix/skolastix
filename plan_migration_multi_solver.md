@@ -7,9 +7,13 @@ l'oracle Timefold (§2.2) ; un vrai solve tourne aussi dans le navigateur via WA
 qualité qu'en natif (§2.3/§5.5) ; l'installateur Windows sans droits admin est documenté (§3.3).
 §5.1-§5.3 (architecture serveur/navigateur pour brancher ce WASM dans l'IHM — paramètre système
 découvert par le client, endpoints génériques `/api/solver/{kind}/problem`+`/result`, write-back
-mutualisé entre moteurs, pipeline "Optimiser" compris) sont tranchés et documentés, mais PAS encore
-implémentés. Restent ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas
-encore écrit), et l'implémentation effective de §5.1-§5.3.
+mutualisé entre moteurs, pipeline "Optimiser" compris) sont tranchés et documentés ; le write-back
+mutualisé (§5.3, annexe point 22) est désormais IMPLÉMENTÉ et vérifié (`course_placement_common.py`/
+`classroom_assignment_common.py`, 1067 tests verts) — chaque adaptateur ne fait plus que traduire sa
+forme propre vers la forme commune. Restent ouverts : §3.2 (script de compilation CI, stratégie
+écrite mais script pas encore écrit), le flag de mode (§5.1) et les endpoints génériques
+`/api/solver/mode`+`/{kind}/problem`+`/{kind}/result` (§5.2/§5.3) eux-mêmes, et le câblage navigateur
+réel.
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur

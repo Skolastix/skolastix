@@ -20,8 +20,7 @@ from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
-from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.solver.classroom_assignment_common import gather_classroom_assignment_data
+from backend.app.solver.classroom_assignment_common import gather_classroom_assignment_data, write_back_classroom_assignment_requirements
 from backend.app.solver.engine_protocol import SolverEngine, TerminationPolicy
 from klepsydrix_solver_py import solve_classroom_assignment
 
@@ -146,30 +145,17 @@ def _run_solve(problem: SolverForgeClassroomAssignmentProblem, policy: Terminati
 
 
 def _write_back_classroom_assignment(db, solution: SolverForgeClassroomAssignmentSolution):
-    """Même contrat que `_write_back_classroom_assignment` côté Timefold (mécanisme de sortie de
-    domaine via `CourseClassroomRequirement.create()`/`update()`/`delete()` — CRUDMixin normal,
-    PAS une écriture directe, pour que la cascade de décrémentation se déclenche naturellement ;
-    ne commit jamais, à la charge de l'appelant) — `solution.assignments` retraduit l'index Rust
-    en id BDD réel via `classroom_id_by_index`. Aucune règle métier nouvelle, seule la source de
-    la donnée change (un dict Python, pas un objet `PlanningRoomAssignment`)."""
-    for assignment_id, classroom_idx in solution.assignments.items():
-        if classroom_idx is None:
-            continue
-        classroom_id = solution.classroom_id_by_index[classroom_idx]
-        req_id = assignment_id // 100
-        req = db.get(CourseClassroomRequirement, req_id)
-        if req is None:
-            continue  # ligne déjà transformée lors d'une itération précédente
-        CourseClassroomRequirement.create(db, {
-            "course_id": req.course_id,
-            "classroom_id": classroom_id,
-            "quantity": 1,
-            "_skip_ancestor_decrement": True,
-        })
-        if req.quantity > 1:
-            req.update(db, {"quantity": req.quantity - 1})
-        else:
-            req.delete(db)
+    """Implémentation SolverForge de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
+    traduire `solution.assignments` (dict indexé par `classroom_idx`, espace interne Rust) vers la
+    forme commune `{assignment_id: classroom_id réel ou None}` via `classroom_id_by_index`, puis
+    délègue à `write_back_classroom_assignment_requirements` (classroom_assignment_common.py,
+    plan_migration_multi_solver.md §5.3, annexe point 22) — EXACTEMENT la même fonction que
+    l'adaptateur Timefold appelle, plus de boucle/cascade dupliquée entre les deux moteurs."""
+    assignments = {
+        assignment_id: (solution.classroom_id_by_index[classroom_idx] if classroom_idx is not None else None)
+        for assignment_id, classroom_idx in solution.assignments.items()
+    }
+    write_back_classroom_assignment_requirements(db, assignments)
 
 
 # SolverEngine (engine_protocol.py) pour le domaine CLASSROOM_ASSIGNMENT, implémentation

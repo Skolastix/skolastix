@@ -10,8 +10,7 @@ from sqlalchemy.orm import Session
 from timefold.solver import SolverFactory
 from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDirectorFactoryConfig, EnvironmentMode
 
-from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.solver.classroom_assignment_common import gather_classroom_assignment_data
+from backend.app.solver.classroom_assignment_common import gather_classroom_assignment_data, write_back_classroom_assignment_requirements
 from backend.app.solver.engine_protocol import SolverEngine, TerminationPolicy
 from backend.app.solver.timefold_engine._termination import to_timefold_termination_config
 from backend.app.solver.timefold_engine.constraints import PlanningClassroom, PlanningPreference
@@ -124,36 +123,14 @@ def _build_classroom_assignment_problem(
 
 
 def _write_back_classroom_assignment(db, solution):
-    """Écrit le résultat d'un solve CLASSROOM_ASSIGNMENT en base — mécanisme de sortie de domaine
-    (Option 1, décidée en amont) : chaque PlanningRoomAssignment résolue passe par
-    CourseClassroomRequirement.create()/update() (CRUDMixin normal, PAS une écriture directe) pour
-    que la cascade de décrémentation (§1.5) se déclenche naturellement. Ne fait PAS le commit — à
-    la charge de l'appelant.
-
-    Toujours une scission (jamais de transformation en place) : classroom_id est immuable après
-    création (voir CourseClassroomRequirement._validate_classroom_id_immutable) — une ligne de
-    groupe résolue devient donc systématiquement une NOUVELLE ligne précise à quantity=1, la ligne
-    d'origine étant décrémentée (ou supprimée si elle tombe à 0). `_skip_ancestor_decrement=True`
-    sur la nouvelle ligne : cette unité de besoin a déjà été décomptée auprès d'un éventuel ancêtre
-    au moment de la création de la ligne d'origine (voir _cascade_decrement_parent_group_line) —
-    la recompter ici la compterait deux fois pour un seul besoin réel (bug confirmé, corrigé ici)."""
-    for assignment in solution.assignments:
-        if assignment.classroom is None:
-            continue
-        req_id = assignment.id // 100
-        req = db.get(CourseClassroomRequirement, req_id)
-        if req is None:
-            continue  # ligne déjà transformée lors d'une itération précédente
-        CourseClassroomRequirement.create(db, {
-            "course_id": req.course_id,
-            "classroom_id": assignment.classroom.id,
-            "quantity": 1,
-            "_skip_ancestor_decrement": True,
-        })
-        if req.quantity > 1:
-            req.update(db, {"quantity": req.quantity - 1})
-        else:
-            req.delete(db)
+    """Implémentation Timefold de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
+    traduire `solution.assignments` (liste de `PlanningRoomAssignment`) vers la forme commune
+    `{assignment_id: classroom_id réel ou None}`, puis délègue à `write_back_classroom_assignment_
+    requirements` (classroom_assignment_common.py, plan_migration_multi_solver.md §5.3, annexe
+    point 22) — mécanisme de sortie de domaine, cascade de décrémentation comprise, mutualisées
+    avec l'adaptateur SolverForge."""
+    assignments = {a.id: (a.classroom.id if a.classroom else None) for a in solution.assignments}
+    write_back_classroom_assignment_requirements(db, assignments)
 
 
 def solve_classroom_assignment(

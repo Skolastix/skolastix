@@ -22,9 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
-from backend.app.models.course import Course
-from backend.app.models.timeslot import Timeslot
-from backend.app.solver.course_placement_common import gather_course_placement_data
+from backend.app.solver.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.solver.engine_protocol import SolverEngine, TerminationPolicy
 from klepsydrix_solver_py import score_course_placement, solve_course_placement
 
@@ -169,39 +167,17 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
 
 
 def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlacementSolution):
-    """Même contrat que `_write_back_course_placement` côté Timefold (ne commit JAMAIS, à la
-    charge de l'appelant ; Direct Attribute Assignment, pas `Course.update()` — voir son
-    commentaire pour la justification complète, inchangée ici) — `solution.assignments` retraduit
-    l'index Rust en id BDD réel via `timeslot_id_by_index`.
-
-    Cascade cours composé : IDENTIQUE à l'adaptateur Timefold (synchronise le timeslot/week_type de
-    chaque enfant sur le parent) — aucune règle métier nouvelle, seule la source de la donnée
-    change (un dict Python, pas un objet `PlanningCourse`).
-    """
-    for course_id, (timeslot_idx, week_type) in solution.assignments.items():
-        db_course = db.get(Course, course_id)
-        if not db_course:
-            continue
-        if school_id is not None and db_course.school_id != school_id:
-            continue
-        db_course._via_crud_mixin_update = True
-        timeslot_id = solution.timeslot_id_by_index[timeslot_idx] if timeslot_idx is not None else None
-        db_course.timeslot_id = timeslot_id
-        week_type_before = db_course.week_type.value
-        db_course.week_type = week_type
-        if db_course.is_composed:
-            parent_ts = db.get(Timeslot, timeslot_id) if timeslot_id else None
-            week_type_changed = week_type != week_type_before
-            for child in db_course.children:
-                child._via_crud_mixin_update = True
-                if parent_ts:
-                    child.timeslot_id = parent_ts.get_offset_timeslot(db, child.parent_timeslot_offset)
-                else:
-                    child.timeslot_id = None
-                if week_type_changed:
-                    child.week_type = week_type
-                child.recompute_status()
-        db_course.recompute_status()
+    """Implémentation SolverForge de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
+    traduire `solution.assignments` (dict indexé par `timeslot_idx`, espace interne Rust) vers la
+    forme commune `{course_id: (timeslot_id réel ou None, week_type)}` via `timeslot_id_by_index`,
+    puis délègue à `write_back_course_placement_assignments` (course_placement_common.py,
+    plan_migration_multi_solver.md §5.3, annexe point 22) — EXACTEMENT la même fonction que
+    l'adaptateur Timefold appelle, plus de boucle/cascade dupliquée entre les deux moteurs."""
+    assignments = {
+        course_id: (solution.timeslot_id_by_index[timeslot_idx] if timeslot_idx is not None else None, week_type)
+        for course_id, (timeslot_idx, week_type) in solution.assignments.items()
+    }
+    write_back_course_placement_assignments(db, school_id, assignments)
 
 
 def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id: Optional[int] = None) -> dict:

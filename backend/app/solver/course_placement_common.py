@@ -500,3 +500,56 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
         course_to_course_constraints=course_constraints_list,
         group_demands=group_demands_list,
     )
+
+
+def write_back_course_placement_assignments(
+    db: Session, school_id: Optional[int], assignments: dict,
+) -> None:
+    """Écrit le résultat d'un solve COURSE_PLACEMENT (timeslot + week_type) en base — mutualisée
+    entre `timefold_engine/course_placement_adapter.py` et `solverforge_engine/course_placement_
+    adapter.py` (plan_migration_multi_solver.md §5.3, annexe point 22) : jusqu'ici dupliquée quasi
+    à l'identique entre les deux, chacun lisant l'assignation depuis la forme de `solution` propre
+    à son moteur. `assignments` est la forme commune aux deux : `{course_id: (timeslot_id réel ou
+    None, week_type)}` — toujours des ids BDD réels, jamais un index interne au moteur (chaque
+    adaptateur traduit sa propre forme vers celle-ci avant d'appeler cette fonction).
+
+    ATTENTION ARCHITECTURE : Le solveur n'appelle JAMAIS la méthode Course.update() du CRUDMixin
+    pour des raisons de performances (éviter de déclencher des milliers de validations Pydantic/
+    Python). Il assigne directement les attributs (Direct Attribute Assignment) et laisse
+    l'appelant faire le commit. CONSÉQUENCE : Toute règle métier vérifiée dans
+    `Course.validate_placement_conflicts()` (ex: débordement de grille) DOIT obligatoirement être
+    dupliquée en tant que contrainte Timefold/SolverForge, sinon l'IA contournera la sécurité lors
+    de la sauvegarde. Ne fait PAS le commit — à la charge de l'appelant.
+    """
+    for course_id, (timeslot_id, week_type) in assignments.items():
+        db_course = db.get(Course, course_id)
+        if not db_course:
+            continue
+        # Filet de sécurité (US2, multi-établissement) : un cours d'une autre école que
+        # celle demandée est déjà épinglé (donc jamais réellement déplacé, voir
+        # gather_course_placement_data) — mais on n'écrit quand même jamais son résultat en
+        # retour, pour ne dépendre d'aucune garantie interne au solveur pour protéger les
+        # données d'une école qu'on n'est pas censé modifier.
+        if school_id is not None and db_course.school_id != school_id:
+            continue
+        db_course._via_crud_mixin_update = True
+        db_course.timeslot_id = timeslot_id
+        # week_type_before : capturé AVANT l'écriture ci-dessous, pour pouvoir détecter
+        # une résolution/permutation réelle (Q->A/B ou A<->B) et déclencher la cascade
+        # aux enfants d'un cours composé (voir plus bas) — sans quoi on écraserait la
+        # référence nécessaire à la comparaison.
+        week_type_before = db_course.week_type.value
+        db_course.week_type = week_type
+        if db_course.is_composed:
+            parent_ts = db.get(Timeslot, db_course.timeslot_id) if db_course.timeslot_id else None
+            week_type_changed = week_type != week_type_before
+            for child in db_course.children:
+                child._via_crud_mixin_update = True
+                if parent_ts:
+                    child.timeslot_id = parent_ts.get_offset_timeslot(db, child.parent_timeslot_offset)
+                else:
+                    child.timeslot_id = None
+                if week_type_changed:
+                    child.week_type = week_type
+                child.recompute_status()
+        db_course.recompute_status()
