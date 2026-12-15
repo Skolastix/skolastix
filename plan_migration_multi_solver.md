@@ -3169,3 +3169,50 @@ déploiement suivant.
     de `analyze()` lui-même), d'où un gain proportionnellement plus petit. Reste ouvert si
     `constraint_match_totals()` devient à son tour un vrai goulot (candidats en conflit nombreux) :
     le rendre incrémental à son tour n'a pas été nécessaire ici, non fait.
+
+    **Comparaison client/serveur reproduite, puis largement relativisée** : remesuré à froid
+    (système non chargé par une compilation Rust en parallèle, contrairement à des mesures
+    antérieures de cette même session) : client ~1,0-1,5s, serveur ~0,8-1,3s — écarts du même ordre
+    que le bruit de mesure, pas un écart structurel. Le serveur reconstruit en plus TOUT le problème
+    depuis la BDD à chaque appel (`_build_course_placement_problem`, ~12 requêtes) — absent du
+    chemin client (`Schedule` déjà en cache) — ce qui explique la variance bien plus grande côté
+    serveur (jusqu'à 2,3-2,8s observés sur certains cours, contre une variance client beaucoup plus
+    resserrée). En usage réel (plusieurs clics heatmap de suite), le mode client devrait donc
+    rester devant, précisément parce qu'il ne repaie jamais ce rebuild.
+
+33. **Bug remonté par l'utilisateur : le message "Évaluation de la Heatmap…" n'apparaissait qu'au
+    1er clic — gel de l'onglet, pas un simple défaut d'affichage** →
+    `course_placement_heatmap` (l'appel WASM, ~1-2,5s mesurés, point 32) tournait directement sur
+    le THREAD PRINCIPAL (`useLocalHeatmap.ts`, décision prise avant d'avoir mesuré ce temps réel —
+    son commentaire d'origine supposait, à tort, que ce serait "assez rapide pour ne pas justifier
+    le coût d'un Worker dédié"). Un appel JS synchrone de cette durée BLOQUE tout : aucun
+    `setTimeout` ni repaint ne peut avoir lieu pendant qu'il tourne — pas seulement le spinner, tout
+    l'onglet se gèle.
+
+    **Pourquoi seulement au 1er clic** : avant le calcul bloquant, le 1er clic traverse deux VRAIES
+    attentes asynchrones (fetch du problème + chargement/compilation du module WASM, toutes deux
+    de vraies promesses qui rendent la main à la boucle d'événements) — le minuteur de 300ms
+    (`TimetableGrid.vue::HEATMAP_SPINNER_DELAY_MS`) a le temps de se déclencher et le navigateur a
+    le temps de peindre le spinner AVANT que le blocage ne commence. Aux clics suivants, le cache
+    est déjà chaud : presque rien ne sépare le clic du calcul bloquant, le minuteur n'a pas le temps
+    de se déclencher avant que le thread se gèle ; à la fin du calcul, `isLoadingHeatmap` repasse à
+    `false` avant même que le navigateur ait pu peindre le `true` — le spinner n'apparaît jamais,
+    et pendant ce temps l'appli est gelée (pas juste "sans message").
+
+    **Correctif** : le calcul déplacé dans un nouveau `frontend/src/workers/heatmap.worker.js` (même
+    motif que `solver.worker.js` — JS brut, pas `.ts`, conflit de lib TypeScript "webworker"/"dom").
+    Le `Schedule` déjà converti est désormais mis en cache DANS CE WORKER (plus dans le thread
+    principal) — `rawScheduleJson` envoyé uniquement lors du premier appel après une invalidation,
+    jamais à chaque clic. `useLocalHeatmap.ts` pilote un Worker UNIQUE, créé paresseusement et
+    JAMAIS recréé par clic (le recréer rechargerait/recompilerait le module WASM, ~8 Mio, à chaque
+    fois) — protocole requête/réponse par identifiant (une `Map` de promesses en attente), pour
+    tolérer une réponse qui arrive après qu'un clic plus récent a déjà changé de cible. Aucun
+    changement nécessaire dans `TimetableGrid.vue` : `await props.fetchHeatmap(courseId)` devient
+    une VRAIE attente asynchrone (aller-retour `postMessage`), donc le minuteur de spinner existant
+    se déclenche désormais correctement à chaque clic, pas seulement au premier.
+
+    **Vérifié dans l'appli réelle** : spinner "Évaluation de la Heatmap…" affiché au 2e clic
+    (jusque-là invisible) ; un moniteur de battements (`setInterval` à 50ms sur ~12,7s couvrant un
+    calcul complet) ne montre plus aucun écart supérieur à ~128ms — confirmé : plus de gel de
+    l'onglet pendant le calcul, contre plusieurs secondes de gel total avant ce correctif. `vue-tsc
+    --noEmit` propre.
