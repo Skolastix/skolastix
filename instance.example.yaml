@@ -41,8 +41,10 @@ SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS: 10
 # plus un commit + redéploiement.
 SOLVER_ENGINE: solverforge
 # Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md §5.1)
-# — "server" (actuel) ou "client" (navigateur). Paramètre système unique pour tout le déploiement ;
-# aucun effet pour l'instant (endpoint de découverte pas encore implémenté, §5.2/§5.3).
+# — "server" (défaut, comportement historique) ou "client" (navigateur/WASM). Paramètre système
+# unique pour tout le déploiement, découvert par le frontend via GET /api/solver/mode. Câblé pour
+# COURSE_PLACEMENT ("Placement automatique") — CLASSROOM_ASSIGNMENT reste serveur-only pour
+# l'instant, quelle que soit cette valeur (voir plan_migration_multi_solver.md §5.x).
 SOLVER_EXECUTION_MODE: server
 
 server:

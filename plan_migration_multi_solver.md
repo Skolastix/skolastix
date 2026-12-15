@@ -24,10 +24,13 @@ la conversion forme-brute -> `Schedule` (calcul de `week_type_choice_idx`, arron
 `impl From<XxxInput> for Xxx`, domain.rs des deux domaines), réutilisée tel quel par un nouveau
 binaire `klepsydrix_solver_wasm::{course_placement,classroom_assignment}_schedule_from_raw` ; les
 sérialiseurs Python (`*_problem_to_json`) ne font plus que des `vars()`. Vérifié dans un vrai
-navigateur (harnais de démo), même qualité qu'avant (hard=0/soft=64 COURSE_PLACEMENT). Restent
-ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit), le
-chaînage pipeline dans les endpoints génériques, et le câblage navigateur réel (le vrai Vue, pas
-le harnais de démo).
+navigateur (harnais de démo), même qualité qu'avant (hard=0/soft=64 COURSE_PLACEMENT). Le câblage
+navigateur RÉEL (le vrai Vue, pas le harnais de démo) est désormais fait pour COURSE_PLACEMENT
+("Placement automatique") — vérifié de bout en bout dans l'appli réelle, même score final
+qu'avant. Restent ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas
+encore écrit), le chaînage pipeline dans les endpoints génériques, et CLASSROOM_ASSIGNMENT côté
+navigateur réel (le binaire/composable sont déjà génériques pour les deux domaines, seul le
+branchement dans App.vue manque encore).
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2818,3 +2821,25 @@ déploiement suivant.
     `POST /api/timetable/stop`/`/status` restent : toujours utilisées par le chemin serveur actuel
     (polling `App.vue`), orthogonales à cette route de déclenchement. 1073 tests verts, frontend
     toujours propre (`vue-tsc --noEmit`).
+26. **Câblage navigateur réel (COURSE_PLACEMENT)** → Détail en §5.x. Point d'entrée découvert en
+    préparant ce chantier (annexe point 25) : le déclenchement réel passe par le RPC générique du
+    wizard (`onTriggerAction`, `App.vue`), PAS par un composant dédié — c'est donc là, avant
+    l'ouverture du wizard, qu'il faut intercepter plutôt que d'apprendre à `GenericWizard.vue`
+    (générique, utilisé par bien d'autres wizards) à connaître ce cas particulier. Concrètement :
+    - `frontend/src/wasm-solver/pkg/` (nouveau, gitignoré, même binaire que le harnais de démo,
+      régénéré par la même commande `cargo build`+`wasm-bindgen`, voir son `README.md`) ;
+    - `frontend/src/workers/solver.worker.js` — port direct du `worker.js` du harnais (JS brut,
+      pas `.ts` : `self.postMessage`/`onmessage` exigent la lib TypeScript "webworker", qui entre
+      en conflit avec "dom" déjà posée pour le reste de l'appli dans un seul `tsconfig.json`) ;
+    - `frontend/src/composables/useClientSolve.ts` — pilote le MÊME jeu de refs qu'utilisait déjà
+      `checkStatus()` (polling) pour `SolverProgressOverlay.vue`, qui reste un unique composant,
+      inconscient de savoir lequel des deux chemins tourne derrière ;
+    - `App.vue::onTriggerAction` intercepte `actionId === "start_course_placement"`, lit `GET
+      /api/solver/mode` et bascule sur `useClientSolve` seulement si `"client"` — sinon, chemin
+      générique inchangé ; `onStopSolve` bascule de même entre `POST /api/timetable/stop` et
+      `clientSolve.cancel()` (annuler un Worker local n'a rien à voir avec la première route).
+    Vérifié de bout en bout dans l'appli RÉELLE (pas le harnais) : `GET /mode` → `GET /problem` →
+    Worker → `POST /result`, tous 200, score final identique (hard=0/soft=64) à ce que donnait déjà
+    le chemin serveur sur ce même jeu de démo. `school_id` toujours pas transmis (gap préexistant,
+    annexe point 24, non corrigé ici). CLASSROOM_ASSIGNMENT : composable/binaire déjà génériques
+    pour les deux domaines, seul le branchement dans `onTriggerAction` manque encore.

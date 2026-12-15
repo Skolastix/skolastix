@@ -274,6 +274,7 @@ import * as api from './services/api';
 import { useDataStore } from './stores/data';
 import { getTimeslotHour } from './composables/useTimeslotGrid';
 import { genericCacheKey } from './composables/useGenericCache';
+import { useClientSolve } from './composables/useClientSolve';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
 import { useQueryClient, useQuery } from '@tanstack/vue-query';
@@ -331,6 +332,13 @@ const solverQueueLength = ref<number>(0);
 const solverKind = ref<string | null>(null);
 const solverPipelineStep = ref<number>(1);
 const solverPipelineTotalSteps = ref<number>(1);
+
+// Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
+// distingue, pour onStopSolve ci-dessous, lequel des deux chemins est actuellement en cours
+// (annuler un Worker local n'a rien à voir avec POST /api/timetable/stop) ; les refs ci-dessus
+// restent la SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin.
+const clientSolveActive = ref<boolean>(false);
+const clientSolve = useClientSolve({ loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind });
 
 import { useGridStore } from './stores/grid';
 import { storeToRefs } from 'pinia';
@@ -525,7 +533,41 @@ const actionWizardActionId = ref<string | null>(null);
 const actionWizardModel = ref<any>(null);
 const actionWizardNonce = ref(0);
 
+// Actions wizard pouvant tourner côté navigateur (plan_migration_multi_solver.md §5.x) — seul
+// COURSE_PLACEMENT est câblé pour l'instant, CLASSROOM_ASSIGNMENT viendra dans un chantier
+// suivant. Un actionId absent d'ici suit toujours le chemin générique (wizard RPC) ci-dessous,
+// quel que soit le mode serveur.
+const CLIENT_SOLVABLE_ACTIONS: Record<string, 'COURSE_PLACEMENT'> = {
+  start_course_placement: 'COURSE_PLACEMENT',
+};
+
 async function onTriggerAction(action: { resourceKey: string; actionId: string }) {
+  const clientSolvableKind = CLIENT_SOLVABLE_ACTIONS[action.actionId];
+  if (clientSolvableKind) {
+    try {
+      const mode = await api.fetchSolverMode();
+      if (mode.execution_mode === 'client') {
+        clientSolveActive.value = true;
+        try {
+          const { cancelled } = await clientSolve.runSolve(clientSolvableKind);
+          await loadData();
+          showNotification(
+            'success',
+            cancelled ? 'Calcul interrompu — meilleur résultat conservé.' : 'Calcul terminé avec succès.',
+          );
+        } finally {
+          clientSolveActive.value = false;
+        }
+        return;
+      }
+    } catch (e: any) {
+      clientSolveActive.value = false;
+      showNotification('error', e?.message || 'Échec du calcul côté navigateur');
+      return;
+    }
+    // mode === 'server' : tombe dans le chemin générique ci-dessous, comportement inchangé.
+  }
+
   try {
     // loadFkOptionsForModel : contrairement aux autres points d'entrée d'un GenericForm (onglet,
     // panneau détail — voir les appels équivalents plus bas dans ce fichier), une action de menu
@@ -2130,6 +2172,13 @@ function onWizardJobStarted(payload: { startsBackgroundJob: boolean }) {
 }
 
 async function onStopSolve() {
+  if (clientSolveActive.value) {
+    // Annuler un Worker local n'a rien à voir avec POST /api/timetable/stop (aucune résolution
+    // serveur n'est en cours) — même geste que le bouton "Annuler" du harnais de démo : le
+    // meilleur résultat trouvé jusqu'ici sera quand même persisté (voir useClientSolve.runSolve).
+    clientSolve.cancel();
+    return;
+  }
   try {
     const result = await api.stopTimetable();
     showNotification('success', result.message || 'Interruption demandée...');

@@ -81,6 +81,11 @@ target/
 # klepsydrix_solver_wasm` depuis `target/` (déjà ignoré ci-dessus), jamais écrit à la main.
 backend/app/solver/solverforge_engine/rust/klepsydrix_solver_wasm/demo/pkg/
 
+# Même binaire, même commande de régénération (voir frontend/src/wasm-solver/README.md), cette
+# fois consommé par le vrai frontend Vue (plan_migration_multi_solver.md §5.x, câblage navigateur
+# réel) plutôt que par le harnais de démo ci-dessus.
+frontend/src/wasm-solver/pkg/
+
 # Jupyter Notebook
 .ipynb_checkpoints
 

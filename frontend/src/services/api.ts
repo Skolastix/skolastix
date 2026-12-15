@@ -250,6 +250,57 @@ export async function stopTimetable(): Promise<{ status: string; message: string
   return response.json();
 }
 
+// ==========================================
+// MODE CLIENT/SERVEUR (plan_migration_multi_solver.md §5.1-§5.3) — endpoints génériques
+// /api/solver/*, consommés uniquement quand GET /mode répond "client" (voir useClientSolve.ts) ;
+// chemin serveur par défaut inchangé sinon.
+// ==========================================
+
+export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'client' }> {
+  const response = await apiFetch('/api/solver/mode');
+  if (!response.ok) {
+    throw new Error('Erreur lors de la lecture du mode solveur');
+  }
+  return response.json();
+}
+
+// `schedule` : JSON opaque (le `Schedule` Rust, forme "brute" avant conversion WASM) — jamais
+// interprété ici, seulement transmis au Worker puis réexpédié tel quel (éventuellement muté par
+// le solve) à `postSolverResult`. `id_by_index` : à réexpédier tel quel également, voir
+// solver_endpoints.py — ni l'un ni l'autre n'a de sens à retraiter côté TypeScript.
+export async function fetchSolverProblem(
+  kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT',
+  schoolId?: number | null,
+): Promise<{ schedule: Record<string, unknown>; id_by_index: number[] }> {
+  const params = schoolId != null ? `?school_id=${schoolId}` : '';
+  const response = await apiFetch(`/api/solver/${kind}/problem${params}`);
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || 'Erreur lors de la récupération du problème solveur');
+  }
+  return response.json();
+}
+
+export async function postSolverResult(
+  kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT',
+  body: { schedule: Record<string, unknown>; id_by_index: number[] },
+  schoolId?: number | null,
+): Promise<{ status: string; hard_score: number; soft_score: number }> {
+  const params = schoolId != null ? `?school_id=${schoolId}` : '';
+  const response = await apiFetch(`/api/solver/${kind}/result${params}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || 'Erreur lors de la soumission du résultat solveur');
+  }
+  return response.json();
+}
+
 export async function resetTimetable(): Promise<{ status: string }> {
   const response = await apiFetch('/api/timetable/reset', {
     method: 'POST',
