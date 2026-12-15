@@ -13,7 +13,7 @@ from timefold.solver.domain import (
     ValueRangeProvider,
     PlanningPin,
 )
-from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardSoftScore
+from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardMediumSoftScore
 
 # Patch PlanningScore to enforce HardSoftLongScore type in Java layer
 # to avoid translation type issues in JPype/Timefold
@@ -59,7 +59,30 @@ def patched_planning_score_init(self, *args, **kwargs):
     original_planning_score_init(self, *args, **kwargs)
     self.field_type_override = JavaHardSoftLongScore
 PlanningScore.__init__ = patched_planning_score_init
-from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardSoftScore, ConstraintCollectors
+
+# COURSE_PLACEMENT est passé à `HardMediumSoftScore` (3 niveaux — plan_migration_multi_solver.md,
+# annexe "stabilité comme pur départage") ; CLASSROOM_ASSIGNMENT (`room_constraints.py`) reste à 2
+# niveaux et continue d'utiliser `Annotated[HardSoftScore, PlanningScore]` TEL QUEL, via le
+# monkeypatch ci-dessus — jamais touché. Le patch ci-dessus est GLOBAL à la classe `PlanningScore`
+# (toute instanciation, quel que soit le champ/la classe annotée, reçoit le MÊME override — vérifié
+# empiriquement : `PlanningScore()` n'est matérialisée que tard, par `_jpyinterpreter/annotations.
+# py::get_java_annotations`, sans jamais recevoir le type Python voisin dans `Annotated[...]`), donc
+# une SOUS-CLASSE dédiée ici plutôt qu'un second monkeypatch global qui devrait deviner quel champ
+# il traite — même motif que `PlanningPin`/`PlanningPinToIndex` (`timefold/solver/domain/_
+# annotations.py`), qui utilisent déjà `field_type_override` comme paramètre normal de
+# `JavaAnnotation.__init__` pour la même raison (éviter qu'une taille Python générique se traduise
+# vers un type Java trop étroit). Vérifié par un repro standalone (score Python résultant bien une
+# vraie instance `HardMediumSoftScore`, `hard_score`/`medium_score`/`soft_score` corrects) avant
+# d'appliquer ici.
+from ai.timefold.solver.core.api.score.buildin.hardmediumsoftlong import (
+    HardMediumSoftLongScore as JavaHardMediumSoftLongScore,
+)
+class PlanningScoreMediumLong(PlanningScore):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.field_type_override = JavaHardMediumSoftLongScore
+
+from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardMediumSoftScore, ConstraintCollectors
 
 
 # --- ENTITÉS DE PLANIFICATION TIMEFOLD ---
@@ -302,7 +325,7 @@ class PlanningTimetable:
     group_demands: Annotated[List[PlanningGroupDemand], ProblemFactCollectionProperty] = field(default_factory=list)
     resource_constraints: Annotated[List[PlanningResourceConstraint], ProblemFactCollectionProperty] = field(default_factory=list)
     course_to_course_constraints: Annotated[List[PlanningCourseToCourseConstraint], ProblemFactCollectionProperty] = field(default_factory=list)
-    score: Annotated[HardSoftScore, PlanningScore] = None
+    score: Annotated[HardMediumSoftScore, PlanningScoreMediumLong] = None
 
 
 # --- RÈGLES DE CONTRAINTES ---
@@ -425,7 +448,7 @@ def penalize_unassigned_course(constraint_factory: ConstraintFactory) -> Constra
     return (
         constraint_factory.for_each_including_unassigned(PlanningCourse)
         .filter(lambda c: getattr(c, 'timeslot', None) is None)
-        .penalize(HardSoftScore.ONE_HARD)
+        .penalize(HardMediumSoftScore.ONE_HARD)
         .as_constraint("Pénaliser les cours non assignés (Overconstrained Planning)")
     )
 
@@ -450,7 +473,7 @@ def course_day_overflow(constraint_factory: ConstraintFactory) -> Constraint:
         constraint_factory.for_each(PlanningCourse)
         .filter(lambda course: course.timeslot is not None)
         .filter(lambda course: course.timeslot.minutes_from_midnight + course.duration_minutes > course.timeslot.absolute_end_of_day)
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Course day overflow")
     )
 
@@ -479,7 +502,7 @@ def course_break_overlap(constraint_factory: ConstraintFactory) -> Constraint:
         # (ONE_HARD), rien ne pousserait le solveur à préférer laisser le cours non placé plutôt
         # que de violer l'option "Ne pas chevaucher les récréations" quand c'est le seul créneau
         # disponible.
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Course break overlap")
     )
 
@@ -494,7 +517,7 @@ def teacher_conflict(constraint_factory: ConstraintFactory) -> Constraint:
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
         .filter(_check_teacher_overlap)
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Teacher conflict")
     )
 
@@ -516,7 +539,7 @@ def non_teaching_staff_conflict(constraint_factory: ConstraintFactory) -> Constr
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
         .filter(_check_non_teaching_staff_overlap)
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Non-teaching staff conflict")
     )
 
@@ -549,7 +572,7 @@ def leaf_classroom_conflict(constraint_factory: ConstraintFactory) -> Constraint
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
         .filter(_check_leaf_classroom_overlap)
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Leaf classroom conflict")
     )
 
@@ -585,7 +608,7 @@ def leaf_classroom_unsuited(constraint_factory: ConstraintFactory) -> Constraint
         # pourrait très bien converger sur le premier (constaté : un hill-climbing ne fait pas de
         # mouvement latéral à score égal, rien ne le pousse vers l'option pourtant voulue). 1000
         # domine tout cumul réaliste de cours non placés à l'échelle d'un établissement.
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Leaf classroom unsuited")
     )
 
@@ -684,7 +707,7 @@ def classroom_group_capacity(constraint_factory: ConstraintFactory) -> Constrain
             ConstraintCollectors.to_list(lambda d, c, p: (d, c, p.resource_id))
         )
         .filter(lambda group_id, rows: _cluster_group_capacity_excess(group_id, rows) > 0)
-        .penalize(HardSoftScore.of_hard(1000), lambda group_id, rows: _cluster_group_capacity_excess(group_id, rows))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda group_id, rows: _cluster_group_capacity_excess(group_id, rows))
         .as_constraint("Classroom group capacity")
     )
 
@@ -706,7 +729,7 @@ def division_conflict(constraint_factory: ConstraintFactory) -> Constraint:
         .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
         .filter(_courses_overlap_in_time)
         .filter(_check_division_overlap)
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Division conflict")
     )
 
@@ -725,7 +748,7 @@ def group_link_conflict(constraint_factory: ConstraintFactory) -> Constraint:
         .filter(lambda link, course1, course2: weeks_overlap(course1.week_type, course2.week_type))
         .filter(lambda link, course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
         .filter(lambda link, course1, course2: hierarchy_overlap(course1, course2))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Group link conflict")
     )
 
@@ -733,7 +756,7 @@ def stability_penalty(constraint_factory: ConstraintFactory) -> Constraint:
     return (
         constraint_factory.for_each(PlanningCourse)
         .filter(lambda course: course.original_timeslot_id is not None and course.timeslot is not None and course.original_timeslot_id != (course.timeslot.id if course.timeslot is not None else -1))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_SOFT)
         .as_constraint("Minimize timetable disruption")
     )
 
@@ -750,7 +773,7 @@ def student_group_subject_variety(constraint_factory: ConstraintFactory) -> Cons
         )
         .filter(lambda course1, course2: course1.timeslot is not None and course2.timeslot is not None and abs(course1.timeslot.minutes_from_midnight - course2.timeslot.minutes_from_midnight) == course1.duration_minutes)
         .filter(_courses_share_division)
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Student group subject variety")
     )
 
@@ -762,7 +785,7 @@ def teacher_time_efficiency(constraint_factory: ConstraintFactory) -> Constraint
         )
         .filter(lambda course1, course2: course1.timeslot is not None and course2.timeslot is not None and abs(course1.timeslot.minutes_from_midnight - course2.timeslot.minutes_from_midnight) == course1.duration_minutes)
         .filter(_courses_share_teacher)
-        .reward(HardSoftScore.ONE_SOFT)
+        .reward(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Teacher time efficiency")
     )
 
@@ -774,7 +797,7 @@ def division_time_efficiency(constraint_factory: ConstraintFactory) -> Constrain
         )
         .filter(lambda course1, course2: course1.timeslot is not None and course2.timeslot is not None and abs(course1.timeslot.minutes_from_midnight - course2.timeslot.minutes_from_midnight) == course1.duration_minutes)
         .filter(_courses_share_division)
-        .reward(HardSoftScore.ONE_SOFT)
+        .reward(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Division time efficiency")
     )
 
@@ -793,7 +816,7 @@ def resource_preference_hard(constraint_factory: ConstraintFactory) -> Constrain
         # sans ça, à égalité stricte avec penalize_unassigned_course (ONE_HARD), le solveur n'a
         # aucune préférence entre "placer quand même sur une ressource Unsuited (prof/division/
         # personnel)" et "ne pas placer le cours du tout". 1000 domine tout cumul réaliste.
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Resource unavailability (strict)")
     )
 
@@ -808,7 +831,7 @@ def resource_preference_soft_penalty(constraint_factory: ConstraintFactory) -> C
         )
         .filter(lambda course, pref: pref.preference_level == "Undesirable" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))
         .filter(lambda course, pref: _is_preference_violated(pref, course))
-        .penalize(HardSoftScore.of_soft(10))
+        .penalize(HardMediumSoftScore.of_medium(10))
         .as_constraint("Resource preference undesirable")
     )
 
@@ -823,7 +846,7 @@ def resource_preference_soft_reward(constraint_factory: ConstraintFactory) -> Co
         )
         .filter(lambda course, pref: pref.preference_level == "Preferred" and weeks_overlap(course.week_type, pref.week_type) and periods_overlap(course.period_mask, pref.period_mask))
         .filter(lambda course, pref: _is_preference_violated(pref, course))
-        .reward(HardSoftScore.of_soft(10))
+        .reward(HardMediumSoftScore.of_medium(10))
         .as_constraint("Resource preference preferred")
     )
 
@@ -908,7 +931,7 @@ def teacher_max_hours_per_day(constraint_factory: ConstraintFactory) -> Constrai
             Joiners.equal(lambda teacher_id, day, count: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, day, count, rc: rc.max_hours_per_day is not None and count > rc.max_hours_per_day)
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))
         .as_constraint("Teacher max hours per day")
     )
 
@@ -928,7 +951,7 @@ def teacher_max_hours_per_am(constraint_factory: ConstraintFactory) -> Constrain
             Joiners.equal(lambda teacher_id, day, count: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, day, count, rc: rc.max_hours_per_am is not None and count > rc.max_hours_per_am)
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))
         .as_constraint("Teacher max hours per morning")
     )
 
@@ -948,7 +971,7 @@ def teacher_max_hours_per_pm(constraint_factory: ConstraintFactory) -> Constrain
             Joiners.equal(lambda teacher_id, day, count: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, day, count, rc: rc.max_hours_per_pm is not None and count > rc.max_hours_per_pm)
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))
         .as_constraint("Teacher max hours per afternoon")
     )
 
@@ -969,7 +992,7 @@ def teacher_only_one_half_day_per_day(constraint_factory: ConstraintFactory) -> 
             Joiners.equal(lambda teacher_id, day, timeslots_set: teacher_id, lambda rc: rc.resource_id)
         )
         .filter(lambda teacher_id, day, timeslots_set, rc: rc.only_one_half_day_per_day)
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Teacher only one half day per day")
     )
 
@@ -989,7 +1012,7 @@ def teacher_late_start_limit(constraint_factory: ConstraintFactory) -> Constrain
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.late_start_time is not None and rc.late_start_days_per_week is not None)
         .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < time_to_minutes(rc.late_start_time)}) > (5 - rc.late_start_days_per_week))
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < time_to_minutes(rc.late_start_time)}) - (5 - rc.late_start_days_per_week)) * 10)
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < time_to_minutes(rc.late_start_time)}) - (5 - rc.late_start_days_per_week)) * 10)
         .as_constraint("Teacher late start limit")
     )
 
@@ -1009,7 +1032,7 @@ def teacher_early_end_limit(constraint_factory: ConstraintFactory) -> Constraint
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.early_end_time is not None and rc.early_end_days_per_week is not None)
         .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= time_to_minutes(rc.early_end_time)}) > (5 - rc.early_end_days_per_week))
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= time_to_minutes(rc.early_end_time)}) - (5 - rc.early_end_days_per_week)) * 10)
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= time_to_minutes(rc.early_end_time)}) - (5 - rc.early_end_days_per_week)) * 10)
         .as_constraint("Teacher early end limit")
     )
 
@@ -1029,7 +1052,7 @@ def teacher_max_presence_days(constraint_factory: ConstraintFactory) -> Constrai
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.max_presence_days_per_week is not None)
         .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set}) > rc.max_presence_days_per_week)
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - rc.max_presence_days_per_week) * 10)
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - rc.max_presence_days_per_week) * 10)
         .as_constraint("Teacher max presence days per week")
     )
 
@@ -1049,7 +1072,7 @@ def teacher_min_free_days(constraint_factory: ConstraintFactory) -> Constraint:
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.min_free_days_per_week is not None)
         .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set}) > (5 - rc.min_free_days_per_week))
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - (5 - rc.min_free_days_per_week)) * 10)
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set}) - (5 - rc.min_free_days_per_week)) * 10)
         .as_constraint("Teacher min free days per week")
     )
 
@@ -1069,7 +1092,7 @@ def teacher_max_worked_am(constraint_factory: ConstraintFactory) -> Constraint:
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.max_worked_am_per_week is not None)
         .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < ts.noon_boundary_minutes}) > rc.max_worked_am_per_week)
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < ts.noon_boundary_minutes}) - rc.max_worked_am_per_week) * 10)
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight < ts.noon_boundary_minutes}) - rc.max_worked_am_per_week) * 10)
         .as_constraint("Teacher max worked mornings per week")
     )
 
@@ -1089,7 +1112,7 @@ def teacher_max_worked_pm(constraint_factory: ConstraintFactory) -> Constraint:
         )
         .filter(lambda teacher_id, timeslots_set, rc: rc.max_worked_pm_per_week is not None)
         .filter(lambda teacher_id, timeslots_set, rc: len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= ts.noon_boundary_minutes}) > rc.max_worked_pm_per_week)
-        .penalize(HardSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= ts.noon_boundary_minutes}) - rc.max_worked_pm_per_week) * 10)
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda teacher_id, timeslots_set, rc: (len({ts.day_of_week for ts in timeslots_set if ts.minutes_from_midnight >= ts.noon_boundary_minutes}) - rc.max_worked_pm_per_week) * 10)
         .as_constraint("Teacher max worked afternoons per week")
     )
 
@@ -1109,7 +1132,7 @@ def division_max_hours_per_day(constraint_factory: ConstraintFactory) -> Constra
             Joiners.equal(lambda division_id, day, count: division_id, lambda rc: rc.resource_id)
         )
         .filter(lambda division_id, day, count, rc: rc.max_hours_per_day is not None and count > rc.max_hours_per_day)
-        .penalize(HardSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_day) * 10))
         .as_constraint("Division max hours per day")
     )
 
@@ -1129,7 +1152,7 @@ def division_max_hours_per_am(constraint_factory: ConstraintFactory) -> Constrai
             Joiners.equal(lambda division_id, day, count: division_id, lambda rc: rc.resource_id)
         )
         .filter(lambda division_id, day, count, rc: rc.max_hours_per_am is not None and count > rc.max_hours_per_am)
-        .penalize(HardSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_am) * 10))
         .as_constraint("Division max hours per morning")
     )
 
@@ -1149,7 +1172,7 @@ def division_max_hours_per_pm(constraint_factory: ConstraintFactory) -> Constrai
             Joiners.equal(lambda division_id, day, count: division_id, lambda rc: rc.resource_id)
         )
         .filter(lambda division_id, day, count, rc: rc.max_hours_per_pm is not None and count > rc.max_hours_per_pm)
-        .penalize(HardSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division_id, day, count, rc: int((count - rc.max_hours_per_pm) * 10))
         .as_constraint("Division max hours per afternoon")
     )
 
@@ -1166,7 +1189,7 @@ def division_max_pedagogic_weight_per_day(constraint_factory: ConstraintFactory)
             ConstraintCollectors.sum(lambda division, course: int(course.pedagogic_weight_total * 10))
         )
         .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_day * 10))
-        .penalize(HardSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_day * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_day * 10))
         .as_constraint("Division max pedagogic weight per day")
     )
 
@@ -1182,7 +1205,7 @@ def division_max_pedagogic_weight_per_am(constraint_factory: ConstraintFactory) 
             ConstraintCollectors.sum(lambda division, course: int(course.pedagogic_weight_total * 10))
         )
         .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_morning * 10))
-        .penalize(HardSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_morning * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_morning * 10))
         .as_constraint("Division max pedagogic weight per morning")
     )
 
@@ -1198,7 +1221,7 @@ def division_max_pedagogic_weight_per_pm(constraint_factory: ConstraintFactory) 
             ConstraintCollectors.sum(lambda division, course: int(course.pedagogic_weight_total * 10))
         )
         .filter(lambda division, day, total_weight_int: total_weight_int > int(division.max_pedagogic_weight_per_afternoon * 10))
-        .penalize(HardSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_afternoon * 10))
+        .penalize(HardMediumSoftScore.of_hard(1000), lambda division, day, total_weight_int: total_weight_int - int(division.max_pedagogic_weight_per_afternoon * 10))
         .as_constraint("Division max pedagogic weight per afternoon")
     )
 
@@ -1270,7 +1293,7 @@ def course_to_course_force_same_scope_mandatory(constraint_factory: ConstraintFa
             Joiners.filtering(lambda ctc, c1, c2: c2.id in ctc.course_ids and c1.id < c2.id and c2.timeslot is not None)
         )
         .filter(lambda ctc, c1, c2: not _share_reference_period(c1, c2, ctc.scope, ctc.custom_half_days))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Course-to-course force same scope mandatory")
     )
 
@@ -1288,7 +1311,7 @@ def course_to_course_force_same_scope_optional(constraint_factory: ConstraintFac
             Joiners.filtering(lambda ctc, c1, c2: c2.id in ctc.course_ids and c1.id < c2.id and c2.timeslot is not None)
         )
         .filter(lambda ctc, c1, c2: not _share_reference_period(c1, c2, ctc.scope, ctc.custom_half_days))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Course-to-course force same scope optional")
     )
 
@@ -1306,7 +1329,7 @@ def course_to_course_forbid_same_scope_mandatory(constraint_factory: ConstraintF
             Joiners.filtering(lambda ctc, c1, c2: c2.id in ctc.course_ids and c1.id < c2.id and c2.timeslot is not None)
         )
         .filter(lambda ctc, c1, c2: _share_reference_period(c1, c2, ctc.scope, ctc.custom_half_days))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Course-to-course forbid same scope mandatory")
     )
 
@@ -1324,7 +1347,7 @@ def course_to_course_forbid_same_scope_optional(constraint_factory: ConstraintFa
             Joiners.filtering(lambda ctc, c1, c2: c2.id in ctc.course_ids and c1.id < c2.id and c2.timeslot is not None)
         )
         .filter(lambda ctc, c1, c2: _share_reference_period(c1, c2, ctc.scope, ctc.custom_half_days))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Course-to-course forbid same scope optional")
     )
 
@@ -1343,7 +1366,7 @@ def course_to_course_order_mandatory(constraint_factory: ConstraintFactory) -> C
         )
         .filter(lambda ctc, c1, c2: ctc.course_ids.index(c1.id) < ctc.course_ids.index(c2.id))
         .filter(lambda ctc, c1, c2: _is_not_chronologically_before(c1, c2))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Course-to-course order mandatory")
     )
 
@@ -1362,7 +1385,7 @@ def course_to_course_order_optional(constraint_factory: ConstraintFactory) -> Co
         )
         .filter(lambda ctc, c1, c2: ctc.course_ids.index(c1.id) < ctc.course_ids.index(c2.id))
         .filter(lambda ctc, c1, c2: _is_not_chronologically_before(c1, c2))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Course-to-course order optional")
     )
 
@@ -1380,7 +1403,7 @@ def course_to_course_forbid_consecutive_mandatory(constraint_factory: Constraint
             Joiners.filtering(lambda ctc, c1, c2: c2.id in ctc.course_ids and c1.id < c2.id and c2.timeslot is not None)
         )
         .filter(lambda ctc, c1, c2: _are_consecutive(c1, c2))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Course-to-course forbid consecutive mandatory")
     )
 
@@ -1398,7 +1421,7 @@ def course_to_course_forbid_consecutive_optional(constraint_factory: ConstraintF
             Joiners.filtering(lambda ctc, c1, c2: c2.id in ctc.course_ids and c1.id < c2.id and c2.timeslot is not None)
         )
         .filter(lambda ctc, c1, c2: _are_consecutive(c1, c2))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Course-to-course forbid consecutive optional")
     )
 
@@ -1429,7 +1452,7 @@ def subject_default_incompatible_same_day(constraint_factory: ConstraintFactory)
             Joiners.equal(lambda c1, c2: c2.subject_id, lambda rc: rc.target_subject_b_id),
             Joiners.filtering(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         )
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Default Incompatible Same Day")
     )
 
@@ -1447,7 +1470,7 @@ def subject_incompatible_same_half_day_mandatory(constraint_factory: ConstraintF
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.incompatible_same_half_day is True and not rc.is_optional)
         .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Incompatible Same Half Day Mandatory")
     )
 
@@ -1465,7 +1488,7 @@ def subject_incompatible_same_half_day_optional(constraint_factory: ConstraintFa
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.incompatible_same_half_day is True and rc.is_optional)
         .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Incompatible Same Half Day Optional")
     )
 
@@ -1483,7 +1506,7 @@ def subject_incompatible_same_day_mandatory(constraint_factory: ConstraintFactor
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.incompatible_same_day is True and not rc.is_optional)
         .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Incompatible Same Day Mandatory")
     )
 
@@ -1501,7 +1524,7 @@ def subject_incompatible_same_day_optional(constraint_factory: ConstraintFactory
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.incompatible_same_day is True and rc.is_optional)
         .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Incompatible Same Day Optional")
     )
 
@@ -1519,7 +1542,7 @@ def subject_incompatible_two_consecutive_days_mandatory(constraint_factory: Cons
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.incompatible_two_consecutive_days is True and not rc.is_optional)
         .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Incompatible Two Consecutive Days Mandatory")
     )
 
@@ -1537,7 +1560,7 @@ def subject_incompatible_two_consecutive_days_optional(constraint_factory: Const
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.incompatible_two_consecutive_days is True and rc.is_optional)
         .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Incompatible Two Consecutive Days Optional")
     )
 
@@ -1557,7 +1580,7 @@ def subject_prevent_consecutive_mandatory(constraint_factory: ConstraintFactory)
             (rc.prevent_consecutive_a_then_b is True and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.prevent_consecutive_b_then_a is True and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Prevent Consecutive A then B or B then A Mandatory")
     )
 
@@ -1577,7 +1600,7 @@ def subject_prevent_consecutive_optional(constraint_factory: ConstraintFactory) 
             (rc.prevent_consecutive_a_then_b is True and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.prevent_consecutive_b_then_a is True and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Prevent Consecutive A then B or B then A Optional")
     )
 
@@ -1597,7 +1620,7 @@ def subject_weekly_order_mandatory(constraint_factory: ConstraintFactory) -> Con
             (rc.weekly_order == "B_BEFORE_A" and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.weekly_order == "A_BEFORE_B" and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Weekly Order Mandatory")
     )
 
@@ -1617,7 +1640,7 @@ def subject_weekly_order_optional(constraint_factory: ConstraintFactory) -> Cons
             (rc.weekly_order == "B_BEFORE_A" and c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or
             (rc.weekly_order == "A_BEFORE_B" and c1.subject_id == rc.target_subject_b_id and c2.subject_id == rc.resource_id)
         ))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Weekly Order Optional")
     )
 
@@ -1636,7 +1659,7 @@ def subject_max_separation_successive_days_mandatory(constraint_factory: Constra
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.max_separation == "SUCCESSIVE_DAYS" and not rc.is_optional)
         .filter(lambda c1, c2, rc: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) > 1)
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Max Separation Successive Days Mandatory")
     )
 
@@ -1655,7 +1678,7 @@ def subject_max_separation_successive_days_optional(constraint_factory: Constrai
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.max_separation == "SUCCESSIVE_DAYS" and rc.is_optional)
         .filter(lambda c1, c2, rc: abs(c1.timeslot.day_of_week - c2.timeslot.day_of_week) > 1)
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Max Separation Successive Days Optional")
     )
 
@@ -1674,7 +1697,7 @@ def subject_group_course_order_group_before_mandatory(constraint_factory: Constr
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_BEFORE" and not rc.is_optional)
         .filter(lambda c1, c2, rc: _is_not_chronologically_before(c1, c2))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Group Course Order Group Before Mandatory")
     )
 
@@ -1693,7 +1716,7 @@ def subject_group_course_order_group_before_optional(constraint_factory: Constra
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_BEFORE" and rc.is_optional)
         .filter(lambda c1, c2, rc: _is_not_chronologically_before(c1, c2))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Group Course Order Group Before Optional")
     )
 
@@ -1712,7 +1735,7 @@ def subject_group_course_order_group_after_mandatory(constraint_factory: Constra
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_AFTER" and not rc.is_optional)
         .filter(lambda c1, c2, rc: _is_not_chronologically_before(c2, c1))
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Group Course Order Group After Mandatory")
     )
 
@@ -1731,7 +1754,7 @@ def subject_group_course_order_group_after_optional(constraint_factory: Constrai
         .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
         .filter(lambda c1, c2, rc: rc.group_course_order == "GROUP_AFTER" and rc.is_optional)
         .filter(lambda c1, c2, rc: _is_not_chronologically_before(c2, c1))
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Group Course Order Group After Optional")
     )
 
@@ -1755,7 +1778,7 @@ def subject_group_course_order_group_before_or_after_mandatory(constraint_factor
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c3, c2)) or
             (not _is_not_chronologically_before(c2, c3) and not _is_not_chronologically_before(c3, c1))
         )
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Group Course Order Group Before Or After Mandatory")
     )
 
@@ -1779,7 +1802,7 @@ def subject_group_course_order_group_before_or_after_optional(constraint_factory
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c3, c2)) or
             (not _is_not_chronologically_before(c2, c3) and not _is_not_chronologically_before(c3, c1))
         )
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Group Course Order Group Before Or After Optional")
     )
 
@@ -1803,7 +1826,7 @@ def subject_group_course_order_group_before_or_after_fortnight_mandatory(constra
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c2, c3)) or
             (not _is_not_chronologically_before(c3, c1) and not _is_not_chronologically_before(c3, c2))
         )
-        .penalize(HardSoftScore.of_hard(1000))
+        .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Subject Group Course Order Group Before Or After Fortnight Mandatory")
     )
 
@@ -1827,7 +1850,7 @@ def subject_group_course_order_group_before_or_after_fortnight_optional(constrai
             (not _is_not_chronologically_before(c1, c3) and not _is_not_chronologically_before(c2, c3)) or
             (not _is_not_chronologically_before(c3, c1) and not _is_not_chronologically_before(c3, c2))
         )
-        .penalize(HardSoftScore.ONE_SOFT)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Group Course Order Group Before Or After Fortnight Optional")
     )
 

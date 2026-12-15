@@ -68,11 +68,13 @@ def calculate_heatmap_java(problem, solver_factory, course_id: int) -> dict:
                     reasons.append({
                         "name": str(r.get("name")),
                         "impact_hard": int(r.get("impact_hard")),
+                        "impact_medium": int(r.get("impact_medium")),
                         "impact_soft": int(r.get("impact_soft"))
                     })
-                    
+
             heatmap[str(ts_id)] = {
                 "hard": int(val.get("hard")),
+                "medium": int(val.get("medium")),
                 "soft": int(val.get("soft")),
                 "reasons": reasons
             }

@@ -370,19 +370,20 @@ pub struct Schedule {
     pub unimproved_spent_limit_seconds: Option<u64>,
 
     #[planning_score]
-    pub score: Option<HardSoftScore>,
+    pub score: Option<HardMediumSoftScore>,
 }
 
 /// Traduit les 3 champs ci-dessus en `TerminationConfig` — attribut `config` de `#[planning_
 /// solution]`, résolu par le crate EXACTEMENT comme `constraints = "define_constraints"`
 /// (`tests/readme_examples/nurses/schedule.rs` : `fn(solution: &Schedule, config: SolverConfig) ->
 /// SolverConfig`, appelé à chaque solve, PAS une seule fois à la compilation). `best_score_feasible`
-/// miroir du booléen Python — PAS un wildcard `"0hard/*soft"` (pas supporté : `impl_score_parse!`
-/// dans `solverforge-core` parse chaque niveau comme un `i64` strict, aucune syntaxe wildcard) :
-/// `i64::MIN` au niveau soft produit le MÊME effet par construction, puisque la comparaison
-/// d'arrêt (`scope_termination.rs::inphase_best_score_limit_reached`, `best >= target`) compare
-/// `HardSoftScore` lexicographiquement (hard d'abord) — `best.hard >= 0` suffit alors à satisfaire
-/// la cible dès que le hard atteint 0, quel que soit le soft (toujours `>= i64::MIN`).
+/// miroir du booléen Python — PAS un wildcard `"0hard/*medium/*soft"` (pas supporté :
+/// `impl_score_parse!` dans `solverforge-core` parse chaque niveau comme un `i64` strict, aucune
+/// syntaxe wildcard) : `i64::MIN` aux niveaux medium ET soft produit le MÊME effet par
+/// construction, puisque la comparaison d'arrêt (`scope_termination.rs::inphase_best_score_limit_
+/// reached`, `best >= target`) compare `HardMediumSoftScore` lexicographiquement (hard d'abord) —
+/// `best.hard >= 0` suffit alors à satisfaire la cible dès que le hard atteint 0, quels que soient
+/// medium/soft (toujours `>= i64::MIN`).
 ///
 /// `unimproved_spent_limit_seconds` — même constat que `classroom_assignment_solver_config`
 /// (plan_migration_multi_solver.md §3.1) : posé sur `config.termination` (solveur-global), il est
@@ -416,7 +417,7 @@ pub fn course_placement_solver_config(solution: &Schedule, mut config: SolverCon
         seconds_spent_limit: Some(solution.spent_limit_seconds),
         best_score_limit: solution
             .best_score_feasible
-            .then(|| format!("0hard/{}soft", i64::MIN)),
+            .then(|| format!("0hard/{}medium/{}soft", i64::MIN, i64::MIN)),
         ..Default::default()
     });
     if let Some(unimproved_seconds) = solution.unimproved_spent_limit_seconds {

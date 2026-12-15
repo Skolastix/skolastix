@@ -32,8 +32,12 @@ class SolverEngine:
     l'exécution.
 
     `run_solve(problem, policy, on_progress, on_started) -> solution` :
-      - `on_progress(hard_score, soft_score)` : notifié à chaque amélioration de score pendant la
-        résolution.
+      - `on_progress(hard_score, soft_score)` pour CLASSROOM_ASSIGNMENT (2 niveaux) ou
+        `on_progress(hard_score, medium_score, soft_score)` pour COURSE_PLACEMENT (3 niveaux,
+        `HardMediumSoftScore` — plan_migration_multi_solver.md, annexe "stabilité comme pur
+        départage") : notifié à chaque amélioration de score pendant la résolution. Arité variable
+        tolérée côté appelant générique (`solver_orchestration.py::SolverState.set_progress`),
+        jamais un `Callable[...]` figé ici.
       - `on_started(handle)` : notifié dès qu'un objet annulable existe (avant que l'appel ne
         bloque) — `handle` doit exposer une méthode `terminate_early()`. Nécessaire pour que
         `SolverState.stop_solving` puisse annuler une résolution déjà en cours : `run_solve` étant

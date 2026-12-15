@@ -55,10 +55,16 @@ self.onmessage = async (event) => {
   // le faire (lui reste actif en complément, sans effet pratique vu ce qui précède, mais sans
   // mal non plus).
   const unimprovedLimit = initial.unimproved_spent_limit_seconds;
-  // Ordre lexicographique HardSoftScore standard (hard d'abord, soft en départage) — même
-  // convention que `course_placement_solver_config::best_score_limit` côté Rust.
+  // Ordre lexicographique standard (hard d'abord, medium si présent, soft en dernier départage) —
+  // même convention que `course_placement_solver_config::best_score_limit` côté Rust. `domain`
+  // décide de la forme réelle du score ici : COURSE_PLACEMENT est passé à `HardMediumSoftScore`
+  // (plan_migration_multi_solver.md, annexe "stabilité comme pur départage" — `a.medium` présent),
+  // CLASSROOM_ASSIGNMENT reste `HardSoftScore` (`a.medium` absent, `undefined`) — ce worker sert
+  // les deux domaines (voir `solveChunk`/`fromRaw` ci-dessus), d'où le test de présence plutôt
+  // qu'une comparaison inconditionnelle qui traiterait `undefined` comme `0` des deux côtés.
   function isBetter(a, b) {
     if (a.hard !== b.hard) return a.hard > b.hard;
+    if (a.medium !== undefined && a.medium !== b.medium) return a.medium > b.medium;
     return a.soft > b.soft;
   }
 

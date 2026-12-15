@@ -3390,3 +3390,99 @@ déploiement suivant.
     score à 3 niveaux, `HardMediumSoftScore`, touchant `domain.rs`, ~55 contraintes, les bindings
     PyO3/WASM, et — accord explicite de l'utilisateur pour cette seule fois — l'oracle Timefold pour
     rester synchro).
+
+37. **`stability_penalty` comme pur départage — score COURSE_PLACEMENT passé à 3 niveaux
+    (`HardMediumSoftScore`), sur les DEUX moteurs** → Suite directe du point 36 : `stability_
+    penalty` comptait comme n'importe quel autre objectif soft au lieu de ne servir qu'à départager
+    deux EDT à égalité sur tout le reste. Deux alternatives plus légères, explorées puis écartées
+    AVANT d'y toucher : (a) corriger `original_timeslot_idx` seul — ne traite que le symptôme
+    remonté (un déplacement manuel non corrigé), pas le principe demandé ; (b) un facteur d'échelle
+    sur les poids — explicitement refusé par l'utilisateur ("pas une astuce de pondération"), et
+    `solverforge` lui-même plafonne volontairement ses multiplicateurs de poids runtime
+    (`constraint_weights.rs`) précisément pour empêcher ce genre de simulation de niveaux par
+    magnitude. `HardMediumSoftScore` est le bon outil : nativement disponible sans dépendance
+    nouvelle côté `solverforge` (déjà dans son `prelude::*`) ET côté Timefold
+    (`timefold.solver.score.HardMediumSoftScore`, vérifié importable).
+
+    **Répartition** : hard inchangé ; les 19 contraintes soft existantes SAUF `stability_penalty`
+    deviennent medium (`ONE_SOFT`/`of_soft(10)` → `ONE_MEDIUM`/`of_medium(10)`, même poids, nouveau
+    niveau) ; `stability_penalty` seule reste au niveau soft, désormais le plus bas — ordre
+    lexicographique strict (hard > medium > soft) garanti par le type, pas par convention.
+
+    **SolverForge** (`klepsydrix_solver_core/src/course_placement/`) : `domain.rs` (`#[planning_
+    score] Option<HardMediumSoftScore>`, et le format du `best_score_limit` — `"0hard/{MIN}medium/
+    {MIN}soft"`, le parseur de score ne supporte aucun wildcard) ; `constraints.rs` (passe
+    mécanique guidée par le compilateur — 130 `ConstraintFactory::<Schedule, HardSoftScore>` et 63
+    `impl IncrementalConstraint<Schedule, HardSoftScore>` renommés, puis les 19 vs 1 poids soft
+    séparés comme ci-dessus) ; `heatmap.rs` — 3ᵉ point INDÉPENDANT hard-codant `HardSoftScore` (pas
+    couvert par la macro `planning_model!`, jamais surfacé par la recherche initiale), `HeatmapEntry`/
+    `HeatmapReason` et `constraint_breakdown` gagnent un niveau medium. Bindings PyO3
+    (`klepsydrix_solver_py/src/course_placement.rs`) : les 3 fonctions qui retournent un score
+    gagnent un élément `medium` en 2ᵉ position du tuple — `(hard, medium, soft, ...)`. Binding WASM :
+    rien à changer pour le solve (sérialisation serde, `HardMediumSoftScore` dérive déjà `Serialize`/
+    `Deserialize` comme `HardSoftScore`), seule la heatmap hérite du changement de `heatmap.rs`.
+
+    **Timefold** (`timefold_engine/constraints.py`) : même passe mécanique (62 `.penalize`/
+    `.reward`, 42 hard inchangées, 19 renommées medium, 1 reste soft). Point NON anticipé par la
+    recherche initiale : `PlanningScore` est monkeypatché GLOBALEMENT dans ce fichier pour forcer
+    `field_type_override = JavaHardSoftLongScore` (éviter un débordement int32 côté Java — les poids
+    dynamiques vont jusqu'à `excess * 10 * 1000`) — un override PARTAGÉ par CLASSROOM_ASSIGNMENT
+    (`room_constraints.py`, resté 2 niveaux) puisque `PlanningScore()` n'est matérialisée que tard
+    (`_jpyinterpreter/annotations.py::get_java_annotations`), sans jamais recevoir le type Python
+    voisin dans `Annotated[...]`. Changer ce monkeypatch global aurait cassé CLASSROOM_ASSIGNMENT.
+    Correctif : une sous-classe dédiée `PlanningScoreMediumLong(PlanningScore)` forçant
+    `JavaHardMediumSoftLongScore` (`ai.timefold.solver.core.api.score.buildin.hardmediumsoftlong`),
+    utilisée UNIQUEMENT par `PlanningTimetable.score` — même motif que `PlanningPin`/
+    `PlanningPinToIndex` dans Timefold lui-même, qui utilisent déjà `field_type_override` pour
+    exactement cette raison. Vérifié par un repro standalone AVANT application (score Python bien
+    une vraie instance `HardMediumSoftScore`, `hard_score`/`medium_score`/`soft_score` corrects,
+    `CLASSROOM_ASSIGNMENT` toujours construit avec `HardSoftScore` en parallèle sans collision).
+
+    **Découverte non planifiée, trouvée en relançant le test différentiel de heatmap** :
+    `java_heatmap_hook/` (`HeatmapEvaluator.java`, un hook Java PROJET, pas du code Timefold) parse
+    le score via `score.toString()` (format `"Nhard/Nsoft"` en dur, aucune API structurée) — avec
+    `HardMediumSoftScore`, cette chaîne devient `"Nhard/Nmedium/Nsoft"` et `extractSoftScore`
+    plantait (`NumberFormatException` avalée en silence, retournant 0 à chaque fois). Corrigé
+    (`extractMediumScore` ajoutée, `extractSoftScore` saute désormais le segment `medium/` d'abord)
+    et RECOMPILÉ — `mvn clean package` PUIS `cp target/heatmap-1.0-SNAPSHOT.jar ../.venv/.../
+    timefold/solver/jars/` (procédure déjà documentée dans `java_heatmap_hook/README.md` : ce jar
+    vit dans le classpath JVM via `timefold.solver.jars`, jamais reconstruit automatiquement par
+    `mvn compile` seul — un piège réel, confirmé en reproduisant l'erreur avant de trouver la bonne
+    commande). Ce hook n'est exercé qu'avec `SOLVER_ENGINE="timefold"` (non le défaut), mais reste
+    comparé à SolverForge par `test_solverforge_heatmap_matches_timefold_heatmap` — sans ce
+    correctif, ce test aurait silencieusement comparé un `medium` SolverForge correct à un `medium`
+    Timefold absent.
+
+    **Plomberie partagée** (`solver_orchestration.py::SolverState.set_progress`, appelée par les
+    DEUX domaines avec une arité différente) : signature passée à `*scores: int` (variadique) plutôt
+    qu'à des paramètres nommés fixes — 2 valeurs pour CLASSROOM_ASSIGNMENT (inchangé), 3 pour
+    COURSE_PLACEMENT, dispatché par `len(scores)`. `engine_protocol.py`/`solver_endpoints.py`/le
+    frontend (types `api.ts`, `SolverProgressOverlay.vue`, `solver.worker.js::isBetter` — lexico-
+    graphique à 3 niveaux avec repli si `medium` absent, `useClientSolve.ts`, `useLocalHeatmap.ts`,
+    `TimetableGrid.vue`) suivent la même convention : `medium_score`/`medium` optionnel partout où
+    le code est partagé avec CLASSROOM_ASSIGNMENT, obligatoire partout où c'est spécifique à
+    COURSE_PLACEMENT (heatmap, `/api/timetable/score`).
+
+    **Tests** (`backend/tests/test_solver.py`) : 60 `_matches_rust_port` COURSE_PLACEMENT (sur 70
+    au total — 10 sont CLASSROOM_ASSIGNMENT, hors scope, confirmé par script avant toute édition) +
+    ~29 autres tests COURSE_PLACEMENT appelant les bindings Rust, ~249 lignes changées au total.
+    Stratégie : comparer systématiquement le triplet complet `(hard, medium, soft)` plutôt que de
+    spécialiser par contrainte — pour les 59 contraintes non-stabilité, `soft` vaut 0 des deux côtés
+    et `medium` porte la vraie valeur ; pour `test_stability_penalty_matches_rust_port`, l'inverse.
+    Fait par script Python ciblé (spans de fonctions classés par domaine via détection de
+    `score_course_placement`/`solve_classroom_assignment`, zéro chevauchement confirmé), PAS par
+    `sed` global — un `sed` aveugle aurait touché les tests CLASSROOM_ASSIGNMENT identiquement
+    nommés (`[:2] ==`, `_, _, X =`). Deux types de lecture Python-side mal orientées par le
+    changement ont dû être corrigées à la main (pas mécanique) : `result["matches"][nom]["soft"]`
+    (20 sites, `explain_timetable_score`) et `heatmap[...]["soft"]` (2 sites, lecture directe du
+    delta top-level) — les deux lisaient l'ancien "soft" général, devenu "medium".
+
+    **Vérifié de bout en bout** : `cargo check`/`cargo test -p klepsydrix_solver_core --release`
+    (8/8) ; `maturin develop --release` ; `pytest backend/tests/test_solver.py` (196/196) ; suite
+    complète `pytest backend/tests/` (1082/1083 — le seul échec, `test_classroom_assignment_
+    resolves_group_requirement_on_parent_and_cascades`, passe seul et est une flaky connue du
+    budget de résolution à 2s global de la suite sous charge, domaine CLASSROOM_ASSIGNMENT non
+    touché) ; `vue-tsc --noEmit` propre. Une régression réelle trouvée et corrigée en cours de
+    route : un test appelait `SolverState.set_progress(...)` par mots-clés
+    (`hard_score=`/`soft_score=`), incompatible avec la nouvelle signature `*scores` — corrigé en
+    appel positionnel, seul site concerné.

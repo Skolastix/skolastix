@@ -170,6 +170,7 @@ def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started):
         score = event.new_best_score
         on_progress(
             score.hard_score if hasattr(score, 'hard_score') else 0,
+            score.medium_score if hasattr(score, 'medium_score') else 0,
             score.soft_score if hasattr(score, 'soft_score') else 0,
         )
 
@@ -188,22 +189,29 @@ def explain_timetable_score(db: Session, school_id: Optional[int] = None) -> dic
     for cmt in score_explanation.constraint_match_total_map.values():
         matches_detail[cmt.constraint_ref.constraint_name] = {
             "hard": cmt.score.hard_score if hasattr(cmt.score, 'hard_score') else 0,
+            "medium": cmt.score.medium_score if hasattr(cmt.score, 'medium_score') else 0,
             "soft": cmt.score.soft_score if hasattr(cmt.score, 'soft_score') else 0,
             "count": len(cmt.constraint_match_set)
         }
 
-    # Calcul d'un score soft épuré de la pénalité artificielle d'Overconstrained Planning
-    original_soft_score = score.soft_score if score else 0
+    # Calcul d'un score medium épuré de la pénalité artificielle d'Overconstrained Planning — ex-
+    # "soft" avant le passage à `HardMediumSoftScore` (plan_migration_multi_solver.md, annexe
+    # "stabilité comme pur départage") : `penalize_unassigned_course` est pondérée `ONE_HARD`
+    # (jamais `medium`), donc `unassigned_medium_impact` vaut structurellement toujours 0 — ce
+    # nettoyage était déjà un no-op avant ce changement, inchangé ici (pas la portée de cette
+    # annexe, juste préservé tel quel).
+    original_medium_score = score.medium_score if score else 0
     unassigned_constraint_name = "Pénaliser les cours non assignés (Overconstrained Planning)"
-    unassigned_soft_impact = 0
+    unassigned_medium_impact = 0
     if unassigned_constraint_name in matches_detail:
-        unassigned_soft_impact = matches_detail[unassigned_constraint_name]["soft"]
+        unassigned_medium_impact = matches_detail[unassigned_constraint_name]["medium"]
 
-    clean_soft_score = original_soft_score - unassigned_soft_impact
+    clean_medium_score = original_medium_score - unassigned_medium_impact
 
     return {
         "hard_score": score.hard_score if score else 0,
-        "soft_score": clean_soft_score,
+        "medium_score": clean_medium_score,
+        "soft_score": score.soft_score if score else 0,
         "summary": score_explanation.summary,
         "matches": matches_detail
     }

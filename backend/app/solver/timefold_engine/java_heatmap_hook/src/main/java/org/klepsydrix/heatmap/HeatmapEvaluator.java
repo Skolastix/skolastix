@@ -53,6 +53,7 @@ public class HeatmapEvaluator {
 
             Object baseScore = fastScoreDirector.calculateScore();
             int baseHard = extractHardScore(baseScore);
+            int baseMedium = extractMediumScore(baseScore);
             int baseSoft = extractSoftScore(baseScore);
 
             // 2. Boucler sur les créneaux
@@ -64,17 +65,19 @@ public class HeatmapEvaluator {
                 Object currentScore = fastScoreDirector.calculateScore();
 
                 int currentHard = extractHardScore(currentScore);
+                int currentMedium = extractMediumScore(currentScore);
                 int currentSoft = extractSoftScore(currentScore);
 
                 // L'annulation de la pénalité de non-assignation (ONE_HARD) améliore le score de +1 Hard.
                 // Le delta de conflit physique réel est donc le score courant moins (baseHard + 1).
                 int deltaHard = currentHard - (baseHard + 1);
+                int deltaMedium = currentMedium - baseMedium;
                 int deltaSoft = currentSoft - baseSoft;
 
                 List<Map<String, Object>> reasons = new ArrayList<>();
 
                 // N'expliquer que s'il y a dégradation
-                if (deltaHard < 0 || deltaSoft < 0) {
+                if (deltaHard < 0 || deltaMedium < 0 || deltaSoft < 0) {
                     if (detailedScoreDirector == null) {
                         detailedScoreDirector = (InnerScoreDirector) scoreDirectorFactory
                                 .createScoreDirectorBuilder()
@@ -112,18 +115,22 @@ public class HeatmapEvaluator {
                         ConstraintMatchTotal baseCmt = baseCmtMap.get(constraintName);
 
                         int curHard = extractHardScore(currentCmt.getScore());
+                        int curMedium = extractMediumScore(currentCmt.getScore());
                         int curSoft = extractSoftScore(currentCmt.getScore());
 
                         int bHard = baseCmt != null ? extractHardScore(baseCmt.getScore()) : 0;
+                        int bMedium = baseCmt != null ? extractMediumScore(baseCmt.getScore()) : 0;
                         int bSoft = baseCmt != null ? extractSoftScore(baseCmt.getScore()) : 0;
 
                         int diffHard = curHard - bHard;
+                        int diffMedium = curMedium - bMedium;
                         int diffSoft = curSoft - bSoft;
 
-                        if (diffHard < 0 || diffSoft < 0) {
+                        if (diffHard < 0 || diffMedium < 0 || diffSoft < 0) {
                             Map<String, Object> reason = new HashMap<>();
                             reason.put("name", currentCmt.getConstraintRef().constraintName());
                             reason.put("impact_hard", diffHard);
+                            reason.put("impact_medium", diffMedium);
                             reason.put("impact_soft", diffSoft);
                             reasons.add(reason);
                         }
@@ -132,6 +139,7 @@ public class HeatmapEvaluator {
 
                 Map<String, Object> tsResult = new HashMap<>();
                 tsResult.put("hard", deltaHard);
+                tsResult.put("medium", deltaMedium);
                 tsResult.put("soft", deltaSoft);
                 tsResult.put("reasons", reasons);
 
@@ -171,12 +179,41 @@ public class HeatmapEvaluator {
         }
     }
 
-    private static int extractSoftScore(Object score) {
+    private static int extractMediumScore(Object score) {
         try {
             String s = score.toString();
+            // Format HardMediumSoftScore : "-2hard/-5medium/0soft" (ou "-36init/-2hard/-5medium/0soft").
             int hardIdx = s.indexOf("hard/");
             if (hardIdx != -1) {
                 s = s.substring(hardIdx + 5);
+            }
+            int mediumIdx = s.indexOf("medium/");
+            if (mediumIdx != -1) {
+                return Integer.parseInt(s.substring(0, mediumIdx));
+            }
+            return 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return 0;
+        }
+    }
+
+    private static int extractSoftScore(Object score) {
+        try {
+            String s = score.toString();
+            // Sauter "medium/" d'abord (format HardMediumSoftScore à 3 niveaux, COURSE_PLACEMENT
+            // depuis plan_migration_multi_solver.md, annexe "stabilité comme pur départage") ;
+            // repli sur l'ancien découpage par "hard/" si "medium/" est absent (format 2 niveaux,
+            // jamais rencontré ici en pratique — ce hook ne sert QUE COURSE_PLACEMENT — mais gardé
+            // pour ne jamais faire planter silencieusement sur un format inattendu).
+            int mediumIdx = s.indexOf("medium/");
+            if (mediumIdx != -1) {
+                s = s.substring(mediumIdx + 7);
+            } else {
+                int hardIdx = s.indexOf("hard/");
+                if (hardIdx != -1) {
+                    s = s.substring(hardIdx + 5);
+                }
             }
             int softIdx = s.indexOf("soft");
             if (softIdx != -1) {

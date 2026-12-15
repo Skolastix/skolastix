@@ -216,7 +216,7 @@ export function getMaxUploadMb(): number | null {
 // pipeline_total_steps : 1/1 pour un solve simple, 1 ou 2 sur 2 pour le pipeline /optimize.
 export async function fetchTimetableStatus(): Promise<{
   status: string;
-  progress: { hard_score: number; soft_score: number } | null;
+  progress: { hard_score: number; medium_score?: number; soft_score: number } | null;
   elapsed_seconds: number | null;
   time_limit_seconds: number | null;
   queue_position: number | null;
@@ -232,7 +232,7 @@ export async function fetchTimetableStatus(): Promise<{
   return response.json();
 }
 
-export async function fetchTimetableScore(): Promise<{ hard_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; soft: number; count: number }> }> {
+export async function fetchTimetableScore(): Promise<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> }> {
   const response = await apiFetch('/api/timetable/score');
   if (!response.ok) {
     throw new Error('Erreur lors de la récupération du score');
@@ -306,7 +306,7 @@ export async function postSolverResult(
   // phase suivante via `next` dans la réponse.
   body: { schedule: Record<string, unknown>; id_by_index: number[]; replace_rooms_with_groups?: boolean },
   schoolId?: number | null,
-): Promise<{ status: string; hard_score: number; soft_score: number; next?: { kind: SolverProblemKind } }> {
+): Promise<{ status: string; hard_score: number; medium_score?: number; soft_score: number; next?: { kind: SolverProblemKind } }> {
   const params = schoolId != null ? `?school_id=${schoolId}` : '';
   const response = await apiFetch(`/api/solver/${kind}/result${params}`, {
     method: 'POST',

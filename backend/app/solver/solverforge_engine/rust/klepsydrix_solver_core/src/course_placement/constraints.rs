@@ -202,11 +202,11 @@ use crate::course_placement::domain::{
 /// equal` Python sur le jour) : cette première contrainte réelle valide la CORRECTION du portage,
 /// pas encore sa performance — à revoir une fois plusieurs contraintes portées (voir §2.2 point 3,
 /// test différentiel bout-en-bout).
-pub fn teacher_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |left: &Course, right: &Course| left.id < right.id,
         ))
         .join((
@@ -239,7 +239,7 @@ pub fn teacher_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore>
                 )
                 && check_teacher_overlap(&left.teacher_ids, &right.teacher_ids)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Teacher conflict")
 }
 
@@ -248,11 +248,11 @@ pub fn teacher_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore>
 /// (`check_non_teaching_staff_overlap` au lieu de `check_teacher_overlap`) — même duplication que
 /// côté Python (les deux contraintes sont déjà, dans `constraints.py`, des quasi-copier-coller
 /// l'une de l'autre).
-pub fn non_teaching_staff_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn non_teaching_staff_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |left: &Course, right: &Course| left.id < right.id,
         ))
         .join((
@@ -285,18 +285,18 @@ pub fn non_teaching_staff_conflict() -> impl IncrementalConstraint<Schedule, Har
                 )
                 && check_non_teaching_staff_overlap(&left.non_teaching_staff_ids, &right.non_teaching_staff_ids)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Non-teaching staff conflict")
 }
 
 /// Miroir de `constraints.py::division_conflict` — copie structurelle exacte de
 /// `teacher_conflict`/`non_teaching_staff_conflict` ci-dessus, dernier filtre seul changé
 /// (`check_division_overlap`), nouveau champ `Course::division_ids`.
-pub fn division_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |left: &Course, right: &Course| left.id < right.id,
         ))
         .join((
@@ -329,18 +329,18 @@ pub fn division_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore
                 )
                 && check_division_overlap(&left.division_ids, &right.division_ids)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Division conflict")
 }
 
 /// Miroir de `constraints.py::leaf_classroom_conflict` — copie structurelle exacte de
 /// `teacher_conflict`/`non_teaching_staff_conflict`/`division_conflict`, dernier filtre seul
 /// changé (`check_leaf_classroom_overlap`), nouveau champ `Course::leaf_classroom_ids`.
-pub fn leaf_classroom_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn leaf_classroom_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |left: &Course, right: &Course| left.id < right.id,
         ))
         .join((
@@ -373,7 +373,7 @@ pub fn leaf_classroom_conflict() -> impl IncrementalConstraint<Schedule, HardSof
                 )
                 && check_leaf_classroom_overlap(&left.leaf_classroom_ids, &right.leaf_classroom_ids)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Leaf classroom conflict")
 }
 
@@ -381,8 +381,8 @@ pub fn leaf_classroom_conflict() -> impl IncrementalConstraint<Schedule, HardSof
 /// premier `.join()` d'une chaîne) PUIS Timeslot→Preference (`equal_on`, deuxième join : clé sur
 /// la row accumulée `Pair<Leaf<Course>, Leaf<Timeslot>>`, pas sur `Course` seul). Le
 /// `course.timeslot is not None` du Python est géré structurellement par la première jointure.
-pub fn leaf_classroom_unsuited() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn leaf_classroom_unsuited() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|course: &Course| !course.leaf_classroom_ids.is_empty())
         .join((
@@ -408,7 +408,7 @@ pub fn leaf_classroom_unsuited() -> impl IncrementalConstraint<Schedule, HardSof
             // au-dessus exclut la ligne sentinelle), cast sans risque.
             course.leaf_classroom_ids.contains(&(pref.resource_id as usize))
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Leaf classroom unsuited")
 }
 
@@ -417,8 +417,8 @@ pub fn leaf_classroom_unsuited() -> impl IncrementalConstraint<Schedule, HardSof
 /// sans le filtre initial `!leaf_classroom_ids.is_empty()` (`resource_preference_hard` porte sur
 /// N'IMPORTE QUELLE ressource via `is_preference_violated`, pas spécifiquement la salle). Le
 /// `course.timeslot is not None` du Python est géré structurellement par la première jointure.
-pub fn resource_preference_hard() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn resource_preference_hard() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
             Schedule::timeslots(),
@@ -442,14 +442,14 @@ pub fn resource_preference_hard() -> impl IncrementalConstraint<Schedule, HardSo
                 &course.teacher_ids, &course.division_ids, &course.non_teaching_staff_ids,
             )
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Resource unavailability (strict)")
 }
 
 /// Miroir de `constraints.py::resource_preference_soft_penalty` — copie structurelle exacte de
 /// `resource_preference_hard` ci-dessus, `preference_level` et poids seuls changés.
-pub fn resource_preference_soft_penalty() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn resource_preference_soft_penalty() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
             Schedule::timeslots(),
@@ -473,14 +473,14 @@ pub fn resource_preference_soft_penalty() -> impl IncrementalConstraint<Schedule
                 &course.teacher_ids, &course.division_ids, &course.non_teaching_staff_ids,
             )
         })
-        .penalize(HardSoftScore::of_soft(10))
+        .penalize(HardMediumSoftScore::of_medium(10))
         .named("Resource preference undesirable")
 }
 
 /// Miroir de `constraints.py::resource_preference_soft_reward` — copie structurelle exacte,
 /// `preference_level` et `.reward()` au lieu de `.penalize()`.
-pub fn resource_preference_soft_reward() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn resource_preference_soft_reward() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
             Schedule::timeslots(),
@@ -504,22 +504,22 @@ pub fn resource_preference_soft_reward() -> impl IncrementalConstraint<Schedule,
                 &course.teacher_ids, &course.division_ids, &course.non_teaching_staff_ids,
             )
         })
-        .reward(HardSoftScore::of_soft(10))
+        .reward(HardMediumSoftScore::of_medium(10))
         .named("Resource preference preferred")
 }
 
 /// Miroir de `constraints.py::stability_penalty` — unaire, `ONE_SOFT`. Le `course.timeslot is not
 /// None` du Python est géré structurellement : `filter` sur `Option` directement (pas de jointure
 /// nécessaire, aucun champ de `Timeslot` n'est consommé, seul l'INDEX est comparé).
-pub fn stability_penalty() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn stability_penalty() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|course: &Course| {
             course.original_timeslot_idx.is_some()
                 && course.timeslot_idx.is_some()
                 && course.original_timeslot_idx != course.timeslot_idx
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_SOFT)
         .named("Minimize timetable disruption")
 }
 
@@ -529,11 +529,11 @@ pub fn stability_penalty() -> impl IncrementalConstraint<Schedule, HardSoftScore
 /// Python, ici en filtres plutôt qu'en joiners indexés — même choix délibéré que `teacher_conflict`,
 /// voir son docstring), puis "consécutif" (`abs(start1 - start2) == duration1`) et partage de
 /// division (`courses_share_division`, PAS `check_division_overlap` — champ `all_division_ids`).
-pub fn student_group_subject_variety() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn student_group_subject_variety() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |left: &Course, right: &Course| left.id < right.id,
         ))
         .join((
@@ -558,7 +558,7 @@ pub fn student_group_subject_variety() -> impl IncrementalConstraint<Schedule, H
                 && (left_ts.minutes_from_midnight - right_ts.minutes_from_midnight).abs() == left.duration_minutes
                 && courses_share_division(&left.all_division_ids, &right.all_division_ids)
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Student group subject variety")
 }
 
@@ -568,11 +568,11 @@ pub fn student_group_subject_variety() -> impl IncrementalConstraint<Schedule, H
 /// plutôt que `.penalize()` (SolverForge : même méthode `ConstraintFactory`, voir
 /// `doc/quick_start/schedule.rs`/`tests/model_sources.rs` qui utilisent déjà `.reward()`
 /// ailleurs dans ce crate).
-pub fn teacher_time_efficiency() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_time_efficiency() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |left: &Course, right: &Course| left.id < right.id,
         ))
         .join((
@@ -596,18 +596,18 @@ pub fn teacher_time_efficiency() -> impl IncrementalConstraint<Schedule, HardSof
                 && (left_ts.minutes_from_midnight - right_ts.minutes_from_midnight).abs() == left.duration_minutes
                 && courses_share_teacher(&left.teacher_ids, &right.teacher_ids)
         })
-        .reward(HardSoftScore::ONE_SOFT)
+        .reward(HardMediumSoftScore::ONE_MEDIUM)
         .named("Teacher time efficiency")
 }
 
 /// Miroir de `constraints.py::division_time_efficiency` — copie structurelle exacte de
 /// `teacher_time_efficiency` ci-dessus, dernier filtre seul changé (`courses_share_division`,
 /// champ `all_division_ids`).
-pub fn division_time_efficiency() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_time_efficiency() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |left: &Course, right: &Course| left.id < right.id,
         ))
         .join((
@@ -631,7 +631,7 @@ pub fn division_time_efficiency() -> impl IncrementalConstraint<Schedule, HardSo
                 && (left_ts.minutes_from_midnight - right_ts.minutes_from_midnight).abs() == left.duration_minutes
                 && courses_share_division(&left.all_division_ids, &right.all_division_ids)
         })
-        .reward(HardSoftScore::ONE_SOFT)
+        .reward(HardMediumSoftScore::ONE_MEDIUM)
         .named("Division time efficiency")
 }
 
@@ -639,8 +639,8 @@ pub fn division_time_efficiency() -> impl IncrementalConstraint<Schedule, HardSo
 /// `.join()` d'une chaîne, donc closure de prédicat brute possible via `equal_bi`, pas besoin de
 /// `equal_on`/`Pair` ici). Le `course.timeslot is not None` du Python est géré structurellement
 /// par la jointure (un cours non placé ne matche aucun `Timeslot`).
-pub fn course_day_overflow() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn course_day_overflow() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
             Schedule::timeslots(),
@@ -649,14 +649,14 @@ pub fn course_day_overflow() -> impl IncrementalConstraint<Schedule, HardSoftSco
         .filter(|course: &Course, ts: &Timeslot| {
             ts.minutes_from_midnight + course.duration_minutes > ts.absolute_end_of_day
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Course day overflow")
 }
 
 /// Miroir de `constraints.py::course_break_overlap` — même jointure unique que
 /// `course_day_overflow` ci-dessus.
-pub fn course_break_overlap() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn course_break_overlap() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .join((
             Schedule::timeslots(),
@@ -671,7 +671,7 @@ pub fn course_break_overlap() -> impl IncrementalConstraint<Schedule, HardSoftSc
                 ts.afternoon_break_minutes,
             )
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Course break overlap")
 }
 
@@ -682,11 +682,11 @@ pub fn course_break_overlap() -> impl IncrementalConstraint<Schedule, HardSoftSc
 /// (`timeslot_idx: None`) sans configuration particulière côté `solverforge` — vérifié sur
 /// l'exemple `doc/quick_start/schedule.rs::unassigned` du crate, qui utilise le même motif
 /// (`for_each` + `filter(.is_none())`) sans `for_each_including_unassigned` dédié.
-pub fn penalize_unassigned_course() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn penalize_unassigned_course() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|course: &Course| course.timeslot_idx.is_none())
-        .penalize(HardSoftScore::ONE_HARD)
+        .penalize(HardMediumSoftScore::ONE_HARD)
         .named("Pénaliser les cours non assignés (Overconstrained Planning)")
 }
 
@@ -700,18 +700,18 @@ pub fn penalize_unassigned_course() -> impl IncrementalConstraint<Schedule, Hard
 /// matcher par coïncidence un AUTRE cours non placé (`None == None` serait vrai sur un simple
 /// `Option<usize>`, mais le Python utilise délibérément deux sentinelles DIFFÉRENTES pour
 /// l'exclure).
-pub fn group_link_conflict() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn group_link_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::class_part_links())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |link: &ClassPartLink, course: &Course| {
                 course.class_part_ids.contains(&link.class_part_a_id)
                     || course.class_part_ids.contains(&link.class_part_b_id)
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             equal_on(
                 |row: &Pair<Leaf<'_, ClassPartLink>, Leaf<'_, Course>>| {
                     row.right.entity.timeslot_idx.map(|i| i as i64).unwrap_or(-1)
@@ -739,7 +739,7 @@ pub fn group_link_conflict() -> impl IncrementalConstraint<Schedule, HardSoftSco
                     course2.id as i64, course2.parent_id.map(|p| p as i64),
                 )
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Group link conflict")
 }
 
@@ -759,7 +759,7 @@ pub fn group_link_conflict() -> impl IncrementalConstraint<Schedule, HardSoftSco
 /// clé d'égalité à indexer), et d'embarquer `max_hours_per_day` DANS la
 /// clé de regroupement elle-même (tous les cours d'un même groupe partagent le même professeur,
 /// donc la même `ResourceConstraint`) ; le filtre "`count > max_hours_per_day`" devient alors un
-/// `match` dans la fonction de poids de `.penalize()` (qui renvoie directement le `HardSoftScore`
+/// `match` dans la fonction de poids de `.penalize()` (qui renvoie directement le `HardMediumSoftScore`
 /// — `JoinedGroupedStream::penalize` prend UNE SEULE fonction `Fn(&K, &R) -> Score`, pas un couple
 /// poids-de-base/multiplicateur comme les `.penalize(base, multiplicateur)` d'un
 /// `IncrementalConstraint` ordinaire) plutôt qu'un `.filter()` séparé — équivalent pour le
@@ -769,11 +769,11 @@ pub fn group_link_conflict() -> impl IncrementalConstraint<Schedule, HardSoftSco
 /// PAS seulement ceux en violation — divergence connue et délibérée, documentée ici plutôt que
 /// cachée, sans incidence sur les tests différentiels (qui ne lisent que `(hard, soft)`, jamais
 /// le compte).
-pub fn teacher_max_hours_per_day() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_max_hours_per_day() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -799,13 +799,13 @@ pub fn teacher_max_hours_per_day() -> impl IncrementalConstraint<Schedule, HardS
             count(),
         )
         .penalize(|key: &(usize, i64, Option<i64>), count: &usize| match key.2 {
-            // Miroir de `.penalize(HardSoftScore.of_hard(1000), lambda ...: int((count -
+            // Miroir de `.penalize(HardMediumSoftScore.of_hard(1000), lambda ...: int((count -
             // rc.max_hours_per_day) * 10))` côté Python : le poids de base `of_hard(1000)` est
             // MULTIPLIÉ par l'entier retourné par la lambda, pas additionné — `* 1000` explicite
             // ici puisque `JoinedGroupedStream::penalize` ne prend qu'une seule fonction de poids
             // qui renvoie directement le `Score` final (voir le docstring de la fonction).
-            Some(max) if (*count as i64) > max => HardSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(max) if (*count as i64) > max => HardMediumSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Teacher max hours per day")
 }
@@ -816,11 +816,11 @@ pub fn teacher_max_hours_per_day() -> impl IncrementalConstraint<Schedule, HardS
 /// le commentaire sur `_is_morning` dans `constraints.py` : piège JPype documenté qui force cette
 /// comparaison inline plutôt qu'un appel de fonction depuis une comprehension) AVANT le group_by,
 /// et `rc.max_hours_per_am` (pas `max_hours_per_day`) dans la clé de groupe/le filtre.
-pub fn teacher_max_hours_per_am() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_max_hours_per_am() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -849,19 +849,19 @@ pub fn teacher_max_hours_per_am() -> impl IncrementalConstraint<Schedule, HardSo
             count(),
         )
         .penalize(|key: &(usize, i64, Option<i64>), count: &usize| match key.2 {
-            Some(max) if (*count as i64) > max => HardSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(max) if (*count as i64) > max => HardMediumSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Teacher max hours per morning")
 }
 
 /// Miroir de `constraints.py::teacher_max_hours_per_pm` — identique à `teacher_max_hours_per_am`
 /// sauf la condition de `.filter()` inversée (`!_is_morning(ts)`) et `rc.max_hours_per_pm`.
-pub fn teacher_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -890,8 +890,8 @@ pub fn teacher_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardSo
             count(),
         )
         .penalize(|key: &(usize, i64, Option<i64>), count: &usize| match key.2 {
-            Some(max) if (*count as i64) > max => HardSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(max) if (*count as i64) > max => HardMediumSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Teacher max hours per afternoon")
 }
@@ -915,11 +915,11 @@ pub fn teacher_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardSo
 /// argument (`|(_teacher, _course, ts, rc)| ...`), contrairement à `group_by`'s propre closure de
 /// clé et à `.filter()`/`.penalize()` qui prennent des arguments APLATIS un par entité — les deux
 /// styles coexistent dans ce même appel.
-pub fn teacher_only_one_half_day_per_day() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_only_one_half_day_per_day() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -949,14 +949,14 @@ pub fn teacher_only_one_half_day_per_day() -> impl IncrementalConstraint<Schedul
         .penalize(|_key: &(usize, i64), rows: &CollectedVec<(bool, bool)>| {
             let only_one_half = rows.iter().next().map(|(_, flag)| *flag).unwrap_or(false);
             if !only_one_half {
-                return HardSoftScore::of_hard(0);
+                return HardMediumSoftScore::of_hard(0);
             }
             let has_am = rows.iter().any(|(is_am, _)| *is_am);
             let has_pm = rows.iter().any(|(is_am, _)| !*is_am);
             if has_am && has_pm {
-                HardSoftScore::of_hard(1000)
+                HardMediumSoftScore::of_hard(1000)
             } else {
-                HardSoftScore::of_hard(0)
+                HardMediumSoftScore::of_hard(0)
             }
         })
         .named("Teacher only one half day per day")
@@ -975,11 +975,11 @@ pub fn teacher_only_one_half_day_per_day() -> impl IncrementalConstraint<Schedul
 /// week` sont embarqués DANS la clé de regroupement plutôt que découverts après coup via un vrai
 /// second `.join()` — correct tant qu'un professeur n'a qu'une seule `ResourceConstraint` "Teacher"
 /// active (le modèle de données réel), sans incidence sur aucun test actuel.
-pub fn teacher_late_start_limit() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_late_start_limit() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -1009,7 +1009,7 @@ pub fn teacher_late_start_limit() -> impl IncrementalConstraint<Schedule, HardSo
         .penalize(|key: &(usize, Option<String>, Option<i64>), rows: &CollectedVec<(i64, i64)>| {
             let (late_start_time, late_start_days_per_week) = match (&key.1, key.2) {
                 (Some(t), Some(d)) => (t, d),
-                _ => return HardSoftScore::of_hard(0),
+                _ => return HardMediumSoftScore::of_hard(0),
             };
             let threshold = time_to_minutes(late_start_time);
             let late_days: std::collections::HashSet<i64> = rows
@@ -1019,9 +1019,9 @@ pub fn teacher_late_start_limit() -> impl IncrementalConstraint<Schedule, HardSo
                 .collect();
             let excess = late_days.len() as i64 - (5 - late_start_days_per_week);
             if excess > 0 {
-                HardSoftScore::of_hard(excess * 10 * 1000)
+                HardMediumSoftScore::of_hard(excess * 10 * 1000)
             } else {
-                HardSoftScore::of_hard(0)
+                HardMediumSoftScore::of_hard(0)
             }
         })
         .named("Teacher late start limit")
@@ -1029,11 +1029,11 @@ pub fn teacher_late_start_limit() -> impl IncrementalConstraint<Schedule, HardSo
 
 /// Miroir de `constraints.py::teacher_early_end_limit` — symétrique de `teacher_late_start_limit`
 /// (seuil INVERSÉ : `minutes_from_midnight >= time_to_minutes(early_end_time)`).
-pub fn teacher_early_end_limit() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_early_end_limit() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -1063,7 +1063,7 @@ pub fn teacher_early_end_limit() -> impl IncrementalConstraint<Schedule, HardSof
         .penalize(|key: &(usize, Option<String>, Option<i64>), rows: &CollectedVec<(i64, i64)>| {
             let (early_end_time, early_end_days_per_week) = match (&key.1, key.2) {
                 (Some(t), Some(d)) => (t, d),
-                _ => return HardSoftScore::of_hard(0),
+                _ => return HardMediumSoftScore::of_hard(0),
             };
             let threshold = time_to_minutes(early_end_time);
             let early_days: std::collections::HashSet<i64> = rows
@@ -1073,9 +1073,9 @@ pub fn teacher_early_end_limit() -> impl IncrementalConstraint<Schedule, HardSof
                 .collect();
             let excess = early_days.len() as i64 - (5 - early_end_days_per_week);
             if excess > 0 {
-                HardSoftScore::of_hard(excess * 10 * 1000)
+                HardMediumSoftScore::of_hard(excess * 10 * 1000)
             } else {
-                HardSoftScore::of_hard(0)
+                HardMediumSoftScore::of_hard(0)
             }
         })
         .named("Teacher early end limit")
@@ -1084,11 +1084,11 @@ pub fn teacher_early_end_limit() -> impl IncrementalConstraint<Schedule, HardSof
 /// Miroir de `constraints.py::teacher_max_presence_days` — même squelette `to_set`/`teacher.id`
 /// seul que `teacher_late_start_limit`, sans seuil horaire : compte simplement les jours DISTINCTS
 /// avec au moins un cours (`len({ts.day_of_week for ts in timeslots_set})`).
-pub fn teacher_max_presence_days() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_max_presence_days() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -1117,14 +1117,14 @@ pub fn teacher_max_presence_days() -> impl IncrementalConstraint<Schedule, HardS
         )
         .penalize(|key: &(usize, Option<i64>), rows: &CollectedVec<i64>| {
             let Some(max_days) = key.1 else {
-                return HardSoftScore::of_hard(0);
+                return HardMediumSoftScore::of_hard(0);
             };
             let days: std::collections::HashSet<i64> = rows.iter().copied().collect();
             let excess = days.len() as i64 - max_days;
             if excess > 0 {
-                HardSoftScore::of_hard(excess * 10 * 1000)
+                HardMediumSoftScore::of_hard(excess * 10 * 1000)
             } else {
-                HardSoftScore::of_hard(0)
+                HardMediumSoftScore::of_hard(0)
             }
         })
         .named("Teacher max presence days per week")
@@ -1133,11 +1133,11 @@ pub fn teacher_max_presence_days() -> impl IncrementalConstraint<Schedule, HardS
 /// Miroir de `constraints.py::teacher_min_free_days` — même squelette que
 /// `teacher_max_presence_days`, seuil `5 - rc.min_free_days_per_week` (jours de présence max
 /// AUTORISÉS) plutôt que `rc.max_presence_days_per_week` directement.
-pub fn teacher_min_free_days() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_min_free_days() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -1166,14 +1166,14 @@ pub fn teacher_min_free_days() -> impl IncrementalConstraint<Schedule, HardSoftS
         )
         .penalize(|key: &(usize, Option<i64>), rows: &CollectedVec<i64>| {
             let Some(min_free) = key.1 else {
-                return HardSoftScore::of_hard(0);
+                return HardMediumSoftScore::of_hard(0);
             };
             let days: std::collections::HashSet<i64> = rows.iter().copied().collect();
             let excess = days.len() as i64 - (5 - min_free);
             if excess > 0 {
-                HardSoftScore::of_hard(excess * 10 * 1000)
+                HardMediumSoftScore::of_hard(excess * 10 * 1000)
             } else {
-                HardSoftScore::of_hard(0)
+                HardMediumSoftScore::of_hard(0)
             }
         })
         .named("Teacher min free days per week")
@@ -1184,11 +1184,11 @@ pub fn teacher_min_free_days() -> impl IncrementalConstraint<Schedule, HardSoftS
 /// MATIN (`ts.minutes_from_midnight < ts.noon_boundary_minutes`, comme `teacher_max_hours_per_am`
 /// plus haut). `noon_boundary_minutes` n'est PAS une constante : embarqué dans le `collect_vec`
 /// avec le reste du créneau.
-pub fn teacher_max_worked_am() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_max_worked_am() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -1217,7 +1217,7 @@ pub fn teacher_max_worked_am() -> impl IncrementalConstraint<Schedule, HardSoftS
         )
         .penalize(|key: &(usize, Option<i64>), rows: &CollectedVec<(i64, bool)>| {
             let Some(max_am) = key.1 else {
-                return HardSoftScore::of_hard(0);
+                return HardMediumSoftScore::of_hard(0);
             };
             let am_days: std::collections::HashSet<i64> = rows
                 .iter()
@@ -1226,9 +1226,9 @@ pub fn teacher_max_worked_am() -> impl IncrementalConstraint<Schedule, HardSoftS
                 .collect();
             let excess = am_days.len() as i64 - max_am;
             if excess > 0 {
-                HardSoftScore::of_hard(excess * 10 * 1000)
+                HardMediumSoftScore::of_hard(excess * 10 * 1000)
             } else {
-                HardSoftScore::of_hard(0)
+                HardMediumSoftScore::of_hard(0)
             }
         })
         .named("Teacher max worked mornings per week")
@@ -1236,11 +1236,11 @@ pub fn teacher_max_worked_am() -> impl IncrementalConstraint<Schedule, HardSoftS
 
 /// Miroir de `constraints.py::teacher_max_worked_pm` — symétrique de `teacher_max_worked_am`
 /// (`>= noon_boundary_minutes` plutôt que `<`).
-pub fn teacher_max_worked_pm() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn teacher_max_worked_pm() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::teachers())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
         ))
         .join((
@@ -1269,7 +1269,7 @@ pub fn teacher_max_worked_pm() -> impl IncrementalConstraint<Schedule, HardSoftS
         )
         .penalize(|key: &(usize, Option<i64>), rows: &CollectedVec<(i64, bool)>| {
             let Some(max_pm) = key.1 else {
-                return HardSoftScore::of_hard(0);
+                return HardMediumSoftScore::of_hard(0);
             };
             let pm_days: std::collections::HashSet<i64> = rows
                 .iter()
@@ -1278,9 +1278,9 @@ pub fn teacher_max_worked_pm() -> impl IncrementalConstraint<Schedule, HardSoftS
                 .collect();
             let excess = pm_days.len() as i64 - max_pm;
             if excess > 0 {
-                HardSoftScore::of_hard(excess * 10 * 1000)
+                HardMediumSoftScore::of_hard(excess * 10 * 1000)
             } else {
-                HardSoftScore::of_hard(0)
+                HardMediumSoftScore::of_hard(0)
             }
         })
         .named("Teacher max worked afternoons per week")
@@ -1290,11 +1290,11 @@ pub fn teacher_max_worked_pm() -> impl IncrementalConstraint<Schedule, HardSoftS
 /// `teacher_max_hours_per_day` (même découverte d'API `group_by`/`ResourceConstraint` résolue
 /// avant regroupement, voir son docstring), `Teacher`/`teacher_ids` remplacés par
 /// `Division`/`division_ids` et `resource_type == "Division"`.
-pub fn division_max_hours_per_day() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_max_hours_per_day() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::divisions())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |division: &Division, course: &Course| course.division_ids.contains(&division.id),
         ))
         .join((
@@ -1320,8 +1320,8 @@ pub fn division_max_hours_per_day() -> impl IncrementalConstraint<Schedule, Hard
             count(),
         )
         .penalize(|key: &(usize, i64, Option<i64>), count: &usize| match key.2 {
-            Some(max) if (*count as i64) > max => HardSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(max) if (*count as i64) > max => HardMediumSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Division max hours per day")
 }
@@ -1329,11 +1329,11 @@ pub fn division_max_hours_per_day() -> impl IncrementalConstraint<Schedule, Hard
 /// Miroir de `constraints.py::division_max_hours_per_am` — même squelette que
 /// `division_max_hours_per_day`, `.filter()` supplémentaire sur `_is_morning(ts)` AVANT le join
 /// vers `ResourceConstraint` (même ordre que `teacher_max_hours_per_am`).
-pub fn division_max_hours_per_am() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_max_hours_per_am() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::divisions())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |division: &Division, course: &Course| course.division_ids.contains(&division.id),
         ))
         .join((
@@ -1362,19 +1362,19 @@ pub fn division_max_hours_per_am() -> impl IncrementalConstraint<Schedule, HardS
             count(),
         )
         .penalize(|key: &(usize, i64, Option<i64>), count: &usize| match key.2 {
-            Some(max) if (*count as i64) > max => HardSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(max) if (*count as i64) > max => HardMediumSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Division max hours per morning")
 }
 
 /// Miroir de `constraints.py::division_max_hours_per_pm` — identique à `division_max_hours_per_am`
 /// sauf la condition de `.filter()` inversée et `rc.max_hours_per_pm`.
-pub fn division_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::divisions())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |division: &Division, course: &Course| course.division_ids.contains(&division.id),
         ))
         .join((
@@ -1403,8 +1403,8 @@ pub fn division_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardS
             count(),
         )
         .penalize(|key: &(usize, i64, Option<i64>), count: &usize| match key.2 {
-            Some(max) if (*count as i64) > max => HardSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(max) if (*count as i64) > max => HardMediumSoftScore::of_hard((*count as i64 - max) * 10 * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Division max hours per afternoon")
 }
@@ -1425,12 +1425,12 @@ pub fn division_max_hours_per_pm() -> impl IncrementalConstraint<Schedule, HardS
 /// (`max_pedagogic_weight_per_day_x10`/`pedagogic_weight_total_x10`, voir domain.rs et
 /// `course_placement.rs`), exactement comme `int(x * 10)` côté Python mais appliqué en amont
 /// plutôt qu'au point d'usage.
-pub fn division_max_pedagogic_weight_per_day() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_max_pedagogic_weight_per_day() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::divisions())
         .filter(|division: &Division| division.max_pedagogic_weight_per_day_x10.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |division: &Division, course: &Course| course.division_ids.contains(&division.id),
         ))
         .join((
@@ -1449,14 +1449,14 @@ pub fn division_max_pedagogic_weight_per_day() -> impl IncrementalConstraint<Sch
             }),
         )
         .penalize(|key: &(usize, i64, Option<i64>), total_weight_x10: &i64| match key.2 {
-            // Miroir de `.penalize(HardSoftScore.of_hard(1000), lambda ...: total_weight_int -
+            // Miroir de `.penalize(HardMediumSoftScore.of_hard(1000), lambda ...: total_weight_int -
             // int(limit * 10))` côté Python : `of_hard(1000)` MULTIPLIÉ par l'excédent, pas
             // ajouté — oubli corrigé après un premier essai sans `* 1000` (résultat observé par
             // le test différentiel : `-10` au lieu de `-10000`, piège identique à celui déjà
             // documenté pour `teacher_max_hours_per_day`, mais raté une première fois ici faute
             // d'avoir relu ce docstring avant d'écrire cette fonction).
-            Some(limit) if *total_weight_x10 > limit => HardSoftScore::of_hard((*total_weight_x10 - limit) * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(limit) if *total_weight_x10 > limit => HardMediumSoftScore::of_hard((*total_weight_x10 - limit) * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Division max pedagogic weight per day")
 }
@@ -1464,12 +1464,12 @@ pub fn division_max_pedagogic_weight_per_day() -> impl IncrementalConstraint<Sch
 /// Miroir de `constraints.py::division_max_pedagogic_weight_per_am` — même squelette que
 /// `division_max_pedagogic_weight_per_day`, filtré sur `division.max_pedagogic_weight_per_morning`
 /// et `.filter()` supplémentaire sur `_is_morning(ts)` AVANT le `group_by`.
-pub fn division_max_pedagogic_weight_per_am() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_max_pedagogic_weight_per_am() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::divisions())
         .filter(|division: &Division| division.max_pedagogic_weight_per_morning_x10.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |division: &Division, course: &Course| course.division_ids.contains(&division.id),
         ))
         .join((
@@ -1491,26 +1491,26 @@ pub fn division_max_pedagogic_weight_per_am() -> impl IncrementalConstraint<Sche
             }),
         )
         .penalize(|key: &(usize, i64, Option<i64>), total_weight_x10: &i64| match key.2 {
-            // Miroir de `.penalize(HardSoftScore.of_hard(1000), lambda ...: total_weight_int -
+            // Miroir de `.penalize(HardMediumSoftScore.of_hard(1000), lambda ...: total_weight_int -
             // int(limit * 10))` côté Python : `of_hard(1000)` MULTIPLIÉ par l'excédent, pas
             // ajouté — oubli corrigé après un premier essai sans `* 1000` (résultat observé par
             // le test différentiel : `-10` au lieu de `-10000`, piège identique à celui déjà
             // documenté pour `teacher_max_hours_per_day`, mais raté une première fois ici faute
             // d'avoir relu ce docstring avant d'écrire cette fonction).
-            Some(limit) if *total_weight_x10 > limit => HardSoftScore::of_hard((*total_weight_x10 - limit) * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(limit) if *total_weight_x10 > limit => HardMediumSoftScore::of_hard((*total_weight_x10 - limit) * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Division max pedagogic weight per morning")
 }
 
 /// Miroir de `constraints.py::division_max_pedagogic_weight_per_pm` — identique à `division_max_
 /// pedagogic_weight_per_am` sauf `max_pedagogic_weight_per_afternoon` et `.filter()` inversé.
-pub fn division_max_pedagogic_weight_per_pm() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn division_max_pedagogic_weight_per_pm() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::divisions())
         .filter(|division: &Division| division.max_pedagogic_weight_per_afternoon_x10.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |division: &Division, course: &Course| course.division_ids.contains(&division.id),
         ))
         .join((
@@ -1532,14 +1532,14 @@ pub fn division_max_pedagogic_weight_per_pm() -> impl IncrementalConstraint<Sche
             }),
         )
         .penalize(|key: &(usize, i64, Option<i64>), total_weight_x10: &i64| match key.2 {
-            // Miroir de `.penalize(HardSoftScore.of_hard(1000), lambda ...: total_weight_int -
+            // Miroir de `.penalize(HardMediumSoftScore.of_hard(1000), lambda ...: total_weight_int -
             // int(limit * 10))` côté Python : `of_hard(1000)` MULTIPLIÉ par l'excédent, pas
             // ajouté — oubli corrigé après un premier essai sans `* 1000` (résultat observé par
             // le test différentiel : `-10` au lieu de `-10000`, piège identique à celui déjà
             // documenté pour `teacher_max_hours_per_day`, mais raté une première fois ici faute
             // d'avoir relu ce docstring avant d'écrire cette fonction).
-            Some(limit) if *total_weight_x10 > limit => HardSoftScore::of_hard((*total_weight_x10 - limit) * 1000),
-            _ => HardSoftScore::of_hard(0),
+            Some(limit) if *total_weight_x10 > limit => HardMediumSoftScore::of_hard((*total_weight_x10 - limit) * 1000),
+            _ => HardMediumSoftScore::of_hard(0),
         })
         .named("Division max pedagogic weight per afternoon")
 }
@@ -1629,18 +1629,18 @@ fn share_reference_period(
 /// résolvent `c1.timeslot_idx`/`c2.timeslot_idx` en vrais `Timeslot` via `equal_on` (même motif
 /// que `teacher_conflict`), AVANT que `share_reference_period` (ci-dessus) ne puisse être appelé
 /// avec des `&Timeslot` déjà résolus plutôt que des index.
-pub fn course_to_course_force_same_scope_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn course_to_course_force_same_scope_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "FORCE_SAME_SCOPE" && !ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id)
@@ -1671,24 +1671,24 @@ pub fn course_to_course_force_same_scope_mandatory() -> impl IncrementalConstrai
         .filter(|ctc: &CourseToCourseConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
             !share_reference_period(c1, c2, t1, t2, ctc.scope.as_deref().unwrap_or(""), ctc.custom_half_days)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Course-to-course force same scope mandatory")
 }
 
 /// Miroir de `constraints.py::course_to_course_force_same_scope_optional` — identique à
-/// `course_to_course_force_same_scope_mandatory` sauf `ctc.is_optional` et `ONE_SOFT`.
-pub fn course_to_course_force_same_scope_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `course_to_course_force_same_scope_mandatory` sauf `ctc.is_optional` et `ONE_MEDIUM`.
+pub fn course_to_course_force_same_scope_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "FORCE_SAME_SCOPE" && ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id)
@@ -1719,25 +1719,25 @@ pub fn course_to_course_force_same_scope_optional() -> impl IncrementalConstrain
         .filter(|ctc: &CourseToCourseConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
             !share_reference_period(c1, c2, t1, t2, ctc.scope.as_deref().unwrap_or(""), ctc.custom_half_days)
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Course-to-course force same scope optional")
 }
 
 /// Miroir de `constraints.py::course_to_course_forbid_same_scope_mandatory` — même squelette que
 /// `course_to_course_force_same_scope_mandatory`, `.filter()` final NON inversé (`share_reference_
 /// period` directement, pas sa négation).
-pub fn course_to_course_forbid_same_scope_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn course_to_course_forbid_same_scope_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "FORBID_SAME_SCOPE" && !ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id)
@@ -1768,24 +1768,24 @@ pub fn course_to_course_forbid_same_scope_mandatory() -> impl IncrementalConstra
         .filter(|ctc: &CourseToCourseConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
             share_reference_period(c1, c2, t1, t2, ctc.scope.as_deref().unwrap_or(""), ctc.custom_half_days)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Course-to-course forbid same scope mandatory")
 }
 
 /// Miroir de `constraints.py::course_to_course_forbid_same_scope_optional` — identique à
-/// `course_to_course_forbid_same_scope_mandatory` sauf `ctc.is_optional` et `ONE_SOFT`.
-pub fn course_to_course_forbid_same_scope_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `course_to_course_forbid_same_scope_mandatory` sauf `ctc.is_optional` et `ONE_MEDIUM`.
+pub fn course_to_course_forbid_same_scope_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "FORBID_SAME_SCOPE" && ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id)
@@ -1816,7 +1816,7 @@ pub fn course_to_course_forbid_same_scope_optional() -> impl IncrementalConstrai
         .filter(|ctc: &CourseToCourseConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
             share_reference_period(c1, c2, t1, t2, ctc.scope.as_deref().unwrap_or(""), ctc.custom_half_days)
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Course-to-course forbid same scope optional")
 }
 
@@ -1825,18 +1825,18 @@ pub fn course_to_course_forbid_same_scope_optional() -> impl IncrementalConstrai
 /// PAS `c1.id < c2.id` (Python ne l'a pas non plus ici : l'ordre entre `c1`/`c2` est déterminé
 /// par leur position dans `ctc.course_ids`, pas par leur `id`, voir le `.filter()` final).
 /// `ctc.course_ids.index(x)` (Python, `list.index`) devient `.iter().position(...)`.
-pub fn course_to_course_order_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn course_to_course_order_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "ORDER" && !ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id) && c2.entity.timeslot_idx.is_some()
@@ -1867,24 +1867,24 @@ pub fn course_to_course_order_mandatory() -> impl IncrementalConstraint<Schedule
             let pos2 = ctc.course_ids.iter().position(|&id| id == c2.id);
             pos1 < pos2 && is_not_chronologically_before(t1, t2)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Course-to-course order mandatory")
 }
 
 /// Miroir de `constraints.py::course_to_course_order_optional` — identique à
-/// `course_to_course_order_mandatory` sauf `ctc.is_optional` et `ONE_SOFT`.
-pub fn course_to_course_order_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `course_to_course_order_mandatory` sauf `ctc.is_optional` et `ONE_MEDIUM`.
+pub fn course_to_course_order_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "ORDER" && ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id) && c2.entity.timeslot_idx.is_some()
@@ -1915,25 +1915,25 @@ pub fn course_to_course_order_optional() -> impl IncrementalConstraint<Schedule,
             let pos2 = ctc.course_ids.iter().position(|&id| id == c2.id);
             pos1 < pos2 && is_not_chronologically_before(t1, t2)
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Course-to-course order optional")
 }
 
 /// Miroir de `constraints.py::course_to_course_forbid_consecutive_mandatory` — même squelette à 5
 /// entités que `course_to_course_force_same_scope_mandatory` (même second `.join()`, avec `c1.id <
 /// c2.id`), `.filter()` final `are_consecutive` plutôt que `share_reference_period`.
-pub fn course_to_course_forbid_consecutive_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn course_to_course_forbid_consecutive_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "FORBID_CONSECUTIVE" && !ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id)
@@ -1964,24 +1964,24 @@ pub fn course_to_course_forbid_consecutive_mandatory() -> impl IncrementalConstr
         .filter(|_ctc: &CourseToCourseConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
             are_consecutive(c1, c2, t1, t2)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Course-to-course forbid consecutive mandatory")
 }
 
 /// Miroir de `constraints.py::course_to_course_forbid_consecutive_optional` — identique à
-/// `course_to_course_forbid_consecutive_mandatory` sauf `ctc.is_optional` et `ONE_SOFT`.
-pub fn course_to_course_forbid_consecutive_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `course_to_course_forbid_consecutive_mandatory` sauf `ctc.is_optional` et `ONE_MEDIUM`.
+pub fn course_to_course_forbid_consecutive_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::course_to_course_constraints())
         .filter(|ctc: &CourseToCourseConstraint| ctc.kind == "FORBID_CONSECUTIVE" && ctc.is_optional)
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |ctc: &CourseToCourseConstraint, c: &Course| {
                 ctc.course_ids.contains(&c.id) && c.timeslot_idx.is_some()
             },
         ))
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, CourseToCourseConstraint>, Leaf<'_, Course>>, c2: &Leaf<'_, Course>| {
                     row.left.entity.course_ids.contains(&c2.entity.id)
@@ -2012,7 +2012,7 @@ pub fn course_to_course_forbid_consecutive_optional() -> impl IncrementalConstra
         .filter(|_ctc: &CourseToCourseConstraint, c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot| {
             are_consecutive(c1, c2, t1, t2)
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Course-to-course forbid consecutive optional")
 }
 
@@ -2029,12 +2029,12 @@ pub fn course_to_course_forbid_consecutive_optional() -> impl IncrementalConstra
 /// `"Subject"` (comme `division_max_hours_per_day` vers `"Division"`), la correspondance de sujet
 /// réelle (`c1.subject_id == rc.resource_id` ou l'inverse) n'étant vérifiée que dans le `.filter()`
 /// final à 5 arguments — jamais besoin d'`equal_on` indexé ici, contrairement à `teacher_conflict`.
-pub fn subject_incompatible_same_half_day_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_incompatible_same_half_day_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2072,18 +2072,18 @@ pub fn subject_incompatible_same_half_day_mandatory() -> impl IncrementalConstra
                 && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
                     || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Incompatible Same Half Day Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_same_half_day_optional` — identique à
-/// `subject_incompatible_same_half_day_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_incompatible_same_half_day_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_incompatible_same_half_day_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_incompatible_same_half_day_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2121,19 +2121,19 @@ pub fn subject_incompatible_same_half_day_optional() -> impl IncrementalConstrai
                 && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
                     || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Incompatible Same Half Day Optional")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_same_day_mandatory` — même squelette que
 /// `subject_incompatible_same_half_day_mandatory`, scope `"DAY"` plutôt que `"HALF_DAY"` et
 /// `rc.incompatible_same_day` plutôt que `rc.incompatible_same_half_day`.
-pub fn subject_incompatible_same_day_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_incompatible_same_day_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2171,18 +2171,18 @@ pub fn subject_incompatible_same_day_mandatory() -> impl IncrementalConstraint<S
                 && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
                     || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Incompatible Same Day Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_same_day_optional` — identique à
-/// `subject_incompatible_same_day_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_incompatible_same_day_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_incompatible_same_day_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_incompatible_same_day_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2220,19 +2220,19 @@ pub fn subject_incompatible_same_day_optional() -> impl IncrementalConstraint<Sc
                 && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
                     || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Incompatible Same Day Optional")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_two_consecutive_days_mandatory` — même
 /// squelette, mais pas de `share_reference_period` : condition directe `abs(day1 - day2) <= 1`
 /// sur les deux `Timeslot` résolus, et `rc.incompatible_two_consecutive_days`.
-pub fn subject_incompatible_two_consecutive_days_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_incompatible_two_consecutive_days_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2270,18 +2270,18 @@ pub fn subject_incompatible_two_consecutive_days_mandatory() -> impl Incremental
                 && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
                     || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Incompatible Two Consecutive Days Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_incompatible_two_consecutive_days_optional` — identique à
-/// `subject_incompatible_two_consecutive_days_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_incompatible_two_consecutive_days_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_incompatible_two_consecutive_days_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_incompatible_two_consecutive_days_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2319,7 +2319,7 @@ pub fn subject_incompatible_two_consecutive_days_optional() -> impl IncrementalC
                 && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
                     || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Incompatible Two Consecutive Days Optional")
 }
 
@@ -2327,12 +2327,12 @@ pub fn subject_incompatible_two_consecutive_days_optional() -> impl IncrementalC
 /// `c1.id != c2.id` (PAS `c1.id < c2.id` : la relation A-puis-B n'est pas symétrique, il faut
 /// considérer les deux ordres), `are_consecutive(c1,c2,t1,t2)` comme condition de créneau, et un
 /// `.filter()` final à deux branches directionnelles (`prevent_consecutive_a_then_b`/`_b_then_a`).
-pub fn subject_prevent_consecutive_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_prevent_consecutive_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2373,18 +2373,18 @@ pub fn subject_prevent_consecutive_mandatory() -> impl IncrementalConstraint<Sch
                         && c1.subject_id == rc.target_subject_b_id
                         && c2.subject_id == Some(rc.resource_id)))
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Prevent Consecutive A then B or B then A Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_prevent_consecutive_optional` — identique à
-/// `subject_prevent_consecutive_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_prevent_consecutive_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_prevent_consecutive_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_prevent_consecutive_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2425,7 +2425,7 @@ pub fn subject_prevent_consecutive_optional() -> impl IncrementalConstraint<Sche
                         && c1.subject_id == rc.target_subject_b_id
                         && c2.subject_id == Some(rc.resource_id)))
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Prevent Consecutive A then B or B then A Optional")
 }
 
@@ -2434,12 +2434,12 @@ pub fn subject_prevent_consecutive_optional() -> impl IncrementalConstraint<Sche
 /// `!is_not_chronologically_before(c1,c2)` (càd `c1` chronologiquement avant `c2`, "même sens" que
 /// Python `not _is_not_chronologically_before`) et `rc.weekly_order` à la place des flags
 /// `prevent_consecutive_*`.
-pub fn subject_weekly_order_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_weekly_order_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2480,18 +2480,18 @@ pub fn subject_weekly_order_mandatory() -> impl IncrementalConstraint<Schedule, 
                         && c1.subject_id == rc.target_subject_b_id
                         && c2.subject_id == Some(rc.resource_id)))
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Weekly Order Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_weekly_order_optional` — identique à
-/// `subject_weekly_order_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_weekly_order_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_weekly_order_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_weekly_order_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
         ))
         .join((
@@ -2532,7 +2532,7 @@ pub fn subject_weekly_order_optional() -> impl IncrementalConstraint<Schedule, H
                         && c1.subject_id == rc.target_subject_b_id
                         && c2.subject_id == Some(rc.resource_id)))
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Weekly Order Optional")
 }
 
@@ -2542,12 +2542,12 @@ pub fn subject_weekly_order_optional() -> impl IncrementalConstraint<Schedule, H
 /// vérifie donc `rc.resource_id == rc.target_subject_b_id` (ligne "auto-paire", voir le commentaire
 /// `_onchange_consecutive`/`_apply_business_rules` de `SubjectToSubjectConstraint`,
 /// `backend/app/models/constraint.py`) plutôt qu'une correspondance croisée A/B.
-pub fn subject_max_separation_successive_days_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_max_separation_successive_days_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2587,18 +2587,18 @@ pub fn subject_max_separation_successive_days_mandatory() -> impl IncrementalCon
                 && !rc.is_optional
                 && (t1.day_of_week - t2.day_of_week).abs() > 1
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Max Separation Successive Days Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_max_separation_successive_days_optional` — identique à
-/// `subject_max_separation_successive_days_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_max_separation_successive_days_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_max_separation_successive_days_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_max_separation_successive_days_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2638,7 +2638,7 @@ pub fn subject_max_separation_successive_days_optional() -> impl IncrementalCons
                 && rc.is_optional
                 && (t1.day_of_week - t2.day_of_week).abs() > 1
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Max Separation Successive Days Optional")
 }
 
@@ -2649,12 +2649,12 @@ pub fn subject_max_separation_successive_days_optional() -> impl IncrementalCons
 /// is_full_class && !c1.is_full_class` au second join — `Course::is_full_class`, nouveau champ
 /// (voir `domain.rs`). Violation = `is_not_chronologically_before(c1, c2)` (c1 doit précéder c2 ;
 /// le nom de la fonction porte directement le sens de la violation, pas son inverse).
-pub fn subject_group_course_order_group_before_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_group_course_order_group_before_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2695,18 +2695,18 @@ pub fn subject_group_course_order_group_before_mandatory() -> impl IncrementalCo
                 && !rc.is_optional
                 && is_not_chronologically_before(t1, t2)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Group Course Order Group Before Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_optional` — identique à
-/// `subject_group_course_order_group_before_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_group_course_order_group_before_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_group_course_order_group_before_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_group_course_order_group_before_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2747,7 +2747,7 @@ pub fn subject_group_course_order_group_before_optional() -> impl IncrementalCon
                 && rc.is_optional
                 && is_not_chronologically_before(t1, t2)
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Group Course Order Group Before Optional")
 }
 
@@ -2755,12 +2755,12 @@ pub fn subject_group_course_order_group_before_optional() -> impl IncrementalCon
 /// `subject_group_course_order_group_before_mandatory` sauf `rc.group_course_order ==
 /// "GROUP_AFTER"` et le sens de la violation inversé (`is_not_chronologically_before(c2, c1)` :
 /// c'est `c2`, le groupe entier, qui doit précéder `c1`, la partie).
-pub fn subject_group_course_order_group_after_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_group_course_order_group_after_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2801,18 +2801,18 @@ pub fn subject_group_course_order_group_after_mandatory() -> impl IncrementalCon
                 && !rc.is_optional
                 && is_not_chronologically_before(t2, t1)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Group Course Order Group After Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_after_optional` — identique à
-/// `subject_group_course_order_group_after_mandatory` sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_group_course_order_group_after_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// `subject_group_course_order_group_after_mandatory` sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_group_course_order_group_after_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2853,7 +2853,7 @@ pub fn subject_group_course_order_group_after_optional() -> impl IncrementalCons
                 && rc.is_optional
                 && is_not_chronologically_before(t2, t1)
         })
-        .penalize(HardSoftScore::ONE_SOFT)
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Group Course Order Group After Optional")
 }
 
@@ -2880,12 +2880,12 @@ pub fn subject_group_course_order_group_after_optional() -> impl IncrementalCons
 /// matches). `score_course_placement` (`klepsydrix_solver_py/src/course_placement.rs`) a dû
 /// sommer les scores par nom plutôt que `.collect()` naïvement dans un `HashMap` (qui aurait
 /// silencieusement écrasé l'une des deux entrées) — voir son commentaire.
-pub fn subject_default_incompatible_same_day_base() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_default_incompatible_same_day_base() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && c.subject_id.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2909,18 +2909,18 @@ pub fn subject_default_incompatible_same_day_base() -> impl IncrementalConstrain
                 && courses_share_division(&c1.all_division_ids, &c2.all_division_ids)
                 && share_reference_period(c1, c2, t1, t2, "DAY", None)
         })
-        .penalize(HardSoftScore::of_hard(1000))
+        .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Subject Default Incompatible Same Day")
 }
 
 /// Voir `subject_default_incompatible_same_day_base` ci-dessus pour la justification complète —
 /// annule ("récompense") la pénalité de base pour les paires qui ont un override correspondant.
-pub fn subject_default_incompatible_same_day_override_cancel() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_default_incompatible_same_day_override_cancel() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && c.subject_id.is_some())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.week_type() == c2.week_type() && c1.subject_id == c2.subject_id,
         ))
         .join((
@@ -2957,7 +2957,7 @@ pub fn subject_default_incompatible_same_day_override_cancel() -> impl Increment
                 && c1.subject_id == Some(rc.resource_id)
                 && c2.subject_id == rc.target_subject_b_id
         })
-        .reward(HardSoftScore::of_hard(1000))
+        .reward(HardMediumSoftScore::of_hard(1000))
         .named("Subject Default Incompatible Same Day")
 }
 
@@ -3094,8 +3094,8 @@ fn cluster_group_capacity_excess(rows: &CollectedVec<GroupCapacityRow>) -> i64 {
 /// comme le `Joiners.filtering` Python (`p.resource_id == -1 or (...)`) — sans elle, une demande
 /// sans aucune préférence Unsuited applicable disparaîtrait de la jointure (jointure interne
 /// classique = perte de lignes), cassant le calcul de `needed_count`/`cluster` pour ce groupe.
-pub fn classroom_group_capacity() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn classroom_group_capacity() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::group_demands())
         .join((
             Schedule::courses(),
@@ -3140,9 +3140,9 @@ pub fn classroom_group_capacity() -> impl IncrementalConstraint<Schedule, HardSo
         )
         .penalize(|_group_id: &usize, rows: &CollectedVec<GroupCapacityRow>| {
             let excess = cluster_group_capacity_excess(rows);
-            // Miroir de `.penalize(HardSoftScore.of_hard(1000), lambda ...: excess)` — MULTIPLIE,
+            // Miroir de `.penalize(HardMediumSoftScore.of_hard(1000), lambda ...: excess)` — MULTIPLIE,
             // ne s'ajoute pas (même convention que partout ailleurs dans ce portage).
-            HardSoftScore::of_hard(excess * 1000)
+            HardMediumSoftScore::of_hard(excess * 1000)
         })
         .named("Classroom group capacity")
 }
@@ -3167,19 +3167,19 @@ pub fn classroom_group_capacity() -> impl IncrementalConstraint<Schedule, HardSo
 /// (`is_not_chronologically_before` sur les 3 `Timeslot`, PAS besoin de `c1`/`c2`/`c3`/`rc` à ce
 /// stade) n'a besoin d'extraire que `t1`/`t2`/`t3` de la row — bien plus simple que de déplier les
 /// 7 entités d'un coup.
-pub fn subject_group_course_order_group_before_or_after_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_group_course_order_group_before_or_after_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
         ))
         .filter(|c1: &Course, c2: &Course| {
             c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
         })
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
                     row.left.entity.subject_id == c3.entity.subject_id
@@ -3254,26 +3254,26 @@ pub fn subject_group_course_order_group_before_or_after_mandatory() -> impl Incr
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t3, t2))
                 || (!is_not_chronologically_before(t2, t3) && !is_not_chronologically_before(t3, t1))
         })
-        .penalize(|_schedule: &Schedule, _row: &_| HardSoftScore::of_hard(1000))
+        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::of_hard(1000))
         .named("Subject Group Course Order Group Before Or After Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_or_after_optional` —
 /// identique à `subject_group_course_order_group_before_or_after_mandatory` sauf `rc.is_optional`
-/// et `ONE_SOFT`.
-pub fn subject_group_course_order_group_before_or_after_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// et `ONE_MEDIUM`.
+pub fn subject_group_course_order_group_before_or_after_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
         ))
         .filter(|c1: &Course, c2: &Course| {
             c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
         })
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
                     row.left.entity.subject_id == c3.entity.subject_id
@@ -3348,7 +3348,7 @@ pub fn subject_group_course_order_group_before_or_after_optional() -> impl Incre
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t3, t2))
                 || (!is_not_chronologically_before(t2, t3) && !is_not_chronologically_before(t3, t1))
         })
-        .penalize(|_schedule: &Schedule, _row: &_| HardSoftScore::ONE_SOFT)
+        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Group Course Order Group Before Or After Optional")
 }
 
@@ -3357,19 +3357,19 @@ pub fn subject_group_course_order_group_before_or_after_optional() -> impl Incre
 /// after_mandatory`, seul le `.filter()` final change (`group_course_order ==
 /// "GROUP_BEFORE_OR_AFTER_FORTNIGHT"`, et les paires comparées dans la disjonction finale sont
 /// `(c1,c3)+(c2,c3)` / `(c3,c1)+(c3,c2)`, PAS `(c1,c3)+(c3,c2)` / `(c2,c3)+(c3,c1)`).
-pub fn subject_group_course_order_group_before_or_after_fortnight_mandatory() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+pub fn subject_group_course_order_group_before_or_after_fortnight_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
         ))
         .filter(|c1: &Course, c2: &Course| {
             c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
         })
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
                     row.left.entity.subject_id == c3.entity.subject_id
@@ -3444,26 +3444,26 @@ pub fn subject_group_course_order_group_before_or_after_fortnight_mandatory() ->
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t2, t3))
                 || (!is_not_chronologically_before(t3, t1) && !is_not_chronologically_before(t3, t2))
         })
-        .penalize(|_schedule: &Schedule, _row: &_| HardSoftScore::of_hard(1000))
+        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::of_hard(1000))
         .named("Subject Group Course Order Group Before Or After Fortnight Mandatory")
 }
 
 /// Miroir de `constraints.py::subject_group_course_order_group_before_or_after_fortnight_
 /// optional` — identique à `subject_group_course_order_group_before_or_after_fortnight_mandatory`
-/// sauf `rc.is_optional` et `ONE_SOFT`.
-pub fn subject_group_course_order_group_before_or_after_fortnight_optional() -> impl IncrementalConstraint<Schedule, HardSoftScore> {
-    ConstraintFactory::<Schedule, HardSoftScore>::new()
+/// sauf `rc.is_optional` et `ONE_MEDIUM`.
+pub fn subject_group_course_order_group_before_or_after_fortnight_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
         .for_each(Schedule::courses())
         .filter(|c: &Course| c.timeslot_idx.is_some() && !c.class_part_ids.is_empty())
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             |c1: &Course, c2: &Course| c1.subject_id == c2.subject_id,
         ))
         .filter(|c1: &Course, c2: &Course| {
             c1.id < c2.id && c2.timeslot_idx.is_some() && !c2.class_part_ids.is_empty()
         })
         .join((
-            ConstraintFactory::<Schedule, HardSoftScore>::new().for_each(Schedule::courses()),
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
             filtering_on(
                 |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>, c3: &Leaf<'_, Course>| {
                     row.left.entity.subject_id == c3.entity.subject_id
@@ -3538,7 +3538,7 @@ pub fn subject_group_course_order_group_before_or_after_fortnight_optional() -> 
             (!is_not_chronologically_before(t1, t3) && !is_not_chronologically_before(t2, t3))
                 || (!is_not_chronologically_before(t3, t1) && !is_not_chronologically_before(t3, t2))
         })
-        .penalize(|_schedule: &Schedule, _row: &_| HardSoftScore::ONE_SOFT)
+        .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Group Course Order Group Before Or After Fortnight Optional")
 }
 /// `impl_constraint_set_for_tuple!` (crate `solverforge-scoring`, `api/constraint_set/tuple.rs`)
@@ -3551,7 +3551,7 @@ pub fn subject_group_course_order_group_before_or_after_fortnight_optional() -> 
 /// profondeur documentée au-delà : cette structure pourra se répéter (ajouter un 3ᵉ groupe) au
 /// fil des familles futures plutôt que de re-aplatir.
 #[solverforge_constraints]
-pub fn define_constraints() -> impl ConstraintSet<Schedule, HardSoftScore> {
+pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore> {
     (
         (
             penalize_unassigned_course(),

@@ -261,7 +261,7 @@ class SolverState:
             return state.stop_requested
 
     @classmethod
-    def set_progress(cls, slug: str, hard_score: int, soft_score: int):
+    def set_progress(cls, slug: str, *scores: int):
         """
         Throttlé à 1 mise à jour/seconde : le listener de progression (voir chaque `run_solve`
         d'engine) peut être notifié plusieurs fois par seconde, surtout pendant la phase de
@@ -269,6 +269,13 @@ class SolverState:
         rien, le frontend ne pollant /status que toutes les 3s (App.vue::checkStatus). La toute
         première notification d'une résolution passe toujours immédiatement (pas d'attente
         initiale d'1s à vide).
+
+        `*scores` plutôt que `hard_score, soft_score` fixes : COURSE_PLACEMENT est passé à un score
+        à 3 niveaux (`HardMediumSoftScore`, plan_migration_multi_solver.md, annexe "stabilité comme
+        pur départage") alors que CLASSROOM_ASSIGNMENT reste à 2 niveaux — cette méthode générique
+        sert les deux domaines (voir `_run_solve_phase` ci-dessous, seul appelant). `scores` arrive
+        déjà dans l'ordre hard/medium/soft (ou hard/soft pour 2 niveaux) depuis chaque `on_progress`
+        d'engine — aucune réinterprétation positionnelle ici, juste le bon nombre de clés nommées.
         """
         now = time.monotonic()
         state = cls._for(slug)
@@ -276,7 +283,12 @@ class SolverState:
             if state.last_progress_at is not None and now - state.last_progress_at < 1.0:
                 return
             state.last_progress_at = now
-            state.progress = {"hard_score": hard_score, "soft_score": soft_score}
+            if len(scores) == 3:
+                hard_score, medium_score, soft_score = scores
+                state.progress = {"hard_score": hard_score, "medium_score": medium_score, "soft_score": soft_score}
+            else:
+                hard_score, soft_score = scores
+                state.progress = {"hard_score": hard_score, "soft_score": soft_score}
 
     @classmethod
     def get_snapshot(cls, slug: str):
@@ -439,8 +451,8 @@ def _run_solve_phase(db, slug, phase_kind, engine: SolverEngine, policy: Termina
     def _on_started(handle):
         SolverState.set_solving(slug, handle, kind=phase_kind, pipeline_step=pipeline_step, pipeline_total_steps=pipeline_total_steps)
 
-    def _on_progress(hard_score, soft_score):
-        SolverState.set_progress(slug, hard_score, soft_score)
+    def _on_progress(*scores):
+        SolverState.set_progress(slug, *scores)
 
     solution = engine.run_solve(problem, policy, _on_progress, _on_started)
     engine.write_back(db, school_id, solution)

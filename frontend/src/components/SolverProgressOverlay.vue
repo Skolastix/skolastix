@@ -18,7 +18,7 @@
         Position {{ solverQueuePosition }} sur {{ solverQueueLength }}
       </span>
       <template v-else>
-        <span v-if="solverProgress">Score : {{ solverProgress.hard_score }}H / {{ solverProgress.soft_score }}S</span>
+        <span v-if="solverProgress">Score : {{ solverProgress.hard_score }}H / {{ solverProgress.medium_score !== undefined ? solverProgress.medium_score + 'M / ' : '' }}{{ solverProgress.soft_score }}S</span>
         <span v-if="solverElapsedSeconds != null">
           Temps écoulé : {{ Math.round(solverElapsedSeconds) }}s{{ solverTimeLimitSeconds ? ` / ${solverTimeLimitSeconds}s max` : '' }}
         </span>
@@ -42,7 +42,7 @@ import BaseButton from './BaseButton.vue';
 
 const props = defineProps<{
   loading: boolean;
-  solverProgress: { hard_score: number; soft_score: number } | null;
+  solverProgress: { hard_score: number; medium_score?: number; soft_score: number } | null;
   solverElapsedSeconds: number | null;
   solverTimeLimitSeconds: number | null;
   solverIsQueued: boolean;

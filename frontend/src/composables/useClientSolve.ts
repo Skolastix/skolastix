@@ -22,7 +22,7 @@ const CHUNK_SECONDS = 5;
 
 interface ProgressRefs {
   loading: { value: boolean };
-  solverProgress: { value: { hard_score: number; soft_score: number } | null };
+  solverProgress: { value: { hard_score: number; medium_score?: number; soft_score: number } | null };
   solverElapsedSeconds: { value: number | null };
   solverTimeLimitSeconds: { value: number | null };
   solverKind: { value: string | null };
@@ -41,7 +41,9 @@ export function useClientSolve(refs: ProgressRefs) {
       worker.onmessage = (event: MessageEvent) => {
         const data = event.data;
         if (data.type === 'progress') {
-          refs.solverProgress.value = data.score ? { hard_score: data.score.hard, soft_score: data.score.soft } : null;
+          refs.solverProgress.value = data.score
+            ? { hard_score: data.score.hard, medium_score: data.score.medium, soft_score: data.score.soft }
+            : null;
           refs.solverElapsedSeconds.value = data.elapsed;
           return;
         }

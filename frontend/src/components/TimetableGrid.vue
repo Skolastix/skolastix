@@ -44,8 +44,8 @@
     >
       <template #actions>
         <div class="controls-group" style="display: flex; gap: 12px; align-items: center;">
-          <div class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : 'En attente...'">
-            Score: {{ scoreData ? scoreData.hard_score : '?' }}H / {{ scoreData ? scoreData.soft_score : '?' }}S
+          <div class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.medium_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.medium_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : 'En attente...'">
+            Score: {{ scoreData ? scoreData.hard_score : '?' }}H / {{ scoreData ? scoreData.medium_score : '?' }}M / {{ scoreData ? scoreData.soft_score : '?' }}S
           </div>
 
           <BaseButton variant="secondary" @click="$emit('reset')" :disabled="loading">
@@ -281,7 +281,7 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
 function getHeatmapStyle(scoreInfo: any) {
   if (scoreInfo.hard < 0) {
     return { backgroundColor: 'rgba(239, 68, 68, 0.15)' }; // Red
-  } else if (scoreInfo.soft < 0) {
+  } else if (scoreInfo.medium < 0 || scoreInfo.soft < 0) {
     return { backgroundColor: 'rgba(245, 158, 11, 0.15)' }; // Orange
   } else {
     return { backgroundColor: 'rgba(16, 185, 129, 0.15)' }; // Green
@@ -289,11 +289,11 @@ function getHeatmapStyle(scoreInfo: any) {
 }
 
 function getHeatmapTooltip(scoreInfo: any) {
-  let tooltip = `Score: Hard ${scoreInfo.hard}, Soft ${scoreInfo.soft}\n`;
+  let tooltip = `Score: Hard ${scoreInfo.hard}, Medium ${scoreInfo.medium}, Soft ${scoreInfo.soft}\n`;
   if (scoreInfo.reasons && scoreInfo.reasons.length > 0) {
     tooltip += "Explications :\n";
     scoreInfo.reasons.forEach((r: any) => {
-      tooltip += `- ${r.name} (H: ${r.impact_hard}, S: ${r.impact_soft})\n`;
+      tooltip += `- ${r.name} (H: ${r.impact_hard}, M: ${r.impact_medium}, S: ${r.impact_soft})\n`;
     });
   } else {
     tooltip += "Aucune contrainte déclenchée.";

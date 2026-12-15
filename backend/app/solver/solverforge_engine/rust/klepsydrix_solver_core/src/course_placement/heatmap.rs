@@ -25,7 +25,7 @@
 
 use std::collections::HashMap;
 
-use solverforge::{ConstraintSet, HardSoftScore, ScoreDirector};
+use solverforge::{ConstraintSet, HardMediumSoftScore, ScoreDirector};
 
 use super::constraints::define_constraints;
 use super::domain::Schedule;
@@ -52,6 +52,7 @@ pub struct CourseOverride {
 pub struct HeatmapReason {
     pub name: String,
     pub impact_hard: i64,
+    pub impact_medium: i64,
     pub impact_soft: i64,
 }
 
@@ -59,6 +60,7 @@ pub struct HeatmapReason {
 pub struct HeatmapEntry {
     pub timeslot_idx: usize,
     pub hard: i64,
+    pub medium: i64,
     pub soft: i64,
     pub reasons: Vec<HeatmapReason>,
 }
@@ -83,20 +85,21 @@ fn apply_overrides(schedule: &Schedule, overrides: &[CourseOverride]) -> Schedul
 /// Détail par contrainte du `director` dans son état COURANT — recalcul complet
 /// (`constraint_match_totals()`, voir le commentaire de module), à n'appeler que pour les
 /// candidats dont le delta de score est déjà connu comme négatif.
-fn constraint_breakdown<C>(director: &ScoreDirector<Schedule, C>) -> HashMap<String, (i64, i64, usize)>
+fn constraint_breakdown<C>(director: &ScoreDirector<Schedule, C>) -> HashMap<String, (i64, i64, i64, usize)>
 where
-    C: ConstraintSet<Schedule, HardSoftScore>,
+    C: ConstraintSet<Schedule, HardMediumSoftScore>,
 {
     // `fold`, PAS `.collect()` direct : `subject_default_incompatible_same_day` (constraints.rs)
     // est portée comme DEUX `IncrementalConstraint` Rust distincts partageant le MÊME `.named()`
     // — voir `score_course_placement` (klepsydrix_solver_py/src/course_placement.rs) pour
     // l'explication complète, identique ici.
-    let mut breakdown: HashMap<String, (i64, i64, usize)> = HashMap::new();
+    let mut breakdown: HashMap<String, (i64, i64, i64, usize)> = HashMap::new();
     for (name, _weight_multiplier, score, match_count) in director.constraint_match_totals() {
-        let entry = breakdown.entry(name).or_insert((0, 0, 0));
+        let entry = breakdown.entry(name).or_insert((0, 0, 0, 0));
         entry.0 += score.hard();
-        entry.1 += score.soft();
-        entry.2 += match_count;
+        entry.1 += score.medium();
+        entry.2 += score.soft();
+        entry.3 += match_count;
     }
     breakdown
 }
@@ -132,6 +135,7 @@ pub fn heatmap_for_course(
         None => director.get_score(),
     };
     let base_hard = base_score.hard();
+    let base_medium = base_score.medium();
     let base_soft = base_score.soft();
     let base_breakdown = constraint_breakdown(&director);
 
@@ -147,27 +151,30 @@ pub fn heatmap_for_course(
                 None => director.get_score(),
             };
             let delta_hard = cur_score.hard() - (base_hard + 1);
+            let delta_medium = cur_score.medium() - base_medium;
             let delta_soft = cur_score.soft() - base_soft;
 
             let mut reasons = Vec::new();
-            if delta_hard < 0 || delta_soft < 0 {
+            if delta_hard < 0 || delta_medium < 0 || delta_soft < 0 {
                 // Recalcul complet (`constraint_match_totals()`) — seulement ici, pour les
                 // candidats réellement en conflit, jamais pour les 109 à chaque fois.
                 let cur_breakdown = constraint_breakdown(&director);
-                for (name, (cur_h, cur_s, _)) in &cur_breakdown {
-                    let (base_h, base_s, _) = base_breakdown.get(name).copied().unwrap_or((0, 0, 0));
+                for (name, (cur_h, cur_m, cur_s, _)) in &cur_breakdown {
+                    let (base_h, base_m, base_s, _) = base_breakdown.get(name).copied().unwrap_or((0, 0, 0, 0));
                     let diff_hard = cur_h - base_h;
+                    let diff_medium = cur_m - base_m;
                     let diff_soft = cur_s - base_s;
-                    if diff_hard < 0 || diff_soft < 0 {
+                    if diff_hard < 0 || diff_medium < 0 || diff_soft < 0 {
                         reasons.push(HeatmapReason {
                             name: name.clone(),
                             impact_hard: diff_hard,
+                            impact_medium: diff_medium,
                             impact_soft: diff_soft,
                         });
                     }
                 }
             }
-            HeatmapEntry { timeslot_idx, hard: delta_hard, soft: delta_soft, reasons }
+            HeatmapEntry { timeslot_idx, hard: delta_hard, medium: delta_medium, soft: delta_soft, reasons }
         })
         .collect()
 }

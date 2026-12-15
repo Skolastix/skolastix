@@ -384,7 +384,7 @@ fn score_course_placement(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
-) -> (i64, i64, HashMap<String, (i64, i64, usize)>) {
+) -> (i64, i64, i64, HashMap<String, (i64, i64, i64, usize)>) {
     // `analyze()` (scoring pur, ci-dessous) ne regarde jamais `config` — les 3 derniers paramètres
     // de `build_schedule` n'existent sur `Schedule` que pour `solve_course_placement` (véhicule de
     // `course_placement_solver_config`, voir domain.rs) ; des valeurs quelconques suffisent ici.
@@ -400,14 +400,15 @@ fn score_course_placement(
     // la première entrée par la seconde (clé dupliquée) au lieu de sommer leurs scores — jamais un
     // souci pour les 55 autres contraintes (noms tous uniques), mais une vraie régression pour
     // celle-ci spécifiquement si on n'y prend pas garde.
-    let mut breakdown: HashMap<String, (i64, i64, usize)> = HashMap::new();
+    let mut breakdown: HashMap<String, (i64, i64, i64, usize)> = HashMap::new();
     for c in analysis.constraints {
-        let entry = breakdown.entry(c.name).or_insert((0, 0, 0));
+        let entry = breakdown.entry(c.name).or_insert((0, 0, 0, 0));
         entry.0 += c.score.hard();
-        entry.1 += c.score.soft();
-        entry.2 += c.match_count;
+        entry.1 += c.score.medium();
+        entry.2 += c.score.soft();
+        entry.3 += c.match_count;
     }
-    (analysis.score.hard(), analysis.score.soft(), breakdown)
+    (analysis.score.hard(), analysis.score.medium(), analysis.score.soft(), breakdown)
 }
 
 /// Heatmap d'un cours (plan_migration_multi_solver.md §5.4) — relais direct vers
@@ -422,8 +423,8 @@ fn score_course_placement(
 /// `klepsydrix_solver_core`) — présent uniquement pour partager EXACTEMENT la même signature que
 /// le futur export `klepsydrix_solver_wasm::course_placement_heatmap`.
 ///
-/// Retourne `{timeslot_idx: (delta_hard, delta_soft, [(nom_contrainte, impact_hard,
-/// impact_soft)])}` — PAS de traduction vers un `timeslot_id` BDD réel ici : comme pour
+/// Retourne `{timeslot_idx: (delta_hard, delta_medium, delta_soft, [(nom_contrainte, impact_hard,
+/// impact_medium, impact_soft)])}` — PAS de traduction vers un `timeslot_id` BDD réel ici : comme pour
 /// `solve_course_placement` (voir son docstring), cette traduction reste un détail de l'appelant
 /// Python (`problem.timeslot_id_by_index`), jamais de ce binding.
 #[pyfunction]
@@ -440,7 +441,7 @@ fn score_course_placement_heatmap(
     divisions: Vec<PyDivision>,
     course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
     group_demands: Vec<PyGroupDemand>,
-) -> HashMap<usize, (i64, i64, Vec<(String, i64, i64)>)> {
+) -> HashMap<usize, (i64, i64, i64, Vec<(String, i64, i64, i64)>)> {
     let schedule = build_schedule(
         timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
         divisions, course_to_course_constraints, group_demands, 0, false, None,
@@ -451,9 +452,9 @@ fn score_course_placement_heatmap(
             let reasons = entry
                 .reasons
                 .into_iter()
-                .map(|r| (r.name, r.impact_hard, r.impact_soft))
+                .map(|r| (r.name, r.impact_hard, r.impact_medium, r.impact_soft))
                 .collect();
-            (entry.timeslot_idx, (entry.hard, entry.soft, reasons))
+            (entry.timeslot_idx, (entry.hard, entry.medium, entry.soft, reasons))
         })
         .collect()
 }
@@ -485,9 +486,10 @@ impl SolveHandle {
 /// appels directs hors adaptateur — tests, `klepsydrix_solver_core::course_placement::solve_tests`
 /// pour l'équivalent sans PyO3) : `on_started(handle)` est appelé une seule fois, juste après le
 /// démarrage du job et AVANT le blocage (même contrat que `_run_solve` côté Timefold) ;
-/// `on_progress(hard, soft)` à chaque nouvelle meilleure solution (`SolverEvent::BestSolution`).
+/// `on_progress(hard, medium, soft)` à chaque nouvelle meilleure solution (`SolverEvent::
+/// BestSolution`).
 ///
-/// Retourne `(hard, soft, {course_id: (timeslot_idx, week_type)})` — PAS le `Schedule` entier
+/// Retourne `(hard, medium, soft, {course_id: (timeslot_idx, week_type)})` — PAS le `Schedule` entier
 /// réassemblé : les seules données que l'appelant Python n'a pas déjà (il a construit
 /// `timeslots`/`courses` lui-même) sont les DEUX variables de décision que le solveur a choisies
 /// pour chaque cours — `timeslot_idx` (index dans la liste `timeslots` d'origine, même espace que
@@ -525,7 +527,7 @@ fn solve_course_placement(
     group_demands: Vec<PyGroupDemand>,
     on_progress: Option<PyObject>,
     on_started: Option<PyObject>,
-) -> PyResult<(i64, i64, HashMap<usize, (Option<usize>, String)>)> {
+) -> PyResult<(i64, i64, i64, HashMap<usize, (Option<usize>, String)>)> {
     // Avant TOUT `MANAGER.solve(...)` — voir son commentaire (plan_migration_multi_solver.md
     // §2.1.b) : crash en stack overflow confirmé sous résolution incrémentale réelle pour la
     // famille `teacher_max_hours_*`/`teacher_*_limit` avec la pile par défaut du pool `rayon`
@@ -552,8 +554,8 @@ fn solve_course_placement(
         match event {
             Some(SolverEvent::BestSolution { metadata, solution }) => {
                 if let Some(on_progress) = &on_progress {
-                    let score = metadata.best_score.unwrap_or(solverforge::HardSoftScore::ZERO);
-                    on_progress.call1(py, (score.hard(), score.soft()))?;
+                    let score = metadata.best_score.unwrap_or(solverforge::HardMediumSoftScore::ZERO);
+                    on_progress.call1(py, (score.hard(), score.medium(), score.soft()))?;
                 }
                 last_best = Some(solution);
             }
@@ -578,8 +580,8 @@ fn solve_course_placement(
     let assignments = solution.courses.into_iter()
         .map(|c| (c.id, (c.timeslot_idx, c.week_type().to_string())))
         .collect();
-    let score = solution.score.unwrap_or(solverforge::HardSoftScore::ZERO);
-    Ok((score.hard(), score.soft(), assignments))
+    let score = solution.score.unwrap_or(solverforge::HardMediumSoftScore::ZERO);
+    Ok((score.hard(), score.medium(), score.soft(), assignments))
 }
 
 #[pyfunction]

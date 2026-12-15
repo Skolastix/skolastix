@@ -32,8 +32,9 @@ interface CourseOverride {
 
 interface HeatmapEntry {
   hard: number;
+  medium: number;
   soft: number;
-  reasons: { name: string; impact_hard: number; impact_soft: number }[];
+  reasons: { name: string; impact_hard: number; impact_medium: number; impact_soft: number }[];
 }
 
 export function useLocalHeatmap() {
@@ -111,12 +112,12 @@ export function useLocalHeatmap() {
 
     const overridesJson = JSON.stringify(Array.from(overrides.values()));
     const raw = await callWorker(rawScheduleJson, courseId, overridesJson);
-    const entries: { timeslot_idx: number; hard: number; soft: number; reasons: HeatmapEntry['reasons'] }[] = JSON.parse(raw);
+    const entries: { timeslot_idx: number; hard: number; medium: number; soft: number; reasons: HeatmapEntry['reasons'] }[] = JSON.parse(raw);
 
     const heatmap: Record<string, HeatmapEntry> = {};
     for (const entry of entries) {
       const realTimeslotId = idByIndex![entry.timeslot_idx];
-      heatmap[String(realTimeslotId)] = { hard: entry.hard, soft: entry.soft, reasons: entry.reasons };
+      heatmap[String(realTimeslotId)] = { hard: entry.hard, medium: entry.medium, soft: entry.soft, reasons: entry.reasons };
     }
     return heatmap;
   }

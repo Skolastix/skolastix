@@ -48,13 +48,17 @@ class SolverForgeCoursePlacementProblem:
 class SolverForgeCoursePlacementSolution:
     """Le `solution` que `run_solve` retourne et que `write_back` consomme — `assignments` miroir
     exact du retour de `solve_course_placement` (`{course_id: (timeslot_idx, week_type)}`).
-    `hard_score`/`soft_score` : score final tel que retourné par le binding Rust — jamais lu par
-    `write_back` (qui ne connaît que les affectations) ni par l'orchestrateur réel (qui ne lit que
-    `on_progress`, voir engine_protocol.py), mais nécessaire pour comparer la qualité du résultat
-    entre moteurs (plan_migration_multi_solver.md §3.1)."""
+    `hard_score`/`medium_score`/`soft_score` : score final tel que retourné par le binding Rust —
+    jamais lu par `write_back` (qui ne connaît que les affectations) ni par l'orchestrateur réel
+    (qui ne lit que `on_progress`, voir engine_protocol.py), mais nécessaire pour comparer la
+    qualité du résultat entre moteurs (plan_migration_multi_solver.md §3.1). `medium_score` porte
+    désormais les anciens objectifs "soft" (préférences, efficacité, etc.) ; `soft_score` ne porte
+    plus QUE `stability_penalty` — pur départage entre deux EDT à égalité sur tout le reste (§3.1,
+    annexe "stabilité comme pur départage")."""
     assignments: Dict[int, Tuple[Optional[int], str]]
     timeslot_id_by_index: List[int]
     hard_score: int
+    medium_score: int
     soft_score: int
 
 
@@ -179,7 +183,7 @@ def course_placement_problem_to_json(
 def parse_course_placement_solution(schedule: dict, timeslot_id_by_index: List[int]) -> "SolverForgeCoursePlacementSolution":
     """Reconstruit une `SolverForgeCoursePlacementSolution` depuis le JSON brut d'un `Schedule`
     résolu côté navigateur (`klepsydrix_solver_wasm::solve_course_placement_chunk`) — PAS la forme
-    `(hard, soft, {course_id: (timeslot_idx, week_type)})` que `solve_course_placement` (PyO3,
+    `(hard, medium, soft, {course_id: (timeslot_idx, week_type)})` que `solve_course_placement` (PyO3,
     chemin serveur) renvoie déjà toute prête : ici c'est le `Schedule` ENTIER, sérialisé tel quel
     par serde, mêmes noms de champs que `klepsydrix_solver_core::course_placement::domain::Course`
     (`id`, `timeslot_idx`, `week_type_choice_idx`, `week_type_range`). `week_type_choice_idx` ->
@@ -200,7 +204,7 @@ def parse_course_placement_solution(schedule: dict, timeslot_id_by_index: List[i
     score = schedule.get("score") or {}
     return SolverForgeCoursePlacementSolution(
         assignments=assignments, timeslot_id_by_index=timeslot_id_by_index,
-        hard_score=score.get("hard", 0), soft_score=score.get("soft", 0),
+        hard_score=score.get("hard", 0), medium_score=score.get("medium", 0), soft_score=score.get("soft", 0),
     )
 
 
@@ -208,7 +212,7 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
     """Implémentation SolverForge de `SolverEngine.run_solve` (engine_protocol.py) — `handle`
     remonté à `on_started` expose déjà `.terminate_early()` (`SolveHandle`, `klepsydrix_solver_py`),
     même contrat que le `Solver` Timefold remonté tel quel par l'adaptateur Timefold."""
-    hard, soft, assignments = solve_course_placement(
+    hard, medium, soft, assignments = solve_course_placement(
         problem.timeslots, problem.courses,
         policy.spent_limit_seconds, policy.best_score_feasible, policy.unimproved_spent_limit_seconds,
         preferences=problem.preferences, class_part_links=problem.class_part_links,
@@ -219,7 +223,7 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
     )
     return SolverForgeCoursePlacementSolution(
         assignments=assignments, timeslot_id_by_index=problem.timeslot_id_by_index,
-        hard_score=hard, soft_score=soft,
+        hard_score=hard, medium_score=medium, soft_score=soft,
     )
 
 
@@ -276,14 +280,15 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
     )
 
     heatmap: Dict[str, Any] = {}
-    for timeslot_idx, (delta_hard, delta_soft, reasons) in raw.items():
+    for timeslot_idx, (delta_hard, delta_medium, delta_soft, reasons) in raw.items():
         real_timeslot_id = problem.timeslot_id_by_index[timeslot_idx]
         heatmap[str(real_timeslot_id)] = {
             "hard": delta_hard,
+            "medium": delta_medium,
             "soft": delta_soft,
             "reasons": [
-                {"name": name, "impact_hard": impact_hard, "impact_soft": impact_soft}
-                for name, impact_hard, impact_soft in reasons
+                {"name": name, "impact_hard": impact_hard, "impact_medium": impact_medium, "impact_soft": impact_soft}
+                for name, impact_hard, impact_medium, impact_soft in reasons
             ],
         }
 

@@ -2496,14 +2496,14 @@ def test_teacher_conflict_matches_rust_port(db_session: Session):
     python_hard = reasons["Teacher conflict"]["impact_hard"]
     assert python_hard == -1000  # oracle : même enseignant, même créneau — conflit réel
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [
             _rust_course(other_course.id, 0, teacher_ids=[teacher.id]),
             _rust_course(target_course.id, 0, teacher_ids=[teacher.id]),
         ],
     )
-    assert breakdown.get("Teacher conflict", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher conflict", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : jours différents, même professeur — aucun conflit. La résolution de
     # timeslot_idx via jointure (equal_on contre Schedule::timeslots()) doit laisser passer les
@@ -2513,14 +2513,14 @@ def test_teacher_conflict_matches_rust_port(db_session: Session):
     reasons_no_conflict = {r["name"]: r for r in heatmap_no_conflict[str(ts2.id)]["reasons"]}
     assert "Teacher conflict" not in reasons_no_conflict
 
-    _, _, breakdown_no_conflict = score_course_placement(
+    _, _, _, breakdown_no_conflict = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(1, ts2.day_of_week, ts2.minutes_from_midnight)],
         [
             _rust_course(other_course.id, 0, teacher_ids=[teacher.id]),
             _rust_course(target_course.id, 1, teacher_ids=[teacher.id]),
         ],
     )
-    assert breakdown_no_conflict.get("Teacher conflict", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_conflict.get("Teacher conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
     # Cas "cours non placé" (timeslot_idx = None) : un cours sans créneau ne doit matcher aucun
     # Timeslot à la jointure, donc ne jamais déclencher ce conflit, même avec le même professeur
@@ -2528,14 +2528,14 @@ def test_teacher_conflict_matches_rust_port(db_session: Session):
     # qu'un timeslot est None), mais désormais appliqué en amont, au niveau de la jointure
     # equal_on elle-même plutôt que du filtre, ce que ce test exerce explicitement (voir
     # domain.rs/constraints.rs).
-    _, _, breakdown_unplaced = score_course_placement(
+    _, _, _, breakdown_unplaced = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [
             _rust_course(other_course.id, 0, teacher_ids=[teacher.id]),
             _rust_course(target_course.id, None, teacher_ids=[teacher.id]),
         ],
     )
-    assert breakdown_unplaced.get("Teacher conflict", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_unplaced.get("Teacher conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_solverforge_heatmap_matches_timefold_heatmap(db_session: Session):
@@ -2571,6 +2571,7 @@ def test_solverforge_heatmap_matches_timefold_heatmap(db_session: Session):
         tf = timefold_heatmap[str(ts_id)]
         sf = solverforge_heatmap[str(ts_id)]
         assert sf["hard"] == tf["hard"]
+        assert sf["medium"] == tf["medium"]
         assert sf["soft"] == tf["soft"]
         assert {r["name"] for r in sf["reasons"]} == {r["name"] for r in tf["reasons"]}
 
@@ -2604,14 +2605,14 @@ def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
     python_hard = reasons["Non-teaching staff conflict"]["impact_hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [
             _rust_course(other_course.id, 0, duration_minutes=30, non_teaching_staff_ids=[staff.id]),
             _rust_course(target_course.id, 0, duration_minutes=30, non_teaching_staff_ids=[staff.id]),
         ],
     )
-    assert breakdown.get("Non-teaching staff conflict", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Non-teaching staff conflict", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : jours différents, même membre du personnel — aucun conflit.
     ts2 = Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
@@ -2619,14 +2620,14 @@ def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
     reasons_no_conflict = {r["name"]: r for r in heatmap_no_conflict[str(ts2.id)]["reasons"]}
     assert "Non-teaching staff conflict" not in reasons_no_conflict
 
-    _, _, breakdown_no_conflict = score_course_placement(
+    _, _, _, breakdown_no_conflict = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(1, ts2.day_of_week, ts2.minutes_from_midnight)],
         [
             _rust_course(other_course.id, 0, duration_minutes=30, non_teaching_staff_ids=[staff.id]),
             _rust_course(target_course.id, 1, duration_minutes=30, non_teaching_staff_ids=[staff.id]),
         ],
     )
-    assert breakdown_no_conflict.get("Non-teaching staff conflict", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_conflict.get("Non-teaching staff conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_division_conflict_matches_rust_port(db_session: Session):
@@ -2656,14 +2657,14 @@ def test_division_conflict_matches_rust_port(db_session: Session):
     python_hard = reasons["Division conflict"]["impact_hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [
             _rust_course(other_course.id, 0, duration_minutes=30, division_ids=[division.id]),
             _rust_course(target_course.id, 0, duration_minutes=30, division_ids=[division.id]),
         ],
     )
-    assert breakdown.get("Division conflict", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Division conflict", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : jours différents, même classe — aucun conflit.
     ts2 = Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
@@ -2671,14 +2672,14 @@ def test_division_conflict_matches_rust_port(db_session: Session):
     reasons_no_conflict = {r["name"]: r for r in heatmap_no_conflict[str(ts2.id)]["reasons"]}
     assert "Division conflict" not in reasons_no_conflict
 
-    _, _, breakdown_no_conflict = score_course_placement(
+    _, _, _, breakdown_no_conflict = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(1, ts2.day_of_week, ts2.minutes_from_midnight)],
         [
             _rust_course(other_course.id, 0, duration_minutes=30, division_ids=[division.id]),
             _rust_course(target_course.id, 1, duration_minutes=30, division_ids=[division.id]),
         ],
     )
-    assert breakdown_no_conflict.get("Division conflict", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_conflict.get("Division conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_leaf_classroom_conflict_matches_rust_port(db_session: Session):
@@ -2714,25 +2715,25 @@ def test_leaf_classroom_conflict_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Leaf classroom conflict"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, teacher_ids=[t1.id], leaf_classroom_ids=[room.id]),
             _rust_course(c2.id, 0, duration_minutes=30, teacher_ids=[t2.id], leaf_classroom_ids=[room.id]),
         ],
     )
-    assert breakdown.get("Leaf classroom conflict", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Leaf classroom conflict", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : salles-feuilles différentes — aucune intersection, aucun conflit.
     other_room = Classroom.create(db_session, {"code": "R_LCCR2", "name": "Room LCCR2", "school_id": school.id})
-    _, _, breakdown_no_conflict = score_course_placement(
+    _, _, _, breakdown_no_conflict = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, teacher_ids=[t1.id], leaf_classroom_ids=[room.id]),
             _rust_course(c2.id, 0, duration_minutes=30, teacher_ids=[t2.id], leaf_classroom_ids=[other_room.id]),
         ],
     )
-    assert breakdown_no_conflict.get("Leaf classroom conflict", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_conflict.get("Leaf classroom conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_leaf_classroom_unsuited_matches_rust_port(db_session: Session):
@@ -2764,21 +2765,21 @@ def test_leaf_classroom_unsuited_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Leaf classroom unsuited"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [_rust_course(course.id, 0, duration_minutes=30, teacher_ids=[teacher.id], leaf_classroom_ids=[room.id])],
         [_rust_pref(0, "Classroom", room.id, 0, "Unsuited", "W", 0)],
     )
-    assert breakdown.get("Leaf classroom unsuited", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Leaf classroom unsuited", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : même préférence, mais la salle-feuille exigée est différente de celle visée.
     other_room = Classroom.create(db_session, {"code": "R_LCUR2", "name": "Room LCUR2", "school_id": school.id})
-    _, _, breakdown_no_match = score_course_placement(
+    _, _, _, breakdown_no_match = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [_rust_course(course.id, 0, duration_minutes=30, teacher_ids=[teacher.id], leaf_classroom_ids=[other_room.id])],
         [_rust_pref(0, "Classroom", room.id, 0, "Unsuited", "W", 0)],
     )
-    assert breakdown_no_match.get("Leaf classroom unsuited", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_match.get("Leaf classroom unsuited", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_stability_penalty_matches_rust_port(db_session: Session):
@@ -2826,18 +2827,18 @@ def test_stability_penalty_matches_rust_port(db_session: Session):
     python_soft = matches.get("Minimize timetable disruption", 0)
     assert python_soft == -1
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(1, ts2.day_of_week, ts2.minutes_from_midnight)],
         [_rust_course(course.id, 1, duration_minutes=30, teacher_ids=[teacher.id], original_timeslot_idx=0)],
     )
-    assert breakdown.get("Minimize timetable disruption", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Minimize timetable disruption", (0, 0, 0))[:3] == (0, 0, python_soft)
 
     # Cas négatif : original_timeslot_idx == timeslot_idx (pas de déplacement) — pas de pénalité.
-    _, _, breakdown_unmoved = score_course_placement(
+    _, _, _, breakdown_unmoved = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(1, ts2.day_of_week, ts2.minutes_from_midnight)],
         [_rust_course(course.id, 1, duration_minutes=30, teacher_ids=[teacher.id], original_timeslot_idx=1)],
     )
-    assert breakdown_unmoved.get("Minimize timetable disruption", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_unmoved.get("Minimize timetable disruption", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_time_efficiency_and_variety_matches_rust_port(db_session: Session):
@@ -2868,35 +2869,35 @@ def test_time_efficiency_and_variety_matches_rust_port(db_session: Session):
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_teacher_eff = result["matches"]["Teacher time efficiency"]["soft"]
-    python_division_eff = result["matches"]["Division time efficiency"]["soft"]
-    python_variety = result["matches"]["Student group subject variety"]["soft"]
+    python_teacher_eff = result["matches"]["Teacher time efficiency"]["medium"]
+    python_division_eff = result["matches"]["Division time efficiency"]["medium"]
+    python_variety = result["matches"]["Student group subject variety"]["medium"]
     assert (python_teacher_eff, python_division_eff, python_variety) == (1, 1, -1)
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(1, ts2.day_of_week, ts2.minutes_from_midnight)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
             _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
         ],
     )
-    assert breakdown.get("Teacher time efficiency", (0, 0, 0))[:2] == (0, python_teacher_eff)
-    assert breakdown.get("Division time efficiency", (0, 0, 0))[:2] == (0, python_division_eff)
-    assert breakdown.get("Student group subject variety", (0, 0, 0))[:2] == (0, python_variety)
+    assert breakdown.get("Teacher time efficiency", (0, 0, 0))[:3] == (0, python_teacher_eff, 0)
+    assert breakdown.get("Division time efficiency", (0, 0, 0))[:3] == (0, python_division_eff, 0)
+    assert breakdown.get("Student group subject variety", (0, 0, 0))[:3] == (0, python_variety, 0)
 
     # Cas négatif : écart temporel différent de duration_minutes (pas adjacent) — plus aucune des
     # trois contraintes.
     ts3 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 600})
-    _, _, breakdown_not_adjacent = score_course_placement(
+    _, _, _, breakdown_not_adjacent = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(2, ts3.day_of_week, ts3.minutes_from_midnight)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
             _rust_course(c2.id, 2, duration_minutes=30, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
         ],
     )
-    assert breakdown_not_adjacent.get("Teacher time efficiency", (0, 0, 0))[:2] == (0, 0)
-    assert breakdown_not_adjacent.get("Division time efficiency", (0, 0, 0))[:2] == (0, 0)
-    assert breakdown_not_adjacent.get("Student group subject variety", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_not_adjacent.get("Teacher time efficiency", (0, 0, 0))[:3] == (0, 0, 0)
+    assert breakdown_not_adjacent.get("Division time efficiency", (0, 0, 0))[:3] == (0, 0, 0)
+    assert breakdown_not_adjacent.get("Student group subject variety", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_resource_preference_hard_matches_rust_port(db_session: Session):
@@ -2924,21 +2925,21 @@ def test_resource_preference_hard_matches_rust_port(db_session: Session):
     python_hard = heatmap[str(ts2.id)]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts2.day_of_week, ts2.minutes_from_midnight)],
         [_rust_course(course.id, 0, duration_minutes=30, teacher_ids=[teacher.id])],
         [_rust_pref(0, "Teacher", teacher.id, 0, "Unsuited", "W", 0)],
     )
-    assert breakdown.get("Resource unavailability (strict)", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Resource unavailability (strict)", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : même préférence, mais un professeur différent (pas visé) sur le cours.
     other_teacher = Teacher.create(db_session, {"code": "T_RPHR2", "first_name": "Prof", "last_name": "Rphr2", "school_id": school.id})
-    _, _, breakdown_no_match = score_course_placement(
+    _, _, _, breakdown_no_match = score_course_placement(
         [_rust_ts(0, ts2.day_of_week, ts2.minutes_from_midnight)],
         [_rust_course(course.id, 0, duration_minutes=30, teacher_ids=[other_teacher.id])],
         [_rust_pref(0, "Teacher", teacher.id, 0, "Unsuited", "W", 0)],
     )
-    assert breakdown_no_match.get("Resource unavailability (strict)", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_match.get("Resource unavailability (strict)", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_resource_preference_soft_penalty_and_reward_matches_rust_port(db_session: Session):
@@ -2964,15 +2965,15 @@ def test_resource_preference_soft_penalty_and_reward_matches_rust_port(db_sessio
     db_session.commit()
 
     heatmap_u = calculate_course_heatmap(db_session, course_u.id, school.id)
-    python_soft_undesirable = heatmap_u[str(ts_u.id)]["soft"]
+    python_soft_undesirable = heatmap_u[str(ts_u.id)]["medium"]
     assert python_soft_undesirable == -10
 
-    _, _, breakdown_u = score_course_placement(
+    _, _, _, breakdown_u = score_course_placement(
         [_rust_ts(0, ts_u.day_of_week, ts_u.minutes_from_midnight)],
         [_rust_course(course_u.id, 0, duration_minutes=30, teacher_ids=[teacher_u.id])],
         [_rust_pref(0, "Teacher", teacher_u.id, 0, "Undesirable", "W", 0)],
     )
-    assert breakdown_u.get("Resource preference undesirable", (0, 0, 0))[:2] == (0, python_soft_undesirable)
+    assert breakdown_u.get("Resource preference undesirable", (0, 0, 0))[:3] == (0, python_soft_undesirable, 0)
 
     # Preferred : récompense soft.
     teacher_p = Teacher.create(db_session, {"code": "T_RPSP", "first_name": "Prof", "last_name": "Rpsp", "school_id": school.id})
@@ -2987,24 +2988,24 @@ def test_resource_preference_soft_penalty_and_reward_matches_rust_port(db_sessio
     db_session.commit()
 
     heatmap_p = calculate_course_heatmap(db_session, course_p.id, school.id)
-    python_soft_preferred = heatmap_p[str(ts_p.id)]["soft"]
+    python_soft_preferred = heatmap_p[str(ts_p.id)]["medium"]
     assert python_soft_preferred == 10
 
-    _, _, breakdown_p = score_course_placement(
+    _, _, _, breakdown_p = score_course_placement(
         [_rust_ts(0, ts_p.day_of_week, ts_p.minutes_from_midnight)],
         [_rust_course(course_p.id, 0, duration_minutes=30, teacher_ids=[teacher_p.id])],
         [_rust_pref(0, "Teacher", teacher_p.id, 0, "Preferred", "W", 0)],
     )
-    assert breakdown_p.get("Resource preference preferred", (0, 0, 0))[:2] == (0, python_soft_preferred)
+    assert breakdown_p.get("Resource preference preferred", (0, 0, 0))[:3] == (0, python_soft_preferred, 0)
 
     # Cas négatif : préférence Preferred, mais professeur différent — aucune récompense.
     other_teacher = Teacher.create(db_session, {"code": "T_RPSP2", "first_name": "Prof", "last_name": "Rpsp2", "school_id": school.id})
-    _, _, breakdown_no_match = score_course_placement(
+    _, _, _, breakdown_no_match = score_course_placement(
         [_rust_ts(0, ts_p.day_of_week, ts_p.minutes_from_midnight)],
         [_rust_course(course_p.id, 0, duration_minutes=30, teacher_ids=[other_teacher.id])],
         [_rust_pref(0, "Teacher", teacher_p.id, 0, "Preferred", "W", 0)],
     )
-    assert breakdown_no_match.get("Resource preference preferred", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_match.get("Resource preference preferred", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_group_link_conflict_matches_rust_port(db_session: Session):
@@ -3043,7 +3044,7 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Group link conflict"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
         [
             _rust_course(course1.id, 0, duration_minutes=30, teacher_ids=[t1.id], class_part_ids=[cp1.id]),
@@ -3052,12 +3053,12 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
         [],
         [_rust_link(0, min(cp1.id, cp2.id), max(cp1.id, cp2.id))],
     )
-    assert breakdown.get("Group link conflict", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Group link conflict", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : jours différents — plus de conflit (la jointure d'égalité sur le créneau,
     # sentinelles -1/-2 incluses, ne doit plus matcher).
     ts2 = Timeslot.create(db_session, {"day_of_week": 2, "minutes_from_midnight": 480})
-    _, _, breakdown_no_conflict = score_course_placement(
+    _, _, _, breakdown_no_conflict = score_course_placement(
         [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight), _rust_ts(1, ts2.day_of_week, ts2.minutes_from_midnight)],
         [
             _rust_course(course1.id, 0, duration_minutes=30, teacher_ids=[t1.id], class_part_ids=[cp1.id]),
@@ -3066,11 +3067,11 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
         [],
         [_rust_link(0, min(cp1.id, cp2.id), max(cp1.id, cp2.id))],
     )
-    assert breakdown_no_conflict.get("Group link conflict", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_conflict.get("Group link conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
     # Cas négatif : les deux cours non placés — les sentinelles -1/-2 de la jointure d'égalité ne
     # doivent JAMAIS matcher entre elles (contrairement à None == None sur un simple Option).
-    _, _, breakdown_unplaced = score_course_placement(
+    _, _, _, breakdown_unplaced = score_course_placement(
         [],
         [
             _rust_course(course1.id, None, duration_minutes=30, teacher_ids=[t1.id], class_part_ids=[cp1.id]),
@@ -3079,7 +3080,7 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
         [],
         [_rust_link(0, min(cp1.id, cp2.id), max(cp1.id, cp2.id))],
     )
-    assert breakdown_unplaced.get("Group link conflict", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_unplaced.get("Group link conflict", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_resource_constraint_float_max_hours_per_day_does_not_crash_real_adapter(db_session: Session):
@@ -3115,7 +3116,7 @@ def test_resource_constraint_float_max_hours_per_day_does_not_crash_real_adapter
 
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
     solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
-        problem, TerminationPolicy(spent_limit_seconds=5, best_score_feasible=True), lambda h, s: None, lambda handle: None,
+        problem, TerminationPolicy(spent_limit_seconds=5, best_score_feasible=True), lambda h, m, s: None, lambda handle: None,
     )
     assert solution.hard_score == -10000
 
@@ -3149,22 +3150,22 @@ def test_teacher_max_hours_per_day_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher max hours per day"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_hours_per_day=2)],
     )
-    assert breakdown.get("Teacher max hours per day", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher max hours per day", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : même professeur, un seul cours ce jour — sous la limite, aucune pénalité.
-    _, _, breakdown_under_limit = score_course_placement(
+    _, _, _, breakdown_under_limit = score_course_placement(
         [_rust_ts(0, timeslots[0].day_of_week, timeslots[0].minutes_from_midnight)],
         [_rust_course(courses[0].id, 0, duration_minutes=30, teacher_ids=[teacher.id])],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_hours_per_day=2)],
     )
-    assert breakdown_under_limit.get("Teacher max hours per day", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_under_limit.get("Teacher max hours per day", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_max_hours_per_am_matches_rust_port(db_session: Session):
@@ -3196,24 +3197,24 @@ def test_teacher_max_hours_per_am_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher max hours per morning"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_hours_per_am=2)],
     )
-    assert breakdown.get("Teacher max hours per morning", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher max hours per morning", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais après-midi (>= noon_boundary_minutes) — ne doit pas compter
     # dans "Teacher max hours per morning".
     pm_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight + 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_pm = score_course_placement(
+    _, _, _, breakdown_pm = score_course_placement(
         pm_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_hours_per_am=2)],
     )
-    assert breakdown_pm.get("Teacher max hours per morning", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_pm.get("Teacher max hours per morning", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_max_hours_per_pm_matches_rust_port(db_session: Session):
@@ -3243,24 +3244,24 @@ def test_teacher_max_hours_per_pm_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher max hours per afternoon"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_hours_per_pm=2)],
     )
-    assert breakdown.get("Teacher max hours per afternoon", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher max hours per afternoon", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais matin (< noon_boundary_minutes) — ne doit pas compter dans
     # "Teacher max hours per afternoon".
     am_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight - 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_am = score_course_placement(
+    _, _, _, breakdown_am = score_course_placement(
         am_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_hours_per_pm=2)],
     )
-    assert breakdown_am.get("Teacher max hours per afternoon", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_am.get("Teacher max hours per afternoon", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_only_one_half_day_per_day_matches_rust_port(db_session: Session):
@@ -3292,7 +3293,7 @@ def test_teacher_only_one_half_day_per_day_matches_rust_port(db_session: Session
     python_hard = result["matches"]["Teacher only one half day per day"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts_am.day_of_week, ts_am.minutes_from_midnight), _rust_ts(1, ts_pm.day_of_week, ts_pm.minutes_from_midnight)],
         [
             _rust_course(course_am.id, 0, duration_minutes=30, teacher_ids=[teacher.id]),
@@ -3301,10 +3302,10 @@ def test_teacher_only_one_half_day_per_day_matches_rust_port(db_session: Session
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, only_one_half_day_per_day=True)],
     )
-    assert breakdown.get("Teacher only one half day per day", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher only one half day per day", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif 1 : les deux cours le même jour mais tous les deux le matin — pas de violation.
-    _, _, breakdown_same_half = score_course_placement(
+    _, _, _, breakdown_same_half = score_course_placement(
         [_rust_ts(0, ts_am.day_of_week, ts_am.minutes_from_midnight), _rust_ts(1, ts_am.day_of_week, ts_am.minutes_from_midnight + 30)],
         [
             _rust_course(course_am.id, 0, duration_minutes=30, teacher_ids=[teacher.id]),
@@ -3313,10 +3314,10 @@ def test_teacher_only_one_half_day_per_day_matches_rust_port(db_session: Session
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, only_one_half_day_per_day=True)],
     )
-    assert breakdown_same_half.get("Teacher only one half day per day", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_same_half.get("Teacher only one half day per day", (0, 0, 0))[:3] == (0, 0, 0)
 
     # Cas négatif 2 : matin + après-midi mais le flag est désactivé — pas de violation.
-    _, _, breakdown_flag_off = score_course_placement(
+    _, _, _, breakdown_flag_off = score_course_placement(
         [_rust_ts(0, ts_am.day_of_week, ts_am.minutes_from_midnight), _rust_ts(1, ts_pm.day_of_week, ts_pm.minutes_from_midnight)],
         [
             _rust_course(course_am.id, 0, duration_minutes=30, teacher_ids=[teacher.id]),
@@ -3325,7 +3326,7 @@ def test_teacher_only_one_half_day_per_day_matches_rust_port(db_session: Session
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, only_one_half_day_per_day=False)],
     )
-    assert breakdown_flag_off.get("Teacher only one half day per day", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_flag_off.get("Teacher only one half day per day", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_late_start_limit_matches_rust_port(db_session: Session):
@@ -3357,22 +3358,22 @@ def test_teacher_late_start_limit_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher late start limit"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, late_start_time="09:00", late_start_days_per_week=4)],
     )
-    assert breakdown.get("Teacher late start limit", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher late start limit", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : un seul jour tardif — sous la limite (1 autorisé).
-    _, _, breakdown_under_limit = score_course_placement(
+    _, _, _, breakdown_under_limit = score_course_placement(
         [_rust_ts(0, timeslots[0].day_of_week, timeslots[0].minutes_from_midnight)],
         [_rust_course(courses[0].id, 0, duration_minutes=30, teacher_ids=[teacher.id])],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, late_start_time="09:00", late_start_days_per_week=4)],
     )
-    assert breakdown_under_limit.get("Teacher late start limit", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_under_limit.get("Teacher late start limit", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_early_end_limit_matches_rust_port(db_session: Session):
@@ -3403,22 +3404,22 @@ def test_teacher_early_end_limit_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher early end limit"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, early_end_time="16:30", early_end_days_per_week=4)],
     )
-    assert breakdown.get("Teacher early end limit", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher early end limit", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : un seul jour tôt — sous la limite (1 autorisé).
-    _, _, breakdown_under_limit = score_course_placement(
+    _, _, _, breakdown_under_limit = score_course_placement(
         [_rust_ts(0, timeslots[0].day_of_week, timeslots[0].minutes_from_midnight)],
         [_rust_course(courses[0].id, 0, duration_minutes=30, teacher_ids=[teacher.id])],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, early_end_time="16:30", early_end_days_per_week=4)],
     )
-    assert breakdown_under_limit.get("Teacher early end limit", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_under_limit.get("Teacher early end limit", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_max_presence_days_matches_rust_port(db_session: Session):
@@ -3448,22 +3449,22 @@ def test_teacher_max_presence_days_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher max presence days per week"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_presence_days_per_week=2)],
     )
-    assert breakdown.get("Teacher max presence days per week", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher max presence days per week", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : 2 jours de présence — sous la limite.
-    _, _, breakdown_under_limit = score_course_placement(
+    _, _, _, breakdown_under_limit = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots[:2])],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses[:2])],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_presence_days_per_week=2)],
     )
-    assert breakdown_under_limit.get("Teacher max presence days per week", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_under_limit.get("Teacher max presence days per week", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_min_free_days_matches_rust_port(db_session: Session):
@@ -3494,22 +3495,22 @@ def test_teacher_min_free_days_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher min free days per week"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, min_free_days_per_week=4)],
     )
-    assert breakdown.get("Teacher min free days per week", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher min free days per week", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : 1 seul jour de présence — sous la limite.
-    _, _, breakdown_under_limit = score_course_placement(
+    _, _, _, breakdown_under_limit = score_course_placement(
         [_rust_ts(0, timeslots[0].day_of_week, timeslots[0].minutes_from_midnight)],
         [_rust_course(courses[0].id, 0, duration_minutes=30, teacher_ids=[teacher.id])],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, min_free_days_per_week=4)],
     )
-    assert breakdown_under_limit.get("Teacher min free days per week", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_under_limit.get("Teacher min free days per week", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_max_worked_am_matches_rust_port(db_session: Session):
@@ -3540,23 +3541,23 @@ def test_teacher_max_worked_am_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher max worked mornings per week"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_worked_am_per_week=1)],
     )
-    assert breakdown.get("Teacher max worked mornings per week", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher max worked mornings per week", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais après-midi — ne doit pas compter.
     pm_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight + 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_pm = score_course_placement(
+    _, _, _, breakdown_pm = score_course_placement(
         pm_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_worked_am_per_week=1)],
     )
-    assert breakdown_pm.get("Teacher max worked mornings per week", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_pm.get("Teacher max worked mornings per week", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_teacher_max_worked_pm_matches_rust_port(db_session: Session):
@@ -3586,23 +3587,23 @@ def test_teacher_max_worked_pm_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Teacher max worked afternoons per week"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_worked_pm_per_week=1)],
     )
-    assert breakdown.get("Teacher max worked afternoons per week", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Teacher max worked afternoons per week", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais matin — ne doit pas compter.
     am_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight - 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_am = score_course_placement(
+    _, _, _, breakdown_am = score_course_placement(
         am_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
         [], [], [teacher.id],
         [_rust_rc(0, "Teacher", teacher.id, max_worked_pm_per_week=1)],
     )
-    assert breakdown_am.get("Teacher max worked afternoons per week", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_am.get("Teacher max worked afternoons per week", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_division_max_hours_per_day_matches_rust_port(db_session: Session):
@@ -3638,24 +3639,24 @@ def test_division_max_hours_per_day_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Division max hours per day"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
         [], [], [],
         [_rust_rc(0, "Division", division.id, max_hours_per_day=2)],
         [_rust_division(division.id)],
     )
-    assert breakdown.get("Division max hours per day", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Division max hours per day", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : limite non dépassée (2 cours seulement) — pas de pénalité.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots[:2])],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses[:2])],
         [], [], [],
         [_rust_rc(0, "Division", division.id, max_hours_per_day=2)],
         [_rust_division(division.id)],
     )
-    assert breakdown_ok.get("Division max hours per day", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Division max hours per day", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_division_max_hours_per_am_matches_rust_port(db_session: Session):
@@ -3686,25 +3687,25 @@ def test_division_max_hours_per_am_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Division max hours per morning"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
         [], [], [],
         [_rust_rc(0, "Division", division.id, max_hours_per_am=2)],
         [_rust_division(division.id)],
     )
-    assert breakdown.get("Division max hours per morning", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Division max hours per morning", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais après-midi — ne doit pas compter.
     pm_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight + 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_pm = score_course_placement(
+    _, _, _, breakdown_pm = score_course_placement(
         pm_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
         [], [], [],
         [_rust_rc(0, "Division", division.id, max_hours_per_am=2)],
         [_rust_division(division.id)],
     )
-    assert breakdown_pm.get("Division max hours per morning", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_pm.get("Division max hours per morning", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_division_max_hours_per_pm_matches_rust_port(db_session: Session):
@@ -3734,25 +3735,25 @@ def test_division_max_hours_per_pm_matches_rust_port(db_session: Session):
     python_hard = result["matches"]["Division max hours per afternoon"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
         [], [], [],
         [_rust_rc(0, "Division", division.id, max_hours_per_pm=2)],
         [_rust_division(division.id)],
     )
-    assert breakdown.get("Division max hours per afternoon", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Division max hours per afternoon", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais matin — ne doit pas compter.
     am_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight - 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_am = score_course_placement(
+    _, _, _, breakdown_am = score_course_placement(
         am_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
         [], [], [],
         [_rust_rc(0, "Division", division.id, max_hours_per_pm=2)],
         [_rust_division(division.id)],
     )
-    assert breakdown_am.get("Division max hours per afternoon", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_am.get("Division max hours per afternoon", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_division_max_pedagogic_weight_per_day_matches_rust_port(db_session: Session):
@@ -3787,22 +3788,22 @@ def test_division_max_pedagogic_weight_per_day_matches_rust_port(db_session: Ses
     python_hard = result["matches"]["Division max pedagogic weight per day"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id], pedagogic_weight_total=1.0) for i, c in enumerate(courses)],
         [], [], [], [],
         [_rust_division(division.id, max_pedagogic_weight_per_day=1.0)],
     )
-    assert breakdown.get("Division max pedagogic weight per day", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Division max pedagogic weight per day", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : un seul cours (poids total 1.0, pas > limite 1.0) — pas de pénalité.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots[:1])],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id], pedagogic_weight_total=1.0) for i, c in enumerate(courses[:1])],
         [], [], [], [],
         [_rust_division(division.id, max_pedagogic_weight_per_day=1.0)],
     )
-    assert breakdown_ok.get("Division max pedagogic weight per day", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Division max pedagogic weight per day", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_division_max_pedagogic_weight_per_am_matches_rust_port(db_session: Session):
@@ -3834,23 +3835,23 @@ def test_division_max_pedagogic_weight_per_am_matches_rust_port(db_session: Sess
     python_hard = result["matches"]["Division max pedagogic weight per morning"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id], pedagogic_weight_total=1.0) for i, c in enumerate(courses)],
         [], [], [], [],
         [_rust_division(division.id, max_pedagogic_weight_per_morning=1.0)],
     )
-    assert breakdown.get("Division max pedagogic weight per morning", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Division max pedagogic weight per morning", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais après-midi — ne doit pas compter dans "...per morning".
     pm_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight + 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_pm = score_course_placement(
+    _, _, _, breakdown_pm = score_course_placement(
         pm_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id], pedagogic_weight_total=1.0) for i, c in enumerate(courses)],
         [], [], [], [],
         [_rust_division(division.id, max_pedagogic_weight_per_morning=1.0)],
     )
-    assert breakdown_pm.get("Division max pedagogic weight per morning", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_pm.get("Division max pedagogic weight per morning", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_division_max_pedagogic_weight_per_pm_matches_rust_port(db_session: Session):
@@ -3881,23 +3882,23 @@ def test_division_max_pedagogic_weight_per_pm_matches_rust_port(db_session: Sess
     python_hard = result["matches"]["Division max pedagogic weight per afternoon"]["hard"]
     assert python_hard == -10000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id], pedagogic_weight_total=1.0) for i, c in enumerate(courses)],
         [], [], [], [],
         [_rust_division(division.id, max_pedagogic_weight_per_afternoon=1.0)],
     )
-    assert breakdown.get("Division max pedagogic weight per afternoon", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Division max pedagogic weight per afternoon", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : mêmes créneaux mais matin — ne doit pas compter dans "...per afternoon".
     am_timeslots = [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight - 300) for i, ts in enumerate(timeslots)]
-    _, _, breakdown_am = score_course_placement(
+    _, _, _, breakdown_am = score_course_placement(
         am_timeslots,
         [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id], pedagogic_weight_total=1.0) for i, c in enumerate(courses)],
         [], [], [], [],
         [_rust_division(division.id, max_pedagogic_weight_per_afternoon=1.0)],
     )
-    assert breakdown_am.get("Division max pedagogic weight per afternoon", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_am.get("Division max pedagogic weight per afternoon", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_force_same_scope_mandatory_matches_rust_port(db_session: Session):
@@ -3924,22 +3925,22 @@ def test_course_to_course_force_same_scope_mandatory_matches_rust_port(db_sessio
     python_hard = result["matches"]["Course-to-course force same scope mandatory"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORCE_SAME_SCOPE", [c1.id, c2.id], scope="SLOT", is_optional=False)],
     )
-    assert breakdown.get("Course-to-course force same scope mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Course-to-course force same scope mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : même créneau (même index) des deux côtés.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 0, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORCE_SAME_SCOPE", [c1.id, c2.id], scope="SLOT", is_optional=False)],
     )
-    assert breakdown_ok.get("Course-to-course force same scope mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course force same scope mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_force_same_scope_optional_matches_rust_port(db_session: Session):
@@ -3959,24 +3960,24 @@ def test_course_to_course_force_same_scope_optional_matches_rust_port(db_session
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Course-to-course force same scope optional"]["soft"]
+    python_soft = result["matches"]["Course-to-course force same scope optional"]["medium"]
     assert python_soft == -1
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORCE_SAME_SCOPE", [c1.id, c2.id], scope="SLOT", is_optional=True)],
     )
-    assert breakdown.get("Course-to-course force same scope optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Course-to-course force same scope optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 0, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORCE_SAME_SCOPE", [c1.id, c2.id], scope="SLOT", is_optional=True)],
     )
-    assert breakdown_ok.get("Course-to-course force same scope optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course force same scope optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_forbid_same_scope_mandatory_matches_rust_port(db_session: Session):
@@ -3999,22 +4000,22 @@ def test_course_to_course_forbid_same_scope_mandatory_matches_rust_port(db_sessi
     python_hard = result["matches"]["Course-to-course forbid same scope mandatory"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_SAME_SCOPE", [c1.id, c2.id], scope="DAY", is_optional=False)],
     )
-    assert breakdown.get("Course-to-course forbid same scope mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Course-to-course forbid same scope mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : jours différents.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_SAME_SCOPE", [c1.id, c2.id], scope="DAY", is_optional=False)],
     )
-    assert breakdown_ok.get("Course-to-course forbid same scope mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course forbid same scope mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_forbid_same_scope_optional_matches_rust_port(db_session: Session):
@@ -4034,24 +4035,24 @@ def test_course_to_course_forbid_same_scope_optional_matches_rust_port(db_sessio
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Course-to-course forbid same scope optional"]["soft"]
+    python_soft = result["matches"]["Course-to-course forbid same scope optional"]["medium"]
     assert python_soft == -1
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_SAME_SCOPE", [c1.id, c2.id], scope="DAY", is_optional=True)],
     )
-    assert breakdown.get("Course-to-course forbid same scope optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Course-to-course forbid same scope optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_SAME_SCOPE", [c1.id, c2.id], scope="DAY", is_optional=True)],
     )
-    assert breakdown_ok.get("Course-to-course forbid same scope optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course forbid same scope optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_order_mandatory_matches_rust_port(db_session: Session):
@@ -4075,22 +4076,22 @@ def test_course_to_course_order_mandatory_matches_rust_port(db_session: Session)
     python_hard = result["matches"]["Course-to-course order mandatory"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 540), _rust_ts(1, 1, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "ORDER", [c1.id, c2.id], is_optional=False)],
     )
-    assert breakdown.get("Course-to-course order mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Course-to-course order mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : c1 réellement avant c2 (480 < 540).
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 540)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "ORDER", [c1.id, c2.id], is_optional=False)],
     )
-    assert breakdown_ok.get("Course-to-course order mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course order mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_order_optional_matches_rust_port(db_session: Session):
@@ -4110,24 +4111,24 @@ def test_course_to_course_order_optional_matches_rust_port(db_session: Session):
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Course-to-course order optional"]["soft"]
+    python_soft = result["matches"]["Course-to-course order optional"]["medium"]
     assert python_soft == -1
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 540), _rust_ts(1, 1, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "ORDER", [c1.id, c2.id], is_optional=True)],
     )
-    assert breakdown.get("Course-to-course order optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Course-to-course order optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 540)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "ORDER", [c1.id, c2.id], is_optional=True)],
     )
-    assert breakdown_ok.get("Course-to-course order optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course order optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_forbid_consecutive_mandatory_matches_rust_port(db_session: Session):
@@ -4150,22 +4151,22 @@ def test_course_to_course_forbid_consecutive_mandatory_matches_rust_port(db_sess
     python_hard = result["matches"]["Course-to-course forbid consecutive mandatory"]["hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_CONSECUTIVE", [c1.id, c2.id], is_optional=False)],
     )
-    assert breakdown.get("Course-to-course forbid consecutive mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Course-to-course forbid consecutive mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : écart de 120 minutes, pas consécutifs.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_CONSECUTIVE", [c1.id, c2.id], is_optional=False)],
     )
-    assert breakdown_ok.get("Course-to-course forbid consecutive mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course forbid consecutive mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_to_course_forbid_consecutive_optional_matches_rust_port(db_session: Session):
@@ -4185,24 +4186,24 @@ def test_course_to_course_forbid_consecutive_optional_matches_rust_port(db_sessi
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Course-to-course forbid consecutive optional"]["soft"]
+    python_soft = result["matches"]["Course-to-course forbid consecutive optional"]["medium"]
     assert python_soft == -1
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_CONSECUTIVE", [c1.id, c2.id], is_optional=True)],
     )
-    assert breakdown.get("Course-to-course forbid consecutive optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Course-to-course forbid consecutive optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [_rust_course(c1.id, 0, duration_minutes=30), _rust_course(c2.id, 1, duration_minutes=30)],
         [], [], [], [], [],
         [_rust_ctc(ctc.id, "FORBID_CONSECUTIVE", [c1.id, c2.id], is_optional=True)],
     )
-    assert breakdown_ok.get("Course-to-course forbid consecutive optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Course-to-course forbid consecutive optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def _two_subjects(db_session: Session):
@@ -4238,12 +4239,12 @@ def test_resource_constraint_negative_id_does_not_crash_pyo3_extraction(db_sessi
 
     sub1, sub2 = _two_subjects(db_session)
     rc = [_rust_rc(-1, "Subject", sub1.id, target_subject_b_id=sub2.id, incompatible_same_half_day=True, is_optional=False)]
-    hard, soft, breakdown = score_course_placement(
+    hard, medium, soft, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(1, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(2, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Incompatible Same Half Day Mandatory", (0, 0, 0))[:2] == (-1000, 0)
+    assert breakdown.get("Subject Incompatible Same Half Day Mandatory", (0, 0, 0))[:3] == (-1000, 0, 0)
 
 
 def test_subject_incompatible_same_half_day_mandatory_matches_rust_port(db_session: Session):
@@ -4270,20 +4271,20 @@ def test_subject_incompatible_same_half_day_mandatory_matches_rust_port(db_sessi
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, incompatible_same_half_day=True, is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Incompatible Same Half Day Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Incompatible Same Half Day Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : c2 l'après-midi — demi-journées différentes.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 900)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Incompatible Same Half Day Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Incompatible Same Half Day Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_incompatible_same_half_day_optional_matches_rust_port(db_session: Session):
@@ -4306,23 +4307,23 @@ def test_subject_incompatible_same_half_day_optional_matches_rust_port(db_sessio
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Incompatible Same Half Day Optional"]["soft"]
+    python_soft = result["matches"]["Subject Incompatible Same Half Day Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, incompatible_same_half_day=True, is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Incompatible Same Half Day Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Incompatible Same Half Day Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 900)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Incompatible Same Half Day Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Incompatible Same Half Day Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_incompatible_same_day_mandatory_matches_rust_port(db_session: Session):
@@ -4349,20 +4350,20 @@ def test_subject_incompatible_same_day_mandatory_matches_rust_port(db_session: S
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, incompatible_same_day=True, is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 900)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Incompatible Same Day Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Incompatible Same Day Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : jours différents.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Incompatible Same Day Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Incompatible Same Day Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_incompatible_same_day_optional_matches_rust_port(db_session: Session):
@@ -4385,23 +4386,23 @@ def test_subject_incompatible_same_day_optional_matches_rust_port(db_session: Se
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Incompatible Same Day Optional"]["soft"]
+    python_soft = result["matches"]["Subject Incompatible Same Day Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, incompatible_same_day=True, is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 900)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Incompatible Same Day Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Incompatible Same Day Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Incompatible Same Day Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Incompatible Same Day Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_incompatible_two_consecutive_days_mandatory_matches_rust_port(db_session: Session):
@@ -4428,20 +4429,20 @@ def test_subject_incompatible_two_consecutive_days_mandatory_matches_rust_port(d
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, incompatible_two_consecutive_days=True, is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Incompatible Two Consecutive Days Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Incompatible Two Consecutive Days Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : écart de 2 jours.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 3, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Incompatible Two Consecutive Days Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Incompatible Two Consecutive Days Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_incompatible_two_consecutive_days_optional_matches_rust_port(db_session: Session):
@@ -4464,23 +4465,23 @@ def test_subject_incompatible_two_consecutive_days_optional_matches_rust_port(db
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Incompatible Two Consecutive Days Optional"]["soft"]
+    python_soft = result["matches"]["Subject Incompatible Two Consecutive Days Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, incompatible_two_consecutive_days=True, is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Incompatible Two Consecutive Days Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Incompatible Two Consecutive Days Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 3, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Incompatible Two Consecutive Days Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Incompatible Two Consecutive Days Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_prevent_consecutive_mandatory_matches_rust_port(db_session: Session):
@@ -4507,20 +4508,20 @@ def test_subject_prevent_consecutive_mandatory_matches_rust_port(db_session: Ses
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, prevent_consecutive_a_then_b=True, is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Prevent Consecutive A then B or B then A Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Prevent Consecutive A then B or B then A Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : écart de 120 minutes, pas consécutifs.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Prevent Consecutive A then B or B then A Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Prevent Consecutive A then B or B then A Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_prevent_consecutive_optional_matches_rust_port(db_session: Session):
@@ -4543,23 +4544,23 @@ def test_subject_prevent_consecutive_optional_matches_rust_port(db_session: Sess
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Prevent Consecutive A then B or B then A Optional"]["soft"]
+    python_soft = result["matches"]["Subject Prevent Consecutive A then B or B then A Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, prevent_consecutive_a_then_b=True, is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Prevent Consecutive A then B or B then A Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Prevent Consecutive A then B or B then A Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Prevent Consecutive A then B or B then A Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Prevent Consecutive A then B or B then A Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_weekly_order_mandatory_matches_rust_port(db_session: Session):
@@ -4590,20 +4591,20 @@ def test_subject_weekly_order_mandatory_matches_rust_port(db_session: Session):
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, weekly_order="B_BEFORE_A", is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 540)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Weekly Order Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Weekly Order Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : c2 (B) réellement avant c1 (A) — ordre B_BEFORE_A respecté.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 540), _rust_ts(1, 1, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Weekly Order Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Weekly Order Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_weekly_order_optional_matches_rust_port(db_session: Session):
@@ -4626,23 +4627,23 @@ def test_subject_weekly_order_optional_matches_rust_port(db_session: Session):
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Weekly Order Optional"]["soft"]
+    python_soft = result["matches"]["Subject Weekly Order Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", sub1.id, target_subject_b_id=sub2.id, weekly_order="B_BEFORE_A", is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 540)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Weekly Order Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Weekly Order Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 540), _rust_ts(1, 1, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=sub1.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=sub2.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Weekly Order Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Weekly Order Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_max_separation_successive_days_mandatory_matches_rust_port(db_session: Session):
@@ -4671,20 +4672,20 @@ def test_subject_max_separation_successive_days_mandatory_matches_rust_port(db_s
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, max_separation="SUCCESSIVE_DAYS", is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 3, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Max Separation Successive Days Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Max Separation Successive Days Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : jours 1 et 2 (écart == 1, pas > 1).
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Max Separation Successive Days Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Max Separation Successive Days Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_max_separation_successive_days_optional_matches_rust_port(db_session: Session):
@@ -4707,23 +4708,23 @@ def test_subject_max_separation_successive_days_optional_matches_rust_port(db_se
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Max Separation Successive Days Optional"]["soft"]
+    python_soft = result["matches"]["Subject Max Separation Successive Days Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, max_separation="SUCCESSIVE_DAYS", is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 3, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Max Separation Successive Days Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Max Separation Successive Days Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, all_division_ids=[1]), _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, all_division_ids=[1])],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Max Separation Successive Days Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Max Separation Successive Days Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_before_mandatory_matches_rust_port(db_session: Session):
@@ -4755,7 +4756,7 @@ def test_subject_group_course_order_group_before_mandatory_matches_rust_port(db_
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, group_course_order="GROUP_BEFORE", is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 600), _rust_ts(1, 1, 480)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4763,10 +4764,10 @@ def test_subject_group_course_order_group_before_mandatory_matches_rust_port(db_
         ],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group Before Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Group Course Order Group Before Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : c1 réellement avant c2 (480 < 600).
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4774,7 +4775,7 @@ def test_subject_group_course_order_group_before_mandatory_matches_rust_port(db_
         ],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group Before Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group Before Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_before_optional_matches_rust_port(db_session: Session):
@@ -4800,11 +4801,11 @@ def test_subject_group_course_order_group_before_optional_matches_rust_port(db_s
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Group Course Order Group Before Optional"]["soft"]
+    python_soft = result["matches"]["Subject Group Course Order Group Before Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, group_course_order="GROUP_BEFORE", is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 600), _rust_ts(1, 1, 480)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4812,9 +4813,9 @@ def test_subject_group_course_order_group_before_optional_matches_rust_port(db_s
         ],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group Before Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Group Course Order Group Before Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4822,7 +4823,7 @@ def test_subject_group_course_order_group_before_optional_matches_rust_port(db_s
         ],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group Before Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group Before Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_after_mandatory_matches_rust_port(db_session: Session):
@@ -4853,7 +4854,7 @@ def test_subject_group_course_order_group_after_mandatory_matches_rust_port(db_s
     assert python_hard == -1000
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, group_course_order="GROUP_AFTER", is_optional=False)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4861,10 +4862,10 @@ def test_subject_group_course_order_group_after_mandatory_matches_rust_port(db_s
         ],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group After Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Group Course Order Group After Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : c2 avant c1.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 600), _rust_ts(1, 1, 480)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4872,7 +4873,7 @@ def test_subject_group_course_order_group_after_mandatory_matches_rust_port(db_s
         ],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group After Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group After Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_after_optional_matches_rust_port(db_session: Session):
@@ -4898,11 +4899,11 @@ def test_subject_group_course_order_group_after_optional_matches_rust_port(db_se
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Group Course Order Group After Optional"]["soft"]
+    python_soft = result["matches"]["Subject Group Course Order Group After Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, group_course_order="GROUP_AFTER", is_optional=True)]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4910,9 +4911,9 @@ def test_subject_group_course_order_group_after_optional_matches_rust_port(db_se
         ],
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group After Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Group Course Order Group After Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 600), _rust_ts(1, 1, 480)],
         [
             _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
@@ -4920,7 +4921,7 @@ def test_subject_group_course_order_group_after_optional_matches_rust_port(db_se
         ],
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group After Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group After Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_before_or_after_mandatory_matches_rust_port(db_session: Session):
@@ -4962,18 +4963,18 @@ def test_subject_group_course_order_group_before_or_after_mandatory_matches_rust
         _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
         _rust_course(c3.id, 2, duration_minutes=30, subject_id=subject.id, is_full_class=True, all_division_ids=[1]),
     ]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 540)], courses,
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group Before Or After Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Group Course Order Group Before Or After Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : c3 à une extrémité (900, après c1 ET c2).
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 900)], courses,
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_before_or_after_optional_matches_rust_port(db_session: Session):
@@ -5001,7 +5002,7 @@ def test_subject_group_course_order_group_before_or_after_optional_matches_rust_
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Group Course Order Group Before Or After Optional"]["soft"]
+    python_soft = result["matches"]["Subject Group Course Order Group Before Or After Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, group_course_order="GROUP_BEFORE_OR_AFTER", is_optional=True)]
@@ -5010,17 +5011,17 @@ def test_subject_group_course_order_group_before_or_after_optional_matches_rust_
         _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
         _rust_course(c3.id, 2, duration_minutes=30, subject_id=subject.id, is_full_class=True, all_division_ids=[1]),
     ]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 540)], courses,
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group Before Or After Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Group Course Order Group Before Or After Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 900)], courses,
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_before_or_after_fortnight_mandatory_matches_rust_port(db_session: Session):
@@ -5058,18 +5059,18 @@ def test_subject_group_course_order_group_before_or_after_fortnight_mandatory_ma
         _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
         _rust_course(c3.id, 2, duration_minutes=30, subject_id=subject.id, is_full_class=True, all_division_ids=[1]),
     ]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 900)], courses,
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group Before Or After Fortnight Mandatory", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Group Course Order Group Before Or After Fortnight Mandatory", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : c3 sandwichée (540) entre c1 et c2.
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 540)], courses,
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Fortnight Mandatory", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Fortnight Mandatory", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_group_course_order_group_before_or_after_fortnight_optional_matches_rust_port(db_session: Session):
@@ -5097,7 +5098,7 @@ def test_subject_group_course_order_group_before_or_after_fortnight_optional_mat
     db_session.commit()
 
     result = explain_timetable_score(db_session, school.id)
-    python_soft = result["matches"]["Subject Group Course Order Group Before Or After Fortnight Optional"]["soft"]
+    python_soft = result["matches"]["Subject Group Course Order Group Before Or After Fortnight Optional"]["medium"]
     assert python_soft == -1
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id, group_course_order="GROUP_BEFORE_OR_AFTER_FORTNIGHT", is_optional=True)]
@@ -5106,17 +5107,17 @@ def test_subject_group_course_order_group_before_or_after_fortnight_optional_mat
         _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, class_part_ids=[1], all_division_ids=[1]),
         _rust_course(c3.id, 2, duration_minutes=30, subject_id=subject.id, is_full_class=True, all_division_ids=[1]),
     ]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 900)], courses,
         [], [], [], rc,
     )
-    assert breakdown.get("Subject Group Course Order Group Before Or After Fortnight Optional", (0, 0, 0))[:2] == (0, python_soft)
+    assert breakdown.get("Subject Group Course Order Group Before Or After Fortnight Optional", (0, 0, 0))[:3] == (0, python_soft, 0)
 
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600), _rust_ts(2, 1, 540)], courses,
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Fortnight Optional", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Group Course Order Group Before Or After Fortnight Optional", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_subject_default_incompatible_same_day_matches_rust_port(db_session: Session):
@@ -5149,11 +5150,11 @@ def test_subject_default_incompatible_same_day_matches_rust_port(db_session: Ses
         _rust_course(c1.id, 0, duration_minutes=30, subject_id=subject.id, all_division_ids=[1]),
         _rust_course(c2.id, 1, duration_minutes=30, subject_id=subject.id, all_division_ids=[1]),
     ]
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 900)], courses,
         [], [], [], [],
     )
-    assert breakdown.get("Subject Default Incompatible Same Day", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Subject Default Incompatible Same Day", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : une ligne SubjectToSubjectConstraint auto-pairée existe (aucun flag coché) —
     # exempte la paire, quel que soit l'optionnalité.
@@ -5166,11 +5167,11 @@ def test_subject_default_incompatible_same_day_matches_rust_port(db_session: Ses
     assert python_hard_ok == 0
 
     rc = [_rust_rc(1, "Subject", subject.id, target_subject_b_id=subject.id)]
-    _, _, breakdown_ok = score_course_placement(
+    _, _, _, breakdown_ok = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 1, 900)], courses,
         [], [], [], rc,
     )
-    assert breakdown_ok.get("Subject Default Incompatible Same Day", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_ok.get("Subject Default Incompatible Same Day", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_classroom_group_capacity_matches_rust_port(db_session: Session):
@@ -5195,12 +5196,12 @@ def test_classroom_group_capacity_matches_rust_port(db_session: Session):
         for c in courses
     ]
     sentinel = _rust_pref(0, "__SENTINEL__", -1, 0, "Neutral")
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480)],
         [_rust_course(c.id, 0, duration_minutes=30) for c in courses],
         [sentinel], [], [], [], [], [], group_demands,
     )
-    assert breakdown.get("Classroom group capacity", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Classroom group capacity", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
 
 def test_classroom_group_capacity_resolved_matches_rust_port(db_session: Session):
@@ -5222,12 +5223,12 @@ def test_classroom_group_capacity_resolved_matches_rust_port(db_session: Session
         for c in courses
     ]
     sentinel = _rust_pref(0, "__SENTINEL__", -1, 0, "Neutral")
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, 1, 480), _rust_ts(1, 2, 480)],
         [_rust_course(c.id, 0 if i < 2 else 1, duration_minutes=30) for i, c in enumerate(courses)],
         [sentinel], [], [], [], [], [], group_demands,
     )
-    assert breakdown.get("Classroom group capacity", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown.get("Classroom group capacity", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_day_overflow_matches_rust_port(db_session: Session):
@@ -5266,18 +5267,18 @@ def test_course_day_overflow_matches_rust_port(db_session: Session):
     python_hard = reasons["Course day overflow"]["impact_hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts_overflow.day_of_week, ts_overflow.minutes_from_midnight, absolute_end_of_day=1080)],
         [_rust_course(target_course.id, 0, duration_minutes=60)],
     )
-    assert breakdown.get("Course day overflow", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Course day overflow", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : même créneau tardif, mais `absolute_end_of_day` assez loin pour ne pas déborder.
-    _, _, breakdown_no_overflow = score_course_placement(
+    _, _, _, breakdown_no_overflow = score_course_placement(
         [_rust_ts(0, ts_overflow.day_of_week, ts_overflow.minutes_from_midnight, absolute_end_of_day=1440)],
         [_rust_course(target_course.id, 0, duration_minutes=60)],
     )
-    assert breakdown_no_overflow.get("Course day overflow", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_no_overflow.get("Course day overflow", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_course_break_overlap_matches_rust_port(db_session: Session):
@@ -5319,18 +5320,18 @@ def test_course_break_overlap_matches_rust_port(db_session: Session):
     python_hard = reasons["Course break overlap"]["impact_hard"]
     assert python_hard == -1000
 
-    _, _, breakdown = score_course_placement(
+    _, _, _, breakdown = score_course_placement(
         [_rust_ts(0, ts_break.day_of_week, ts_break.minutes_from_midnight, morning_break_minutes=570)],
         [_rust_course(target_course.id, 0, duration_minutes=60, forbid_break_overlap=True)],
     )
-    assert breakdown.get("Course break overlap", (0, 0, 0))[:2] == (python_hard, 0)
+    assert breakdown.get("Course break overlap", (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : même créneau/récréation, mais forbid_break_overlap=False — plus de pénalité.
-    _, _, breakdown_allowed = score_course_placement(
+    _, _, _, breakdown_allowed = score_course_placement(
         [_rust_ts(0, ts_break.day_of_week, ts_break.minutes_from_midnight, morning_break_minutes=570)],
         [_rust_course(target_course.id, 0, duration_minutes=60, forbid_break_overlap=False)],
     )
-    assert breakdown_allowed.get("Course break overlap", (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_allowed.get("Course break overlap", (0, 0, 0))[:3] == (0, 0, 0)
 
 
 def test_penalize_unassigned_course_matches_rust_port(db_session: Session):
@@ -5358,15 +5359,15 @@ def test_penalize_unassigned_course_matches_rust_port(db_session: Session):
     python_hard = explanation["matches"][constraint_name]["hard"]
     assert python_hard == -1  # oracle : ONE_HARD, un seul cours non placé
 
-    _, _, breakdown = score_course_placement([], [_rust_course(target_course.id, None, duration_minutes=60)])
-    assert breakdown.get(constraint_name, (0, 0, 0))[:2] == (python_hard, 0)
+    _, _, _, breakdown = score_course_placement([], [_rust_course(target_course.id, None, duration_minutes=60)])
+    assert breakdown.get(constraint_name, (0, 0, 0))[:3] == (python_hard, 0, 0)
 
     # Cas négatif : le même cours, placé — plus de pénalité.
-    _, _, breakdown_placed = score_course_placement(
+    _, _, _, breakdown_placed = score_course_placement(
         [_rust_ts(0, 1, 480)],
         [_rust_course(target_course.id, 0, duration_minutes=60)],
     )
-    assert breakdown_placed.get(constraint_name, (0, 0, 0))[:2] == (0, 0)
+    assert breakdown_placed.get(constraint_name, (0, 0, 0))[:3] == (0, 0, 0)
 
 
 # =====================================================================================
@@ -6012,11 +6013,11 @@ def test_adjacent_same_subject_courses_reward_efficiency_and_penalize_variety(db
 
     result = explain_timetable_score(db_session, school.id)
     assert result["matches"]["Teacher time efficiency"]["count"] == 1
-    assert result["matches"]["Teacher time efficiency"]["soft"] == 1
+    assert result["matches"]["Teacher time efficiency"]["medium"] == 1
     assert result["matches"]["Division time efficiency"]["count"] == 1
-    assert result["matches"]["Division time efficiency"]["soft"] == 1
+    assert result["matches"]["Division time efficiency"]["medium"] == 1
     assert result["matches"]["Student group subject variety"]["count"] == 1
-    assert result["matches"]["Student group subject variety"]["soft"] == -1
+    assert result["matches"]["Student group subject variety"]["medium"] == -1
 
 
 # =====================================================================================
@@ -7519,7 +7520,7 @@ def test_solver_state_set_not_solving_resets_full_state():
     from backend.app.solver.solver_orchestration import SolverState
 
     SolverState.set_solving("test_slug_reset", object(), time_limit_seconds=30, kind="CLASSROOM_ASSIGNMENT", pipeline_step=2, pipeline_total_steps=2)
-    SolverState.set_progress("test_slug_reset", hard_score=-1000, soft_score=5)
+    SolverState.set_progress("test_slug_reset", -1000, 5)
 
     SolverState.set_not_solving("test_slug_reset")
 
@@ -7569,7 +7570,7 @@ def test_solverforge_course_placement_adapter_resolves_an_unplaced_course(db_ses
     events = []
     solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
         problem, policy,
-        on_progress=lambda hard, soft: events.append(("progress", hard, soft)),
+        on_progress=lambda hard, medium, soft: events.append(("progress", hard, medium, soft)),
         on_started=lambda handle: events.append(("started", handle)),
     )
     assert events[0][0] == "started"
@@ -7615,7 +7616,7 @@ def test_solverforge_course_placement_adapter_resolves_a_quinzaine_course(db_ses
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
     policy = TerminationPolicy(spent_limit_seconds=10, best_score_feasible=True)
     solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
-        problem, policy, on_progress=lambda h, s: None, on_started=lambda handle: None,
+        problem, policy, on_progress=lambda h, m, s: None, on_started=lambda handle: None,
     )
     SOLVERFORGE_COURSE_PLACEMENT.write_back(db_session, school.id, solution)
     db_session.commit()
@@ -7761,7 +7762,7 @@ def test_solverforge_handles_the_real_demo_dataset_without_crashing():
         cp_problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id=None)
         SOLVERFORGE_COURSE_PLACEMENT.run_solve(
             cp_problem, TerminationPolicy(spent_limit_seconds=3, best_score_feasible=True),
-            on_progress=lambda hard, soft: None, on_started=lambda handle: None,
+            on_progress=lambda hard, medium, soft: None, on_started=lambda handle: None,
         )
 
         ca_problem = SOLVERFORGE_CLASSROOM_ASSIGNMENT.build_problem(db, school_id=None)
@@ -7803,7 +7804,7 @@ def test_solverforge_pinned_course_structurally_never_moves(db_session: Session)
         _rust_course(1, 0, teacher_ids=[1], original_timeslot_idx=0, is_pinned=True),
         _rust_course(2, 0, teacher_ids=[1]),
     ]
-    hard, soft, assignments = solve_course_placement(
+    hard, medium, soft, assignments = solve_course_placement(
         timeslots, courses, spent_limit_seconds=5, best_score_feasible=True,
     )
     assert hard == 0  # le conflit professeur initial doit être résolu...
@@ -7875,7 +7876,7 @@ def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_sess
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
     policy = TerminationPolicy(spent_limit_seconds=10, best_score_feasible=True)
     solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
-        problem, policy, on_progress=lambda h, s: None, on_started=lambda handle: None,
+        problem, policy, on_progress=lambda h, m, s: None, on_started=lambda handle: None,
     )
     SOLVERFORGE_COURSE_PLACEMENT.write_back(db_session, school.id, solution)
     db_session.commit()

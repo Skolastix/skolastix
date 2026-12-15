@@ -172,6 +172,12 @@ def post_solver_result(
     write_back(db, school_id, solution)
     db.commit()
     response = {"status": "success", "hard_score": solution.hard_score, "soft_score": solution.soft_score}
+    # COURSE_PLACEMENT/OPTIMIZE_COURSE_PLACEMENT seuls portent `medium_score` (HardMediumSoftScore,
+    # plan_migration_multi_solver.md, annexe "stabilité comme pur départage") — CLASSROOM_
+    # ASSIGNMENT reste à 2 niveaux, `getattr` évite de lui supposer un attribut qu'il n'a pas.
+    medium_score = getattr(solution, "medium_score", None)
+    if medium_score is not None:
+        response["medium_score"] = medium_score
     if kind == "OPTIMIZE_COURSE_PLACEMENT" and body.get("replace_rooms_with_groups"):
         _reset_classroom_requirements_to_groups(db)
         db.commit()
