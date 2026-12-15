@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.solver.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.solver.engine_protocol import SolverEngine, TerminationPolicy
-from klepsydrix_solver_py import score_course_placement, solve_course_placement
+from klepsydrix_solver_py import score_course_placement, score_course_placement_heatmap, solve_course_placement
 
 
 @dataclass
@@ -246,57 +246,45 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
     dangereux de brancher `resolve_engine` seul sans ceci, `compute_heatmap=None` aurait fait
     planter tout appel à la heatmap en prod.
 
-    AUCUN nouveau moteur de scoring Rust nécessaire : `score_course_placement` (`klepsydrix_solver_py`)
-    fait déjà exactement ce qu'il faut — un simple `Analyzable::analyze()` (auto-généré par la macro
-    `#[planning_solution(constraints = ...)]`, `solverforge-solver`, PAS une résolution, jamais
-    `run_solve`), déjà exposé et testé (`test_solver.py`) mais jusqu'ici jamais branché à un endpoint
-    de production. Même algorithme que `HeatmapEvaluator.calculateIsofunctionalHeatmap` (Java,
-    `java_heatmap_hook/`) : score de base (cours cible non assigné), puis un score par créneau
-    candidat, delta = courant − (base + 1) en hard (le "+1" annule la pénalité `ONE_HARD` de
-    `penalize_unassigned_course`, constraints.rs — mirroir exact, même nom de contrainte, du
-    "Pénaliser les cours non assignés (Overconstrained Planning)" côté Java) et delta = courant − base
-    en soft. `week_type` n'est jamais varié (identique à Java) — et CONTRAIREMENT à Java, aucun repli
-    manuel n'est nécessaire pour un cours "Q" non résolu : `Course::week_type()` (domain.rs) applique
-    déjà ce repli en interne (`week_type_range[0]`), `week_type_choice_idx=None` est un état d'entrée
-    valide tel quel, jamais vu par les contraintes.
+    AUCUN nouveau moteur de scoring Rust nécessaire : `score_course_placement_heatmap`
+    (`klepsydrix_solver_py`) fait déjà exactement ce qu'il faut — relais direct vers
+    `klepsydrix_solver_core::course_placement::heatmap::heatmap_for_course`, qui porte l'algorithme
+    (base = cours cible non assigné, puis un `Analyzable::analyze()` par créneau candidat, delta =
+    courant − (base + 1) en hard — le "+1" annule la pénalité `ONE_HARD` de
+    `penalize_unassigned_course`, constraints.rs) — même algorithme que `HeatmapEvaluator.
+    calculateIsofunctionalHeatmap` (Java, `java_heatmap_hook/`), et EXACTEMENT la même fonction
+    Rust que réutilise `klepsydrix_solver_wasm::course_placement_heatmap` côté navigateur
+    (plan_migration_multi_solver.md §5.4) : la boucle sur les créneaux candidats, auparavant ici en
+    Python (un `score_course_placement` par créneau, reconstruisant un `Schedule` complet à chaque
+    appel PyO3), tourne désormais entièrement côté Rust, en un seul appel. `week_type` n'est jamais
+    varié (identique à Java) — et aucun repli manuel n'est nécessaire pour un cours "Q" non résolu :
+    `Course::week_type()` (domain.rs) applique déjà ce repli en interne (`week_type_range[0]`),
+    `week_type_choice_idx=None` est un état d'entrée valide tel quel, jamais vu par les contraintes.
     """
     problem = _build_course_placement_problem(db, school_id)
     target = next((c for c in problem.courses if c.id == course_id), None)
     if target is None:
         return {}
 
-    def _score_with_target_timeslot_idx(timeslot_idx):
-        courses = [
-            c if c.id != course_id else types.SimpleNamespace(**{**vars(c), "timeslot_idx": timeslot_idx})
-            for c in problem.courses
-        ]
-        return score_course_placement(
-            problem.timeslots, courses,
-            preferences=problem.preferences, class_part_links=problem.class_part_links,
-            teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
-            divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-            group_demands=problem.group_demands,
-        )
-
-    base_hard, base_soft, base_breakdown = _score_with_target_timeslot_idx(None)
+    raw = score_course_placement_heatmap(
+        problem.timeslots, problem.courses, course_id,
+        preferences=problem.preferences, class_part_links=problem.class_part_links,
+        teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
+        divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
+        group_demands=problem.group_demands,
+    )
 
     heatmap: Dict[str, Any] = {}
-    for ts in problem.timeslots:
-        cur_hard, cur_soft, cur_breakdown = _score_with_target_timeslot_idx(ts.index)
-        delta_hard = cur_hard - (base_hard + 1)
-        delta_soft = cur_soft - base_soft
-
-        reasons = []
-        if delta_hard < 0 or delta_soft < 0:
-            for name, (cur_h, cur_s, _count) in cur_breakdown.items():
-                base_h, base_s, _ = base_breakdown.get(name, (0, 0, 0))
-                diff_hard = cur_h - base_h
-                diff_soft = cur_s - base_s
-                if diff_hard < 0 or diff_soft < 0:
-                    reasons.append({"name": name, "impact_hard": diff_hard, "impact_soft": diff_soft})
-
-        real_timeslot_id = problem.timeslot_id_by_index[ts.index]
-        heatmap[str(real_timeslot_id)] = {"hard": delta_hard, "soft": delta_soft, "reasons": reasons}
+    for timeslot_idx, (delta_hard, delta_soft, reasons) in raw.items():
+        real_timeslot_id = problem.timeslot_id_by_index[timeslot_idx]
+        heatmap[str(real_timeslot_id)] = {
+            "hard": delta_hard,
+            "soft": delta_soft,
+            "reasons": [
+                {"name": name, "impact_hard": impact_hard, "impact_soft": impact_soft}
+                for name, impact_hard, impact_soft in reasons
+            ],
+        }
 
     return heatmap
 

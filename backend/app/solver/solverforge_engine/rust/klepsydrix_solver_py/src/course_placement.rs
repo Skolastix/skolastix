@@ -408,6 +408,54 @@ fn score_course_placement(
     (analysis.score.hard(), analysis.score.soft(), breakdown)
 }
 
+/// Heatmap d'un cours (plan_migration_multi_solver.md §5.4) — relais direct vers
+/// `klepsydrix_solver_core::course_placement::heatmap::heatmap_for_course`, réutilisée TEL QUEL
+/// par `klepsydrix_solver_wasm` (navigateur) : zéro algorithme de scoring dupliqué entre les deux
+/// chemins. Remplace l'ancienne boucle Python (`course_placement_adapter.py::_calculate_course_
+/// heatmap_solverforge`, qui reconstruisait un `Schedule` complet par créneau candidat via CE
+/// MÊME binding, en boucle côté Python) — ici la boucle tourne entièrement côté Rust, un seul
+/// appel PyO3.
+///
+/// `overrides` : toujours vide côté serveur (voir docstring de `CourseOverride`,
+/// `klepsydrix_solver_core`) — présent uniquement pour partager EXACTEMENT la même signature que
+/// le futur export `klepsydrix_solver_wasm::course_placement_heatmap`.
+///
+/// Retourne `{timeslot_idx: (delta_hard, delta_soft, [(nom_contrainte, impact_hard,
+/// impact_soft)])}` — PAS de traduction vers un `timeslot_id` BDD réel ici : comme pour
+/// `solve_course_placement` (voir son docstring), cette traduction reste un détail de l'appelant
+/// Python (`problem.timeslot_id_by_index`), jamais de ce binding.
+#[pyfunction]
+#[pyo3(signature = (timeslots, courses, course_id, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new()))]
+#[allow(clippy::too_many_arguments)]
+fn score_course_placement_heatmap(
+    timeslots: Vec<PyTimeslot>,
+    courses: Vec<PyCourse>,
+    course_id: usize,
+    preferences: Vec<PyPreference>,
+    class_part_links: Vec<PyClassPartLink>,
+    teacher_ids: Vec<usize>,
+    resource_constraints: Vec<PyResourceConstraint>,
+    divisions: Vec<PyDivision>,
+    course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
+    group_demands: Vec<PyGroupDemand>,
+) -> HashMap<usize, (i64, i64, Vec<(String, i64, i64)>)> {
+    let schedule = build_schedule(
+        timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
+        divisions, course_to_course_constraints, group_demands, 0, false, None,
+    );
+    klepsydrix_solver_core::course_placement::heatmap::heatmap_for_course(&schedule, course_id, &[])
+        .into_iter()
+        .map(|entry| {
+            let reasons = entry
+                .reasons
+                .into_iter()
+                .map(|r| (r.name, r.impact_hard, r.impact_soft))
+                .collect();
+            (entry.timeslot_idx, (entry.hard, entry.soft, reasons))
+        })
+        .collect()
+}
+
 /// Handle annulable remonté à `on_started` (plan_migration_multi_solver.md §2.1.b,
 /// `engine_protocol.SolverEngine.run_solve` : « `on_started(handle)` ... `handle` doit exposer une
 /// méthode `terminate_early()` » — même convention que le `Solver` Timefold remonté tel quel par
@@ -560,6 +608,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(hierarchy_overlap, m)?)?;
     m.add_function(wrap_pyfunction!(courses_overlap_in_time, m)?)?;
     m.add_function(wrap_pyfunction!(score_course_placement, m)?)?;
+    m.add_function(wrap_pyfunction!(score_course_placement_heatmap, m)?)?;
     m.add_function(wrap_pyfunction!(solve_course_placement, m)?)?;
     m.add_class::<SolveHandle>()?;
     Ok(())

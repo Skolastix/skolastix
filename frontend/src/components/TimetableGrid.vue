@@ -154,6 +154,11 @@ const props = defineProps<{
   autoTarget?: boolean;
   layoutMode?: string;
   placementAssistantActive?: boolean;
+  // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.4) — fourni par App.vue
+  // (useLocalHeatmap.ts) UNIQUEMENT quand ce mode est actif ; sinon `undefined`, et le watcher
+  // ci-dessous retombe sur son appel `apiFetch` serveur habituel. Retourne `null` quand App.vue a
+  // vérifié que le mode client n'est PAS actif après tout (vérification asynchrone) — même repli.
+  fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
 }>();
 
 const isDetailedView = ref(false);
@@ -239,9 +244,16 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
       isLoadingHeatmap.value = true;
     }, HEATMAP_SPINNER_DELAY_MS);
     try {
-      const response = await apiFetch(`/api/timetable/courses/${courseId}/heatmap`);
-      if (response.ok) {
-        const data = await response.json();
+      // Mode client : calcul local (WASM), zéro aller-retour réseau après le premier (voir
+      // useLocalHeatmap.ts) — `props.fetchHeatmap` vaut `null`/`undefined` en mode serveur
+      // (chemin `apiFetch` inchangé ci-dessous) ou si le mode n'a pas encore été vérifié.
+      const data = props.fetchHeatmap
+        ? await props.fetchHeatmap(courseId)
+        : await (async () => {
+            const response = await apiFetch(`/api/timetable/courses/${courseId}/heatmap`);
+            return response.ok ? response.json() : null;
+          })();
+      if (data) {
         const mappedData: Record<string, any> = {};
         for (const [tsIdStr, scoreInfo] of Object.entries(data)) {
           const tsId = parseInt(tsIdStr);

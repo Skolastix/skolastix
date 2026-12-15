@@ -31,6 +31,7 @@
             :loading="loading"
             :scoreData="scoreData"
             :selectedCourseIds="selectedCourseIds"
+            :fetchHeatmap="fetchHeatmapOverride"
             @move="onMoveCourse"
             @unassign="onUnassignCourse"
             @togglePin="onTogglePinCourse"
@@ -276,6 +277,7 @@ import { useDataStore } from './stores/data';
 import { getTimeslotHour } from './composables/useTimeslotGrid';
 import { genericCacheKey } from './composables/useGenericCache';
 import { useClientSolve } from './composables/useClientSolve';
+import { useLocalHeatmap } from './composables/useLocalHeatmap';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
 import { useQueryClient, useQuery } from '@tanstack/vue-query';
@@ -343,6 +345,17 @@ const clientSolve = useClientSolve({
   loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind,
   solverPipelineStep, solverPipelineTotalSteps,
 });
+
+// Heatmap locale (mode client, WASM, plan_migration_multi_solver.md §5.4) — voir
+// useLocalHeatmap.ts pour le détail complet du cache/invalidation. `fetchHeatmapOverride` (passé à
+// TimetableGrid ci-dessous) ne remplace l'appel serveur existant QUE si le mode client est actif —
+// sinon `null`, et TimetableGrid.vue retombe sur son chemin `apiFetch` habituel.
+const localHeatmap = useLocalHeatmap();
+async function fetchHeatmapOverride(courseId: number): Promise<Record<string, any> | null> {
+  const mode = await api.fetchSolverMode();
+  if (mode.execution_mode !== 'client') return null;
+  return localHeatmap.getHeatmap(courseId);
+}
 
 import { useGridStore } from './stores/grid';
 import { storeToRefs } from 'pinia';
@@ -2020,6 +2033,9 @@ async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A'
         if (idx !== -1) {
           courses.value[idx] = updatedCourse;
         }
+        // Heatmap locale (plan_migration_multi_solver.md §5.4) : garde le cache à jour via le
+        // delta DÉJÀ renvoyé par le serveur, jamais en le reconstruisant — voir useLocalHeatmap.ts.
+        localHeatmap.recordOverride(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
     await refreshScoreAndNotify(oldScore, 'Le cours a été planifié avec succès.');
@@ -2069,6 +2085,7 @@ async function onUnassignCourse(courseId: number) {
         if (idx !== -1) {
           courses.value[idx] = updatedCourse;
         }
+        localHeatmap.recordOverride(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
     showNotification('success', 'Le cours a été retiré de la grille.');
@@ -2317,6 +2334,11 @@ onMounted(async () => {
   //   son jeton ne correspondait plus : l'utilisateur doit comprendre pourquoi son action n'a pas
   //   été appliquée, pas juste voir ses données changer sous ses yeux sans explication.
   window.addEventListener('write-token:stale', (e: any) => {
+    // Couvre le risque de péremption multi-utilisateur de la heatmap locale (plan_migration_
+    // multi_solver.md §5.4) — une écriture concurrente d'un autre utilisateur ou la fin d'une
+    // résolution en arrière-plan rend potentiellement le cache local périmé, qu'il s'agisse d'une
+    // simple lecture périmée ou d'une écriture activement rejetée (les deux cas ci-dessous).
+    localHeatmap.invalidate();
     if (e.detail?.wasWriteAttempt) {
       showNotification('error', 'Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n\'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer.');
     } else {
@@ -2329,6 +2351,10 @@ onMounted(async () => {
   window.addEventListener('resource:mutated', (e: any) => {
     const resource = e.detail?.resource_name;
     if (!resource) return;
+    // Inconditionnel (voir useLocalHeatmap.ts) — n'importe quelle ressource mutée invalide le
+    // cache local, jamais une liste à maintenir des ressources qui "comptent vraiment" pour
+    // COURSE_PLACEMENT.
+    localHeatmap.invalidate();
     // Toute ressource mutée doit voir son cache d'options FK (fkOptionsCache / TanStack Query)
     // invalidé, sans quoi un widget qui édite une ressource "en aparté" (ex: Many2ManyOrderedList
     // en mode association) laisse les autres consommateurs de cette ressource (y compris son propre

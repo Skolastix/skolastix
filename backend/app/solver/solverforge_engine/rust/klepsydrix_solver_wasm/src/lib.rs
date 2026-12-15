@@ -111,6 +111,30 @@ pub fn solve_course_placement_chunk(json: &str, chunk_seconds: u32) -> Result<St
         .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du résultat : {error}")))
 }
 
+/// Heatmap locale d'un cours (plan_migration_multi_solver.md §5.4) — relais direct vers
+/// `klepsydrix_solver_core::course_placement::heatmap::heatmap_for_course`, LA MÊME fonction que
+/// le binding PyO3 serveur (`klepsydrix_solver_py::score_course_placement_heatmap`) : zéro
+/// algorithme de scoring dupliqué entre les deux chemins. `json` : un `Schedule` DÉJÀ converti
+/// (voir `course_placement_schedule_from_raw` ci-dessus) — mis en cache côté navigateur, jamais
+/// re-fetché à chaque appel. `overrides_json` : tableau JSON de `CourseOverride` (éditions locales
+/// confirmées par le serveur mais pas encore reflétées dans le `Schedule` mis en cache — un
+/// déplacement manuel typiquement, voir `useLocalHeatmap.ts`), `"[]"` si aucune.
+#[wasm_bindgen]
+pub fn course_placement_heatmap(json: &str, course_id: usize, overrides_json: &str) -> Result<String, JsValue> {
+    install_panic_hook();
+    use klepsydrix_solver_core::course_placement::{heatmap::{heatmap_for_course, CourseOverride}, Schedule};
+
+    let schedule: Schedule = serde_json::from_str(json)
+        .map_err(|error| JsValue::from_str(&format!("JSON d'entrée invalide : {error}")))?;
+    let overrides: Vec<CourseOverride> = serde_json::from_str(overrides_json)
+        .map_err(|error| JsValue::from_str(&format!("overrides JSON invalide : {error}")))?;
+
+    let heatmap = heatmap_for_course(&schedule, course_id, &overrides);
+
+    serde_json::to_string(&heatmap)
+        .map_err(|error| JsValue::from_str(&format!("échec de sérialisation de la heatmap : {error}")))
+}
+
 /// Voir `course_placement_schedule_from_raw` ci-dessus pour le rôle exact (même principe, domaine
 /// CLASSROOM_ASSIGNMENT).
 #[wasm_bindgen]

@@ -32,9 +32,18 @@ sérialiseurs Python (`*_problem_to_json`) ne font plus que des `vars()`. Le câ
 1-ou-2-phases du pipeline "Optimiser". `SOLVER_EXECUTION_MODE="client"` est la valeur active
 localement (`instance.yaml`, gitignoré) — gardée par une vérification au démarrage (annexe point
 27) : refuse de servir si `SOLVER_ENGINE` vaut autre chose que `"solverforge"` pendant que ce mode
-est actif (Timefold ne peut structurellement pas tourner en WASM). Restent ouverts : §3.2 (script
-de compilation CI, stratégie écrite mais script pas encore écrit), et le gap `school_id`
-préexistant (annexe point 24, non corrigé).
+est actif (Timefold ne peut structurellement pas tourner en WASM). §5.4 (heatmap interactive,
+calcul local) est désormais IMPLÉMENTÉ et vérifié de bout en bout (annexe point 29) — la boucle de
+scoring par créneau candidat (base/+1/delta/raisons), auparavant en Python, a été portée dans
+`klepsydrix_solver_core` et est réutilisée TEL QUEL par le binding PyO3 (serveur) et par
+`klepsydrix_solver_wasm` (navigateur) ; le cache local (navigateur) ne reconstruit le problème
+qu'une fois par écran, jamais par clic, et reste à jour sans jamais le reconstruire via deux
+mécanismes complémentaires : des overrides transitoires pour les déplacements manuels (delta déjà
+renvoyé par le serveur) et une invalidation inconditionnelle sur `resource:mutated`/`write-token:
+stale` pour tout le reste. Restent ouverts : §3.2 (script de compilation CI, stratégie écrite mais
+script pas encore écrit), §5.6 (cache du binaire WASM, pas commencé — pas de vrai binaire servi en
+prod à mettre en cache pour l'instant), et le gap `school_id` préexistant (annexe point 24, non
+corrigé).
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2456,7 +2465,11 @@ navigateur boucle alors simplement : résout phase 1 → POST résultat (reçoit
 retour, un seul aller-retour) → résout phase 2 → POST résultat (pas de `next`, pipeline terminé).
 Aucun troisième endpoint dédié à ce cas.
 
-### 5.4 Cas particulier : heatmap interactive, calcul local (recommandé en premier)
+### 5.4 Cas particulier : heatmap interactive, calcul local (IMPLÉMENTÉ — voir annexe point 29)
+
+**Implémenté** : voir l'annexe point 29 pour le détail complet (fonction Rust partagée, cache
+local, overrides, invalidation, vérification réelle). Le principe ci-dessous (scoring synchrone,
+pas de `SolverManager`) reste la justification de conception d'origine, toujours valide.
 
 La heatmap (`GET /api/timetable/courses/{course_id}/heatmap`, gérée par
 `calculate_course_heatmap`/`HeatmapEvaluator.calculateIsofunctionalHeatmap`, cf. docstring de
@@ -2918,3 +2931,75 @@ déploiement suivant.
     phase 2 terminée sur la valeur par défaut serveur, wizard refermé proprement, grille
     rafraîchie, aucune erreur console. 1080 tests backend verts (4 nouveaux dans
     `test_api.py`), frontend propre (`vue-tsc --noEmit`).
+
+29. **Heatmap interactive en mode client (§5.4) — fonction de scoring partagée Rust, cache local,
+    overrides, invalidation inconditionnelle** →
+    Avant ce chantier, `_calculate_course_heatmap_solverforge` (`solverforge_engine/course_
+    placement_adapter.py:239-301`) rebuild le problème complet depuis la BDD à CHAQUE appel
+    (`gather_course_placement_data`, ~12 requêtes + N+1), puis bouclait EN PYTHON sur chaque
+    créneau candidat : pour une école à 108 créneaux, 109 allers-retours PyO3 reconstruisant
+    chacun un `Schedule` Rust complet depuis zéro (`score_course_placement`, aucune réutilisation
+    incrémentale). Porter cette boucle tel quel vers WASM aurait recréé, côté client, EXACTEMENT le
+    risque de divergence que ce chantier cherchait à éviter : l'algorithme (base = cours non
+    assigné, "+1" annulant `penalize_unassigned_course`, delta hard/soft, extraction des raisons
+    par contrainte) existait alors UNIQUEMENT en Python, jamais en Rust.
+
+    **Résolu en remontant la boucle dans `klepsydrix_solver_core`** (nouveau module
+    `course_placement/heatmap.rs`, `heatmap_for_course(schedule: &Schedule, course_id, overrides)
+    -> Vec<HeatmapEntry>`) — réutilisée TEL QUEL par :
+    - un nouveau binding PyO3 (`klepsydrix_solver_py::score_course_placement_heatmap`), qui
+      remplace la boucle Python de l'adaptateur (simplifié en conséquence, un seul appel au lieu de
+      109) ;
+    - un nouvel export `klepsydrix_solver_wasm::course_placement_heatmap(schedule_json, course_id,
+      overrides_json)`.
+
+    Zéro algorithme de scoring dupliqué entre serveur et navigateur — même principe que `build_
+    schedule`/`ScheduleInput` déjà mutualisé pour la construction du problème (§5.2).
+
+    **Le paramètre `overrides`** répond à la question posée en cours de conception : comment garder
+    le cache local à jour sans ni rappeler le serveur à chaque micro-modification, ni renvoyer le
+    problème complet à chaque enregistrement (ce qui ferait relire toute la BDD à chaque petite
+    modif, perdant l'intérêt du calcul client). Le navigateur récupère le problème UNE SEULE FOIS
+    par écran (`GET /api/solver/COURSE_PLACEMENT/problem`, endpoint déjà existant, aucun nouveau
+    endpoint) et le garde en `Schedule` déjà converti (via `course_placement_schedule_from_raw`,
+    inchangé) — jamais re-sérialisé/reconstruit à chaque clic. Un déplacement manuel confirmé par
+    le serveur (`PUT /api/timetable/courses/{id}`, qui renvoie déjà les cours mis à jour en entier,
+    `onMoveCourse`/`onUnassignCourse` dans App.vue) alimente une petite map d'overrides
+    (`course_id -> {timeslot_idx, week_type}`, traduction id réel -> index faite côté JS via
+    `id_by_index` déjà fourni par le fetch initial) — appliqués transitoirement par le WASM à
+    CHAQUE appel, jamais persistés dans le cache lui-même : pas de ré-sérialisation du `Schedule`
+    complet à chaque édition, juste une petite liste qui s'accumule en mémoire.
+
+    **Invalidation volontairement inconditionnelle** : plutôt que de maintenir à la main une liste
+    des ressources qui "comptent" pour COURSE_PLACEMENT (qui recréerait le même risque de
+    divergence silencieuse, cette fois contre `gather_course_placement_data` côté serveur), TOUT
+    `resource:mutated` (déjà émis par CHAQUE écriture CRUD générique et par CHAQUE wizard via
+    `mutated_resources` — vérifié : `onSubmitGeneric`/`onUpdateGenericInline`/`onDeleteGeneric`,
+    le wizard de grille horaire, `GenericListModal` pour les relations possédées comme
+    `course_classroom_requirements`) vide le cache sans condition sur le nom de la ressource.
+    Également branché sur `write-token:stale` (déjà émis sur toute écriture concurrente détectée
+    par le jeton d'écriture) — couvre ainsi, de fait, le risque de péremption multi-utilisateur que
+    le §5.4 d'origine se contentait d'« accepter ». Coût : un rebuild complet au PROCHAIN usage de
+    la heatmap après une telle mutation (jamais immédiat) — strictement moins cher que le
+    comportement actuel, qui paie déjà ce rebuild à CHAQUE clic, sans exception. Les déplacements
+    manuels (`onMoveCourse`/`onUnassignCourse`/`onTogglePinCourse`) n'émettent volontairement PAS
+    `resource:mutated` : ils passent par le chemin fin (overrides) plutôt que par une invalidation
+    complète.
+
+    Nouveau composable `frontend/src/composables/useLocalHeatmap.ts` (cache + overrides +
+    invalidation ; tourne sur le thread principal, PAS dans un Worker — contrairement à
+    `useClientSolve.ts`, un `analyze()` ponctuel est assez rapide pour ne pas justifier le coût
+    d'un Worker dédié). `App.vue::fetchHeatmapOverride` ne l'active que si `GET /api/solver/mode`
+    répond `"client"` ; `TimetableGrid.vue` (nouveau prop `fetchHeatmap`) y bascule sans changer son
+    chemin `apiFetch` existant en mode serveur.
+
+    Vérifié de bout en bout dans l'appli réelle (base `timetable`, classe 6A, serveur dev redémarré
+    car bloqué) : 1er clic sur un cours → `GET /api/solver/mode` + `GET .../COURSE_PLACEMENT/
+    problem` (un seul), heatmap affichée (zones colorées correctes) ; clic sur un 2ème cours → PAS
+    de second `GET .../problem` (cache réutilisé), heatmap différente et correcte ; AUCUN appel à
+    l'ancien `GET /api/timetable/courses/{id}/heatmap` ; édition d'un enseignant ailleurs dans
+    l'appli (CRUD générique, navigation SPA sans rechargement) → clic suivant sur un cours
+    redéclenche bien un `GET .../problem` (invalidation confirmée). Parité vérifiée par le test
+    différentiel existant `test_solverforge_heatmap_matches_timefold_heatmap` (inchangé, toujours
+    vert) : le portage Rust ne change aucun résultat. 1080 tests backend verts, frontend propre
+    (`vue-tsc --noEmit`).

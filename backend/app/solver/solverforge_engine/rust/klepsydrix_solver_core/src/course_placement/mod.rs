@@ -69,5 +69,10 @@ solverforge::planning_model! {
 /// solver_orchestration.py, `_SOLVE_SEMAPHORE`).
 pub static MANAGER: solverforge::SolverManager<Schedule> = solverforge::SolverManager::new();
 
+// Hors de `planning_model!` ci-dessus (pas de domaine/contrainte, juste une opération de lecture
+// sur `Schedule` déjà construit) — voir heatmap.rs pour le détail, plan_migration_multi_solver.md
+// §5.4.
+pub mod heatmap;
+
 #[cfg(test)]
 mod solve_tests;
