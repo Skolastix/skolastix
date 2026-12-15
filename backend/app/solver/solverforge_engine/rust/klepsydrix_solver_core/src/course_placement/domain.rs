@@ -428,3 +428,311 @@ pub fn course_placement_solver_config(solution: &Schedule, mut config: SolverCon
     }
     config
 }
+
+// ---------------------------------------------------------------------------------------------
+// `*Input` — frontière JSON/serde (plan_migration_multi_solver.md §5.2, point ouvert sur le
+// risque de divergence silencieuse). Miroirs EXACTS des `Py*` (`klepsydrix_solver_py/src/
+// course_placement.rs`) — mêmes champs, mêmes `impl From<...> for ...` (`week_type_choice_idx`
+// calculé, `*_x10` arrondi, `type` -> `kind`) — mais `#[derive(serde::Deserialize)]` plutôt que
+// `#[derive(FromPyObject)]` : ce module (`klepsydrix_solver_core`) n'a et n'aura jamais de
+// dépendance PyO3 (voir le `Cargo.toml` du crate), ces deux derives ne peuvent donc pas cohabiter
+// sur un seul struct ici. CES `impl From` SONT la conversion canonique — `klepsydrix_solver_py`
+// ne la refait plus lui-même : il convertit son `PyXxx` (extraction PyO3) vers le `XxxInput`
+// correspondant (copie mécanique, champ à champ, zéro logique) puis délègue ici. Le futur
+// `klepsydrix_solver_wasm` désérialise directement un `ScheduleInput` (JSON envoyé par le
+// serveur, construit côté Python par un simple `vars()` sur les mêmes objets déjà construits pour
+// l'appel PyO3 — voir `solverforge_engine/course_placement_adapter.py::course_placement_problem_
+// to_json`) et appelle le MÊME `From<ScheduleInput> for Schedule` — plus aucune conversion
+// mentionnée nulle part d'autre.
+#[derive(serde::Deserialize)]
+pub struct TimeslotInput {
+    pub index: usize,
+    pub day_of_week: i64,
+    pub minutes_from_midnight: i64,
+    pub absolute_end_of_day: i64,
+    pub noon_boundary_minutes: i64,
+    pub morning_break_minutes: Option<i64>,
+    pub afternoon_break_minutes: Option<i64>,
+}
+
+impl From<TimeslotInput> for Timeslot {
+    fn from(ts: TimeslotInput) -> Self {
+        Timeslot {
+            index: ts.index,
+            day_of_week: ts.day_of_week,
+            minutes_from_midnight: ts.minutes_from_midnight,
+            absolute_end_of_day: ts.absolute_end_of_day,
+            noon_boundary_minutes: ts.noon_boundary_minutes,
+            morning_break_minutes: ts.morning_break_minutes,
+            afternoon_break_minutes: ts.afternoon_break_minutes,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct ClassPartLinkInput {
+    pub id: usize,
+    pub class_part_a_id: usize,
+    pub class_part_b_id: usize,
+}
+
+impl From<ClassPartLinkInput> for ClassPartLink {
+    fn from(l: ClassPartLinkInput) -> Self {
+        ClassPartLink { id: l.id, class_part_a_id: l.class_part_a_id, class_part_b_id: l.class_part_b_id }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct PreferenceInput {
+    pub id: usize,
+    pub resource_type: String,
+    pub resource_id: i64,
+    pub timeslot_idx: usize,
+    pub preference_level: String,
+    pub week_type: String,
+    pub period_mask: i64,
+}
+
+impl From<PreferenceInput> for Preference {
+    fn from(p: PreferenceInput) -> Self {
+        Preference {
+            id: p.id,
+            resource_type: p.resource_type,
+            resource_id: p.resource_id,
+            timeslot_idx: p.timeslot_idx,
+            preference_level: p.preference_level,
+            week_type: p.week_type,
+            period_mask: p.period_mask,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct GroupDemandInput {
+    pub id: usize,
+    pub course_id: usize,
+    pub demand_key: String,
+    pub group_id: usize,
+    pub needed_count: i64,
+    pub group_leaf_ids: Vec<usize>,
+}
+
+impl From<GroupDemandInput> for GroupDemand {
+    fn from(d: GroupDemandInput) -> Self {
+        GroupDemand {
+            id: d.id,
+            course_id: d.course_id,
+            demand_key: d.demand_key,
+            group_id: d.group_id,
+            needed_count: d.needed_count,
+            group_leaf_ids: d.group_leaf_ids,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct ResourceConstraintInput {
+    pub id: i64,
+    pub resource_type: String,
+    pub resource_id: usize,
+    pub max_hours_per_day: Option<f64>,
+    pub max_hours_per_am: Option<f64>,
+    pub max_hours_per_pm: Option<f64>,
+    pub only_one_half_day_per_day: bool,
+    pub late_start_time: Option<String>,
+    pub late_start_days_per_week: Option<i64>,
+    pub early_end_time: Option<String>,
+    pub early_end_days_per_week: Option<i64>,
+    pub max_presence_days_per_week: Option<i64>,
+    pub min_free_days_per_week: Option<i64>,
+    pub max_worked_am_per_week: Option<i64>,
+    pub max_worked_pm_per_week: Option<i64>,
+    pub target_subject_b_id: Option<usize>,
+    pub incompatible_same_half_day: bool,
+    pub incompatible_same_day: bool,
+    pub incompatible_two_consecutive_days: bool,
+    pub prevent_consecutive_a_then_b: bool,
+    pub prevent_consecutive_b_then_a: bool,
+    pub weekly_order: String,
+    pub group_course_order: String,
+    pub max_separation: String,
+    pub division_ids: Vec<usize>,
+    pub is_optional: bool,
+}
+
+impl From<ResourceConstraintInput> for ResourceConstraint {
+    fn from(rc: ResourceConstraintInput) -> Self {
+        ResourceConstraint {
+            id: rc.id,
+            resource_type: rc.resource_type,
+            resource_id: rc.resource_id,
+            max_hours_per_day: rc.max_hours_per_day.map(|v| v.round() as i64),
+            max_hours_per_am: rc.max_hours_per_am.map(|v| v.round() as i64),
+            max_hours_per_pm: rc.max_hours_per_pm.map(|v| v.round() as i64),
+            only_one_half_day_per_day: rc.only_one_half_day_per_day,
+            late_start_time: rc.late_start_time,
+            late_start_days_per_week: rc.late_start_days_per_week,
+            early_end_time: rc.early_end_time,
+            early_end_days_per_week: rc.early_end_days_per_week,
+            max_presence_days_per_week: rc.max_presence_days_per_week,
+            min_free_days_per_week: rc.min_free_days_per_week,
+            max_worked_am_per_week: rc.max_worked_am_per_week,
+            max_worked_pm_per_week: rc.max_worked_pm_per_week,
+            target_subject_b_id: rc.target_subject_b_id,
+            incompatible_same_half_day: rc.incompatible_same_half_day,
+            incompatible_same_day: rc.incompatible_same_day,
+            incompatible_two_consecutive_days: rc.incompatible_two_consecutive_days,
+            prevent_consecutive_a_then_b: rc.prevent_consecutive_a_then_b,
+            prevent_consecutive_b_then_a: rc.prevent_consecutive_b_then_a,
+            weekly_order: rc.weekly_order,
+            group_course_order: rc.group_course_order,
+            max_separation: rc.max_separation,
+            division_ids: rc.division_ids,
+            is_optional: rc.is_optional,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct DivisionInput {
+    pub id: usize,
+    pub max_pedagogic_weight_per_day: Option<f64>,
+    pub max_pedagogic_weight_per_morning: Option<f64>,
+    pub max_pedagogic_weight_per_afternoon: Option<f64>,
+}
+
+impl From<DivisionInput> for Division {
+    fn from(d: DivisionInput) -> Self {
+        Division {
+            id: d.id,
+            max_pedagogic_weight_per_day_x10: d.max_pedagogic_weight_per_day.map(|w| (w * 10.0).round() as i64),
+            max_pedagogic_weight_per_morning_x10: d.max_pedagogic_weight_per_morning.map(|w| (w * 10.0).round() as i64),
+            max_pedagogic_weight_per_afternoon_x10: d.max_pedagogic_weight_per_afternoon.map(|w| (w * 10.0).round() as i64),
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct CourseToCourseConstraintInput {
+    pub id: usize,
+    // `type` est un mot-clé réservé en Rust — `#[serde(rename = "type")]` fait le même travail
+    // que `#[pyo3(attribute("type"))]` côté `PyCourseToCourseConstraint` : le JSON porte "type"
+    // (nom Python/métier), ce struct lit "kind" en interne.
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub scope: Option<String>,
+    pub custom_half_days: Option<i64>,
+    pub course_ids: Vec<usize>,
+    pub is_optional: bool,
+}
+
+impl From<CourseToCourseConstraintInput> for CourseToCourseConstraint {
+    fn from(c: CourseToCourseConstraintInput) -> Self {
+        CourseToCourseConstraint {
+            id: c.id,
+            kind: c.kind,
+            scope: c.scope,
+            custom_half_days: c.custom_half_days,
+            course_ids: c.course_ids,
+            is_optional: c.is_optional,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct CourseInput {
+    pub id: usize,
+    pub parent_id: Option<usize>,
+    pub subject_id: Option<usize>,
+    pub duration_minutes: i64,
+    pub period_mask: i64,
+    pub week_type: Option<String>,
+    pub week_type_range: Vec<String>,
+    pub teacher_ids: Vec<usize>,
+    pub non_teaching_staff_ids: Vec<usize>,
+    pub division_ids: Vec<usize>,
+    pub all_division_ids: Vec<usize>,
+    pub leaf_classroom_ids: Vec<usize>,
+    pub class_part_ids: Vec<usize>,
+    pub is_full_class: bool,
+    pub forbid_break_overlap: bool,
+    pub original_timeslot_idx: Option<usize>,
+    pub timeslot_idx: Option<usize>,
+    pub pedagogic_weight_total: f64,
+}
+
+impl From<CourseInput> for Course {
+    fn from(c: CourseInput) -> Self {
+        // Voir `Course::week_type_range`/`week_type_choices` plus haut — même calcul qu'`impl
+        // From<PyCourse> for Course` (klepsydrix_solver_py), à dessein : c'est la MÊME règle,
+        // juste appliquée à une entrée JSON plutôt qu'à un objet Python.
+        let week_type_choices: Vec<usize> = (0..c.week_type_range.len()).collect();
+        let week_type_choice_idx = c.week_type.as_ref().and_then(|wt| c.week_type_range.iter().position(|r| r == wt));
+        Course {
+            id: c.id,
+            parent_id: c.parent_id,
+            subject_id: c.subject_id,
+            duration_minutes: c.duration_minutes,
+            period_mask: c.period_mask,
+            week_type_range: c.week_type_range,
+            week_type_choices,
+            teacher_ids: c.teacher_ids,
+            non_teaching_staff_ids: c.non_teaching_staff_ids,
+            division_ids: c.division_ids,
+            all_division_ids: c.all_division_ids,
+            leaf_classroom_ids: c.leaf_classroom_ids,
+            class_part_ids: c.class_part_ids,
+            is_full_class: c.is_full_class,
+            forbid_break_overlap: c.forbid_break_overlap,
+            original_timeslot_idx: c.original_timeslot_idx,
+            timeslot_idx: c.timeslot_idx,
+            pedagogic_weight_total_x10: (c.pedagogic_weight_total * 10.0).round() as i64,
+            week_type_choice_idx,
+        }
+    }
+}
+
+/// Bundle JSON complet d'un problème COURSE_PLACEMENT — ce que le serveur envoie (`GET /api/
+/// solver/COURSE_PLACEMENT/problem`) et ce que `klepsydrix_solver_wasm` désérialise pour
+/// construire le premier `Schedule` avant la boucle de paquets (`solve_course_placement_chunk`
+/// continue ensuite de désérialiser directement un `Schedule`, jamais un `ScheduleInput` — seul
+/// le JSON INITIAL, envoyé par le serveur, a besoin de cette conversion).
+#[derive(serde::Deserialize)]
+pub struct ScheduleInput {
+    pub timeslots: Vec<TimeslotInput>,
+    pub courses: Vec<CourseInput>,
+    pub preferences: Vec<PreferenceInput>,
+    pub class_part_links: Vec<ClassPartLinkInput>,
+    pub teacher_ids: Vec<usize>,
+    pub resource_constraints: Vec<ResourceConstraintInput>,
+    pub divisions: Vec<DivisionInput>,
+    pub course_to_course_constraints: Vec<CourseToCourseConstraintInput>,
+    pub group_demands: Vec<GroupDemandInput>,
+    pub spent_limit_seconds: u64,
+    pub best_score_feasible: bool,
+    pub unimproved_spent_limit_seconds: Option<u64>,
+}
+
+impl From<ScheduleInput> for Schedule {
+    fn from(input: ScheduleInput) -> Self {
+        Schedule {
+            timeslots: input.timeslots.into_iter().map(Timeslot::from).collect(),
+            preferences: input.preferences.into_iter().map(Preference::from).collect(),
+            class_part_links: input.class_part_links.into_iter().map(ClassPartLink::from).collect(),
+            teachers: input.teacher_ids.into_iter().map(|id| Teacher { id }).collect(),
+            resource_constraints: input.resource_constraints.into_iter().map(ResourceConstraint::from).collect(),
+            divisions: input.divisions.into_iter().map(Division::from).collect(),
+            course_to_course_constraints: input
+                .course_to_course_constraints
+                .into_iter()
+                .map(CourseToCourseConstraint::from)
+                .collect(),
+            group_demands: input.group_demands.into_iter().map(GroupDemand::from).collect(),
+            courses: input.courses.into_iter().map(Course::from).collect(),
+            spent_limit_seconds: input.spent_limit_seconds,
+            best_score_feasible: input.best_score_feasible,
+            unimproved_spent_limit_seconds: input.unimproved_spent_limit_seconds,
+            score: None,
+        }
+    }
+}

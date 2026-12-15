@@ -147,6 +147,62 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     )
 
 
+def course_placement_problem_to_json(
+    problem: SolverForgeCoursePlacementProblem,
+    spent_limit_seconds: int, best_score_feasible: bool, unimproved_spent_limit_seconds: Optional[int],
+) -> dict:
+    """Sérialise `problem` au format JSON "brut" attendu par `klepsydrix_solver_wasm::course_
+    placement_schedule_from_raw` (plan_migration_multi_solver.md §5.2/§5.3, annexe point 23) —
+    EXACTEMENT la même forme que ce qui est déjà passé à `solve_course_placement`/`score_course_
+    placement` (klepsydrix_solver_py) côté serveur, PAS la forme interne du `Schedule` Rust : la
+    VRAIE conversion (`week_type_choice_idx` calculé, `*_x10` arrondi, `type` -> `kind`) vit
+    maintenant UNE SEULE FOIS, côté Rust (`klepsydrix_solver_core::course_placement::domain`,
+    `impl From<ScheduleInput> for Schedule`), réutilisée par le binding PyO3 ET le binaire WASM —
+    ce sérialiseur ne fait plus que des `vars()`/passthroughs, plus aucune règle métier ici."""
+    return {
+        "timeslots": [vars(t) for t in problem.timeslots],
+        "courses": [vars(c) for c in problem.courses],
+        "preferences": [vars(p) for p in problem.preferences],
+        "class_part_links": [vars(l) for l in problem.class_part_links],
+        "teacher_ids": list(problem.teacher_ids),
+        "resource_constraints": [vars(rc) for rc in problem.resource_constraints],
+        "divisions": [vars(d) for d in problem.divisions],
+        "course_to_course_constraints": [vars(c) for c in problem.course_to_course_constraints],
+        "group_demands": [vars(g) for g in problem.group_demands],
+        "spent_limit_seconds": spent_limit_seconds,
+        "best_score_feasible": best_score_feasible,
+        "unimproved_spent_limit_seconds": unimproved_spent_limit_seconds,
+    }
+
+
+def parse_course_placement_solution(schedule: dict, timeslot_id_by_index: List[int]) -> "SolverForgeCoursePlacementSolution":
+    """Reconstruit une `SolverForgeCoursePlacementSolution` depuis le JSON brut d'un `Schedule`
+    résolu côté navigateur (`klepsydrix_solver_wasm::solve_course_placement_chunk`) — PAS la forme
+    `(hard, soft, {course_id: (timeslot_idx, week_type)})` que `solve_course_placement` (PyO3,
+    chemin serveur) renvoie déjà toute prête : ici c'est le `Schedule` ENTIER, sérialisé tel quel
+    par serde, mêmes noms de champs que `klepsydrix_solver_core::course_placement::domain::Course`
+    (`id`, `timeslot_idx`, `week_type_choice_idx`, `week_type_range`). `week_type_choice_idx` ->
+    chaîne : réplique EXACTEMENT `Course::week_type()` (domain.rs) côté Python, puisque le JSON ne
+    porte que l'index, jamais la valeur résolue, contrairement au chemin serveur. `timeslot_id_by_
+    index` est celui reçu avec le problème (jamais régénéré ici) — la mutation de la base entre la
+    récupération du problème et la soumission du résultat n'invaliderait alors que CE solve précis,
+    jamais silencieusement un autre cours."""
+    assignments = {}
+    for c in schedule["courses"]:
+        week_type_range = c["week_type_range"]
+        choice_idx = c["week_type_choice_idx"]
+        if choice_idx is not None and choice_idx < len(week_type_range):
+            week_type = week_type_range[choice_idx]
+        else:
+            week_type = week_type_range[0] if week_type_range else "W"
+        assignments[c["id"]] = (c["timeslot_idx"], week_type)
+    score = schedule.get("score") or {}
+    return SolverForgeCoursePlacementSolution(
+        assignments=assignments, timeslot_id_by_index=timeslot_id_by_index,
+        hard_score=score.get("hard", 0), soft_score=score.get("soft", 0),
+    )
+
+
 def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPolicy, on_progress, on_started):
     """Implémentation SolverForge de `SolverEngine.run_solve` (engine_protocol.py) — `handle`
     remonté à `on_started` expose déjà `.terminate_early()` (`SolveHandle`, `klepsydrix_solver_py`),

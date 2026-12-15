@@ -15,8 +15,19 @@ vrais champs `Settings` lus depuis `instance.yaml` (`config.py`) — `SOLVER_ENG
 constante codée en dur dans `solver_orchestration.py`, et les 4 réglages solveur ont quitté
 `backend/.env` (supprimé) pour `instance.yaml`, seul fichier de config applicative restant. Restent
 ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit), les
-endpoints génériques `/api/solver/mode`+`/{kind}/problem`+`/{kind}/result` (§5.2/§5.3) eux-mêmes
-(la variable existe, aucun endpoint ne la lit encore), et le câblage navigateur réel.
+endpoints génériques `/api/solver/mode`+`/{kind}/problem`+`/{kind}/result` (§5.2/§5.3) sont
+désormais IMPLÉMENTÉS pour COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT (`backend/app/api/solver_
+endpoints.py`, 6 tests HTTP verts) — le pipeline "Optimiser" (chaînage `phases`/`mutation_before`)
+n'y est pas encore branché. La frontière JSON navigateur (§5.2) a aussi été corrigée en profondeur :
+la conversion forme-brute -> `Schedule` (calcul de `week_type_choice_idx`, arrondis `*_x10`, `type`
+-> `kind`) ne vit plus QUE côté binding PyO3 — remontée dans `klepsydrix_solver_core` (`*Input` +
+`impl From<XxxInput> for Xxx`, domain.rs des deux domaines), réutilisée tel quel par un nouveau
+binaire `klepsydrix_solver_wasm::{course_placement,classroom_assignment}_schedule_from_raw` ; les
+sérialiseurs Python (`*_problem_to_json`) ne font plus que des `vars()`. Vérifié dans un vrai
+navigateur (harnais de démo), même qualité qu'avant (hard=0/soft=64 COURSE_PLACEMENT). Restent
+ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit), le
+chaînage pipeline dans les endpoints génériques, et le câblage navigateur réel (le vrai Vue, pas
+le harnais de démo).
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2771,3 +2782,24 @@ déploiement suivant.
     /api/solver/mode`). Comportement de production inchangé (mêmes valeurs, 1067 tests verts) ;
     seul change COMMENT on les change désormais — une édition d'`instance.yaml`, plus un commit +
     redéploiement pour `SOLVER_ENGINE`.
+24. **Endpoints génériques implémentés + frontière JSON navigateur remontée dans
+    `klepsydrix_solver_core`, zéro sérialiseur Python mirroir** → Détail en §5.2/§5.3.
+    `backend/app/api/solver_endpoints.py` (nouveau, prefix `/api/solver`) implémente `GET /mode`,
+    `GET /{kind}/problem`, `POST /{kind}/result` pour COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT —
+    TOUJOURS SolverForge (jamais résolu via `SOLVER_ENGINE` : Timefold/JVM ne peut structurellement
+    pas tourner en WASM). Question posée en cours de route, décisive : pourquoi reconstruire en
+    Python (`course_placement_problem_to_json`) une conversion que Rust fait déjà pour le chemin
+    PyO3, au lieu de renvoyer la forme que le serveur envoie DÉJÀ à PyO3 et de laisser Rust la
+    convertir, une seule fois, des deux côtés ? Corrigé : la conversion forme-brute -> `Schedule`
+    (`week_type_choice_idx` calculé, `*_x10` arrondi, `type` -> `kind`) est remontée dans
+    `klepsydrix_solver_core` (nouveaux `TimeslotInput`/`CourseInput`/.../`ScheduleInput` + `impl
+    From<XxxInput> for Xxx`, domain.rs des deux domaines — règle impossible à partager autrement :
+    `klepsydrix_solver_core` n'a et n'aura jamais de dépendance PyO3/wasm-bindgen, donc `PyCourse`
+    (PyO3) et un futur type WASM ne peuvent pas partager un seul struct, seulement sa conversion).
+    `klepsydrix_solver_py` ne garde plus que des `impl From<PyXxx> for XxxInput>` (copie mécanique,
+    zéro règle métier) ; un nouveau binaire `klepsydrix_solver_wasm::{course_placement,
+    classroom_assignment}_schedule_from_raw` fait l'UNIQUE autre appel à cette même conversion,
+    côté navigateur. Les sérialiseurs Python ne font plus que des `vars()`/passthroughs — plus un
+    seul champ calculé à la main en Python. Vérifié dans un vrai navigateur (harnais de démo, les
+    deux domaines) : même qualité qu'avant la bascule (hard=0/soft=64 COURSE_PLACEMENT, 20s
+    consommées sans régression CLASSROOM_ASSIGNMENT). 1073 tests verts.

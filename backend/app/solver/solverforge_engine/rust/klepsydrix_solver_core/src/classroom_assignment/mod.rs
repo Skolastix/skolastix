@@ -26,6 +26,10 @@ solverforge::planning_model! {
     pub use domain::{
         classroom_assignment_solver_config, Classroom, FixedRoomBooking, Preference, RoomAssignment,
         RoomOptimizationSettings, Schedule,
+        // Frontière JSON/serde (plan_migration_multi_solver.md §5.2, annexe) — voir le
+        // commentaire de module dans domain.rs juste avant `ClassroomInput`.
+        ClassroomInput, FixedRoomBookingInput, PreferenceInput, RoomAssignmentInput,
+        RoomOptimizationSettingsInput, ScheduleInput,
     };
 }
 

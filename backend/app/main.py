@@ -138,6 +138,7 @@ from backend.app.api.ui_endpoints import router as ui_router
 from backend.app.api.instance_endpoints import router as instance_router
 from backend.app.api.auth_endpoints import router as auth_router
 from backend.app.api.report import router as report_router
+from backend.app.api.solver_endpoints import router as solver_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
 # crée le User de la base courante ; check_write_token exige l'en-tête X-Klepsydrix-Database (via
@@ -150,6 +151,7 @@ from backend.app.api.report import router as report_router
 app.include_router(api_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(generic_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(report_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
+app.include_router(solver_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(ui_router)
 app.include_router(instance_router)
 app.include_router(auth_router)

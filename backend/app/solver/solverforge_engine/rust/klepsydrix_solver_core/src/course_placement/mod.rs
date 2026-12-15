@@ -51,6 +51,10 @@ solverforge::planning_model! {
     pub use domain::{
         course_placement_solver_config, ClassPartLink, Course, CourseToCourseConstraint, Division,
         GroupDemand, Preference, ResourceConstraint, Schedule, Teacher, Timeslot,
+        // Frontière JSON/serde (plan_migration_multi_solver.md §5.2, annexe) — voir le
+        // commentaire de module dans domain.rs juste avant `TimeslotInput`.
+        ClassPartLinkInput, CourseInput, CourseToCourseConstraintInput, DivisionInput,
+        GroupDemandInput, PreferenceInput, ResourceConstraintInput, ScheduleInput, TimeslotInput,
     };
 }
 

@@ -234,3 +234,159 @@ pub fn classroom_assignment_solver_config(solution: &Schedule, mut config: Solve
     }
     config
 }
+
+// ---------------------------------------------------------------------------------------------
+// `*Input` — frontière JSON/serde, même principe que `course_placement::domain` (voir son
+// commentaire de module juste avant `TimeslotInput`) : miroirs des `Py*` (`klepsydrix_solver_py/
+// src/classroom_assignment.rs`), `#[derive(serde::Deserialize)]` plutôt que `#[derive(
+// FromPyObject)]`. Ici, CHAQUE `impl From<XxxInput> for Xxx` est une copie mécanique pure — ce
+// domaine n'a aucun champ calculé/arrondi (contrairement à COURSE_PLACEMENT, voir `CourseInput`)
+// — mais le principe reste le même : une seule conversion canonique, réutilisée par
+// `klepsydrix_solver_py` ET le futur `klepsydrix_solver_wasm`.
+#[derive(serde::Deserialize)]
+pub struct ClassroomInput {
+    pub id: usize,
+    pub capacity: Option<i64>,
+}
+
+impl From<ClassroomInput> for Classroom {
+    fn from(c: ClassroomInput) -> Self {
+        Classroom { id: c.id, capacity: c.capacity }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct FixedRoomBookingInput {
+    pub id: usize,
+    pub classroom_idx: usize,
+    pub day_of_week: i64,
+    pub minutes_from_midnight: i64,
+    pub duration_minutes: i64,
+    pub week_type: String,
+    pub period_mask: i64,
+    pub teacher_ids: Vec<usize>,
+    pub division_ids: Vec<usize>,
+}
+
+impl From<FixedRoomBookingInput> for FixedRoomBooking {
+    fn from(b: FixedRoomBookingInput) -> Self {
+        FixedRoomBooking {
+            id: b.id,
+            classroom_idx: b.classroom_idx,
+            day_of_week: b.day_of_week,
+            minutes_from_midnight: b.minutes_from_midnight,
+            duration_minutes: b.duration_minutes,
+            week_type: b.week_type,
+            period_mask: b.period_mask,
+            teacher_ids: b.teacher_ids,
+            division_ids: b.division_ids,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct RoomOptimizationSettingsInput {
+    pub id: usize,
+    pub optimize_target: String,
+}
+
+impl From<RoomOptimizationSettingsInput> for RoomOptimizationSettings {
+    fn from(s: RoomOptimizationSettingsInput) -> Self {
+        RoomOptimizationSettings { id: s.id, optimize_target: s.optimize_target }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct PreferenceInput {
+    pub id: usize,
+    pub resource_type: String,
+    pub resource_id: i64,
+    pub timeslot_idx: usize,
+    pub preference_level: String,
+    pub week_type: String,
+    pub period_mask: i64,
+}
+
+impl From<PreferenceInput> for Preference {
+    fn from(p: PreferenceInput) -> Self {
+        Preference {
+            id: p.id,
+            resource_type: p.resource_type,
+            resource_id: p.resource_id,
+            timeslot_idx: p.timeslot_idx,
+            preference_level: p.preference_level,
+            week_type: p.week_type,
+            period_mask: p.period_mask,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+pub struct RoomAssignmentInput {
+    pub id: usize,
+    pub day_of_week: i64,
+    pub minutes_from_midnight: i64,
+    pub duration_minutes: i64,
+    pub week_type: String,
+    pub period_mask: i64,
+    pub timeslot_idx: usize,
+    pub teacher_preferred_classroom_ids: Vec<usize>,
+    pub division_preferred_classroom_ids: Vec<usize>,
+    pub effective_headcount: Option<i64>,
+    pub teacher_ids: Vec<usize>,
+    pub division_ids: Vec<usize>,
+    pub candidate_classroom_idxs: Vec<usize>,
+    pub classroom_idx: Option<usize>,
+}
+
+impl From<RoomAssignmentInput> for RoomAssignment {
+    fn from(a: RoomAssignmentInput) -> Self {
+        RoomAssignment {
+            id: a.id,
+            day_of_week: a.day_of_week,
+            minutes_from_midnight: a.minutes_from_midnight,
+            duration_minutes: a.duration_minutes,
+            week_type: a.week_type,
+            period_mask: a.period_mask,
+            timeslot_idx: a.timeslot_idx,
+            teacher_preferred_classroom_ids: a.teacher_preferred_classroom_ids,
+            division_preferred_classroom_ids: a.division_preferred_classroom_ids,
+            effective_headcount: a.effective_headcount,
+            teacher_ids: a.teacher_ids,
+            division_ids: a.division_ids,
+            candidate_classroom_idxs: a.candidate_classroom_idxs,
+            classroom_idx: a.classroom_idx,
+        }
+    }
+}
+
+/// Bundle JSON complet d'un problème CLASSROOM_ASSIGNMENT — voir `course_placement::domain::
+/// ScheduleInput` pour le rôle exact (envoyé par le serveur, désérialisé par `klepsydrix_solver_
+/// wasm` avant la boucle de paquets, UNIQUEMENT pour le tout premier `Schedule`).
+#[derive(serde::Deserialize)]
+pub struct ScheduleInput {
+    pub assignments: Vec<RoomAssignmentInput>,
+    pub classrooms: Vec<ClassroomInput>,
+    pub fixed_bookings: Vec<FixedRoomBookingInput>,
+    pub preferences: Vec<PreferenceInput>,
+    pub optimization_settings: Vec<RoomOptimizationSettingsInput>,
+    pub spent_limit_seconds: u64,
+    pub best_score_feasible: bool,
+    pub unimproved_spent_limit_seconds: Option<u64>,
+}
+
+impl From<ScheduleInput> for Schedule {
+    fn from(input: ScheduleInput) -> Self {
+        Schedule {
+            classrooms: input.classrooms.into_iter().map(Classroom::from).collect(),
+            fixed_bookings: input.fixed_bookings.into_iter().map(FixedRoomBooking::from).collect(),
+            preferences: input.preferences.into_iter().map(Preference::from).collect(),
+            optimization_settings: input.optimization_settings.into_iter().map(RoomOptimizationSettings::from).collect(),
+            assignments: input.assignments.into_iter().map(RoomAssignment::from).collect(),
+            spent_limit_seconds: input.spent_limit_seconds,
+            best_score_feasible: input.best_score_feasible,
+            unimproved_spent_limit_seconds: input.unimproved_spent_limit_seconds,
+            score: None,
+        }
+    }
+}

@@ -2002,3 +2002,120 @@ def test_classroom_requirement_parent_quantity_manual_reduction_does_not_cascade
     assert len(child_lines) == 1
     assert child_lines[0].classroom_id == l1.id
     assert child_lines[0].quantity == 1
+
+
+# =====================================================================================
+# Endpoints génériques /api/solver/* (plan_migration_multi_solver.md §5.1-§5.3) — mode client
+# (navigateur/WASM). Ces endpoints sont TOUJOURS SolverForge (voir solver_endpoints.py) ;
+# contrairement aux tests ci-dessus, ils ne passent jamais par le chemin serveur/thread/
+# SolverState — la "résolution" est simulée ici en mutant directement le JSON reçu, comme le
+# ferait le Worker WASM, pour vérifier uniquement le câblage HTTP <-> write-back.
+# =====================================================================================
+
+def test_solver_mode_endpoint(db_session: Session):
+    response = client.get("/api/solver/mode")
+    assert response.status_code == 200
+    assert response.json() == {"execution_mode": "server"}
+
+
+def test_solver_problem_endpoint_rejects_unknown_kind(db_session: Session):
+    response = client.get("/api/solver/NOT_A_DOMAIN/problem")
+    assert response.status_code == 404
+
+
+def test_solver_result_endpoint_rejects_unknown_kind(db_session: Session):
+    response = client.post("/api/solver/NOT_A_DOMAIN/result", json={"schedule": {}, "id_by_index": []})
+    assert response.status_code == 404
+
+
+def test_solver_result_endpoint_rejects_missing_fields(db_session: Session):
+    response = client.post("/api/solver/COURSE_PLACEMENT/result", json={"schedule": {}})
+    assert response.status_code == 422
+
+
+def test_solver_course_placement_problem_and_result_round_trip(db_session: Session):
+    """GET .../problem puis POST .../result, sans jamais passer par klepsydrix_solver_wasm (pas
+    de navigateur dans ce test) : le JSON reçu est muté directement, comme le ferait le Worker
+    après un vrai solve — ne vérifie que le câblage HTTP, pas la qualité d'une résolution."""
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SOLVERAPI1", "first_name": "Prof", "last_name": "SolverApi1", "school_id": school.id})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    course = Course.create(db_session, {"school_id": school.id, "subject_id": subject.id, "duration_minutes": 30, "teacher_ids": [teacher.id]})
+    db_session.commit()
+
+    response = client.get("/api/solver/COURSE_PLACEMENT/problem")
+    assert response.status_code == 200
+    body = response.json()
+    schedule, id_by_index = body["schedule"], body["id_by_index"]
+    assert len(id_by_index) >= 1
+    target_timeslot_id = id_by_index[0]
+
+    # `schedule` est encore la forme "brute" (GET .../problem) — en situation réelle, le Worker la
+    # convertit UNE FOIS (course_placement_schedule_from_raw, klepsydrix_solver_wasm) avant de la
+    # muter. Pas de navigateur ici : seul `week_type_choice_idx` (lu par `parse_course_placement_
+    # solution`) a besoin d'être dérivé à la main, à partir de `week_type`/`week_type_range` —
+    # même calcul que la conversion réelle, juste fait ici en Python pour ce seul champ.
+    found = False
+    for c in schedule["courses"]:
+        week_type_range = c["week_type_range"]
+        week_type = c.pop("week_type")
+        c["week_type_choice_idx"] = week_type_range.index(week_type) if week_type in week_type_range else None
+        if c["id"] == course.id:
+            c["timeslot_idx"] = 0
+            found = True
+    assert found
+
+    response = client.post("/api/solver/COURSE_PLACEMENT/result", json={"schedule": schedule, "id_by_index": id_by_index})
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+    db_session.refresh(course)
+    assert course.timeslot_id == target_timeslot_id
+
+
+def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: Session):
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SOLVERAPI2", "first_name": "Prof", "last_name": "SolverApi2", "school_id": school.id})
+    ts = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    group = Classroom.create(db_session, {"code": "SOLVERAPI_GRP", "name": "Groupe", "school_id": school.id})
+    leaf = Classroom.create(db_session, {"code": "SOLVERAPI_L1", "name": "L1", "school_id": school.id, "parent_classroom_id": group.id})
+    course = Course.create(db_session, {
+        "school_id": school.id, "subject_id": subject.id, "duration_minutes": 30,
+        "teacher_ids": [teacher.id], "timeslot_id": ts.id,
+    })
+    req = CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": group.id, "quantity": 1})
+    req_id = req.id
+    db_session.commit()
+
+    response = client.get("/api/solver/CLASSROOM_ASSIGNMENT/problem")
+    assert response.status_code == 200
+    body = response.json()
+    schedule, id_by_index = body["schedule"], body["id_by_index"]
+    leaf_index = id_by_index.index(leaf.id)
+
+    # Convention de `gather_classroom_assignment_data` (classroom_assignment_common.py) : une
+    # exigence de groupe à quantity=1 produit UNE SEULE entité d'assignation, id = req.id*100+0.
+    target_assignment_id = req_id * 100
+    found = False
+    for a in schedule["assignments"]:
+        if a["id"] == target_assignment_id:
+            a["classroom_idx"] = leaf_index
+            found = True
+    assert found
+
+    response = client.post("/api/solver/CLASSROOM_ASSIGNMENT/result", json={"schedule": schedule, "id_by_index": id_by_index})
+    assert response.status_code == 200
+
+    db_session.expire_all()
+    new_reqs = db_session.query(CourseClassroomRequirement).filter_by(course_id=course.id, classroom_id=leaf.id).all()
+    assert len(new_reqs) == 1
+    assert new_reqs[0].quantity == 1
+    # La ligne de groupe d'origine (quantity=1) a été consommée par la scission — supprimée,
+    # jamais laissée à quantity=0 (même comportement que le chemin serveur, voir write_back_
+    # classroom_assignment_requirements). `.query().filter_by()` plutôt que `.get()`, et `req_id`
+    # (capturé avant le commit) plutôt que `req.id` : `req` est déjà dans la map d'identité de
+    # cette session, `.get()`/un accès attribut sur l'objet expiré tenterait de le RAFRAÎCHIR
+    # après `expire_all()` et lèverait `ObjectDeletedError` au lieu de renvoyer None.
+    assert db_session.query(CourseClassroomRequirement).filter_by(id=req_id).first() is None

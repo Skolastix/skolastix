@@ -4,7 +4,10 @@
 // chaque fois le `Schedule` renvoyé par le paquet précédent, on retrouve une fenêtre ENTRE deux
 // paquets pour publier la progression et vérifier une demande d'annulation — c'est CE fichier qui
 // orchestre la boucle, le binaire WASM ne fait qu'un paquet par appel.
-import init, { solve_course_placement_chunk, solve_classroom_assignment_chunk } from "./pkg/klepsydrix_solver_wasm.js";
+import init, {
+  solve_course_placement_chunk, solve_classroom_assignment_chunk,
+  course_placement_schedule_from_raw, classroom_assignment_schedule_from_raw,
+} from "./pkg/klepsydrix_solver_wasm.js";
 
 let ready = init();
 let cancelRequested = false;
@@ -18,6 +21,7 @@ self.onmessage = async (event) => {
   const { domain, json, chunkSeconds, totalSeconds } = event.data;
   cancelRequested = false;
   const fn = domain === "course_placement" ? solve_course_placement_chunk : solve_classroom_assignment_chunk;
+  const fromRaw = domain === "course_placement" ? course_placement_schedule_from_raw : classroom_assignment_schedule_from_raw;
 
   // Lu UNE fois sur le JSON initial : si `best_score_feasible` est actif (COURSE_PLACEMENT,
   // réglage réel de "Générer"), le paquet s'arrête dès `hard=0` par lui-même (voir
@@ -30,7 +34,11 @@ self.onmessage = async (event) => {
 
   try {
     await ready;
-    let current = json;
+    // `json` est encore la forme "brute" (plan_migration_multi_solver.md §5.2/§5.3, annexe point
+    // 23 — exactement ce que le serveur envoie, EXACTEMENT ce qu'il passe déjà à PyO3) : UNE
+    // conversion, ici, avant la boucle — jamais répétée à chaque paquet (`fn` ci-dessous ne
+    // désérialise plus qu'un `Schedule` déjà converti, le sien ou celui du paquet précédent).
+    let current = fromRaw(json);
     let elapsed = 0;
     let lastScore = null;
 

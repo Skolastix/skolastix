@@ -64,11 +64,35 @@ fn install_panic_hook() {
     console_error_panic_hook::set_once();
 }
 
+/// Convertit le JSON "brut" envoyé par le serveur (`GET /api/solver/COURSE_PLACEMENT/problem` —
+/// même forme que ce qui est déjà passé à `score_course_placement`/`solve_course_placement` côté
+/// serveur, PAS encore la forme interne du `Schedule` Rust) en JSON de `Schedule`, prêt pour
+/// `solve_course_placement_chunk` ci-dessous — appelée UNE SEULE FOIS par le Worker, avant la
+/// boucle de paquets (plan_migration_multi_solver.md §5.2, annexe point 22 : élimine le
+/// sérialiseur Python qui mirrorait cette conversion à la main). Désérialise un `ScheduleInput`
+/// (`klepsydrix_solver_core::course_placement`) et délègue à l'UNIQUE `impl From<ScheduleInput>
+/// for Schedule` (domain.rs) — la même conversion que `klepsydrix_solver_py` utilise pour le
+/// chemin serveur, jamais réécrite ici.
+#[wasm_bindgen]
+pub fn course_placement_schedule_from_raw(json: &str) -> Result<String, JsValue> {
+    install_panic_hook();
+    use klepsydrix_solver_core::course_placement::{Schedule, ScheduleInput};
+
+    let input: ScheduleInput = serde_json::from_str(json)
+        .map_err(|error| JsValue::from_str(&format!("JSON brut invalide : {error}")))?;
+    let schedule: Schedule = input.into();
+
+    serde_json::to_string(&schedule)
+        .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du Schedule : {error}")))
+}
+
 /// `chunk_seconds` REMPLACE `spent_limit_seconds` porté par le JSON d'entrée (qui reste le budget
 /// TOTAL visé par l'appelant, géré par sa propre boucle de paquets) ; `best_score_feasible`/
 /// `unimproved_spent_limit_seconds` restent ceux du JSON, inchangés — `best_score_feasible=true`
 /// (COURSE_PLACEMENT, réglage réel de "Générer") permet donc à un paquet de s'arrêter plus tôt que
-/// `chunk_seconds` dès que `hard=0`, exactement comme en production.
+/// `chunk_seconds` dès que `hard=0`, exactement comme en production. Prend un JSON de `Schedule`
+/// DÉJÀ converti (voir `course_placement_schedule_from_raw` ci-dessus pour le tout premier appel,
+/// ou le `Schedule` renvoyé par le paquet précédent) — jamais le JSON brut.
 #[wasm_bindgen]
 pub fn solve_course_placement_chunk(json: &str, chunk_seconds: u32) -> Result<String, JsValue> {
     install_panic_hook();
@@ -85,6 +109,21 @@ pub fn solve_course_placement_chunk(json: &str, chunk_seconds: u32) -> Result<St
 
     serde_json::to_string(&solved)
         .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du résultat : {error}")))
+}
+
+/// Voir `course_placement_schedule_from_raw` ci-dessus pour le rôle exact (même principe, domaine
+/// CLASSROOM_ASSIGNMENT).
+#[wasm_bindgen]
+pub fn classroom_assignment_schedule_from_raw(json: &str) -> Result<String, JsValue> {
+    install_panic_hook();
+    use klepsydrix_solver_core::classroom_assignment::{Schedule, ScheduleInput};
+
+    let input: ScheduleInput = serde_json::from_str(json)
+        .map_err(|error| JsValue::from_str(&format!("JSON brut invalide : {error}")))?;
+    let schedule: Schedule = input.into();
+
+    serde_json::to_string(&schedule)
+        .map_err(|error| JsValue::from_str(&format!("échec de sérialisation du Schedule : {error}")))
 }
 
 #[wasm_bindgen]

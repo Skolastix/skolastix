@@ -10,19 +10,26 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
 use klepsydrix_solver_core::classroom_assignment::{
-    Classroom, FixedRoomBooking, Preference, RoomAssignment, RoomOptimizationSettings, Schedule, MANAGER,
+    ClassroomInput, FixedRoomBookingInput, PreferenceInput, RoomAssignmentInput,
+    RoomOptimizationSettingsInput, Schedule, ScheduleInput, MANAGER,
 };
 use solverforge::{analyze, SolverEvent};
 
+/// Miroirs PyO3 de `ClassroomInput`/`FixedRoomBookingInput`/... (`klepsydrix_solver_core::
+/// classroom_assignment`, voir le commentaire de module juste avant `ClassroomInput` dans
+/// `domain.rs`) — chaque `impl From<PyXxx> for XxxInput` est une copie mécanique, champ à champ ;
+/// la conversion EST déjà triviale dans ce domaine (aucun champ calculé, contrairement à
+/// COURSE_PLACEMENT), mais vit maintenant au même endroit (`domain.rs`, `impl From<XxxInput> for
+/// Xxx`), partagée avec `klepsydrix_solver_wasm` (plan_migration_multi_solver.md §5.2, annexe).
 #[derive(FromPyObject)]
 struct PyClassroom {
     id: usize,
     capacity: Option<i64>,
 }
 
-impl From<PyClassroom> for Classroom {
+impl From<PyClassroom> for ClassroomInput {
     fn from(c: PyClassroom) -> Self {
-        Classroom { id: c.id, capacity: c.capacity }
+        ClassroomInput { id: c.id, capacity: c.capacity }
     }
 }
 
@@ -39,9 +46,9 @@ struct PyFixedRoomBooking {
     division_ids: Vec<usize>,
 }
 
-impl From<PyFixedRoomBooking> for FixedRoomBooking {
+impl From<PyFixedRoomBooking> for FixedRoomBookingInput {
     fn from(b: PyFixedRoomBooking) -> Self {
-        FixedRoomBooking {
+        FixedRoomBookingInput {
             id: b.id,
             classroom_idx: b.classroom_idx,
             day_of_week: b.day_of_week,
@@ -55,23 +62,24 @@ impl From<PyFixedRoomBooking> for FixedRoomBooking {
     }
 }
 
-/// Miroir PyO3 de `klepsydrix_solver_core::classroom_assignment::RoomOptimizationSettings`.
+/// Miroir PyO3 de `klepsydrix_solver_core::classroom_assignment::RoomOptimizationSettingsInput`.
 #[derive(FromPyObject)]
 struct PyRoomOptimizationSettings {
     id: usize,
     optimize_target: String,
 }
 
-impl From<PyRoomOptimizationSettings> for RoomOptimizationSettings {
+impl From<PyRoomOptimizationSettings> for RoomOptimizationSettingsInput {
     fn from(s: PyRoomOptimizationSettings) -> Self {
-        RoomOptimizationSettings { id: s.id, optimize_target: s.optimize_target }
+        RoomOptimizationSettingsInput { id: s.id, optimize_target: s.optimize_target }
     }
 }
 
-/// Miroir PyO3 de `klepsydrix_solver_core::classroom_assignment::Preference` — PAS la même struct
-/// Rust que `course_placement::Preference` (voir le commentaire de `domain.rs` sur la duplication),
-/// mais un `PyPreference` structurellement identique à celui de `course_placement.rs` : `resource_id`
-/// est ici dans l'espace d'index `Schedule::classrooms()`, pas l'id BDD réel (voir `domain.rs`).
+/// Miroir PyO3 de `klepsydrix_solver_core::classroom_assignment::PreferenceInput` — PAS la même
+/// struct Rust que `course_placement::PreferenceInput` (voir le commentaire de `domain.rs` sur la
+/// duplication), mais un `PyPreference` structurellement identique à celui de
+/// `course_placement.rs` : `resource_id` est ici dans l'espace d'index `Schedule::classrooms()`,
+/// pas l'id BDD réel (voir `domain.rs`).
 #[derive(FromPyObject)]
 struct PyPreference {
     id: usize,
@@ -83,9 +91,9 @@ struct PyPreference {
     period_mask: i64,
 }
 
-impl From<PyPreference> for Preference {
+impl From<PyPreference> for PreferenceInput {
     fn from(p: PyPreference) -> Self {
-        Preference {
+        PreferenceInput {
             id: p.id,
             resource_type: p.resource_type,
             resource_id: p.resource_id,
@@ -115,9 +123,9 @@ struct PyRoomAssignment {
     classroom_idx: Option<usize>,
 }
 
-impl From<PyRoomAssignment> for RoomAssignment {
+impl From<PyRoomAssignment> for RoomAssignmentInput {
     fn from(a: PyRoomAssignment) -> Self {
-        RoomAssignment {
+        RoomAssignmentInput {
             id: a.id,
             day_of_week: a.day_of_week,
             minutes_from_midnight: a.minutes_from_midnight,
@@ -137,8 +145,10 @@ impl From<PyRoomAssignment> for RoomAssignment {
 }
 
 /// Construit un `Schedule` à partir des mêmes `PyXxx` que `score_classroom_assignment`/
-/// `solve_classroom_assignment` — factorisé pour ne pas dupliquer cette conversion (voir
-/// `course_placement.rs::build_schedule`, même motif).
+/// `solve_classroom_assignment`, traduits en `XxxInput` (`klepsydrix_solver_core`, copie
+/// mécanique) puis assemblés par l'unique `impl From<ScheduleInput> for Schedule` (domain.rs) —
+/// factorisé ici pour ne pas dupliquer cette traduction (voir `course_placement.rs::
+/// build_schedule`, même motif), et partagé avec `klepsydrix_solver_wasm`.
 fn build_schedule(
     assignments: Vec<PyRoomAssignment>,
     classrooms: Vec<PyClassroom>,
@@ -149,16 +159,15 @@ fn build_schedule(
     best_score_feasible: bool,
     unimproved_spent_limit_seconds: Option<u64>,
 ) -> Schedule {
-    let classrooms = classrooms.into_iter().map(Classroom::from).collect();
-    let fixed_bookings = fixed_bookings.into_iter().map(FixedRoomBooking::from).collect();
-    let preferences = preferences.into_iter().map(Preference::from).collect();
-    let optimization_settings = optimization_settings.into_iter().map(RoomOptimizationSettings::from).collect();
-    let assignments = assignments.into_iter().map(RoomAssignment::from).collect();
-    Schedule {
-        classrooms, fixed_bookings, preferences, optimization_settings, assignments,
+    ScheduleInput {
+        classrooms: classrooms.into_iter().map(ClassroomInput::from).collect(),
+        fixed_bookings: fixed_bookings.into_iter().map(FixedRoomBookingInput::from).collect(),
+        preferences: preferences.into_iter().map(PreferenceInput::from).collect(),
+        optimization_settings: optimization_settings.into_iter().map(RoomOptimizationSettingsInput::from).collect(),
+        assignments: assignments.into_iter().map(RoomAssignmentInput::from).collect(),
         spent_limit_seconds, best_score_feasible, unimproved_spent_limit_seconds,
-        score: None,
     }
+    .into()
 }
 
 /// Score un `Schedule` CLASSROOM_ASSIGNMENT (les 13 contraintes réelles, voir

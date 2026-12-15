@@ -13,6 +13,13 @@
   paquets (voir lib.rs/worker.js) — un seul appel Rust reste synchrone (pas de vrais threads), donc
   progression et annulation ne sont possibles qu'ENTRE deux paquets, jamais pendant.
 
+  *_demo.json porte désormais la forme JSON "brute" (plan_migration_multi_solver.md §5.2/§5.3,
+  annexe point 23 — EXACTEMENT ce qui est déjà envoyé à PyO3 côté serveur, pas la forme interne du
+  Schedule Rust) : worker.js appelle {course_placement,classroom_assignment}_schedule_from_raw
+  UNE FOIS avant la boucle de paquets pour la convertir — plus de sérialiseur Python qui
+  mirrorait cette conversion à la main, elle vit maintenant une seule fois côté Rust (domain.rs),
+  partagée avec le binding PyO3.
+
   Pour régénérer :
   - pkg/ (glue JS + .wasm, ignoré par git) :
       cargo build --release --target wasm32-unknown-unknown -p klepsydrix_solver_wasm

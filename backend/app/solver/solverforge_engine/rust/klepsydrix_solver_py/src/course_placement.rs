@@ -9,16 +9,21 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
 use klepsydrix_solver_core::course_placement::{
-    ClassPartLink, Course, CourseToCourseConstraint, Division, GroupDemand, Preference,
-    ResourceConstraint, Schedule, Teacher, Timeslot, MANAGER,
+    ClassPartLinkInput, CourseInput, CourseToCourseConstraintInput, DivisionInput, GroupDemandInput,
+    PreferenceInput, ResourceConstraintInput, Schedule, ScheduleInput, TimeslotInput, MANAGER,
 };
 use solverforge::{analyze, SolverEvent};
 
-/// Miroirs PyO3 de `Timeslot`/`Preference`/`Course` (`klepsydrix_solver_core::course_placement`)
+/// Miroirs PyO3 de `TimeslotInput`/`PreferenceInput`/`CourseInput`/... (`klepsydrix_solver_core::
+/// course_placement`, voir le commentaire de module juste avant `TimeslotInput` dans `domain.rs`)
 /// — mêmes champs, mêmes noms, mêmes types : `#[derive(FromPyObject)]` les extrait PAR ATTRIBUT
 /// (comportement par défaut, pas de `#[pyo3(item)]`), donc l'objet Python appelant doit exposer
-/// chaque champ comme ATTRIBUT (ex: `types.SimpleNamespace`), pas comme clé de dict. Un simple
-/// `From` convertit vers le vrai type du domaine (voir `score_course_placement` ci-dessus).
+/// chaque champ comme ATTRIBUT (ex: `types.SimpleNamespace`), pas comme clé de dict. Chaque `impl
+/// From<PyXxx> for XxxInput` ci-dessous est une COPIE MÉCANIQUE, champ à champ, zéro règle
+/// métier : la VRAIE conversion (`week_type_choice_idx` calculé, `*_x10` arrondi, `type` ->
+/// `kind`) vit maintenant UNE SEULE FOIS, dans `impl From<XxxInput> for Xxx` (`domain.rs`,
+/// partagée avec `klepsydrix_solver_wasm`) — ce fichier ne la duplique plus (plan_migration_
+/// multi_solver.md §5.2, annexe).
 #[derive(FromPyObject)]
 struct PyTimeslot {
     index: usize,
@@ -30,9 +35,9 @@ struct PyTimeslot {
     afternoon_break_minutes: Option<i64>,
 }
 
-impl From<PyTimeslot> for Timeslot {
+impl From<PyTimeslot> for TimeslotInput {
     fn from(ts: PyTimeslot) -> Self {
-        Timeslot {
+        TimeslotInput {
             index: ts.index,
             day_of_week: ts.day_of_week,
             minutes_from_midnight: ts.minutes_from_midnight,
@@ -57,9 +62,9 @@ struct PyPreference {
     period_mask: i64,
 }
 
-impl From<PyPreference> for Preference {
+impl From<PyPreference> for PreferenceInput {
     fn from(p: PyPreference) -> Self {
-        Preference {
+        PreferenceInput {
             id: p.id,
             resource_type: p.resource_type,
             resource_id: p.resource_id,
@@ -71,7 +76,7 @@ impl From<PyPreference> for Preference {
     }
 }
 
-/// Miroir PyO3 de la vraie `PlanningGroupDemand` — voir `domain.rs::GroupDemand`.
+/// Miroir PyO3 de la vraie `PlanningGroupDemand` — voir `domain.rs::GroupDemandInput`.
 #[derive(FromPyObject)]
 struct PyGroupDemand {
     id: usize,
@@ -82,9 +87,9 @@ struct PyGroupDemand {
     group_leaf_ids: Vec<usize>,
 }
 
-impl From<PyGroupDemand> for GroupDemand {
+impl From<PyGroupDemand> for GroupDemandInput {
     fn from(d: PyGroupDemand) -> Self {
-        GroupDemand {
+        GroupDemandInput {
             id: d.id,
             course_id: d.course_id,
             demand_key: d.demand_key,
@@ -120,33 +125,26 @@ struct PyCourse {
     forbid_break_overlap: bool,
     original_timeslot_idx: Option<usize>,
     timeslot_idx: Option<usize>,
-    // `float` côté Python (`pedagogic_weight_total`), converti en entier "x10" ici — PAS stocké
-    // comme `f64` sur `Course` (voir `domain.rs` : `#[planning_entity]` dérive `Eq`, non
-    // implémenté par `f64`). Cette version de `#[derive(FromPyObject)]` (pyo3 0.22.6,
-    // `frompyobject.rs` vérifié dans le crate téléchargé) n'a PAS d'attribut `default` — contrairement
-    // au défaut Python `PlanningCourse.pedagogic_weight_total: float = 0.0`, l'attribut DOIT être
-    // présent sur l'objet passé par `score_course_placement` ; `_rust_course` (test_solver.py) lui
-    // donne un défaut Python explicite `0.0` pour ne pas casser les appels existants.
+    // `float` côté Python (`pedagogic_weight_total`) — PAS converti ici, voir `domain.rs::
+    // CourseInput`/`impl From<CourseInput> for Course` pour la conversion "x10" elle-même. Cette
+    // version de `#[derive(FromPyObject)]` (pyo3 0.22.6, `frompyobject.rs` vérifié dans le crate
+    // téléchargé) n'a PAS d'attribut `default` — contrairement au défaut Python `PlanningCourse.
+    // pedagogic_weight_total: float = 0.0`, l'attribut DOIT être présent sur l'objet passé par
+    // `score_course_placement` ; `_rust_course` (test_solver.py) lui donne un défaut Python
+    // explicite `0.0` pour ne pas casser les appels existants.
     pedagogic_weight_total: f64,
 }
 
-impl From<PyCourse> for Course {
+impl From<PyCourse> for CourseInput {
     fn from(c: PyCourse) -> Self {
-        // Voir `domain.rs::Course::week_type_range` — `week_type_choices` est le `Vec<usize>` que
-        // le crate exige littéralement pour `value_range_provider` (0..len, jamais autre chose) ;
-        // `week_type_choice_idx` est la position de la valeur de DÉPART dans la plage légale,
-        // `None` si elle n'y figure pas (cours "Q" pas encore résolu, `c.week_type == None`, ou —
-        // ne devrait jamais arriver avec des données réelles — une valeur hors plage).
-        let week_type_choices: Vec<usize> = (0..c.week_type_range.len()).collect();
-        let week_type_choice_idx = c.week_type.as_ref().and_then(|wt| c.week_type_range.iter().position(|r| r == wt));
-        Course {
+        CourseInput {
             id: c.id,
             parent_id: c.parent_id,
             subject_id: c.subject_id,
             duration_minutes: c.duration_minutes,
             period_mask: c.period_mask,
+            week_type: c.week_type,
             week_type_range: c.week_type_range,
-            week_type_choices,
             teacher_ids: c.teacher_ids,
             non_teaching_staff_ids: c.non_teaching_staff_ids,
             division_ids: c.division_ids,
@@ -157,8 +155,7 @@ impl From<PyCourse> for Course {
             forbid_break_overlap: c.forbid_break_overlap,
             original_timeslot_idx: c.original_timeslot_idx,
             timeslot_idx: c.timeslot_idx,
-            pedagogic_weight_total_x10: (c.pedagogic_weight_total * 10.0).round() as i64,
-            week_type_choice_idx,
+            pedagogic_weight_total: c.pedagogic_weight_total,
         }
     }
 }
@@ -170,9 +167,9 @@ struct PyClassPartLink {
     class_part_b_id: usize,
 }
 
-impl From<PyClassPartLink> for ClassPartLink {
+impl From<PyClassPartLink> for ClassPartLinkInput {
     fn from(l: PyClassPartLink) -> Self {
-        ClassPartLink {
+        ClassPartLinkInput {
             id: l.id,
             class_part_a_id: l.class_part_a_id,
             class_part_b_id: l.class_part_b_id,
@@ -195,10 +192,8 @@ struct PyResourceConstraint {
     // (pyo3 ne coerce jamais implicitement). Jamais détecté avant que ce champ traverse cette
     // frontière avec une VRAIE valeur issue de la colonne Float (tous les tests différentiels
     // passent un `int` littéral codé en dur, `max_hours_per_day=2`, jamais un `float`) — converti
-    // en `i64` ci-dessous (`.round()`), même convention que `PyDivision` plus bas pour ses propres
-    // champs `float`. `teacher_max_hours_per_day/am/pm` (constraints.rs) comparent ce seuil à un
-    // COMPTE de cours (toujours entier), donc l'arrondi ne change rien en pratique (aucun seuil
-    // réaliste n'est fractionnaire — un seuil "2.5 cours" n'a pas de sens métier).
+    // en `i64` dans `impl From<ResourceConstraintInput> for ResourceConstraint` (domain.rs),
+    // même convention que `PyDivision` plus bas pour ses propres champs `float`.
     max_hours_per_day: Option<f64>,
     max_hours_per_am: Option<f64>,
     max_hours_per_pm: Option<f64>,
@@ -224,15 +219,15 @@ struct PyResourceConstraint {
     is_optional: bool,
 }
 
-impl From<PyResourceConstraint> for ResourceConstraint {
+impl From<PyResourceConstraint> for ResourceConstraintInput {
     fn from(rc: PyResourceConstraint) -> Self {
-        ResourceConstraint {
+        ResourceConstraintInput {
             id: rc.id,
             resource_type: rc.resource_type,
             resource_id: rc.resource_id,
-            max_hours_per_day: rc.max_hours_per_day.map(|v| v.round() as i64),
-            max_hours_per_am: rc.max_hours_per_am.map(|v| v.round() as i64),
-            max_hours_per_pm: rc.max_hours_per_pm.map(|v| v.round() as i64),
+            max_hours_per_day: rc.max_hours_per_day,
+            max_hours_per_am: rc.max_hours_per_am,
+            max_hours_per_pm: rc.max_hours_per_pm,
             only_one_half_day_per_day: rc.only_one_half_day_per_day,
             late_start_time: rc.late_start_time,
             late_start_days_per_week: rc.late_start_days_per_week,
@@ -258,9 +253,9 @@ impl From<PyResourceConstraint> for ResourceConstraint {
 }
 
 /// Miroir PyO3 de la vraie `PlanningDivision` — `max_pedagogic_weight_per_day/morning/afternoon`
-/// restent des `float` Python ici (comme l'original), convertis en entier "x10" dans `From<PyDivision>
-/// for Division` (voir `domain.rs` : le struct Rust les stocke PRÉ-CONVERTIS, `f64` n'implémentant
-/// pas `Eq`).
+/// restent des `float` Python ici (comme l'original) ; conversion en entier "x10" dans `impl
+/// From<DivisionInput> for Division` (domain.rs : le struct Rust les stocke PRÉ-CONVERTIS, `f64`
+/// n'implémentant pas `Eq`), pas ici.
 #[derive(FromPyObject)]
 struct PyDivision {
     id: usize,
@@ -269,13 +264,13 @@ struct PyDivision {
     max_pedagogic_weight_per_afternoon: Option<f64>,
 }
 
-impl From<PyDivision> for Division {
+impl From<PyDivision> for DivisionInput {
     fn from(d: PyDivision) -> Self {
-        Division {
+        DivisionInput {
             id: d.id,
-            max_pedagogic_weight_per_day_x10: d.max_pedagogic_weight_per_day.map(|w| (w * 10.0).round() as i64),
-            max_pedagogic_weight_per_morning_x10: d.max_pedagogic_weight_per_morning.map(|w| (w * 10.0).round() as i64),
-            max_pedagogic_weight_per_afternoon_x10: d.max_pedagogic_weight_per_afternoon.map(|w| (w * 10.0).round() as i64),
+            max_pedagogic_weight_per_day: d.max_pedagogic_weight_per_day,
+            max_pedagogic_weight_per_morning: d.max_pedagogic_weight_per_morning,
+            max_pedagogic_weight_per_afternoon: d.max_pedagogic_weight_per_afternoon,
         }
     }
 }
@@ -283,7 +278,9 @@ impl From<PyDivision> for Division {
 /// Miroir PyO3 de la vraie `PlanningCourseToCourseConstraint` — `type` est un mot-clé réservé en
 /// Rust : le champ Python `type` est remappé vers le champ Rust `kind` via `#[pyo3(attribute(
 /// "type"))]` (seule forme d'attribut supportée par `#[derive(FromPyObject)]` en pyo3 0.22.6,
-/// voir `frompyobject.rs` du crate téléchargé — pas de renommage implicite sans elle).
+/// voir `frompyobject.rs` du crate téléchargé — pas de renommage implicite sans elle ; même
+/// renommage, via `#[serde(rename = "type")]` cette fois, sur `CourseToCourseConstraintInput`,
+/// domain.rs).
 #[derive(FromPyObject)]
 struct PyCourseToCourseConstraint {
     id: usize,
@@ -297,9 +294,9 @@ struct PyCourseToCourseConstraint {
     is_optional: bool,
 }
 
-impl From<PyCourseToCourseConstraint> for CourseToCourseConstraint {
+impl From<PyCourseToCourseConstraint> for CourseToCourseConstraintInput {
     fn from(c: PyCourseToCourseConstraint) -> Self {
-        CourseToCourseConstraint {
+        CourseToCourseConstraintInput {
             id: c.id,
             kind: c.kind,
             scope: c.scope,
@@ -334,8 +331,10 @@ impl From<PyCourseToCourseConstraint> for CourseToCourseConstraint {
 /// cette limite et reste lisible/maintenable au fil des contraintes futures (chaque nouveau champ
 /// = un ajout nommé, jamais un décalage de position à répercuter partout).
 /// Construit un `Schedule` à partir des mêmes `PyXxx` que `score_course_placement`/
-/// `solve_course_placement` — factorisé ici pour ne pas dupliquer cette conversion champ à champ
-/// (zéro règle métier) entre les deux fonctions, qui ne diffèrent qu'après (scorer vs résoudre).
+/// `solve_course_placement`, traduits en `XxxInput` (`klepsydrix_solver_core`, copie mécanique)
+/// puis assemblés par l'unique `impl From<ScheduleInput> for Schedule` (domain.rs) — factorisé
+/// ici pour ne pas dupliquer cette traduction entre les deux fonctions, qui ne diffèrent qu'après
+/// (scorer vs résoudre), et partagé avec `klepsydrix_solver_wasm` pour la VRAIE conversion.
 #[allow(clippy::too_many_arguments)]
 fn build_schedule(
     timeslots: Vec<PyTimeslot>,
@@ -351,24 +350,24 @@ fn build_schedule(
     best_score_feasible: bool,
     unimproved_spent_limit_seconds: Option<u64>,
 ) -> Schedule {
-    let timeslots = timeslots.into_iter().map(Timeslot::from).collect();
-    let preferences = preferences.into_iter().map(Preference::from).collect();
-    let class_part_links = class_part_links.into_iter().map(ClassPartLink::from).collect();
-    let teachers = teacher_ids.into_iter().map(|id| Teacher { id }).collect();
-    let resource_constraints = resource_constraints.into_iter().map(ResourceConstraint::from).collect();
-    let divisions = divisions.into_iter().map(Division::from).collect();
-    let course_to_course_constraints = course_to_course_constraints
-        .into_iter()
-        .map(CourseToCourseConstraint::from)
-        .collect();
-    let group_demands = group_demands.into_iter().map(GroupDemand::from).collect();
-    let courses = courses.into_iter().map(Course::from).collect();
-    Schedule {
-        timeslots, preferences, class_part_links, teachers, divisions, resource_constraints,
-        course_to_course_constraints, group_demands, courses,
-        spent_limit_seconds, best_score_feasible, unimproved_spent_limit_seconds,
-        score: None,
+    ScheduleInput {
+        timeslots: timeslots.into_iter().map(TimeslotInput::from).collect(),
+        courses: courses.into_iter().map(CourseInput::from).collect(),
+        preferences: preferences.into_iter().map(PreferenceInput::from).collect(),
+        class_part_links: class_part_links.into_iter().map(ClassPartLinkInput::from).collect(),
+        teacher_ids,
+        resource_constraints: resource_constraints.into_iter().map(ResourceConstraintInput::from).collect(),
+        divisions: divisions.into_iter().map(DivisionInput::from).collect(),
+        course_to_course_constraints: course_to_course_constraints
+            .into_iter()
+            .map(CourseToCourseConstraintInput::from)
+            .collect(),
+        group_demands: group_demands.into_iter().map(GroupDemandInput::from).collect(),
+        spent_limit_seconds,
+        best_score_feasible,
+        unimproved_spent_limit_seconds,
     }
+    .into()
 }
 
 #[pyfunction]

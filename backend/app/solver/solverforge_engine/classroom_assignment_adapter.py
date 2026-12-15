@@ -127,6 +127,47 @@ def _build_classroom_assignment_problem(
     )
 
 
+def classroom_assignment_problem_to_json(
+    problem: SolverForgeClassroomAssignmentProblem,
+    spent_limit_seconds: int, best_score_feasible: bool, unimproved_spent_limit_seconds: Optional[int],
+) -> dict:
+    """Sérialise `problem` au format JSON "brut" attendu par `klepsydrix_solver_wasm::classroom_
+    assignment_schedule_from_raw` (plan_migration_multi_solver.md §5.2/§5.3, annexe point 23) —
+    EXACTEMENT la même forme que ce qui est déjà passé à `solve_classroom_assignment`/`score_
+    classroom_assignment` (klepsydrix_solver_py) côté serveur. Ce domaine n'a aucun champ calculé
+    (contrairement à COURSE_PLACEMENT) — `vars()` suffisait déjà partout — mais la conversion vers
+    la forme interne du `Schedule` Rust vit désormais, pour les deux domaines, au même endroit
+    (`klepsydrix_solver_core::classroom_assignment::domain`, `impl From<ScheduleInput> for
+    Schedule`), réutilisée par le binding PyO3 ET le binaire WASM : même principe, même garantie
+    de non-divergence, même si ici elle ne changeait déjà rien en pratique."""
+    return {
+        "classrooms": [vars(c) for c in problem.classrooms],
+        "fixed_bookings": [vars(b) for b in problem.fixed_bookings],
+        "preferences": [vars(p) for p in problem.preferences],
+        "optimization_settings": [vars(s) for s in problem.optimization_settings],
+        "assignments": [vars(a) for a in problem.assignments],
+        "spent_limit_seconds": spent_limit_seconds,
+        "best_score_feasible": best_score_feasible,
+        "unimproved_spent_limit_seconds": unimproved_spent_limit_seconds,
+    }
+
+
+def parse_classroom_assignment_solution(schedule: dict, classroom_id_by_index: List[int]) -> "SolverForgeClassroomAssignmentSolution":
+    """Reconstruit une `SolverForgeClassroomAssignmentSolution` depuis le JSON brut d'un `Schedule`
+    résolu côté navigateur — PAS la forme déjà prête que `solve_classroom_assignment` (PyO3, chemin
+    serveur) renvoie : ici c'est le `Schedule` ENTIER, sérialisé tel quel par serde, mêmes noms de
+    champs que `klepsydrix_solver_core::classroom_assignment::domain::RoomAssignment` (`id`,
+    `classroom_idx`) — plus simple que côté COURSE_PLACEMENT, `classroom_idx` est déjà directement
+    l'index (ou `None`), aucune résolution de plage à répliquer. `classroom_id_by_index` est celui
+    reçu avec le problème (jamais régénéré ici), même raisonnement que côté COURSE_PLACEMENT."""
+    assignments = {a["id"]: a["classroom_idx"] for a in schedule["assignments"]}
+    score = schedule.get("score") or {}
+    return SolverForgeClassroomAssignmentSolution(
+        assignments=assignments, classroom_id_by_index=classroom_id_by_index,
+        hard_score=score.get("hard", 0), soft_score=score.get("soft", 0),
+    )
+
+
 def _run_solve(problem: SolverForgeClassroomAssignmentProblem, policy: TerminationPolicy, on_progress, on_started):
     """Implémentation SolverForge de `SolverEngine.run_solve` (engine_protocol.py) — même contrat
     que `course_placement_adapter._run_solve` (`handle` remonté à `on_started` expose déjà
