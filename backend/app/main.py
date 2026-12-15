@@ -9,6 +9,7 @@ from backend.app.core.log_context import attach_to_handlers, DbSlugContextMiddle
 from backend.app.core.route_guard import assert_all_routes_scoped, system_scoped
 from backend.app.core.error_handlers import register_exception_handlers
 from backend.app.core.startup_checks import assert_safe_configuration
+from backend.app.solver.solver_orchestration import assert_consistent_solver_configuration
 from backend.app.core.csrf import OriginCheckMiddleware
 from backend.app.core.security_headers import SecurityHeadersMiddleware
 from backend.app.core.upload_limits import ContentLengthLimitMiddleware
@@ -55,6 +56,11 @@ async def lifespan(app: FastAPI):
     # instance exposée avec la clé de signature de démonstration (ou sans https) ne doit pas
     # démarrer en silence — voir core/startup_checks.py.
     assert_safe_configuration()
+
+    # Même principe encore, appliqué à la cohérence SOLVER_ENGINE/SOLVER_EXECUTION_MODE plutôt
+    # qu'à l'authentification — voir solver_orchestration.py::assert_consistent_solver_
+    # configuration (aucun mode client pour Timefold, structurellement).
+    assert_consistent_solver_configuration()
 
     yield
 

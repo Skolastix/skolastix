@@ -2009,9 +2009,22 @@ def test_classroom_requirement_parent_quantity_manual_reduction_does_not_cascade
 # =====================================================================================
 
 def test_solver_mode_endpoint(db_session: Session):
-    response = client.get("/api/solver/mode")
-    assert response.status_code == 200
-    assert response.json() == {"execution_mode": "server"}
+    """Ne doit PAS dépendre de la valeur ambiante d'instance.yaml (gitignoré, flippée librement
+    en dev entre "server"/"client" pour tester le mode client en vrai) — fixe explicitement
+    settings.SOLVER_EXECUTION_MODE pour la durée du test, même convention que test_startup_
+    checks.py."""
+    original = settings.SOLVER_EXECUTION_MODE
+    try:
+        settings.SOLVER_EXECUTION_MODE = "server"
+        response = client.get("/api/solver/mode")
+        assert response.status_code == 200
+        assert response.json() == {"execution_mode": "server"}
+
+        settings.SOLVER_EXECUTION_MODE = "client"
+        response = client.get("/api/solver/mode")
+        assert response.json() == {"execution_mode": "client"}
+    finally:
+        settings.SOLVER_EXECUTION_MODE = original
 
 
 def test_solver_problem_endpoint_rejects_unknown_kind(db_session: Session):

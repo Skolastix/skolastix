@@ -28,9 +28,13 @@ navigateur (harnais de démo), même qualité qu'avant (hard=0/soft=64 COURSE_PL
 navigateur RÉEL (le vrai Vue, pas le harnais de démo) est désormais fait pour LES DEUX domaines
 ("Placement automatique" et "Attribuer les salles") — vérifié de bout en bout dans l'appli réelle
 (annexe point 26), y compris le choix réel TEACHER/DIVISION et l'annulation en cours de paquet.
-Restent ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit),
-le chaînage pipeline dans les endpoints génériques (l'« Optimiser » reste serveur-only côté
-navigateur), et le gap `school_id` préexistant (annexe point 24, non corrigé).
+`SOLVER_EXECUTION_MODE="client"` est désormais la valeur active localement (`instance.yaml`,
+gitignoré) — gardée par une vérification au démarrage (annexe point 27) : refuse de servir si
+`SOLVER_ENGINE` vaut autre chose que `"solverforge"` pendant que ce mode est actif (Timefold ne
+peut structurellement pas tourner en WASM). Restent ouverts : §3.2 (script de compilation CI,
+stratégie écrite mais script pas encore écrit), le chaînage pipeline dans les endpoints génériques
+(l'« Optimiser » reste serveur-only côté navigateur), et le gap `school_id` préexistant (annexe
+point 24, non corrigé).
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2856,3 +2860,16 @@ déploiement suivant.
     paquet (bouton "Arrêter le calcul") — write-back du meilleur résultat conservé confirmé (200 sur
     `POST /result` malgré l'annulation). `school_id` toujours pas transmis (gap préexistant, annexe
     point 24, non corrigé ici). 1073 tests backend verts, frontend propre (`vue-tsc --noEmit`).
+27. **Garde au démarrage : `SOLVER_EXECUTION_MODE="client"` exige `SOLVER_ENGINE="solverforge"`**
+    → `backend/app/solver/solver_orchestration.py::assert_consistent_solver_configuration`
+    (nouveau), appelée par `main.py::lifespan` juste après `assert_safe_configuration`
+    (core/startup_checks.py, même principe — refus explicite au démarrage plutôt qu'une
+    divergence silencieuse en service). Les endpoints génériques `/api/solver/{kind}/problem`+
+    `/result` sont TOUJOURS SolverForge, quel que soit `SOLVER_ENGINE` (annexe point 24/26) —
+    Timefold (JVM/JPype) ne peut structurellement pas tourner en WASM. Sans cette garde,
+    `SOLVER_ENGINE="timefold"` + `SOLVER_EXECUTION_MODE="client"` démarrerait quand même, et le
+    mode client servirait du SolverForge en douce pendant que le reste de l'application tourne sur
+    Timefold. Lit `settings.SOLVER_ENGINE`/`settings.SOLVER_EXECUTION_MODE` directement (pas les
+    constantes module, figées à l'import) pour rester testable par mutation directe de `settings`,
+    même convention que `test_startup_checks.py` (qui héberge aussi ses tests, 3 nouveaux). 1073
+    tests verts.

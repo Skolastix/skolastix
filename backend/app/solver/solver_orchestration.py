@@ -20,10 +20,38 @@ logger = logging.getLogger(__name__)
 SOLVER_ENGINE = settings.SOLVER_ENGINE
 
 # Mode d'exécution ("server"/"client") pour les actions portables en WASM (plan_migration_multi_
-# solver.md §5.1) — lu depuis settings.SOLVER_EXECUTION_MODE. Aucun consommateur pour l'instant :
-# posée ici en prévision du futur endpoint générique GET /api/solver/mode (§5.2/§5.3), pas encore
-# implémenté.
+# solver.md §5.1) — lu depuis settings.SOLVER_EXECUTION_MODE. Consommé par GET /api/solver/mode
+# (solver_endpoints.py, §5.2/§5.3) et par le frontend réel (App.vue::solverRpcOverride).
 SOLVER_EXECUTION_MODE = settings.SOLVER_EXECUTION_MODE
+
+
+class SolverConfigurationError(RuntimeError):
+    """Configuration solveur refusée au démarrage — jamais rattrapée, le process ne doit pas
+    servir (voir core/startup_checks.py::ConfigurationError pour le même principe, appliqué ici
+    à la cohérence solveur plutôt qu'à l'authentification)."""
+
+
+def assert_consistent_solver_configuration() -> None:
+    """Appelée par main.py::lifespan, même esprit que core/startup_checks.assert_safe_
+    configuration (un refus explicite au démarrage plutôt qu'une divergence silencieuse en cours
+    de service). Lit `settings.SOLVER_ENGINE`/`settings.SOLVER_EXECUTION_MODE` directement (PAS
+    les constantes module ci-dessus, figées une fois pour toutes à l'import) pour rester testable
+    par mutation directe de `settings`, même convention que test_startup_checks.py.
+
+    Les endpoints génériques `/api/solver/{kind}/problem`+`/result` (solver_endpoints.py) sont
+    TOUJOURS SolverForge, quel que soit `SOLVER_ENGINE` — Timefold (JVM/JPype) ne peut
+    structurellement pas tourner en WASM, voir leur commentaire de module. Avec `SOLVER_ENGINE=
+    "timefold"` ET `SOLVER_EXECUTION_MODE="client"`, le mode client servirait quand même du
+    SolverForge en douce pendant que le reste de l'application tourne sur Timefold — exactement
+    le genre de divergence silencieuse qu'un refus de démarrer doit empêcher, plutôt qu'un
+    comportement qui s'écarte sans avertissement de ce que l'admin croit avoir configuré."""
+    if settings.SOLVER_EXECUTION_MODE == "client" and settings.SOLVER_ENGINE != "solverforge":
+        raise SolverConfigurationError(
+            f'SOLVER_EXECUTION_MODE="client" exige SOLVER_ENGINE="solverforge" (configuré : '
+            f'"{settings.SOLVER_ENGINE}") — il n\'existe aucun mode client pour Timefold (JVM/'
+            f'JPype, structurellement incapable de tourner en WASM). Passez SOLVER_ENGINE à '
+            f'"solverforge", ou SOLVER_EXECUTION_MODE à "server", dans instance.yaml.'
+        )
 
 
 class _PerDbSolverState:
