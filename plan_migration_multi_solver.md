@@ -3271,3 +3271,55 @@ déploiement suivant.
     se ferme de lui-même après ~15-18s, plus besoin d'attendre le budget complet. `vue-tsc --noEmit`
     propre (fichier `.js`, aucun changement côté backend — suite pytest non rejouée, cf. `feedback_
     scoped_test_verification.md`).
+
+    **Limite de granularité, signalée par l'utilisateur** : le critère ne peut se déclencher qu'aux
+    FRONTIÈRES de paquet (5s) — un seuil `X < chunkSeconds` se comporte donc EXACTEMENT comme
+    `X = chunkSeconds` (le 1er paquet sert toujours de référence initiale, le 2e est le premier à
+    pouvoir déclencher l'arrêt), jamais plus tôt. Arrêt anticipé au plus tôt après ~2 paquets
+    (~10s), quelle que soit la petitesse de `X`. Documenté tel quel, pas corrigé (rendre
+    `chunkSeconds` adaptatif — `min(5, X)` — résoudrait ça, proposé mais pas demandé pour l'instant).
+
+35. **Bug remonté par l'utilisateur : les modales "Placement automatique"/"Optimiser" restent
+    ouvertes avec LEUR PROPRE sablier pendant tout le calcul, au lieu de se fermer tout de suite et
+    de laisser le `SolverProgressOverlay` déjà affiché en arrière-plan prendre le relais** →
+    PAS un oubli : le commentaire d'origine de `solverRpcOverride` (`App.vue`) disait explicitement
+    "le wizard reste ouvert tel quel" — un choix délibéré, pris avant que ce chantier n'expose le
+    décalage avec le mode serveur. Confirmé en lisant `GenericWizard.vue::onStepSubmit` : il attend
+    TOUJOURS la promesse du RPC (réel ou surchargé) avant de fermer la modale
+    (`advanceOrFinish`/`wizard-success`) — en mode serveur, cette promesse se résout en quelques
+    millisecondes (`start_course_placement_async`/`start_optimize_pipeline_async` ne font que
+    lancer un `threading.Thread` daemon et retourner, jamais de `join()`) ; en mode client,
+    `solverRpcOverride` faisait `await clientSolve.runSolve(...)`/`runOptimizePipeline(...)` —
+    donc la MÊME promesse ne se résolvait qu'une fois tout le calcul terminé, plusieurs dizaines de
+    secondes plus tard, gardant la modale (et son propre spinner local, `GenericWizard.vue`) ouverte
+    pendant tout ce temps — masquant le `SolverProgressOverlay` déjà affiché en arrière-plan
+    (`App.vue`, rendu indépendamment de toute modale, lit les MÊMES refs `loading`/`solverProgress`
+    que le chemin serveur).
+
+    **Correctif** (`App.vue::solverRpcOverride`) : le calcul N'EST PLUS attendu avant de retourner
+    — lancé en arrière-plan (`clientSolve.runSolve(...)`/`runOptimizePipeline(...)`, promesse non
+    awaited dans le corps de la fonction), `{status: 'success', mutated_resources: [...]}` retourné
+    IMMÉDIATEMENT. Même sémantique que le mode serveur, qui dispatche déjà `resource:mutated` au
+    LANCEMENT (pas à la fin) — voir le commentaire de `loadData()` (déjà présent, bug similaire déjà
+    rencontré une fois sur "Optimiser") : cette fonction invalide explicitement le cache AVANT de
+    re-fetch, précisément pour ne jamais servir les données stales que ce dispatch précoce pourrait
+    sinon faire paraître à jour. `loadData()` est rappelée une fois le calcul RÉEL terminé (dans le
+    `.finally()` de la promesse non attendue) — équivalent client de la transition SOLVING→fini de
+    `checkStatus()` côté serveur.
+
+    **Effet de bord à corriger en même temps** : `onWizardJobStarted` (déclenché juste après la
+    fermeture de la modale, désormais quasi immédiate) démarre normalement `checkStatus()` —
+    `GET /api/timetable/status`, un sondage SERVEUR. En mode client, rien ne tourne côté serveur :
+    ce sondage aurait vu un serveur inactif et aurait coupé `loading.value` à `false` IMMÉDIATEMENT,
+    en pleine résolution navigateur, masquant l'overlay par erreur. Gardé par `!clientSolveActive.
+    value` (déjà posé de façon synchrone dans `solverRpcOverride`, donc déjà vrai à cet instant) —
+    ce sondage ne démarre donc plus jamais pour une résolution client, qui gère déjà entièrement sa
+    propre fin.
+
+    **Vérifié de bout en bout dans l'appli réelle** : "Optimiser" (30s) → modale fermée
+    IMMÉDIATEMENT, `SolverProgressOverlay` affiché à sa place ("Optimisation — placement des
+    cours…", "Temps écoulé : Xs / 30s max", bouton "Arrêter le calcul"), progression mise à jour en
+    direct, overlay disparu et grille/score rafraîchis correctement une fois les 30s écoulées.
+    "Placement automatique" → même fermeture immédiate (calcul très court ici, déjà faisable).
+    Aucune erreur console nouvelle. `vue-tsc --noEmit` propre ; aucun changement backend, suite
+    pytest non rejouée.

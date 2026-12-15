@@ -570,6 +570,17 @@ const OPTIMIZE_PIPELINE_MUTATED_RESOURCES = ['courses', 'course_classroom_requir
 // `null`, et GenericWizard.vue appelle le vrai RPC comme toujours. Le wizard reste ouvert tel
 // quel dans les deux cas (ex: le choix TEACHER/DIVISION d'« Attribuer les salles » continue de se
 // faire dans le MÊME formulaire, que le calcul tourne ensuite côté serveur ou côté navigateur).
+//
+// Le calcul lui-même N'EST PLUS attendu ici (remonté par l'utilisateur : la modale restait
+// ouverte, avec SON PROPRE spinner, pendant toute la durée du calcul — masquant le
+// SolverProgressOverlay déjà affiché en arrière-plan, qui lit les MÊMES refs `loading`/
+// `solverProgress` que le chemin serveur). Même sémantique que ce chemin serveur, dont le thread
+// Python ne l'est pas non plus (fire-and-forget, voir start_course_placement_async/start_
+// optimize_pipeline_async) : la modale se ferme tout de suite, `resource:mutated` part
+// immédiatement (comme côté serveur — voir le commentaire de `loadData()` plus bas sur pourquoi
+// cette fonction invalide le cache AVANT de re-fetch, précisément à cause de ce dispatch précoce),
+// et l'overlay déjà affiché prend le relais ; `loadData()` est rappelée une fois le calcul RÉEL
+// terminé (équivalent client de `checkStatus()` sur la transition SOLVING -> fini côté serveur).
 async function solverRpcOverride(rpc: string, kwargs: Record<string, any>): Promise<any> {
   const isOptimizePipeline = rpc === OPTIMIZE_PIPELINE_RPC;
   const entry = SOLVER_RPC[rpc];
@@ -578,16 +589,21 @@ async function solverRpcOverride(rpc: string, kwargs: Record<string, any>): Prom
   if (mode.execution_mode !== 'client') return null;
 
   clientSolveActive.value = true;
-  try {
-    if (isOptimizePipeline) {
-      await clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups);
-      return { status: 'success', mutated_resources: OPTIMIZE_PIPELINE_MUTATED_RESOURCES };
-    }
-    await clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
-    return { status: 'success', mutated_resources: entry!.mutatedResources };
-  } finally {
-    clientSolveActive.value = false;
-  }
+  const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
+  const solvePromise = isOptimizePipeline
+    ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups)
+    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
+
+  solvePromise
+    .catch((err: any) => {
+      showNotification('error', err?.message || 'Erreur pendant la résolution.');
+    })
+    .finally(() => {
+      clientSolveActive.value = false;
+      loadData();
+    });
+
+  return { status: 'success', mutated_resources: mutatedResources };
 }
 
 async function onTriggerAction(action: { resourceKey: string; actionId: string }) {
@@ -2191,8 +2207,17 @@ async function checkStatus() {
 // startsBackgroundJob dans GenericWizard.vue) — même effet que l'ancien onCoursePlacement/
 // onClassroomAssignment directs, mais générique : App.vue n'a pas besoin de connaître la liste des
 // wizards concernés, seulement de réagir à ce flag déclaré côté backend.
+//
+// `!clientSolveActive.value` : en mode client, ce flag est déjà vrai à cet instant précis (posé de
+// façon SYNCHRONE dans solverRpcOverride avant son retour, donc avant même que ce handler ne
+// tourne) — le calcul réel se déroule dans le navigateur, jamais côté serveur. Sans cette garde,
+// `checkStatus()` interrogerait `GET /api/timetable/status`, qui ne verrait qu'un serveur inactif
+// (rien n'y tourne), et couperait `loading.value` à `false` — donc le `SolverProgressOverlay` —
+// IMMÉDIATEMENT, en pleine résolution côté navigateur. Le chemin client gère déjà entièrement sa
+// propre fin (voir `useClientSolve.ts`/`solverRpcOverride`, `loadData()` rappelée une fois le
+// calcul réel terminé), ce sondage serveur n'a donc rien à y faire.
 function onWizardJobStarted(payload: { startsBackgroundJob: boolean }) {
-  if (payload?.startsBackgroundJob) {
+  if (payload?.startsBackgroundJob && !clientSolveActive.value) {
     loading.value = true;
     checkStatus();
   }
