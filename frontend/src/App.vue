@@ -181,6 +181,7 @@
       :modelValue="actionWizardModel"
       :resourceKey="actionWizardResourceKey"
       :formConfig="{ editableForm: false, deletable: false, autoOpenActionId: actionWizardActionId ?? undefined }"
+      :rpcOverride="solverRpcOverride"
       @wizard-success="onWizardJobStarted"
     />
 
@@ -533,41 +534,37 @@ const actionWizardActionId = ref<string | null>(null);
 const actionWizardModel = ref<any>(null);
 const actionWizardNonce = ref(0);
 
-// Actions wizard pouvant tourner côté navigateur (plan_migration_multi_solver.md §5.x) — seul
-// COURSE_PLACEMENT est câblé pour l'instant, CLASSROOM_ASSIGNMENT viendra dans un chantier
-// suivant. Un actionId absent d'ici suit toujours le chemin générique (wizard RPC) ci-dessous,
-// quel que soit le mode serveur.
-const CLIENT_SOLVABLE_ACTIONS: Record<string, 'COURSE_PLACEMENT'> = {
-  start_course_placement: 'COURSE_PLACEMENT',
+// RPC wizard pouvant tourner côté navigateur (plan_migration_multi_solver.md §5.x) — un RPC
+// absent d'ici suit toujours le vrai appel serveur (voir solverRpcOverride ci-dessous), quel que
+// soit le mode. `mutatedResources` : mêmes valeurs que ce que le VRAI RPC renvoie (voir
+// wizard_course_placement.py/wizard_classroom_assignment.py) — le wizard générique dispatche un
+// CustomEvent `resource:mutated` par entrée, peu importe d'où vient le résultat.
+const SOLVER_RPC: Record<string, { kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT'; mutatedResources: string[] }> = {
+  rpc_start_course_placement: { kind: 'COURSE_PLACEMENT', mutatedResources: ['courses'] },
+  rpc_start_classroom_assignment: { kind: 'CLASSROOM_ASSIGNMENT', mutatedResources: ['course_classroom_requirements'] },
 };
 
-async function onTriggerAction(action: { resourceKey: string; actionId: string }) {
-  const clientSolvableKind = CLIENT_SOLVABLE_ACTIONS[action.actionId];
-  if (clientSolvableKind) {
-    try {
-      const mode = await api.fetchSolverMode();
-      if (mode.execution_mode === 'client') {
-        clientSolveActive.value = true;
-        try {
-          const { cancelled } = await clientSolve.runSolve(clientSolvableKind);
-          await loadData();
-          showNotification(
-            'success',
-            cancelled ? 'Calcul interrompu — meilleur résultat conservé.' : 'Calcul terminé avec succès.',
-          );
-        } finally {
-          clientSolveActive.value = false;
-        }
-        return;
-      }
-    } catch (e: any) {
-      clientSolveActive.value = false;
-      showNotification('error', e?.message || 'Échec du calcul côté navigateur');
-      return;
-    }
-    // mode === 'server' : tombe dans le chemin générique ci-dessous, comportement inchangé.
-  }
+// Hook générique (voir GenericWizard.vue::rpcOverride) : remplace l'appel RPC réel UNIQUEMENT si
+// (a) ce step appelle un RPC solveur connu ET (b) le mode courant est "client" — sinon renvoie
+// `null`, et GenericWizard.vue appelle le vrai RPC comme toujours. Le wizard reste ouvert tel
+// quel dans les deux cas (ex: le choix TEACHER/DIVISION d'« Attribuer les salles » continue de se
+// faire dans le MÊME formulaire, que le calcul tourne ensuite côté serveur ou côté navigateur).
+async function solverRpcOverride(rpc: string, kwargs: Record<string, any>): Promise<any> {
+  const entry = SOLVER_RPC[rpc];
+  if (!entry) return null;
+  const mode = await api.fetchSolverMode();
+  if (mode.execution_mode !== 'client') return null;
 
+  clientSolveActive.value = true;
+  try {
+    await clientSolve.runSolve(entry.kind, kwargs.optimize_target);
+    return { status: 'success', mutated_resources: entry.mutatedResources };
+  } finally {
+    clientSolveActive.value = false;
+  }
+}
+
+async function onTriggerAction(action: { resourceKey: string; actionId: string }) {
   try {
     // loadFkOptionsForModel : contrairement aux autres points d'entrée d'un GenericForm (onglet,
     // panneau détail — voir les appels équivalents plus bas dans ce fichier), une action de menu
@@ -2176,7 +2173,10 @@ async function onStopSolve() {
     // Annuler un Worker local n'a rien à voir avec POST /api/timetable/stop (aucune résolution
     // serveur n'est en cours) — même geste que le bouton "Annuler" du harnais de démo : le
     // meilleur résultat trouvé jusqu'ici sera quand même persisté (voir useClientSolve.runSolve).
+    // Notification immédiate, même esprit que le chemin serveur ci-dessous (ack de la DEMANDE,
+    // pas du résultat final — l'annulation réelle n'est effective qu'entre deux paquets).
     clientSolve.cancel();
+    showNotification('success', 'Interruption demandée...');
     return;
   }
   try {

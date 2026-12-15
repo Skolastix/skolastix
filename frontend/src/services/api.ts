@@ -271,9 +271,16 @@ export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'c
 export async function fetchSolverProblem(
   kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT',
   schoolId?: number | null,
+  // Ignoré par COURSE_PLACEMENT côté serveur (voir solver_endpoints.py) — propagé tel quel
+  // seulement pour CLASSROOM_ASSIGNMENT (choix réel de l'utilisateur dans le wizard "Attribuer
+  // les salles", voir wizard_classroom_assignment.py::optimize_target).
+  optimizeTarget?: 'TEACHER' | 'DIVISION',
 ): Promise<{ schedule: Record<string, unknown>; id_by_index: number[] }> {
-  const params = schoolId != null ? `?school_id=${schoolId}` : '';
-  const response = await apiFetch(`/api/solver/${kind}/problem${params}`);
+  const params = new URLSearchParams();
+  if (schoolId != null) params.set('school_id', String(schoolId));
+  if (optimizeTarget) params.set('optimize_target', optimizeTarget);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const response = await apiFetch(`/api/solver/${kind}/problem${query}`);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.detail || 'Erreur lors de la récupération du problème solveur');

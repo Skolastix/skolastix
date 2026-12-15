@@ -62,7 +62,9 @@ export function useClientSolve(refs: ProgressRefs) {
   // `schoolId` : non transmis pour l'instant (voir plan_migration_multi_solver.md, annexe point
   // 24/25 — ni le chemin serveur actuel ni ce nouveau chemin client ne le scope encore à une
   // école précise ; hors périmètre de ce chantier, gap préexistant documenté séparément).
-  async function runSolve(kind: SolverKind): Promise<{ cancelled: boolean }> {
+  // `optimizeTarget` : ignoré pour COURSE_PLACEMENT, propagé tel quel pour CLASSROOM_ASSIGNMENT
+  // (choix réel de l'utilisateur dans le wizard, voir App.vue::solverRpcOverride).
+  async function runSolve(kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION'): Promise<{ cancelled: boolean }> {
     refs.loading.value = true;
     refs.solverKind.value = kind;
     refs.solverProgress.value = null;
@@ -70,7 +72,7 @@ export function useClientSolve(refs: ProgressRefs) {
     refs.solverTimeLimitSeconds.value = null;
 
     try {
-      const problem = await api.fetchSolverProblem(kind);
+      const problem = await api.fetchSolverProblem(kind, null, optimizeTarget);
       const schedule = problem.schedule as Record<string, unknown> & { spent_limit_seconds?: number };
       refs.solverTimeLimitSeconds.value = typeof schedule.spent_limit_seconds === 'number' ? schedule.spent_limit_seconds : null;
 
