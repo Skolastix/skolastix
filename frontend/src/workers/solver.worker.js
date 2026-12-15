@@ -42,6 +42,26 @@ self.onmessage = async (event) => {
   // budget doit alors être consommé.
   const bestScoreFeasible = initial.best_score_feasible === true;
 
+  // `unimproved_spent_limit_seconds` (CLASSROOM_ASSIGNMENT, OPTIMIZE_COURSE_PLACEMENT — jamais
+  // posé pour COURSE_PLACEMENT seul, qui n'a que `best_score_feasible`) : côté Rust
+  // (`course_placement_solver_config`/`classroom_assignment_solver_config`), ce réglage termine la
+  // phase LocalSearch d'UN SEUL appel `solve_with_config` — mais CE Worker fractionne la résolution
+  // en paquets de `chunkSeconds` (5s), chacun une session LocalSearch INDÉPENDANTE qui repart de
+  // zéro. Un seuil "sans amélioration" supérieur à `chunkSeconds` ne peut alors JAMAIS se
+  // déclencher côté Rust (chaque paquet est coupé par le budget global du paquet avant d'avoir
+  // tourné assez longtemps pour l'atteindre) — confirmé empiriquement : un score identique sur
+  // plusieurs paquets consécutifs n'arrêtait pourtant jamais la boucle avant ce correctif, qui
+  // suit donc CE critère ICI, à travers les paquets, plutôt que de compter sur le côté Rust pour
+  // le faire (lui reste actif en complément, sans effet pratique vu ce qui précède, mais sans
+  // mal non plus).
+  const unimprovedLimit = initial.unimproved_spent_limit_seconds;
+  // Ordre lexicographique HardSoftScore standard (hard d'abord, soft en départage) — même
+  // convention que `course_placement_solver_config::best_score_limit` côté Rust.
+  function isBetter(a, b) {
+    if (a.hard !== b.hard) return a.hard > b.hard;
+    return a.soft > b.soft;
+  }
+
   try {
     await ready;
     // `json` est encore la forme "brute" envoyée par le serveur — UNE conversion ici, avant la
@@ -49,6 +69,8 @@ self.onmessage = async (event) => {
     let current = fromRaw(json);
     let elapsed = 0;
     let lastScore = null;
+    let bestScore = null;
+    let secondsSinceImprovement = 0;
 
     while (elapsed < totalSeconds && !cancelRequested) {
       const thisChunk = Math.min(chunkSeconds, totalSeconds - elapsed);
@@ -60,6 +82,16 @@ self.onmessage = async (event) => {
       self.postMessage({ type: 'progress', elapsed, totalSeconds, score: lastScore, cancelled: cancelRequested });
 
       if (bestScoreFeasible && lastScore && lastScore.hard >= 0) break;
+
+      if (lastScore) {
+        if (bestScore === null || isBetter(lastScore, bestScore)) {
+          bestScore = lastScore;
+          secondsSinceImprovement = 0;
+        } else {
+          secondsSinceImprovement += thisChunk;
+        }
+        if (unimprovedLimit != null && secondsSinceImprovement >= unimprovedLimit) break;
+      }
 
       // Sans ce point de cession explicite, solveChunk(...) étant synchrone, toute la boucle
       // s'exécute d'une seule traite sans jamais rendre la main à la boucle d'événements du

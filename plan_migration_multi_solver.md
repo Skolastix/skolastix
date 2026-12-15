@@ -2557,6 +2557,18 @@ Aucune des deux n'a de raison d'être entreprise tant que le grain de quelques s
 démontré être insuffisant en usage réel — **le périmètre `§5.1`–`§5.5` est maintenant intégralement
 atteignable**, placement automatique et attribution des salles compris.
 
+**Bug découvert et corrigé (annexe point 34)** : le découpage en paquets (ci-dessus) rendait
+`unimproved_spent_limit_seconds` ("Arrêt si aucune amélioration pendant...", CLASSROOM_ASSIGNMENT
+et OPTIMIZE_COURSE_PLACEMENT) totalement inopérant dès que ce réglage dépassait `chunkSeconds` (5s,
+constante du Worker) — ce qui est TOUJOURS le cas en pratique (défaut du wizard "Optimiser" :
+900s). Chaque paquet relance une session `LocalSearch` indépendante côté Rust, dont le compteur
+"sans amélioration" repart donc de zéro à chaque paquet — un seuil de 900s ne peut alors jamais
+mûrir dans un paquet de 5s, et le calcul tournait STRICTEMENT jusqu'au budget total
+(`max_compute_seconds`), quel que soit ce réglage. Corrigé en suivant ce critère dans la boucle JS
+elle-même, À TRAVERS les paquets (meilleur score vu jusqu'ici + secondes écoulées sans
+amélioration, cumulées d'un paquet à l'autre) plutôt que de compter sur le côté Rust pour le faire
+par appel.
+
 ### 5.6 Tenir le binaire WASM à jour dans le navigateur sans le re-télécharger inutilement (IMPLÉMENTÉ — voir annexe point 30)
 
 **Implémenté et vérifié** (annexe point 30) : le content-hashing fonctionne de bout en bout SANS
@@ -3216,3 +3228,46 @@ déploiement suivant.
     calcul complet) ne montre plus aucun écart supérieur à ~128ms — confirmé : plus de gel de
     l'onglet pendant le calcul, contre plusieurs secondes de gel total avant ce correctif. `vue-tsc
     --noEmit` propre.
+
+34. **Bug remonté par l'utilisateur : le wizard "Optimiser" (et "Attribuer les salles") ne se
+    ferme jamais, le calcul tourne malgré un score qui n'évolue plus — `unimproved_spent_limit_
+    seconds` inopérant en mode client** →
+    Diagnostic confirmé EMPIRIQUEMENT (pas déduit du code seul) avant tout correctif : appel direct
+    du Worker réel (`solver.worker.js`) avec `max_compute_seconds=20`/`max_no_progress_seconds=5`
+    sur l'école `timetable` (déjà faisable, hard=0) — le score (`soft=62`) reste STRICTEMENT
+    identique sur 4 paquets consécutifs (5/10/15/20s), et pourtant la boucle tourne les 4 jusqu'au
+    bout, jamais d'arrêt anticipé. Cause : `course_placement_solver_config`/`classroom_assignment_
+    solver_config` (Rust) posent `unimproved_seconds_spent_limit` sur la phase `LocalSearch` d'UN
+    SEUL appel `solve_with_config` — mais le Worker fractionne la résolution en paquets de
+    `chunkSeconds` (5s, constante figée), chacun une session `LocalSearch` INDÉPENDANTE qui ignore
+    tout ce qui s'est passé dans les paquets précédents. Un seuil "sans amélioration" supérieur à
+    5s (le défaut RÉEL du wizard "Optimiser" est **900s**, `CLASSROOM_ASSIGNMENT` utilise
+    `SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS`, 10s sur ce poste — les deux très supérieurs à 5s) ne
+    peut alors JAMAIS mûrir dans un seul paquet : chaque paquet est toujours coupé par son propre
+    budget de 5s avant d'avoir tourné assez longtemps pour déclencher son propre seuil interne. Le
+    calcul tourne donc TOUJOURS jusqu'à `max_compute_seconds` au complet (3600s par défaut pour
+    "Optimiser"), quel que soit le réglage "pas d'amélioration" — d'où l'impression de wizard figé
+    pour de bon, pas juste lent. Seul `COURSE_PLACEMENT` seul ("Placement automatique") échappe à ce
+    bug : il n'a PAS de notion "sans amélioration" (`unimproved_spent_limit_seconds=None` toujours,
+    `solver_endpoints.py::_course_placement_problem`), son seul critère d'arrêt anticipé est
+    `best_score_feasible` (hard≥0) — si "Placement automatique" semble lui aussi ne pas s'arrêter,
+    c'est un scénario distinct (probablement un problème réellement difficile à rendre faisable
+    dans `SOLVER_COURSE_PLACEMENT_CEILING_SECONDS`, 300s par défaut), pas ce bug-ci.
+
+    **Correctif** (`solver.worker.js`, la boucle de paquets elle-même, PAS le côté Rust — rien à y
+    changer) : suivi du critère "sans amélioration" À TRAVERS les paquets plutôt que par paquet —
+    `bestScore` (le meilleur score vu depuis le début, ordre lexicographique HardSoftScore standard,
+    hard d'abord) et `secondsSinceImprovement` (cumulé sur `thisChunk` à chaque paquet qui n'améliore
+    pas `bestScore`), remis à zéro dès qu'un paquet améliore réellement le score. Dès que
+    `secondsSinceImprovement >= unimprovedLimit` (lu une fois sur le JSON initial, comme
+    `spent_limit_seconds`/`best_score_feasible` déjà), la boucle s'arrête — même effet que
+    `elapsed >= totalSeconds`, mais bien plus tôt. `unimprovedLimit == null` (COURSE_PLACEMENT seul)
+    laisse ce nouveau critère inerte, comportement inchangé pour ce cas.
+
+    **Vérifié** : simulation directe du nouveau critère sur le même scénario ci-dessus
+    (`max_no_progress_seconds=8`) → arrêt net au paquet 15s (3 paquets) au lieu des 30s configurées,
+    confirmé ensuite via le VRAI fichier `solver.worker.js` (pas une simulation) instancié comme un
+    vrai Worker — puis de bout en bout dans l'appli réelle (wizard "Optimiser", 30s/8s) : le modal
+    se ferme de lui-même après ~15-18s, plus besoin d'attendre le budget complet. `vue-tsc --noEmit`
+    propre (fichier `.js`, aucun changement côté backend — suite pytest non rejouée, cf. `feedback_
+    scoped_test_verification.md`).
