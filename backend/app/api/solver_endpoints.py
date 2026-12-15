@@ -12,8 +12,11 @@ structurellement pas tourner dans un navigateur — WASM-en-navigateur n'a donc 
 SolverForge, rien à résoudre via `resolve_engine`/un registre ici.
 
 Le pipeline "Optimiser" (`OPTIMIZE_COURSE_PLACEMENT`/`OPTIMIZE_CLASSROOM_ASSIGNMENT`, annexe point
-22) n'est PAS encore branché ici — seuls les deux domaines simples (COURSE_PLACEMENT,
-CLASSROOM_ASSIGNMENT) le sont pour l'instant, chantier suivant.
+22/28) EST branché ici : ce sont les 2 MÊMES domaines (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT —
+`write_back`/`parse_*_solution` réutilisés tels quels, seule la politique de terminaison change),
+chaînés via le champ `next` de la réponse `/result` plutôt qu'un 3ème jeu d'endpoints (voir
+`_reset_classroom_requirements_to_groups`, réutilisée telle quelle depuis
+`optimize_pipeline_solver.py` — même mutation intermédiaire que le chemin serveur).
 """
 from typing import Any, Callable, Dict, List, Optional
 
@@ -23,6 +26,7 @@ from sqlalchemy.orm import Session
 from backend.app.api.endpoints import _require_course_access
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
+from backend.app.solver.optimize_pipeline_solver import _reset_classroom_requirements_to_groups
 from backend.app.solver.solverforge_engine.classroom_assignment_adapter import (
     SOLVERFORGE_CLASSROOM_ASSIGNMENT,
     classroom_assignment_problem_to_json,
@@ -67,35 +71,72 @@ def _classroom_assignment_problem(db: Session, school_id: Optional[int], optimiz
     return {"schedule": schedule, "id_by_index": problem.classroom_id_by_index}
 
 
+def _optimize_course_placement_problem(
+    db: Session, school_id: Optional[int], max_compute_seconds: Optional[int], max_no_progress_seconds: Optional[int],
+) -> dict:
+    """Phase 4a du pipeline "Optimiser" (wizard_optimize_timetable.py) — MÊME domaine que
+    COURSE_PLACEMENT, seule la politique de terminaison change : budget complet choisi par
+    l'utilisateur (`max_compute_seconds`/`max_no_progress_seconds`, requis ici, PAS de valeur par
+    défaut serveur) et `best_score_feasible=False` (voir optimize_pipeline_solver.py), là où
+    COURSE_PLACEMENT seul s'arrête dès qu'une solution faisable existe."""
+    if max_compute_seconds is None or max_no_progress_seconds is None:
+        raise HTTPException(
+            status_code=422,
+            detail="OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params.",
+        )
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id)
+    schedule = course_placement_problem_to_json(
+        problem,
+        spent_limit_seconds=max_compute_seconds,
+        best_score_feasible=False,
+        unimproved_spent_limit_seconds=max_no_progress_seconds,
+    )
+    return {"schedule": schedule, "id_by_index": problem.timeslot_id_by_index}
+
+
 # `id_by_index` : nom générique (ni "timeslot_id_by_index" ni "classroom_id_by_index") — le
 # navigateur ne l'interprète jamais, il le reçoit ici et le renvoie tel quel à `/result` (voir
-# plus bas). Chaque constructeur prend (db, school_id, optimize_target) ; `optimize_target` est
-# ignoré par COURSE_PLACEMENT (aucun équivalent dans ce domaine).
-_PROBLEM_BUILDERS: Dict[str, Callable[[Session, Optional[int], str], dict]] = {
-    "COURSE_PLACEMENT": lambda db, school_id, optimize_target: _course_placement_problem(db, school_id),
-    "CLASSROOM_ASSIGNMENT": _classroom_assignment_problem,
+# plus bas). Chaque constructeur reçoit les 4 paramètres possibles, même ceux qu'il ignore
+# (`optimize_target` n'a pas d'équivalent pour COURSE_PLACEMENT, `max_compute_seconds`/
+# `max_no_progress_seconds` ne concernent que OPTIMIZE_COURSE_PLACEMENT — la phase salles du
+# pipeline reste sur les valeurs par défaut serveur, voir wizard_optimize_timetable.py : ces 2
+# réglages avancés n'y sont volontairement PAS exposés).
+_PROBLEM_BUILDERS: Dict[str, Callable[[Session, Optional[int], str, Optional[int], Optional[int]], dict]] = {
+    "COURSE_PLACEMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
+        _course_placement_problem(db, school_id),
+    "CLASSROOM_ASSIGNMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
+        _classroom_assignment_problem(db, school_id, optimize_target),
+    "OPTIMIZE_COURSE_PLACEMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
+        _optimize_course_placement_problem(db, school_id, max_compute_seconds, max_no_progress_seconds),
+    "OPTIMIZE_CLASSROOM_ASSIGNMENT": lambda db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds:
+        _classroom_assignment_problem(db, school_id, "TEACHER"),
 }
 
 
 @router.get("/{kind}/problem")
 def get_solver_problem(
     kind: str, school_id: Optional[int] = None, optimize_target: str = "TEACHER",
+    max_compute_seconds: Optional[int] = None, max_no_progress_seconds: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
     _require_course_access(db, "read")
     builder = _PROBLEM_BUILDERS.get(kind)
     if builder is None:
         raise HTTPException(status_code=404, detail=f"Domaine solveur inconnu ou non WASM-portable : {kind!r}.")
-    return builder(db, school_id, optimize_target)
+    return builder(db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds)
 
 
 # (write_back, parse_solution) par domaine — `write_back` est la fonction DÉJÀ mutualisée avec le
 # chemin serveur (voir course_placement_common.py/classroom_assignment_common.py, §5.3 annexe
 # point 22) : ce endpoint ne sait traduire QUE la forme JSON du `Schedule` résolu vers la forme
-# commune, jamais l'écriture elle-même.
+# commune, jamais l'écriture elle-même. OPTIMIZE_COURSE_PLACEMENT/OPTIMIZE_CLASSROOM_ASSIGNMENT
+# réutilisent tels quels les handlers de leur domaine respectif : une politique de terminaison
+# différente ne change rien à la FORME du `Schedule` résolu ni à son écriture.
 _RESULT_HANDLERS: Dict[str, "tuple[Callable[..., Any], Callable[[dict, List[int]], Any]]"] = {
     "COURSE_PLACEMENT": (SOLVERFORGE_COURSE_PLACEMENT.write_back, parse_course_placement_solution),
     "CLASSROOM_ASSIGNMENT": (SOLVERFORGE_CLASSROOM_ASSIGNMENT.write_back, parse_classroom_assignment_solution),
+    "OPTIMIZE_COURSE_PLACEMENT": (SOLVERFORGE_COURSE_PLACEMENT.write_back, parse_course_placement_solution),
+    "OPTIMIZE_CLASSROOM_ASSIGNMENT": (SOLVERFORGE_CLASSROOM_ASSIGNMENT.write_back, parse_classroom_assignment_solution),
 }
 
 
@@ -107,7 +148,16 @@ def post_solver_result(
     """Reçoit le `Schedule` résolu côté navigateur (`body["schedule"]`, JSON brut sérialisé par
     serde) et `body["id_by_index"]` (échos du même champ reçu depuis `GET .../problem` — JAMAIS
     régénéré ici : si la base a changé entre temps, seul CE solve est invalidé, pas un autre cours
-    silencieusement). Persiste via la MÊME fonction `write_back` que le chemin serveur."""
+    silencieusement). Persiste via la MÊME fonction `write_back` que le chemin serveur.
+
+    Pour `OPTIMIZE_COURSE_PLACEMENT` avec `body["replace_rooms_with_groups"]` vrai (wizard
+    wizard_optimize_timetable.py, même sémantique que `start_optimize_pipeline_async`) : applique
+    la MÊME mutation intermédiaire que le chemin serveur
+    (`_reset_classroom_requirements_to_groups`, voir optimize_pipeline_solver.py) puis annonce la
+    phase suivante via `next` plutôt qu'un 3ème jeu d'endpoints — le navigateur enchaîne alors sur
+    `GET/POST .../OPTIMIZE_CLASSROOM_ASSIGNMENT/...` de lui-même. Sans cette case cochée (ou pour
+    OPTIMIZE_CLASSROOM_ASSIGNMENT lui-même), `next` est absent : le pipeline s'arrête là, comme
+    côté serveur."""
     _require_course_access(db, "write")
     handlers = _RESULT_HANDLERS.get(kind)
     if handlers is None:
@@ -121,4 +171,9 @@ def post_solver_result(
     solution = parse_solution(schedule, id_by_index)
     write_back(db, school_id, solution)
     db.commit()
-    return {"status": "success", "hard_score": solution.hard_score, "soft_score": solution.soft_score}
+    response = {"status": "success", "hard_score": solution.hard_score, "soft_score": solution.soft_score}
+    if kind == "OPTIMIZE_COURSE_PLACEMENT" and body.get("replace_rooms_with_groups"):
+        _reset_classroom_requirements_to_groups(db)
+        db.commit()
+        response["next"] = {"kind": "OPTIMIZE_CLASSROOM_ASSIGNMENT"}
+    return response

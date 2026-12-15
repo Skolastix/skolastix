@@ -3,13 +3,16 @@
 // le MÊME jeu de refs que le chemin serveur (checkStatus()) pour que SolverProgressOverlay.vue
 // reste un unique composant, inconscient de savoir quel chemin tourne derrière.
 import * as api from '../services/api';
+import type { SolverProblemKind } from '../services/api';
 
 export type SolverKind = 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT';
 type WorkerDomain = 'course_placement' | 'classroom_assignment';
 
-const KIND_TO_DOMAIN: Record<SolverKind, WorkerDomain> = {
+const KIND_TO_DOMAIN: Record<SolverProblemKind, WorkerDomain> = {
   COURSE_PLACEMENT: 'course_placement',
   CLASSROOM_ASSIGNMENT: 'classroom_assignment',
+  OPTIMIZE_COURSE_PLACEMENT: 'course_placement',
+  OPTIMIZE_CLASSROOM_ASSIGNMENT: 'classroom_assignment',
 };
 
 // Granularité de progression/annulation — voir worker.js (harnais de démo) pour la justification
@@ -23,6 +26,8 @@ interface ProgressRefs {
   solverElapsedSeconds: { value: number | null };
   solverTimeLimitSeconds: { value: number | null };
   solverKind: { value: string | null };
+  solverPipelineStep: { value: number };
+  solverPipelineTotalSteps: { value: number };
 }
 
 export function useClientSolve(refs: ProgressRefs) {
@@ -59,36 +64,87 @@ export function useClientSolve(refs: ProgressRefs) {
     });
   }
 
+  // Commun aux 2 points d'entrée ci-dessous : construit le problème (`GET .../problem`) puis le
+  // résout dans le Worker — jamais la soumission du résultat, qui porte des champs propres à
+  // chaque appelant (`replace_rooms_with_groups` pour le pipeline, voir runOptimizePipeline).
   // `schoolId` : non transmis pour l'instant (voir plan_migration_multi_solver.md, annexe point
   // 24/25 — ni le chemin serveur actuel ni ce nouveau chemin client ne le scope encore à une
   // école précise ; hors périmètre de ce chantier, gap préexistant documenté séparément).
-  // `optimizeTarget` : ignoré pour COURSE_PLACEMENT, propagé tel quel pour CLASSROOM_ASSIGNMENT
-  // (choix réel de l'utilisateur dans le wizard, voir App.vue::solverRpcOverride).
-  async function runSolve(kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION'): Promise<{ cancelled: boolean }> {
-    refs.loading.value = true;
+  async function fetchAndSolve(
+    kind: SolverProblemKind,
+    options: { optimizeTarget?: 'TEACHER' | 'DIVISION'; maxComputeSeconds?: number; maxNoProgressSeconds?: number } = {},
+  ): Promise<{ problem: { schedule: Record<string, unknown>; id_by_index: number[] }; result: string; cancelled: boolean }> {
     refs.solverKind.value = kind;
     refs.solverProgress.value = null;
     refs.solverElapsedSeconds.value = 0;
     refs.solverTimeLimitSeconds.value = null;
 
+    const problem = await api.fetchSolverProblem(kind, null, options.optimizeTarget, options.maxComputeSeconds, options.maxNoProgressSeconds);
+    const schedule = problem.schedule as Record<string, unknown> & { spent_limit_seconds?: number };
+    refs.solverTimeLimitSeconds.value = typeof schedule.spent_limit_seconds === 'number' ? schedule.spent_limit_seconds : null;
+
+    const { result, cancelled } = await runWorker(KIND_TO_DOMAIN[kind], JSON.stringify(schedule));
+    return { problem, result, cancelled };
+  }
+
+  function resetProgressRefs() {
+    refs.loading.value = false;
+    refs.solverKind.value = null;
+    refs.solverProgress.value = null;
+    refs.solverElapsedSeconds.value = null;
+    refs.solverTimeLimitSeconds.value = null;
+    refs.solverPipelineStep.value = 1;
+    refs.solverPipelineTotalSteps.value = 1;
+  }
+
+  // `optimizeTarget` : ignoré pour COURSE_PLACEMENT, propagé tel quel pour CLASSROOM_ASSIGNMENT
+  // (choix réel de l'utilisateur dans le wizard, voir App.vue::solverRpcOverride).
+  async function runSolve(kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION'): Promise<{ cancelled: boolean }> {
+    refs.loading.value = true;
     try {
-      const problem = await api.fetchSolverProblem(kind, null, optimizeTarget);
-      const schedule = problem.schedule as Record<string, unknown> & { spent_limit_seconds?: number };
-      refs.solverTimeLimitSeconds.value = typeof schedule.spent_limit_seconds === 'number' ? schedule.spent_limit_seconds : null;
-
-      const { result, cancelled } = await runWorker(KIND_TO_DOMAIN[kind], JSON.stringify(schedule));
-
+      const { problem, result, cancelled } = await fetchAndSolve(kind, { optimizeTarget });
       // Toujours persisté, même annulé — "meilleur résultat conservé" (voir worker.js) : jamais
       // de travail silencieusement jeté.
       await api.postSolverResult(kind, { schedule: JSON.parse(result), id_by_index: problem.id_by_index });
-
       return { cancelled };
     } finally {
-      refs.loading.value = false;
-      refs.solverKind.value = null;
-      refs.solverProgress.value = null;
-      refs.solverElapsedSeconds.value = null;
-      refs.solverTimeLimitSeconds.value = null;
+      resetProgressRefs();
+    }
+  }
+
+  // Pipeline "Optimiser" (wizard_optimize_timetable.py::rpc_start_optimize) en mode client — MÊME
+  // enchaînement que le chemin serveur (optimize_pipeline_solver.py::start_optimize_pipeline_
+  // async) : phase 4a (OPTIMIZE_COURSE_PLACEMENT, budget choisi par l'utilisateur) toujours,
+  // suivie, si `replaceRoomsWithGroups`, de la phase 4b (OPTIMIZE_CLASSROOM_ASSIGNMENT, valeurs
+  // par défaut serveur — ce wizard n'expose pas de budget dédié pour elle). Le chaînage vient du
+  // champ `next` de la réponse POST .../result (voir solver_endpoints.py), jamais décidé ici par
+  // avance — après une annulation PENDANT la phase 1, `replace_rooms_with_groups` est envoyé à
+  // `false` (quel que soit le choix de l'utilisateur) pour ne JAMAIS enchaîner sur la phase 2 :
+  // même garde que `_run_job_phases` côté serveur (is_stop_requested vérifié AVANT la mutation
+  // salles -> groupes ET avant la phase suivante), sans quoi une annulation laisserait des salles
+  // remises à l'état groupe sans jamais être réattribuées.
+  async function runOptimizePipeline(
+    maxComputeSeconds: number, maxNoProgressSeconds: number, replaceRoomsWithGroups: boolean,
+  ): Promise<{ cancelled: boolean }> {
+    refs.loading.value = true;
+    refs.solverPipelineStep.value = 1;
+    refs.solverPipelineTotalSteps.value = replaceRoomsWithGroups ? 2 : 1;
+    try {
+      const phase1 = await fetchAndSolve('OPTIMIZE_COURSE_PLACEMENT', { maxComputeSeconds, maxNoProgressSeconds });
+      const response1 = await api.postSolverResult('OPTIMIZE_COURSE_PLACEMENT', {
+        schedule: JSON.parse(phase1.result), id_by_index: phase1.problem.id_by_index,
+        replace_rooms_with_groups: !phase1.cancelled && replaceRoomsWithGroups,
+      });
+      if (phase1.cancelled || !response1.next) {
+        return { cancelled: phase1.cancelled };
+      }
+
+      refs.solverPipelineStep.value = 2;
+      const phase2 = await fetchAndSolve(response1.next.kind);
+      await api.postSolverResult(response1.next.kind, { schedule: JSON.parse(phase2.result), id_by_index: phase2.problem.id_by_index });
+      return { cancelled: phase2.cancelled };
+    } finally {
+      resetProgressRefs();
     }
   }
 
@@ -96,5 +152,5 @@ export function useClientSolve(refs: ProgressRefs) {
     activeWorker?.postMessage({ type: 'cancel' });
   }
 
-  return { runSolve, cancel };
+  return { runSolve, runOptimizePipeline, cancel };
 }

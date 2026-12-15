@@ -87,11 +87,18 @@ def _reset_classroom_requirements_to_groups(db):
     """
     Mutation intermédiaire du pipeline /optimize (4a -> 4b, plan salles §4, case "remplacer les
     salles par leur groupe") : chaque exigence de salle PRÉCISE dont la salle a un parent est
-    remontée d'un cran vers ce parent (classroom_id = classroom.parent_classroom_id) — remontée
-    d'UN SEUL cran, pas jusqu'à la racine (comportement voulu, décidé en amont, voir "Décisions
-    déjà tranchées"). Écriture directe bulk (pas de passage par CourseClassroomRequirement.create()/
-    update()) — même raisonnement que le reste du write-back solveur (§1.5, Option 2 assumée ICI
-    car ce n'est pas la cascade de décrémentation qui est en jeu, juste un déplacement d'un cran).
+    remontée d'un cran vers ce parent — remontée d'UN SEUL cran, pas jusqu'à la racine
+    (comportement voulu, décidé en amont, voir "Décisions déjà tranchées").
+
+    `classroom_id` est IMMUTABLE après création (`CourseClassroomRequirement.
+    _validate_classroom_id_immutable`, @validates natif SQLAlchemy — inconditionnel, ne regarde
+    jamais `_via_crud_mixin_update`) : remonter d'un cran veut donc dire scinder, EXACTEMENT comme
+    `write_back_classroom_assignment_requirements` (classroom_assignment_common.py) le fait déjà
+    pour la résolution normale — une nouvelle ligne au niveau du parent, l'ancienne supprimée.
+    `_skip_ancestor_decrement=True` sur la nouvelle ligne, même raison que là-bas : l'unité de
+    besoin a déjà été décomptée auprès d'un éventuel ancêtre à la création de la ligne d'origine,
+    la recompter ici la compterait deux fois.
+
     Fusionne les exigences qui remontent vers le même groupe sur un même cours (contrainte
     d'unicité (course_id, classroom_id)) plutôt que d'échouer ou de laisser un doublon. Une
     exigence déjà au niveau groupe, ou une salle sans parent (racine), n'est jamais concernée.
@@ -116,6 +123,12 @@ def _reset_classroom_requirements_to_groups(db):
                 req._via_crud_mixin_delete = True
                 db.delete(req)
             else:
-                req._via_crud_mixin_update = True
-                req.classroom_id = parent_id
-                existing_by_classroom[parent_id] = req
+                new_req = CourseClassroomRequirement.create(db, {
+                    "course_id": course_id,
+                    "classroom_id": parent_id,
+                    "quantity": req.quantity,
+                    "_skip_ancestor_decrement": True,
+                })
+                req._via_crud_mixin_delete = True
+                db.delete(req)
+                existing_by_classroom[parent_id] = new_req

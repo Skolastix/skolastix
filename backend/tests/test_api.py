@@ -2128,3 +2128,146 @@ def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: S
     # cette session, `.get()`/un accès attribut sur l'objet expiré tenterait de le RAFRAÎCHIR
     # après `expire_all()` et lèverait `ObjectDeletedError` au lieu de renvoyer None.
     assert db_session.query(CourseClassroomRequirement).filter_by(id=req_id).first() is None
+
+
+# -------------------------------------------------------------------------------------------
+# Pipeline "Optimiser" en mode client (OPTIMIZE_COURSE_PLACEMENT/OPTIMIZE_CLASSROOM_ASSIGNMENT,
+# annexe point 28) — MÊMES domaines/write_back que COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT
+# ci-dessus, seule la politique de terminaison (et, pour la 1ère phase, le chaînage via `next`)
+# change. Round-trips HTTP, pas de vrai solve (même convention que les tests ci-dessus).
+# -------------------------------------------------------------------------------------------
+
+def test_solver_optimize_course_placement_problem_requires_params(db_session: Session):
+    """Contrairement à COURSE_PLACEMENT seul, OPTIMIZE_COURSE_PLACEMENT n'a aucune valeur par
+    défaut serveur pour la durée du budget — c'est l'utilisateur qui la choisit dans le wizard
+    (wizard_optimize_timetable.py)."""
+    response = client.get("/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem")
+    assert response.status_code == 422
+
+
+def test_solver_optimize_course_placement_without_replace_rooms_has_no_next(db_session: Session):
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SOLVERAPI3", "first_name": "Prof", "last_name": "SolverApi3", "school_id": school.id})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    course = Course.create(db_session, {"school_id": school.id, "subject_id": subject.id, "duration_minutes": 30, "teacher_ids": [teacher.id]})
+    db_session.commit()
+
+    response = client.get(
+        "/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem",
+        params={"max_compute_seconds": 5, "max_no_progress_seconds": 2},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    schedule, id_by_index = body["schedule"], body["id_by_index"]
+    target_timeslot_id = id_by_index[0]
+
+    for c in schedule["courses"]:
+        week_type_range = c["week_type_range"]
+        week_type = c.pop("week_type")
+        c["week_type_choice_idx"] = week_type_range.index(week_type) if week_type in week_type_range else None
+        if c["id"] == course.id:
+            c["timeslot_idx"] = 0
+
+    response = client.post(
+        "/api/solver/OPTIMIZE_COURSE_PLACEMENT/result",
+        json={"schedule": schedule, "id_by_index": id_by_index, "replace_rooms_with_groups": False},
+    )
+    assert response.status_code == 200
+    assert "next" not in response.json()
+
+    db_session.refresh(course)
+    assert course.timeslot_id == target_timeslot_id
+
+
+def test_solver_optimize_course_placement_with_replace_rooms_chains_to_classroom_assignment(db_session: Session):
+    """`replace_rooms_with_groups=True` doit appliquer la MÊME mutation intermédiaire que le
+    chemin serveur (`_reset_classroom_requirements_to_groups`) et annoncer la phase suivante."""
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SOLVERAPI4", "first_name": "Prof", "last_name": "SolverApi4", "school_id": school.id})
+    Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    group = Classroom.create(db_session, {"code": "SOLVERAPI_GRP2", "name": "Groupe2", "school_id": school.id})
+    leaf = Classroom.create(db_session, {"code": "SOLVERAPI_L2", "name": "L2", "school_id": school.id, "parent_classroom_id": group.id})
+    course = Course.create(db_session, {"school_id": school.id, "subject_id": subject.id, "duration_minutes": 30, "teacher_ids": [teacher.id]})
+    req = CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": leaf.id, "quantity": 1})
+    req_id = req.id
+    db_session.commit()
+
+    response = client.get(
+        "/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem",
+        params={"max_compute_seconds": 5, "max_no_progress_seconds": 2},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    schedule, id_by_index = body["schedule"], body["id_by_index"]
+
+    for c in schedule["courses"]:
+        week_type_range = c["week_type_range"]
+        week_type = c.pop("week_type")
+        c["week_type_choice_idx"] = week_type_range.index(week_type) if week_type in week_type_range else None
+        if c["id"] == course.id:
+            c["timeslot_idx"] = 0
+
+    response = client.post(
+        "/api/solver/OPTIMIZE_COURSE_PLACEMENT/result",
+        json={"schedule": schedule, "id_by_index": id_by_index, "replace_rooms_with_groups": True},
+    )
+    assert response.status_code == 200
+    assert response.json()["next"] == {"kind": "OPTIMIZE_CLASSROOM_ASSIGNMENT"}
+
+    # classroom_id est immuable après création (CourseClassroomRequirement._validate_classroom_id_
+    # immutable) : la remontée d'un cran scinde (nouvelle ligne au niveau du groupe, l'ancienne
+    # ligne-feuille supprimée), jamais une mutation en place — voir _reset_classroom_requirements_
+    # to_groups (optimize_pipeline_solver.py).
+    db_session.expire_all()
+    assert db_session.query(CourseClassroomRequirement).filter_by(id=req_id).first() is None
+    new_reqs = db_session.query(CourseClassroomRequirement).filter_by(course_id=course.id, classroom_id=group.id).all()
+    assert len(new_reqs) == 1
+    assert new_reqs[0].quantity == 1
+
+
+def test_solver_optimize_classroom_assignment_problem_and_result_round_trip(db_session: Session):
+    """Pas de query params ici (contrairement à OPTIMIZE_COURSE_PLACEMENT) : la phase salles du
+    pipeline "Optimiser" n'expose aucun réglage avancé dans son wizard, elle reste donc sur les
+    valeurs par défaut serveur (SOLVER_TIME_LIMIT_SECONDS/SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS),
+    exactement comme CLASSROOM_ASSIGNMENT seul."""
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SOLVERAPI5", "first_name": "Prof", "last_name": "SolverApi5", "school_id": school.id})
+    ts = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    group = Classroom.create(db_session, {"code": "SOLVERAPI_GRP3", "name": "Groupe3", "school_id": school.id})
+    leaf = Classroom.create(db_session, {"code": "SOLVERAPI_L3", "name": "L3", "school_id": school.id, "parent_classroom_id": group.id})
+    course = Course.create(db_session, {
+        "school_id": school.id, "subject_id": subject.id, "duration_minutes": 30,
+        "teacher_ids": [teacher.id], "timeslot_id": ts.id,
+    })
+    req = CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": group.id, "quantity": 1})
+    req_id = req.id
+    db_session.commit()
+
+    response = client.get("/api/solver/OPTIMIZE_CLASSROOM_ASSIGNMENT/problem")
+    assert response.status_code == 200
+    body = response.json()
+    schedule, id_by_index = body["schedule"], body["id_by_index"]
+    leaf_index = id_by_index.index(leaf.id)
+
+    target_assignment_id = req_id * 100
+    found = False
+    for a in schedule["assignments"]:
+        if a["id"] == target_assignment_id:
+            a["classroom_idx"] = leaf_index
+            found = True
+    assert found
+
+    response = client.post(
+        "/api/solver/OPTIMIZE_CLASSROOM_ASSIGNMENT/result",
+        json={"schedule": schedule, "id_by_index": id_by_index},
+    )
+    assert response.status_code == 200
+    assert "next" not in response.json()
+
+    db_session.expire_all()
+    new_reqs = db_session.query(CourseClassroomRequirement).filter_by(course_id=course.id, classroom_id=leaf.id).all()
+    assert len(new_reqs) == 1
+    assert new_reqs[0].quantity == 1

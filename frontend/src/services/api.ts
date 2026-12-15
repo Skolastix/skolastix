@@ -268,17 +268,28 @@ export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'c
 // interprété ici, seulement transmis au Worker puis réexpédié tel quel (éventuellement muté par
 // le solve) à `postSolverResult`. `id_by_index` : à réexpédier tel quel également, voir
 // solver_endpoints.py — ni l'un ni l'autre n'a de sens à retraiter côté TypeScript.
+export type SolverProblemKind = 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT' | 'OPTIMIZE_COURSE_PLACEMENT' | 'OPTIMIZE_CLASSROOM_ASSIGNMENT';
+
 export async function fetchSolverProblem(
-  kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT',
+  kind: SolverProblemKind,
   schoolId?: number | null,
-  // Ignoré par COURSE_PLACEMENT côté serveur (voir solver_endpoints.py) — propagé tel quel
-  // seulement pour CLASSROOM_ASSIGNMENT (choix réel de l'utilisateur dans le wizard "Attribuer
-  // les salles", voir wizard_classroom_assignment.py::optimize_target).
+  // Ignoré par COURSE_PLACEMENT/OPTIMIZE_CLASSROOM_ASSIGNMENT côté serveur (voir
+  // solver_endpoints.py) — propagé tel quel seulement pour CLASSROOM_ASSIGNMENT (choix réel de
+  // l'utilisateur dans le wizard "Attribuer les salles", voir wizard_classroom_assignment.py::
+  // optimize_target).
   optimizeTarget?: 'TEACHER' | 'DIVISION',
+  // Requis uniquement par OPTIMIZE_COURSE_PLACEMENT (budget choisi par l'utilisateur dans le
+  // wizard "Optimiser l'emploi du temps", voir wizard_optimize_timetable.py) — la phase salles de
+  // ce pipeline n'a pas de réglage équivalent exposé, elle reste sur les valeurs par défaut
+  // serveur (voir solver_endpoints.py::_optimize_course_placement_problem).
+  maxComputeSeconds?: number,
+  maxNoProgressSeconds?: number,
 ): Promise<{ schedule: Record<string, unknown>; id_by_index: number[] }> {
   const params = new URLSearchParams();
   if (schoolId != null) params.set('school_id', String(schoolId));
   if (optimizeTarget) params.set('optimize_target', optimizeTarget);
+  if (maxComputeSeconds != null) params.set('max_compute_seconds', String(maxComputeSeconds));
+  if (maxNoProgressSeconds != null) params.set('max_no_progress_seconds', String(maxNoProgressSeconds));
   const query = params.toString() ? `?${params.toString()}` : '';
   const response = await apiFetch(`/api/solver/${kind}/problem${query}`);
   if (!response.ok) {
@@ -289,10 +300,13 @@ export async function fetchSolverProblem(
 }
 
 export async function postSolverResult(
-  kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT',
-  body: { schedule: Record<string, unknown>; id_by_index: number[] },
+  kind: SolverProblemKind,
+  // `replace_rooms_with_groups` : lu uniquement pour OPTIMIZE_COURSE_PLACEMENT (voir
+  // solver_endpoints.py::post_solver_result) — déclenche la mutation intermédiaire et annonce la
+  // phase suivante via `next` dans la réponse.
+  body: { schedule: Record<string, unknown>; id_by_index: number[]; replace_rooms_with_groups?: boolean },
   schoolId?: number | null,
-): Promise<{ status: string; hard_score: number; soft_score: number }> {
+): Promise<{ status: string; hard_score: number; soft_score: number; next?: { kind: SolverProblemKind } }> {
   const params = schoolId != null ? `?school_id=${schoolId}` : '';
   const response = await apiFetch(`/api/solver/${kind}/result${params}`, {
     method: 'POST',

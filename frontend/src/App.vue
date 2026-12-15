@@ -339,7 +339,10 @@ const solverPipelineTotalSteps = ref<number>(1);
 // (annuler un Worker local n'a rien à voir avec POST /api/timetable/stop) ; les refs ci-dessus
 // restent la SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin.
 const clientSolveActive = ref<boolean>(false);
-const clientSolve = useClientSolve({ loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind });
+const clientSolve = useClientSolve({
+  loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind,
+  solverPipelineStep, solverPipelineTotalSteps,
+});
 
 import { useGridStore } from './stores/grid';
 import { storeToRefs } from 'pinia';
@@ -538,11 +541,16 @@ const actionWizardNonce = ref(0);
 // absent d'ici suit toujours le vrai appel serveur (voir solverRpcOverride ci-dessous), quel que
 // soit le mode. `mutatedResources` : mêmes valeurs que ce que le VRAI RPC renvoie (voir
 // wizard_course_placement.py/wizard_classroom_assignment.py) — le wizard générique dispatche un
-// CustomEvent `resource:mutated` par entrée, peu importe d'où vient le résultat.
+// CustomEvent `resource:mutated` par entrée, peu importe d'où vient le résultat. `rpc_start_
+// optimize` (wizard_optimize_timetable.py, pipeline à 1 ou 2 phases) n'a pas sa place dans cette
+// table : ni un domaine solveur unique, ni les mêmes kwargs — traité à part dans
+// solverRpcOverride ci-dessous (clientSolve.runOptimizePipeline).
 const SOLVER_RPC: Record<string, { kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT'; mutatedResources: string[] }> = {
   rpc_start_course_placement: { kind: 'COURSE_PLACEMENT', mutatedResources: ['courses'] },
   rpc_start_classroom_assignment: { kind: 'CLASSROOM_ASSIGNMENT', mutatedResources: ['course_classroom_requirements'] },
 };
+const OPTIMIZE_PIPELINE_RPC = 'rpc_start_optimize';
+const OPTIMIZE_PIPELINE_MUTATED_RESOURCES = ['courses', 'course_classroom_requirements'];
 
 // Hook générique (voir GenericWizard.vue::rpcOverride) : remplace l'appel RPC réel UNIQUEMENT si
 // (a) ce step appelle un RPC solveur connu ET (b) le mode courant est "client" — sinon renvoie
@@ -550,15 +558,20 @@ const SOLVER_RPC: Record<string, { kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNM
 // quel dans les deux cas (ex: le choix TEACHER/DIVISION d'« Attribuer les salles » continue de se
 // faire dans le MÊME formulaire, que le calcul tourne ensuite côté serveur ou côté navigateur).
 async function solverRpcOverride(rpc: string, kwargs: Record<string, any>): Promise<any> {
+  const isOptimizePipeline = rpc === OPTIMIZE_PIPELINE_RPC;
   const entry = SOLVER_RPC[rpc];
-  if (!entry) return null;
+  if (!isOptimizePipeline && !entry) return null;
   const mode = await api.fetchSolverMode();
   if (mode.execution_mode !== 'client') return null;
 
   clientSolveActive.value = true;
   try {
-    await clientSolve.runSolve(entry.kind, kwargs.optimize_target);
-    return { status: 'success', mutated_resources: entry.mutatedResources };
+    if (isOptimizePipeline) {
+      await clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups);
+      return { status: 'success', mutated_resources: OPTIMIZE_PIPELINE_MUTATED_RESOURCES };
+    }
+    await clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
+    return { status: 'success', mutated_resources: entry!.mutatedResources };
   } finally {
     clientSolveActive.value = false;
   }

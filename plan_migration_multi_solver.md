@@ -7,34 +7,34 @@ l'oracle Timefold (§2.2) ; un vrai solve tourne aussi dans le navigateur via WA
 qualité qu'en natif (§2.3/§5.5) ; l'installateur Windows sans droits admin est documenté (§3.3).
 §5.1-§5.3 (architecture serveur/navigateur pour brancher ce WASM dans l'IHM — paramètre système
 découvert par le client, endpoints génériques `/api/solver/{kind}/problem`+`/result`, write-back
-mutualisé entre moteurs, pipeline "Optimiser" compris) sont tranchés et documentés ; le write-back
-mutualisé (§5.3, annexe point 22) est désormais IMPLÉMENTÉ et vérifié (`course_placement_common.py`/
-`classroom_assignment_common.py`, 1067 tests verts) — chaque adaptateur ne fait plus que traduire sa
-forme propre vers la forme commune. `SOLVER_ENGINE`/`SOLVER_EXECUTION_MODE` (§5.1) sont désormais de
-vrais champs `Settings` lus depuis `instance.yaml` (`config.py`) — `SOLVER_ENGINE` n'est plus une
-constante codée en dur dans `solver_orchestration.py`, et les 4 réglages solveur ont quitté
-`backend/.env` (supprimé) pour `instance.yaml`, seul fichier de config applicative restant. Restent
-ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit), les
-endpoints génériques `/api/solver/mode`+`/{kind}/problem`+`/{kind}/result` (§5.2/§5.3) sont
-désormais IMPLÉMENTÉS pour COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT (`backend/app/api/solver_
-endpoints.py`, 6 tests HTTP verts) — le pipeline "Optimiser" (chaînage `phases`/`mutation_before`)
-n'y est pas encore branché. La frontière JSON navigateur (§5.2) a aussi été corrigée en profondeur :
-la conversion forme-brute -> `Schedule` (calcul de `week_type_choice_idx`, arrondis `*_x10`, `type`
--> `kind`) ne vit plus QUE côté binding PyO3 — remontée dans `klepsydrix_solver_core` (`*Input` +
-`impl From<XxxInput> for Xxx`, domain.rs des deux domaines), réutilisée tel quel par un nouveau
-binaire `klepsydrix_solver_wasm::{course_placement,classroom_assignment}_schedule_from_raw` ; les
-sérialiseurs Python (`*_problem_to_json`) ne font plus que des `vars()`. Vérifié dans un vrai
-navigateur (harnais de démo), même qualité qu'avant (hard=0/soft=64 COURSE_PLACEMENT). Le câblage
-navigateur RÉEL (le vrai Vue, pas le harnais de démo) est désormais fait pour LES DEUX domaines
-("Placement automatique" et "Attribuer les salles") — vérifié de bout en bout dans l'appli réelle
-(annexe point 26), y compris le choix réel TEACHER/DIVISION et l'annulation en cours de paquet.
-`SOLVER_EXECUTION_MODE="client"` est désormais la valeur active localement (`instance.yaml`,
-gitignoré) — gardée par une vérification au démarrage (annexe point 27) : refuse de servir si
-`SOLVER_ENGINE` vaut autre chose que `"solverforge"` pendant que ce mode est actif (Timefold ne
-peut structurellement pas tourner en WASM). Restent ouverts : §3.2 (script de compilation CI,
-stratégie écrite mais script pas encore écrit), le chaînage pipeline dans les endpoints génériques
-(l'« Optimiser » reste serveur-only côté navigateur), et le gap `school_id` préexistant (annexe
-point 24, non corrigé).
+mutualisé entre moteurs, pipeline "Optimiser" compris) sont désormais IMPLÉMENTÉS et vérifiés DE
+BOUT EN BOUT, y compris le pipeline "Optimiser" (annexe point 28) — les 3 points d'entrée
+(COURSE_PLACEMENT, CLASSROOM_ASSIGNMENT, "Optimiser") tournent en mode client (navigateur/WASM)
+aussi bien qu'en mode serveur. Le write-back mutualisé (§5.3, annexe point 22) est IMPLÉMENTÉ
+(`course_placement_common.py`/`classroom_assignment_common.py`) — chaque adaptateur ne fait plus
+que traduire sa forme propre vers la forme commune. `SOLVER_ENGINE`/`SOLVER_EXECUTION_MODE` (§5.1)
+sont de vrais champs `Settings` lus depuis `instance.yaml` (`config.py`) — `SOLVER_ENGINE` n'est
+plus une constante codée en dur dans `solver_orchestration.py`, et les 4 réglages solveur ont
+quitté `backend/.env` (supprimé) pour `instance.yaml`, seul fichier de config applicative restant.
+Les endpoints génériques `/api/solver/mode`+`/{kind}/problem`+`/{kind}/result`
+(`backend/app/api/solver_endpoints.py`) couvrent les 4 `kind` (COURSE_PLACEMENT,
+CLASSROOM_ASSIGNMENT, OPTIMIZE_COURSE_PLACEMENT, OPTIMIZE_CLASSROOM_ASSIGNMENT), le chaînage du
+pipeline passant par un champ `next` dans la réponse plutôt qu'un 3ème jeu d'endpoints. La
+frontière JSON navigateur (§5.2) a aussi été corrigée en profondeur : la conversion forme-brute ->
+`Schedule` (calcul de `week_type_choice_idx`, arrondis `*_x10`, `type` -> `kind`) ne vit plus QUE
+côté binding PyO3 — remontée dans `klepsydrix_solver_core` (`*Input` + `impl From<XxxInput> for
+Xxx`, domain.rs des deux domaines), réutilisée tel quel par un nouveau binaire
+`klepsydrix_solver_wasm::{course_placement,classroom_assignment}_schedule_from_raw` ; les
+sérialiseurs Python (`*_problem_to_json`) ne font plus que des `vars()`. Le câblage navigateur RÉEL
+(le vrai Vue, pas le harnais de démo) est fait pour les 3 points d'entrée ("Placement automatique",
+"Attribuer les salles", "Optimiser") — vérifié de bout en bout dans l'appli réelle (annexe points
+26/28), y compris le choix réel TEACHER/DIVISION, l'annulation en cours de paquet, et le chaînage
+1-ou-2-phases du pipeline "Optimiser". `SOLVER_EXECUTION_MODE="client"` est la valeur active
+localement (`instance.yaml`, gitignoré) — gardée par une vérification au démarrage (annexe point
+27) : refuse de servir si `SOLVER_ENGINE` vaut autre chose que `"solverforge"` pendant que ce mode
+est actif (Timefold ne peut structurellement pas tourner en WASM). Restent ouverts : §3.2 (script
+de compilation CI, stratégie écrite mais script pas encore écrit), et le gap `school_id`
+préexistant (annexe point 24, non corrigé).
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2873,3 +2873,48 @@ déploiement suivant.
     constantes module, figées à l'import) pour rester testable par mutation directe de `settings`,
     même convention que `test_startup_checks.py` (qui héberge aussi ses tests, 3 nouveaux). 1073
     tests verts.
+28. **Pipeline "Optimiser" branché dans les endpoints génériques (mode client)** →
+    `backend/app/api/solver_endpoints.py` gère désormais `OPTIMIZE_COURSE_PLACEMENT`/
+    `OPTIMIZE_CLASSROOM_ASSIGNMENT`, exactement comme annoncé en §5.3 : MÊMES domaines que
+    COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT (`write_back`/`parse_*_solution` réutilisés tels quels,
+    `_PROBLEM_BUILDERS`/`_RESULT_HANDLERS` étendus, pas un 3ème jeu d'endpoints), seule la
+    politique de terminaison change — `GET .../OPTIMIZE_COURSE_PLACEMENT/problem` exige
+    `max_compute_seconds`/`max_no_progress_seconds` en query params (budget choisi par
+    l'utilisateur dans `wizard_optimize_timetable.py`, aucune valeur par défaut serveur ici,
+    contrairement à COURSE_PLACEMENT seul) ; `OPTIMIZE_CLASSROOM_ASSIGNMENT` reste sur les valeurs
+    par défaut serveur (`SOLVER_TIME_LIMIT_SECONDS`/`SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS`), ce
+    wizard n'exposant aucun réglage dédié pour cette phase. Le chaînage vient d'un champ `next`
+    dans la réponse `POST .../OPTIMIZE_COURSE_PLACEMENT/result` (`{"next": {"kind":
+    "OPTIMIZE_CLASSROOM_ASSIGNMENT"}}`, présent uniquement si `replace_rooms_with_groups` est vrai
+    dans le corps de la requête) plutôt qu'un 3ème jeu d'endpoints — le navigateur enchaîne alors
+    de lui-même sur `GET/POST .../OPTIMIZE_CLASSROOM_ASSIGNMENT/...`. La mutation intermédiaire
+    (`_reset_classroom_requirements_to_groups`, `optimize_pipeline_solver.py`) est réutilisée telle
+    quelle — **bug préexistant corrigé au passage** : elle mutait `classroom_id` en place sur une
+    ligne déjà persistée, alors que ce champ est IMMUTABLE après création
+    (`CourseClassroomRequirement._validate_classroom_id_immutable`, `@validates` natif SQLAlchemy,
+    inconditionnel — ne regarde jamais `_via_crud_mixin_update`) ; ce chemin n'était exercé par
+    AUCUN test avant ce chantier (ni côté serveur ni côté client), donc jamais détecté. Corrigée
+    pour scinder EXACTEMENT comme `write_back_classroom_assignment_requirements`
+    (classroom_assignment_common.py) le fait déjà pour la résolution normale : nouvelle ligne au
+    niveau du parent (`_skip_ancestor_decrement=True`, même raison que là-bas), ancienne ligne
+    supprimée — jamais de mutation en place. Cette correction profite AUSSI au pipeline
+    serveur (`start_optimize_pipeline_async`), qui aurait levé la même erreur 400
+    (`"La salle ou le groupe d'une exigence ne peut plus être modifiée après création"`) dès sa
+    première utilisation réelle avec `replace_rooms_with_groups=true`.
+
+    Côté navigateur : `useClientSolve.ts::runOptimizePipeline` (nouveau, à côté de `runSolve`)
+    orchestre les 1 ou 2 phases — `solverPipelineStep`/`solverPipelineTotalSteps` (déjà consommés
+    par `SolverProgressOverlay.vue` côté serveur) sont désormais aussi pilotés en mode client.
+    Garde de sécurité : une annulation PENDANT la phase 1 envoie `replace_rooms_with_groups: false`
+    au serveur quel que soit le choix de l'utilisateur (jamais d'enchaînement sur la phase 2 après
+    annulation) — même sémantique que `_run_job_phases` côté serveur, qui vérifie
+    `is_stop_requested` AVANT la mutation ET avant la phase suivante, pas seulement pendant le
+    solve ; sans cette garde, une annulation aurait laissé les salles remises à l'état "groupe"
+    sans jamais être réattribuées. `App.vue::solverRpcOverride` reconnaît `rpc_start_optimize` à
+    part (pipeline, pas un domaine unique — ni la même forme de `kind` ni les mêmes kwargs que
+    `SOLVER_RPC`). Vérifié de bout en bout dans l'appli réelle (base `timetable`, classe 6A) :
+    budget réduit (10s/5s) pour la phase 1, `replace_rooms_with_groups` coché, chaînage observé
+    (`next` reçu, `GET .../OPTIMIZE_CLASSROOM_ASSIGNMENT/problem` déclenché automatiquement),
+    phase 2 terminée sur la valeur par défaut serveur, wizard refermé proprement, grille
+    rafraîchie, aucune erreur console. 1080 tests backend verts (4 nouveaux dans
+    `test_api.py`), frontend propre (`vue-tsc --noEmit`).
