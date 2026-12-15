@@ -2476,12 +2476,17 @@ Aucun troisième endpoint dédié à ce cas.
 local, overrides, invalidation, vérification réelle). Le principe ci-dessous (scoring synchrone,
 pas de `SolverManager`) reste la justification de conception d'origine, toujours valide.
 
-**MAIS pas encore "quasi-instantané"** (voir annexe point 31) : ~2,7-3,2s par calcul pour une école
-réaliste (108 créneaux), serveur et navigateur confondus — `analyze()` reste un recalcul COMPLET et
-NON incrémental de toutes les contraintes, répété ~109 fois (une fois par créneau candidat). Un
-vrai "quasi-instantané" exigerait du scoring incrémental (réutiliser le score déjà calculé entre
-deux candidats plutôt que tout recalculer), hors périmètre de ce chantier — à reconsidérer si ce
-temps de réponse s'avère gênant en usage réel.
+**Scoring incrémental implémenté** (annexe points 31/32) : `analyze()` (recalcul complet et non
+incrémental, ~109 fois par heatmap) remplacé par `solverforge::ScoreDirector` réutilisé entre
+candidats (`do_change`, même protocole que le `ScoreDirector.beforeVariableChanged`/
+`afterVariableChanged` qui avait déjà donné un gain x10 à l'ancienne heatmap Timefold/Java — voir
+`timefold_engine/java_heatmap_hook/README.md` §3/§6). Gain mesuré : ~2,7-2,9s → ~0,9-1,5s côté
+serveur, ~2,8-3,2s → ~1,3-2,3s côté navigateur (WASM) — un gain réel mais plus modeste que le x10
+de Timefold, car le goulot initial ici n'était jamais la reconstruction Python↔Rust (déjà réglée
+par §5.4/annexe 29) mais `analyze()` lui-même. "Quasi-instantané" au sens strict (<100ms) resterait
+à atteindre en rendant aussi `constraint_match_totals()` (le détail par contrainte) incrémental —
+non fait ici, son coût reste payé uniquement pour les candidats en conflit (minorité), pas pour les
+109 à chaque fois.
 
 La heatmap (`GET /api/timetable/courses/{course_id}/heatmap`, gérée par
 `calculate_course_heatmap`/`HeatmapEvaluator.calculateIsofunctionalHeatmap`, cf. docstring de
@@ -3104,9 +3109,63 @@ déploiement suivant.
     le coût dominant n'est PAS le clonage mais `analyze()` lui-même — un recalcul COMPLET et NON
     incrémental de TOUTES les contraintes à chaque appel (~109 appels pour une heatmap). Gardé
     quand même (code plus simple, moins d'allocations, jamais une régression) mais sans prétendre
-    résoudre le temps de réponse à lui seul — voir §5.4 ("pas encore quasi-instantané") pour la
-    piste réelle (scoring incrémental), explicitement hors périmètre ici.
+    résoudre le temps de réponse à lui seul — la piste réelle (scoring incrémental) est traitée
+    séparément, voir annexe point 32.
 
     Non-régression : `test_solverforge_heatmap_matches_timefold_heatmap` (parité Timefold/
     SolverForge) toujours vert après ce correctif — la mutation en place ne change aucun résultat,
     seulement le nombre d'allocations.
+
+32. **Scoring incrémental (`ScoreDirector`) — le vrai gain, même recette que l'ancienne heatmap
+    Timefold/Java** →
+    Après avoir corrigé le `.so` debug (point 31), le temps de réponse restait ~2,7-3,2s — demande
+    explicite : comparer avec un autre document du dépôt (`timefold_engine/java_heatmap_hook/
+    README.md`) qui documentait déjà EXACTEMENT ce problème pour l'ancienne heatmap Timefold :
+    `SolutionManager.update()` par créneau candidat forçait une resynchronisation Python↔Java
+    COMPLÈTE à chaque tour de boucle (~16,5s) — corrigé à l'époque (§3/§6 de ce document) par un
+    `HeatmapEvaluator.java` pilotant directement DEUX `ScoreDirector` Timefold en mutation
+    incrémentale (`beforeVariableChanged`/`setTimeslot`/`afterVariableChanged`), gain x10 (~1,5s).
+
+    `analyze()` (utilisé par `heatmap_for_course` depuis le portage initial, annexe point 29) a
+    exactement le même défaut : son code généré (`#[planning_solution(constraints = ...)]`,
+    `solverforge-macros`) construit un `ScoreDirector` JETABLE et fait `calculate_score()` +
+    `constraint_match_totals()` en PARTANT DE ZÉRO à chaque appel — jamais de réutilisation
+    incrémentale entre les ~109 candidats d'une heatmap, le même anti-pattern qui avait rendu
+    l'ancienne heatmap Timefold inutilisable.
+
+    **Vérifié** (pas supposé) que `solverforge` (le crate Rust utilisé ici) expose le même
+    mécanisme que Timefold, directement utilisable hors d'un `solve()` complet :
+    `solverforge::ScoreDirector` (crate `solverforge-scoring`, réexporté à la racine de la façade
+    `solverforge`) — `ScoreDirector::with_descriptor(solution, constraints, descriptor,
+    entity_counter)` (EXACTEMENT la construction que le code généré d'`analyze()` utilise en
+    interne, jamais réinventée), puis `calculate_score()` une fois (coût d'init payé une seule
+    fois), puis `do_change(descriptor_index, entity_index, |s| ...)` par candidat — retrace/réinsère
+    UNIQUEMENT le cours ciblé dans les contraintes, jamais un recalcul complet. `descriptor_index`
+    vaut toujours `0` pour `Schedule` (un seul champ `#[planning_entity_collection]`, `courses`) —
+    confirmé en lisant le code généré par `solverforge-macros` (`scalar_setup.rs`, énumération des
+    champs `#[planning_entity_collection]`), pas une convention devinée. `constraint_match_totals()`
+    (le détail par contrainte, nécessaire pour les "raisons" de la heatmap) reste LUI un recalcul
+    complet à chaque appel (vérifié dans `solverforge-scoring`, délègue à `ConstraintSet::
+    evaluate_each`, indépendant de l'état incrémental de `do_change`) — appelé seulement pour les
+    candidats dont le delta est déjà connu comme négatif (minorité), jamais pour les 109 à chaque
+    fois.
+
+    `heatmap_for_course` (`heatmap.rs`) réécrit en conséquence : un seul `ScoreDirector` construit
+    par appel (overrides appliqués AVANT construction, comme avant), base = `do_change` vers
+    `timeslot_idx = None`, puis un `do_change` par créneau candidat, `constraint_match_totals()`
+    uniquement si `delta_hard < 0 || delta_soft < 0`. Résultat identique bit-à-bit à l'ancienne
+    version (`analyze()`) par construction (même machinerie sous-jacente) — confirmé par
+    `test_solverforge_heatmap_matches_timefold_heatmap`, toujours vert.
+
+    **Mesuré** (école `timetable`, 108 créneaux, 48 cours, `--release` des deux côtés, via
+    `performance.now()` en conditions réelles) :
+    - Serveur : ~2,7-2,9s → **~0,9-1,5s** (régime stationnaire, hors bruit système).
+    - Navigateur (WASM) : ~2,8-3,2s → **~1,3-2,3s**.
+
+    Gain réel (~2-3x) mais plus modeste que le x10 de Timefold : le goulot de l'ancienne heatmap
+    Timefold était la resynchronisation Python↔JVM elle-même (déjà réglée ici depuis le début par
+    la conception client/serveur, annexe point 29, qui ne fait jamais cet aller-retour à chaque
+    candidat) — le scoring incrémental attaque ici un goulot différent et plus restreint (le coût
+    de `analyze()` lui-même), d'où un gain proportionnellement plus petit. Reste ouvert si
+    `constraint_match_totals()` devient à son tour un vrai goulot (candidats en conflit nombreux) :
+    le rendre incrémental à son tour n'a pas été nécessaire ici, non fait.
