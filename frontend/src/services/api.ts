@@ -240,32 +240,6 @@ export async function fetchTimetableScore(): Promise<{ hard_score: number; soft_
   return response.json();
 }
 
-// Endpoint 2 (plan salles §4) — remplace le legacy /solve (retiré) : ne résout plus que
-// timeslot/week_type (domaine COURSE_PLACEMENT), s'arrête dès la 1ère solution faisable.
-export async function startCoursePlacement(): Promise<{ status: string; message: string }> {
-  const response = await apiFetch('/api/timetable/course-placement', {
-    method: 'POST',
-  });
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || 'Erreur lors du placement automatique');
-  }
-  return response.json();
-}
-
-// Endpoint 3 (plan salles §4) — « Attribuer les salles » : résout la salle précise (domaine
-// CLASSROOM_ASSIGNMENT) sur tous les cours porteurs d'une exigence de groupe.
-export async function startClassroomAssignment(): Promise<{ status: string; message: string }> {
-  const response = await apiFetch('/api/timetable/classroom-assignment', {
-    method: 'POST',
-  });
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || "Erreur lors de l'attribution des salles");
-  }
-  return response.json();
-}
-
 export async function stopTimetable(): Promise<{ status: string; message: string }> {
   const response = await apiFetch('/api/timetable/stop', {
     method: 'POST',

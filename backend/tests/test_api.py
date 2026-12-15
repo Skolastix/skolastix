@@ -16,7 +16,7 @@ from backend.app.models.course_classroom_requirement import CourseClassroomRequi
 from backend.app.models.group import Partition, ClassPart, Group
 
 from sqlalchemy.orm import sessionmaker
-from backend.app.core.database import get_db, current_db_user
+from backend.app.core.database import get_db, current_db_user, DEFAULT_DB_NAME
 from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
 
 # Voir db_test_utils.py : SQLite en mémoire (StaticPool, un seul connexion partagée) par défaut,
@@ -51,10 +51,13 @@ from backend.app.solver.engine_protocol import TerminationPolicy
 from backend.app.core.config import settings
 
 def mock_start_course_placement(school_id=None, slug=None):
-    """Remplace start_course_placement_async pour ces tests HTTP : exécute la même orchestration
-    (_run_job_phases, une seule phase COURSE_PLACEMENT) de façon synchrone dans le thread de
-    l'appelant, plutôt que dans un thread d'arrière-plan — pour que l'assertion suivant l'appel
-    HTTP n'ait pas à sonder /status en boucle."""
+    """Appelée DIRECTEMENT par les tests qui exercaient jadis `POST /api/timetable/course-
+    placement` (endpoint retiré — inutilisé par le frontend, voir plan_migration_multi_solver.md ;
+    le vrai déclenchement passe par le RPC générique du wizard, qui appelle `start_course_
+    placement_async` sans jamais transiter par cette route HTTP) : exécute la même orchestration
+    (_run_job_phases, une seule phase COURSE_PLACEMENT) de façon SYNCHRONE dans le thread de
+    l'appelant, plutôt que dans un thread d'arrière-plan — pour que l'assertion suivante n'ait pas
+    à sonder /status en boucle."""
     db = TestSessionLocal()
     try:
         phases = [{
@@ -68,9 +71,6 @@ def mock_start_course_placement(school_id=None, slug=None):
         backend.app.solver.solver_orchestration._run_job_phases(db, db, school_id, slug, "COURSE_PLACEMENT", phases)
     finally:
         db.close()
-
-import backend.app.api.endpoints
-backend.app.api.endpoints.start_course_placement_async = mock_start_course_placement
 
 client = TestClient(app)
 
@@ -232,16 +232,13 @@ def test_course_placement_endpoint(db_session: Session):
     db_session.add(course)
     db_session.commit()
 
-    response = client.post("/api/timetable/course-placement")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["status"] == "success"
+    mock_start_course_placement(slug=DEFAULT_DB_NAME)
 
     db_session.refresh(course)
     assert course.timeslot_id is not None
     # Ce cours n'a aucune CourseClassroomRequirement (aucune salle demandée), et de toute façon
-    # /course-placement (domaine COURSE_PLACEMENT) ne résout et n'écrit jamais la salle — voir
-    # plan salles §2 : la salle est du seul ressort de /classroom-assignment.
+    # COURSE_PLACEMENT ne résout et n'écrit jamais la salle — voir plan salles §2 : la salle est
+    # du seul ressort de CLASSROOM_ASSIGNMENT.
     assert (course.classroom_requirements[0].classroom_id if course.classroom_requirements else None) is None
 
 def test_reset_timetable(db_session: Session):
@@ -367,7 +364,7 @@ def test_course_placement_respects_pin(db_session: Session):
     db_session.commit()
 
     # Le cours 1 est verrouillé (pinned) sur ts1, avec une exigence de salle précise (jamais
-    # touchée par /course-placement, qui ne résout que timeslot/week_type — voir plan salles §2).
+    # touchée par COURSE_PLACEMENT, qui ne résout que timeslot/week_type — voir plan salles §2).
     req1 = CourseClassroomRequirement(classroom_id=c1.id, quantity=1)
     req1._via_crud_mixin_create = True
     course1 = Course(subject_id=subject.id, teachers=[t], divisions=[d1], timeslot_id=ts1.id, classroom_requirements=[req1], is_pinned=True, school_id=school.id, duration_minutes=30)
@@ -379,15 +376,14 @@ def test_course_placement_respects_pin(db_session: Session):
     db_session.add_all([course1, course2])
     db_session.commit()
 
-    response = client.post("/api/timetable/course-placement")
-    assert response.status_code == 200
+    mock_start_course_placement(slug=DEFAULT_DB_NAME)
 
     # Vérifier que le cours 1 n'a pas été déplacé par le solveur
     db_session.refresh(course1)
     db_session.refresh(course2)
 
     assert course1.timeslot_id == ts1.id
-    # Jamais résolu ni écrit par /course-placement — reste simplement tel qu'en base avant l'appel.
+    # Jamais résolu ni écrit par COURSE_PLACEMENT — reste simplement tel qu'en base avant l'appel.
     assert (course1.classroom_requirements[0].classroom_id if course1.classroom_requirements else None) == c1.id
     assert course1.is_pinned is True
 

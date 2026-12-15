@@ -2803,3 +2803,18 @@ déploiement suivant.
     seul champ calculé à la main en Python. Vérifié dans un vrai navigateur (harnais de démo, les
     deux domaines) : même qualité qu'avant la bascule (hard=0/soft=64 COURSE_PLACEMENT, 20s
     consommées sans régression CLASSROOM_ASSIGNMENT). 1073 tests verts.
+25. **`POST /api/timetable/course-placement`/`classroom-assignment` supprimés — morts, jamais
+    appelés par le frontend** → Constaté en préparant le câblage navigateur réel (§5.x) : le
+    déclenchement RÉEL des actions « Placement automatique »/« Attribuer les salles » passe par le
+    RPC générique du wizard (`GenericWizard.vue` -> `api.callInstanceMethod` ->
+    `rpc_start_course_placement`/`rpc_start_classroom_assignment`, qui appellent `start_course_
+    placement_async`/`start_classroom_assignment_async` directement en process) — ces deux routes
+    REST et leurs pendants frontend (`api.ts::startCoursePlacement`/`startClassroomAssignment`)
+    n'avaient plus aucun appelant. Supprimés (`backend/app/api/endpoints.py`, `frontend/src/
+    services/api.ts`) ; les 2 tests qui n'exerçaient QUE cette route (`test_course_placement_
+    endpoint`/`test_course_placement_respects_pin`, `backend/tests/test_api.py`) appellent
+    désormais directement la même orchestration synchrone (`mock_start_course_placement`) sans
+    passer par HTTP — même couverture réelle (conflits, pins), zéro dépendance à une route morte.
+    `POST /api/timetable/stop`/`/status` restent : toujours utilisées par le chemin serveur actuel
+    (polling `App.vue`), orthogonales à cette route de déclenchement. 1073 tests verts, frontend
+    toujours propre (`vue-tsc --noEmit`).

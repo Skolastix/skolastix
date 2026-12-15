@@ -2839,7 +2839,7 @@ données ou non :
     n'est pas appliqué. Ces routes renvoient des agrégats calculés sur l'ensemble des cours — un
     lecteur restreint par domaine voit donc un score global. **Limite assumée**, verrouillée par un
     test pour qu'elle ne change pas par inadvertance ;
-  - *écriture* (`course-placement`, `classroom-assignment`, `stop`, `reset`, `apply-change`) :
+  - *écriture* (`stop`, `reset`, `apply-change`) :
     `perm_write` **ne suffit pas** s'il est assorti d'un domaine. Un domaine signifie « vous pouvez
     écrire sur CE sous-ensemble », or ces routes ne savent pas se restreindre à un sous-ensemble :
     les laisser passer ferait déborder l'écriture hors du domaine, exactement ce que le domaine
