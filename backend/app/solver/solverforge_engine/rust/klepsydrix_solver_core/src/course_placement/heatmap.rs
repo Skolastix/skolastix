@@ -56,20 +56,24 @@ fn apply_overrides(schedule: &Schedule, overrides: &[CourseOverride]) -> Schedul
     patched
 }
 
-/// Score `schedule` avec le cours `course_id` forcé sur `timeslot_idx` (`None` = non assigné) —
-/// même mécanique que `klepsydrix_solver_py::score_course_placement`, mais appliquée à un SEUL
-/// cours (clone jetable, jamais `schedule` lui-même) et répétée pour chaque créneau candidat par
-/// `heatmap_for_course` ci-dessous.
+/// Score `probe` (déjà construit/muté en place par l'appelant) avec le cours d'index `course_idx`
+/// forcé sur `timeslot_idx` (`None` = non assigné) — PAS de clone ici : `heatmap_for_course`
+/// ci-dessous réutilise LE MÊME `Schedule` pour chaque créneau candidat, en ne mutant que ce seul
+/// champ entre deux appels, plutôt que de recloner un `Schedule` complet (`courses`/`preferences`/
+/// `resource_constraints`/...) à chaque candidat — simplification/économie d'allocations réelle,
+/// mais mesurée comme MARGINALE sur le temps total (toujours ~2,7-3,2s/108 créneaux avec ou sans
+/// ce correctif, plan_migration_multi_solver.md annexe) : le coût dominant est `analyze()`
+/// lui-même, un recalcul COMPLET et NON incrémental de toutes les contraintes à chaque candidat
+/// (~109 appels) — pas quelque chose que ce correctif, à lui seul, peut résoudre.
 fn score_with_target_timeslot(
-    schedule: &Schedule,
-    course_id: usize,
+    probe: &mut Schedule,
+    course_idx: Option<usize>,
     timeslot_idx: Option<usize>,
 ) -> (i64, i64, HashMap<String, (i64, i64, usize)>) {
-    let mut probe = schedule.clone();
-    if let Some(course) = probe.courses.iter_mut().find(|c| c.id == course_id) {
-        course.timeslot_idx = timeslot_idx;
+    if let Some(idx) = course_idx {
+        probe.courses[idx].timeslot_idx = timeslot_idx;
     }
-    let analysis = analyze(&probe);
+    let analysis = analyze(&*probe);
     // `fold`, PAS `.collect()` direct : `subject_default_incompatible_same_day` (constraints.rs)
     // est portée comme DEUX `IncrementalConstraint` Rust distincts partageant le MÊME `.named()`
     // — voir `score_course_placement` (klepsydrix_solver_py/src/course_placement.rs) pour
@@ -95,14 +99,21 @@ pub fn heatmap_for_course(
     course_id: usize,
     overrides: &[CourseOverride],
 ) -> Vec<HeatmapEntry> {
-    let base = apply_overrides(schedule, overrides);
-    let (base_hard, base_soft, base_breakdown) = score_with_target_timeslot(&base, course_id, None);
+    // UN SEUL clone pour tout l'appel (overrides compris) — réutilisé/muté en place pour chaque
+    // créneau candidat ci-dessous, voir le commentaire de `score_with_target_timeslot`.
+    let mut probe = apply_overrides(schedule, overrides);
+    let course_idx = probe.courses.iter().position(|c| c.id == course_id);
+    let (base_hard, base_soft, base_breakdown) = score_with_target_timeslot(&mut probe, course_idx, None);
 
-    base.timeslots
-        .iter()
-        .map(|ts| {
+    // Copie légère (`usize`) des index de créneaux AVANT la boucle : emprunter `probe.timeslots`
+    // tout en mutant `probe.courses` dans la même boucle violerait l'emprunt unique de Rust.
+    let timeslot_indices: Vec<usize> = probe.timeslots.iter().map(|ts| ts.index).collect();
+
+    timeslot_indices
+        .into_iter()
+        .map(|timeslot_idx| {
             let (cur_hard, cur_soft, cur_breakdown) =
-                score_with_target_timeslot(&base, course_id, Some(ts.index));
+                score_with_target_timeslot(&mut probe, course_idx, Some(timeslot_idx));
             let delta_hard = cur_hard - (base_hard + 1);
             let delta_soft = cur_soft - base_soft;
 
@@ -121,7 +132,7 @@ pub fn heatmap_for_course(
                     }
                 }
             }
-            HeatmapEntry { timeslot_idx: ts.index, hard: delta_hard, soft: delta_soft, reasons }
+            HeatmapEntry { timeslot_idx, hard: delta_hard, soft: delta_soft, reasons }
         })
         .collect()
 }

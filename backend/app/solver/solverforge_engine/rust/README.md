@@ -42,6 +42,20 @@ depuis le code Python (adaptateurs `solverforge_engine/`, tests paramétrés de 
 du `.venv` du projet (PyO3 utilise sinon le premier `python3` trouvé sur le `PATH`, qui peut être
 une version plus récente que celle supportée par la version de PyO3 fixée dans `Cargo.toml`).
 
+**⚠️ `maturin develop` SANS `--release` compile en DEBUG — jamais pour mesurer une performance.**
+Piège rencontré réellement (plan_migration_multi_solver.md, annexe) : la heatmap COURSE_PLACEMENT
+(`score_course_placement_heatmap`, ~109 appels `analyze()` pour une école réaliste) mettait plus de
+20 SECONDES à répondre via un module installé par un simple `maturin develop` — contre moins de 3
+secondes une fois reconstruit avec `maturin develop --release` (même code, même machine). Pour
+toute comparaison de temps de réponse (y compris mode client/WASM vs mode serveur), reconstruire
+d'abord en release :
+```bash
+cd backend/app/solver/solverforge_engine/rust/klepsydrix_solver_py
+PYO3_PYTHON=../../../../../.venv/bin/python ../../../../../.venv/bin/maturin develop --release
+```
+Puis redémarrer uvicorn (`--reload` ne recharge jamais un `.so` changé — seulement les fichiers
+Python qu'il surveille).
+
 ## Vérifier sans installer
 
 ```bash

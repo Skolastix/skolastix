@@ -2476,6 +2476,13 @@ Aucun troisième endpoint dédié à ce cas.
 local, overrides, invalidation, vérification réelle). Le principe ci-dessous (scoring synchrone,
 pas de `SolverManager`) reste la justification de conception d'origine, toujours valide.
 
+**MAIS pas encore "quasi-instantané"** (voir annexe point 31) : ~2,7-3,2s par calcul pour une école
+réaliste (108 créneaux), serveur et navigateur confondus — `analyze()` reste un recalcul COMPLET et
+NON incrémental de toutes les contraintes, répété ~109 fois (une fois par créneau candidat). Un
+vrai "quasi-instantané" exigerait du scoring incrémental (réutiliser le score déjà calculé entre
+deux candidats plutôt que tout recalculer), hors périmètre de ce chantier — à reconsidérer si ce
+temps de réponse s'avère gênant en usage réel.
+
 La heatmap (`GET /api/timetable/courses/{course_id}/heatmap`, gérée par
 `calculate_course_heatmap`/`HeatmapEvaluator.calculateIsofunctionalHeatmap`, cf. docstring de
 `course_placement_adapter.py`) est, par nature, déjà le candidat le plus simple : c'est un scoring
@@ -3067,3 +3074,39 @@ déploiement suivant.
 
     Avec ceci, toute la Phase 5 (§5.1-§5.6) est IMPLÉMENTÉE et vérifiée. Tests ciblés
     (`test_startup_checks.py`, `test_api.py`, 80 tests) verts après le changement de défaut.
+
+31. **Diagnostic d'un temps de réponse heatmap anormalement élevé — vrai coupable : un `.so`
+    serveur compilé en DEBUG, pas le mode client** →
+    Remontée utilisateur : la heatmap "met sensiblement plus de temps à répondre" en mode client
+    qu'en mode serveur — a priori surprenant, le calcul tourne côté client sur le MÊME `Schedule`
+    déjà en mémoire, sans aller-retour réseau (annexe point 29). Mesuré en conditions réelles (école
+    `timetable`, 108 créneaux, 48 cours), via `performance.now()` directement dans le navigateur
+    (contournant toute couche applicative, pour isoler précisément où passe le temps) :
+    - **Mode serveur (AVANT investigation)** : `GET /api/timetable/courses/1/heatmap` → **>20
+      secondes**. Cause réelle, sans rapport avec l'algorithme : `klepsydrix_solver_py` avait été
+      (re)compilé via `maturin develop` SANS `--release` plus tôt dans ce chantier (commande de
+      "build local (itération rapide)" documentée telle quelle dans le `README.md` du workspace
+      Rust — un piège RÉEL, pas spécifique à cette session : suivre cette doc telle quelle produit
+      un `.so` DEBUG, jamais averti que ce n'est pas représentatif en performance). Reconstruit en
+      `--release` (`README.md` corrigé en conséquence, avertissement ajouté) → **~2,7-2,9s**, un
+      gain de ~8x, rien à voir avec le mode client/serveur.
+    - **Mode client (WASM)** : ~2,8-3,2s pour le MÊME calcul (`course_placement_heatmap`), une fois
+      le binaire WASM reconstruit en `--release` avec le correctif ci-dessous — comparable au mode
+      serveur une fois celui-ci lui-même en `--release`, l'écart initialement perçu par
+      l'utilisateur provenait donc entièrement du `.so` serveur mal construit, pas d'une
+      quelconque lenteur propre à WASM.
+
+    **Correctif appliqué au passage, DISTINCT de la cause réelle ci-dessus** : `heatmap_for_course`
+    (`heatmap.rs`) clonait un `Schedule` COMPLET (`courses`/`preferences`/`resource_constraints`/...)
+    à CHAQUE créneau candidat (~109 clones par appel) — remplacé par UN SEUL clone en tête de
+    fonction, muté en place (`probe.courses[idx].timeslot_idx = ...`) entre chaque candidat plutôt
+    que recloné. Gain réel mais **mesuré comme marginal** (toujours ~2,7-3,2s avec ce correctif) :
+    le coût dominant n'est PAS le clonage mais `analyze()` lui-même — un recalcul COMPLET et NON
+    incrémental de TOUTES les contraintes à chaque appel (~109 appels pour une heatmap). Gardé
+    quand même (code plus simple, moins d'allocations, jamais une régression) mais sans prétendre
+    résoudre le temps de réponse à lui seul — voir §5.4 ("pas encore quasi-instantané") pour la
+    piste réelle (scoring incrémental), explicitement hors périmètre ici.
+
+    Non-régression : `test_solverforge_heatmap_matches_timefold_heatmap` (parité Timefold/
+    SolverForge) toujours vert après ce correctif — la mutation en place ne change aucun résultat,
+    seulement le nombre d'allocations.
