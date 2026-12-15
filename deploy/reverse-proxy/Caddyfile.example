@@ -1,0 +1,51 @@
+# Exemple de reverse proxy Caddy pour une instance Klepsydrix en production — voir
+# architecture.md §23.C (HTTPS en production, reverse proxy "pas encore tranché") et
+# plan_migration_multi_solver.md §5.6 (cache du binaire WASM sans re-téléchargement inutile).
+#
+# Caddy cité comme "bon candidat par défaut" dans architecture.md (HTTPS automatique Let's
+# Encrypt, configuration concise) — ce fichier n'est qu'un POINT DE DÉPART illustratif, pas une
+# config prête à déployer telle quelle (domaine/chemins à adapter) ni une décision tranchée en
+# faveur de Caddy plutôt que nginx (équivalent nginx en commentaire plus bas).
+#
+# Le point qui concerne spécifiquement §5.6 : `frontend/dist/assets/*` (sortie de `vite build`,
+# noms de fichiers content-hashés — vérifié empiriquement, `klepsydrix_solver_wasm_bg-<hash>.wasm`
+# inclus, AUCUNE configuration bundler spécifique au WASM n'a été nécessaire) peut être mis en
+# cache "immutable" un an : un contenu différent produit toujours une URL différente, donc jamais
+# de contenu périmé servi depuis ce cache. `index.html`, lui, référence ces URLs hashées et ne
+# DOIT PAS être mis en cache — sans quoi un navigateur garderait indéfiniment une page pointant
+# vers d'anciens fichiers hashés (potentiellement supprimés par un déploiement suivant).
+
+klepsydrix.exemple.fr {
+    root * /chemin/vers/klepsydrix/frontend/dist
+
+    # Assets Vite hashés (JS/CSS/WASM) — jamais réécrits, l'URL change si le contenu change.
+    @hashed_assets path /assets/*
+    header @hashed_assets Cache-Control "public, max-age=31536000, immutable"
+
+    # index.html (et tout le reste servi par le SPA fallback ci-dessous) : toujours revalidé,
+    # c'est lui qui porte les URLs hashées courantes.
+    header /index.html Cache-Control "no-cache"
+
+    # API : relayée telle quelle vers uvicorn, jamais mise en cache.
+    reverse_proxy /api/* 127.0.0.1:8000
+
+    # SPA : toute route inconnue du serveur de fichiers retombe sur index.html (routage côté Vue).
+    try_files {path} /index.html
+    file_server
+}
+
+# Équivalent nginx (mêmes règles, pour qui préfère cette option — voir architecture.md §23.C pour
+# le compromis entre les deux) :
+#
+#   location /assets/ {
+#       add_header Cache-Control "public, max-age=31536000, immutable";
+#   }
+#   location = /index.html {
+#       add_header Cache-Control "no-cache";
+#   }
+#   location /api/ {
+#       proxy_pass http://127.0.0.1:8000;
+#   }
+#   location / {
+#       try_files $uri /index.html;
+#   }

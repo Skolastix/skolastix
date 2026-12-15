@@ -42,12 +42,13 @@ mécanismes complémentaires : des overrides transitoires pour les déplacements
 renvoyé par le serveur) et une invalidation inconditionnelle sur `resource:mutated`/`write-token:
 stale` pour tout le reste. `SOLVER_EXECUTION_MODE="client"` est désormais la valeur par DÉFAUT
 (`config.py`, `instance.example.yaml`) — décision explicite, pas seulement le réglage local de ce
-poste de dev : toute instance qui ne surcharge pas ce champ tourne donc en mode client. Restent
-ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit) et §5.6
-(cache du binaire WASM) — ce dernier n'est PLUS gelé par construction maintenant que "client" est
-le défaut (un vrai binaire sera servi à toute instance qui ne désactive pas explicitement ce
-mode), mais pas encore implémenté. Le gap `school_id` préexistant (annexe point 24) reste non
-corrigé.
+poste de dev : toute instance qui ne surcharge pas ce champ tourne donc en mode client. §5.6
+(cache du binaire WASM) est IMPLÉMENTÉ et vérifié (annexe point 30) : le content-hashing du
+binaire fonctionne de bout en bout SANS code supplémentaire (confirmé par un vrai `vite build`),
+une config de reverse proxy de référence est fournie (`deploy/reverse-proxy/Caddyfile.example`).
+Toute la Phase 5 (§5.1-§5.6) est désormais close. Reste ouvert : §3.2 (script de compilation CI,
+stratégie écrite mais script pas encore écrit). Le gap `school_id` préexistant (annexe point 24)
+reste non corrigé.
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
@@ -2544,7 +2545,15 @@ Aucune des deux n'a de raison d'être entreprise tant que le grain de quelques s
 démontré être insuffisant en usage réel — **le périmètre `§5.1`–`§5.5` est maintenant intégralement
 atteignable**, placement automatique et attribution des salles compris.
 
-### 5.6 Tenir le binaire WASM à jour dans le navigateur sans le re-télécharger inutilement
+### 5.6 Tenir le binaire WASM à jour dans le navigateur sans le re-télécharger inutilement (IMPLÉMENTÉ — voir annexe point 30)
+
+**Implémenté et vérifié** (annexe point 30) : le content-hashing fonctionne de bout en bout SANS
+AUCUN code supplémentaire (confirmé par un vrai `vite build` : `klepsydrix_solver_wasm_bg-<hash>.
+wasm`) — le principe ci-dessous, déjà exact, décrivait une propriété automatique de l'infrastructure
+existante, pas du code à écrire. Reste un exemple de référence pour la configuration Cache-Control
+côté reverse proxy (`deploy/reverse-proxy/Caddyfile.example`), le choix réel du proxy (Caddy/nginx)
+restant "à reconsidérer au moment du déploiement" (architecture.md §23.C, pas une décision de ce
+chantier).
 
 Demande explicite de ce même plan de migration : le binaire (`klepsydrix_solver_wasm_bg.wasm`,
 ~8 Mio une fois `strip = true` appliqué, voir §2.3) doit se re-télécharger SI ET SEULEMENT SI la
@@ -2564,20 +2573,33 @@ bundler de production (webpack, Vite...) applique déjà à chaque script/image 
 Vite (`frontend/vite.config.ts`), dont le build de production hash DÉJÀ les noms de fichiers de
 tout asset importé — c'est l'infrastructure existante, pas une nouvelle à construire. Brancher le
 binaire WASM dessus est donc une question d'INTÉGRATION, pas de conception :
-1. Déplacer `klepsydrix_solver_wasm_bg.wasm`/`klepsydrix_solver_wasm.js` (sortie de `wasm-bindgen`,
-   voir §2.3) dans l'arborescence `frontend/src/` plutôt que de les servir comme fichiers statiques
-   bruts (`public/`, qui échappe au hashing de Vite).
-2. Les importer explicitement plutôt que de les laisser servis tels quels : `import wasmUrl from
-   './klepsydrix_solver_wasm_bg.wasm?url'` — Vite reconnaît le suffixe `?url`, traite le fichier
-   comme un asset de son pipeline standard (hashé en production, résolu en URL absolue), sans
-   plugin supplémentaire.
-3. Passer cette URL explicitement à la fonction `init()` générée par `wasm-bindgen --target web`
-   (elle l'accepte en paramètre, au lieu de résoudre une URL relative fixe par défaut) :
-   `await init({ module_or_path: wasmUrl })` — un seul point d'intégration, dans le module qui
-   charge le Worker (`worker.js` ou son équivalent de production).
-4. Le reverse proxy de production (architecture.md §20.C, déjà en place pour tout le reste des
-   assets Vite) sert ce fichier hashé avec les mêmes en-têtes `Cache-Control` que n'importe quel
-   autre asset buildé — aucune configuration supplémentaire à écrire spécifiquement pour le WASM.
+1. **DÉJÀ LE CAS** : `klepsydrix_solver_wasm_bg.wasm`/`klepsydrix_solver_wasm.js` vivent dans
+   `frontend/src/wasm-solver/pkg/` (jamais dans `public/`) depuis leur branchement initial — rien à
+   déplacer.
+2. **Inutile en pratique** : le glue généré par `wasm-bindgen --target web` résout lui-même le
+   `.wasm` via `new URL('klepsydrix_solver_wasm_bg.wasm', import.meta.url)` — Vite reconnaît NATIVEMENT
+   ce motif dans n'importe quel module qu'il bundle (pas besoin que ce soit lui-même l'auteur du
+   fichier), y compris un `.js` tiers importé normalement (`solver.worker.js::import init from
+   '../wasm-solver/pkg/klepsydrix_solver_wasm.js'`) — même résultat qu'un `?url` explicite, sans
+   avoir à toucher au glue généré (qui serait de toute façon régénéré identique au prochain
+   `wasm-bindgen`).
+3. **Inutile pour la même raison** : `init()` est appelé sans argument (`const ready = init();`,
+   `solver.worker.js`) et résout déjà la bonne URL hashée tout seul — confirmé par le build (étape
+   suivante).
+4. Le reverse proxy de production (architecture.md §23.C — numérotation à jour, pas "§20.C" :
+   celle-ci datait d'avant une réorganisation du document — reverse proxy "pas encore tranché")
+   sert ce fichier hashé avec les mêmes en-têtes `Cache-Control` que n'importe quel autre asset
+   buildé — aucune configuration supplémentaire à écrire spécifiquement pour le WASM. Exemple de
+   référence fourni (`deploy/reverse-proxy/Caddyfile.example`, suit la convention `.example` déjà
+   utilisée par `deploy/fail2ban/`) pour le jour où ce choix sera tranché — ni une décision en
+   faveur de Caddy, ni une configuration prête à déployer telle quelle.
+
+**Vérifié empiriquement** (pas seulement déduit) : `cd frontend && npm run build` produit
+`dist/assets/klepsydrix_solver_wasm_bg-CGBU0CLV.wasm` (7,89 Mio) et `dist/assets/solver.worker-
+BOS-DU09.js` — noms content-hashés, exactement comme n'importe quel autre asset Vite, sans
+AUCUNE configuration bundler spécifique au WASM. Les points 1-3 ci-dessus, écrits avant d'avoir
+réellement bâti ce câblage (§5.1-§5.5), anticipaient un besoin d'intégration manuelle qui s'est
+avéré ne jamais exister une fois le code réel écrit.
 
 **Ce que ça donne concrètement** : à chaque déploiement d'une nouvelle version du moteur
 (recompilation Rust, régénération du glue `wasm-bindgen`), le hash — donc l'URL — change
@@ -3007,3 +3029,41 @@ déploiement suivant.
     différentiel existant `test_solverforge_heatmap_matches_timefold_heatmap` (inchangé, toujours
     vert) : le portage Rust ne change aucun résultat. 1080 tests backend verts, frontend propre
     (`vue-tsc --noEmit`).
+
+30. **`SOLVER_EXECUTION_MODE="client"` passé en valeur par défaut, §5.6 implémenté** →
+    `SOLVER_EXECUTION_MODE` (`config.py`) passe de `"server"` à `"client"` — décision explicite
+    (demandée telle quelle), pas seulement le réglage local déjà actif dans `instance.yaml` sur ce
+    poste de dev depuis le début de ce chantier. Même changement dans `instance.example.yaml`
+    (modèle distribué aux nouvelles instances) ; les deux commentaires, qui décrivaient encore un
+    seul point d'entrée câblé ("CLASSROOM_ASSIGNMENT reste serveur-only") et "aucun consommateur
+    pour l'instant", corrigés pour refléter l'état réel (4 points d'entrée + heatmap, §5.1-§5.4).
+    Compatible tel quel avec `SOLVER_ENGINE="solverforge"` (déjà le défaut) — aucune instance fraîche
+    sans `instance.yaml` ne peut donc se retrouver dans la combinaison refusée par `solver_
+    orchestration.py::assert_consistent_solver_configuration` (client + Timefold).
+
+    Cette décision lève le gel de §5.6 (cache du binaire WASM) : son prérequis ("un vrai binaire
+    servi en prod") devient vrai pour toute instance qui ne désactive pas explicitement ce mode,
+    pas seulement ce poste de dev. Vérification empirique du mécanisme content-hash décrit en §5.6
+    (steps 1-3 de sa conception d'origine) : AUCUN des trois n'a dû être construit — déjà
+    satisfaits par le câblage existant (`frontend/src/wasm-solver/pkg/` déjà sous `src/`, le glue
+    `wasm-bindgen --target web` résout déjà son `.wasm` via `new URL(..., import.meta.url)`, motif
+    que Vite reconnaît nativement dans n'importe quel module qu'il bundle). `cd frontend && npm run
+    build` confirme : `dist/assets/klepsydrix_solver_wasm_bg-CGBU0CLV.wasm` (7,89 Mio, nom
+    content-hashé) et `dist/assets/solver.worker-BOS-DU09.js`, exactement comme tout autre asset
+    Vite — zéro configuration bundler spécifique au WASM.
+
+    Seul point réellement manquant : une configuration de reverse proxy de référence pour le volet
+    `Cache-Control` (le choix réel du proxy — Caddy/nginx — reste "à reconsidérer au moment du
+    déploiement", architecture.md §23.C, PAS tranché par ce chantier). Ajouté
+    `deploy/reverse-proxy/Caddyfile.example` (suit la convention `.example` déjà utilisée par
+    `deploy/fail2ban/`) : `Cache-Control: public, max-age=31536000, immutable` sur `/assets/*`
+    (hashé, jamais périmé), `Cache-Control: no-cache` sur `index.html` (qui porte les URLs hashées
+    courantes — sans ça, un navigateur garderait indéfiniment une page référençant d'anciens
+    fichiers potentiellement supprimés au déploiement suivant), équivalent nginx en commentaire.
+    Référence illustrative, pas une config prête à déployer ni une décision en faveur de Caddy.
+
+    Au passage, correction d'une référence croisée obsolète dans le §5.6 d'origine ("architecture.md
+    §20.C" → en réalité "§23.C", la numérotation ayant bougé depuis l'écriture de ce passage).
+
+    Avec ceci, toute la Phase 5 (§5.1-§5.6) est IMPLÉMENTÉE et vérifiée. Tests ciblés
+    (`test_startup_checks.py`, `test_api.py`, 80 tests) verts après le changement de défaut.
