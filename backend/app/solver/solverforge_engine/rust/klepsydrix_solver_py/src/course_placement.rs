@@ -124,6 +124,7 @@ struct PyCourse {
     is_full_class: bool,
     forbid_break_overlap: bool,
     original_timeslot_idx: Option<usize>,
+    is_pinned: bool,
     timeslot_idx: Option<usize>,
     // `float` côté Python (`pedagogic_weight_total`) — PAS converti ici, voir `domain.rs::
     // CourseInput`/`impl From<CourseInput> for Course` pour la conversion "x10" elle-même. Cette
@@ -154,6 +155,7 @@ impl From<PyCourse> for CourseInput {
             is_full_class: c.is_full_class,
             forbid_break_overlap: c.forbid_break_overlap,
             original_timeslot_idx: c.original_timeslot_idx,
+            is_pinned: c.is_pinned,
             timeslot_idx: c.timeslot_idx,
             pedagogic_weight_total: c.pedagogic_weight_total,
         }

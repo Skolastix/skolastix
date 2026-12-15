@@ -2352,14 +2352,14 @@ def _rust_ts(index, day_of_week, minutes_from_midnight, absolute_end_of_day=1440
     )
 
 
-def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, pedagogic_weight_total=0.0, is_full_class=False):
+def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, is_pinned=False, pedagogic_weight_total=0.0, is_full_class=False):
     """Construit un objet Course pour `klepsydrix_solver_py.score_course_placement`/
     `solve_course_placement` (voir `_rust_ts` ci-dessus pour pourquoi un `SimpleNamespace` plutôt
     qu'un tuple).
     `pedagogic_weight_total` : défaut `0.0` donné ICI (côté Python), PAS côté Rust — `PyCourse`
     (`klepsydrix_solver_py/src/course_placement.rs`) n'a pas d'attribut `default` disponible dans
     cette version de `#[derive(FromPyObject)]` (pyo3 0.22.6), contrairement au défaut Python de
-    `PlanningCourse.pedagogic_weight_total`.
+    `PlanningCourse.pedagogic_weight_total`. Même raison pour `is_pinned` (défaut `False` ICI).
     `week_type_range` : défaut `None` ICI -> `[week_type]` (une plage à une seule valeur, rien à
     choisir) — préserve le comportement de TOUS les appels existants (`week_type` fixe) sans qu'ils
     aient à être modifiés ; un test qui veut exercer la VRAIE résolution "Q" (`week_type=None`,
@@ -2374,7 +2374,7 @@ def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_
         all_division_ids=list(all_division_ids), leaf_classroom_ids=list(leaf_classroom_ids),
         class_part_ids=list(class_part_ids), is_full_class=is_full_class,
         forbid_break_overlap=forbid_break_overlap,
-        original_timeslot_idx=original_timeslot_idx, timeslot_idx=timeslot_idx,
+        original_timeslot_idx=original_timeslot_idx, is_pinned=is_pinned, timeslot_idx=timeslot_idx,
         pedagogic_weight_total=pedagogic_weight_total,
     )
 
@@ -7772,4 +7772,116 @@ def test_solverforge_handles_the_real_demo_dataset_without_crashing():
     finally:
         db.rollback()
         db.close()
+
+
+# =====================================================================================
+# Verrouillage (`Course.is_pinned`) côté SolverForge — gap réel resté invisible 4 jours (plan_
+# migration_multi_solver.md, annexe) : `is_pinned` n'était simplement jamais transmis par
+# `_build_course_placement_problem` à ce moteur. Timefold a toujours géré ça nativement
+# (`@PlanningPin`, timefold_engine/constraints.py) — ces tests ne concernent que SolverForge.
+# =====================================================================================
+
+def test_solverforge_pinned_course_structurally_never_moves(db_session: Session):
+    """Mécanisme NATIF `#[planning_pin]` (`domain.rs::Course.is_pinned`, voir son commentaire) —
+    PAS une contrainte scorée : aucun sélecteur de mouvement ne génère jamais de coup touchant un
+    cours verrouillé. `score_course_placement` seul ne le prouverait pas (le scoring ignore le pin,
+    il se contente de compter les contraintes) — seule une VRAIE résolution l'exerce, d'où un appel
+    direct à `solve_course_placement` plutôt qu'à `score_course_placement` : un conflit professeur
+    réel entre un cours verrouillé et un cours mobile démarrant tous deux sur le même créneau ne
+    peut structurellement être résolu qu'en déplaçant le second.
+    `_rust_ts(1, 1, 510)` au lieu de `600` aurait semblé plus court, mais 510 ne laisse que 30 min
+    après 480 pour un cours de 60 min (défaut de `_rust_course`) : les deux créneaux se CHEVAUCHENT
+    dans le temps (480-540 et 510-570), rendant le conflit professeur irrésolvable QUELLE QUE SOIT
+    la combinaison de placements — `hard` restait à `-1000` pour cette seule raison, un bug de ce
+    test (diagnostiqué en traçant le local search du crate vendu : `hard_delta` restait `Neutral`
+    sur CHAQUE coup `doable`, y compris sans aucun pin impliqué). `600` (120 min d'écart) élimine
+    tout chevauchement."""
+    from klepsydrix_solver_py import solve_course_placement
+
+    timeslots = [_rust_ts(0, 1, 480), _rust_ts(1, 1, 600)]
+    courses = [
+        _rust_course(1, 0, teacher_ids=[1], original_timeslot_idx=0, is_pinned=True),
+        _rust_course(2, 0, teacher_ids=[1]),
+    ]
+    hard, soft, assignments = solve_course_placement(
+        timeslots, courses, spent_limit_seconds=5, best_score_feasible=True,
+    )
+    assert hard == 0  # le conflit professeur initial doit être résolu...
+    assert assignments[1][0] == 0  # ...jamais en déplaçant le cours verrouillé (toujours au créneau 0)...
+    assert assignments[2][0] == 1  # ...uniquement en déplaçant le cours mobile.
+
+
+def test_solverforge_adapter_transmits_is_pinned(db_session: Session):
+    """LE chaînon qui manquait réellement pendant 4 jours : `_build_course_placement_problem`
+    (course_placement_adapter.py) ne lisait/transmettait jamais `is_pinned` au moteur Rust — un
+    cours verrouillé en base y arrivait identique à n'importe quel cours mobile. Ce test vérifie
+    précisément ce chaînon, pas la contrainte elle-même (voir le test précédent)."""
+    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    pinned = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 60,
+        "timeslot_id": ts1.id, "is_pinned": True,
+    })
+    unpinned = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 60,
+    })
+    db_session.commit()
+
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
+    by_id = {c.id: c for c in problem.courses}
+    assert by_id[pinned.id].is_pinned is True
+    assert by_id[pinned.id].original_timeslot_idx == by_id[pinned.id].timeslot_idx
+    assert by_id[unpinned.id].is_pinned is False
+
+
+def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_session: Session):
+    """Bout en bout (`build_problem`/`run_solve`/`write_back`, pas de court-circuit) : un cours
+    verrouillé occupe le seul créneau compatible avec un autre cours du MÊME professeur — ce
+    dernier est créé NON placé (`Course.validate_placement_conflicts` interdirait de le créer déjà
+    en conflit direct, même stratégie que `test_solver_respects_pin_for_week_type_forcing_other_
+    course_to_resolve`). Le conflit professeur, réel dès que le solveur essaie de placer le cours
+    mobile sur ce créneau, ne peut structurellement être résolu qu'en le plaçant ailleurs — jamais
+    en déplaçant le cours verrouillé, même si ça reviendrait, du point de vue du seul `teacher_
+    conflict`, exactement au même résultat (zéro conflit).
+    `duration_minutes=30` (pas 60) : second bug de test diagnostiqué avec le premier (voir le
+    commentaire du test précédent) — `end_of_day_by_day` (course_placement_common.py) vaut
+    `max(minutes_from_midnight) + STANDARD_TIMESLOT_DURATION` (30 dans `db_session`), donc 630 ici
+    (ts2=600+30). Un cours de 60 min placé sur ts2 déborderait CE jour-là (600+60=660 > 630,
+    `course_day_overflow`, -1000 hard) — ce n'est QUE pour ça que `movable` restait non placé
+    (laisser `penalize_unassigned_course`, -1 hard, l'emporter sur un débordement à -1000), rien à
+    voir avec le pin. 30 min tient exactement (600+30=630, pas de débordement)."""
+    from backend.app.solver.engine_protocol import TerminationPolicy
+    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_SFPIN", "first_name": "Prof", "last_name": "SfPin", "school_id": school.id})
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    ts2 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 600})
+
+    pinned = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+        "teacher_ids": [teacher.id], "timeslot_id": ts1.id, "is_pinned": True,
+    })
+    movable = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+        "teacher_ids": [teacher.id],
+    })
+    db_session.commit()
+
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db_session, school.id)
+    policy = TerminationPolicy(spent_limit_seconds=10, best_score_feasible=True)
+    solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
+        problem, policy, on_progress=lambda h, s: None, on_started=lambda handle: None,
+    )
+    SOLVERFORGE_COURSE_PLACEMENT.write_back(db_session, school.id, solution)
+    db_session.commit()
+    db_session.refresh(pinned)
+    db_session.refresh(movable)
+
+    assert pinned.timeslot_id == ts1.id  # jamais bougé, quelle que soit la pression du conflit.
+    assert movable.timeslot_id == ts2.id
 

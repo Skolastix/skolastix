@@ -271,6 +271,21 @@ pub struct Course {
     // raisonnement que `Preference::timeslot_idx` (voir plus haut) : le mapping id BDD -> index
     // reste un détail du futur `build_problem` réel (§2.1.b, pas encore écrit).
     pub original_timeslot_idx: Option<usize>,
+    // Verrouillage (plan_migration_multi_solver.md, annexe) — `#[planning_pin]` EST un mécanisme
+    // natif de `solverforge`, exactement l'équivalent du `@PlanningPin` de Timefold : un champ
+    // ainsi marqué gèle TOUTES les variables de planification de l'entité (ici `timeslot_idx` ET
+    // `week_type_choice_idx`), structurellement — aucun sélecteur de mouvement ne génère jamais de
+    // coup touchant une entité "pinned" (`solverforge-solver/src/pinning.rs::move_changes_pinned`,
+    // câblé par la macro via `EntityDescriptor::with_pin_predicate`, `solverforge-macros/src/
+    // planning_entity/expand/derive.rs:417-424`). Une première lecture rapide du crate (recherche
+    // de `#[planning_pin]` au niveau STRUCT plutôt que CHAMP) avait conclu à tort que rien
+    // n'existait — corrigé après relecture du code vendored, PAS une contrainte dure inventée ici.
+    // Absent de ce portage jusqu'ici : `is_pinned` n'était simplement jamais transmis par
+    // l'adaptateur Python — gap réel, resté invisible 4 jours faute d'un test dédié (voir
+    // test_solverforge_adapter_transmits_is_pinned/test_solverforge_never_moves_a_pinned_course_
+    // under_conflict_pressure, test_solver.py).
+    #[planning_pin]
+    pub is_pinned: bool,
 
     #[planning_variable(value_range_provider = "timeslots", allows_unassigned = true)]
     pub timeslot_idx: Option<usize>,
@@ -657,6 +672,7 @@ pub struct CourseInput {
     pub is_full_class: bool,
     pub forbid_break_overlap: bool,
     pub original_timeslot_idx: Option<usize>,
+    pub is_pinned: bool,
     pub timeslot_idx: Option<usize>,
     pub pedagogic_weight_total: f64,
 }
@@ -685,6 +701,7 @@ impl From<CourseInput> for Course {
             is_full_class: c.is_full_class,
             forbid_break_overlap: c.forbid_break_overlap,
             original_timeslot_idx: c.original_timeslot_idx,
+            is_pinned: c.is_pinned,
             timeslot_idx: c.timeslot_idx,
             pedagogic_weight_total_x10: (c.pedagogic_weight_total * 10.0).round() as i64,
             week_type_choice_idx,

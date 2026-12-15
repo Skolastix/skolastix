@@ -39,7 +39,8 @@ fn minimal_course(id: usize, timeslot_idx: Option<usize>) -> Course {
         teacher_ids: vec![], non_teaching_staff_ids: vec![],
         division_ids: vec![], all_division_ids: vec![], leaf_classroom_ids: vec![],
         class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
-        pedagogic_weight_total_x10: 0, original_timeslot_idx: timeslot_idx, timeslot_idx,
+        pedagogic_weight_total_x10: 0, original_timeslot_idx: timeslot_idx, is_pinned: false,
+        timeslot_idx,
     }
 }
 

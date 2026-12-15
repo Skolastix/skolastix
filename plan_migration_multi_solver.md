@@ -3323,3 +3323,70 @@ déploiement suivant.
     "Placement automatique" → même fermeture immédiate (calcul très court ici, déjà faisable).
     Aucune erreur console nouvelle. `vue-tsc --noEmit` propre ; aucun changement backend, suite
     pytest non rejouée.
+
+36. **Bug remonté par l'utilisateur (déplacement manuel sous-optimal jamais corrigé par
+    "Optimiser") → gap réel découvert en chemin : `Course.is_pinned` n'était JAMAIS transmis à
+    SolverForge** → Timefold gère le verrouillage nativement (`@PlanningPin`,
+    `timefold_engine/constraints.py`) depuis toujours ; côté SolverForge, `_build_course_placement_
+    problem` (`course_placement_adapter.py`) ne lisait/transmettait simplement jamais `is_pinned` au
+    moteur Rust — un cours verrouillé en base y arrivait identique à n'importe quel cours mobile.
+    Un gap réel, resté invisible 4 jours (tous les tests auto passaient quand même) — l'utilisateur
+    a explicitement demandé qu'un test auto dédié accompagne le correctif, pour que ce genre de
+    manque ne puisse plus passer inaperçu.
+
+    **Fausse piste initiale, corrigée en cours de route** : une première recherche (grep trop étroit,
+    probablement au niveau STRUCT plutôt que CHAMP) avait conclu à tort que `solverforge` n'avait
+    aucun équivalent natif à `@PlanningPin`, menant à l'implémentation d'une contrainte dure custom
+    (`pinned_course_locked`, poids 100 000 hard) comme contournement. L'utilisateur a fait creuser
+    plus loin ("c'est quand même ultra bizarre ça") : le mécanisme natif existe bel et bien —
+    l'attribut de champ `#[planning_pin]` (`solverforge-macros`, `derive.rs`), adossé à
+    `EntityDescriptor::with_pin_predicate`/`is_pinned`/`has_pin_predicate` (`solverforge-core`) et à
+    `move_changes_pinned`/`entity_is_pinned` (`solverforge-solver/src/pinning.rs`, vendu) : AUCUN
+    sélecteur de mouvement (construction ET recherche locale) ne génère jamais de coup touchant une
+    entité dont ce champ vaut `true`. La contrainte custom a été entièrement retirée au profit de ce
+    mécanisme natif — plus proche de `@PlanningPin` (structurel, pas scoré) et sans poids arbitraire
+    à choisir.
+
+    **Correctif final** : `#[planning_pin]` posé sur `Course::is_pinned` (`domain.rs`) ; champ ajouté
+    à `CourseInput`/`PyCourse` et à leurs `impl From` ; `_build_course_placement_problem` lit
+    désormais `c.is_pinned` (ligne manquante depuis le début du portage SolverForge).
+
+    **3 tests dédiés** (`test_solver.py`) : `test_solverforge_adapter_transmits_is_pinned` (le
+    chaînon qui manquait réellement — vérifie que `build_problem` transmet bien `is_pinned`/
+    `original_timeslot_idx`, sans solve) ; `test_solverforge_pinned_course_structurally_never_moves`
+    (solve direct bas niveau — un conflit professeur entre un cours verrouillé et un cours mobile ne
+    peut être résolu qu'en déplaçant le second) ; `test_solverforge_never_moves_a_pinned_course_
+    under_conflict_pressure` (bout en bout `build_problem`/`run_solve`/`write_back`).
+
+    **Deux bugs de CONSTRUCTION DE TEST découverts en diagnostiquant 2 échecs qui semblaient
+    structurels** (`hard` ne retombait jamais à 0, avec OU sans pin impliqué — tracé jusque dans le
+    local search du crate vendu `solverforge-solver`, instrumentation `eprintln!` temporaire sous
+    pinning.rs/evaluation.rs, retirée une fois le diagnostic posé) :
+    - Test 1 (solve direct) : timeslots `(480, 510)` avec des cours de 60 min (défaut) — les deux
+      créneaux se CHEVAUCHENT dans le temps (480-540 et 510-570), rendant le conflit professeur
+      irrésolvable quelle que soit la combinaison de placements. `hard_delta` restait `Neutral` sur
+      chaque coup `doable`, confirmant qu'aucun déplacement ne changeait jamais rien au score — pas
+      un bug du solveur. Corrigé en espaçant les créneaux de 120 min (`600` au lieu de `510`).
+    - Test 2 (bout en bout, DB réelle) : cours de 60 min sur le DERNIER créneau du jour (`600`) —
+      `end_of_day_by_day` (`course_placement_common.py`) vaut `max(minutes_from_midnight) +
+      STANDARD_TIMESLOT_DURATION` (30 dans la fixture `db_session`), donc 630 ici. Un cours de
+      60 min y déborderait (600+60=660 > 630, `course_day_overflow`, -1000 hard) — c'est CETTE
+      pénalité, bien plus lourde que `penalize_unassigned_course` (-1 hard), qui faisait préférer au
+      solveur laisser le cours mobile non placé plutôt que de l'y mettre. Corrigé en passant la durée
+      des deux cours à 30 min (tient exactement : 600+30=630).
+
+    Une fois ces deux bugs de test corrigés, les 3 tests dédiés passent, ainsi que la suite complète
+    (`cargo test -p klepsydrix_solver_core --release` : 8/8 ; `pytest backend/tests/` : 1083/1083,
+    aucune régression). Un troisième défaut latent, sans lien avec le pin lui-même, a été corrigé au
+    passage : `solve_tests.rs` (module de tests Rust natif, `#[cfg(test)]`) ne compilait plus du tout
+    avec le nouveau champ `Course::is_pinned` (`minimal_course`, littéral de struct incomplet) —
+    invisible via `maturin develop` (qui n'exécute jamais ce module), détecté seulement en lançant
+    `cargo check --tests` explicitement.
+
+    **Hors scope de ce correctif** (discuté séparément avec l'utilisateur, pas encore implémenté) :
+    la demande initiale portait aussi sur `stability_penalty`, qui empêchait l'optimiseur de corriger
+    un déplacement manuel sous-optimal même SANS aucun verrouillage — l'utilisateur veut que la
+    stabilité ne serve plus que de départage entre deux EDT de score sinon identique (nécessite un
+    score à 3 niveaux, `HardMediumSoftScore`, touchant `domain.rs`, ~55 contraintes, les bindings
+    PyO3/WASM, et — accord explicite de l'utilisateur pour cette seule fois — l'oracle Timefold pour
+    rester synchro).

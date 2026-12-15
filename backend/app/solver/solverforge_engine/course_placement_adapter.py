@@ -82,6 +82,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             leaf_classroom_ids=c.leaf_classroom_ids, class_part_ids=c.class_part_ids,
             is_full_class=c.is_full_class, forbid_break_overlap=c.forbid_break_overlap,
             original_timeslot_idx=index_by_timeslot_id.get(c.original_timeslot_id),
+            is_pinned=c.is_pinned,
             timeslot_idx=index_by_timeslot_id.get(c.timeslot_id),
             pedagogic_weight_total=c.pedagogic_weight_total,
         )
