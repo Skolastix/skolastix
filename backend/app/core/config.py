@@ -306,12 +306,15 @@ class Settings(BaseSettings):
     SOLVER_ENGINE: str = "solverforge"
 
     # Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md
-    # §5.1) — "server" (comportement actuel, inchangé) ou "client" (navigateur). Paramètre système
-    # unique pour tout le déploiement ; le navigateur le découvre via GET /api/solver/mode plutôt
-    # que de le coder en dur, pour qu'une granularité plus fine (par établissement...) n'exige
-    # plus tard qu'un changement serveur. Aucun consommateur pour l'instant (futur endpoint, même
-    # plan §5.2/§5.3).
-    SOLVER_EXECUTION_MODE: str = "server"
+    # §5.1) — "server" ou "client" (navigateur, choix retenu par défaut). Paramètre système unique
+    # pour tout le déploiement ; le navigateur le découvre via GET /api/solver/mode plutôt que de
+    # le coder en dur, pour qu'une granularité plus fine (par établissement...) n'exige plus tard
+    # qu'un changement serveur. Les 4 points d'entrée (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT/
+    # OPTIMIZE_*) ET la heatmap interactive tournent en mode client, vérifiés de bout en bout
+    # (§5.1-§5.4) — n'exige que SOLVER_ENGINE="solverforge" (le défaut ci-dessus), Timefold ne
+    # pouvant structurellement pas tourner en WASM (voir solver_orchestration.py::assert_
+    # consistent_solver_configuration).
+    SOLVER_EXECUTION_MODE: str = "client"
 
     model_config = SettingsConfigDict(
         yaml_file=os.environ.get("KLEPSYDRIX_CONFIG", str(REPO_ROOT / "instance.yaml")),

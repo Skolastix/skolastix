@@ -40,10 +40,14 @@ scoring par créneau candidat (base/+1/delta/raisons), auparavant en Python, a �
 qu'une fois par écran, jamais par clic, et reste à jour sans jamais le reconstruire via deux
 mécanismes complémentaires : des overrides transitoires pour les déplacements manuels (delta déjà
 renvoyé par le serveur) et une invalidation inconditionnelle sur `resource:mutated`/`write-token:
-stale` pour tout le reste. Restent ouverts : §3.2 (script de compilation CI, stratégie écrite mais
-script pas encore écrit), §5.6 (cache du binaire WASM, pas commencé — pas de vrai binaire servi en
-prod à mettre en cache pour l'instant), et le gap `school_id` préexistant (annexe point 24, non
-corrigé).
+stale` pour tout le reste. `SOLVER_EXECUTION_MODE="client"` est désormais la valeur par DÉFAUT
+(`config.py`, `instance.example.yaml`) — décision explicite, pas seulement le réglage local de ce
+poste de dev : toute instance qui ne surcharge pas ce champ tourne donc en mode client. Restent
+ouverts : §3.2 (script de compilation CI, stratégie écrite mais script pas encore écrit) et §5.6
+(cache du binaire WASM) — ce dernier n'est PLUS gelé par construction maintenant que "client" est
+le défaut (un vrai binaire sera servi à toute instance qui ne désactive pas explicitement ce
+mode), mais pas encore implémenté. Le gap `school_id` préexistant (annexe point 24) reste non
+corrigé.
 **Contexte** : suite à la lecture de `backend/README.md`, `backend/experimental_java_heatmap/README.md`,
 `idees_optimisation_multi_etablissement.md` et de la discussion exploratoire Gemini sur la migration
 vers un moteur Rust (`solverforge`), ce document planifie le passage d'une architecture mono-moteur
