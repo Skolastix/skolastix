@@ -2395,7 +2395,7 @@ def _rust_link(id, class_part_a_id, class_part_b_id):
     return types.SimpleNamespace(id=id, class_part_a_id=class_part_a_id, class_part_b_id=class_part_b_id)
 
 
-def _rust_rc(id, resource_type, resource_id, max_hours_per_day=None, max_hours_per_am=None, max_hours_per_pm=None, only_one_half_day_per_day=False, late_start_time=None, late_start_days_per_week=None, early_end_time=None, early_end_days_per_week=None, max_presence_days_per_week=None, min_free_days_per_week=None, max_worked_am_per_week=None, max_worked_pm_per_week=None, max_gap_hours_per_week=2, target_subject_b_id=None, incompatible_same_half_day=False, incompatible_same_day=False, incompatible_two_consecutive_days=False, prevent_consecutive_a_then_b=False, prevent_consecutive_b_then_a=False, weekly_order="NONE", group_course_order="NONE", max_separation="NONE", division_ids=(), is_optional=True):
+def _rust_rc(id, resource_type, resource_id, max_hours_per_day=None, max_hours_per_am=None, max_hours_per_pm=None, only_one_half_day_per_day=False, late_start_time=None, late_start_days_per_week=None, early_end_time=None, early_end_days_per_week=None, max_presence_days_per_week=None, min_free_days_per_week=None, max_worked_am_per_week=None, max_worked_pm_per_week=None, max_gap_hours_per_week=2, target_subject_b_id=None, incompatible_same_half_day=False, incompatible_same_day=False, incompatible_two_consecutive_days=False, prevent_consecutive_a_then_b=False, prevent_consecutive_b_then_a=False, weekly_order="NONE", group_course_order="NONE", max_separation="NONE", division_ids=(), is_optional=True, max_presence_hours_per_day=None, min_free_half_days_per_week=None, min_free_half_days_between=None, max_hours_per_half_day=None, grid_day_count=5):
     """Construit un objet ResourceConstraint pour `klepsydrix_solver_py.score_course_placement`
     (voir `_rust_ts` ci-dessus). Les paramètres `target_subject_b_id`/`incompatible_*`/
     `prevent_consecutive_*`/`weekly_order`/`group_course_order`/`max_separation`/`division_ids`/
@@ -2418,6 +2418,10 @@ def _rust_rc(id, resource_type, resource_id, max_hours_per_day=None, max_hours_p
         prevent_consecutive_b_then_a=prevent_consecutive_b_then_a,
         weekly_order=weekly_order, group_course_order=group_course_order, max_separation=max_separation,
         division_ids=list(division_ids), is_optional=is_optional,
+        max_presence_hours_per_day=max_presence_hours_per_day,
+        min_free_half_days_per_week=min_free_half_days_per_week,
+        min_free_half_days_between=min_free_half_days_between,
+        max_hours_per_half_day=max_hours_per_half_day, grid_day_count=grid_day_count,
     )
 
 

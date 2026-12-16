@@ -3739,6 +3739,432 @@ pub fn subject_group_course_order_group_before_or_after_fortnight_optional() -> 
         .penalize(|_schedule: &Schedule, _row: &_| HardMediumSoftScore::ONE_MEDIUM)
         .named("Subject Group Course Order Group Before Or After Fortnight Optional")
 }
+// --- Règles saisissables longtemps ignorées par les deux moteurs (tests :
+// backend/tests/test_unenforced_constraints.py). Miroirs de `constraints.py` : une ligne
+// `HalfDayRow` = (jour, début, durée, semaine, césure midi) ; chaque semaine réelle (A, B) est
+// évaluée séparément et la pire est retenue, comme `weekly_gap_minutes`.
+
+type HalfDayRow = (i64, i64, i64, String, i64);
+
+fn half_day_row(course: &Course, ts: &Timeslot) -> HalfDayRow {
+    (
+        ts.day_of_week,
+        ts.minutes_from_midnight,
+        course.duration_minutes,
+        course.week_type().to_string(),
+        ts.noon_boundary_minutes,
+    )
+}
+
+fn rows_for_week<'a>(rows: &'a CollectedVec<HalfDayRow>, week: &'a str) -> impl Iterator<Item = &'a HalfDayRow> {
+    rows.iter().filter(move |row| weeks_overlap(&row.3, week))
+}
+
+/// Miroir de `constraints.py::_presence_excess_minutes`.
+fn presence_excess_minutes(rows: &CollectedVec<HalfDayRow>, limit: i64) -> i64 {
+    let mut worst = 0;
+    for week in ["A", "B"] {
+        let mut bounds: std::collections::HashMap<i64, (i64, i64)> = std::collections::HashMap::new();
+        for (day, start, duration, _, _) in rows_for_week(rows, week) {
+            let entry = bounds.entry(*day).or_insert((*start, start + duration));
+            entry.0 = entry.0.min(*start);
+            entry.1 = entry.1.max(start + duration);
+        }
+        let excess: i64 = bounds.values().map(|(low, high)| (high - low - limit).max(0)).sum();
+        worst = worst.max(excess);
+    }
+    worst
+}
+
+/// Miroir de `constraints.py::_missing_free_half_days`.
+fn missing_free_half_days(rows: &CollectedVec<HalfDayRow>, min_free: i64, grid_day_count: i64) -> i64 {
+    let mut worst = 0;
+    for week in ["A", "B"] {
+        let worked: std::collections::HashSet<(i64, bool)> = rows_for_week(rows, week)
+            .map(|(day, start, _, _, noon)| (*day, start < noon))
+            .collect();
+        worst = worst.max(min_free - (2 * grid_day_count - worked.len() as i64));
+    }
+    worst
+}
+
+/// Miroir de `constraints.py::_subject_minutes_excess`.
+fn subject_minutes_excess(rows: &CollectedVec<HalfDayRow>, limit: i64, per_half_day: bool) -> i64 {
+    let mut worst = 0;
+    for week in ["A", "B"] {
+        let mut totals: std::collections::HashMap<(i64, bool), i64> = std::collections::HashMap::new();
+        for (day, start, duration, _, noon) in rows_for_week(rows, week) {
+            let key = if per_half_day { (*day, start < noon) } else { (*day, true) };
+            *totals.entry(key).or_insert(0) += duration;
+        }
+        let excess: i64 = totals.values().map(|total| (total - limit).max(0)).sum();
+        worst = worst.max(excess);
+    }
+    worst
+}
+
+/// Miroir de `constraints.py::_subject_rc_applies`.
+fn subject_rc_applies(division_id: usize, course: &Course, rc: &ResourceConstraint) -> bool {
+    rc.resource_type == "Subject"
+        && course.subject_id.is_some()
+        && (course.subject_id == Some(rc.resource_id) || course.subject_id == rc.target_subject_b_id)
+        && (rc.division_ids.is_empty() || rc.division_ids.contains(&division_id))
+}
+
+/// Miroir de `constraints.py::teacher_max_presence_hours_per_day` — pénalité en minutes de
+/// dépassement de l'amplitude quotidienne, cumulées sur les jours.
+pub fn teacher_max_presence_hours_per_day() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::teachers())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.resource_type == "Teacher" && rc.entity.resource_id == row.left.left.entity.id
+                },
+            ),
+        ))
+        .group_by(
+            |teacher: &Teacher, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (teacher.id, rc.max_presence_minutes_per_day)
+            },
+            collect_vec(|(_teacher, course, ts, _rc): (&Teacher, &Course, &Timeslot, &ResourceConstraint)| {
+                half_day_row(course, ts)
+            }),
+        )
+        .penalize(|key: &(usize, Option<i64>), rows: &CollectedVec<HalfDayRow>| {
+            let excess = key.1.map_or(0, |limit| presence_excess_minutes(rows, limit));
+            HardMediumSoftScore::of_hard(excess * 1000)
+        })
+        .named("Teacher max presence hours per day")
+}
+
+/// Miroir de `constraints.py::teacher_min_free_half_days_per_week` — la semaine compte 2
+/// demi-journées par jour de grille (`grid_day_count`), pas 5 jours supposés.
+pub fn teacher_min_free_half_days_per_week() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::teachers())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.resource_type == "Teacher" && rc.entity.resource_id == row.left.left.entity.id
+                },
+            ),
+        ))
+        .group_by(
+            |teacher: &Teacher, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (teacher.id, rc.min_free_half_days_per_week, rc.grid_day_count)
+            },
+            collect_vec(|(_teacher, course, ts, _rc): (&Teacher, &Course, &Timeslot, &ResourceConstraint)| {
+                half_day_row(course, ts)
+            }),
+        )
+        .penalize(|key: &(usize, Option<i64>, i64), rows: &CollectedVec<HalfDayRow>| {
+            let missing = key.1.map_or(0, |min_free| missing_free_half_days(rows, min_free, key.2));
+            HardMediumSoftScore::of_hard(missing * 10 * 1000)
+        })
+        .named("Teacher min free half days per week")
+}
+
+/// Miroir de `constraints.py::subject_min_free_half_days_between_mandatory` — squelette de
+/// `subject_incompatible_two_consecutive_days_*` : violée dès que l'écart d'index de demi-journée
+/// (`half_day_index`) entre un cours de A et un cours de B de la même classe est ≤ au minimum.
+pub fn subject_min_free_half_days_between_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::courses())
+        .filter(|c: &Course| c.timeslot_idx.is_some())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
+                    row.left.right.entity.timeslot_idx
+                },
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |_row: &Pair<
+                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                    Leaf<'_, Timeslot>,
+                >,
+                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
+            ),
+        ))
+        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
+            c1.id < c2.id
+                && !rc.is_optional
+                && rc
+                    .min_free_half_days_between
+                    .is_some_and(|min_free| (half_day_index(t1) - half_day_index(t2)).abs() <= min_free)
+                && courses_match_rc_divisions(c1, c2, rc)
+                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+        })
+        .penalize(HardMediumSoftScore::of_hard(1000))
+        .named("Subject Min Free Half Days Between Mandatory")
+}
+
+/// Miroir de `constraints.py::subject_min_free_half_days_between_optional` — squelette de
+/// `subject_incompatible_two_consecutive_days_*` : violée dès que l'écart d'index de demi-journée
+/// (`half_day_index`) entre un cours de A et un cours de B de la même classe est ≤ au minimum.
+pub fn subject_min_free_half_days_between_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::courses())
+        .filter(|c: &Course| c.timeslot_idx.is_some())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |c1: &Course, c2: &Course| c1.week_type() == c2.week_type(),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
+                    row.left.right.entity.timeslot_idx
+                },
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |_row: &Pair<
+                    Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                    Leaf<'_, Timeslot>,
+                >,
+                 rc: &Leaf<'_, ResourceConstraint>| rc.entity.resource_type == "Subject",
+            ),
+        ))
+        .filter(|c1: &Course, c2: &Course, t1: &Timeslot, t2: &Timeslot, rc: &ResourceConstraint| {
+            c1.id < c2.id
+                && rc.is_optional
+                && rc
+                    .min_free_half_days_between
+                    .is_some_and(|min_free| (half_day_index(t1) - half_day_index(t2)).abs() <= min_free)
+                && courses_match_rc_divisions(c1, c2, rc)
+                && ((c1.subject_id == Some(rc.resource_id) && c2.subject_id == rc.target_subject_b_id)
+                    || (c2.subject_id == Some(rc.resource_id) && c1.subject_id == rc.target_subject_b_id))
+        })
+        .penalize(HardMediumSoftScore::ONE_MEDIUM)
+        .named("Subject Min Free Half Days Between Optional")
+}
+
+/// Miroir de `constraints.py::subject_max_hours_per_day_mandatory` (via `_subject_max_hours`) :
+/// minutes des matières A et B d'une classe, cumulées par jour,
+/// au-delà de `max_minutes_per_day`.
+pub fn subject_max_hours_per_day_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::divisions())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |division: &Division, course: &Course| course.division_ids.contains(&division.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Division>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Division>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.max_minutes_per_day.is_some()
+                        && !rc.entity.is_optional
+                        && subject_rc_applies(row.left.left.entity.id, row.left.right.entity, rc.entity)
+                },
+            ),
+        ))
+        .group_by(
+            |division: &Division, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (division.id, rc.id, rc.max_minutes_per_day)
+            },
+            collect_vec(|(_division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
+                half_day_row(course, ts)
+            }),
+        )
+        .penalize(|key: &(usize, i64, Option<i64>), rows: &CollectedVec<HalfDayRow>| {
+            let excess = key.2.map_or(0, |limit| subject_minutes_excess(rows, limit, false));
+            HardMediumSoftScore::of_hard(excess * 1000)
+        })
+        .named("Subject Max Hours Per Day Mandatory")
+}
+
+/// Miroir de `constraints.py::subject_max_hours_per_day_optional` (via `_subject_max_hours`) :
+/// minutes des matières A et B d'une classe, cumulées par jour,
+/// au-delà de `max_minutes_per_day`.
+pub fn subject_max_hours_per_day_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::divisions())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |division: &Division, course: &Course| course.division_ids.contains(&division.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Division>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Division>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.max_minutes_per_day.is_some()
+                        && rc.entity.is_optional
+                        && subject_rc_applies(row.left.left.entity.id, row.left.right.entity, rc.entity)
+                },
+            ),
+        ))
+        .group_by(
+            |division: &Division, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (division.id, rc.id, rc.max_minutes_per_day)
+            },
+            collect_vec(|(_division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
+                half_day_row(course, ts)
+            }),
+        )
+        .penalize(|key: &(usize, i64, Option<i64>), rows: &CollectedVec<HalfDayRow>| {
+            let excess = key.2.map_or(0, |limit| subject_minutes_excess(rows, limit, false));
+            HardMediumSoftScore::of_medium(excess)
+        })
+        .named("Subject Max Hours Per Day Optional")
+}
+
+/// Miroir de `constraints.py::subject_max_hours_per_half_day_mandatory` (via `_subject_max_hours`) :
+/// minutes des matières A et B d'une classe, cumulées par demi-journée,
+/// au-delà de `max_minutes_per_half_day`.
+pub fn subject_max_hours_per_half_day_mandatory() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::divisions())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |division: &Division, course: &Course| course.division_ids.contains(&division.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Division>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Division>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.max_minutes_per_half_day.is_some()
+                        && !rc.entity.is_optional
+                        && subject_rc_applies(row.left.left.entity.id, row.left.right.entity, rc.entity)
+                },
+            ),
+        ))
+        .group_by(
+            |division: &Division, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (division.id, rc.id, rc.max_minutes_per_half_day)
+            },
+            collect_vec(|(_division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
+                half_day_row(course, ts)
+            }),
+        )
+        .penalize(|key: &(usize, i64, Option<i64>), rows: &CollectedVec<HalfDayRow>| {
+            let excess = key.2.map_or(0, |limit| subject_minutes_excess(rows, limit, true));
+            HardMediumSoftScore::of_hard(excess * 1000)
+        })
+        .named("Subject Max Hours Per Half Day Mandatory")
+}
+
+/// Miroir de `constraints.py::subject_max_hours_per_half_day_optional` (via `_subject_max_hours`) :
+/// minutes des matières A et B d'une classe, cumulées par demi-journée,
+/// au-delà de `max_minutes_per_half_day`.
+pub fn subject_max_hours_per_half_day_optional() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::divisions())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |division: &Division, course: &Course| course.division_ids.contains(&division.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Division>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Division>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.max_minutes_per_half_day.is_some()
+                        && rc.entity.is_optional
+                        && subject_rc_applies(row.left.left.entity.id, row.left.right.entity, rc.entity)
+                },
+            ),
+        ))
+        .group_by(
+            |division: &Division, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (division.id, rc.id, rc.max_minutes_per_half_day)
+            },
+            collect_vec(|(_division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
+                half_day_row(course, ts)
+            }),
+        )
+        .penalize(|key: &(usize, i64, Option<i64>), rows: &CollectedVec<HalfDayRow>| {
+            let excess = key.2.map_or(0, |limit| subject_minutes_excess(rows, limit, true));
+            HardMediumSoftScore::of_medium(excess)
+        })
+        .named("Subject Max Hours Per Half Day Optional")
+}
+
 /// `impl_constraint_set_for_tuple!` (crate `solverforge-scoring`, `api/constraint_set/tuple.rs`)
 /// n'est instancié QUE pour des tuples de taille 1 à 32 (`C0`..`C31`) — dépassé pour la première
 /// fois par cette famille (32 contraintes avant `course_to_course_*`, + 8 ici = 40). Un tuple de
@@ -3823,6 +4249,14 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             division_gap_tolerance(),
             teacher_gap_minimization(),
             teacher_gap_tolerance(),
+            teacher_max_presence_hours_per_day(),
+            teacher_min_free_half_days_per_week(),
+            subject_min_free_half_days_between_mandatory(),
+            subject_min_free_half_days_between_optional(),
+            subject_max_hours_per_day_mandatory(),
+            subject_max_hours_per_day_optional(),
+            subject_max_hours_per_half_day_mandatory(),
+            subject_max_hours_per_half_day_optional(),
         ),
     )
 }

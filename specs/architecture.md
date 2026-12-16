@@ -471,6 +471,13 @@ Chaque contrainte est analysée de manière dynamique et évaluée à l'aide d'o
 * **Limitation à une Demi-Journée (`only_one_half_day_per_day`)** : Interdiction stricte de travailler à la fois le matin et l'après-midi le même jour.
 * **Heures de Début Tardif / Fin Anticipée (`late_start_limit` / `early_end_limit`)** : Imposer des restrictions d'heures limites de début ou de fin de journée sur la semaine.
 * **Jours de Présence & Libérés (`max_presence_days` / `min_free_days`)** : Garantir le respect des quotas contractuels de jours travaillés et de jours libres.
+* **Amplitude quotidienne (`Teacher max presence hours per day`)** : `max_presence_hours_per_day`, indépendant de `max_presence_days_per_week` ; chaque minute au-delà de l'amplitude permise (fin du dernier cours − début du premier), cumulée sur les jours, coûte 1000 en hard.
+* **Demi-journées libres (`Teacher min free half days per week`)** : `min_free_half_days_per_week`, comptées sur `2 × grid_day_count` demi-journées ; `grid_day_count` (jours distincts des créneaux actifs) est recopié sur chaque contrainte à la collecte (`course_placement_common.py`), au lieu des 5 jours supposés par `min_free_days`. Chaque demi-journée manquante coûte 10 × 1000 en hard.
+
+Ces deux règles, et les trois règles « matières » du 2 ter, sont restées saisissables dans l'IHM
+sans être lues par aucun moteur jusqu'en décembre 2026 ; `backend/tests/test_rules_enforced_by_both_engines.py`
+le démontrait, puis vérifie depuis que les deux moteurs les appliquent avec des scores identiques.
+Les règles en heures évaluent séparément la semaine A et la semaine B et retiennent la pire.
 * **Demi-Journées Travaillées (`max_worked_am` / `max_worked_pm`)** : Limiter le nombre total de matinées ou d'après-midi travaillés par semaine.
 
 #### 2. Réglementations des Divisions
@@ -490,6 +497,19 @@ dure) :
   même sous le seuil toléré ;
 * **Tolérance** (`Teacher/Division gap tolerance`) : la part qui dépasse `max_gap_hours_per_week`
   coûte 10 points par minute.
+
+#### 2 ter. Règles entre matières à seuil (`SubjectToSubjectConstraint`)
+
+Comme les autres règles « matières », chacune existe en paire **Mandatory** (hard, 1000) /
+**Optional** (medium, 1), selon `is_optional` :
+* **`Subject Min Free Half Days Between`** (`min_free_half_days_between`) : une paire de cours de
+  A et B d'une même classe dont l'écart d'index de demi-journée (`_half_day_index`) est inférieur
+  ou égal au minimum est pénalisée une fois ;
+* **`Subject Max Hours Per Day`** / **`Subject Max Hours Per Half Day`** (`max_hours_per_day`,
+  `max_hours_per_half_day` de la contrainte de matière) : par classe, les minutes des cours de A
+  et B sont cumulées par jour ou demi-journée ; chaque minute au-delà du seuil est pénalisée. À la
+  différence de `max_hours_per_day` des enseignants et des classes, qui compte des cours, ces
+  règles comptent de vraies durées (côté Rust, champs `max_minutes_per_day/half_day`).
 
 #### 3. Objectifs de confort hérités de la V1
 

@@ -120,6 +120,11 @@ class ResourceConstraintData:
     max_worked_pm_per_week: Optional[int] = None
     only_one_half_day_per_day: bool = False
     max_gap_hours_per_week: int = 2
+    # Nombre de jours de la grille (jours distincts parmi les créneaux actifs), recopié sur CHAQUE
+    # contrainte à la collecte : c'est la taille de la semaine contre laquelle se compte
+    # `min_free_half_days_per_week` (2 demi-journées par jour de grille). Porté ici plutôt que
+    # supposé à 5, pour une grille qui inclut le samedi.
+    grid_day_count: int = 5
 
 
 @dataclass
@@ -340,6 +345,9 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             max_gap_hours_per_week=2
         ) for rc in db.execute(select(SubjectToSubjectConstraint)).scalars().unique().all()
     ]
+    grid_day_count = len({ts.day_of_week for ts in db_timeslots}) or 5
+    for constraint in constraints_list:
+        constraint.grid_day_count = grid_day_count
 
     course_constraints_list = [
         CourseToCourseConstraintData(

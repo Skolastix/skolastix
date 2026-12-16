@@ -1133,9 +1133,9 @@ Garantit les conditions de service et l'aménagement du temps de travail des pro
     *   `max_hours_per_am` : Nombre maximum d'heures de cours par matinée (Réel, optionnel)
     *   `max_hours_per_pm` : Nombre maximum d'heures de cours par après-midi (Réel, optionnel)
 
-*   **Maximum Présentiel / Amplitude** (Limitation de la durée globale de présence dans la journée, de la première à la dernière heure de cours) :
-    *   `max_presence_days_per_week` : Nombre de jours concernés par semaine (Entier, ex: `2` jours)
-    *   `max_presence_hours_per_day` : Amplitude horaire de présence maximale pour ces jours (Réel, ex: faire des journées d'au plus `6h00`)
+*   **Maximum Présentiel / Amplitude** : deux règles **indépendantes**, chacune optionnelle (et non un couple « N jours d'au plus H heures ») :
+    *   `max_presence_days_per_week` : Nombre maximum de jours de présence par semaine, un jour comptant dès qu'il porte au moins un cours (Entier, ex: `4` jours)
+    *   `max_presence_hours_per_day` : Amplitude de présence maximale, **chaque jour**, entre le début du premier cours et la fin du dernier (Réel, ex: des journées d'au plus `6h00`). Le dépassement est pénalisé à la minute, cumulé sur les jours ; avec des cours en alternance, chaque semaine réelle (A, B) est évaluée séparément et la pire est retenue.
 
 *   **Horaires Aménagés** (Aménagements pour arrivées tardives ou départs précoces certains jours) :
     *   `late_start_days_per_week` : Nombre de jours par semaine concernés par l'arrivée tardive (Entier)
@@ -1145,7 +1145,7 @@ Garantit les conditions de service et l'aménagement du temps de travail des pro
 
 *   **Plages Libres Garanties** (Garanties de repos et de jours libres) :
     *   `min_free_days_per_week` : Nombre minimal de journées libres garanties par semaine (Entier)
-    *   `min_free_half_days_per_week` : Nombre de demi-journées libres garanties par semaine (Entier, ex: `2`)
+    *   `min_free_half_days_per_week` : Nombre de demi-journées libres garanties par semaine (Entier, ex: `2`). La semaine compte deux demi-journées (matin, après-midi, de part et d'autre de la césure de midi) par jour de la grille horaire, et non cinq jours supposés ; une demi-journée est occupée dès qu'un cours y commence. Semaines A et B évaluées séparément, la pire est retenue.
 
 *   **Maximum de Demi-journées de Travail** (Répartition des demi-journées de service) :
     *   `max_worked_am_per_week` : Nombre maximum de matinées travaillées par semaine (Entier)
@@ -1179,7 +1179,7 @@ Délimite les conditions de travail des élèves d'une division (classe entière
 
 ##### D. Contraintes de Trajet et Site (`resource_type == 'Site'`)
 Gère les contraintes logistiques liées aux déplacements des professeurs ou élèves sur les différents campus :
-*   `max_travel_trips_per_day` : Nombre maximum de déplacements / trajets inter-sites autorisés par jour pour une même ressource (enseignant ou division/élèves) (Entier, optionnel). Si le nombre de déplacements réels dépasse ce seuil lors de la planification d'un jour donné, une alerte est levée ou le placement automatique échoue.
+*   `max_travel_trips_per_day` : Nombre maximum de déplacements / trajets inter-sites autorisés par jour pour une même ressource (enseignant ou division/élèves) (Entier, optionnel). Si le nombre de déplacements réels dépasse ce seuil lors de la planification d'un jour donné, une alerte est levée ou le placement automatique échoue. *Non implémenté à ce jour : aucun écran ne permet de le saisir, il n'est pas transmis aux moteurs et sa règle reste à concevoir.*
 
 ### 15bis. SubjectToSubjectConstraint (Contrainte Matière à Matière)
 Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B) :
@@ -1193,13 +1193,14 @@ Sert à définir l'espacement, la succession, la charge horaire maximale et l'or
     *   `incompatible_same_half_day` : Si vrai, interdit d'avoir des cours de A et B sur la même demi-journée
     *   `incompatible_same_day` : Si vrai, interdit d'avoir des cours de A et B le même jour. **Comportement par défaut :** S'il n'existe *aucune* contrainte spécifiée pour une même matière (`target_subject_a_id == target_subject_b_id`), alors le solveur automatique interdit par défaut de placer deux cours de cette matière le même jour pour les mêmes élèves (limite "Hard"). Cela peut bien sûr être forcé en placement manuel ou désactivé en créant explicitement une contrainte avec cette case décochée.
     *   `incompatible_two_consecutive_days` : Si vrai, interdit d'avoir des cours de A et B sur deux jours consécutifs
-    *   `min_free_half_days_between` : Nombre minimum de demi-journées libres d'espacement forcé entre un cours de A et de B
+    *   `min_free_half_days_between` : Nombre minimum de demi-journées libres d'espacement forcé entre un cours de A et de B (Entier). Les demi-journées sont numérotées sur la semaine (lundi matin, lundi après-midi, mardi matin…) ; deux cours sont trop proches quand l'écart de numéro est inférieur ou égal au minimum (lundi matin et mercredi matin laissent 3 demi-journées libres entre eux). Chaque paire de cours trop proche est pénalisée.
 *   **Succession Interdite** :
     *   `prevent_consecutive_a_then_b` : Interdit B suivant A
     *   `prevent_consecutive_b_then_a` : Interdit A suivant B
-*   **Max Horaire** :
-    *   `max_hours_per_day` : Limite horaire maximale autorisée de cette matière par jour
+*   **Max Horaire** (durées réelles des cours des matières A et B, cumulées pour une même classe) :
+    *   `max_hours_per_day` : Limite horaire maximale autorisée de ces matières par jour
     *   `max_hours_per_half_day` : Limite horaire maximale autorisée par demi-journée
+    *   Le dépassement est pénalisé à la minute ; semaines A et B évaluées séparément, la pire est retenue. Pour limiter une seule matière, créer la contrainte de cette matière sur elle-même en décochant `incompatible_same_day`, sinon l'interdiction par défaut de deux cours le même jour s'applique aussi.
 *   **Ordre Hebdomadaire** :
     *   `weekly_order` : Force un ordre spécifique (`NONE`, `A_BEFORE_B`, `B_BEFORE_A`).
     *   `group_course_order` : Force un ordre spécifique entre les séances en groupe (ex: TP/TD) et les séances en classe entière d'une même matière. Valeurs possibles :

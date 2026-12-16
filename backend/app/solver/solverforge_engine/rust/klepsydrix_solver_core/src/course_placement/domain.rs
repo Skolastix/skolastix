@@ -136,6 +136,32 @@ pub struct ResourceConstraint {
     pub max_separation: String,
     pub division_ids: Vec<usize>,
     pub is_optional: bool,
+    // Règles longtemps ignorées par les deux moteurs (backend/tests/test_unenforced_constraints.py).
+    // Les seuils horaires sont convertis en MINUTES (`round(h * 60)`, comme le Python) : ils servent
+    // de clé de `group_by`, qui exige `Eq + Hash` — un `f64` ne l'est pas.
+    // Teacher : amplitude de présence quotidienne maximale (fin du dernier cours - début du premier).
+    pub max_presence_minutes_per_day: Option<i64>,
+    // Teacher : demi-journées sans cours minimales sur la semaine (2 par jour de grille).
+    pub min_free_half_days_per_week: Option<i64>,
+    // Subject : demi-journées libres minimales entre un cours de A et un cours de B.
+    pub min_free_half_days_between: Option<i64>,
+    // Subject : volume maximal des matières A et B, par jour / par demi-journée, pour une classe.
+    // Distincts de `max_hours_per_day` (arrondi aux heures, compté en COURS par les règles
+    // Teacher/Division) : ces deux-là comptent de vraies minutes.
+    pub max_minutes_per_day: Option<i64>,
+    pub max_minutes_per_half_day: Option<i64>,
+    // Nombre de jours de la grille, recopié sur chaque contrainte (voir
+    // `course_placement_common.ResourceConstraintData.grid_day_count`).
+    #[serde(default = "default_grid_day_count")]
+    pub grid_day_count: i64,
+}
+
+fn default_grid_day_count() -> i64 {
+    5
+}
+
+fn hours_to_minutes(hours: Option<f64>) -> Option<i64> {
+    hours.map(|h| (h * 60.0).round() as i64)
 }
 
 /// Miroir de la vraie `PlanningDivision` côté Python — nécessaire pour `division_max_pedagogic_
@@ -579,6 +605,13 @@ pub struct ResourceConstraintInput {
     pub max_separation: String,
     pub division_ids: Vec<usize>,
     pub is_optional: bool,
+    // Champs absents des anciens JSON : `Option` vaut alors `None`, `grid_day_count` 5.
+    pub max_presence_hours_per_day: Option<f64>,
+    pub min_free_half_days_per_week: Option<i64>,
+    pub min_free_half_days_between: Option<i64>,
+    pub max_hours_per_half_day: Option<f64>,
+    #[serde(default = "default_grid_day_count")]
+    pub grid_day_count: i64,
 }
 
 impl From<ResourceConstraintInput> for ResourceConstraint {
@@ -588,6 +621,12 @@ impl From<ResourceConstraintInput> for ResourceConstraint {
             resource_type: rc.resource_type,
             resource_id: rc.resource_id,
             max_hours_per_day: rc.max_hours_per_day.map(|v| v.round() as i64),
+            max_minutes_per_day: hours_to_minutes(rc.max_hours_per_day),
+            max_minutes_per_half_day: hours_to_minutes(rc.max_hours_per_half_day),
+            max_presence_minutes_per_day: hours_to_minutes(rc.max_presence_hours_per_day),
+            min_free_half_days_per_week: rc.min_free_half_days_per_week,
+            min_free_half_days_between: rc.min_free_half_days_between,
+            grid_day_count: rc.grid_day_count,
             max_hours_per_am: rc.max_hours_per_am.map(|v| v.round() as i64),
             max_hours_per_pm: rc.max_hours_per_pm.map(|v| v.round() as i64),
             only_one_half_day_per_day: rc.only_one_half_day_per_day,

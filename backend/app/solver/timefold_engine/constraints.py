@@ -232,6 +232,7 @@ class PlanningResourceConstraint:
     max_worked_pm_per_week: typing.Optional[int] = None
     only_one_half_day_per_day: bool = False
     max_gap_hours_per_week: int = 2
+    grid_day_count: int = 5  # jours de la grille, voir course_placement_common.ResourceConstraintData
 
 
 def hierarchy_overlap(c1: 'PlanningCourse', c2: 'PlanningCourse') -> bool:
@@ -382,6 +383,8 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         teacher_min_free_days(constraint_factory),
         teacher_max_worked_am(constraint_factory),
         teacher_max_worked_pm(constraint_factory),
+        teacher_max_presence_hours_per_day(constraint_factory),
+        teacher_min_free_half_days_per_week(constraint_factory),
         division_max_hours_per_day(constraint_factory),
         division_max_hours_per_am(constraint_factory),
         division_max_hours_per_pm(constraint_factory),
@@ -403,6 +406,12 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         subject_incompatible_same_day_optional(constraint_factory),
         subject_incompatible_two_consecutive_days_mandatory(constraint_factory),
         subject_incompatible_two_consecutive_days_optional(constraint_factory),
+        subject_min_free_half_days_between_mandatory(constraint_factory),
+        subject_min_free_half_days_between_optional(constraint_factory),
+        subject_max_hours_per_day_mandatory(constraint_factory),
+        subject_max_hours_per_day_optional(constraint_factory),
+        subject_max_hours_per_half_day_mandatory(constraint_factory),
+        subject_max_hours_per_half_day_optional(constraint_factory),
         subject_prevent_consecutive_mandatory(constraint_factory),
         subject_prevent_consecutive_optional(constraint_factory),
         subject_weekly_order_mandatory(constraint_factory),
@@ -1033,6 +1042,92 @@ def teacher_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
         .as_constraint("Teacher gap tolerance")
     )
 
+
+# --- Règles saisissables longtemps ignorées par les deux moteurs (tests :
+# backend/tests/test_unenforced_constraints.py). Lignes `rows` : (jour, début, durée, semaine,
+# césure midi) ; chaque semaine réelle (A, B) est évaluée séparément, la pire est retenue —
+# même principe que `_weekly_gap_minutes` : un cours "W" vit dans les deux semaines, un cours
+# "A"/"B" dans la sienne seulement.
+
+def _rows_for_week(rows: list, week: str) -> list:
+    return [row for row in rows if weeks_overlap(row[3], week)]
+
+
+def _presence_excess_minutes(rows: list, max_hours: float) -> int:
+    """Somme, sur les jours de la semaine, du dépassement de l'amplitude de présence (fin du
+    dernier cours − début du premier) au-delà de `max_hours`. Pire des deux semaines réelles."""
+    limit = int(round(max_hours * 60))
+    worst = 0
+    for week in ("A", "B"):
+        bounds = {}
+        for day, start, duration, _week_type, _noon in _rows_for_week(rows, week):
+            low, high = bounds.get(day, (start, start + duration))
+            bounds[day] = (min(low, start), max(high, start + duration))
+        excess = 0
+        for low, high in bounds.values():
+            if high - low > limit:
+                excess += high - low - limit
+        worst = max(worst, excess)
+    return worst
+
+
+def _missing_free_half_days(rows: list, min_free: int, grid_day_count: int) -> int:
+    """Demi-journées libres manquantes : la semaine compte 2 demi-journées par jour de grille ;
+    une demi-journée est occupée dès qu'un cours y commence. Pire des deux semaines réelles."""
+    worst = 0
+    for week in ("A", "B"):
+        worked = set()
+        for day, start, _duration, _week_type, noon in _rows_for_week(rows, week):
+            worked.add((day, start < noon))
+        worst = max(worst, min_free - (2 * grid_day_count - len(worked)))
+    return worst
+
+
+def teacher_max_presence_hours_per_day(constraint_factory: ConstraintFactory) -> Constraint:
+    return (
+        constraint_factory.for_each(PlanningTeacher)
+        .join(PlanningCourse, Joiners.filtering(_course_has_teacher))
+        .filter(lambda teacher, course: course.timeslot is not None)
+        .group_by(
+            lambda teacher, course: teacher.id,
+            ConstraintCollectors.to_list(lambda teacher, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes,
+                 course.week_type, course.timeslot.noon_boundary_minutes))
+        )
+        .join(
+            PlanningResourceConstraint,
+            Joiners.equal(lambda teacher_id, rows: "Teacher", lambda rc: rc.resource_type),
+            Joiners.equal(lambda teacher_id, rows: teacher_id, lambda rc: rc.resource_id)
+        )
+        .filter(lambda teacher_id, rows, rc: rc.max_presence_hours_per_day is not None
+                and _presence_excess_minutes(rows, rc.max_presence_hours_per_day) > 0)
+        .penalize(HardMediumSoftScore.of_hard(1000),
+                  lambda teacher_id, rows, rc: _presence_excess_minutes(rows, rc.max_presence_hours_per_day))
+        .as_constraint("Teacher max presence hours per day")
+    )
+
+def teacher_min_free_half_days_per_week(constraint_factory: ConstraintFactory) -> Constraint:
+    return (
+        constraint_factory.for_each(PlanningTeacher)
+        .join(PlanningCourse, Joiners.filtering(_course_has_teacher))
+        .filter(lambda teacher, course: course.timeslot is not None)
+        .group_by(
+            lambda teacher, course: teacher.id,
+            ConstraintCollectors.to_list(lambda teacher, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes,
+                 course.week_type, course.timeslot.noon_boundary_minutes))
+        )
+        .join(
+            PlanningResourceConstraint,
+            Joiners.equal(lambda teacher_id, rows: "Teacher", lambda rc: rc.resource_type),
+            Joiners.equal(lambda teacher_id, rows: teacher_id, lambda rc: rc.resource_id)
+        )
+        .filter(lambda teacher_id, rows, rc: rc.min_free_half_days_per_week is not None
+                and _missing_free_half_days(rows, rc.min_free_half_days_per_week, rc.grid_day_count) > 0)
+        .penalize(HardMediumSoftScore.of_hard(1000),
+                  lambda teacher_id, rows, rc: _missing_free_half_days(rows, rc.min_free_half_days_per_week, rc.grid_day_count) * 10)
+        .as_constraint("Teacher min free half days per week")
+    )
 
 def teacher_max_hours_per_day(constraint_factory: ConstraintFactory) -> Constraint:
     return (
@@ -1681,6 +1776,120 @@ def subject_incompatible_two_consecutive_days_optional(constraint_factory: Const
         .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Subject Incompatible Two Consecutive Days Optional")
+    )
+
+def _subject_minutes_excess(rows: list, max_hours: float, per_half_day: bool) -> int:
+    """Dépassement, en minutes, du volume horaire autorisé pour les matières de la contrainte,
+    par jour (ou par demi-journée si `per_half_day`), pour une classe. Pire des deux semaines
+    réelles."""
+    limit = int(round(max_hours * 60))
+    worst = 0
+    for week in ("A", "B"):
+        totals = {}
+        for day, start, duration, _week_type, noon in _rows_for_week(rows, week):
+            key = (day, start < noon) if per_half_day else (day, True)
+            totals[key] = totals.get(key, 0) + duration
+        excess = 0
+        for total in totals.values():
+            if total > limit:
+                excess += total - limit
+        worst = max(worst, excess)
+    return worst
+
+
+def _subject_rc_applies(division, course, rc) -> bool:
+    """Contrainte de matière (`resource_type == "Subject"`) qui vise la matière de ce cours (A ou
+    B) et dont le périmètre de classes (vide = toutes) inclut cette classe."""
+    if rc.resource_type != "Subject":
+        return False
+    if course.subject_id != rc.resource_id and course.subject_id != rc.target_subject_b_id:
+        return False
+    return len(rc.division_ids) == 0 or division.id in rc.division_ids
+
+
+def _rc_has_max_hours_per_day(rc) -> bool:
+    return rc.max_hours_per_day is not None
+
+
+def _rc_has_max_hours_per_half_day(rc) -> bool:
+    return rc.max_hours_per_half_day is not None
+
+
+def _subject_max_hours(constraint_factory, has_limit, limit_of, per_half_day: bool, optional: bool, name: str):
+    score = HardMediumSoftScore.ONE_MEDIUM if optional else HardMediumSoftScore.of_hard(1000)
+    return (
+        constraint_factory.for_each(PlanningDivision)
+        .join(PlanningCourse, Joiners.filtering(_course_has_division))
+        .filter(lambda division, course: course.timeslot is not None and course.subject_id is not None)
+        .join(PlanningResourceConstraint,
+              Joiners.filtering(lambda division, course, rc: _subject_rc_applies(division, course, rc)
+                                and has_limit(rc) and rc.is_optional == optional))
+        .group_by(
+            lambda division, course, rc: division.id,
+            lambda division, course, rc: rc.id,
+            ConstraintCollectors.to_list(lambda division, course, rc:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes,
+                 course.week_type, course.timeslot.noon_boundary_minutes))
+        )
+        .join(PlanningResourceConstraint, Joiners.equal(lambda division_id, rc_id, rows: rc_id, lambda rc: rc.id))
+        .filter(lambda division_id, rc_id, rows, rc: _subject_minutes_excess(rows, limit_of(rc), per_half_day) > 0)
+        .penalize(score, lambda division_id, rc_id, rows, rc: _subject_minutes_excess(rows, limit_of(rc), per_half_day))
+        .as_constraint(name)
+    )
+
+
+def subject_max_hours_per_day_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
+    return _subject_max_hours(constraint_factory, _rc_has_max_hours_per_day, lambda rc: rc.max_hours_per_day,
+                              False, False, "Subject Max Hours Per Day Mandatory")
+
+def subject_max_hours_per_day_optional(constraint_factory: ConstraintFactory) -> Constraint:
+    return _subject_max_hours(constraint_factory, _rc_has_max_hours_per_day, lambda rc: rc.max_hours_per_day,
+                              False, True, "Subject Max Hours Per Day Optional")
+
+def subject_max_hours_per_half_day_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
+    return _subject_max_hours(constraint_factory, _rc_has_max_hours_per_half_day, lambda rc: rc.max_hours_per_half_day,
+                              True, False, "Subject Max Hours Per Half Day Mandatory")
+
+def subject_max_hours_per_half_day_optional(constraint_factory: ConstraintFactory) -> Constraint:
+    return _subject_max_hours(constraint_factory, _rc_has_max_hours_per_half_day, lambda rc: rc.max_hours_per_half_day,
+                              True, True, "Subject Max Hours Per Half Day Optional")
+
+
+def subject_min_free_half_days_between_mandatory(constraint_factory: ConstraintFactory) -> Constraint:
+    """Au moins `min_free_half_days_between` demi-journées libres entre un cours de A et un cours
+    de B de la même classe : violée dès que l'écart d'index de demi-journée est ≤ ce minimum (des
+    index 0 et 3 laissent 2 demi-journées libres entre les deux)."""
+    return (
+        constraint_factory.for_each(PlanningCourse)
+        .filter(lambda c: c.timeslot is not None)
+        .join(PlanningCourse,
+              Joiners.equal(lambda c: c.week_type))
+        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+        .join(PlanningResourceConstraint,
+              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
+        .filter(lambda c1, c2, rc: rc.min_free_half_days_between is not None and not rc.is_optional)
+        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda c1, c2, rc: abs(_half_day_index(c1.timeslot) - _half_day_index(c2.timeslot)) <= rc.min_free_half_days_between)
+        .penalize(HardMediumSoftScore.of_hard(1000))
+        .as_constraint("Subject Min Free Half Days Between Mandatory")
+    )
+
+def subject_min_free_half_days_between_optional(constraint_factory: ConstraintFactory) -> Constraint:
+    return (
+        constraint_factory.for_each(PlanningCourse)
+        .filter(lambda c: c.timeslot is not None)
+        .join(PlanningCourse,
+              Joiners.equal(lambda c: c.week_type))
+        .filter(lambda c1, c2: c1.id < c2.id and c2.timeslot is not None)
+        .join(PlanningResourceConstraint,
+              Joiners.equal(lambda c1, c2: "Subject", lambda rc: rc.resource_type))
+        .filter(lambda c1, c2, rc: rc.min_free_half_days_between is not None and rc.is_optional)
+        .filter(lambda c1, c2, rc: _courses_match_rc_divisions(c1, c2, rc))
+        .filter(lambda c1, c2, rc: (c1.subject_id == rc.resource_id and c2.subject_id == rc.target_subject_b_id) or (c2.subject_id == rc.resource_id and c1.subject_id == rc.target_subject_b_id))
+        .filter(lambda c1, c2, rc: abs(_half_day_index(c1.timeslot) - _half_day_index(c2.timeslot)) <= rc.min_free_half_days_between)
+        .penalize(HardMediumSoftScore.ONE_MEDIUM)
+        .as_constraint("Subject Min Free Half Days Between Optional")
     )
 
 def subject_prevent_consecutive_mandatory(constraint_factory: ConstraintFactory) -> Constraint:

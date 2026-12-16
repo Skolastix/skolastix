@@ -220,6 +220,11 @@ struct PyResourceConstraint {
     max_separation: String,
     division_ids: Vec<usize>,
     is_optional: bool,
+    max_presence_hours_per_day: Option<f64>,
+    min_free_half_days_per_week: Option<i64>,
+    min_free_half_days_between: Option<i64>,
+    max_hours_per_half_day: Option<f64>,
+    grid_day_count: i64,
 }
 
 impl From<PyResourceConstraint> for ResourceConstraintInput {
@@ -252,6 +257,11 @@ impl From<PyResourceConstraint> for ResourceConstraintInput {
             max_separation: rc.max_separation,
             division_ids: rc.division_ids,
             is_optional: rc.is_optional,
+            max_presence_hours_per_day: rc.max_presence_hours_per_day,
+            min_free_half_days_per_week: rc.min_free_half_days_per_week,
+            min_free_half_days_between: rc.min_free_half_days_between,
+            max_hours_per_half_day: rc.max_hours_per_half_day,
+            grid_day_count: rc.grid_day_count,
         }
     }
 }

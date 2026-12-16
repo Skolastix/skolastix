@@ -1987,7 +1987,12 @@ const constraintTranslations: Record<string, string> = {
   "Minimize timetable disruption": "Vous avez éloigné le cours de son créneau d'origine.",
   "Student group subject variety": "Ce déplacement force les élèves à suivre deux cours de suite de la même matière.",
   "Teacher time efficiency": "Ce déplacement crée un 'trou' dans l'emploi du temps du professeur.",
-  "Division time efficiency": "Ce déplacement crée un 'trou' dans l'emploi du temps des élèves."
+  "Division time efficiency": "Ce déplacement crée un 'trou' dans l'emploi du temps des élèves.",
+  "Teacher max presence hours per day": "Ce déplacement allonge la journée du professeur au-delà de l'amplitude permise.",
+  "Teacher min free half days per week": "Ce déplacement prive le professeur d'une demi-journée libre garantie.",
+  "Subject Min Free Half Days Between Mandatory": "Ce déplacement rapproche trop deux matières qui doivent être espacées.",
+  "Subject Max Hours Per Day Mandatory": "Ce déplacement dépasse le volume horaire journalier permis pour cette matière.",
+  "Subject Max Hours Per Half Day Mandatory": "Ce déplacement dépasse le volume horaire par demi-journée permis pour cette matière."
 };
 
 // Actualisation centralisée du score
