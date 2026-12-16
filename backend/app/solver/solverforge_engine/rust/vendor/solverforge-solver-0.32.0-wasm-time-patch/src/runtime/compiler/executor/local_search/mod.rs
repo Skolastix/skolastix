@@ -1,0 +1,15 @@
+//! Lowering and retained execution for immutable compiled local-search nodes.
+
+mod cursor;
+mod leaf;
+mod lower;
+mod r#move;
+
+#[cfg(test)]
+pub(crate) use r#move::RuntimeNeighborhoodMove;
+
+pub(crate) use leaf::ProviderExecutionResources;
+pub(super) use lower::{
+    lower_default_selector_union, lower_selector, RuntimeLocalSearchLoweringError,
+};
+pub(crate) use lower::{RuntimeNeighborhoodCursor, RuntimeNeighborhoodState};

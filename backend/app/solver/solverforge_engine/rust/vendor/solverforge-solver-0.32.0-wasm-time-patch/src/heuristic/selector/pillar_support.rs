@@ -1,0 +1,106 @@
+use std::collections::HashMap;
+use std::hash::Hash;
+
+use super::entity::EntityReference;
+use super::pillar::{Pillar, SubPillarConfig};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PillarGroup<V> {
+    pub(crate) shared_value: V,
+    pub(crate) pillar: Pillar,
+}
+
+impl<V> PillarGroup<V> {
+    pub(crate) fn new(shared_value: V, pillar: Pillar) -> Self {
+        Self {
+            shared_value,
+            pillar,
+        }
+    }
+}
+
+pub(crate) fn collect_pillar_groups<V, I>(
+    assigned_entities: I,
+    sub_pillar_config: &SubPillarConfig,
+) -> Vec<PillarGroup<V>>
+where
+    V: Clone + Eq + Hash,
+    I: IntoIterator<Item = (EntityReference, Option<V>)>,
+{
+    let mut grouped: HashMap<V, Vec<EntityReference>> = HashMap::new();
+    for (entity_ref, value) in assigned_entities {
+        let Some(value) = value else {
+            continue;
+        };
+        grouped.entry(value).or_default().push(entity_ref);
+    }
+
+    let minimum_size = sub_pillar_config.minimum_size.max(2);
+    let mut pillars: Vec<PillarGroup<V>> = grouped
+        .into_iter()
+        .map(|(shared_value, mut entities)| {
+            entities.sort_by_key(|entity| entity.entity_index);
+            PillarGroup::new(shared_value, Pillar::new(entities))
+        })
+        .filter(|group| group.pillar.size() >= minimum_size)
+        .collect();
+    pillars.sort_by_key(|group| {
+        group
+            .pillar
+            .first()
+            .map(|entity| entity.entity_index)
+            .unwrap_or(usize::MAX)
+    });
+
+    if !sub_pillar_config.enabled {
+        return pillars;
+    }
+
+    let maximum_size = sub_pillar_config.maximum_size.max(minimum_size);
+    let mut sub_pillars = Vec::new();
+    for group in pillars {
+        let entities = &group.pillar.entities;
+        let max_window = maximum_size.min(entities.len());
+        if minimum_size > max_window {
+            continue;
+        }
+        for window_size in minimum_size..=max_window {
+            for start in 0..=entities.len() - window_size {
+                sub_pillars.push(PillarGroup::new(
+                    group.shared_value.clone(),
+                    Pillar::new(entities[start..start + window_size].to_vec()),
+                ));
+            }
+        }
+    }
+    sub_pillars
+}
+
+pub(crate) fn intersect_legal_values_for_pillar(
+    entities: &[usize],
+    mut visit_values: impl FnMut(usize, &mut Vec<usize>),
+    intersection: &mut Vec<usize>,
+    scratch: &mut Vec<usize>,
+) {
+    intersection.clear();
+    let Some((&first, rest)) = entities.split_first() else {
+        return;
+    };
+    scratch.clear();
+    visit_values(first, scratch);
+    for &value in scratch.iter() {
+        if !intersection.contains(&value) {
+            intersection.push(value);
+        }
+    }
+
+    for &entity in rest {
+        scratch.clear();
+        visit_values(entity, scratch);
+        scratch.sort_unstable();
+        intersection.retain(|value| scratch.binary_search(value).is_ok());
+        if intersection.is_empty() {
+            break;
+        }
+    }
+}

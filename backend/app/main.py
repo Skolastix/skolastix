@@ -9,6 +9,7 @@ from backend.app.core.log_context import attach_to_handlers, DbSlugContextMiddle
 from backend.app.core.route_guard import assert_all_routes_scoped, system_scoped
 from backend.app.core.error_handlers import register_exception_handlers
 from backend.app.core.startup_checks import assert_safe_configuration
+from backend.app.solver.solver_orchestration import assert_consistent_solver_configuration
 from backend.app.core.csrf import OriginCheckMiddleware
 from backend.app.core.security_headers import SecurityHeadersMiddleware
 from backend.app.core.upload_limits import ContentLengthLimitMiddleware
@@ -18,10 +19,31 @@ from backend.app.core.instance_session import cookies_secure
 # core/log_context.py::attach_to_handlers pour le détail du piège évité). Les logs d'accès uvicorn
 # eux-mêmes ne sont pas encore reformatés (nécessiterait de surcharger la config de logging
 # d'uvicorn) — limite connue, pas encore traitée à ce stade du chantier.
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s [db=%(db_slug)s] %(name)s: %(message)s",
-)
+LOG_FORMAT = "%(asctime)s %(levelname)s [db=%(db_slug)s] %(name)s: %(message)s"
+logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+
+
+def _attach_file_log_handler() -> None:
+    """Fichier de log tournant si `logging.directory` est configuré (voir config.py::LoggingConfig,
+    plan_migration_multi_solver.md §3.3 point 2) — AJOUTÉ à la sortie standard, jamais à sa place.
+    Avant `attach_to_handlers` : le filtre db_slug doit aussi être posé sur CE handler (voir
+    log_context.py, un handler sans lui ferait échouer silencieusement le formatage)."""
+    directory = settings.logging.directory
+    if not directory:
+        return
+    from logging.handlers import RotatingFileHandler
+    from pathlib import Path
+    log_dir = Path(directory).expanduser()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(
+        log_dir / "klepsydrix.log", maxBytes=settings.logging.max_bytes,
+        backupCount=settings.logging.backup_count, encoding="utf-8",
+    )
+    handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    logging.getLogger().addHandler(handler)
+
+
+_attach_file_log_handler()
 attach_to_handlers(logging.getLogger())
 
 
@@ -56,7 +78,20 @@ async def lifespan(app: FastAPI):
     # démarrer en silence — voir core/startup_checks.py.
     assert_safe_configuration()
 
+    # Même principe encore, appliqué à la cohérence SOLVER_ENGINE/SOLVER_EXECUTION_MODE plutôt
+    # qu'à l'authentification — voir solver_orchestration.py::assert_consistent_solver_
+    # configuration (aucun mode client pour Timefold, structurellement).
+    assert_consistent_solver_configuration()
+
     yield
+
+    # Arrêt du process : interrompre proprement les résolutions serveur en cours plutôt que de les
+    # laisser mourir avec lui (threads daemon) — leur meilleure solution est enregistrée, comme
+    # avec le bouton « Arrêter ». Dans un thread : l'attente est bloquante, la boucle d'événements
+    # doit rester libre. Voir SolverState.stop_all.
+    import asyncio
+    from backend.app.solver.solver_orchestration import SolverState
+    await asyncio.to_thread(SolverState.stop_all, settings.server.shutdown_solver_timeout_seconds)
 
 
 app = FastAPI(
@@ -122,9 +157,7 @@ register_exception_handlers(app)
 
 # Point d'entrée de santé (Healthcheck) et de bienvenue de l'API — portée instance, aucune base
 # résolue (voir architecture.md, "Architecture de routage HTTP").
-@app.get("/")
-@system_scoped("Healthcheck : doit répondre sans aucune session, y compris à une sonde de supervision. Ne sert aucune donnée de base.")
-def read_root():
+def _health_payload():
     return {
         "status": "online",
         "project": settings.PROJECT_NAME,
@@ -132,12 +165,19 @@ def read_root():
         "documentation": f"{settings.API_V1_STR}/docs"
     }
 
+
+@app.get(f"{settings.API_V1_STR}/health")
+@system_scoped("Healthcheck : doit répondre sans aucune session, y compris à une sonde de supervision. Ne sert aucune donnée de base. Sous /api, car `/` sert l'IHM (core/spa.py).")
+def read_health():
+    return _health_payload()
+
 from backend.app.api.endpoints import router as api_router
 from backend.app.api.generic import router as generic_router
 from backend.app.api.ui_endpoints import router as ui_router
 from backend.app.api.instance_endpoints import router as instance_router
 from backend.app.api.auth_endpoints import router as auth_router
 from backend.app.api.report import router as report_router
+from backend.app.api.solver_endpoints import router as solver_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
 # crée le User de la base courante ; check_write_token exige l'en-tête X-Klepsydrix-Database (via
@@ -150,6 +190,14 @@ from backend.app.api.report import router as report_router
 app.include_router(api_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(generic_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(report_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
+app.include_router(solver_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(ui_router)
 app.include_router(instance_router)
 app.include_router(auth_router)
+
+# IHM compilée servie par ce process, dans tous les déploiements compilés (voir core/spa.py et
+# server.frontend_dist) — montée EN DERNIER : toutes les routes d'API ci-dessus sont essayées avant
+# le repli SPA.
+from pathlib import Path
+from backend.app.core.spa import SpaStaticFiles
+app.mount("/", SpaStaticFiles(Path(settings.server.frontend_dist), settings.API_V1_STR), name="spa")

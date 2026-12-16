@@ -17,7 +17,10 @@ fastapi-mail>=1.4.0
 # python-multipart : RETIRÉ — plus aucun endpoint n'accepte de corps multipart. La restauration de
 # base (dernier UploadFile du projet) prend désormais un corps JSON avec le fichier en base64, pour
 # forcer un préflight CORS (voir api/instance_endpoints.py::restore_database).
-timefold>=0.1.0
+# timefold : PAS ici — moteur optionnel (comparaisons entre moteurs, tests différentiels), dans
+# requirements-with-timefold.txt, installé par `./install.sh --with-timefold` avec le JDK qu'il
+# exige. Le moteur par défaut, SolverForge, n'en a pas besoin : le backend démarre sans
+# (registres de moteurs paresseux, engine_protocol.lazy_engine).
 pytest>=7.0.0
 httpx>=0.24.0
 networkx>=3.0
@@ -25,3 +28,7 @@ xmlschema>=4.0.0
 # defusedxml : analyse XML durcie pour les fichiers fournis par l'utilisateur (flux STS-web) —
 # refuse les déclarations d'entités internes ("billion laughs"), voir core/sts_flux.py.
 defusedxml>=0.7.1
+# maturin : build de l'extension Rust solverforge_engine/rust/klepsydrix_solver_py (voir
+# plan_migration_multi_solver.md §2.3/§3.2) — outil de BUILD, jamais importé par l'app elle-même ;
+# `maturin develop` compile et installe le module dans ce même venv.
+maturin>=1.0,<2

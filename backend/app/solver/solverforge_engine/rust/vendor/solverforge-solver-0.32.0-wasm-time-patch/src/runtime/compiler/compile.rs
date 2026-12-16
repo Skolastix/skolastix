@@ -1,0 +1,249 @@
+use solverforge_config::{PhaseConfig, SolverConfig};
+use solverforge_core::domain::PlanningSolution;
+use solverforge_core::score::ParseableScore;
+
+use crate::builder::{RuntimeExtensionPolicy, RuntimeExtensionRegistry};
+
+use super::construction::compile_construction;
+use super::default_local_search::DefaultLocalSearchPlan;
+use super::defaults::compile_default_runtime_bindings;
+use super::graph::{CompiledRuntimeExtension, CompiledRuntimeGraph, CompiledRuntimePhase};
+use super::input::{RuntimeGraphInput, RuntimeSource};
+use super::local_search::compile_local_search;
+use super::partitioned::partition_child_config;
+use super::score_limits::validate_best_score_limits;
+use super::selector_values::validate_selector_values;
+use super::types::{RuntimeCompileError, RuntimeCompileErrorKind, RuntimeExtensionKind};
+
+/// Compiles one recursive graph for typed and dynamic runtime slots.
+///
+/// This is intentionally side-effect free: no solution import, host callback,
+/// selector cursor, score calculation, random draw, or trace work occurs here.
+pub(crate) fn compile_runtime_graph<S, V, DM, IDM, H>(
+    config: &SolverConfig,
+    source: H,
+) -> Result<CompiledRuntimeGraph<S, V, DM, IDM, H>, RuntimeCompileError>
+where
+    S: PlanningSolution + 'static,
+    S::Score: ParseableScore,
+    V: Clone,
+    DM: Clone,
+    IDM: Clone,
+    H: RuntimeSource<S, V, DM, IDM>,
+{
+    validate_best_score_limits::<S::Score>(config)?;
+    validate_selector_values(config)?;
+    let context = source.input().context();
+    let extensions = source.input().extensions();
+    if context.seed() != config.resolved_random_seed() {
+        return Err(RuntimeCompileError {
+            path: "runtime_extension_context.random_seed".to_string(),
+            kind: RuntimeCompileErrorKind::ContextSeedMismatch {
+                config_seed: config.resolved_random_seed(),
+                context_seed: context.seed(),
+            },
+        });
+    }
+    let needs_omitted_local_search = config.phases.is_empty()
+        || config.phases.iter().any(|phase| {
+            matches!(
+                phase,
+                PhaseConfig::LocalSearch(local_search)
+                    if local_search.local_search_type == solverforge_config::LocalSearchType::AcceptorForager
+                        && local_search.move_selector.is_none()
+            )
+        });
+    let default_bindings = compile_default_runtime_bindings(
+        context.descriptor(),
+        context.model(),
+        needs_omitted_local_search,
+        config.resolved_random_seed(),
+    )?;
+    let phases = if config.phases.is_empty() {
+        // Defaults are explicitly retained as a graph node. They are
+        // solution-state-sensitive (unassigned elements, owner feasibility),
+        // so the future instantiator resolves their child sequence once per
+        // solve from this compiled model rather than inventing a static plan.
+        vec![CompiledRuntimePhase::DefaultRuntime]
+    } else {
+        config
+            .phases
+            .iter()
+            .enumerate()
+            .map(|(index, phase)| {
+                compile_phase(
+                    phase,
+                    &format!("phases[{index}]"),
+                    context.descriptor(),
+                    context.model(),
+                    extensions,
+                    default_bindings.local_search_plan.as_ref(),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    validate_partition_children(config, source.input())?;
+
+    Ok(CompiledRuntimeGraph {
+        source,
+        config: config.clone(),
+        _model: std::marker::PhantomData,
+        default_bindings,
+        phases,
+    })
+}
+
+/// Compiles each partitioned phase's child configuration exactly as a
+/// partition's solve will, so a child phase that cannot compile fails here,
+/// with its path under the partitioned phase, instead of inside a partition.
+fn validate_partition_children<S, V, DM, IDM, E>(
+    config: &SolverConfig,
+    input: &RuntimeGraphInput<S, V, DM, IDM, E>,
+) -> Result<(), RuntimeCompileError>
+where
+    S: PlanningSolution + 'static,
+    S::Score: ParseableScore,
+    V: Clone,
+    DM: Clone,
+    IDM: Clone,
+    E: RuntimeExtensionRegistry<S, V, DM, IDM>,
+{
+    for (index, phase) in config.phases.iter().enumerate() {
+        let PhaseConfig::PartitionedSearch(partitioned) = phase else {
+            continue;
+        };
+        compile_runtime_graph(&partition_child_config(config, partitioned), input).map_err(
+            |error| RuntimeCompileError {
+                path: match error.path.strip_prefix("phases") {
+                    Some(rest) => format!("phases[{index}].partitioned_search.child_phases{rest}"),
+                    None => format!("phases[{index}].partitioned_search.{}", error.path),
+                },
+                kind: error.kind,
+            },
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn compile_phase<S, V, DM, IDM, E>(
+    phase: &PhaseConfig,
+    path: &str,
+    descriptor: &solverforge_core::domain::SolutionDescriptor,
+    model: &crate::builder::RuntimeModel<S, V, DM, IDM>,
+    extensions: &E,
+    default_local_search: Option<&DefaultLocalSearchPlan>,
+) -> Result<CompiledRuntimePhase<S, V, DM, IDM>, RuntimeCompileError>
+where
+    S: PlanningSolution + 'static,
+    V: Clone,
+    DM: Clone,
+    IDM: Clone,
+    E: RuntimeExtensionRegistry<S, V, DM, IDM>,
+{
+    match phase {
+        PhaseConfig::ConstructionHeuristic(config) => Ok(CompiledRuntimePhase::Construction(
+            compile_construction(config, &format!("{path}.construction"), descriptor, model)?,
+        )),
+        PhaseConfig::LocalSearch(config) => {
+            Ok(CompiledRuntimePhase::LocalSearch(compile_local_search(
+                config,
+                &format!("{path}.local_search"),
+                descriptor,
+                model,
+                default_local_search,
+            )?))
+        }
+        PhaseConfig::PartitionedSearch(config) => {
+            compile_partitioned_extension(path, config, extensions)
+        }
+        PhaseConfig::Custom(config) => compile_custom_extension(path, &config.name, extensions),
+    }
+}
+
+fn compile_custom_extension<S, V, DM, IDM, E>(
+    path: &str,
+    name: &str,
+    extensions: &E,
+) -> Result<CompiledRuntimePhase<S, V, DM, IDM>, RuntimeCompileError>
+where
+    S: PlanningSolution,
+    E: RuntimeExtensionRegistry<S, V, DM, IDM>,
+{
+    if name.is_empty() {
+        return Err(extension_error(
+            path,
+            RuntimeCompileErrorKind::MissingCustomExtensionName,
+        ));
+    }
+    if extensions.policy() == RuntimeExtensionPolicy::Dynamic {
+        return Err(extension_error(
+            path,
+            RuntimeCompileErrorKind::UnsupportedDynamicExtension {
+                extension: RuntimeExtensionKind::Custom,
+            },
+        ));
+    }
+    if !extensions.contains_custom(name) {
+        return Err(extension_error(
+            path,
+            RuntimeCompileErrorKind::UnregisteredTypedCustomExtension {
+                name: name.to_string(),
+            },
+        ));
+    }
+    Ok(CompiledRuntimePhase::Extension(
+        CompiledRuntimeExtension::Custom {
+            name: name.to_string(),
+        },
+    ))
+}
+
+fn compile_partitioned_extension<S, V, DM, IDM, E>(
+    path: &str,
+    config: &solverforge_config::PartitionedSearchConfig,
+    extensions: &E,
+) -> Result<CompiledRuntimePhase<S, V, DM, IDM>, RuntimeCompileError>
+where
+    S: PlanningSolution,
+    E: RuntimeExtensionRegistry<S, V, DM, IDM>,
+{
+    let Some(name) = config
+        .partitioner
+        .as_deref()
+        .filter(|name| !name.is_empty())
+    else {
+        return Err(extension_error(
+            path,
+            RuntimeCompileErrorKind::MissingPartitionerName,
+        ));
+    };
+    if extensions.policy() == RuntimeExtensionPolicy::Dynamic {
+        return Err(extension_error(
+            path,
+            RuntimeCompileErrorKind::UnsupportedDynamicExtension {
+                extension: RuntimeExtensionKind::Partitioned,
+            },
+        ));
+    }
+    if !extensions.contains_partitioner(name) {
+        return Err(extension_error(
+            path,
+            RuntimeCompileErrorKind::UnregisteredTypedPartitioner {
+                name: name.to_string(),
+            },
+        ));
+    }
+    Ok(CompiledRuntimePhase::Extension(
+        CompiledRuntimeExtension::Partitioned {
+            name: name.to_string(),
+            config: config.clone(),
+        },
+    ))
+}
+
+fn extension_error(path: &str, kind: RuntimeCompileErrorKind) -> RuntimeCompileError {
+    RuntimeCompileError {
+        path: path.to_string(),
+        kind,
+    }
+}

@@ -1,0 +1,94 @@
+use solverforge_core::domain::PlanningSolution;
+use solverforge_scoring::Director;
+
+use crate::scope::{PendingControl, ProgressCallback, StepScope};
+
+pub(crate) const GENERATION_POLL_INTERVAL: usize = 256;
+pub(crate) const CONTROL_POLL_INTERVAL: usize = 64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StepInterrupt {
+    Restart,
+    TerminatePhase,
+}
+
+pub(crate) fn should_interrupt_before_candidate<'t, 'a, 'b, S, D, ProgressCb>(
+    step_scope: &StepScope<'t, 'a, 'b, S, D, ProgressCb>,
+) -> bool
+where
+    S: PlanningSolution,
+    D: Director<S>,
+    ProgressCb: ProgressCallback<S>,
+{
+    has_pending_control(step_scope)
+}
+
+pub(crate) fn should_interrupt_before_evaluation<'t, 'a, 'b, S, D, ProgressCb>(
+    step_scope: &StepScope<'t, 'a, 'b, S, D, ProgressCb>,
+) -> bool
+where
+    S: PlanningSolution,
+    D: Director<S>,
+    ProgressCb: ProgressCallback<S>,
+{
+    has_pending_control(step_scope)
+}
+
+pub(crate) fn should_interrupt_after_step<'t, 'a, 'b, S, D, ProgressCb>(
+    step_scope: &StepScope<'t, 'a, 'b, S, D, ProgressCb>,
+) -> bool
+where
+    S: PlanningSolution,
+    D: Director<S>,
+    ProgressCb: ProgressCallback<S>,
+{
+    has_pending_control(step_scope)
+}
+
+pub(crate) fn settle_search_interrupt<'t, 'a, 'b, S, D, ProgressCb>(
+    step_scope: &mut StepScope<'t, 'a, 'b, S, D, ProgressCb>,
+) -> StepInterrupt
+where
+    S: PlanningSolution,
+    D: Director<S>,
+    ProgressCb: ProgressCallback<S>,
+{
+    if step_scope
+        .phase_scope_mut()
+        .solver_scope_mut()
+        .should_terminate()
+    {
+        StepInterrupt::TerminatePhase
+    } else {
+        StepInterrupt::Restart
+    }
+}
+
+pub(crate) fn settle_construction_interrupt<'t, 'a, 'b, S, D, ProgressCb>(
+    step_scope: &mut StepScope<'t, 'a, 'b, S, D, ProgressCb>,
+) -> StepInterrupt
+where
+    S: PlanningSolution,
+    D: Director<S>,
+    ProgressCb: ProgressCallback<S>,
+{
+    let control_policy = step_scope.control_policy();
+    let should_terminate = control_policy
+        .should_terminate_construction(step_scope.phase_scope_mut().solver_scope_mut());
+    if should_terminate {
+        StepInterrupt::TerminatePhase
+    } else {
+        StepInterrupt::Restart
+    }
+}
+
+fn has_pending_control<'t, 'a, 'b, S, D, ProgressCb>(
+    step_scope: &StepScope<'t, 'a, 'b, S, D, ProgressCb>,
+) -> bool
+where
+    S: PlanningSolution,
+    D: Director<S>,
+    ProgressCb: ProgressCallback<S>,
+{
+    !matches!(step_scope.pending_control(), PendingControl::Continue)
+}

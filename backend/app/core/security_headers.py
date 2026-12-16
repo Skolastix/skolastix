@@ -1,13 +1,12 @@
 """
 En-têtes de sécurité posés sur chaque réponse de l'API.
 
-⚠️ **Portée réelle, à ne pas surestimer** : cette application sert une API, jamais la page HTML de
-l'IHM (Vite en développement, un serveur de fichiers statiques ou le reverse proxy en production —
-voir architecture.md §20.C). Or les en-têtes qui protègent un UTILISATEUR contre du HTML hostile
-(au premier rang desquels `Content-Security-Policy`) ne valent que pour le DOCUMENT dans lequel le
-script s'exécuterait : les poser ici ne protège pas l'IHM. La CSP qui compte pour l'IHM doit être
-servie avec `index.html`, donc configurée là où il est servi — la valeur recommandée est documentée
-dans architecture.md §20.C, elle n'a pas d'équivalent côté code Python.
+⚠️ **Portée réelle, à ne pas surestimer** : ce module ne protège que les réponses d'API. Les
+en-têtes qui protègent un UTILISATEUR contre du HTML hostile (au premier rang desquels
+`Content-Security-Policy`) ne valent que pour le DOCUMENT dans lequel le script s'exécuterait : la
+CSP qui compte pour l'IHM est celle servie avec `index.html` et les scripts de l'IHM — posée par
+`core/spa.py`, qui sert l'IHM compilée dans tous les déploiements (architecture.md §23.C), jamais
+ici. Ce middleware n'écrase jamais une CSP déjà posée par spa.py.
 
 Ce qui est posé ici garde malgré tout un sens propre aux réponses d'API :
 - `X-Content-Type-Options: nosniff` — empêche un navigateur de RE-DEVINER le type d'une réponse

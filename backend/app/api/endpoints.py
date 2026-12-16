@@ -15,11 +15,7 @@ from backend.app.models.course_classroom_requirement import CourseClassroomRequi
 from backend.app.models.non_teaching_staff import NonTeachingStaff
 from backend.app.models.group import Group
 from backend.app.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
-from backend.app.solver.solver import (
-    start_course_placement_async,
-    start_classroom_assignment_async,
-    SolverState,
-)
+from backend.app.solver.solver_orchestration import SolverState
 
 router = APIRouter(prefix="/api/timetable")
 
@@ -36,7 +32,7 @@ def _require_course_access(db: Session, operation: str):
     - **lecture** (score, heatmap, simulate-change) : le droit `perm_read` suffit. Un domaine
       restrictif n'est pas appliqué — ces routes renvoient des agrégats calculés sur l'ensemble
       des cours, limite assumée et documentée ;
-    - **écriture** (placement, attribution des salles, stop, reset, apply-change) : le droit
+    - **écriture** (stop, reset, apply-change) : le droit
       `perm_write` ne suffit PAS s'il est assorti d'un domaine. Un domaine signifie « vous
       pouvez écrire sur CE sous-ensemble » ; or ces routes ne savent pas se restreindre à un
       sous-ensemble. Les laisser passer reviendrait à écrire sur des cours hors du domaine —
@@ -85,7 +81,7 @@ def _require_course_access(db: Session, operation: str):
 def get_status(db: Session = Depends(get_db)):
     return SolverState.get_snapshot(db_registry.slug_for_session(db))
 
-from backend.app.solver.solver import explain_timetable_score, calculate_course_heatmap
+from backend.app.solver.course_placement_solver import explain_timetable_score, calculate_course_heatmap
 
 @router.get("/score")
 def get_score(school_id: Optional[int] = None, db: Session = Depends(get_db)):
@@ -107,22 +103,6 @@ def stop_solve(db: Session = Depends(get_db)):
     # SolverState.stop_solving/is_stop_requested, plan salles §4, cas limite documenté dans
     # solver.py::_run_job_phases).
     return {"status": "success", "message": "Résolution annulée."}
-
-@router.post("/course-placement")
-def course_placement(school_id: Optional[int] = None, db: Session = Depends(get_db)):
-    """Endpoint 2 (plan salles §4) — remplace « Générer » : résout uniquement timeslot/week_type
-    (domaine COURSE_PLACEMENT), s'arrête dès la 1ère solution faisable."""
-    _require_course_access(db, "write")
-    start_course_placement_async(school_id, slug=db_registry.slug_for_session(db))
-    return {"status": "success", "message": "Placement automatique demandé."}
-
-@router.post("/classroom-assignment")
-def classroom_assignment(school_id: Optional[int] = None, db: Session = Depends(get_db)):
-    """Endpoint 3 (plan salles §4) — « Attribuer les salles » : résout la salle précise (domaine
-    CLASSROOM_ASSIGNMENT) sur tous les cours porteurs d'une exigence de groupe."""
-    _require_course_access(db, "write")
-    start_classroom_assignment_async(school_id, slug=db_registry.slug_for_session(db))
-    return {"status": "success", "message": "Attribution des salles demandée."}
 
 @router.post("/reset")
 def reset(db: Session = Depends(get_db)):

@@ -44,8 +44,8 @@
     >
       <template #actions>
         <div class="controls-group" style="display: flex; gap: 12px; align-items: center;">
-          <div class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : 'En attente...'">
-            Score: {{ scoreData ? scoreData.hard_score : '?' }}H / {{ scoreData ? scoreData.soft_score : '?' }}S
+          <div class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.medium_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.medium_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : 'En attente...'">
+            Score: {{ scoreData ? scoreData.hard_score : '?' }}H / {{ scoreData ? scoreData.medium_score : '?' }}M / {{ scoreData ? scoreData.soft_score : '?' }}S
           </div>
 
           <BaseButton variant="secondary" @click="$emit('reset')" :disabled="loading">
@@ -154,6 +154,11 @@ const props = defineProps<{
   autoTarget?: boolean;
   layoutMode?: string;
   placementAssistantActive?: boolean;
+  // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.4) — fourni par App.vue
+  // (useLocalHeatmap.ts) UNIQUEMENT quand ce mode est actif ; sinon `undefined`, et le watcher
+  // ci-dessous retombe sur son appel `apiFetch` serveur habituel. Retourne `null` quand App.vue a
+  // vérifié que le mode client n'est PAS actif après tout (vérification asynchrone) — même repli.
+  fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
 }>();
 
 const isDetailedView = ref(false);
@@ -239,9 +244,16 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
       isLoadingHeatmap.value = true;
     }, HEATMAP_SPINNER_DELAY_MS);
     try {
-      const response = await apiFetch(`/api/timetable/courses/${courseId}/heatmap`);
-      if (response.ok) {
-        const data = await response.json();
+      // Mode client : calcul local (WASM), zéro aller-retour réseau après le premier (voir
+      // useLocalHeatmap.ts) — `props.fetchHeatmap` vaut `null`/`undefined` en mode serveur
+      // (chemin `apiFetch` inchangé ci-dessous) ou si le mode n'a pas encore été vérifié.
+      const data = props.fetchHeatmap
+        ? await props.fetchHeatmap(courseId)
+        : await (async () => {
+            const response = await apiFetch(`/api/timetable/courses/${courseId}/heatmap`);
+            return response.ok ? response.json() : null;
+          })();
+      if (data) {
         const mappedData: Record<string, any> = {};
         for (const [tsIdStr, scoreInfo] of Object.entries(data)) {
           const tsId = parseInt(tsIdStr);
@@ -267,9 +279,12 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
 }, { deep: true });
 
 function getHeatmapStyle(scoreInfo: any) {
+  // `soft` ne porte plus que `stability_penalty` (pur départage, voir plan_migration_multi_solver.md) :
+  // un score soft négatif n'est pas un problème à signaler à l'utilisateur, donc seuls hard/medium
+  // pilotent la couleur.
   if (scoreInfo.hard < 0) {
     return { backgroundColor: 'rgba(239, 68, 68, 0.15)' }; // Red
-  } else if (scoreInfo.soft < 0) {
+  } else if (scoreInfo.medium < 0) {
     return { backgroundColor: 'rgba(245, 158, 11, 0.15)' }; // Orange
   } else {
     return { backgroundColor: 'rgba(16, 185, 129, 0.15)' }; // Green
@@ -277,11 +292,14 @@ function getHeatmapStyle(scoreInfo: any) {
 }
 
 function getHeatmapTooltip(scoreInfo: any) {
-  let tooltip = `Score: Hard ${scoreInfo.hard}, Soft ${scoreInfo.soft}\n`;
-  if (scoreInfo.reasons && scoreInfo.reasons.length > 0) {
+  let tooltip = `Score: Hard ${scoreInfo.hard}, Medium ${scoreInfo.medium}\n`;
+  // Les raisons dont seul `impact_soft` est non nul sont des occurrences de `stability_penalty`
+  // (pur départage interne) — pas des "contraintes déclenchées" à présenter comme un problème.
+  const reasons = (scoreInfo.reasons || []).filter((r: any) => r.impact_hard !== 0 || r.impact_medium !== 0);
+  if (reasons.length > 0) {
     tooltip += "Explications :\n";
-    scoreInfo.reasons.forEach((r: any) => {
-      tooltip += `- ${r.name} (H: ${r.impact_hard}, S: ${r.impact_soft})\n`;
+    reasons.forEach((r: any) => {
+      tooltip += `- ${r.name} (H: ${r.impact_hard}, M: ${r.impact_medium})\n`;
     });
   } else {
     tooltip += "Aucune contrainte déclenchée.";

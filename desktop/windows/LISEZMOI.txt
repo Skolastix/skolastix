@@ -1,0 +1,21 @@
+Klepsydrix — distribution Windows autonome
+==========================================
+
+Aucun droit administrateur n'est nécessaire.
+
+Installation recommandée : lancer Klepsydrix-<version>-setup.exe (installation pour l'utilisateur
+courant, dans %LOCALAPPDATA%\Programs\Klepsydrix, sans invite UAC).
+
+Utilisation portable (sans installateur) : extraire cette archive dans un dossier de votre choix
+(sur un disque NTFS), puis double-cliquer sur Klepsydrix.cmd.
+
+Au premier lancement, Klepsydrix propose de créer une base vide (avec votre compte
+administrateur) ou une base de démonstration, puis ouvre l'application dans votre navigateur
+(http://127.0.0.1:47390). Une icône dans la zone de notification permet d'ouvrir l'application,
+de voir si une résolution est en cours, d'ouvrir les dossiers de données et de journaux, d'activer
+ou non le démarrage automatique à l'ouverture de session (désactivé par défaut), de rechercher une
+mise à jour et de quitter.
+
+Vos données (bases, journaux, configuration) sont dans %LOCALAPPDATA%\Klepsydrix : elles ne sont
+jamais modifiées par une mise à jour ni par la désinstallation (sauf si vous le demandez
+explicitement à la désinstallation).

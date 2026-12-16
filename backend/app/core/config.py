@@ -88,11 +88,40 @@ class ServerConfig(BaseModel):
     # Dérogation pour la restauration d'une base (api/instance_endpoints.py) : une sauvegarde
     # d'établissement pèse légitimement des centaines de mégaoctets, contrairement à tout le reste.
     max_restore_upload_mb: int = 500
+    # Arrêt du process (SIGTERM, Ctrl+C, redémarrage) pendant une résolution serveur : délai maximal
+    # accordé aux résolutions en cours pour s'interrompre et ENREGISTRER leur meilleure solution,
+    # comme un clic sur « Arrêter » (solver_orchestration.SolverState.stop_all). Au-delà, elles sont
+    # tuées avec le process. Rester sous le délai de l'outil qui arrête le service : start_services.sh
+    # attend 90 s avant un kill -9, comme TimeoutStopSec par défaut de systemd.
+    shutdown_solver_timeout_seconds: int = 60
     # URL absolue publique de CETTE instance (frontend) — nécessaire pour construire un lien
     # cliquable dans un email (une URL relative n'a aucun sens hors du navigateur), voir
     # core/mailer.py. Dev : le frontend Vite local ; prod : le nom de domaine réel derrière le
     # reverse proxy (§20.C), sans slash final.
     public_base_url: str = "http://localhost:3000"
+    # Dossier `frontend/dist` (sortie de `vite build`) servi PAR CE PROCESS, en plus de l'API, dans
+    # TOUS les déploiements compilés : serveur de production (Caddy ne fait que le HTTPS, la
+    # compression et le relais, voir deploy/reverse-proxy/Caddyfile.example) comme distribution
+    # Windows autonome (desktop/). Une seule implémentation des règles de l'IHM (repli SPA, cache,
+    # types MIME, CSP), donc un seul chemin à tester par release — voir core/spa.py. Par défaut,
+    # `frontend/dist` du dépôt ; à changer seulement si l'IHM compilée vit ailleurs (la
+    # distribution Windows le fait). En développement, l'IHM est servie par Vite (port 3000) :
+    # ce dossier n'y est pas lu, sauf en ouvrant directement le port du backend.
+    frontend_dist: str = str(REPO_ROOT / "frontend" / "dist")
+
+
+class LoggingConfig(BaseModel):
+    """
+    Section `logging:` — dossier des journaux applicatifs (plan_migration_multi_solver.md §3.3,
+    point 2). Vide par défaut : logs sur la sortie standard uniquement (comportement historique,
+    redirigés par start_services.sh / systemd). Renseigné, un fichier `klepsydrix.log` tournant y
+    est AJOUTÉ (la sortie standard reste active) — la distribution Windows autonome le pointe vers
+    `%LOCALAPPDATA%\\Klepsydrix\\logs`, hors du dossier applicatif que les mises à jour remplacent.
+    """
+    directory: Optional[str] = None
+    # Rotation : taille max d'un fichier avant bascule, et nombre d'anciens fichiers conservés.
+    max_bytes: int = 5 * 1024 * 1024
+    backup_count: int = 5
 
 
 class SmtpConfig(BaseModel):
@@ -245,6 +274,7 @@ class Settings(BaseSettings):
 
     database: DatabaseConfig = DatabaseConfig(backend=DatabaseBackend.SQLITE, directory=str(REPO_ROOT))
     server: ServerConfig = ServerConfig()
+    logging: LoggingConfig = LoggingConfig()
     identity_providers: list[IdentityProviderConfig] = [
         IdentityProviderConfig(key="local", label="Compte local", protocol="local_password", active=True),
     ]
@@ -297,6 +327,25 @@ class Settings(BaseSettings):
     # déjà observé sur ce poste de dev avec Playwright).
     SOLVER_JVM_MAX_HEAP_MB: int = 2048
 
+    # Choix du moteur de résolution, toutes bases confondues (voir plan_migration_multi_solver.md
+    # §0) — chaîne brute (pas un import d'engine_protocol.SolverEngine ni d'un module concret de
+    # moteur) : `solver_orchestration.py` la lit une fois au chargement et reste 100% générique,
+    # chaque fichier d'entrée la résolvant dans SON PROPRE registre via resolve_engine(). Remontée
+    # ici (ÉTAIT une constante codée en dur dans solver_orchestration.py) pour que changer de
+    # moteur n'exige plus un commit + redéploiement, seulement une édition d'instance.yaml.
+    SOLVER_ENGINE: str = "solverforge"
+
+    # Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md
+    # §5.1) — "server" ou "client" (navigateur, choix retenu par défaut). Paramètre système unique
+    # pour tout le déploiement ; le navigateur le découvre via GET /api/solver/mode plutôt que de
+    # le coder en dur, pour qu'une granularité plus fine (par établissement...) n'exige plus tard
+    # qu'un changement serveur. Les 4 points d'entrée (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT/
+    # OPTIMIZE_*) ET la heatmap interactive tournent en mode client, vérifiés de bout en bout
+    # (§5.1-§5.4) — n'exige que SOLVER_ENGINE="solverforge" (le défaut ci-dessus), Timefold ne
+    # pouvant structurellement pas tourner en WASM (voir solver_orchestration.py::assert_
+    # consistent_solver_configuration).
+    SOLVER_EXECUTION_MODE: str = "client"
+
     model_config = SettingsConfigDict(
         yaml_file=os.environ.get("KLEPSYDRIX_CONFIG", str(REPO_ROOT / "instance.yaml")),
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
@@ -308,7 +357,11 @@ class Settings(BaseSettings):
     @classmethod
     def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
         # Priorité : arguments explicites > variables d'environnement > instance.yaml > .env
-        # (le .env ne porte plus que SOLVER_*, la config BDD vit désormais dans instance.yaml).
+        # (le .env ne porte plus AUCUNE variable applicative — SOLVER_* l'a rejoint dans
+        # instance.yaml, voir sa section dédiée en fin de fichier ; aucun backend/.env n'existe
+        # plus par défaut dans ce dépôt. La source dotenv reste câblée ci-dessous, à sa priorité
+        # la plus basse, pour une éventuelle surcharge locale ponctuelle — jamais nécessaire tant
+        # qu'instance.yaml/une vraie variable d'environnement suffit).
         return (
             init_settings,
             env_settings,

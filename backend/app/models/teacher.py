@@ -432,7 +432,7 @@ class Teacher(HasUserAccount, Base):
         déclaré (ORS) une fois additionnées au volume de cours réellement enseigné. CSD (heures
         données à un autre établissement) compte de la même façon : c'est du service délivré,
         ailleurs. Volontairement PAS l'image miroir exacte du plafond de capacité de
-        teacher_assignment.py (voir teacher-assignment-proposal.md §5.2/§6) : cette propriété est
+        teacher_assignment_solver.py (voir teacher-assignment-proposal.md §5.2/§6) : cette propriété est
         une vérité rétrospective sur les Course réels, l'autre un plafond heuristique qui guide
         l'algorithme en amont — les deux n'ont pas besoin de coïncider.
         """

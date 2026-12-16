@@ -20,6 +20,35 @@ database:
   # password: ${env:PGPASSWORD}   # jamais en clair dans ce fichier en production
   # database_prefix: klepsydrix_
 
+# Réglages du solveur (plan_migration_multi_solver.md) — EN MAJUSCULES, contrairement aux autres
+# sections de ce fichier : ce sont les noms EXACTS des champs de `Settings` (config.py), pas des
+# sous-objets imbriqués comme `database`/`server` ci-dessous. Migrés depuis backend/.env, qui ne
+# portait plus qu'eux et a donc été supprimé (plus de 3e fichier de config à vérifier en plus de
+# celui-ci et des vraies variables d'environnement).
+#
+# Limite de temps accordée à un solve, en secondes.
+SOLVER_TIME_LIMIT_SECONDS: 300
+# Limite d'inactivité/stagnation en secondes (s'arrête si aucune amélioration du score).
+SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS: 10
+# Nombre de résolutions simultanées, toutes bases confondues, avant mise en file d'attente (voir
+# architecture.md, "Concurrence des résolutions"). Par défaut : nombre de cœurs de la machine.
+# SOLVER_MAX_CONCURRENT_SOLVES: 4
+# Borne explicite du tas JVM (-Xmx, Mo, Timefold uniquement) — protège contre l'épuisement de la
+# RAM de l'hôte si plusieurs résolutions tournent en même temps.
+# SOLVER_JVM_MAX_HEAP_MB: 2048
+# Moteur de résolution actif, toutes bases confondues — "timefold" ou "solverforge". ÉTAIT une
+# constante codée en dur dans solver_orchestration.py ; remontée ici pour que la changer n'exige
+# plus un commit + redéploiement.
+SOLVER_ENGINE: solverforge
+# Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md §5.1)
+# — "client" (navigateur/WASM, défaut) ou "server" (comportement historique, surtout utile pour
+# diagnostiquer un écart entre les deux chemins). Paramètre système unique pour tout le
+# déploiement, découvert par le frontend via GET /api/solver/mode. Câblé pour les 4 points
+# d'entrée (COURSE_PLACEMENT, CLASSROOM_ASSIGNMENT, OPTIMIZE_COURSE_PLACEMENT,
+# OPTIMIZE_CLASSROOM_ASSIGNMENT) ET la heatmap interactive — voir plan_migration_multi_solver.md
+# §5.1-§5.4, tous vérifiés de bout en bout.
+SOLVER_EXECUTION_MODE: client
+
 server:
   # Origines autorisées à appeler l'API (CORS). ⚠️ "*" est REFUSÉ au démarrage (voir
   # config.py::ServerConfig, architecture.md §24.A) : l'API étant montée avec allow_credentials
@@ -60,6 +89,28 @@ server:
   # d'établissement pèse légitimement des centaines de mégaoctets, contrairement à tout le reste.
   # Compter ~33 % de plus que la taille du fichier (encodage base64).
   max_restore_upload_mb: 500
+
+  # Arrêt du serveur (start_services.sh stop/restart, Ctrl+C) pendant une résolution : délai, en
+  # secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer leur meilleure
+  # solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Doit rester sous le délai
+  # de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
+  shutdown_solver_timeout_seconds: 60
+
+  # IHM compilée (`npm run build` dans frontend/) servie par le backend lui-même, en plus de l'API
+  # (voir backend/app/core/spa.py) : en production derrière Caddy, qui ne fait que le HTTPS et le
+  # relais (deploy/reverse-proxy/Caddyfile.example), comme dans la distribution Windows. Par
+  # défaut `frontend/dist` du dépôt — à renseigner seulement si l'IHM compilée vit ailleurs. Sans
+  # build, `/` répond 503 et l'API reste disponible ; le healthcheck est sur /api/health.
+  # frontend_dist: /chemin/vers/klepsydrix/frontend/dist
+
+# Journaux applicatifs (voir config.py::LoggingConfig). Sans `directory` (défaut), les journaux ne
+# vont que sur la sortie standard (redirigée par start_services.sh / systemd). Avec, un fichier
+# klepsydrix.log tournant y est AJOUTÉ — la distribution Windows autonome le place dans
+# %LOCALAPPDATA%\Klepsydrix\logs, hors du dossier applicatif remplacé par les mises à jour.
+# logging:
+#   directory: /var/log/klepsydrix
+#   max_bytes: 5242880   # taille max d'un fichier avant rotation
+#   backup_count: 5      # anciens fichiers conservés
 
 # Signe les cookies de session (instance ET Authlib/OIDC, voir architecture.md) — une valeur de
 # démonstration existe déjà par défaut dans le code pour le dev, mais DOIT être surchargée en

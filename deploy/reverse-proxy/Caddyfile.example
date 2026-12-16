@@ -1,0 +1,70 @@
+# Exemple de reverse proxy Caddy pour une instance Klepsydrix en production — voir
+# architecture.md §23.C (HTTPS en production) et user_doc/superadmin_doc.md §4.
+# Point de départ à adapter (domaine, chemins), pas une configuration prête à déployer.
+#
+# RÔLE DE CADDY : HTTPS (certificat Let's Encrypt obtenu et renouvelé automatiquement),
+# compression, relais de TOUT le trafic vers uvicorn. Il ne connaît rien de l'application.
+#
+# L'IHM compilée (`frontend/dist`, `npm run build`) est servie par le backend lui-même
+# (`server.frontend_dist`, backend/app/core/spa.py) : repli des routes de l'IHM sur index.html,
+# cache (`/assets/*` immuables un an, `index.html` toujours revalidé), types MIME, CSP de l'IHM.
+# C'est le même code que pour la distribution Windows autonome (desktop/) : un seul chemin de
+# service de l'IHM à tester par release, et aucune règle applicative recopiée ici.
+
+klepsydrix.exemple.fr {
+    # Compression. Liste de types EXPLICITE : celle de Caddy par défaut ne contient pas
+    # `application/wasm` (vérifié sur Caddy 2.6), et le moteur WASM (~8 Mo) partirait alors non
+    # compressé — c'est pourtant le plus gros fichier de l'IHM, et il se compresse très bien.
+    encode zstd gzip {
+        match {
+            header Content-Type text/*
+            header Content-Type application/json*
+            header Content-Type application/javascript*
+            header Content-Type application/wasm*
+            header Content-Type image/svg+xml*
+        }
+    }
+
+    reverse_proxy 127.0.0.1:8000
+
+    # --- Variante OPTIONNELLE, seulement en cas de besoin de performance mesuré ---------------
+    # Caddy sert lui-même `/assets/*` (presque tout le poids de l'IHM : JS, CSS, WASM) au lieu
+    # de le demander à uvicorn. Seule cette règle est dupliquée, et elle est triviale : des
+    # fichiers au nom content-hashé, immuables. Tout ce qui porte de la logique (repli sur
+    # index.html, no-cache d'index.html, CSP, API) reste dans le backend.
+    #
+    # Trois points d'attention avant de l'activer :
+    # 1. MÊME DOSSIER, MÊME VERSION : `root` doit être le `frontend/dist` que sert le backend
+    #    (même machine ou volume partagé). Sinon index.html, servi par le backend, référencerait
+    #    des fichiers que Caddy n'a pas : page blanche après chaque mise à jour.
+    # 2. CSP DU WORKER : le Worker du moteur WASM (assets/solver.worker-*.js) tire sa CSP de la
+    #    réponse de son propre script. Servi par Caddy sans en-tête, il fonctionne, mais sans CSP.
+    #    Pour la garder, recopier ici la valeur de UI_CSP (backend/app/core/spa.py) avec
+    #    `header Content-Security-Policy "..."` — c'est alors une copie à tenir à jour.
+    # 3. TYPES MIME : Caddy sert déjà .js et .wasm avec les bons types sous Linux.
+    #
+    # handle /assets/* {
+    #     root * /chemin/vers/klepsydrix/frontend/dist
+    #     # Cache d'un an pour les fichiers EXISTANTS seulement : une 404 (fichier d'une autre
+    #     # version) ne doit jamais être gardée en cache.
+    #     @existe file
+    #     header @existe Cache-Control "public, max-age=31536000, immutable"
+    #     file_server
+    # }
+}
+
+# Équivalent nginx (+ certbot pour le certificat) :
+#
+#   gzip on;
+#   gzip_types text/css application/javascript text/javascript application/wasm application/json image/svg+xml;
+#   location / {
+#       proxy_pass http://127.0.0.1:8000;
+#       proxy_set_header Host $host;
+#       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+#       proxy_set_header X-Forwarded-Proto $scheme;
+#   }
+#   # Variante optionnelle (mêmes trois points d'attention que ci-dessus) :
+#   # location /assets/ {
+#   #     root /chemin/vers/klepsydrix/frontend/dist;
+#   #     add_header Cache-Control "public, max-age=31536000, immutable";
+#   # }

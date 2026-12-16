@@ -1,0 +1,12 @@
+//! Non-routed compiled list leaf regression coverage.
+
+mod carriers_not_clone;
+mod clone_tracking;
+mod contiguous_ruin;
+mod groups;
+mod leaf_adapter;
+mod moves;
+mod parity;
+mod ruin_access;
+mod stream_pools;
+mod support;

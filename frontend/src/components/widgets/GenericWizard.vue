@@ -108,6 +108,13 @@ const props = defineProps<{
   resourceKey: string;
   steps: WizardStep[];
   cancelRpc?: string;
+  // Si fourni et renvoie une valeur non-null/undefined pour ce (rpc, kwargs), ce résultat
+  // remplace l'appel RPC réel (voir onStepSubmit) — seul hook générique pour qu'un appelant
+  // (App.vue, mode client WASM, plan_migration_multi_solver.md §5.x) puisse remplacer EXACTEMENT
+  // ce qu'un step précis ferait, sans que ce composant générique (utilisé par bien d'autres
+  // wizards) n'ait besoin de connaître ce cas particulier. `null`/`undefined` (ou prop absente) =
+  // comportement strictement inchangé, le vrai RPC est toujours appelé.
+  rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any>;
 }>();
 
 const emit = defineEmits<{
@@ -199,7 +206,8 @@ async function onStepSubmit(payload: Record<string, any>) {
     for (const [paramName, path] of Object.entries(step.rpcParams || {})) {
       kwargs[paramName] = resolvePath(draft, path);
     }
-    const result = await api.callInstanceMethod(props.resourceKey, props.recordId, step.rpc, { kwargs });
+    const overridden = props.rpcOverride ? await props.rpcOverride(step.rpc, kwargs) : null;
+    const result = overridden ?? await api.callInstanceMethod(props.resourceKey, props.recordId, step.rpc, { kwargs });
     if (result && typeof result === 'object') Object.assign(draft, result);
     advanceOrFinish(step);
   } catch (e: any) {

@@ -100,7 +100,9 @@ def test_inventaire_des_derogations():
         if isinstance(route, APIRoute) and getattr(route.endpoint, "_system_scoped_reason", None)
     }
     assert derogations == {
-        "/",
+        # Healthcheck, sous /api depuis que `/` sert l'IHM compilée dans tous les déploiements
+        # (core/spa.py). Ne sert aucune donnée de base.
+        "/api/health",
         "/api/auth/providers",
         "/api/auth/login/local",
         "/api/auth/login/master",

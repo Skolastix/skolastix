@@ -1,7 +1,7 @@
 """
 En-têtes de sécurité (core/security_headers.py). Rappel de portée : ces en-têtes valent pour les
-réponses de l'API, pas pour l'IHM — la CSP qui protège la page HTML doit être servie avec
-index.html (voir la docstring du module et architecture.md §20.C).
+réponses de l'API, pas pour l'IHM — la CSP qui protège la page HTML est servie avec index.html par
+core/spa.py (voir test_spa_and_lazy_engines.py).
 """
 from fastapi.testclient import TestClient
 
@@ -12,7 +12,7 @@ client = TestClient(app)
 
 
 def test_api_response_carries_the_security_headers():
-    response = client.get("/")  # healthcheck : aucune session requise
+    response = client.get("/api/health")  # healthcheck : aucune session requise
 
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["referrer-policy"] == "same-origin"

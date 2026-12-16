@@ -496,7 +496,7 @@ ressource ci-dessous, ces deux mécanismes sont indépendants.
 ![Classes — Vœux et contraintes](screenshots/chef_etablissement/divisions-preferences.png)
 
 Grille de vœux horaires, plus un panneau de contraintes numériques : maximum horaire par jour,
-horaires aménagés, maximum de demi-journées de présence, trous tolérés dans la journée.
+horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine.
 
 ### 7.2 Groupes — vœux et contraintes
 
@@ -560,6 +560,14 @@ Les ressources, cours, vœux et contraintes en place, place à la construction p
 l'emploi du temps — dans cet ordre : **Placement automatique** → **Attribuer les salles** →
 (au besoin) **Optimiser l'emploi du temps**.
 
+**Le calcul tourne dans votre navigateur.** Par défaut, ces trois actions s'exécutent sur votre
+ordinateur, dans l'onglet de Klepsydrix, et non sur le serveur (votre administrateur peut choisir
+l'inverse). Une fenêtre de progression affiche l'évolution du score :
+- **gardez l'onglet ouvert** jusqu'à la fin : le fermer interrompt le calcul ;
+- le bouton **« Arrêter le calcul »** interrompt la recherche et **enregistre la meilleure
+  solution trouvée jusque-là** ;
+- la durée dépend de la puissance de votre ordinateur.
+
 ### 8.1 Placement automatique
 
 Un simple assistant de confirmation (« Voulez-vous placer automatiquement l'ensemble des cours
@@ -568,15 +576,22 @@ chaque cours non encore placé, mais **ne touche jamais aux salles** (voir §8.2
 s'arrête dès qu'une première solution réalisable est trouvée (généralement en quelques secondes),
 avec un plafond de sécurité de 5 minutes si aucune solution réalisable n'est trouvée.
 
-**Comprendre le score affiché (`Score : ?H / ?S`)**, visible en permanence dans le Visualiseur
-(§9.1) :
+**Comprendre le score affiché (`Score : ?H / ?M / ?S`)**, visible en permanence dans le
+Visualiseur (§9.1). Ses trois niveaux se lisent **dans l'ordre** : M ne compte qu'à H égal, et S
+qu'à H et M égaux.
 - **H (Hard)** = violations de contraintes **dures**. `0` = aucune violation dure — c'est
   l'objectif minimal. Un cours non placé ou une salle non résolue comptent chacun pour un point
   « bon marché » ; toute autre violation dure (ex. un vœu « Indisponible » non respecté) pèse
   1000 fois plus lourd dans le score — un Hard très négatif signale donc presque toujours un vrai
   conflit de ressources plutôt que de simples cours non placés.
-- **S (Soft)** = pénalités liées aux vœux non respectés (créneaux « Indésirable », trous dans
-  l'emploi du temps...). Plus proche de 0 est meilleur.
+- **M (objectifs)** = qualité de l'emploi du temps : vœux respectés ou non (créneaux
+  « Indésirable » pénalisés, « Préféré » récompensés), trous dans les journées, cours regroupés
+  dans la journée, deux cours de suite de la même matière, contraintes facultatives entre cours
+  ou entre matières... Plus il est élevé, meilleur est l'emploi du temps (il peut être positif,
+  grâce aux récompenses).
+- **S (stabilité)** = nombre de cours éloignés de la place qu'ils occupaient avant le calcul. Il
+  ne sert qu'à départager deux solutions égales sur H et M : le moteur ne sacrifie jamais un
+  objectif pour éviter de déplacer un cours.
 - La liste des cours **encore non placés** reste visible dans le panneau latéral du Visualiseur —
   c'est elle qu'il faut positionner à la main si le placement automatique n'a pas tout résolu.
 
@@ -592,8 +607,8 @@ après le Placement automatique (§8.1).
 ### 8.3 Optimiser l'emploi du temps
 
 À la différence du Placement automatique (qui s'arrête dès la première solution réalisable),
-cette action relance une recherche **avec un budget de temps complet**, pour continuer à réduire
-le score Soft (mieux respecter les vœux, réduire les trous) sur un emploi du temps déjà
+cette action relance une recherche **avec un budget de temps complet**, pour continuer à améliorer
+le score M (mieux respecter les vœux, réduire les trous) sur un emploi du temps déjà
 globalement placé. Paramètres réglables :
 
 - **Durée de calcul maximale** (défaut 1 h, plafond 12 h).
@@ -634,9 +649,19 @@ plus par découpage temporel.
 - **Mise en page** : assemblé sur la grille / une colonne par ressource / une grille par
   ressource — utile en particulier avec plusieurs ressources sélectionnées à la fois.
 
-**Score et réinitialisation** : le score `?H / ?S` (voir [§8.1](#81-placement-automatique) pour
-son interprétation) reste affiché en permanence. Le bouton « Réinitialiser » dépose tous les
-cours de la grille — à utiliser avec précaution.
+**Score et réinitialisation** : le score `?H / ?M / ?S` (voir [§8.1](#81-placement-automatique)
+pour son interprétation) reste affiché en permanence ; le survol du score détaille les
+contraintes en cause. Le bouton « Réinitialiser » dépose tous les cours de la grille — à utiliser
+avec précaution.
+
+**Après un déplacement manuel** (glisser-déposer, retrait d'un cours, verrouillage), le score est
+recalculé et un message vous indique l'effet de votre geste :
+- « 🚨 Attention : … » si vous avez créé un conflit (score H dégradé), avec la règle enfreinte ;
+- « ⚠️ Info : … » si seul un objectif s'est dégradé (score M ou S), avec l'objectif concerné ;
+- « ✨ Amélioration du planning ! » avec le nouveau score si votre déplacement l'améliore.
+
+Retirer un cours de la grille compte comme une dégradation (le cours redevient non placé), sans
+règle particulière nommée.
 
 **Imprimer un emploi du temps** : il n'y a pas de bouton d'impression sur le Visualiseur
 lui-même. L'impression se fait ressource par ressource, depuis un bouton « Imprimer » présent sur

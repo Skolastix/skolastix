@@ -81,6 +81,7 @@
       :resourceKey="resourceKey"
       :steps="activeAction.steps"
       :cancelRpc="activeAction.cancelRpc"
+      :rpcOverride="props.rpcOverride"
       @cancel="showWizard = false"
       @success="onWizardSuccess"
     />
@@ -338,6 +339,11 @@ const props = defineProps<{
   // formConfig.autoOpenActionId) reste visible. Pour une action de menu pure qui ne doit rien
   // changer à l'écran tant que le wizard n'est pas ouvert (voir App.vue, onTriggerAction).
   headless?: boolean;
+  // Relayé tel quel à GenericWizard.vue (voir son commentaire) — seul hook générique permettant à
+  // un appelant de remplacer le RPC réel d'une étape (mode client WASM, plan_migration_multi_
+  // solver.md §5.x), sans que ce composant (générique, utilisé par bien d'autres wizards) n'ait
+  // besoin de connaître ce cas particulier.
+  rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any>;
 }>();
 
 const emit = defineEmits<{

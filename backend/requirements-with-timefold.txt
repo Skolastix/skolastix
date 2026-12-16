@@ -1,0 +1,10 @@
+# Dépendances Python du moteur Timefold, OPTIONNEL : le moteur par défaut est SolverForge.
+# Utile pour choisir SOLVER_ENGINE: timefold, pour l'outil de comparaison
+# (python -m backend.app.solver.compare_solver_engines) et pour les tests différentiels qui
+# comparent chaque contrainte Rust à son équivalent Timefold — sans lui, ces tests sont marqués
+# « skipped » (backend/tests/conftest.py).
+#
+# Exige un JDK 17+ au moment d'exécuter Timefold. Installé, avec le JDK, par :
+#   ./install.sh --with-timefold
+-r requirements.txt
+timefold>=0.1.0

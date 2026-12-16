@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "klepsydrix_solver_core",
+    "klepsydrix_solver_py",
+    "klepsydrix_solver_wasm",
+]
+
+# Un seul emplacement pour la version/l'édition des 3 crates — évite de les faire dériver
+# silencieusement l'une de l'autre (plan_migration_multi_solver.md §2.3).
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+# `strip = true` : zéro effet sur le comportement (retire seulement les symboles de debug/DWARF),
+# mais nécessaire pour `klepsydrix_solver_wasm` — SANS ça, `wasm-bindgen` (harnais de test runtime,
+# plan §2.3 point 1) regénère un `.wasm` DIX FOIS plus gros que l'original (397 Mio au lieu de 29,
+# confirmé empiriquement) en réécrivant les sections DWARF d'un binaire fortement monomorphisé
+# (flux de contraintes génériques, voir le commentaire sur la pile `rayon`) — un symptôme connu de
+# `wasm-bindgen` sur ce genre de code, pas un bug de ce portage.
+[profile.release]
+strip = true
+
+# Fork local de `solverforge-solver` (voir vendor/solverforge-solver-0.32.0-wasm-time-patch/
+# Cargo.toml pour la justification complète) — `std::time::Instant` y panique inconditionnellement
+# sous wasm32-unknown-unknown ("time not implemented on this platform"), seule façon de le corriger
+# sans patcher la std elle-même. `[patch.crates-io]` s'applique à TOUT le workspace (donc aussi
+# klepsydrix_solver_core/klepsydrix_solver_py, cible native) — zéro risque : la branche native du
+# fork reste `std::time::Instant`, bit à bit identique à la version crates.io d'origine.
+[patch.crates-io]
+solverforge-solver = { path = "vendor/solverforge-solver-0.32.0-wasm-time-patch" }

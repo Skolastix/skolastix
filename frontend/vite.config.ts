@@ -1,14 +1,19 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+// Ports du développement : configurables (start_services.sh transmet ses propres valeurs), par
+// exemple quand un autre programme occupe déjà 8000 sur la machine.
+const backendPort = process.env.KLEPSYDRIX_BACKEND_PORT || '8000'
+const frontendPort = Number(process.env.KLEPSYDRIX_FRONTEND_PORT || '3000')
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [vue()],
   server: {
-    port: 3000,
+    port: frontendPort,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: `http://localhost:${backendPort}`,
         // `changeOrigin: false` (défaut de http-proxy, rendu explicite ici) : l'en-tête `Host`
         // reçu par le navigateur est transmis TEL QUEL au backend, au lieu d'être réécrit en
         // `localhost:8000`.

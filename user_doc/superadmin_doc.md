@@ -38,12 +38,13 @@ flowchart TD
     subgraph Client["Postes clients (navigateur)"]
         Admin["Chef d'établissement<br/>(profil admin d'une base)"]
         Super["Super-administrateur"]
+        WASM["Moteur SolverForge<br/>en WebAssembly<br/>(calcul dans le navigateur, par défaut)"]
     end
 
     subgraph Instance["Instance Klepsydrix (serveur)"]
         FE["Frontend SPA<br/>Vue 3 + Vite"]
         BE["Backend API<br/>FastAPI"]
-        Solver["Moteur de contraintes<br/>Timefold<br/>(JVM via JPype)"]
+        Solver["Moteur de contraintes côté serveur<br/>SolverForge (Rust)<br/>ou Timefold (JVM, optionnel)"]
         DB[("Base établissement<br/>SQLite ou PostgreSQL")]
     end
 
@@ -54,7 +55,8 @@ flowchart TD
     Admin -->|HTTPS| FE
     Super -->|HTTPS| FE
     FE -->|API REST / JSON| BE
-    BE -->|appels JVM| Solver
+    BE -->|mode serveur| Solver
+    Admin -.->|mode client| WASM
     BE -->|lecture / écriture| DB
     BE -->|authentification déléguée| OIDC
     BE -->|envoi d'emails| SMTP
@@ -72,7 +74,11 @@ flowchart TD
 - Une même instance peut héberger **plusieurs bases** (une par établissement), chacune isolée des
   autres (voir §7) — le schéma ne représente qu'une seule base pour rester lisible.
 
-Pour le détail technique de chaque composant, voir `architecture.md` à la racine du dépôt.
+- **Où tourne le calcul de l'emploi du temps** : par défaut **dans le navigateur** de
+  l'utilisateur (mode client), le serveur ne faisant que fournir les données et enregistrer le
+  résultat ; en mode serveur, dans le backend. Voir §3, réglages du moteur.
+
+Pour le détail technique de chaque composant, voir `specs/architecture.md`.
 
 ### Qu'est-ce que Klepsydrix
 
@@ -100,79 +106,45 @@ sauvegardes.
 |---|---|---|
 | Git | — | cloner le dépôt |
 | Python | 3.11+ (3.12 utilisé en développement) | backend FastAPI |
-| JDK | **17 ou supérieur**, avec `JAVA_HOME` positionné | le solveur Timefold démarre une JVM via JPype |
 | Node.js / npm | Node **20+** | build et exécution du frontend Vue 3 / Vite |
-| Bibliothèques Pango/cairo/harfbuzz | — | rendu PDF par WeasyPrint (impression des emplois du temps) |
+| Rust (rustup) + compilateur C | toolchain stable | compiler le moteur de résolution SolverForge, pour le serveur et pour le navigateur (WASM) |
+| Bibliothèques Pango/harfbuzz | — | rendu PDF par WeasyPrint (impression des emplois du temps) |
+| JDK + paquet `timefold` | JDK 17+ — **optionnels** | uniquement pour le moteur Timefold (comparaisons entre moteurs, tests différentiels ; sans lui, ces tests sont marqués « skipped ») : `./install.sh --with-timefold`, qui installe aussi `backend/requirements-with-timefold.txt` |
 | PostgreSQL | — (optionnel) | uniquement si `database.backend: postgresql` dans `instance.yaml` — SQLite (par défaut) ne demande rien de plus |
 
-Le serveur applicatif lui-même (FastAPI, SQLAlchemy, Timefold...) s'installe entièrement via
-`pip` dans un environnement virtuel Python (`.venv`) propre au backend — aucune dépendance
-globale sur le système. Le frontend s'installe de la même façon, nativement isolé par
-`node_modules` (voir `architecture.md` §3).
+Tout le reste s'installe dans le dépôt lui-même : environnement virtuel Python (`backend/.venv`),
+`node_modules`, chaîne Rust de l'utilisateur (`~/.cargo`). Aucune dépendance globale autre que les
+paquets ci-dessus.
 
 ### 2.2 Installation — Linux (Debian / Ubuntu)
 
 ```bash
-# 1. Dépendances système
-sudo apt-get update
-sudo apt-get install -y \
-  git \
-  python3 python3-venv python3-pip \
-  default-jdk \
-  nodejs npm \
-  libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b
-
-# 2. Récupération du code
 git clone <url-du-dépôt> klepsydrix
 cd klepsydrix
-
-# 3. Backend : environnement virtuel + dépendances Python
-python3 -m venv backend/.venv
-source backend/.venv/bin/activate
-pip install --upgrade pip
-pip install -r backend/requirements.txt
-deactivate
-
-# 4. Frontend : dépendances npm
-cd frontend && npm install && cd ..
-
-# 5. Configuration de l'instance
-cp instance.example.yaml instance.yaml
-# éditer instance.yaml — voir §3
+./install.sh
 ```
+
+Le script ([`install.sh`](../install.sh), détail en §2.5) installe les paquets système (sudo
+requis), Rust, les dépendances Python et npm, compile le moteur SolverForge et l'IHM, puis crée
+`instance.yaml` (à adapter, voir §3).
 
 ⚠️ Le paquet `nodejs` des dépôts Debian/Ubuntu est parfois ancien (bien en-dessous de la version
 20 requise). Si `node -v` affiche moins que `v20`, installer Node.js via
 [NodeSource](https://github.com/nodesource/distributions) ou [nvm](https://github.com/nvm-sh/nvm)
-plutôt que le paquet `apt` par défaut.
+plutôt que le paquet `apt` par défaut, puis relancer `./install.sh --skip-system`.
+
+**Autre distribution Linux** : installer à la main git, curl, python3 (+venv), Node.js 20+, un
+compilateur C (gcc ou clang) et les bibliothèques Pango/harfbuzz, puis lancer
+`./install.sh --skip-system`.
 
 ### 2.3 Installation — macOS
 
+Même procédure, avec Homebrew (https://brew.sh) déjà installé :
+
 ```bash
-# 1. Dépendances système (Homebrew : https://brew.sh)
-brew install git python@3.12 openjdk@17 node pango
-
-# openjdk@17 n'est pas lié au PATH par défaut sur macOS :
-export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
-export PATH="$JAVA_HOME/bin:$PATH"
-# (ajouter ces deux lignes à ~/.zshrc pour les rendre permanentes)
-
-# 2. Récupération du code
 git clone <url-du-dépôt> klepsydrix
 cd klepsydrix
-
-# 3. Backend
-python3 -m venv backend/.venv
-source backend/.venv/bin/activate
-pip install --upgrade pip
-pip install -r backend/requirements.txt
-deactivate
-
-# 4. Frontend
-cd frontend && npm install && cd ..
-
-# 5. Configuration
-cp instance.example.yaml instance.yaml
+./install.sh
 ```
 
 ### 2.4 Installation — Windows (via WSL2)
@@ -192,15 +164,41 @@ ci-dessus (§2.2). Le code peut être cloné directement dans le système de fic
 (`~/klepsydrix`, pas `/mnt/c/...`) pour de meilleures performances de démarrage (`--reload`,
 `node_modules`).
 
-### 2.5 Script d'installation automatisé
+**Alternative pour un poste autonome, sans droits administrateur** : la distribution Windows
+autonome (`Klepsydrix-<version>-setup.exe`, ou l'archive portable `.zip`). Elle s'installe pour
+l'utilisateur courant, sans invite UAC et sans WSL2, et se met à jour toute seule, sur accord de
+l'utilisateur. Le démarrage automatique à l'ouverture de session est optionnel et désactivé par
+défaut. Elle fait tourner un serveur local réservé à ce poste (`127.0.0.1`), et son périmètre est
+volontairement restreint : **SQLite + moteur SolverForge uniquement**, sans PostgreSQL ni
+Timefold/JVM. Construction, publication et fonctionnement : voir `desktop/README.md`.
 
-Le script [`install.sh`](../install.sh) (racine du dépôt) automatise les étapes ci-dessus pour
-Linux (Debian/Ubuntu, via `apt`) et macOS (via Homebrew) : dépendances système, venv backend,
-`pip install`, `npm install`, copie d'`instance.yaml`. Idempotent — peut être relancé sans risque.
+### 2.5 Script d'installation (`install.sh`) : installation ET mise à jour
+
+[`install.sh`](../install.sh) (racine du dépôt) est la procédure unique, pour Linux
+(Debian/Ubuntu, via `apt`) et macOS (via Homebrew). Dans l'ordre :
+
+1. paquets système (sauf `--skip-system`), et Rust via rustup s'il est absent ;
+2. venv backend et dépendances Python ;
+3. dépendances npm (`npm ci` : versions exactes de `package-lock.json`, jamais réécrit) ;
+4. moteur SolverForge compilé : module Python du serveur et binaire WASM du navigateur
+   (`backend/app/solver/solverforge_engine/rust/build_solverforge.sh`, compilation release, plusieurs Go dans
+   `backend/app/solver/solverforge_engine/rust/target/`) ;
+5. IHM compilée (`npm run build` → `frontend/dist`, servie par le backend) ;
+6. `instance.yaml` créé depuis `instance.example.yaml` s'il n'existe pas.
+
+Idempotent : c'est aussi la **procédure de mise à jour** après un `git pull` (venv et
+`instance.yaml` jamais recréés, compilations incrémentales) :
 
 ```bash
-./install.sh
+git pull
+./install.sh --skip-system
 ```
+
+| Option | Effet |
+|---|---|
+| `--skip-system` | pas de paquets système, donc pas de sudo (mise à jour courante) |
+| `--with-timefold` | installe aussi le moteur Timefold (`backend/requirements-with-timefold.txt`) et le JDK qu'il exige |
+| `--skip-build` | dépendances seules, sans compilation Rust, WASM ni IHM |
 
 Sous Windows, le lancer **depuis un terminal WSL2** (voir §2.4).
 
@@ -232,11 +230,67 @@ Démarrage des services :
 ./start_services.sh status
 ```
 
+**Ports** : 8000 pour le backend et 3000 pour le frontend, par défaut. Si un autre programme les
+occupe déjà sur la machine, en choisir d'autres. Il faut alors utiliser les mêmes valeurs pour
+`stop`, `status` et `restart` : le plus simple est de les exporter une fois, par exemple dans
+`~/.bashrc`.
+
+```bash
+export KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010
+./start_services.sh start
+```
+
+Le script ne reconnaît comme siens que les process de **ce** dépôt : son venv pour le backend,
+son Vite pour le frontend. Un port occupé par un autre programme n'est jamais arrêté par `stop`.
+`start` le signale au lieu de croire Klepsydrix déjà lancé. Si c'est le port du backend, il ne
+démarre pas non plus le frontend, qui relaierait `/api` vers cet autre programme. Un frontend
+déjà lancé qui relaie vers un autre port que le backend configuré (par exemple après un premier
+`start` sans l'`export`) est relancé automatiquement ; `status` affiche vers quel port il
+relaie.
+
 Vérification :
 - Backend : [http://localhost:8000/api/docs](http://localhost:8000/api/docs) (Swagger UI) doit
   répondre.
 - Frontend : [http://localhost:3000](http://localhost:3000) doit afficher l'écran de connexion.
 - `./start_services.sh logs` en cas de doute — voir aussi §10 pour les erreurs courantes.
+
+**Arrêter ou redémarrer pendant une résolution serveur** (`stop`, `restart`, Ctrl+C, SIGTERM) :
+le backend interrompt d'abord proprement les résolutions en cours, comme le bouton « Arrêter »,
+et **enregistre leur meilleure solution** avant de s'arrêter. Le journal affiche alors
+« Arrêt du serveur : interruption propre de N résolution(s) en cours ». Le délai accordé est
+`server.shutdown_solver_timeout_seconds` (60 s par défaut, voir `instance.example.yaml`) ; au-delà,
+la résolution est perdue. `start_services.sh stop` attend la fin du process jusqu'à 90 s avant
+un arrêt forcé (`kill -9`). Un `kill -9` direct, lui, perd toujours la résolution en cours.
+
+En production sous systemd, garder `TimeoutStopSec` au-dessus de ce délai : la valeur par défaut
+(90 s) convient avec le réglage par défaut. Ne pas utiliser `KillSignal=SIGKILL`.
+
+### 2.7 Production : service systemd
+
+`start_services.sh` est un outil de **développement** (Vite, rechargement automatique, écoute sur
+toutes les interfaces). En production, le backend tourne seul, comme service systemd, derrière le
+reverse proxy qui fait le HTTPS. Il sert alors aussi l'IHM compilée.
+
+Exemple prêt à adapter : [`deploy/systemd/klepsydrix.service.example`](../deploy/systemd/klepsydrix.service.example).
+Ses commentaires couvrent l'installation, la mise à jour et la rotation des journaux. Les points
+importants :
+
+- écoute sur `127.0.0.1` uniquement : joignable seulement via le reverse proxy ;
+- **un seul worker**, obligatoire : l'état des résolutions en cours vit en mémoire du process ;
+- `TimeoutStopSec=90`, au-dessus de `server.shutdown_solver_timeout_seconds` : un arrêt ou un
+  redémarrage pendant une résolution enregistre sa meilleure solution ;
+- journaux dans `/var/log/klepsydrix/backend.log`, l'emplacement attendu par les jails fail2ban
+  (§4) ;
+- redémarrage automatique en cas de plantage.
+
+```bash
+sudo cp deploy/systemd/klepsydrix.service.example /etc/systemd/system/klepsydrix.service
+sudo nano /etc/systemd/system/klepsydrix.service       # chemins, utilisateur, port
+sudo systemctl daemon-reload
+sudo systemctl enable --now klepsydrix
+```
+
+Mise à jour : `git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix`.
 
 ## 3. Configuration de l'instance (`instance.yaml`)
 
@@ -301,6 +355,16 @@ auth:
   ex. `klepsydrix_timetable`). L'authentification "peer" (socket Unix, sans mot de passe) convient
   pour un PostgreSQL local. Chaque base logique Klepsydrix devient alors une base PostgreSQL
   distincte, nommée `<database_prefix><slug>`.
+- **Moteur de résolution** (deux réglages indépendants, à la racine du fichier) :
+  - `SOLVER_EXECUTION_MODE` : `client` (défaut) fait tourner les calculs **dans le navigateur**
+    de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly ; `server` les fait
+    tourner dans le backend. En mode client, la charge de calcul ne pèse pas sur le serveur, mais
+    le serveur ignore les calculs en cours : fermer l'onglet les interrompt, et ni la file
+    d'attente ni le mode exclusif ne s'appliquent ;
+  - `SOLVER_ENGINE` : `solverforge` (défaut) ou `timefold`, pour le mode serveur seulement.
+    Timefold exige `./install.sh --with-timefold` (paquet et JDK) ; le backend **refuse de
+    démarrer** avec `SOLVER_EXECUTION_MODE: client` et `SOLVER_ENGINE: timefold`, Timefold ne
+    pouvant pas tourner dans un navigateur.
 - Le fichier grandit au fil des chantiers (voir `instance.example.yaml` pour la version la plus à
   jour et entièrement commentée) — une seule section par domaine, jamais de fichier de config
   supplémentaire.
@@ -325,11 +389,14 @@ auth:
   plusieurs échecs (choix assumé, voir `architecture.md` §17.H) — fail2ban est la SEULE protection
   anti-brute-force. Les jails attendent les logs au format écrit par `main.py`
   (`WARNING [db=...] backend.app.api.auth_endpoints: Échec de connexion...`), typiquement dans
-  `/var/log/klepsydrix/backend.log` en production (à adapter selon la façon dont le process est
-  supervisé — `start_services.sh` n'est qu'un outil de développement, pas un gestionnaire de
-  process de production : prévoir un service systemd ou équivalent qui redirige ses logs à cet
-  emplacement).
-- **HTTPS obligatoire en production**, terminé par un reverse proxy en amont du backend/frontend.
+  `/var/log/klepsydrix/backend.log` en production, là où écrit le service systemd fourni (§2.7).
+- **HTTPS obligatoire en production**, terminé par un reverse proxy (Caddy ou nginx) qui relaie
+  TOUT le trafic vers le backend : c'est le backend qui sert aussi l'IHM compilée, avec son cache
+  et sa CSP. Exemple prêt à adapter : `deploy/reverse-proxy/Caddyfile.example`, qui documente en
+  commentaire une variante optionnelle où Caddy sert lui-même `/assets/*`, si un besoin de
+  performance est mesuré.
+- **IHM compilée** : `./install.sh` la compile, à l'installation comme à chaque mise à jour du code
+  (§2.5). Sans build, la page d'accueil répond 503 (l'API reste disponible).
 
 ### Checklist avant mise en production
 
@@ -337,6 +404,11 @@ auth:
       `python -c "import secrets; print(secrets.token_hex(32))"`), fournie via `${env:...}`.
 - [ ] `server.public_base_url` pointe vers le vrai nom de domaine public (pas `localhost`).
 - [ ] `server.trusted_proxies` renseigné si un reverse proxy est utilisé.
+- [ ] Backend lancé par le service systemd (§2.7), pas par `start_services.sh`.
+- [ ] IHM compilée (`./install.sh` s'en charge) ; le reverse proxy relaie tout vers le
+      backend (`deploy/reverse-proxy/Caddyfile.example`). **Mise à jour d'une instance existante** :
+      l'ancien Caddyfile qui servait lui-même `frontend/dist` doit être remplacé par cet exemple.
+      Le healthcheck de supervision passe de `/` à `/api/health`.
 - [ ] Au moins un fournisseur d'identité fédéré (§5) actif, avec une paire `super_admins` (§6)
       nommée pour au moins une personne.
 - [ ] `master_db_local_auth.enabled` repassé à `false` une fois la voie OIDC opérationnelle (un
@@ -532,10 +604,10 @@ simple : déclencher `/password-reset/request` pour un compte local connu et vé
 
 ## 10. Dépannage / logs
 
-`backend.log` et `frontend.log` à la racine du dépôt en développement (voir `start_services.sh
+`logs/backend.log` et `logs/frontend.log` en développement (voir `start_services.sh
 logs`) ; en production, rediriger les logs du process backend vers un emplacement stable (voir
 §4, prérequis des jails fail2ban). Les crashs de la JVM du solveur (rares, réels si Timefold est
-mal configuré) écrivent un fichier `hs_err_pid*.log` dans `log_jvm/`.
+mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 
 ### Erreurs courantes côté instance
 
@@ -548,5 +620,6 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `log_jvm/`.
 | Compte bloqué à la connexion | 403 `USER_INACTIVE` | Compte désactivé (`User.active = false`) — à réactiver depuis Comptes & droits (dans la base concernée) si c'est une erreur. |
 | Redirigé vers `/password-change` de force | 403 `PASSWORD_CHANGE_REQUIRED` | `must_change_password` posé sur ce compte — comportement voulu (ex. après création par un admin), pas une anomalie. |
 | Écriture rejetée juste après une résolution automatique | 409 (jeton d'écriture périmé) | Une autre opération (résolution, import...) a changé l'état de la base entretemps — recharger la page (l'IHM le fait généralement seule) et réessayer l'action. |
-| Le solveur ne démarre jamais / erreur JPype au premier appel | — | JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1/§2.2. |
+| Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `SOLVER_ENGINE: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
+| « Moteur 'timefold' indisponible dans cette installation » | — | `SOLVER_ENGINE: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
 | PDF d'emploi du temps vide ou en erreur | — | Bibliothèques Pango/cairo/harfbuzz absentes du système (WeasyPrint) — voir §2.1. |

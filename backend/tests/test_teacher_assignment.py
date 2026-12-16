@@ -1,7 +1,7 @@
 """
 Tests pour l'affectation automatique des besoins aux professeurs (backend/app/solver/
 teacher_assignment.py + backend/app/models/wizard_teacher_assignment.py) — voir
-specs/002-yearly-timetabling-core/teacher-assignment-proposal.md.
+specs/archive/teacher-assignment-proposal.md.
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
@@ -16,7 +16,7 @@ from backend.app.models.ref_weighting_coefficient import RefWeightingCoefficient
 from backend.app.models.group import find_or_create_partition, find_or_create_group
 from backend.app.models.preference import ResourcePreference, PreferenceLevel
 from backend.app.models.timeslot import Timeslot
-from backend.app.solver.teacher_assignment import (
+from backend.app.solver.teacher_assignment_solver import (
     compute_assignment_proposal, _are_incompatible, _division_ids_for_service, _compatibility_penalty,
     _max_class_count_violations,
 )
