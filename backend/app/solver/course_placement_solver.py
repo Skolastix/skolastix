@@ -59,10 +59,14 @@ def start_course_placement_async(school_id: Optional[int] = None, slug: Optional
 
 
 def explain_timetable_score(db, school_id: Optional[int] = None) -> dict:
-    """Façade — la logique réelle vit dans course_placement_adapter.py (voir engine_protocol.py,
-    SolverEngine.explain)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT
-    return TIMEFOLD_COURSE_PLACEMENT.explain(db, school_id)
+    """Façade — la logique réelle vit dans l'adaptateur du moteur configuré (voir engine_protocol.py,
+    SolverEngine.explain). Corrigé comme `calculate_course_heatmap` ci-dessous : appelait
+    `TIMEFOLD_COURSE_PLACEMENT.explain` EN DUR — avec `SOLVER_ENGINE="solverforge"`, le score affiché
+    venait donc de Timefold/Java, et sans le paquet `timefold` (distribution Windows autonome, §3.3)
+    la route `GET /api/timetable/score` répondait 500. Passe maintenant par le même registre
+    `_ENGINES` que la résolution et la heatmap."""
+    engine = resolve_engine(_ENGINES, SOLVER_ENGINE)
+    return engine.explain(db, school_id)
 
 
 def calculate_course_heatmap(db, course_id: int, school_id: Optional[int] = None) -> dict:

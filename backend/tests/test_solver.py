@@ -2577,6 +2577,103 @@ def test_solverforge_heatmap_matches_timefold_heatmap(db_session: Session):
         assert {r["name"] for r in sf["reasons"]} == {r["name"] for r in tf["reasons"]}
 
 
+def test_solverforge_explain_matches_timefold_explain(db_session: Session):
+    """`SOLVERFORGE_COURSE_PLACEMENT.explain` comblait le même manquement que `compute_heatmap` :
+    `GET /api/timetable/score` appelait Timefold en dur — score calculé par Java avec
+    SOLVER_ENGINE="solverforge", et 500 sans le paquet `timefold` (distribution Windows, §3.3).
+    Compare les DEUX adaptateurs réels sur l'EDT entier de la fixture, enrichi de plusieurs
+    contraintes réellement déclenchées (hard : salle-feuille en double réservation et inadaptée,
+    cours non placé) : mêmes totaux, et même détail par contrainte déclenchée."""
+    from backend.app.solver.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT
+    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    t1 = Teacher.create(db_session, {"code": "T_EXP1", "first_name": "Prof", "last_name": "EXP1", "school_id": school.id})
+    t2 = Teacher.create(db_session, {"code": "T_EXP2", "first_name": "Prof", "last_name": "EXP2", "school_id": school.id})
+    room = Classroom.create(db_session, {"code": "R_EXP", "name": "Room EXP", "school_id": school.id})
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    db_session.commit()
+    ResourcePreference.create(db_session, {
+        "resource_type": "Classroom", "resource_id": room.id, "timeslot_id": ts1.id,
+        "preference_level": "Unsuited", "week_type": "W",
+    })
+    for teacher in (t1, t2):
+        course = Course.create(db_session, {
+            "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+            "teacher_ids": [teacher.id], "timeslot_id": ts1.id, "is_pinned": True,
+        })
+        CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": room.id, "quantity": 1})
+    Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t1.id],
+    })
+    db_session.commit()
+
+    tf = TIMEFOLD_COURSE_PLACEMENT.explain(db_session, school.id)
+    sf = SOLVERFORGE_COURSE_PLACEMENT.explain(db_session, school.id)
+
+    assert (sf["hard_score"], sf["medium_score"], sf["soft_score"]) == (tf["hard_score"], tf["medium_score"], tf["soft_score"])
+    tf_triggered = {
+        name: detail for name, detail in tf["matches"].items()
+        if detail["count"] or detail["hard"] or detail["medium"] or detail["soft"]
+    }
+    assert sf["matches"] == tf_triggered
+    for name in ("Leaf classroom conflict", "Leaf classroom unsuited",
+                 "Pénaliser les cours non assignés (Overconstrained Planning)"):
+        assert sf["matches"][name]["hard"] < 0, name
+
+    # Ordre : de la plus grave à la moins grave — `App.vue::refreshScoreAndNotify` signale la
+    # PREMIÈRE contrainte dont le nombre de matches augmente.
+    severities = [(d["hard"], d["medium"], d["soft"]) for d in sf["matches"].values()]
+    assert severities == sorted(severities)
+    assert sf["summary"].startswith(f"Score : {sf['hard_score']}H / {sf['medium_score']}M / {sf['soft_score']}S")
+
+
+def test_explain_facade_follows_solver_engine(db_session: Session, monkeypatch):
+    """La façade `explain_timetable_score` passe par `resolve_engine` (comme la heatmap) : avec
+    SOLVER_ENGINE="solverforge", Timefold n'est JAMAIS chargé — c'est ce qui permet à la route de
+    répondre dans la distribution Windows, qui n'embarque ni `timefold` ni `timefold_engine/`."""
+    import backend.app.solver.course_placement_solver as facade
+
+    school = db_session.query(School).first()
+    calls = []
+    monkeypatch.setattr(facade, "SOLVER_ENGINE", "solverforge")
+    monkeypatch.setitem(facade._ENGINES, "timefold", "backend.app.solver.does_not_exist:NOPE")
+    import dataclasses
+    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    real_explain = SOLVERFORGE_COURSE_PLACEMENT.explain
+    monkeypatch.setitem(facade._ENGINES, "solverforge", dataclasses.replace(
+        SOLVERFORGE_COURSE_PLACEMENT, explain=lambda db, sid: calls.append(sid) or real_explain(db, sid)))
+
+    result = facade.explain_timetable_score(db_session, school.id)
+
+    assert calls == [school.id]
+    assert set(result) == {"hard_score", "medium_score", "soft_score", "summary", "matches"}
+
+
+def test_frontend_constraint_translations_name_real_constraints():
+    """Chaque clé de `constraintTranslations` (App.vue, alertes « Règle enfreinte » après un
+    déplacement manuel) doit être le nom EXACT d'une contrainte : une clé qui ne correspond à rien
+    n'est jamais lue, et l'alerte retombe silencieusement sur le nom anglais brut. Deux clés étaient
+    mortes ("Classroom conflict", renommée "Leaf classroom conflict" ; "Teacher room stability",
+    inexistante). Les noms sont identiques côté Timefold et SolverForge (vérifié par les tests
+    différentiels ci-dessus) ; la liste complète vient ici de l'analyse Rust d'un EDT vide, qui
+    énumère toutes les contraintes déclarées."""
+    import re
+    from pathlib import Path
+    from klepsydrix_solver_py import score_course_placement
+
+    app_vue = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "App.vue").read_text(encoding="utf-8")
+    block = re.search(r"const constraintTranslations[^=]*=\s*\{(.*?)\n\};", app_vue, re.S)
+    assert block, "constraintTranslations introuvable dans App.vue"
+    keys = re.findall(r'^\s*"([^"]+)"\s*:', block.group(1), re.M)
+    assert keys
+
+    _, _, _, breakdown = score_course_placement([], [])
+    unknown = sorted(set(keys) - set(breakdown))
+    assert not unknown, f"Clés de traduction sans contrainte correspondante : {unknown}"
+
+
 def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
     """Même stratégie que `test_teacher_conflict_matches_rust_port` — `non_teaching_staff_conflict`
     est une copie structurelle de `teacher_conflict`, seul le champ partagé change (personnel non

@@ -273,6 +273,7 @@ import NotebooksTree from './components/NotebooksTree.vue';
 import SolverProgressOverlay from './components/SolverProgressOverlay.vue';
 import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from './types';
 import * as api from './services/api';
+import { compareScore, mostDegradedConstraint, scoreLevels } from './utils/scoreComparison';
 import { useDataStore } from './stores/data';
 import { getTimeslotHour } from './composables/useTimeslotGrid';
 import { genericCacheKey } from './composables/useGenericCache';
@@ -753,7 +754,7 @@ function showNotification(type: 'success' | 'error' | 'info', message: string) {
   notificationStore.showNotification(type, message);
 }
 
-const scoreData = ref<{ hard_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; soft: number; count: number }> } | null>(null);
+const scoreData = ref<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> } | null>(null);
 
 // Chargement initial des données de la grille EDT — auparavant un seul round-trip bespoke
 // (GET /api/timetable, voir architecture.md §15.U), désormais des appels génériques en
@@ -1973,12 +1974,17 @@ const formFieldsConfig = computed(() => {
   return getFormFieldsConfig(undefined, activeLeaf.value?.panels);
 });
 
+// Clés = noms EXACTS des contraintes, identiques côté Timefold (`.as_constraint()`, timefold_engine/
+// constraints.py) et SolverForge (`.named()`, klepsydrix_solver_core/.../constraints.rs). Une clé
+// qui ne correspond à aucune contrainte n'est jamais lue : l'alerte retombe sur le nom brut
+// ("Règle enfreinte : …"). Deux clés mortes corrigées : "Classroom conflict" (contrainte renommée
+// "Leaf classroom conflict" lors du passage aux salles-feuilles) et "Teacher room stability"
+// (aucune contrainte de ce nom n'existe).
 const constraintTranslations: Record<string, string> = {
   "Teacher conflict": "Ce déplacement crée un conflit d'emploi du temps pour le professeur.",
-  "Classroom conflict": "Ce déplacement crée une double réservation pour cette salle.",
+  "Leaf classroom conflict": "Ce déplacement crée une double réservation pour cette salle.",
   "Division conflict": "Ce déplacement crée un conflit pour cette classe (ils ont déjà cours).",
   "Minimize timetable disruption": "Vous avez éloigné le cours de son créneau d'origine.",
-  "Teacher room stability": "Ce déplacement oblige le professeur à changer de salle.",
   "Student group subject variety": "Ce déplacement force les élèves à suivre deux cours de suite de la même matière.",
   "Teacher time efficiency": "Ce déplacement crée un 'trou' dans l'emploi du temps du professeur.",
   "Division time efficiency": "Ce déplacement crée un 'trou' dans l'emploi du temps des élèves."
@@ -1989,32 +1995,28 @@ async function refreshScoreAndNotify(oldScore: any, actionName: string = 'Modifi
   try {
     const newScore = await api.fetchTimetableScore();
     scoreData.value = newScore;
-    
+
     if (!oldScore) {
       showNotification('success', actionName);
       return;
     }
-    
-    if (newScore.hard_score < oldScore.hard_score || newScore.soft_score < oldScore.soft_score) {
-      let brokenRule = "Le planning a été dégradé.";
-      if (newScore.matches) {
-        for (const [ruleName, detail] of Object.entries(newScore.matches)) {
-          const oldDetail = oldScore.matches?.[ruleName] || { count: 0 };
-          if (detail.count > oldDetail.count) {
-             if (ruleName === "Pénaliser les cours non assignés (Overconstrained Planning)") continue;
-             brokenRule = constraintTranslations[ruleName] || `Règle enfreinte : ${ruleName}`;
-             break;
-          }
-        }
-      }
-      
-      if (newScore.hard_score < oldScore.hard_score) {
+
+    const newLevels = scoreLevels(newScore);
+    const oldLevels = scoreLevels(oldScore);
+    const comparison = compareScore(newLevels, oldLevels);
+
+    if (comparison < 0) {
+      const ruleName = mostDegradedConstraint(newScore.matches, oldScore.matches);
+      const brokenRule = ruleName
+        ? (constraintTranslations[ruleName] || `Règle enfreinte : ${ruleName}`)
+        : "Le planning a été dégradé.";
+      if (newLevels.hard < oldLevels.hard) {
         showNotification('error', `🚨 Attention : ${brokenRule}`);
       } else {
         showNotification('error', `⚠️ Info : ${brokenRule}`);
       }
-    } else if (newScore.hard_score > oldScore.hard_score || newScore.soft_score > oldScore.soft_score) {
-      showNotification('success', `✨ Amélioration du planning ! Nouveau score : ${newScore.hard_score}H / ${newScore.soft_score}S.`);
+    } else if (comparison > 0) {
+      showNotification('success', `✨ Amélioration du planning ! Nouveau score : ${newLevels.hard}H / ${newLevels.medium}M / ${newLevels.soft}S.`);
     } else {
       showNotification('success', actionName);
     }

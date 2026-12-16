@@ -3801,3 +3801,53 @@ déploiement suivant.
     (vitesse brute d'exécution WASM par instruction, overhead JIT du navigateur) — à surveiller si
     un cas réel futur montre une divergence beaucoup plus marquée que celle mesurée ici, mais pas
     de quoi justifier un chantier dédié en l'état.
+
+40. **`GET /api/timetable/score` tournait toujours sur Timefold — `explain` SolverForge implémenté,
+    façade branchée sur `resolve_engine`** → Même défaut que celui déjà corrigé pour la heatmap
+    (§5.4) : `explain_timetable_score` (course_placement_solver.py) appelait
+    `TIMEFOLD_COURSE_PLACEMENT.explain` EN DUR, et `SOLVERFORGE_COURSE_PLACEMENT.explain` valait
+    `None`.
+    - **Effets** : avec `SOLVER_ENGINE="solverforge"` (défaut), le badge de score de la grille et
+      les alertes « 🚨 Règle enfreinte » après chaque déplacement manuel
+      (`App.vue::refreshScoreAndNotify`) étaient calculés par Timefold/Java. Sans le paquet
+      `timefold` (distribution Windows autonome, §3.3), la route répondait 500 : badge figé sur
+      « ? », plus aucune alerte de dégradation. Découvert en relisant §3.3 ; les tests de la
+      distribution tournaient avec le venv de dev, où Timefold est installé.
+    - **Correctif** : `_explain_timetable_score_solverforge`
+      (solverforge_engine/course_placement_adapter.py), sans aucun code Rust nouveau.
+      `score_course_placement` (`klepsydrix_solver_py`) renvoyait déjà total et détail par
+      contrainte. La façade passe par `resolve_engine`, comme la résolution et la heatmap.
+    - **Format** : même forme de retour que Timefold. `matches` est limité aux contraintes
+      déclenchées et trié de la plus grave à la moins grave, puisque l'alerte signale la première
+      contrainte dont le nombre de matches augmente. `summary` est en français.
+    - **Noms de contraintes** : identiques entre Timefold et Rust (66, comparés un à un). Côté
+      frontend, `constraintTranslations` avait deux clés mortes, corrigées :
+      - « Classroom conflict » → « Leaf classroom conflict », contrainte renommée lors du passage
+        aux salles-feuilles ;
+      - « Teacher room stability » supprimée, aucune contrainte de ce nom.
+    - **Vérifié** :
+      - test différentiel `test_solverforge_explain_matches_timefold_explain`, sur l'EDT entier de
+        la fixture plus trois contraintes hard déclenchées : mêmes totaux, même détail ;
+      - `test_explain_facade_follows_solver_engine` ;
+      - garde-fou `test_frontend_constraint_translations_name_real_constraints`, qui rejette toute
+        clé de traduction sans contrainte ;
+      - lanceur desktop démarré avec `timefold`/`jpype`/`timefold_engine` non importables : route
+        200 et badge affiché dans l'IHM.
+    - **Reste ouvert, hors de ce correctif** :
+      - 58 des 66 contraintes n'ont pas de traduction, et l'alerte affiche alors le nom anglais
+        brut. L'infobulle de la heatmap (`TimetableGrid.vue`) affiche elle aussi les noms bruts.
+    - **Alertes : comparaison du `medium_score` corrigée dans la foulée.** `refreshScoreAndNotify`
+      ne comparait que `hard_score` et `soft_score`, avec un `||` entre les deux. Depuis le passage
+      à trois niveaux (point 37), les objectifs (préférences, trous, poids pédagogique…) sont en
+      medium et `soft` ne porte plus que la stabilité : une dégradation de ces objectifs n'était
+      jamais signalée. Et un déplacement qui levait un conflit hard en coûtant de la stabilité
+      était signalé comme une dégradation.
+      - **Correctif** : comparaison lexicographique hard > medium > soft, comme le solveur. La
+        règle nommée est celle dont l'IMPACT s'est le plus dégradé, plus « la première dont le
+        nombre de matches augmente », ce qui la rend indépendante de l'ordre des clés. Le message
+        d'amélioration affiche les trois niveaux.
+      - **Code** : `frontend/src/utils/scoreComparison.ts`, testé par vitest (10 cas).
+      - **Vérifié dans l'IHM, sans Timefold** : Français placé contigu au Maths de la 6A, puis
+        déplacé d'une heure. Hard inchangé, medium 1 → -60, alerte « ⚠️ Info : Règle enfreinte :
+        Division gap minimization ». L'ancien code affichait « Le cours a été planifié avec
+        succès. ».

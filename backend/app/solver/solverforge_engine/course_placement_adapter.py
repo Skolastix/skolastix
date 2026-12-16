@@ -295,13 +295,75 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
     return heatmap
 
 
+def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] = None) -> dict:
+    """Implémentation SolverForge de `SolverEngine.explain` (engine_protocol.py) — le score détaillé
+    de l'EDT persisté, lu par `GET /api/timetable/score` (badge de score de la grille, alertes
+    « 🚨 Règle enfreinte » après chaque déplacement manuel, `App.vue::refreshScoreAndNotify`).
+
+    Comblait le même manquement que `compute_heatmap` ci-dessus : `explain` valait `None` et la
+    façade appelait `TIMEFOLD_COURSE_PLACEMENT.explain` en dur. Avec SOLVER_ENGINE="solverforge",
+    le score affiché était donc calculé par Timefold/Java — et sans le paquet `timefold` (distribution
+    Windows autonome, §3.3, aucune JVM), la route répondait 500 : badge figé sur « ? », plus aucune
+    alerte de dégradation.
+
+    AUCUN nouveau code Rust : `score_course_placement` (`klepsydrix_solver_py`, un `analyze()` sur le
+    `Schedule` courant) renvoie déjà le total ET le détail par contrainte, sous les MÊMES noms que
+    Timefold (`.named()` Rust == `.as_constraint()` Python, vérifié contrainte par contrainte) —
+    c'est d'ailleurs l'outil des tests différentiels Rust/Timefold de test_solver.py.
+
+    Même forme de retour que l'adaptateur Timefold (`hard_score`, `medium_score`, `soft_score`,
+    `summary`, `matches[nom] = {hard, medium, soft, count}`), à deux nuances près, toutes deux
+    invisibles pour le frontend actuel :
+    - `matches` ne contient que les contraintes effectivement déclenchées (`count > 0` ou impact
+      non nul), triées de la plus grave à la moins grave (hard, puis medium, puis soft).
+      `refreshScoreAndNotify` signale la PREMIÈRE contrainte dont le nombre de matches a augmenté :
+      avec cet ordre, c'est la plus grave — chez Timefold, l'ordre d'itération d'une map Java.
+    - `summary` (infobulle du badge) est un résumé en français, pas le texte anglais de Timefold.
+    Pas de « nettoyage » du medium de `penalize_unassigned_course` comme côté Timefold : cette
+    contrainte est pondérée `ONE_HARD` (constraints.rs), son impact medium est structurellement nul
+    — ce nettoyage y est un no-op documenté comme tel."""
+    problem = _build_course_placement_problem(db, school_id)
+    hard, medium, soft, breakdown = score_course_placement(
+        problem.timeslots, problem.courses,
+        preferences=problem.preferences, class_part_links=problem.class_part_links,
+        teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
+        divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
+        group_demands=problem.group_demands,
+    )
+
+    triggered = [
+        (name, c_hard, c_medium, c_soft, count)
+        for name, (c_hard, c_medium, c_soft, count) in breakdown.items()
+        if count or c_hard or c_medium or c_soft
+    ]
+    triggered.sort(key=lambda t: (t[1], t[2], t[3], t[0]))
+    matches = {
+        name: {"hard": c_hard, "medium": c_medium, "soft": c_soft, "count": count}
+        for name, c_hard, c_medium, c_soft, count in triggered
+    }
+
+    lines = [f"Score : {hard}H / {medium}M / {soft}S"]
+    lines += [
+        f"  {c_hard}H/{c_medium}M/{c_soft}S : {name} ({count} occurrence{'s' if count > 1 else ''})"
+        for name, c_hard, c_medium, c_soft, count in triggered
+        if c_hard or c_medium or c_soft
+    ]
+    return {
+        "hard_score": hard,
+        "medium_score": medium,
+        "soft_score": soft,
+        "summary": "\n".join(lines),
+        "matches": matches,
+    }
+
+
 # SolverEngine (engine_protocol.py) pour le domaine COURSE_PLACEMENT, implémentation SolverForge —
 # consommé par course_placement_solver.py (registre {"timefold": ..., "solverforge": ...}, voir
-# plan_migration_multi_solver.md §2.1.b). `explain` reste `None` (pas demandé, pas construit) ;
-# `compute_heatmap` est maintenant implémenté ci-dessus (voir son commentaire).
+# plan_migration_multi_solver.md §2.1.b). `explain` et `compute_heatmap` implémentés ci-dessus.
 SOLVERFORGE_COURSE_PLACEMENT = SolverEngine(
     build_problem=_build_course_placement_problem,
     run_solve=_run_solve,
     write_back=_write_back_course_placement,
+    explain=_explain_timetable_score_solverforge,
     compute_heatmap=_calculate_course_heatmap_solverforge,
 )
