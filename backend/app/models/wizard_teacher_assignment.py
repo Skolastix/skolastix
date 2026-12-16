@@ -2,7 +2,7 @@
 Wizard (voir __actions__) d'affectation automatique des besoins aux professeurs — trois étapes
 (simuler / valider / résultat), sur le patron exact de wizard_course_generation.py (TransientModel
 + __actions__). Pas de filtrage par établissement/niveau/filière dans cette première itération
-(voir specs/teacher-assignment-proposal.md §1) : rpc_simulate porte sur
+(voir specs/archive/teacher-assignment-proposal.md §1) : rpc_simulate porte sur
 tous les Service non verrouillés, comme generate_courses_from_services() porte sur tous les
 Service — un filtrage pourra être ajouté plus tard comme un champ de plus à l'étape "scope", sans
 changer la structure du wizard.

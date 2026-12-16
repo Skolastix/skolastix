@@ -1,9 +1,13 @@
 # Proposition : Affectation automatique des besoins aux professeurs
 
+> **Archivé (décembre 2026)** dans `specs/archive/`. Tous les points prévus au §9 et les 17
+> décisions du §11 ont été reportés dans `specs/spec.md` (user story, entités, règle métier) et
+> `architecture.md` §20 (algorithme) : ce document n'est plus que la trace de la conception.
+
 **Statut** : implémenté et fusionné. Ce document reste comme trace de l'historique de conception
 (décisions actées §11) ; la référence à jour est désormais `spec.md` (« Affectation automatique des
 besoins aux professeurs », entités 3/3quinquies/4quinquies/1.) et `architecture.md` §20. Code :
-`backend/app/solver/teacher_assignment.py`, `backend/app/models/wizard_teacher_assignment.py`,
+`backend/app/solver/teacher_assignment_solver.py`, `backend/app/models/wizard_teacher_assignment.py`,
 `backend/app/models/teacher_grade_preference.py`, `backend/tests/test_teacher_assignment.py`,
 `frontend/src/components/widgets/ListPreviewField.vue`. Vérifié par la suite de tests complète
 (405 tests, backend/tests/), un reseed complet (`init_db`/`init_demo`) et une vérification
@@ -445,7 +449,7 @@ déjà générique de `GenericWizard.vue`, rien à y changer). `rpc_apply` reço
 - **`architecture.md`** : nouvelle section documentant le choix algorithme classique vs Timefold
   pour ce cas (précédent réutilisable pour d'autres automatisations pré-rentrée), et le pattern
   flot à coût minimal à paliers de capacité.
-- **`data-model.md`** : nouvelles entités. *(Ce fichier, resté vide, a été supprimé : les entités sont décrites dans `spec.md`, source unique de vérité selon `plan.md`.)*
+- **`data-model.md`** : nouvelles entités. *(Ce fichier, resté vide, a été supprimé : les entités sont décrites dans `spec.md`, source unique de vérité.)*
 - **`init_db.py`/`init_demo.py`** : retrait des références à `max_weekly_hours`, seed de
   `max_hsa_duration_minutes`, `Course.weighting_coefficient`, et des lignes `TeacherGradePreference`, puis
   rejeu (`stop` → `init_db` → `start`).

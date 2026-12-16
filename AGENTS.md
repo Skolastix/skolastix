@@ -6,11 +6,11 @@ Contexte du projet, à lire avant d'intervenir :
   par fonctionnalité) :
   - [spec.md](specs/spec.md) — spécification fonctionnelle de référence ;
   - [roadmap.md](specs/roadmap.md) — feuille de route fonctionnelle (lots) ;
-  - [teacher-assignment-proposal.md](specs/teacher-assignment-proposal.md) — affectation des
-    enseignants (proposition détaillée) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
-    SolverForge, distribution Windows, déploiement…).
+    SolverForge, distribution Windows, déploiement…) et
+    [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
+    l'affectation automatique des enseignants).
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).

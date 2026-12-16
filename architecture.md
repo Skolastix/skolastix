@@ -3327,7 +3327,7 @@ déconnexion, redirection `/admin` → `/login` sans session.
 Module d'automatisation de la phase pré-rentrée (`backend/app/solver/teacher_assignment.py` +
 `backend/app/models/wizard_teacher_assignment.py`) qui propose une affectation `Teacher` →
 `Service` (non verrouillé) sur l'ensemble de l'établissement. Historique de conception complet :
-`specs/teacher-assignment-proposal.md`. Argumentaire classique vs
+`specs/archive/teacher-assignment-proposal.md`. Argumentaire classique vs
 Timefold : `spec.md`, section « Affectation automatique des besoins aux professeurs ».
 
 ### A. Pourquoi un flot à coût minimal, pas un glouton
