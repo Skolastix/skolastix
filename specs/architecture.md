@@ -183,7 +183,7 @@ sequenceDiagram
 
 ## 5. Moteur d'API Générique Dynamique et RPC
 
-Pour accélérer le développement et supprimer le code chaudière (boilerplate), Klepsydrix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](backend/app/api/generic.py).
+Pour accélérer le développement et supprimer le code chaudière (boilerplate), Klepsydrix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/api/generic.py).
 
 ### A. Découverte et Cartographie Automatique (MODEL_MAP)
 Au démarrage du serveur, tous les modèles Python du dossier `backend/app/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :

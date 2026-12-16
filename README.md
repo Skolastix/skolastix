@@ -35,7 +35,7 @@ vide (`python -m backend.app.core.init_db`). Tout est détaillé dans le
 | utiliser l'application | [user_doc/chef_etablissement_doc.md](user_doc/chef_etablissement_doc.md) |
 | installer, configurer, sécuriser, administrer une instance | [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md) |
 | comprendre le fonctionnel (règles métier, modèle de données) | [specs/](specs/) — [spec.md](specs/spec.md), [roadmap.md](specs/roadmap.md) |
-| comprendre l'architecture technique | [architecture.md](architecture.md) |
+| comprendre l'architecture technique | [specs/architecture.md](specs/architecture.md) |
 | contribuer (principes, consignes aux agents de code) | [AGENTS.md](AGENTS.md) |
 
 Les documents de chantiers terminés ou de réflexion sont conservés dans

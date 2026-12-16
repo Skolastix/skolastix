@@ -1,6 +1,6 @@
 Contexte du projet, à lire avant d'intervenir :
 
-- [architecture.md](architecture.md) — architecture technique : 3 tiers, moteurs de résolution,
+- [specs/architecture.md](specs/architecture.md) — architecture technique : 3 tiers, moteurs de résolution,
   frontend, sécurité, déploiement.
 - [specs/](specs/) — corpus fonctionnel UNIQUE, mis à jour au fil des évolutions (pas un dossier
   par fonctionnalité) :
@@ -45,6 +45,6 @@ Repris de l'ancienne `constitution.md` (spec-kit, mai 2026), corrigés pour l'é
 
 **Cycle d'une évolution :** documenter avant ou avec le code, dans le corpus unique — le
 fonctionnel (besoin, règles métier, modèle de données) dans `specs/spec.md`, les choix techniques
-et les mécanismes réutilisables dans `architecture.md` — puis implémenter et tester. Un chantier
+et les mécanismes réutilisables dans `specs/architecture.md` — puis implémenter et tester. Un chantier
 au long cours peut avoir son propre document de suivi ; une fois terminé, il rejoint
 `specs/archive/` et ses conclusions durables sont reportées dans `spec.md` ou `architecture.md`.

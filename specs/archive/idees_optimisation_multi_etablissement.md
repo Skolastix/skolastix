@@ -210,7 +210,7 @@ Ces trois options sont mutuellement exclusives (on choisit l'une des trois, pas 
   résolution Timefold en cours (statut, score, position dans la file d'attente — `SolverState`,
   `_SOLVE_SEMAPHORE`) vit aujourd'hui **en mémoire, dans le process Python qui a démarré la
   résolution**, contrairement à `exclusive_mode_state` qui, lui, vit en base — limite déjà assumée
-  et documentée (voir [architecture.md](../../architecture.md) §16.C « `SolverState` par base »). Avec
+  et documentée (voir [architecture.md](../architecture.md) §16.C « `SolverState` par base »). Avec
   plusieurs instances Python derrière un même établissement, un `GET /api/timetable/status` qui
   atterrit sur une instance différente de celle qui a démarré la résolution verrait un état
   incorrect (`NOT_SOLVING` au lieu de `SOLVING`/`QUEUED`). Ces options supposent donc soit un
