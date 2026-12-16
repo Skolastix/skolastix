@@ -1,7 +1,7 @@
 # `wasm-solver/pkg/` — binaire WASM du solveur (SolverForge), gitignoré
 
-Régénéré, jamais écrit à la main (mêmes commandes que `klepsydrix_solver_wasm/demo/`, voir son
-`index.html` — seul `--out-dir` change) :
+Régénéré, jamais écrit à la main — par `install.sh`, ou directement par
+`backend/app/solver/solverforge_engine/rust/build_solverforge.sh --wasm`, qui enchaîne :
 
 ```bash
 cd backend/app/solver/solverforge_engine/rust

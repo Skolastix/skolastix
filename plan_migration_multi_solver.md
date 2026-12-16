@@ -3919,3 +3919,12 @@ déploiement suivant.
       - remplacer l'ancien Caddyfile, qui servait lui-même `frontend/dist` ;
       - pointer la supervision sur `/api/health` au lieu de `/` ;
       - lancer `npm run build` à chaque mise à jour.
+
+43. **Harnais WASM autonome du §2.3 supprimé** → `klepsydrix_solver_wasm/demo/` (page HTML, Web
+    Worker, deux JSON de démonstration) et `backend/scripts/dump_wasm_demo_data.py`, qui produisait
+    ces JSON. Ce harnais a servi à valider le moteur WASM AVANT son intégration dans l'application.
+    Depuis le §5, le WASM tourne dans la vraie IHM (heatmap locale, placement et optimisation en
+    mode client), qui en reprend la boucle de paquets (`frontend/src/workers/solver.worker.js`).
+    Le harnais faisait donc doublon, et ses JSON versionnés ne correspondaient plus à la base de
+    démonstration actuelle. `backend/scripts/compare_solver_engines.py` (§3.1) est conservé : il
+    reste l'outil de comparaison Timefold/SolverForge tant que Timefold sert de référence.

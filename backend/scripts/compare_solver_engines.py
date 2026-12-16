@@ -13,7 +13,7 @@ construit par défaut un jeu de taille moyenne (paramétrable), sur une base SQL
 dédiée, jamais sur une base existante du dépôt.
 
 `--real-demo-data` bascule sur le jeu de démo réel (`timetable.db`, `SessionLocal`, TOUTES écoles
-— `school_id=None`, même convention que `backend/scripts/dump_wasm_demo_data.py`) : chaque
+— `school_id=None`) : chaque
 répétition relit la MÊME base (`db.rollback()` avant fermeture, jamais `db.commit()` ni
 `write_back` — voir le paragraphe suivant) plutôt que d'en seeder une nouvelle. `--teachers`/
 `--courses`/`--classrooms` sont alors ignorés (la taille du jeu vient de la base elle-même).

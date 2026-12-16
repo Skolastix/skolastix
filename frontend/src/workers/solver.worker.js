@@ -1,5 +1,5 @@
 // Boucle de paquets (plan_migration_multi_solver.md §2.3/§5.5, câblage navigateur réel §5.x) —
-// port direct du harnais de démo (klepsydrix_solver_wasm/demo/worker.js) : chaque appel
+// issu du harnais de démo autonome du §2.3, supprimé depuis : chaque appel
 // `solve_*_chunk` (Rust) reste SYNCHRONE (un seul thread WASM, pas de vrais threads) ; ce Worker
 // boucle de petits paquets pour retrouver une fenêtre ENTRE deux paquets où publier la
 // progression et vérifier une demande d'annulation — jamais pendant un paquet lui-même.
