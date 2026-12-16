@@ -48,6 +48,25 @@ graph TD
 - **Technologie de Persistance (Cible Production)** : PostgreSQL.
 - **Rôle** : Assurer la cohérence stricte des données et la persistance à long terme des ressources et des emplois du temps validés. L'utilisation de SQLAlchemy ORM garantit une transition transparente de SQLite vers PostgreSQL en modifiant simplement la chaîne de connexion.
 
+### D. Pourquoi ces choix techniques
+
+Décisions prises au démarrage du projet (V1, mai 2026), toujours en vigueur. Le moteur
+d'optimisation a évolué depuis : Timefold seul au départ, puis SolverForge (Rust) comme moteur par
+défaut, Timefold restant optionnel (voir `plan_migration_multi_solver.md`).
+
+- **SQLAlchemy 2 + Pydantic v2** : un seul code de requêtage pour SQLite et PostgreSQL, et des
+  schémas d'API validés automatiquement en entrée comme en sortie. *Écartés* : le SQL direct
+  (sqlite3/psycopg), qui aurait dupliqué les requêtes pour chaque dialecte, et Tortoise ORM,
+  asynchrone mais moins mûr et sans outillage de migration comparable à Alembic.
+- **Vue 3 (Composition API) + TypeScript + Vite** : une réactivité fine, adaptée à une grille
+  horaire rafraîchie en continu pendant le glisser-déposer sans tout réévaluer ; des composants
+  `.vue` qui regroupent gabarit, logique et style ; un serveur de développement instantané.
+  *Écartés* : React, dont la gestion d'état est plus verbeuse et qui n'a pas d'équivalent natif
+  aussi simple que `<Transition>`, et Vue 2, en fin de vie.
+- **Pas de Docker** : environnement virtuel Python et `node_modules` locaux (§3). Démarrage local
+  rapide sans compétence en conteneurs, aucune couche de virtualisation, et une machine qu'on
+  nettoie en supprimant deux dossiers.
+
 ---
 
 ## 3. Isolation des Environnements et Containerisation
@@ -429,6 +448,27 @@ Chaque contrainte est analysée de manière dynamique et évaluée à l'aide d'o
 #### 2. Réglementations des Divisions
 * **Limites d'Heures Journalières (`max_hours_per_day`)** : Encadrement de la charge de cours quotidienne totale subie par une classe.
 * **Volume Horaire Matin / Après-midi (`max_hours_per_am` / `max_hours_per_pm`)** : Équilibrage standardisé des heures sur les demi-journées.
+
+#### 3. Objectifs de confort hérités de la V1
+
+Quatre objectifs posés dès la V1 (mai 2026), toujours actifs. Leurs noms sont identiques dans les
+deux moteurs (`constraints.rs` de SolverForge, `constraints.py` de Timefold). « Consécutifs »
+signifie : le même jour, le second commence exactement à la fin du premier.
+
+| Contrainte | Score | Intention |
+|---|---|---|
+| `Teacher time efficiency` | récompense, 1 medium par paire | regrouper sans pause les cours d'un même enseignant dans la journée, plutôt que de les éparpiller |
+| `Division time efficiency` | récompense, 1 medium par paire | même chose pour une classe |
+| `Student group subject variety` | pénalité, 1 medium par paire | éviter qu'une classe enchaîne deux cours consécutifs de la même matière |
+| `Teacher room continuity` (+ variante `with fixed booking`) | pénalité, 1 soft par changement de salle, ×10 si l'assistant optimise pour les enseignants | limiter les changements de salle d'un enseignant entre deux cours qui se suivent |
+
+La dernière appartient à l'**attribution des salles** (CLASSROOM_ASSIGNMENT), pas au placement des
+cours : elle a remplacé `Teacher room stability` quand les salles ont été sorties du placement
+(août 2026). L'ancienne version pénalisait toute paire de cours d'un enseignant en salles
+différentes, même éloignées dans la semaine ; la nouvelle ne compte que les changements entre voisins
+consécutifs. `Division room continuity` en est l'équivalent pour les classes. Comme ces contraintes
+ne font pas partie du score du placement, elles n'apparaissent jamais dans les alertes de la grille
+après un déplacement manuel.
 
 ---
 
