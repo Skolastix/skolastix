@@ -2328,7 +2328,7 @@ paquet ne devient pas un problème mesuré), et un canal de distribution propri�
 suffit tant que la diffusion reste interne/pilote).
 
 **Fait** — les 7 points, dans `desktop/` (lanceur `klepsydrix_desktop/`, installateur, tests) et
-`scripts/build_windows_package.sh`. Détail d'usage et d'architecture dans `desktop/README.md`.
+`desktop/windows/build_windows_package.sh`. Détail d'usage et d'architecture dans `desktop/README.md`.
 Aucune JVM n'est embarquée (seul le moteur Rust l'est), et le démarrage automatique est optionnel,
 **désactivé par défaut**.
 

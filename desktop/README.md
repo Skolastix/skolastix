@@ -98,7 +98,7 @@ Un seul process `pythonw.exe` (aucune fenêtre console) :
 ## Construire
 
 ```bash
-scripts/build_windows_package.sh
+desktop/windows/build_windows_package.sh
 ```
 
 Le script tourne depuis Linux, sans machine Windows, et produit dans `desktop/dist/` l'archive

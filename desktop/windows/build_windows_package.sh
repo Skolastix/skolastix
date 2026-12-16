@@ -27,9 +27,9 @@
 # en lecture seule après extraction, aucun .pyc écrit au premier lancement.
 #
 # Usage :
-#   scripts/build_windows_package.sh                    # tout : wheel Windows, WASM, IHM, paquet
-#   scripts/build_windows_package.sh --skip-wheel --skip-wasm --skip-frontend   # réutilise l'existant
-#   scripts/build_windows_package.sh --sign-cmd 'osslsigncode sign -pkcs12 c.pfx -readpass p.txt -t http://timestamp.digicert.com -in "$IN" -out "$OUT"'
+#   desktop/windows/build_windows_package.sh                    # tout : wheel Windows, WASM, IHM, paquet
+#   desktop/windows/build_windows_package.sh --skip-wheel --skip-wasm --skip-frontend   # réutilise l'existant
+#   desktop/windows/build_windows_package.sh --sign-cmd 'osslsigncode sign -pkcs12 c.pfx -readpass p.txt -t http://timestamp.digicert.com -in "$IN" -out "$OUT"'
 #
 # Options :
 #   --version X.Y.Z        Défaut : workspace.package.version (solverforge_engine/rust/Cargo.toml),
@@ -46,7 +46,8 @@
 #                          du code qu'ils empaquettent plutôt qu'à la racine du dépôt.
 set -euo pipefail
 
-BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Racine du dépôt : ce script vit dans desktop/windows/.
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RUST_DIR="$BASE_DIR/backend/app/solver/solverforge_engine/rust"
 VENV_PY="$BASE_DIR/backend/.venv/bin/python"
 TARGET="x86_64-pc-windows-msvc"

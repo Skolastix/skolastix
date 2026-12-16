@@ -2,7 +2,7 @@
 Mise à jour automatique sans droits administrateur (plan §3.3, point 5).
 
 Flux publié sur GitHub Releases, à côté de l'archive et de `SHA256SUMS` (produits par
-scripts/build_windows_package.sh) :
+desktop/windows/build_windows_package.sh) :
 
     latest.json = {"version": "0.2.0",
                    "url": "https://github.com/…/releases/download/v0.2.0/Klepsydrix-0.2.0-win-x64.zip",
