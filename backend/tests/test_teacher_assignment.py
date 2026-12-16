@@ -1,7 +1,7 @@
 """
 Tests pour l'affectation automatique des besoins aux professeurs (backend/app/solver/
 teacher_assignment.py + backend/app/models/wizard_teacher_assignment.py) — voir
-specs/002-yearly-timetabling-core/teacher-assignment-proposal.md.
+specs/teacher-assignment-proposal.md.
 """
 import pytest
 from sqlalchemy.orm import sessionmaker

@@ -1,6 +1,6 @@
 """
 Heures d'ouverture de l'établissement, une ligne par jour de la semaine — voir
-specs/002-yearly-timetabling-core/spec.md §0bis et architecture.md §10.D. 7 lignes fixes,
+specs/spec.md §0bis et architecture.md §10.D. 7 lignes fixes,
 seedées par init_db.py (raw SQL, contourne create()/les
 @constrains, comme le reste du seed — voir feedback_reuse_and_verify.md) : aucune ligne
 supplémentaire ne peut être créée, aucune ne peut être supprimée.

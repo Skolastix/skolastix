@@ -1,6 +1,6 @@
 # Plan d'Implémentation : Évolution vers l'Emploi du Temps Annuel Complet (V2)
 
-**Branch**: `002-yearly-timetabling-core` | **Date**: 2026-05-17 | **Spec**: [specs/002-yearly-timetabling-core/spec.md](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md)
+**Corpus unique** (ancien dossier spec-kit `specs/002-yearly-timetabling-core`) | **Date**: 2026-05-17 | **Spec**: [spec.md](spec.md)
 
 ---
 
@@ -45,28 +45,28 @@ Pour éviter de repartir de zéro et garantir une transition harmonieuse, voici 
 
 ### 1. Évolution du Modèle de Données (SQLite & ORM)
 
-Pour la définition exhaustive et fonctionnelle de tous les attributs de ces objets, la source unique de vérité est la section [## Spécification Détaillée des Objets](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#spcification-dtaille-des-objets-et-de-leurs-attributs) de `spec.md`.
+Pour la définition exhaustive et fonctionnelle de tous les attributs de ces objets, la source unique de vérité est la section [## Spécification Détaillée des Objets](spec.md#spcification-dtaille-des-objets-et-de-leurs-attributs) de `spec.md`.
 
 #### Fichiers existants à MODIFIER :
-* **`backend/app/models/teacher.py`** : Évolue pour inclure la couleur d'affichage et l'école principale de rattachement (voir [spec.md#2-teachers](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#2-teachers)).
-* **`backend/app/models/course.py`** : Divisé en deux tables pour dissocier le cours (pédagogique) de sa planification physique (voir [spec.md#1-course](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#1-course) et [spec.md#séance-session](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#114-séance-session)).
+* **`backend/app/models/teacher.py`** : Évolue pour inclure la couleur d'affichage et l'école principale de rattachement (voir [spec.md#2-teachers](spec.md#2-teachers)).
+* **`backend/app/models/course.py`** : Divisé en deux tables pour dissocier le cours (pédagogique) de sa planification physique (voir [spec.md#1-course](spec.md#1-course) et [spec.md#séance-session](spec.md#114-séance-session)).
 * **`backend/app/models/timeslot.py`** : Conserve ses attributs hebdomadaires (Lundi-Samedi, 8h-17h).
-* **`backend/app/models/classroom.py`** : Évolue pour inclure le site géographique (voir [spec.md#10-classroom](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#10-classroom)).
+* **`backend/app/models/classroom.py`** : Évolue pour inclure le site géographique (voir [spec.md#10-classroom](spec.md#10-classroom)).
 
 #### Nouveaux Fichiers de Modèles à CRÉER :
-* **`backend/app/models/school.py`** : Établissement administratif (école) pour Cité Scolaire (voir [spec.md#0-school](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#0-school)).
-* **`backend/app/models/subject.py`** : Nomenclature nationale de disciplines (voir [spec.md#3-subjects](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#3-subjects)).
-* **`backend/app/models/mef.py`** : Gabarits nationaux de formation STSWEB et heures réglementaires (voir [spec.md#4-mef](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#4-mef)).
-* **`backend/app/models/trmd_budget.py`** : Budgets alloués par matière (voir [spec.md#trmd](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#26-trmd)).
-* **`backend/app/models/group.py`** : Parties de classe et exclusions (voir [spec.md#5-classpart](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#5-classpart)).
-* **`backend/app/models/preference.py`** : Table unifiée des vœux et indisponibilités liée aux périodes (voir [spec.md#11-resourcepreference](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#11-resourcepreference)).
-* **`backend/app/models/period.py`** : Découpages temporels calendaires (voir [spec.md#14-period](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#14-period)).
-* **`backend/app/models/alternation.py`** : Alternances cycliques (Semaines A/B) (voir [spec.md#7-alternation](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#7-alternation)).
-* **`backend/app/models/site.py`** : Campus géographiques et temps de trajet inter-sites (voir [spec.md#8-site](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#8-site)).
-* **`backend/app/models/mission.py`** : Missions d'enseignement ou d'accompagnement (voir [spec.md#12-mission](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#12-mission)).
-* **`backend/app/models/election_method.py`** : Modalités d'élection réglementaires (voir [spec.md#13-electionmethod](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#13-electionmethod)).
-* **`backend/app/models/material.py`** : Équipements et ressources réservables (voir [spec.md#9-material](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#9-material)).
-* **`backend/app/models/session.py`** : Séances physiques et réservations de co-ressources (voir [spec.md#1bis-session](file:///home/ubuntu/klepsydrix/specs/002-yearly-timetabling-core/spec.md#1bis-session)).
+* **`backend/app/models/school.py`** : Établissement administratif (école) pour Cité Scolaire (voir [spec.md#0-school](spec.md#0-school)).
+* **`backend/app/models/subject.py`** : Nomenclature nationale de disciplines (voir [spec.md#3-subjects](spec.md#3-subjects)).
+* **`backend/app/models/mef.py`** : Gabarits nationaux de formation STSWEB et heures réglementaires (voir [spec.md#4-mef](spec.md#4-mef)).
+* **`backend/app/models/trmd_budget.py`** : Budgets alloués par matière (voir [spec.md#trmd](spec.md#26-trmd)).
+* **`backend/app/models/group.py`** : Parties de classe et exclusions (voir [spec.md#5-classpart](spec.md#5-classpart)).
+* **`backend/app/models/preference.py`** : Table unifiée des vœux et indisponibilités liée aux périodes (voir [spec.md#11-resourcepreference](spec.md#11-resourcepreference)).
+* **`backend/app/models/period.py`** : Découpages temporels calendaires (voir [spec.md#14-period](spec.md#14-period)).
+* **`backend/app/models/alternation.py`** : Alternances cycliques (Semaines A/B) (voir [spec.md#7-alternation](spec.md#7-alternation)).
+* **`backend/app/models/site.py`** : Campus géographiques et temps de trajet inter-sites (voir [spec.md#8-site](spec.md#8-site)).
+* **`backend/app/models/mission.py`** : Missions d'enseignement ou d'accompagnement (voir [spec.md#12-mission](spec.md#12-mission)).
+* **`backend/app/models/election_method.py`** : Modalités d'élection réglementaires (voir [spec.md#13-electionmethod](spec.md#13-electionmethod)).
+* **`backend/app/models/material.py`** : Équipements et ressources réservables (voir [spec.md#9-material](spec.md#9-material)).
+* **`backend/app/models/session.py`** : Séances physiques et réservations de co-ressources (voir [spec.md#1bis-session](spec.md#1bis-session)).
 
 
 ---

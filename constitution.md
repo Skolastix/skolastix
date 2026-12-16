@@ -8,10 +8,6 @@
   - III. Premium Modern UX (Glassmorphism & React)
   - IV. High-Performance Solving (Timefold/OR-Tools)
   - V. French Documentation & Pedagogical Rigor
-- Modified Templates:
-  - .specify/templates/plan-template.md (✅ aligned)
-  - .specify/templates/spec-template.md (✅ aligned)
-  - .specify/templates/tasks-template.md (✅ aligned)
 -->
 
 # Klepsydrix Constitution

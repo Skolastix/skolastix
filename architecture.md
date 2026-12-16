@@ -183,7 +183,7 @@ sequenceDiagram
 
 ## 5. Moteur d'API Générique Dynamique et RPC
 
-Pour accélérer le développement et supprimer le code chaudière (boilerplate), Klepsydrix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](file:///home/ubuntu/klepsydrix/backend/app/api/generic.py).
+Pour accélérer le développement et supprimer le code chaudière (boilerplate), Klepsydrix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](backend/app/api/generic.py).
 
 ### A. Découverte et Cartographie Automatique (MODEL_MAP)
 Au démarrage du serveur, tous les modèles Python du dossier `backend/app/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
@@ -3300,7 +3300,7 @@ déconnexion, redirection `/admin` → `/login` sans session.
 Module d'automatisation de la phase pré-rentrée (`backend/app/solver/teacher_assignment.py` +
 `backend/app/models/wizard_teacher_assignment.py`) qui propose une affectation `Teacher` →
 `Service` (non verrouillé) sur l'ensemble de l'établissement. Historique de conception complet :
-`specs/002-yearly-timetabling-core/teacher-assignment-proposal.md`. Argumentaire classique vs
+`specs/teacher-assignment-proposal.md`. Argumentaire classique vs
 Timefold : `spec.md`, section « Affectation automatique des besoins aux professeurs ».
 
 ### A. Pourquoi un flot à coût minimal, pas un glouton

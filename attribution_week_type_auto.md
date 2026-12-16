@@ -390,7 +390,7 @@ Vérifié : build frontend propre, suite backend complète 133/133 (inchangée, 
 
 ### Réponse (documentation)
 
-**`specs/002-yearly-timetabling-core/spec.md`** :
+**`specs/spec.md`** :
 - `Course.week_type` (section entité) : deux règles ajoutées — bascule libre A↔B lors d'un déplacement, et interdiction dédiée pour W→A/B "lors d'un placement" (indépendante de la garde Q déjà documentée à l'Échange 6).
 - `Course.is_pinned` : précisé qu'il bloque désormais le déplacement manuel autant qu'automatique (Échange 5, jusqu'ici non documenté dans les specs).
 - Section « Structure du Composant Grille (`BaseGrid.vue`) » : nouvelle couche documentée aux côtés des couches Arrière-plan/Premier-plan déjà décrites — la « Couche de Résolution de Semaine (Split A/B Layer) », avec ses conditions d'activation, la règle du contour-sans-fond, et l'ombre portée.

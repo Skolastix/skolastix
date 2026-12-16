@@ -1,7 +1,7 @@
 """
 Affectation automatique des besoins aux professeurs (Service non verrouillé -> Teacher qualifié).
 
-Algorithme classique, PAS Timefold (voir specs/002-yearly-timetabling-core/
+Algorithme classique, PAS Timefold (voir specs/
 teacher-assignment-proposal.md §0 pour l'argumentaire complet) : formulé comme un flot à coût
 minimal à deux paliers de capacité par professeur (networkx). Ce choix garantit PAR CONSTRUCTION
 la minimisation globale des HSA de l'établissement (§2 de la proposition) — un glouton par ordre
