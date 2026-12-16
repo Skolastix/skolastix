@@ -127,7 +127,7 @@ son `drop_all` — chaque fichier isole déjà correctement ses propres tests vi
 Pour simplifier les redémarrages de la machine virtuelle (VM) ou de l'environnement de développement, un script d'automatisation complet est disponible à la racine du projet :
 - **Chemin** : `./start_services.sh`
 - **Fonctionnalités** :
-  - `start` : Lance le backend FastAPI et le frontend Vite en tâche de fond, redirigeant les sorties dans `backend.log` et `frontend.log`.
+  - `start` : Lance le backend FastAPI et le frontend Vite en tâche de fond, redirigeant les sorties dans `logs/backend.log` et `logs/frontend.log`.
   - `stop` : Arrête proprement les processus écoutant sur les ports standard (`8000` et `3000`).
   - `status` : Affiche l'état des ports et les PIDs des services en cours d'exécution.
   - `logs` : Affiche les 10 dernières lignes de logs pour chaque service.
@@ -519,7 +519,7 @@ La couverture de code (Backend total à **88 %**) démontre l'excellence de la c
 * **Détection immédiate des régressions JVM/JPype** : Si un type de données converti en Python (par exemple via `to_set()`) n'était pas supporté par le moteur Java sous-jacent, le test lèverait immédiatement une erreur d'invocation de signature JPype.
 * **Rapidité** : La totalité des résolutions unitaires s'exécute en moins de 20 secondes grâce à la configuration RAM.
 
-### F. Fichiers de crash JVM (`hs_err_pid*.log`) redirigés vers `log_jvm/`
+### F. Fichiers de crash JVM (`hs_err_pid*.log`) redirigés vers `logs/log_jvm/`
 
 Timefold démarre la JVM (via JPype) implicitement, au premier `ensure_init()` réellement atteint —
 vérifié empiriquement : `import timefold.solver`/`timefold.solver.config` seuls ne la démarrent
@@ -532,14 +532,14 @@ possible) dans le répertoire COURANT du process — la racine du dépôt, puisq
 lance uvicorn sans `cd` préalable dans `backend/` — jamais nettoyé automatiquement.
 
 **Corrigé** : `constraints.py` appelle explicitement `timefold.solver.init(get_default_jvm_path(),
-"-XX:ErrorFile=<repo_root>/log_jvm/hs_err_pid%p.log", "-Xmx<SOLVER_JVM_MAX_HEAP_MB>m")` AVANT le
+"-XX:ErrorFile=<repo_root>/logs/log_jvm/hs_err_pid%p.log", "-Xmx<SOLVER_JVM_MAX_HEAP_MB>m")` AVANT le
 premier `ensure_init()` (qui lève `RuntimeError` si appelé après coup, si la JVM est déjà démarrée —
 d'où l'obligation de le poser strictement avant). `<repo_root>` est calculé depuis `Path(__file__)`
 (pas depuis le `cwd` du process) — fiable quel que soit le répertoire d'où le backend est lancé.
 Vérifié en conditions réelles (pas seulement supposé) : `ManagementFactory.getRuntimeMXBean().
-getInputArguments()` côté Java confirme bien `-XX:ErrorFile=.../log_jvm/hs_err_pid%p.log` et
-`-Xmx2048m` (valeur par défaut) une fois la JVM démarrée. Le répertoire `log_jvm/` est créé à la
-volée (`Path.mkdir(exist_ok=True)`) ; son contenu (`*.log`) est déjà couvert par la règle `*.log` du
+getInputArguments()` côté Java confirme bien `-XX:ErrorFile=.../logs/log_jvm/hs_err_pid%p.log` et
+`-Xmx2048m` (valeur par défaut) une fois la JVM démarrée. Le répertoire `logs/log_jvm/` est créé à la
+volée (`Path.mkdir(parents=True, exist_ok=True)`) ; son contenu (`*.log`) est déjà couvert par la règle `*.log` du
 `.gitignore` racine, aucune entrée dédiée nécessaire. Le `-Xmx` (`settings.SOLVER_JVM_MAX_HEAP_MB`,
 défaut 2048 Mo, `.env`) protège contre l'épuisement de la RAM de l'hôte si plusieurs résolutions
 volumineuses tournaient en même temps — voir § G ci-dessous pour la limite qui borne justement ce

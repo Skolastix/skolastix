@@ -40,9 +40,10 @@ if not jpype.isJVMStarted():
 
     # parents[4] (pas [3]) : un niveau de plus que l'ancien emplacement
     # (backend/app/solver/constraints.py), suite au déplacement de ce fichier dans timefold_engine/
-    # (voir plan_migration_multi_solver.md §1.C/1.E) — vise toujours la racine du dépôt.
-    _jvm_log_dir = Path(__file__).resolve().parents[4] / "log_jvm"
-    _jvm_log_dir.mkdir(exist_ok=True)
+    # (voir plan_migration_multi_solver.md §1.C/1.E) — vise toujours la racine du dépôt. Rangé sous
+    # logs/, avec les autres journaux du développement (start_services.sh).
+    _jvm_log_dir = Path(__file__).resolve().parents[4] / "logs" / "log_jvm"
+    _jvm_log_dir.mkdir(parents=True, exist_ok=True)
     timefold.solver.init(
         get_default_jvm_path(),
         f"-XX:ErrorFile={_jvm_log_dir}/hs_err_pid%p.log",

@@ -579,10 +579,10 @@ simple : déclencher `/password-reset/request` pour un compte local connu et vé
 
 ## 10. Dépannage / logs
 
-`backend.log` et `frontend.log` à la racine du dépôt en développement (voir `start_services.sh
+`logs/backend.log` et `logs/frontend.log` en développement (voir `start_services.sh
 logs`) ; en production, rediriger les logs du process backend vers un emplacement stable (voir
 §4, prérequis des jails fail2ban). Les crashs de la JVM du solveur (rares, réels si Timefold est
-mal configuré) écrivent un fichier `hs_err_pid*.log` dans `log_jvm/`.
+mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 
 ### Erreurs courantes côté instance
 

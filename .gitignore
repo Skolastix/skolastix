@@ -257,3 +257,5 @@ frontend/playwright/.cache/
 # Agents files
 .agents/workflow_cm_diff.patch
 
+# Journaux du développement (start_services.sh) et crashs JVM (logs/log_jvm/)
+logs/

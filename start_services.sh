@@ -22,8 +22,11 @@ BACKEND_STOP_TIMEOUT=90  # secondes avant kill -9, voir stop_services
 BACKEND_MARKER="$BACKEND_DIR/.venv/"
 FRONTEND_MARKER="$FRONTEND_DIR/"
 
-BACKEND_LOG="$BASE_DIR/backend.log"
-FRONTEND_LOG="$BASE_DIR/frontend.log"
+# Journaux du développement, regroupés dans logs/ (ignoré par git) avec les fichiers de crash JVM.
+LOG_DIR="$BASE_DIR/logs"
+mkdir -p "$LOG_DIR"
+BACKEND_LOG="$LOG_DIR/backend.log"
+FRONTEND_LOG="$LOG_DIR/frontend.log"
 
 show_help() {
     echo "Usage: ./start_services.sh [start|stop|status|logs|restart]"
@@ -99,7 +102,7 @@ start_frontend() {
     if ps -p $frontend_pid > /dev/null; then
         echo "✅ Frontend démarré avec succès (PID: $frontend_pid)"
     else
-        echo "❌ Échec du démarrage du frontend. Consultez le fichier: frontend.log"
+        echo "❌ Échec du démarrage du frontend. Consultez le fichier: logs/frontend.log"
     fi
 }
 
@@ -140,7 +143,7 @@ start_services() {
         if ps -p $backend_pid > /dev/null; then
             echo "✅ Backend démarré avec succès (PID: $backend_pid)"
         else
-            echo "❌ Échec du démarrage du backend. Consultez le fichier: backend.log"
+            echo "❌ Échec du démarrage du backend. Consultez le fichier: logs/backend.log"
         fi
     fi
 
