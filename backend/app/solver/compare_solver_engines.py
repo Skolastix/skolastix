@@ -173,6 +173,9 @@ def _seed_classroom_assignment(db, *, teachers: int, classrooms: int, courses: i
 def _real_demo_session(seed: int):
     """Session de comparaison en mode `--real-demo-data` — ignore `seed` (une seule base réelle,
     pas une famille de jeux synthétiques) : chaque répétition relit `timetable.db` tel quel."""
+    # MODE SYSTÈME assumé : outil de développement lancé en ligne de commande, hors requête HTTP,
+    # donc sans utilisateur à qui appliquer des droits. Il ne fait que lire : chaque session est
+    # annulée (rollback) avant fermeture, jamais committée (voir _run_samples).
     return SessionLocal(), None
 
 
