@@ -3,29 +3,34 @@ from typing import Optional
 
 from backend.app.core.config import settings
 from backend.app.core.database import DEFAULT_DB_NAME
-from backend.app.solver.engine_protocol import TerminationPolicy, resolve_engine
+from backend.app.solver.engine_protocol import TerminationPolicy, lazy_engine, resolve_engine
 from backend.app.solver.solver_orchestration import SOLVER_ENGINE, SolverState, _run_job
-from backend.app.solver.timefold_engine.course_placement_adapter import (
-    TIMEFOLD_COURSE_PLACEMENT,
-    # Ré-exportés pour compatibilité des tests existants (voir plan_migration_multi_solver.md
-    # §1.F, Option A) — ces 3 noms sont ceux que test_solver.py importait depuis l'ancien
-    # solver.py ; leur implémentation réelle vit désormais dans course_placement_adapter.py.
-    _build_course_placement_problem,
-    _get_solver_factory,
-    _write_back_course_placement,
-)
-from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
 # Registre PROPRE à ce fichier d'entrée — jamais importé depuis solver_orchestration.py ni depuis
 # les autres fichiers d'entrée (optimize_pipeline_solver.py construit le sien séparément) : voir
 # engine_protocol.py, principe d'injection de dépendance. `SOLVER_ENGINE` (solver_orchestration.py,
 # lue depuis `settings.SOLVER_ENGINE`/instance.yaml, config.py) vaut "solverforge" en production
 # depuis le basculement (plan_migration_multi_solver.md §2.1.b/§3.1) — ce registre couvre les deux
-# valeurs possibles, pas seulement celle active aujourd'hui.
+# valeurs possibles, pas seulement celle active aujourd'hui. Entrées PARESSEUSES (lazy_engine) :
+# le module Timefold (JPype/JVM) n'est importé que si ce moteur est réellement choisi — la
+# distribution Windows autonome (§3.3) n'embarque aucune JVM.
 _ENGINES = {
-    "timefold": TIMEFOLD_COURSE_PLACEMENT,
-    "solverforge": SOLVERFORGE_COURSE_PLACEMENT,
+    "timefold": lazy_engine("backend.app.solver.timefold_engine.course_placement_adapter", "TIMEFOLD_COURSE_PLACEMENT"),
+    "solverforge": lazy_engine("backend.app.solver.solverforge_engine.course_placement_adapter", "SOLVERFORGE_COURSE_PLACEMENT"),
 }
+
+# Ré-exportés pour compatibilité des tests existants (voir plan_migration_multi_solver.md §1.F,
+# Option A) — ces 3 noms sont ceux que test_solver.py importait depuis l'ancien solver.py ; leur
+# implémentation réelle vit dans timefold_engine/course_placement_adapter.py. Résolus à la demande
+# (PEP 562) plutôt qu'importés au chargement, pour la même raison que le registre ci-dessus.
+_TIMEFOLD_REEXPORTS = ("_build_course_placement_problem", "_get_solver_factory", "_write_back_course_placement")
+
+
+def __getattr__(name):
+    if name in _TIMEFOLD_REEXPORTS:
+        from backend.app.solver.timefold_engine import course_placement_adapter
+        return getattr(course_placement_adapter, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def start_course_placement_async(school_id: Optional[int] = None, slug: Optional[str] = None):
@@ -56,6 +61,7 @@ def start_course_placement_async(school_id: Optional[int] = None, slug: Optional
 def explain_timetable_score(db, school_id: Optional[int] = None) -> dict:
     """Façade — la logique réelle vit dans course_placement_adapter.py (voir engine_protocol.py,
     SolverEngine.explain)."""
+    from backend.app.solver.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT
     return TIMEFOLD_COURSE_PLACEMENT.explain(db, school_id)
 
 

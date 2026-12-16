@@ -64,4 +64,28 @@ def resolve_engine(registry: dict, engine_name: str) -> SolverEngine:
     qui ne connaît ni domaine ni moteur)."""
     if engine_name not in registry:
         raise NotImplementedError(f"Moteur '{engine_name}' non disponible pour ce domaine.")
-    return registry[engine_name]
+    entry = registry[engine_name]
+    if isinstance(entry, str):
+        # Entrée paresseuse "module.chemin:NOM" — voir docstring de `lazy_engine`.
+        module_name, _, attr = entry.partition(":")
+        import importlib
+        try:
+            module = importlib.import_module(module_name)
+        except ImportError as exc:
+            raise NotImplementedError(
+                f"Moteur '{engine_name}' indisponible dans cette installation ({exc}) — la "
+                f"distribution Windows autonome n'embarque que SolverForge (plan_migration_multi_"
+                f"solver.md §3.3)."
+            ) from exc
+        return getattr(module, attr)
+    return entry
+
+
+def lazy_engine(module_name: str, attr: str) -> str:
+    """Référence paresseuse à un `SolverEngine` (résolue par `resolve_engine` seulement si CE
+    moteur est réellement choisi). Les registres des fichiers d'entrée importaient tous les moteurs
+    au chargement : impossible alors de démarrer sans le paquet `timefold` (JPype/JVM) installé,
+    même avec SOLVER_ENGINE="solverforge" — or la distribution Windows autonome (§3.3) n'embarque
+    délibérément aucune JVM. Une chaîne plutôt qu'un lambda : lisible telle quelle dans un registre,
+    et sans risque de capturer une variable de boucle par erreur."""
+    return f"{module_name}:{attr}"

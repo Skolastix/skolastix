@@ -101,6 +101,10 @@ def test_inventaire_des_derogations():
     }
     assert derogations == {
         "/",
+        # Même healthcheck que "/", sous /api : seul healthcheck disponible quand "/" sert l'IHM
+        # (server.frontend_dist, distribution Windows autonome — plan_migration_multi_solver.md
+        # §3.3). Ne sert aucune donnée de base.
+        "/api/health",
         "/api/auth/providers",
         "/api/auth/login/local",
         "/api/auth/login/master",

@@ -93,6 +93,27 @@ class ServerConfig(BaseModel):
     # core/mailer.py. Dev : le frontend Vite local ; prod : le nom de domaine réel derrière le
     # reverse proxy (§20.C), sans slash final.
     public_base_url: str = "http://localhost:3000"
+    # Dossier `frontend/dist` (sortie de `vite build`) à servir PAR CE PROCESS, en plus de l'API —
+    # vide par défaut (comportement historique : l'IHM est servie par Vite en dev, par le reverse
+    # proxy en production, voir deploy/reverse-proxy/Caddyfile.example). Renseigné uniquement par
+    # la distribution Windows autonome (plan_migration_multi_solver.md §3.3, desktop/), où il n'y
+    # a ni Vite ni reverse proxy : mêmes règles de cache que le Caddyfile (assets hashés immuables,
+    # index.html revalidé), voir core/spa.py.
+    frontend_dist: Optional[str] = None
+
+
+class LoggingConfig(BaseModel):
+    """
+    Section `logging:` — dossier des journaux applicatifs (plan_migration_multi_solver.md §3.3,
+    point 2). Vide par défaut : logs sur la sortie standard uniquement (comportement historique,
+    redirigés par start_services.sh / systemd). Renseigné, un fichier `klepsydrix.log` tournant y
+    est AJOUTÉ (la sortie standard reste active) — la distribution Windows autonome le pointe vers
+    `%LOCALAPPDATA%\\Klepsydrix\\logs`, hors du dossier applicatif que les mises à jour remplacent.
+    """
+    directory: Optional[str] = None
+    # Rotation : taille max d'un fichier avant bascule, et nombre d'anciens fichiers conservés.
+    max_bytes: int = 5 * 1024 * 1024
+    backup_count: int = 5
 
 
 class SmtpConfig(BaseModel):
@@ -245,6 +266,7 @@ class Settings(BaseSettings):
 
     database: DatabaseConfig = DatabaseConfig(backend=DatabaseBackend.SQLITE, directory=str(REPO_ROOT))
     server: ServerConfig = ServerConfig()
+    logging: LoggingConfig = LoggingConfig()
     identity_providers: list[IdentityProviderConfig] = [
         IdentityProviderConfig(key="local", label="Compte local", protocol="local_password", active=True),
     ]

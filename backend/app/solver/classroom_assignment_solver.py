@@ -5,18 +5,17 @@ from typing import Optional
 
 from backend.app.core.config import settings
 from backend.app.core.database import DEFAULT_DB_NAME
-from backend.app.solver.engine_protocol import TerminationPolicy, resolve_engine
+from backend.app.solver.engine_protocol import TerminationPolicy, lazy_engine, resolve_engine
 from backend.app.solver.solver_orchestration import SOLVER_ENGINE, SolverState, _run_job
-from backend.app.solver.timefold_engine.classroom_assignment_adapter import TIMEFOLD_CLASSROOM_ASSIGNMENT
-from backend.app.solver.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
 
-# Registre PROPRE à ce fichier d'entrée — voir course_placement_solver.py pour le même principe.
+# Registre PROPRE à ce fichier d'entrée — voir course_placement_solver.py pour le même principe
+# (entrées paresseuses comprises : aucun import Timefold/JPype tant que ce moteur n'est pas choisi).
 # SOLVER_ENGINE (solver_orchestration.py, lue depuis settings.SOLVER_ENGINE/instance.yaml) vaut
 # "solverforge" en production depuis le basculement — ce registre couvre les deux valeurs
 # possibles, pas seulement celle active aujourd'hui.
 _ENGINES = {
-    "timefold": TIMEFOLD_CLASSROOM_ASSIGNMENT,
-    "solverforge": SOLVERFORGE_CLASSROOM_ASSIGNMENT,
+    "timefold": lazy_engine("backend.app.solver.timefold_engine.classroom_assignment_adapter", "TIMEFOLD_CLASSROOM_ASSIGNMENT"),
+    "solverforge": lazy_engine("backend.app.solver.solverforge_engine.classroom_assignment_adapter", "SOLVERFORGE_CLASSROOM_ASSIGNMENT"),
 }
 
 

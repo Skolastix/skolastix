@@ -19,10 +19,31 @@ from backend.app.core.instance_session import cookies_secure
 # core/log_context.py::attach_to_handlers pour le détail du piège évité). Les logs d'accès uvicorn
 # eux-mêmes ne sont pas encore reformatés (nécessiterait de surcharger la config de logging
 # d'uvicorn) — limite connue, pas encore traitée à ce stade du chantier.
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s [db=%(db_slug)s] %(name)s: %(message)s",
-)
+LOG_FORMAT = "%(asctime)s %(levelname)s [db=%(db_slug)s] %(name)s: %(message)s"
+logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+
+
+def _attach_file_log_handler() -> None:
+    """Fichier de log tournant si `logging.directory` est configuré (voir config.py::LoggingConfig,
+    plan_migration_multi_solver.md §3.3 point 2) — AJOUTÉ à la sortie standard, jamais à sa place.
+    Avant `attach_to_handlers` : le filtre db_slug doit aussi être posé sur CE handler (voir
+    log_context.py, un handler sans lui ferait échouer silencieusement le formatage)."""
+    directory = settings.logging.directory
+    if not directory:
+        return
+    from logging.handlers import RotatingFileHandler
+    from pathlib import Path
+    log_dir = Path(directory).expanduser()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(
+        log_dir / "klepsydrix.log", maxBytes=settings.logging.max_bytes,
+        backupCount=settings.logging.backup_count, encoding="utf-8",
+    )
+    handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    logging.getLogger().addHandler(handler)
+
+
+_attach_file_log_handler()
 attach_to_handlers(logging.getLogger())
 
 
@@ -128,15 +149,29 @@ register_exception_handlers(app)
 
 # Point d'entrée de santé (Healthcheck) et de bienvenue de l'API — portée instance, aucune base
 # résolue (voir architecture.md, "Architecture de routage HTTP").
-@app.get("/")
-@system_scoped("Healthcheck : doit répondre sans aucune session, y compris à une sonde de supervision. Ne sert aucune donnée de base.")
-def read_root():
+def _health_payload():
     return {
         "status": "online",
         "project": settings.PROJECT_NAME,
         "version": "0.1.0",
         "documentation": f"{settings.API_V1_STR}/docs"
     }
+
+
+@app.get(f"{settings.API_V1_STR}/health")
+@system_scoped("Healthcheck sous /api : même contenu que `/`, mais qui reste disponible quand `/` sert l'IHM (server.frontend_dist, distribution Windows autonome). Ne sert aucune donnée de base.")
+def read_health():
+    return _health_payload()
+
+
+# `/` reste le healthcheck JSON historique, SAUF quand ce process sert aussi l'IHM
+# (server.frontend_dist, voir core/spa.py) : un navigateur ouvert sur l'adresse du poste doit alors
+# y trouver l'application — la sonde passe par /api/health ci-dessus.
+if not settings.server.frontend_dist:
+    @app.get("/")
+    @system_scoped("Healthcheck : doit répondre sans aucune session, y compris à une sonde de supervision. Ne sert aucune donnée de base.")
+    def read_root():
+        return _health_payload()
 
 from backend.app.api.endpoints import router as api_router
 from backend.app.api.generic import router as generic_router
@@ -161,3 +196,10 @@ app.include_router(solver_router, dependencies=[Depends(current_db_user), Depend
 app.include_router(ui_router)
 app.include_router(instance_router)
 app.include_router(auth_router)
+
+# IHM compilée servie par ce process (distribution Windows autonome uniquement, voir core/spa.py) —
+# monté EN DERNIER : toutes les routes d'API ci-dessus sont essayées avant le repli SPA.
+if settings.server.frontend_dist:
+    from pathlib import Path
+    from backend.app.core.spa import SpaStaticFiles
+    app.mount("/", SpaStaticFiles(Path(settings.server.frontend_dist), settings.API_V1_STR), name="spa")

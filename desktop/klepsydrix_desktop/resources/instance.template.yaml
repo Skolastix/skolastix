@@ -1,0 +1,35 @@
+# Configuration de CETTE installation Klepsydrix autonome (Windows, plan_migration_multi_solver.md
+# §3.3) — générée au premier lancement, jamais réécrite ensuite : vos modifications sont
+# conservées d'une mise à jour à l'autre (ce fichier vit dans le dossier de données, pas dans le
+# dossier de l'application). Même format que instance.example.yaml (dépôt), dont il est un
+# sous-ensemble.
+#
+# Périmètre de ce mode de distribution : SQLite + SolverForge UNIQUEMENT. PostgreSQL et Timefold
+# (JVM) ne sont pas embarqués — le lanceur refuse de démarrer avec un autre réglage plutôt que
+# d'échouer plus tard. Le port, l'URL publique et l'emplacement de l'IHM sont fixés par le lanceur
+# à chaque démarrage (variables d'environnement) : les modifier ici serait sans effet — le port se
+# règle dans desktop.json, à côté de ce fichier.
+
+database:
+  backend: sqlite
+  directory: {data_dir}
+
+logging:
+  directory: {logs_dir}
+
+server:
+  # L'IHM est servie par le même process que l'API (même origine) : aucune origine tierce à
+  # autoriser.
+  allowed_origins: []
+
+# Clé de signature des cookies de session — tirée au hasard pour CETTE installation.
+secret_key: {secret_key}
+
+SOLVER_ENGINE: solverforge
+SOLVER_EXECUTION_MODE: client
+
+identity_providers:
+  - key: local
+    label: Compte local
+    protocol: local_password
+    active: true

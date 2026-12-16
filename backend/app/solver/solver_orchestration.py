@@ -221,6 +221,20 @@ class SolverState:
             state.stop_requested = False
 
     @classmethod
+    def active_jobs(cls) -> list:
+        """[(slug, status, kind)] de toutes les bases dont une résolution SERVEUR est en cours ou en
+        file d'attente — consommé par le lanceur de la distribution Windows autonome (desktop/,
+        plan_migration_multi_solver.md §3.3) pour ne jamais couper le serveur (arrêt, mise à jour)
+        au milieu d'un job sans l'accord explicite de l'utilisateur. Une résolution en mode client
+        (WASM, navigateur) n'apparaît pas ici : elle n'a aucun état côté serveur."""
+        jobs = []
+        for slug, state in list(cls._states.items()):
+            with state.lock:
+                if state.status in ("SOLVING", "QUEUED"):
+                    jobs.append((slug, state.status, state.kind))
+        return jobs
+
+    @classmethod
     def get_status(cls, slug: str):
         state = cls._for(slug)
         with state.lock:
