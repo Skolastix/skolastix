@@ -962,6 +962,204 @@ pub fn teacher_only_one_half_day_per_day() -> impl IncrementalConstraint<Schedul
         .named("Teacher only one half day per day")
 }
 
+/// Une seule vue "semaine réelle" (voir `weekly_gap_minutes` ci-dessous) : `rows` =
+/// (day_of_week, minutes_from_midnight, duration_minutes), déjà filtrés sur une seule semaine.
+/// Pour chaque jour, le "trou" = temps non couvert entre le début du premier cours occupé et la
+/// fin du dernier cours occupé (jamais les bords de journée), sommé sur la semaine.
+fn gap_minutes_for_single_week_view(rows: &[(i64, i64, i64)]) -> i64 {
+    use std::collections::HashMap;
+    let mut by_day: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
+    for (day, start, duration) in rows.iter() {
+        by_day.entry(*day).or_default().push((*start, *start + *duration));
+    }
+    let mut total = 0i64;
+    for intervals in by_day.values_mut() {
+        intervals.sort();
+        let mut merged: Vec<(i64, i64)> = Vec::new();
+        for &(start, end) in intervals.iter() {
+            if let Some(last) = merged.last_mut() {
+                if start <= last.1 {
+                    last.1 = last.1.max(end);
+                    continue;
+                }
+            }
+            merged.push((start, end));
+        }
+        if let (Some(first), Some(last)) = (merged.first(), merged.last()) {
+            let occupied: i64 = merged.iter().map(|(s, e)| e - s).sum();
+            total += (last.1 - first.0) - occupied;
+        }
+    }
+    total
+}
+
+/// Miroir de `constraints.py::_weekly_gap_minutes` — `rows` = (day_of_week, minutes_from_midnight,
+/// duration_minutes, week_type) pour tous les cours occupés d'une ressource. Un cours "W" vit dans
+/// les deux semaines réelles (A et B, voir `weeks_overlap`) ; un cours "A"/"B" ne vit QUE dans la
+/// sienne — mélanger aveuglément les deux créerait un trou fictif (ou une fausse incitation à
+/// regrouper sur le même créneau deux cours qui ne coexistent JAMAIS en réalité, piège rencontré
+/// avec `test_solver_respects_week_specific_preferences` côté Python). Calcul séparé par semaine
+/// réelle, puis on retient la PIRE des deux. Si rien n'alterne (tout en "W", cas courant), les deux
+/// vues sont identiques — aucun changement de comportement.
+fn weekly_gap_minutes(rows: &CollectedVec<(i64, i64, i64, String)>) -> i64 {
+    let view_a: Vec<(i64, i64, i64)> = rows.iter()
+        .filter(|(_, _, _, wt)| weeks_overlap(wt, "A"))
+        .map(|(day, start, duration, _)| (*day, *start, *duration))
+        .collect();
+    let view_b: Vec<(i64, i64, i64)> = rows.iter()
+        .filter(|(_, _, _, wt)| weeks_overlap(wt, "B"))
+        .map(|(day, start, duration, _)| (*day, *start, *duration))
+        .collect();
+    gap_minutes_for_single_week_view(&view_a).max(gap_minutes_for_single_week_view(&view_b))
+}
+
+/// Miroir de `constraints.py::division_gap_minimization` — pression continue (toujours active,
+/// même sous le seuil `max_gap_hours_per_week`, voir `division_gap_tolerance` plus bas) : chaque
+/// minute de trou hebdomadaire coûte 1 point medium.
+pub fn division_gap_minimization() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::divisions())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |division: &Division, course: &Course| course.division_ids.contains(&division.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Division>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .group_by(
+            |division: &Division, _course: &Course, _ts: &Timeslot| division.id,
+            collect_vec(|(_division, course, ts): (&Division, &Course, &Timeslot)| {
+                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
+            }),
+        )
+        .penalize(|_division_id: &usize, rows: &CollectedVec<(i64, i64, i64, String)>| {
+            HardMediumSoftScore::of_medium(weekly_gap_minutes(rows))
+        })
+        .named("Division gap minimization")
+}
+
+/// Miroir de `constraints.py::division_gap_tolerance` — pénalité renforcée, uniquement sur la part
+/// du trou hebdomadaire qui dépasse `max_gap_hours_per_week` (en heures) de cette division. `rc`
+/// résolu AVANT le `group_by` (même contrainte d'API que `division_max_hours_per_day` ci-dessus),
+/// donc `max_gap_hours_per_week` embarqué dans la clé de regroupement.
+pub fn division_gap_tolerance() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::divisions())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |division: &Division, course: &Course| course.division_ids.contains(&division.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Division>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Division>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.resource_type == "Division" && rc.entity.resource_id == row.left.left.entity.id
+                },
+            ),
+        ))
+        .group_by(
+            |division: &Division, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (division.id, rc.max_gap_hours_per_week)
+            },
+            collect_vec(|(_division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
+                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
+            }),
+        )
+        .penalize(|key: &(usize, i64), rows: &CollectedVec<(i64, i64, i64, String)>| {
+            let excess = weekly_gap_minutes(rows) - key.1 * 60;
+            if excess > 0 {
+                HardMediumSoftScore::of_medium(excess * 10)
+            } else {
+                HardMediumSoftScore::of_medium(0)
+            }
+        })
+        .named("Division gap tolerance")
+}
+
+/// Miroir de `constraints.py::teacher_gap_minimization` — même squelette que
+/// `division_gap_minimization`, `Division`/`division_ids` remplacés par `Teacher`/`teacher_ids`.
+pub fn teacher_gap_minimization() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::teachers())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .group_by(
+            |teacher: &Teacher, _course: &Course, _ts: &Timeslot| teacher.id,
+            collect_vec(|(_teacher, course, ts): (&Teacher, &Course, &Timeslot)| {
+                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
+            }),
+        )
+        .penalize(|_teacher_id: &usize, rows: &CollectedVec<(i64, i64, i64, String)>| {
+            HardMediumSoftScore::of_medium(weekly_gap_minutes(rows))
+        })
+        .named("Teacher gap minimization")
+}
+
+/// Miroir de `constraints.py::teacher_gap_tolerance` — même squelette que
+/// `division_gap_tolerance`, `Division`/`division_ids` remplacés par `Teacher`/`teacher_ids`.
+pub fn teacher_gap_tolerance() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::teachers())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |teacher: &Teacher, course: &Course| course.teacher_ids.contains(&teacher.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::resource_constraints(),
+            filtering_on(
+                |row: &Pair<Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>,
+                 rc: &Leaf<'_, ResourceConstraint>| {
+                    rc.entity.resource_type == "Teacher" && rc.entity.resource_id == row.left.left.entity.id
+                },
+            ),
+        ))
+        .group_by(
+            |teacher: &Teacher, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
+                (teacher.id, rc.max_gap_hours_per_week)
+            },
+            collect_vec(|(_teacher, course, ts, _rc): (&Teacher, &Course, &Timeslot, &ResourceConstraint)| {
+                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
+            }),
+        )
+        .penalize(|key: &(usize, i64), rows: &CollectedVec<(i64, i64, i64, String)>| {
+            let excess = weekly_gap_minutes(rows) - key.1 * 60;
+            if excess > 0 {
+                HardMediumSoftScore::of_medium(excess * 10)
+            } else {
+                HardMediumSoftScore::of_medium(0)
+            }
+        })
+        .named("Teacher gap tolerance")
+}
+
 /// Miroir de `constraints.py::teacher_late_start_limit` — DEUXIÈME contrainte `to_set`, mais cette
 /// fois groupée par `teacher.id` SEUL (pas par jour : `to_set` collecte les créneaux de la semaine
 /// ENTIÈRE pour ce professeur). Python : `group_by(teacher.id, to_set(timeslot)).join(
@@ -3619,6 +3817,12 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             subject_group_course_order_group_before_or_after_optional(),
             subject_group_course_order_group_before_or_after_fortnight_mandatory(),
             subject_group_course_order_group_before_or_after_fortnight_optional(),
+        ),
+        (
+            division_gap_minimization(),
+            division_gap_tolerance(),
+            teacher_gap_minimization(),
+            teacher_gap_tolerance(),
         ),
     )
 }

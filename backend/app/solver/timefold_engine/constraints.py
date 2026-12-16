@@ -364,6 +364,10 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         student_group_subject_variety(constraint_factory),
         teacher_time_efficiency(constraint_factory),
         division_time_efficiency(constraint_factory),
+        division_gap_minimization(constraint_factory),
+        division_gap_tolerance(constraint_factory),
+        teacher_gap_minimization(constraint_factory),
+        teacher_gap_tolerance(constraint_factory),
         resource_preference_hard(constraint_factory),
         resource_preference_soft_penalty(constraint_factory),
         resource_preference_soft_reward(constraint_factory),
@@ -914,6 +918,120 @@ def _course_has_division(division, course):
         if d.id == division.id:
             return True
     return False
+
+
+def _gap_minutes_for_single_week_view(rows: list) -> int:
+    """`rows` = liste de (day_of_week, minutes_from_midnight, duration_minutes) pour UNE seule
+    semaine réelle (voir `_weekly_gap_minutes`). Pour chaque jour, le "trou" = temps non couvert
+    entre le début du premier cours occupé et la fin du dernier cours occupé (les bords de
+    journée — avant le premier cours, après le dernier — ne comptent jamais comme un trou, voir
+    plan_migration_multi_solver.md annexe). Pas de traitement spécial pour la pause méridienne :
+    GridDaySettings ne réserve aucune plage, et c'est justement le rôle de max_gap_hours_per_week
+    d'absorber ce genre de trou "normal"."""
+    by_day: dict = {}
+    for day, start, duration in rows:
+        by_day.setdefault(day, []).append((start, start + duration))
+    total = 0
+    for intervals in by_day.values():
+        intervals.sort()
+        merged = []
+        for start, end in intervals:
+            if merged and start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+            else:
+                merged.append((start, end))
+        occupied = sum(end - start for start, end in merged)
+        total += (merged[-1][1] - merged[0][0]) - occupied
+    return total
+
+
+def _weekly_gap_minutes(rows: list) -> int:
+    """`rows` = liste de (day_of_week, minutes_from_midnight, duration_minutes, week_type) pour
+    TOUS les cours occupés d'une ressource (division ou prof). Un cours "W" vit dans les deux
+    semaines réelles (A et B, voir `weeks_overlap`) ; un cours "A"/"B" ne vit QUE dans la sienne —
+    mélanger aveuglément les deux créerait un trou fictif (ou une fausse incitation à regrouper sur
+    le même créneau deux cours qui ne coexistent JAMAIS en réalité, piège rencontré avec
+    `test_solver_respects_week_specific_preferences`). On calcule donc le trou de chaque semaine
+    réelle séparément (vue "A" = cours dont la semaine chevauche A, vue "B" = idem pour B) et on
+    retient la PIRE des deux. Si rien n'alterne (tout en "W", cas courant), les deux vues sont
+    identiques au résultat d'avant cette prise en compte — aucun changement de comportement."""
+    gap_a = _gap_minutes_for_single_week_view(
+        [(day, start, duration) for day, start, duration, week_type in rows if weeks_overlap(week_type, "A")])
+    gap_b = _gap_minutes_for_single_week_view(
+        [(day, start, duration) for day, start, duration, week_type in rows if weeks_overlap(week_type, "B")])
+    return max(gap_a, gap_b)
+
+
+def division_gap_minimization(constraint_factory: ConstraintFactory) -> Constraint:
+    return (
+        constraint_factory.for_each(PlanningDivision)
+        .join(PlanningCourse, Joiners.filtering(_course_has_division))
+        .filter(lambda division, course: course.timeslot is not None)
+        .group_by(
+            lambda division, course: division.id,
+            ConstraintCollectors.to_list(lambda division, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+        )
+        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda division_id, rows: _weekly_gap_minutes(rows))
+        .as_constraint("Division gap minimization")
+    )
+
+def division_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
+    return (
+        constraint_factory.for_each(PlanningDivision)
+        .join(PlanningCourse, Joiners.filtering(_course_has_division))
+        .filter(lambda division, course: course.timeslot is not None)
+        .group_by(
+            lambda division, course: division.id,
+            ConstraintCollectors.to_list(lambda division, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+        )
+        .join(
+            PlanningResourceConstraint,
+            Joiners.equal(lambda division_id, rows: "Division", lambda rc: rc.resource_type),
+            Joiners.equal(lambda division_id, rows: division_id, lambda rc: rc.resource_id)
+        )
+        .filter(lambda division_id, rows, rc: _weekly_gap_minutes(rows) > rc.max_gap_hours_per_week * 60)
+        .penalize(HardMediumSoftScore.of_medium(10),
+                  lambda division_id, rows, rc: _weekly_gap_minutes(rows) - rc.max_gap_hours_per_week * 60)
+        .as_constraint("Division gap tolerance")
+    )
+
+def teacher_gap_minimization(constraint_factory: ConstraintFactory) -> Constraint:
+    return (
+        constraint_factory.for_each(PlanningTeacher)
+        .join(PlanningCourse, Joiners.filtering(_course_has_teacher))
+        .filter(lambda teacher, course: course.timeslot is not None)
+        .group_by(
+            lambda teacher, course: teacher.id,
+            ConstraintCollectors.to_list(lambda teacher, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+        )
+        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda teacher_id, rows: _weekly_gap_minutes(rows))
+        .as_constraint("Teacher gap minimization")
+    )
+
+def teacher_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
+    return (
+        constraint_factory.for_each(PlanningTeacher)
+        .join(PlanningCourse, Joiners.filtering(_course_has_teacher))
+        .filter(lambda teacher, course: course.timeslot is not None)
+        .group_by(
+            lambda teacher, course: teacher.id,
+            ConstraintCollectors.to_list(lambda teacher, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
+        )
+        .join(
+            PlanningResourceConstraint,
+            Joiners.equal(lambda teacher_id, rows: "Teacher", lambda rc: rc.resource_type),
+            Joiners.equal(lambda teacher_id, rows: teacher_id, lambda rc: rc.resource_id)
+        )
+        .filter(lambda teacher_id, rows, rc: _weekly_gap_minutes(rows) > rc.max_gap_hours_per_week * 60)
+        .penalize(HardMediumSoftScore.of_medium(10),
+                  lambda teacher_id, rows, rc: _weekly_gap_minutes(rows) - rc.max_gap_hours_per_week * 60)
+        .as_constraint("Teacher gap tolerance")
+    )
+
 
 def teacher_max_hours_per_day(constraint_factory: ConstraintFactory) -> Constraint:
     return (

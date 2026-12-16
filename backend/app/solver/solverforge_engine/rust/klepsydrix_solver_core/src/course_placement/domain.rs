@@ -116,6 +116,10 @@ pub struct ResourceConstraint {
     pub min_free_days_per_week: Option<i64>,
     pub max_worked_am_per_week: Option<i64>,
     pub max_worked_pm_per_week: Option<i64>,
+    // "Heures de trou tolérées par semaine" (Division/Teacher, voir division.py:97/teacher.py:286)
+    // — pour la contrainte gap_tolerance (constraints.rs). Toujours présent (pas Option), même
+    // convention que côté Python (ResourceConstraintData.max_gap_hours_per_week: int = 2).
+    pub max_gap_hours_per_week: i64,
     // Champs ajoutés pour la famille `subject_*` — une ligne `SubjectToSubjectConstraint` (BDD,
     // `backend/app/models/constraint.py`) devient une `ResourceConstraint` (`resource_type=
     // "Subject"`, `resource_id=target_subject_a_id`) côté `gather_course_placement_data`
@@ -563,6 +567,7 @@ pub struct ResourceConstraintInput {
     pub min_free_days_per_week: Option<i64>,
     pub max_worked_am_per_week: Option<i64>,
     pub max_worked_pm_per_week: Option<i64>,
+    pub max_gap_hours_per_week: i64,
     pub target_subject_b_id: Option<usize>,
     pub incompatible_same_half_day: bool,
     pub incompatible_same_day: bool,
@@ -594,6 +599,7 @@ impl From<ResourceConstraintInput> for ResourceConstraint {
             min_free_days_per_week: rc.min_free_days_per_week,
             max_worked_am_per_week: rc.max_worked_am_per_week,
             max_worked_pm_per_week: rc.max_worked_pm_per_week,
+            max_gap_hours_per_week: rc.max_gap_hours_per_week,
             target_subject_b_id: rc.target_subject_b_id,
             incompatible_same_half_day: rc.incompatible_same_half_day,
             incompatible_same_day: rc.incompatible_same_day,

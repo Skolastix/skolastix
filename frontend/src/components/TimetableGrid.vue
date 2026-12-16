@@ -279,9 +279,12 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
 }, { deep: true });
 
 function getHeatmapStyle(scoreInfo: any) {
+  // `soft` ne porte plus que `stability_penalty` (pur départage, voir plan_migration_multi_solver.md) :
+  // un score soft négatif n'est pas un problème à signaler à l'utilisateur, donc seuls hard/medium
+  // pilotent la couleur.
   if (scoreInfo.hard < 0) {
     return { backgroundColor: 'rgba(239, 68, 68, 0.15)' }; // Red
-  } else if (scoreInfo.medium < 0 || scoreInfo.soft < 0) {
+  } else if (scoreInfo.medium < 0) {
     return { backgroundColor: 'rgba(245, 158, 11, 0.15)' }; // Orange
   } else {
     return { backgroundColor: 'rgba(16, 185, 129, 0.15)' }; // Green
@@ -289,11 +292,14 @@ function getHeatmapStyle(scoreInfo: any) {
 }
 
 function getHeatmapTooltip(scoreInfo: any) {
-  let tooltip = `Score: Hard ${scoreInfo.hard}, Medium ${scoreInfo.medium}, Soft ${scoreInfo.soft}\n`;
-  if (scoreInfo.reasons && scoreInfo.reasons.length > 0) {
+  let tooltip = `Score: Hard ${scoreInfo.hard}, Medium ${scoreInfo.medium}\n`;
+  // Les raisons dont seul `impact_soft` est non nul sont des occurrences de `stability_penalty`
+  // (pur départage interne) — pas des "contraintes déclenchées" à présenter comme un problème.
+  const reasons = (scoreInfo.reasons || []).filter((r: any) => r.impact_hard !== 0 || r.impact_medium !== 0);
+  if (reasons.length > 0) {
     tooltip += "Explications :\n";
-    scoreInfo.reasons.forEach((r: any) => {
-      tooltip += `- ${r.name} (H: ${r.impact_hard}, M: ${r.impact_medium}, S: ${r.impact_soft})\n`;
+    reasons.forEach((r: any) => {
+      tooltip += `- ${r.name} (H: ${r.impact_hard}, M: ${r.impact_medium})\n`;
     });
   } else {
     tooltip += "Aucune contrainte déclenchée.";

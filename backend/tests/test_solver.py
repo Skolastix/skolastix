@@ -2385,7 +2385,7 @@ def _rust_link(id, class_part_a_id, class_part_b_id):
     return types.SimpleNamespace(id=id, class_part_a_id=class_part_a_id, class_part_b_id=class_part_b_id)
 
 
-def _rust_rc(id, resource_type, resource_id, max_hours_per_day=None, max_hours_per_am=None, max_hours_per_pm=None, only_one_half_day_per_day=False, late_start_time=None, late_start_days_per_week=None, early_end_time=None, early_end_days_per_week=None, max_presence_days_per_week=None, min_free_days_per_week=None, max_worked_am_per_week=None, max_worked_pm_per_week=None, target_subject_b_id=None, incompatible_same_half_day=False, incompatible_same_day=False, incompatible_two_consecutive_days=False, prevent_consecutive_a_then_b=False, prevent_consecutive_b_then_a=False, weekly_order="NONE", group_course_order="NONE", max_separation="NONE", division_ids=(), is_optional=True):
+def _rust_rc(id, resource_type, resource_id, max_hours_per_day=None, max_hours_per_am=None, max_hours_per_pm=None, only_one_half_day_per_day=False, late_start_time=None, late_start_days_per_week=None, early_end_time=None, early_end_days_per_week=None, max_presence_days_per_week=None, min_free_days_per_week=None, max_worked_am_per_week=None, max_worked_pm_per_week=None, max_gap_hours_per_week=2, target_subject_b_id=None, incompatible_same_half_day=False, incompatible_same_day=False, incompatible_two_consecutive_days=False, prevent_consecutive_a_then_b=False, prevent_consecutive_b_then_a=False, weekly_order="NONE", group_course_order="NONE", max_separation="NONE", division_ids=(), is_optional=True):
     """Construit un objet ResourceConstraint pour `klepsydrix_solver_py.score_course_placement`
     (voir `_rust_ts` ci-dessus). Les paramètres `target_subject_b_id`/`incompatible_*`/
     `prevent_consecutive_*`/`weekly_order`/`group_course_order`/`max_separation`/`division_ids`/
@@ -2400,6 +2400,7 @@ def _rust_rc(id, resource_type, resource_id, max_hours_per_day=None, max_hours_p
         early_end_time=early_end_time, early_end_days_per_week=early_end_days_per_week,
         max_presence_days_per_week=max_presence_days_per_week, min_free_days_per_week=min_free_days_per_week,
         max_worked_am_per_week=max_worked_am_per_week, max_worked_pm_per_week=max_worked_pm_per_week,
+        max_gap_hours_per_week=max_gap_hours_per_week,
         target_subject_b_id=target_subject_b_id,
         incompatible_same_half_day=incompatible_same_half_day, incompatible_same_day=incompatible_same_day,
         incompatible_two_consecutive_days=incompatible_two_consecutive_days,
@@ -3899,6 +3900,220 @@ def test_division_max_pedagogic_weight_per_pm_matches_rust_port(db_session: Sess
         [_rust_division(division.id, max_pedagogic_weight_per_afternoon=1.0)],
     )
     assert breakdown_am.get("Division max pedagogic weight per afternoon", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def test_division_gap_minimization_matches_rust_port(db_session: Session):
+    """`division_gap_minimization` : pression continue, active même SANS ResourceConstraint
+    "Division" du tout (aucune ligne fournie ici -> `division_gap_tolerance` ne se déclenche
+    jamais). Deux cours de 30 min à 480 et 570 laissent un trou interne de 60 minutes (510->570,
+    entre la fin du premier cours et le début du second) ; deux cours adjacents (480/510) ne
+    laissent aucun trou."""
+    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    division = Division.create(db_session, {"code": "DIV_GAPMIN", "name": "Div Gapmin", "school_id": school.id})
+    db_session.commit()
+
+    timeslots = []
+    courses = []
+    for minutes in (480, 570):
+        ts = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": minutes})
+        timeslots.append(ts)
+        courses.append(Course.create(db_session, {
+            "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+            "division_ids": [division.id], "timeslot_id": ts.id, "is_pinned": True,
+        }))
+    db_session.commit()
+
+    result = explain_timetable_score(db_session, school.id)
+    python_medium = result["matches"]["Division gap minimization"]["medium"]
+    assert python_medium == -60
+
+    _, _, _, breakdown = score_course_placement(
+        [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
+        [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
+        [], [], [], [],
+        [_rust_division(division.id)],
+    )
+    assert breakdown.get("Division gap minimization", (0, 0, 0))[:3] == (0, python_medium, 0)
+
+    # Cas négatif : cours adjacents (480 puis 510) -> aucun trou, aucune pénalité.
+    adjacent_ts = [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)]
+    adjacent_courses = [
+        _rust_course(courses[0].id, 0, duration_minutes=30, division_ids=[division.id]),
+        _rust_course(courses[1].id, 1, duration_minutes=30, division_ids=[division.id]),
+    ]
+    _, _, _, breakdown_ok = score_course_placement(
+        adjacent_ts, adjacent_courses, [], [], [], [], [_rust_division(division.id)],
+    )
+    assert breakdown_ok.get("Division gap minimization", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def test_division_gap_tolerance_matches_rust_port(db_session: Session):
+    """`division_gap_tolerance` : même fixture que `test_division_gap_minimization_matches_rust_
+    port` (trou de 60 minutes), mais avec `max_gap_hours_per_week=0` -> tout le trou est "excédent"
+    (poids *10, voir constraints.rs/constraints.py) : pénalité attendue -600, indépendante de la
+    pénalité continue -60 de `division_gap_minimization` (deux contraintes nommées distinctes)."""
+    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    division = Division.create(db_session, {"code": "DIV_GAPTOL", "name": "Div Gaptol", "school_id": school.id})
+    ResourceConstraint.create(db_session, {"resource_type": "Division", "resource_id": division.id, "max_gap_hours_per_week": 0})
+    db_session.commit()
+
+    timeslots = []
+    courses = []
+    for minutes in (480, 570):
+        ts = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": minutes})
+        timeslots.append(ts)
+        courses.append(Course.create(db_session, {
+            "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+            "division_ids": [division.id], "timeslot_id": ts.id, "is_pinned": True,
+        }))
+    db_session.commit()
+
+    result = explain_timetable_score(db_session, school.id)
+    python_medium = result["matches"]["Division gap tolerance"]["medium"]
+    assert python_medium == -600
+
+    _, _, _, breakdown = score_course_placement(
+        [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
+        [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
+        [], [], [], [_rust_rc(0, "Division", division.id, max_gap_hours_per_week=0)],
+        [_rust_division(division.id)],
+    )
+    assert breakdown.get("Division gap tolerance", (0, 0, 0))[:3] == (0, python_medium, 0)
+
+    # Cas négatif : seuil large (50h/semaine) -> le trou de 60 min reste sous le seuil, pas de pénalité.
+    _, _, _, breakdown_ok = score_course_placement(
+        [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
+        [_rust_course(c.id, i, duration_minutes=30, division_ids=[division.id]) for i, c in enumerate(courses)],
+        [], [], [], [_rust_rc(0, "Division", division.id, max_gap_hours_per_week=50)],
+        [_rust_division(division.id)],
+    )
+    assert breakdown_ok.get("Division gap tolerance", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def test_teacher_gap_minimization_matches_rust_port(db_session: Session):
+    """`teacher_gap_minimization` : miroir de `test_division_gap_minimization_matches_rust_port`,
+    `Division`/`division_ids` remplacés par `Teacher`/`teacher_ids` (pas de `_rust_teacher` dédié,
+    voir `test_teacher_max_hours_per_day_matches_rust_port`)."""
+    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_GAPMIN", "first_name": "Prof", "last_name": "Gapmin", "school_id": school.id})
+    db_session.commit()
+
+    timeslots = []
+    courses = []
+    for minutes in (480, 570):
+        ts = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": minutes})
+        timeslots.append(ts)
+        courses.append(Course.create(db_session, {
+            "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+            "teacher_ids": [teacher.id], "timeslot_id": ts.id, "is_pinned": True,
+        }))
+    db_session.commit()
+
+    result = explain_timetable_score(db_session, school.id)
+    python_medium = result["matches"]["Teacher gap minimization"]["medium"]
+    assert python_medium == -60
+
+    _, _, _, breakdown = score_course_placement(
+        [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
+        [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
+        [], [], [teacher.id], [],
+    )
+    assert breakdown.get("Teacher gap minimization", (0, 0, 0))[:3] == (0, python_medium, 0)
+
+    adjacent_ts = [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)]
+    adjacent_courses = [
+        _rust_course(courses[0].id, 0, duration_minutes=30, teacher_ids=[teacher.id]),
+        _rust_course(courses[1].id, 1, duration_minutes=30, teacher_ids=[teacher.id]),
+    ]
+    _, _, _, breakdown_ok = score_course_placement(
+        adjacent_ts, adjacent_courses, [], [], [teacher.id], [],
+    )
+    assert breakdown_ok.get("Teacher gap minimization", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def test_teacher_gap_tolerance_matches_rust_port(db_session: Session):
+    """`teacher_gap_tolerance` : miroir de `test_division_gap_tolerance_matches_rust_port`,
+    `Division`/`division_ids` remplacés par `Teacher`/`teacher_ids`."""
+    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_GAPTOL", "first_name": "Prof", "last_name": "Gaptol", "school_id": school.id})
+    ResourceConstraint.create(db_session, {"resource_type": "Teacher", "resource_id": teacher.id, "max_gap_hours_per_week": 0})
+    db_session.commit()
+
+    timeslots = []
+    courses = []
+    for minutes in (480, 570):
+        ts = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": minutes})
+        timeslots.append(ts)
+        courses.append(Course.create(db_session, {
+            "subject_id": subject.id, "school_id": school.id, "duration_minutes": 30,
+            "teacher_ids": [teacher.id], "timeslot_id": ts.id, "is_pinned": True,
+        }))
+    db_session.commit()
+
+    result = explain_timetable_score(db_session, school.id)
+    python_medium = result["matches"]["Teacher gap tolerance"]["medium"]
+    assert python_medium == -600
+
+    _, _, _, breakdown = score_course_placement(
+        [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
+        [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
+        [], [], [teacher.id], [_rust_rc(0, "Teacher", teacher.id, max_gap_hours_per_week=0)],
+    )
+    assert breakdown.get("Teacher gap tolerance", (0, 0, 0))[:3] == (0, python_medium, 0)
+
+    _, _, _, breakdown_ok = score_course_placement(
+        [_rust_ts(i, ts.day_of_week, ts.minutes_from_midnight) for i, ts in enumerate(timeslots)],
+        [_rust_course(c.id, i, duration_minutes=30, teacher_ids=[teacher.id]) for i, c in enumerate(courses)],
+        [], [], [teacher.id], [_rust_rc(0, "Teacher", teacher.id, max_gap_hours_per_week=50)],
+    )
+    assert breakdown_ok.get("Teacher gap tolerance", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def test_division_gap_minimization_breaks_ties_even_when_tolerance_never_fires(db_session: Session):
+    """Point explicitement soulevé par l'utilisateur : même si `max_gap_hours_per_week` est réglé
+    large (ici 50h/semaine, `division_gap_tolerance` ne se déclenche donc JAMAIS pour aucun des
+    deux candidats), le nombre de trous doit rester un critère de choix entre deux emplois du temps
+    par ailleurs identiques. Candidat A (480/510, adjacents, 0 trou) doit obtenir un score medium
+    strictement meilleur que le candidat B (480/540, trou de 30 min), à hard/tolerance égaux."""
+    from klepsydrix_solver_py import score_course_placement
+
+    # Pas besoin de DB ici : on compare directement deux scénarios Rust (même mécanisme que
+    # Timefold, déjà couvert séparément par les tests `_matches_rust_port` ci-dessus).
+    rc = [_rust_rc(0, "Division", 1, max_gap_hours_per_week=50)]
+    division_fact = [_rust_division(1)]
+
+    ts_a = [_rust_ts(0, 1, 480), _rust_ts(1, 1, 510)]
+    courses_a = [
+        _rust_course(1, 0, duration_minutes=30, division_ids=[1]),
+        _rust_course(2, 1, duration_minutes=30, division_ids=[1]),
+    ]
+    hard_a, medium_a, soft_a, _ = score_course_placement(ts_a, courses_a, [], [], [], rc, division_fact)
+
+    ts_b = [_rust_ts(0, 1, 480), _rust_ts(1, 1, 540)]
+    courses_b = [
+        _rust_course(1, 0, duration_minutes=30, division_ids=[1]),
+        _rust_course(2, 1, duration_minutes=30, division_ids=[1]),
+    ]
+    hard_b, medium_b, soft_b, _ = score_course_placement(ts_b, courses_b, [], [], [], rc, division_fact)
+
+    assert hard_a == hard_b == 0
+    assert medium_a > medium_b  # A (0 trou) strictement préféré à B (30 min de trou)
 
 
 def test_course_to_course_force_same_scope_mandatory_matches_rust_port(db_session: Session):

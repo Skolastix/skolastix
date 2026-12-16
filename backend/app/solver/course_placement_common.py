@@ -292,7 +292,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             max_worked_am_per_week=rc.max_worked_am_per_week,
             max_worked_pm_per_week=rc.max_worked_pm_per_week,
             only_one_half_day_per_day=bool(rc.only_one_half_day_per_day),
-            max_gap_hours_per_week=rc.max_gap_hours_per_week or 2
+            max_gap_hours_per_week=rc.max_gap_hours_per_week if rc.max_gap_hours_per_week is not None else 2
         ) for rc in db_constraints
     ] + [
         ResourceConstraintData(

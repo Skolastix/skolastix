@@ -3486,3 +3486,112 @@ déploiement suivant.
     route : un test appelait `SolverState.set_progress(...)` par mots-clés
     (`hard_score=`/`soft_score=`), incompatible avec la nouvelle signature `*scores` — corrigé en
     appel positionnel, seul site concerné.
+
+38. **Contrainte de "trou" (division + prof) manquante — champ `max_gap_hours_per_week` mort —
+    + nettoyage de l'affichage heatmap de la stabilité, sur les DEUX moteurs** → Suite directe du
+    point 37 : même après le passage à `HardMediumSoftScore`, un déplacement manuel créant un trou
+    dans l'EDT d'une classe (cas remonté : français 6A déplacé de lundi 9h à vendredi 16h) n'était
+    toujours pas corrigé par "Optimiser". Root cause confirmée par lecture du code, PAS une
+    régression du point 37 : aucune contrainte, sur aucun des deux moteurs, ne détectait "un
+    créneau vide coincé entre deux cours occupés le même jour". Les 3 contraintes qui s'en
+    approchent (`division_time_efficiency`, `teacher_time_efficiency`,
+    `student_group_subject_variety`) ne testent que l'adjacence stricte entre PAIRES de cours
+    (`abs(start1-start2) == duration1`), jamais la journée entière. Un champ UI existait déjà pour
+    ça — `max_gap_hours_per_week` ("Heures de trou tolérées par semaine", défaut 2h/semaine,
+    `Division`/`Teacher`, `backend/app/models/constraint.py:60`) — déjà transmis jusqu'à
+    `PlanningResourceConstraint` côté Timefold et jusqu'à `ResourceConstraintData` côté Python
+    partagé, mais lu par AUCUNE logique de pénalisation : un réglage mort.
+
+    **Design à deux composantes**, décidé après qu'une première version "seuil seul" ait été jugée
+    insuffisante par l'utilisateur : "même si `max_gap_hours_per_week` est réglé large (50h), le
+    nombre de trous doit rester un critère de choix entre deux EDT par ailleurs identiques." D'où,
+    par ressource (Division ET Teacher) : (1) `*_gap_minimization` — pression continue, TOUJOURS
+    active, 1 point medium par minute de trou hebdomadaire, sans jointure vers
+    `ResourceConstraint` ; (2) `*_gap_tolerance` — pénalité renforcée (poids `*10`, même convention
+    que `teacher_max_hours_per_day`), uniquement sur la part du trou qui dépasse
+    `max_gap_hours_per_week * 60` minutes, jointure `ResourceConstraint` incluse. 4 nouvelles
+    contraintes MEDIUM par moteur : `division_gap_minimization`/`division_gap_tolerance`/
+    `teacher_gap_minimization`/`teacher_gap_tolerance`. Sémantique du "trou" : temps non couvert
+    entre le DÉBUT du premier cours occupé et la FIN du dernier cours occupé d'un jour pour cette
+    ressource — jamais les bords de journée (avant le premier cours, après le dernier). Pas de
+    traitement spécial pour la pause méridienne : `GridDaySettings` ne réserve aucune plage dédiée
+    et `morning_break_minutes`/`afternoon_break_minutes` (`Timeslot`) ne sont que des instants de
+    récréation (confirmé via `course_break_overlap`) — c'est justement le rôle de
+    `max_gap_hours_per_week` d'absorber ce genre de trou "normal".
+
+    **Timefold** (`timefold_engine/constraints.py`) : zéro plomberie de données nécessaire
+    (`PlanningResourceConstraint(**asdict(rc))`, déjà bout-en-bout) — seulement les 4 fonctions +
+    un helper `_weekly_gap_minutes`, suivant le gabarit déjà existant `teacher_max_hours_per_day`/
+    `division_max_pedagogic_weight_per_day` (jointure `for_each(Division/Teacher).join(Course,
+    Joiners.filtering(...)).group_by(id, to_list(...))`).
+
+    **SolverForge Rust** : plomberie manquante d'abord — `max_gap_hours_per_week` n'existait dans
+    AUCUNE structure Rust (contrairement à Timefold), ajouté à 4 endroits (`ResourceConstraint`/
+    `ResourceConstraintInput` dans `domain.rs`, `PyResourceConstraint` et son `impl From<...>` dans
+    `klepsydrix_solver_py/src/course_placement.rs`) avant de pouvoir écrire les contraintes. Puis
+    les 4 fonctions, gabarit `teacher_max_hours_per_day`/`division_max_hours_per_day` (jointure
+    `Division/Teacher ⋈ Course ⋈ Timeslot [⋈ ResourceConstraint]`, `group_by` + `collect_vec`,
+    logique dans `.penalize()`). `heatmap.rs::constraint_breakdown` est générique sur
+    `define_constraints()` (`director.constraint_match_totals()`, aucun nom codé en dur) : les 4
+    nouvelles contraintes apparaissent dans la heatmap sans changement supplémentaire — vérifié par
+    lecture avant d'écrire du code, pas supposé. `define_constraints()` : la limite de 32 éléments
+    par tuple étant déjà atteinte sur les 2 tuples existants, un 3ᵉ tuple dédié a été ajouté plutôt
+    que d'en redistribuer le contenu.
+
+    **Bug réel trouvé par la suite complète (PAS par les tests différentiels isolés, qui utilisent
+    tous `week_type="W"` par défaut)** : `test_solver_respects_week_specific_preferences` a
+    commencé à échouer après l'implémentation initiale (qui groupait les cours par jour SANS
+    regarder `week_type`). Cause : un cours "semaine A" et un cours "semaine B" ne coexistent
+    JAMAIS en réalité (voir `weeks_overlap`), mais le regroupement par jour seul les traitait comme
+    occupant la même semaine fictive — créant une fausse incitation à les regrouper sur le même
+    créneau pour "réduire un trou" qui n'existe dans AUCUNE semaine réelle. Corrigé sur les deux
+    moteurs : le trou est calculé séparément pour la vue "semaine A" (cours dont `week_type`
+    chevauche A) et la vue "semaine B", puis on retient la PIRE des deux (`max`) — si rien
+    n'alterne (tout en "W", cas courant), les deux vues sont identiques et le résultat est
+    inchangé, donc aucun des tests différentiels déjà écrits (tous en `week_type="W"`) n'a dû être
+    modifié. `Course::week_type()` (méthode Rust, résout `week_type_choice_idx` en repli sûr) /
+    `course.week_type` (champ Python) réutilisés tels quels, aucun nouvel accesseur.
+
+    **Bug latent corrigé en passant, devenu réel maintenant que le champ compte** :
+    `course_placement_common.py:295` faisait `rc.max_gap_hours_per_week or 2` — un `0` explicite
+    (tolérance zéro, cas légitime) était silencieusement remplacé par `2` à cause du short-circuit
+    Python sur une valeur falsy. Corrigé en `... if ... is not None else 2`. Sans incidence avant ce
+    chantier (champ jamais lu), mais aurait cassé silencieusement un réglage "0h de trou toléré"
+    dès la mise en service de la nouvelle contrainte.
+
+    **Partie B — affichage heatmap de la stabilité** : un score `soft` négatif (qui ne porte plus
+    QUE `stability_penalty` depuis le point 37, pur départage interne) déclenchait un fond orange
+    et une ligne "Soft" dans l'infobulle (`TimetableGrid.vue::getHeatmapStyle`/
+    `getHeatmapTooltip`), donnant l'impression erronée d'un problème à corriger. Corrigé côté
+    affichage UNIQUEMENT (la donnée `soft`/`impact_soft` reste calculée et transmise, elle sert au
+    score) : la couleur ne dépend plus que de `hard`/`medium`, et les `reasons` dont seul
+    `impact_soft` est non nul (donc des occurrences de `stability_penalty`) sont filtrées de la
+    liste "Explications". Un seul fichier suffit pour les deux modes (serveur ET client/WASM) :
+    `TimetableGrid.vue` est le seul point de décision d'affichage, `useLocalHeatmap.ts` ne fait que
+    stocker la donnée.
+
+    **Vérifié** : `cargo check`/`cargo test -p klepsydrix_solver_core --release` (8/8) ; `maturin
+    develop --release` ; `pytest backend/tests/test_solver.py -k "gap or matches_rust_port"`
+    (76/76, y compris le test de régression semaines A/B une fois corrigé) ; suite complète
+    `pytest backend/tests/` (1088/1088, zéro régression — y compris le test CLASSROOM_ASSIGNMENT
+    flaky du point 37, vert cette fois) ; `vue-tsc --noEmit` propre ; rebuild WASM complet (`cargo
+    build --release --target wasm32-unknown-unknown` + `wasm-bindgen`, jamais juste `cargo check`)
+    confirmé par `strings` sur le `.wasm` montrant les 4 noms de contraintes. Reproduction manuelle
+    du cas utilisateur (français 6A, lundi 9h → vendredi 16h, école de démo réelle, 48 cours) :
+    comparaison directe des scores AVANT/APRÈS confirme mathématiquement que ramener le cours lundi
+    9h améliore le score medium de -847 à -783 (le trou de 60 min disparaît) — la logique de
+    contrainte est correcte et vérifiée.
+
+    **Point non résolu, à investiguer séparément (hors scope de ce chantier)** : en mode SERVEUR
+    (appel natif direct `solve_course_placement`, même chemin que `SOLVER_EXECUTION_MODE="server"`),
+    le solveur converge bien vers cette amélioration en 15-30s réels (avec une variance réelle
+    d'un run à l'autre, comportement normal d'une métaheuristique de recherche locale). En mode
+    CLIENT/WASM (mode par défaut de l'application, `SOLVER_EXECUTION_MODE="client"`), 3 runs
+    indépendants de 15s/30s/60s dans le navigateur n'ont trouvé AUCUNE amélioration du tout
+    (score medium strictement inchangé à -847 à chaque fois) sur ce même cas réel — un écart de
+    performance bien plus important que ce qu'expliquerait la seule différence "WASM mono-thread
+    vs natif multi-thread (rayon)" déjà documentée ailleurs dans ce plan. Cause non déterminée dans
+    le temps de ce chantier (possible repro à investiguer : surcoût de sérialisation entre chunks,
+    budget réellement consommé par autre chose que la recherche locale, etc.) — à signaler à
+    l'utilisateur et à creuser dans un chantier dédié avant de considérer le correctif comme
+    pleinement opérant en mode client, le mode par défaut de l'application.
