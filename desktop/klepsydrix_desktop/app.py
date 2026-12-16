@@ -45,6 +45,9 @@ class DesktopApp:
         self.update_in_progress = False
         self._quit_callback: Optional[Callable[[], None]] = None
         self.notify: Callable[[str], None] = lambda message: logger.info("Notification : %s", message)
+        # Options du lancement courant à conserver lors d'une relance (redémarrage, mise à jour,
+        # retour arrière) — ex. --no-tray/--port d'un lancement de diagnostic.
+        self.passthrough_args: list = []
 
     # --- état ---------------------------------------------------------------------------------
     @property
@@ -128,7 +131,8 @@ class DesktopApp:
         interpreter = python_executable(version_dir)
         if not interpreter.exists():
             interpreter = Path(sys.executable)
-        args = [str(interpreter), "-m", "klepsydrix_desktop", "--wait-pid", str(os.getpid()), *extra_args]
+        args = [str(interpreter), "-m", "klepsydrix_desktop", "--wait-pid", str(os.getpid()),
+                *self.passthrough_args, *extra_args]
         logger.info("Relance : %s", args)
         _detached_popen(args)
         self.quit(ask=False)

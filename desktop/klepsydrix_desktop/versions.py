@@ -155,12 +155,26 @@ def activate(install_root: Path, name: str) -> None:
     logger.info("Version active : %s (précédente : %s)", name, old)
 
 
-def prune(install_root: Path) -> list:
+def ensure_pointer(install_root: Path, running: str) -> None:
+    """Pointeur absent ou désignant un dossier inexistant (archive portable lancée sans
+    Klepsydrix.cmd, current.txt supprimé à la main…) : on l'aligne sur la version QUI TOURNE —
+    jamais laissé vide, sans quoi `prune` ne saurait plus quelle version protéger."""
+    name = current_name(install_root)
+    if name and (install_root / name / "build-info.json").exists():
+        return
+    logger.warning("Pointeur de version absent ou invalide (%r) — réaligné sur %s.", name, running)
+    activate(install_root, running)
+
+
+def prune(install_root: Path, running: str) -> list:
     """Supprime les versions ni actives ni précédentes (une seule version de retour arrière est
     conservée — le gain d'en garder davantage ne justifie pas l'espace disque). Best-effort : un
     dossier encore verrouillé est simplement laissé pour un prochain démarrage. Les extractions
-    inachevées (`*.partial-*`) sont nettoyées aussi."""
-    keep = {current_name(install_root), previous_name(install_root)}
+    inachevées (`*.partial-*`) sont nettoyées aussi.
+
+    `running` (la version de CE process) est toujours protégée, quoi que disent les pointeurs :
+    un pointeur incohérent ne doit jamais pouvoir faire supprimer le code en cours d'exécution."""
+    keep = {running, current_name(install_root), previous_name(install_root)}
     removed = []
     for entry in install_root.iterdir():
         if _is_link(entry) or not entry.is_dir() or not entry.name.startswith(VERSION_DIR_PREFIX):

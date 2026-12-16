@@ -1,0 +1,31 @@
+# Dépendances Python de la distribution Windows autonome (plan_migration_multi_solver.md §3.3) —
+# sous-ensemble de backend/requirements.txt, installé par scripts/build_windows_package.sh pour la
+# plateforme x86_64-pc-windows-msvc (wheels binaires uniquement, jamais de compilation sur le poste).
+# Versions : CONTRAINTES par celles du venv de développement (pip freeze), pour embarquer exactement
+# ce que la suite de tests a validé — ce fichier ne liste que les noms.
+#
+# Délibérément ABSENTS : timefold (JVM/JPype — seul SolverForge est embarqué), psycopg (pas de
+# PostgreSQL dans ce mode), pytest/httpx-de-test, maturin (outil de build). Le moteur SolverForge
+# (klepsydrix_solver_py) est ajouté à part : wheel win_amd64 produit par scripts/build_solverforge.sh.
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+pydantic-settings
+pyyaml
+jinja2
+weasyprint
+argon2-cffi
+authlib
+# Requis par authlib.integrations.starlette_client (core/oidc.py), importé au démarrage.
+httpx
+itsdangerous
+fastapi-mail
+networkx
+xmlschema
+defusedxml
+# Lanceur (desktop/klepsydrix_desktop) : icône de la zone de notification.
+pystray
+pillow
+# Base des fuseaux horaires : Windows n'en fournit aucune au module zoneinfo.
+tzdata

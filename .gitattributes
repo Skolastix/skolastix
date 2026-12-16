@@ -1,0 +1,3 @@
+# Fichiers lus par cmd.exe : fins de ligne Windows obligatoires, quel que soit le poste qui commite.
+desktop/windows/*.cmd text eol=crlf
+desktop/windows/*.txt text eol=crlf

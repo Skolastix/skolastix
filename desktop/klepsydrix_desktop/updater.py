@@ -189,11 +189,20 @@ def download(info: UpdateInfo, dest_dir: Path, progress: Optional[Callable[[int,
     return target
 
 
+# Fichiers autorisés à la RACINE de l'archive, à côté de `app-<version>/` : la même archive sert
+# aussi de distribution portable (à extraire telle quelle, puis double-clic sur Klepsydrix.cmd).
+# Jamais extraits lors d'une mise à jour — le lanceur recopie lui-même Klepsydrix.cmd depuis la
+# version active (voir __main__.py).
+ARCHIVE_ROOT_EXTRAS = {"Klepsydrix.cmd", "LISEZMOI.txt"}
+
+
 def _safe_members(archive: zipfile.ZipFile, root_name: str) -> list:
     members = []
     for info in archive.infolist():
         name = info.filename.replace("\\", "/")
         parts = [p for p in name.split("/") if p not in ("", ".")]
+        if len(parts) == 1 and parts[0] in ARCHIVE_ROOT_EXTRAS and not info.is_dir():
+            continue
         if not parts or parts[0] != root_name or ".." in parts or name.startswith("/") or ":" in parts[0]:
             raise UpdateIntegrityError(f"Archive refusée : entrée hors de {root_name}/ ({info.filename!r}).")
         # Liens symboliques (bits Unix de type S_IFLNK) : jamais attendus dans une archive Windows.
@@ -221,6 +230,10 @@ def stage(archive_path: Path, install_root: Path, expected_version: str, require
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(info) as source, open(destination, "wb") as out:
                     shutil.copyfileobj(source, out)
+                # Bit exécutable (archives Linux de test uniquement — sans objet sous Windows).
+                mode = (info.external_attr >> 16) & 0o777
+                if os.name != "nt" and mode & 0o111:
+                    os.chmod(destination, mode & 0o755)
     except zipfile.BadZipFile as exc:
         shutil.rmtree(staging, ignore_errors=True)
         raise UpdateIntegrityError(f"Archive de mise à jour corrompue : {exc}") from exc

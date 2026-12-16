@@ -90,6 +90,22 @@ server:
   # Compter ~33 % de plus que la taille du fichier (encodage base64).
   max_restore_upload_mb: 500
 
+  # Dossier `frontend/dist` (sortie de `vite build`) à servir PAR LE PROCESS FastAPI lui-même, en
+  # plus de l'API — VIDE par défaut : l'IHM est servie par Vite (dev) ou par le reverse proxy
+  # (production, deploy/reverse-proxy/). Ne le renseigner que sans reverse proxy, comme le fait la
+  # distribution Windows autonome (desktop/README.md) : `/` sert alors l'IHM (healthcheck sur
+  # /api/health), avec les mêmes règles de cache que le Caddyfile d'exemple et la CSP de l'IHM.
+  # frontend_dist: /chemin/vers/klepsydrix/frontend/dist
+
+# Journaux applicatifs (voir config.py::LoggingConfig). Sans `directory` (défaut), les journaux ne
+# vont que sur la sortie standard (redirigée par start_services.sh / systemd). Avec, un fichier
+# klepsydrix.log tournant y est AJOUTÉ — la distribution Windows autonome le place dans
+# %LOCALAPPDATA%\Klepsydrix\logs, hors du dossier applicatif remplacé par les mises à jour.
+# logging:
+#   directory: /var/log/klepsydrix
+#   max_bytes: 5242880   # taille max d'un fichier avant rotation
+#   backup_count: 5      # anciens fichiers conservés
+
 # Signe les cookies de session (instance ET Authlib/OIDC, voir architecture.md) — une valeur de
 # démonstration existe déjà par défaut dans le code pour le dev, mais DOIT être surchargée en
 # production : quiconque connaît cette clé peut forger une session pour n'importe quel utilisateur,

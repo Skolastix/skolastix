@@ -192,6 +192,14 @@ ci-dessus (§2.2). Le code peut être cloné directement dans le système de fic
 (`~/klepsydrix`, pas `/mnt/c/...`) pour de meilleures performances de démarrage (`--reload`,
 `node_modules`).
 
+**Alternative pour un poste autonome, sans droits administrateur** : la distribution Windows
+autonome (`Klepsydrix-<version>-setup.exe`, ou l'archive portable `.zip`). Elle s'installe pour
+l'utilisateur courant, sans invite UAC et sans WSL2, et se met à jour toute seule, sur accord de
+l'utilisateur. Le démarrage automatique à l'ouverture de session est optionnel et désactivé par
+défaut. Elle fait tourner un serveur local réservé à ce poste (`127.0.0.1`), et son périmètre est
+volontairement restreint : **SQLite + moteur SolverForge uniquement**, sans PostgreSQL ni
+Timefold/JVM. Construction, publication et fonctionnement : voir `desktop/README.md`.
+
 ### 2.5 Script d'installation automatisé
 
 Le script [`install.sh`](../install.sh) (racine du dépôt) automatise les étapes ci-dessus pour

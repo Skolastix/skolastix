@@ -113,10 +113,11 @@ def test_download_with_wrong_size_is_refused(tmp_path):
 def test_stage_extracts_a_new_version_directory(tmp_path):
     install = tmp_path / "install"
     install.mkdir()
-    archive = _build_archive(tmp_path / "a.zip")
+    # Fichiers de la distribution portable à la racine de l'archive : tolérés, jamais extraits.
+    archive = _build_archive(tmp_path / "a.zip", extra={"Klepsydrix.cmd": "@echo off", "LISEZMOI.txt": "x"})
     assert updater.stage(archive, install, "0.2.0") == "app-0.2.0"
     assert (install / "app-0.2.0" / "build-info.json").exists()
-    assert not [p for p in install.iterdir() if ".partial-" in p.name]
+    assert sorted(p.name for p in install.iterdir()) == ["app-0.2.0"]
 
 
 @pytest.mark.parametrize("kwargs,expected_error", [

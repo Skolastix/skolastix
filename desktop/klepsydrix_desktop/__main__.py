@@ -101,6 +101,18 @@ def _rollback_after_failed_update(layout, reason: str) -> int:
     return EXIT_ERROR
 
 
+def _sync_portable_launcher(layout) -> None:
+    """Klepsydrix.cmd (racine d'installation) suit la version active — une mise à jour n'extrait
+    jamais rien hors de son propre dossier app-<version> (voir updater.ARCHIVE_ROOT_EXTRAS)."""
+    source = layout.app_dir / "Klepsydrix.cmd"
+    target = layout.install_root / "Klepsydrix.cmd"
+    try:
+        if source.exists() and (not target.exists() or target.read_bytes() != source.read_bytes()):
+            target.write_bytes(source.read_bytes())
+    except OSError as exc:
+        logger.warning("Klepsydrix.cmd non mis à jour : %s", exc)
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
     layout = detect_layout()
@@ -137,7 +149,10 @@ def _run(args, layout, lock) -> int:
             raise DesktopConfigError("--activate n'a de sens que dans une installation (dossiers app-*).")
         versions.activate(layout.install_root, args.activate)
     elif layout.packaged:
+        versions.ensure_pointer(layout.install_root, layout.app_dir.name)
         versions.ensure_link(layout.install_root)
+    if layout.packaged:
+        _sync_portable_launcher(layout)
 
     settings = DesktopSettings.load(layout.desktop_json)
     port = args.port or settings.port
@@ -174,7 +189,7 @@ def _run(args, layout, lock) -> int:
     write_instance_info(layout.instance_json, port, url, layout.version)
     if layout.packaged:
         autostart.repair(layout.install_root)
-        removed = versions.prune(layout.install_root)
+        removed = versions.prune(layout.install_root, running=layout.app_dir.name)
         if removed:
             logger.info("Anciennes versions supprimées : %s", removed)
     if args.post_update:
@@ -182,6 +197,10 @@ def _run(args, layout, lock) -> int:
 
     from .app import DesktopApp
     app = DesktopApp(layout, settings, server)
+    if args.no_tray:
+        app.passthrough_args.append("--no-tray")
+    if args.port:
+        app.passthrough_args += ["--port", str(args.port)]
     if not args.background and settings.open_browser_on_start:
         app.open_ui()
     if args.update_now:

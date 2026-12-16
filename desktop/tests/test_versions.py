@@ -72,8 +72,31 @@ def test_prune_keeps_current_and_previous_and_cleans_partials(tmp_path):
     versions.activate(tmp_path, "app-0.2.0")
     versions.activate(tmp_path, "app-0.3.0")
 
-    removed = versions.prune(tmp_path)
+    removed = versions.prune(tmp_path, running="app-0.3.0")
 
     assert sorted(removed) == ["app-0.1.0", "app-0.4.0.partial-deadbeef"]
     assert versions.installed_versions(tmp_path) == ["app-0.2.0", "app-0.3.0"]
     assert os.path.lexists(tmp_path / "current")
+
+
+def test_prune_never_removes_the_running_version_even_without_pointer(tmp_path):
+    # Régression réelle : archive portable lancée sans Klepsydrix.cmd (aucun current.txt) — le
+    # nettoyage voulait supprimer la version en cours d'exécution.
+    _make_version(tmp_path, "0.1.0")
+    _make_version(tmp_path, "0.2.0")
+    assert versions.prune(tmp_path, running="app-0.2.0") == ["app-0.1.0"]
+    assert (tmp_path / "app-0.2.0").is_dir()
+
+
+def test_ensure_pointer_aligns_a_missing_or_dangling_pointer_on_the_running_version(tmp_path):
+    _make_version(tmp_path, "0.1.0")
+    versions.ensure_pointer(tmp_path, "app-0.1.0")
+    assert versions.current_name(tmp_path) == "app-0.1.0"
+    (tmp_path / "current.txt").write_text("app-9.9.9\n")  # dossier inexistant
+    versions.ensure_pointer(tmp_path, "app-0.1.0")
+    assert versions.current_name(tmp_path) == "app-0.1.0"
+    # Pointeur valide vers une AUTRE version (bascule en attente de relance) : laissé tel quel.
+    _make_version(tmp_path, "0.2.0")
+    (tmp_path / "current.txt").write_text("app-0.2.0\n")
+    versions.ensure_pointer(tmp_path, "app-0.1.0")
+    assert versions.current_name(tmp_path) == "app-0.2.0"
