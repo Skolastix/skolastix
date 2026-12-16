@@ -10,9 +10,19 @@
 des modèles, des écrans, des rapports, des droits, des traductions et des tests, sans toucher au
 code du socle ni des autres modules.
 
+> ### 🔒 Principe absolu : isofonctionnalité stricte
+>
+> **À la fin du chantier, avec tous les modules installés, l'application est STRICTEMENT identique à celle
+> d'avant, sur tous les plans :** droits, menus, adresses des pages, rendu graphique des écrans (champs, ordre,
+> libellés, champs obligatoires), assistants, calculs, messages, rapports, imports et exports.
+>
+> Ce principe prime sur tout autre choix de ce plan. Il s'applique à la fin de **chaque lot**, pas seulement
+> du dernier. En cas de conflit, c'est le découpage qui s'adapte, jamais le comportement. Tout écart, même
+> minime ou jugé meilleur, doit être accepté explicitement et inscrit au § 7.1.
+
 **Recommandation.** Reprendre d'Odoo sa *façon d'écrire un module* (un dossier, un manifeste, des
 extensions qui utilisent `super()`), mais pas sa *machinerie* (un registre de classes par base,
-l'installation à chaud, des vues et droits stockés en base).
+l'installation à chaud, des vues stockées en base).
 
 | Sujet | Choix proposé |
 |---|---|
@@ -74,6 +84,7 @@ la [feuille de route](roadmap.md) ont, eux, vocation à être écrits directemen
 | [init_db.py](../backend/app/core/init_db.py) | Toutes les données initiales, les exceptions de droits |
 | [system_setting.py](../backend/app/models/system_setting.py) | L'objet est générique et **reste dans le socle**, mais son fichier contient la liste des clés métier et leurs contrôles (cours, grille, SIECLE) |
 | [reports/\_\_init\_\_.py](../backend/app/reports/__init__.py) | La liste des rapports |
+| [config.py](../backend/app/core/config.py), [time_utils.py](../backend/app/core/time_utils.py) | Les réglages `SOLVER_*` ; le pas horaire de la grille |
 | `core/sts_*.py`, `core/eleves_*.py` | Du métier rangé dans le socle |
 
 **Aucun mécanisme ne fait évoluer une base existante.** Le schéma et les droits ne sont complets que
@@ -129,7 +140,7 @@ colonne, **dans toutes les bases**. Vérifié sur prototype : une base non mise 
 | Étendre un modèle existant | Non | **Oui** | Oui |
 | Modules différents selon la base | Non | Masquage seulement (voir ci-dessous) | Oui |
 | Impact sur le code actuel | Déplacements | **Modéré** | Tous les `from …models import Teacher` à remplacer par un accès au registre |
-| Nouveau code (estimation) | ~0 | **600 à 900 lignes**, hors tests | Plusieurs milliers |
+| Mécanisme à écrire (estimation) | ~0 | **600 à 900 lignes**, hors tests, pour les lots 1 et 2 | Plusieurs milliers |
 
 **Décidé : B.** Deux établissements d'une même instance auront les mêmes tables, mais pas forcément les
 mêmes écrans. L'activation par base viendra **ensuite** (lot 10) :
@@ -139,6 +150,10 @@ mêmes écrans. L'activation par base viendra **ensuite** (lot 10) :
 - un module inactif n'a plus ni menus, ni champs ajoutés aux écrans, ni droits, ni rapports, et son API
   est refusée. Ses tables et ses données restent, et il se réactive sans perte ;
 - un module dont dépend un autre module actif ne peut pas être désactivé.
+
+Deux éléments aujourd'hui uniques pour tout le serveur devront alors varier selon les modules actifs de la
+base : l'arbre des écrans (§ 5.5), et le schéma des champs. Sans cela, les écrans construits à partir du
+modèle montreraient encore les champs d'un module inactif.
 
 ⚠️ Limite de ce masquage : une règle ajoutée par un module à un modèle *partagé* (par exemple un
 contrôle sur `Course`) resterait active dans toutes les bases. Si deux clients ont besoin de règles
@@ -179,7 +194,8 @@ frontend/src/modules/
   councils/index.ts         seulement pour un module qui a ses propres composants graphiques
 ```
 
-Seuls `__manifest__.py` et `__init__.py` sont obligatoires.
+Seuls `__manifest__.py` et `__init__.py` sont obligatoires. Un module ne crée que les dossiers dont il a
+besoin, et son `__init__.py` n'importe que ceux-là.
 
 **Les noms du schéma sont réservés** : `models/`, `wizards/`, `reports/`, `ui.json`, `security.json`,
 `data/`, `demo/`, `hooks.py`, `routes.py`, `migrations/`, `i18n/` et `tests/` ont un rôle et une place fixes.
@@ -188,13 +204,16 @@ Seuls `__manifest__.py` et `__init__.py` sont obligatoires.
 modèle : calculs, lecture de fichiers, fonctions communes. Il n'y a ainsi qu'un endroit où chercher.
 Le code utile à plusieurs modules va dans `core` s'il est purement technique (`xml_text.py`, lecture de
 XML), ou dans le module dont ils dépendent s'il est métier (`sts_naming.py` dans `base_school_french`,
-utilisé aussi par `timetable_french`).
+utilisé aussi par `timetable_french`). Un fichier de ressource, comme un schéma XSD, se place à côté du code
+qui le lit.
 
 **Chaque dossier qui contient du Python a son `__init__.py`** (décidé), comme dans tout paquet Python et
 comme chez Odoo :
 
-- Le chargeur n'importe que le module lui-même. Ce sont ses `__init__.py` qui indiquent, ligne par ligne,
-  quoi charger : rien n'est découvert automatiquement.
+- Le chargeur importe le module, et ce sont ses `__init__.py` qui indiquent, ligne par ligne, quels modèles,
+  assistants et rapports charger : rien n'est découvert automatiquement.
+- Deux fichiers ne sont pas importés par l'`__init__.py`, car ils doivent l'être plus tard : le chargeur
+  appelle `routes.py` une fois tous les modèles prêts, et `hooks.py` au moment voulu.
 - Un sous-ensemble facultatif n'est simplement pas importé par l'`__init__.py` de son dossier parent. Ainsi,
   `models/timefold_engine/`, dans `timetable_solver`, n'est chargé que si le moteur Timefold est choisi.
 - `migrations/` suit la même règle. Un nom de paquet ne peut ni commencer par un chiffre ni contenir de
@@ -219,7 +238,8 @@ geste d'administrateur système, sur le disque : jamais d'envoi de module depuis
     "version": "1.0.0",
     "depends": ["timetable_preparation", "base_school_french"],   # modules backend
     "frontend_depends": [],              # dossiers attendus dans frontend/src/modules/ (ici, aucun)
-    "python_depends": ["defusedxml"],    # vérifiés au démarrage, jamais installés automatiquement
+    "python_depends": ["xmlschema"],     # vérifiés au démarrage, jamais installés automatiquement
+    "extracted_from": { "module": "timetable_base", "version": "1.1.0" },   # voir § 5.4
 }
 ```
 
@@ -251,8 +271,12 @@ modules:
 
 **Installations existantes.** Leur `instance.yaml` n'est jamais réécrit aujourd'hui. La première mise à
 jour y ajoutera la ligne avec tous les modules, pour que personne ne perde une fonction. Ensuite, la
-liste appartient à l'administrateur : si une version apporte un nouveau module, la mise à jour le signale
-sans l'ajouter.
+liste appartient à l'administrateur : si une version apporte un module réellement nouveau, la mise à jour le
+signale sans l'ajouter.
+
+Un module **extrait** d'un module déjà listé (`extracted_from`) fait exception : la mise à jour qui apporte
+l'extraction l'ajoute à la liste, une seule fois. Sans cela, l'import SIECLE disparaîtrait le jour où il
+passerait dans `base_school_french`.
 
 Odoo fait l'inverse : la liste est enregistrée dans chaque base et modifiable depuis l'interface.
 C'est plus souple, mais c'est ce qui l'oblige à gérer un registre de classes par base (§ 4).
@@ -310,6 +334,10 @@ fonctionner et voient l'extension. C'est ce qui évite de réécrire le code act
 2. Une méthode surchargée relaie `**kwargs`. Un premier essai sans cette règle a fait échouer
    7 tests, car `Course.delete()` ou `SystemSetting.create()` acceptent des options internes.
 3. Deux modules ne peuvent pas ajouter le même champ au même modèle.
+4. Un champ ajouté indique **sa place** parmi les champs existants : `info={"after": "code"}`. Sans cela, il
+   irait en fin d'écran (§ 7.1).
+5. Un module ne retire ni ne redéfinit une colonne d'un autre module. Pour changer un libellé ou rendre un
+   champ obligatoire, il agit sur l'écran (§ 5.5) ou ajoute une règle `@constrains`.
 
 **Deux cas particuliers :**
 
@@ -381,12 +409,33 @@ def migrate(db, installed_version):
 - Un dossier mal nommé, ou plus récent que la version du manifeste, empêche le démarrage. Odoo se contente
   d'ignorer les dossiers mal nommés, avec un avertissement.
 
-La mise à niveau suit cet ordre, dans l'ordre des dépendances :
+La mise à niveau se fait en quatre temps. À chacun, les modules sont pris dans l'ordre des dépendances :
 
-1. `pre_install` (module nouveau) ou scripts `pre_` des versions franchies (module déjà présent) ;
-2. **ajouts automatiques** : tables, colonnes, clés étrangères et index manquants ;
-3. droits et données initiales du module ;
-4. `post_install` ou scripts `post_`, puis enregistrement de la version.
+1. pour **tous** les modules : `pre_install` (module nouveau) ou scripts `pre_` (module déjà présent) ;
+2. **ajouts automatiques**, en une fois : tables, colonnes, clés étrangères et index manquants ;
+3. données initiales, puis `post_install` ou scripts `post_` ;
+4. droits (§ 5.6), puis enregistrement des versions.
+
+Tous les `pre_` passent avant les ajouts, car ceux-ci portent sur l'ensemble des modèles. Dans l'ordre
+inverse, l'ajout créerait une colonne `rank_id` vide avant que le script ait pu renommer `level_id`, et le
+renommage échouerait (vérifié).
+
+**Deux limites de SQLite** (vérifiées) sont à gérer par le mécanisme :
+
+- une colonne ne peut pas être ajoutée avec une contrainte `UNIQUE` : l'unicité passe par un index unique,
+  créé ensuite. Six des sept colonnes uniques ajoutées par `base_school_french` le font déjà ; `rne_code` est
+  à adapter ;
+- une colonne obligatoire ne peut pas devenir facultative : il faut recréer la table et recopier son contenu.
+  Une fonction commune s'en chargera.
+
+**Bases qui existaient avant les modules.** Leurs objets sont déjà là : il ne faut ni rejouer
+l'installation, ni recréer des données que l'établissement a supprimées.
+
+- Au lot 2, une base sans table `ir_modules` est inscrite avec le bloc existant en version 1.0.0, sans rien
+  jouer d'autre.
+- Quand un module est **extrait** d'un autre, son manifeste l'indique par `extracted_from`. Si la base
+  contenait le module d'origine dans une version antérieure, le module extrait est inscrit en 1.0.0, sans
+  installation. Ses scripts de migration suivants s'appliquent ensuite normalement.
 
 **Pourquoi des ajouts automatiques en plus des scripts ?** La colonne est déjà décrite dans le modèle :
 la redécrire dans un script serait une seconde version à tenir à jour. Odoo procède ainsi : il crée
@@ -399,7 +448,7 @@ par module de ce qu'il génère.
 
 **Comment se passe la mise à niveau automatique ?**
 
-- Une base déjà à jour ne coûte qu'une lecture de `ir_modules`.
+- Une base déjà à jour (mêmes modules, mêmes versions) ne coûte qu'une lecture de `ir_modules`.
 - Une base en retard est **sauvegardée avant** toute modification, puis mise à niveau.
 - Si une base échoue, elle est restaurée et reste indisponible, avec un message clair et l'erreur dans
   les journaux. **Les autres bases fonctionnent normalement.**
@@ -424,7 +473,7 @@ Le `ui.json` d'un module est une **liste d'opérations**. Chacune dit **où** ag
 | Où | Désigne |
 |---|---|
 | `"menu": "module.id"` | Un menu, à n'importe quel niveau |
-| `"panel": "module.id"` | Un panneau ; on précise ensuite `field`, `into`, `before_field` ou `after_field` |
+| `"panel": "module.id"` | Un panneau ; on précise ensuite `field`, `before_field`, `after_field`, ou `into` pour un onglet ou un groupe |
 | `"path": "$…"` | N'importe quoi, en JSONPath. Seul, il part de la **racine** ; avec `panel` ou `menu`, il est cherché à l'intérieur |
 
 | Quoi | Effet | Chez Odoo (`position=`) |
@@ -439,18 +488,18 @@ Le `ui.json` d'un module est une **liste d'opérations**. Chacune dit **où** ag
 
 ```json
 [
-  { "menu": "timetable_base.prerentree_root", "after": "trmd_setting",
+  { "menu": "timetable_preparation.prerentree_root", "after": "trmd_setting",
     "insert": [{ "id": "councils_setting", "title": "Conseils de classe", "panels": [] }] },
 
   { "path": "$", "insert": [{ "id": "councils_root", "title": "Conseils", "children": [] }] },
 
-  { "menu": "timetable_base.prerentree_root", "attributes": { "title": "Préparation de la rentrée" } },
+  { "menu": "timetable_preparation.prerentree_root", "attributes": { "title": "Préparation de la rentrée" } },
 
-  { "menu": "timetable_base.prerentree_root", "before": "mefs_setting",
+  { "menu": "timetable_preparation.prerentree_root", "before": "mefs_setting",
     "insert": [{ "id": "welcome_setting", "title": "Par où commencer", "panels": [] }] },
 
   { "menu": "base_school.teachers_setting",
-    "move": { "into": "timetable_base.prerentree_root", "before": "mefs_setting" } },
+    "move": { "into": "timetable_preparation.prerentree_root", "before": "mefs_setting" } },
 
   { "menu": "base_school.disciplines_setting", "remove": true }
 ]
@@ -466,7 +515,7 @@ première position, déplacer vers une autre rubrique, supprimer.
   { "panel": "base_school.teachers_form", "after_field": "email", "insert": [{ "key": "epp_id" }] },
   { "panel": "base_school.teachers_form", "field": "email", "attributes": { "required": true } },
   { "panel": "base_school.teachers_form", "field": "email", "move": { "before_field": "phone" } },
-  { "panel": "base_school.teachers_list", "into": "columns", "after": "last_name", "insert": { "epp_id": {} } }
+  { "panel": "base_school.teachers_list", "collection": "columns", "after": "last_name", "insert": { "epp_id": {} } }
 ]
 ```
 
@@ -481,8 +530,8 @@ première position, déplacer vers une autre rubrique, supprimer.
 - ⚠️ L'adresse d'une page reprend le chemin des menus. Déplacer un menu change donc cette adresse, et les
   favoris des utilisateurs vers l'ancienne ne fonctionnent plus.
 - `insert` ajoute dans la collection naturelle de l'élément : les sous-menus d'un menu, les champs d'un
-  formulaire, d'un onglet ou d'un groupe. Pour une autre collection, on la nomme avec `into` : `"into": "panels"` pour ajouter un
-  panneau à un menu, `"into": "columns"` pour une colonne de liste.
+  formulaire, d'un onglet ou d'un groupe. Pour une autre, on la nomme avec `collection` :
+  `"panels"` pour ajouter un panneau à un menu, `"columns"` pour une colonne de liste.
 - ⚠️ Supprimer un menu le **cache**, sans retirer les droits : l'API reste accessible. Pour interdire
   l'accès, il faut aussi modifier les droits (§ 5.6).
 - Supprimer un menu supprime ses sous-menus, y compris ceux ajoutés par d'autres modules. Si un module
@@ -493,21 +542,23 @@ besoin d'être unique qu'à son niveau.
 
 | Niveau | Désigné par | Unique dans |
 |---|---|---|
-| Menu ou panneau | `module.id`, comme les identifiants externes d'Odoo | Son module |
+| Menu ou panneau | `module.id`, comme les identifiants externes d'Odoo | Son module, et parmi ses voisins immédiats |
 | Champ, colonne | Le nom du champ | Son panneau |
 | Onglet, groupe de champs, étape d'assistant | `id` | Son panneau ou son assistant |
 
-Deux modules peuvent donc utiliser le même `id` sans conflit, et « email » peut exister dans dix
-formulaires. Un doublon au même niveau empêche le démarrage. Dans le fichier actuel, les 84 menus et
+Deux modules peuvent donc utiliser le même `id`, et « email » peut exister dans dix formulaires. Seule
+limite : deux menus voisins ne peuvent pas porter le même `id`, même venus de modules différents, car
+l'adresse des pages est faite de ces `id`. C'est aussi ce qui permet d'écrire `before` et `after` sans
+préfixe. Un doublon empêche le démarrage. Dans le fichier actuel, les 84 menus et
 87 panneaux sont déjà uniques, et aucun des 134 champs ni des 98 colonnes n'est en double dans son panneau.
 Seuls les 47 onglets et groupes n'ont pas d'`id` : ils en recevront un.
 
 **Un seul moteur : JSONPath.** Les formes courtes `menu` et `panel` sont des raccourcis, traduits en
-JSONPath par le chargeur. Pour tout ce qu'elle n'exprime pas, un module écrit directement le chemin :
+JSONPath par le chargeur. Pour tout ce qu'elles n'expriment pas, un module écrit directement le chemin :
 
 ```json
 { "path": "$..panels[?(@.component=='GenericList' && @.resourceKey=='teachers')]", "multiple": true,
-  "into": "columns", "insert": { "epp_id": {} } }
+  "collection": "columns", "insert": { "epp_id": {} } }
 ```
 
 - **Un chemin peut viser plusieurs éléments**, ce que les formes courtes ne savent pas faire. Ici, la colonne est
@@ -545,7 +596,7 @@ modules s'appliquent dans l'ordre des dépendances, et une cible absente est une
 ```
 
 La synchronisation écrit dans `ir_model_access` et `res_groups`, auxquelles on ajoute une colonne
-`module` :
+`module`, technique et jamais affichée (`info={"private": True}`) :
 
 | `group` | `model` | droits | `module` | Lors d'une mise à niveau |
 |---|---|---|---|---|
@@ -557,18 +608,23 @@ l'idée : sa table `ir.model.data` enregistre le propriétaire de *toute* donné
 rapports, droits…). Ici, menus, écrans et rapports restent dans des fichiers : seuls les droits et les
 groupes ont besoin de ce marquage.
 
-La synchronisation donne aussi au groupe Admin l'accès aux nouveaux modèles, ce qui manque
-aujourd'hui.
+**Droits par défaut.** Comme aujourd'hui, le socle donne d'office tous les droits à Admin et la lecture à
+Consultation, sur chaque objet de chaque module. Un module n'écrit donc dans `security.json` que ses
+exceptions et ses propres groupes. Les objets sensibles (comptes, droits, connexions), fermés à Consultation,
+sont déclarés par `core`. La nouveauté est que ces droits sont aussi posés dans les bases *existantes*.
+
+**Reprise des bases existantes.** Les lignes créées par l'application y sont déjà marquées
+`is_system_generated`. Au lot 2, la première synchronisation remplace ces lignes par les nouvelles, qui
+portent un `module`. Sans cette étape, elles passeraient pour des saisies d'administrateur : elles ne
+seraient plus jamais mises à jour, et `override` n'aurait aucun effet sur elles.
+
+**Groupe d'un module retiré.** Ses droits disparaissent, mais le groupe et ses membres restent, pour être
+retrouvés si le module revient.
 
 **Restreindre un droit avec `override`.** Les lignes de droits s'additionnent : en ajouter une ne peut
-qu'élargir un accès. Pour le réduire, il faut remplacer la ligne d'origine. Exemple : `base_school` donne à
-Consultation la lecture de tous les élèves, et un module `tutoring` veut la limiter aux élèves dont
-l'utilisateur connecté est le tuteur.
-
-```json
-// modules/base_school/security.json
-{ "access": [{ "group": "Consultation", "model": "students", "perms": "r", "domain": null }] }
-```
+qu'élargir un accès. Pour le réduire, il faut remplacer la ligne d'origine. Exemple : Consultation lit par
+défaut tous les élèves, et un module `tutoring` veut limiter cette lecture aux élèves dont l'utilisateur
+connecté est le tuteur.
 
 ```json
 // modules/tutoring/security.json
@@ -597,7 +653,7 @@ vide ne désigne plus aucun enregistrement ([architecture.md § 18.C](architectu
 
 Le calcul se fait **en mémoire, avant d'écrire en base** :
 
-1. on rassemble les règles de tous les modules, dans l'ordre des dépendances ;
+1. on rassemble les droits par défaut, puis les règles de tous les modules, dans l'ordre des dépendances ;
 2. `override` remplace toutes les règles déjà rassemblées pour ce couple groupe et modèle. Avec
    `"perms": ""`, il les supprime ;
 3. le résultat remplace en base les lignes qui ont un `module`. Celles d'un administrateur restent.
@@ -688,7 +744,7 @@ language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={
 | Schéma `/api/openapi.json`, d'où viennent les libellés des champs | Calculé une seule fois pour tout le serveur, et servi sans connaître l'utilisateur | Une route à nous, authentifiée, qui renvoie le schéma traduit |
 | Messages d'erreur à trous (au moins 55) | `f"Droit {x} refusé"` est déjà complété quand on veut le traduire | `_("Droit {x} refusé", x=…)` |
 | Textes français **enregistrés en base** | Le nom d'un cours contient « Composé : … » : la langue de celui qui l'enregistre s'imposerait à tous | Enregistrer la donnée, ajouter le mot à l'affichage |
-| Nomenclatures livrées (« Demi-pensionnaire », « Interne »…) | Une seule valeur par ligne | Traduire à l'affichage les lignes livrées par un module ; celles saisies par l'établissement restent telles quelles |
+| Nomenclatures livrées (« Demi-pensionnaire », « Interne »…) | Une seule valeur par ligne | Traduire à l'affichage une valeur identique au texte livré dans `data/`. Une valeur saisie ou modifiée par l'établissement n'a pas de traduction, et reste telle quelle |
 | Jours, dates, nombres | Formats français en dur | Format selon la langue |
 | Caches du navigateur | Contiennent des libellés traduits | Recharger la page au changement de langue |
 
@@ -735,6 +791,7 @@ Il reste à détacher :
 |---|---|---|
 | [main.py](../backend/app/main.py) | Contrôle de configuration au démarrage, arrêt propre des calculs | Points d'entrée `on_startup` et `on_shutdown` du module |
 | [endpoints.py](../backend/app/api/endpoints.py), [solver_endpoints.py](../backend/app/api/solver_endpoints.py) | Score, aide au placement, état et arrêt du calcul | `routes.py` du module |
+| [config.py](../backend/app/core/config.py) | Réglages `SOLVER_*` et délai d'arrêt | Section `timetable_solver` d'`instance.yaml`, en continuant de lire les anciens noms |
 | Frontend : `App.vue`, `TimetableGrid.vue`, workers | Progression, score, aide au placement, WebAssembly | Module frontend `timetable_solver` ; la grille doit fonctionner sans lui |
 | `install.sh`, script Windows, `build_solverforge.sh` | Chemin du code Rust écrit en dur | À adapter lors du déplacement |
 
@@ -794,9 +851,10 @@ le format de `index.ts` n'aurait pas à changer. Cette piste n'a pas été test�
 ### 5.11 Tests
 
 - Chaque module a son dossier `tests/` ; les fixtures communes remontent dans `backend/conftest.py`.
-- La liste des modules est figée pour un processus. La suite se lance donc deux fois : **socle et
-  métier central seuls**, puis **avec tous les modules**. Le premier passage prouve que le cœur ne
-  dépend d'aucun module.
+- La liste des modules est figée pour un processus. La suite se lance donc trois fois : avec **`base_school`
+  seul**, avec **`base_school` et `timetable_base`**, puis avec **tous les modules**. Les deux premiers
+  passages prouvent que la base ne dépend pas de ce qui la complète. Tant que les modules ne sont pas séparés
+  (lots 3 à 7), deux passages suffisent : sans les modules extraits, et avec tous.
 - Un test d'architecture interdit à `core/` d'importer un module, et à un module d'importer un module
   absent de ses `depends`.
 
@@ -835,6 +893,9 @@ sont aujourd'hui écrites en SQL dans `init_db.py`. Chaque module les décrira d
   l'établissement, qui peut les modifier ou les supprimer. `"update": true` : elles suivent le fichier à
   chaque nouvelle version du module. C'est utile pour une nomenclature nationale.
 - Les fichiers sont chargés par ordre alphabétique, et leurs lignes dans l'ordre du fichier.
+- ⚠️ Un cours prend aujourd'hui par défaut la modalité et la pondération **numéro 1**. Cela suppose un ordre
+  de chargement qui ne sera plus garanti. La valeur par défaut sera cherchée par son code ou sa valeur
+  (`CG`, `1.0`), et non par son numéro.
 - `demo/` suit le même format, mais n'est chargé que pour une base de démonstration. Le jeu actuel
   (`init_demo.py`) peut rester en Python et n'être converti qu'au besoin.
 
@@ -1053,7 +1114,11 @@ porte était absent :
   facultatifs en base, et leur module continue de les exiger par une règle `@constrains` ;
 - les treize autres (surtout des durées et des cases à cocher) reçoivent une valeur par défaut en base.
 
-Les bases existantes auront besoin d'un script de migration pour ces seize colonnes.
+Ce changement reste invisible. L'interface déduit du schéma l'astérisque « obligatoire » et le bouton
+d'effacement : le module déclare donc `info={"required": True}`, et le schéma envoyé reste le même.
+
+Les bases existantes auront besoin d'un script de migration pour ces seize colonnes. Sous SQLite, il recrée
+les tables concernées (§ 5.4).
 
 ### 6.3 Ce qui est vraiment français
 
@@ -1092,13 +1157,25 @@ que l'inventaire (§ 6.2) place dans ces deux modules figure ici (vérifié par 
 **4. Objets entiers** → `base_school_french` : les 11 nomenclatures listées au § 6.2 (académies, modalités
 d'élection, corps, supports, fonctions…).
 
+**Renommage prévu au lot 4 :** `RefLevel` devient `RefTeacherRank`. Il contient les grades de carrière (Classe
+normale, Hors classe…), et non les niveaux scolaires, qui sont dans `RefGrade`.
+
+| Aujourd'hui | Après |
+|---|---|
+| Objet `RefLevel`, table `ref_levels` | `RefTeacherRank`, `ref_teacher_ranks` |
+| `Teacher.level_id`, `level_entry_date` | `rank_id`, `rank_entry_date` |
+
+`base_school_french` est extrait en version 1.0.0 à l'identique, puis renomme en version 1.1.0. Un script `pre_`
+change la table et les colonnes des bases existantes, ainsi que les droits et les filtres enregistrés qui
+citent `ref_levels`. Les libellés à l'écran (« Grade ») ne changent pas.
+
 **Français, mais volontairement laissé ailleurs :**
 
 | Quoi | Où | Pourquoi |
 |---|---|---|
 | HSA, ARE, ARA, pacte, missions particulières, budget TRMD | `timetable_preparation` | Le calcul du TRMD les lit (§ 6.5, point 2) |
 | Spécialités du lycée : `Subject.is_specialty`, `RefGrade.specialty_choice_limit`, `StudentSpecialtyChoice` | `base_school` | La notion d'option choisie par l'élève est générale, et sert aussi pour les notes |
-| Régime, dispositifs d'accompagnement (PAP, PPS…), liens de parenté, modalités de cours, niveaux | `base_school`, `timetable_base` | Notions générales ; seules leurs *valeurs* sont françaises, et vont dans le dossier `data/` du module français |
+| Régime, dispositifs d'accompagnement (PAP, PPS…), liens de parenté, modalités de cours, niveaux | `base_school`, `timetable_base` | Notions générales ; seules leurs *valeurs* sont françaises. Elles vont dans `data/` de `base_school_french`, sauf les modalités de cours, dans `timetable_french`. `timetable_base` fournit seulement la modalité par défaut (`CG`, cours général), sans laquelle on ne peut pas créer de cours |
 
 ### 6.4 Code à reprendre
 
@@ -1130,8 +1207,32 @@ d'élection, corps, supports, fonctions…).
 Les champs recopiés de `MefService` vers `Service` sont aujourd'hui une liste fixe
 (`_MEF_SERVICE_MIRROR_FIELDS`). Chaque module devra pouvoir y ajouter les siens.
 
-À répartir également : les écrans de `ui.json` (la fiche enseignant recevra des champs de quatre modules),
-les données de `init_db.py` et les tests.
+**Menus.** Les 84 menus se répartissent selon les objets qu'ils affichent :
+
+| Module | Menus |
+|---|---|
+| `core` | Comptes, groupes et droits, paramètres système |
+| `base_school` | Classes, groupes, enseignants, personnels, matières, MEF, élèves, établissements, disciplines, périodes, 6 nomenclatures |
+| `base_school_french` | Imports STS et SIECLE, export SIECLE, OMOGEN, 11 nomenclatures |
+| `timetable_base` | Grille, salles, matériels, cours, onglets « Vœux » et « Contraintes », grille horaire, 3 nomenclatures |
+| `timetable_solver` | Placement, attribution des salles, optimisation |
+| `timetable_preparation` | Tableaux des services, TRMD, groupes de spécialité, regroupements d'élèves, 4 assistants, 5 nomenclatures |
+| `timetable_french` | Export STS |
+
+Aujourd'hui, les rubriques « Emploi du temps » et « Pré-rentrée » mélangent ces modules : les enseignants et
+les classes sont sous « Emploi du temps ». Avec `base_school` seul, ces rubriques n'auraient pas de sens.
+**Décidé :** `base_school` crée une rubrique « Établissement » avec ses menus ; `timetable_base` et
+`timetable_preparation` créent les rubriques actuelles et y **déplacent** ces menus avec `move`. Quand tout
+est installé, l'utilisateur voit exactement le menu d'aujourd'hui, aux mêmes adresses (vérifié par
+simulation). Le filtre des menus devra masquer une rubrique devenue vide, ce qu'il ne fait pas aujourd'hui.
+
+**Frontend.** Pour que `base_school` démarre seul, l'interface ne doit plus supposer qu'il existe un emploi du
+temps. Aujourd'hui, `App.vue` charge les cours et les créneaux, la page d'accueil est la grille, et l'assistant
+de grille horaire se lance tout seul quand il n'y a aucun créneau. La grille et la saisie des vœux rejoindront
+un module frontend `timetable_base`, au lot 8.
+
+À répartir également : les champs des écrans (la fiche enseignant en recevra de quatre modules), les données
+de `init_db.py` et les tests.
 
 ### 6.5 Choix de répartition
 
@@ -1150,27 +1251,30 @@ Tous validés ; le point 8 reste à faire, et le point 6 est reporté.
 
 ## 7. Étapes
 
-Chaque lot laisse l'application fonctionnelle et la suite de tests au vert.
+Chaque lot laisse l'application fonctionnelle, la suite de tests au vert, et la comparaison à la référence
+(§ 7.1) **sans aucun écart non accepté**. Cette condition s'ajoute à celles de la dernière colonne.
 
 | Lot | Contenu | Terminé quand |
 |---|---|---|
-| **1. Mécanisme** | Manifeste, chargement ordonné, `ModelExtension`, contrôles, assemblage de `ui.json` et des rapports | Un module de test étend un modèle, un écran et un rapport. Sans module, rien ne change |
-| **2. Bases existantes** | `ir_modules`, `sync`, scripts d'installation et de mise à jour, droits avec origine, détection d'une base en retard | Une base créée avant le module est mise à niveau, en SQLite **et** PostgreSQL |
+| **0. Référence** | Ordre des champs stabilisé, outil de comparaison, enregistrement de l'état actuel (§ 7.1) | Deux enregistrements successifs, après redémarrage, sont identiques |
+| **1. Mécanisme** | Manifeste, chargement ordonné, `ModelExtension`, contrôles, `hooks.py` et `routes.py`, fonction `_()` ; assemblage de `ui.json` (bibliothèque JSONPath, `id` manquants, champs uniformisés) et des rapports (blocs plus fins) | Un module de test étend un modèle, un écran et un rapport. Sans module, rien ne change |
+| **2. Bases existantes** | `ir_modules`, `sync`, scripts d'installation et de mise à jour, `data/`, droits avec origine et reprise des droits existants, modules extraits, liste dans `instance.yaml` | Une base créée avant le module est mise à niveau, en SQLite **et** PostgreSQL, sans rejouer son installation |
 | **3. Pilote `timetable_french`** | Export et audit STS, avec leurs attributs, écrans et tests | L'application démarre et passe ses tests avec et sans le module |
-| **4. `base_school_french`** | SIECLE, import STS, identifiants nationaux, carrière ; clés de paramètres déclarées par les modules | Idem ; la fiche élève s'affiche sans ses champs français |
+| **4. `base_school_french`** | SIECLE, import STS, identifiants nationaux, carrière, renommage de `RefLevel` (§ 6.3) ; clés de paramètres déclarées par les modules | Idem ; la fiche élève s'affiche sans ses champs français |
 | **5. `timetable_preparation`** | Horaires des services, TRMD, assistants de rentrée | Idem ; on saisit des cours et des services sans horaires |
-| **6. Frontend** | Registre de panneaux, `frontend_depends`, vérification au démarrage | Un panneau de module s'affiche sans modifier `App.vue` |
+| **6. Frontend** | Registre de panneaux et de widgets, `frontend_depends`, vérification au démarrage | Un panneau de module s'affiche sans modifier `App.vue` |
 | **7. `timetable_solver`** | Moteurs, assistants, routes et partie frontend | Sans le module, on place les cours à la main ; avec lui, rien ne change |
-| **8. `base_school` et `timetable_base`** | Séparer les deux derniers blocs, retourner les dépendances du § 2.2, déplacer les fichiers | `base_school` démarre seul ; le test d'architecture passe |
+| **8. `base_school` et `timetable_base`** | Séparer les deux derniers blocs, backend et frontend ; retourner les dépendances restantes du § 2.2 ; répartir les menus (§ 6.4) ; déplacer les fichiers | `base_school` démarre seul, interface comprise ; avec tous les modules, le menu est identique à aujourd'hui ; le test d'architecture passe |
 | **9. Traductions** | Champ `User.language`, schéma traduit, `_()` et `_t()` sur l'existant, corrections du § 5.8, `.po` du socle et des modules | Deux utilisateurs d'une même base voient l'un le français, l'autre l'anglais, écrans et rapports compris |
-| **10. Activation par base** *(non urgent)* | Colonne `active` dans `ir_modules`, réglage dans la console d'administration, menus, API et rapports masqués (§ 4) | Deux bases d'une même instance affichent des modules différents ; l'API d'un module inactif répond par un refus |
+| **10. Activation par base** *(non urgent)* | Colonne `active` dans `ir_modules`, réglage dans la console d'administration ; écrans, schéma, API et rapports selon la base (§ 4) | Deux bases d'une même instance affichent des modules différents ; l'API d'un module inactif répond par un refus |
 | **11. Langue du destinataire** *(non urgent)* | Champ `document_language` sur les personnes, `language_field` sur les rapports | Un seul PDF contient une page en français et une page en anglais, selon le destinataire |
 | Plus tard | `purge`, autres langues | Selon les besoins |
 
 **Pourquoi cet ordre ?** On détache d'abord les modules dont personne ne dépend, puis on remonte vers la
 base. À chaque lot, ce qui n'est pas encore détaché reste un bloc unique, nommé provisoirement
 `timetable_base` : l'application fonctionne donc toujours. Un module extrait tôt dépend de ce bloc, et ses
-`depends` s'affinent au fil des lots.
+`depends` s'affinent au fil des lots. Chaque lot retourne les dépendances (§ 2.2 et 6.4) qui concernent le
+module extrait, et emporte ses données initiales, ses droits, ses menus et ses tests.
 
 **Pourquoi traduire en dernier ?** Chaque texte doit aller dans le `.po` de son module : mieux vaut
 que les modules soient stabilisés. L'anglais valide le mécanisme ; l'espagnol, le portugais, l'italien et
@@ -1179,13 +1283,61 @@ l'allemand, prévus par la feuille de route, ne demanderont ensuite que des fich
 **Point d'arrêt possible après le lot 3.** On aura alors un mécanisme complet côté backend et un
 module réel. C'est le bon moment pour décider de la suite.
 
-### Risques
+### 7.1 Garantir l'isofonctionnalité
+
+Le principe du § 1 n'a de valeur que s'il est **mesuré**. Avant toute modification (lot 0), un outil enregistre
+l'état de l'application sur une base de démonstration. À la fin de chaque lot, il recommence avec tous les
+modules et compare. La moindre différence fait échouer le contrôle.
+
+| Ce qu'on enregistre | Ce que cela garantit |
+|---|---|
+| Schéma complet de l'API : champs, **ordre**, libellés, types, obligatoire ou non, options | Le contenu de tous les écrans, y compris ceux construits automatiquement |
+| Menus et panneaux reçus par un administrateur, un consultant et un utilisateur sans droit | Menus, adresses, filtrage, lecture seule |
+| Table des droits : groupe, objet, permissions, domaine | Les droits, ligne par ligne |
+| Assistants et actions : étapes, champs, boutons, ordre | Les parcours guidés |
+| Contenu d'une base neuve et d'une base de démonstration, table par table | Les données initiales |
+| Base ancienne mise à niveau, comparée à elle-même avant | Aucune donnée perdue ni modifiée |
+| **Captures d'écran** de chaque page et de chaque assistant, comparées pixel à pixel | Le rendu graphique |
+| Rapports en HTML, fichiers STS et SIECLE exportés | Les documents et échanges |
+| Problème envoyé au solveur et score obtenu, à données fixes | Les calculs |
+
+Les tests existants sont un second filet : ils peuvent être **déplacés**, mais leurs vérifications ne sont
+pas modifiées. Les captures s'appuient sur Playwright, déjà utilisé pour les tests et la documentation.
+
+**Ce que le découpage aurait changé sans cette règle** (vérifié dans le code) :
+
+- **L'ordre des champs.** Les écrans non décrits suivent l'ordre du modèle. Les champs passés dans un autre
+  module seraient partis à la fin de 10 écrans : établissements, matières, classes, MEF, élèves,
+  établissements extérieurs. D'où `info={"after": …}` (§ 5.3). Même règle pour les listes liées, les actions,
+  les rapports et les paramètres système.
+- **Les champs obligatoires**, qui seraient apparus facultatifs (§ 6.2).
+- **La colonne `module`**, qui se serait affichée dans l'écran des groupes (§ 5.6).
+
+**À corriger d'abord, au lot 0 :** pour 10 objets (dont cours, classes, enseignants, élèves et services),
+l'ordre des champs *calculés* change au hasard à chaque démarrage du serveur, car il provient d'un ensemble
+non ordonné (`_extra_fields`, dans [base.py](../backend/app/models/base.py)). Il faut le fixer, dans l'ordre
+de définition, pour disposer d'une référence stable.
+
+**Écarts acceptés :**
+
+| Écart | Visible par l'utilisateur ? |
+|---|---|
+| `RefLevel` devient `RefTeacherRank` (lot 4) : noms techniques et adresse d'API | Non : même écran, même adresse de page, mêmes droits |
+| Table `ir_modules`, colonne `module`, colonnes devenues facultatives en base | Non |
+| Ligne `modules` ajoutée dans `instance.yaml` | Non : ajoutée par la mise à jour |
+
+**Lots 9 à 11.** Ils apportent de vraies nouveautés. Celles-ci ne changent rien tant qu'on ne s'en sert pas :
+une installation en français, où tous les modules sont actifs, reste identique à la référence.
+
+### 7.2 Risques
 
 | Risque | Parade |
 |---|---|
 | `ModelExtension` dépend de détails de CPython et SQLAlchemy | Code isolé dans un fichier, testé ; repli possible sur l'enveloppe explicite sans changer la structure des modules |
 | Comportement plus difficile à suivre, réparti sur plusieurs fichiers | Commande qui liste, pour un modèle, les extensions appliquées et leur ordre |
 | Mise à niveau ratée d'une base | Sauvegarde préalable ; scripts destructifs toujours manuels |
+| Écart involontaire avec l'application actuelle | Comparaison automatique à la référence, à chaque lot (§ 7.1) |
+| Interface qui suppose partout un emploi du temps | Travail regroupé au lot 8, le plus lourd ; s'arrêter au lot 7 laisse une application complète |
 | Modularité pour elle-même | Un module n'est créé que s'il peut être **absent** d'une installation réelle, ou s'il isole un nouveau lot |
 
 ## 8. Décisions prises
@@ -1205,7 +1357,10 @@ module réel. C'est le bon moment pour décider de la suite.
 - écrans modifiés par JSONPath, avec une forme courte en raccourci (§ 5.5) ;
 - modèles étendus par couches et `super()`, plutôt que par une enveloppe explicite (§ 5.3) ;
 - premier module extrait : `timetable_french`, par l'export STS (§ 7) ;
-- répartition des objets et attributs (§ 6.2 à 6.5) ;
+- **isofonctionnalité stricte** avec tous les modules, contrôlée à chaque lot (§ 1 et 7.1) ;
+- répartition des objets et attributs (§ 6.2 à 6.5), et renommage de `RefLevel` en `RefTeacherRank` ;
+- menus : rubrique « Établissement » dans `base_school`, menus actuels reconstitués par `move`
+  (§ 6.4) ;
 - première langue ajoutée : l'anglais, traduit automatiquement puis relu par une personne (lot 9).
 
 ## Annexe A — Ce qui n'a pas été vérifié
@@ -1214,6 +1369,11 @@ module réel. C'est le bon moment pour décider de la suite.
   lot 2, de même que la règle `ON DELETE` des clés étrangères ajoutées après coup : elle n'est pas
   réapparue à la relecture du schéma SQLite. La suppression en cascade est de toute façon faite par
   l'application.
+- La bibliothèque JSONPath : aucune n'a été essayée. Les opérations sur les menus ont été simulées à la main sur
+  une copie de `ui.json`.
+- Le découpage en modules a été contrôlé **sur le code** (clés étrangères, relations, imports), jamais exécuté :
+  `base_school` n'a pas encore démarré seul.
+- Le code du frontend n'a pas été analysé champ par champ comme celui du backend.
 - L'ajout d'un champ dans une étape d'assistant, et le comportement en usage réel dans le navigateur.
 - La vérification des types (`vue-tsc`) sur un module frontend.
 - Les volumes de code annoncés pour les options B et C sont des estimations, pas des mesures.
