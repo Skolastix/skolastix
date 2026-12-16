@@ -252,7 +252,11 @@ export KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010
 
 Le script ne reconnaît comme siens que les process de **ce** dépôt : son venv pour le backend,
 son Vite pour le frontend. Un port occupé par un autre programme n'est jamais arrêté par `stop`.
-`start` le signale et ne démarre rien sur ce port, au lieu de croire Klepsydrix déjà lancé.
+`start` le signale au lieu de croire Klepsydrix déjà lancé. Si c'est le port du backend, il ne
+démarre pas non plus le frontend, qui relaierait `/api` vers cet autre programme. Un frontend
+déjà lancé qui relaie vers un autre port que le backend configuré (par exemple après un premier
+`start` sans l'`export`) est relancé automatiquement ; `status` affiche vers quel port il
+relaie.
 
 Vérification :
 - Backend : [http://localhost:8000/api/docs](http://localhost:8000/api/docs) (Swagger UI) doit

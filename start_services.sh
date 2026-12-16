@@ -62,6 +62,47 @@ describe_foreign() {
     done
 }
 
+# Port vers lequel un Vite DÉJÀ lancé relaie /api : lu dans son environnement (Linux, /proc). Absent
+# de son environnement = lancé sans la variable (npm run dev à la main, ancienne version de ce
+# script) : vite.config.ts retombe alors sur 8000. Vide si illisible (autre système) : pas de
+# vérification possible.
+frontend_proxied_backend_port() {
+    local pid=$1
+    [ -r /proc/$pid/environ ] || return 0
+    local port
+    port=$(tr '\0' '\n' < /proc/$pid/environ | sed -n 's/^KLEPSYDRIX_BACKEND_PORT=//p')
+    echo "${port:-8000}"
+}
+
+stop_frontend_pids() {
+    local pid
+    pid=$(echo $*)
+    echo "🛑 Arrêt du frontend (PID: $pid)..."
+    kill $pid 2>/dev/null
+    sleep 1
+    # Force kill si toujours vivant
+    if kill -0 $pid 2>/dev/null; then
+        kill -9 $pid 2>/dev/null
+    fi
+    echo "✅ Frontend arrêté."
+}
+
+start_frontend() {
+    echo "🚀 Démarrage du frontend (Vite, /api relayé vers le port $BACKEND_PORT)..."
+    cd "$FRONTEND_DIR" || exit 1
+    KLEPSYDRIX_BACKEND_PORT=$BACKEND_PORT KLEPSYDRIX_FRONTEND_PORT=$FRONTEND_PORT \
+        npm run dev -- --host 0.0.0.0 --port $FRONTEND_PORT --strictPort > "$FRONTEND_LOG" 2>&1 &
+    local frontend_pid=$!
+    cd "$BASE_DIR" || exit 1
+
+    sleep 2
+    if ps -p $frontend_pid > /dev/null; then
+        echo "✅ Frontend démarré avec succès (PID: $frontend_pid)"
+    else
+        echo "❌ Échec du démarrage du frontend. Consultez le fichier: frontend.log"
+    fi
+}
+
 start_services() {
     echo "=========================================================="
     echo " Démarrage des services Klepsydrix..."
@@ -77,6 +118,11 @@ start_services() {
         echo "❌ Port $BACKEND_PORT occupé par un AUTRE programme — backend non démarré :"
         describe_foreign $foreign
         echo "   Choisir un port libre : KLEPSYDRIX_BACKEND_PORT=<port> ./start_services.sh start"
+        # Le frontend relaierait /api vers ce programme étranger : l'IHM s'ouvrirait, mais chaque
+        # appel d'API recevrait les réponses d'une autre application. Ne rien démarrer.
+        echo "❌ Frontend non démarré non plus : il relaierait /api vers ce programme."
+        echo "=========================================================="
+        return 1
     else
         echo "🚀 Démarrage du backend (FastAPI)..."
         if [ -d "$BACKEND_DIR/.venv" ]; then
@@ -102,25 +148,24 @@ start_services() {
     ours=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
     foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
     if [ -n "$ours" ]; then
-        echo "⚠️  Le frontend est déjà en cours d'exécution sur le port $FRONTEND_PORT (PID: $(echo $ours))"
+        local proxied
+        proxied=$(frontend_proxied_backend_port $(echo $ours | cut -d' ' -f1))
+        if [ -n "$proxied" ] && [ "$proxied" != "$BACKEND_PORT" ]; then
+            # Vite lancé avec un autre port de backend (ex. un premier `start` sans l'export) : il
+            # relaie /api vers le mauvais programme. Le garder tel quel donnait une IHM qui s'ouvre
+            # mais dont chaque appel d'API répond 404 — on le relance avec le bon port.
+            echo "🔁 Le frontend en cours relaie /api vers le port $proxied, pas $BACKEND_PORT : relance."
+            stop_frontend_pids $ours
+            start_frontend
+        else
+            echo "⚠️  Le frontend est déjà en cours d'exécution sur le port $FRONTEND_PORT (PID: $(echo $ours))"
+        fi
     elif [ -n "$foreign" ]; then
         echo "❌ Port $FRONTEND_PORT occupé par un AUTRE programme — frontend non démarré :"
         describe_foreign $foreign
         echo "   Choisir un port libre : KLEPSYDRIX_FRONTEND_PORT=<port> ./start_services.sh start"
     else
-        echo "🚀 Démarrage du frontend (Vite)..."
-        cd "$FRONTEND_DIR" || exit 1
-        KLEPSYDRIX_BACKEND_PORT=$BACKEND_PORT KLEPSYDRIX_FRONTEND_PORT=$FRONTEND_PORT \
-            npm run dev -- --host 0.0.0.0 --port $FRONTEND_PORT --strictPort > "$FRONTEND_LOG" 2>&1 &
-        local frontend_pid=$!
-        cd "$BASE_DIR" || exit 1
-
-        sleep 2
-        if ps -p $frontend_pid > /dev/null; then
-            echo "✅ Frontend démarré avec succès (PID: $frontend_pid)"
-        else
-            echo "❌ Échec du démarrage du frontend. Consultez le fichier: frontend.log"
-        fi
+        start_frontend
     fi
 
     echo "----------------------------------------------------------"
@@ -180,15 +225,7 @@ stop_services() {
         describe_foreign $foreign
     fi
     if [ -n "$pid" ]; then
-        pid=$(echo $pid)
-        echo "🛑 Arrêt du frontend (PID: $pid)..."
-        kill $pid 2>/dev/null
-        sleep 1
-        # Force kill si toujours vivant
-        if kill -0 $pid 2>/dev/null; then
-            kill -9 $pid 2>/dev/null
-        fi
-        echo "✅ Frontend arrêté."
+        stop_frontend_pids $pid
         stopped=true
     else
         echo "ℹ️  Le frontend n'était pas en cours d'exécution."
@@ -216,7 +253,12 @@ status_services() {
     pid=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
     foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
     if [ -n "$pid" ]; then
-        echo "Frontend [Vite]    : EN COURS D'EXÉCUTION (Port: $FRONTEND_PORT, PID: $(echo $pid))"
+        local proxied
+        proxied=$(frontend_proxied_backend_port $(echo $pid | cut -d' ' -f1))
+        echo "Frontend [Vite]    : EN COURS D'EXÉCUTION (Port: $FRONTEND_PORT, PID: $(echo $pid), /api → port ${proxied:-?})"
+        if [ -n "$proxied" ] && [ "$proxied" != "$BACKEND_PORT" ]; then
+            echo "   ⚠️  Ne relaie PAS vers le backend configuré ($BACKEND_PORT) : ./start_services.sh start le relancera."
+        fi
     elif [ -n "$foreign" ]; then
         echo "Frontend [Vite]    : ARRÊTÉ — port $FRONTEND_PORT occupé par un autre programme (PID: $(echo $foreign))"
     else
