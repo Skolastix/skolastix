@@ -1,7 +1,7 @@
 """
-Distribution Windows autonome (plan_migration_multi_solver.md §3.3) : service de l'IHM compilée par
-le process FastAPI (core/spa.py) et registres de moteurs paresseux (engine_protocol.lazy_engine —
-démarrer sans le paquet `timefold`).
+Service de l'IHM compilée par le process FastAPI (core/spa.py), commun à tous les déploiements
+compilés (serveur derrière Caddy, distribution Windows autonome), et registres de moteurs
+paresseux (engine_protocol.lazy_engine — démarrer sans le paquet `timefold`).
 """
 import pytest
 from starlette.applications import Starlette
@@ -59,6 +59,35 @@ def test_assets_have_forced_types_and_immutable_cache(spa_client):
     assert js.headers["content-security-policy"] == UI_CSP
     wasm = spa_client.get("/assets/solver_bg-abc123.wasm")
     assert wasm.headers["content-type"] == "application/wasm"
+
+
+def test_missing_build_answers_503_without_breaking_the_api(tmp_path):
+    """IHM jamais compilée (`npm run build` pas lancé : dev, tests, CI) : le backend démarre et
+    l'API répond ; l'IHM répond un 503 explicite au lieu de faire échouer le démarrage."""
+    app = Starlette(routes=[
+        Route("/api/health", lambda request: JSONResponse({"status": "online"})),
+        Mount("/", SpaStaticFiles(tmp_path / "dist-absent", "/api")),
+    ])
+    client = TestClient(app)
+    assert client.get("/api/health").status_code == 200
+    for path in ("/", "/timetable_root/timetable_viewer"):
+        response = client.get(path)
+        assert response.status_code == 503
+        assert "npm run build" in response.text
+    assert client.get("/assets/index-abc123.js").status_code == 404
+
+
+def test_the_real_application_serves_the_ui_and_keeps_api_404s_as_json():
+    """Montage réel de main.py, dans TOUS les déploiements (plus de branche selon la config) :
+    `/` et les routes de l'IHM sortent de core/spa.py, une route d'API inconnue reste un 404 JSON,
+    et le healthcheck vit sous /api."""
+    from backend.app.main import app
+    client = TestClient(app)
+    root = client.get("/")
+    assert root.status_code in (200, 503)  # 503 si frontend/dist n'a pas été compilé ici
+    assert root.headers["content-type"].startswith(("text/html", "text/plain"))
+    assert client.get("/api/does-not-exist").headers["content-type"].startswith("application/json")
+    assert client.get("/api/health").json()["status"] == "online"
 
 
 def test_lazy_engine_resolves_only_when_selected():

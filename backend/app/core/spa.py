@@ -1,15 +1,18 @@
 """
-Service de l'IHM compilée (`frontend/dist`) par le process FastAPI lui-même — uniquement quand
-`server.frontend_dist` est renseigné (distribution Windows autonome, plan_migration_multi_solver.md
-§3.3). Partout ailleurs, l'IHM reste servie par Vite (dev) ou le reverse proxy (production, voir
-deploy/reverse-proxy/Caddyfile.example) : ce module n'est alors jamais monté.
+Service de l'IHM compilée (`frontend/dist`, `server.frontend_dist`) par le process FastAPI
+lui-même, dans TOUS les déploiements compilés : serveur de production (derrière Caddy, réduit au
+HTTPS, à la compression et au relais — deploy/reverse-proxy/Caddyfile.example) et distribution
+Windows autonome (desktop/). Une seule implémentation des règles ci-dessous, donc un seul chemin à
+tester par release. En développement, l'IHM est servie par Vite, avec rechargement à chaud.
 
-Mêmes règles que le Caddyfile d'exemple, pour les mêmes raisons (§5.6) :
+Règles (§5.6) :
 - `/assets/*` (noms content-hashés par Vite, binaire WASM compris) : cache `immutable` un an ;
 - `index.html` (et toute route SPA qui y retombe) : `no-cache`, c'est lui qui porte les URLs
   hashées courantes ;
 - toute route inconnue HORS `/api/` retombe sur `index.html` (routage côté Vue) ; une route `/api/…`
-  inconnue reste un vrai 404 JSON — jamais une page HTML servie à la place d'une réponse d'API.
+  inconnue reste un vrai 404 JSON — jamais une page HTML servie à la place d'une réponse d'API ;
+- IHM pas encore compilée (`npm run build` jamais lancé) : 503 explicite, plutôt qu'un échec au
+  démarrage — le backend reste utilisable seul (dev, tests).
 
 Deux pièges propres à Windows, traités ici plutôt que découverts sur un poste :
 - `mimetypes` lit la base de registre Windows, où un logiciel tiers peut avoir associé `.js` à
@@ -20,15 +23,14 @@ Deux pièges propres à Windows, traités ici plutôt que découverts sur un pos
   client, §5.1) — même traitement.
 
 La CSP de l'IHM, que `core/security_headers.py` ne peut pas poser (il ne sert que l'API), est posée
-ici sur `index.html` : c'est précisément « là où index.html est servi » dans ce mode de
-distribution. `'wasm-unsafe-eval'` est le minimum requis pour compiler le moteur WASM du mode
-client ; aucun `'unsafe-eval'` ni script inline.
+ici sur toutes les réponses de l'IHM. `'wasm-unsafe-eval'` est le minimum requis pour compiler le
+moteur WASM du mode client ; aucun `'unsafe-eval'` ni script inline.
 """
 import mimetypes
 from pathlib import Path
 
 from starlette.exceptions import HTTPException
-from starlette.responses import FileResponse
+from starlette.responses import FileResponse, PlainTextResponse
 from starlette.staticfiles import StaticFiles
 
 UI_CSP = (
@@ -75,9 +77,23 @@ class SpaStaticFiles(StaticFiles):
         _force_mime_types()
         self._index = Path(directory) / "index.html"
         self._api_prefix = api_prefix.strip("/") + "/"
-        super().__init__(directory=str(directory), html=False, check_dir=True)
+        self._directory = Path(directory)
+        # check_dir=False + check_config surchargé : un dossier absent (IHM jamais compilée) ne
+        # doit empêcher ni le démarrage ni l'API — voir `_index_response`.
+        super().__init__(directory=str(directory), html=False, check_dir=False)
 
-    def _index_response(self) -> FileResponse:
+    async def check_config(self) -> None:
+        if self._directory.is_dir():
+            await super().check_config()
+
+    def _index_response(self):
+        if not self._index.is_file():
+            return PlainTextResponse(
+                f"L'interface n'est pas compilée : {self._index} est introuvable. Lancer "
+                f"`npm run build` dans frontend/ (ou renseigner server.frontend_dist). L'API reste "
+                f"disponible sous /{self._api_prefix}.",
+                status_code=503,
+            )
         return FileResponse(self._index, media_type="text/html", headers={
             "Cache-Control": "no-cache",
             "Content-Security-Policy": UI_CSP,

@@ -2106,7 +2106,8 @@ suppression d'une base). `SLUG_PATTERN` (alphanumérique/`_`/`-` seulement) emp�
 par le client de s'injecter dans un chemin de fichier ou une DSN construite par concaténation
 (`build_database_url`, §3.C).
 
-Deux endpoints n'exigent PAS l'en-tête de base : `GET /` (healthcheck) et `GET /api/instance/
+Deux endpoints n'exigent PAS l'en-tête de base : `GET /api/health` (healthcheck — `/` sert l'IHM
+compilée, voir §23.C) et `GET /api/instance/
 my-databases` (`instance_endpoints.py`), qui alimente le sélecteur *avant* qu'une base soit
 sélectionnée. Ces routes ne sont volontairement rattachées à aucun routeur portant
 `check_write_token`.
@@ -3699,6 +3700,17 @@ port HTTPS implicite), à la place des valeurs de dev `localhost:3000`/`127.0.0.
 
 **À reconsidérer** : au moment du premier déploiement réel hors machine de développement.
 
+**Tranché : le reverse proxy ne connaît rien de l'application.** Le backend sert lui-même l'IHM
+compilée (`server.frontend_dist`, par défaut `frontend/dist`, `core/spa.py`) : repli des routes de
+l'IHM sur `index.html`, cache (`/assets/*` immuables, `index.html` revalidé), types MIME, CSP de
+l'IHM. Le reverse proxy ne fait que le HTTPS, la compression et le relais de tout le trafic
+(`deploy/reverse-proxy/Caddyfile.example`). C'est le même code que la distribution Windows
+autonome (plan_migration_multi_solver.md §3.3), donc un seul chemin de service de l'IHM à tester
+par release, au lieu de règles recopiées dans un Caddyfile et dans `spa.py`. Il reste
+deux chemins en tout : Vite en développement (rechargement à chaud), le backend pour tout ce qui
+est compilé. Variante documentée en commentaire dans le Caddyfile, pour un besoin de performance
+mesuré : Caddy sert lui-même `/assets/*`, la seule règle sans logique applicative.
+
 ---
 
 ## 24. Lot Sécurité — Audit et Durcissement
@@ -3829,10 +3841,10 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
 - **XML durci** : `defusedxml` sur le flux STS-web. Pas de XXE en Python 3, mais l'expansion
   d'entités internes (« billion laughs ») transforme quelques kilo-octets en gigaoctets de mémoire —
   que le plafond de taille ne peut pas voir passer, puisqu'il mesure le fichier.
-- **En-têtes de sécurité** (`core/security_headers.py`), avec une **portée honnête** : cette
-  application sert une API, jamais la page HTML de l'IHM. La CSP qui protégerait l'IHM doit être
-  servie avec `index.html`, donc configurée là où il est servi (Vite en dev, reverse proxy ou
-  serveur de fichiers statiques en production). Ce qui est posé ici a un sens propre aux réponses
+- **En-têtes de sécurité** (`core/security_headers.py`), avec une **portée honnête** : ce module
+  ne protège que les réponses d'API. La CSP qui protège l'IHM doit être servie avec `index.html` :
+  c'est `core/spa.py` qui la pose, puisque le backend sert l'IHM compilée dans tous les
+  déploiements (§23.C) — en développement, Vite n'en pose aucune. Ce qui est posé ici a un sens propre aux réponses
   d'API : `nosniff`, `frame-ancestors 'none'`, `default-src 'none'` — sauf sur `/api/docs`, page
   HTML réelle qui charge ses scripts depuis un CDN et que cette CSP rendrait blanche. **La
   documentation interactive n'est pas masquée** : la proposition initiale de l'audit (la fermer)
@@ -3855,8 +3867,9 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
 - **`Content-Length` absent** (corps en `chunked`) : le middleware ne peut rien contrôler sans
   consommer le flux. Le client de l'application ne l'emploie jamais, et un reverse proxy a ses
   propres plafonds.
-- **La CSP de l'IHM** reste à poser au niveau du serveur qui sert `index.html` — hors de portée du
-  code Python, à traiter au premier déploiement réel, en même temps que le HTTPS.
+- ~~**La CSP de l'IHM** reste à poser au niveau du serveur qui sert `index.html`~~ — **résolu** :
+  le backend sert désormais l'IHM compilée dans tous les déploiements et `core/spa.py` y pose la
+  CSP (§23.C). Seul le développement (Vite) reste sans CSP.
 - **Le parcours OIDC n'est toujours pas vérifié contre un vrai fournisseur** (aucun disponible en
   dev, voir §17.F) : les changements de ce lot qui le touchent — `db_slug` laissé à `None`,
   promotion `pending` réservée aux fédérés, `auto_provision_users` — sont couverts par des tests

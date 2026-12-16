@@ -348,7 +348,13 @@ auth:
   supervisé — `start_services.sh` n'est qu'un outil de développement, pas un gestionnaire de
   process de production : prévoir un service systemd ou équivalent qui redirige ses logs à cet
   emplacement).
-- **HTTPS obligatoire en production**, terminé par un reverse proxy en amont du backend/frontend.
+- **HTTPS obligatoire en production**, terminé par un reverse proxy (Caddy ou nginx) qui relaie
+  TOUT le trafic vers le backend : c'est le backend qui sert aussi l'IHM compilée, avec son cache
+  et sa CSP. Exemple prêt à adapter : `deploy/reverse-proxy/Caddyfile.example`, qui documente en
+  commentaire une variante optionnelle où Caddy sert lui-même `/assets/*`, si un besoin de
+  performance est mesuré.
+- **IHM compilée** : lancer `npm run build` dans `frontend/` à l'installation et après chaque mise à
+  jour du code. Sans build, la page d'accueil répond 503 (l'API reste disponible).
 
 ### Checklist avant mise en production
 
@@ -356,6 +362,10 @@ auth:
       `python -c "import secrets; print(secrets.token_hex(32))"`), fournie via `${env:...}`.
 - [ ] `server.public_base_url` pointe vers le vrai nom de domaine public (pas `localhost`).
 - [ ] `server.trusted_proxies` renseigné si un reverse proxy est utilisé.
+- [ ] IHM compilée (`npm run build` dans `frontend/`) ; le reverse proxy relaie tout vers le
+      backend (`deploy/reverse-proxy/Caddyfile.example`). **Mise à jour d'une instance existante** :
+      l'ancien Caddyfile qui servait lui-même `frontend/dist` doit être remplacé par cet exemple.
+      Le healthcheck de supervision passe de `/` à `/api/health`.
 - [ ] Au moins un fournisseur d'identité fédéré (§5) actif, avec une paire `super_admins` (§6)
       nommée pour au moins une personne.
 - [ ] `master_db_local_auth.enabled` repassé à `false` une fois la voie OIDC opérationnelle (un

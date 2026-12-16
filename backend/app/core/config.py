@@ -99,13 +99,15 @@ class ServerConfig(BaseModel):
     # core/mailer.py. Dev : le frontend Vite local ; prod : le nom de domaine réel derrière le
     # reverse proxy (§20.C), sans slash final.
     public_base_url: str = "http://localhost:3000"
-    # Dossier `frontend/dist` (sortie de `vite build`) à servir PAR CE PROCESS, en plus de l'API —
-    # vide par défaut (comportement historique : l'IHM est servie par Vite en dev, par le reverse
-    # proxy en production, voir deploy/reverse-proxy/Caddyfile.example). Renseigné uniquement par
-    # la distribution Windows autonome (plan_migration_multi_solver.md §3.3, desktop/), où il n'y
-    # a ni Vite ni reverse proxy : mêmes règles de cache que le Caddyfile (assets hashés immuables,
-    # index.html revalidé), voir core/spa.py.
-    frontend_dist: Optional[str] = None
+    # Dossier `frontend/dist` (sortie de `vite build`) servi PAR CE PROCESS, en plus de l'API, dans
+    # TOUS les déploiements compilés : serveur de production (Caddy ne fait que le HTTPS, la
+    # compression et le relais, voir deploy/reverse-proxy/Caddyfile.example) comme distribution
+    # Windows autonome (desktop/). Une seule implémentation des règles de l'IHM (repli SPA, cache,
+    # types MIME, CSP), donc un seul chemin à tester par release — voir core/spa.py. Par défaut,
+    # `frontend/dist` du dépôt ; à changer seulement si l'IHM compilée vit ailleurs (la
+    # distribution Windows le fait). En développement, l'IHM est servie par Vite (port 3000) :
+    # ce dossier n'y est pas lu, sauf en ouvrant directement le port du backend.
+    frontend_dist: str = str(REPO_ROOT / "frontend" / "dist")
 
 
 class LoggingConfig(BaseModel):

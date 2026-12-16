@@ -96,11 +96,11 @@ server:
   # de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
   shutdown_solver_timeout_seconds: 60
 
-  # Dossier `frontend/dist` (sortie de `vite build`) à servir PAR LE PROCESS FastAPI lui-même, en
-  # plus de l'API — VIDE par défaut : l'IHM est servie par Vite (dev) ou par le reverse proxy
-  # (production, deploy/reverse-proxy/). Ne le renseigner que sans reverse proxy, comme le fait la
-  # distribution Windows autonome (desktop/README.md) : `/` sert alors l'IHM (healthcheck sur
-  # /api/health), avec les mêmes règles de cache que le Caddyfile d'exemple et la CSP de l'IHM.
+  # IHM compilée (`npm run build` dans frontend/) servie par le backend lui-même, en plus de l'API
+  # (voir backend/app/core/spa.py) : en production derrière Caddy, qui ne fait que le HTTPS et le
+  # relais (deploy/reverse-proxy/Caddyfile.example), comme dans la distribution Windows. Par
+  # défaut `frontend/dist` du dépôt — à renseigner seulement si l'IHM compilée vit ailleurs. Sans
+  # build, `/` répond 503 et l'API reste disponible ; le healthcheck est sur /api/health.
   # frontend_dist: /chemin/vers/klepsydrix/frontend/dist
 
 # Journaux applicatifs (voir config.py::LoggingConfig). Sans `directory` (défaut), les journaux ne

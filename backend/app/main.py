@@ -167,19 +167,9 @@ def _health_payload():
 
 
 @app.get(f"{settings.API_V1_STR}/health")
-@system_scoped("Healthcheck sous /api : même contenu que `/`, mais qui reste disponible quand `/` sert l'IHM (server.frontend_dist, distribution Windows autonome). Ne sert aucune donnée de base.")
+@system_scoped("Healthcheck : doit répondre sans aucune session, y compris à une sonde de supervision. Ne sert aucune donnée de base. Sous /api, car `/` sert l'IHM (core/spa.py).")
 def read_health():
     return _health_payload()
-
-
-# `/` reste le healthcheck JSON historique, SAUF quand ce process sert aussi l'IHM
-# (server.frontend_dist, voir core/spa.py) : un navigateur ouvert sur l'adresse du poste doit alors
-# y trouver l'application — la sonde passe par /api/health ci-dessus.
-if not settings.server.frontend_dist:
-    @app.get("/")
-    @system_scoped("Healthcheck : doit répondre sans aucune session, y compris à une sonde de supervision. Ne sert aucune donnée de base.")
-    def read_root():
-        return _health_payload()
 
 from backend.app.api.endpoints import router as api_router
 from backend.app.api.generic import router as generic_router
@@ -205,9 +195,9 @@ app.include_router(ui_router)
 app.include_router(instance_router)
 app.include_router(auth_router)
 
-# IHM compilée servie par ce process (distribution Windows autonome uniquement, voir core/spa.py) —
-# monté EN DERNIER : toutes les routes d'API ci-dessus sont essayées avant le repli SPA.
-if settings.server.frontend_dist:
-    from pathlib import Path
-    from backend.app.core.spa import SpaStaticFiles
-    app.mount("/", SpaStaticFiles(Path(settings.server.frontend_dist), settings.API_V1_STR), name="spa")
+# IHM compilée servie par ce process, dans tous les déploiements compilés (voir core/spa.py et
+# server.frontend_dist) — montée EN DERNIER : toutes les routes d'API ci-dessus sont essayées avant
+# le repli SPA.
+from pathlib import Path
+from backend.app.core.spa import SpaStaticFiles
+app.mount("/", SpaStaticFiles(Path(settings.server.frontend_dist), settings.API_V1_STR), name="spa")

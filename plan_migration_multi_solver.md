@@ -3883,3 +3883,39 @@ déploiement suivant.
       rechargeur `--reload`, sans y exécuter le `lifespan`. Aucun impact réel, puisqu'une
       résolution ne démarre que sur une requête HTTP, servie par le worker seul. Mais un code qui
       lancerait une résolution à l'import la lancerait deux fois.
+
+42. **Service de l'IHM unifié : le backend sert l'IHM compilée dans tous les déploiements, Caddy ne
+    fait plus que HTTPS/compression/relais** → Il existait trois chemins : Vite en dev, Caddy sur le
+    serveur, FastAPI (`core/spa.py`) sur la distribution Windows (§3.3). Les règles de l'IHM
+    étaient écrites deux fois, dans `Caddyfile.example` et `spa.py` : repli sur `index.html`,
+    cache, types MIME. Seul `spa.py` posait la CSP, donc le serveur de production n'en avait
+    aucune. Chaque release aurait dû tester l'IHM derrière les deux.
+    - **Unification** :
+      - `server.frontend_dist` vaut par défaut `frontend/dist` du dépôt, et `SpaStaticFiles` est
+        monté sans condition dans `main.py`. La branche `GET /` (healthcheck ou IHM selon la
+        config) disparaît : `/api/health` est le seul healthcheck.
+      - Sans build, `/` répond 503 en expliquant `npm run build`, et l'API reste disponible.
+      - `Caddyfile.example` réduit à `encode` + `reverse_proxy`. Il reste deux chemins : Vite en
+        dev, le backend pour tout ce qui est compilé.
+    - **Variante en commentaire, pour un besoin de performance mesuré** : Caddy sert lui-même
+      `/assets/*`, seule règle sans logique applicative. Trois points d'attention documentés :
+      même dossier et même version, CSP du Worker, types MIME.
+    - **Trouvé en testant avec un vrai Caddy (2.6.2)**, deux défauts de ma première version :
+      - la liste de types compressés par défaut d'`encode` ne contient pas `application/wasm`, et
+        le moteur partait non compressé (8,3 Mo). Liste explicite : 1,4 Mo transférés en zstd ;
+      - dans la variante, `header` posait `immutable` aussi sur les 404 de `/assets`. Restreint
+        aux fichiers existants (`@existe file`). L'équivalent nginx n'a pas ce défaut :
+        `add_header` sans `always` ignore les erreurs.
+    - **Vérifié** :
+      - les deux Caddyfile validés par `caddy validate`, puis servis par un vrai Caddy devant un
+        vrai backend : index, routes de l'IHM, `/api/health`, 404 JSON, assets ;
+      - cache, compression et CSP de l'IHM comme attendu sur le chemin par défaut. Dans la
+        variante, les assets ne portent pas de CSP, comme documenté ;
+      - dans le navigateur à travers Caddy, en mode client : heatmap calculée par le Worker WASM,
+        aucune erreur console ;
+      - tests : 503 sans build, montage réel de `main.py`, inventaire des routes publiques
+        sans `/`.
+    - **Migration des instances existantes** (checklist de `superadmin_doc.md` §4) :
+      - remplacer l'ancien Caddyfile, qui servait lui-même `frontend/dist` ;
+      - pointer la supervision sur `/api/health` au lieu de `/` ;
+      - lancer `npm run build` à chaque mise à jour.

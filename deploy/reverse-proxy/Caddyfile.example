@@ -1,51 +1,70 @@
 # Exemple de reverse proxy Caddy pour une instance Klepsydrix en production — voir
-# architecture.md §23.C (HTTPS en production, reverse proxy "pas encore tranché") et
-# plan_migration_multi_solver.md §5.6 (cache du binaire WASM sans re-téléchargement inutile).
+# architecture.md §23.C (HTTPS en production) et user_doc/superadmin_doc.md §4.
+# Point de départ à adapter (domaine, chemins), pas une configuration prête à déployer.
 #
-# Caddy cité comme "bon candidat par défaut" dans architecture.md (HTTPS automatique Let's
-# Encrypt, configuration concise) — ce fichier n'est qu'un POINT DE DÉPART illustratif, pas une
-# config prête à déployer telle quelle (domaine/chemins à adapter) ni une décision tranchée en
-# faveur de Caddy plutôt que nginx (équivalent nginx en commentaire plus bas).
+# RÔLE DE CADDY : HTTPS (certificat Let's Encrypt obtenu et renouvelé automatiquement),
+# compression, relais de TOUT le trafic vers uvicorn. Il ne connaît rien de l'application.
 #
-# Le point qui concerne spécifiquement §5.6 : `frontend/dist/assets/*` (sortie de `vite build`,
-# noms de fichiers content-hashés — vérifié empiriquement, `klepsydrix_solver_wasm_bg-<hash>.wasm`
-# inclus, AUCUNE configuration bundler spécifique au WASM n'a été nécessaire) peut être mis en
-# cache "immutable" un an : un contenu différent produit toujours une URL différente, donc jamais
-# de contenu périmé servi depuis ce cache. `index.html`, lui, référence ces URLs hashées et ne
-# DOIT PAS être mis en cache — sans quoi un navigateur garderait indéfiniment une page pointant
-# vers d'anciens fichiers hashés (potentiellement supprimés par un déploiement suivant).
+# L'IHM compilée (`frontend/dist`, `npm run build`) est servie par le backend lui-même
+# (`server.frontend_dist`, backend/app/core/spa.py) : repli des routes de l'IHM sur index.html,
+# cache (`/assets/*` immuables un an, `index.html` toujours revalidé), types MIME, CSP de l'IHM.
+# C'est le même code que pour la distribution Windows autonome (desktop/) : un seul chemin de
+# service de l'IHM à tester par release, et aucune règle applicative recopiée ici.
 
 klepsydrix.exemple.fr {
-    root * /chemin/vers/klepsydrix/frontend/dist
+    # Compression. Liste de types EXPLICITE : celle de Caddy par défaut ne contient pas
+    # `application/wasm` (vérifié sur Caddy 2.6), et le moteur WASM (~8 Mo) partirait alors non
+    # compressé — c'est pourtant le plus gros fichier de l'IHM, et il se compresse très bien.
+    encode zstd gzip {
+        match {
+            header Content-Type text/*
+            header Content-Type application/json*
+            header Content-Type application/javascript*
+            header Content-Type application/wasm*
+            header Content-Type image/svg+xml*
+        }
+    }
 
-    # Assets Vite hashés (JS/CSS/WASM) — jamais réécrits, l'URL change si le contenu change.
-    @hashed_assets path /assets/*
-    header @hashed_assets Cache-Control "public, max-age=31536000, immutable"
+    reverse_proxy 127.0.0.1:8000
 
-    # index.html (et tout le reste servi par le SPA fallback ci-dessous) : toujours revalidé,
-    # c'est lui qui porte les URLs hashées courantes.
-    header /index.html Cache-Control "no-cache"
-
-    # API : relayée telle quelle vers uvicorn, jamais mise en cache.
-    reverse_proxy /api/* 127.0.0.1:8000
-
-    # SPA : toute route inconnue du serveur de fichiers retombe sur index.html (routage côté Vue).
-    try_files {path} /index.html
-    file_server
+    # --- Variante OPTIONNELLE, seulement en cas de besoin de performance mesuré ---------------
+    # Caddy sert lui-même `/assets/*` (presque tout le poids de l'IHM : JS, CSS, WASM) au lieu
+    # de le demander à uvicorn. Seule cette règle est dupliquée, et elle est triviale : des
+    # fichiers au nom content-hashé, immuables. Tout ce qui porte de la logique (repli sur
+    # index.html, no-cache d'index.html, CSP, API) reste dans le backend.
+    #
+    # Trois points d'attention avant de l'activer :
+    # 1. MÊME DOSSIER, MÊME VERSION : `root` doit être le `frontend/dist` que sert le backend
+    #    (même machine ou volume partagé). Sinon index.html, servi par le backend, référencerait
+    #    des fichiers que Caddy n'a pas : page blanche après chaque mise à jour.
+    # 2. CSP DU WORKER : le Worker du moteur WASM (assets/solver.worker-*.js) tire sa CSP de la
+    #    réponse de son propre script. Servi par Caddy sans en-tête, il fonctionne, mais sans CSP.
+    #    Pour la garder, recopier ici la valeur de UI_CSP (backend/app/core/spa.py) avec
+    #    `header Content-Security-Policy "..."` — c'est alors une copie à tenir à jour.
+    # 3. TYPES MIME : Caddy sert déjà .js et .wasm avec les bons types sous Linux.
+    #
+    # handle /assets/* {
+    #     root * /chemin/vers/klepsydrix/frontend/dist
+    #     # Cache d'un an pour les fichiers EXISTANTS seulement : une 404 (fichier d'une autre
+    #     # version) ne doit jamais être gardée en cache.
+    #     @existe file
+    #     header @existe Cache-Control "public, max-age=31536000, immutable"
+    #     file_server
+    # }
 }
 
-# Équivalent nginx (mêmes règles, pour qui préfère cette option — voir architecture.md §23.C pour
-# le compromis entre les deux) :
+# Équivalent nginx (+ certbot pour le certificat) :
 #
-#   location /assets/ {
-#       add_header Cache-Control "public, max-age=31536000, immutable";
-#   }
-#   location = /index.html {
-#       add_header Cache-Control "no-cache";
-#   }
-#   location /api/ {
-#       proxy_pass http://127.0.0.1:8000;
-#   }
+#   gzip on;
+#   gzip_types text/css application/javascript text/javascript application/wasm application/json image/svg+xml;
 #   location / {
-#       try_files $uri /index.html;
+#       proxy_pass http://127.0.0.1:8000;
+#       proxy_set_header Host $host;
+#       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+#       proxy_set_header X-Forwarded-Proto $scheme;
 #   }
+#   # Variante optionnelle (mêmes trois points d'attention que ci-dessus) :
+#   # location /assets/ {
+#   #     root /chemin/vers/klepsydrix/frontend/dist;
+#   #     add_header Cache-Control "public, max-age=31536000, immutable";
+#   # }
