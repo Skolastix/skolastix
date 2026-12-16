@@ -1809,7 +1809,7 @@ trace, plutôt que supprimés silencieusement (cohérent avec la pratique de ce 
   moteurs N fois sur le même jeu de données et affiche un tableau comparatif), pas une mesure
   manuelle unique.
 
-**Fait** — `backend/scripts/compare_solver_engines.py` (`python -m backend.scripts.compare_solver_engines
+**Fait** — `backend/app/solver/compare_solver_engines.py` (`python -m backend.app.solver.compare_solver_engines
 [--repetitions N] [--course-placement-seconds S] [--classroom-assignment-seconds S] [--teachers N]
 [--courses N] [--classrooms N]`).
 
@@ -3926,5 +3926,5 @@ déploiement suivant.
     Depuis le §5, le WASM tourne dans la vraie IHM (heatmap locale, placement et optimisation en
     mode client), qui en reprend la boucle de paquets (`frontend/src/workers/solver.worker.js`).
     Le harnais faisait donc doublon, et ses JSON versionnés ne correspondaient plus à la base de
-    démonstration actuelle. `backend/scripts/compare_solver_engines.py` (§3.1) est conservé : il
+    démonstration actuelle. `compare_solver_engines.py` (§3.1, depuis déplacé dans `backend/app/solver/`) est conservé : il
     reste l'outil de comparaison Timefold/SolverForge tant que Timefold sert de référence.

@@ -176,10 +176,13 @@ done
 # Suites de tests embarquées par certaines bibliothèques : jamais importées à l'exécution.
 rm -rf "$APP/python/Lib/site-packages/networkx/"*/tests "$APP/python/Lib/site-packages/networkx/"*/*/tests
 
-log "Code applicatif (sans timefold_engine ni sources Rust)"
+# compare_solver_engines.py : outil de développement qui importe Timefold dès son chargement —
+# inutilisable sans JVM, donc exclu comme timefold_engine.
+log "Code applicatif (sans timefold_engine, compare_solver_engines ni sources Rust)"
 tar -C "$BASE_DIR/backend" \
   --exclude='__pycache__' --exclude='*.pyc' \
   --exclude='app/solver/timefold_engine' --exclude='app/solver/solverforge_engine/rust' \
+  --exclude='app/solver/compare_solver_engines.py' \
   -cf - app | { mkdir -p "$APP/app/backend" && tar -C "$APP/app/backend" -xf -; }
 tar -C "$BASE_DIR/desktop" --exclude='__pycache__' --exclude='*.pyc' -cf - klepsydrix_desktop | tar -C "$APP/app" -xf -
 cp "$BASE_DIR/desktop/windows/klepsydrix.ico" "$APP/app/klepsydrix_desktop/resources/klepsydrix.ico"

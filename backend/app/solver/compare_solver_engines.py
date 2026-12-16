@@ -26,7 +26,7 @@ chaque session est explicitement `rollback()`ée avant fermeture, jamais committ
 
 Usage :
     PYO3_PYTHON=/home/ubuntu/klepsydrix/backend/.venv/bin/python \\
-    backend/.venv/bin/python -m backend.scripts.compare_solver_engines \\
+    backend/.venv/bin/python -m backend.app.solver.compare_solver_engines \\
         [--repetitions 3] [--course-placement-seconds 15] [--classroom-assignment-seconds 15] \\
         [--teachers 8] [--courses 25] [--classrooms 6] [--real-demo-data]
 
@@ -62,7 +62,10 @@ from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVE
 from backend.app.solver.timefold_engine.classroom_assignment_adapter import TIMEFOLD_CLASSROOM_ASSIGNMENT
 from backend.app.solver.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
 
-_NO_PROGRESS = lambda hard, soft: None
+# Nombre de niveaux variable selon le domaine : COURSE_PLACEMENT en a trois (hard, medium, soft)
+# depuis le passage à HardMediumSoftScore — d'où *scores (la signature à deux arguments faisait
+# planter le script dès la première nouvelle meilleure solution).
+_NO_PROGRESS = lambda *scores: None
 _NO_STARTED = lambda handle: None
 
 
@@ -181,17 +184,24 @@ def _synthetic_session(seed_fn: Callable):
 
 
 def _timefold_score(solution) -> tuple:
+    """(hard, medium, soft) — medium vaut 0 pour un domaine à deux niveaux (CLASSROOM_ASSIGNMENT)."""
     score = solution.score
     return (
-        score.hard_score if hasattr(score, "hard_score") else 0,
-        score.soft_score if hasattr(score, "soft_score") else 0,
+        getattr(score, "hard_score", 0),
+        getattr(score, "medium_score", 0),
+        getattr(score, "soft_score", 0),
     )
+
+
+def _solverforge_score(solution) -> tuple:
+    return (solution.hard_score, getattr(solution, "medium_score", 0), solution.soft_score)
 
 
 @dataclass
 class _Sample:
     seconds: float
     hard: int
+    medium: int
     soft: int
 
 
@@ -209,8 +219,8 @@ def _run_samples(build_problem: Callable, run_solve: Callable, policy: Terminati
             start = time.monotonic()
             solution = run_solve(problem, policy, on_progress=_NO_PROGRESS, on_started=_NO_STARTED)
             elapsed = time.monotonic() - start
-            hard, soft = score_fn(solution)
-            samples.append(_Sample(seconds=elapsed, hard=hard, soft=soft))
+            hard, medium, soft = score_fn(solution)
+            samples.append(_Sample(seconds=elapsed, hard=hard, medium=medium, soft=soft))
         finally:
             db.rollback()
             db.close()
@@ -219,17 +229,19 @@ def _run_samples(build_problem: Callable, run_solve: Callable, policy: Terminati
 
 def _print_table(domain: str, timefold_samples: List[_Sample], solverforge_samples: List[_Sample]):
     print(f"\n=== {domain} ===")
-    header = f"{'moteur':<13} {'temps moy. (s)':>15} {'temps min/max (s)':>20} {'hard moy.':>10} {'soft moy.':>10}"
+    header = (f"{'moteur':<13} {'temps moy. (s)':>15} {'temps min/max (s)':>20} {'hard moy.':>10} "
+              f"{'medium moy.':>12} {'soft moy.':>10}")
     print(header)
     print("-" * len(header))
     for name, samples in (("timefold", timefold_samples), ("solverforge", solverforge_samples)):
         times = [s.seconds for s in samples]
         hards = [s.hard for s in samples]
+        mediums = [s.medium for s in samples]
         softs = [s.soft for s in samples]
         print(
             f"{name:<13} {statistics.mean(times):>15.3f} "
             f"{f'{min(times):.3f}/{max(times):.3f}':>20} "
-            f"{statistics.mean(hards):>10.1f} {statistics.mean(softs):>10.1f}"
+            f"{statistics.mean(hards):>10.1f} {statistics.mean(mediums):>12.1f} {statistics.mean(softs):>10.1f}"
         )
 
 
@@ -270,7 +282,7 @@ def main():
     )
     solverforge_cp = _run_samples(
         SOLVERFORGE_COURSE_PLACEMENT.build_problem, SOLVERFORGE_COURSE_PLACEMENT.run_solve, cp_policy,
-        cp_session, lambda s: (s.hard_score, s.soft_score), args.repetitions,
+        cp_session, _solverforge_score, args.repetitions,
     )
     _print_table("COURSE_PLACEMENT", timefold_cp, solverforge_cp)
 
@@ -295,7 +307,7 @@ def main():
     )
     solverforge_ca = _run_samples(
         SOLVERFORGE_CLASSROOM_ASSIGNMENT.build_problem, SOLVERFORGE_CLASSROOM_ASSIGNMENT.run_solve, ca_policy,
-        ca_session, lambda s: (s.hard_score, s.soft_score), args.repetitions,
+        ca_session, _solverforge_score, args.repetitions,
     )
     _print_table("CLASSROOM_ASSIGNMENT", timefold_ca, solverforge_ca)
 
