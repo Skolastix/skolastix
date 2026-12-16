@@ -24,8 +24,9 @@ Repris de l'ancienne `constitution.md` (spec-kit, mai 2026), corrigés pour l'é
    données) et du frontend (interface). Code typé (TypeScript côté frontend, annotations de type
    côté Python), lisible et auto-documenté.
 2. **Tests rigoureux.** Les tests unitaires et d'intégration couvrent le modèle de données et les
-   moteurs de résolution. **Interdiction stricte** pour un agent d'utiliser un navigateur pour
-   tester l'interface de manière automatisée.
+   moteurs de résolution. Un agent peut aussi vérifier l'interface dans un navigateur (parcours
+   réel, console, réseau) en complément des tests automatisés — l'ancienne interdiction a été
+   levée le 2026-12-16.
 3. **Interface claire et efficace.** Vue 3 (Vite), charte graphique sobre, pensée pour un
    utilisateur aguerri ; micro-animations fluides (transitions natives de Vue) ; la grille
    horaire gère le glisser-déposer de façon instantanée, comme une application de bureau.
