@@ -45,7 +45,10 @@ def _all_tablenames() -> list:
         sub.__tablename__ for sub in _all_transient_model_subclasses(TransientModel)
         if getattr(sub, "__tablename__", None)
     ]
-    return tablenames
+    # Ordre alphabétique : les deux sources ci-dessus sont des ensembles, dont l'ordre change d'un
+    # démarrage à l'autre — et avec lui la numérotation des lignes de droits créées à partir de
+    # cette liste (voir plan_modularite.md § 7.1, référence stable).
+    return sorted(tablenames)
 
 
 def seed_admin_access(db: Session):

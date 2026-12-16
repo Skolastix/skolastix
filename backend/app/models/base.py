@@ -83,7 +83,12 @@ class CRUDMixin:
                 if getattr(attr.fget, "_is_exposed", False) or getattr(attr.fset, "_is_exposed", False):
                     exposed_fields.append(name)
         existing = getattr(cls, "_extra_fields", [])
-        cls._extra_fields = list(set(existing + exposed_fields))
+        # Ordre de DÉFINITION, dédoublonné (dict.fromkeys garde la première occurrence) : champs
+        # hérités d'abord, puis ceux de la classe dans l'ordre où ils sont écrits. Un `set` rendait
+        # cet ordre aléatoire d'un démarrage à l'autre (hachage des chaînes randomisé), donc l'ordre
+        # des champs calculés dans le schéma et dans les écrans construits à partir du modèle —
+        # voir plan_modularite.md § 7.1.
+        cls._extra_fields = list(dict.fromkeys(existing + exposed_fields))
 
     @property
     def display_name(self) -> str:

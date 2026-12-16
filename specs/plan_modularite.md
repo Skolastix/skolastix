@@ -1,7 +1,7 @@
 # Plan : rendre Klepsydrix modulaire
 
-> **Statut : plan validé le 17 décembre 2026, rien n'est encore implémenté** (branche
-> `004-improve-modularity`). À déplacer dans `specs/archive/` une fois le chantier terminé ; les
+> **Statut : plan validé le 17 décembre 2026, en cours d'implémentation** (branche
+> `004-improve-modularity`) — avancement lot par lot au § 7.3. À déplacer dans `specs/archive/` une fois le chantier terminé ; les
 > conclusions durables iront dans [architecture.md](architecture.md) et [spec.md](spec.md).
 
 ## 1. L'essentiel
@@ -1339,6 +1339,12 @@ une installation en français, où tous les modules sont actifs, reste identique
 | Écart involontaire avec l'application actuelle | Comparaison automatique à la référence, à chaque lot (§ 7.1) |
 | Interface qui suppose partout un emploi du temps | Travail regroupé au lot 8, le plus lourd ; s'arrêter au lot 7 laisse une application complète |
 | Modularité pour elle-même | Un module n'est créé que s'il peut être **absent** d'une installation réelle, ou s'il isole un nouveau lot |
+
+### 7.3 Avancement
+
+| Lot | État | Notes |
+|---|---|---|
+| 0. Référence | Terminé | Outil `backend/tools/iso_reference.py` ([architecture.md § 28.A](architecture.md)) ; deux ordres aléatoires fixés ; référence dans `logs/iso_reference/lot0/` |
 
 ## 8. Décisions prises
 

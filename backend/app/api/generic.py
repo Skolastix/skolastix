@@ -63,7 +63,9 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
         if isinstance(obj, TransientModel):
             fields = list(extra_fields)
         else:
-            fields = list(set(fields + list(extra_fields)))
+            # Ordre stable (colonnes puis champs dérivés, dédoublonnés) : un `set` rendait l'ordre
+            # des clés de la réponse aléatoire d'un démarrage à l'autre.
+            fields = list(dict.fromkeys(fields + list(extra_fields)))
         
     if not fields:
         return {}

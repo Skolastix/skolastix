@@ -4434,3 +4434,55 @@ Quand la JVM de Timefold tourne dans le process, chaque rendu WeasyPrint passe p
 `weasyprint_gc_guard()` (rendus sérialisés, ramasse-miettes suspendu pendant le rendu), sans quoi
 une collecte Python lancée depuis un thread Java peut corrompre la mémoire de Pango. Détail :
 §22.H.
+
+## 28. Modularité (modules façon Odoo)
+
+Chantier en cours, conduit selon [plan_modularite.md](plan_modularite.md) : un socle technique
+(`core`) et des modules qui ajoutent ou modifient modèles, écrans, rapports, droits et traductions
+sans toucher au code des autres. Règle absolue : avec tous les modules installés, l'application
+reste **strictement identique** à celle d'avant le chantier — et c'est mesuré, pas supposé.
+
+### A. Référence d'isofonctionnalité (`backend/tools/iso_reference.py`)
+
+Un outil enregistre l'état observable de l'application sur une base de démonstration, puis compare
+deux enregistrements fichier par fichier. La moindre différence non acceptée fait échouer la
+comparaison (code de sortie 1).
+
+```bash
+python -m backend.tools.iso_reference record logs/iso_reference/nouveau --screens
+python -m backend.tools.iso_reference compare logs/iso_reference/lot0 logs/iso_reference/nouveau
+```
+
+| Fichier | Contenu |
+|---|---|
+| `openapi.json` | Schéma complet de l'API ; l'ordre des propriétés de chaque schéma est conservé (c'est l'ordre des champs des écrans construits à partir du modèle) |
+| `menus_{admin,consultation,noright}.json` | Menus et panneaux reçus par un administrateur, un consultant, un compte sans droit |
+| `actions.json` | Actions et assistants (étapes, champs, boutons) de chaque ressource |
+| `records/<ressource>.json` | Contenu servi par l'API générique à un administrateur, champs calculés compris |
+| `db_{fresh,demo}_{schema,data}.json` | Schéma et contenu, table par table, d'une base neuve et de la base de démonstration |
+| `reports/*.html`, `exports.json` | Rapports en HTML, audit et exports STS-web et SIECLE (fichiers décodés) |
+| `solver/*.json` | Problèmes envoyés au solveur et score de la solution actuelle |
+| `screens/*.png`, `screens/console.json` | Une capture par page du menu (assistants compris), comparée au pixel près, et les erreurs de la console |
+
+Chaque enregistrement tourne dans un dossier de travail jetable, avec sa propre configuration
+d'instance (copie d'`instance.example.yaml`) : il ne touche jamais la base de développement. Les
+captures sont prises par Playwright (`frontend/scripts/iso-screenshots/capture.mjs`) sur un serveur
+dédié qui sert l'interface compilée. Le jeu de démonstration tire des valeurs au hasard : l'outil fixe
+la graine plutôt que de modifier `init_demo.py`. Ce qui varie légitimement est normalisé : dates
+d'audit, empreintes de mots de passe, date du jour dans les documents.
+
+Les écarts acceptés (plan, § 7.1) sont décrits dans `backend/tools/iso_accepted.json` : chaque règle
+vise des fichiers et retire des deux côtés, avant comparaison, ce qu'elle autorise à différer.
+
+**La référence est celle du lot 0** et se régénère à tout moment depuis son commit. Elle est gardée
+localement dans `logs/iso_reference/lot0/` (ignoré par git, 13 Mo).
+
+**Deux ordres aléatoires ont dû être fixés pour obtenir une référence stable** (deux enregistrements
+successifs, après redémarrage, sont maintenant identiques) :
+
+- `CRUDMixin._extra_fields` (champs calculés exposés) était construit par un `set` : leur ordre dans
+  le schéma, donc dans les écrans construits à partir du modèle, changeait à chaque démarrage pour dix
+  objets (cours, classes, enseignants, élèves, services…). Il suit désormais l'ordre de définition ;
+  `sqla_to_dict` fait de même pour les clés d'une réponse ;
+- `init_db._all_tablenames()` parcourait deux ensembles : la numérotation des lignes de droits
+  créées à l'initialisation changeait d'une base à l'autre. La liste est désormais triée.
