@@ -526,6 +526,7 @@ Le conteneur logique de cours — l'entité effectivement placée par le solveur
 *   `long_label` : Libellé long national officiel de la matière (Chaîne, e.g. `ACCOMPAGNEMENT PERSONNALISE`)
 *   `edition_label` : Libellé d'édition personnalisé pour l'impression des bulletins et documents (Chaîne, e.g. `Accompagnement personnalisé`)
 *   `is_etp` : Indicateur si la matière est comptabilisée dans les Equivalents Temps Plein (ETP) pour les dotations et le TRMD (Booléen, par défaut `False`)
+    *   ⚠️ **Point ouvert, à régler plus tard** : ce champ est saisissable dans l'écran Matières, mais aucun calcul ne le lit (le TRMD compte toutes les matières). Restent à définir son effet exact sur le TRMD et les dotations, et sa valeur par défaut (`True` dans le code, `False` ci-dessus).
 *   `is_specialty` : Indicateur si la matière est une spécialité (ou option) (Booléen, par défaut `False`). Cet attribut permet de filtrer l'interface utilisateur pour n'afficher que les matières de spécialité lors de la constitution des barrettes complexes d'alignement.
 *   `color` : Code couleur d'affichage (Chaîne hexadécimale ou HSL pour la grille)
 *   `pedagogic_weight` : Facteur de poids pédagogique (Réel, e.g. 1.5 pour matières dites « lourdes » nécessitant d'être réparties de manière équilibrée dans la semaine)
