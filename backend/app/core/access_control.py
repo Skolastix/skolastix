@@ -9,7 +9,7 @@ seule partie non triviale est la traversée de chemin pointé (`class_parts.stud
 `.any(...)` (collection) ou `.has(...)` (many-to-one) imbriqué par segment.
 """
 import json
-from sqlalchemy import and_, or_, not_, inspect
+from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_
 
 
 def resolve_effective_group_objects(user) -> set:
@@ -45,10 +45,19 @@ _MAGIC_VALUES = {
 }
 
 
-def _resolve_value(value, user):
-    if isinstance(value, str) and value in _MAGIC_VALUES:
-        return _MAGIC_VALUES[value](user)
-    return value
+def _is_magic(value) -> bool:
+    return isinstance(value, str) and value in _MAGIC_VALUES
+
+
+def _unknown_clause():
+    """
+    Condition « inconnue » (NULL SQL), pour un terme dont la valeur magique est vide — ex:
+    `user.teacher.id` pour un utilisateur qui n'est pas enseignant. Surtout pas la valeur None
+    elle-même : `tutor_id = None` serait traduit en `tutor_id IS NULL` et ouvrirait l'accès à tous
+    les élèves sans tuteur. Un NULL SQL plutôt que `false()` : sa négation reste NULL, donc ni `!` ni
+    `!=` ne rouvrent l'accès, tandis que l'autre branche d'un `|` garde tout son effet.
+    """
+    return cast(null(), Boolean)
 
 
 _OPERATORS = {
@@ -70,8 +79,6 @@ def _compile_path(model, parts: list, op: str, value):
         column = getattr(model, parts[0], None)
         if column is None:
             raise ValueError(f"« {parts[0]} » n'existe pas sur {model.__name__} (chemin de domaine invalide).")
-        if op not in _OPERATORS:
-            raise ValueError(f"Opérateur de domaine non supporté : {op}")
         return _OPERATORS[op](column, value)
 
     head, *rest = parts
@@ -99,8 +106,17 @@ def _compile_term(model, domain: list, pos: int, user):
         operand, pos = _compile_term(model, domain, pos + 1, user)
         return not_(operand), pos
     field_path, op, value = token
-    value = _resolve_value(value, user)
-    return _compile_path(model, field_path.split("."), op, value), pos + 1
+    path = field_path.split(".")
+    if op not in _OPERATORS:
+        raise ValueError(f"Opérateur de domaine non supporté : {op}")
+    if _is_magic(value):
+        value = _MAGIC_VALUES[value](user)
+        if value is None:
+            # Compilé pour rien d'autre que sa validation : un chemin invalide doit être signalé
+            # quel que soit l'utilisateur (voir CustomFilter, qui valide ainsi un domaine saisi).
+            _compile_path(model, path, "=", None)
+            return _unknown_clause(), pos + 1
+    return _compile_path(model, path, op, value), pos + 1
 
 
 def compile_domain(model, domain_json: str, user):

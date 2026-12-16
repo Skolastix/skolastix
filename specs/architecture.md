@@ -2913,6 +2913,12 @@ compilation — PAS un `eval()` de code arbitraire (contrairement à Odoo) : `us
 `user.non_teaching_staff.id`/`user.parent.id` (relations réciproques ajoutées sur `User`, voir §17.A,
 `viewonly=True` — simples raccourcis de lecture, la FK réelle reste portée par l'objet-personne).
 
+Une valeur magique **vide** (`user.teacher.id` pour un utilisateur qui n'est pas enseignant) ne
+désigne aucun enregistrement : le terme devient un `NULL` SQL, jamais `champ IS NULL` — ce qui
+ouvrirait l'accès à tous les enregistrements où le champ est vide (ex : les élèves sans tuteur).
+`NULL` plutôt que faux, pour que ni `!` ni `!=` ne rouvrent l'accès ; l'autre branche d'un `|` garde
+son effet. Un `null` écrit explicitement dans la règle garde son sens (« champ vide »).
+
 ### D. `display_name` d'une relation non lisible
 
 `GET /api/generic/{resource}/{item_id}/display_name` (`generic.py::make_display_name_endpoint`) —
