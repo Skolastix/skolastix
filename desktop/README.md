@@ -101,7 +101,7 @@ Un seul process `pythonw.exe` (aucune fenêtre console) :
 scripts/build_windows_package.sh
 ```
 
-Le script tourne depuis Linux, sans machine Windows, et produit dans `dist/windows/` l'archive
+Le script tourne depuis Linux, sans machine Windows, et produit dans `desktop/dist/` l'archive
 (portable et paquet de mise à jour), l'installateur, `latest.json` et `SHA256SUMS`. Ces fichiers
 sont à publier tels quels sur une GitHub Release `v<version>`. La version vient de
 `workspace.package.version` (`solverforge_engine/rust/Cargo.toml`) : c'est la version unique du

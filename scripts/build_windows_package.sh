@@ -2,11 +2,11 @@
 # Construit la distribution Windows autonome de Klepsydrix (plan_migration_multi_solver.md §3.3) —
 # depuis Linux (ou n'importe quel hôte), sans machine Windows :
 #
-#   dist/windows/Klepsydrix-<version>-win-x64.zip     archive PORTABLE et paquet de MISE À JOUR
+#   desktop/dist/Klepsydrix-<version>-win-x64.zip     archive PORTABLE et paquet de MISE À JOUR
 #                                                      (même fichier : app-<version>/ + Klepsydrix.cmd)
-#   dist/windows/Klepsydrix-<version>-setup.exe       installateur NSIS « utilisateur courant », sans UAC
-#   dist/windows/latest.json                          manifeste du flux de mise à jour
-#   dist/windows/SHA256SUMS
+#   desktop/dist/Klepsydrix-<version>-setup.exe       installateur NSIS « utilisateur courant », sans UAC
+#   desktop/dist/latest.json                          manifeste du flux de mise à jour
+#   desktop/dist/SHA256SUMS
 #
 # À publier tels quels sur une GitHub Release `v<version>` (le manifeste pointe sur
 # releases/download/v<version>/…, et chaque installation interroge releases/latest/download/latest.json).
@@ -42,15 +42,16 @@
 #                          produit ou embarqué puis à l'installateur ($IN/$OUT en variables). Active
 #                          "signed": true dans build-info.json : la mise à jour automatique exigera
 #                          alors une signature valide sur toute version suivante.
-#   --out DIR / --work DIR Défaut : dist/windows et build/windows (tous deux gitignorés).
+#   --out DIR / --work DIR Défaut : desktop/dist et desktop/build (tous deux gitignorés), à côté
+#                          du code qu'ils empaquettent plutôt qu'à la racine du dépôt.
 set -euo pipefail
 
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUST_DIR="$BASE_DIR/backend/app/solver/solverforge_engine/rust"
 VENV_PY="$BASE_DIR/backend/.venv/bin/python"
 TARGET="x86_64-pc-windows-msvc"
-OUT_DIR="$BASE_DIR/dist/windows"
-WORK_DIR="$BASE_DIR/build/windows"
+OUT_DIR="$BASE_DIR/desktop/dist"
+WORK_DIR="$BASE_DIR/desktop/build"
 RELEASE_URL="https://github.com/yuntux/klepsydrix/releases"
 VERSION=""
 MIN_VERSION=""
