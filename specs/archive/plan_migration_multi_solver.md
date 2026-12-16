@@ -1,5 +1,9 @@
 # Plan de Migration — Architecture Multi-Solveurs (Timefold / SolverForge)
 
+> **Archivé dans `specs/archive/` (décembre 2026)**, avec les autres documents de chantier. Ses
+> conclusions durables ont vocation à rejoindre `architecture.md` (voir `AGENTS.md`, « Cycle d'une
+> évolution »).
+
 **Statut** : Majoritairement exécuté et vérifié, pas un brouillon. `SOLVER_ENGINE="solverforge"` est
 en production (`solver_orchestration.py`) pour les trois points d'entrée (COURSE_PLACEMENT,
 CLASSROOM_ASSIGNMENT, "Optimiser") ; les deux domaines sont intégralement portés et vérifiés contre
@@ -3944,3 +3948,15 @@ déploiement suivant.
       faute du module `timefold` ou `jpype`. Elle ne s'active que si Timefold est absent de
       l'environnement : là où il est installé, aucun échec n'est jamais masqué.
     - `httpx` et `pytest` restent dans `requirements.txt` (`httpx` sert aussi au client OIDC).
+
+45. **Documents de la racine rangés ; paradigme 6 retenu** → Rangement de la racine du dépôt :
+    ce plan, `attribution_week_type_auto.md` et `idees_optimisation_multi_etablissement.md`
+    rejoignent `specs/archive/` ; le `README.md` devient un point d'entrée (sa liste de lots passe
+    dans `specs/roadmap.md`) ; les principes de `constitution.md`, corrigés, passent dans
+    `AGENTS.md`. Cela solde la tâche laissée ouverte plus haut (« mettre à jour
+    `idees_optimisation_multi_etablissement.md` en conséquence ») : son **paradigme 6** (solveur
+    exécuté localement dans le navigateur, en WebAssembly) est retenu et réalisé. Ce n'est pas
+    Timefold compilé par GraalVM, comme envisagé alors, mais SolverForge écrit en Rust et compilé
+    en WebAssembly : le mode client (§5), devenu le mode par défaut. La distribution Windows
+    autonome (§3.3) va plus loin, en faisant tourner tout Klepsydrix sur le poste. Le paradigme 5
+    (JVM locale) est abandonné. Un bandeau en tête du document de réflexion le signale.

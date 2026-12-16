@@ -1,5 +1,12 @@
 # Idées d'optimisation — hébergement multi-établissement
 
+> **Archivé (décembre 2026).** Le **paradigme 6** (§4.2, solveur exécuté localement dans le
+> navigateur en WebAssembly) a été retenu et réalisé, sous une autre forme que celle envisagée
+> ici : pas de Timefold compilé par GraalVM, mais le moteur SolverForge écrit en Rust et compilé en
+> WebAssembly. C'est le mode client, devenu le mode par défaut ; une distribution Windows autonome
+> s'y ajoute. Voir `plan_migration_multi_solver.md` (§5 et §3.3, point 45 de l'annexe). Le reste
+> de ce document est un inventaire de pistes datant de l'époque où Timefold était le seul moteur.
+
 Document de réflexion : comment faire tenir Klepsydrix à l'échelle d'un grand nombre
 d'établissements sans que la contention de ressources (CPU/RAM, en particulier pour le solveur
 Timefold) ne devienne un problème. Les décisions ici ne sont **pas tranchées** sauf mention
@@ -203,7 +210,7 @@ Ces trois options sont mutuellement exclusives (on choisit l'une des trois, pas 
   résolution Timefold en cours (statut, score, position dans la file d'attente — `SolverState`,
   `_SOLVE_SEMAPHORE`) vit aujourd'hui **en mémoire, dans le process Python qui a démarré la
   résolution**, contrairement à `exclusive_mode_state` qui, lui, vit en base — limite déjà assumée
-  et documentée (voir [architecture.md](architecture.md) §16.C « `SolverState` par base »). Avec
+  et documentée (voir [architecture.md](../../architecture.md) §16.C « `SolverState` par base »). Avec
   plusieurs instances Python derrière un même établissement, un `GET /api/timetable/status` qui
   atterrit sur une instance différente de celle qui a démarré la résolution verrait un état
   incorrect (`NOT_SOLVING` au lieu de `SOLVING`/`QUEUED`). Ces options supposent donc soit un

@@ -1,5 +1,10 @@
 # Attribution automatique du week_type (Quinzaine indéterminée)
 
+> **Archivé (décembre 2026).** Fonctionnalité livrée. Ce document est la transcription des
+> échanges qui l'ont construite, conservée pour l'historique des décisions (les commentaires de
+> code renvoient à ses « Échanges »). La règle de référence est dans `specs/spec.md` (champ
+> `Course.week_type`), la résolution par le solveur dans `architecture.md`.
+
 Journal de traçabilité des échanges et décisions sur ce sujet — un projet majeur touchant le modèle de données (`Course.week_type`), le moteur de résolution (Timefold) et le workflow de placement manuel.
 
 Chaque section ci-dessous correspond à un échange complet (message utilisateur + réponse), consigné tel quel, dans l'ordre chronologique.
