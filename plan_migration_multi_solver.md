@@ -3595,3 +3595,64 @@ déploiement suivant.
     budget réellement consommé par autre chose que la recherche locale, etc.) — à signaler à
     l'utilisateur et à creuser dans un chantier dédié avant de considérer le correctif comme
     pleinement opérant en mode client, le mode par défaut de l'application.
+
+39. **Suivi du point 38 — investigation du gap de performance client/WASM vs serveur : les deux
+    hypothèses architecturales envisagées sont RÉFUTÉES EMPIRIQUEMENT ; le gap réel semble bien
+    plus modeste qu'il n'y paraissait (RÉSOLU — pas de correctif nécessaire, juste une clarification)**
+
+    Confirmation de l'utilisateur sur le cas réel (français 6A) : avec un budget de 3600s et un
+    seuil "sans amélioration" de 180s, le navigateur (mode client/WASM) replace bien le cours au
+    bon endroit, en 215s au total.
+
+    **Hypothèse 1 testée — le chunking (le Worker JS rappelle `solve_with_config` toutes les 5s,
+    chaque appel redémarrant une phase LocalSearch neuve, voir point 5.5/annexe) casse la
+    convergence** parce que l'accepteur par défaut de `solverforge-solver`
+    (`LateAcceptance`/`DiversifiedLateAcceptance`/`SimulatedAnnealing`, confirmé en lisant
+    `default_local_search.rs`) est à état interne, perdu à chaque redémarrage. Testé par un
+    diagnostic Rust jetable (`solve_tests.rs`, `#[ignore]`, retiré après usage) isolant CETTE
+    SEULE variable sur un jeu de données réel exporté de la BDD (même construction que l'action
+    "Optimiser") : un solve CONTINU de 60s vs un solve CHUNKÉ de 60s en 12 paquets de 5s (round-trip
+    JSON entre chaque paquet, fidèle au Worker JS). **Premier essai (fixture exportée APRÈS que
+    l'utilisateur ait déjà corrigé le cours dans le navigateur, donc sans aucun trou à combler)** :
+    scores identiques des deux côtés (aucune valeur probante, rien à résoudre). **Deuxième essai,
+    après avoir reproduit le vrai bug** (cours de français 6A remis manuellement à vendredi 16h via
+    `Course.update()`, ré-exporté, puis restauré immédiatement) : le CHUNKÉ atteint un score
+    MEILLEUR que le CONTINU dans le même budget (medium -721 contre -786 à 60s) — chunker ne
+    dégrade donc pas la convergence, hypothèse réfutée.
+
+    **Hypothèse 2 testée — la perte du parallélisme interne de `solverforge-solver`** :
+    `SolverConfig::move_thread_count` (`Auto` par défaut, jamais surchargé par
+    `course_placement_solver_config`) fait évaluer les candidats de chaque étape de LocalSearch EN
+    PARALLÈLE sur le pool `rayon` global (`resolve_evaluation_policy`, jusqu'à 4 "evaluators" selon
+    `rayon::current_num_threads()`). Côté serveur, `ensure_large_stack_rayon_pool()` construit ce
+    pool avec le nombre de cœurs réel (4 sur cette machine) ; côté navigateur cette fonction est un
+    no-op sous `wasm32` et `wasm32-unknown-unknown` n'a pas de vrais threads OS (confirmé par le
+    commentaire de module de `klepsydrix_solver_wasm::lib` sur `Condvar::wait`) — `current_num_
+    threads()` y vaut structurellement 1, donc évaluation strictement séquentielle, quel que soit
+    le nombre de cœurs réels de la machine de l'utilisateur (`wasm-bindgen-rayon`/
+    `SharedArrayBuffer`/`COOP`/`COEP` seraient nécessaires, absents du projet). Testé en forçant le
+    pool rayon natif à 1 thread (même fixture buggée, solve continu de 60s) : score IDENTIQUE au
+    run à 4 threads (medium -786 dans les deux cas) — le parallélisme interne n'a donc, sur CE
+    jeu de données (48 cours), aucun effet mesurable. Hypothèse réfutée elle aussi.
+
+    **Ce que les chiffres montrent à la place** : sur la fixture buggée, le run chunké trouve
+    l'amélioration (medium -786 → -721) entre le 5ᵉ et le 6ᵉ paquet, soit entre 25s et 30s de
+    temps réel écoulé — à comparer au "215s" rapporté par l'utilisateur, DONT 180s sont le seuil
+    "sans amélioration" configuré (une marge de sécurité avant d'arrêter, pas du temps de calcul
+    productif) : le temps RÉEL passé à chercher l'amélioration côté navigateur est donc de l'ordre
+    de 215-180 = ~35s — à comparer aux ~25-30s mesurés ici nativement, et aux 15-30s avec variance
+    déjà rapportés au point 38 pour le mode serveur. Ces deux chiffres sont du même ordre de
+    grandeur. Le solveur est une métaheuristique de recherche locale à graine aléatoire NON fixée
+    (`environment_mode` par défaut `non_reproducible`, voir `solverforge_config::SolverConfig`) :
+    la variance d'un run à l'autre (déjà documentée au point 38 : -722/-846/-786 sur 3 runs
+    serveur) est, à elle seule, suffisante pour expliquer l'essentiel de l'écart observé — sans
+    qu'aucun bug d'architecture (chunking, perte de parallélisme) ne soit en cause.
+
+    **Conclusion** : le "point non résolu" du point 38 était en grande partie un artefact de
+    comparaison (temps total AVEC marge de sécurité de 180s côté navigateur, contre temps
+    jusqu'à-la-première-amélioration côté serveur) combiné à la variance normale d'une
+    métaheuristique stochastique — pas une régression de performance propre au portage WASM.
+    Aucun correctif de code nécessaire. Reste un écart résiduel plausible mais non quantifié ici
+    (vitesse brute d'exécution WASM par instruction, overhead JIT du navigateur) — à surveiller si
+    un cas réel futur montre une divergence beaucoup plus marquée que celle mesurée ici, mais pas
+    de quoi justifier un chantier dédié en l'état.
