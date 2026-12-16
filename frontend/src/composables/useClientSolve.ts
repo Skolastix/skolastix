@@ -15,7 +15,7 @@ const KIND_TO_DOMAIN: Record<SolverProblemKind, WorkerDomain> = {
   OPTIMIZE_CLASSROOM_ASSIGNMENT: 'classroom_assignment',
 };
 
-// Granularité de progression/annulation — voir worker.js (harnais de démo) pour la justification
+// Granularité de progression/annulation — voir workers/solver.worker.js pour la justification
 // complète : chaque paquet reste un appel Rust synchrone, l'annulation n'est jamais possible
 // PENDANT un paquet, seulement entre deux.
 const CHUNK_SECONDS = 5;

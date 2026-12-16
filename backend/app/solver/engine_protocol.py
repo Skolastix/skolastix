@@ -1,5 +1,5 @@
 """
-Contrat partagé entre les moteurs de résolution (Timefold aujourd'hui, SolverForge plus tard) —
+Contrat partagé entre les moteurs de résolution (SolverForge par défaut, Timefold optionnel) —
 voir plan_migration_multi_solver.md §1.E pour le détail des corrections apportées à ce contrat
 pendant sa conception (TerminationPolicy neutre, retrait de get_solver_factory du contrat).
 """

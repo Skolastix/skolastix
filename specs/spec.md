@@ -85,7 +85,7 @@ En tant que planificateur ou enseignant, je veux pouvoir colorer une grille hora
 
 1. **Given** la grille des vœux générique d'une ressource sélectionnée, **When** l'utilisateur clique-glisse avec le pinceau (rouge, orange, vert), **Then** les créneaux horaires stockent la préférence correspondante pour cette ressource.
 2. **Given** une ressource affectée à un cours sur un créneau marqué en rouge pour elle, **When** le solveur tente de placer le cours, **Then** une contrainte dure (Hard Constraint) bloque ce placement.
-3. **Given** une ressource affectée à un cours sur un créneau marqué en orange ou vert, **When** le solveur arbitre la solution, **Then** le score souple (Soft Constraint) est respectivement pénalisé ou récompensé en fonction de la préférence.
+3. **Given** une ressource affectée à un cours sur un créneau marqué en orange ou vert, **When** le solveur arbitre la solution, **Then** le score des objectifs (niveau medium, voir « Hiérarchie du score » ci-dessous) est respectivement pénalisé ou récompensé en fonction de la préférence.
 
 ### User Story 4b - Grille de Vœux en Multi-sélection et Légende Interactive (Priority: P2)
 
@@ -192,7 +192,7 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
 - **FR-005**: **Gestion des Groupes et Sous-groupes** : Les divisions doivent pouvoir être partitionnées en sous-groupes (ex: demi-classes, groupes de spécialités), avec support des conflits d'intersection d'élèves par le solveur.
 - **FR-006**: **Fiche T** : Une popin métier unifiée doit permettre de visualiser, et — lorsqu'un seul cours est sélectionné — de modifier directement les ressources d'un cours (matière, enseignants, divisions, groupes, parties de classe, salles, personnel, matériels) via les mêmes widgets génériques que les vues génériques (sélecteur simple pour la matière, multiselect avec étiquette + croix de suppression + recherche pour les autres). Avec 2 cours sélectionnés ou plus, l'affichage repasse en consultation synthétique et consolidée en lecture seule : les ressources communes (ex: même matière) s'affichent de façon standard, tandis que les ressources divergentes (ex: enseignants ou salles différents) sont regroupées sous forme de pastilles (chips) stylisées dotées d'un indicateur visuel de divergence (bordure ou couleur contrastée) et d'un badge de proportion (ex: `[2/3]`). Un compteur de ressources distinctes est affiché à gauche de chaque type. Pour un cours composé pas encore `FULLY_VENTILATED`, les ressources listées dans `underventilated_resource_ids` sont surlignées. **La popin doit être déplaçable (draggable) par glisser-déposer (drag-and-drop) de son en-tête**, afin de permettre au planificateur de dégager la vue sur la grille horaire sous-jacente, et disparaît dès que le planificateur quitte l'écran du Visualiseur.
 - **FR-007**: **Grille de Vœux Générique** : L'IHM doit proposer une grille interactive réutilisable permettant de saisir graphiquement les indisponibilités (Rouge - contrainte dure), les souhaits d'absence (Orange - contrainte souple négative) et les souhaits de présence (Vert - contrainte souple positive) pour n'importe quelle ressource (Enseignants, Salles, Divisions, Équipements).
-- **FR-008**: **Calcul Polymorphique des Vœux** : Le solveur Timefold doit intégrer les vœux et indisponibilités de manière générique dans son modèle de contraintes (Hard pour les créneaux rouges de toute ressource affectée, Soft pénalité pour les créneaux oranges, Soft bonus pour les créneaux verts).
+- **FR-008**: **Calcul Polymorphique des Vœux** : Le moteur de résolution doit intégrer les vœux et indisponibilités de manière générique dans son modèle de contraintes (Hard pour les créneaux rouges de toute ressource affectée, pénalité d'objectif pour les créneaux oranges, bonus d'objectif pour les créneaux verts).
 - **FR-009**: **Objet Cours, Durée et Attributs Métiers** : Chaque cours doit porter des attributs propres définis en amont de son placement : une durée (exprimée en nombre de créneaux élémentaires ou minutes), un libellé (généré dynamiquement à partir des ressources rattachées), un mémo (texte libre) et une planification sur la grille horaire via des séances rattachées (0 ou 1 créneau de départ, avec extension contiguë sur la durée du cours).
 - **FR-010**: **Données de Démo Réalistes** : La base de données SQLite doit être alimentée par défaut avec un jeu d'essai réaliste et complet couvrant les 9 types de ressources rattachables, plusieurs cours complexes N-à-N créés, et des grilles de vœux pré-remplies (avec créneaux rouges, oranges, verts) pour plusieurs profs/salles, afin de permettre un test direct.
 - **FR-011**: **Filtrage Multi-Établissement (Cité Scolaire)** : L'interface utilisateur doit proposer un menu déroulant global permettant de sélectionner l'établissement actif (ex: Collège). La grille et les listes n'affichent par défaut que les ressources (classes, cours) de l'établissement actif, tout en préservant la protection contre les conflits et la visibilité des ressources partagées (professeurs, salles communes).
@@ -209,11 +209,26 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
 
 ### Business Rules & Solver Logic
 
-Cette section documente les lois fondamentales que le solveur (Timefold) et les validateurs backend (SQLAlchemy) doivent respecter de manière absolue ou prioriser selon le type de contrainte.
+Cette section documente les lois fondamentales que le moteur de résolution et les validateurs backend (SQLAlchemy) doivent respecter de manière absolue ou prioriser selon le type de contrainte. Deux moteurs les implémentent à l'identique, sous les mêmes noms de contraintes : **SolverForge** (par défaut) et **Timefold** (optionnel) — voir `architecture.md` §26.
 
 **Typologie des règles :**
 - 🔴 **Hard Rule (Stricte)** : Règle absolue. Le solveur n'a pas le droit de l'enfreindre. Toute violation rend l'emploi du temps "irréalisable" ou "invalide".
 - 🟢 **Soft Rule (Souple / Facultative)** : Règle d'optimisation. Le solveur doit faire le maximum pour la respecter (en pénalisant ou récompensant le score), mais est autorisé à l'enfreindre si c'est le seul moyen d'obtenir une grille complète.
+
+**Hiérarchie du score (placement des cours)** : le score compte trois niveaux, comparés dans cet
+ordre — un niveau inférieur ne départage que des solutions égales sur les niveaux supérieurs :
+1. **Hard** : les règles strictes 🔴 (un cours non placé coûte 1 point, toute autre violation
+   1000, pour qu'il soit toujours préférable de laisser un cours non placé que de le placer en
+   conflit) ;
+2. **Medium** : les objectifs, c'est-à-dire les règles souples 🟢 (vœux orange et vert,
+   regroupement des cours d'une journée, variété des matières, trous, versions facultatives des
+   contraintes entre cours et entre matières…) ;
+3. **Soft** : uniquement la **stabilité** (−1 par cours éloigné de son créneau d'origine), qui ne
+   sert qu'à départager deux solutions égales sur tout le reste. Un objectif n'est donc jamais
+   sacrifié pour éviter de déplacer un cours.
+
+L'interface affiche ce score sous la forme `H / M / S`. L'attribution des salles garde un score à
+deux niveaux (hard, soft).
 
 **BR-001: Règle Globale d'Exclusivité des Ressources (Grille Hebdomadaire)**
 > **Nature : 🔴 Hard Rule (Stricte)**
@@ -243,7 +258,7 @@ Cette section documente les lois fondamentales que le solveur (Timefold) et les 
 > **Nature : Majoritairement 🔴 Hard Rule (Stricte)**
 > Les contraintes structurelles définies par ressource (ex: Max heures par jour, limitation du nombre de demi-journées, temps de trajet inter-sites) garantissent la viabilité légale, logistique et physiologique de l'emploi du temps. 
 > Ces plafonds sont des règles absolues que le solveur doit respecter intégralement sous peine d'échec de la validation.
-> *Note d'optimisation : Seuls certains paramètres qualitatifs liés au confort (ex: `max_gap_hours_per_week` / trous dans l'emploi du temps) agissent comme des règles souples (🟢 Soft).*
+> *Note d'optimisation : Seuls certains paramètres qualitatifs liés au confort agissent comme des règles souples (🟢 Soft, niveau medium du score). C'est le cas des **trous** (`max_gap_hours_per_week`, enseignants et classes) : le trou d'une journée est le temps libre entre le premier et le dernier cours de la ressource (jamais les bords de journée), sommé sur la semaine, et calculé séparément pour la semaine A et la semaine B (la pire des deux est retenue). Chaque minute de trou est pénalisée, même sous le seuil ; la part qui dépasse `max_gap_hours_per_week` l'est dix fois plus.*
 
 **BR-004: Option de Non-Chevauchement des Récréations (`Course.forbid_break_overlap`)**
 > **Nature : 🔴 Hard Rule (Stricte, opt-in par cours)**
@@ -253,11 +268,21 @@ Cette section documente les lois fondamentales que le solveur (Timefold) et les 
 >
 > **Application** : vérifié à la fois en placement manuel (`Course.validate_placement_conflicts`, rejet immédiat côté API) et par le solveur automatique (contrainte dure `course_break_overlap`) — un cours avec l'option activée pour lequel aucun créneau valide n'existe reste non placé plutôt que d'être forcé sur un créneau qui chevauche la récréation.
 
+**BR-005: Retour immédiat après un déplacement manuel**
+> **Nature : information (aucun blocage)**
+> Après chaque action manuelle sur la grille (déplacement, retrait, verrouillage), le score est recalculé et comparé au précédent **dans l'ordre hard, puis medium, puis soft** (voir « Hiérarchie du score ») :
+> - score dégradé au niveau hard : alerte « 🚨 Attention », qui nomme la règle enfreinte ;
+> - score dégradé au niveau medium ou soft seulement : alerte « ⚠️ Info », qui nomme l'objectif dégradé ;
+> - score amélioré : message « ✨ Amélioration du planning », avec le nouveau score `H / M / S` ;
+> - score inchangé : simple confirmation de l'action.
+>
+> La règle nommée est celle dont l'impact s'est le plus dégradé, avec un libellé en français quand il existe. Retirer un cours de la grille dégrade le score hard (un cours non placé coûte 1 point), mais n'enfreint aucune règle : l'alerte reste alors générique (« Le planning a été dégradé »).
+
 ### Domaines de résolution du solveur : Placement des cours et Attribution des salles
 
-Contrairement à une hypothèse initiale de conception, la salle n'est **pas** une variable résolue dans la même passe Timefold que le créneau horaire et la semaine d'alternance. Une étude comparative des logiciels du marché les plus matures a montré qu'ils séparent structurellement le placement horaire de l'attribution précise des salles — et que ce découplage répond à un problème réel : les préférences de salle (fines, volatiles) ne doivent influencer qu'un choix secondaire, une fois la grille horaire posée, plutôt que de polluer le score qui pilote l'acceptation des mouvements du solveur principal. La salle est donc, pendant le placement horaire, une **ressource contrainte** (une exigence de quantité sur un groupe de salles, garantissant qu'« au moins une salle du groupe sera libre », voir **CourseClassroomRequirement**, section 10bis) plutôt qu'une variable résolue directement — le choix de la salle précise est déporté vers une résolution dédiée, ultérieure, pilotée par les préférences (professeur, division, ordre, capacité).
+Contrairement à une hypothèse initiale de conception, la salle n'est **pas** une variable résolue dans la même passe de résolution que le créneau horaire et la semaine d'alternance. Une étude comparative des logiciels du marché les plus matures a montré qu'ils séparent structurellement le placement horaire de l'attribution précise des salles — et que ce découplage répond à un problème réel : les préférences de salle (fines, volatiles) ne doivent influencer qu'un choix secondaire, une fois la grille horaire posée, plutôt que de polluer le score qui pilote l'acceptation des mouvements du solveur principal. La salle est donc, pendant le placement horaire, une **ressource contrainte** (une exigence de quantité sur un groupe de salles, garantissant qu'« au moins une salle du groupe sera libre », voir **CourseClassroomRequirement**, section 10bis) plutôt qu'une variable résolue directement — le choix de la salle précise est déporté vers une résolution dédiée, ultérieure, pilotée par les préférences (professeur, division, ordre, capacité).
 
-Deux domaines Timefold distincts en résultent, désignés `COURSE_PLACEMENT` (créneau + semaine) et `CLASSROOM_ASSIGNMENT` (salle précise) dans tout ce document, plus un troisième point d'entrée (Optimisation) qui rejoue ces deux domaines à la suite — ce n'est pas un troisième domaine indépendant :
+Deux domaines de résolution distincts en résultent, désignés `COURSE_PLACEMENT` (créneau + semaine) et `CLASSROOM_ASSIGNMENT` (salle précise) dans tout ce document, plus un troisième point d'entrée (Optimisation) qui rejoue ces deux domaines à la suite — ce n'est pas un troisième domaine indépendant :
 
 | # | Point d'entrée | Domaine / ce qui est résolu | Population des cours concernés | Conditions d'arrêt | Sémaphore/file | Mode exclusif |
 |---|---|---|---|---|---|---|
@@ -267,22 +292,31 @@ Deux domaines Timefold distincts en résultent, désignés `COURSE_PLACEMENT` (c
 | 4a | Wizard « Optimiser l'emploi du temps », étape 1/1 ou 1/2 | `COURSE_PLACEMENT` | Cours sans parent | Durée max paramétrable par l'utilisateur (≤ 12h, défaut 1h) OU sans-amélioration paramétrable (défaut 15 min) | Oui | Oui |
 | 4b | Wizard « Optimiser l'emploi du temps », étape 2/2 (si la case « remettre les salles à l'état groupe » est cochée) | `CLASSROOM_ASSIGNMENT` | Tous les cours | Durée max + sans-amélioration paramétrables (repli sur les valeurs de la ligne 3 si non renseignées) | Oui | Oui |
 
-Un seul solve actif par base à la fois, quel que soit son type (pas de résolution `COURSE_PLACEMENT` et `CLASSROOM_ASSIGNMENT` en parallèle sur la même base) — la Heatmap est la seule exemption : elle continue de tourner indépendamment de tout solve en cours. Entre les étapes 4a et 4b du wizard d'optimisation, la remise à l'état groupe des salles déjà attribuées (si la case est cochée) est une simple opération de données, pas un solve Timefold — un arrêt demandé par l'utilisateur à cet instant précis est pris en compte explicitement avant de lancer l'étape 4b, pour ne jamais laisser des salles remises à l'état groupe sans être réattribuées.
+Un seul solve actif par base à la fois, quel que soit son type (pas de résolution `COURSE_PLACEMENT` et `CLASSROOM_ASSIGNMENT` en parallèle sur la même base) — la Heatmap est la seule exemption : elle continue de tourner indépendamment de tout solve en cours. Entre les étapes 4a et 4b du wizard d'optimisation, la remise à l'état groupe des salles déjà attribuées (si la case est cochée) est une simple opération de données, pas une résolution — un arrêt demandé par l'utilisateur à cet instant précis est pris en compte explicitement avant de lancer l'étape 4b, pour ne jamais laisser des salles remises à l'état groupe sans être réattribuées.
 
-**Pourquoi Timefold plutôt qu'un algorithme classique pour l'attribution des salles (`CLASSROOM_ASSIGNMENT`)**
+**Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`SOLVER_EXECUTION_MODE: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
+- la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;
+- **fermer l'onglet interrompt le calcul** ;
+- dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
+
+Le mode serveur (`SOLVER_EXECUTION_MODE: server`) reste disponible, avec le tableau ci-dessus tel quel.
+
+**Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`server.shutdown_solver_timeout_seconds`, 60 s par défaut).
+
+**Pourquoi un moteur de contraintes plutôt qu'un algorithme classique pour l'attribution des salles (`CLASSROOM_ASSIGNMENT`)**
 
 Sans la notion de continuité (limiter les déplacements — réutiliser autant que possible la même salle pour un même professeur ou une même division à travers ses différentes séances), l'attribution des salles serait un **problème d'affectation biparti classique** par créneau : associer, pour chaque créneau, les besoins de salle aux salles libres du groupe, avec un coût = préférence + rang. Ce cas-là se résoudrait exactement et instantanément par un algorithme classique (matching biparti pondéré, type Hongrois), un par créneau, indépendamment des autres — optimal garanti, déterministe, trivial à expliquer à l'utilisateur.
 
 **La continuité casse cette décomposition.** Elle couple les créneaux entre eux : minimiser le nombre de salles distinctes utilisées par un même professeur sur la semaine n'est plus un coût additif par affectation individuelle, c'est plus proche d'un problème de type facility-location imbriqué dans un assignment — un algorithme « classique » qui le prendrait en compte correctement (flot à coûts fixes, ILP dédié) n'a plus rien de simple à écrire ni à maintenir.
 
-Le choix retenu est donc de rester dans Timefold pour cette résolution, pour trois raisons concrètes :
+Le choix retenu est donc de rester dans le moteur de contraintes pour cette résolution (Timefold à l'origine, SolverForge aujourd'hui, qui en reprend le même modèle de contraintes), pour trois raisons concrètes :
 1. C'est exactement le type de contrainte molle, transversale, pondérée que les Constraint Streams savent exprimer nativement (regroupement par professeur/division, pénalisation du nombre de salles distinctes) — un algorithme classique réinventerait une partie du même mécanisme, sans l'outillage déjà en place (scoring, tests, infrastructure de solve).
 2. Le sous-problème reste petit : le créneau et la semaine sont déjà figés par `COURSE_PLACEMENT` avant d'entrer dans `CLASSROOM_ASSIGNMENT`.
 3. Coût de maintenance : un seul paradigme à faire évoluer dans le temps plutôt que deux en parallèle — chaque futur critère reste une ligne de contrainte en plus, pas une reformulation potentielle d'un algorithme spécialisé.
 
 Le déterminisme et l'explicabilité qu'un algorithme classique aurait apportés sur le cas simple ne sont pas sacrifiés pour autant : l'heuristique de construction reproduit un comportement glouton par ordre/priorité (première salle-feuille libre du groupe dans l'ordre) comme point de départ — la recherche locale n'intervenant qu'ensuite, brièvement, pour améliorer la continuité.
 
-**Affectation automatique des besoins aux professeurs — pourquoi un algorithme classique, pas Timefold**
+**Affectation automatique des besoins aux professeurs — pourquoi un algorithme classique, pas le moteur de contraintes**
 
 Contrairement au placement horaire (`COURSE_PLACEMENT`/`CLASSROOM_ASSIGNMENT` ci-dessus), l'affectation d'un professeur à un `Service` non verrouillé n'est pas un problème de planification temporelle mais un **problème de transport / affectation généralisée sous capacité** : des besoins pondérés (`Service` × volume horaire, typés par discipline) à faire correspondre à des professeurs à capacité bornée (apport déclaré par discipline, puis HSA), avec un coût par correspondance (priorité de niveau, compatibilité horaire) et des exclusions dures (qualification, incompatibilités entre professeurs). Même sans aucun couplage, ce n'est déjà pas un matching biparti pur comme pour les salles par créneau : la capacité d'un professeur se consomme à travers plusieurs besoins simultanément — le baseline est donc déjà un problème de transport, classique, exactement soluble par un flot à coût minimal.
 
@@ -290,13 +324,18 @@ Contrairement au placement horaire (`COURSE_PLACEMENT`/`CLASSROOM_ASSIGNMENT` ci
 
 Les incompatibilités entre professeurs (portée : jamais dans la même équipe pédagogique, voir 3.) sont le seul couplage non représentable proprement dans ce flot — traitées par une passe de réparation après résolution (interdire l'arête du professeur en conflit et relancer une résolution complète ; si le conflit persiste, tenter l'inverse ; seulement si les deux tentatives échouent, il est surfacé comme avertissement à l'utilisateur, une certitude garantie par l'optimalité du flot et non une estimation).
 
-Contrairement à l'attribution des salles, ce sous-problème n'a pas de sous-problème captif dans un solve Timefold déjà en cours : il a lieu **en amont de toute la chronologie de résolution** (phase pré-rentrée, avant que `Course`/`Timeslot` existent). Introduire Timefold ici serait donc un second solveur autonome à maintenir (nouvelle entité de planification, nouvelle configuration de score, nouvelle orchestration), pas une ligne de contrainte en plus dans le pipeline existant. Voir `architecture.md` §20 pour l'implémentation (graphe de flot, paliers de capacité, passe de réparation) et `specs/archive/teacher-assignment-proposal.md` pour l'historique complet de la conception.
+Contrairement à l'attribution des salles, ce sous-problème n'a pas de sous-problème captif dans une résolution déjà en cours : il a lieu **en amont de toute la chronologie de résolution** (phase pré-rentrée, avant que `Course`/`Timeslot` existent). Introduire le moteur de contraintes ici serait donc un second solveur autonome à maintenir (nouvelle entité de planification, nouvelle configuration de score, nouvelle orchestration), pas une ligne de contrainte en plus dans le pipeline existant. Voir `architecture.md` §20 pour l'implémentation (graphe de flot, paliers de capacité, passe de réparation) et `specs/archive/teacher-assignment-proposal.md` pour l'historique complet de la conception.
 
 Ce module ne vérifie pas la faisabilité agrégée multi-professeurs d'une même classe (ex. trois matières confiées chacune à un professeur disponible un seul jour, pour une classe fermée ce jour-là) — cette vérification reste le rôle de `COURSE_PLACEMENT`, en aval, qui dispose déjà de toutes les contraintes réelles.
 
 **Génération des groupes de spécialité (réforme du lycée) — pourquoi aucun alignement précalculé n'est nécessaire**
 
 À partir des vœux de spécialité saisis par élève (**StudentSpecialtyChoice**, 6quater), un wizard dédié (`wizard_specialty_group_generation.py`) répartit les élèves en groupes par matière (bin-packing glouton respectant **SpecialtyGroupConfig**, 4octies), génère les **Group**/**Partition**/**ClassPart** cross-division correspondants, puis un **MefService**/**Service** par groupe (jamais recréé si déjà présent pour ce couple MEF/matière, voir 4bis). Contrairement à ce que suggère l'usage du mot « barrette » chez les éditeurs concurrents, aucun **Alignment** (§4septies) n'est construit par ce wizard : la non-collision entre les spécialités d'un même élève est entièrement garantie par le mécanisme générique déjà en place (`ClassPartLink` auto-généré entre partitions d'une même division, contrainte solveur `group_link_conflict`) — un alignement précalculé resterait un raffinement optionnel (compacité des grilles élèves), pas une condition de correction. Voir `architecture.md` §21 pour le détail complet (comparatif des trois éditeurs étudiés, modèle de données, algorithme).
+
+### Modes de déploiement
+
+- **Serveur** (cas général) : une instance sert un ou plusieurs établissements (une base par établissement), derrière un reverse proxy HTTPS, avec SQLite ou PostgreSQL. Voir `user_doc/superadmin_doc.md`.
+- **Poste Windows autonome** : installation sur un seul poste, sans droits administrateur ni serveur, servie uniquement en local (`127.0.0.1`). Périmètre volontairement restreint : SQLite et moteur SolverForge uniquement (ni PostgreSQL, ni Timefold). Mise à jour automatique sur accord de l'utilisateur ; démarrage à l'ouverture de session optionnel, désactivé par défaut. Voir `desktop/README.md`.
 
 ### Key Entities
 
@@ -426,7 +465,7 @@ Le conteneur logique de cours — l'entité effectivement placée par le solveur
     *   `Q` n'existe que sur **Course** — l'enum `WeekType` de **ResourcePreference** ne le contient pas. Une préférence de type Course n'hérite d'ailleurs plus du `week_type` (ni des `periods`) de son cours : elle s'applique toujours à toutes les semaines et à l'année entière, quel que soit l'état du cours (voir BR-002, "Cas particulier des préférences de Cours").
     *   Un cours en semaine `A` ou `B` peut librement basculer vers l'autre lors d'un déplacement (placement manuel via glisser-déposer scindé, voir section « Structure du Composant Grille » ci-dessous, ou résolution automatique par le solveur).
     *   Un cours en semaine `W` (Toutes) ne peut en revanche jamais basculer vers `A` ou `B` **lors d'un placement** (créneau posé en même temps que la semaine, dans le même appel) — garde dédiée, indépendante de la garde `Q` ci-dessus. Changer la semaine d'un cours `W` hors placement (sans toucher au créneau dans le même appel) reste libre.
-    *   **Résolution automatique par le solveur** : tout cours — simple OU composé — dont le `week_type` (agrégat, pour un composé) vaut `A`, `B` ou `Q` se voit offrir un vrai choix `{A, B}` par Timefold ; seul `W` reste hors de portée du solveur (jamais de choix). Voir `architecture.md` § 12.D pour le mécanisme (`ValueRangeProvider` à portée entité) et la cascade de write-back qui reporte la lettre choisie par le solveur à tous les enfants d'un cours composé (sûr grâce à l'uniformité garantie par `_sync_parent_week_type` ci-dessus). Un cours déjà résolu (`A`/`B`) peut donc être rebasculé par le solveur si c'est meilleur — ce n'est plus réservé aux cours nés `Q`.
+    *   **Résolution automatique par le solveur** : tout cours — simple OU composé — dont le `week_type` (agrégat, pour un composé) vaut `A`, `B` ou `Q` se voit offrir un vrai choix `{A, B}` par le moteur de résolution ; seul `W` reste hors de portée du solveur (jamais de choix). Voir `architecture.md` § 12.D pour le mécanisme (`ValueRangeProvider` à portée entité) et la cascade de write-back qui reporte la lettre choisie par le solveur à tous les enfants d'un cours composé (sûr grâce à l'uniformité garantie par `_sync_parent_week_type` ci-dessus). Un cours déjà résolu (`A`/`B`) peut donc être rebasculé par le solveur si c'est meilleur — ce n'est plus réservé aux cours nés `Q`.
 *   `period_type_id` : Clé étrangère optionnelle vers le **PeriodType** (Entier, relation N-à-1) définissant le type de période du cours
 *   `periods` : Relation N-à-N vers les **Périodes** scolaires sur lesquelles s'applique ce cours (les périodes associées doivent toutes être du type défini par `period_type_id`)
 *   `name` : Libellé du cours, saisi librement (Chaîne optionnelle, ex: "Pôle Sciences" pour un cours composé sans matière propre)
@@ -1588,7 +1627,7 @@ d'elle-même quand la résolution automatique a fixé `A` ou `B`.
 > une semaine type et sur `CourseWeekType` (`A`/`B`/`W`/`Q`), et il n'a pas à connaître la
 > déclinaison en semaines calendaires précises. `WeekCalendar` et `Alternation` servent
 > exclusivement à produire ce que STS-web attend et à l'affichage ; ils n'entrent jamais dans les
-> faits passés à Timefold.
+> faits passés au moteur de résolution.
 >
 > `Course.week_type` reste donc l'entrée du solveur, inchangée, et la résolution automatique de
 > `Q` en `A`/`B` reste son affaire. `alternation_id` est un champ dérivé, calculé après coup.

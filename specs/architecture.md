@@ -1,8 +1,8 @@
 # Dossier d'Architecture Logicielle (DAL) : Klepsydrix
 
-**Version** : 1.1.0  
+**Version** : 2.0.0  
 **Statut** : Approuvé  
-**Dernière mise à jour** : 2026-05-18  
+**Dernière mise à jour** : 2026-12-16 (architecture multi-moteur, mode client, déploiement : §26 et §27)  
 
 Ce document décrit l'architecture globale cible du projet Klepsydrix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
@@ -26,8 +26,9 @@ Le système est structuré selon un modèle classique découplé en trois couche
 ```mermaid
 graph TD
     UI[Frontend: Vue 3 SPA / Vite] <-->|API REST / JSON| API[Backend: FastAPI / Python]
-    API <-->|In-Memory RAM Data| Solver[Moteur de calcul: Timefold Solver]
-    API <-->|SQLAlchemy ORM| DB[(Persistance: SQLite pour Dev / PostgreSQL Cible)]
+    UI <-->|Web Worker| WASM[Moteur SolverForge en WebAssembly : mode client, par défaut]
+    API <-->|In-Memory RAM Data| Solver[Moteurs de résolution : SolverForge en Rust, Timefold optionnel]
+    API <-->|SQLAlchemy ORM| DB[(Persistance: SQLite / PostgreSQL)]
 ```
 
 ### A. Couche Présentation (Frontend - SPA)
@@ -39,9 +40,9 @@ graph TD
 - **Technologie Backend** : Python (FastAPI).
 - **Couche d'Abstraction & Validation** : SQLAlchemy ORM (pour l'accès aux données) et Pydantic (pour la validation des schémas d'API).
 - **Rôle API** : Exposer les endpoints REST sécurisés, orchestrer les données et valider les modifications.
-- **Moteur d'Optimisation** : Timefold Solver (version Python).
-  - *Fonctionnement* : Le backend convertit les données persistées en un graphe d'objets en mémoire (Planning Solution), configure les variables (créneaux et salles) et les contraintes (Hard/Soft), puis délègue la résolution au moteur de recherche locale Timefold.
-  - *Architecture de Validation Duale* : Pour des raisons de performance, lors de la sauvegarde de la solution, le Solveur accède directement aux attributs ORM (Direct Attribute Assignment) et fait un `commit()` brut, sans appeler les méthodes de validation de l'API (ex: `Course.validate_placement_conflicts()`). Celà éviter de vérifier à nouveau en Python une règle métier déjà vérifiée par le solver Timefold (ex: chevauchements, débordement de grille).
+- **Moteurs d'Optimisation** : **SolverForge** (Rust, moteur par défaut) et **Timefold** (Java via JPype, optionnel), derrière un contrat commun ; voir §26 pour l'architecture complète.
+  - *Fonctionnement* : le backend lit les données persistées en DTOs neutres, chaque moteur les traduit en son propre modèle en mémoire (variables : créneau et semaine pour le placement, salle pour l'attribution des salles ; contraintes hard/medium/soft), puis lance sa recherche locale. Par défaut, le calcul tourne **dans le navigateur** (moteur SolverForge compilé en WebAssembly, §26.H) ; le mode serveur reste disponible.
+  - *Architecture de Validation Duale* : Pour des raisons de performance, lors de la sauvegarde de la solution, l'écriture commune aux deux moteurs accède directement aux attributs ORM (Direct Attribute Assignment) et fait un `commit()` brut, sans appeler les méthodes de validation de l'API (ex: `Course.validate_placement_conflicts()`). Cela évite de vérifier à nouveau en Python une règle métier déjà vérifiée par le moteur (ex: chevauchements, débordement de grille).
 
 ### C. Couche Données (Persistance)
 - **Technologie de Persistance (Développement & V1)** : SQLite (Base locale et légère).
@@ -76,7 +77,7 @@ Pour éviter de polluer le système hôte avec des dépendances globales et gara
 ### A. Backend Python : Environnement Virtuel (`.venv`)
 Le backend utilise un environnement virtuel local pour isoler les packages Python :
 - **Mécanisme** : Création d'un dossier `.venv` à la racine du sous-projet backend (`python -m venv .venv`).
-- **Activation** : `source .venv/bin/activate` (Linux/macOS) pour s'assurer que toutes les dépendances (FastAPI, SQLAlchemy, Timefold) restent confinées localement au projet.
+- **Activation** : `source .venv/bin/activate` (Linux/macOS) pour s'assurer que toutes les dépendances (FastAPI, SQLAlchemy, module du moteur SolverForge, et Timefold s'il est installé avec `--with-timefold`) restent confinées localement au projet. `install.sh` crée et met à jour ce venv (§27.A).
 
 ### B. Frontend Vue 3 : Isolation Native via `node_modules`
 - **Mécanisme** : Contrairement à Python, l'écosystème Node.js isole **nativement** les dépendances. Lorsque nous exécutons `npm install` (ou `pnpm install`), toutes les dépendances de Vue 3, Vite et TypeScript sont téléchargées exclusivement dans le dossier local `node_modules` à la racine du frontend.
@@ -143,12 +144,13 @@ son `drop_all` — chaque fichier isole déjà correctement ses propres tests vi
 `drop_all` en `scope="function"`).
 
 ### D. Script d'automatisation unifié (`start_services.sh`)
-Pour simplifier les redémarrages de la machine virtuelle (VM) ou de l'environnement de développement, un script d'automatisation complet est disponible à la racine du projet :
+Pour simplifier les redémarrages de l'environnement de **développement**, un script d'automatisation est disponible à la racine du projet (en production : service systemd, §27.C) :
 - **Chemin** : `./start_services.sh`
 - **Fonctionnalités** :
   - `start` : Lance le backend FastAPI et le frontend Vite en tâche de fond, redirigeant les sorties dans `logs/backend.log` et `logs/frontend.log`.
-  - `stop` : Arrête proprement les processus écoutant sur les ports standard (`8000` et `3000`).
-  - `status` : Affiche l'état des ports et les PIDs des services en cours d'exécution.
+  - `stop` : Arrête proprement les processus Klepsydrix de ces ports (jamais un autre programme), en laissant aux résolutions en cours le temps d'enregistrer leur meilleure solution (§27.D).
+  - `status` : Affiche l'état des ports, les PIDs, et le port vers lequel Vite relaie `/api`.
+  - Ports : `KLEPSYDRIX_BACKEND_PORT` / `KLEPSYDRIX_FRONTEND_PORT` (8000 et 3000 par défaut), voir §27.B.
   - `logs` : Affiche les 10 dernières lignes de logs pour chaque service.
   - `restart` : Enchaîne un arrêt et un démarrage propre des services.
 
@@ -156,27 +158,52 @@ Pour simplifier les redémarrages de la machine virtuelle (VM) ou de l'environne
 
 ## 4. Flux d'Optimisation de l'Emploi du Temps
 
-Le cycle de vie de la génération d'un emploi du temps suit le flux suivant :
+Deux chemins, selon `SOLVER_EXECUTION_MODE` (§26.H). Les deux finissent par la même écriture en
+base (§26.D).
+
+**Mode client (par défaut) : le calcul tourne dans le navigateur.**
 
 ```mermaid
 sequenceDiagram
     participant UI as Interface Vue 3
-    participant API as Backend FastAPI (SQLAlchemy)
-    participant TF as Solveur Timefold
+    participant W as Web Worker (SolverForge WASM)
+    participant API as Backend FastAPI
     participant DB as SQLite / PostgreSQL
 
-    UI->>API: Déclenchement de la résolution (POST /solve)
-    API->>DB: Lecture des ressources via ORM (profs, salles, cours non placés)
-    DB-->>API: Données brutes (Modèles ORM)
-    API->>API: Construction du graphe d'entités en RAM (Planning Solution)
-    API->>TF: Démarrage de la recherche locale (SolverManager)
-    loop Recherche en RAM (2-5 secondes)
-        TF->>TF: Évaluation des contraintes (Hard & Soft)
+    UI->>API: GET /api/solver/mode → "client"
+    UI->>API: GET /api/solver/{kind}/problem
+    API->>DB: Lecture des données (DTOs neutres)
+    API-->>UI: Problème en JSON
+    UI->>W: Démarrage de la résolution
+    loop Paquets de quelques secondes
+        W->>W: Recherche locale (scores hard / medium / soft)
+        W-->>UI: Progression, annulation possible entre deux paquets
     end
-    TF-->>API: Solution optimale calculée
-    API->>DB: Écriture et persistance de la solution via ORM
-    API-->>UI: Retour du nouvel emploi du temps optimisé (JSON via Pydantic)
-    UI->>UI: Rendu fluide instantané de la grille mis à jour
+    W-->>UI: Meilleure solution
+    UI->>API: POST /api/solver/{kind}/result
+    API->>DB: Écriture commune de la solution
+    API-->>UI: OK (et phase suivante pour « Optimiser »)
+```
+
+**Mode serveur : le calcul tourne dans le backend.**
+
+```mermaid
+sequenceDiagram
+    participant UI as Interface Vue 3
+    participant API as Backend FastAPI
+    participant SV as Moteur (SolverForge ou Timefold)
+    participant DB as SQLite / PostgreSQL
+
+    UI->>API: Lancement (assistant « Placement automatique », « Optimiser »…)
+    API->>API: File d'attente, mode exclusif (solver_orchestration.py)
+    API->>DB: Lecture des données (DTOs neutres)
+    API->>SV: run_solve(problème, politique de terminaison)
+    loop Recherche en mémoire
+        SV-->>API: Progression (lue par l'interface via /api/timetable/status)
+    end
+    SV-->>API: Meilleure solution
+    API->>DB: Écriture commune de la solution
+    UI->>API: Rafraîchissement de la grille
 ```
 
 ---
@@ -412,14 +439,14 @@ frontend/src/components/
 
 ## 7. Principes de Développement Rattachés
 - **Agnosticisme de la spécification** : Les besoins sont écrits sans mentionner cette stack.
-- **Liaison avec la Constitution** : Cette architecture respecte scrupuleusement la constitution (Performance in-memory, typage strict, TDD).
+- **Liaison avec les principes de développement** : Cette architecture respecte les principes de `AGENTS.md` (performance en mémoire, typage strict, tests).
 - **Pas de réinvention de la roue** : Tout widget UI standard doit d'abord être recherché sous forme de package npm maintenu, avant d'envisager une implémentation maison.
 
 ---
 
-## 8. Intégration des Contraintes Réglementaires (Enseignants & Divisions) dans Timefold
+## 8. Intégration des Contraintes Réglementaires (Enseignants & Divisions) dans les Moteurs
 
-Nous avons modélisé et intégré l'ensemble des contraintes administratives et réglementaires des enseignants et des divisions (classes) au sein du solveur **Timefold**.
+Nous avons modélisé et intégré l'ensemble des contraintes administratives et réglementaires des enseignants et des divisions (classes) dans les moteurs de résolution. Écrites d'abord pour **Timefold**, elles sont portées à l'identique, sous les mêmes noms, dans **SolverForge** (`klepsydrix_solver_core/src/course_placement/constraints.rs`) : voir §26.
 
 ### A. Aperçu de l'Architecture
 
@@ -427,10 +454,11 @@ Pour maintenir la compatibilité générique et maximiser les performances de ca
 
 ```mermaid
 graph TD
-    DB[(Base de données : ResourceConstraint)] -->|Chargé dans solver.py| PT[PlanningTimetable]
-    PT -->|Collection de Faits| PC[PlanningResourceConstraint]
-    PC -->|Évalué dans constraints.py| TF[Timefold Constraint Factory]
-    TF -->|Pénalités de Score| HS[HardSoftScore]
+    DB[(Base de données : ResourceConstraint)] -->|gather_course_placement_data| DTO[DTOs neutres]
+    DTO -->|Adaptateur SolverForge| SF[constraints.rs]
+    DTO -->|Adaptateur Timefold| TF[constraints.py]
+    SF -->|Pénalités de score| HS[HardMediumSoftScore]
+    TF -->|Pénalités de score| HS
 ```
 
 ### B. Contraintes Intégrées
@@ -448,6 +476,20 @@ Chaque contrainte est analysée de manière dynamique et évaluée à l'aide d'o
 #### 2. Réglementations des Divisions
 * **Limites d'Heures Journalières (`max_hours_per_day`)** : Encadrement de la charge de cours quotidienne totale subie par une classe.
 * **Volume Horaire Matin / Après-midi (`max_hours_per_am` / `max_hours_per_pm`)** : Équilibrage standardisé des heures sur les demi-journées.
+
+#### 2 bis. Trous hebdomadaires (`max_gap_hours_per_week`, enseignants et divisions)
+
+Champ de `ResourceConstraint`, longtemps présent en base sans être lu par aucun moteur ; pris en
+compte depuis décembre 2026 (plan de migration, point 38). Un « trou » est le temps non couvert,
+dans une journée, entre le premier et le dernier cours de la ressource (jamais les bords de
+journée), sommé sur la semaine. Calculé séparément pour la semaine A et la semaine B, en retenant
+la pire des deux, pour ne pas inventer un trou entre deux cours qui n'ont jamais lieu la même
+semaine. Deux contraintes par ressource, toutes deux de niveau **medium** (objectif, pas règle
+dure) :
+* **Minimisation** (`Teacher/Division gap minimization`) : chaque minute de trou coûte 1 point,
+  même sous le seuil toléré ;
+* **Tolérance** (`Teacher/Division gap tolerance`) : la part qui dépasse `max_gap_hours_per_week`
+  coûte 10 points par minute.
 
 #### 3. Objectifs de confort hérités de la V1
 
@@ -473,6 +515,11 @@ après un déplacement manuel.
 ---
 
 ### C. Modèle d'Implémentation Technique
+
+*Implémentation Timefold, décrite telle qu'écrite à l'origine (`timefold_engine/constraints.py`).
+Côté SolverForge, le même fait existe en Rust (`ResourceConstraintInput` traduit en
+`ResourceConstraint`, `klepsydrix_solver_core/src/course_placement/domain.rs`) avec la même
+logique d'évaluation.*
 
 #### 1. Fait de Planification `PlanningResourceConstraint`
 Nous avons introduit un fait de planification générique mappé directement sur le modèle ORM `ResourceConstraint`, évitant ainsi toute duplication de code :
@@ -521,43 +568,32 @@ def teacher_late_start_limit(constraint_factory: ConstraintFactory) -> Constrain
 
 ---
 
-## 9. Stratégie de Test et Prévention des Régressions (Timefold & Core)
+## 9. Stratégie de Test et Prévention des Régressions (Moteurs & Core)
 
-La validation de la traduction du modèle en contraintes et la communication avec **Timefold** reposent sur une suite de tests unitaires et d'intégration très robuste et structurée, localisée dans `test_solver.py`.
-
-Voici comment ces tests sont organisés pour garantir une non-régression absolue :
+Les tests des moteurs vivent dans `backend/tests/test_solver.py` (environ 200 tests), complétés par
+`test_api.py` pour les routes et par les tests Rust du crate `klepsydrix_solver_core`.
 
 ### A. Isolation Totale en Mémoire Vive (SQLite RAM)
 Pour éliminer les effets de bord et garantir des temps d'exécution extrêmement rapides, les tests n'utilisent pas la base de données physique.
 * Une base de données **SQLite en mémoire** (`sqlite:///:memory:`) est instanciée à chaque test.
 * Une fixture pytest (`db_session`) s'occupe de créer les tables à blanc, d'injecter les données de socle obligatoires (structure de l'établissement, matières, disciplines) et de purger intégralement la mémoire après chaque exécution.
 
-### B. Typage et Traduction Fidèle des Modèles en Faits
-Chaque test simule le flux complet de production d'un emploi du temps :
-* **Étape 1 (Base de données ORM)** : Insertion d'objets standard via SQLAlchemy (`Teacher`, `ResourceConstraint`, `Course`, etc.).
-* **Étape 2 (Mapping de Faits de Planification)** : Appel à `_solve_timetable_job` qui exécute `_build_planning_problem` (dans `solver.py`). C'est cette fonction qui extrait les données et instancie les objets Python intermédiaires (`PlanningCourse`, `PlanningResourceConstraint`).
-* **Étape 3 (Résolution Timefold)** : Lancement du solveur en mémoire et évaluation des règles par le Constraint Factory.
-* **Étape 4 (Écriture & Assertions)** : Rechargement des objets persistés et assertions mathématiques sur le résultat final.
+### B. Ce que vérifient les tests des moteurs
+* **Règles métier, de bout en bout** : insertion d'objets ORM (`Teacher`, `ResourceConstraint`, `Course`…), résolution par le point d'entrée réel, puis assertions sur ce qui a été écrit en base (aucun chevauchement de professeur ou de classe, sous-groupes incompatibles jamais en parallèle, semaines A/B qui coexistent, vœux respectés…).
+* **Tests différentiels Rust / Timefold** : pour chaque contrainte portée, le même scénario est évalué par les deux moteurs (`score_course_placement` côté Rust, `explain_timetable_score` ou la heatmap côté Timefold), qui doivent donner le même impact. Idem pour les adaptateurs complets (`test_solverforge_explain_matches_timefold_explain`, `test_solverforge_heatmap_matches_timefold_heatmap`). C'est ce qui garantit que les deux moteurs appliquent les mêmes règles.
+* **Hiérarchie du score** : par exemple, un vœu (medium) l'emporte toujours sur la stabilité (soft, simple départage, §26.G).
 
-### C. Les Différents Scénarios Validés
-* **Résolution de Base (`test_solver_resolves_timetable`)** : Garantit que deux cours partageant le même professeur ou la même division (classe) ne peuvent jamais être positionnés sur le même créneau horaire (règle dure de non-superposition).
-* **Gestion des Liens de Groupes et Alternances de Semaines (`test_solver_group_link_and_week_alternation`)** :
-  * Valide que des sous-groupes exclus (`ClassPartLink`) ne peuvent pas être planifiés en même temps.
-  * Valide que si deux cours sont alternés (ex : Semaine A et Semaine B), ils peuvent coexister sur le même créneau horaire sans conflit.
-* **Respect des Vœux et Préférences (`test_solver_respects_preferences`)** : S'assure que le solveur récompense le positionnement sur les créneaux préférés (`Preferred`) et évite les créneaux inadaptés (`Unsuited`).
-* **Arbitrage de Score (`test_solver_preference_overrides_stability`)** : Valide la hiérarchie des scores (Soft Score) : un vœu d'enseignant (+10 soft) doit l'emporter sur la pénalité de stabilité (-1 soft) pour déplacer un cours.
+### C. Timefold optionnel dans les tests
+Timefold n'est installé qu'avec `./install.sh --with-timefold`. Sans lui, les tests qui en ont besoin sont marqués « skipped » par `backend/tests/conftest.py` au lieu d'échouer, et seulement si Timefold est réellement absent : là où il est installé, aucun échec n'est masqué. Les imports de Timefold dans les tests sont donc paresseux (dans les tests qui l'utilisent, jamais en tête de fichier).
 
-### D. Taux de Couverture et Mesures Spécifiques
-La couverture de code (Backend total à **88 %**) démontre l'excellence de la conception de la suite de tests :
-* **`constraints.py`** : **98 %** de couverture de code (la totalité des fonctions et règles d'évaluation).
-* **`solver.py`** : **79 %** de couverture de code (alimentation et instanciation du solveur).
+### D. Comparer les deux moteurs
+`python -m backend.app.solver.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
+
+### E. Mesure de couverture
+Possible avec `coverage.py` et `pytest-cov` (non installé par défaut). Les anciens chiffres (88 % du backend, 98 % de `constraints.py`) datent de l'époque où Timefold était le seul moteur et ne sont plus à jour.
 
 > [!NOTE]
-> **Limite technique de mesure JPype (JVM/Python)** : La fonction `weeks_overlap` ou d'autres petits segments exécutés au sein des threads d'arrière-plan natifs gérés par la Machine Virtuelle Java (JVM) ne sont pas toujours traçables par le traceur standard Python (`coverage.py` via `sys.settrace`), car les callbacks sont invoqués directement par la JVM. Ils sont néanmoins exécutés avec succès et testés de bout en bout par la suite d'assertions logiques.
-
-### E. Pourquoi ce système protège efficacement votre application
-* **Détection immédiate des régressions JVM/JPype** : Si un type de données converti en Python (par exemple via `to_set()`) n'était pas supporté par le moteur Java sous-jacent, le test lèverait immédiatement une erreur d'invocation de signature JPype.
-* **Rapidité** : La totalité des résolutions unitaires s'exécute en moins de 20 secondes grâce à la configuration RAM.
+> **Limite technique de mesure JPype (JVM/Python)** : les petits segments Python appelés depuis les threads de la JVM (callbacks de Timefold) ne sont pas toujours tracés par `coverage.py` (`sys.settrace`), bien qu'ils soient exécutés et testés.
 
 ### F. Fichiers de crash JVM (`hs_err_pid*.log`) redirigés vers `logs/log_jvm/`
 
@@ -598,14 +634,14 @@ d'écrire ce correctif : JPype libère le GIL Python pendant un appel Java bloqu
 concurrents prennent bien ~2s au total, pas 8s — donc rien n'empêchait techniquement la contention
 CPU réelle de s'installer sans un tel garde-fou).
 
-**`_SOLVE_SEMAPHORE`** (`solver.py`) : sémaphore global (toutes bases confondues, pas par base),
+**`_SOLVE_SEMAPHORE`** (`solver_orchestration.py`) : sémaphore global (toutes bases confondues, pas par base),
 taille `settings.SOLVER_MAX_CONCURRENT_SOLVES` (défaut : nombre de cœurs de la machine, `.env`) —
 créé une fois au démarrage du process, comme `_SOLVER_FACTORY_CACHE`. Au-delà de cette limite, une
 nouvelle demande passe en file d'attente plutôt que de démarrer immédiatement.
 
 **À quel moment les données sont-elles lues, et l'écriture bloquée ?** — question posée explicitement
 avant l'implémentation, tranchée ainsi : **seulement une fois un emplacement du sémaphore réellement
-obtenu, jamais à l'entrée dans la file.** `_solve_timetable_job` (solver.py) enregistre d'abord le
+obtenu, jamais à l'entrée dans la file.** `_run_job` (`solver_orchestration.py`, anciennement `_solve_timetable_job` dans `solver.py`) enregistre d'abord le
 statut `QUEUED` (`SolverState.enqueue`), puis attend le sémaphore (boucle `acquire(timeout=0.5)`,
 voir plus bas pour l'annulation) — `enter_exclusive_mode`/`_build_planning_problem` ne sont appelés
 qu'APRÈS cette attente, jamais avant. Deux raisons :
@@ -770,7 +806,7 @@ Quand l'amplitude d'un jour (`GridDaySettings.hour_day_start/end_minutes_after_m
 
 **Rotation de l'ordre des jours (`FIRST_DAY_OF_THE_WEEK`)** : `backend/app/core/time_utils.py` (`day_of_week_sort_key`) et son mirroir `frontend/src/utils/date.ts` (`dayOfWeekSortKey`) sont l'UNIQUE point de tri par jour — `useTimeslotGrid.ts::days` (donc `BaseGrid.vue`/`PreferenceGrid.vue`) et `course_list.py` (rapport imprimé) l'utilisent tous les deux, sans dupliquer la logique de rotation. Convention `day_of_week` partagée par `Timeslot`, `GridDaySettings` : 1=lundi ... 7=dimanche.
 
-**`Timeslot.get_noon_boundary_minutes(db)` dérivée de la grille, pas figée à midi** : consommée par le solveur (`solver.py`, un seul appel par résolution — valeur globale à toute la grille, pas par jour — plutôt qu'un appel par créneau dans la compréhension qui construit `PlanningTimeslot`) pour classer un créneau matin/après-midi (`max_pedagogic_weight_per_morning/afternoon`, contraintes `HALF_DAY`). Calculée comme le point milieu **absolu** de l'amplitude globale (`min(hour_day_start) + (max(hour_day_end) - min(hour_day_start)) / 2`, tous jours confondus) — PAS la simple demi-durée `(max_end - min_start) / 2` seule, qui comparée telle quelle à un `minutes_from_midnight` absolu classerait tout l'après-midi comme antérieur à la césure (ex: grille 8h-18h → demi-durée seule = 5h du matin, alors que le point milieu réel est 13h). Repli sur 12h00 tant qu'aucune `GridDaySettings` n'est configurée — préserve le comportement historique dans les tests qui ne seedent pas la grille.
+**`Timeslot.get_noon_boundary_minutes(db)` dérivée de la grille, pas figée à midi** : consommée par la collecte des données de résolution (`course_placement_common.py`, un seul appel par résolution — valeur globale à toute la grille, pas par jour — plutôt qu'un appel par créneau dans la compréhension qui construit `PlanningTimeslot`) pour classer un créneau matin/après-midi (`max_pedagogic_weight_per_morning/afternoon`, contraintes `HALF_DAY`). Calculée comme le point milieu **absolu** de l'amplitude globale (`min(hour_day_start) + (max(hour_day_end) - min(hour_day_start)) / 2`, tous jours confondus) — PAS la simple demi-durée `(max_end - min_start) / 2` seule, qui comparée telle quelle à un `minutes_from_midnight` absolu classerait tout l'après-midi comme antérieur à la césure (ex: grille 8h-18h → demi-durée seule = 5h du matin, alors que le point milieu réel est 13h). Repli sur 12h00 tant qu'aucune `GridDaySettings` n'est configurée — préserve le comportement historique dans les tests qui ne seedent pas la grille.
 
 **Récréations en surimpression (`BaseGrid.vue`)** : une ligne grise fine, `position: absolute` à l'intérieur de `.timetable-grid` (qui reçoit `position: relative` pour cela), calculée en pixels depuis `--grid-cell-height` (hauteur d'une ligne d'heure, déjà mesurée par `ResizeObserver` pour `Sidebar.vue`) plutôt qu'insérée dans le flux de la grille CSS — évite de perturber la correspondance minutes → pixels dont dépend la hauteur des cours. Les HORAIRES des récréations (`HOUR_MORNING/AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT`) sont une donnée métier (`SystemSetting`), mais leur AFFICHAGE est une simple préférence du composant : prop `displayBreaks` (défaut `true`), pas un réglage système — distinction volontaire entre « la donnée existe » et « ce composant précis choisit de la dessiner ».
 
@@ -849,7 +885,12 @@ Cette architecture centralisée rend le code des endpoints purement métier, tr�
 
 ---
 
-## 12. Stratégie d'Affectation des Salles et Cours Composés (Timefold)
+## 12. Stratégie d'Affectation des Salles et Cours Composés
+
+*Écrit pour Timefold (`@PlanningVariable`, `@PlanningPin`, `PlanningCourse`…). Les règles valent
+pour les deux moteurs : SolverForge les reproduit avec ses propres mécanismes (verrouillage par
+`#[planning_pin]`, `week_type` comme variable de décision avec sa plage `week_type_range`,
+cours des autres établissements épinglés d'office). Voir §26.*
 
 L'intégration du solveur Timefold au sein de Klepsydrix soulève des défis spécifiques concernant l'affectation des salles (qui est une variable de planification au même titre que les créneaux horaires) et la gestion des cours complexes (Pôle Sciences, Co-enseignement).
 
@@ -885,7 +926,7 @@ Cette architecture est un choix assumé : elle retire la complexité d'affectati
 Le `week_type` (`A`/`B`/`W`/`Q`, règle de référence : `specs/spec.md`, champ `Course.week_type` ; historique des décisions : `specs/archive/attribution_week_type_auto.md`) peut être résolu automatiquement par le solveur, en plus du placement manuel par glisser-déposer (§ ci-dessous, IHM), aussi bien pour un cours simple qu'un cours composé. Ceci s'appuie sur une capacité Timefold jusqu'ici inutilisée dans le projet : le **`ValueRangeProvider` à portée ENTITÉ**.
 
 - **Différence avec `timeslotRange`/`classroomRange`** : ces derniers sont déclarés une seule fois, au niveau de `PlanningTimetable` (`@planning_solution`), et partagés par tous les `PlanningCourse` — l'espace de valeurs possibles est identique pour chaque cours. Pour `week_type`, l'espace de valeurs légales dépend de CE cours précis (un cours en semaine `W` n'a par définition aucune raison de pouvoir devenir `A`/`B`, voir `spec.md`). Timefold permet de déclarer un `ValueRangeProvider(id=...)` directement sur un champ *stocké* de l'entité elle-même (`week_type_range: Annotated[List[str], ValueRangeProvider(id='weekTypeRange')]`, dans `PlanningCourse`, `backend/app/solver/constraints.py`), peuplé à la construction — chaque instance a alors son propre range. **Vérifié par un spike dédié** (deux scripts autonomes exécutés directement contre le `timefold` réel du projet, 1.24.0b0) avant toute implémentation : (1) le mécanisme fonctionne bien via un champ stocké — PAS une méthode/`@property` calculée (`@ValueRangeProvider(...)` sur une méthode lève `TypeError: 'ValueRangeProvider' object is not callable`, ce n'est pas un décorateur) ; (2) le type doit être un générique paramétré (`List[str]`, pas `list` nu — sinon `IllegalArgumentException: ... has no generic parameters` côté JVM) ; (3) `@PlanningPin` gèle une variable à portée entité exactement comme les variables à portée globale, sans code additionnel.
-- **Calcul du range** (`_build_planning_problem`, `backend/app/solver/solver.py`) : tout cours — simple OU composé — dont le `week_type` BDD (`c.week_type`, agrégat `_sync_parent_week_type` pour un composé) vaut `A`, `B` ou `Q` reçoit `week_type_range = ["A", "B"]`. Seul `W` reste singleton (`["W"]`) — jamais de choix, comportement identique à avant cette phase. Ceci ne distingue plus `is_composed` : la règle `_sync_parent_week_type` (§ ci-dessous, `course.py`) garantit qu'un parent composé n'affiche `A`/`B`/`Q` QUE si TOUS ses enfants partagent uniformément cette même valeur — un cours composé porte donc, exactement comme un cours simple, une ambiguïté A/B réellement résoluble par le solveur dès que son agrégat n'est pas `W`.
+- **Calcul du range** (`gather_course_placement_data`, `backend/app/solver/course_placement_common.py`, commun aux deux moteurs) : tout cours — simple OU composé — dont le `week_type` BDD (`c.week_type`, agrégat `_sync_parent_week_type` pour un composé) vaut `A`, `B` ou `Q` reçoit `week_type_range = ["A", "B"]`. Seul `W` reste singleton (`["W"]`) — jamais de choix, comportement identique à avant cette phase. Ceci ne distingue plus `is_composed` : la règle `_sync_parent_week_type` (§ ci-dessous, `course.py`) garantit qu'un parent composé n'affiche `A`/`B`/`Q` QUE si TOUS ses enfants partagent uniformément cette même valeur — un cours composé porte donc, exactement comme un cours simple, une ambiguïté A/B réellement résoluble par le solveur dès que son agrégat n'est pas `W`.
 - **Valeur de départ** : `None` pour un cours `Q` (comme `timeslot`/`classroom`), sa valeur actuelle pour un cours déjà résolu `A`/`B` (point de départ naturel pour la recherche, comme pour `classroom` § B ci-dessus — rien n'empêche pour autant le solveur de la faire basculer si c'est meilleur). Important : la valeur de départ doit toujours être `None` ou un membre du range déclaré — une valeur hors range (ex: laisser `"Q"` alors que le range est `["A","B"]`) n'est pas reprise en compte par le solveur et peut y rester bloquée indéfiniment.
 - **`_sync_parent_week_type` (`course.py`)** : le parent remonte en `W` en cas de vrai conflit (un enfant `W`, ou à la fois un enfant `A` et un enfant `B`) ; s'il n'y a pas de conflit et que tous les enfants partagent exactement `A` (ou exactement `B`), le parent prend cette valeur ; dans tous les autres cas (tous `Q`, ou un mélange `A`+`Q`, ou `B`+`Q`), le parent est `Q` (voir `spec.md`, tableau de vérité complet). Un parent `Q` peut donc regrouper des enfants déjà individuellement résolus (`A` ou `B`) aux côtés d'enfants encore `Q` : la cascade ci-dessous peut alors faire basculer un enfant déjà résolu si c'est la lettre retenue pour l'ensemble du groupe.
 - **Écriture en retour et cascade** (`_solve_timetable_job`) : `db_course.week_type = pc.week_type` pour le cours de premier niveau (vérifié empiriquement que SQLAlchemy coerce correctement une chaîne Python brute vers la colonne `Enum(CourseWeekType, ...)`). Pour un cours **composé**, la lettre résolue est ensuite reportée à tous les enfants — même boucle que la cascade de `timeslot_id` déjà existante (`for child in db_course.children: ...`) — mais uniquement si le `week_type` du parent a changé pendant le solving (comparaison avec sa valeur avant écriture, capturée juste avant). Un cours composé resté stable (déjà sur sa lettre) ne touche donc jamais ses enfants.
@@ -916,6 +957,13 @@ Dans les deux cas, la valeur ne bouge jamais (le cours est épinglé) et n'est j
 
 Pour faciliter l'interaction homme-machine (IHM) et le placement manuel des cours, Klepsydrix intègre une architecture d'évaluation incrémentale en mémoire (Heatmap).
 
+*Le principe ci-dessous (évaluation sans écriture, cours déplacé virtuellement sur chaque créneau,
+justifications par contrainte) est commun aux deux moteurs ; le schéma décrit la version Timefold
+d'origine. Aujourd'hui : en mode client, la heatmap est calculée **dans le navigateur** par la
+fonction Rust `heatmap_for_course` compilée en WASM, dans un Worker dédié, en scoring incrémental ;
+en mode serveur avec SolverForge, la même fonction tourne dans le backend ; le hook Java ne sert
+plus qu'à Timefold. Voir §26.I. Les scores renvoyés ont trois niveaux (hard, medium, soft).*
+
 ### A. Architecture d'Évaluation en RAM (Stateless)
 Lorsqu'un utilisateur sélectionne un cours et active l'Aide au placement, le système doit calculer le score de placement de ce cours sur l'intégralité des créneaux temporels de l'établissement (ex: 120 créneaux). Pour garantir une réponse sous les 100ms :
 1. **Aucun `commit` en BDD** : Le backend effectue un "snapshot" de la base de données (une lecture seule via SQLAlchemy) et reconstruit l'objet `PlanningProblem` en RAM.
@@ -940,6 +988,14 @@ sequenceDiagram
 ```
 
 ### B. Explicabilité des Contraintes (Tooltips)
+
+*Mise à jour (décembre 2026)* : le score détaillé de la grille (`GET /api/timetable/score`) suit le
+moteur configuré (`resolve_engine`) ; avec SolverForge, il vient de `score_course_placement`, trié
+de la contrainte la plus grave à la moins grave. Après un déplacement manuel, l'interface compare
+l'ancien et le nouveau score **dans l'ordre hard, puis medium, puis soft**
+(`frontend/src/utils/scoreComparison.ts`) et nomme la contrainte dont l'impact s'est le plus
+dégradé, traduite en français quand une traduction existe (`constraintTranslations`, `App.vue`).
+
 Au-delà de la simple couleur (Vert/Orange/Rouge) induite par les scores `Hard` et `Soft`, le système exploite la fonction d'explicabilité (Explainability) native de Timefold.
 Le `ScoreDirector` extrait la liste des `ConstraintMatch` (les contraintes enfreintes ou récompensées). L'API filtre cette liste pour ne renvoyer à l'interface que les justifications impliquant explicitement le cours ciblé. L'IHM affiche ces justifications dans des infobulles au survol, transformant un outil purement répressif en un assistant de planification pédagogique.
 
@@ -954,6 +1010,12 @@ Application concrète, côté Heatmap, du piège général décrit § 12.E (cons
 ---
 
 ## 14. Gestion des Problèmes Surcontraints (Overconstrained Planning)
+
+*Valable pour les deux moteurs (SolverForge reproduit `allows_unassigned` et les mêmes poids). Les
+exemples ci-dessous parlent de score `Hard`/`Soft` ; depuis le passage du placement des cours à
+trois niveaux (§26.G), les objectifs sont en `Medium` et seule la stabilité reste en `Soft`, mais
+le raisonnement sur le niveau `Hard` est inchangé : non-placement à -1, toute autre contrainte dure
+à -1000.*
 
 Dans la réalité des établissements scolaires, il arrive fréquemment que les contraintes soient contradictoires (ex: volume d'heures d'un enseignant supérieur à ses disponibilités). Plutôt que de bloquer la résolution en renvoyant un échec ou un emploi du temps rempli de conflits durs physiques, Klepsydrix implémente le patron d'**Overconstrained Planning** (Planification surcontrainte).
 
@@ -1582,7 +1644,7 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
-**Le besoin** : pendant qu'une résolution automatique tourne (`solver.py::_solve_timetable_job`, potentiellement plusieurs minutes), un utilisateur peut modifier des données que le solveur est en train d'exploiter (ex: les contraintes d'un enseignant), ou voir sa propre écriture silencieusement écrasée par le résultat du solveur à la fin. Deux mécanismes complémentaires, à deux niveaux différents :
+**Le besoin** : pendant qu'une résolution automatique tourne (`solver_orchestration.py::_run_job`, potentiellement plusieurs minutes), un utilisateur peut modifier des données que le solveur est en train d'exploiter (ex: les contraintes d'un enseignant), ou voir sa propre écriture silencieusement écrasée par le résultat du solveur à la fin. Deux mécanismes complémentaires, à deux niveaux différents :
 
 - **Mode exclusif** : bloque toute écriture pendant qu'une résolution est active, sauf la résolution elle-même.
 - **Jeton d'écriture** : détecte, indépendamment du mode exclusif, qu'un navigateur travaille sur des données devenues périmées (typiquement juste après la fin d'une résolution) — y compris sur une simple lecture, pour permettre un rechargement silencieux avant même qu'une écriture ne soit tentée et rejetée.
@@ -1645,7 +1707,7 @@ Deux bugs de course distincts trouvés et corrigés en vérifiant ce changement 
 **`Timeslot.active` — hybrid_property calculée, filtrable génériquement, PAS stockée** (`models/timeslot.py`) : un créneau est "actif" quand son heure de début est un multiple exact de `STANDARD_TIMESLOT_DURATION` (réglage dynamique, modifiable en cours de route — un timeslot valide à sa création peut devenir inactif plus tard si la durée standard change, voir `_validate_hour_overflow` qui ne bloque QUE la création). Deux points déterminants :
 - **Pas de `@exposed`** : ce champ n'apparaît pas dans le JSON de chaque ligne. `@exposed` aurait fait passer ce calcul par `sqla_to_dict()` pour CHAQUE ligne d'un listing (via `_extra_fields`, découvert automatiquement par `CRUDMixin.__init_subclass__`) — un aller-retour DB par ligne rien que pour lister les timeslots. Seule la *filtrabilité* est recherchée (`?active=true`), qui ne calcule la durée qu'une fois pour construire la clause SQL.
 - **`.expression` est une sous-requête SQL scalaire sur `system_settings`, pas un fetch Python.** Un hybrid_property `.expression` est un `@classmethod` sans session en paramètre, appelé au moment de CONSTRUIRE la requête, avant toute exécution — piège découvert en écrivant le test : une session ouverte "à la main" à cet instant (`SessionLocal()`, comme le fait déjà `get_dynamic_step()` pour le hint UI `info={"step":...}`) pointe sur la base "par défaut" de `core.database`, **pas forcément celle de l'appelant** (ex: la base de test isolée substituée via `app.dependency_overrides[get_db]`, voir `test_api.py`). Résultat observé avant correctif : `test_solve_timetable` (qui exerce `Timeslot.get_active_timeslots()`, simplifié pour utiliser `active` en dessous) restait correct par accident (même base), mais un test dédié au filtre `?active=true` avec sa propre valeur de `STANDARD_TIMESLOT_DURATION` lisait la MAUVAISE base et échouait. Corrigé en construisant l'expression comme une sous-requête SQL (`select(cast(SystemSetting.value, Integer)).where(...).scalar_subquery()`) : elle s'exécute DANS la même transaction/connexion que la requête englobante, quelle que soit la session de l'appelant — correcte en test comme en production, sans session ouverte à la main. L'accès Python côté instance (`self.active`), lui, utilise `object_session(self)` (même motif que `Course.has_conflict`) pour retrouver la session de l'objet, avec repli sur une session dédiée seulement si l'instance n'est attachée à aucune session.
-- `get_active_timeslots(cls, db)` (utilisée par `solver.py`) simplifiée à `cls.read(db, domain={"active": True})` — même filtre, une seule définition de ce qu'est "actif" au lieu de deux (l'ancienne bouclait en Python sur `db.query(cls).all()`).
+- `get_active_timeslots(cls, db)` (utilisée par `course_placement_common.py`) simplifiée à `cls.read(db, domain={"active": True})` — même filtre, une seule définition de ce qu'est "actif" au lieu de deux (l'ancienne bouclait en Python sur `db.query(cls).all()`).
 
 **Généralisation du cast de type dans `generic.py::make_list_endpoint`** : le cast `"true"/"1"/"yes" -> bool` (et plus généralement `str -> python_type`) ne testait auparavant que les colonnes SQL réelles (`key in model.__table__.columns`). Une `hybrid_property` avec `.expression` expose pourtant `.type.python_type` exactement de la même façon qu'une colonne au niveau CLASSE (vérifié empiriquement : `getattr(Model, 'hybrid_field').type.python_type` fonctionne) — la condition est donc généralisée à `getattr(model, key).type.python_type` (avec repli sur la valeur brute si l'attribut n'a pas de `.type`, ex: `related_field`, champs `_fields` de TransientModel). Aucune autre hybrid_property filtrable n'existe encore dans le code, mais le mécanisme est désormais générique pour la prochaine.
 
@@ -2160,7 +2222,7 @@ ressource non authentifiée ne divulgue cette liste.
 
 ### C. `SolverState` par base
 
-`SolverState` (`backend/app/solver/solver.py`) était un singleton process-wide : une résolution sur
+`SolverState` (aujourd'hui `backend/app/solver/solver_orchestration.py`, alors `solver.py`) était un singleton process-wide : une résolution sur
 une base aurait à tort bloqué l'IHM de toutes les autres. Chaque méthode de classe prend désormais
 un `slug` explicite et va chercher/crée son propre état isolé (`_PerDbSolverState`, verrou compris)
 dans un dict `{slug: état}`. Un appelant qui ne connaît pas le slug (tests, tout code interne
@@ -4096,3 +4158,253 @@ C'est le volume de cette opération, plus que sa difficulté, qui plaide pour l'
 avant le premier déploiement réel (voir §23) : tant que toutes les bases sont régénérables, s'en
 passer reste tenable ; dès qu'une base contient l'emploi du temps réel d'un établissement, jouer 400
 `ALTER` à la main sur N établissements est le genre d'opération dont une erreur ne se voit qu'après.
+
+---
+
+## 26. Architecture Multi-Moteur de Résolution (SolverForge / Timefold)
+
+Synthèse du chantier de migration de décembre 2026 (journal complet :
+`specs/archive/plan_migration_multi_solver.md`). Les sections antérieures (§8, §9, §12, §13, §14)
+ont été écrites quand Timefold était le seul moteur ; elles restent justes sur les **règles**
+(contraintes, verrouillage, cours composés, surcontrainte), qui sont portées à l'identique dans
+les deux moteurs, mais c'est ici que se trouve l'architecture actuelle.
+
+### A. Vue d'ensemble
+
+```mermaid
+graph TD
+    EP["Points d'entrée<br/>course_placement_solver.py<br/>classroom_assignment_solver.py<br/>optimize_pipeline_solver.py"]
+    ORCH["Orchestrateur générique<br/>solver_orchestration.py"]
+    COMMON["Collecte et écriture communes<br/>course_placement_common.py<br/>classroom_assignment_common.py"]
+    SF["solverforge_engine/<br/>(Rust, par défaut)"]
+    TF["timefold_engine/<br/>(Java via JPype, optionnel)"]
+    WASM["Navigateur : WASM dans un Web Worker<br/>(mode client, par défaut)"]
+    EP -->|resolve_engine| SF
+    EP -->|resolve_engine| TF
+    EP --> ORCH
+    SF --> COMMON
+    TF --> COMMON
+    WASM -->|/api/solver/{kind}/problem et /result| COMMON
+```
+
+```text
+backend/app/solver/
+├── engine_protocol.py              # contrat SolverEngine, TerminationPolicy, resolve_engine, lazy_engine
+├── solver_orchestration.py         # SolverState (état par base), file, mode exclusif, _run_job
+├── course_placement_solver.py      # point d'entrée « Placement automatique » (+ score, heatmap)
+├── classroom_assignment_solver.py  # point d'entrée « Attribuer les salles »
+├── optimize_pipeline_solver.py     # point d'entrée « Optimiser » (pipeline à 2 phases)
+├── course_placement_common.py      # collecte en DTOs neutres + écriture en base, partagées
+├── classroom_assignment_common.py  # idem pour l'attribution des salles
+├── solverforge_engine/             # adaptateurs Python + workspace Rust
+│   └── rust/  klepsydrix_solver_core (modèle + contraintes), klepsydrix_solver_py (PyO3),
+│              klepsydrix_solver_wasm (wasm-bindgen), build_solverforge.sh
+├── timefold_engine/                # adaptateurs Timefold, constraints.py, room_constraints.py,
+│                                   # java_heatmap_hook/
+├── compare_solver_engines.py       # outil de comparaison des deux moteurs (§26.F)
+└── teacher_assignment_solver.py    # affectation des enseignants : algorithme classique, hors moteurs (§20)
+```
+
+Deux domaines de résolution, chacun implémenté par les deux moteurs : **COURSE_PLACEMENT**
+(créneau et semaine A/B de chaque cours) et **CLASSROOM_ASSIGNMENT** (salle précise, §12). Le
+pipeline « Optimiser » enchaîne les deux.
+
+### B. Contrat `SolverEngine` et chargement à la demande
+
+`engine_protocol.SolverEngine` décrit ce que l'orchestrateur appelle, quel que soit le moteur :
+- `build_problem(db, school_id)` : construit le problème propre au moteur ;
+- `run_solve(problem, policy, on_progress, on_started)` : résout ; `on_started(handle)` remonte un
+  objet annulable (`terminate_early()`), `on_progress(*scores)` chaque amélioration ;
+- `write_back(db, school_id, solution)` : écrit le résultat en base ;
+- `explain` et `compute_heatmap`, optionnels : score détaillé et heatmap, utilisés par
+  COURSE_PLACEMENT seulement.
+
+`TerminationPolicy` (budget total, arrêt dès la première solution faisable, arrêt sans
+amélioration) est neutre : chaque moteur la traduit dans son propre mécanisme.
+
+Chaque point d'entrée tient un registre `{"timefold": …, "solverforge": …}` de références
+**paresseuses** (`lazy_engine("module:ATTR")`) : un moteur n'est importé que s'il est choisi.
+C'est ce qui permet au backend de démarrer sans le paquet `timefold` ni JVM (distribution
+Windows, installation sans `--with-timefold`). Un moteur absent donne une erreur explicite au
+moment du choix, jamais au démarrage.
+
+### C. Orchestrateur générique (`solver_orchestration.py`)
+
+Partagé par les trois points d'entrée, indépendant du moteur et du domaine :
+- **`SolverState`** : état par base (statut, progression, phase du pipeline, handle annulable),
+  `stop_solving` (bouton « Arrêter » : la meilleure solution trouvée est écrite), `stop_all` (même
+  chose pour toutes les bases, appelé à l'arrêt du process — §27.D), `active_jobs`.
+- **File d'attente** : un sémaphore global (`SOLVER_MAX_CONCURRENT_SOLVES`) borne les résolutions
+  serveur simultanées ; les suivantes attendent en statut `QUEUED` (§9.G).
+- **Mode exclusif** pendant une résolution serveur : les écritures concurrentes sont refusées, et
+  le jeton d'écriture tourne à la fin.
+- **`_run_job`** exécute une ou plusieurs phases (le pipeline « Optimiser » en a deux, avec une
+  mutation intermédiaire des exigences de salle).
+- **`assert_consistent_solver_configuration`** refuse de démarrer avec le mode client et le moteur
+  Timefold, qui ne peut pas tourner dans un navigateur.
+
+### D. Collecte et écriture communes aux deux moteurs
+
+La lecture de la base (`gather_course_placement_data`, `gather_classroom_assignment_data`)
+produit des DTOs neutres que chaque adaptateur traduit dans sa propre forme : zéro requête
+SQLAlchemy dupliquée. L'écriture des résultats en base est elle aussi mutualisée
+(`write_back_course_placement_assignments`, …) : un adaptateur ne fait que traduire sa solution
+vers la forme commune `{course_id: (timeslot_id, week_type)}`. Les cours d'un autre établissement
+sont épinglés d'office et jamais réécrits (§12.E). Côté SolverForge, le verrouillage passe par
+`#[planning_pin]`.
+
+### E. Les deux moteurs
+
+- **SolverForge** (`solverforge_engine/`, **par défaut**) : moteur de recherche locale en Rust (crate
+  `solverforge`), avec un workspace à trois crates :
+  - `klepsydrix_solver_core` : modèle et contraintes, sans dépendance à l'OS ;
+  - `klepsydrix_solver_py` : module Python (PyO3, compilé par maturin) pour le serveur ;
+  - `klepsydrix_solver_wasm` : binaire WebAssembly (wasm-bindgen) pour le navigateur.
+
+  Les contraintes sont portées **une à une** depuis Timefold, sous les **mêmes noms** (`.named()`
+  côté Rust, `.as_constraint()` côté Python) ; des tests différentiels comparent chaque contrainte
+  aux deux moteurs (§9).
+- **Timefold** (`timefold_engine/`, **optionnel**) : la version d'origine, via JPype et une JVM.
+  Installé seulement avec `./install.sh --with-timefold` (`backend/requirements-with-timefold.txt`
+  et un JDK). Il reste la référence des tests différentiels et de l'outil de comparaison, et peut
+  être choisi par `SOLVER_ENGINE: timefold` en mode serveur.
+
+### F. Pourquoi SolverForge par défaut
+
+Mesures de l'outil `python -m backend.app.solver.compare_solver_engines` (plan §3.1), même jeu
+de données et même budget pour les deux moteurs :
+
+| Domaine | Moteur | Temps moyen | Score final |
+|---|---|---|---|
+| COURSE_PLACEMENT, jeu de démo réel (48 cours) | Timefold | 0,978 s | 0 hard / 64 soft |
+| COURSE_PLACEMENT, jeu de démo réel (48 cours) | SolverForge | 0,018 s | 0 hard / 64 soft |
+| COURSE_PLACEMENT, jeu synthétique (25 cours) | Timefold | 1,568 s | 0 hard / 18 soft |
+| COURSE_PLACEMENT, jeu synthétique (25 cours) | SolverForge | 0,330 s | 0 hard / 17 soft |
+| CLASSROOM_ASSIGNMENT, jeu synthétique | Timefold | 13,5 s | 0 / 0 |
+| CLASSROOM_ASSIGNMENT, jeu synthétique | SolverForge | 10,1 s | 0 / 0 |
+
+(Mesures antérieures au passage au score à 3 niveaux, d'où les colonnes hard/soft.) À qualité
+égale, SolverForge est nettement plus rapide, n'exige ni JVM ni JDK, et surtout **peut tourner
+dans un navigateur** (§26.H), ce que Timefold ne peut pas. Bascule : commit `30bc31b`.
+
+### G. Score à 3 niveaux pour COURSE_PLACEMENT
+
+Le placement des cours utilise un score `HardMediumSoftScore` :
+- **hard** : contraintes dures (conflits, indisponibilités strictes, cours non placé à -1, toutes
+  les autres à -1000, voir §14) ;
+- **medium** : les objectifs — vœux (créneaux indésirables pénalisés, préférés récompensés),
+  regroupement des cours (`Teacher/Division time efficiency`), variété des matières, trous
+  (§8.B), et la version **facultative** (« Optional ») des contraintes entre cours et entre matières
+  (leur version obligatoire, « Mandatory », est dure) ;
+- **soft** : uniquement `Minimize timetable disruption` (stabilité, -1 par cours déplacé de son
+  créneau d'origine), qui ne sert plus qu'à **départager** deux solutions égales sur tout le reste.
+
+Avant ce changement, stabilité et objectifs partageaient le niveau soft : un objectif pouvait
+être sacrifié pour éviter de déplacer un cours. CLASSROOM_ASSIGNMENT reste à deux niveaux
+(hard/soft). Côté interface, les scores s'affichent en `H / M / S`, et les alertes après un
+déplacement manuel comparent les trois niveaux dans cet ordre (§13).
+
+### H. Mode d'exécution client : la résolution dans le navigateur
+
+`SOLVER_EXECUTION_MODE` (`instance.yaml`) vaut **`client` par défaut** ; `server` reste possible.
+Ce réglage est orthogonal à `SOLVER_ENGINE`, qui ne pilote que le mode serveur.
+
+1. L'interface lit le mode par `GET /api/solver/mode` avant chaque action, sans le coder en dur.
+2. En mode client, elle récupère le problème par `GET /api/solver/{kind}/problem`. Le JSON est
+   exactement celui que consomme le module Python : la conversion vers le modèle Rust n'existe
+   qu'une fois, dans `klepsydrix_solver_core`.
+3. Un **Web Worker** (`frontend/src/workers/solver.worker.js`, orchestré par
+   `composables/useClientSolve.ts`) charge le binaire WASM et résout par **paquets** de quelques
+   secondes. Chaque paquet est un appel Rust synchrone : la progression et l'annulation ne
+   s'appliquent qu'entre deux paquets. L'arrêt « sans amélioration » est géré de la même façon.
+4. Le résultat repart par `POST /api/solver/{kind}/result`, et passe par la même écriture en base
+   que le mode serveur (§26.D). Pour « Optimiser », la réponse indique la phase suivante (`next`),
+   que le navigateur enchaîne.
+
+**Limites assumées** : le serveur ne sait rien d'un calcul dans le navigateur. Pas de mode
+exclusif pendant ce calcul, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
+prévenir avant un arrêt), et fermer l'onglet interrompt le calcul. Les endpoints `/api/solver/*`
+sont toujours SolverForge.
+
+Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier versionné), voir
+§23.C.
+
+### I. Heatmap et score détaillé, selon le moteur
+
+- **Heatmap** (aide au placement, §13) :
+  - en mode serveur avec SolverForge, `heatmap_for_course` (Rust) évalue chaque créneau candidat
+    en un seul appel ;
+  - en mode client, la même fonction Rust tourne dans un Worker dédié
+    (`frontend/src/workers/heatmap.worker.js`, `composables/useLocalHeatmap.ts`), en scoring
+    **incrémental** (`ScoreDirector`, environ 2,7 s ramenées à 1 s) et avec un cache local ;
+  - le hook Java (`timefold_engine/java_heatmap_hook/`) ne sert plus qu'au moteur Timefold.
+- **Score détaillé** (`GET /api/timetable/score`, badge de la grille et alertes) : passe par
+  `resolve_engine` comme le reste. SolverForge le calcule avec `score_course_placement` ; le
+  détail par contrainte est trié de la plus grave à la moins grave.
+
+### J. Compilation du moteur
+
+`backend/app/solver/solverforge_engine/rust/build_solverforge.sh` compile :
+- le module serveur pour la machine courante (`maturin develop`, installé dans le venv) ;
+- un wheel pour une cible explicite (`--target`, par exemple `x86_64-pc-windows-msvc` via
+  cargo-xwin pour la distribution Windows) ;
+- le binaire WASM (`--wasm`, vers `frontend/src/wasm-solver/pkg/`, ignoré par git).
+
+`install.sh` l'appelle (natif puis WASM). **Toujours en release** : en debug, une vraie résolution
+peut planter (dépassement de pile), et un module serveur compilé en debug rend la heatmap
+anormalement lente (plan, points 31 et 38).
+
+---
+
+## 27. Déploiement et Exploitation
+
+### A. Installation et mise à jour : `install.sh`
+
+Procédure unique, idempotente, qui sert aussi aux mises à jour (`git pull && ./install.sh
+--skip-system`) : paquets système, Rust (rustup), venv et dépendances Python, `npm ci` (versions
+exactes de `package-lock.json`, jamais réécrit), moteur SolverForge (natif et WASM), IHM compilée,
+`instance.yaml` initial. Options : `--skip-system`, `--with-timefold`, `--skip-build`.
+
+### B. Développement : `start_services.sh`
+
+Lance le backend (`uvicorn --reload`) et Vite. Ports réglables par `KLEPSYDRIX_BACKEND_PORT` et
+`KLEPSYDRIX_FRONTEND_PORT` (8000 et 3000 par défaut), transmis au proxy `/api` de Vite. Le script
+ne reconnaît comme siens que les process de **ce** dépôt (son venv, son Vite) : un port occupé par
+un autre programme n'est jamais arrêté, et un frontend qui relaierait vers un autre port que le
+backend configuré est relancé. Journaux dans `logs/` (avec les crashs JVM, `logs/log_jvm/`).
+
+### C. Production : service systemd derrière un reverse proxy
+
+`deploy/systemd/klepsydrix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
+worker** (l'état des résolutions vit en mémoire du process), sans `--reload`, en-têtes du proxy
+acceptés depuis 127.0.0.1 (URL `https` pour OIDC), `TimeoutStopSec=90`, redémarrage automatique,
+journaux dans `/var/log/klepsydrix/backend.log` (attendus par les jails fail2ban). Le backend sert
+aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et le relais (§23.C,
+`deploy/reverse-proxy/Caddyfile.example`).
+
+### D. Arrêt pendant une résolution
+
+À l'arrêt du process (SIGTERM, Ctrl+C, `systemctl stop/restart`), le `lifespan` de FastAPI appelle
+`SolverState.stop_all(server.shutdown_solver_timeout_seconds)` (60 s par défaut) : chaque
+résolution serveur en cours est interrompue comme par le bouton « Arrêter », et sa meilleure
+solution est écrite en base avant la sortie. Sans cela, les threads de résolution (daemon)
+mouraient avec le process et le travail était perdu. `start_services.sh` attend jusqu'à 90 s
+avant un `kill -9`, comme `TimeoutStopSec` de systemd. Un calcul **dans le navigateur** n'est pas
+concerné : il ne dépend pas du serveur.
+
+### E. Distribution Windows autonome
+
+Pour un poste d'établissement sans serveur ni droits administrateur : un installateur NSIS (ou une
+archive portable) installe dans `%LOCALAPPDATA%`, sans UAC, un CPython autonome, le backend, l'IHM
+compilée et le moteur SolverForge, avec SQLite. Pas de JVM, pas de Timefold, pas de PostgreSQL.
+Un lanceur à icône de notification sert l'application sur `127.0.0.1`, gère le démarrage
+automatique à l'ouverture de session (optionnel, désactivé par défaut) et les mises à jour
+automatiques (vérifiées par SHA-256, avec retour automatique à la version précédente en cas
+d'échec). Détails, construction et vérifications restant à faire sur Windows : `desktop/README.md`.
+
+### F. Rendu PDF et JVM dans le même process
+
+Quand la JVM de Timefold tourne dans le process, chaque rendu WeasyPrint passe par
+`weasyprint_gc_guard()` (rendus sérialisés, ramasse-miettes suspendu pendant le rendu), sans quoi
+une collecte Python lancée depuis un thread Java peut corrompre la mémoire de Pango. Détail :
+§22.H.
