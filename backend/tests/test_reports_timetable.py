@@ -9,7 +9,6 @@ leur durée, trait de récréation, suppression du séparateur horaire, contenu 
 import json
 
 import pytest
-import weasyprint
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.models.base import Base
@@ -18,7 +17,7 @@ from backend.app.models import (
     SystemSetting, Teacher, Timeslot,
 )
 from backend.app.reports import REGISTRY, get_report
-from backend.app.reports.base import TEMPLATES_DIR, render_html, render_pdf
+from backend.app.reports.base import TEMPLATES_DIR, render_html, render_pdf, weasyprint_gc_guard
 from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()
@@ -83,9 +82,14 @@ def _page_count(report, db, ids, params=None) -> int:
     """Nombre de pages RÉELLEMENT produites — un test sur le HTML rendu ne révèle aucun
     débordement de pagination (les pages n'existent qu'après la mise en page WeasyPrint). Même
     appel que render_pdf() (reports/base.py) mais arrêté à .render() : pas de dépendance
-    supplémentaire, WeasyPrint expose déjà le nombre de pages avant l'écriture du PDF."""
+    supplémentaire, WeasyPrint expose déjà le nombre de pages avant l'écriture du PDF. Sous
+    weasyprint_gc_guard(), comme render_pdf() : sans elle, la JVM de Timefold démarrée par les
+    tests précédents fait avorter le process (voir reports/base.py)."""
     html = render_html(report, db, ids, params or {})
-    return len(weasyprint.HTML(string=html, base_url=str(TEMPLATES_DIR)).render().pages)
+    with weasyprint_gc_guard():
+        import weasyprint
+
+        return len(weasyprint.HTML(string=html, base_url=str(TEMPLATES_DIR)).render().pages)
 
 
 _DAY_COL_MARKER = '<div class="timetable-day-col">'
