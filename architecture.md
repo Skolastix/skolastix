@@ -3677,6 +3677,50 @@ modèle par rapport, mais rien n'empêche de mutualiser tout le reste.
   exprimé.
 - **Le post-traitement PDF** (fusion pypdf, Factur-X) : sans objet ici.
 
+### H. Rendu PDF et ramasse-miettes — `weasyprint_gc_guard()`
+
+**Symptôme.** Avec Timefold installé, la suite de tests mourait par intermittence (≈ 1 passe
+complète sur 3) avec `Fatal Python error: Aborted` (code 134) en plein rendu WeasyPrint
+(`test_reports_timetable.py`), précédé d'un message glibc (`double free or corruption (out)`,
+`free(): invalid next size (normal)`), et sans `hs_err_pid*.log` : ce n'est pas la JVM qui avorte
+mais glibc, sur un tas corrompu.
+
+**Cause.** Deux mécanismes qui, séparément, sont sans danger :
+1. WeasyPrint appelle Pango/fontconfig/HarfBuzz par cffi, qui **relâche le GIL** pendant chaque
+   appel natif, et confie la libération de ces objets natifs au ramasse-miettes Python
+   (`ffi.gc(pango_ft2_font_map_new(), g_object_unref)`, `FcConfigDestroy`, `PangoLayout`…).
+2. JPype garde dans la JVM une `PhantomReference` « sentinelle »
+   (`org.jpype.ref.JPypeReferenceQueue`) : après **chaque GC Java**, son thread worker Java prend le
+   GIL et appelle `PyGC_Collect()` (`JPGarbageCollection::triggered` dans `_jpype`).
+
+Dès qu'une résolution Timefold a démarré la JVM dans le process, une collecte Python peut donc
+démarrer sur ce thread Java pendant que le thread principal est dans Pango, GIL relâché : les
+destructeurs cffi détruisent des objets Pango/fontconfig en parallèle d'appels Pango/fontconfig, qui
+ne sont pas thread-safe. Dans la trace faulthandler, le « thread courant » est alors soit le thread
+Java (« Garbage-collecting », `<no Python frame>`), soit le thread du rendu — faulthandler affiche
+« Garbage-collecting » pour le thread qui reçoit le signal dès qu'une collecte est en cours dans
+l'interpréteur, quel que soit le thread qui la mène.
+
+**Production aussi.** Même configuration dès que `SOLVER_ENGINE: timefold` a servi une résolution :
+`generate_report` est un `def` synchrone, exécuté dans le pool de threads d'uvicorn, pendant que la
+JVM tourne. Le même risque existe sans JPype (collecte automatique déclenchée par un autre thread
+du pool), jamais observé.
+
+**Correctif** (`reports/base.py`). Tout travail WeasyPrint passe par `weasyprint_gc_guard()` :
+verrou global (les rendus sont aussi sérialisés entre eux, Pango/fontconfig ne supportant pas deux
+rendus simultanés), `gc.disable()` le temps du rendu (ce qui neutralise aussi `PyGC_Collect()`,
+sans effet quand le GC est désactivé), et attente d'une éventuelle collecte déjà en cours à l'entrée
+(suivie par `gc.callbacks`). Les objets WeasyPrint (Document, pages) doivent être créés ET libérés
+dans la garde — `render_pdf()` et `_page_count()` (tests) le font. Coût : aucune collecte cyclique
+pendant un rendu, quelques centaines de ms au plus.
+
+**Reproduction** (sans la suite) : démarrer une JVM (`jpype.startJVM()`), appeler
+`java.lang.System.gc()` en boucle dans un thread Python, et `weasyprint.HTML(string=...).render()`
+en boucle dans le thread principal sur un HTML riche en texte et en tableaux : plantage en 5 à 15 s
+sur la machine de dev (aarch64), 8 essais sur 8 (7 aborts glibc, 1 segfault) ; aucun en 40 s avec
+chaque rendu sous la garde, 5 essais sur 5. Sans collecteur concurrent : aucun, 3 essais sur 3. Pistes écartées : `-Xrs` (signaux de la JVM — sans rapport, c'est glibc qui appelle `abort()`)
+et la finalisation des proxys JPype (les objets libérés au moment du crash sont ceux de WeasyPrint).
+
 ## 23. Idées pour Plus Tard
 
 Pistes identifiées mais délibérément écartées du périmètre actuel — à reconsidérer si le contexte
