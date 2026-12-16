@@ -78,7 +78,9 @@ Un seul process `pythonw.exe` (aucune fenêtre console) :
   cette version ».
 - **Résolutions en cours** :
   - une résolution **serveur** en cours est signalée, et l'arrêter exige l'accord explicite de
-    l'utilisateur. La meilleure solution trouvée est enregistrée, comme avec « Arrêter » ;
+    l'utilisateur. La meilleure solution trouvée est enregistrée, comme avec « Arrêter ». Le
+    backend fait de toute façon ce même arrêt propre quand le process s'arrête (fermeture de
+    session, `--no-tray` + Ctrl+C), voir `SolverState.stop_all` ;
   - une résolution **dans le navigateur** (mode client) n'a aucun état côté serveur. La boîte de
     dialogue demande donc d'attendre sa fin.
 - **Contrôles** :

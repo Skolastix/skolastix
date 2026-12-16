@@ -88,6 +88,12 @@ class ServerConfig(BaseModel):
     # Dérogation pour la restauration d'une base (api/instance_endpoints.py) : une sauvegarde
     # d'établissement pèse légitimement des centaines de mégaoctets, contrairement à tout le reste.
     max_restore_upload_mb: int = 500
+    # Arrêt du process (SIGTERM, Ctrl+C, redémarrage) pendant une résolution serveur : délai maximal
+    # accordé aux résolutions en cours pour s'interrompre et ENREGISTRER leur meilleure solution,
+    # comme un clic sur « Arrêter » (solver_orchestration.SolverState.stop_all). Au-delà, elles sont
+    # tuées avec le process. Rester sous le délai de l'outil qui arrête le service : start_services.sh
+    # attend 90 s avant un kill -9, comme TimeoutStopSec par défaut de systemd.
+    shutdown_solver_timeout_seconds: int = 60
     # URL absolue publique de CETTE instance (frontend) — nécessaire pour construire un lien
     # cliquable dans un email (une URL relative n'a aucun sens hors du navigateur), voir
     # core/mailer.py. Dev : le frontend Vite local ; prod : le nom de domaine réel derrière le

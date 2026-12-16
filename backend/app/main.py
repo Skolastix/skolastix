@@ -85,6 +85,14 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    # Arrêt du process : interrompre proprement les résolutions serveur en cours plutôt que de les
+    # laisser mourir avec lui (threads daemon) — leur meilleure solution est enregistrée, comme
+    # avec le bouton « Arrêter ». Dans un thread : l'attente est bloquante, la boucle d'événements
+    # doit rester libre. Voir SolverState.stop_all.
+    import asyncio
+    from backend.app.solver.solver_orchestration import SolverState
+    await asyncio.to_thread(SolverState.stop_all, settings.server.shutdown_solver_timeout_seconds)
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

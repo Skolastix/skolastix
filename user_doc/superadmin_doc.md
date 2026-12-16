@@ -246,6 +246,17 @@ Vérification :
 - Frontend : [http://localhost:3000](http://localhost:3000) doit afficher l'écran de connexion.
 - `./start_services.sh logs` en cas de doute — voir aussi §10 pour les erreurs courantes.
 
+**Arrêter ou redémarrer pendant une résolution serveur** (`stop`, `restart`, Ctrl+C, SIGTERM) :
+le backend interrompt d'abord proprement les résolutions en cours, comme le bouton « Arrêter »,
+et **enregistre leur meilleure solution** avant de s'arrêter. Le journal affiche alors
+« Arrêt du serveur : interruption propre de N résolution(s) en cours ». Le délai accordé est
+`server.shutdown_solver_timeout_seconds` (60 s par défaut, voir `instance.example.yaml`) ; au-delà,
+la résolution est perdue. `start_services.sh stop` attend la fin du process jusqu'à 90 s avant
+un arrêt forcé (`kill -9`). Un `kill -9` direct, lui, perd toujours la résolution en cours.
+
+En production sous systemd, garder `TimeoutStopSec` au-dessus de ce délai : la valeur par défaut
+(90 s) convient avec le réglage par défaut. Ne pas utiliser `KillSignal=SIGKILL`.
+
 ## 3. Configuration de l'instance (`instance.yaml`)
 
 Fichier à la racine du dépôt (gitignoré, jamais commité — il peut contenir des secrets), copié

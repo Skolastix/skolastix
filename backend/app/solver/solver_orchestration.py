@@ -223,16 +223,48 @@ class SolverState:
     @classmethod
     def active_jobs(cls) -> list:
         """[(slug, status, kind)] de toutes les bases dont une résolution SERVEUR est en cours ou en
-        file d'attente — consommé par le lanceur de la distribution Windows autonome (desktop/,
-        plan_migration_multi_solver.md §3.3) pour ne jamais couper le serveur (arrêt, mise à jour)
-        au milieu d'un job sans l'accord explicite de l'utilisateur. Une résolution en mode client
-        (WASM, navigateur) n'apparaît pas ici : elle n'a aucun état côté serveur."""
+        file d'attente. Consommé par `stop_all` ci-dessous (arrêt du process, tout déploiement) et
+        par le lanceur de la distribution Windows autonome (desktop/, plan_migration_multi_solver.md
+        §3.3), qui demande en plus l'accord de l'utilisateur avant d'arrêter. Une résolution en mode
+        client (WASM, navigateur) n'apparaît pas ici : elle n'a aucun état côté serveur."""
         jobs = []
         for slug, state in list(cls._states.items()):
             with state.lock:
                 if state.status in ("SOLVING", "QUEUED"):
                     jobs.append((slug, state.status, state.kind))
         return jobs
+
+    @classmethod
+    def stop_all(cls, timeout: float) -> bool:
+        """Arrêt propre de TOUTES les résolutions serveur, toutes bases — exactement le bouton
+        « Arrêter » de l'IHM (`stop_solving`) appliqué à chacune : un job en file est annulé, un job
+        en cours est interrompu via `terminate_early()` et SA MEILLEURE SOLUTION EST ÉCRITE EN BASE
+        par son propre thread (`_run_job`). Attend que ces écritures soient terminées (plus aucun
+        job actif), au plus `timeout` secondes.
+
+        Appelé à l'arrêt du process (`main.py::lifespan`, tout déploiement : serveur Linux via
+        start_services.sh, lanceur desktop). Sans lui, les threads de résolution étant des threads
+        daemon, un SIGTERM pendant un calcul le tuait net : meilleure solution perdue sans
+        avertissement, seul le verrou du mode exclusif était nettoyé au démarrage suivant.
+
+        Retourne False si des jobs tournent encore à l'expiration du délai — ils seront alors tués
+        avec le process, comme avant."""
+        jobs = cls.active_jobs()
+        if not jobs:
+            return True
+        logger.warning("Arrêt du serveur : interruption propre de %d résolution(s) en cours (%s).",
+                       len(jobs), ", ".join(f"{slug}:{kind}:{status}" for slug, status, kind in jobs))
+        for slug, _, _ in jobs:
+            cls.stop_solving(slug)
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not cls.active_jobs():
+                logger.warning("Résolutions arrêtées, meilleures solutions enregistrées.")
+                return True
+            time.sleep(0.2)
+        logger.error("Résolution(s) toujours active(s) après %ss : %s — interrompue(s) sans "
+                     "enregistrement par l'arrêt du process.", timeout, cls.active_jobs())
+        return False
 
     @classmethod
     def get_status(cls, slug: str):

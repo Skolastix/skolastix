@@ -3851,3 +3851,35 @@ déploiement suivant.
         déplacé d'une heure. Hard inchangé, medium 1 → -60, alerte « ⚠️ Info : Règle enfreinte :
         Division gap minimization ». L'ancien code affichait « Le cours a été planifié avec
         succès. ».
+
+41. **Arrêt du process pendant une résolution serveur : meilleure solution enregistrée, pour tout
+    déploiement** → Les threads de résolution sont des threads daemon. Un SIGTERM (systemd,
+    `start_services.sh stop/restart`, Ctrl+C) pendant un calcul le tuait net : meilleure solution
+    perdue sans avertissement, et mode exclusif laissé actif en base, nettoyé seulement au
+    démarrage suivant. Seul le lanceur desktop (§3.3) s'en protégeait, et seulement pour ses propres
+    actions : quitter, redémarrer, mettre à jour.
+    - **Backend** : `SolverState.stop_all(timeout)` applique « Arrêter » (`stop_solving`) à toutes
+      les bases, puis attend que chaque job ait écrit sa meilleure solution et soit repassé à
+      NOT_SOLVING. `main.py::lifespan` l'appelle à l'arrêt, avec
+      `server.shutdown_solver_timeout_seconds` (60 s par défaut).
+    - **`start_services.sh stop`** attendait 1 s puis faisait un `kill -9` si le port écoutait
+      encore. Or, en `--reload`, le process parent garde le port ouvert pendant tout l'arrêt du
+      worker : l'arrêt propre était systématiquement coupé. Le script attend désormais la fin des
+      process, jusqu'à 90 s, comme `TimeoutStopSec` par défaut de systemd.
+    - **Lanceur desktop** :
+      - `stop_solver_jobs` réutilise `stop_all` ;
+      - `EmbeddedServer.stop` attend ce délai plus une marge avant de forcer l'arrêt ;
+      - hors Windows (aucune boîte de dialogue), « quitter pendant une résolution » poursuit avec
+        l'arrêt propre au lieu de refuser silencieusement.
+    - **Vérifié** :
+      - tests unitaires de `stop_all` (job en cours et job en file, délai dépassé) et de son appel
+        à l'arrêt de l'application ;
+      - vrai process uvicorn, vraie résolution « Optimiser » SolverForge en mode serveur, SIGTERM
+        au bout de 15 s : arrêt en 0,4 s, 72/72 cours enregistrés, mode exclusif refermé ;
+      - essai témoin avec `stop_all` neutralisé : 0 cours enregistré, mode exclusif resté actif ;
+      - le vrai `stop` de `start_services.sh` (copie aux ports près) contre `uvicorn --reload` :
+        72/72 cours enregistrés, aucun process résiduel.
+    - **Constaté au passage** : uvicorn 0.47 importe aussi l'application dans le process parent du
+      rechargeur `--reload`, sans y exécuter le `lifespan`. Aucun impact réel, puisqu'une
+      résolution ne démarre que sur une requête HTTP, servie par le worker seul. Mais un code qui
+      lancerait une résolution à l'import la lancerait deux fois.

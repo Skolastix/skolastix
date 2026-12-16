@@ -8198,3 +8198,81 @@ def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_sess
     assert pinned.timeslot_id == ts1.id  # jamais bougé, quelle que soit la pression du conflit.
     assert movable.timeslot_id == ts2.id
 
+
+
+# --- Arrêt du process pendant une résolution (SolverState.stop_all, main.py::lifespan) ----------
+# `_states` est partagé par toute la suite et certains tests y laissent des slugs QUEUED (dequeue
+# ne remet pas le statut à zéro) : chaque test ci-dessous travaille sur un registre vierge.
+
+def _fresh_solver_states(monkeypatch):
+    from backend.app.solver.solver_orchestration import SolverState
+    monkeypatch.setattr(SolverState, "_states", {})
+    return SolverState
+
+
+def test_stop_all_returns_immediately_without_active_job(monkeypatch):
+    SolverState = _fresh_solver_states(monkeypatch)
+    assert SolverState.stop_all(timeout=0.1) is True
+
+
+def test_stop_all_interrupts_and_waits_for_the_best_solution_to_be_written(monkeypatch):
+    """Ce que fait réellement `_run_job` après `terminate_early()` : le moteur rend sa meilleure
+    solution, le thread l'écrit en base, PUIS repasse à NOT_SOLVING. stop_all doit attendre cette
+    écriture — sinon le process s'arrêterait au milieu (threads daemon)."""
+    import threading
+    import time as _time
+    SolverState = _fresh_solver_states(monkeypatch)
+    written = threading.Event()
+
+    class _Handle:
+        def terminate_early(self):
+            def _finish():
+                _time.sleep(0.3)  # écriture de la meilleure solution
+                written.set()
+                SolverState.set_not_solving("db_a")
+            threading.Thread(target=_finish, daemon=True).start()
+
+    SolverState.set_solving("db_a", _Handle(), kind="COURSE_PLACEMENT")
+    SolverState.enqueue("db_b", kind="CLASSROOM_ASSIGNMENT")  # en file : annulé sans démarrer
+    # _run_job retire un job annulé de la file et repasse NOT_SOLVING ; simulé ici.
+    original_cancel = SolverState.request_cancel_queued
+
+    def _cancel(slug):
+        cancelled = original_cancel(slug)
+        if cancelled:
+            SolverState.dequeue(slug)
+            SolverState.set_not_solving(slug)
+        return cancelled
+    monkeypatch.setattr(SolverState, "request_cancel_queued", _cancel)
+
+    assert SolverState.stop_all(timeout=5) is True
+    assert written.is_set()
+    assert SolverState.active_jobs() == []
+
+
+def test_stop_all_gives_up_after_the_timeout(monkeypatch):
+    SolverState = _fresh_solver_states(monkeypatch)
+
+    class _Stuck:
+        def terminate_early(self):
+            pass  # ne s'arrête jamais
+
+    SolverState.set_solving("db_stuck", _Stuck(), kind="COURSE_PLACEMENT")
+    assert SolverState.stop_all(timeout=0.5) is False
+    assert SolverState.active_jobs() == [("db_stuck", "SOLVING", "COURSE_PLACEMENT")]
+
+
+def test_app_shutdown_stops_server_solves_with_the_configured_timeout(monkeypatch):
+    """L'arrêt de l'application (SIGTERM, Ctrl+C, start_services.sh stop) passe par stop_all, avec
+    `server.shutdown_solver_timeout_seconds` — pour tout déploiement, pas seulement le lanceur
+    desktop."""
+    from fastapi.testclient import TestClient
+    from backend.app.core.config import settings
+    from backend.app.main import app
+    from backend.app.solver.solver_orchestration import SolverState
+
+    calls = []
+    monkeypatch.setattr(SolverState, "stop_all", classmethod(lambda cls, timeout: calls.append(timeout) or True))
+    with TestClient(app):
+        assert calls == []
+    assert calls == [settings.server.shutdown_solver_timeout_seconds]

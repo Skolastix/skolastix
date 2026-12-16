@@ -90,6 +90,12 @@ server:
   # Compter ~33 % de plus que la taille du fichier (encodage base64).
   max_restore_upload_mb: 500
 
+  # Arrêt du serveur (start_services.sh stop/restart, Ctrl+C) pendant une résolution : délai, en
+  # secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer leur meilleure
+  # solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Doit rester sous le délai
+  # de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
+  shutdown_solver_timeout_seconds: 60
+
   # Dossier `frontend/dist` (sortie de `vite build`) à servir PAR LE PROCESS FastAPI lui-même, en
   # plus de l'API — VIDE par défaut : l'IHM est servie par Vite (dev) ou par le reverse proxy
   # (production, deploy/reverse-proxy/). Ne le renseigner que sans reverse proxy, comme le fait la

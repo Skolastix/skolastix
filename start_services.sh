@@ -7,6 +7,7 @@ FRONTEND_DIR="$BASE_DIR/frontend"
 
 BACKEND_PORT=8000
 FRONTEND_PORT=3000
+BACKEND_STOP_TIMEOUT=90  # secondes avant kill -9, voir stop_services
 
 BACKEND_LOG="$BASE_DIR/backend.log"
 FRONTEND_LOG="$BASE_DIR/frontend.log"
@@ -102,9 +103,22 @@ stop_services() {
         local pid=$(get_pid_on_port $BACKEND_PORT)
         echo "🛑 Arrêt du backend (PID: $pid)..."
         kill $pid 2>/dev/null
-        sleep 1
-        # Force kill si toujours vivant
-        if check_port $BACKEND_PORT; then
+        # Attendre la FIN DES PROCESS, pas seulement la libération du port : à l'arrêt, le backend
+        # interrompt proprement les résolutions en cours et enregistre leur meilleure solution
+        # (server.shutdown_solver_timeout_seconds, 60 s par défaut — voir instance.example.yaml).
+        # Avec --reload, le port reste d'ailleurs ouvert par le process parent pendant tout ce
+        # temps : un kill -9 au bout d'une seconde perdait ce travail. kill -9 seulement au-delà de
+        # BACKEND_STOP_TIMEOUT (90 s, comme TimeoutStopSec par défaut de systemd).
+        local waited=0
+        while kill -0 $pid 2>/dev/null && [ $waited -lt $BACKEND_STOP_TIMEOUT ]; do
+            if [ $waited -eq 2 ]; then
+                echo "   ⏳ Arrêt en cours (une résolution en cours est peut-être en train d'enregistrer sa meilleure solution, ${BACKEND_STOP_TIMEOUT} s max)..."
+            fi
+            sleep 1
+            waited=$((waited + 1))
+        done
+        if kill -0 $pid 2>/dev/null; then
+            echo "⚠️  Backend toujours actif après ${BACKEND_STOP_TIMEOUT} s : arrêt forcé."
             kill -9 $pid 2>/dev/null
         fi
         echo "✅ Backend arrêté."

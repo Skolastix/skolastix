@@ -111,7 +111,10 @@ class DesktopApp:
                 f"L'arrêter maintenant pour {action} ? La meilleure solution trouvée jusqu'ici sera "
                 f"enregistrée, comme avec le bouton « Arrêter ».\n\n{BROWSER_SOLVE_WARNING}"
             )
-            if not dialogs.ask_yes_no(question, default=False, warning=True):
+            # `default` ne sert que sans boîte de dialogue (hors Windows : poste de dev, Linux) — on
+            # poursuit alors : l'arrêt reste propre (meilleure solution enregistrée), alors que
+            # refuser rendait l'action silencieusement impossible pendant toute la résolution.
+            if not dialogs.ask_yes_no(question, default=True, warning=True):
                 return False
             if not stop_solver_jobs():
                 dialogs.error("La résolution ne s'est pas arrêtée dans le délai imparti — opération annulée.")
