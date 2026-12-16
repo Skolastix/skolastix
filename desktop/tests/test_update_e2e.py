@@ -41,8 +41,9 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _version_files(version: str, manifest_url: str) -> dict:
-    """Contenu d'un dossier app-<version> (chemin relatif -> (octets, mode))."""
+def _version_files(version: str, manifest_url: str, broken: bool = False) -> dict:
+    """Contenu d'un dossier app-<version> (chemin relatif -> (octets, mode)). `broken` : une
+    version dont le serveur refuse de démarrer (retour arrière automatique attendu)."""
     wrapper = (
         "#!/bin/sh\n"
         'HERE="$(cd "$(dirname "$0")/../.." && pwd)"\n'
@@ -55,7 +56,12 @@ def _version_files(version: str, manifest_url: str) -> dict:
     }
     for path in LAUNCHER_SRC.rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts:
-            files[f"app/klepsydrix_desktop/{path.relative_to(LAUNCHER_SRC)}"] = (path.read_bytes(), 0o644)
+            data = path.read_bytes()
+            if broken and path.name == "server.py":
+                data = data.replace(
+                    b"        import uvicorn\n",
+                    b"        raise ServerStartError('version de test volontairement cassee')\n", 1)
+            files[f"app/klepsydrix_desktop/{path.relative_to(LAUNCHER_SRC)}"] = (data, 0o644)
     return files
 
 
@@ -67,17 +73,18 @@ def _write_version_dir(install_root: Path, version: str, manifest_url: str) -> N
         target.chmod(mode)
 
 
-def _write_archive(path: Path, version: str, manifest_url: str) -> None:
+def _write_archive(path: Path, version: str, manifest_url: str, broken: bool = False) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for rel, (data, mode) in _version_files(version, manifest_url).items():
+        for rel, (data, mode) in _version_files(version, manifest_url, broken).items():
             info = zipfile.ZipInfo(f"app-{version}/{rel}", (2020, 1, 1, 0, 0, 0))
             info.external_attr = mode << 16
             archive.writestr(info, data)
 
 
-def _publish(feed: Path, version: str, base_url: str, manifest_url: str, corrupt_hash: bool = False) -> None:
+def _publish(feed: Path, version: str, base_url: str, manifest_url: str, corrupt_hash: bool = False,
+             broken: bool = False) -> None:
     archive = feed / f"Klepsydrix-{version}-win-x64.zip"
-    _write_archive(archive, version, manifest_url)
+    _write_archive(archive, version, manifest_url, broken)
     sha = hashlib.sha256(archive.read_bytes()).hexdigest()
     if corrupt_hash:
         sha = "0" * 64
@@ -185,3 +192,39 @@ def test_update_detected_verified_applied_and_bad_hash_refused(tmp_path, feed):
         finally:
             proc.send_signal(signal.SIGTERM)
             proc.wait(timeout=60)
+
+
+def test_a_version_that_cannot_start_rolls_back_automatically(tmp_path, feed):
+    feed_dir, base_url = feed
+    manifest_url = f"{base_url}/latest.json"
+    install, data_root = tmp_path / "install", tmp_path / "data"
+    port = _free_port()
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("KLEPSYDRIX", "SERVER__", "SOLVER_"))}
+    env["KLEPSYDRIX_HOME"] = str(data_root)
+
+    _write_version_dir(install, "0.1.0", manifest_url)
+    (install / "current.txt").write_text("app-0.1.0\n")
+    _publish(feed_dir, "0.2.0", base_url, manifest_url, broken=True)
+
+    first = subprocess.Popen(
+        [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "klepsydrix_desktop",
+         "--no-tray", "--background", "--port", str(port), "--init-demo", "--update-now"],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    back_pid = None
+    try:
+        log = data_root / "logs" / "launcher.log"
+        _wait_for(lambda: log.exists() and "retour à app-0.1.0" in log.read_text(encoding="utf-8"), 240,
+                  "retour arrière automatique")
+        # La 0.1.0 reprend la main (troisième process), pointeur rétabli, 0.2.0 plus reproposée.
+        info = _wait_for(lambda: (i := _instance(data_root)) and i["version"] == "0.1.0" and i["pid"] != first.pid and i,
+                         120, "redémarrage de la 0.1.0")
+        back_pid = info["pid"]
+        assert (install / "current.txt").read_text().strip() == "app-0.1.0"
+        assert os.path.realpath(install / "current") == str(install / "app-0.1.0")
+        assert json.loads((data_root / "desktop.json").read_text())["update"]["skipped_version"] == "0.2.0"
+    finally:
+        if back_pid and _pid_alive(back_pid):
+            os.kill(back_pid, signal.SIGTERM)
+            _wait_for(lambda: not _pid_alive(back_pid), 60, "arrêt de la 0.1.0")
+        if first.poll() is None:
+            first.kill()

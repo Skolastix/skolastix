@@ -2174,6 +2174,11 @@ l'environnement de session en cours de validation (pression mémoire de la machi
 lien démontré avec la commande elle-même : la RAM se libère juste après chaque crash). Risque jugé
 faible (code simple, chemin déjà éprouvé manuellement par ailleurs) mais NON vérifié par ce script
 précis — à confirmer manuellement avant une première utilisation réelle en CI.
+**Mis à jour au §3.3** : validé depuis, mené à son terme dans le cadre du build Windows.
+`cargo build --target wasm32-unknown-unknown` puis `wasm-bindgen --target web` produisent un
+paquet de même taille et à la glue JS identique. L'IHM compilée avec ce paquet résout en mode
+client dans le navigateur. Seul message : l'avertissement bénin de wasm-bindgen sur la section
+`target_features`, absente à cause de `strip = true`.
 
 **Point ouvert, rencontré en cours de route, pas résolu ici** : cette session a observé une
 instabilité de l'environnement (l'application a quitté à plusieurs reprises pendant ou juste après
@@ -2321,6 +2326,98 @@ autonome, établissement sans infra serveur).
 mise à jour différentiel/delta (le remplacement de dossier complet suffit tant que la taille du
 paquet ne devient pas un problème mesuré), et un canal de distribution propriétaire (GitHub Releases
 suffit tant que la diffusion reste interne/pilote).
+
+**Fait** — les 7 points, dans `desktop/` (lanceur `klepsydrix_desktop/`, installateur, tests) et
+`scripts/build_windows_package.sh`. Détail d'usage et d'architecture dans `desktop/README.md`.
+Aucune JVM n'est embarquée (seul le moteur Rust l'est), et le démarrage automatique est optionnel,
+**désactivé par défaut**.
+
+Prérequis côté backend (aucune régression pour les autres modes, suite complète verte) :
+- **Registres de moteurs paresseux** (`engine_protocol.lazy_engine`). Les 3 fichiers d'entrée
+  importaient Timefold au chargement : impossible alors de démarrer sans le paquet `timefold`,
+  même avec `SOLVER_ENGINE="solverforge"`. Vérifié : l'application, toutes ses API et tous ses
+  modèles s'importent avec `timefold`, `jpype`, `psycopg` et `timefold_engine/` bloqués.
+- **`server.frontend_dist`** (`core/spa.py`) : le process FastAPI sert l'IHM compilée.
+  - Mêmes règles de cache que le Caddyfile.
+  - Types MIME imposés : la base de registre Windows peut associer `.js` à `text/plain`, ce qui
+    donne une page blanche. Même traitement pour `application/wasm`.
+  - CSP de l'IHM posée sur **toutes** ses réponses. Un Worker tire sa CSP de son propre script :
+    avec celle de l'API (`default-src 'none'`), le moteur WASM ne pouvait plus se compiler dans le
+    Worker.
+  - `/` sert alors l'IHM ; nouveau healthcheck `GET /api/health`, ajouté à l'inventaire des
+    dérogations de `test_route_guard.py`.
+- **`logging.directory`**, configurable comme `database.directory`.
+- **`SolverState.active_jobs()`** (point 5).
+
+Choix tranchés ici, là où la spec laissait le choix ou appelait un ajustement :
+- **Installateur NSIS, pas Inno Setup.** `makensis` compile depuis Linux/CI ; Inno Setup exige
+  Windows ou Wine.
+- **Installation dans `%LOCALAPPDATA%\Programs\Klepsydrix`.** Les dossiers versionnés `app-X.Y.Z`
+  y vivent aussi : c'est du CODE. `%LOCALAPPDATA%\Klepsydrix` ne garde que les DONNÉES. La spec
+  plaçait `app-0.2.0` sous ce dernier, ce qui mêlait code et données, contraire au point 2.
+- **Pointeur = `current.txt` + jonction NTFS `current`.**
+  - La jonction sert de cible stable aux raccourcis et à l'entrée Run.
+  - `mklink /J` ne demande pas l'admin, contrairement à un lien symbolique.
+  - Cela permet de lancer directement `pythonw.exe`, sans fenêtre console. Un `start.bat` resterait
+    une console fugace : il n'existe que comme `Klepsydrix.cmd`, pour l'archive portable.
+- **Tray (point 7) : `pystray` dans le process du lanceur.**
+  - Uvicorn tourne dans un thread, l'icône occupe le thread principal.
+  - Un seul process à surveiller.
+  - L'état des résolutions se lit directement, sans sonder `/health`.
+- **Premier lancement.** Une base de production vide n'a aucun compte pour se connecter : pas de
+  SMTP ni d'OIDC sur un poste isolé. Un assistant (Tk, embarqué dans le CPython autonome) propose
+  donc :
+  - une base vide avec la création du compte admin, mot de passe soumis au validateur unique de
+    robustesse ;
+  - ou la base de démonstration.
+- **`min_version`** = plus ancienne version DEPUIS laquelle la mise à jour s'applique
+  automatiquement. En dessous, elle est signalée et l'utilisateur est renvoyé vers l'installateur.
+- **Retour arrière automatique.** Si une nouvelle version échoue à démarrer, on revient à la
+  précédente, et la version fautive n'est plus proposée.
+- **WeasyPrint sous Windows** (absent de la spec, mais l'impression PDF casserait sinon).
+  - Pango et ses 27 dépendances viennent du dépôt MSYS2 UCRT64.
+  - SHA-256 de chaque paquet vérifié contre l'index ; licences embarquées.
+  - Limite : signature GPG de l'index non vérifiée.
+
+Vérifié dans cet environnement (Linux aarch64 : aucun binaire Windows exécutable ici) :
+- **Point 1.** Paquet complet construit en croisé : installateur de 47 Mo, archive de 77 Mo,
+  version de 233 Mo.
+  - Aucun `timefold`/`jpype`/`psycopg`/`.jar`/JVM ; le build échoue si l'un d'eux apparaît.
+  - Wheel `cp312-win_amd64` présent, 0 erreur de précompilation.
+- **Point 2.** Code EMPAQUETÉ lancé depuis un dossier de version en lecture seule : aucune écriture
+  hors du dossier de données et du pointeur. Rendu PDF réel via l'API.
+- **Points 1 et 7, sous Linux.** IHM servie par le lanceur, connexion, placement automatique en
+  mode client (WASM dans un Worker) sans erreur CSP. Arrêt propre : port libéré, aucun process
+  résiduel, `instance.json` retiré.
+- **Point 5.** Rejoué de bout en bout avec de vrais process du lanceur et un flux local
+  (`desktop/tests/test_update_e2e.py`) :
+  - mise à jour détectée, téléchargée, vérifiée, extraite, basculée et redémarrée ;
+  - hash faux, puis flux injoignable : rien d'appliqué ;
+  - version qui ne démarre pas : retour automatique à la précédente.
+- **Point 6, idempotence.** Un second lancement ouvre le navigateur sur l'instance active au lieu
+  d'un conflit de port.
+- **Tests.** 43 côté lanceur et 8 côté backend.
+- **Mode `--wasm` de `build_solverforge.sh` (§3.2).** Validé de bout en bout ici :
+  `cargo` + `wasm-bindgen` produisent un paquet identique.
+
+Bug réel trouvé en lançant le code empaqueté, corrigé et couvert par un test. Une archive portable
+lancée sans `Klepsydrix.cmd` (aucun `current.txt`) laissait le nettoyage des anciennes versions
+viser la version EN COURS D'EXÉCUTION. Le pointeur est désormais réaligné au démarrage, et la
+version courante est toujours protégée.
+
+**Non vérifié, faute de machine Windows** — c'est la liste des « Vérification » de la spec
+elle-même, à dérouler sur un poste standard non admin avant toute diffusion (détail dans
+`desktop/README.md`) :
+- absence réelle d'invite UAC, et case de démarrage automatique décochée à l'écran ;
+- `mklink /J` et les raccourcis ;
+- `pythonw.exe` sans console, l'icône et l'assistant Tk ;
+- DLL Pango et polices Windows à l'impression ;
+- fermeture et réouverture de session avec le démarrage automatique activé ;
+- mise à jour réelle depuis une GitHub Release ;
+- passage VirusTotal.
+
+**Signature de code** : branchée (`--sign-cmd`) mais pas exercée faute de certificat. Le paquet
+actuel n'est donc PAS signé, et SmartScreen avertira tant que ce n'est pas fait.
 
 ---
 

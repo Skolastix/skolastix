@@ -168,6 +168,15 @@ Lancer le lanceur depuis le dépôt, données dans un dossier jetable :
 cd desktop && KLEPSYDRIX_HOME=/tmp/klepsydrix-home ../backend/.venv/bin/python -m klepsydrix_desktop --no-tray --init-demo
 ```
 
+## Dépannage
+
+| Symptôme | Que faire |
+|---|---|
+| Rien ne se passe au clic sur le raccourci | Consulter `%LOCALAPPDATA%\Klepsydrix\logs\launcher.log` puis `console.log`. Un second clic quand Klepsydrix tourne déjà se contente d'ouvrir le navigateur. |
+| « Le port local … est déjà utilisé » | Une autre application occupe le port : changer `"port"` dans `%LOCALAPPDATA%\Klepsydrix\desktop.json`. |
+| Une nouvelle version ne démarre plus | Normalement, le retour à la version précédente est automatique (voir le journal). Si même le lanceur ne démarre plus, écrire le nom de la version précédente (`app-X.Y.Z`, voir `previous.txt`) dans `current.txt` du dossier d'installation, puis lancer `Klepsydrix.cmd` : la jonction `current` est réalignée au démarrage. |
+| Réinstallation : « impossible d'écrire le fichier » | Quitter d'abord Klepsydrix (icône > Quitter). |
+
 ## Vérifications restant à faire sur un vrai Windows
 
 Aucune machine Windows n'était disponible pour ce chantier. Les points suivants sont implémentés,

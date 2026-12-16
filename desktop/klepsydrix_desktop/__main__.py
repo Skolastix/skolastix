@@ -78,7 +78,15 @@ def _open_existing_instance(layout, background: bool) -> int:
     return EXIT_OK
 
 
-def _rollback_after_failed_update(layout, reason: str) -> int:
+def _passthrough_args(args) -> list:
+    """Options du lancement courant à conserver lors d'une relance (voir DesktopApp.relaunch)."""
+    extra = ["--no-tray"] if args.no_tray else []
+    if args.port:
+        extra += ["--port", str(args.port)]
+    return extra
+
+
+def _rollback_after_failed_update(layout, args, reason: str) -> int:
     previous = versions.previous_name(layout.install_root)
     if not previous:
         dialogs.error(f"La nouvelle version n'a pas démarré ({reason}) et aucune version précédente n'est disponible.")
@@ -93,7 +101,7 @@ def _rollback_after_failed_update(layout, reason: str) -> int:
     from .app import _detached_popen
     from .paths import python_executable
     _detached_popen([str(python_executable(layout.install_root / previous)), "-m", "klepsydrix_desktop",
-                     "--wait-pid", str(os.getpid())])
+                     "--wait-pid", str(os.getpid()), "--background", *_passthrough_args(args)])
     dialogs.error(
         f"La version {layout.version} n'a pas pu démarrer ({reason}). Klepsydrix est revenu "
         f"automatiquement à la version précédente ({previous}). Détail dans le dossier des journaux."
@@ -131,12 +139,16 @@ def main(argv=None) -> int:
 
     try:
         return _run(args, layout, lock)
-    except DesktopConfigError as exc:
-        dialogs.error(str(exc))
-        return EXIT_ERROR
     except Exception as exc:
-        logger.exception("Erreur inattendue du lanceur")
-        dialogs.error(f"Erreur inattendue : {exc}\n\nDétail dans {layout.logs_dir}")
+        logger.exception("Échec du lanceur")
+        # Juste après une mise à jour, TOUTE erreur de démarrage (pas seulement celle du serveur)
+        # ramène à la version précédente plutôt que de laisser le poste sur une version cassée.
+        if args.post_update and layout.packaged:
+            return _rollback_after_failed_update(layout, args, str(exc))
+        if isinstance(exc, DesktopConfigError):
+            dialogs.error(str(exc))
+        else:
+            dialogs.error(f"Erreur inattendue : {exc}\n\nDétail dans {layout.logs_dir}")
         return EXIT_ERROR
     finally:
         clear_instance_info(layout.instance_json)
@@ -181,8 +193,6 @@ def _run(args, layout, lock) -> int:
     try:
         server.start()
     except ServerStartError as exc:
-        if args.post_update and layout.packaged:
-            return _rollback_after_failed_update(layout, str(exc))
         raise DesktopConfigError(str(exc)) from exc
 
     url = server_url(port)
@@ -197,10 +207,7 @@ def _run(args, layout, lock) -> int:
 
     from .app import DesktopApp
     app = DesktopApp(layout, settings, server)
-    if args.no_tray:
-        app.passthrough_args.append("--no-tray")
-    if args.port:
-        app.passthrough_args += ["--port", str(args.port)]
+    app.passthrough_args = _passthrough_args(args)
     if not args.background and settings.open_browser_on_start:
         app.open_ui()
     if args.update_now:
