@@ -1,10 +1,11 @@
 """
 Script d'automatisation de démonstration vidéo - Projet Klepsydrix (V3 — voix edge-tts)
 
-Troisième variante de generate_demo.py, après V1 (F5-TTS, clonage vocal "Bernard") et V2
-(gTTS, voix Google générique). Les trois scripts sont indépendants et coexistent dans ce dossier.
+Seul script de démonstration conservé. Il a remplacé deux variantes antérieures, supprimées en
+décembre 2026 (consultables dans l'historique git) : V1 `generate_demo.py` (F5-TTS, clonage
+vocal "Bernard") et V2 `generate_demo_gtts.py` (gTTS, voix Google générique).
 
-Pourquoi cette V3 : gTTS (V2) s'est révélé rapide et fiable sur la prononciation, mais la voix
+Pourquoi edge-tts : gTTS (V2) s'est révélé rapide et fiable sur la prononciation, mais la voix
 manque de "peps" — elle est monocorde (aucun contrôle de prosodie côté API, un défaut structurel
 qu'accélérer le débit ne corrige pas vraiment). edge-tts utilise les voix neuronales Microsoft
 Azure (mêmes voix que le service payant Azure Speech, via l'endpoint gratuit non officiel de la
@@ -26,16 +27,11 @@ Quota : edge-tts n'a pas de quota officiel publié (ce n'est pas un produit fact
 usage intensif/en rafale déconseillé (throttling possible). Notre usage (11 segments courts,
 générés ponctuellement) est très en dessous de tout seuil réaliste.
 
-Le texte des segments (script_segments) est VOLONTAIREMENT identique à generate_demo.py et
-generate_demo_gtts.py, pour permettre une comparaison à l'oreille équitable entre les trois
-moteurs sur le même contenu.
-
 Ce script permet de générer une vidéo de démonstration en combinant :
 1. Narration audio (edge-tts, gratuit, rapide, voix neuronale Azure — pas de clonage).
 2. Capture vidéo automatisée (Playwright), pilotant le frontend Klepsydrix (Vue + Vite)
    connecté au backend FastAPI, sur la base de démonstration seedée par
-   backend/app/core/init_demo.py — IDENTIQUE à generate_demo.py et generate_demo_gtts.py (même
-   parcours, mêmes sélecteurs), seule la phase Audio diffère.
+   backend/app/core/init_demo.py.
 3. Montage automatique (MoviePy)
 
 INSTALLATION DES DEPENDANCES :
@@ -60,10 +56,10 @@ python3 generate_demo_edgetts.py
 # Mode montage seul (réutilise la dernière capture vidéo de CE script, ne relance pas Playwright)
 python3 generate_demo_edgetts.py --assemble-only
 
-Note : ce script utilise son propre fichier d'état (last_meta_edgetts.json) et son propre préfixe
-de sortie (DEMO_KLEPSYDRIX_EDGETTS_*.mp4), distincts de ceux de generate_demo.py/generate_demo_gtts.py.
-Le cache audio (temp_audio/) est partagé mais sans collision : chaque variante tague ses fichiers
-("_edgetts_", "_gtts_") et ne nettoie QUE les siens — voir le commentaire dans generate_audio().
+Note : l'état de la dernière capture (last_meta_edgetts.json : chemin de la vidéo brute dans
+temp_video/ et horodatage de chaque segment) permet le mode --assemble-only. Sorties :
+DEMO_KLEPSYDRIX_EDGETTS_*.mp4. Le suffixe "_edgetts" date de l'époque où plusieurs variantes
+partageaient ce dossier ; il est conservé pour ne pas invalider l'état et le cache existants.
 
 
 STRUCTURE DU SCRIPT :
@@ -72,8 +68,9 @@ STRUCTURE DU SCRIPT :
   (mêmes conventions que frontend/scripts/doc-screenshots/lib.mjs), réglages edge-tts.
 - AUDIO : Génération des segments MP3 à partir du dictionnaire 'script_segments' via edge-tts
           (appel réseau à Microsoft, moins d'1s par segment, aucun modèle local).
-- CAPTURE : identique à generate_demo.py (voir ce fichier pour le détail du parcours et
-  l'historique des correctifs Playwright — fermeture des modales, arrêt du solveur, etc.).
+- CAPTURE : parcours Playwright dans capture(). L'historique de ses correctifs (fermeture des
+  modales, arrêt du solveur, etc.) est dans celui de l'ancien generate_demo.py :
+  `git log -- user_doc/demo_video/generate_demo.py`.
 - MONTAGE :
     - create_title_card : Génère une slide d'intro.
     - assemble : Assemble les clips et mixe l'audio en respectant les timestamps réels.
@@ -162,7 +159,7 @@ APP_SETTINGS = {
 #              voix par langue (lang="fr"), aucun choix possible.
 #   - rate   : réglage natif du débit ("+15%", "-10%"), pitch préservé, géré côté service Microsoft.
 #              gTTS n'a que slow=True/False : un booléen qui ralentit, jamais qui accélère, aucune
-#              granularité (d'où le bricolage ffmpeg `atempo` nécessaire côté generate_demo_gtts.py
+#              granularité (d'où le bricolage ffmpeg `atempo` qu'exigeait l'ancienne variante gTTS
 #              pour accélérer sans changer la hauteur de voix).
 #   - pitch  : décalage de hauteur ("+5Hz", "-10Hz"). Laissé à +0Hz ici, mais utilisable pour
 #              changer le caractère de la voix. gTTS n'a rien d'équivalent.
@@ -184,8 +181,7 @@ EDGE_TTS_RATE = "+0%"
 EDGE_TTS_PITCH = "+0Hz"
 
 # --- SEGMENTS DE VOIX OFF (script de la démo) ---
-# IDENTIQUE à generate_demo.py et generate_demo_gtts.py (voir docstring en tête de fichier :
-# comparaison à l'oreille sur le même texte). La connexion (compte de démo) n'a pas de segment
+# La connexion (compte de démo) n'a pas de segment
 # narré dédié : elle est effectuée silencieusement pendant 01_intro, qui est de toute façon
 # recouvert par la page de garde au montage (voir assemble()) — ce qui s'affiche à l'écran pendant
 # ce segment n'apparaît jamais dans la vidéo finale.
@@ -293,10 +289,10 @@ async def generate_audio():
         # un changement de texte.
         cache_key = f"{segment['text']}|{EDGE_TTS_VOICE}|{EDGE_TTS_RATE}|{EDGE_TTS_PITCH}"
         text_hash = hashlib.md5(cache_key.encode()).hexdigest()
-        # Tag "_edgetts_" dans le nom de fichier ET dans le glob de nettoyage : temp_audio/ est
-        # partagé avec generate_demo_gtts.py, qui produit aussi des .mp3 — sans ce tag, le
-        # nettoyage ci-dessous supprimerait les fichiers audio de l'autre moteur au lieu des
-        # seuls siens (piège déjà rencontré et corrigé côté gTTS pour la même raison).
+        # Tag "_edgetts_" dans le nom de fichier ET dans le glob de nettoyage : hérité de l'époque
+        # où temp_audio/ était partagé avec l'ancienne variante gTTS (qui produisait aussi des
+        # .mp3), pour que chaque moteur ne nettoie que ses propres fichiers. Conservé : il ne gêne
+        # pas, et le retirer invaliderait le cache audio existant.
         path = AUDIO_DIR / f"{segment['id']}_edgetts_{text_hash}.mp3"
 
         # Nettoyage des anciens fichiers edge-tts pour cet ID si le texte/voix/réglage a changé
@@ -546,7 +542,7 @@ async def open_tree_path(page, titles, animate=True):
         await l2_header.click()
 
 
-# --- CAPTURE (identique à generate_demo.py) ---
+# --- CAPTURE ---
 async def capture(durations):
     print(f"🎥 Phase Capture Vidéo (Playwright) — cible : {BASE_URL}")
     async with async_playwright() as p:
@@ -1078,8 +1074,8 @@ async def main():
     print("⏱️  Démarrage du script...")
 
     assemble_only = "--assemble-only" in sys.argv
-    # Fichier d'état séparé des autres variantes (V1/V2) : les trois scripts peuvent tourner dans
-    # le même dossier sans se marcher dessus.
+    # État de la dernière capture (voir la note en tête de fichier) ; nom hérité de l'époque où
+    # plusieurs variantes partageaient ce dossier.
     meta_path = BASE_DIR / "last_meta_edgetts.json"
 
     if not assemble_only:
