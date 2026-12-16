@@ -2136,6 +2136,54 @@ installer selon la machine visée.
   portabilité multi-architecture, pas seulement le portage serveur/Wasm — rien à reconcevoir ici,
   seulement à compiler deux fois.
 
+**Fait** — `scripts/build_solverforge.sh` : deux modes, serveur (`--target <triplet>`, défaut :
+machine courante via `maturin develop`) et navigateur (`--wasm`, `cargo build --target
+wasm32-unknown-unknown` + `wasm-bindgen`). Jamais `| tail` (masquerait le vrai code de sortie,
+piège déjà documenté dans `solverforge_engine/rust/README.md`) — sortie capturée dans un fichier,
+code de sortie vérifié explicitement.
+
+Périmètre serveur réellement couvert, triplet par triplet (vérifié, pas supposé) :
+- `aarch64-unknown-linux-gnu` (machine courante) : `maturin develop`/`maturin build` natifs, testés
+  en debug et release.
+- `x86_64-pc-windows-msvc` : cross-compilation DEPUIS Linux via `cargo-xwin` (installé par
+  `--install-xwin` : `clang` système + `rustup component add llvm-tools` + `cargo install --locked
+  cargo-xwin`), testée avec succès (`klepsydrix_solver_py-...-win_amd64.whl` produit et validé).
+  Deux correctifs distincts nécessaires, chacun pour une étape différente de la build croisée
+  (confirmé en isolant chaque échec séparément, pas supposé) :
+  1. `klepsydrix_solver_py/Cargo.toml` — `pyo3` avec la feature `generate-import-lib`, scopée
+     `cfg(windows)` : laisse `cargo-xwin` synthétiser la bibliothèque d'import Windows de Python
+     (crate `python3-dll-a`) pour le LIEN final, sans interpréteur Windows réel.
+  2. `scripts/build_solverforge.sh` — `maturin build ... -i <version>` dès que la cible diffère de
+     la machine courante (pas seulement pour Windows) : sans ça, maturin échoue à l'étape
+     d'INTROSPECTION ("Couldn't find any python interpreters"), avant même d'atteindre le lien.
+     Version dérivée du venv visé, jamais codée en dur.
+- `aarch64-pc-windows-msvc` (Windows ARM64) : PAS tenté — `cargo-xwin` est connu pour casser sur la
+  crate `ring` (tirée transitivement ici via `rand`/`chacha20`/`getrandom`) spécifiquement pour
+  cette cible. Le script le refuse explicitement avec un message clair plutôt que de tenter à
+  l'aveugle ; un vrai runner Windows ARM64 reste la voie fiable.
+- `aarch64-apple-darwin` (macOS Apple Silicon) : PAS tenté, par principe — pas de cross-compilation
+  fiable depuis Linux pour une cible Apple (restrictions de licence du SDK). Le script refuse cette
+  cible explicitement avec un message clair, sans même essayer.
+- `x86_64-unknown-linux-gnu` : non testé faute de toolchain croisée installée sur cette machine
+  (`rustup target add` + linker croisé manquants) — le script l'accepte sans bloquer (pas dans la
+  liste des cibles explicitement refusées), à vérifier quand ce besoin se présentera réellement.
+
+Mode `--wasm` : code écrit (suit exactement le pipeline déjà documenté dans
+`frontend/src/wasm-solver/README.md`), mais jamais mené à son terme par un test — deux crashs de
+l'environnement de session en cours de validation (pression mémoire de la machine partagée, sans
+lien démontré avec la commande elle-même : la RAM se libère juste après chaque crash). Risque jugé
+faible (code simple, chemin déjà éprouvé manuellement par ailleurs) mais NON vérifié par ce script
+précis — à confirmer manuellement avant une première utilisation réelle en CI.
+
+**Point ouvert, rencontré en cours de route, pas résolu ici** : cette session a observé une
+instabilité de l'environnement (l'application a quitté à plusieurs reprises pendant ou juste après
+des compilations Rust lourdes — une fois nettement corrélée à un disque système au bord de la
+saturation, 97% plein à un moment, cause probable d'un reboot machine constaté en cours de session ;
+une autre fois sans lien disque démontré, possible pression mémoire accumulée sur une longue
+session). À surveiller si une CI future reproduit ce script sur une machine aux ressources
+limitées — prévoir une marge disque/mémoire explicite plutôt que de découvrir la limite en cours de
+build.
+
 ### 3.3 Installateur Windows sans droits admin, auto-mis à jour
 
 **Pourquoi cette phase existe et pourquoi elle est atteignable maintenant** : un poste d'établissement

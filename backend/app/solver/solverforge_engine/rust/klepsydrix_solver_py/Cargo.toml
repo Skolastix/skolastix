@@ -11,3 +11,17 @@ crate-type = ["cdylib"]
 klepsydrix_solver_core = { path = "../klepsydrix_solver_core" }
 solverforge = "0.32.0"
 pyo3 = { version = "0.22", features = ["extension-module"] }
+
+# `generate-import-lib` (scoped à `cfg(windows)` — la cible visée par `--target`, pas l'hôte de
+# build : s'applique donc précisément lors d'une compilation croisée Linux -> Windows) laisse
+# maturin+cargo-xwin générer la bibliothèque d'import Windows elle-même (crate `python3-dll-a`,
+# requiert `llvm-dlltool`/`lib.exe` dans le PATH — voir scripts/build_solverforge.sh
+# --install-xwin) pour l'ÉTAPE DE LIEN finale, sans avoir besoin d'un vrai `python3.lib` Windows
+# sur la machine de build (plan_migration_multi_solver.md §3.2 ; doc officielle
+# https://www.maturin.rs/distribution, section "Cross-compile to Windows"). Distinct du besoin de
+# `maturin build ... -i <version>` (scripts/build_solverforge.sh) : CETTE option-ci contourne
+# l'introspection d'un interpréteur réel par maturin (étape antérieure, "Couldn't find any python
+# interpreters" sinon) — les deux sont nécessaires, pour deux étapes différentes de la build
+# croisée, confirmé empiriquement en isolant chaque échec séparément.
+[target.'cfg(windows)'.dependencies]
+pyo3 = { version = "0.22", features = ["generate-import-lib"] }
