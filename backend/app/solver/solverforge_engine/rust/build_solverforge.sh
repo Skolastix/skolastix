@@ -10,15 +10,15 @@
 # hôte de build.
 #
 # Usage local serveur (itération rapide — compile pour CETTE machine, installe dans le venv) :
-#   ./scripts/build_solverforge.sh
-#   ./scripts/build_solverforge.sh --debug      # plus rapide à compiler, JAMAIS pour mesurer une
+#   ./backend/app/solver/solverforge_engine/rust/build_solverforge.sh
+#   ./backend/app/solver/solverforge_engine/rust/build_solverforge.sh --debug      # plus rapide à compiler, JAMAIS pour mesurer une
 #                                                # performance ni lancer un vrai solve (voir
 #                                                # solverforge_engine/rust/README.md : stack
 #                                                # overflow possible en profil debug)
 #
 # Usage CI/distribution serveur (cible explicite, triplet Rust — PAS "x86"/"arm" en texte libre) :
-#   ./scripts/build_solverforge.sh --target x86_64-unknown-linux-gnu
-#   ./scripts/build_solverforge.sh --target aarch64-pc-windows-msvc
+#   ./backend/app/solver/solverforge_engine/rust/build_solverforge.sh --target x86_64-unknown-linux-gnu
+#   ./backend/app/solver/solverforge_engine/rust/build_solverforge.sh --target aarch64-pc-windows-msvc
 #
 #   Cibles serveur visées (plan §3.3, packaging multi-plateforme) et ce qu'il faut pour les
 #   compiler RÉELLEMENT (pas une promesse de ce script — un triplet qui n'a pas l'outillage
@@ -40,15 +40,17 @@
 #                                                  s'arrête plutôt que de tenter quoi que ce soit.
 #
 # Usage WASM (navigateur — mode client, voir frontend/src/wasm-solver/README.md) :
-#   ./scripts/build_solverforge.sh --wasm
-#   ./scripts/build_solverforge.sh --wasm --out-dir frontend/src/wasm-solver/pkg
+#   ./backend/app/solver/solverforge_engine/rust/build_solverforge.sh --wasm
+#   ./backend/app/solver/solverforge_engine/rust/build_solverforge.sh --wasm --out-dir frontend/src/wasm-solver/pkg
 #
 # Installer l'outillage de cross-compilation Windows (une fois, avant un --target *-pc-windows-msvc) :
-#   ./scripts/build_solverforge.sh --install-xwin
+#   ./backend/app/solver/solverforge_engine/rust/build_solverforge.sh --install-xwin
 set -euo pipefail
 
-BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUST_DIR="$BASE_DIR/backend/app/solver/solverforge_engine/rust"
+# Ce script vit dans le workspace Rust qu'il compile ; la racine du dépôt est 5 niveaux au-dessus
+# (backend/app/solver/solverforge_engine/rust/).
+RUST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE_DIR="$(cd "$RUST_DIR/../../../../.." && pwd)"
 SERVER_CRATE_DIR="$RUST_DIR/klepsydrix_solver_py"
 VENV_DIR="$BASE_DIR/backend/.venv"
 WASM_OUT_DIR="$BASE_DIR/frontend/src/wasm-solver/pkg"
@@ -63,9 +65,9 @@ command_exists() { command -v "$1" >/dev/null 2>&1; }
 usage() {
   cat <<'EOF'
 Usage:
-  scripts/build_solverforge.sh [--target <triplet-rust>] [--debug] [--venv <chemin>]
-  scripts/build_solverforge.sh --wasm [--debug] [--out-dir <chemin>]
-  scripts/build_solverforge.sh --install-xwin
+  backend/app/solver/solverforge_engine/rust/build_solverforge.sh [--target <triplet-rust>] [--debug] [--venv <chemin>]
+  backend/app/solver/solverforge_engine/rust/build_solverforge.sh --wasm [--debug] [--out-dir <chemin>]
+  backend/app/solver/solverforge_engine/rust/build_solverforge.sh --install-xwin
 
   --target <triplet>   Cible serveur (ex. x86_64-unknown-linux-gnu, x86_64-pc-windows-msvc).
                         Omis : compile pour la machine courante via `maturin develop`.

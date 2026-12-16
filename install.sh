@@ -8,7 +8,7 @@
 #   2. venv backend + dépendances Python ;
 #   3. dépendances npm (npm ci : versions exactes de package-lock.json) ;
 #   4. moteur SolverForge compilé : module Python du serveur (maturin develop) et binaire WASM du
-#      navigateur (scripts/build_solverforge.sh) ;
+#      navigateur (backend/app/solver/solverforge_engine/rust/build_solverforge.sh) ;
 #   5. IHM compilée (npm run build) — servie par le backend lui-même (server.frontend_dist) ;
 #   6. instance.yaml créé depuis instance.example.yaml s'il n'existe pas.
 #
@@ -178,10 +178,10 @@ else
   fi
 
   log "Moteur SolverForge du serveur (module Python, compilation release)."
-  "$BASE_DIR/scripts/build_solverforge.sh"
+  "$RUST_DIR/build_solverforge.sh"
 
   log "Moteur SolverForge du navigateur (WASM)."
-  "$BASE_DIR/scripts/build_solverforge.sh" --wasm
+  "$RUST_DIR/build_solverforge.sh" --wasm
 
   log "Compilation de l'IHM (npm run build -> frontend/dist, servie par le backend)."
   (cd "$FRONTEND_DIR" && npm run build)

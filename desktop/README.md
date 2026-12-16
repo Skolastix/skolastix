@@ -108,7 +108,7 @@ sont à publier tels quels sur une GitHub Release `v<version>`. La version vient
 produit.
 
 Outils requis sur la machine de build :
-- tout ce que demande `scripts/build_solverforge.sh` (Rust, cargo-xwin pour la cible
+- tout ce que demande `backend/app/solver/solverforge_engine/rust/build_solverforge.sh` (Rust, cargo-xwin pour la cible
   `x86_64-pc-windows-msvc`, wasm-bindgen) ;
 - `uv`, qui sert à deux choses : télécharger le CPython Windows (python-build-standalone, checksum
   vérifié) et installer les wheels `win_amd64` en croisé ;

@@ -122,7 +122,7 @@ mkdir -p "$OUT_DIR" "$WORK_DIR"
 WHEEL_DIR="$RUST_DIR/target/wheels/$TARGET"
 if (( ! SKIP_WHEEL )); then
   check_disk "compilation du wheel Windows"
-  "$BASE_DIR/scripts/build_solverforge.sh" --target "$TARGET"
+  "$RUST_DIR/build_solverforge.sh" --target "$TARGET"
 fi
 WHEEL="$(ls -t "$WHEEL_DIR"/klepsydrix_solver_py-*-"$PY_TAG"-*win_amd64.whl 2>/dev/null | head -n1 || true)"
 [[ -n "$WHEEL" ]] || die "Aucun wheel klepsydrix_solver_py $PY_TAG win_amd64 dans $WHEEL_DIR (relancer sans --skip-wheel)."
@@ -131,7 +131,7 @@ log "Wheel SolverForge : $(basename "$WHEEL")"
 # --- 2. Moteur WASM + IHM ------------------------------------------------------------------------
 if (( ! SKIP_WASM )); then
   check_disk "compilation WASM"
-  "$BASE_DIR/scripts/build_solverforge.sh" --wasm
+  "$RUST_DIR/build_solverforge.sh" --wasm
 fi
 if (( ! SKIP_FRONTEND )); then
   [[ -f "$BASE_DIR/frontend/src/wasm-solver/pkg/klepsydrix_solver_wasm.js" ]] \

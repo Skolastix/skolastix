@@ -2096,7 +2096,7 @@ Si la CI (ou les postes de dev) doit couvrir les deux, le script ne peut donc pa
 wheel : il doit en produire deux, un par cible, et le mécanisme de déploiement doit savoir lequel
 installer selon la machine visée.
 
-- Script `scripts/build_solverforge.sh` (ou `backend/app/solver/solverforge_engine/build.sh`) qui :
+- Script `backend/app/solver/solverforge_engine/rust/build_solverforge.sh` (ou `backend/app/solver/solverforge_engine/build.sh`) qui :
   1. Vérifie la présence de `cargo`/`maturin` dans l'environnement.
   2. Prend la cible en paramètre (`--target x86_64-unknown-linux-gnu` ou
      `--target aarch64-unknown-linux-gnu` — triplets Rust, pas juste "x86"/"arm" en texte libre),
@@ -2136,7 +2136,7 @@ installer selon la machine visée.
   portabilité multi-architecture, pas seulement le portage serveur/Wasm — rien à reconcevoir ici,
   seulement à compiler deux fois.
 
-**Fait** — `scripts/build_solverforge.sh` : deux modes, serveur (`--target <triplet>`, défaut :
+**Fait** — `backend/app/solver/solverforge_engine/rust/build_solverforge.sh` : deux modes, serveur (`--target <triplet>`, défaut :
 machine courante via `maturin develop`) et navigateur (`--wasm`, `cargo build --target
 wasm32-unknown-unknown` + `wasm-bindgen`). Jamais `| tail` (masquerait le vrai code de sortie,
 piège déjà documenté dans `solverforge_engine/rust/README.md`) — sortie capturée dans un fichier,
@@ -2153,7 +2153,7 @@ Périmètre serveur réellement couvert, triplet par triplet (vérifié, pas sup
   1. `klepsydrix_solver_py/Cargo.toml` — `pyo3` avec la feature `generate-import-lib`, scopée
      `cfg(windows)` : laisse `cargo-xwin` synthétiser la bibliothèque d'import Windows de Python
      (crate `python3-dll-a`) pour le LIEN final, sans interpréteur Windows réel.
-  2. `scripts/build_solverforge.sh` — `maturin build ... -i <version>` dès que la cible diffère de
+  2. `backend/app/solver/solverforge_engine/rust/build_solverforge.sh` — `maturin build ... -i <version>` dès que la cible diffère de
      la machine courante (pas seulement pour Windows) : sans ça, maturin échoue à l'étape
      d'INTROSPECTION ("Couldn't find any python interpreters"), avant même d'atteindre le lien.
      Version dérivée du venv visé, jamais codée en dur.

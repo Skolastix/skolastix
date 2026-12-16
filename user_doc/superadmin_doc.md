@@ -175,7 +175,7 @@ Timefold/JVM. Construction, publication et fonctionnement : voir `desktop/README
 2. venv backend et dépendances Python ;
 3. dépendances npm (`npm ci` : versions exactes de `package-lock.json`, jamais réécrit) ;
 4. moteur SolverForge compilé : module Python du serveur et binaire WASM du navigateur
-   (`scripts/build_solverforge.sh`, compilation release, plusieurs Go dans
+   (`backend/app/solver/solverforge_engine/rust/build_solverforge.sh`, compilation release, plusieurs Go dans
    `backend/app/solver/solverforge_engine/rust/target/`) ;
 5. IHM compilée (`npm run build` → `frontend/dist`, servie par le backend) ;
 6. `instance.yaml` créé depuis `instance.example.yaml` s'il n'existe pas.
