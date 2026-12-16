@@ -5,9 +5,22 @@ BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$BASE_DIR/backend"
 FRONTEND_DIR="$BASE_DIR/frontend"
 
-BACKEND_PORT=8000
-FRONTEND_PORT=3000
+# Ports configurables par variable d'environnement (défauts : 8000 et 3000), par exemple quand un
+# autre programme occupe déjà 8000 sur la machine :
+#   KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010 ./start_services.sh start
+# Les mêmes valeurs doivent être données à stop/status/restart (ou exportées une fois pour toutes,
+# par exemple dans ~/.bashrc). Elles sont transmises au serveur Vite, dont le proxy /api vise
+# KLEPSYDRIX_BACKEND_PORT (frontend/vite.config.ts).
+BACKEND_PORT=${KLEPSYDRIX_BACKEND_PORT:-8000}
+FRONTEND_PORT=${KLEPSYDRIX_FRONTEND_PORT:-3000}
 BACKEND_STOP_TIMEOUT=90  # secondes avant kill -9, voir stop_services
+
+# Marqueurs reconnaissant NOS process dans leur ligne de commande : l'interpréteur du venv de CE
+# dépôt pour le backend (le parent uvicorn comme le worker --reload, lancé par multiprocessing),
+# le Vite de CE dépôt pour le frontend. Un port occupé par un autre programme n'est jamais arrêté
+# par ce script, et n'est jamais pris pour un Klepsydrix déjà démarré.
+BACKEND_MARKER="$BACKEND_DIR/.venv/"
+FRONTEND_MARKER="$FRONTEND_DIR/"
 
 BACKEND_LOG="$BASE_DIR/backend.log"
 FRONTEND_LOG="$BASE_DIR/frontend.log"
@@ -15,24 +28,38 @@ FRONTEND_LOG="$BASE_DIR/frontend.log"
 show_help() {
     echo "Usage: ./start_services.sh [start|stop|status|logs|restart]"
     echo "  start   : Lance le backend FastAPI et le frontend Vite en tâche de fond"
-    echo "  stop    : Arrête les services en cours d'exécution sur les ports $BACKEND_PORT et $FRONTEND_PORT"
+    echo "  stop    : Arrête les services Klepsydrix des ports $BACKEND_PORT et $FRONTEND_PORT"
     echo "  status  : Vérifie si les services sont en cours d'exécution"
     echo "  logs    : Affiche les derniers logs des services"
     echo "  restart : Redémarre tous les services"
-}
-
-check_port() {
-    local port=$1
-    if lsof -Pi :$port -sTCP:LISTEN -t >/dev/null; then
-        return 0 # Port occupé
-    else
-        return 1 # Port libre
-    fi
+    echo ""
+    echo "Ports : KLEPSYDRIX_BACKEND_PORT (défaut 8000), KLEPSYDRIX_FRONTEND_PORT (défaut 3000)."
 }
 
 get_pid_on_port() {
     local port=$1
     lsof -Pi :$port -sTCP:LISTEN -t
+}
+
+# PIDs à l'écoute sur `port` dont la ligne de commande contient `marker` (nos process), ou qui ne
+# le contiennent pas (`foreign`) — voir BACKEND_MARKER/FRONTEND_MARKER.
+pids_on_port() {
+    local port=$1 marker=$2 want=$3 pid args
+    for pid in $(get_pid_on_port $port); do
+        args=$(ps -o args= -p $pid 2>/dev/null)
+        if [[ "$args" == *"$marker"* ]]; then
+            [ "$want" = "ours" ] && echo $pid
+        else
+            [ "$want" = "foreign" ] && echo $pid
+        fi
+    done
+}
+
+describe_foreign() {
+    local pid
+    for pid in "$@"; do
+        echo "      PID $pid : $(ps -o args= -p $pid 2>/dev/null | cut -c1-110)"
+    done
 }
 
 start_services() {
@@ -41,9 +68,15 @@ start_services() {
     echo "=========================================================="
 
     # 1. Vérification et démarrage du backend
-    if check_port $BACKEND_PORT; then
-        local pid=$(get_pid_on_port $BACKEND_PORT)
-        echo "⚠️  Le backend est déjà en cours d'exécution sur le port $BACKEND_PORT (PID: $pid)"
+    local ours foreign
+    ours=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" ours)
+    foreign=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" foreign)
+    if [ -n "$ours" ]; then
+        echo "⚠️  Le backend est déjà en cours d'exécution sur le port $BACKEND_PORT (PID: $(echo $ours))"
+    elif [ -n "$foreign" ]; then
+        echo "❌ Port $BACKEND_PORT occupé par un AUTRE programme — backend non démarré :"
+        describe_foreign $foreign
+        echo "   Choisir un port libre : KLEPSYDRIX_BACKEND_PORT=<port> ./start_services.sh start"
     else
         echo "🚀 Démarrage du backend (FastAPI)..."
         if [ -d "$BACKEND_DIR/.venv" ]; then
@@ -66,13 +99,19 @@ start_services() {
     fi
 
     # 2. Vérification et démarrage du frontend
-    if check_port $FRONTEND_PORT; then
-        local pid=$(get_pid_on_port $FRONTEND_PORT)
-        echo "⚠️  Le frontend est déjà en cours d'exécution sur le port $FRONTEND_PORT (PID: $pid)"
+    ours=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
+    foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
+    if [ -n "$ours" ]; then
+        echo "⚠️  Le frontend est déjà en cours d'exécution sur le port $FRONTEND_PORT (PID: $(echo $ours))"
+    elif [ -n "$foreign" ]; then
+        echo "❌ Port $FRONTEND_PORT occupé par un AUTRE programme — frontend non démarré :"
+        describe_foreign $foreign
+        echo "   Choisir un port libre : KLEPSYDRIX_FRONTEND_PORT=<port> ./start_services.sh start"
     else
         echo "🚀 Démarrage du frontend (Vite)..."
         cd "$FRONTEND_DIR" || exit 1
-        npm run dev -- --host 0.0.0.0 --port $FRONTEND_PORT > "$FRONTEND_LOG" 2>&1 &
+        KLEPSYDRIX_BACKEND_PORT=$BACKEND_PORT KLEPSYDRIX_FRONTEND_PORT=$FRONTEND_PORT \
+            npm run dev -- --host 0.0.0.0 --port $FRONTEND_PORT --strictPort > "$FRONTEND_LOG" 2>&1 &
         local frontend_pid=$!
         cd "$BASE_DIR" || exit 1
 
@@ -99,8 +138,15 @@ stop_services() {
 
     local stopped=false
 
-    if check_port $BACKEND_PORT; then
-        local pid=$(get_pid_on_port $BACKEND_PORT)
+    local pid foreign
+    pid=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" ours)
+    foreign=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" foreign)
+    if [ -n "$foreign" ]; then
+        echo "ℹ️  Port $BACKEND_PORT : programme étranger à Klepsydrix, laissé tel quel :"
+        describe_foreign $foreign
+    fi
+    if [ -n "$pid" ]; then
+        pid=$(echo $pid)
         echo "🛑 Arrêt du backend (PID: $pid)..."
         kill $pid 2>/dev/null
         # Attendre la FIN DES PROCESS, pas seulement la libération du port : à l'arrêt, le backend
@@ -127,13 +173,19 @@ stop_services() {
         echo "ℹ️  Le backend n'était pas en cours d'exécution."
     fi
 
-    if check_port $FRONTEND_PORT; then
-        local pid=$(get_pid_on_port $FRONTEND_PORT)
+    pid=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
+    foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
+    if [ -n "$foreign" ]; then
+        echo "ℹ️  Port $FRONTEND_PORT : programme étranger à Klepsydrix, laissé tel quel :"
+        describe_foreign $foreign
+    fi
+    if [ -n "$pid" ]; then
+        pid=$(echo $pid)
         echo "🛑 Arrêt du frontend (PID: $pid)..."
         kill $pid 2>/dev/null
         sleep 1
         # Force kill si toujours vivant
-        if check_port $FRONTEND_PORT; then
+        if kill -0 $pid 2>/dev/null; then
             kill -9 $pid 2>/dev/null
         fi
         echo "✅ Frontend arrêté."
@@ -150,16 +202,23 @@ status_services() {
     echo " État des services Klepsydrix :"
     echo "----------------------------------------------------------"
 
-    if check_port $BACKEND_PORT; then
-        local pid=$(get_pid_on_port $BACKEND_PORT)
-        echo "Backend  [FastAPI] : EN COURS D'EXÉCUTION (Port: $BACKEND_PORT, PID: $pid)"
+    local pid foreign
+    pid=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" ours)
+    foreign=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" foreign)
+    if [ -n "$pid" ]; then
+        echo "Backend  [FastAPI] : EN COURS D'EXÉCUTION (Port: $BACKEND_PORT, PID: $(echo $pid))"
+    elif [ -n "$foreign" ]; then
+        echo "Backend  [FastAPI] : ARRÊTÉ — port $BACKEND_PORT occupé par un autre programme (PID: $(echo $foreign))"
     else
         echo "Backend  [FastAPI] : ARRÊTÉ"
     fi
 
-    if check_port $FRONTEND_PORT; then
-        local pid=$(get_pid_on_port $FRONTEND_PORT)
-        echo "Frontend [Vite]    : EN COURS D'EXÉCUTION (Port: $FRONTEND_PORT, PID: $pid)"
+    pid=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
+    foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
+    if [ -n "$pid" ]; then
+        echo "Frontend [Vite]    : EN COURS D'EXÉCUTION (Port: $FRONTEND_PORT, PID: $(echo $pid))"
+    elif [ -n "$foreign" ]; then
+        echo "Frontend [Vite]    : ARRÊTÉ — port $FRONTEND_PORT occupé par un autre programme (PID: $(echo $foreign))"
     else
         echo "Frontend [Vite]    : ARRÊTÉ"
     fi

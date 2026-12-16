@@ -240,6 +240,20 @@ Démarrage des services :
 ./start_services.sh status
 ```
 
+**Ports** : 8000 pour le backend et 3000 pour le frontend, par défaut. Si un autre programme les
+occupe déjà sur la machine, en choisir d'autres. Il faut alors utiliser les mêmes valeurs pour
+`stop`, `status` et `restart` : le plus simple est de les exporter une fois, par exemple dans
+`~/.bashrc`.
+
+```bash
+export KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010
+./start_services.sh start
+```
+
+Le script ne reconnaît comme siens que les process de **ce** dépôt : son venv pour le backend,
+son Vite pour le frontend. Un port occupé par un autre programme n'est jamais arrêté par `stop`.
+`start` le signale et ne démarre rien sur ce port, au lieu de croire Klepsydrix déjà lancé.
+
 Vérification :
 - Backend : [http://localhost:8000/api/docs](http://localhost:8000/api/docs) (Swagger UI) doit
   répondre.
