@@ -46,7 +46,6 @@ def setup_dependency_overrides():
     app.dependency_overrides.pop(current_db_user, None)
 
 import backend.app.solver.solver_orchestration
-import backend.app.solver.timefold_engine.course_placement_adapter
 from backend.app.solver.engine_protocol import TerminationPolicy
 from backend.app.core.config import settings
 
@@ -58,6 +57,9 @@ def mock_start_course_placement(school_id=None, slug=None):
     (_run_job_phases, une seule phase COURSE_PLACEMENT) de façon SYNCHRONE dans le thread de
     l'appelant, plutôt que dans un thread d'arrière-plan — pour que l'assertion suivante n'ait pas
     à sonder /status en boucle."""
+    # Import paresseux : Timefold est optionnel (requirements-with-timefold.txt) — sans lui, seuls
+    # les tests qui passent par ici sont marqués « skipped » (conftest.py), pas tout ce fichier.
+    import backend.app.solver.timefold_engine.course_placement_adapter
     db = TestSessionLocal()
     try:
         phases = [{

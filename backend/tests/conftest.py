@@ -1,6 +1,51 @@
+import importlib.util
+
 import pytest
 from backend.app.core.config import settings
 from backend.tests.db_test_utils import is_postgres_backend, make_test_engine
+
+
+# --- Timefold optionnel ---------------------------------------------------------------------------
+# Le moteur Timefold n'est installé qu'à la demande (backend/requirements-with-timefold.txt,
+# `./install.sh --with-timefold`). Sans lui, les tests qui en ont besoin (tests différentiels Rust vs
+# Timefold, orchestration via l'adaptateur Timefold…) sont marqués « skipped » au lieu d'échouer, et
+# le reste de la suite tourne normalement.
+#
+# Repéré au plus juste, à l'exécution : un test n'est concerné que s'il a RÉELLEMENT échoué faute du
+# module `timefold` (ou `jpype`, sa dépendance). Et seulement si Timefold est absent de cet
+# environnement : là où il est installé, aucun échec n'est jamais transformé en skip.
+_TIMEFOLD_MODULES = {"timefold", "jpype", "_jpype"}
+
+
+def _timefold_installed() -> bool:
+    try:
+        return importlib.util.find_spec("timefold") is not None
+    except ImportError:
+        return False
+
+
+TIMEFOLD_INSTALLED = _timefold_installed()
+
+
+def _caused_by_missing_timefold(exc) -> bool:
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if isinstance(exc, ModuleNotFoundError) and (exc.name or "").split(".")[0] in _TIMEFOLD_MODULES:
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if (not TIMEFOLD_INSTALLED and report.failed and call.excinfo is not None
+            and _caused_by_missing_timefold(call.excinfo.value)):
+        report.outcome = "skipped"
+        report.longrepr = (str(item.path), item.location[1] or 0,
+                           "Timefold non installé (./install.sh --with-timefold)")
 
 @pytest.fixture(scope="session", autouse=True)
 def override_settings():

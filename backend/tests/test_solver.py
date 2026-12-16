@@ -17,8 +17,18 @@ from backend.app.models.student import Student
 from backend.app.models.preference import ResourcePreference
 from backend.app.models.period import Period
 from backend.app.models.constraint import CourseToCourseConstraint, SubjectToSubjectConstraint, ResourceConstraint
-from backend.app.solver.timefold_engine.classroom_assignment_adapter import solve_classroom_assignment
 from backend.tests.db_test_utils import make_test_engine
+
+
+
+def solve_classroom_assignment(db, school_id, **kwargs):
+    """Import PARESSEUX de l'adaptateur Timefold : Timefold est optionnel
+    (backend/requirements-with-timefold.txt). Importé en tête de fichier, son absence empêchait de
+    charger tout ce fichier, y compris ses tests SolverForge ; ici, seuls les tests qui l'appellent
+    sont marqués « skipped » (conftest.py)."""
+    from backend.app.solver.timefold_engine.classroom_assignment_adapter import solve_classroom_assignment as solve
+    return solve(db, school_id, **kwargs)
+
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)

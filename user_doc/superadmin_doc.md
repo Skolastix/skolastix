@@ -103,7 +103,7 @@ sauvegardes.
 | Node.js / npm | Node **20+** | build et exécution du frontend Vue 3 / Vite |
 | Rust (rustup) + compilateur C | toolchain stable | compiler le moteur de résolution SolverForge, pour le serveur et pour le navigateur (WASM) |
 | Bibliothèques Pango/harfbuzz | — | rendu PDF par WeasyPrint (impression des emplois du temps) |
-| JDK | 17+ — **optionnel** | uniquement pour le moteur Timefold (comparaisons entre moteurs, tests différentiels) : `./install.sh --with-timefold` |
+| JDK + paquet `timefold` | JDK 17+ — **optionnels** | uniquement pour le moteur Timefold (comparaisons entre moteurs, tests différentiels ; sans lui, ces tests sont marqués « skipped ») : `./install.sh --with-timefold`, qui installe aussi `backend/requirements-with-timefold.txt` |
 | PostgreSQL | — (optionnel) | uniquement si `database.backend: postgresql` dans `instance.yaml` — SQLite (par défaut) ne demande rien de plus |
 
 Tout le reste s'installe dans le dépôt lui-même : environnement virtuel Python (`backend/.venv`),
@@ -191,7 +191,7 @@ git pull
 | Option | Effet |
 |---|---|
 | `--skip-system` | pas de paquets système, donc pas de sudo (mise à jour courante) |
-| `--with-timefold` | installe aussi un JDK, pour le moteur Timefold |
+| `--with-timefold` | installe aussi le moteur Timefold (`backend/requirements-with-timefold.txt`) et le JDK qu'il exige |
 | `--skip-build` | dépendances seules, sans compilation Rust, WASM ni IHM |
 
 Sous Windows, le lancer **depuis un terminal WSL2** (voir §2.4).

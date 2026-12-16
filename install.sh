@@ -20,8 +20,8 @@
 #
 #   ./install.sh                  installation complète
 #   ./install.sh --skip-system    sans les paquets système (pas de sudo) : mise à jour courante
-#   ./install.sh --with-timefold  installe aussi un JDK, pour le moteur Timefold (optionnel :
-#                                 comparaisons entre moteurs, tests différentiels)
+#   ./install.sh --with-timefold  installe aussi le moteur Timefold et le JDK qu'il exige
+#                                 (optionnel : comparaisons entre moteurs, tests différentiels)
 #   ./install.sh --skip-build     sans les compilations (Rust, WASM, IHM) : dépendances seules
 set -euo pipefail
 
@@ -148,6 +148,10 @@ fi
 log "Installation des dépendances Python (backend/requirements.txt)."
 "$BACKEND_DIR/.venv/bin/pip" install --upgrade pip
 "$BACKEND_DIR/.venv/bin/pip" install -r "$BACKEND_DIR/requirements.txt"
+if $WITH_TIMEFOLD; then
+  log "Moteur Timefold (backend/requirements-with-timefold.txt)."
+  "$BACKEND_DIR/.venv/bin/pip" install -r "$BACKEND_DIR/requirements-with-timefold.txt"
+fi
 
 # --- 4. Frontend : dépendances npm --------------------------------------------------------------
 # npm ci, PAS npm install : installe exactement les versions de package-lock.json sans jamais le

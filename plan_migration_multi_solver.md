@@ -3928,3 +3928,19 @@ déploiement suivant.
     Le harnais faisait donc doublon, et ses JSON versionnés ne correspondaient plus à la base de
     démonstration actuelle. `compare_solver_engines.py` (§3.1, depuis déplacé dans `backend/app/solver/`) est conservé : il
     reste l'outil de comparaison Timefold/SolverForge tant que Timefold sert de référence.
+
+44. **Timefold optionnel côté dépendances Python** → `timefold` était encore dans
+    `backend/requirements.txt`, un reste d'avant la migration, quand il était le seul moteur. Depuis
+    que le JDK est optionnel (`./install.sh --with-timefold`), une installation SolverForge seule
+    embarquait donc environ 27 Mo inutilisables (`timefold` et ses fichiers Java, JPype), faute de
+    JVM. Le backend démarre pourtant sans eux depuis les registres de moteurs paresseux (§3.3).
+    - `timefold` déplacé dans `backend/requirements-with-timefold.txt` (qui inclut
+      `requirements.txt`), installé par `install.sh` seulement avec `--with-timefold`, en même
+      temps que le JDK.
+    - Tests : deux fichiers importaient Timefold au chargement (`test_solver.py`, `test_api.py`).
+      Sans lui, ils n'auraient même pas pu être chargés, y compris leurs tests SolverForge. Les
+      imports sont devenus paresseux.
+    - Une règle de `backend/tests/conftest.py` marque « skipped » un test qui a réellement échoué
+      faute du module `timefold` ou `jpype`. Elle ne s'active que si Timefold est absent de
+      l'environnement : là où il est installé, aucun échec n'est jamais masqué.
+    - `httpx` et `pytest` restent dans `requirements.txt` (`httpx` sert aussi au client OIDC).
