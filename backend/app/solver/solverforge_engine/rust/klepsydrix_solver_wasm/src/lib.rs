@@ -45,7 +45,8 @@
 //! continue simplement là où elle s'était arrêtée), le Worker retrouve une fenêtre entre deux
 //! paquets pour publier le score courant (progression, au grain de la durée d'un paquet) et
 //! vérifier si une annulation a été demandée (annulation réelle, granulée à cette même durée) —
-//! c'est le harnais HTML (`demo/worker.js`) qui orchestre cette boucle, PAS ce crate : chaque appel
+//! c'est le Web Worker de l'IHM (`frontend/src/workers/solver.worker.js`) qui orchestre cette
+//! boucle, PAS ce crate : chaque appel
 //! ici ne fait qu'UN paquet, sans état entre deux appels (le `Schedule` JSON porte tout l'état).
 //!
 //! Alternative plus lourde, pas nécessaire ici : un vrai multithreading WASM (`wasm-bindgen-rayon`
