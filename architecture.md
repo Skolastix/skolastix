@@ -4,7 +4,7 @@
 **Statut** : Approuvé  
 **Dernière mise à jour** : 2026-05-18  
 
-Ce document décrit l'architecture globale cible du projet Klepsydrix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il sert de cadre technique pour tous les plans d'implémentation spécifiques (`plan.md`).
+Ce document décrit l'architecture globale cible du projet Klepsydrix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
 ---
 
@@ -2915,6 +2915,33 @@ modèles (cascades, `@constrains`, propriétés `@exposed` type synthèse TRMD) 
 par construction — pas de risque nouveau pour ce cas. Une méthode `@exposed`/RPC qui retournerait
 elle-même des données agrégées d'un AUTRE modèle échapperait, elle, au filtrage ligne par ligne —
 hors du périmètre "droits par modèle" retenu ici (pas de droit au niveau champ).
+
+**Format des deux routes de changement de structure** (repris de l'ancien
+`specs/contracts/api.md` §5 et vérifié contre le code ; ces routes acceptent un corps non typé
+`Dict[str, Any]`, que la documentation automatique `/api/docs` ne détaille donc pas). Seul
+appelant : la suppression d'une ressource depuis une liste générique (`App.vue::onDeleteGeneric`),
+qui simule, fait confirmer l'impact à l'utilisateur, applique, puis supprime la ressource.
+
+- **Corps commun** : `{"action": "DELETE_RESOURCE", "resource_type": "Teacher", "resource_id": 3}`
+  (`payload` est envoyé par le frontend mais **n'est lu par aucune des deux routes**).
+- **`POST /api/timetable/structures/simulate-change`** (lecture) : liste les cours **placés**
+  qui seraient retirés de la grille. `action` doit valoir `DELETE_RESOURCE` ou
+  `UPDATE_GROUP_PARTITION`, sinon aucun impact n'est renvoyé. `resource_type` traité : `Teacher`,
+  `NonTeachingStaff`, `Classroom` (via les exigences de salle), `Division`, `Group` — tout autre
+  type renvoie un impact vide. Réponse :
+  `{"can_proceed": true, "impacted_sessions_count": N, "impacted_sessions": [{"session_id", "course_label", "timeslot", "reason"}]}`.
+  Le vocabulaire « session » date d'un découpage Course/Session jamais réalisé :
+  `session_id` est l'**identifiant du cours**.
+- **`POST /api/timetable/structures/apply-change`** (écriture) : retire de la grille chaque cours
+  placé concerné, via `Course.update()` avec `timeslot_id = None` **et `classroom_requirement_ids
+  = []`** : ses exigences de salle sont vidées aussi. `action` est **ignoré**. Réponse :
+  `{"success": true, "deplaced_sessions_count": N, "diagnostic_history_id": 42}`.
+
+**Écarts connus, non corrigés** : `apply-change` ne traite pas `NonTeachingStaff` alors que
+`simulate-change` le fait (la simulation annonce des cours qui ne seront pas retirés de la grille ;
+la suppression du personnel qui suit ne casse rien, le cours perd simplement ce personnel) ;
+`diagnostic_history_id` vaut toujours `42` en dur, aucun historique de diagnostic n'étant
+enregistré ; `can_proceed` vaut toujours `true`.
 
 ### G. Amorçage structurel (`init_db.py::seed_admin_access`)
 

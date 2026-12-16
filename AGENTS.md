@@ -5,10 +5,9 @@ Contexte du projet, à lire avant d'intervenir :
 - [specs/](specs/) — corpus fonctionnel UNIQUE, mis à jour au fil des évolutions (pas un dossier
   par fonctionnalité) :
   - [spec.md](specs/spec.md) — spécification fonctionnelle de référence ;
-  - [plan.md](specs/plan.md) — plan technique et structure du projet ;
   - [roadmap.md](specs/roadmap.md) — feuille de route fonctionnelle (lots) ;
-  - [research.md](specs/research.md), [contracts/api.md](specs/contracts/api.md),
-    [teacher-assignment-proposal.md](specs/teacher-assignment-proposal.md) ;
+  - [teacher-assignment-proposal.md](specs/teacher-assignment-proposal.md) — affectation des
+    enseignants (proposition détaillée) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…).
