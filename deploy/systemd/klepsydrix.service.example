@@ -1,0 +1,78 @@
+# Service systemd de PRODUCTION pour Klepsydrix — voir user_doc/superadmin_doc.md §2 et §4.
+# Point de départ à adapter (chemins, utilisateur, port), pas une configuration prête à déployer.
+#
+# Un seul process sert l'API ET l'IHM compilée (server.frontend_dist), derrière le reverse proxy de
+# deploy/reverse-proxy/ qui fait le HTTPS. start_services.sh, lui, reste l'outil de DÉVELOPPEMENT
+# (Vite, rechargement automatique, écoute sur toutes les interfaces) : ne pas l'utiliser ici.
+#
+# Prérequis : ./install.sh (dépendances, moteur SolverForge, IHM compilée) et instance.yaml adapté
+# (secret_key, public_base_url, trusted_proxies, allowed_origins — checklist de superadmin_doc §4).
+#
+# Installation :
+#   sudo cp deploy/systemd/klepsydrix.service.example /etc/systemd/system/klepsydrix.service
+#   sudo nano /etc/systemd/system/klepsydrix.service       # chemins, User, port
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now klepsydrix
+#   systemctl status klepsydrix
+#
+# Mise à jour du code :
+#   git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix
+#
+# Journaux : /var/log/klepsydrix/backend.log, l'emplacement attendu par les jails de
+# deploy/fail2ban/. Rotation à prévoir avec logrotate, en `copytruncate` (le fichier reste ouvert
+# par le process) :
+#   /var/log/klepsydrix/backend.log {
+#       weekly
+#       rotate 8
+#       compress
+#       missingok
+#       copytruncate
+#   }
+
+[Unit]
+Description=Klepsydrix (API et interface)
+After=network.target
+
+[Service]
+Type=exec
+# Utilisateur propriétaire du clone du dépôt (il lit le code, écrit les bases SQLite et les
+# journaux). Jamais root.
+User=klepsydrix
+Group=klepsydrix
+WorkingDirectory=/chemin/vers/klepsydrix
+Environment=PYTHONPATH=/chemin/vers/klepsydrix
+Environment=KLEPSYDRIX_CONFIG=/chemin/vers/klepsydrix/instance.yaml
+
+# - 127.0.0.1 : joignable UNIQUEMENT via le reverse proxy (HTTPS), jamais en direct depuis le
+#   réseau. Le port doit être celui du `reverse_proxy` du Caddyfile.
+# - --workers 1 : OBLIGATOIRE. L'état des résolutions en cours vit en mémoire du process
+#   (SolverState) ; plusieurs workers verraient chacun un état différent.
+# - Pas de --reload : c'est un outil de développement.
+# - --proxy-headers --forwarded-allow-ips 127.0.0.1 (défaut d'uvicorn, rendu explicite) : le
+#   schéma https et l'hôte public sont repris des en-têtes du proxy local, sans quoi les URL
+#   absolues construites par l'application (retour OIDC) seraient en http://.
+ExecStart=/chemin/vers/klepsydrix/backend/.venv/bin/uvicorn backend.app.main:app \
+    --host 127.0.0.1 --port 8000 --workers 1 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1
+
+# Arrêt (stop, restart, extinction) : SIGTERM, puis le backend interrompt proprement les
+# résolutions serveur en cours et enregistre leur meilleure solution avant de quitter
+# (server.shutdown_solver_timeout_seconds, 60 s par défaut). TimeoutStopSec doit rester AU-DESSUS
+# de ce délai, sinon systemd tue le process (SIGKILL) avant l'enregistrement.
+KillSignal=SIGTERM
+TimeoutStopSec=90
+
+Restart=on-failure
+RestartSec=5
+
+# Journaux : /var/log/klepsydrix créé par systemd, propriétaire User=.
+LogsDirectory=klepsydrix
+StandardOutput=append:/var/log/klepsydrix/backend.log
+StandardError=inherit
+
+# Durcissement léger, sans effet sur le fonctionnement.
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
