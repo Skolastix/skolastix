@@ -38,12 +38,13 @@ flowchart TD
     subgraph Client["Postes clients (navigateur)"]
         Admin["Chef d'établissement<br/>(profil admin d'une base)"]
         Super["Super-administrateur"]
+        WASM["Moteur SolverForge<br/>en WebAssembly<br/>(calcul dans le navigateur, par défaut)"]
     end
 
     subgraph Instance["Instance Klepsydrix (serveur)"]
         FE["Frontend SPA<br/>Vue 3 + Vite"]
         BE["Backend API<br/>FastAPI"]
-        Solver["Moteur de contraintes<br/>Timefold<br/>(JVM via JPype)"]
+        Solver["Moteur de contraintes côté serveur<br/>SolverForge (Rust)<br/>ou Timefold (JVM, optionnel)"]
         DB[("Base établissement<br/>SQLite ou PostgreSQL")]
     end
 
@@ -54,7 +55,8 @@ flowchart TD
     Admin -->|HTTPS| FE
     Super -->|HTTPS| FE
     FE -->|API REST / JSON| BE
-    BE -->|appels JVM| Solver
+    BE -->|mode serveur| Solver
+    Admin -.->|mode client| WASM
     BE -->|lecture / écriture| DB
     BE -->|authentification déléguée| OIDC
     BE -->|envoi d'emails| SMTP
@@ -72,7 +74,11 @@ flowchart TD
 - Une même instance peut héberger **plusieurs bases** (une par établissement), chacune isolée des
   autres (voir §7) — le schéma ne représente qu'une seule base pour rester lisible.
 
-Pour le détail technique de chaque composant, voir `architecture.md` à la racine du dépôt.
+- **Où tourne le calcul de l'emploi du temps** : par défaut **dans le navigateur** de
+  l'utilisateur (mode client), le serveur ne faisant que fournir les données et enregistrer le
+  résultat ; en mode serveur, dans le backend. Voir §3, réglages du moteur.
+
+Pour le détail technique de chaque composant, voir `specs/architecture.md`.
 
 ### Qu'est-ce que Klepsydrix
 
@@ -349,6 +355,16 @@ auth:
   ex. `klepsydrix_timetable`). L'authentification "peer" (socket Unix, sans mot de passe) convient
   pour un PostgreSQL local. Chaque base logique Klepsydrix devient alors une base PostgreSQL
   distincte, nommée `<database_prefix><slug>`.
+- **Moteur de résolution** (deux réglages indépendants, à la racine du fichier) :
+  - `SOLVER_EXECUTION_MODE` : `client` (défaut) fait tourner les calculs **dans le navigateur**
+    de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly ; `server` les fait
+    tourner dans le backend. En mode client, la charge de calcul ne pèse pas sur le serveur, mais
+    le serveur ignore les calculs en cours : fermer l'onglet les interrompt, et ni la file
+    d'attente ni le mode exclusif ne s'appliquent ;
+  - `SOLVER_ENGINE` : `solverforge` (défaut) ou `timefold`, pour le mode serveur seulement.
+    Timefold exige `./install.sh --with-timefold` (paquet et JDK) ; le backend **refuse de
+    démarrer** avec `SOLVER_EXECUTION_MODE: client` et `SOLVER_ENGINE: timefold`, Timefold ne
+    pouvant pas tourner dans un navigateur.
 - Le fichier grandit au fil des chantiers (voir `instance.example.yaml` pour la version la plus à
   jour et entièrement commentée) — une seule section par domaine, jamais de fichier de config
   supplémentaire.
@@ -604,5 +620,6 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Compte bloqué à la connexion | 403 `USER_INACTIVE` | Compte désactivé (`User.active = false`) — à réactiver depuis Comptes & droits (dans la base concernée) si c'est une erreur. |
 | Redirigé vers `/password-change` de force | 403 `PASSWORD_CHANGE_REQUIRED` | `must_change_password` posé sur ce compte — comportement voulu (ex. après création par un admin), pas une anomalie. |
 | Écriture rejetée juste après une résolution automatique | 409 (jeton d'écriture périmé) | Une autre opération (résolution, import...) a changé l'état de la base entretemps — recharger la page (l'IHM le fait généralement seule) et réessayer l'action. |
-| Le solveur ne démarre jamais / erreur JPype au premier appel | — | JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1/§2.2. |
+| Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `SOLVER_ENGINE: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
+| « Moteur 'timefold' indisponible dans cette installation » | — | `SOLVER_ENGINE: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
 | PDF d'emploi du temps vide ou en erreur | — | Bibliothèques Pango/cairo/harfbuzz absentes du système (WeasyPrint) — voir §2.1. |
