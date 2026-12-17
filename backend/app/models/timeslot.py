@@ -154,7 +154,7 @@ class Timeslot(Base):
     @exposed
     @property
     def day_of_week_str(self) -> str:
-        from backend.app.core.time_utils import day_of_week_label
+        from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
         return day_of_week_label(self.day_of_week)
 
     @property

@@ -10,8 +10,8 @@ import json
 import math
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
-from backend.app.core.time_utils import day_of_week_label, day_of_week_sort_key
-from backend.app.core.time_utils import get_standard_timeslot_duration_options
+from backend.app.modules.timetable_base.models.time_utils import day_of_week_label, day_of_week_sort_key
+from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
 
 # Options à valeur ENTIÈRE (contrairement à SystemSetting.FIRST_DAY_OF_THE_WEEK_OPTIONS, à valeur
 # texte car SystemSetting.value est une colonne string) : le champ du wizard, lui, est un int Python

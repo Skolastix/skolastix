@@ -24,7 +24,7 @@ class GridDaySettings(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     # Convention day_of_week identique à Timeslot.day_of_week (1=lundi ... 7=dimanche) — voir
-    # backend/app/core/time_utils.py, seule source de vérité du libellé et de la rotation d'ordre.
+    # backend/app/modules/timetable_base/models/time_utils.py, seule source de vérité du libellé et de la rotation d'ordre.
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, info={
         "label": "Jour de la semaine", "min": 1, "max": 7, "readOnly": True,
     })
@@ -44,7 +44,7 @@ class GridDaySettings(Base):
     @exposed
     @property
     def display_name(self) -> str:
-        from backend.app.core.time_utils import day_of_week_label
+        from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
         return day_of_week_label(self.day_of_week)
 
     @constrains('hour_day_start_minutes_after_midnight', 'hour_day_end_minutes_after_midnight')
@@ -59,7 +59,7 @@ class GridDaySettings(Base):
         if end is None:
             raise ValueError("L'heure de fermeture est obligatoire dès qu'une heure d'ouverture est saisie.")
 
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, start, "L'heure d'ouverture")
         validate_multiple_of_standard_timeslot(db, end, "L'heure de fermeture")
 

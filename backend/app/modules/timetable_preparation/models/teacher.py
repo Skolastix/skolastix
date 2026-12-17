@@ -46,7 +46,7 @@ class TeacherAra(Base):
 
     @constrains('duration_minutes')
     def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne ARA")
 
 
@@ -63,7 +63,7 @@ class TeacherAre(Base):
 
     @constrains('duration_minutes')
     def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne ARE")
 
 
@@ -80,7 +80,7 @@ class TeacherParticularMission(Base):
 
     @constrains('duration_minutes')
     def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne mission particulière")
 
 
@@ -97,7 +97,7 @@ class TeacherPacteMission(Base):
 
     @constrains('duration_minutes')
     def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne mission Pacte")
 
 
@@ -114,7 +114,7 @@ class TeacherOtherSchool(Base):
 
     @constrains('duration_minutes')
     def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne autre établissement")
 
 
@@ -301,5 +301,5 @@ class TeacherDisciplinePlanning(ModelExtension):
 
     @constrains('duration_minutes')
     def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne discipline")

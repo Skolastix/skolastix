@@ -61,6 +61,15 @@ elif command["action"] == "make_legacy":
         c.execute(text("INSERT INTO res_groups (name, is_system_generated) VALUES ('Vie scolaire', false)"))
         gid = c.execute(text("SELECT id FROM res_groups WHERE name = 'Vie scolaire'")).scalar()
         c.execute(text("INSERT INTO ir_model_access (model, group_id, perm_read, perm_write, perm_create, perm_unlink, is_system_generated) VALUES ('students', :g, true, false, false, false, false)"), {"g": gid})
+elif command["action"] == "ensure":
+    # Chemin du serveur (démarrage, première requête) : verrou compris — une mise à niveau qui
+    # échoue ne doit ni bloquer le processus ni laisser la base modifiée.
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    try:
+        ensure_database_ready(slug)
+        result["error"] = None
+    except DatabaseUnavailable as unavailable:
+        result["error"] = unavailable.code
 elif command["action"] == "upgrade":
     from backend.app.core.modules.upgrade import upgrade_database
     try:
@@ -140,6 +149,7 @@ class Instance:
         process = subprocess.run(
             [sys.executable, "-c", STEP_SCRIPT, json.dumps({"action": action, "slug": self.slug})],
             cwd=REPO_ROOT, capture_output=True, text=True, env={**os.environ, "KLEPSYDRIX_CONFIG": str(self.config_path)},
+            timeout=120,
         )
         lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
         assert process.returncode == 0 and lines, process.stdout[-3000:] + process.stderr[-6000:]
@@ -230,8 +240,14 @@ class TestModuleLifecycle:
         assert readded["logs"] == upgraded["logs"]
         assert ["demo_upgrade", "1.1.0", "installed"] in readded["ir_modules"]
 
-        # Échec d'une migration : base restaurée dans son état précédent.
+        # Échec d'une migration, par le chemin du serveur : pas de blocage, base restaurée.
         instance.set_version("1.2.0")
+        ensured = instance.run("ensure", WITH_DEMO)
+        assert ensured["error"] == "DATABASE_UPGRADE_FAILED"
+        assert ["demo_upgrade", "1.1.0", "installed"] in ensured["ir_modules"]
+        assert ensured["logs"] == readded["logs"]
+
+        # Même échec par la commande sync : base restaurée dans son état précédent.
         failed = instance.run("upgrade", WITH_DEMO)
         assert "Échec volontaire" in failed["error"]
         assert ["demo_upgrade", "1.1.0", "installed"] in failed["ir_modules"]

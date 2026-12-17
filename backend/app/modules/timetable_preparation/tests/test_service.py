@@ -12,7 +12,7 @@ from backend.app.models import (
     RefWeightingCoefficient,
 )
 from backend.app.modules.timetable_preparation.models.service_planning import RepartitionPeriodicity, RepartitionGroupType
-from backend.app.core.time_utils import minutes_to_hours
+from backend.app.modules.timetable_base.models.time_utils import minutes_to_hours
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

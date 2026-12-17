@@ -136,6 +136,9 @@ def init_prod_data(slug: str = None):
     try:
         install_new_database(target_session_local)
     except Exception as e:
+        # Jamais de base à moitié installée : elle passerait ensuite pour une base d'avant les
+        # modules (table ir_modules vide) et resterait sans ses données initiales.
+        Base.metadata.drop_all(bind=target_engine)
         print(f"[INIT DB ERREUR] Échec de l'initialisation : {e}")
         raise e
     print("[INIT DB] Succès ! Schéma créé, réglages système, tables de référence RH et droits Admin/Consultation initialisés.")

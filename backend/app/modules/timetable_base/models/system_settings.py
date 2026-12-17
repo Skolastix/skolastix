@@ -8,7 +8,7 @@ import enum
 from sqlalchemy import func
 
 from backend.app.core.modules import ModelExtension
-from backend.app.core.time_utils import day_of_week_label
+from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
 from backend.app.models.system_setting import SystemSetting, declare_setting
 
 
@@ -181,7 +181,7 @@ class SystemSettingTimetable(ModelExtension):
                 Timeslot.invalidate_grid_context(db)
 
         if self.key == SystemSettingKey.STANDARD_TIMESLOT_DURATION and 'value' in vals and str(vals['value']) != str(self.value):
-            from backend.app.core.time_utils import STANDARD_TIMESLOT_DURATION_MIN_MINUTES, STANDARD_TIMESLOT_DURATION_MAX_MINUTES
+            from backend.app.modules.timetable_base.models.time_utils import STANDARD_TIMESLOT_DURATION_MIN_MINUTES, STANDARD_TIMESLOT_DURATION_MAX_MINUTES
             new_val = str(vals['value'])
             if not new_val.isdigit() or not (STANDARD_TIMESLOT_DURATION_MIN_MINUTES <= int(new_val) <= STANDARD_TIMESLOT_DURATION_MAX_MINUTES):
                 raise ValueError(
@@ -198,7 +198,7 @@ class SystemSettingTimetable(ModelExtension):
             #    (sauté si le wizard de grille assume déjà les dépositionnements induits — voir bypass_grid_checks)
             if new_duration > old_duration and not bypass_grid_checks:
                 from backend.app.models.timeslot import Timeslot
-                from backend.app.core.time_utils import minutes_to_hours
+                from backend.app.modules.timetable_base.models.time_utils import minutes_to_hours
                 # On inspecte les cours qui ont un timeslot assigné
                 for c in db.query(Course).join(Timeslot).filter(Course.timeslot_id != None).all():
                     if c.timeslot.minutes_from_midnight % new_duration != 0:

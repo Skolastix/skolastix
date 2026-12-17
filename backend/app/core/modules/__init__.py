@@ -181,8 +181,18 @@ def _check_field_places() -> None:
             # generic.py::_collection_field_name (dupliquée pour ne pas importer l'API ici).
             pass
         names |= {_published_collection_name(key) for key in (mapper._props if mapper is not None else {})}
+        groups = _field_groups(target)
         for name, anchor in after.items():
             candidates = list(anchor) if isinstance(anchor, (list, tuple)) else [anchor]
+            group = next((g for g in groups if _published(target, name) in g), None)
+            if anchor is not None and group is not None and not any(candidate in group for candidate in candidates if candidate in names):
+                if any(candidate in names for candidate in candidates):
+                    owner = _FIELD_OWNERS.get(target, {}).get(name, "?")
+                    raise ModuleError(
+                        f"Module « {owner} » : le champ « {name} » de {target.__name__} se place après "
+                        f"« {anchor} », qui n'est pas du même genre (colonne, champ calculé, liste) : "
+                        "les champs sont ordonnés par genre."
+                    )
             if anchor is not None and not any(candidate in names for candidate in candidates):
                 owner = _FIELD_OWNERS.get(target, {}).get(name, "?")
                 raise ModuleError(
@@ -213,6 +223,28 @@ def all_models() -> dict:
         if getattr(cls, "__tablename__", None):
             result.setdefault(cls.__tablename__, cls)
     return result
+
+
+def _field_groups(target) -> list:
+    """Les trois genres de champs, ordonnés séparément par generic.py : colonnes, dérivés, listes."""
+    mapper = getattr(target, "__mapper__", None)
+    columns = {c.name for c in target.__table__.columns} if hasattr(target, "__table__") and target.__table__ is not None else set()
+    derived = set(getattr(target, "_fields", []) or []) | set(getattr(target, "_extra_fields", []) or [])
+    lists = set()
+    if mapper is not None:
+        from sqlalchemy.orm import RelationshipProperty
+        lists = {_published_collection_name(k) for k, p in mapper._props.items() if isinstance(p, RelationshipProperty) and p.uselist}
+    return [columns, derived, lists]
+
+
+def _published(target, name: str) -> str:
+    mapper = getattr(target, "__mapper__", None)
+    if mapper is not None and name in mapper._props:
+        from sqlalchemy.orm import RelationshipProperty
+        prop = mapper._props[name]
+        if isinstance(prop, RelationshipProperty):
+            return _published_collection_name(name)
+    return name
 
 
 def _published_collection_name(key: str) -> str:

@@ -154,6 +154,10 @@ def _short_form_path(ref: str, module: str, kind: str) -> str:
     return f"$..[?@.{MODULE_KEY}=={json.dumps(owner)} && @.id=={json.dumps(ident)}]"
 
 
+def _path_sort_key(parts: tuple) -> tuple:
+    return tuple((0, part, "") if isinstance(part, int) else (1, 0, str(part)) for part in parts)
+
+
 class UiAssembler:
     def __init__(self) -> None:
         self.root: list = []
@@ -235,7 +239,11 @@ class UiAssembler:
         if field_targeting:
             self._apply_on_fields(op, module, action)
             return
-        for parts in self._resolve(op, module):
+        # Cibles traitées de la dernière à la première (ordre du document) : retirer, déplacer ou
+        # insérer dans une liste décale les éléments qui suivent, jamais ceux qui précèdent — ainsi
+        # les chemins des cibles restantes restent valables.
+        targets = self._resolve(op, module)
+        for parts in sorted(targets, key=_path_sort_key, reverse=True):
             self._apply_on_element(parts, op, module, action)
 
     def _apply_on_fields(self, op: dict, module: str, action: str) -> None:

@@ -276,6 +276,9 @@ def apply_extension(target: type, extension: type) -> None:
         target.__extension_field_after__ = after_map
 
     # --- Méthodes et attributs ---------------------------------------------------------------
+    for name in overrides:
+        if name in existing and not name.startswith("__"):
+            raise ModuleError(f"{label} : « {name} » est un champ existant ; un module ne le remplace pas (règle 5).")
     moved: dict[str, Any] = {}
     for name, value in overrides.items():
         if callable(getattr(target, name, None)) and not name.startswith("__") and isinstance(

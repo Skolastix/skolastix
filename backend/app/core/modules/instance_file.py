@@ -41,6 +41,11 @@ def _insert_items(text: str, key: str, names: list[str]) -> str:
     """Ajoute des éléments à une liste YAML en bloc (`key:` suivi de `  - x`), ou crée la clé."""
     if not names:
         return text
+    flow = re.search(rf"^{re.escape(key)}:[ \t]*\[([^\]\n]*)\][ \t]*$", text, flags=re.MULTILINE)
+    if flow and flow.group(1).strip():
+        # Liste en ligne (« modules: [a, b] ») : complétée en ligne, jamais doublée.
+        items = [item.strip() for item in flow.group(1).split(",") if item.strip()] + list(names)
+        return text[:flow.start()] + f"{key}: [{', '.join(items)}]" + text[flow.end():]
     match = re.search(rf"^{re.escape(key)}:[ \t]*(\[\])?[ \t]*\n", text, flags=re.MULTILINE)
     if match is None:
         if text and not text.endswith("\n"):
@@ -50,10 +55,10 @@ def _insert_items(text: str, key: str, names: list[str]) -> str:
         return text[:match.start()] + modules_block(names, key) + text[match.end():]
     position = match.end()
     following = text[position:]
-    item = re.match(r"((?:[ \t]+-[^\n]*\n|[ \t]*#[^\n]*\n)*)", following)
+    item = re.match(r"((?:[ \t]*-[^\n]*\n|[ \t]*#[^\n]*\n)*)", following)
     end = position + (len(item.group(1)) if item else 0)
     indent = "  "
-    existing = re.search(r"^([ \t]+)-", following, flags=re.MULTILINE)
+    existing = re.match(r"(?:[ \t]*#[^\n]*\n)*([ \t]*)-", following)
     if existing:
         indent = existing.group(1)
     return text[:end] + "".join(f"{indent}- {name}\n" for name in names) + text[end:]

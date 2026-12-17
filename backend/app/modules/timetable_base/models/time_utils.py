@@ -1,3 +1,7 @@
+"""
+Utilitaires horaires de la grille (pas horaire, jours de la semaine, conversions) — du bloc
+provisoire (emploi du temps), venus de core/ : le socle ne connaît pas la grille horaire.
+"""
 def minutes_to_hours(minutes: int) -> tuple[float, str]:
     """
     Convertit une durée exprimée en minutes en un couple (heures décimales, texte HhMM).

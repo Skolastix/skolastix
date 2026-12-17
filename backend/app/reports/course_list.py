@@ -7,7 +7,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from backend.app.core.time_utils import day_of_week_sort_key, get_first_day_of_week
+from backend.app.modules.timetable_base.models.time_utils import day_of_week_sort_key, get_first_day_of_week
 from backend.app.models.course import Course
 from backend.app.models.school import School
 from backend.app.models.timeslot import Timeslot

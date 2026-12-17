@@ -824,7 +824,7 @@ Quand l'amplitude d'un jour (`GridDaySettings.hour_day_start/end_minutes_after_m
 
 **`bypass_grid_checks` (`SystemSetting.update()`/`create()`)** : le wizard applique pas horaire → jours → récréations dans une seule transaction ; les validations croisées de `SystemSetting` (ex: la récréation doit rester dans la grille) traverseraient sinon des états intermédiaires transitoirement incohérents. Le wizard désactive ces vérifications pendant la transition (`bypass_grid_checks=True`) puis les rejoue explicitement une fois l'état stabilisé — la transaction entière (`get_db`) rollback automatiquement si cette revalidation finale échoue, donc rien n'est jamais persisté à moitié.
 
-**Rotation de l'ordre des jours (`FIRST_DAY_OF_THE_WEEK`)** : `backend/app/core/time_utils.py` (`day_of_week_sort_key`) et son mirroir `frontend/src/utils/date.ts` (`dayOfWeekSortKey`) sont l'UNIQUE point de tri par jour — `useTimeslotGrid.ts::days` (donc `BaseGrid.vue`/`PreferenceGrid.vue`) et `course_list.py` (rapport imprimé) l'utilisent tous les deux, sans dupliquer la logique de rotation. Convention `day_of_week` partagée par `Timeslot`, `GridDaySettings` : 1=lundi ... 7=dimanche.
+**Rotation de l'ordre des jours (`FIRST_DAY_OF_THE_WEEK`)** : `backend/app/modules/timetable_base/models/time_utils.py` (`day_of_week_sort_key`) et son mirroir `frontend/src/utils/date.ts` (`dayOfWeekSortKey`) sont l'UNIQUE point de tri par jour — `useTimeslotGrid.ts::days` (donc `BaseGrid.vue`/`PreferenceGrid.vue`) et `course_list.py` (rapport imprimé) l'utilisent tous les deux, sans dupliquer la logique de rotation. Convention `day_of_week` partagée par `Timeslot`, `GridDaySettings` : 1=lundi ... 7=dimanche.
 
 **`Timeslot.get_noon_boundary_minutes(db)` dérivée de la grille, pas figée à midi** : consommée par la collecte des données de résolution (`course_placement_common.py`, un seul appel par résolution — valeur globale à toute la grille, pas par jour — plutôt qu'un appel par créneau dans la compréhension qui construit `PlanningTimeslot`) pour classer un créneau matin/après-midi (`max_pedagogic_weight_per_morning/afternoon`, contraintes `HALF_DAY`). Calculée comme le point milieu **absolu** de l'amplitude globale (`min(hour_day_start) + (max(hour_day_end) - min(hour_day_start)) / 2`, tous jours confondus) — PAS la simple demi-durée `(max_end - min_start) / 2` seule, qui comparée telle quelle à un `minutes_from_midnight` absolu classerait tout l'après-midi comme antérieur à la césure (ex: grille 8h-18h → demi-durée seule = 5h du matin, alors que le point milieu réel est 13h). Repli sur 12h00 tant qu'aucune `GridDaySettings` n'est configurée — préserve le comportement historique dans les tests qui ne seedent pas la grille.
 
@@ -3770,7 +3770,7 @@ modèle par rapport, mais rien n'empêche de mutualiser tout le reste.
   affichées par ligne réutilisent telles quelles les propriétés déjà exposées sur `Timeslot`
   (`public_display_start/end_minutes_after_midnight`, pilotées par `PUBLIC_DISPLAY_HOURS_BY_
   SEQUENCE` — une valeur `None` explicite y reste une case blanche, pas un repli). L'ordre des
-  colonnes (jours) réutilise `day_of_week_sort_key`/`get_first_day_of_week` (`core/time_utils.py`),
+  colonnes (jours) réutilise `day_of_week_sort_key`/`get_first_day_of_week` (`modules/timetable_base/models/time_utils.py`),
   déjà mutualisé et déjà consommé par `course_list.py`.
 - **Couleur, selon ce qui est imprimé** (règle produit, pas une déduction technique) :
   - Professeur / Personnel non enseignant / Salle / Matériel (une ressource qui SERT des classes) →
@@ -4938,3 +4938,27 @@ dossiers de leurs modules, rendre l'interface indépendante de l'emploi du temps
 cours et des créneaux, grille en page d'accueil, assistant de grille lancé d'office), scinder les
 données de départ des tests (la suite « base_school seul »), et retirer du socle `time_utils` (pas
 horaire de la grille).
+
+### K. Relecture du mécanisme (17 décembre 2026)
+
+Une relecture indépendante a trouvé, et ces défauts ont été corrigés avec un test chacun :
+
+- **blocage du serveur si une mise à niveau échoue** : le verrou des états de base n'était pas
+  réentrant, or la restauration qui suit un échec reprend ce verrou (`forget`). Verrou réentrant ;
+  test par le chemin du serveur (`ensure_database_ready`) ;
+- la **sauvegarde** d'une base était supprimée même si sa restauration échouait : elle est désormais
+  conservée (et signalée dans les journaux) ;
+- avec `auto_upgrade: false`, l'état « à mettre à niveau » restait mémorisé après un `sync` lancé dans
+  un autre processus : il n'est plus mémorisé ;
+- une **base neuve dont l'installation échoue** voit son schéma retiré, au lieu de passer ensuite
+  pour une base d'avant les modules sans ses données initiales ;
+- `remove`/`move` sur plusieurs cibles (`"multiple": true`) visaient les mauvais éléments après la
+  première suppression : les cibles sont traitées de la dernière à la première ;
+- `ensure-config` corrompait une liste `modules` écrite en ligne (`[a, b]`) ou non indentée ;
+- `rebuild_sqlite_table` faisait réécrire par SQLite les clés étrangères des autres tables vers la
+  table temporaire : ordre sûr (nouvelle table, copie, suppression, renommage) ;
+- règle 5 étendue aux attributs ordinaires (une méthode ne peut pas remplacer une colonne) ; une
+  place `after` doit désigner un champ du même genre (colonne, champ calculé, liste).
+
+`core/time_utils.py` (pas horaire, jours de la semaine) a rejoint le bloc
+(`modules/timetable_base/models/time_utils.py`) : aucun fichier du socle ne s'en servait.

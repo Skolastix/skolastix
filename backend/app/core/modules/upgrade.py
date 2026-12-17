@@ -238,7 +238,9 @@ class DatabaseUnavailable(Exception):
 
 
 _STATUS: dict[str, tuple[str, str]] = {}      # slug -> ("ready" | "upgrade_required" | "failed", message)
-_LOCK = threading.Lock()
+# Réentrant : une mise à niveau qui échoue restaure la base, et la restauration appelle forget(),
+# qui reprend ce verrou dans le même fil (sinon blocage définitif, constaté en relecture).
+_LOCK = threading.RLock()
 
 
 def forget(slug: str) -> None:
@@ -265,6 +267,7 @@ def upgrade_database(slug: str, *, backup: bool = True) -> Plan:
         [m.name for m in plan.registered_only], plan.removed, " ; base d'avant les modules" if plan.legacy else "",
     )
     backup_path = db_admin_ops.backup_database(slug) if backup else None
+    restored = True
     # MODE SYSTÈME assumé : mise à niveau d'une base au démarrage ou en ligne de commande, hors de
     # toute requête — aucun utilisateur à qui rapporter ces écritures (schéma, données livrées,
     # droits), qui ne doivent de toute façon dépendre des droits de personne.
@@ -276,11 +279,16 @@ def upgrade_database(slug: str, *, backup: bool = True) -> Plan:
         db.rollback()
         db.close()
         if backup_path is not None:
-            db_admin_ops.restore_database(slug, backup_path.read_bytes())
+            try:
+                db_admin_ops.restore_database(slug, backup_path.read_bytes())
+            except Exception:
+                # Restauration impossible : la sauvegarde est la seule copie saine, on la garde.
+                restored = False
+                logger.exception("Base %s : restauration impossible ; sauvegarde conservée dans %s", slug, backup_path)
         raise
     finally:
         db.close()
-        if backup_path is not None:
+        if backup_path is not None and restored:
             backup_path.unlink(missing_ok=True)
     return plan
 
@@ -300,7 +308,10 @@ def ensure_database_ready(slug: str) -> None:
             status = _STATUS.get(slug)
             if status is None:
                 status = _check_or_upgrade(slug, settings.auto_upgrade)
-                _STATUS[slug] = status
+                # « À mettre à niveau » n'est pas mémorisé : la commande sync, lancée dans un autre
+                # processus, doit être prise en compte sans redémarrage (une lecture d'ir_modules).
+                if status[0] != "upgrade_required":
+                    _STATUS[slug] = status
     state, message = status
     if state != "ready":
         raise DatabaseUnavailable(slug, "DATABASE_UPGRADE_REQUIRED" if state == "upgrade_required" else "DATABASE_UPGRADE_FAILED", message)

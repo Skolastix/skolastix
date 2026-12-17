@@ -33,7 +33,7 @@ class MefServicePlanning(ModelExtension):
 
     @constrains('weekly_duration_full_class_minutes', 'weekly_duration_reduced_minutes', 'weekly_duration_split_minutes')
     def validate_weekly_durations_multiple(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.weekly_duration_full_class_minutes, "La durée hebdomadaire classe entière du gabarit")
         validate_multiple_of_standard_timeslot(db, self.weekly_duration_reduced_minutes, "La durée hebdomadaire effectif réduit du gabarit")
         validate_multiple_of_standard_timeslot(db, self.weekly_duration_split_minutes, "La durée hebdomadaire effectif dédoublé du gabarit")

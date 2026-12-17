@@ -662,7 +662,7 @@ class Course(Base):
 
     @constrains('duration_minutes')
     def validate_duration_multiple(self, db):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée du cours")
 
     @constrains('duration_minutes', 'parent_id', 'timeslot_id')

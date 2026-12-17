@@ -86,17 +86,21 @@ def rebuild_sqlite_table(connection: Connection, table) -> None:
         return
     old_columns = {column["name"] for column in inspect(connection).get_columns(table.name)}
     common = [column.name for column in table.columns if column.name in old_columns]
+    # Ordre sûr : nouvelle table sous un nom temporaire, copie, suppression de l'ancienne, puis
+    # renommage de la nouvelle. Renommer d'abord l'ancienne ferait réécrire par SQLite (≥ 3.26) les
+    # clés étrangères des autres tables vers le nom temporaire, ensuite supprimé.
+    import re
+    from sqlalchemy.schema import CreateTable
     temporary = f"_rebuild_{table.name}"
-    connection.execute(text("PRAGMA foreign_keys=OFF"))
-    connection.execute(text(f'ALTER TABLE "{table.name}" RENAME TO "{temporary}"'))
-    for index in inspect(connection).get_indexes(temporary):
-        if index["name"] and not index["name"].startswith("sqlite_"):
-            connection.execute(text(f'DROP INDEX IF EXISTS "{index["name"]}"'))
-    table.create(connection)
+    create_sql = str(CreateTable(table).compile(dialect=connection.dialect))
+    create_sql = re.sub(rf'^\s*CREATE TABLE\s+"?{re.escape(table.name)}"?', f'CREATE TABLE "{temporary}"', create_sql, count=1)
+    connection.execute(text(create_sql))
     columns = ", ".join(f'"{name}"' for name in common)
-    connection.execute(text(f'INSERT INTO "{table.name}" ({columns}) SELECT {columns} FROM "{temporary}"'))
-    connection.execute(text(f'DROP TABLE "{temporary}"'))
-    connection.execute(text("PRAGMA foreign_keys=ON"))
+    connection.execute(text(f'INSERT INTO "{temporary}" ({columns}) SELECT {columns} FROM "{table.name}"'))
+    connection.execute(text(f'DROP TABLE "{table.name}"'))
+    connection.execute(text(f'ALTER TABLE "{temporary}" RENAME TO "{table.name}"'))
+    for index in table.indexes:
+        connection.execute(CreateIndex(index))
 
 
 def relax_not_null(connection: Connection, table_name: str, column_name: str) -> bool:

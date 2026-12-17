@@ -374,7 +374,7 @@ class ServiceRepartition(Base):
 
     @constrains("duration_minutes")
     def validate_duration_multiple(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la répartition")
 
     @constrains()
@@ -392,7 +392,7 @@ class ServiceRepartition(Base):
     @constrains()
     def _compute_name(self, db: Session):
         """Recalcule et stocke le nom d'affichage, ex: 2x01h00(H/C) ou 1x01h30(Q/D)."""
-        from backend.app.core.time_utils import minutes_to_hours
+        from backend.app.modules.timetable_base.models.time_utils import minutes_to_hours
         _, hours_text = minutes_to_hours(self.duration_minutes)
         periodicity_letter = "H" if self.periodicity == RepartitionPeriodicity.WEEKLY else "Q"
         group_type_letter = _REPARTITION_GROUP_TYPE_LETTERS[self.group_type]
@@ -588,7 +588,7 @@ class ServicePlanning(ModelExtension):
 
     @constrains('weekly_duration_full_class_minutes', 'weekly_duration_reduced_minutes', 'weekly_duration_split_minutes')
     def validate_weekly_durations_multiple(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
+        from backend.app.modules.timetable_base.models.time_utils import validate_multiple_of_standard_timeslot
         validate_multiple_of_standard_timeslot(db, self.weekly_duration_full_class_minutes, "La durée hebdomadaire classe entière du service")
         validate_multiple_of_standard_timeslot(db, self.weekly_duration_reduced_minutes, "La durée hebdomadaire effectif réduit du service")
         validate_multiple_of_standard_timeslot(db, self.weekly_duration_split_minutes, "La durée hebdomadaire effectif dédoublé du service")

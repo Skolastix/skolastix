@@ -555,3 +555,68 @@ class TestSystemSettingDeclarations:
         finally:
             db.close()
             Base.metadata.drop_all(bind=engine)
+
+
+class TestReviewRegressions:
+    """Défauts trouvés en relecture du mécanisme (17 décembre 2026)."""
+
+    def test_multiple_remove_removes_every_target(self):
+        tree = [{"path": "$", "insert": [{"id": "root", "title": "R", "children": [
+            {"id": "a", "title": "a", "tag": "x", "panels": []}, {"id": "b", "title": "b", "panels": []},
+            {"id": "c", "title": "c", "tag": "x", "panels": []}, {"id": "d", "title": "d", "panels": []},
+        ]}]}]
+        result = clean_for_output(assemble([("base", tree), ("mod", [{"path": "$..[?@.tag=='x']", "multiple": True, "remove": True}])]))
+        assert [c["id"] for c in result[0]["children"]] == ["b", "d"]
+
+    def test_plain_attribute_cannot_replace_a_column(self):
+        with pytest.raises(ModuleError, match="règle 5"):
+            exec(textwrap.dedent('''
+                class Bad(ModelExtension):
+                    __extends__ = Gadget
+                    def code(self, **kwargs):
+                        return 1
+            '''), {"ModelExtension": ModelExtension, "Gadget": Gadget})
+
+    def test_rebuild_sqlite_table_keeps_foreign_keys_of_other_tables(self, tmp_path):
+        from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, create_engine, inspect, text
+        from backend.app.core.modules.schema import rebuild_sqlite_table
+
+        engine = create_engine(f"sqlite:///{tmp_path / 'fk.db'}")
+        metadata = MetaData()
+        parent = Table("parent", metadata, Column("id", Integer, primary_key=True), Column("name", String(10)))
+        Table("child", metadata, Column("id", Integer, primary_key=True), Column("parent_id", ForeignKey("parent.id")))
+        metadata.create_all(engine)
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO parent (id, name) VALUES (1, 'p')"))
+            rebuild_sqlite_table(c, parent)
+        with engine.connect() as c:
+            assert [fk["referred_table"] for fk in inspect(c).get_foreign_keys("child")] == ["parent"]
+            assert c.execute(text("SELECT name FROM parent")).scalar() == "p"
+
+
+class TestEnsureConfigFormats:
+    def _setup(self, tmp_path, text):
+        from backend.app.core.modules.manifest import read_manifest  # noqa: F401
+        modules_dir = tmp_path / "mods"
+        modules_dir.mkdir()
+        for name, extra in (("timetable_base", {}), ("timetable_french", {"extracted_from": {"module": "timetable_base", "version": "1.1.0"}})):
+            path = modules_dir / name
+            path.mkdir()
+            (path / "__manifest__.py").write_text(repr({"name": name, "version": "1.0", **extra}), encoding="utf-8")
+            (path / "__init__.py").write_text("", encoding="utf-8")
+        config = tmp_path / "instance.yaml"
+        config.write_text(text, encoding="utf-8")
+        return config, modules_dir
+
+    @pytest.mark.parametrize("text", [
+        "modules: [timetable_base]\nmodules_acknowledged: [timetable_base]\n",
+        "modules:\n- timetable_base\nmodules_acknowledged:\n- timetable_base\n",
+    ])
+    def test_flow_and_unindented_lists(self, tmp_path, text):
+        from backend.app.core.modules.instance_file import ensure_modules_line
+
+        config, modules_dir = self._setup(tmp_path, text)
+        ensure_modules_line(config, modules_dir)
+        data = yaml.safe_load(config.read_text(encoding="utf-8"))
+        assert data["modules"] == ["timetable_base", "timetable_french"]
+        assert "timetable_french" in data["modules_acknowledged"]
