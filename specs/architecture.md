@@ -4880,3 +4880,28 @@ grille appelle encore directement ces fonctions (plan § 5.9 ; à reprendre avec
 `test_rules_enforced_by_both_engines.py` ont rejoint le module ; les tests des routes du calcul
 restés ailleurs portent le marqueur `requires_modules("timetable_solver")`. Sans le module, 897 tests
 passent.
+
+### I. Paramètres système déclarés par les modules (fin du lot 4)
+
+`SystemSetting` (`models/system_setting.py`) reste un objet du socle — sa table, son écran, la lecture
+et l'écriture d'une valeur, le refus d'une clé que personne n'a déclarée (`@constrains`) — mais ne
+connaît plus aucune clé métier. Chaque module déclare les siennes :
+
+```python
+declare_setting("SIECLE_GROUP_EXPORT_SEQ", "[Export SIECLE] : numéro du dernier envoi…", read_only=True, after=["SCHOOL_YEAR"])
+```
+
+- **le bloc** (`modules/timetable_base/models/system_settings.py`) : grille horaire, nommage des
+  parties de classe et des groupes, année scolaire, avec leurs contrôles (jour de la semaine, année,
+  récréations, changement du pas horaire et ses effets sur les cours placés, suppression interdite,
+  invalidation du cache de la grille) — par extension de `SystemSetting` ;
+- **`timetable_preparation`** : la mutualisation de l'effectif réduit ;
+- **`base_school_french`** : le compteur d'envois SIECLE et ses méthodes.
+
+Ce qui est publié est calculé à partir des déclarations, dans l'ordre que fixent leurs places (même
+mécanisme que les champs, `ordered_names`) : la liste des clés et leurs libellés, `requiredExpr` et
+`readOnlyExpr`. La colonne `key` devient un simple texte en base (même longueur, `VARCHAR(49)`) ; le
+schéma la publie toujours comme l'énumération `SystemSettingKey` des clés déclarées
+(`info={"python_type": …}`, lu par `generic.py`). Une valeur d'un module retiré reste en base.
+Le type de saisie de la valeur est encore recopié dans `SystemSettingValueField.vue` : le déclarer
+aussi permettra d'ajouter un paramètre sans toucher le frontend.

@@ -893,7 +893,8 @@ class Course(Base):
         # interdit est le fait de contenir strictement cet instant (bornes strictes : un cours qui
         # démarre ou finit pile sur cette minute est autorisé).
         if self.forbid_break_overlap:
-            from backend.app.models.system_setting import SystemSetting, SystemSettingKey
+            from backend.app.models.system_setting import SystemSetting
+            from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
             for key, label in (
                 (SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT, "récréation du matin"),
                 (SystemSettingKey.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT, "récréation de l'après-midi"),

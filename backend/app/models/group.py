@@ -368,7 +368,8 @@ class Group(Base):
 # ---------------------------------------------------------------------- #
 
 def next_number_suffix(db: Session, existing_count: int, setting_key: str) -> str:
-    from backend.app.models.system_setting import SystemSetting, NUMBER_FORMAT_ALPHABETIC
+    from backend.app.models.system_setting import SystemSetting
+    from backend.app.modules.timetable_base.models.system_settings import NUMBER_FORMAT_ALPHABETIC
     number_format = SystemSetting.get_system_setting_value(db, setting_key) or "numerique"
     n = existing_count + 1
     if number_format != NUMBER_FORMAT_ALPHABETIC:

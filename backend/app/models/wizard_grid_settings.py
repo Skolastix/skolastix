@@ -255,7 +255,8 @@ class WizardGridSettings(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        from backend.app.models.system_setting import SystemSetting, SystemSettingKey
+        from backend.app.models.system_setting import SystemSetting
+        from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         first_day = SystemSetting.get_system_setting_value(db, SystemSettingKey.FIRST_DAY_OF_THE_WEEK.value)
         duration = SystemSetting.get_system_setting_value(db, SystemSettingKey.STANDARD_TIMESLOT_DURATION.value)
         morning = SystemSetting.get_system_setting_value(db, SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value)
@@ -292,7 +293,8 @@ class WizardGridSettings(TransientModel):
 
     @requires_access("write")
     def rpc_preview_display(self, db: Session, day_rows: list, standard_timeslot_duration: int) -> dict:
-        from backend.app.models.system_setting import SystemSetting, SystemSettingKey
+        from backend.app.models.system_setting import SystemSetting
+        from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         raw = SystemSetting.get_system_setting_value(db, SystemSettingKey.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value)
         existing_map = json.loads(raw) if raw else {}
         return {"display_rows": _render_display_rows(day_rows, standard_timeslot_duration, existing_map)}
@@ -316,7 +318,8 @@ class WizardGridSettings(TransientModel):
         morning_break_start_minutes_after_midnight, afternoon_break_start_minutes_after_midnight,
         display_rows: list,
     ) -> dict:
-        from backend.app.models.system_setting import SystemSetting, SystemSettingKey
+        from backend.app.models.system_setting import SystemSetting
+        from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         from backend.app.models.grid_day_settings import GridDaySettings
         from backend.app.models.timeslot import Timeslot
 

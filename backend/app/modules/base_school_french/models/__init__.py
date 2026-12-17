@@ -6,3 +6,4 @@ from . import (  # noqa: F401
 from . import school, subject, teacher, student, parent, mef, service, ref_city, ref_external_school  # noqa: F401
 from . import naming, inline_columns  # noqa: F401
 from . import sts_naming, sts_flux, eleves_flux, eleves_export, ref_lookup, zip_xml  # noqa: F401
+from . import settings  # noqa: F401

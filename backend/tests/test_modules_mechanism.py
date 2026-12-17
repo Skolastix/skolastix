@@ -515,3 +515,43 @@ class TestDemoModule:
         assert demo_module_run["ping"] == {"module": "demo_extension"}
         assert [m["name"] for m in demo_module_run["server_modules"]] == ["timetable_base", "demo_extension"]
         assert demo_module_run["started"] == 1
+
+
+class TestSystemSettingDeclarations:
+    """Clés de paramètres système déclarées par les modules (plan_modularite.md § 5.12)."""
+
+    def test_order_follows_declared_places_across_modules(self):
+        import backend.app.models  # noqa: F401
+        from backend.app.core.modules import loaded_modules
+        from backend.app.models.system_setting import declared_settings
+
+        keys = [d.key for d in declared_settings()]
+        loaded = {m.name for m in loaded_modules()}
+        if {"base_school_french", "timetable_preparation"} <= loaded:
+            # Même ordre que l'ancienne énumération fermée du socle.
+            assert keys == [
+                "STANDARD_TIMESLOT_DURATION", "FIRST_DAY_OF_THE_WEEK",
+                "HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT", "HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT",
+                "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE", "DIVISION_PART_NAME_HAS_DIV_CODE", "DIVISION_PART_NAME_HAS_SUBJECT_CODE",
+                "DIVISION_PART_NAME_SEPARATOR", "DIVISION_PART_NAME_NUMBER_FORMAT", "GROUP_NAME_HAS_DIV_CODE",
+                "GROUP_NAME_HAS_SUBJECT_CODE", "GROUP_NAME_SEPARATOR", "GROUP_NAME_NUMBER_FORMAT",
+                "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SCHOOL_YEAR", "SIECLE_GROUP_EXPORT_SEQ",
+            ]
+        assert "STANDARD_TIMESLOT_DURATION" in keys
+
+    def test_undeclared_key_is_refused(self):
+        from sqlalchemy.orm import sessionmaker
+        from backend.app.models.base import Base
+        from backend.app.models.system_setting import SystemSetting
+        from backend.tests.db_test_utils import make_test_engine
+
+        engine = make_test_engine()
+        Base.metadata.create_all(bind=engine)
+        # Mode système assumé : base de test en mémoire.
+        db = sessionmaker(bind=engine)()
+        try:
+            with pytest.raises(ValueError, match="aucun module ne le déclare"):
+                SystemSetting.create(db, {"key": "NOT_A_SETTING", "value": "x"})
+        finally:
+            db.close()
+            Base.metadata.drop_all(bind=engine)

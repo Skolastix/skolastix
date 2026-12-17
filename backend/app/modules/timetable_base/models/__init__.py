@@ -52,3 +52,4 @@ from backend.app.models import timeslot  # noqa: F401
 from backend.app.models import user  # noqa: F401
 from backend.app.models import week_calendar  # noqa: F401
 from backend.app.models import wizard_grid_settings  # noqa: F401
+from . import system_settings  # noqa: F401  (paramètres système du bloc : déclarations et contrôles)

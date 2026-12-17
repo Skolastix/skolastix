@@ -98,7 +98,7 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
 # core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur ; `required` (colonne
 # facultative en base mais obligatoire pour le module qui l'ajoute, voir plus bas) n'est pas une
 # propriété JSON-Schema valide à ce niveau.
-_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "required")
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "required", "python_type")
 
 
 def _collection_field_name(key: str) -> str:
@@ -182,6 +182,10 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             py_type = column.type.python_type
         except Exception:
             py_type = Any
+        # Type publié imposé par le modèle (ex. SystemSetting.key : une énumération des clés
+        # déclarées par les modules, calculée au moment de publier le schéma).
+        if callable((column.info or {}).get("python_type")):
+            py_type = column.info["python_type"]()
             
         field_kwargs = {}
         json_schema_extra = {}
