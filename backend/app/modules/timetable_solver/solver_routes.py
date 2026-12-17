@@ -6,7 +6,7 @@ les adaptateurs SolverForge (`build_problem`/`write_back`, via les fonctions `*_
 `parse_*_solution` ci-dessous), jamais réécrit ici. Ajouter un domaine WASM-portable de plus =
 une entrée dans les dicts `_PROBLEM_BUILDERS`/`_RESULT_HANDLERS`, pas un nouvel endpoint.
 
-Ces endpoints sont TOUJOURS SolverForge, indépendamment de `settings.SOLVER_ENGINE` (qui ne pilote
+Ces endpoints sont TOUJOURS SolverForge, indépendamment de `solver_config.engine` (qui ne pilote
 QUE le mode serveur, orthogonal à `SOLVER_EXECUTION_MODE`) : Timefold (JVM/JPype) ne peut
 structurellement pas tourner dans un navigateur — WASM-en-navigateur n'a donc de sens qu'avec
 SolverForge, rien à résoudre via `resolve_engine`/un registre ici.
@@ -24,15 +24,15 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.app.api.endpoints import _require_course_access
-from backend.app.core.config import settings
+from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import get_db
-from backend.app.solver.optimize_pipeline_solver import _reset_classroom_requirements_to_groups
-from backend.app.solver.solverforge_engine.classroom_assignment_adapter import (
+from backend.app.modules.timetable_solver.models.optimize_pipeline_solver import _reset_classroom_requirements_to_groups
+from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import (
     SOLVERFORGE_CLASSROOM_ASSIGNMENT,
     classroom_assignment_problem_to_json,
     parse_classroom_assignment_solution,
 )
-from backend.app.solver.solverforge_engine.course_placement_adapter import (
+from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
     SOLVERFORGE_COURSE_PLACEMENT,
     course_placement_problem_to_json,
     parse_course_placement_solution,
@@ -46,14 +46,14 @@ def get_solver_mode():
     """Découverte du mode serveur/navigateur (§5.1) — le navigateur lit cette valeur avant toute
     action plutôt que de la coder en dur, pour qu'une granularité plus fine (par établissement...)
     n'exige plus tard qu'un changement serveur."""
-    return {"execution_mode": settings.SOLVER_EXECUTION_MODE}
+    return {"execution_mode": solver_config.execution_mode}
 
 
 def _course_placement_problem(db: Session, school_id: Optional[int]) -> dict:
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id)
     schedule = course_placement_problem_to_json(
         problem,
-        spent_limit_seconds=settings.SOLVER_COURSE_PLACEMENT_CEILING_SECONDS,
+        spent_limit_seconds=solver_config.course_placement_ceiling_seconds,
         best_score_feasible=True,
         unimproved_spent_limit_seconds=None,
     )
@@ -64,9 +64,9 @@ def _classroom_assignment_problem(db: Session, school_id: Optional[int], optimiz
     problem = SOLVERFORGE_CLASSROOM_ASSIGNMENT.build_problem(db, school_id, optimize_target=optimize_target)
     schedule = classroom_assignment_problem_to_json(
         problem,
-        spent_limit_seconds=settings.SOLVER_TIME_LIMIT_SECONDS,
+        spent_limit_seconds=solver_config.time_limit_seconds,
         best_score_feasible=False,
-        unimproved_spent_limit_seconds=settings.SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS,
+        unimproved_spent_limit_seconds=solver_config.unimproved_time_limit_seconds,
     )
     return {"schedule": schedule, "id_by_index": problem.classroom_id_by_index}
 

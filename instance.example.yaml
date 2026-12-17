@@ -49,34 +49,35 @@ database:
   # password: ${env:PGPASSWORD}   # jamais en clair dans ce fichier en production
   # database_prefix: klepsydrix_
 
-# Réglages du solveur (plan_migration_multi_solver.md) — EN MAJUSCULES, contrairement aux autres
-# sections de ce fichier : ce sont les noms EXACTS des champs de `Settings` (config.py), pas des
-# sous-objets imbriqués comme `database`/`server` ci-dessous. Migrés depuis backend/.env, qui ne
-# portait plus qu'eux et a donc été supprimé (plus de 3e fichier de config à vérifier en plus de
-# celui-ci et des vraies variables d'environnement).
-#
-# Limite de temps accordée à un solve, en secondes.
-SOLVER_TIME_LIMIT_SECONDS: 300
-# Limite d'inactivité/stagnation en secondes (s'arrête si aucune amélioration du score).
-SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS: 10
-# Nombre de résolutions simultanées, toutes bases confondues, avant mise en file d'attente (voir
-# architecture.md, "Concurrence des résolutions"). Par défaut : nombre de cœurs de la machine.
-# SOLVER_MAX_CONCURRENT_SOLVES: 4
-# Borne explicite du tas JVM (-Xmx, Mo, Timefold uniquement) — protège contre l'épuisement de la
-# RAM de l'hôte si plusieurs résolutions tournent en même temps.
-# SOLVER_JVM_MAX_HEAP_MB: 2048
-# Moteur de résolution actif, toutes bases confondues — "timefold" ou "solverforge". ÉTAIT une
-# constante codée en dur dans solver_orchestration.py ; remontée ici pour que la changer n'exige
-# plus un commit + redéploiement.
-SOLVER_ENGINE: solverforge
-# Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md §5.1)
-# — "client" (navigateur/WASM, défaut) ou "server" (comportement historique, surtout utile pour
-# diagnostiquer un écart entre les deux chemins). Paramètre système unique pour tout le
-# déploiement, découvert par le frontend via GET /api/solver/mode. Câblé pour les 4 points
-# d'entrée (COURSE_PLACEMENT, CLASSROOM_ASSIGNMENT, OPTIMIZE_COURSE_PLACEMENT,
-# OPTIMIZE_CLASSROOM_ASSIGNMENT) ET la heatmap interactive — voir plan_migration_multi_solver.md
-# §5.1-§5.4, tous vérifiés de bout en bout.
-SOLVER_EXECUTION_MODE: client
+# Calcul automatique de l'emploi du temps (module timetable_solver) — valable pour toutes les
+# bases servies. Les anciens noms (SOLVER_ENGINE…, au premier niveau de ce fichier, et
+# server.shutdown_solver_timeout_seconds) restent lus : une installation existante n'a rien à
+# réécrire. Une variable d'environnement TIMETABLE_SOLVER__<RÉGLAGE> l'emporte sur ce fichier.
+timetable_solver:
+  # Moteur de résolution, toutes bases confondues : solverforge (défaut) ou timefold (optionnel,
+  # ./install.sh --with-timefold).
+  engine: solverforge
+  # Où s'exécutent le placement, l'attribution des salles, l'optimisation et l'aide au placement :
+  # client (dans le navigateur, en WebAssembly — défaut) ou server (surtout utile pour diagnostiquer
+  # un écart entre les deux). Le mode client exige engine: solverforge.
+  execution_mode: client
+  # Limite de temps d'une résolution, et limite sans amélioration du score, en secondes.
+  time_limit_seconds: 300
+  unimproved_time_limit_seconds: 10
+  # Nombre de résolutions serveur simultanées, toutes bases confondues, avant mise en file d'attente
+  # (voir architecture.md, « Concurrence des résolutions »). Par défaut : nombre de cœurs.
+  # max_concurrent_solves: 4
+  # Tas maximal de la JVM (-Xmx, en Mo, Timefold uniquement) : protège la RAM de l'hôte si plusieurs
+  # résolutions tournent en même temps.
+  # jvm_max_heap_mb: 2048
+  # Arrêt du serveur (start_services.sh stop/restart, Ctrl+C) pendant une résolution : délai, en
+  # secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer leur meilleure
+  # solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Doit rester sous le délai
+  # de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
+  shutdown_timeout_seconds: 60
+  # Autres réglages, rarement utiles (secondes) : course_placement_ceiling_seconds (300),
+  # optimize_max_compute_ceiling_seconds (43200), optimize_default_max_compute_seconds (3600),
+  # optimize_default_max_no_progress_seconds (900).
 
 server:
   # Origines autorisées à appeler l'API (CORS). ⚠️ "*" est REFUSÉ au démarrage (voir
@@ -118,12 +119,6 @@ server:
   # d'établissement pèse légitimement des centaines de mégaoctets, contrairement à tout le reste.
   # Compter ~33 % de plus que la taille du fichier (encodage base64).
   max_restore_upload_mb: 500
-
-  # Arrêt du serveur (start_services.sh stop/restart, Ctrl+C) pendant une résolution : délai, en
-  # secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer leur meilleure
-  # solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Doit rester sous le délai
-  # de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
-  shutdown_solver_timeout_seconds: 60
 
   # IHM compilée (`npm run build` dans frontend/) servie par le backend lui-même, en plus de l'API
   # (voir backend/app/core/spa.py) : en production derrière Caddy, qui ne fait que le HTTPS et le

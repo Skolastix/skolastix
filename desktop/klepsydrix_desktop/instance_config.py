@@ -64,7 +64,7 @@ def environment(layout: Layout, port: int) -> dict:
         # Windows, aucun accès depuis le réseau).
         "SERVER__PUBLIC_BASE_URL": server_url(port),
         # Seul moteur embarqué — imposé, pas seulement suggéré par le gabarit.
-        "SOLVER_ENGINE": "solverforge",
+        "TIMETABLE_SOLVER__ENGINE": "solverforge",
         # Aucun .pyc écrit à côté du code : le dossier de version reste strictement en lecture
         # seule après extraction (les .pyc sont précompilés au build, voir build_windows_package.sh).
         "PYTHONDONTWRITEBYTECODE": "1",
@@ -85,6 +85,7 @@ def assert_supported_configuration() -> None:
     (plan §3.3, « décision de périmètre ») — plutôt qu'un échec obscur au premier accès base ou à
     la première résolution. À appeler APRÈS l'application de `environment()`."""
     from backend.app.core.config import DatabaseBackend, settings
+    from backend.app.modules.timetable_solver.models.config import solver_config
 
     if settings.database.backend != DatabaseBackend.SQLITE:
         raise DesktopConfigError(
@@ -92,10 +93,10 @@ def assert_supported_configuration() -> None:
             "instance.yaml). PostgreSQL demande un serveur dédié : utilisez l'installation "
             "serveur classique."
         )
-    if settings.SOLVER_ENGINE != "solverforge":
+    if solver_config.engine != "solverforge":
         raise DesktopConfigError(
             "Cette installation autonome n'embarque que le moteur SolverForge (aucune JVM) : "
-            "SOLVER_ENGINE doit valoir solverforge."
+            "timetable_solver.engine (ancien nom : SOLVER_ENGINE) doit valoir solverforge."
         )
     directory = Path(settings.database.directory or "")
     if not directory.is_absolute():

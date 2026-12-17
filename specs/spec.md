@@ -280,6 +280,13 @@ deux niveaux (hard, soft).
 
 ### Domaines de résolution du solveur : Placement des cours et Attribution des salles
 
+**Module.** Tout le calcul automatique — placement, attribution des salles, optimisation, aide au
+placement (heatmap), score de l'emploi du temps et alertes après un déplacement — forme le module
+`timetable_solver` (voir [architecture.md § 28.H](architecture.md)). Sans lui, l'emploi du temps
+se construit à la main : la grille, le glisser-déposer, le verrouillage et le retrait d'un cours
+fonctionnent, mais ni les assistants de calcul, ni le score, ni l'interrupteur « Placement
+assisté » ne sont proposés.
+
 Contrairement à une hypothèse initiale de conception, la salle n'est **pas** une variable résolue dans la même passe de résolution que le créneau horaire et la semaine d'alternance. Une étude comparative des logiciels du marché les plus matures a montré qu'ils séparent structurellement le placement horaire de l'attribution précise des salles — et que ce découplage répond à un problème réel : les préférences de salle (fines, volatiles) ne doivent influencer qu'un choix secondaire, une fois la grille horaire posée, plutôt que de polluer le score qui pilote l'acceptation des mouvements du solveur principal. La salle est donc, pendant le placement horaire, une **ressource contrainte** (une exigence de quantité sur un groupe de salles, garantissant qu'« au moins une salle du groupe sera libre », voir **CourseClassroomRequirement**, section 10bis) plutôt qu'une variable résolue directement — le choix de la salle précise est déporté vers une résolution dédiée, ultérieure, pilotée par les préférences (professeur, division, ordre, capacité).
 
 Deux domaines de résolution distincts en résultent, désignés `COURSE_PLACEMENT` (créneau + semaine) et `CLASSROOM_ASSIGNMENT` (salle précise) dans tout ce document, plus un troisième point d'entrée (Optimisation) qui rejoue ces deux domaines à la suite — ce n'est pas un troisième domaine indépendant :
@@ -294,14 +301,14 @@ Deux domaines de résolution distincts en résultent, désignés `COURSE_PLACEME
 
 Un seul solve actif par base à la fois, quel que soit son type (pas de résolution `COURSE_PLACEMENT` et `CLASSROOM_ASSIGNMENT` en parallèle sur la même base) — la Heatmap est la seule exemption : elle continue de tourner indépendamment de tout solve en cours. Entre les étapes 4a et 4b du wizard d'optimisation, la remise à l'état groupe des salles déjà attribuées (si la case est cochée) est une simple opération de données, pas une résolution — un arrêt demandé par l'utilisateur à cet instant précis est pris en compte explicitement avant de lancer l'étape 4b, pour ne jamais laisser des salles remises à l'état groupe sans être réattribuées.
 
-**Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`SOLVER_EXECUTION_MODE: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
+**Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`timetable_solver.execution_mode: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
 - la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;
 - **fermer l'onglet interrompt le calcul** ;
 - dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
 
-Le mode serveur (`SOLVER_EXECUTION_MODE: server`) reste disponible, avec le tableau ci-dessus tel quel.
+Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, avec le tableau ci-dessus tel quel.
 
-**Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`server.shutdown_solver_timeout_seconds`, 60 s par défaut).
+**Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`timetable_solver.shutdown_timeout_seconds`, 60 s par défaut).
 
 **Pourquoi un moteur de contraintes plutôt qu'un algorithme classique pour l'attribution des salles (`CLASSROOM_ASSIGNMENT`)**
 

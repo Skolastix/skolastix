@@ -48,7 +48,7 @@ set -euo pipefail
 
 # Racine du dépôt : ce script vit dans desktop/windows/.
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-RUST_DIR="$BASE_DIR/backend/app/solver/solverforge_engine/rust"
+RUST_DIR="$BASE_DIR/backend/app/modules/timetable_solver/models/solverforge_engine/rust"
 VENV_PY="$BASE_DIR/backend/.venv/bin/python"
 TARGET="x86_64-pc-windows-msvc"
 OUT_DIR="$BASE_DIR/desktop/dist"
@@ -134,8 +134,8 @@ if (( ! SKIP_WASM )); then
   "$RUST_DIR/build_solverforge.sh" --wasm
 fi
 if (( ! SKIP_FRONTEND )); then
-  [[ -f "$BASE_DIR/frontend/src/wasm-solver/pkg/klepsydrix_solver_wasm.js" ]] \
-    || die "Binaire WASM absent (frontend/src/wasm-solver/pkg) — relancer sans --skip-wasm."
+  [[ -f "$BASE_DIR/frontend/src/modules/timetable_solver/wasm-solver/pkg/klepsydrix_solver_wasm.js" ]] \
+    || die "Binaire WASM absent (frontend/src/modules/timetable_solver/wasm-solver/pkg) — relancer sans --skip-wasm."
   log "vite build"
   (cd "$BASE_DIR/frontend" && npm run build >"$WORK_DIR/vite.log" 2>&1) || { cat "$WORK_DIR/vite.log" >&2; die "vite build a échoué."; }
 fi
@@ -181,12 +181,12 @@ rm -rf "$APP/python/Lib/site-packages/networkx/"*/tests "$APP/python/Lib/site-pa
 log "Code applicatif (sans timefold_engine, compare_solver_engines ni sources Rust)"
 tar -C "$BASE_DIR/backend" \
   --exclude='__pycache__' --exclude='*.pyc' \
-  --exclude='app/solver/timefold_engine' --exclude='app/solver/solverforge_engine/rust' \
-  --exclude='app/solver/compare_solver_engines.py' \
+  --exclude='app/modules/timetable_solver/models/timefold_engine' --exclude='app/modules/timetable_solver/models/solverforge_engine/rust' \
+  --exclude='app/modules/timetable_solver/models/compare_solver_engines.py' \
   -cf - app | { mkdir -p "$APP/app/backend" && tar -C "$APP/app/backend" -xf -; }
 tar -C "$BASE_DIR/desktop" --exclude='__pycache__' --exclude='*.pyc' -cf - klepsydrix_desktop | tar -C "$APP/app" -xf -
 cp "$BASE_DIR/desktop/windows/klepsydrix.ico" "$APP/app/klepsydrix_desktop/resources/klepsydrix.ico"
-[[ -d "$APP/app/backend/app/solver/timefold_engine" ]] && die "timefold_engine copié par erreur."
+[[ -d "$APP/app/backend/app/modules/timetable_solver/models/timefold_engine" ]] && die "timefold_engine copié par erreur."
 cp -a "$BASE_DIR/frontend/dist" "$APP/frontend"
 cp "$BASE_DIR/desktop/windows/Klepsydrix.cmd" "$APP/Klepsydrix.cmd"
 cp "$BASE_DIR/desktop/windows/Klepsydrix.cmd" "$STAGE/Klepsydrix.cmd"

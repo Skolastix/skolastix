@@ -440,7 +440,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
     reproductible (4 runs identiques) : même une fois l'overlay disparu CÔTÉ CLIENT, le backend
     peut mettre un peu plus de temps à repasser son état interne (SolverState) à "NOT_SOLVING".
     Tant que ce n'est pas fait, `start_course_placement_async`/`start_classroom_assignment_async`/
-    `start_optimize_pipeline_async` (backend/app/solver/solver.py) sont des NO-OP SILENCIEUX :
+    `start_optimize_pipeline_async` (backend/app/modules/timetable_solver/models/solver.py) sont des NO-OP SILENCIEUX :
     `if SolverState.get_status(slug) in ("SOLVING", "QUEUED"): return` — mais le RPC appelant
     répond quand même {"status": "success"} sans jamais avoir rien démarré. Rien ne le signale
     côté IHM : le wizard suivant reste simplement ouvert, aucun overlay solveur n'apparaît jamais.

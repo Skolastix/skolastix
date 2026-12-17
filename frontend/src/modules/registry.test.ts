@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 import ModulePanel from '../components/ModulePanel.vue';
-import { activateModules, availableFrontendModules, getModulePanel, getModuleWidget, missingFrontendModules, resetModuleRegistry } from './registry';
+import {
+  activateModules, availableFrontendModules, getModuleHooks, getModuleOverlays, getModulePanel, getModuleWidget,
+  missingFrontendModules, resetModuleRegistry, setAppHost,
+} from './registry';
+import type { AppHost } from './registry';
 
 // Critère du lot 6 (plan_modularite.md) : un panneau de module s'affiche sans modifier App.vue.
 const DemoPanel = defineComponent({ props: ['panel'], setup: (props: any) => () => h('div', { class: 'demo-panel' }, `Panneau ${props.panel.id}`) });
@@ -49,5 +53,35 @@ describe('registre des modules frontend', () => {
       { name: 'timetable_base', frontend_depends: [] },
     ], ['other'])).toEqual([{ module: 'councils', missing: ['councils'] }]);
     expect(availableFrontendModules(loaders)).toEqual(['demo', 'inactive']);
+  });
+
+  it('monte les couches d\'un module et lui transmet l\'hôte, dont il reçoit les branchements', async () => {
+    const host: AppHost = { loading: ref(false), reloadData: () => {}, notify: () => {} };
+    setAppHost(host);
+    let received: AppHost | null = null;
+    const Overlay = defineComponent({ setup: () => () => h('div', 'couche') });
+    await activateModules(['solver'], {
+      './solver/index.ts': async () => ({
+        default: {
+          overlays: { SolverOverlay: async () => Overlay },
+          setup: (appHost: AppHost) => {
+            received = appHost;
+            return { fetchScore: async () => null, start: () => { appHost.loading.value = true; } };
+          },
+        },
+      }),
+    });
+    expect(received).toBe(host);
+    expect(Object.keys(getModuleOverlays())).toEqual(['SolverOverlay']);
+    expect(getModuleHooks('fetchScore')).toHaveLength(1);
+    expect(getModuleHooks('rpcOverride')).toHaveLength(0);
+    for (const start of getModuleHooks('start')) start();
+    expect(host.loading.value).toBe(true);
+  });
+
+  it('sans module, aucun branchement ni couche : l\'application fait sans', async () => {
+    await activateModules([], loaders);
+    expect(Object.keys(getModuleOverlays())).toEqual([]);
+    expect(getModuleHooks('fetchHeatmap')).toEqual([]);
   });
 });

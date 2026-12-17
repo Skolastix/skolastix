@@ -32,6 +32,7 @@
       @update:layoutMode="$emit('update:layoutMode', $event)"
       :placementAssistantActive="placementAssistantActive"
       @update:placementAssistantActive="$emit('update:placementAssistantActive', $event)"
+      :showPlacementAssistantToggle="!!fetchHeatmap"
       :hideResourceSelectors="false"
       :hideSchoolSelector="false"
       v-model:isDetailedView="isDetailedView"
@@ -44,7 +45,7 @@
     >
       <template #actions>
         <div class="controls-group" style="display: flex; gap: 12px; align-items: center;">
-          <div class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.medium_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.medium_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : 'En attente...'">
+          <div v-if="showScore" class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.medium_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.medium_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : 'En attente...'">
             Score: {{ scoreData ? scoreData.hard_score : '?' }}H / {{ scoreData ? scoreData.medium_score : '?' }}M / {{ scoreData ? scoreData.soft_score : '?' }}S
           </div>
 
@@ -126,7 +127,6 @@ import GridContainer from './GridContainer.vue';
 import Sidebar from './Sidebar.vue';
 import CourseCard from './CourseCard.vue';
 import { useTimeslotGrid, getTimeslotHour } from '../composables/useTimeslotGrid';
-import { apiFetch } from '../services/api';
 
 const props = defineProps<{
   courses: Course[];
@@ -146,6 +146,8 @@ const props = defineProps<{
   schools?: any[];
   schoolId?: number | null;
   scoreData?: any;
+  // Score de l'emploi du temps : affiché seulement si un module le fournit (timetable_solver).
+  showScore?: boolean;
   periodTypes?: any[];
   periods?: any[];
   periodTypeId?: number | null;
@@ -154,10 +156,9 @@ const props = defineProps<{
   autoTarget?: boolean;
   layoutMode?: string;
   placementAssistantActive?: boolean;
-  // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.4) — fourni par App.vue
-  // (useLocalHeatmap.ts) UNIQUEMENT quand ce mode est actif ; sinon `undefined`, et le watcher
-  // ci-dessous retombe sur son appel `apiFetch` serveur habituel. Retourne `null` quand App.vue a
-  // vérifié que le mode client n'est PAS actif après tout (vérification asynchrone) — même repli.
+  // Aide au placement (heatmap par créneau), fournie par un module (timetable_solver, voir
+  // modules/timetable_solver/solver.ts) — absente sans lui : l'interrupteur « Placement assisté »
+  // n'est alors pas proposé. Retourne `null` quand il n'y a rien à afficher.
   fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
 }>();
 
@@ -238,21 +239,13 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
     clearTimeout(heatmapSpinnerTimer);
     heatmapSpinnerTimer = null;
   }
-  if (isActive && courseIds && (courseIds as number[]).length === 1) {
+  if (isActive && props.fetchHeatmap && courseIds && (courseIds as number[]).length === 1) {
     const courseId = (courseIds as number[])[0];
     heatmapSpinnerTimer = setTimeout(() => {
       isLoadingHeatmap.value = true;
     }, HEATMAP_SPINNER_DELAY_MS);
     try {
-      // Mode client : calcul local (WASM), zéro aller-retour réseau après le premier (voir
-      // useLocalHeatmap.ts) — `props.fetchHeatmap` vaut `null`/`undefined` en mode serveur
-      // (chemin `apiFetch` inchangé ci-dessous) ou si le mode n'a pas encore été vérifié.
-      const data = props.fetchHeatmap
-        ? await props.fetchHeatmap(courseId)
-        : await (async () => {
-            const response = await apiFetch(`/api/timetable/courses/${courseId}/heatmap`);
-            return response.ok ? response.json() : null;
-          })();
+      const data = await props.fetchHeatmap(courseId);
       if (data) {
         const mappedData: Record<string, any> = {};
         for (const [tsIdStr, scoreInfo] of Object.entries(data)) {

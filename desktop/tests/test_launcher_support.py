@@ -34,7 +34,7 @@ def test_instance_yaml_generated_once_with_random_secret(tmp_path):
     config = yaml.safe_load(layout.instance_yaml.read_text(encoding="utf-8"))
     assert config["database"] == {"backend": "sqlite", "directory": str(layout.data_dir)}
     assert config["logging"]["directory"] == str(layout.logs_dir)
-    assert config["SOLVER_ENGINE"] == "solverforge"
+    assert config["timetable_solver"]["engine"] == "solverforge"
     assert len(config["secret_key"]) >= 40
 
     # Jamais réécrit : les modifications de l'utilisateur survivent aux redémarrages/mises à jour.
@@ -55,7 +55,7 @@ def test_instance_yaml_escapes_windows_paths(tmp_path):
 def test_environment_points_server_to_loopback_and_solverforge(tmp_path):
     env = instance_config.environment(_layout(tmp_path), 47390)
     assert env["SERVER__PUBLIC_BASE_URL"] == "http://127.0.0.1:47390"
-    assert env["SOLVER_ENGINE"] == "solverforge"
+    assert env["TIMETABLE_SOLVER__ENGINE"] == "solverforge"
     assert env["KLEPSYDRIX_CONFIG"].endswith("instance.yaml")
 
 

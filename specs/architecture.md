@@ -93,9 +93,9 @@ fil des chantiers d'autres sections indépendantes (`server`, `smtp`, `auth`, `i
 fichiers de config.
 
 **Chargement** (`backend/app/core/config.py`) : `pydantic-settings` (`BaseSettings`) avec une
-source YAML personnalisée (`YamlConfigSettingsSource`), qui reste prioritaire sur `.env` (celui-ci
-ne porte plus que `SOLVER_TIME_LIMIT_SECONDS`/`SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS`, backward
-compatible). Convention `${env:NOM_VAR}` dans une valeur YAML : substituée par la variable
+source YAML personnalisée (`YamlConfigSettingsSource`), qui reste prioritaire sur `.env` (plus
+utilisé). Les réglages d'un module vivent dans sa propre section (`timetable_solver:`, § 28.H) ;
+les anciens noms `SOLVER_*` du premier niveau restent lus. Convention `${env:NOM_VAR}` dans une valeur YAML : substituée par la variable
 d'environnement correspondante — permet de référencer un secret (mot de passe SMTP, client OIDC...)
 sans l'écrire en clair dans le fichier, valable pour n'importe quelle section future sans code
 supplémentaire (substitution récursive sur tout le dict chargé).
@@ -158,7 +158,7 @@ Pour simplifier les redémarrages de l'environnement de **développement**, un s
 
 ## 4. Flux d'Optimisation de l'Emploi du Temps
 
-Deux chemins, selon `SOLVER_EXECUTION_MODE` (§26.H). Les deux finissent par la même écriture en
+Deux chemins, selon `timetable_solver.execution_mode` (§26.H). Les deux finissent par la même écriture en
 base (§26.D).
 
 **Mode client (par défaut) : le calcul tourne dans le navigateur.**
@@ -607,7 +607,7 @@ Pour éliminer les effets de bord et garantir des temps d'exécution extrêmemen
 Timefold n'est installé qu'avec `./install.sh --with-timefold`. Sans lui, les tests qui en ont besoin sont marqués « skipped » par `backend/tests/conftest.py` au lieu d'échouer, et seulement si Timefold est réellement absent : là où il est installé, aucun échec n'est masqué. Les imports de Timefold dans les tests sont donc paresseux (dans les tests qui l'utilisent, jamais en tête de fichier).
 
 ### D. Comparer les deux moteurs
-`python -m backend.app.solver.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
+`python -m backend.app.modules.timetable_solver.models.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
 
 ### E. Mesure de couverture
 Possible avec `coverage.py` et `pytest-cov` (non installé par défaut). Les anciens chiffres (88 % du backend, 98 % de `constraints.py`) datent de l'époque où Timefold était le seul moteur et ne sont plus à jour.
@@ -628,7 +628,7 @@ possible) dans le répertoire COURANT du process — la racine du dépôt, puisq
 lance uvicorn sans `cd` préalable dans `backend/` — jamais nettoyé automatiquement.
 
 **Corrigé** : `constraints.py` appelle explicitement `timefold.solver.init(get_default_jvm_path(),
-"-XX:ErrorFile=<repo_root>/logs/log_jvm/hs_err_pid%p.log", "-Xmx<SOLVER_JVM_MAX_HEAP_MB>m")` AVANT le
+"-XX:ErrorFile=<repo_root>/logs/log_jvm/hs_err_pid%p.log", "-Xmx<timetable_solver.jvm_max_heap_mb>m")` AVANT le
 premier `ensure_init()` (qui lève `RuntimeError` si appelé après coup, si la JVM est déjà démarrée —
 d'où l'obligation de le poser strictement avant). `<repo_root>` est calculé depuis `Path(__file__)`
 (pas depuis le `cwd` du process) — fiable quel que soit le répertoire d'où le backend est lancé.
@@ -636,15 +636,15 @@ Vérifié en conditions réelles (pas seulement supposé) : `ManagementFactory.g
 getInputArguments()` côté Java confirme bien `-XX:ErrorFile=.../logs/log_jvm/hs_err_pid%p.log` et
 `-Xmx2048m` (valeur par défaut) une fois la JVM démarrée. Le répertoire `logs/log_jvm/` est créé à la
 volée (`Path.mkdir(parents=True, exist_ok=True)`) ; son contenu (`*.log`) est déjà couvert par la règle `*.log` du
-`.gitignore` racine, aucune entrée dédiée nécessaire. Le `-Xmx` (`settings.SOLVER_JVM_MAX_HEAP_MB`,
+`.gitignore` racine, aucune entrée dédiée nécessaire. Le `-Xmx` (`timetable_solver.jvm_max_heap_mb`,
 défaut 2048 Mo, `.env`) protège contre l'épuisement de la RAM de l'hôte si plusieurs résolutions
 volumineuses tournaient en même temps — voir § G ci-dessous pour la limite qui borne justement ce
 risque en amont.
 
 ### G. Concurrence des résolutions — sémaphore global, file d'attente
 
-Timefold s'arrête sur un budget de **temps** (`SOLVER_TIME_LIMIT_SECONDS`/
-`SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS`), pas un nombre d'itérations, et chaque résolution est
+Timefold s'arrête sur un budget de **temps** (`timetable_solver.time_limit_seconds`/
+`timetable_solver.unimproved_time_limit_seconds`), pas un nombre d'itérations, et chaque résolution est
 mono-thread côté JVM mais CPU-intensive pendant toute sa durée. Sans limite, une dizaine de bases
 qui demandent une résolution à la même seconde lanceraient une dizaine de threads Java concurrents,
 qui se partageraient les mêmes cœurs CPU — la résolution ne durerait pas plus longtemps (le budget
@@ -655,7 +655,7 @@ concurrents prennent bien ~2s au total, pas 8s — donc rien n'empêchait techni
 CPU réelle de s'installer sans un tel garde-fou).
 
 **`_SOLVE_SEMAPHORE`** (`solver_orchestration.py`) : sémaphore global (toutes bases confondues, pas par base),
-taille `settings.SOLVER_MAX_CONCURRENT_SOLVES` (défaut : nombre de cœurs de la machine, `.env`) —
+taille `timetable_solver.max_concurrent_solves` (défaut : nombre de cœurs de la machine, `.env`) —
 créé une fois au démarrage du process, comme `_SOLVER_FACTORY_CACHE`. Au-delà de cette limite, une
 nouvelle demande passe en file d'attente plutôt que de démarrer immédiatement.
 
@@ -668,7 +668,7 @@ qu'APRÈS cette attente, jamais avant. Deux raisons :
 1. Une base dont la résolution est seulement en attente reste **normalement modifiable** — aucune
    raison de bloquer l'écriture d'une base qui n'a même pas commencé à résoudre, juste parce que
    d'autres bases occupent tous les emplacements du sémaphore. Vérifié en conditions réelles (pas
-   seulement supposé) : avec `SOLVER_MAX_CONCURRENT_SOLVES=1`, deux bases en concurrence, un
+   seulement supposé) : avec `timetable_solver.max_concurrent_solves=1`, deux bases en concurrence, un
    `PATCH /api/generic/teachers/1` sur la base encore `QUEUED` répond bien `200 OK` pendant que
    l'autre `SOLVING` bloquerait la même requête avec `423`.
 2. Une fois la résolution effectivement lancée, elle travaille toujours sur les données les plus
@@ -693,7 +693,7 @@ bien pour annuler une attente que pour interrompre une résolution en cours.
 
 ⚠️ **Ce que cette limite NE garantit PAS** : c'est un simple compteur, pas une priorité OS. Tous les
 threads (requêtes API comme résolutions) restent égaux devant l'ordonnanceur Linux — rien n'empêche
-`SOLVER_MAX_CONCURRENT_SOLVES` résolutions simultanées de ralentir l'API par contention CPU (pas de
+`timetable_solver.max_concurrent_solves` résolutions simultanées de ralentir l'API par contention CPU (pas de
 blocage dur, juste une latence accrue). Une garantie dure ("l'API reste réactive quoi qu'il arrive")
 nécessiterait d'isoler les résolutions dans un process séparé (cgroups/`nice`, applicables au niveau
 process, jamais à des threads individuels d'un même process) — décision explicite de ne PAS faire ce
@@ -918,7 +918,7 @@ L'intégration du solveur Timefold au sein de Klepsydrix soulève des défis sp�
 Timefold procède systématiquement en deux phases :
 1. **Construction Heuristic (CH)** : Le solveur construit le premier brouillon de l'emploi du temps en évaluant de manière exhaustive (produit cartésien) chaque créneau horaire et chaque salle pour chaque cours, sans jamais revenir en arrière. En raison de la complexité des contraintes Python (surcoût JPype), cette phase demande un temps incombressable (ex: 20 à 30 secondes).
 2. **Local Search (LS)** : Le solveur permute des cours existants pour améliorer le score global.
-*Corollaire* : Une limite de temps trop stricte (`SOLVER_TIME_LIMIT_SECONDS=5`) forcera le solveur à s'arrêter en plein milieu de la phase CH, générant un emploi du temps partiellement vide. La limite doit être dimensionnée pour permettre aux deux phases de s'exécuter (ex: 60 secondes).
+*Corollaire* : Une limite de temps trop stricte (`timetable_solver.time_limit_seconds=5`) forcera le solveur à s'arrêter en plein milieu de la phase CH, générant un emploi du temps partiellement vide. La limite doit être dimensionnée pour permettre aux deux phases de s'exécuter (ex: 60 secondes).
 
 ### B. Mémorisation et Immobilisation des Salles Pré-assignées
 Dans Timefold, la variable `classroom` est une `@PlanningVariable`. Par défaut, le solveur a la liberté totale d'écraser une salle saisie manuellement s'il trouve une meilleure optimisation globale.
@@ -945,8 +945,8 @@ Cette architecture est un choix assumé : elle retire la complexité d'affectati
 
 Le `week_type` (`A`/`B`/`W`/`Q`, règle de référence : `specs/spec.md`, champ `Course.week_type` ; historique des décisions : `specs/archive/attribution_week_type_auto.md`) peut être résolu automatiquement par le solveur, en plus du placement manuel par glisser-déposer (§ ci-dessous, IHM), aussi bien pour un cours simple qu'un cours composé. Ceci s'appuie sur une capacité Timefold jusqu'ici inutilisée dans le projet : le **`ValueRangeProvider` à portée ENTITÉ**.
 
-- **Différence avec `timeslotRange`/`classroomRange`** : ces derniers sont déclarés une seule fois, au niveau de `PlanningTimetable` (`@planning_solution`), et partagés par tous les `PlanningCourse` — l'espace de valeurs possibles est identique pour chaque cours. Pour `week_type`, l'espace de valeurs légales dépend de CE cours précis (un cours en semaine `W` n'a par définition aucune raison de pouvoir devenir `A`/`B`, voir `spec.md`). Timefold permet de déclarer un `ValueRangeProvider(id=...)` directement sur un champ *stocké* de l'entité elle-même (`week_type_range: Annotated[List[str], ValueRangeProvider(id='weekTypeRange')]`, dans `PlanningCourse`, `backend/app/solver/constraints.py`), peuplé à la construction — chaque instance a alors son propre range. **Vérifié par un spike dédié** (deux scripts autonomes exécutés directement contre le `timefold` réel du projet, 1.24.0b0) avant toute implémentation : (1) le mécanisme fonctionne bien via un champ stocké — PAS une méthode/`@property` calculée (`@ValueRangeProvider(...)` sur une méthode lève `TypeError: 'ValueRangeProvider' object is not callable`, ce n'est pas un décorateur) ; (2) le type doit être un générique paramétré (`List[str]`, pas `list` nu — sinon `IllegalArgumentException: ... has no generic parameters` côté JVM) ; (3) `@PlanningPin` gèle une variable à portée entité exactement comme les variables à portée globale, sans code additionnel.
-- **Calcul du range** (`gather_course_placement_data`, `backend/app/solver/course_placement_common.py`, commun aux deux moteurs) : tout cours — simple OU composé — dont le `week_type` BDD (`c.week_type`, agrégat `_sync_parent_week_type` pour un composé) vaut `A`, `B` ou `Q` reçoit `week_type_range = ["A", "B"]`. Seul `W` reste singleton (`["W"]`) — jamais de choix, comportement identique à avant cette phase. Ceci ne distingue plus `is_composed` : la règle `_sync_parent_week_type` (§ ci-dessous, `course.py`) garantit qu'un parent composé n'affiche `A`/`B`/`Q` QUE si TOUS ses enfants partagent uniformément cette même valeur — un cours composé porte donc, exactement comme un cours simple, une ambiguïté A/B réellement résoluble par le solveur dès que son agrégat n'est pas `W`.
+- **Différence avec `timeslotRange`/`classroomRange`** : ces derniers sont déclarés une seule fois, au niveau de `PlanningTimetable` (`@planning_solution`), et partagés par tous les `PlanningCourse` — l'espace de valeurs possibles est identique pour chaque cours. Pour `week_type`, l'espace de valeurs légales dépend de CE cours précis (un cours en semaine `W` n'a par définition aucune raison de pouvoir devenir `A`/`B`, voir `spec.md`). Timefold permet de déclarer un `ValueRangeProvider(id=...)` directement sur un champ *stocké* de l'entité elle-même (`week_type_range: Annotated[List[str], ValueRangeProvider(id='weekTypeRange')]`, dans `PlanningCourse`, `backend/app/modules/timetable_solver/models/constraints.py`), peuplé à la construction — chaque instance a alors son propre range. **Vérifié par un spike dédié** (deux scripts autonomes exécutés directement contre le `timefold` réel du projet, 1.24.0b0) avant toute implémentation : (1) le mécanisme fonctionne bien via un champ stocké — PAS une méthode/`@property` calculée (`@ValueRangeProvider(...)` sur une méthode lève `TypeError: 'ValueRangeProvider' object is not callable`, ce n'est pas un décorateur) ; (2) le type doit être un générique paramétré (`List[str]`, pas `list` nu — sinon `IllegalArgumentException: ... has no generic parameters` côté JVM) ; (3) `@PlanningPin` gèle une variable à portée entité exactement comme les variables à portée globale, sans code additionnel.
+- **Calcul du range** (`gather_course_placement_data`, `backend/app/modules/timetable_solver/models/course_placement_common.py`, commun aux deux moteurs) : tout cours — simple OU composé — dont le `week_type` BDD (`c.week_type`, agrégat `_sync_parent_week_type` pour un composé) vaut `A`, `B` ou `Q` reçoit `week_type_range = ["A", "B"]`. Seul `W` reste singleton (`["W"]`) — jamais de choix, comportement identique à avant cette phase. Ceci ne distingue plus `is_composed` : la règle `_sync_parent_week_type` (§ ci-dessous, `course.py`) garantit qu'un parent composé n'affiche `A`/`B`/`Q` QUE si TOUS ses enfants partagent uniformément cette même valeur — un cours composé porte donc, exactement comme un cours simple, une ambiguïté A/B réellement résoluble par le solveur dès que son agrégat n'est pas `W`.
 - **Valeur de départ** : `None` pour un cours `Q` (comme `timeslot`/`classroom`), sa valeur actuelle pour un cours déjà résolu `A`/`B` (point de départ naturel pour la recherche, comme pour `classroom` § B ci-dessus — rien n'empêche pour autant le solveur de la faire basculer si c'est meilleur). Important : la valeur de départ doit toujours être `None` ou un membre du range déclaré — une valeur hors range (ex: laisser `"Q"` alors que le range est `["A","B"]`) n'est pas reprise en compte par le solveur et peut y rester bloquée indéfiniment.
 - **`_sync_parent_week_type` (`course.py`)** : le parent remonte en `W` en cas de vrai conflit (un enfant `W`, ou à la fois un enfant `A` et un enfant `B`) ; s'il n'y a pas de conflit et que tous les enfants partagent exactement `A` (ou exactement `B`), le parent prend cette valeur ; dans tous les autres cas (tous `Q`, ou un mélange `A`+`Q`, ou `B`+`Q`), le parent est `Q` (voir `spec.md`, tableau de vérité complet). Un parent `Q` peut donc regrouper des enfants déjà individuellement résolus (`A` ou `B`) aux côtés d'enfants encore `Q` : la cascade ci-dessous peut alors faire basculer un enfant déjà résolu si c'est la lettre retenue pour l'ensemble du groupe.
 - **Écriture en retour et cascade** (`_solve_timetable_job`) : `db_course.week_type = pc.week_type` pour le cours de premier niveau (vérifié empiriquement que SQLAlchemy coerce correctement une chaîne Python brute vers la colonne `Enum(CourseWeekType, ...)`). Pour un cours **composé**, la lettre résolue est ensuite reportée à tous les enfants — même boucle que la cascade de `timeslot_id` déjà existante (`for child in db_course.children: ...`) — mais uniquement si le `week_type` du parent a changé pendant le solving (comparaison avec sa valeur avant écriture, capturée juste avant). Un cours composé resté stable (déjà sur sa lettre) ne touche donc jamais ses enfants.
@@ -1021,7 +1021,7 @@ Le `ScoreDirector` extrait la liste des `ConstraintMatch` (les contraintes enfre
 
 ### C. Cours Non Initialisés : Régression Corrigée (Sentinelles, pas d'Épinglage ici)
 
-Application concrète, côté Heatmap, du piège général décrit § 12.E (conséquence 2 : entité non initialisée invisible aux contraintes) — **sans aucun rapport avec l'épinglage** cette fois. L'implémentation réelle de ce module (§ 2 de `backend/app/solver/timefold_engine/java_heatmap_hook/README.md`) appelle directement `setWorkingSolution()` puis `calculateScore()` sur les données telles que chargées depuis la base, **sans jamais exécuter la phase de Construction Heuristic** — celle qui, normalement, assigne une valeur à chaque variable de planification encore indécise. Un cours dont `classroom` (ou `week_type`, pour un cours encore `Q`) vaut `None` reste donc non initialisé, et invisible à `teacher_conflict`/`division_conflict`/`resource_preference_*`, pendant toute la durée du calcul — que ce cours soit le cours CIBLE ou un simple AUTRE cours déjà placé avec lequel il pourrait entrer en conflit.
+Application concrète, côté Heatmap, du piège général décrit § 12.E (conséquence 2 : entité non initialisée invisible aux contraintes) — **sans aucun rapport avec l'épinglage** cette fois. L'implémentation réelle de ce module (§ 2 de `backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/README.md`) appelle directement `setWorkingSolution()` puis `calculateScore()` sur les données telles que chargées depuis la base, **sans jamais exécuter la phase de Construction Heuristic** — celle qui, normalement, assigne une valeur à chaque variable de planification encore indécise. Un cours dont `classroom` (ou `week_type`, pour un cours encore `Q`) vaut `None` reste donc non initialisé, et invisible à `teacher_conflict`/`division_conflict`/`resource_preference_*`, pendant toute la durée du calcul — que ce cours soit le cours CIBLE ou un simple AUTRE cours déjà placé avec lequel il pourrait entrer en conflit.
 
 **Symptôme observé** (cas très fréquent : la majorité des cours n'ont pas encore de salle avant leur premier passage par le solveur) : grille de suggestion entièrement neutre, aucun impact des préférences de ressources ni des cours déjà placés, quel que soit le créneau testé.
 
@@ -2242,7 +2242,7 @@ ressource non authentifiée ne divulgue cette liste.
 
 ### C. `SolverState` par base
 
-`SolverState` (aujourd'hui `backend/app/solver/solver_orchestration.py`, alors `solver.py`) était un singleton process-wide : une résolution sur
+`SolverState` (aujourd'hui `backend/app/modules/timetable_solver/models/solver_orchestration.py`, alors `solver.py`) était un singleton process-wide : une résolution sur
 une base aurait à tort bloqué l'IHM de toutes les autres. Chaque méthode de classe prend désormais
 un `slug` explicite et va chercher/crée son propre état isolé (`_PerDbSolverState`, verrou compris)
 dans un dict `{slug: état}`. Un appelant qui ne connaît pas le slug (tests, tout code interne
@@ -3412,7 +3412,7 @@ déconnexion, redirection `/admin` → `/login` sans session.
 
 ## 20. Affectation Automatique des Besoins aux Professeurs — Algorithme Classique (Flot à Coût Minimal)
 
-Module d'automatisation de la phase pré-rentrée (`backend/app/solver/teacher_assignment.py` +
+Module d'automatisation de la phase pré-rentrée (`backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py` +
 `backend/app/models/wizard_teacher_assignment.py`) qui propose une affectation `Teacher` →
 `Service` (non verrouillé) sur l'ensemble de l'établissement. Historique de conception complet :
 `specs/archive/teacher-assignment-proposal.md`. Argumentaire classique vs
@@ -3816,7 +3816,7 @@ Java (« Garbage-collecting », `<no Python frame>`), soit le thread du rendu �
 « Garbage-collecting » pour le thread qui reçoit le signal dès qu'une collecte est en cours dans
 l'interpréteur, quel que soit le thread qui la mène.
 
-**Production aussi.** Même configuration dès que `SOLVER_ENGINE: timefold` a servi une résolution :
+**Production aussi.** Même configuration dès que `timetable_solver.engine: timefold` a servi une résolution :
 `generate_report` est un `def` synchrone, exécuté dans le pool de threads d'uvicorn, pendant que la
 JVM tourne. Le même risque existe sans JPype (collecte automatique déclenchée par un autre thread
 du pool), jamais observé.
@@ -4214,7 +4214,8 @@ graph TD
 ```
 
 ```text
-backend/app/solver/
+backend/app/modules/timetable_solver/models/     (module timetable_solver, § 28.H)
+├── config.py                       # réglages : section `timetable_solver:` d'instance.yaml
 ├── engine_protocol.py              # contrat SolverEngine, TerminationPolicy, resolve_engine, lazy_engine
 ├── solver_orchestration.py         # SolverState (état par base), file, mode exclusif, _run_job
 ├── course_placement_solver.py      # point d'entrée « Placement automatique » (+ score, heatmap)
@@ -4227,9 +4228,11 @@ backend/app/solver/
 │              klepsydrix_solver_wasm (wasm-bindgen), build_solverforge.sh
 ├── timefold_engine/                # adaptateurs Timefold, constraints.py, room_constraints.py,
 │                                   # java_heatmap_hook/
-├── compare_solver_engines.py       # outil de comparaison des deux moteurs (§26.F)
-└── teacher_assignment_solver.py    # affectation des enseignants : algorithme classique, hors moteurs (§20)
+└── compare_solver_engines.py       # outil de comparaison des deux moteurs (§26.F)
 ```
+
+L'affectation des enseignants (algorithme classique, hors moteurs, §20) vit dans le module
+`timetable_preparation` (`models/teacher_assignment_solver.py`).
 
 Deux domaines de résolution, chacun implémenté par les deux moteurs : **COURSE_PLACEMENT**
 (créneau et semaine A/B de chaque cours) et **CLASSROOM_ASSIGNMENT** (salle précise, §12). Le
@@ -4260,7 +4263,7 @@ Partagé par les trois points d'entrée, indépendant du moteur et du domaine :
 - **`SolverState`** : état par base (statut, progression, phase du pipeline, handle annulable),
   `stop_solving` (bouton « Arrêter » : la meilleure solution trouvée est écrite), `stop_all` (même
   chose pour toutes les bases, appelé à l'arrêt du process — §27.D), `active_jobs`.
-- **File d'attente** : un sémaphore global (`SOLVER_MAX_CONCURRENT_SOLVES`) borne les résolutions
+- **File d'attente** : un sémaphore global (`timetable_solver.max_concurrent_solves`) borne les résolutions
   serveur simultanées ; les suivantes attendent en statut `QUEUED` (§9.G).
 - **Mode exclusif** pendant une résolution serveur : les écritures concurrentes sont refusées, et
   le jeton d'écriture tourne à la fin.
@@ -4293,11 +4296,11 @@ sont épinglés d'office et jamais réécrits (§12.E). Côté SolverForge, le v
 - **Timefold** (`timefold_engine/`, **optionnel**) : la version d'origine, via JPype et une JVM.
   Installé seulement avec `./install.sh --with-timefold` (`backend/requirements-with-timefold.txt`
   et un JDK). Il reste la référence des tests différentiels et de l'outil de comparaison, et peut
-  être choisi par `SOLVER_ENGINE: timefold` en mode serveur.
+  être choisi par `timetable_solver.engine: timefold` en mode serveur.
 
 ### F. Pourquoi SolverForge par défaut
 
-Mesures de l'outil `python -m backend.app.solver.compare_solver_engines` (plan §3.1), même jeu
+Mesures de l'outil `python -m backend.app.modules.timetable_solver.models.compare_solver_engines` (plan §3.1), même jeu
 de données et même budget pour les deux moteurs :
 
 | Domaine | Moteur | Temps moyen | Score final |
@@ -4332,15 +4335,15 @@ déplacement manuel comparent les trois niveaux dans cet ordre (§13).
 
 ### H. Mode d'exécution client : la résolution dans le navigateur
 
-`SOLVER_EXECUTION_MODE` (`instance.yaml`) vaut **`client` par défaut** ; `server` reste possible.
-Ce réglage est orthogonal à `SOLVER_ENGINE`, qui ne pilote que le mode serveur.
+`timetable_solver.execution_mode` (`instance.yaml`) vaut **`client` par défaut** ; `server` reste possible.
+Ce réglage est orthogonal à `timetable_solver.engine`, qui ne pilote que le mode serveur.
 
 1. L'interface lit le mode par `GET /api/solver/mode` avant chaque action, sans le coder en dur.
 2. En mode client, elle récupère le problème par `GET /api/solver/{kind}/problem`. Le JSON est
    exactement celui que consomme le module Python : la conversion vers le modèle Rust n'existe
    qu'une fois, dans `klepsydrix_solver_core`.
-3. Un **Web Worker** (`frontend/src/workers/solver.worker.js`, orchestré par
-   `composables/useClientSolve.ts`) charge le binaire WASM et résout par **paquets** de quelques
+3. Un **Web Worker** (`workers/solver.worker.js` du module frontend
+   `frontend/src/modules/timetable_solver/`, orchestré par `useClientSolve.ts`) charge le binaire WASM et résout par **paquets** de quelques
    secondes. Chaque paquet est un appel Rust synchrone : la progression et l'annulation ne
    s'appliquent qu'entre deux paquets. L'arrêt « sans amélioration » est géré de la même façon.
 4. Le résultat repart par `POST /api/solver/{kind}/result`, et passe par la même écriture en base
@@ -4361,7 +4364,7 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
   - en mode serveur avec SolverForge, `heatmap_for_course` (Rust) évalue chaque créneau candidat
     en un seul appel ;
   - en mode client, la même fonction Rust tourne dans un Worker dédié
-    (`frontend/src/workers/heatmap.worker.js`, `composables/useLocalHeatmap.ts`), en scoring
+    (`workers/heatmap.worker.js` et `useLocalHeatmap.ts`, module frontend `timetable_solver`), en scoring
     **incrémental** (`ScoreDirector`, environ 2,7 s ramenées à 1 s) et avec un cache local ;
   - le hook Java (`timefold_engine/java_heatmap_hook/`) ne sert plus qu'au moteur Timefold.
 - **Score détaillé** (`GET /api/timetable/score`, badge de la grille et alertes) : passe par
@@ -4370,11 +4373,12 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
 
 ### J. Compilation du moteur
 
-`backend/app/solver/solverforge_engine/rust/build_solverforge.sh` compile :
+`backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh` compile :
 - le module serveur pour la machine courante (`maturin develop`, installé dans le venv) ;
 - un wheel pour une cible explicite (`--target`, par exemple `x86_64-pc-windows-msvc` via
   cargo-xwin pour la distribution Windows) ;
-- le binaire WASM (`--wasm`, vers `frontend/src/wasm-solver/pkg/`, ignoré par git).
+- le binaire WASM (`--wasm`, vers `frontend/src/modules/timetable_solver/wasm-solver/pkg/`,
+  ignoré par git).
 
 `install.sh` l'appelle (natif puis WASM). **Toujours en release** : en debug, une vraie résolution
 peut planter (dépassement de pile), et un module serveur compilé en debug rend la heatmap
@@ -4411,7 +4415,7 @@ aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et
 ### D. Arrêt pendant une résolution
 
 À l'arrêt du process (SIGTERM, Ctrl+C, `systemctl stop/restart`), le `lifespan` de FastAPI appelle
-`SolverState.stop_all(server.shutdown_solver_timeout_seconds)` (60 s par défaut) : chaque
+`SolverState.stop_all(timetable_solver.shutdown_timeout_seconds)` (60 s par défaut) : chaque
 résolution serveur en cours est interrompue comme par le bouton « Arrêter », et sa meilleure
 solution est écrite en base avant la sortie. Sans cela, les threads de résolution (daemon)
 mouraient avec le process et le travail était perdu. `start_services.sh` attend jusqu'à 90 s
@@ -4843,6 +4847,16 @@ forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme
   sans toucher `App.vue`.
 - **Widgets** : `components/widgets/registry.ts::getWidgetForContext` cherche dans le registre des
   modules un widget qu'il ne connaît pas.
+- **Couches** (`overlays`, lot 7) : composants sans propriétés, montés en permanence à la racine
+  d'App.vue (ex. : la progression d'un calcul). Ils lisent l'état de leur module et l'hôte
+  (`getAppHost()`).
+- **Branchements** (`setup(host)`, lot 7) : appelé une fois à l'activation, avec l'hôte
+  (`AppHost` : indicateur `loading`, rechargement des données, notifications), il renvoie des
+  branchements (`AppHooks`, tous facultatifs) qu'App.vue appelle à des moments précis : démarrage,
+  remplacement d'un RPC d'assistant, traitement lancé en arrière-plan, aide au placement, score et
+  message après une modification à la main, cours déplacé, données changées. Sans module qui les
+  fournit, l'application fait sans. App.vue active les modules **avant** le premier chargement des
+  données, dont le score dépend.
 
 Activer ou désactiver un module livré ne demande jamais de recompiler l'interface, compilée avec les
 composants de tous les modules livrés. Un module tiers avec ses propres composants graphiques
@@ -4855,31 +4869,65 @@ distincts, sans les traces de pile, dont les noms de fichiers changent à chaque
 
 ### H. `timetable_solver` : le calcul automatique (lot 7)
 
-`backend/app/modules/timetable_solver/` porte le calcul automatique de l'emploi du temps : les trois
-assistants (placement des cours, attribution des salles, optimisation — `wizards/`), leurs entrées de
-menu, et les routes du calcul — `timetable_routes.py` (`/api/timetable/status`, `score`,
-`courses/{id}/heatmap`, `stop`, venues de `api/endpoints.py`) et `solver_routes.py` (`/api/solver/*`,
-calcul dans le navigateur, venu de `api/`), mêmes adresses et mêmes noms de fonctions, donc même
-schéma publié. Ses points d'entrée (`hooks.py`) reprennent ce que faisait `main.py` : contrôle de
-cohérence `SOLVER_ENGINE`/`SOLVER_EXECUTION_MODE` au démarrage, arrêt propre des calculs en cours à
-l'arrêt (appelé dans un thread).
+`backend/app/modules/timetable_solver/` porte tout le calcul automatique de l'emploi du temps :
 
-**Le code des moteurs reste pour l'instant dans `backend/app/solver/`** (SolverForge et son espace de
-travail Rust, Timefold, orchestration) : le déplacer toucherait les scripts de compilation
-(`build_solverforge.sh`, `install.sh`, paquet Windows) et le dossier de compilation Rust (plusieurs
-gigaoctets). Seul le module l'importe désormais — le bloc, lui, n'en dépend plus — : le déplacement
-physique est un simple rangement, à faire avec la séparation des fichiers du lot 8.
+- **les moteurs** (`models/`, venu de `backend/app/solver/`) : orchestration, SolverForge et son
+  espace de travail Rust (`models/solverforge_engine/rust/`, dossier de compilation compris),
+  Timefold (`models/timefold_engine/`, importé seulement s'il est choisi). Aucun modèle de données :
+  rien n'y est importé au chargement du module, chaque fichier l'est à l'usage. Le déplacement
+  touche les scripts qui en connaissent le chemin (`build_solverforge.sh`, `install.sh`, paquet
+  Windows) ; le binaire WebAssembly compilé depuis le nouvel emplacement est identique, octet pour
+  octet ;
+- **les trois assistants** (placement des cours, attribution des salles, optimisation —
+  `wizards/`) et leurs entrées de menu ;
+- **les routes du calcul** — `timetable_routes.py` (`/api/timetable/status`, `score`,
+  `courses/{id}/heatmap`, `stop`) et `solver_routes.py` (`/api/solver/*`, calcul dans le
+  navigateur), mêmes adresses et mêmes noms de fonctions, donc même schéma publié ;
+- **ses points d'entrée** (`hooks.py`) : contrôle de cohérence du moteur et du mode d'exécution au
+  démarrage, arrêt propre des calculs en cours à l'arrêt (appelé dans un thread) ;
+- **ses réglages** (`models/config.py`), section `timetable_solver:` d'`instance.yaml` ;
+- **sa partie frontend**, `frontend/src/modules/timetable_solver/`.
 
-**Sans le module**, on place les cours à la main : le frontend traite une route du calcul absente
-(404) comme « aucun calcul en cours », « pas de score », « pas de calcul dans le navigateur »
-(`services/api.ts`), et l'aide au placement ne s'affiche pas. Le reste de la partie frontend du
-solveur (progression, score, aide au placement, WebAssembly) n'est pas encore un module frontend : la
-grille appelle encore directement ces fonctions (plan § 5.9 ; à reprendre avec le lot 8).
+**Réglages d'instance d'un module** (`core/modules/instance_config.py`, plan § 5.12). Un module
+décrit ses réglages par un modèle pydantic et les lit avec `module_config(nom, Modèle, legacy)`.
+`Settings` garde les clés qu'il ne connaît pas (`extra="allow"`, aussi dans `server:`) : la section
+du module y est relue. Priorité, de la plus forte à la plus faible : variable d'environnement
+`TIMETABLE_SOLVER__<RÉGLAGE>`, variable d'environnement de l'ancien nom, section du module,
+ancien nom dans `instance.yaml`, valeur par défaut. Une clé inconnue dans la section est refusée
+au démarrage (`extra="forbid"`). Le socle ne connaît plus aucun réglage du calcul.
 
-`timetable_base` passe en 1.4.0 (extraction). Tests : `test_solver.py` et
-`test_rules_enforced_by_both_engines.py` ont rejoint le module ; les tests des routes du calcul
-restés ailleurs portent le marqueur `requires_modules("timetable_solver")`. Sans le module, 897 tests
-passent.
+| Réglage (`timetable_solver:`) | Ancien nom, toujours lu | Défaut |
+|---|---|---|
+| `engine` | `SOLVER_ENGINE` | `solverforge` |
+| `execution_mode` | `SOLVER_EXECUTION_MODE` | `client` |
+| `time_limit_seconds`, `unimproved_time_limit_seconds` | `SOLVER_TIME_LIMIT_SECONDS`, `SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS` | 300, 10 |
+| `course_placement_ceiling_seconds` | `SOLVER_COURSE_PLACEMENT_CEILING_SECONDS` | 300 |
+| `optimize_max_compute_ceiling_seconds`, `optimize_default_max_compute_seconds`, `optimize_default_max_no_progress_seconds` | `SOLVER_OPTIMIZE_…` | 43200, 3600, 900 |
+| `max_concurrent_solves` | `SOLVER_MAX_CONCURRENT_SOLVES` | nombre de cœurs |
+| `jvm_max_heap_mb` | `SOLVER_JVM_MAX_HEAP_MB` | 2048 |
+| `shutdown_timeout_seconds` | `server.shutdown_solver_timeout_seconds` | 60 |
+
+**Partie frontend.** Le module frontend contient la couche de progression
+(`SolverProgressOverlay.vue`), le suivi d'une résolution serveur (sondage de `/status`), le calcul
+dans le navigateur (`useClientSolve.ts`, `workers/`, binaire `wasm-solver/pkg/`), l'aide au
+placement (`useLocalHeatmap.ts`), le score et les alertes après une modification à la main
+(`scoreComparison.ts`), et ses appels à l'API (`api.ts`). Il se branche sur l'application par les
+deux points d'extension ajoutés au registre (§ 28.G) : une couche (`overlays`) et des
+branchements (`setup`, voir `solver.ts`). App.vue n'en connaît plus rien ; la grille non plus,
+qui reçoit seulement une fonction d'aide au placement et l'indication qu'un score existe.
+
+**Sans le module**, on place les cours à la main : aucun menu de calcul, aucune requête vers les
+routes du calcul, pas de score ni d'interrupteur « Placement assisté » sur la grille (vérifié
+dans le navigateur, avec une copie de base). Avec le module, rien ne change (comparaison à la
+référence, captures d'écran comprises).
+
+`timetable_base` est passé en 1.4.0 (extraction). Tests : `test_solver.py`,
+`test_rules_enforced_by_both_engines.py` et `test_solver_config.py` (réglages : anciens noms,
+priorités, clé inconnue ; cohérence au démarrage) sont dans le module ; les tests des routes du
+calcul restés ailleurs portent le marqueur `requires_modules("timetable_solver")` et n'importent
+le code du module qu'à l'intérieur des tests (importer son paquet chargerait ses assistants même
+sans lui). `pytest.ini` ne parcourt ni le code Rust ni les scripts manuels du hook Java
+(`norecursedirs`).
 
 ### I. Paramètres système déclarés par les modules (fin du lot 4)
 

@@ -181,8 +181,8 @@ Timefold/JVM. Construction, publication et fonctionnement : voir `desktop/README
 2. venv backend et dépendances Python ;
 3. dépendances npm (`npm ci` : versions exactes de `package-lock.json`, jamais réécrit) ;
 4. moteur SolverForge compilé : module Python du serveur et binaire WASM du navigateur
-   (`backend/app/solver/solverforge_engine/rust/build_solverforge.sh`, compilation release, plusieurs Go dans
-   `backend/app/solver/solverforge_engine/rust/target/`) ;
+   (`backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh`, compilation release, plusieurs Go dans
+   `backend/app/modules/timetable_solver/models/solverforge_engine/rust/target/`) ;
 5. IHM compilée (`npm run build` → `frontend/dist`, servie par le backend) ;
 6. `instance.yaml` créé depuis `instance.example.yaml` s'il n'existe pas.
 
@@ -258,7 +258,7 @@ Vérification :
 le backend interrompt d'abord proprement les résolutions en cours, comme le bouton « Arrêter »,
 et **enregistre leur meilleure solution** avant de s'arrêter. Le journal affiche alors
 « Arrêt du serveur : interruption propre de N résolution(s) en cours ». Le délai accordé est
-`server.shutdown_solver_timeout_seconds` (60 s par défaut, voir `instance.example.yaml`) ; au-delà,
+`timetable_solver.shutdown_timeout_seconds` (60 s par défaut, voir `instance.example.yaml`) ; au-delà,
 la résolution est perdue. `start_services.sh stop` attend la fin du process jusqu'à 90 s avant
 un arrêt forcé (`kill -9`). Un `kill -9` direct, lui, perd toujours la résolution en cours.
 
@@ -277,7 +277,7 @@ importants :
 
 - écoute sur `127.0.0.1` uniquement : joignable seulement via le reverse proxy ;
 - **un seul worker**, obligatoire : l'état des résolutions en cours vit en mémoire du process ;
-- `TimeoutStopSec=90`, au-dessus de `server.shutdown_solver_timeout_seconds` : un arrêt ou un
+- `TimeoutStopSec=90`, au-dessus de `timetable_solver.shutdown_timeout_seconds` : un arrêt ou un
   redémarrage pendant une résolution enregistre sa meilleure solution ;
 - journaux dans `/var/log/klepsydrix/backend.log`, l'emplacement attendu par les jails fail2ban
   (§4) ;
@@ -358,16 +358,24 @@ auth:
   ex. `klepsydrix_timetable`). L'authentification "peer" (socket Unix, sans mot de passe) convient
   pour un PostgreSQL local. Chaque base logique Klepsydrix devient alors une base PostgreSQL
   distincte, nommée `<database_prefix><slug>`.
-- **Moteur de résolution** (deux réglages indépendants, à la racine du fichier) :
-  - `SOLVER_EXECUTION_MODE` : `client` (défaut) fait tourner les calculs **dans le navigateur**
+- **Calcul automatique** (section `timetable_solver:`, module du même nom ; les anciens noms
+  `SOLVER_*`, au premier niveau du fichier, restent lus — rien à réécrire sur une installation
+  existante). Deux réglages indépendants :
+  - `execution_mode` : `client` (défaut) fait tourner les calculs **dans le navigateur**
     de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly ; `server` les fait
     tourner dans le backend. En mode client, la charge de calcul ne pèse pas sur le serveur, mais
     le serveur ignore les calculs en cours : fermer l'onglet les interrompt, et ni la file
     d'attente ni le mode exclusif ne s'appliquent ;
-  - `SOLVER_ENGINE` : `solverforge` (défaut) ou `timefold`, pour le mode serveur seulement.
+  - `engine` : `solverforge` (défaut) ou `timefold`, pour le mode serveur seulement.
     Timefold exige `./install.sh --with-timefold` (paquet et JDK) ; le backend **refuse de
-    démarrer** avec `SOLVER_EXECUTION_MODE: client` et `SOLVER_ENGINE: timefold`, Timefold ne
-    pouvant pas tourner dans un navigateur.
+    démarrer** avec `execution_mode: client` et `engine: timefold`, Timefold ne pouvant pas
+    tourner dans un navigateur.
+
+  La même section règle les durées de calcul, le nombre de résolutions simultanées et le délai
+  d'arrêt (voir `instance.example.yaml`). Une variable d'environnement
+  `TIMETABLE_SOLVER__<RÉGLAGE>` (ex. `TIMETABLE_SOLVER__ENGINE`) l'emporte sur le fichier. Sans le
+  module `timetable_solver`, les cours se placent à la main : ni assistants de calcul, ni score,
+  ni aide au placement.
 - **Modules** : la liste `modules` dit quelles fonctions cette instance utilise, pour toutes ses
   bases. Par défaut, elle contient tous les modules livrés ; on retire ceux dont on ne veut pas,
   puis on redémarre. Sans cette ligne, le serveur refuse de démarrer et affiche la ligne à ajouter.
@@ -635,6 +643,6 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Compte bloqué à la connexion | 403 `USER_INACTIVE` | Compte désactivé (`User.active = false`) — à réactiver depuis Comptes & droits (dans la base concernée) si c'est une erreur. |
 | Redirigé vers `/password-change` de force | 403 `PASSWORD_CHANGE_REQUIRED` | `must_change_password` posé sur ce compte — comportement voulu (ex. après création par un admin), pas une anomalie. |
 | Écriture rejetée juste après une résolution automatique | 409 (jeton d'écriture périmé) | Une autre opération (résolution, import...) a changé l'état de la base entretemps — recharger la page (l'IHM le fait généralement seule) et réessayer l'action. |
-| Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `SOLVER_ENGINE: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
-| « Moteur 'timefold' indisponible dans cette installation » | — | `SOLVER_ENGINE: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
+| Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `timetable_solver.engine: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
+| « Moteur 'timefold' indisponible dans cette installation » | — | `timetable_solver.engine: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
 | PDF d'emploi du temps vide ou en erreur | — | Bibliothèques Pango/cairo/harfbuzz absentes du système (WeasyPrint) — voir §2.1. |

@@ -199,7 +199,7 @@ stop_services() {
         kill $pid 2>/dev/null
         # Attendre la FIN DES PROCESS, pas seulement la libération du port : à l'arrêt, le backend
         # interrompt proprement les résolutions en cours et enregistre leur meilleure solution
-        # (server.shutdown_solver_timeout_seconds, 60 s par défaut — voir instance.example.yaml).
+        # (timetable_solver.shutdown_timeout_seconds, 60 s par défaut — voir instance.example.yaml).
         # Avec --reload, le port reste d'ailleurs ouvert par le process parent pendant tout ce
         # temps : un kill -9 au bout d'une seconde perdait ce travail. kill -9 seulement au-delà de
         # BACKEND_STOP_TIMEOUT (90 s, comme TimeoutStopSec par défaut de systemd).

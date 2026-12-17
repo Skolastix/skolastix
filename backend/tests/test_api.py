@@ -45,10 +45,6 @@ def setup_dependency_overrides():
     app.dependency_overrides.pop(get_db, None)
     app.dependency_overrides.pop(current_db_user, None)
 
-import backend.app.solver.solver_orchestration
-from backend.app.solver.engine_protocol import TerminationPolicy
-from backend.app.core.config import settings
-
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
 # ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
 pytestmark = pytest.mark.requires_modules("base_school_french")
@@ -63,18 +59,23 @@ def mock_start_course_placement(school_id=None, slug=None):
     à sonder /status en boucle."""
     # Import paresseux : Timefold est optionnel (requirements-with-timefold.txt) — sans lui, seuls
     # les tests qui passent par ici sont marqués « skipped » (conftest.py), pas tout ce fichier.
-    import backend.app.solver.timefold_engine.course_placement_adapter
+    import backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter
+    # Le code du module timetable_solver n'est importé qu'ici, dans les tests qui le demandent :
+    # sans le module, importer son paquet chargerait quand même ses assistants.
+    import backend.app.modules.timetable_solver.models.solver_orchestration
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
     db = TestSessionLocal()
     try:
         phases = [{
             "kind": "COURSE_PLACEMENT",
-            "engine": backend.app.solver.timefold_engine.course_placement_adapter.TIMEFOLD_COURSE_PLACEMENT,
+            "engine": backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter.TIMEFOLD_COURSE_PLACEMENT,
             "policy": TerminationPolicy(
-                best_score_feasible=True, spent_limit_seconds=settings.SOLVER_COURSE_PLACEMENT_CEILING_SECONDS,
+                best_score_feasible=True, spent_limit_seconds=solver_config.course_placement_ceiling_seconds,
             ),
         }]
-        backend.app.solver.solver_orchestration.SolverState.enqueue(slug, kind="COURSE_PLACEMENT", pipeline_total_steps=1)
-        backend.app.solver.solver_orchestration._run_job_phases(db, db, school_id, slug, "COURSE_PLACEMENT", phases)
+        backend.app.modules.timetable_solver.models.solver_orchestration.SolverState.enqueue(slug, kind="COURSE_PLACEMENT", pipeline_total_steps=1)
+        backend.app.modules.timetable_solver.models.solver_orchestration._run_job_phases(db, db, school_id, slug, "COURSE_PLACEMENT", phases)
     finally:
         db.close()
 
@@ -2019,20 +2020,21 @@ def test_classroom_requirement_parent_quantity_manual_reduction_does_not_cascade
 def test_solver_mode_endpoint(db_session: Session):
     """Ne doit PAS dépendre de la valeur ambiante d'instance.yaml (gitignoré, flippée librement
     en dev entre "server"/"client" pour tester le mode client en vrai) — fixe explicitement
-    settings.SOLVER_EXECUTION_MODE pour la durée du test, même convention que test_startup_
+    solver_config.execution_mode pour la durée du test, même convention que test_startup_
     checks.py."""
-    original = settings.SOLVER_EXECUTION_MODE
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    original = solver_config.execution_mode
     try:
-        settings.SOLVER_EXECUTION_MODE = "server"
+        solver_config.execution_mode = "server"
         response = client.get("/api/solver/mode")
         assert response.status_code == 200
         assert response.json() == {"execution_mode": "server"}
 
-        settings.SOLVER_EXECUTION_MODE = "client"
+        solver_config.execution_mode = "client"
         response = client.get("/api/solver/mode")
         assert response.json() == {"execution_mode": "client"}
     finally:
-        settings.SOLVER_EXECUTION_MODE = original
+        solver_config.execution_mode = original
 
 
 def test_solver_problem_endpoint_rejects_unknown_kind(db_session: Session):

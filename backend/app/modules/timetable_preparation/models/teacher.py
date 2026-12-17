@@ -16,7 +16,7 @@ from backend.app.models.teacher import Teacher, TeacherDiscipline
 
 
 # Incompatibilité entre deux enseignants (portée : jamais dans la même équipe pédagogique, voir
-# backend/app/solver/teacher_assignment.py) — stockée dans UN SEUL sens (teacher_id ->
+# backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — stockée dans UN SEUL sens (teacher_id ->
 # incompatible_teacher_id) ; Teacher._mirror_incompatibilities maintient le sens inverse en
 # écriture directe sur cette table (pas de contrainte d'ordre canonique a<b ici, contrairement à
 # ClassPartLink : la relation ORM self-référentielle a besoin d'un sens fixe pour rester simple à
@@ -121,7 +121,7 @@ class TeacherOtherSchool(Base):
 class TeacherPlanning(ModelExtension):
     __extends__ = Teacher
 
-    # Plafond HSA (palier 2 de capacité, voir backend/app/solver/teacher_assignment.py) — distinct
+    # Plafond HSA (palier 2 de capacité, voir backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — distinct
     # de l'apport déclaré par discipline (TeacherDiscipline.duration_minutes, palier 1), qui n'a
     # pas d'équivalent scalaire ici (remplace l'ancien max_weekly_hours, retiré, voir plus bas).
     max_hsa_duration_minutes = mapped_column(Integer, nullable=False, default=120, server_default="120", info={"after": "last_name", "label": "Plafond HSA", "type": "duration"})

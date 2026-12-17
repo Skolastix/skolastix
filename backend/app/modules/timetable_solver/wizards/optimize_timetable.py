@@ -10,7 +10,7 @@ volontairement simple.
 """
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
-from backend.app.core.config import settings
+from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core import db_registry
 
 
@@ -20,7 +20,7 @@ class WizardOptimizeTimetable(TransientModel):
     _field_info = {
         "max_compute_seconds": {
             "label": "Durée de calcul maximale (secondes)", "type": "number",
-            "min": 1, "max": settings.SOLVER_OPTIMIZE_MAX_COMPUTE_CEILING_SECONDS,
+            "min": 1, "max": solver_config.optimize_max_compute_ceiling_seconds,
         },
         "max_no_progress_seconds": {
             "label": "Arrêt si aucune amélioration pendant (secondes)", "type": "number", "min": 1,
@@ -48,7 +48,7 @@ class WizardOptimizeTimetable(TransientModel):
                     "replace_rooms_with_groups": "replace_rooms_with_groups",
                 },
                 "fields": [
-                    {"key": "max_compute_seconds", "label": "Durée de calcul maximale (secondes)", "type": "number", "min": 1, "max": settings.SOLVER_OPTIMIZE_MAX_COMPUTE_CEILING_SECONDS},
+                    {"key": "max_compute_seconds", "label": "Durée de calcul maximale (secondes)", "type": "number", "min": 1, "max": solver_config.optimize_max_compute_ceiling_seconds},
                     {"key": "max_no_progress_seconds", "label": "Arrêt si aucune amélioration pendant (secondes)", "type": "number", "min": 1},
                     {"key": "replace_rooms_with_groups", "label": "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer", "type": "boolean"},
                 ],
@@ -66,20 +66,20 @@ class WizardOptimizeTimetable(TransientModel):
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         return [cls(
             id=1,
-            max_compute_seconds=settings.SOLVER_OPTIMIZE_DEFAULT_MAX_COMPUTE_SECONDS,
-            max_no_progress_seconds=settings.SOLVER_OPTIMIZE_DEFAULT_MAX_NO_PROGRESS_SECONDS,
+            max_compute_seconds=solver_config.optimize_default_max_compute_seconds,
+            max_no_progress_seconds=solver_config.optimize_default_max_no_progress_seconds,
             replace_rooms_with_groups=False,
         )]
 
     @requires_access("write")
     def rpc_start_optimize(self, db: Session, max_compute_seconds: int, max_no_progress_seconds: int,
                             replace_rooms_with_groups: bool) -> dict:
-        from backend.app.solver.optimize_pipeline_solver import start_optimize_pipeline_async
+        from backend.app.modules.timetable_solver.models.optimize_pipeline_solver import start_optimize_pipeline_async
 
-        if not (1 <= max_compute_seconds <= settings.SOLVER_OPTIMIZE_MAX_COMPUTE_CEILING_SECONDS):
+        if not (1 <= max_compute_seconds <= solver_config.optimize_max_compute_ceiling_seconds):
             raise ValueError(
                 f"La durée de calcul maximale doit être comprise entre 1 et "
-                f"{settings.SOLVER_OPTIMIZE_MAX_COMPUTE_CEILING_SECONDS} secondes."
+                f"{solver_config.optimize_max_compute_ceiling_seconds} secondes."
             )
         if not (1 <= max_no_progress_seconds <= max_compute_seconds):
             raise ValueError(

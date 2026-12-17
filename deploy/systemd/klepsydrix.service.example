@@ -57,7 +57,7 @@ ExecStart=/chemin/vers/klepsydrix/backend/.venv/bin/uvicorn backend.app.main:app
 
 # Arrêt (stop, restart, extinction) : SIGTERM, puis le backend interrompt proprement les
 # résolutions serveur en cours et enregistre leur meilleure solution avant de quitter
-# (server.shutdown_solver_timeout_seconds, 60 s par défaut). TimeoutStopSec doit rester AU-DESSUS
+# (timetable_solver.shutdown_timeout_seconds, 60 s par défaut). TimeoutStopSec doit rester AU-DESSUS
 # de ce délai, sinon systemd tue le process (SIGKILL) avant l'enregistrement.
 KillSignal=SIGTERM
 TimeoutStopSec=90

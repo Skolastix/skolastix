@@ -4,8 +4,8 @@ les dépendances vont toujours vers le bas.
 
 - le socle (`backend/app/core/`) n'importe aucun module, ni aucun modèle métier ;
 - le code du bloc provisoire (`models/`, `api/`, `reports/`) n'importe aucun module extrait ;
-- le code des moteurs de calcul (`backend/app/solver/`) n'est importé que par le module
-  `timetable_solver` ;
+- le code des moteurs de calcul, rangé dans le module `timetable_solver` (`models/`), n'est donc
+  importé que par lui et par les modules qui en dépendent ;
 - un module n'importe que lui-même et les modules dont il dépend (directement ou non).
 
 Les imports placés dans des fonctions comptent comme les autres (analyse du code, pas exécution).
@@ -56,8 +56,6 @@ def test_core_imports_no_module_and_no_business_model():
                 offenders.append(f"{relative}:{line} importe le modèle métier {dotted}")
             if dotted == "backend.app.models" and names:
                 offenders.append(f"{relative}:{line} importe {names} depuis backend.app.models")
-            if dotted.startswith("backend.app.solver"):
-                offenders.append(f"{relative}:{line} importe le solveur {dotted}")
     assert not offenders, "\n".join(offenders)
 
 
@@ -70,8 +68,6 @@ def test_block_code_imports_no_extracted_module():
                 module = _module_of(dotted)
                 if module and module != BLOCK:
                     offenders.append(f"{relative}:{line} importe le module {module} ({dotted})")
-                if dotted.startswith("backend.app.solver"):
-                    offenders.append(f"{relative}:{line} importe le solveur {dotted} (réservé au module timetable_solver)")
     assert not offenders, "\n".join(offenders)
 
 
@@ -95,6 +91,4 @@ def test_modules_import_only_their_dependencies():
                 module = _module_of(dotted)
                 if module and module not in allowed:
                     offenders.append(f"{relative}:{line} importe le module {module}, absent des dépendances de {name}")
-                if dotted.startswith("backend.app.solver") and name != "timetable_solver" and "timetable_solver" not in allowed:
-                    offenders.append(f"{relative}:{line} importe le solveur sans dépendre de timetable_solver")
     assert not offenders, "\n".join(offenders)

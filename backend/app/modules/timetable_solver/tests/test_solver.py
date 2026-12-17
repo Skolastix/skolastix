@@ -18,6 +18,7 @@ from backend.app.models.preference import ResourcePreference
 from backend.app.models.period import Period
 from backend.app.models.constraint import CourseToCourseConstraint, SubjectToSubjectConstraint, ResourceConstraint
 from backend.tests.db_test_utils import make_test_engine
+from backend.app.modules.timetable_solver.models.config import solver_config
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
 # ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
@@ -30,7 +31,7 @@ def solve_classroom_assignment(db, school_id, **kwargs):
     (backend/requirements-with-timefold.txt). Importé en tête de fichier, son absence empêchait de
     charger tout ce fichier, y compris ses tests SolverForge ; ici, seuls les tests qui l'appellent
     sont marqués « skipped » (conftest.py)."""
-    from backend.app.solver.timefold_engine.classroom_assignment_adapter import solve_classroom_assignment as solve
+    from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import solve_classroom_assignment as solve
     return solve(db, school_id, **kwargs)
 
 
@@ -45,21 +46,20 @@ def _solve_course_placement(db, school_id=None):
     l'orchestration réelle (solver_orchestration.py::_run_solve_phase, appelé par
     start_course_placement_async) —
     construction du problème, solve avec les mêmes limites de temps que le legacy /solve
-    (settings.SOLVER_TIME_LIMIT_SECONDS/SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS), puis write-back —
+    (solver_config.time_limit_seconds/unimproved_time_limit_seconds), puis write-back —
     sans la couche SolverState/mode exclusif/pipeline (inutile pour un appel séquentiel direct en
     test, déjà couverte par ses propres tests d'intégration, voir Task #7).
     """
     from timefold.solver.config import SolverConfigOverride, TerminationConfig, Duration
-    from backend.app.core.config import settings
-    from backend.app.solver.timefold_engine.course_placement_adapter import (
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
         _build_course_placement_problem, _get_solver_factory, _write_back_course_placement,
     )
     problem = _build_course_placement_problem(db, school_id)
     solver_factory = _get_solver_factory()
     solver = solver_factory.build_solver(solver_config_override=SolverConfigOverride(
         termination_config=TerminationConfig(
-            spent_limit=Duration(seconds=settings.SOLVER_TIME_LIMIT_SECONDS),
-            unimproved_spent_limit=Duration(seconds=settings.SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS),
+            spent_limit=Duration(seconds=solver_config.time_limit_seconds),
+            unimproved_spent_limit=Duration(seconds=solver_config.unimproved_time_limit_seconds),
         ),
     ))
     solution = solver.solve(problem)
@@ -347,8 +347,8 @@ def test_solver_prevents_day_overflow(db_session: Session):
     db_session.commit()
 
     # Appel de la fonction de construction du problème de planification
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
-    from backend.app.solver.timefold_engine.constraints import define_constraints, PlanningCourse, course_day_overflow
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import define_constraints, PlanningCourse, course_day_overflow
     import timefold.solver.score as score
 
     problem = _build_course_placement_problem(db_session, school.id)
@@ -418,8 +418,8 @@ def test_course_overlaps_break_boundary_predicate(db_session: Session):
     """
     from backend.app.models.grid_day_settings import GridDaySettings
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
-    from backend.app.solver.timefold_engine.constraints import _course_overlaps_break_boundary
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import _course_overlaps_break_boundary
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -492,7 +492,7 @@ def test_course_preference_deleted_on_course_cascade(db_session: Session):
 
 
 def test_solver_respects_course_preferences(db_session: Session):
-    from backend.app.solver.timefold_engine.constraints import _is_preference_violated, PlanningPreference
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import _is_preference_violated, PlanningPreference
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -516,7 +516,7 @@ def test_solver_respects_course_preferences(db_session: Session):
     db_session.commit()
 
     # Simuler les objets du solveur PlanningCourse et PlanningPreference
-    from backend.app.solver.timefold_engine.constraints import PlanningCourse, PlanningTimeslot
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningCourse, PlanningTimeslot
 
     p_course = PlanningCourse(
         id=course.id,
@@ -559,7 +559,7 @@ def test_solver_respects_course_preferences(db_session: Session):
 # =====================================================================================
 
 def test_course_heatmap_with_indisponibility(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -623,7 +623,7 @@ def test_course_heatmap_detects_conflicts_for_course_and_others(db_session: Sess
     aujourd'hui par un cours dont timeslot vaut encore None (cas normal, cours pas encore placé),
     pour le cours cible ET pour un autre cours déjà placé partageant une ressource.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -928,8 +928,6 @@ def test_get_linked_groups(db_session: Session):
     assert g_b.id not in linked_to_a_ids  # cp_a et cp_b sont dans la meme partition, donc pas de lien direct
 
 def test_course_to_course_constraints(db_session: Session):
-    import os
-    os.environ["SOLVER_TIME_LIMIT_SECONDS"] = "5"
     from backend.app.models.constraint import course_constraint_associations
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1117,7 +1115,7 @@ def test_course_to_course_constraint_validations(db_session: Session):
         ctc.update(db_session, {"scope": CourseToCourseConstraintScope.DAY})
 
 def test_share_reference_period(db_session: Session):
-    from backend.app.solver.timefold_engine.constraints import _share_reference_period, PlanningCourse, PlanningTimeslot
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import _share_reference_period, PlanningCourse, PlanningTimeslot
 
     # Création des timeslots de test
     noon_boundary_minutes = Timeslot.get_noon_boundary_minutes(db_session)
@@ -1585,7 +1583,7 @@ def test_build_course_placement_problem_gives_ab_range_to_simple_q_course(db_ses
     valeur de départ None (voir le spike de pré-semage, attribution_week_type_auto.md Échange 19 :
     laisser "Q" comme valeur de départ — hors du range {A,B} — bloquerait le solveur dessus).
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1610,7 +1608,7 @@ def test_build_course_placement_problem_gives_free_range_to_resolved_ab_course(d
     Sa valeur de départ reste sa valeur actuelle (point de départ naturel pour la recherche),
     PAS None — seul un cours né Q démarre à None.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1631,7 +1629,7 @@ def test_build_course_placement_problem_gives_singleton_range_to_w_course(db_ses
     week_type : range singleton ["W"], jamais de choix — spec.md interdit explicitement à un
     cours W de basculer vers A/B.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1655,7 +1653,7 @@ def test_build_course_placement_problem_gives_free_range_to_composed_parent_with
     Le solveur ne construit toujours une PlanningCourse QUE pour le cours de premier niveau —
     les enfants n'apparaissent jamais comme entités indépendantes.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1683,7 +1681,7 @@ def test_build_course_placement_problem_gives_free_range_to_composed_parent_with
     un parent uniformément Q : la résolution du groupe entier (y compris l'enfant déjà résolu)
     reste possible, voir les tests d'intégration de cascade.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1709,7 +1707,7 @@ def test_build_course_placement_problem_gives_singleton_range_to_composed_parent
     Un cours composé avec un vrai conflit A/B (un enfant A ET un enfant B déjà tous deux
     présents) remonte en W et reste hors de portée du solveur : range singleton ["W"].
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -2046,7 +2044,7 @@ def test_heatmap_ignores_foreign_school_course(db_session: Session):
     Le cas concrètement rapporté : calculate_course_heatmap(db, course_id, school_id) échouait
     silencieusement (exception Java avalée) dès qu'une autre école avait un cours placé.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -2075,7 +2073,7 @@ def test_calculate_heatmap_java_propagates_errors_instead_of_swallowing_them(db_
     calculate_course_heatmap sous la forme {"error": ...}, exploitable par l'appelant.
     """
     import _jpyinterpreter
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -2108,7 +2106,7 @@ def test_solver_force_pins_unplaced_foreign_school_course(db_session: Session):
     forçage du solveur), week_type doit recevoir une valeur légale (A ou B, membre de son propre
     range) plutôt que None pour rester épinglable sans planter.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -2134,7 +2132,7 @@ def test_get_solver_factory_is_cached_across_calls(db_session: Session):
     traduire le bytecode de constraints.py/PlanningCourse qu'une seule fois par process : appels
     répétés doivent retourner EXACTEMENT le même objet, pas une nouvelle traduction à chaque fois.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import _get_solver_factory
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _get_solver_factory
 
     factory1 = _get_solver_factory()
     factory2 = _get_solver_factory()
@@ -2149,15 +2147,14 @@ def test_solver_time_limit_stays_dynamic_despite_cached_factory(db_session: Sess
     Le SolverFactory est mis en cache SANS termination_config (voir § 5.1 du README) : les
     limites de temps doivent rester lues à chaque appel de résolution, pas figées à la première
     construction du factory. La fixture de session (conftest.py) fixe déjà
-    SOLVER_TIME_LIMIT_SECONDS=2 pour toute la suite ; ce test le resserre encore à 1s pour UN
+    timetable_solver.time_limit_seconds=2 pour toute la suite ; ce test le resserre encore à 1s pour UN
     seul appel et vérifie, via le temps réellement écoulé, que cette limite plus stricte est
     bien appliquée — si le factory (déjà construit par un test précédent) avait figé la limite
     de 2s à sa première construction, ce test durerait sensiblement plus longtemps que la
     nouvelle limite demandée.
     """
     import time
-    from backend.app.core.config import settings
-    from backend.app.solver.timefold_engine.course_placement_adapter import _get_solver_factory
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _get_solver_factory
 
     _get_solver_factory()  # garantit que le factory est déjà construit/caché avant ce test
 
@@ -2170,8 +2167,8 @@ def test_solver_time_limit_stays_dynamic_despite_cached_factory(db_session: Sess
     })
     db_session.commit()
 
-    monkeypatch.setattr(settings, "SOLVER_TIME_LIMIT_SECONDS", 1)
-    monkeypatch.setattr(settings, "SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS", 1)
+    monkeypatch.setattr(solver_config, "time_limit_seconds", 1)
+    monkeypatch.setattr(solver_config, "unimproved_time_limit_seconds", 1)
 
     t0 = time.time()
     _solve_course_placement(db_session)
@@ -2229,7 +2226,7 @@ _ENGINE_IDS = ["python", "rust"]
 @pytest.mark.parametrize("engine", _ENGINE_IDS)
 def test_weeks_overlap_matrix(engine):
     if engine == "python":
-        from backend.app.solver.timefold_engine.constraints import weeks_overlap
+        from backend.app.modules.timetable_solver.models.timefold_engine.constraints import weeks_overlap
     else:
         from klepsydrix_solver_py import weeks_overlap
     assert weeks_overlap("W", "A") is True   # W chevauche tout
@@ -2244,7 +2241,7 @@ def test_weeks_overlap_matrix(engine):
 @pytest.mark.parametrize("engine", _ENGINE_IDS)
 def test_periods_overlap_matrix(engine):
     if engine == "python":
-        from backend.app.solver.timefold_engine.constraints import periods_overlap
+        from backend.app.modules.timetable_solver.models.timefold_engine.constraints import periods_overlap
     else:
         from klepsydrix_solver_py import periods_overlap
     assert periods_overlap(0, 0) is True          # aucune période précisée des deux côtés = chevauche tout
@@ -2259,7 +2256,7 @@ def _python_hierarchy_overlap(c1_id, c1_parent_id, c2_id, c2_parent_id):
     """Adapte la fonction Python (objets PlanningCourse) à la même signature scalaire que
     l'équivalent Rust, pour que les deux variantes du test ci-dessous partagent exactement les
     mêmes assertions."""
-    from backend.app.solver.timefold_engine.constraints import hierarchy_overlap, PlanningCourse
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import hierarchy_overlap, PlanningCourse
     c1 = PlanningCourse(id=c1_id, duration_minutes=30, parent_id=c1_parent_id)
     c2 = PlanningCourse(id=c2_id, duration_minutes=30, parent_id=c2_parent_id)
     return hierarchy_overlap(c1, c2)
@@ -2288,7 +2285,7 @@ def test_hierarchy_overlap_matrix(engine):
 def _python_courses_overlap_in_time(c1_start, c1_duration, c2_start, c2_duration):
     """Même raisonnement que _python_hierarchy_overlap ci-dessus : adapte la fonction Python
     (objets PlanningCourse/PlanningTimeslot) à la signature scalaire de l'équivalent Rust."""
-    from backend.app.solver.timefold_engine.constraints import _courses_overlap_in_time, PlanningCourse, PlanningTimeslot
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import _courses_overlap_in_time, PlanningCourse, PlanningTimeslot
     ts1 = PlanningTimeslot(id=1, day_of_week=1, minutes_from_midnight=c1_start, absolute_end_of_day=1080, noon_boundary_minutes=720) if c1_start is not None else None
     ts2 = PlanningTimeslot(id=2, day_of_week=1, minutes_from_midnight=c2_start, absolute_end_of_day=1080, noon_boundary_minutes=720) if c2_start is not None else None
     c1 = PlanningCourse(id=1, duration_minutes=c1_duration, timeslot=ts1)
@@ -2317,7 +2314,7 @@ def test_rooms_overlap_matrix(engine):
     même style de test (chaque dimension isolée), mais fonction à arguments scalaires (pas
     d'objets PlanningCourse/PlanningTimeslot dans ce domaine, voir sa docstring)."""
     if engine == "python":
-        from backend.app.solver.timefold_engine.room_constraints import _rooms_overlap as rooms_overlap
+        from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import _rooms_overlap as rooms_overlap
     else:
         from klepsydrix_solver_py import rooms_overlap
     # Jour différent : jamais de chevauchement, quel que soit le reste.
@@ -2491,7 +2488,7 @@ def test_teacher_conflict_matches_rust_port(db_session: Session):
     course` est désormais aussi active (voir plus bas) et pénaliserait aussi un cours non placé,
     ce qui fausserait une comparaison sur le total brut.
     """
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -2564,8 +2561,8 @@ def test_solverforge_heatmap_matches_timefold_heatmap(db_session: Session):
     fixtures Rust construites à la main) sur le même scénario de conflit professeur que
     `test_teacher_conflict_matches_rust_port` — même conflit, même créneau sans conflit, mêmes
     reasons attendues des deux côtés."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -2602,8 +2599,8 @@ def test_solverforge_explain_matches_timefold_explain(db_session: Session):
     Compare les DEUX adaptateurs réels sur l'EDT entier de la fixture, enrichi de plusieurs
     contraintes réellement déclenchées (hard : salle-feuille en double réservation et inadaptée,
     cours non placé) : mêmes totaux, et même détail par contrainte déclenchée."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -2651,14 +2648,14 @@ def test_explain_facade_follows_solver_engine(db_session: Session, monkeypatch):
     """La façade `explain_timetable_score` passe par `resolve_engine` (comme la heatmap) : avec
     SOLVER_ENGINE="solverforge", Timefold n'est JAMAIS chargé — c'est ce qui permet à la route de
     répondre dans la distribution Windows, qui n'embarque ni `timefold` ni `timefold_engine/`."""
-    import backend.app.solver.course_placement_solver as facade
+    import backend.app.modules.timetable_solver.models.course_placement_solver as facade
 
     school = db_session.query(School).first()
     calls = []
     monkeypatch.setattr(facade, "SOLVER_ENGINE", "solverforge")
-    monkeypatch.setitem(facade._ENGINES, "timefold", "backend.app.solver.does_not_exist:NOPE")
+    monkeypatch.setitem(facade._ENGINES, "timefold", "backend.app.modules.timetable_solver.models.does_not_exist:NOPE")
     import dataclasses
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
     real_explain = SOLVERFORGE_COURSE_PLACEMENT.explain
     monkeypatch.setitem(facade._ENGINES, "solverforge", dataclasses.replace(
         SOLVERFORGE_COURSE_PLACEMENT, explain=lambda db, sid: calls.append(sid) or real_explain(db, sid)))
@@ -2670,7 +2667,7 @@ def test_explain_facade_follows_solver_engine(db_session: Session, monkeypatch):
 
 
 def test_frontend_constraint_translations_name_real_constraints():
-    """Chaque clé de `constraintTranslations` (App.vue, alertes « Règle enfreinte » après un
+    """Chaque clé de `constraintTranslations` (module frontend timetable_solver, solver.ts, alertes « Règle enfreinte » après un
     déplacement manuel) doit être le nom EXACT d'une contrainte : une clé qui ne correspond à rien
     n'est jamais lue, et l'alerte retombe silencieusement sur le nom anglais brut. Deux clés étaient
     mortes ("Classroom conflict", renommée "Leaf classroom conflict" ; "Teacher room stability",
@@ -2681,9 +2678,9 @@ def test_frontend_constraint_translations_name_real_constraints():
     from pathlib import Path
     from klepsydrix_solver_py import score_course_placement
 
-    app_vue = (Path(__file__).resolve().parents[5] / "frontend" / "src" / "App.vue").read_text(encoding="utf-8")
-    block = re.search(r"const constraintTranslations[^=]*=\s*\{(.*?)\n\};", app_vue, re.S)
-    assert block, "constraintTranslations introuvable dans App.vue"
+    solver_ts = (Path(__file__).resolve().parents[5] / "frontend" / "src" / "modules" / "timetable_solver" / "solver.ts").read_text(encoding="utf-8")
+    block = re.search(r"const constraintTranslations[^=]*=\s*\{(.*?)\n\};", solver_ts, re.S)
+    assert block, "constraintTranslations introuvable dans solver.ts"
     keys = re.findall(r'^\s*"([^"]+)"\s*:', block.group(1), re.M)
     assert keys
 
@@ -2696,7 +2693,7 @@ def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
     """Même stratégie que `test_teacher_conflict_matches_rust_port` — `non_teaching_staff_conflict`
     est une copie structurelle de `teacher_conflict`, seul le champ partagé change (personnel non
     enseignant plutôt que professeur), comme côté Python (voir constraints.rs)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from backend.app.models.non_teaching_staff import NonTeachingStaff
     from klepsydrix_solver_py import score_course_placement
 
@@ -2749,7 +2746,7 @@ def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
 def test_division_conflict_matches_rust_port(db_session: Session):
     """Même stratégie que `test_teacher_conflict_matches_rust_port` — `division_conflict` est une
     copie structurelle de `teacher_conflict` (champ partagé : classes plutôt que professeur)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -2804,7 +2801,7 @@ def test_leaf_classroom_conflict_matches_rust_port(db_session: Session):
     BR-001) — `explain_timetable_score` sur l'état réellement persisté plutôt qu'un placement
     virtuel (heatmap), puisque rien ici n'est bloqué à la persistance (BR-001 ne couvre pas la
     salle)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -2856,7 +2853,7 @@ def test_leaf_classroom_unsuited_matches_rust_port(db_session: Session):
     """Même fixture que `test_leaf_classroom_unsuited_penalizes_precise_room` ci-dessus (une
     `ResourcePreference` Unsuited sur la salle-feuille exigée par le cours, au créneau où il est
     épinglé)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -2912,7 +2909,7 @@ def test_stability_penalty_matches_rust_port(db_session: Session):
     différent (ts2) avant de noter le score — même stratégie que `test_solver_prevents_day_overflow`/
     `test_course_overlaps_break_boundary_predicate` plus haut dans ce fichier."""
     from timefold.solver import SolutionManager
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -2963,7 +2960,7 @@ def test_time_efficiency_and_variety_matches_rust_port(db_session: Session):
     division) : déclenche à la fois `teacher_time_efficiency`/`division_time_efficiency`
     (récompenses) et `student_group_subject_variety` (pénalité). Les trois partagent le même
     squelette de jointure (auto-jointure + résolution des deux `Timeslot`), vérifiées ensemble."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3019,7 +3016,7 @@ def test_time_efficiency_and_variety_matches_rust_port(db_session: Session):
 def test_resource_preference_hard_matches_rust_port(db_session: Session):
     """`resource_preference_hard` : même fixture que `test_course_heatmap_with_indisponibility`
     plus haut (préférence "Indisponible" (Unsuited) sur le professeur, pour un créneau précis)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3062,7 +3059,7 @@ def test_resource_preference_soft_penalty_and_reward_matches_rust_port(db_sessio
     """`resource_preference_soft_penalty`/`resource_preference_soft_reward` : même fixture que
     `resource_preference_hard` ci-dessus, `preference_level` "Undesirable"/"Preferred" plutôt
     qu'"Unsuited" — oracle `calculate_course_heatmap`, score soft plutôt que hard."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3129,7 +3126,7 @@ def test_group_link_conflict_matches_rust_port(db_session: Session):
     parties de classe auto-créé (`ClassPartLink`, voir `test_solver_group_link_and_week_
     alternation` plus haut pour le même mécanisme de création de lien), épinglés sur le MÊME
     créneau — professeurs différents pour ne pas aussi déclencher `teacher_conflict`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3213,8 +3210,8 @@ def test_resource_constraint_float_max_hours_per_day_does_not_crash_real_adapter
     cours, toujours entier — l'arrondi ne change rien en pratique). Ce test passe par le VRAI
     chemin (`build_problem`/`run_solve` de l'adaptateur), pas `_rust_rc`, pour reproduire
     exactement la frontière qui avait planté."""
-    from backend.app.solver.engine_protocol import TerminationPolicy
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -3242,7 +3239,7 @@ def test_teacher_max_hours_per_day_matches_rust_port(db_session: Session):
     excess` plus haut (3 cours de 30 min sur 3 créneaux du même jour, limite à 2 "heures" — en
     réalité 2 COURS, voir le docstring Rust de la contrainte : `count_bi()` compte des cours, pas
     des minutes, un écart déjà présent côté Python que ce portage reproduit à l'identique)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3289,7 +3286,7 @@ def test_teacher_max_hours_per_am_matches_rust_port(db_session: Session):
     port`, mais avec une limite `max_hours_per_am` distincte de `max_hours_per_day` (laissé `None`)
     pour vérifier que le Rust lit bien le bon champ de `ResourceConstraint` — 3 cours le matin
     (480/510/540 < noon_boundary_minutes=720), limite à 2."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3336,7 +3333,7 @@ def test_teacher_max_hours_per_am_matches_rust_port(db_session: Session):
 def test_teacher_max_hours_per_pm_matches_rust_port(db_session: Session):
     """`teacher_max_hours_per_pm` : symétrique de `test_teacher_max_hours_per_am_matches_rust_
     port`, 3 cours l'après-midi (780/810/840 >= noon_boundary_minutes=720), limite à 2."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3384,7 +3381,7 @@ def test_teacher_only_one_half_day_per_day_matches_rust_port(db_session: Session
     """`teacher_only_one_half_day_per_day` : PREMIÈRE contrainte de ce portage à utiliser
     `ConstraintCollectors.to_set()` côté Python — un professeur avec un cours le matin ET un cours
     l'après-midi le même jour, `only_one_half_day_per_day=True`, doit être pénalisé."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3450,7 +3447,7 @@ def test_teacher_late_start_limit_matches_rust_port(db_session: Session):
     (toute la semaine, pas par jour) — `late_start_time="09:00"`, `late_start_days_per_week=4`
     (autorise 1 jour tardif max sur 5) ; 2 cours à 8h00 (480 min < 540) sur 2 jours distincts =
     2 jours tardifs > 1 autorisé."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3496,7 +3493,7 @@ def test_teacher_early_end_limit_matches_rust_port(db_session: Session):
     """`teacher_early_end_limit` : symétrique de `test_teacher_late_start_limit_matches_rust_port`
     — `early_end_time="16:30"` (990 min), `early_end_days_per_week=4`, 2 cours à 17h00 (1020 min
     >= 990) sur 2 jours distincts."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3541,7 +3538,7 @@ def test_teacher_early_end_limit_matches_rust_port(db_session: Session):
 def test_teacher_max_presence_days_matches_rust_port(db_session: Session):
     """`teacher_max_presence_days` : même squelette `to_set`/`teacher.id` seul, sans seuil
     horaire — `max_presence_days_per_week=2`, 3 cours sur 3 jours distincts = 3 > 2."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3587,7 +3584,7 @@ def test_teacher_min_free_days_matches_rust_port(db_session: Session):
     """`teacher_min_free_days` : seuil `5 - rc.min_free_days_per_week` (jours de présence max
     AUTORISÉS) — `min_free_days_per_week=4` (1 jour de présence max autorisé), 2 cours sur 2 jours
     distincts = 2 > 1."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3633,7 +3630,7 @@ def test_teacher_max_worked_am_matches_rust_port(db_session: Session):
     """`teacher_max_worked_am` : même squelette `to_set`/`teacher.id` seul, mais ne compte que les
     jours avec un cours LE MATIN (`minutes_from_midnight < noon_boundary_minutes=720`) —
     `max_worked_am_per_week=1`, 2 matins travaillés sur 2 jours distincts = 2 > 1."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3679,7 +3676,7 @@ def test_teacher_max_worked_am_matches_rust_port(db_session: Session):
 def test_teacher_max_worked_pm_matches_rust_port(db_session: Session):
     """`teacher_max_worked_pm` : symétrique de `test_teacher_max_worked_am_matches_rust_port` —
     créneaux à 780 min (>= 720)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3731,7 +3728,7 @@ def test_division_max_hours_per_day_matches_rust_port(db_session: Session):
     `Teacher` (un simple `id`, jamais besoin d'un `_rust_teacher` dédié), `Division` porte aussi
     les champs `max_pedagogic_weight_per_*` (voir domain.rs) donc un faux négatif silencieux (score
     à 0 au lieu de l'exception attendue) si on l'omet — piège rencontré en écrivant ce test."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3779,7 +3776,7 @@ def test_division_max_hours_per_am_matches_rust_port(db_session: Session):
     """`division_max_hours_per_am` : même fixture que `test_division_max_hours_per_day_matches_
     rust_port`, limite distincte `max_hours_per_am` (voir `test_teacher_max_hours_per_am_matches_
     rust_port`)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3827,7 +3824,7 @@ def test_division_max_hours_per_am_matches_rust_port(db_session: Session):
 def test_division_max_hours_per_pm_matches_rust_port(db_session: Session):
     """`division_max_hours_per_pm` : symétrique de `test_division_max_hours_per_am_matches_rust_
     port`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3878,7 +3875,7 @@ def test_division_max_pedagogic_weight_per_day_matches_rust_port(db_session: Ses
     day` pour la découverte f64/`Eq` et la conversion "x10"). Même fixture que
     `test_division_max_pedagogic_weight_per_day_penalizes_excess` (Python pur) : `School.max_
     pedagogic_weight_per_day` (PAS `ResourceConstraint`) recopié sur chaque `PlanningDivision`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3926,7 +3923,7 @@ def test_division_max_pedagogic_weight_per_am_matches_rust_port(db_session: Sess
     """`division_max_pedagogic_weight_per_am` : même fixture que `test_division_max_pedagogic_
     weight_per_day_matches_rust_port`, limite `max_pedagogic_weight_per_morning` et créneaux du
     matin."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -3973,7 +3970,7 @@ def test_division_max_pedagogic_weight_per_am_matches_rust_port(db_session: Sess
 def test_division_max_pedagogic_weight_per_pm_matches_rust_port(db_session: Session):
     """`division_max_pedagogic_weight_per_pm` : symétrique de `test_division_max_pedagogic_weight_
     per_am_matches_rust_port`, créneaux à 780/810 (>= noon_boundary_minutes=720)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4023,7 +4020,7 @@ def test_division_gap_minimization_matches_rust_port(db_session: Session):
     jamais). Deux cours de 30 min à 480 et 570 laissent un trou interne de 60 minutes (510->570,
     entre la fin du premier cours et le début du second) ; deux cours adjacents (480/510) ne
     laissent aucun trou."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4071,7 +4068,7 @@ def test_division_gap_tolerance_matches_rust_port(db_session: Session):
     port` (trou de 60 minutes), mais avec `max_gap_hours_per_week=0` -> tout le trou est "excédent"
     (poids *10, voir constraints.rs/constraints.py) : pénalité attendue -600, indépendante de la
     pénalité continue -60 de `division_gap_minimization` (deux contraintes nommées distinctes)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4117,7 +4114,7 @@ def test_teacher_gap_minimization_matches_rust_port(db_session: Session):
     """`teacher_gap_minimization` : miroir de `test_division_gap_minimization_matches_rust_port`,
     `Division`/`division_ids` remplacés par `Teacher`/`teacher_ids` (pas de `_rust_teacher` dédié,
     voir `test_teacher_max_hours_per_day_matches_rust_port`)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4161,7 +4158,7 @@ def test_teacher_gap_minimization_matches_rust_port(db_session: Session):
 def test_teacher_gap_tolerance_matches_rust_port(db_session: Session):
     """`teacher_gap_tolerance` : miroir de `test_division_gap_tolerance_matches_rust_port`,
     `Division`/`division_ids` remplacés par `Teacher`/`teacher_ids`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4238,7 +4235,7 @@ def test_course_to_course_force_same_scope_mandatory_matches_rust_port(db_sessio
     constraints.rs) violent `FORCE_SAME_SCOPE`. Cas négatif : mêmes créneaux (même `timeslot_idx`
     des deux côtés, PAS seulement mêmes minutes — `share_reference_period` compare `Timeslot::
     index`, voir son docstring)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4276,7 +4273,7 @@ def test_course_to_course_force_same_scope_mandatory_matches_rust_port(db_sessio
 def test_course_to_course_force_same_scope_optional_matches_rust_port(db_session: Session):
     """Identique à `test_course_to_course_force_same_scope_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4313,7 +4310,7 @@ def test_course_to_course_force_same_scope_optional_matches_rust_port(db_session
 def test_course_to_course_forbid_same_scope_mandatory_matches_rust_port(db_session: Session):
     """Scope `DAY` : `c1`/`c2` sur le MÊME jour (créneaux différents, 480/510) violent
     `FORBID_SAME_SCOPE`. Cas négatif : jours différents."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4351,7 +4348,7 @@ def test_course_to_course_forbid_same_scope_mandatory_matches_rust_port(db_sessi
 def test_course_to_course_forbid_same_scope_optional_matches_rust_port(db_session: Session):
     """Identique à `test_course_to_course_forbid_same_scope_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4389,7 +4386,7 @@ def test_course_to_course_order_mandatory_matches_rust_port(db_session: Session)
     """`ctc.course_ids = [c1.id, c2.id]` (ORDRE voulu : `c1` avant `c2`) — violation quand `c1`
     n'est PAS chronologiquement avant `c2` dans le placement réel (ici `c1` à 540, `c2` à 480,
     même jour : `c1` est APRÈS `c2`). Cas négatif : `c1` réellement avant `c2`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4427,7 +4424,7 @@ def test_course_to_course_order_mandatory_matches_rust_port(db_session: Session)
 def test_course_to_course_order_optional_matches_rust_port(db_session: Session):
     """Identique à `test_course_to_course_order_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4464,7 +4461,7 @@ def test_course_to_course_order_optional_matches_rust_port(db_session: Session):
 def test_course_to_course_forbid_consecutive_mandatory_matches_rust_port(db_session: Session):
     """`c1` (480, durée 30) se terminant EXACTEMENT quand `c2` (510) commence — `are_consecutive`
     (constraints.rs) — viole `FORBID_CONSECUTIVE`. Cas négatif : écart (600) non consécutif."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4502,7 +4499,7 @@ def test_course_to_course_forbid_consecutive_mandatory_matches_rust_port(db_sess
 def test_course_to_course_forbid_consecutive_optional_matches_rust_port(db_session: Session):
     """Identique à `test_course_to_course_forbid_consecutive_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4580,7 +4577,7 @@ def test_resource_constraint_negative_id_does_not_crash_pyo3_extraction(db_sessi
 def test_subject_incompatible_same_half_day_mandatory_matches_rust_port(db_session: Session):
     """`c1` (sujet A, 480) et `c2` (sujet B, 510) partagent la même demi-journée (matin) — viole
     `SubjectToSubjectConstraint.incompatible_same_half_day`. Cas négatif : `c2` l'après-midi (900)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4620,7 +4617,7 @@ def test_subject_incompatible_same_half_day_mandatory_matches_rust_port(db_sessi
 def test_subject_incompatible_same_half_day_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_incompatible_same_half_day_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4659,7 +4656,7 @@ def test_subject_incompatible_same_half_day_optional_matches_rust_port(db_sessio
 def test_subject_incompatible_same_day_mandatory_matches_rust_port(db_session: Session):
     """`c1`/`c2` sur le même jour (demi-journées différentes : 480 matin, 900 après-midi) — viole
     `incompatible_same_day` (scope `DAY`, PAS `HALF_DAY`). Cas négatif : jours différents."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4699,7 +4696,7 @@ def test_subject_incompatible_same_day_mandatory_matches_rust_port(db_session: S
 def test_subject_incompatible_same_day_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_incompatible_same_day_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4738,7 +4735,7 @@ def test_subject_incompatible_same_day_optional_matches_rust_port(db_session: Se
 def test_subject_incompatible_two_consecutive_days_mandatory_matches_rust_port(db_session: Session):
     """`c1` jour 1, `c2` jour 2 (écart de 1) — viole `incompatible_two_consecutive_days` (condition
     directe `abs(day1-day2) <= 1`, PAS `share_reference_period`). Cas négatif : jour 1 vs jour 3."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4778,7 +4775,7 @@ def test_subject_incompatible_two_consecutive_days_mandatory_matches_rust_port(d
 def test_subject_incompatible_two_consecutive_days_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_incompatible_two_consecutive_days_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4817,7 +4814,7 @@ def test_subject_incompatible_two_consecutive_days_optional_matches_rust_port(db
 def test_subject_prevent_consecutive_mandatory_matches_rust_port(db_session: Session):
     """`c1` (sujet A, 480, durée 30) se terminant EXACTEMENT quand `c2` (sujet B, 510) commence —
     viole `prevent_consecutive_a_then_b`. Cas négatif : écart (600)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4857,7 +4854,7 @@ def test_subject_prevent_consecutive_mandatory_matches_rust_port(db_session: Ses
 def test_subject_prevent_consecutive_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_prevent_consecutive_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4900,7 +4897,7 @@ def test_subject_weekly_order_mandatory_matches_rust_port(db_session: Session):
     `.value` au lieu de `.name` sur l'enum `WeeklyOrderEnum`, dont la valeur Python est en
     minuscules alors que SQLAlchemy stocke par le NOM du membre — en majuscules — rendant cette
     contrainte inopérante en production) ; corrigé, ce test revient à la structure normale."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4940,7 +4937,7 @@ def test_subject_weekly_order_mandatory_matches_rust_port(db_session: Session):
 def test_subject_weekly_order_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_weekly_order_mandatory_matches_rust_port` sauf `is_optional=True`
     et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -4981,7 +4978,7 @@ def test_subject_max_separation_successive_days_mandatory_matches_rust_port(db_s
     (écart > 1) — viole `max_separation="SUCCESSIVE_DAYS"`. Cas négatif : jours 1 et 2.
     **Historique** : même bug `.value`/`.name` que `test_subject_weekly_order_mandatory_matches_
     rust_port` ci-dessus, corrigé — voir son docstring."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5021,7 +5018,7 @@ def test_subject_max_separation_successive_days_mandatory_matches_rust_port(db_s
 def test_subject_max_separation_successive_days_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_max_separation_successive_days_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5062,7 +5059,7 @@ def test_subject_group_course_order_group_before_mandatory_matches_rust_port(db_
     entière, `is_full_class=True`) — viole `group_course_order="GROUP_BEFORE"` (le `.filter()` final
     est `_is_not_chronologically_before(c1, c2)`, càd `c1` n'est PAS avant `c2`). Cas négatif : `c1`
     réellement avant `c2`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5111,7 +5108,7 @@ def test_subject_group_course_order_group_before_mandatory_matches_rust_port(db_
 def test_subject_group_course_order_group_before_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_group_course_order_group_before_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5160,7 +5157,7 @@ def test_subject_group_course_order_group_after_mandatory_matches_rust_port(db_s
     """Symétrique de `test_subject_group_course_order_group_before_mandatory_matches_rust_port` :
     `group_course_order="GROUP_AFTER"`, violation = `_is_not_chronologically_before(c2, c1)` (`c2`
     EST à ou après `c1` — ici `c1` à 480, `c2` à 600). Cas négatif : `c2` avant `c1`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5209,7 +5206,7 @@ def test_subject_group_course_order_group_after_mandatory_matches_rust_port(db_s
 def test_subject_group_course_order_group_after_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_group_course_order_group_after_mandatory_matches_rust_port` sauf
     `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5262,7 +5259,7 @@ def test_subject_group_course_order_group_before_or_after_mandatory_matches_rust
     SANDWICHÉE entre `c1` (480) et `c2` (600) à 540 — viole `GROUP_BEFORE_OR_AFTER` (la règle veut
     la classe entière à une EXTRÉMITÉ, jamais entre les deux parties). Cas négatif : `c3` à une
     extrémité (900, après les deux)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5310,7 +5307,7 @@ def test_subject_group_course_order_group_before_or_after_mandatory_matches_rust
 def test_subject_group_course_order_group_before_or_after_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_group_course_order_group_before_or_after_mandatory_matches_rust_
     port` sauf `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5358,7 +5355,7 @@ def test_subject_group_course_order_group_before_or_after_fortnight_mandatory_ma
     """Même squelette à 7 entités que `test_subject_group_course_order_group_before_or_after_
     mandatory_matches_rust_port`, mais `GROUP_BEFORE_OR_AFTER_FORTNIGHT` a la condition INVERSÉE :
     viole quand `c3` est à une EXTRÉMITÉ (900, après `c1` ET `c2`), PAS quand elle est sandwichée."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5406,7 +5403,7 @@ def test_subject_group_course_order_group_before_or_after_fortnight_mandatory_ma
 def test_subject_group_course_order_group_before_or_after_fortnight_optional_matches_rust_port(db_session: Session):
     """Identique à `test_subject_group_course_order_group_before_or_after_fortnight_mandatory_
     matches_rust_port` sauf `is_optional=True` et `ONE_SOFT`."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5460,7 +5457,7 @@ def test_subject_default_incompatible_same_day_matches_rust_port(db_session: Ses
     pas chacune séparément. `c1`/`c2` même sujet/semaine/jour, partageant une division — viole PAR
     DÉFAUT (cas positif, aucune ligne `SubjectToSubjectConstraint`), puis plus du tout dès qu'une
     ligne auto-pairée existe (cas négatif), quels que soient ses flags."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5512,7 +5509,7 @@ def test_classroom_group_capacity_matches_rust_port(db_session: Session):
     groupe) + LA préférence sentinelle UNIQUE (`resource_id=-1`, voir `gather_course_placement_
     data` : sans elle, toute demande sans préférence Unsuited applicable disparaîtrait de la
     jointure interne classique — même piège que documenté pour `group_link_conflict`)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school, group, rooms, courses = _setup_group_capacity_scenario(db_session, room_count=2, demand_count=3, same_slot=True)
@@ -5539,7 +5536,7 @@ def test_classroom_group_capacity_resolved_matches_rust_port(db_session: Session
     même groupe de 2 salles, mais la 3e sur un créneau distinct (`same_slot=False`) — plus aucun
     créneau-groupe en excès (`test_classroom_group_capacity_resolves_when_demands_spread_across_
     slots`, côté Python)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school, group, rooms, courses = _setup_group_capacity_scenario(db_session, room_count=2, demand_count=3, same_slot=False)
@@ -5568,7 +5565,7 @@ def test_course_day_overflow_matches_rust_port(db_session: Session):
     persistance (voir `backend/app/models/course.py`), donc le cours cible reste non placé et on
     laisse l'évaluateur de score le positionner virtuellement sur le créneau tardif."""
     from backend.app.models.grid_day_settings import GridDaySettings
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5617,7 +5614,7 @@ def test_course_break_overlap_matches_rust_port(db_session: Session):
     `course_day_overflow` ci-dessus — bloqué à la persistance par le même validateur BR-001."""
     from backend.app.models.grid_day_settings import GridDaySettings
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5671,7 +5668,7 @@ def test_penalize_unassigned_course_matches_rust_port(db_session: Session):
     `backend/app/models/course.py`), donc la persistance ne lève pas. L'oracle est donc
     `explain_timetable_score` (score de l'état réellement persisté), pas `calculate_course_heatmap`
     (qui simule toujours un placement virtuel — jamais l'état non placé lui-même)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5711,7 +5708,7 @@ def test_penalize_unassigned_course_matches_rust_port(db_session: Session):
 # =====================================================================================
 
 def test_leaf_classroom_conflict_detects_same_room_same_slot(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     t1 = Teacher.create(db_session, {"code": "T_LCC1", "first_name": "Prof", "last_name": "LCC1", "school_id": school.id})
@@ -5738,7 +5735,7 @@ def test_leaf_classroom_conflict_detects_same_room_same_slot(db_session: Session
 
 
 def test_leaf_classroom_conflict_ignores_different_week(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     t1 = Teacher.create(db_session, {"code": "T_LCW1", "first_name": "Prof", "last_name": "LCW1", "school_id": school.id})
@@ -5764,7 +5761,7 @@ def test_leaf_classroom_conflict_ignores_different_week(db_session: Session):
 
 
 def test_leaf_classroom_conflict_ignores_different_period(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     t1 = Teacher.create(db_session, {"code": "T_LCP1", "first_name": "Prof", "last_name": "LCP1", "school_id": school.id})
@@ -5798,7 +5795,7 @@ def test_leaf_classroom_conflict_ignores_different_period(db_session: Session):
 
 
 def test_leaf_classroom_unsuited_penalizes_precise_room(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     teacher = Teacher.create(db_session, {"code": "T_LCU", "first_name": "Prof", "last_name": "LCU", "school_id": school.id})
@@ -5862,7 +5859,7 @@ def test_classroom_group_capacity_detects_concurrent_oversubscription(db_session
     """Le scénario de référence du plan salles §2.2(a) : 3 demandes concurrentes sur un groupe de
     2 salles, même créneau — doit être détecté comme infaisable, une pénalité par créneau-groupe
     en excès (ici 1 seul créneau-groupe concerné, donc 1)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school, group, rooms, courses = _setup_group_capacity_scenario(db_session, room_count=2, demand_count=3, same_slot=True)
 
     result = explain_timetable_score(db_session, school.id)
@@ -5873,7 +5870,7 @@ def test_classroom_group_capacity_detects_concurrent_oversubscription(db_session
 def test_classroom_group_capacity_resolves_when_demands_spread_across_slots(db_session: Session):
     """Mêmes 3 demandes sur le même groupe de 2 salles, mais la 3e sur un créneau distinct : plus
     aucun créneau-groupe en excès (2 demandes max par créneau, jamais 3)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school, group, rooms, courses = _setup_group_capacity_scenario(db_session, room_count=2, demand_count=3, same_slot=False)
 
     result = explain_timetable_score(db_session, school.id)
@@ -5885,7 +5882,7 @@ def test_classroom_group_capacity_excludes_unsuited_leaf_from_available_count(db
     la capacité disponible du groupe — 2 demandes concurrentes sur un groupe de 2 salles dont 1
     est Unsuited pour ce créneau doivent être détectées en excès (1 seule salle réellement
     disponible), alors que 2 demandes pour 2 salles nominales seraient normalement faisables."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     group = Classroom.create(db_session, {"code": "GRP_UNS", "name": "Groupe Unsuited", "school_id": school.id})
@@ -5941,7 +5938,7 @@ def _hard_score_only(db, school_id):
     fonctionne maintenant normalement (vérifié directement). Ce helper reste utilisé ici par choix
     (plus rapide, suffisant pour ces tests qui ne regardent que le score), pas par nécessité."""
     from timefold.solver import SolutionManager
-    from backend.app.solver.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem, _get_solver_factory
     problem = _build_course_placement_problem(db, school_id)
     solution_manager = SolutionManager.create(_get_solver_factory())
     score = solution_manager.update(problem)
@@ -5949,7 +5946,7 @@ def _hard_score_only(db, school_id):
 
 
 def test_teacher_max_hours_per_day_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     teacher = Teacher.create(db_session, {"code": "T_MHD", "first_name": "Prof", "last_name": "Mhd", "school_id": school.id})
@@ -5970,7 +5967,7 @@ def test_teacher_max_hours_per_day_penalizes_excess(db_session: Session):
 
 
 def test_teacher_max_hours_per_am_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     teacher = Teacher.create(db_session, {"code": "T_MHAM", "first_name": "Prof", "last_name": "Mham", "school_id": school.id})
@@ -5991,7 +5988,7 @@ def test_teacher_max_hours_per_am_penalizes_excess(db_session: Session):
 
 
 def test_teacher_max_hours_per_pm_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     teacher = Teacher.create(db_session, {"code": "T_MHPM", "first_name": "Prof", "last_name": "Mhpm", "school_id": school.id})
@@ -6155,7 +6152,7 @@ def test_teacher_max_worked_pm_per_week_penalizes_excess(db_session: Session):
 
 
 def test_division_max_hours_per_day_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     division = Division.create(db_session, {"code": "DIV_MHD", "name": "Div Mhd", "school_id": school.id})
@@ -6176,7 +6173,7 @@ def test_division_max_hours_per_day_penalizes_excess(db_session: Session):
 
 
 def test_division_max_hours_per_am_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     division = Division.create(db_session, {"code": "DIV_MHAM", "name": "Div Mham", "school_id": school.id})
@@ -6197,7 +6194,7 @@ def test_division_max_hours_per_am_penalizes_excess(db_session: Session):
 
 
 def test_division_max_hours_per_pm_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     division = Division.create(db_session, {"code": "DIV_MHPM", "name": "Div Mhpm", "school_id": school.id})
@@ -6220,7 +6217,7 @@ def test_division_max_hours_per_pm_penalizes_excess(db_session: Session):
 def test_division_max_pedagogic_weight_per_day_penalizes_excess(db_session: Session):
     """School.max_pedagogic_weight_per_day (pas ResourceConstraint) — recopié sur PlanningDivision
     par _build_course_placement_problem (solver.py)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     school.update(db_session, {"max_pedagogic_weight_per_day": 1.0})
     subject = db_session.query(Subject).first()
@@ -6243,7 +6240,7 @@ def test_division_max_pedagogic_weight_per_day_penalizes_excess(db_session: Sess
 
 
 def test_division_max_pedagogic_weight_per_am_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     school.update(db_session, {"max_pedagogic_weight_per_morning": 1.0})
     subject = db_session.query(Subject).first()
@@ -6265,7 +6262,7 @@ def test_division_max_pedagogic_weight_per_am_penalizes_excess(db_session: Sessi
 
 
 def test_division_max_pedagogic_weight_per_pm_penalizes_excess(db_session: Session):
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     school.update(db_session, {"max_pedagogic_weight_per_afternoon": 1.0})
     subject = db_session.query(Subject).first()
@@ -6293,7 +6290,7 @@ def test_non_teaching_staff_conflict_detects_same_staff_same_slot(db_session: Se
     d'observer `non_teaching_staff_conflict` est un placement virtuel (heatmap) : le cours cible
     reste non placé en base, `other_course` est déjà placé, et c'est l'évaluateur de score
     (solveur) qui détecte le conflit en positionnant virtuellement le cours cible."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from backend.app.models.non_teaching_staff import NonTeachingStaff
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -6322,7 +6319,7 @@ def test_adjacent_same_subject_courses_reward_efficiency_and_penalize_variety(db
     efficiency, division_time_efficiency) et la pénalité de variété (student_group_subject_variety)
     — les trois contraintes n'avaient jusqu'ici aucun test (aucune occurrence de ces noms dans ce
     fichier avant cette série)."""
-    from backend.app.solver.timefold_engine.course_placement_adapter import explain_timetable_score
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     teacher = Teacher.create(db_session, {"code": "T_EFFVAR", "first_name": "Prof", "last_name": "Effvar", "school_id": school.id})
@@ -6422,7 +6419,7 @@ def test_classroom_assignment_resolving_one_child_does_not_double_decrement_gran
     de tout aléa du solveur sur qui obtient la seule salle disponible.
     """
     from types import SimpleNamespace
-    from backend.app.solver.timefold_engine.classroom_assignment_adapter import _write_back_classroom_assignment
+    from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import _write_back_classroom_assignment
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -6699,7 +6696,7 @@ def test_classroom_assignment_excludes_requirement_without_resolved_timeslot(db_
     CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": group.id, "quantity": 1})
     db_session.commit()
 
-    from backend.app.solver.timefold_engine.classroom_assignment_adapter import _build_classroom_assignment_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import _build_classroom_assignment_problem
     problem = _build_classroom_assignment_problem(db_session, school.id)
 
     assert len(problem.assignments) == 0
@@ -6708,7 +6705,7 @@ def test_classroom_assignment_excludes_requirement_without_resolved_timeslot(db_
 def test_get_classroom_assignment_solver_factory_is_cached_across_calls(db_session: Session):
     """Pendant de test_get_solver_factory_is_cached_across_calls pour le domaine
     CLASSROOM_ASSIGNMENT — même cache, même raisonnement (voir room_solver.py)."""
-    from backend.app.solver.timefold_engine.classroom_assignment_adapter import _get_classroom_assignment_solver_factory
+    from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import _get_classroom_assignment_solver_factory
 
     factory1 = _get_classroom_assignment_solver_factory()
     factory2 = _get_classroom_assignment_solver_factory()
@@ -6976,7 +6973,7 @@ def _room_assignment_matches(solution):
     Retourne `{nom_contrainte: (hard, soft)}` (entiers, pas l'objet `Score` — `HardSoftScore` n'est
     importé nulle part ailleurs dans ce fichier, autant rester sur des tuples déjà déballés)."""
     from timefold.solver import SolutionManager
-    from backend.app.solver.timefold_engine.classroom_assignment_adapter import _get_classroom_assignment_solver_factory
+    from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import _get_classroom_assignment_solver_factory
 
     solution_manager = SolutionManager.create(_get_classroom_assignment_solver_factory())
     score_explanation = solution_manager.explain(solution)
@@ -6990,8 +6987,8 @@ def test_room_conflict_between_assignments_matches_rust_port(db_session: Session
     """`room_conflict_between_assignments` — PAS de `hierarchy_overlap` (voir son docstring Python
     et `constraints.rs`) : deux affectations de LA MÊME salle qui se chevauchent sont toujours en
     conflit, y compris entre enfants d'un même cours composé."""
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
     from klepsydrix_solver_py import score_classroom_assignment
 
     room = PlanningClassroom(id=0, name="R1")
@@ -7023,8 +7020,8 @@ def test_room_conflict_between_assignments_matches_rust_port(db_session: Session
 
 
 def test_room_conflict_with_fixed_booking_matches_rust_port(db_session: Session):
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningFixedRoomBooking, PlanningRoomTimetable
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningFixedRoomBooking, PlanningRoomTimetable
     from klepsydrix_solver_py import score_classroom_assignment
 
     room = PlanningClassroom(id=0, name="R1")
@@ -7055,8 +7052,8 @@ def test_room_conflict_with_fixed_booking_matches_rust_port(db_session: Session)
 
 
 def test_room_capacity_hard_matches_rust_port(db_session: Session):
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
     from klepsydrix_solver_py import score_classroom_assignment
 
     room = PlanningClassroom(id=0, name="R1", capacity=20)
@@ -7084,8 +7081,8 @@ def test_room_capacity_hard_matches_rust_port(db_session: Session):
 
 
 def test_unassigned_room_assignment_penalty_matches_rust_port(db_session: Session):
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
     from klepsydrix_solver_py import score_classroom_assignment
 
     room = PlanningClassroom(id=0, name="R1")
@@ -7113,8 +7110,8 @@ def test_unassigned_room_assignment_penalty_matches_rust_port(db_session: Sessio
 
 
 def test_room_preference_hard_matches_rust_port(db_session: Session):
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom, PlanningPreference
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom, PlanningPreference
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
     from klepsydrix_solver_py import score_classroom_assignment
 
     room = PlanningClassroom(id=0, name="R1")
@@ -7148,8 +7145,8 @@ def test_room_preference_soft_penalty_and_reward_matches_rust_port(db_session: S
     """`room_preference_soft_penalty`/`room_preference_soft_reward` — même stratégie que
     `test_resource_preference_soft_penalty_and_reward_matches_rust_port` (COURSE_PLACEMENT) :
     copies structurelles exactes de `room_preference_hard`, regroupées en un seul test."""
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom, PlanningPreference
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom, PlanningPreference
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
     from klepsydrix_solver_py import score_classroom_assignment
 
     room = PlanningClassroom(id=0, name="R1")
@@ -7183,8 +7180,8 @@ def test_room_preference_soft_penalty_and_reward_matches_rust_port(db_session: S
 def test_teacher_and_division_preferred_classroom_reward_matches_rust_port(db_session: Session):
     """`teacher_preferred_classroom_reward`/`division_preferred_classroom_reward` — aucune
     jointure, regroupées en un seul test (même raisonnement que le test combiné ci-dessus)."""
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment, PlanningRoomTimetable
     from klepsydrix_solver_py import score_classroom_assignment
 
     room = PlanningClassroom(id=0, name="R1")
@@ -7239,8 +7236,8 @@ def test_teacher_and_division_room_continuity_penalty_matches_rust_port(db_sessi
     OptimizationSettings)` côté Python (SANS `Joiners`, un vrai produit cartésien puisque cette
     liste contient toujours exactement une instance) devient côté Rust une jointure `equal_bi` à
     CLÉ CONSTANTE (voir le commentaire de module de `domain.rs` pour la justification complète)."""
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import (
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import (
         PlanningRoomAssignment, PlanningRoomOptimizationSettings, PlanningRoomTimetable,
     )
     from klepsydrix_solver_py import score_classroom_assignment
@@ -7304,8 +7301,8 @@ def test_teacher_room_continuity_with_fixed_booking_matches_rust_port(db_session
     (`_cancel_other_assignment` annule), bloqueur `FixedRoomBooking` seul (`_cancel_other_booking`
     annule), LES DEUX bloqueurs à la fois (`_add_back` doit compenser la double annulation -- c'est
     le cas qui aurait révélé un bug d'double-comptage si la décomposition était fausse)."""
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import (
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import (
         PlanningRoomAssignment, PlanningFixedRoomBooking, PlanningRoomOptimizationSettings, PlanningRoomTimetable,
     )
     from klepsydrix_solver_py import score_classroom_assignment
@@ -7370,8 +7367,8 @@ def test_division_room_continuity_with_fixed_booking_matches_rust_port(db_sessio
     """Pendant, côté `division_ids`/`"DIVISION"`, de `test_teacher_room_continuity_with_fixed_
     booking_matches_rust_port` -- ne revérifie que le cas de base et le cas des deux bloqueurs
     simultanés (le code est une copie structurelle exacte, champ par champ)."""
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
-    from backend.app.solver.timefold_engine.room_constraints import (
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import (
         PlanningRoomAssignment, PlanningFixedRoomBooking, PlanningRoomOptimizationSettings, PlanningRoomTimetable,
     )
     from klepsydrix_solver_py import score_classroom_assignment
@@ -7423,8 +7420,8 @@ def test_division_room_continuity_with_fixed_booking_matches_rust_port(db_sessio
 
 def _continuity_assignment(id, minutes, duration, room_id, teacher_ids=None, division_ids=None,
                             week_type="W", period_mask=0):
-    from backend.app.solver.timefold_engine.room_constraints import PlanningRoomAssignment
-    from backend.app.solver.timefold_engine.constraints import PlanningClassroom
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import PlanningRoomAssignment
+    from backend.app.modules.timetable_solver.models.timefold_engine.constraints import PlanningClassroom
     return PlanningRoomAssignment(
         id=id, course_id=id, day_of_week=1, minutes_from_midnight=minutes, duration_minutes=duration,
         week_type=week_type, period_mask=period_mask,
@@ -7437,7 +7434,7 @@ def test_count_room_continuity_breaks_matrix():
     """Fonction pure appelée depuis un ConstraintCollectors.to_list() (voir
     teacher_room_continuity_penalty) — chaque dimension isolée, même esprit que
     test_rooms_overlap_matrix."""
-    from backend.app.solver.timefold_engine.room_constraints import _count_room_continuity_breaks
+    from backend.app.modules.timetable_solver.models.timefold_engine.room_constraints import _count_room_continuity_breaks
 
     # Chaîne réelle A -> B -> A (3 cours du même prof, ordonnés) : 2 vrais changements de salle.
     rows = [
@@ -7738,7 +7735,7 @@ def test_build_classroom_assignment_problem_populates_fixed_booking_person_ids(d
     CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": room.id, "quantity": 1})
     db_session.commit()
 
-    from backend.app.solver.timefold_engine.classroom_assignment_adapter import _build_classroom_assignment_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import _build_classroom_assignment_problem
     problem = _build_classroom_assignment_problem(db_session, school.id)
 
     assert len(problem.fixed_bookings) == 1
@@ -7754,7 +7751,7 @@ def test_build_classroom_assignment_problem_partial_threads_optimize_target(db_s
     fait PlanningRoomOptimizationSettings est toujours peuplé (jamais de liste vide, voir
     l'assertion défensive de _build_classroom_assignment_problem)."""
     from functools import partial
-    from backend.app.solver.timefold_engine.classroom_assignment_adapter import _build_classroom_assignment_problem
+    from backend.app.modules.timetable_solver.models.timefold_engine.classroom_assignment_adapter import _build_classroom_assignment_problem
 
     school = db_session.query(School).first()
     build_fn = partial(_build_classroom_assignment_problem, optimize_target="DIVISION")
@@ -7780,7 +7777,7 @@ def test_solver_state_enqueue_tracks_queue_position_and_length():
     que ce test démarre. On mesure donc la longueur de base avant d'enfiler nos deux slugs, plutôt
     que de supposer une file vide — sans quoi ce test est fragile à l'ordre d'exécution de la
     suite complète (observé : passe isolément, échoue dans `pytest backend/tests/` au complet)."""
-    from backend.app.solver.solver_orchestration import SolverState
+    from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
     try:
         _, baseline_length = SolverState.queue_snapshot("test_slug_queue_probe_unused")
         SolverState.enqueue("test_slug_queue_a", kind="COURSE_PLACEMENT")
@@ -7806,7 +7803,7 @@ def test_solver_state_stop_solving_marks_cancel_while_still_queued():
     vérifie pas une position absolue (==1) : `_queue_order` est partagée par toute la suite (voir
     le commentaire de test_solver_state_enqueue_tracks_queue_position_and_length ci-dessus),
     d'autres slugs peuvent déjà être en file avant ce test."""
-    from backend.app.solver.solver_orchestration import SolverState
+    from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
     try:
         SolverState.enqueue("test_slug_stop_queued")
 
@@ -7824,7 +7821,7 @@ def test_solver_state_stop_solving_terminates_active_solver():
     """Cas « déjà en cours de résolution » (pas en file) : stop_solving doit appeler
     terminate_early() sur le solveur actif, et ne jamais laisser une exception de
     terminate_early() se propager (cf. `except Exception: pass`)."""
-    from backend.app.solver.solver_orchestration import SolverState
+    from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
 
     class _FakeSolver:
         def __init__(self):
@@ -7847,7 +7844,7 @@ def test_solver_state_stop_solving_terminates_active_solver():
 
 
 def test_solver_state_set_not_solving_resets_full_state():
-    from backend.app.solver.solver_orchestration import SolverState
+    from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
 
     SolverState.set_solving("test_slug_reset", object(), time_limit_seconds=30, kind="CLASSROOM_ASSIGNMENT", pipeline_step=2, pipeline_total_steps=2)
     SolverState.set_progress("test_slug_reset", -1000, 5)
@@ -7874,8 +7871,8 @@ def test_solver_state_set_not_solving_resets_full_state():
 # =====================================================================================
 
 def test_solverforge_course_placement_adapter_resolves_an_unplaced_course(db_session: Session):
-    from backend.app.solver.engine_protocol import TerminationPolicy
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -7918,8 +7915,8 @@ def test_solverforge_course_placement_adapter_resolves_a_quinzaine_course(db_ses
     pour un VRAI cours "Q" lu en base (pas un objet construit à la main côté Rust). Les deux cours
     (y compris celui déjà en "A") doivent finir sur des `week_type` DIFFÉRENTS — voir le
     commentaire sur l'assertion finale pour pourquoi ce n'est pas précisément "A" vs "B"."""
-    from backend.app.solver.engine_protocol import TerminationPolicy
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -7978,8 +7975,8 @@ def test_solverforge_classroom_assignment_adapter_resolves_group_requirement_and
     cascades` (oracle Timefold) — une exigence de groupe (3 salles) sur le cours parent doit être
     résolue en 3 salles DISTINCTES du groupe, et la ligne de groupe doit disparaître une fois les
     3 unités consommées (write-back = mécanisme de sortie de domaine, voir plan salles §3.4)."""
-    from backend.app.solver.engine_protocol import TerminationPolicy
-    from backend.app.solver.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -8023,8 +8020,8 @@ def test_solverforge_classroom_assignment_adapter_respects_capacity(db_session: 
     non résolu (`unassigned_room_assignment_penalty`), soit résolu en violant la capacité
     (`room_capacity_hard`) : dans les deux cas exactement -1 hard, jamais 0 (aucune salle ne peut
     silencieusement "convenir" à un effectif trop grand)."""
-    from backend.app.solver.engine_protocol import TerminationPolicy
-    from backend.app.solver.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -8080,9 +8077,9 @@ def test_solverforge_handles_the_real_demo_dataset_without_crashing():
     `timetable.db` est gitignorée) : ce garde-fou s'ajoute aux tests différentiels existants, il
     ne prétend pas les remplacer ni garantir la présence de ce fichier partout."""
     from backend.app.core.database import SessionLocal
-    from backend.app.solver.engine_protocol import TerminationPolicy
-    from backend.app.solver.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.classroom_assignment_adapter import SOLVERFORGE_CLASSROOM_ASSIGNMENT
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     db = SessionLocal()
     try:
@@ -8147,7 +8144,7 @@ def test_solverforge_adapter_transmits_is_pinned(db_session: Session):
     (course_placement_adapter.py) ne lisait/transmettait jamais `is_pinned` au moteur Rust — un
     cours verrouillé en base y arrivait identique à n'importe quel cours mobile. Ce test vérifie
     précisément ce chaînon, pas la contrainte elle-même (voir le test précédent)."""
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -8184,8 +8181,8 @@ def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_sess
     `course_day_overflow`, -1000 hard) — ce n'est QUE pour ça que `movable` restait non placé
     (laisser `penalize_unassigned_course`, -1 hard, l'emporter sur un débordement à -1000), rien à
     voir avec le pin. 30 min tient exactement (600+30=630, pas de débordement)."""
-    from backend.app.solver.engine_protocol import TerminationPolicy
-    from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -8223,7 +8220,7 @@ def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_sess
 # ne remet pas le statut à zéro) : chaque test ci-dessous travaille sur un registre vierge.
 
 def _fresh_solver_states(monkeypatch):
-    from backend.app.solver.solver_orchestration import SolverState
+    from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
     monkeypatch.setattr(SolverState, "_states", {})
     return SolverState
 
@@ -8282,15 +8279,14 @@ def test_stop_all_gives_up_after_the_timeout(monkeypatch):
 
 def test_app_shutdown_stops_server_solves_with_the_configured_timeout(monkeypatch):
     """L'arrêt de l'application (SIGTERM, Ctrl+C, start_services.sh stop) passe par stop_all, avec
-    `server.shutdown_solver_timeout_seconds` — pour tout déploiement, pas seulement le lanceur
+    `timetable_solver.shutdown_timeout_seconds` — pour tout déploiement, pas seulement le lanceur
     desktop."""
     from fastapi.testclient import TestClient
-    from backend.app.core.config import settings
     from backend.app.main import app
-    from backend.app.solver.solver_orchestration import SolverState
+    from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
 
     calls = []
     monkeypatch.setattr(SolverState, "stop_all", classmethod(lambda cls, timeout: calls.append(timeout) or True))
     with TestClient(app):
         assert calls == []
-    assert calls == [settings.server.shutdown_solver_timeout_seconds]
+    assert calls == [solver_config.shutdown_timeout_seconds]

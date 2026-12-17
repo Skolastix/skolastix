@@ -5,7 +5,7 @@ l'on retrouve dans les logiciels du marché) et
 plafond optionnel du nombre de classes distinctes de ce niveau que le professeur souhaite porter.
 Une ligne par couple (teacher, ref_grade), générée automatiquement à la création de l'un ou l'autre
 (voir Teacher.create()/RefGrade.create(), même patron que MefService/MefDivision -> Service,
-architecture.md §15.G). Consommée par backend/app/solver/teacher_assignment.py.
+architecture.md §15.G). Consommée par backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py.
 """
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session

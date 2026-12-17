@@ -75,10 +75,10 @@ docs/_build/
 .pybuilder/
 target/
 
-# Même binaire, même commande de régénération (voir frontend/src/wasm-solver/README.md), cette
+# Même binaire, même commande de régénération (voir frontend/src/modules/timetable_solver/wasm-solver/README.md), cette
 # fois consommé par le vrai frontend Vue (plan_migration_multi_solver.md §5.x, câblage navigateur
 # réel) plutôt que par le harnais de démo ci-dessus.
-frontend/src/wasm-solver/pkg/
+frontend/src/modules/timetable_solver/wasm-solver/pkg/
 
 # Jupyter Notebook
 .ipynb_checkpoints

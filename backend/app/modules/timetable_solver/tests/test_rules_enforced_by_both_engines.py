@@ -69,9 +69,9 @@ def db():
 
 def _scores(engine: str, db: Session, school_id: int) -> tuple[int, int]:
     if engine == "solverforge":
-        from backend.app.solver.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
     else:
-        from backend.app.solver.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
+        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
     explanation = eng.explain(db, school_id)
     return explanation["hard_score"], explanation["medium_score"]
 

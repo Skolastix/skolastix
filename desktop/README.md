@@ -108,7 +108,7 @@ sont à publier tels quels sur une GitHub Release `v<version>`. La version vient
 produit.
 
 Outils requis sur la machine de build :
-- tout ce que demande `backend/app/solver/solverforge_engine/rust/build_solverforge.sh` (Rust, cargo-xwin pour la cible
+- tout ce que demande `backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh` (Rust, cargo-xwin pour la cible
   `x86_64-pc-windows-msvc`, wasm-bindgen) ;
 - `uv`, qui sert à deux choses : télécharger le CPython Windows (python-build-standalone, checksum
   vérifié) et installer les wheels `win_amd64` en croisé ;
@@ -120,7 +120,7 @@ Outils requis sur la machine de build :
 Ce que le script garantit :
 - **aucun `timefold`/`jpype`/`psycopg`** dans le paquet : la présence d'un de ces modules fait
   échouer le build ;
-- `backend/app/solver/timefold_engine/` et les sources Rust sont exclus ;
+- `backend/app/modules/timetable_solver/models/timefold_engine/` et les sources Rust sont exclus ;
 - les dépendances sont contraintes aux versions exactes du venv de développement, celles que la
   suite de tests a validées ;
 - tous les `.pyc` sont précompilés, ce qui laisse le dossier de version en lecture seule ;

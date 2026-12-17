@@ -29,8 +29,9 @@ server:
 # Clé de signature des cookies de session — tirée au hasard pour CETTE installation.
 secret_key: {secret_key}
 
-SOLVER_ENGINE: solverforge
-SOLVER_EXECUTION_MODE: client
+timetable_solver:
+  engine: solverforge
+  execution_mode: client
 
 identity_providers:
   - key: local

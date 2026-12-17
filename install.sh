@@ -8,7 +8,7 @@
 #   2. venv backend + dépendances Python ;
 #   3. dépendances npm (npm ci : versions exactes de package-lock.json) ;
 #   4. moteur SolverForge compilé : module Python du serveur (maturin develop) et binaire WASM du
-#      navigateur (backend/app/solver/solverforge_engine/rust/build_solverforge.sh) ;
+#      navigateur (backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh) ;
 #   5. IHM compilée (npm run build) — servie par le backend lui-même (server.frontend_dist) ;
 #   6. instance.yaml créé depuis instance.example.yaml s'il n'existe pas (sinon, liste des modules
 #      complétée).
@@ -29,7 +29,7 @@ set -euo pipefail
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$BASE_DIR/backend"
 FRONTEND_DIR="$BASE_DIR/frontend"
-RUST_DIR="$BACKEND_DIR/app/solver/solverforge_engine/rust"
+RUST_DIR="$BACKEND_DIR/app/modules/timetable_solver/models/solverforge_engine/rust"
 
 # JDK minimum requis par Timefold/JPype (voir dist-info de timefold : "Install JDK 17 or later").
 MIN_JAVA_VERSION=17

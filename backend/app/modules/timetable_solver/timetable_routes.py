@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from backend.app.api.endpoints import _require_course_access
 from backend.app.core import db_registry
 from backend.app.core.database import get_db
-from backend.app.solver.solver_orchestration import SolverState
+from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
 
 router = APIRouter(prefix="/api/timetable")
 
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/timetable")
 def get_status(db: Session = Depends(get_db)):
     return SolverState.get_snapshot(db_registry.slug_for_session(db))
 
-from backend.app.solver.course_placement_solver import explain_timetable_score, calculate_course_heatmap
+from backend.app.modules.timetable_solver.models.course_placement_solver import explain_timetable_score, calculate_course_heatmap
 
 @router.get("/score")
 def get_score(school_id: Optional[int] = None, db: Session = Depends(get_db)):

@@ -57,7 +57,12 @@ settings.auto_upgrade = False
 
 @pytest.fixture(scope="session", autouse=True)
 def override_settings():
-    settings.SOLVER_TIME_LIMIT_SECONDS = 2
+    # Résolutions courtes pour toute la suite — seulement si le module du calcul est chargé : sans
+    # lui, importer son code chargerait quand même ses assistants.
+    from backend.app.core.modules import module_manifest
+    if module_manifest("timetable_solver") is not None:
+        from backend.app.modules.timetable_solver.models.config import solver_config
+        solver_config.time_limit_seconds = 2
 
 
 @pytest.fixture(scope="session", autouse=True)

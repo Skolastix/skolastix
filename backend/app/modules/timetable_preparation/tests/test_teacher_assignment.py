@@ -1,6 +1,6 @@
 """
-Tests pour l'affectation automatique des besoins aux professeurs (backend/app/solver/
-teacher_assignment.py + backend/app/models/wizard_teacher_assignment.py) — voir
+Tests pour l'affectation automatique des besoins aux professeurs (models/teacher_assignment_solver.py
+et wizards/teacher_assignment.py du module timetable_preparation) — voir
 specs/archive/teacher-assignment-proposal.md.
 """
 import pytest

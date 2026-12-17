@@ -549,7 +549,7 @@ class ServicePlanning(ModelExtension):
     # telle quelle depuis le gabarit, aucune conversion.
     weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "student_count", "label": "Pondération", "resource": "ref_weighting_coefficients"})
     # Verrouillage explicite pour l'algorithme d'affectation automatique des professeurs (voir
-    # backend/app/solver/teacher_assignment_solver.py, teacher-assignment-proposal.md §4.5) : quand True,
+    # backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py, teacher-assignment-proposal.md §4.5) : quand True,
     # l'algorithme n'écrit jamais dans Service.teachers pour cette ligne, qu'elle soit vide ou déjà
     # pourvue (couvre aussi le verrouillage partiel d'un co-enseignement). Purement une consigne
     # pour cet algorithme précis — n'empêche pas une édition manuelle de teachers via l'IHM/l'API.
