@@ -826,6 +826,10 @@ msgstr "Subjects"
 msgid "MEF"
 msgstr "MEFs"
 
+#: backend/app/modules/base_school_french/wizards/sts_import.py:979
+msgid "Enseignants"
+msgstr "Teachers"
+
 #: backend/app/modules/base_school_french/wizards/sts_import.py:980
 msgid "Classes"
 msgstr "Classes"

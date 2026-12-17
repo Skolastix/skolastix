@@ -119,15 +119,15 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../types';
-import BaseGrid from './BaseGrid.vue';
-import BaseTooltip from './BaseTooltip.vue';
-import BaseButton from './BaseButton.vue';
+import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../../types';
+import BaseGrid from '../../../components/BaseGrid.vue';
+import BaseTooltip from '../../../components/BaseTooltip.vue';
+import BaseButton from '../../../components/BaseButton.vue';
 import GridContainer from './GridContainer.vue';
 import Sidebar from './Sidebar.vue';
 import CourseCard from './CourseCard.vue';
-import { useTimeslotGrid, getTimeslotHour } from '../composables/useTimeslotGrid';
-import { _t } from '../i18n';
+import { useTimeslotGrid, getTimeslotHour } from '../../../composables/useTimeslotGrid';
+import { _t } from '../../../i18n';
 
 const props = defineProps<{
   courses: Course[];
@@ -232,7 +232,7 @@ const HEATMAP_SPINNER_DELAY_MS = 300;
 let heatmapSpinnerTimer: ReturnType<typeof setTimeout> | null = null;
 
 import { watch } from 'vue';
-import { useDataStore } from '../stores/data';
+import { useDataStore } from '../../../stores/data';
 const dataStore = useDataStore();
 // Watcher pour le heatmap
 watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([isActive, courseIds]) => {
@@ -473,7 +473,7 @@ function getCoursesAt(day: number, hour: number, resource?: { type: string, id: 
   return result;
 }
 
-import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../utils/resourceFormatters';
+import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../../../utils/resourceFormatters';
 
 function getTeacherName(id: number) {
   return _getTeacherName(props.teachers, id);

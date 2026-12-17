@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { _t } from '../i18n';
+import { _t } from '../../../i18n';
 
 const props = defineProps<{
   label: string;

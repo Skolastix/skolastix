@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 import ModulePanel from '../components/ModulePanel.vue';
-import {
+import { isModulePage,
   activateModules, availableFrontendModules, getModuleHooks, getModuleOverlays, getModulePanel, getModuleWidget,
   missingFrontendModules, resetModuleRegistry, setAppHost,
 } from './registry';
@@ -47,6 +47,16 @@ describe('registre des modules frontend', () => {
     expect(wrapper.find('div').exists()).toBe(false);
   });
 
+  it('déclare les pages des modules', async () => {
+    await activateModules(['grid'], {
+      './grid/index.ts': async () => ({ default: { panels: { GridPage: async () => ({}) }, pages: ['GridPage'] } }),
+    });
+    expect(isModulePage('GridPage')).toBe(true);
+    expect(isModulePage('GenericList')).toBe(false);
+    resetModuleRegistry();
+    expect(isModulePage('GridPage')).toBe(false);
+  });
+
   it('signale les dossiers frontend attendus mais absents', () => {
     expect(missingFrontendModules([
       { name: 'councils', frontend_depends: ['councils'] },
@@ -56,7 +66,11 @@ describe('registre des modules frontend', () => {
   });
 
   it('monte les couches d\'un module et lui transmet l\'hôte, dont il reçoit les branchements', async () => {
-    const host: AppHost = { loading: ref(false), reloadData: () => {}, notify: () => {} };
+    const host: AppHost = {
+      loading: ref(false), reloadData: () => {}, notify: () => {}, queryClient: {} as any,
+      invalidateResource: () => {}, schools: ref([]), periodTypes: ref([]),
+      selection: { resourceKey: ref('schools'), selectedIds: ref([]), record: ref({}), leafId: ref(undefined) },
+    };
     setAppHost(host);
     let received: AppHost | null = null;
     const Overlay = defineComponent({ setup: () => () => h('div', 'couche') });

@@ -153,9 +153,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import BaseToggle from './BaseToggle.vue';
-import { _t } from '../i18n';
-import { useGridStore } from '../stores/grid';
+import BaseToggle from '../../../components/BaseToggle.vue';
+import { _t } from '../../../i18n';
+import { useGridStore } from '../../../stores/grid';
 import { storeToRefs } from 'pinia';
 
 const gridStore = useGridStore();

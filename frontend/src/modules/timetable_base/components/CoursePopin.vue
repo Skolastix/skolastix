@@ -81,14 +81,14 @@
 // n'a pas de réponse évidente, donc on garde l'affichage consolidé existant.
 import { ref, computed, onMounted, inject, watch } from 'vue';
 import ConsolidatedChip from './ConsolidatedChip.vue';
-import SearchableSelect from './SearchableSelect.vue';
-import SearchableMultiSelect from './SearchableMultiSelect.vue';
-import OwnedRelationField from './widgets/OwnedRelationField.vue';
-import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period } from '../types';
-import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../utils/resourceFormatters';
-import { useDataStore } from '../stores/data';
-import * as api from '../services/api';
-import { _t } from '../i18n';
+import SearchableSelect from '../../../components/SearchableSelect.vue';
+import SearchableMultiSelect from '../../../components/SearchableMultiSelect.vue';
+import OwnedRelationField from '../../../components/widgets/OwnedRelationField.vue';
+import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period } from '../../../types';
+import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../../../utils/resourceFormatters';
+import { useDataStore } from '../../../stores/data';
+import * as api from '../../../services/api';
+import { _t } from '../../../i18n';
 
 const dataStore = useDataStore();
 

@@ -127,11 +127,11 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { _t } from '../i18n';
+import { _t } from '../../../i18n';
 import GridFilterBar from './GridFilterBar.vue';
 import BrushPalette from './BrushPalette.vue';
-import BaseGrid from './BaseGrid.vue';
-import { useGridStore } from '../stores/grid';
+import BaseGrid from '../../../components/BaseGrid.vue';
+import { useGridStore } from '../../../stores/grid';
 import { storeToRefs } from 'pinia';
 
 const gridStore = useGridStore();

@@ -3,65 +3,10 @@
     <!-- Vue interactive principale orchestrée par NotebooksTree (T032) -->
     <NotebooksTree :initial-path="urlPathIds" @change-leaf="onLeafChange" @trigger-action="onTriggerAction">
       <template #panel="{ panel }">
-        <!-- 1. Grille interactive de l'Emploi du Temps -->
-        <!-- 1. Grille interactive de l'Emploi du Temps -->
-        <main v-if="panel.component === 'TimetableGrid'" class="main-layout" style="height: 100vh; overflow: hidden; display: flex; flex-direction: column;">
-          <TimetableGrid
-            :courses="courses"
-            :timeslots="timeslots"
-            :teachers="teachers"
-            :nonTeachingStaffs="nonTeachingStaffs"
-            :divisions="divisions"
-            :classrooms="classrooms"
-            :subjects="subjectsList"
-            :schools="schoolsList"
-            v-model:schoolId="schoolId"
-            v-model:selectedTeacherIds="selectedTeacherIds"
-            v-model:selectedNonTeachingStaffIds="selectedNonTeachingStaffIds"
-            v-model:selectedDivisionIds="selectedDivisionIds"
-            v-model:selectedClassroomIds="selectedClassroomIds"
-            v-model:weekType="weekType"
-            v-model:periodTypeId="periodTypeId"
-            v-model:periodIds="periodIds"
-            v-model:autoTarget="autoTarget"
-            v-model:layoutMode="layoutMode"
-            v-model:placementAssistantActive="placementAssistantActive"
-            :periodTypes="periodTypesList"
-            :periods="periodsList"
-            :loading="loading"
-            :scoreData="scoreData"
-            :showScore="scoreAvailable"
-            :selectedCourseIds="selectedCourseIds"
-            :fetchHeatmap="heatmapProvider"
-            @move="onMoveCourse"
-            @unassign="onUnassignCourse"
-            @togglePin="onTogglePinCourse"
-            @selectCourse="toggleCourseSelection"
-            @reset="onReset"
-          />
-        </main>
-
-        <!-- 2. Grille interactive de saisie des vœux -->
-        <main v-else-if="panel.component === 'PreferenceGrid'" class="main-layout">
-          <PreferenceGrid
-            :teachers="teachers"
-            :nonTeachingStaffs="nonTeachingStaffs"
-            :classrooms="classrooms"
-            :divisions="divisions"
-            :timeslots="timeslots"
-            :courses="courses"
-            :schools="schoolsList"
-            :resourceTypeProp="activeAdminModel === 'teachers' ? 'Teacher' : (activeAdminModel === 'non_teaching_staffs' ? 'NonTeachingStaff' : (activeAdminModel === 'classrooms' ? 'Classroom' : (activeAdminModel === 'divisions' ? 'Division' : (activeAdminModel === 'courses' ? 'Course' : 'Teacher'))))"
-            :resourceIdProp="selectedParentIds && selectedParentIds.length === 1 ? selectedParentIds[0] : (formModel && formModel.id ? formModel.id : null)"
-            :resourceIdsProp="selectedParentIds || []"
-            :hideSelectors="['teachers_preferences_tab', 'non_teaching_staffs_preferences_tab', 'classrooms_preferences_tab', 'divisions_preferences_tab', 'courses_preferences_tab'].includes(activeLeaf?.id)"
-            :hideWeekSelectorProp="panel.gridConfig?.hideWeekSelector || false"
-            :hidePeriodSelectorProp="panel.gridConfig?.hidePeriodSelector || false"
-          />
-        </main>
-
         <!-- 3bis. Composant Liste Générique "détail" : filtrée par la sélection du panneau maître -->
-        <section v-else-if="panel.component === 'GenericList' && panel.role === 'detail'" class="admin-main-content">
+        <!-- Les panneaux d'un module (ex. : la grille d'emploi du temps, la saisie des vœux — module
+             timetable_base) passent par ModulePanel, en fin de liste. -->
+        <section v-if="panel.component === 'GenericList' && panel.role === 'detail'" class="admin-main-content">
           <div v-if="detailListLoading" class="loader-container">
             <div class="spinner"></div>
             <span>{{ _t('Chargement en cours...') }}</span>
@@ -217,25 +162,6 @@
       @cancel="showDeleteConfirmModal = false; pendingDeleteCallback = null"
     />
 
-    <!-- Fiche T (T020) -->
-    <CoursePopin
-      :show="selectedCourseIds.length > 0"
-      :courses="courses.filter(c => selectedCourseIds.includes(c.id))"
-      :teachers="teachers"
-      :nonTeachingStaffs="nonTeachingStaffs"
-      :divisions="divisions"
-      :classrooms="classrooms"
-      :timeslots="timeslots"
-      :groups="groupsList"
-      :classParts="classPartsList"
-      :materials="materialsList"
-      :periods="periodsList"
-      :subjects="subjectsList"
-      @close="selectedCourseIds = []"
-      @course-updated="onCoursePopinCourseUpdated"
-      @error="(message: string) => showNotification('error', message)"
-    />
-
     <!-- Système de notifications -->
     <div class="notification-container">
       <div
@@ -265,69 +191,31 @@ import { ref, onMounted, watch, computed, provide, defineAsyncComponent } from '
 import type { Component, Ref } from 'vue';
 import NotebooksTree from './components/NotebooksTree.vue';
 import ModulePanel from './components/ModulePanel.vue';
-import { activateModules, getModuleHooks, getModuleOverlays, missingFrontendModules, setAppHost } from './modules/registry';
-import type { TimetableScore } from './modules/registry';
-import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from './types';
+import { activateModules, getModuleHooks, getModuleOverlays, isModulePage, missingFrontendModules, setAppHost } from './modules/registry';
 import * as api from './services/api';
-import { useDataStore } from './stores/data';
-import { getTimeslotHour } from './composables/useTimeslotGrid';
 import { genericCacheKey } from './composables/useGenericCache';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
 import { useQueryClient, useQuery } from '@tanstack/vue-query';
 
-const dataStore = useDataStore();
 const notificationStore = useNotificationStore();
 const queryClient = useQueryClient();
 
 // Chargement asynchrone (Lazy Loading) des gros composants métiers
-const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableGrid.vue'));
-const GridContainer = defineAsyncComponent(() => import('./components/GridContainer.vue'));
 const GenericList = defineAsyncComponent(() => import('./components/GenericList.vue'));
 const GenericForm = defineAsyncComponent(() => import('./components/GenericForm.vue'));
-const PreferenceGrid = defineAsyncComponent(() => import('./components/PreferenceGrid.vue'));
 const PeriodTransitionManager = defineAsyncComponent(() => import('./components/PeriodTransitionManager.vue'));
 const GenericPivot = defineAsyncComponent(() => import('./components/GenericPivot.vue'));
 const ImpactConfirmDialog = defineAsyncComponent(() => import('./components/ImpactConfirmDialog.vue'));
 const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'));
-const CoursePopin = defineAsyncComponent(() => import('./components/CoursePopin.vue'));
 
-// États partagés
-const courses = ref<Course[]>([]);
-const timeslots = ref<Timeslot[]>([]);
-const teachers = ref<Teacher[]>([]);
-const nonTeachingStaffs = ref<NonTeachingStaff[]>([]);
-const divisions = ref<Division[]>([]);
-const classrooms = ref<Classroom[]>([]);
-
-const selectedTeacherIds = ref<number[]>([]);
-const selectedNonTeachingStaffIds = ref<number[]>([]);
-const selectedDivisionIds = ref<number[]>([]);
-const selectedClassroomIds = ref<number[]>([]);
-const weekType = ref<'W' | 'A' | 'B'>('W');
-const periodTypeId = ref<number | null>(null);
-const periodIds = ref<number[]>([]);
-const periodsList = ref<any[]>([]);
-const groupsList = ref<any[]>([]);
-const classPartsList = ref<any[]>([]);
-const materialsList = ref<any[]>([]);
-const subjectsList = ref<any[]>([]);
-const schoolId = ref<number | null>(null);
+// Indicateur de chargement prêté aux modules (calcul, réinitialisation de la grille…).
 const loading = ref<boolean>(false);
-// Module emploi du temps (timetable_base) chargé par le serveur : sans lui (application réduite à
-// l'établissement, module base_school seul), aucune donnée de grille n'est chargée et aucune route
-// /api/timetable/* n'est appelée. Vrai tant que la liste des modules n'est pas connue.
-const timetableActive = ref<boolean>(true);
 
 // Modules frontend (voir modules/registry.ts) : l'application leur prête son indicateur de
 // chargement, le rechargement des données et les notifications ; ils lui fournissent des couches
 // d'affichage et des branchements (calcul automatique, score, aide au placement…). Sans module qui
 // les fournit, l'application fait sans.
-setAppHost({
-  loading,
-  reloadData: () => loadData(),
-  notify: (type, message) => showNotification(type, message),
-});
 const moduleOverlays = getModuleOverlays();
 
 // Remplace l'appel au serveur d'un RPC d'assistant si un module le prend en charge (ex. : calcul
@@ -340,90 +228,33 @@ async function moduleRpcOverride(rpc: string, kwargs: Record<string, any>): Prom
   return null;
 }
 
-// Aide au placement (heatmap), fournie par un module ; sans lui, l'interrupteur « Placement
-// assisté » n'est pas proposé.
-const heatmapProvider = computed(() => {
-  const [provider] = getModuleHooks('fetchHeatmap');
-  return provider;
-});
-
-// Score de l'emploi du temps, fourni par un module ; sans lui, la grille ne l'affiche pas.
-const scoreAvailable = computed(() => getModuleHooks('fetchScore').length > 0);
-async function fetchModuleScore(): Promise<TimetableScore | null> {
-  const [fetchScore] = getModuleHooks('fetchScore');
-  return fetchScore ? fetchScore() : null;
-}
-
-function notifyCourseMoved(courseId: number, timeslotId: number | null, weekType: string | null) {
-  for (const hook of getModuleHooks('courseMoved')) hook(courseId, timeslotId, weekType);
-}
-
 function notifyDataChanged() {
   for (const hook of getModuleHooks('dataChanged')) hook();
 }
 
-import { useGridStore } from './stores/grid';
-import { storeToRefs } from 'pinia';
-import { parseLocationPath, parseLocationListState, syncUrl, type UrlListState } from './services/urlState';
-import { _t } from './i18n';
-const gridStore = useGridStore();
-const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, selectedCourseIds } = storeToRefs(gridStore);
-
-watch(schoolId, () => {
-  selectedTeacherIds.value = [];
-  selectedNonTeachingStaffIds.value = [];
-  selectedDivisionIds.value = [];
-  selectedClassroomIds.value = [];
-});
-
-function toggleCourseSelection(id: number, event?: MouseEvent) {
-  const isMulti = !!(event && (event.ctrlKey || event.metaKey));
-  gridStore.toggleCourseSelection(id, isMulti);
-  
-  // Auto target logic : Si activé, le clic met à jour les filtres
-  if (autoTarget.value) {
-    if (selectedCourseIds.value.length > 0) {
-      const targetId = selectedCourseIds.value[selectedCourseIds.value.length - 1];
-      const course = dataStore.courseMap[targetId];
-      if (course) {
-        selectedTeacherIds.value = [...(course.teacher_ids || [])];
-        selectedNonTeachingStaffIds.value = [...(course.non_teaching_staff_ids || [])];
-        selectedDivisionIds.value = [...(course.division_ids || [])];
-        selectedClassroomIds.value = [...(dataStore.courseClassroomIdsMap[course.id] || [])];
-      }
-    } else {
-      // Si on a tout désélectionné
-      selectedTeacherIds.value = [];
-      selectedNonTeachingStaffIds.value = [];
-      selectedDivisionIds.value = [];
-      selectedClassroomIds.value = [];
-    }
-  }
+// Rechargement des données des modules (ex. : la grille d'emploi du temps) — au démarrage, au retour
+// sur une page de module, quand le jeton d'écriture est périmé ou qu'un calcul se termine.
+async function reloadModuleData() {
+  await Promise.all(getModuleHooks('reloadData').map((reload) => reload()));
 }
 
-watch(autoTarget, (newVal) => {
-  if (newVal && selectedCourseIds.value.length > 0) {
-    // Si activé, on applique immédiatement les filtres du cours actuellement sélectionné
-    const id = selectedCourseIds.value[selectedCourseIds.value.length - 1];
-    const course = dataStore.courseMap[id];
-    if (course) {
-      selectedTeacherIds.value = [...(course.teacher_ids || [])];
-      selectedNonTeachingStaffIds.value = [...(course.non_teaching_staff_ids || [])];
-      selectedDivisionIds.value = [...(course.division_ids || [])];
-      selectedClassroomIds.value = [...(dataStore.courseClassroomIdsMap[course.id] || [])];
-    }
-  }
-});
+import { parseLocationPath, parseLocationListState, syncUrl, type UrlListState } from './services/urlState';
+import { _t } from './i18n';
 
-// Onglet actif et configuration des Notebooks (T032). Valeur initiale dérivée de l'URL (même
-// fonction pure que urlPathIds ci-dessous, appelée ici séparément pour ne pas réordonner les
-// déclarations) plutôt que systématiquement 'timetable' : sinon, une URL profonde pointant
-// directement sur une feuille admin (ex: /settings_root/disciplines_setting, voir "URLs
-// profondes") démarre quand même avec activeTab='timetable' le temps qu'onLeafChange corrige la
-// valeur — trop tard pour les query() dont le `enabled` dépend de activeTab dès leur création
-// synchrone en setup() (voir bindGenericListQuery plus bas) : elles se déclenchaient donc quand
-// même, même en arrivant directement sur une page admin, jamais sur la grille EDT.
-const activeTab = ref<string>(parseLocationPath()[0] === 'timetable_root' ? 'timetable' : 'admin');
+// Onglet actif et configuration des Notebooks (T032) : 'admin' pour un écran générique (listes,
+// formulaires), 'page' pour une page de module (ex. : la grille d'emploi du temps, voir
+// modules/registry.ts::isModulePage), 'unknown' tant que la première feuille n'est pas connue. Les
+// query() dont le `enabled` dépend de activeTab (voir bindGenericListQuery plus bas) n'attendent
+// ainsi rien de faux : avant le lot 8, la valeur initiale était devinée depuis l'URL.
+const activeTab = ref<'unknown' | 'admin' | 'page'>('unknown');
+// Les modules frontend sont activés (voir activateServerModules) : avant, on ne sait pas encore si
+// un panneau inconnu d'App.vue est une page de module.
+const modulesActivated = ref(false);
+
+function tabOf(leaf: any): 'unknown' | 'admin' | 'page' {
+  if (!leaf || !modulesActivated.value) return 'unknown';
+  return leaf.panels?.some((p: any) => isModulePage(p.component)) ? 'page' : 'admin';
+}
 const activeLeaf = ref<any>(null);
 
 // URLs profondes (voir architecture.md, "URLs profondes") : `urlPathIds`/`urlSelectedIds` sont lus
@@ -494,23 +325,15 @@ const inlineFormTitle = computed(() => {
 });
 
 async function onLeafChange(leaf: any, pathIds: string[] = []) {
-  // La Fiche T (CoursePopin) reste affichée tant que selectedCourseIds n'est pas vide, sans
-  // rapport avec le panel actif : la vider ici garantit qu'elle disparaît dès qu'on quitte le
-  // Visualiseur, plutôt que de rester affichée avec une sélection obsolète derrière un autre menu.
-  gridStore.clearCourseSelection();
+  // Les modules réagissent au changement de feuille (ex. : la Fiche T du module timetable_base
+  // se ferme quand on quitte la grille).
+  for (const hook of getModuleHooks('leafChanged')) hook();
   activeLeaf.value = leaf;
   currentPathIds.value = pathIds;
 
-  // 'timetable_root' est un noeud GROUPE dans l'arbre (voir ui.json) — jamais lui-même
-  // sélectionnable comme feuille : la vraie feuille de la grille EDT s'appelle
-  // 'timetable_viewer' (son enfant). Comparer leaf.id === 'timetable_root' ne matchait donc
-  // JAMAIS, quelle que soit la feuille affichée — activeTab retombait silencieusement sur
-  // 'admin' même quand la grille EDT était bien montrée, empêchant les 6 caches gérés
-  // par `enabled: timetableTabActive` (period_types/periods/groups/class_parts/materials/
-  // subjects, voir bindGenericListQuery) de jamais se déclencher. Vérifier directement le
-  // panneau affiché (comme pour activeAdminModel juste en dessous) est robuste à la profondeur/
-  // au nommage de l'arbre, contrairement à une comparaison d'id figée.
-  activeTab.value = leaf.panels?.some((p: any) => p.component === 'TimetableGrid') ? 'timetable' : 'admin';
+  // Feuille d'une page de module (ex. : la grille d'emploi du temps) ou écran générique : décidé
+  // par le panneau affiché, jamais par l'id de la feuille ou de sa rubrique.
+  activeTab.value = tabOf(leaf);
 
   // Si l'onglet actif est une feuille administrative avec une ressource
   if (leaf.panels) {
@@ -665,7 +488,6 @@ watch(() => genericListQuery.isLoading.value, (val) => {
 
 const schoolsList = ref<any[]>([]);
 const periodTypesList = ref<any[]>([]);
-const globalTimeslotDuration = ref(30);
 const openApiSpec = ref<any>(null);
 provide('openApiSpec', openApiSpec);
 
@@ -681,17 +503,6 @@ const pendingDeleteCallback = ref<(() => Promise<void>) | null>(null);
 const showDeleteConfirmModal = ref(false);
 const deleteConfirmMessage = ref('');
 
-const modelToResourceType: Record<string, string> = {
-  teachers: 'Teacher',
-  non_teaching_staffs: 'NonTeachingStaff',
-  classrooms: 'Classroom',
-  divisions: 'Division',
-  schools: 'School',
-  resource_constraints: 'ResourceConstraint',
-  subject_to_subject_constraints: 'SubjectToSubjectConstraint',
-  courses: 'Course',
-};
-
 // Notifications — état déplacé dans stores/notifications.ts (voir plus haut) pour qu'un composant
 // hors de l'arbre direct d'App.vue (ex: GenericListModal.vue) puisse aussi déclencher la boîte
 // rouge/verte ; ces deux fonctions ne font que déléguer, pour ne pas toucher aux ~30 appels
@@ -702,82 +513,6 @@ function removeNotification(id: number) {
 }
 function showNotification(type: 'success' | 'error' | 'info', message: string) {
   notificationStore.showNotification(type, message);
-}
-
-const scoreData = ref<TimetableScore | null>(null);
-
-// Chargement initial des données de la grille EDT — auparavant un seul round-trip bespoke
-// (GET /api/timetable, voir architecture.md §15.U), désormais des appels génériques en
-// parallèle, partageant le cache queryClient avec le reste de l'app (queryClient.fetchQuery,
-// même clé canonique que useGenericCache — voir GenericPivot.vue pour le même motif). courses/
-// timeslots/teachers/etc. restent des refs "à plat" mutables (patchs optimistes après solve,
-// drag & drop...), remplies une fois ici plutôt que dérivées d'une useQuery() réactive.
-//
-// timeslots : filtré ?active=true côté serveur (Timeslot.active, hybrid_property SQL, voir
-// timeslot.py) — remplace Timeslot.get_active_timeslots() qui faisait la même chose à la main
-// dans l'ancien endpoint dédié.
-async function loadData() {
-  if (!timetableActive.value) return;
-  try {
-    // Invalider explicitement avant de (re)fetch : loadData() est appelée dans des contextes où
-    // le serveur vient de changer sous nos pieds (fin de résolution détectée via le jeton
-    // d'écriture périmé, voir write-token:stale ci-dessous ; resource:mutated d'un wizard).
-    // Sans ça, staleTime (60s, voir main.ts) fait servir le cache tel quel par fetchQuery dès
-    // qu'une entrée a été peuplée il y a moins d'une minute — ce qui arrive précisément ici si un
-    // wizard a déjà dispatché resource:mutated('courses') au LANCEMENT du solve (donc avant la
-    // fin réelle) : loadData() rendrait alors silencieusement les données pré-solve, malgré la
-    // notification annonçant un rechargement (bug constaté sur "Optimiser l'emploi du temps").
-    // Même geste que refreshFkOptionsForResource ci-dessous, généralisé à toutes les clés lues ici.
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: genericCacheKey('teachers') }),
-      queryClient.invalidateQueries({ queryKey: genericCacheKey('classrooms') }),
-      queryClient.invalidateQueries({ queryKey: genericCacheKey('divisions') }),
-      queryClient.invalidateQueries({ queryKey: genericCacheKey('non_teaching_staffs') }),
-      queryClient.invalidateQueries({ queryKey: genericCacheKey('courses') }),
-      queryClient.invalidateQueries({ queryKey: genericCacheKey('timeslots', { active: true }) }),
-      queryClient.invalidateQueries({ queryKey: genericCacheKey('course_classroom_requirements') }),
-    ]);
-
-    const [teachersRes, classroomsRes, divisionsRes, nonTeachingRes, coursesRes, timeslotsRes, classroomRequirementsRes] = await Promise.all([
-      queryClient.fetchQuery({ queryKey: genericCacheKey('teachers'), queryFn: () => api.fetchAllGenericItems('teachers') }),
-      queryClient.fetchQuery({ queryKey: genericCacheKey('classrooms'), queryFn: () => api.fetchAllGenericItems('classrooms') }),
-      queryClient.fetchQuery({ queryKey: genericCacheKey('divisions'), queryFn: () => api.fetchAllGenericItems('divisions') }),
-      queryClient.fetchQuery({ queryKey: genericCacheKey('non_teaching_staffs'), queryFn: () => api.fetchAllGenericItems('non_teaching_staffs') }),
-      queryClient.fetchQuery({ queryKey: genericCacheKey('courses'), queryFn: () => api.fetchAllGenericItems('courses') }),
-      queryClient.fetchQuery({ queryKey: genericCacheKey('timeslots', { active: true }), queryFn: () => api.fetchAllGenericItems('timeslots', undefined, { active: true }) }),
-      // course_classroom_requirements : chargé aux côtés de courses (même cycle de vie — toute
-      // résolution qui réécrit l'un réécrit potentiellement l'autre, voir plan salles §1.4/§4) pour
-      // résoudre course.classroom_requirement_ids (ids de ligne) en classroom_id réels côté
-      // affichage/filtrage grille (dataStore.courseClassroomIdsMap).
-      queryClient.fetchQuery({ queryKey: genericCacheKey('course_classroom_requirements'), queryFn: () => api.fetchAllGenericItems('course_classroom_requirements') }),
-    ]);
-
-    // Remplir le store pour accès O(1)
-    dataStore.setCourses(coursesRes.items);
-    dataStore.setTimeslots(timeslotsRes.items);
-    dataStore.setTeachers(teachersRes.items);
-    dataStore.setNonTeachingStaffs(nonTeachingRes.items);
-    dataStore.setDivisions(divisionsRes.items);
-    dataStore.setClassrooms(classroomsRes.items);
-    dataStore.setCourseClassroomRequirements(classroomRequirementsRes.items);
-
-    courses.value = coursesRes.items;
-    timeslots.value = timeslotsRes.items;
-    teachers.value = teachersRes.items;
-    nonTeachingStaffs.value = nonTeachingRes.items;
-    divisions.value = divisionsRes.items;
-    classrooms.value = classroomsRes.items;
-
-    updateDefaultSelection();
-
-    try {
-      scoreData.value = await fetchModuleScore();
-    } catch (e) {
-      console.error("Score could not be fetched", e);
-    }
-  } catch (err: any) {
-    showNotification('error', err.message || _t('Impossible de charger les données'));
-  }
 }
 
 async function loadOpenApiSpec() {
@@ -830,14 +565,11 @@ function bindGenericListQuery(resourceName: string, target: Ref<any[]>, enabled?
 // clé exacte, voir plus bas) ; et un jeton d'écriture périmé (fin de résolution) ne les concerne de
 // toute façon jamais — un solve ne touche jamais schools/period_types/periods/groups/class_parts/
 // materials/subjects, seulement courses/timeslots.
-const timetableTabActive = computed(() => activeTab.value === 'timetable');
+// Les listes propres à la grille (périodes, groupes, parties de classe, matériels, matières) sont
+// chargées par son module, pendant qu'elle est affichée (modules/timetable_base/useTimetableLists.ts).
+const modulePageActive = computed(() => activeTab.value === 'page');
 bindGenericListQuery('schools', schoolsList); // pas de enabled : aussi requis par PreferenceGrid/PeriodTransitionManager (onglet admin)
-bindGenericListQuery('period_types', periodTypesList, timetableTabActive);
-bindGenericListQuery('periods', periodsList, timetableTabActive);
-bindGenericListQuery('groups', groupsList, timetableTabActive);
-bindGenericListQuery('class_parts', classPartsList, timetableTabActive);
-bindGenericListQuery('materials', materialsList, timetableTabActive);
-bindGenericListQuery('subjects', subjectsList, timetableTabActive);
+bindGenericListQuery('period_types', periodTypesList, modulePageActive);
 
 // Conservée telle quelle (même nom, même contrat "appelable sans argument") pour tous les sites
 // d'appel existants (navigation, après création, après suppression...) — ne fait plus qu'un
@@ -1027,24 +759,17 @@ watch([activeAdminModel, openApiSpec, activeLeaf], () => {
   loadFkOptionsForModel(activeAdminModel.value);
 }, { immediate: true });
 
-function updateDefaultSelection() {
-  if (selectedDivisionIds.value.length === 0 && selectedTeacherIds.value.length === 0 && selectedClassroomIds.value.length === 0 && selectedNonTeachingStaffIds.value.length === 0) {
-    if (divisions.value.length > 0) {
-      selectedDivisionIds.value = [divisions.value[0].id];
-    }
-  }
-}
-
 // Watchers
 // Removed viewMode watch
 
 // Le rechargement du panneau maître sur navigation (changement d'onglet admin ou de ressource)
 // est désormais géré nativement par genericListQuery (clé réactive + `enabled` sur activeTab,
 // voir sa déclaration plus haut) — plus besoin de le redéclencher ici à la main. Seul le
-// rechargement de la grille EDT au retour sur l'onglet Emploi du temps reste explicite.
+// rechargement des données des modules au retour sur une de leurs pages reste explicite (pas à la
+// première feuille : le démarrage les charge déjà).
 watch([activeTab, activeAdminModel], ([newTab], [oldTab]) => {
-  if (newTab !== 'admin' && newTab !== oldTab) {
-    loadData();
+  if (newTab === 'page' && newTab !== oldTab && oldTab !== 'unknown') {
+    reloadModuleData();
   }
 });
 
@@ -1398,38 +1123,36 @@ async function onUpdateGenericInline(item: any) {
 }
 
 async function onDeleteGeneric(item: any) {
-  const resourceType = modelToResourceType[activeAdminModel.value];
-  // Simulation de l'impact sur les cours placés : une route du module emploi du temps.
-  if (resourceType && timetableActive.value) {
-    try {
-      const sim = await api.simulateChange("DELETE_RESOURCE", resourceType, item.id);
-      if (sim.impacted_sessions_count > 0) {
-        impactModalTitle.value = _t('Suppression de {name}', { name: item.name || item.code || _t('la ressource') });
-        impactedSessionsCount.value = sim.impacted_sessions_count;
-        impactedSessions.value = sim.impacted_sessions;
-        showImpactModal.value = true;
-        
-        pendingDeleteCallback.value = async () => {
-          await api.applyChange("DELETE_RESOURCE", resourceType, item.id);
-          await api.deleteGenericItem(activeAdminModel.value, item.id);
-          // Séquentiel, pas fire-and-forget : invalidateFkCache(activeAdminModel.value) et
-          // loadData() peuvent cibler la MÊME clé de cache (ex: activeAdminModel === 'teachers',
-          // aussi l'une des 6 ressources rechargées par loadData) — lancés en parallèle, TanStack
-          // Query annule l'un des deux fetchQuery en vol (CancelledError visible à l'utilisateur,
-          // découvert en testant ce chemin — voir architecture.md §15.T sur cette même classe de
-          // course au montage).
-          await invalidateFkCache(activeAdminModel.value);
-          showNotification('success', _t('Ressource supprimée et séances dépositionnées avec succès !'));
-          showFormModal.value = false;
-          formModel.value = {};
-          await loadGenericItems();
-          await loadData();
-        };
-        return;
-      }
-    } catch (err: any) {
-      console.error("Simulation error", err);
-    }
+  // Impact de la suppression annoncé par un module (ex. : cours dépositionnés, module
+  // timetable_base) : confirmé dans une boîte dédiée, puis appliqué juste avant la suppression.
+  let impact = null;
+  for (const deleteImpact of getModuleHooks('deleteImpact')) {
+    impact = await deleteImpact(activeAdminModel.value, item.id);
+    if (impact) break;
+  }
+  if (impact) {
+    const confirmedImpact = impact;
+    impactModalTitle.value = _t('Suppression de {name}', { name: item.name || item.code || _t('la ressource') });
+    impactedSessionsCount.value = confirmedImpact.count;
+    impactedSessions.value = confirmedImpact.sessions;
+    showImpactModal.value = true;
+
+    pendingDeleteCallback.value = async () => {
+      await confirmedImpact.apply();
+      await api.deleteGenericItem(activeAdminModel.value, item.id);
+      // Séquentiel, pas fire-and-forget : invalidateFkCache(activeAdminModel.value) et le
+      // rechargement des modules peuvent cibler la MÊME clé de cache (ex: activeAdminModel ===
+      // 'teachers', aussi rechargée par la grille) — lancés en parallèle, TanStack Query annule
+      // l'un des deux fetchQuery en vol (CancelledError visible à l'utilisateur, découvert en
+      // testant ce chemin — voir architecture.md §15.T sur cette même classe de course au montage).
+      await invalidateFkCache(activeAdminModel.value);
+      showNotification('success', _t('Ressource supprimée et séances dépositionnées avec succès !'));
+      showFormModal.value = false;
+      formModel.value = {};
+      await loadGenericItems();
+      await reloadModuleData();
+    };
+    return;
   }
 
   // Cas sans impact structurel (ou modèle non concerné par la simulation ci-dessus) : confirmation
@@ -1752,37 +1475,10 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
   const schoolOptions = schoolsList.value.map(s => ({ value: s.id, label: s.name }));
   const periodTypeOptions = periodTypesList.value.map(pt => ({ value: pt.id, label: pt.name || pt.label }));
 
-  // On extrait dynamiquement les heures de début de la vraie grille de l'école !
-  const timeSet = new Set<string>();
-  timeslots.value.forEach((ts: any) => {
-    const hour = getTimeslotHour(ts);
-    if (hour !== undefined && hour !== null) {
-      // Format start time (e.g. 8.5 -> "08:30")
-      const h = Math.floor(hour);
-      const m = Math.round((hour - h) * 60);
-      const timeStr = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
-      timeSet.add(timeStr);
-
-      // Format approximate end time (+1h par défaut) pour avoir des options de fin de journée cohérentes
-      const h2 = Math.floor(hour + 1);
-      const m2 = Math.round(((hour + 1) - h2) * 60);
-      const endStr = `${h2.toString().padStart(2, '0')}:${m2.toString().padStart(2, '0')}`;
-      timeSet.add(endStr);
-    }
-  });
-  
-  let timeOptions = Array.from(timeSet).sort().map(val => ({
-    value: val,
-    label: val.replace(':', 'h')
-  }));
-
-  // Si aucune grille n'est encore générée, on met une option d'avertissement
-  if (timeOptions.length === 0) {
-    timeOptions.push({ 
-      value: '', 
-      label: `⚠️ ${_t('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')}` 
-    });
-  }
+  // Options des champs horaires : heures de la grille, fournies par le module qui la porte
+  // (timetable_base).
+  const [timeOptionsHook] = getModuleHooks('formTimeOptions');
+  const timeOptions = timeOptionsHook ? timeOptionsHook() : [];
 
   // --- GÉNÉRATION DYNAMIQUE VIA OPENAPI (LOW-CODE) ---
   if (openApiSpec.value && openApiSpec.value.components && openApiSpec.value.components.schemas) {
@@ -1927,155 +1623,6 @@ const formFieldsConfig = computed(() => {
   return getFormFieldsConfig(undefined, activeLeaf.value?.panels);
 });
 
-// Actualisation centralisée du score, après une modification à la main : le module qui fournit le
-// score décrit son évolution (règle enfreinte, amélioration) ; sinon, simple confirmation.
-async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = _t('Modification appliquée')) {
-  try {
-    const newScore = await fetchModuleScore();
-    scoreData.value = newScore;
-
-    const [describe] = getModuleHooks('scoreChangeNotification');
-    const notification = oldScore && newScore && describe ? describe(oldScore, newScore) : null;
-    if (notification) {
-      showNotification(notification.type, notification.message);
-    } else {
-      showNotification('success', actionName);
-    }
-  } catch (e) {
-    console.error("Score could not be fetched", e);
-    showNotification('success', actionName);
-  }
-}
-
-// Actions de planification
-async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A' | 'B') {
-  const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
-  const oldScore = scoreData.value ? { ...scoreData.value } : null;
-
-  const courseIndex = courses.value.findIndex(c => c.id === courseId);
-  const courseObj = courseIndex !== -1 ? courses.value[courseIndex] : null;
-
-  if (courseIndex !== -1) {
-    courses.value[courseIndex].timeslot_id = timeslotId;
-    if (weekType) {
-      courses.value[courseIndex].week_type = weekType;
-    }
-  }
-
-  try {
-    const response = await api.updateCourse(courseId, timeslotId, undefined, weekType);
-    
-    // Mettre à jour tous les cours impactés (le parent + les enfants)
-    if (response.courses) {
-      response.courses.forEach(updatedCourse => {
-        const idx = courses.value.findIndex(c => c.id === updatedCourse.id);
-        if (idx !== -1) {
-          courses.value[idx] = updatedCourse;
-        }
-        notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
-      });
-    }
-    await refreshScoreAndNotify(oldScore, _t('Le cours a été planifié avec succès.'));
-    
-    // Alerte en cas de placement sur un créneau indisponible (Rouge / Unsuited) - T025b
-    if (courseObj) {
-      try {
-        // fetchAllGenericItems plutôt qu'un limit=1000 codé en dur : au-delà du seuil, les
-        // préférences excédentaires étaient perdues sans erreur — donc une préférence « Rouge »
-        // pouvait ne jamais déclencher l'alerte ci-dessous, silencieusement. La fonction pagine
-        // jusqu'à tout avoir (voir services/api.ts).
-        const prefResData = await api.fetchAllGenericItems('resource_preferences', undefined, { timeslot_id: timeslotId });
-        const prefRes = prefResData.items || [];
-        const unsuitedPref = prefRes.find((p: any) => 
-          p.preference_level === 'Unsuited' && (
-            (p.resource_type === 'Teacher' && courseObj.teacher_ids && courseObj.teacher_ids.includes(p.resource_id)) ||
-            (p.resource_type === 'Classroom' && (dataStore.courseClassroomIdsMap[courseObj.id] || []).includes(p.resource_id)) ||
-            (p.resource_type === 'Division' && courseObj.division_ids && courseObj.division_ids.includes(p.resource_id))
-          )
-        );
-        if (unsuitedPref) {
-          showNotification('error', `🚨 ${_t('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !')}`);
-        }
-      } catch (e) {
-        console.warn("Could not check preferences", e);
-      }
-    }
-  } catch (err: any) {
-    courses.value = previousCoursesState;
-    showNotification('error', err.message || _t('Créneau horaire ou salle indisponible.'));
-  }
-}
-
-async function onUnassignCourse(courseId: number) {
-  const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
-  const courseIndex = courses.value.findIndex(c => c.id === courseId);
-  if (courseIndex !== -1) {
-    courses.value[courseIndex].timeslot_id = null;
-  }
-
-  try {
-    const response = await api.updateCourse(courseId, null);
-    
-    if (response.courses) {
-      response.courses.forEach(updatedCourse => {
-        const idx = courses.value.findIndex(c => c.id === updatedCourse.id);
-        if (idx !== -1) {
-          courses.value[idx] = updatedCourse;
-        }
-        notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
-      });
-    }
-    showNotification('success', _t('Le cours a été retiré de la grille.'));
-  } catch (err: any) {
-    courses.value = previousCoursesState;
-    showNotification('error', err.message || _t('Impossible de retirer le cours.'));
-  }
-}
-
-// La Fiche T (CoursePopin) appelle elle-même l'API générique pour éditer une ressource d'un cours
-// et attend en retour l'objet cours complet renvoyé par le serveur (pas seulement le champ
-// modifié) : une modification peut en cascader d'autres (ex: cascade Group<->ClassPart,
-// recalcul de decomposition_status/underventilated_resource_ids). Remplacer l'entrée dans
-// `courses` ici propage la mise à jour par réactivité à la grille, la Sidebar et la Fiche T
-// elle-même, sans rechargement complet (même principe que onUnassignCourse/onTogglePinCourse).
-function onCoursePopinCourseUpdated(updatedCourse: Course) {
-  const idx = courses.value.findIndex(c => c.id === updatedCourse.id);
-  if (idx !== -1) {
-    courses.value[idx] = updatedCourse;
-  }
-  invalidateFkCache('courses');
-}
-
-async function onTogglePinCourse(courseId: number) {
-  const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
-  const oldScore = scoreData.value ? { ...scoreData.value } : null;
-  const courseIndex = courses.value.findIndex(c => c.id === courseId);
-  if (courseIndex === -1) return;
-
-  const currentPinState = courses.value[courseIndex].is_pinned;
-  const newPinState = !currentPinState;
-
-  courses.value[courseIndex].is_pinned = newPinState;
-
-  try {
-    const course = courses.value[courseIndex];
-    const response = await api.updateCourse(courseId, course.timeslot_id, newPinState);
-    
-    if (response.courses) {
-      response.courses.forEach(updatedCourse => {
-        const idx = courses.value.findIndex(c => c.id === updatedCourse.id);
-        if (idx !== -1) {
-          courses.value[idx] = updatedCourse;
-        }
-      });
-    }
-    await refreshScoreAndNotify(oldScore, newPinState ? _t('Le cours a été verrouillé.') : _t('Le cours a été déverrouillé.'));
-  } catch (err: any) {
-    courses.value = previousCoursesState;
-    showNotification('error', err.message || _t('Impossible de modifier le verrouillage du cours.'));
-  }
-}
-
 // Déclenché par GenericForm.vue (voir wizard-success) quand l'assistant soumis vient de lancer un
 // traitement asynchrone en arrière-plan (voir startsBackgroundJob dans GenericWizard.vue) — générique :
 // App.vue n'a pas besoin de connaître la liste des assistants concernés, seulement de prévenir les
@@ -2086,43 +1633,13 @@ function onWizardJobStarted(payload: { startsBackgroundJob: boolean }) {
   }
 }
 
-async function onReset() {
-  loading.value = true;
-  const oldScore = scoreData.value ? { ...scoreData.value } : null;
-  try {
-    await api.resetTimetable();
-    courses.value.forEach(c => {
-      c.timeslot_id = null;
-      // Pas de c.classroom_requirement_ids = [] ici : POST /reset (endpoints.py) ne touche que
-      // timeslot_id/is_pinned, jamais les exigences de salle (voir plan salles §4) — les 2
-      // domaines sont indépendants depuis la séparation COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT.
-    });
-    await refreshScoreAndNotify(oldScore, _t('Tous les cours ont été retirés de la grille.'));
-  } catch (err: any) {
-    showNotification('error', err.message || _t('Erreur lors de la réinitialisation'));
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function loadTimeslotConfig() {
-  try {
-    const res = await api.apiFetch('/api/generic/system_settings').then(r => r.json());
-    const items = res.items || [];
-    const durationSetting = items.find((item: any) => item.key === 'STANDARD_TIMESLOT_DURATION');
-    globalTimeslotDuration.value = durationSetting ? Number(durationSetting.value) : 30;
-  } catch (e) {
-    console.error("Failed to load standard timeslot duration config", e);
-  }
-}
-
 // Rechargement global des données en cache (mêmes appels qu'au montage) — factorisé pour être
 // aussi réutilisable par le mécanisme de jeton d'écriture périmé (voir onMounted ci-dessous et
 // architecture.md, "mode exclusif") : nos données locales doivent être rafraîchies exactement de
 // la même façon qu'à l'ouverture de l'application, que ce soit au premier chargement ou après
 // avoir détecté qu'elles ont divergé (ex: une résolution automatique vient de se terminer).
 function reloadAllData() {
-  loadData();
+  reloadModuleData();
   // schools/period_types/periods/groups/class_parts/materials/subjects : pas rechargés ici
   // (voir bindGenericListQuery plus haut) — un solve ne touche jamais ces ressources, et une
   // mutation externe les rafraîchit déjà via resource:mutated -> invalidateFkCache.
@@ -2179,13 +1696,33 @@ async function refreshActiveGenericPanelIfMatches(resource: string) {
   }
 }
 
+// Modules frontend (voir modules/registry.ts) : l'application leur prête son indicateur de
+// chargement, ses notifications, son cache de requêtes, les établissements et types de période, et
+// la sélection en cours dans les écrans génériques ; ils lui fournissent des panneaux, des couches
+// et des branchements (grille d'emploi du temps, calcul automatique, score…). Sans module qui les
+// fournit, l'application fait sans.
+setAppHost({
+  loading,
+  reloadData: () => { reloadModuleData(); },
+  notify: (type, message) => showNotification(type, message),
+  queryClient,
+  invalidateResource: (resourceName) => invalidateFkCache(resourceName),
+  schools: schoolsList,
+  periodTypes: periodTypesList,
+  selection: {
+    resourceKey: activeAdminModel,
+    selectedIds: selectedParentIds,
+    record: formModel,
+    leafId: computed(() => activeLeaf.value?.id),
+  },
+});
+
 // Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont
 // activés, et un module dont l'interface n'a pas été compilée avec ses dossiers frontend
 // (`frontend_depends`) est signalé — ses écrans ne pourraient pas s'afficher.
 async function activateServerModules() {
   try {
     const modules = await api.fetchServerModules();
-    timetableActive.value = modules.some((m: any) => m.name === 'timetable_base');
     await activateModules(modules.map((m: any) => m.name));
     for (const entry of missingFrontendModules(modules)) {
       showNotification('error', _t('Le module « {module} » attend des composants absents de cette interface ({missing}). Recompiler l\'interface avec ces dossiers frontend.', { module: entry.module, missing: entry.missing.join(', ') }));
@@ -2193,6 +1730,9 @@ async function activateServerModules() {
   } catch {
     // whoami indisponible : aucun module frontend activé, l'interface de base fonctionne.
   }
+  // La feuille déjà affichée est maintenant classée (page de module ou écran générique).
+  modulesActivated.value = true;
+  activeTab.value = tabOf(activeLeaf.value);
 }
 
 onMounted(async () => {
@@ -2206,7 +1746,6 @@ onMounted(async () => {
   }
 
   await loadOpenApiSpec();
-  await loadTimeslotConfig();
   // Modules activés AVANT le premier chargement : le score et le suivi d'un calcul en cours en
   // dépendent (branchements des modules, voir modules/registry.ts).
   await activateServerModules();
@@ -2254,8 +1793,7 @@ onMounted(async () => {
     // plus besoin des 7 lignes "if (resource === 'x') loadX()" qui existaient avant (chacune
     // déclenchait un second fetch réseau redondant avec celui-ci).
     invalidateFkCache(resource);
-    if (resource === 'system_settings') loadTimeslotConfig();
-    if (['teachers', 'classrooms', 'divisions', 'courses', 'groups'].includes(resource)) loadData();
+    for (const hook of getModuleHooks('resourceMutated')) hook(resource);
     refreshActiveGenericPanelIfMatches(resource);
   });
 

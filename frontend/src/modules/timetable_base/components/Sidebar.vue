@@ -33,11 +33,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Course, Teacher, Division, Classroom } from '../types';
+import { Course, Teacher, Division, Classroom } from '../../../types';
 import CourseCard from './CourseCard.vue';
-import { useTimeslotGrid } from '../composables/useTimeslotGrid';
-import { useDataStore } from '../stores/data';
-import { _t } from '../i18n';
+import { useTimeslotGrid } from '../../../composables/useTimeslotGrid';
+import { useDataStore } from '../../../stores/data';
+import { _t } from '../../../i18n';
 
 const dataStore = useDataStore();
 
@@ -74,7 +74,7 @@ function formatDuration(minutes: number) {
   return `${h}h${mStr}`;
 }
 
-import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, onCourseDragStart } from '../utils/resourceFormatters';
+import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, onCourseDragStart } from '../../../utils/resourceFormatters';
 
 function getTeacherName(id: number) {
   return _getTeacherName(props.teachers, id);

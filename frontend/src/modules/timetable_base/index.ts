@@ -1,0 +1,19 @@
+// Module frontend timetable_base (voir modules/registry.ts, specs/architecture.md § 28.J) : la grille
+// d'emploi du temps, la saisie des vœux, la Fiche T et le placement à la main. Sans lui (application
+// réduite à l'établissement), l'interface ne charge rien de l'emploi du temps.
+import type { FrontendModuleDefinition } from '../registry';
+import { setupTimetable } from './timetable';
+
+export default {
+  // Mêmes noms de composants que dans ui.json : les panneaux ne changent pas.
+  panels: {
+    TimetableGrid: () => import('./TimetableView.vue'),
+    PreferenceGrid: () => import('./PreferenceView.vue'),
+  },
+  // La grille occupe toute sa page (sa feuille n'est pas un écran de liste et de formulaire).
+  pages: ['TimetableGrid'],
+  overlays: {
+    CoursePopin: () => import('./CoursePopinOverlay.vue'),
+  },
+  setup: setupTimetable,
+} satisfies FrontendModuleDefinition;

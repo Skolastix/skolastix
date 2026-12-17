@@ -1,0 +1,36 @@
+<template>
+  <!-- Fiche T (T020) : couche du module, affichée tant qu'un cours est sélectionné sur la grille. -->
+  <CoursePopin
+    :show="selectedCourseIds.length > 0"
+    :courses="courses.filter(c => selectedCourseIds.includes(c.id))"
+    :teachers="teachers"
+    :nonTeachingStaffs="nonTeachingStaffs"
+    :divisions="divisions"
+    :classrooms="classrooms"
+    :timeslots="timeslots"
+    :groups="groupsList"
+    :classParts="classPartsList"
+    :materials="materialsList"
+    :periods="periodsList"
+    :subjects="subjectsList"
+    @close="selectedCourseIds = []"
+    @course-updated="onCoursePopinCourseUpdated"
+    @error="(message: string) => host.notify('error', message)"
+  />
+</template>
+
+<script setup lang="ts">
+import { defineAsyncComponent } from 'vue';
+import { storeToRefs } from 'pinia';
+import { getAppHost } from '../registry';
+import { useGridStore } from '../../stores/grid';
+import {
+  courses, teachers, nonTeachingStaffs, divisions, classrooms, timeslots, groupsList, classPartsList,
+  materialsList, periodsList, subjectsList, onCoursePopinCourseUpdated,
+} from './timetable';
+
+const CoursePopin = defineAsyncComponent(() => import('./components/CoursePopin.vue'));
+
+const host = getAppHost();
+const { selectedCourseIds } = storeToRefs(useGridStore());
+</script>

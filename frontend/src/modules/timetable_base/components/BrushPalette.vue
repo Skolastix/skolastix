@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { _t } from '../i18n';
+import { _t } from '../../../i18n';
 type BrushType = 'Preferred' | 'Undesirable' | 'Unsuited' | 'Neutral';
 
 const props = defineProps<{

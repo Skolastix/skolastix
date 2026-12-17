@@ -1,0 +1,63 @@
+<template>
+  <!-- Grille interactive de l'emploi du temps (panneau « TimetableGrid », page entière). -->
+  <main class="main-layout" style="height: 100vh; overflow: hidden; display: flex; flex-direction: column;">
+    <TimetableGrid
+      :courses="courses"
+      :timeslots="timeslots"
+      :teachers="teachers"
+      :nonTeachingStaffs="nonTeachingStaffs"
+      :divisions="divisions"
+      :classrooms="classrooms"
+      :subjects="subjectsList"
+      :schools="host.schools.value"
+      v-model:schoolId="schoolId"
+      v-model:selectedTeacherIds="selectedTeacherIds"
+      v-model:selectedNonTeachingStaffIds="selectedNonTeachingStaffIds"
+      v-model:selectedDivisionIds="selectedDivisionIds"
+      v-model:selectedClassroomIds="selectedClassroomIds"
+      v-model:weekType="weekType"
+      v-model:periodTypeId="periodTypeId"
+      v-model:periodIds="periodIds"
+      v-model:autoTarget="autoTarget"
+      v-model:layoutMode="layoutMode"
+      v-model:placementAssistantActive="placementAssistantActive"
+      :periodTypes="host.periodTypes.value"
+      :periods="periodsList"
+      :loading="host.loading.value"
+      :scoreData="scoreData"
+      :showScore="showScore"
+      :selectedCourseIds="selectedCourseIds"
+      :fetchHeatmap="fetchHeatmap"
+      @move="onMoveCourse"
+      @unassign="onUnassignCourse"
+      @togglePin="onTogglePinCourse"
+      @selectCourse="toggleCourseSelection"
+      @reset="onReset"
+    />
+  </main>
+</template>
+
+<script setup lang="ts">
+import { computed, defineAsyncComponent } from 'vue';
+import { storeToRefs } from 'pinia';
+import { getAppHost } from '../registry';
+import { useGridStore } from '../../stores/grid';
+import {
+  courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms, subjectsList, periodsList,
+  schoolId, selectedTeacherIds, selectedNonTeachingStaffIds, selectedDivisionIds, selectedClassroomIds,
+  weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
+  onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, onReset,
+} from './timetable';
+import { useTimetableLists } from './useTimetableLists';
+
+defineProps<{ panel: any }>();
+
+const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableGrid.vue'));
+
+const host = getAppHost();
+const { autoTarget, layoutMode, placementAssistantActive, selectedCourseIds } = storeToRefs(useGridStore());
+const showScore = computed(() => scoreAvailable());
+const fetchHeatmap = computed(() => heatmapProvider());
+
+useTimetableLists();
+</script>

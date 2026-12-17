@@ -165,13 +165,13 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { Teacher, NonTeachingStaff, Classroom, Division, Timeslot } from '../types';
+import { Teacher, NonTeachingStaff, Classroom, Division, Timeslot } from '../../../types';
 import GridContainer from './GridContainer.vue';
 import BrushPalette from './BrushPalette.vue';
-import { useTimeslotGrid, findTimeslotAt } from '../composables/useTimeslotGrid';
-import { useGenericCache } from '../composables/useGenericCache';
-import { fetchAllGenericItems } from '../services/api';
-import { _t } from '../i18n';
+import { useTimeslotGrid, findTimeslotAt } from '../../../composables/useTimeslotGrid';
+import { useGenericCache } from '../../../composables/useGenericCache';
+import { fetchAllGenericItems } from '../../../services/api';
+import { _t } from '../../../i18n';
 
 const props = withDefaults(defineProps<{
   teachers: Teacher[];

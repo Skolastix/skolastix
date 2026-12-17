@@ -61,8 +61,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Course } from '../types';
-import { _t } from '../i18n';
+import { Course } from '../../../types';
+import { _t } from '../../../i18n';
 
 const props = defineProps<{
   course: Course;

@@ -23,18 +23,47 @@
 // chacun de ses composants seulement quand il est affiché.
 import { defineAsyncComponent, shallowReactive } from 'vue';
 import type { Component, Ref } from 'vue';
+import type { QueryClient } from '@tanstack/vue-query';
 
 export type WidgetContext = 'list' | 'form';
 
 export type NotificationType = 'success' | 'error' | 'info';
 
+/** Sélection en cours dans les écrans génériques (liste maître, formulaire, feuille de menu). */
+export interface AppSelection {
+  /** Ressource du panneau maître affiché (ex. « teachers »). */
+  resourceKey: Readonly<Ref<string>>;
+  /** Identifiants sélectionnés dans la liste maître. */
+  selectedIds: Readonly<Ref<any[]>>;
+  /** Enregistrement ouvert dans le formulaire. */
+  record: Readonly<Ref<Record<string, any>>>;
+  /** Identifiant de la feuille de menu affichée. */
+  leafId: Readonly<Ref<string | undefined>>;
+}
+
 /** Ce que l'application (App.vue) met à disposition des modules. */
 export interface AppHost {
   /** Vrai pendant un traitement qui bloque la grille (calcul, réinitialisation…). */
   loading: Ref<boolean>;
-  /** Recharge les données de l'emploi du temps (cours, créneaux, ressources, score). */
+  /** Demande aux modules de recharger leurs données (branchement `reloadData`). */
   reloadData: () => void;
   notify: (type: NotificationType, message: string) => void;
+  /** Cache des requêtes de l'application (TanStack Query), partagé avec les écrans génériques. */
+  queryClient: QueryClient;
+  /** Marque périmées les listes et options d'une ressource modifiée. */
+  invalidateResource: (resourceName: string) => Promise<void> | void;
+  /** Établissements et types de période, chargés par l'application. */
+  schools: Readonly<Ref<any[]>>;
+  periodTypes: Readonly<Ref<any[]>>;
+  selection: AppSelection;
+}
+
+/** Impact d'une suppression, annoncé par un module avant confirmation (ex. : cours dépositionnés). */
+export interface DeleteImpact {
+  count: number;
+  sessions: any[];
+  /** Applique les conséquences, juste avant la suppression elle-même. */
+  apply: () => Promise<void>;
 }
 
 export interface TimetableScore {
@@ -64,10 +93,23 @@ export interface AppHooks {
   courseMoved?: (courseId: number, timeslotId: number | null, weekType: string | null) => void;
   /** Des données ont pu changer côté serveur (ressource modifiée, jeton d'écriture périmé). */
   dataChanged?: () => void;
+  /** Recharger les données du module (démarrage, retour sur une page du module, jeton périmé…). */
+  reloadData?: () => Promise<void> | void;
+  /** Une ressource vient d'être modifiée (événement `resource:mutated`). */
+  resourceMutated?: (resourceName: string) => void;
+  /** L'utilisateur change de feuille de menu. */
+  leafChanged?: () => void;
+  /** Impact de la suppression d'un enregistrement, à faire confirmer ; `null` : aucun. */
+  deleteImpact?: (resourceKey: string, id: number) => Promise<DeleteImpact | null>;
+  /** Options des champs horaires (`type: time`) des formulaires génériques. */
+  formTimeOptions?: () => { value: string; label: string }[];
 }
 
 export interface FrontendModuleDefinition {
   panels?: Record<string, () => Promise<any>>;
+  /** Panneaux qui occupent toute leur page (ex. la grille d'emploi du temps) : leur feuille n'est
+   *  pas un écran générique de liste et de formulaire. */
+  pages?: string[];
   widgets?: Record<string, { component: () => Promise<any>; contexts?: WidgetContext[] }>;
   overlays?: Record<string, () => Promise<any>>;
   setup?: (host: AppHost) => AppHooks;
@@ -94,6 +136,7 @@ export function availableFrontendModules(loaders: Record<string, Loader> = LOADE
 const panels = shallowReactive<Record<string, Component>>({});
 const widgets: Record<string, { component: Component; contexts: WidgetContext[] }> = {};
 const overlays = shallowReactive<Record<string, Component>>({});
+const pages = new Set<string>();
 const hooks = shallowReactive<AppHooks[]>([]);
 const activated = new Set<string>();
 let appHost: AppHost | null = null;
@@ -125,6 +168,9 @@ export async function activateModules(names: string[], loaders: Record<string, L
     for (const [widgetName, entry] of Object.entries(definition.widgets || {})) {
       widgets[widgetName] = { component: defineAsyncComponent(entry.component), contexts: entry.contexts || ['form'] };
     }
+    for (const pageName of definition.pages || []) {
+      pages.add(pageName);
+    }
     for (const [overlayName, load] of Object.entries(definition.overlays || {})) {
       overlays[overlayName] = defineAsyncComponent(load);
     }
@@ -147,6 +193,11 @@ export function getModuleHooks<K extends keyof AppHooks>(name: K): NonNullable<A
 /** Composant d'un panneau fourni par un module, ou null (App.vue n'en connaît pas le nom). */
 export function getModulePanel(name: string | undefined): Component | null {
   return (name && panels[name]) || null;
+}
+
+/** Vrai si le panneau occupe toute sa page (déclaré dans `pages` par son module). */
+export function isModulePage(name: string | undefined): boolean {
+  return !!name && pages.has(name);
 }
 
 /** Widget de champ fourni par un module, pour le contexte demandé, ou null. */
@@ -173,6 +224,7 @@ export function resetModuleRegistry(): void {
   for (const key of Object.keys(panels)) delete panels[key];
   for (const key of Object.keys(widgets)) delete widgets[key];
   for (const key of Object.keys(overlays)) delete overlays[key];
+  pages.clear();
   hooks.splice(0);
   activated.clear();
   appHost = null;

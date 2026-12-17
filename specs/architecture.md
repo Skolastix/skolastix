@@ -4854,9 +4854,16 @@ forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme
   (`AppHost` : indicateur `loading`, rechargement des données, notifications), il renvoie des
   branchements (`AppHooks`, tous facultatifs) qu'App.vue appelle à des moments précis : démarrage,
   remplacement d'un RPC d'assistant, traitement lancé en arrière-plan, aide au placement, score et
-  message après une modification à la main, cours déplacé, données changées. Sans module qui les
-  fournit, l'application fait sans. App.vue active les modules **avant** le premier chargement des
-  données, dont le score dépend.
+  message après une modification à la main, cours déplacé, données changées ; depuis le lot 8 aussi
+  rechargement des données du module, ressource modifiée, changement de feuille, impact d'une
+  suppression (confirmé dans la boîte d'App.vue, puis appliqué) et options des champs horaires. Sans
+  module qui les fournit, l'application fait sans. App.vue active les modules **avant** le premier
+  chargement des données, dont le score dépend. L'hôte prête aussi le cache des requêtes, les
+  établissements et types de période, et la sélection en cours (ressource, lignes, enregistrement,
+  feuille).
+- **Pages** (`pages`, lot 8) : panneaux qui occupent toute leur page (la grille). Leur feuille n'est pas
+  un écran générique de liste et de formulaire ; App.vue recharge les données des modules quand on y
+  revient.
 
 Activer ou désactiver un module livré ne demande jamais de recompiler l'interface, compilée avec les
 composants de tous les modules livrés. Un module tiers avec ses propres composants graphiques
@@ -5026,13 +5033,18 @@ ajoutant les onglets « Vœux et contraintes », ainsi que la grille horaire et 
 celui d'avant (comparaison à la référence). Avec `base_school` seul : « Établissement » et
 « Paramètres ».
 
-**Interface.** `App.vue` sait si `timetable_base` est chargé (`GET /api/ui/modules`) ; sans lui, il ne
-charge ni cours ni créneaux et n'appelle aucune route `/api/timetable/*` (ni la simulation d'impact
-avant une suppression). La page d'accueil est la première feuille du menu ; l'assistant de grille
-horaire n'est lancé d'office que si son menu existe. **Reste à faire** : la grille et la saisie des vœux
-vivent encore dans `App.vue` (environ 500 lignes liées à son état : filtres, sélection, score, options
-horaires des formulaires génériques, simulation d'impact) ; les faire passer dans un module frontend
-`timetable_base` demande de nouveaux branchements de l'hôte, et un chantier à part.
+**Interface : module frontend `timetable_base`** (`frontend/src/modules/timetable_base/`). La grille
+d'emploi du temps et la saisie des vœux ont quitté `App.vue` (environ 440 lignes) : panneaux
+`TimetableGrid` et `PreferenceGrid` (mêmes noms dans `ui.json`, rendus par `ModulePanel`), Fiche T en
+couche (`overlays`), état et placement à la main dans `timetable.ts` (cours, créneaux, ressources,
+filtres, sélection, score, déplacer, retirer, verrouiller, réinitialiser), listes propres à la grille
+chargées pendant son affichage (`useTimetableLists.ts`), composants dans `components/`. `App.vue` ne
+connaît plus l'emploi du temps : il appelle les branchements du module (rechargement, ressource
+modifiée, changement de feuille, impact d'une suppression, options des champs horaires) et lui prête,
+par l'hôte, son cache de requêtes, les établissements et types de période, et la sélection en cours
+dans les écrans génériques. Sans le module (`base_school` seul), rien de l'emploi du temps n'est
+téléchargé ni appelé. La page d'accueil est la première feuille du menu ; l'assistant de grille horaire
+n'est lancé d'office que si son menu existe.
 
 **Tests.** La suite se lance avec `base_school` seul (252 tests), avec `base_school` et
 `timetable_base`, puis avec tous les modules. Les données de départ des tests qui ne dépendent pas de

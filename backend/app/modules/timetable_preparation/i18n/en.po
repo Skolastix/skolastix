@@ -718,6 +718,10 @@ msgstr "Ignore"
 msgid "Répartir (poids faible)"
 msgstr "Distribute (low weight)"
 
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:371
+msgid "Classe"
+msgstr "Class"
+
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:372
 msgid "Élèves affectés"
 msgstr "Assigned students"
@@ -765,6 +769,10 @@ msgstr "2. Simulation result"
 #: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:93
 msgid "Classe / Groupe"
 msgstr "Class / Group"
+
+#: backend/app/modules/timetable_preparation/ui.json backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:94
+msgid "Matière"
+msgstr "Subject"
 
 #: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:95
 msgid "Professeur(s) proposé(s)"
