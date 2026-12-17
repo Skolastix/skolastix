@@ -38,11 +38,17 @@ def resolve_effective_groups(user) -> set:
 _MAGIC_VALUES = {
     "user.id": lambda user: user.id,
     "user.group_ids": lambda user: list(resolve_effective_groups(user)),
-    "user.teacher.id": lambda user: user.teacher.id if getattr(user, "teacher", None) else None,
-    "user.student.id": lambda user: user.student.id if getattr(user, "student", None) else None,
-    "user.non_teaching_staff.id": lambda user: user.non_teaching_staff.id if getattr(user, "non_teaching_staff", None) else None,
-    "user.parent.id": lambda user: user.parent.id if getattr(user, "parent", None) else None,
 }
+
+
+def register_magic_value(name: str, resolver) -> None:
+    """
+    Ajoute une valeur magique utilisable dans un domaine de droits — point d'extension des modules
+    (voir architecture.md § 28) : le socle ne connaît que l'utilisateur et ses groupes ; un module
+    qui relie les comptes à ses objets déclare les siennes (ex. `user.teacher.id`, voir
+    modules/timetable_base/models/user_accounts.py). `resolver(user)` renvoie la valeur, ou None.
+    """
+    _MAGIC_VALUES[name] = resolver
 
 
 def _is_magic(value) -> bool:

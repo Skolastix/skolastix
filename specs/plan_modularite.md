@@ -1354,6 +1354,8 @@ une installation en français, où tous les modules sont actifs, reste identique
 | 5. `timetable_preparation` | Terminé | [architecture.md § 28.F](architecture.md). Douze colonnes reçoivent une valeur par défaut en base (migration testée en SQLite et PostgreSQL) ; ancres de repli pour l'ordre des champs et des menus |
 | 6. Frontend | Terminé | [architecture.md § 28.G](architecture.md). Modules annoncés par `GET /api/ui/modules` (hors schéma publié, `whoami` inchangé) ; aucun module n'a encore de dossier frontend |
 | 7. `timetable_solver` | En partie | [architecture.md § 28.H](architecture.md). Fait : assistants, routes, points d'entrée, menus ; le bloc ne dépend plus du solveur ; le frontend tolère son absence. **Reste** : déplacement physique de `backend/app/solver/` (scripts Rust et Windows), module frontend du solveur (progression, score, aide au placement, WebAssembly), section `timetable_solver` d'`instance.yaml` |
+| 8. `base_school` et `timetable_base` | Commencé | [architecture.md § 28.J](architecture.md). Fait : socle sans connaissance des personnes, des exceptions métier ni des données initiales ; test d'architecture. **Reste** : la séparation elle-même, la rubrique « Établissement », le déplacement des fichiers, l'interface sans emploi du temps |
+| 9. Traductions | Non commencé | Seule la fonction `_()` existe (lot 1) |
 
 ## 8. Décisions prises
 

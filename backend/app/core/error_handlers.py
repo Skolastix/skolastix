@@ -24,7 +24,6 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.models.base import AccessDeniedError, UnsupportedOperationError
-from backend.app.models.composition_mode import CompositionError
 from backend.app.core.exclusive_mode import ExclusiveModeActiveError
 
 logger = logging.getLogger(__name__)
@@ -34,7 +33,6 @@ BUSINESS_EXCEPTIONS = [
     (AccessDeniedError, 403),          # moteur de droits (base.py, browse(), @requires_access)
     (UnsupportedOperationError, 405),  # opération interdite sur ce modèle (ex: création d'un TransientModel)
     (ExclusiveModeActiveError, 423),   # écriture pendant une résolution du solveur
-    (CompositionError, 400),           # composition de cours invalide (models/composition_mode.py)
     (ValueError, 400),                 # validation métier — convention du projet
 ]
 
@@ -58,8 +56,24 @@ async def integrity_error_handler(request, exc: IntegrityError):
     )
 
 
+def _module_exceptions() -> list:
+    """
+    Exceptions métier des modules chargés : chaque paquet de module peut déclarer
+    `HTTP_EXCEPTIONS = [(ExceptionMetier, 400), …]` (ex. CompositionError, dans le bloc).
+    """
+    import sys
+
+    from backend.app.core.modules import loaded_modules
+
+    found = []
+    for manifest in loaded_modules():
+        package = sys.modules.get(f"backend.app.modules.{manifest.name}")
+        found += list(getattr(package, "HTTP_EXCEPTIONS", []))
+    return found
+
+
 def register_exception_handlers(app) -> None:
     """Appelé une fois depuis main.py. Fonction séparée pour être testable sur une app jetable."""
-    for exception_class, status_code in BUSINESS_EXCEPTIONS:
+    for exception_class, status_code in BUSINESS_EXCEPTIONS + _module_exceptions():
         app.add_exception_handler(exception_class, _make_handler(status_code))
     app.add_exception_handler(IntegrityError, integrity_error_handler)

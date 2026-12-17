@@ -4905,3 +4905,36 @@ schéma la publie toujours comme l'énumération `SystemSettingKey` des clés d�
 (`info={"python_type": …}`, lu par `generic.py`). Une valeur d'un module retiré reste en base.
 Le type de saisie de la valeur est encore recopié dans `SystemSettingValueField.vue` : le déclarer
 aussi permettra d'ajouter un paramètre sans toucher le frontend.
+
+### J. Lot 8, premier pas : un socle sans métier, et un test d'architecture
+
+Avant de séparer `base_school` et `timetable_base`, le socle cesse de connaître le métier :
+
+- **valeurs magiques des domaines de droits** : `core/access_control.py` ne connaît plus que
+  `user.id` et `user.group_ids` ; `register_magic_value()` permet à un module d'ajouter les siennes.
+  Le bloc déclare `user.teacher.id`, `user.student.id`, `user.non_teaching_staff.id`,
+  `user.parent.id` (`modules/timetable_base/models/user_accounts.py`) ;
+- **comptes et personnes** : les relations `User.teacher` / `non_teaching_staff` / `student` /
+  `parent` sont ajoutées par extension depuis le même fichier, et `HasUserAccount` trouve les
+  modèles-personnes parmi ses propres sous-classes au lieu d'une liste écrite en dur ;
+- **exceptions métier** : `core/error_handlers.py` ne connaît plus `CompositionError` ; chaque paquet
+  de module peut déclarer `HTTP_EXCEPTIONS = [(Exception, statut), …]` ;
+- **données initiales** : le contenu de base d'une base neuve (réglages, grille, modalité « CG »,
+  pondérations) est passé de `core/init_db.py` au `post_install` du bloc
+  (`modules/timetable_base/hooks.py`) ; `init_db.py` ne fait plus que créer le schéma, installer les
+  modules et poser les droits.
+
+`backend/tests/test_architecture.py` fige les règles de dépendance, en analysant le code (imports
+placés dans des fonctions compris) : le socle n'importe aucun module ni aucun modèle métier (sauf le
+jeu de démonstration, script hors ligne, justifié par écrit) ; le code du bloc n'importe aucun module
+extrait, ni le code des moteurs (réservé à `timetable_solver`) ; un module n'importe que lui-même et
+ses dépendances.
+
+**Ce qui reste pour le lot 8** : séparer le bloc en `base_school` et `timetable_base` (attributs de
+l'emploi du temps ajoutés aux objets communs : limites horaires des enseignants et des classes,
+salle et matière préférées, cours ; contrôles des groupes, des classes et de la grille), créer la
+rubrique « Établissement » et y déplacer les menus avec `move`, déplacer les fichiers dans les
+dossiers de leurs modules, rendre l'interface indépendante de l'emploi du temps (chargement des
+cours et des créneaux, grille en page d'accueil, assistant de grille lancé d'office), scinder les
+données de départ des tests (la suite « base_school seul »), et retirer du socle `time_utils` (pas
+horaire de la grille).

@@ -87,15 +87,8 @@ class User(Base):
     )
     groups: Mapped[list["ResGroup"]] = relationship("ResGroup", secondary="res_group_users", back_populates="users", info={"label": "Groupes"})
 
-    # Réciproques de HasUserAccount.user (voir plus bas) — accès direct "quel Teacher/Student/...
-    # correspond à ce User", utilisé notamment par les valeurs magiques de domaine (voir
-    # core/access_control.py, ex: "user.teacher.id"). uselist=False : au plus un objet-personne par
-    # User (garanti par HasUserAccount._check_user_not_already_linked).
-    # foreign_keys explicite sur les quatre : voir identity_providers ci-dessus (champs d'audit).
-    teacher: Mapped[Optional["Teacher"]] = relationship("Teacher", back_populates="user", uselist=False, viewonly=True, foreign_keys="Teacher.user_id")
-    non_teaching_staff: Mapped[Optional["NonTeachingStaff"]] = relationship("NonTeachingStaff", back_populates="user", uselist=False, viewonly=True, foreign_keys="NonTeachingStaff.user_id")
-    student: Mapped[Optional["Student"]] = relationship("Student", back_populates="user", uselist=False, viewonly=True, foreign_keys="Student.user_id")
-    parent: Mapped[Optional["Parent"]] = relationship("Parent", back_populates="user", uselist=False, viewonly=True, foreign_keys="Parent.user_id")
+    # teacher, non_teaching_staff, student, parent (objet-personne rattaché au compte) : ajoutés par
+    # le module qui définit ces personnes (modules/timetable_base/models/user_accounts.py).
 
     @property
     def display_name(self) -> str:
@@ -236,6 +229,16 @@ class UserIdentityProvider(Base):
         return self.update(db, {"password_hash": _password_hasher.hash(password), "must_change_password": False})
 
 
+def _person_models() -> list:
+    models, stack = [], list(HasUserAccount.__subclasses__())
+    while stack:
+        cls = stack.pop(0)
+        if getattr(cls, "__tablename__", None) and cls not in models:
+            models.append(cls)
+        stack.extend(cls.__subclasses__())
+    return models
+
+
 class HasUserAccount:
     """
     Mixin pour un modèle-personne relié à un compte `User` (Teacher, NonTeachingStaff, Student,
@@ -260,12 +263,9 @@ class HasUserAccount:
         """Un `User` ne peut être pointé que par AU PLUS un objet-personne (toutes classes confondues)."""
         if not self.user_id:
             return
-        from backend.app.models.teacher import Teacher
-        from backend.app.models.non_teaching_staff import NonTeachingStaff
-        from backend.app.models.student import Student
-        from backend.app.models.parent import Parent
-
-        for model in (Teacher, NonTeachingStaff, Student, Parent):
+        # Tous les modèles-personnes, quel que soit le module qui les définit : les sous-classes de
+        # ce mixin (aucune liste écrite ici, voir architecture.md § 28).
+        for model in _person_models():
             if model is self.__class__:
                 continue
             existing = db.query(model).filter(model.user_id == self.user_id).first()
