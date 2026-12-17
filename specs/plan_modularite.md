@@ -1329,6 +1329,7 @@ de définition, pour disposer d'une référence stable.
 | Ligne `modules` ajoutée dans `instance.yaml` | Non : ajoutée par la mise à jour |
 | Réglages du calcul dans la section `timetable_solver:` d'`instance.yaml` (lot 7) ; anciens noms `SOLVER_*` et `server.shutdown_solver_timeout_seconds` toujours lus ; le message de refus au démarrage (moteur Timefold en mode client) cite les nouveaux noms, suivis des anciens | Administrateur seulement : texte d'une erreur de configuration |
 | Au chargement de la page, les modules frontend sont activés avant le premier chargement des données (une requête `GET /api/ui/modules` les précède) (lot 7) | Non : mêmes écrans, une fraction de seconde de délai au premier affichage |
+| Correction demandée (après le lot 7) : en mode serveur (`execution_mode: server`), l'aide au placement interroge `GET /api/timetable/courses/{id}/heatmap` ; elle n'affichait rien depuis l'arrivée du mode client, bien avant le lot 0 | Oui, en mode serveur seulement : la grille se colore de nouveau |
 
 **Lots 9 à 11.** Ils apportent de vraies nouveautés. Celles-ci ne changent rien tant qu'on ne s'en sert pas :
 une installation en français, où tous les modules sont actifs, reste identique à la référence.

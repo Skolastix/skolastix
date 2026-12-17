@@ -178,11 +178,11 @@ export async function stopSolve() {
   }
 }
 
-// Aide au placement : calcul local (WASM) en mode client ; en mode serveur, `null` (rien
-// d'affiché), comme avant l'extraction du module.
+// Aide au placement : calcul local (WASM) en mode client, route serveur
+// GET /api/timetable/courses/{id}/heatmap en mode serveur.
 async function fetchHeatmap(courseId: number): Promise<Record<string, any> | null> {
   const mode = await api.fetchSolverMode();
-  if (mode.execution_mode !== 'client') return null;
+  if (mode.execution_mode !== 'client') return api.fetchCourseHeatmap(courseId);
   return localHeatmap.getHeatmap(courseId);
 }
 

@@ -49,6 +49,13 @@ export async function stopTimetable(): Promise<{ status: string; message: string
   return response.json();
 }
 
+// Aide au placement calculée par le serveur (mode `execution_mode: server`) : clé = id du créneau,
+// valeur = { hard, medium, soft, reasons } — même forme que la heatmap locale (useLocalHeatmap.ts).
+export async function fetchCourseHeatmap(courseId: number): Promise<Record<string, any> | null> {
+  const response = await apiFetch(`/api/timetable/courses/${courseId}/heatmap`);
+  return response.ok ? response.json() : null;
+}
+
 // ==========================================
 // MODE CLIENT/SERVEUR (plan_migration_multi_solver.md §5.1-§5.3) — endpoints génériques
 // /api/solver/*, consommés uniquement quand GET /mode répond "client" (voir useClientSolve.ts) ;
