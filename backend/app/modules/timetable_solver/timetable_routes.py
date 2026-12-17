@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from backend.app.api.endpoints import _require_course_access
+from backend.app.modules.timetable_base.timetable_routes import _require_course_access
 from backend.app.core import db_registry
 from backend.app.core.database import get_db
 from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState

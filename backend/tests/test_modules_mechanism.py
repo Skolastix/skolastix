@@ -385,7 +385,7 @@ init_prod_data()
 
 from backend.app.core.database import SessionLocal, current_db_user, get_db
 from backend.app.main import app
-from backend.app.models.material import Material
+from backend.app.modules.timetable_base.models.material import Material
 from backend.app.models.user import User
 from backend.app.models.access import ResGroup
 
@@ -513,7 +513,7 @@ class TestDemoModule:
 
     def test_routes_and_hooks(self, demo_module_run):
         assert demo_module_run["ping"] == {"module": "demo_extension"}
-        assert [m["name"] for m in demo_module_run["server_modules"]] == ["timetable_base", "demo_extension"]
+        assert [m["name"] for m in demo_module_run["server_modules"]] == ["base_school", "timetable_base", "demo_extension"]
         assert demo_module_run["started"] == 1
 
 
@@ -537,7 +537,9 @@ class TestSystemSettingDeclarations:
                 "GROUP_NAME_HAS_SUBJECT_CODE", "GROUP_NAME_SEPARATOR", "GROUP_NAME_NUMBER_FORMAT",
                 "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SCHOOL_YEAR", "SIECLE_GROUP_EXPORT_SEQ",
             ]
-        assert "STANDARD_TIMESLOT_DURATION" in keys
+        assert "SCHOOL_YEAR" in keys  # base_school
+        if "timetable_base" in loaded:
+            assert "STANDARD_TIMESLOT_DURATION" in keys
 
     def test_undeclared_key_is_refused(self):
         from sqlalchemy.orm import sessionmaker

@@ -5,7 +5,7 @@ from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.service import Service
+from backend.app.modules.base_school.models.service import Service
 
 
 class ServiceFrench(ModelExtension):

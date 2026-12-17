@@ -98,7 +98,7 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
 # core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur ; `required` (colonne
 # facultative en base mais obligatoire pour le module qui l'ajoute, voir plus bas) n'est pas une
 # propriété JSON-Schema valide à ce niveau.
-_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "required", "python_type")
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type")
 
 
 def _collection_field_name(key: str) -> str:

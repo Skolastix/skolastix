@@ -11,6 +11,7 @@
 # dont un module listé dépend sont chargés d'office. Ligne obligatoire : sans elle, le serveur
 # refuse de démarrer. Ajoutée aux installations existantes par la mise à jour (install.sh).
 modules:
+  - base_school
   - timetable_base
   - base_school_french
   - timetable_preparation
@@ -20,6 +21,7 @@ modules:
 # Modules déjà proposés par les mises à jour (voir backend/app/core/modules/instance_file.py) : un
 # module retiré de la liste ci-dessus par l'administrateur n'y est jamais remis.
 modules_acknowledged:
+  - base_school
   - timetable_base
   - base_school_french
   - timetable_preparation

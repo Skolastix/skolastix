@@ -26,11 +26,11 @@ import sys
 from pathlib import Path
 from typing import Iterable, Optional
 
-from backend.app.core.modules.extension import ModelExtension, describe_extensions, field_order, ordered_names
+from backend.app.core.modules.extension import ModelExtension, describe_extensions, field_order, field_place, ordered_names
 from backend.app.core.modules.manifest import Manifest, ModuleError, read_manifest
 
 __all__ = [
-    "Manifest", "ModelExtension", "ModuleError", "describe_extensions", "field_order",
+    "Manifest", "ModelExtension", "ModuleError", "describe_extensions", "field_order", "field_place",
     "ordered_names", "load_modules", "loaded_modules", "module_manifest", "run_hook",
     "include_module_routes", "discover_modules", "resolve_order",
 ]
@@ -183,6 +183,8 @@ def _check_field_places() -> None:
         names |= {_published_collection_name(key) for key in (mapper._props if mapper is not None else {})}
         groups = _field_groups(target)
         for name, anchor in after.items():
+            if isinstance(anchor, dict):  # info["before"] (voir extension.field_place)
+                anchor = anchor["before"]
             candidates = list(anchor) if isinstance(anchor, (list, tuple)) else [anchor]
             group = next((g for g in groups if _published(target, name) in g), None)
             if anchor is not None and group is not None and not any(candidate in group for candidate in candidates if candidate in names):

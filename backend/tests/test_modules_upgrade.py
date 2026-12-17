@@ -185,9 +185,10 @@ class TestLegacyDatabase:
 
         after = instance.run("upgrade", BASE)
         assert after.get("error") is None and after["needed"] and after["legacy"]
-        # Inscrite en 1.0.0, puis mise à niveau jusqu'à la version courante du bloc.
+        # Inscrite en 1.0.0, puis mise à niveau jusqu'à la version courante du bloc ; base_school,
+        # extrait du bloc (lot 8), est inscrit sans installation.
         block_version = str(read_manifest(REPO_ROOT / "backend" / "app" / "modules" / "timetable_base").version)
-        assert after["ir_modules"] == [["timetable_base", block_version, "installed"]]
+        assert after["ir_modules"] == [["base_school", "1.0.0", "installed"], ["timetable_base", block_version, "installed"]]
         # Aucune installation rejouée : le réglage supprimé par l'établissement le reste.
         assert after["settings"] == before["settings"]
         assert "GROUP_NAME_SEPARATOR" not in [key for _, key in after["settings"]]
@@ -196,7 +197,7 @@ class TestLegacyDatabase:
         assert _strip_module(after["rights"]) == _strip_module(before["rights"])
         admin_rows = [row for row in after["rights"] if row[1] == "Vie scolaire"]
         assert admin_rows and admin_rows[0][8] is None
-        assert all(row[8] in ("core", "timetable_base") for row in after["rights"] if row[1] != "Vie scolaire")
+        assert all(row[8] in ("core", "base_school", "timetable_base") for row in after["rights"] if row[1] != "Vie scolaire")
 
         again = instance.run("upgrade", BASE)
         assert again["needed"] is False
@@ -364,11 +365,14 @@ from backend.app.core.modules.ui import assembled_ui, menus_for_output
 from backend.app.core.modules import loaded_modules
 schema = app.openapi()
 menus = menus_for_output(assembled_ui())
-print("RESULT=" + json.dumps({"modules": [m.name for m in loaded_modules()], "paths": len(schema["paths"])}))
+print("RESULT=" + json.dumps({"modules": [m.name for m in loaded_modules()], "paths": len(schema["paths"]),
+                               "roots": [m["id"] for m in menus if m.get("children")]}))
 '''
 
 
 @pytest.mark.parametrize("modules", [
+    ["base_school"],
+    ["base_school_french"],
     ["timetable_base"],
     ["timetable_base", "base_school_french"],
     ["timetable_base", "timetable_preparation"],
@@ -392,6 +396,16 @@ def test_every_valid_module_combination_starts(tmp_path, modules):
                              env={**os.environ, "KLEPSYDRIX_CONFIG": str(config_path)})
     lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
     assert process.returncode == 0 and lines, process.stdout[-2000:] + process.stderr[-4000:]
+    result = json.loads(lines[-1][len("RESULT="):])
+    # Rubriques non vides. « Établissement » (base_school) se vide quand les modules qui créent les
+    # rubriques d'aujourd'hui y prennent ses menus : timetable_base (classes, enseignants…),
+    # timetable_preparation (MEF, élèves) et timetable_french (imports de base_school_french).
+    loaded = set(result["modules"])
+    school_menus_left = "timetable_preparation" not in loaded or ("base_school_french" in loaded and "timetable_french" not in loaded)
+    expected = (["timetable_root"] if "timetable_base" in loaded else []) + \
+               (["prerentree_root"] if "timetable_preparation" in loaded else []) + \
+               (["school_root"] if school_menus_left else []) + ["settings_root"]
+    assert result["roots"] == expected
 
 
 class TestSetServerDefault:

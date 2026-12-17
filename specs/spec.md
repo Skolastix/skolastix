@@ -137,6 +137,26 @@ Charger une configuration JSON décrivant un arbre de notebooks avec au niveau 1
 
 ## Requirements *(mandatory)*
 
+### Modules de l'application
+
+L'application est découpée en modules, que l'administrateur de l'instance choisit (voir
+[architecture.md § 28](architecture.md)) :
+
+| Module | Ce qu'il apporte à l'utilisateur |
+|---|---|
+| `base_school` (« Établissement ») | Établissements, matières, enseignants, personnels, élèves et responsables, classes, groupes, MEF, services (qui enseigne quoi à qui), périodes, vacances, comptes et paramètres. Toujours présent : c'est ce dont une application scolaire a besoin, emploi du temps ou non |
+| `base_school_french` | Identifiants nationaux, carrière des enseignants, imports SIECLE et STS-web, export SIECLE, OMOGEN |
+| `timetable_base` (« Emploi du temps ») | Cours, grille horaire et placement à la main, salles, matériels, alternances, vœux et contraintes, impression des emplois du temps |
+| `timetable_preparation` (« Pré-rentrée ») | Horaires des services, TRMD, génération des cours, affectation des enseignants, répartition des élèves |
+| `timetable_solver` | Calcul automatique, score, aide au placement |
+| `timetable_french` | Remontée de l'emploi du temps vers STS-web |
+
+**Avec `base_school` seul**, le menu présente deux rubriques : « Établissement » (classes, groupes,
+enseignants, personnels, matières, MEF, élèves, et les imports si `base_school_french` est là) et
+« Paramètres ». Chaque module de l'emploi du temps reprend ensuite les menus qui le concernent dans les
+rubriques actuelles (« Emploi du temps », « Pré-rentrée ») ; **avec tous les modules, le menu est
+exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée.
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.
@@ -888,7 +908,7 @@ Découpage logique disjoint des élèves d'une Division (ex : la partition "Lang
 
 > **Composition avec ClassPart :** Supprimer une `Partition` supprime automatiquement toutes ses `ClassPart` (relation de composition, `ondelete=CASCADE`) — y compris pour une `Partition` typée (`special_type`), le verrouillage structurel ci-dessus ne s'appliquant qu'au retrait MANUEL d'une partie isolée, jamais à la suppression de la partition qui la contient.
 
-> **Résolution dynamique (`find_or_create_partition`, `backend/app/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) pour trouver ou créer, pour une Division donnée, la `Partition` correspondant à exactement UNE des trois stratégies mutuellement exclusives :
+> **Résolution dynamique (`find_or_create_partition`, `backend/app/modules/base_school/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) pour trouver ou créer, pour une Division donnée, la `Partition` correspondant à exactement UNE des trois stratégies mutuellement exclusives :
 > - `subject_ids` (liste de matières) : réutilise la première `Partition` de cette Division dont les `ClassPart` couvrent AU MOINS ces matières (des matières supplémentaires sur la partition existante sont tolérées) ; sinon en crée une nouvelle (non typée), avec une `ClassPart` par matière (`is_system_generated=True`).
 > - `special_type` : réutilise la `Partition` de cette Division déjà typée avec ce `special_type` ; sinon en crée une nouvelle avec ses deux `ClassPart` fixes (voir ci-dessus), `is_system_generated=True`.
 > - `part_count` (nombre de parties) : réutilise la `Partition` de cette Division qui possède exactement ce nombre de `ClassPart` ; sinon en crée une nouvelle (non typée) avec N `ClassPart` (`is_system_generated=True`).
@@ -927,7 +947,7 @@ Regroupement d'élèves (éventuellement à effectif variable) constitué par l'
 > - **Recherche des groupes liés (`get_linked_groups`) :** Retourne tous les autres groupes qui possèdent une partie de classe incompatible avec l'une des parties du groupe actuel.
 >   * *Définition du lien* : Un groupe $G'$ est lié à $G$ s'il contient au moins une partie de classe $CP'$ qui est liée (via `ClassPartLink`) à l'une des parties de classe $CP$ de $G$.
 >   * Un groupe n'est jamais lié à lui-même (le groupe actuel est exclu du résultat).
-> - **Résolution dynamique (`find_or_create_group`, `backend/app/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) qui, à partir d'une liste de `ClassPart` et d'une matière, cherche le `Group` composé EXACTEMENT de ces `ClassPart` (même ensemble, ordre indifférent — jamais un `Group` qui en contiendrait un sous-ensemble ou un sur-ensemble) ; s'il n'existe pas, en crée un nouveau (`is_system_generated=True`).
+> - **Résolution dynamique (`find_or_create_group`, `backend/app/modules/base_school/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) qui, à partir d'une liste de `ClassPart` et d'une matière, cherche le `Group` composé EXACTEMENT de ces `ClassPart` (même ensemble, ordre indifférent — jamais un `Group` qui en contiendrait un sous-ensemble ou un sur-ensemble) ; s'il n'existe pas, en crée un nouveau (`is_system_generated=True`).
 
 > **Partition** : son `code` est unique dans toute la base comme n'importe quel autre `code`
 > (voir la convention en tête de section), et unique **par construction** : `_partition_code` le

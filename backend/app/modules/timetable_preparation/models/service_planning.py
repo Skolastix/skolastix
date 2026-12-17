@@ -11,7 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import Base, constrains, exposed, related_field
-from backend.app.models.service import Service
+from backend.app.modules.base_school.models.service import Service
 
 
 # Divisions avec lesquelles une ServiceRepartition de type REDUCED mutualise son effectif réduit
@@ -206,7 +206,7 @@ def _sync_reduced_pool(db: Session, service: "Service"):
         if service.reduced_group_student_count:
             groups_need = math.ceil(pool_student_count / service.reduced_group_student_count)
 
-        from backend.app.models.division import Division
+        from backend.app.modules.base_school.models.division import Division
         division_ids = [s.division_id for s in pool if s.division_id]
         shared_divisions = db.query(Division).filter(Division.id.in_(division_ids)).all() if division_ids else []
 

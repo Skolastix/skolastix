@@ -3,20 +3,20 @@ import types
 import pytest
 from sqlalchemy.orm import sessionmaker, Session
 from backend.app.models.base import Base
-from backend.app.models.school import School
-from backend.app.models.discipline import Discipline
-from backend.app.models.subject import Subject
-from backend.app.models.teacher import Teacher
-from backend.app.models.classroom import Classroom
-from backend.app.models.division import Division
-from backend.app.models.timeslot import Timeslot
-from backend.app.models.course import Course
-from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.models.group import Partition, ClassPart, ClassPartLink, Group
-from backend.app.models.student import Student
-from backend.app.models.preference import ResourcePreference
-from backend.app.models.period import Period
-from backend.app.models.constraint import CourseToCourseConstraint, SubjectToSubjectConstraint, ResourceConstraint
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+from backend.app.modules.base_school.models.group import Partition, ClassPart, ClassPartLink, Group
+from backend.app.modules.base_school.models.student import Student
+from backend.app.modules.timetable_base.models.preference import ResourcePreference
+from backend.app.modules.base_school.models.period import Period
+from backend.app.modules.timetable_base.models.constraint import CourseToCourseConstraint, SubjectToSubjectConstraint, ResourceConstraint
 from backend.tests.db_test_utils import make_test_engine
 from backend.app.modules.timetable_solver.models.config import solver_config
 
@@ -288,7 +288,7 @@ def test_solver_respects_period_specific_preferences(db_session: Session):
     ts2 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 540})
 
     import datetime
-    from backend.app.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.period_type import PeriodType
     pt = PeriodType.create(db_session, {"name": "Semestre"})
 
     per1 = Period.create(db_session, {"period_type_id": pt.id, "school_id": school.id, "code": "P1", "name": "Période 1", "start_date": datetime.date(2026, 9, 1), "end_date": datetime.date(2026, 12, 31)})
@@ -375,7 +375,7 @@ def test_solver_forbid_break_overlap_stays_unplaced_when_only_slot_overlaps(db_s
     of_hard(1000) (comme resource_preference_hard) plutôt qu'ONE_HARD, pour dominer strictement
     penalize_unassigned_course et lever l'ambiguïté de tie-break du hill-climbing.
     """
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     from backend.app.models.system_setting import SystemSetting
 
     school = db_session.query(School).first()
@@ -416,7 +416,7 @@ def test_course_overlaps_break_boundary_predicate(db_session: Session):
     minute de récréation est en chevauchement, mais un cours qui se termine pile dessus (sans la
     dépasser) ne l'est pas.
     """
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     from backend.app.models.system_setting import SystemSetting
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
     from backend.app.modules.timetable_solver.models.timefold_engine.constraints import _course_overlaps_break_boundary
@@ -750,8 +750,8 @@ def test_auto_create_class_part_links(db_session: Session):
 
 def test_student_and_link_constraints(db_session: Session):
     import pytest
-    from backend.app.models.mef import Mef, MefDivision
-    from backend.app.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
     school = db_session.query(School).first()
     d = Division.create(db_session, {"code": "DIV_STUD_TEST", "name": "Div Stud Test", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
     d_id = d.id
@@ -793,7 +793,7 @@ def test_student_and_link_constraints(db_session: Session):
     # désormais par StudentClassPartLink (historique daté), plus par Student.class_part_ids — voir
     # student.py.
     from datetime import date as _date
-    from backend.app.models.student import StudentClassPartLink
+    from backend.app.modules.base_school.models.student import StudentClassPartLink
 
     # Élève valide : appartient à cp1_a et cp2_a
     student1 = Student.create(db_session, {
@@ -845,8 +845,8 @@ def test_student_and_link_constraints(db_session: Session):
 
 def test_student_mef_must_match_division(db_session: Session):
     import pytest
-    from backend.app.models.mef import Mef, MefDivision
-    from backend.app.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
     school = db_session.query(School).first()
     d = Division.create(db_session, {"code": "DIV_MEF_TEST", "name": "Div Mef Test", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
 
@@ -875,8 +875,8 @@ def test_student_mef_must_match_division(db_session: Session):
 def test_mef_division_computed_count_is_per_mef(db_session: Session):
     """Sur une division composite (double-niveau), chaque MefDivision ne doit compter
     que les élèves de son propre MEF, pas l'ensemble des élèves de la division."""
-    from backend.app.models.mef import Mef, MefDivision
-    from backend.app.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
     school = db_session.query(School).first()
     d = Division.create(db_session, {"code": "DIV_DOUBLE_NIVEAU", "name": "Div Double Niveau", "student_count": 4, "color": "#CCCCCC", "school_id": school.id})
 
@@ -928,7 +928,7 @@ def test_get_linked_groups(db_session: Session):
     assert g_b.id not in linked_to_a_ids  # cp_a et cp_b sont dans la meme partition, donc pas de lien direct
 
 def test_course_to_course_constraints(db_session: Session):
-    from backend.app.models.constraint import course_constraint_associations
+    from backend.app.modules.timetable_base.models.constraint import course_constraint_associations
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
 
@@ -1068,7 +1068,7 @@ def test_course_to_course_constraints(db_session: Session):
 
 
 def test_course_to_course_constraint_validations(db_session: Session):
-    from backend.app.models.constraint import CourseToCourseConstraint, CourseToCourseConstraintType, CourseToCourseConstraintScope
+    from backend.app.modules.timetable_base.models.constraint import CourseToCourseConstraint, CourseToCourseConstraintType, CourseToCourseConstraintScope
 
     # 1/ scope est obligatoire si type est FORCE_SAME_SCOPE ou FORBID_SAME_SCOPE
     with pytest.raises(ValueError, match="Le périmètre.*est obligatoire"):
@@ -1165,7 +1165,7 @@ def test_share_reference_period(db_session: Session):
 
 def test_subject_constraint_rules_orm(db_session: Session):
     import pytest
-    from backend.app.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
+    from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
     school = db_session.query(School).first()
     subjects = db_session.query(Subject).all()
     if len(subjects) < 2:
@@ -1224,7 +1224,7 @@ def test_subject_constraint_rules_orm(db_session: Session):
     assert constraint.max_separation.value == "NONE"
 
 def test_solver_subject_constraint_optionality(db_session: Session):
-    from backend.app.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
+    from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
     school = db_session.query(School).first()
     subjects = db_session.query(Subject).all()
     if len(subjects) < 2:
@@ -1249,7 +1249,7 @@ def test_solver_subject_constraint_optionality(db_session: Session):
     # (30 min) — insuffisant pour un cours de 60 min posé sur ts2 (déborderait). On fixe une vraie
     # amplitude pour que le test porte uniquement sur la contrainte matière, pas sur un débordement
     # de journée accidentel (voir Course.day_overflow, désormais of_hard(1000)).
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     day_settings = GridDaySettings(day_of_week=1)
     day_settings._via_crud_mixin_create = True
     db_session.add(day_settings)
@@ -1298,7 +1298,7 @@ def test_solver_subject_constraint_optionality(db_session: Session):
     assert c_b.timeslot_id is not None
 
 def test_solver_subject_constraint_division_scope(db_session: Session):
-    from backend.app.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
+    from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
     school = db_session.query(School).first()
     subjects = db_session.query(Subject).all()
     if len(subjects) < 2:
@@ -1326,7 +1326,7 @@ def test_solver_subject_constraint_division_scope(db_session: Session):
     # amplitude pour que le test porte uniquement sur le périmètre (division_ids) de la contrainte
     # matière, pas sur un débordement de journée accidentel (voir Course.day_overflow, désormais
     # of_hard(1000)).
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     day_settings = GridDaySettings(day_of_week=1)
     day_settings._via_crud_mixin_create = True
     db_session.add(day_settings)
@@ -1373,8 +1373,8 @@ def test_max_separation_successive_days_orm(db_session: Session):
     disc = Discipline.create(db_session, {"code": "D", "name": "D"})
     sub = Subject.create(db_session, {"code": "S1", "code_nomenclature": "S1", "discipline_id": disc.id, "short_name": "S1", "name": "S1", "color": "#000"})
 
-    from backend.app.models.mef import Mef, MefDivision
-    from backend.app.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
     ref_grade = RefGrade.create(db_session, {"name": "NIVEAU_SEP"})
     mef = Mef.create(db_session, {"school_id": sch.id, "code_national": "M", "name": "M", "ref_grade_id": ref_grade.id, "max_students_per_class": 30, "forecast_student_count": 30})
     div = Division.create(db_session, {"school_id": sch.id, "code": "DIV", "name": "DIV"})
@@ -1404,7 +1404,7 @@ def test_max_separation_successive_days_orm(db_session: Session):
     assert solution.score is not None
 
 def setup_group_course_order_scenario(db_session, enum_value, pin_c1_day, pin_c2_day, pin_c3_day=None):
-    from backend.app.models.group import Partition, ClassPart
+    from backend.app.modules.base_school.models.group import Partition, ClassPart
     from datetime import date
     import uuid
     uai_val = str(uuid.uuid4())[:8]
@@ -1412,8 +1412,8 @@ def setup_group_course_order_scenario(db_session, enum_value, pin_c1_day, pin_c2
     disc = Discipline.create(db_session, {"code": f"D_{uai_val}", "name": "D3"})
     sub = Subject.create(db_session, {"code": f"S_{uai_val}", "code_nomenclature": f"S_{uai_val}", "discipline_id": disc.id, "short_name": "S3", "name": "S3", "color": "#000"})
 
-    from backend.app.models.mef import Mef, MefDivision
-    from backend.app.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
     ref_grade = RefGrade.create(db_session, {"name": f"NIVEAU_{uai_val}"})
     mef = Mef.create(db_session, {"school_id": sch.id, "code_national": f"M_{uai_val}", "name": "M3", "ref_grade_id": ref_grade.id, "max_students_per_class": 30, "forecast_student_count": 30})
     div = Division.create(db_session, {"school_id": sch.id, "code": f"DIV_{uai_val}", "name": "DIV3"})
@@ -1504,13 +1504,13 @@ def test_group_course_order_before_or_after_fortnight(db_session: Session):
     assert solution.score.hard_score < 0
 
 def test_solver_pedagogic_weight_limits(db_session: Session):
-    from backend.app.models.school import School
-    from backend.app.models.subject import Subject
-    from backend.app.models.course import Course
-    from backend.app.models.division import Division
-    from backend.app.models.mef import Mef, MefDivision
-    from backend.app.models.ref_grade import RefGrade
-    from backend.app.models.discipline import Discipline
+    from backend.app.modules.base_school.models.school import School
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.mef import Mef, MefDivision
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.discipline import Discipline
     from datetime import date
     import uuid
 
@@ -2694,7 +2694,7 @@ def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
     est une copie structurelle de `teacher_conflict`, seul le champ partagé change (personnel non
     enseignant plutôt que professeur), comme côté Python (voir constraints.rs)."""
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
-    from backend.app.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
     from klepsydrix_solver_py import score_course_placement
 
     school = db_session.query(School).first()
@@ -5564,7 +5564,7 @@ def test_course_day_overflow_matches_rust_port(db_session: Session):
     `Course.validate_placement_conflicts` (BR-001) bloque aussi le débordement de journée à la
     persistance (voir `backend/app/models/course.py`), donc le cours cible reste non placé et on
     laisse l'évaluateur de score le positionner virtuellement sur le créneau tardif."""
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 
@@ -5612,7 +5612,7 @@ def test_course_break_overlap_matches_rust_port(db_session: Session):
     """`course_break_overlap` : un cours `forbid_break_overlap=True` dont le créneau contient
     strictement la minute de récréation. Même stratégie de placement virtuel (heatmap) que
     `course_day_overflow` ci-dessus — bloqué à la persistance par le même validateur BR-001."""
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     from backend.app.models.system_setting import SystemSetting
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
@@ -5770,7 +5770,7 @@ def test_leaf_classroom_conflict_ignores_different_period(db_session: Session):
     ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
 
     import datetime
-    from backend.app.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.period_type import PeriodType
     pt = PeriodType.create(db_session, {"name": "Semestre LCP"})
     per1 = Period.create(db_session, {"period_type_id": pt.id, "school_id": school.id, "code": "P1_LCP", "name": "P1", "start_date": datetime.date(2026, 9, 1), "end_date": datetime.date(2026, 12, 31)})
     per2 = Period.create(db_session, {"period_type_id": pt.id, "school_id": school.id, "code": "P2_LCP", "name": "P2", "start_date": datetime.date(2027, 1, 1), "end_date": datetime.date(2027, 6, 30)})
@@ -6291,7 +6291,7 @@ def test_non_teaching_staff_conflict_detects_same_staff_same_slot(db_session: Se
     reste non placé en base, `other_course` est déjà placé, et c'est l'évaluateur de score
     (solveur) qui détecte le conflit en positionnant virtuellement le cours cible."""
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
-    from backend.app.models.non_teaching_staff import NonTeachingStaff
+    from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
     staff = NonTeachingStaff.create(db_session, {"first_name": "Assia", "last_name": "Surveillante", "role": "Surveillant", "school_id": school.id})
@@ -6761,7 +6761,7 @@ def test_classroom_assignment_room_conflict_ignores_different_period(db_session:
     ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
 
     import datetime
-    from backend.app.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.period_type import PeriodType
     pt = PeriodType.create(db_session, {"name": "Semestre CAPR"})
     per1 = Period.create(db_session, {"period_type_id": pt.id, "school_id": school.id, "code": "P1_CAPR", "name": "P1", "start_date": datetime.date(2026, 9, 1), "end_date": datetime.date(2026, 12, 31)})
     per2 = Period.create(db_session, {"period_type_id": pt.id, "school_id": school.id, "code": "P2_CAPR", "name": "P2", "start_date": datetime.date(2027, 1, 1), "end_date": datetime.date(2027, 6, 30)})

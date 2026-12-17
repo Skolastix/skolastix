@@ -5,7 +5,7 @@ from sqlalchemy import String
 from sqlalchemy.orm import mapped_column
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.ref_external_school import RefExternalSchool
+from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
 
 
 class RefExternalSchoolFrench(ModelExtension):

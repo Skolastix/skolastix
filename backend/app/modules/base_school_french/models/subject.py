@@ -6,7 +6,7 @@ from sqlalchemy.orm import mapped_column
 
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains
-from backend.app.models.subject import Subject
+from backend.app.modules.base_school.models.subject import Subject
 
 
 class SubjectFrench(ModelExtension):

@@ -24,7 +24,7 @@ class SpecialtyGroupConfig(Base):
 
     @constrains()
     def _check_subject_is_specialty(self, db: Session):
-        from backend.app.models.subject import Subject
+        from backend.app.modules.base_school.models.subject import Subject
         subject = db.get(Subject, self.subject_id)
         if not subject or not subject.is_specialty:
             raise ValueError("Ce seuil doit porter sur une matière marquée « Matière de Spécialité ».")

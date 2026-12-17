@@ -77,7 +77,7 @@ def _base_fixtures(db):
     mef = Mef.create(db, {"school_id": school.id, "code_national": "10010012110", "name": "6EME", "ref_grade_id": ref_grade.id, "max_students_per_class": 30, "forecast_student_count": 60})
     division = Division.create(db, {"school_id": school.id, "code": "6A", "name": "6ème A"})
     mef_division = MefDivision.create(db, {"mef_id": mef.id, "division_id": division.id, "forecast_student_count": 28})
-    from backend.app.models.mef import MefService
+    from backend.app.modules.base_school.models.mef import MefService
     mef_service = MefService.create(db, {"mef_id": mef.id, "subject_id": subject.id})
     service = db.query(Service).filter(
         Service.mef_service_id == mef_service.id,
@@ -113,7 +113,7 @@ class TestMefServiceFields:
     def test_total_weekly_duration_is_sum_of_three(self, db_session):
         _, discipline, _, mef, _, _, _, _ = _base_fixtures(db_session)
         subject = _extra_subject(db_session, discipline)
-        from backend.app.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import MefService
         ms = MefService.create(db_session, {
             "mef_id": mef.id,
             "subject_id": subject.id,
@@ -137,7 +137,7 @@ class TestMefServiceFields:
     def test_deleting_mef_service_does_not_touch_unrelated_services(self, db_session):
         school, discipline, subject, mef, division, mef_division, mef_service, service = _base_fixtures(db_session)
         subject_b = Subject.create(db_session, {"code": "FR", "code_nomenclature": "N_FR", "short_name": "Français", "name": "Français", "discipline_id": discipline.id})
-        from backend.app.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import MefService
         other_mef_service = MefService.create(db_session, {"mef_id": mef.id, "subject_id": subject_b.id})
         other_service = db_session.query(Service).filter(Service.mef_service_id == other_mef_service.id).one()
 
@@ -218,7 +218,7 @@ class TestServiceStructure:
 
     def test_service_rejects_mismatched_mef(self, db_session):
         school, _, subject, mef, division, mef_division, mef_service, service = _base_fixtures(db_session)
-        from backend.app.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import MefService
         other_ref_grade = RefGrade.create(db_session, {"name": "5EME"})
         other_mef = Mef.create(db_session, {"school_id": school.id, "code_national": "10010012199", "name": "5EME", "ref_grade_id": other_ref_grade.id, "max_students_per_class": 30, "forecast_student_count": 30})
         other_mef_service = MefService.create(db_session, {"mef_id": other_mef.id, "subject_id": subject.id})
@@ -236,7 +236,7 @@ class TestServiceSyncIndicator:
     def test_service_generated_from_template_is_synced_until_diverging(self, db_session):
         _, discipline, _, mef, division, mef_division, _, _ = _base_fixtures(db_session)
         subject = _extra_subject(db_session, discipline)
-        from backend.app.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import MefService
         mef_service = MefService.create(db_session, {
             "mef_id": mef.id,
             "subject_id": subject.id,
@@ -267,7 +267,7 @@ class TestServiceSyncIndicator:
     def test_updating_mef_service_does_not_propagate_student_count(self, db_session):
         _, discipline, _, mef, division, mef_division, _, _ = _base_fixtures(db_session)
         subject = _extra_subject(db_session, discipline)
-        from backend.app.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import MefService
         mef_service = MefService.create(db_session, {
             "mef_id": mef.id,
             "subject_id": subject.id,
@@ -282,7 +282,7 @@ class TestServiceSyncIndicator:
     def test_updating_mef_service_never_propagates_back_from_service_edits(self, db_session):
         _, discipline, _, mef, division, mef_division, _, _ = _base_fixtures(db_session)
         subject = _extra_subject(db_session, discipline)
-        from backend.app.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import MefService
         mef_service = MefService.create(db_session, {
             "mef_id": mef.id,
             "subject_id": subject.id,
@@ -590,7 +590,7 @@ class TestReducedGroupPooling:
         mef2 = Mef.create(db, {"school_id": school.id, "code_national": "20020023220", "name": "5EME", "ref_grade_id": ref_grade2_id, "max_students_per_class": 30, "forecast_student_count": 60})
         division2 = Division.create(db, {"school_id": school.id, "code": "5A", "name": "5ème A"})
         mef_division2 = MefDivision.create(db, {"mef_id": mef2.id, "division_id": division2.id, "forecast_student_count": 28})
-        from backend.app.models.mef import MefService
+        from backend.app.modules.base_school.models.mef import MefService
         mef_service2 = MefService.create(db, {"mef_id": mef2.id, "subject_id": subject.id, "discipline_id": discipline.id})
         s2 = db.query(Service).filter(Service.mef_service_id == mef_service2.id, Service.mef_division_id == mef_division2.id).one()
         return mef_service1, mef_service2, division1, division2, s1, s2

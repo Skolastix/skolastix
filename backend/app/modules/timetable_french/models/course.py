@@ -5,7 +5,7 @@ from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import exposed
-from backend.app.models.course import Course, CourseWeekType
+from backend.app.modules.timetable_base.models.course import Course, CourseWeekType
 
 
 class CourseSts(ModelExtension):

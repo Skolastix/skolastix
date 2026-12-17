@@ -18,12 +18,12 @@ import networkx as nx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.models.service import Service
-from backend.app.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 from backend.app.modules.timetable_preparation.models.teacher import teacher_incompatibilities
 from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
-from backend.app.models.preference import ResourcePreference, PreferenceLevel
-from backend.app.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.preference import ResourcePreference, PreferenceLevel
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
 # Coûts entiers (networkx exige des poids entiers pour min_cost_flow) : les trois paliers sont
 # volontairement séparés par plusieurs ordres de grandeur, pour que le flot sature TOUJOURS un

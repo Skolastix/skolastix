@@ -7,12 +7,12 @@ que scindé logique/modèle.
 from typing import Optional
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
-from backend.app.models.course import Course
-from backend.app.models.division import Division
-from backend.app.models.subject import Subject
-from backend.app.models.service import Service
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.models.service_planning import Alignment, RepartitionGroupType, RepartitionPeriodicity
-from backend.app.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
+from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
 
 
 def _dedup_ids(ids) -> list:
@@ -79,7 +79,7 @@ def _school_id_for_group(db: Session, group_id: int) -> Optional[int]:
     de spécialité peut couvrir plusieurs divisions, mais toutes appartiennent au même
     établissement — voir wizard_specialty_group_generation.py).
     """
-    from backend.app.models.group import Group
+    from backend.app.modules.base_school.models.group import Group
     group = db.get(Group, group_id)
     if not group or not group.class_parts:
         return None

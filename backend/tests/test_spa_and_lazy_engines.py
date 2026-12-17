@@ -103,6 +103,7 @@ def test_lazy_engine_resolves_only_when_selected():
         resolve_engine(registry, "inconnu")
 
 
+@pytest.mark.requires_modules("timetable_solver")
 def test_entry_registries_do_not_import_timefold_eagerly():
     import importlib
     for name in ("course_placement_solver", "classroom_assignment_solver", "optimize_pipeline_solver"):

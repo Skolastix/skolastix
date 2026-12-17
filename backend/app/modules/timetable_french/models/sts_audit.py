@@ -81,7 +81,7 @@ def _courses_a_remonter(db: Session, school) -> list:
     _modes_election_non_conformes), pour que l'échec soit signalé et non silencieux.
     Les cours composés parents sont écartés : ce sont leurs enfants qui portent les séances.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
     return [
         c for c in db.query(Course).filter(Course.school_id == school.id).all()
         if not c.is_composed and c.is_exported_to_sts
@@ -120,7 +120,7 @@ def _cours_sans_public(db, school):
 def _cours_composes_non_precises(db, school):
     """Un cours complexe dont la répartition n'est pas tranchée n'est pas remontable : on ne sait
     pas quel enseignant assure quelle part du service."""
-    from backend.app.models.course import Course, CourseDecompositionStatus
+    from backend.app.modules.timetable_base.models.course import Course, CourseDecompositionStatus
     fautifs = [
         c for c in db.query(Course).filter(Course.school_id == school.id, Course.is_composed == True).all()
         if c.is_exported_to_sts and c.decomposition_status != CourseDecompositionStatus.FULLY_VENTILATED.value
@@ -240,7 +240,7 @@ def _groupes_sans_effectif(db, school):
 def _classes_sans_mef(db, school):
     """Une division sans MEF n'a pas de MEFS_APPARTENANCE à écrire, et STS-web ne saura pas à
     quelle formation rattacher ses services."""
-    from backend.app.models.division import Division
+    from backend.app.modules.base_school.models.division import Division
     fautifs = [
         d for d in db.query(Division).filter(Division.school_id == school.id).all()
         if not d.is_excluded_from_sts and not d.mef_links
@@ -268,7 +268,7 @@ def _alternances_manquantes(db, school):
     Deux causes : le calendrier des semaines n'a jamais été engendré, ou les périodes du cours ne
     recouvrent aucune semaine ouvrée.
     """
-    from backend.app.models.week_calendar import WeekCalendar
+    from backend.app.modules.timetable_base.models.week_calendar import WeekCalendar
 
     a_remonter = _courses_a_remonter(db, school)
     if not a_remonter:
@@ -313,7 +313,7 @@ def _quinzaines_non_tranchees(db, school):
     à « cours non placés », alors qu'un cours en Q ne peut par construction pas être placé. Sans
     cette ligne, ils quitteraient la remontée sans que rien ne le signale.
     """
-    from backend.app.models.course import Course, CourseWeekType
+    from backend.app.modules.timetable_base.models.course import Course, CourseWeekType
 
     fautifs = [
         c for c in db.query(Course).filter(
@@ -352,7 +352,7 @@ def _ponderations_non_conformes(db, school):
     tant qu'elle pointe vers une valeur non conforme, et mieux vaut le dire maintenant qu'après
     qu'un changement d'intervenant principal l'ait fait remonter à la place de l'autre.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     def _fautif(c):
         if _ref_non_conforme(c.weighting_coefficient_ref):
@@ -390,7 +390,7 @@ def _ponderations_non_conformes(db, school):
 def _modalites_non_conformes(db, school):
     """Une modalité hors nomenclature STS-web (Modality.is_sts_compliant) rend un cours non
     remontable, sans être une exclusion voulue — même raisonnement que _ponderations_non_conformes."""
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     fautifs = [
         c for c in db.query(Course).filter(Course.school_id == school.id).all()
@@ -412,7 +412,7 @@ def _modes_election_non_conformes(db, school):
     _ponderations_non_conformes. Champ facultatif sur Course : un cours sans mode d'élection n'a
     rien à contrôler ici.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     fautifs = [
         c for c in db.query(Course).filter(Course.school_id == school.id).all()
@@ -459,8 +459,8 @@ def _services_non_consommes(db, school):
     services de la même matière sur la même classe seraient agrégés — mais elle est fidèle dans
     l'écrasante majorité des cas et n'exige aucune colonne supplémentaire.
     """
-    from backend.app.models.service import Service
-    from backend.app.models.division import Division
+    from backend.app.modules.base_school.models.service import Service
+    from backend.app.modules.base_school.models.division import Division
 
     divisions = {d.id: d for d in db.query(Division).filter(Division.school_id == school.id).all()}
     if not divisions:

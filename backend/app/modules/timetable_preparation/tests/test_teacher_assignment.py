@@ -10,12 +10,12 @@ from backend.app.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Teacher, TeacherDiscipline,
     TeacherAre, RefAre, SystemSetting, Service, RefGrade, TeacherGradePreference,
 )
-from backend.app.models.mef import MefService
-from backend.app.models.course import Course
+from backend.app.modules.base_school.models.mef import MefService
+from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
-from backend.app.models.group import find_or_create_partition, find_or_create_group
-from backend.app.models.preference import ResourcePreference, PreferenceLevel
-from backend.app.models.timeslot import Timeslot
+from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group
+from backend.app.modules.timetable_base.models.preference import ResourcePreference, PreferenceLevel
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_preparation.models.teacher_assignment_solver import (
     compute_assignment_proposal, _are_incompatible, _division_ids_for_service, _compatibility_penalty,
     _max_class_count_violations,

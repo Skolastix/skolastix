@@ -53,7 +53,7 @@ class CourseTeacherWeighting(Base):
         """
         if not self.course_id or not self.teacher_id:
             return
-        from backend.app.models.course import Course
+        from backend.app.modules.timetable_base.models.course import Course
         course = db.get(Course, self.course_id)
         if course and self.teacher_id not in {t.id for t in course.teachers}:
             raise ValueError(

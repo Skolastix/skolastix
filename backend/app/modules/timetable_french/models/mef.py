@@ -2,7 +2,7 @@ from sqlalchemy import Boolean, false as sa_false
 from sqlalchemy.orm import mapped_column
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.mef import MefService
+from backend.app.modules.base_school.models.mef import MefService
 
 
 class MefServiceSts(ModelExtension):

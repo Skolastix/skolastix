@@ -23,14 +23,14 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.models.base import Base
-from backend.app.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
-from backend.app.models.course import Course
-from backend.app.models.discipline import Discipline
-from backend.app.models.division import Division
-from backend.app.models.school import School
-from backend.app.models.subject import Subject
-from backend.app.models.teacher import Teacher
-from backend.app.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

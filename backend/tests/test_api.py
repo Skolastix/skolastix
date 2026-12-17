@@ -4,16 +4,16 @@ from sqlalchemy.orm import Session
 from backend.app.main import app
 from backend.app.core.database import SessionLocal, engine
 from backend.app.models.base import Base
-from backend.app.models.school import School
-from backend.app.models.discipline import Discipline
-from backend.app.models.subject import Subject
-from backend.app.models.teacher import Teacher
-from backend.app.models.classroom import Classroom
-from backend.app.models.division import Division
-from backend.app.models.timeslot import Timeslot
-from backend.app.models.course import Course
-from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.models.group import Partition, ClassPart, Group
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+from backend.app.modules.base_school.models.group import Partition, ClassPart, Group
 
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.database import get_db, current_db_user, DEFAULT_DB_NAME
@@ -537,10 +537,10 @@ def test_preferences_split_logic(db_session: Session):
 
 
 def test_preferences_period_split_logic(db_session: Session):
-    from backend.app.models.teacher import Teacher
-    from backend.app.models.period import Period
-    from backend.app.models.period_type import PeriodType
-    from backend.app.models.timeslot import Timeslot
+    from backend.app.modules.base_school.models.teacher import Teacher
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
     from datetime import date
 
     school = db_session.query(School).first()
@@ -1028,8 +1028,8 @@ def test_course_parent_week_type_cascade(db_session: Session):
     Vérifie que le week_type du cours parent se synchronise automatiquement 
     en fonction de l'alternance de ses enfants.
     """
-    from backend.app.models.course import Course
-    from backend.app.models.preference import WeekType
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_base.models.preference import WeekType
     
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1081,7 +1081,7 @@ def test_course_parent_week_type_cascade_pure_q_stays_q(db_session: Session):
     suffisait à faire remonter le parent en Q, même mélangé à des enfants déjà résolus. Désormais
     seul un groupe intégralement Q remonte en Q (voir le test suivant pour le cas mixte).
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1108,7 +1108,7 @@ def test_course_parent_week_type_cascade_mixed_with_q_becomes_q(db_session: Sess
     ce choix à tous les enfants, y compris ceux déjà résolus dans l'état précédent.
     Chaque enfant garde individuellement sa vraie valeur (A et Q) tant que rien ne le résout.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1150,7 +1150,7 @@ def test_course_parent_week_type_cascade_real_ab_conflict_becomes_w(db_session: 
     A+Q ou B+Q (test précédent), il n'y a ici plus une seule lettre vers laquelle le groupe
     pourrait converger, donc aucune résolution automatique n'est possible.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1266,7 +1266,7 @@ def test_course_preference_rejects_non_w_week_type(db_session: Session):
     ce test vérifie le garde-fou modèle pour toute autre voie d'écriture (voir
     attribution_week_type_auto.md, Échange 9).
     """
-    from backend.app.models.preference import ResourcePreference
+    from backend.app.modules.timetable_base.models.preference import ResourcePreference
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1301,9 +1301,9 @@ def test_course_preference_rejects_non_annual_period(db_session: Session):
     associée) — même logique que le test précédent, pour la dimension période plutôt que semaine.
     """
     import datetime
-    from backend.app.models.preference import ResourcePreference
-    from backend.app.models.period_type import PeriodType
-    from backend.app.models.period import Period
+    from backend.app.modules.timetable_base.models.preference import ResourcePreference
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.period import Period
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1397,7 +1397,7 @@ def test_course_day_overflow_conflict(db_session: Session):
     Par exemple, si le dernier créneau est à 17h30, on ne peut pas y placer un cours de 1h.
     """
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1456,7 +1456,7 @@ def test_course_forbid_break_overlap_rejects_straddling_placement(db_session: Se
     cours sans l'option activée peut se placer sur le même créneau.
     """
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1502,7 +1502,7 @@ def test_course_forbid_break_overlap_allows_boundary_touching_placement(db_sessi
     n'est pas considéré comme un chevauchement.
     """
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1534,8 +1534,8 @@ def test_course_forbid_break_overlap_allows_boundary_touching_placement(db_sessi
 
 
 def test_course_periods_and_type_validation(db_session: Session):
-    from backend.app.models.period_type import PeriodType
-    from backend.app.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.period import Period
     from datetime import date
     
     school = db_session.query(School).first()

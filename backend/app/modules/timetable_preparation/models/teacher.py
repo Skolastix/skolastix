@@ -7,12 +7,12 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, Date, JSON, ForeignKey, Table, true as sa_true, Enum, false as sa_false
 from sqlalchemy.orm import relationship, Session
-from backend.app.models.gender import Gender, gender_field_info
+from backend.app.modules.base_school.models.gender import Gender, gender_field_info
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import Base, related_field, constrains, onchange, exposed
 from backend.app.models.user import HasUserAccount
 
-from backend.app.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 
 
 # Incompatibilité entre deux enseignants (portée : jamais dans la même équipe pédagogique, voir
@@ -190,7 +190,7 @@ class TeacherPlanning(ModelExtension):
         classes) pour chaque RefGrade déjà existant.
         """
         instance = super().create(db, vals, **kwargs)
-        from backend.app.models.ref_grade import RefGrade
+        from backend.app.modules.base_school.models.ref_grade import RefGrade
         from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
         for ref_grade in db.query(RefGrade).all():
             TeacherGradePreference.generate_default(db, instance, ref_grade)

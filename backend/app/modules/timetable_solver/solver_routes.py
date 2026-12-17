@@ -23,7 +23,7 @@ from typing import Any, Callable, Dict, List, Optional
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from backend.app.api.endpoints import _require_course_access
+from backend.app.modules.timetable_base.timetable_routes import _require_course_access
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import get_db
 from backend.app.modules.timetable_solver.models.optimize_pipeline_solver import _reset_classroom_requirements_to_groups

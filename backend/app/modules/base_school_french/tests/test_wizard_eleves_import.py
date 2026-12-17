@@ -18,9 +18,9 @@ from backend.app.models import (
     RefRegime, RefTitle, RefLegalGuardian, StudentParentLink,
 )
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
-from backend.app.models.mef import MefDivision
-from backend.app.models.group import Group
-from backend.app.models.student import StudentSpecialtyChoice
+from backend.app.modules.base_school.models.mef import MefDivision
+from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.student import StudentSpecialtyChoice
 from backend.app.modules.base_school_french.wizards.eleves_import import WizardElevesImport
 from backend.tests.db_test_utils import make_test_engine
 

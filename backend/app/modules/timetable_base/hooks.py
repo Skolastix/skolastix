@@ -1,7 +1,5 @@
 """Points d'entrée du bloc provisoire (voir core/modules/upgrade.py)."""
 import json
-from datetime import date
-
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -21,24 +19,11 @@ def seed_reference_data(db: Session):
     """
     # Réglages système globaux
     db.execute(text("INSERT INTO system_settings (key, value) VALUES ('STANDARD_TIMESLOT_DURATION', '30')"))
-    # Année scolaire de la base : millésime de septembre, l'année scolaire EN COURS au moment
-    # de l'initialisation (2026 = année 2026-2027). Une base vaut pour une année et une seule,
-    # comme toute base d'emploi du temps. Toujours modifiable ensuite depuis « Paramètres système ».
-    db.execute(
-        text("INSERT INTO system_settings (key, value) VALUES ('SCHOOL_YEAR', :value)"),
-        {"value": str(date.today().year if date.today().month >= 6 else date.today().year - 1)},
-    )
-    # Nommage automatique des parties de classe et des groupes générés lors de la composition
-    # de cours (voir CompositionModes._compute_class_part_name / _compute_group_name)
+    # Année scolaire, puis nommage automatique des parties de classe et des groupes (réglages du
+    # module base_school, voir son hooks.py) : posés ici, à leur place d'avant les modules.
+    from backend.app.modules.base_school.hooks import seed_school_settings
+    seed_school_settings(db)
     for setting_key, setting_value in [
-        ('DIVISION_PART_NAME_HAS_DIV_CODE', 'true'),
-        ('DIVISION_PART_NAME_HAS_SUBJECT_CODE', 'true'),
-        ('DIVISION_PART_NAME_SEPARATOR', 'P'),
-        ('DIVISION_PART_NAME_NUMBER_FORMAT', 'numerique'),
-        ('GROUP_NAME_HAS_DIV_CODE', 'true'),
-        ('GROUP_NAME_HAS_SUBJECT_CODE', 'true'),
-        ('GROUP_NAME_SEPARATOR', 'G'),
-        ('GROUP_NAME_NUMBER_FORMAT', 'numerique'),
         ('MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT', 'false'),
         # Grille horaire (voir spec.md §0bis, architecture.md §10.D) : FIRST_DAY_OF_THE_WEEK et
         # les horaires de récréation n'ont volontairement aucune valeur par défaut ici (repli

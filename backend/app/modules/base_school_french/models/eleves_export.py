@@ -65,8 +65,8 @@ def eligible_and_excluded_students(db, school) -> tuple:
     Renvoie (eligibles, exclus) : `eligibles` une liste de (Student, nombre_de_groupes),
     `exclus` une liste de (Student, motif).
     """
-    from backend.app.models.student import Student
-    from backend.app.models.division import Division
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.base_school.models.division import Division
 
     candidats = (
         db.query(Student)

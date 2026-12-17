@@ -67,7 +67,7 @@ def _courses_a_exporter(db, school) -> list:
     pondération nulle et la quinzaine non tranchée sont déjà résumés par `is_exported_to_sts`.
     Un cours non placé est ignoré ici : l'audit l'a déjà signalé comme bloquant.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
     return [
         c for c in db.query(Course).filter(Course.school_id == school.id).all()
         if not c.is_composed and c.is_exported_to_sts and c.timeslot_id is not None
@@ -117,7 +117,7 @@ def _ajouter_alternances(racine, alternances: dict):
     if not alternances:
         return
     from sqlalchemy.orm import object_session
-    from backend.app.models.week_calendar import WeekCalendar
+    from backend.app.modules.timetable_base.models.week_calendar import WeekCalendar
 
     noeud = ET.SubElement(racine, "ALTERNANCES")
     for alternation in sorted(alternances.values(), key=lambda a: a.code):

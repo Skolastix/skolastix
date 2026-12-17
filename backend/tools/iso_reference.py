@@ -289,7 +289,7 @@ def _record_api(out: Path) -> None:
 
     # 6. Problèmes envoyés au solveur et score de la solution actuelle, à données fixes.
     from backend.app.core.database import SessionLocal
-    from backend.app.models.school import School
+    from backend.app.modules.base_school.models.school import School
     db = SessionLocal()
     try:
         school_ids = [school.id for school in db.query(School).order_by(School.id).all()]

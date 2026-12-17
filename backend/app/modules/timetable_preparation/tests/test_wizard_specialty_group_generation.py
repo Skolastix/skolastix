@@ -9,11 +9,11 @@ from backend.app.models.base import Base
 from backend.app.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Student, SystemSetting, Course, RefGrade,
 )
-from backend.app.models.mef import MefService
-from backend.app.models.student import StudentSpecialtyChoice
+from backend.app.modules.base_school.models.mef import MefService
+from backend.app.modules.base_school.models.student import StudentSpecialtyChoice
 from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
-from backend.app.models.group import Group
-from backend.app.models.service import Service
+from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services
 from backend.app.modules.timetable_preparation.wizards.specialty_group_generation import (
     _compute_specialty_plan, _apply_specialty_plan, WizardSpecialtyGroupGeneration,

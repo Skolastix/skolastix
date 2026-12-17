@@ -9,8 +9,8 @@ from backend.app.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Teacher, Classroom,
     Group, Service, ServiceRepartition, Alignment, SystemSetting, Course, Timeslot, RefGrade,
 )
-from backend.app.models.mef import MefService
-from backend.app.models.group import Partition, ClassPart
+from backend.app.modules.base_school.models.mef import MefService
+from backend.app.modules.base_school.models.group import Partition, ClassPart
 from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services, WizardCourseGeneration
 from backend.tests.db_test_utils import make_test_engine
 

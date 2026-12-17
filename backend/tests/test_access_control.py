@@ -117,7 +117,7 @@ class TestRpcGuard:
 
 class TestTimetableEndpointsGuard:
     """
-    backend/app/api/endpoints.py (/api/timetable/*) ne passe pas par le CRUD générique — voir
+    backend/app/modules/timetable_base/timetable_routes.py (/api/timetable/*) ne passe pas par le CRUD générique — voir
     architecture.md, "audit des contournements". _require_course_access() y a été ajouté
     explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule lecture du code.
     """
@@ -137,7 +137,7 @@ class TestTimetableEndpointsGuard:
 
     def test_reset_endpoint_requires_write_access(self, db_session):
         from fastapi import HTTPException
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Lecture seule Cours"})
@@ -150,7 +150,7 @@ class TestTimetableEndpointsGuard:
         assert exc_info.value.status_code == 403
 
     def test_reset_endpoint_allowed_with_write_access(self, db_session):
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours"})
@@ -169,7 +169,7 @@ class TestTimetableEndpointsGuard:
         l'écriture hors du domaine, exactement ce que le domaine interdit.
         """
         from fastapi import HTTPException
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours restreinte"})
@@ -214,7 +214,7 @@ class TestTimetableEndpointsGuard:
         signaler qu'un câblage cassé — pas un mode système légitime, et surtout pas une raison de
         laisser passer une remise à zéro de TOUS les cours.
         """
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         # Aucun _make_user_as() : le drapeau reste absent.
         with pytest.raises(RuntimeError, match="câblage de routage"):
@@ -225,7 +225,7 @@ class TestTimetableEndpointsGuard:
         Même règle de combinaison que partout ailleurs (access_domain_clause) : une seule ligne
         SANS domaine suffit à lever la restriction, y compris venue d'un autre groupe.
         """
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         restreint = ResGroup.create(db_session, {"name": "Écriture restreinte"})

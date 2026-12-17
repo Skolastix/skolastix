@@ -10,7 +10,7 @@ from backend.app.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Student, SystemSetting, RefGrade,
     Parent, RefLegalGuardian, RefCity, RefAccompanimentProjectType,
 )
-from backend.app.models.student import StudentParentLink, StudentAccompanimentProject
+from backend.app.modules.base_school.models.student import StudentParentLink, StudentAccompanimentProject
 from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
 from backend.app.modules.timetable_preparation.wizards.student_class_assignment import (
     _compute_class_assignment_plan, _apply_class_assignment_plan, WizardStudentClassAssignment,

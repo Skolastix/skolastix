@@ -30,7 +30,8 @@ Règles imposées, contrôlées à la déclaration (une violation empêche le d�
 1. une colonne ajoutée est facultative (`nullable`) ou a une valeur par défaut en base (`server_default`) ;
 2. une méthode surchargée relaie `**kwargs` ;
 3. deux modules n'ajoutent pas le même champ au même modèle ;
-4. un champ ajouté indique sa place : `info={"after": "<champ>"}` (`None` : en fin de liste) ;
+4. un champ ajouté indique sa place : `info={"after": "<champ>"}` (`None` : en fin de liste), ou
+   `info={"before": "<champ>"}` pour le premier champ d'un genre (aucun champ ne le précède) ;
 5. un module ne redéfinit pas un champ existant (pour un libellé ou un caractère obligatoire, il agit
    sur l'écran ou ajoute une règle `@constrains`).
 """
@@ -67,6 +68,17 @@ def field_order(cls: type) -> dict[str, Any]:
     return cls.__dict__.get("__extension_field_after__", {})
 
 
+def field_place(info: dict) -> Any:
+    """
+    Place déclarée par un champ ajouté : l'ancre de `info["after"]` (un nom, une liste d'ancres de
+    repli, ou `None` pour la fin), ou `{"before": <nom>}` pour `info["before"]` — utile au premier
+    champ d'un genre, qu'aucun champ ne précède.
+    """
+    if "after" in info:
+        return info["after"]
+    return {"before": info["before"]}
+
+
 def ordered_names(names: list[str], after: dict[str, Any]) -> list[str]:
     """
     Ordonne une liste de noms de champs en tenant compte des places déclarées par les extensions :
@@ -81,24 +93,27 @@ def ordered_names(names: list[str], after: dict[str, Any]) -> list[str]:
     for name, anchor in after.items():
         if name not in names:
             continue
+        before = isinstance(anchor, dict)
+        if before:
+            anchor = anchor["before"]
         if isinstance(anchor, (list, tuple)):
             # Ancres de repli : la première qui existe (un champ d'un module facultatif peut manquer).
             anchor = next((candidate for candidate in anchor if candidate in names), None)
-        pending.append((name, anchor))
+        pending.append((name, anchor, before))
     while pending:
         remaining = []
-        for name, anchor in pending:
+        for name, anchor, before in pending:
             if anchor is None or anchor in placed:
                 if anchor is None:
                     placed.append(name)
                 else:
-                    placed.insert(placed.index(anchor) + 1, name)
+                    placed.insert(placed.index(anchor) + (0 if before else 1), name)
             elif anchor in names:
-                remaining.append((name, anchor))
+                remaining.append((name, anchor, before))
             else:
                 placed.append(name)
         if len(remaining) == len(pending):
-            placed.extend(name for name, _ in remaining)
+            placed.extend(name for name, _, _ in remaining)
             break
         pending = remaining
     return placed
@@ -250,7 +265,7 @@ def apply_extension(target: type, extension: type) -> None:
         if name in existing or name in target.__dict__:
             raise ModuleError(f"{label} : le champ « {name} » existe déjà ; un module ne redéfinit pas un champ (règle 5).")
         info = _field_info(value)
-        if "after" not in info:
+        if "after" not in info and "before" not in info:
             raise ModuleError(f"{label} : le champ « {name} » doit indiquer sa place, info={{'after': …}} (règle 4).")
         column = _column_of(value)
         if column is not None and not column.nullable and column.server_default is None and not column.primary_key:
@@ -266,7 +281,7 @@ def apply_extension(target: type, extension: type) -> None:
         delattr(extension, name)
         setattr(target, name, value)
         owners[name] = module
-        after_map[name] = _field_info(value).get("after")
+        after_map[name] = field_place(_field_info(value))
         if _is_derived_field(value):
             if getattr(value, "_is_related", False):
                 target._fields = list(target.__dict__.get("_fields", getattr(target, "_fields", []))) + [name]
@@ -343,10 +358,10 @@ def _extend_transient_fields(target, extension, label, owners, module) -> None:
             raise ModuleError(f"{label} : le champ « {name} » est déjà ajouté par le module « {owners[name]} » (règle 3).")
         if name in current:
             raise ModuleError(f"{label} : le champ « {name} » existe déjà (règle 5).")
-        if "after" not in info.get(name, {}):
+        if "after" not in info.get(name, {}) and "before" not in info.get(name, {}):
             raise ModuleError(f"{label} : le champ « {name} » doit indiquer sa place, _field_info['{name}']['after'] (règle 4).")
         owners[name] = module
-        after_map[name] = info[name]["after"]
+        after_map[name] = field_place(info[name])
     merged_info = dict(target.__dict__.get("_field_info", getattr(target, "_field_info", {})))
     for name, field_info in info.items():
         merged_info[name] = {**merged_info.get(name, {}), **field_info}

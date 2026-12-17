@@ -182,7 +182,6 @@ def _health_payload():
 def read_health():
     return _health_payload()
 
-from backend.app.api.endpoints import router as api_router
 from backend.app.api.generic import router as generic_router
 from backend.app.api.ui_endpoints import router as ui_router
 from backend.app.api.instance_endpoints import router as instance_router
@@ -197,7 +196,6 @@ from backend.app.api.report import router as report_router
 # architecture.md). ui_router (menus) déclare sa propre dépendance current_db_user par route (pas
 # check_write_token, non concerné par le jeton d'écriture) — voir ui_endpoints.py::get_menus, dont
 # le filtrage par droits (lot menu/droits) a justement besoin de connaître l'utilisateur.
-app.include_router(api_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(generic_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(report_router, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 app.include_router(ui_router)

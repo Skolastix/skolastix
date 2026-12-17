@@ -274,7 +274,7 @@ Pour garantir l'intégrité métier des données avant leur enregistrement en ba
 - **Exécution automatique** : Lors d'un `.create()` ou d'un `.update()`, le `CRUDMixin` filtre les méthodes annotées par `@constrains`. Si les champs modifiés par le payload font partie de ceux surveillés par le décorateur, la méthode est automatiquement invoquée.
 - **Sécurité et Feedback UI** : Si la règle métier est violée, la méthode lève explicitement une `ValueError`. Cette exception remonte jusqu'au gestionnaire de transaction (`get_db`) qui exécute un `db.rollback()` pour annuler l'intégralité des modifications. L'erreur est finalement transmise au frontend sous forme de code `HTTP 400 Bad Request`, affichant le texte de l'erreur directement dans le composant `GenericForm.vue` de l'utilisateur.
 - **Génération automatique de relations/données dérivées** : Les méthodes de contraintes ou événements de cycle de vie sont également utilisés pour propager automatiquement des modifications de structure. Par exemple, la création d'une `ClassPart` au sein d'une partition engendre automatiquement la création de liens `ClassPartLink` d'exclusion avec toutes les autres parties de classe des autres partitions de la même division.
-- **Piège découvert : un `create()` surchargé qui ne passe jamais par `CRUDMixin.create()` ne déclenche JAMAIS `@constrains`** (`ResourcePreference.create()`, `backend/app/models/preference.py`, voir `attribution_week_type_auto.md` Échange 9). Certains modèles ont une logique de création trop spécifique pour la boucle générique (ici : upsert, scission et fusion de plages A/B/W en une grille de préférences) — leur `create()` construit alors les instances `cls(...)` directement et fait `db.add()`/`db.flush()` sans jamais appeler `super().create()`. Comme le dispatch `@constrains` vit *dans* `CRUDMixin.create()`/`update()`, un tel `create()` personnalisé ne le traverse jamais : une règle purement déclarée en `@constrains` y reste silencieusement lettre morte, sans erreur ni avertissement à l'écriture de la méthode. Le correctif générique n'est pas d'éviter ce pattern (l'upsert/scission reste le plus clair pour ce cas), mais de **valider explicitement en tête d'un tel `create()` personnalisé**, en plus (pas à la place) du `@constrains` classique qui continue de couvrir `update()` — une méthode statique partagée entre les deux évite la duplication de la règle elle-même. Avant de faire confiance à un `@constrains` sur un modèle donné, vérifier que son `create()` (s'il est surchargé) appelle bien `super().create()` quelque part.
+- **Piège découvert : un `create()` surchargé qui ne passe jamais par `CRUDMixin.create()` ne déclenche JAMAIS `@constrains`** (`ResourcePreference.create()`, `backend/app/modules/timetable_base/models/preference.py`, voir `attribution_week_type_auto.md` Échange 9). Certains modèles ont une logique de création trop spécifique pour la boucle générique (ici : upsert, scission et fusion de plages A/B/W en une grille de préférences) — leur `create()` construit alors les instances `cls(...)` directement et fait `db.add()`/`db.flush()` sans jamais appeler `super().create()`. Comme le dispatch `@constrains` vit *dans* `CRUDMixin.create()`/`update()`, un tel `create()` personnalisé ne le traverse jamais : une règle purement déclarée en `@constrains` y reste silencieusement lettre morte, sans erreur ni avertissement à l'écriture de la méthode. Le correctif générique n'est pas d'éviter ce pattern (l'upsert/scission reste le plus clair pour ce cas), mais de **valider explicitement en tête d'un tel `create()` personnalisé**, en plus (pas à la place) du `@constrains` classique qui continue de couvrir `update()` — une méthode statique partagée entre les deux évite la duplication de la règle elle-même. Avant de faire confiance à un `@constrains` sur un modèle donné, vérifier que son `create()` (s'il est surchargé) appelle bien `super().create()` quelque part.
 
 **3. Alternative native : `@validates` (SQLAlchemy), quand `@constrains` arrive trop tard**
 
@@ -357,7 +357,7 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
   - **Retirer** déclenche un `DELETE` immédiat de la ligne (et non un simple détachement), car la ligne n'a pas d'existence en dehors de cette association.
   - Une colonne peut être marquée `"editable": true` : elle se rend alors comme un champ `<input>` et déclenche un `PATCH` direct sur la ligne au changement (ex: la saisie de l'effectif prévu), indépendamment du bouton "Enregistrer" du formulaire parent.
   - **Invalidation du cache FK après écriture directe** : puisque `Ajouter`/`Retirer`/l'édition de colonne écrivent directement sur `field.resource` (ex: `mef_services`) en dehors du cycle de soumission du formulaire parent, ce dernier n'invalide jamais ce cache (il n'invalide que sa propre ressource, ex: `mefs`). Le widget émet donc lui-même un `window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: field.resource } }))` après chaque écriture réussie ; le listener global dans `App.vue` (`onMounted`) invalide alors systématiquement `fkOptionsCache`/le cache TanStack Query de cette ressource. Sans ce signal, tout consommateur de `fkOptionsCache[resource]` (y compris le repli `field.options` du widget lui-même pour les lignes pas encore éditées dans la session en cours) affiche des données périmées jusqu'au prochain changement de menu actif — un bug réel rencontré et corrigé sur le widget "Services MEF".
-  - Exemple (`Division.mef_links`, dans `backend/app/models/division.py`) :
+  - Exemple (`Division.mef_links`, dans `backend/app/modules/base_school/models/division.py`) :
     ```python
     info={
         "widget": "many2many_ordered_list",
@@ -411,7 +411,7 @@ Ceci autorise un traitement imbriqué sur un AUTRE enregistrement (id différent
 **4. Piège associé : ne pas laisser un recalcul dérivé s'exécuter sur un état intermédiaire**
 Quand une cascade fait plusieurs écritures successives (ex: supprimer puis recréer plusieurs lignes liées) et qu'une fonction dérivée dépend de l'ENSEMBLE de ces lignes, la garder « auto-déclenchée » à chaque écriture individuelle expose des états transitoires incomplets (ex: 0 ligne juste après la suppression, 1 ligne sur 2 après la première recréation). La garde de réentrance suffit à éviter la boucle infinie, mais pas ce problème-là : il faut en plus **suspendre totalement** le recalcul dérivé pendant toute la durée de la cascade, puis l'appeler explicitement **une seule fois**, une fois la cascade stabilisée — plutôt que de compter sur ses déclenchements automatiques.
 
-**Implémentation de référence** : `_sync_aligned_repartitions` / `_recompute_service_weekly_durations` (`backend/app/models/service.py`) combinent les trois techniques ci-dessus — garde par identifiant (`db._weekly_duration_sync_service_id`) pour la réentrance directe, garde booléenne (`db._syncing_alignment_repartitions`) pour suspendre un recalcul dérivé pendant toute une cascade multi-écritures, puis appel explicite unique de ce recalcul une fois la cascade terminée.
+**Implémentation de référence** : `_sync_aligned_repartitions` / `_recompute_service_weekly_durations` (`backend/app/modules/base_school/models/service.py`) combinent les trois techniques ci-dessus — garde par identifiant (`db._weekly_duration_sync_service_id`) pour la réentrance directe, garde booléenne (`db._syncing_alignment_repartitions`) pour suspendre un recalcul dérivé pendant toute une cascade multi-écritures, puis appel explicite unique de ce recalcul une fois la cascade terminée.
 
 ---
 
@@ -1225,7 +1225,7 @@ def delete(self, db):
 - `CRUDMixin.default_get(cls, db, context) -> dict` (`backend/app/models/base.py`) : point d'extension à surcharger par modèle, retourne `{}` par défaut. Reçoit une vraie session `db` et peut donc interroger la base — comme `@onchange`, désormais, pour les méthodes qui le demandent explicitement (voir §15.R).
 - `POST /api/generic/{resource}/defaults` (`backend/app/api/generic.py`, `make_defaults_endpoint`) : fusionne les défauts statiques déjà connus du schéma (même extraction que `make_pydantic_model`, `column.default.arg`) avec le résultat de `model.default_get(db, payload.context)`.
 - `api.fetchDefaults(resource, context)` (`frontend/src/services/api.ts`) : appelle cet endpoint ; retourne `{}` silencieusement en cas d'échec (un défaut manquant ne doit jamais bloquer un ajout, contrairement à un vrai échec de `create`/`update`).
-- Exemple (`Service.default_get`, `backend/app/models/service.py`) :
+- Exemple (`Service.default_get`, `backend/app/modules/base_school/models/service.py`) :
   ```python
   @classmethod
   def default_get(cls, db, context: dict) -> dict:
@@ -1767,7 +1767,7 @@ sur un comportement par défaut sensé ("aucun filtre" = agrégat total), jamais
 
 **Implémentation de référence** : `Teacher.discipline_duration_minutes`/`are_duration_minutes`/
 `ara_duration_minutes`/`particular_mission_duration_minutes`/`pacte_mission_duration_minutes`/
-`other_school_duration_minutes` (`backend/app/models/teacher.py`), lues sous
+`other_school_duration_minutes` (`backend/app/modules/base_school/models/teacher.py`), lues sous
 `db.filter_discipline_id` par `TrmdLine.read()` (`trmd_synthesis.py`, voir spec.md « TrmdLine ») pour ne compter
 que l'apport d'un enseignant sur UNE discipline précise. Deux façons de filtrer selon le champ :
 `discipline_duration_minutes` filtre ligne à ligne (chaque `TeacherDiscipline` porte sa propre
@@ -2949,7 +2949,7 @@ ajouter. Une méthode métier sans écriture interne et sans vérification expli
 protégée non plus dans Odoo — le refus par défaut retenu ici est délibérément **plus strict** que le
 comportement réel d'Odoo, pas un simple alignement dessus.
 
-### F. Audit des contournements du CRUD (`backend/app/api/endpoints.py`)
+### F. Audit des contournements du CRUD (`backend/app/modules/timetable_base/timetable_routes.py`)
 
 `/api/timetable/*` (score, heatmap, solve/stop/reset, structures/simulate-change/apply-change) ne
 passe jamais par le CRUD générique — deux traitements distincts, selon que la route mute des
@@ -4499,11 +4499,11 @@ Les dossiers supplémentaires sont greffés au paquet `backend.app.modules` : un
 lui aussi comme `backend.app.modules.<nom>`. La clé `modules` d'`instance.yaml` dit lesquels charger ;
 leurs dépendances suivent d'office.
 
-**Le bloc provisoire `timetable_base`.** Tant que le métier n'est pas découpé, tout le code existant
-forme un seul module, `timetable_base`, dont les modèles vivent encore dans `backend/app/models/` et les
-rapports dans `backend/app/reports/` : ses `__init__.py` les importent un par un. Il porte aussi le
-`ui.json` complet d'aujourd'hui. Chaque lot du chantier en détache un module ; les fichiers ne
-rejoignent leur module qu'au lot 8.
+**Le socle et les modules métier.** Les modèles du socle (comptes, droits, filtres, paramètres
+système) sont dans `backend/app/models/`, le moteur d'impression dans `backend/app/reports/` ; tout le
+métier est dans des modules. Jusqu'au lot 7, le code non encore détaché formait un bloc provisoire,
+`timetable_base` ; depuis le lot 8, ce bloc est scindé en `base_school` (l'établissement) et
+`timetable_base` (l'emploi du temps), chacun dans son dossier (§ J).
 
 **Chargement** (`load_modules()`, idempotent). Il est déclenché à la fin de
 `backend/app/models/__init__.py` : tout code qui importe les modèles — API, solveur, scripts, tests —
@@ -4954,7 +4954,7 @@ schéma la publie toujours comme l'énumération `SystemSettingKey` des clés d�
 Le type de saisie de la valeur est encore recopié dans `SystemSettingValueField.vue` : le déclarer
 aussi permettra d'ajouter un paramètre sans toucher le frontend.
 
-### J. Lot 8, premier pas : un socle sans métier, et un test d'architecture
+### J. Lot 8 : un socle sans métier, puis `base_school` et `timetable_base`
 
 Avant de séparer `base_school` et `timetable_base`, le socle cesse de connaître le métier :
 
@@ -4978,14 +4978,68 @@ jeu de démonstration, script hors ligne, justifié par écrit) ; le code du blo
 extrait, ni le code des moteurs (réservé à `timetable_solver`) ; un module n'importe que lui-même et
 ses dépendances.
 
-**Ce qui reste pour le lot 8** : séparer le bloc en `base_school` et `timetable_base` (attributs de
-l'emploi du temps ajoutés aux objets communs : limites horaires des enseignants et des classes,
-salle et matière préférées, cours ; contrôles des groupes, des classes et de la grille), créer la
-rubrique « Établissement » et y déplacer les menus avec `move`, déplacer les fichiers dans les
-dossiers de leurs modules, rendre l'interface indépendante de l'emploi du temps (chargement des
-cours et des créneaux, grille en page d'accueil, assistant de grille lancé d'office), scinder les
-données de départ des tests (la suite « base_school seul »), et retirer du socle `time_utils` (pas
-horaire de la grille).
+**La séparation (lot 8).** Le bloc est scindé en deux modules, et chaque fichier a rejoint le sien :
+
+| Module | Contenu | Dépend de |
+|---|---|---|
+| `base_school` (« Établissement ») | Établissements, disciplines, matières et familles, enseignants, personnels, élèves et responsables, classes, partitions, parties de classe (et leurs liens) et groupes, MEF, services, périodes, vacances, nomenclatures générales ; personnes rattachées aux comptes (`user_accounts.py`) ; année scolaire et nommage des parties de classe et des groupes (`settings.py`) | — |
+| `timetable_base` (« Emploi du temps ») | Cours, créneaux et grille horaire (et son assistant, `wizards/grid_settings.py`), salles et sites, matériels, alternances, calendrier des semaines, modalités, vœux, contraintes, composition des cours, placement à la main (`timetable_routes.py`, routes `/api/timetable/*`), rapports « emploi du temps » et « liste des cours » (`reports/`, gabarits compris) | `base_school` |
+
+`backend/app/models/` ne garde que le socle (`base.py`, comptes, droits, filtres, paramètres système) ;
+`backend/app/reports/` ne garde que le moteur et la mise en page commune (`layout.html`, `base.css`).
+`base_school_french` dépend désormais du seul `base_school`, comme prévu au plan.
+
+**Ce que `timetable_base` ajoute aux objets de `base_school`** (extensions, `timetable_base/models/`) :
+les cours de l'enseignant, de la classe, du groupe, de la matière, de la famille et du personnel ; la
+matière et la salle préférées de l'enseignant, la salle préférée de la classe ; leurs limites horaires
+(champs tirés de `ResourceConstraint`) ; le poids pédagogique de la matière et les limites de
+l'établissement ; l'action « Imprimer l'emploi du temps » ; le refus de supprimer une partie de classe
+utilisée par un cours et l'exclusion de son nettoyage automatique (`ClassPart._is_in_use`, point
+d'extension de `base_school`).
+
+**Place « avant ».** Le premier champ d'un genre (ex. : `course_ids`, première liste de l'enseignant)
+n'a aucun champ derrière lequel se placer : une extension peut désormais déclarer
+`info={"before": "<champ>"}` à la place de `after` (`core/modules/extension.py::field_place`).
+
+**Écart au plan.** `ClassPartLink` (liens entre parties de classe) reste dans `base_school` : chaque
+partie de classe le crée à sa création, et les groupes s'en servent ; le plan le plaçait dans
+`timetable_base`.
+
+**Paramètres et données initiales.** `base_school` déclare l'année scolaire et le nommage, placés
+derrière les paramètres de la grille (ancre de repli) : la liste reste dans l'ordre d'avant. Les
+valeurs d'une base neuve sont posées par `base_school/hooks.py::seed_school_settings`, appelé par le
+`post_install` de `timetable_base` à leur place d'avant (mêmes identifiants), ou par celui de
+`base_school` quand `timetable_base` n'est pas chargé.
+
+**Bases existantes.** `timetable_base` passe en 1.5.0 et `base_school` est inscrit sans installation
+(module extrait). Le script `timetable_base/migrations/v1_5_0` donne à `subjects.pedagogic_weight`,
+obligatoire, une valeur par défaut en base (même principe qu'en 1.3.0).
+
+**Menus.** `base_school` crée la rubrique « Établissement » (`school_root` : classes, groupes,
+enseignants, personnels, matières, MEF, élèves) et « Paramètres » (comptes, paramètres système,
+établissements, disciplines, périodes, référentiels généraux). `timetable_base` crée « Emploi du
+temps » et y **déplace** classes, groupes, enseignants, personnels et matières (`move`), en leur
+ajoutant les onglets « Vœux et contraintes », ainsi que la grille horaire et trois référentiels dans
+« Paramètres ». `timetable_preparation` crée « Pré-rentrée » et y déplace MEF et élèves ;
+`base_school_french` met ses imports dans « Établissement », d'où `timetable_french` les ramène dans
+« Pré-rentrée ». Avec tous les modules, « Établissement » est vide, donc masqué : le menu est identique à
+celui d'avant (comparaison à la référence). Avec `base_school` seul : « Établissement » et
+« Paramètres ».
+
+**Interface.** `App.vue` sait si `timetable_base` est chargé (`GET /api/ui/modules`) ; sans lui, il ne
+charge ni cours ni créneaux et n'appelle aucune route `/api/timetable/*` (ni la simulation d'impact
+avant une suppression). La page d'accueil est la première feuille du menu ; l'assistant de grille
+horaire n'est lancé d'office que si son menu existe. **Reste à faire** : la grille et la saisie des vœux
+vivent encore dans `App.vue` (environ 500 lignes liées à son état : filtres, sélection, score, options
+horaires des formulaires génériques, simulation d'impact) ; les faire passer dans un module frontend
+`timetable_base` demande de nouveaux branchements de l'hôte, et un chantier à part.
+
+**Tests.** La suite se lance avec `base_school` seul (252 tests), avec `base_school` et
+`timetable_base`, puis avec tous les modules. Les données de départ des tests qui ne dépendent pas de
+l'emploi du temps ne posent le pas horaire que si `timetable_base` est chargé
+(`db_test_utils.seed_standard_timeslot_duration`) ; les tests qui prennent les cours pour exemple sont
+marqués `requires_modules("timetable_base")`. Le test des combinaisons de modules vérifie aussi les
+rubriques du menu, `base_school` seul compris.
 
 ### K. Relecture du mécanisme (17 décembre 2026)
 

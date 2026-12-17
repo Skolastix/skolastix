@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.models.base import Base, AccessDeniedError
 from backend.app.models import CustomFilter, User, ResGroup, IrModelAccess, SystemSetting
 from backend.tests.db_test_utils import make_test_engine
+from backend.tests.db_test_utils import seed_standard_timeslot_duration
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -20,7 +21,7 @@ def db_session():
     Base.metadata.create_all(bind=test_engine)
     db = TestSessionLocal()
     try:
-        SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+        seed_standard_timeslot_duration(db)
         yield db
     finally:
         db.close()

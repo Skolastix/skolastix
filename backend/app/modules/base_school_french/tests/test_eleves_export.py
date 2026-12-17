@@ -11,8 +11,8 @@ from backend.app.models.base import Base
 from backend.app.models import (
     School, Division, Mef, MefDivision, RefGrade, SystemSetting, Student,
 )
-from backend.app.models.group import Partition, ClassPart, Group
-from backend.app.models.student import StudentClassPartLink
+from backend.app.modules.base_school.models.group import Partition, ClassPart, Group
+from backend.app.modules.base_school.models.student import StudentClassPartLink
 from backend.app.modules.base_school_french.models.eleves_export import (
     build_import_eleves, export_filename, eligible_and_excluded_students, ElevesExportError,
     validate_against_schema,

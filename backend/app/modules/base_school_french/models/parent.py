@@ -5,7 +5,7 @@ from sqlalchemy import String
 from sqlalchemy.orm import mapped_column
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.parent import Parent
+from backend.app.modules.base_school.models.parent import Parent
 
 
 class ParentFrench(ModelExtension):

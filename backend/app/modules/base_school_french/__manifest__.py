@@ -7,7 +7,7 @@
         "enseignants, nomenclatures nationales, règles de nommage de STS-web, imports SIECLE et "
         "STS-web, export SIECLE, OMOGEN."
     ),
-    "depends": ["timetable_base"],
+    "depends": ["base_school"],
     "python_depends": ["xmlschema", "defusedxml"],
     "extracted_from": {"module": "timetable_base", "version": "1.2.0"},
 }

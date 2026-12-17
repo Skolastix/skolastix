@@ -15,10 +15,10 @@ from backend.app.models.base import Base
 from backend.app.models import (
     School, Discipline, Subject, Mef, Division, SystemSetting, RefGrade, Teacher,
 )
-from backend.app.models.group import Group
-from backend.app.models.mef import MefDivision, MefService
-from backend.app.models.service import Service
-from backend.app.models.teacher import TeacherDiscipline
+from backend.app.modules.base_school.models.group import Group
+from backend.app.modules.base_school.models.mef import MefDivision, MefService
+from backend.app.modules.base_school.models.service import Service
+from backend.app.modules.base_school.models.teacher import TeacherDiscipline
 from backend.app.modules.base_school_french.wizards.sts_import import WizardStsImport
 from backend.tests.db_test_utils import make_test_engine
 from backend.app.core.html_text import esc
@@ -501,7 +501,7 @@ class TestDonneesEtablissement:
         assert db_session.query(School).first().academie_id == academie.id
 
     def test_commune_creee_dans_ref_city(self, db_session):
-        from backend.app.models.ref_city import RefCity
+        from backend.app.modules.base_school.models.ref_city import RefCity
         _import(db_session)
         ville = db_session.query(RefCity).filter(RefCity.name == "PARIS").one()
         assert ville.zip_code == "75016"
@@ -564,7 +564,7 @@ class TestGroupesRattachesAuxClasses:
     def test_une_partition_et_une_partie_par_classe_rattachee(self, db_session):
         """Le flux dit seulement « ce groupe puise dans cette classe » : on matérialise une
         partition ne contenant que la partie de ce groupe."""
-        from backend.app.models.group import ClassPart, Partition
+        from backend.app.modules.base_school.models.group import ClassPart, Partition
         _import(db_session)
         groupe = db_session.query(Group).filter(Group.name == "6LV1.ALL").one()
         assert len(groupe.class_parts) == 1
@@ -575,7 +575,7 @@ class TestGroupesRattachesAuxClasses:
         assert len(partition.class_parts) == 1
 
     def test_second_import_ne_duplique_ni_partition_ni_partie(self, db_session):
-        from backend.app.models.group import ClassPart, Partition
+        from backend.app.modules.base_school.models.group import ClassPart, Partition
         _import(db_session)
         avant = (db_session.query(Partition).count(), db_session.query(ClassPart).count())
         _import(db_session)

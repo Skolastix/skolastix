@@ -13,15 +13,15 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.models.teacher import Teacher
-from backend.app.models.non_teaching_staff import NonTeachingStaff
-from backend.app.models.division import Division
-from backend.app.models.timeslot import Timeslot
-from backend.app.models.course import Course
-from backend.app.models.group import ClassPartLink
-from backend.app.models.preference import ResourcePreference
-from backend.app.models.constraint import ResourceConstraint, CourseToCourseConstraint, SubjectToSubjectConstraint
-from backend.app.models.period import Period
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.base_school.models.group import ClassPartLink
+from backend.app.modules.timetable_base.models.preference import ResourcePreference
+from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, CourseToCourseConstraint, SubjectToSubjectConstraint
+from backend.app.modules.base_school.models.period import Period
 
 
 @dataclass
@@ -202,7 +202,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
 
     teachers_map = {t.id: TeacherData(t.id, t.display_name) for t in db_teachers}
     non_teaching_staffs_map = {s.id: NonTeachingStaffData(s.id, s.first_name, s.last_name) for s in db_non_teaching_staffs}
-    from backend.app.models.school import School
+    from backend.app.modules.base_school.models.school import School
     sch_limits = {}
     if school_id is not None:
         school_obj = db.execute(select(School).filter(School.id == school_id)).scalars().first()
@@ -232,7 +232,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     # Fin de journée par jour : lue sur GridDaySettings (source d'autorité de l'heure de
     # fermeture, voir Course.validate_placement_conflicts) — repli sur le dernier créneau posé
     # + durée standard uniquement si la grille n'a pas encore été configurée pour ce jour.
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
     day_settings_by_day = {gds.day_of_week: gds for gds in db.execute(select(GridDaySettings)).scalars().all()}
     max_minutes_by_day = {}
     for ts in db_timeslots:
@@ -361,7 +361,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
         ) for cc in db_course_constraints
     ]
 
-    from backend.app.models.classroom_closure import leaf_classroom_ids_under
+    from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under
 
     courses_list = []
     group_demands_list = []
@@ -457,7 +457,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
 
         class_part_ids = list(set(class_part_ids))
 
-        from backend.app.models.subject import Subject
+        from backend.app.modules.base_school.models.subject import Subject
         pedagogic_weight = 0.0
         if c.subject_id:
             subj = db.execute(select(Subject).filter(Subject.id == c.subject_id)).scalars().first()

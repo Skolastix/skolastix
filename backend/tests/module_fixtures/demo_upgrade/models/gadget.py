@@ -3,7 +3,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import Base
-from backend.app.models.material import Material
+from backend.app.modules.timetable_base.models.material import Material
 
 
 class DemoGadget(Base):

@@ -11,7 +11,7 @@ from backend.app.models import (
     RefParticularMission, SystemSetting, Service, ServiceRepartition, RefGrade,
     RefWeightingCoefficient,
 )
-from backend.app.models.mef import MefService
+from backend.app.modules.base_school.models.mef import MefService
 from backend.app.modules.timetable_preparation.models.trmd_synthesis import TrmdLine
 from backend.tests.db_test_utils import make_test_engine
 

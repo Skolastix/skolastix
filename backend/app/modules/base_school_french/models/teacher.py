@@ -5,7 +5,7 @@ from sqlalchemy import Boolean, Date, ForeignKey, Integer, String, true as sa_tr
 from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.teacher import Teacher
+from backend.app.modules.base_school.models.teacher import Teacher
 
 
 class TeacherFrench(ModelExtension):

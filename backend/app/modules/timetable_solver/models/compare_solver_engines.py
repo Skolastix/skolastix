@@ -46,15 +46,15 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import SessionLocal
 from backend.app.models.base import Base
-from backend.app.models.school import School
-from backend.app.models.discipline import Discipline
-from backend.app.models.subject import Subject
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.subject import Subject
 from backend.app.models.system_setting import SystemSetting
-from backend.app.models.teacher import Teacher
-from backend.app.models.timeslot import Timeslot
-from backend.app.models.course import Course
-from backend.app.models.classroom import Classroom
-from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 
 from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
 from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT

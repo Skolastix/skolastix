@@ -58,8 +58,8 @@ def check_structure_name_is_unique(db, value: str, *, exclude_group_id=None, exc
     Unicité de l'identifiant dans l'espace de noms commun aux divisions et aux groupes.
     Appelée depuis les deux modèles, avec l'identifiant de l'instance courante à exclure.
     """
-    from backend.app.models.division import Division
-    from backend.app.models.group import Group
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.group import Group
 
     division_query = db.query(Division).filter(Division.code == value)
     if exclude_division_id is not None:

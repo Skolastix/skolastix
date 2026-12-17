@@ -52,24 +52,24 @@ from backend.app.modules.base_school_french.models.ref_lookup import find_or_cre
 from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
 from backend.app.core.html_text import esc
 from backend.app.models.base import TransientModel, requires_access
-from backend.app.models.gender import GENDER_FROM_STS
-from backend.app.models.division import Division
-from backend.app.models.group import Group, Partition, ClassPart, _partition_code
-from backend.app.models.mef import Mef, MefDivision
-from backend.app.models.parent import Parent
-from backend.app.models.ref_city import RefCity
-from backend.app.models.ref_country import RefCountry
-from backend.app.models.ref_exit_reason import RefExitReason
-from backend.app.models.ref_external_school import RefExternalSchool
+from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import Group, Partition, ClassPart, _partition_code
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.parent import Parent
+from backend.app.modules.base_school.models.ref_city import RefCity
+from backend.app.modules.base_school.models.ref_country import RefCountry
+from backend.app.modules.base_school.models.ref_exit_reason import RefExitReason
+from backend.app.modules.base_school.models.ref_external_school import RefExternalSchool
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
-from backend.app.models.ref_job import RefJob
-from backend.app.models.ref_legal_guardian import RefLegalGuardian
-from backend.app.models.ref_regime import RefRegime
-from backend.app.models.ref_relative_link import RefRelativeLink
-from backend.app.models.ref_title import RefTitle
-from backend.app.models.school import School
-from backend.app.models.student import Student, StudentParentLink, StudentSpecialtyChoice, StudentClassPartLink
-from backend.app.models.subject import Subject
+from backend.app.modules.base_school.models.ref_job import RefJob
+from backend.app.modules.base_school.models.ref_legal_guardian import RefLegalGuardian
+from backend.app.modules.base_school.models.ref_regime import RefRegime
+from backend.app.modules.base_school.models.ref_relative_link import RefRelativeLink
+from backend.app.modules.base_school.models.ref_title import RefTitle
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice, StudentClassPartLink
+from backend.app.modules.base_school.models.subject import Subject
 from backend.app.models.system_setting import SystemSetting
 
 ENTITY_LABELS = [

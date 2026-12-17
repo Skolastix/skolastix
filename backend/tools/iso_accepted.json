@@ -131,6 +131,13 @@
         "ir_model_access.id"
       ],
       "resort_rows": true
+    },
+    {
+      "écart": "Valeur par défaut en base ajoutée à Subject.pedagogic_weight, colonne obligatoire passée dans une extension de timetable_base (lot 8, plan § 6.2) — même valeur que le défaut applicatif, invisible",
+      "file": "db_(fresh|demo)_schema\\.json",
+      "drop_json_keys": [
+        "subjects.columns.pedagogic_weight.default"
+      ]
     }
   ],
   "file_renames": {

@@ -115,10 +115,10 @@ class TrmdLine(TransientModel):
         sont lues sous le contexte ambiant db.filter_discipline_id (voir teacher.py, architecture.md
         §15.G) pour ne compter que l'apport de CETTE discipline.
         """
-        from backend.app.models.discipline import Discipline
-        from backend.app.models.teacher import Teacher, TeacherDiscipline
-        from backend.app.models.mef import MefService
-        from backend.app.models.service import Service
+        from backend.app.modules.base_school.models.discipline import Discipline
+        from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+        from backend.app.modules.base_school.models.mef import MefService
+        from backend.app.modules.base_school.models.service import Service
         from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
 
         results = []

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.modules.base_school_french.models.eleves_export import build_import_eleves, export_filename, eligible_and_excluded_students, ElevesExportError
 from backend.app.models.base import TransientModel, requires_access
-from backend.app.models.school import School
+from backend.app.modules.base_school.models.school import School
 from backend.app.models.system_setting import SystemSetting
 from backend.app.core.html_text import esc
 

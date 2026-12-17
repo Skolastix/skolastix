@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, mapped_column
 
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains, exposed
-from backend.app.models.student import Student
+from backend.app.modules.base_school.models.student import Student
 
 
 class StudentPlanning(ModelExtension):

@@ -272,8 +272,8 @@ class TestTimetableBreakLine:
         """Plus épais que le pointillé de créneau (.timetable-hour-divider) et toujours en trait
         PLEIN (background-color, jamais `border-style: dotted`) — pour rester bien distinct de lui
         même quand un cours ne recouvre ni l'un ni l'autre."""
-        from backend.app.reports.base import TEMPLATES_DIR
-        css = (TEMPLATES_DIR / "timetable.css").read_text(encoding="utf-8")
+        from backend.app.reports.base import _stylesheet
+        css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         break_line_rule = css[css.index(".timetable-break-line {"):css.index("}", css.index(".timetable-break-line {"))]
         assert "height: 2.5pt;" in break_line_rule
         assert "background-color" in break_line_rule
@@ -318,8 +318,8 @@ class TestTimetableTitle:
         assert f'Emploi du temps — Division {division.display_name}' in html
 
     def test_title_is_centered_with_a_blank_line_before_the_grid(self):
-        from backend.app.reports.base import TEMPLATES_DIR
-        css = (TEMPLATES_DIR / "timetable.css").read_text(encoding="utf-8")
+        from backend.app.reports.base import _stylesheet
+        css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         assert "text-align: center;" in css
         # margin-bottom bien plus grand que le resserré d'origine (6pt) — une ligne vide, pas un
         # simple espacement.
@@ -661,8 +661,8 @@ class TestTimetableHourColumn:
         """En pointillés, et sous les boîtes de cours (z-index strictement inférieur) : un cours à
         cheval sur la ligne doit la recouvrir entièrement (fond opaque de la boîte), pas laisser
         transparaître le trait."""
-        from backend.app.reports.base import TEMPLATES_DIR
-        css = (TEMPLATES_DIR / "timetable.css").read_text(encoding="utf-8")
+        from backend.app.reports.base import _stylesheet
+        css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         divider_rule = css[css.index(".timetable-hour-divider {"):css.index("}", css.index(".timetable-hour-divider {"))]
         box_rule = css[css.index(".timetable-course-box {"):css.index("}", css.index(".timetable-course-box {"))]
         assert "dotted" in divider_rule

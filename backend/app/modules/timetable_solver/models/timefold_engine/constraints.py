@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import List, Annotated
 import typing
-from backend.app.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from timefold.solver.domain import (
     planning_entity,
     PlanningVariable,

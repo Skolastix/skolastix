@@ -18,16 +18,16 @@ construite ici.
 import math
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
-from backend.app.models.ref_grade import RefGrade
-from backend.app.models.student import Student, StudentSpecialtyChoice
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
 from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
-from backend.app.models.subject import Subject
-from backend.app.models.mef import Mef, MefService
-from backend.app.models.group import (
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.mef import Mef, MefService
+from backend.app.modules.base_school.models.group import (
     Partition, find_or_create_group,
     _find_or_create_specialty_partition, _ensure_specialty_class_parts,
 )
-from backend.app.models.service import Service
+from backend.app.modules.base_school.models.service import Service
 from backend.app.core.html_text import esc
 
 

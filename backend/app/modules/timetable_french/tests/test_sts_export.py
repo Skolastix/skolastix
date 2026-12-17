@@ -17,9 +17,9 @@ from backend.app.models import (
     RefWeightingCoefficient,
 )
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
-from backend.app.models.mef import MefDivision
-from backend.app.models.teacher import TeacherDiscipline
-from backend.app.models.week_calendar import generate_week_calendar
+from backend.app.modules.base_school.models.mef import MefDivision
+from backend.app.modules.base_school.models.teacher import TeacherDiscipline
+from backend.app.modules.timetable_base.models.week_calendar import generate_week_calendar
 from backend.app.modules.timetable_french.models import sts_audit
 from backend.app.modules.timetable_french.models.sts_export import (
     StsExportError, build_emp_sts, export_filename, validate_against_schema,
@@ -91,7 +91,7 @@ def _contexte(db, **overrides):
         "code": "MATHS", "code_nomenclature": "006600", "short_name": "Maths",
         "name": "Mathématiques", "discipline_id": discipline.id,
     })
-    from backend.app.models.ref_grade import RefGrade
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
     grade = RefGrade.create(db, {"name": "6EME"})
     mef = Mef.create(db, {"school_id": school.id, "code_national": "10010012110", "name": "6EME", "ref_grade_id": grade.id})
     division = Division.create(db, {"school_id": school.id, "code": "6A", "name": "6ème A", "student_count": 25})

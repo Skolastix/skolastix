@@ -11,7 +11,7 @@ from backend.app.models.base import Base
 from backend.app.models import (
     School, Discipline, Subject, SystemSetting, GridDaySettings, Timeslot, Course,
 )
-from backend.app.models.wizard_grid_settings import WizardGridSettings, _display_bounds
+from backend.app.modules.timetable_base.wizards.grid_settings import WizardGridSettings, _display_bounds
 from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
 from backend.tests.db_test_utils import make_test_engine
 

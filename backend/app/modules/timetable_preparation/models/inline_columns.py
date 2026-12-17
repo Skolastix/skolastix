@@ -3,7 +3,7 @@ Colonnes de la liste intégrée des matières d'une MEF (widget « many2many_ord
 l'`info` de `Mef.mef_services`) : pondération, durées et effectif réduit reprennent leur place après
 l'effectif.
 """
-from backend.app.models.mef import Mef
+from backend.app.modules.base_school.models.mef import Mef
 
 COLUMNS = [
     {"key": "weighting_coefficient_id", "label": "Pondération", "resource": "ref_weighting_coefficients", "editable": True},

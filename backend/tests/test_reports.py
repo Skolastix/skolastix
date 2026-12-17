@@ -206,11 +206,12 @@ class TestRegistry:
         Attrape à moindre frais l'erreur d'inattention typique d'un ajout de rapport : clé du
         registre désaccordée du nom, format papier inexistant, gabarit absent du dossier.
         """
-        from backend.app.reports.base import PAPERFORMATS, TEMPLATES_DIR
+        from backend.app.reports.base import PAPERFORMATS, template_layers
 
         assert REGISTRY, "Le registre ne doit pas être vide."
         for key, report in REGISTRY.items():
             assert key == report.name
             assert report.paperformat in PAPERFORMATS
-            assert (TEMPLATES_DIR / report.template).exists()
+            # Gabarit du socle ou du dossier reports/ d'un module (couches, voir reports/base.py).
+            assert any((layer / report.template).exists() for layer in template_layers())
             assert hasattr(report.model, "__tablename__")

@@ -17,7 +17,7 @@ def seed_demo_data():
     """
     init_prod_data()
     print("[SEED DEMO] Ajout du jeu d'essai de démonstration...")
-    from backend.app.models.timeslot import Timeslot
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
     db = SessionLocal()
     try:
@@ -721,7 +721,7 @@ def seed_demo_data():
         # alternance, vacances sautees sans consommer de tour. Passe par l ORM et non par du SQL
         # brut, contrairement au reste de ce seed : la generation est un algorithme, pas une liste
         # de lignes, et ses controles (hors annee, en vacances) doivent s appliquer.
-        from backend.app.models.week_calendar import generate_week_calendar
+        from backend.app.modules.timetable_base.models.week_calendar import generate_week_calendar
         creees = generate_week_calendar(db)
         db.commit()
         print(f"[SEED DEMO] Calendrier des semaines : {creees} semaines engendrees.")

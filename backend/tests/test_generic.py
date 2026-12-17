@@ -4,8 +4,8 @@ from sqlalchemy.orm import sessionmaker, Session
 from backend.app.main import app
 from backend.app.core.database import get_db, current_db_user
 from backend.app.models.base import Base
-from backend.app.models.school import School
-from backend.app.models.material import Material
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.timetable_base.models.material import Material
 from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -245,14 +245,14 @@ def test_generic_display_name(db_session: Session):
     assert response.json()["display_name"] == "Ecole Test Display"
 
     # 2. Créer une matière (Subject), qui a les attributs 'short_name' et 'name'
-    from backend.app.models.discipline import Discipline
+    from backend.app.modules.base_school.models.discipline import Discipline
     discipline = Discipline(code="DISC_TEST", name="Discipline Test")
     discipline._via_crud_mixin_create = True
     db_session.add(discipline)
     db_session.commit()
     db_session.refresh(discipline)
 
-    from backend.app.models.subject import Subject
+    from backend.app.modules.base_school.models.subject import Subject
     subject = Subject(
         code="SUBJ_TEST",
         code_nomenclature="N_TEST",

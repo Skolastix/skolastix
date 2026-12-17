@@ -5,7 +5,7 @@ from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.student import Student, StudentSpecialtyChoice
+from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
 
 
 class StudentFrench(ModelExtension):

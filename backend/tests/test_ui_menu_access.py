@@ -10,6 +10,7 @@ from backend.app.models.base import Base
 from backend.app.models import School, User, ResGroup, IrModelAccess, SystemSetting
 from backend.tests.db_test_utils import make_test_engine
 from backend.app.api.ui_endpoints import filter_menu_for_user, validate_menu_ids
+from backend.tests.db_test_utils import seed_standard_timeslot_duration
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -20,7 +21,7 @@ def db_session():
     Base.metadata.create_all(bind=test_engine)
     db = TestSessionLocal()
     try:
-        SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+        seed_standard_timeslot_duration(db)
         yield db
     finally:
         db.close()
@@ -66,6 +67,8 @@ class TestFilterMenuForUser:
         assert "root_schools" not in ids  # pas de droit sur schools
         assert "root_courses_group" in ids  # a un droit de lecture sur courses
 
+    @pytest.mark.requires_modules("timetable_base")  # ressource d'exemple : courses
+
     def test_intermediate_node_hidden_when_no_child_survives(self, db_session):
         user = _user_with_access(db_session, [("schools", "Lecteur Écoles", True, False)])
         result = filter_menu_for_user(_TREE, db_session, user, set())
@@ -91,6 +94,8 @@ class TestFilterMenuForUser:
         node = next(n for n in result if n["id"] == "root_schools")
         assert node["panels"][0]["access"]["readOnly"] is False
 
+    @pytest.mark.requires_modules("timetable_base")  # ressource d'exemple : courses
+
     def test_action_leaf_requires_write_not_just_read(self, db_session):
         user = _user_with_access(db_session, [("courses", "Lecture seule Cours", True, False)])
         result = filter_menu_for_user(_TREE, db_session, user, set())
@@ -112,6 +117,8 @@ class TestFilterMenuForUser:
         result_admin = filter_menu_for_user(_TREE, db_session, user, group_names={"Admin Test"})
         ids_admin = {n["id"] for n in result_admin}
         assert "root_gated" in ids_admin
+
+    @pytest.mark.requires_modules("timetable_base")  # ressource d'exemple : courses
 
     def test_empty_access_yields_only_panels_without_resource_key(self, db_session):
         # Sans aucun droit, seuls les panels SANS resourceKey (non gatables par nature, ex:
@@ -142,7 +149,9 @@ class TestRealUiJsonWithAdminGroup:
         def count_leaves(nodes):
             total = 0
             for n in nodes:
-                if n.get("children"):
+                # Une rubrique vidée par les modules (« Établissement », children: []) n'est pas une
+                # feuille : le filtrage la masque.
+                if "children" in n:
                     total += count_leaves(n["children"])
                 else:
                     total += 1

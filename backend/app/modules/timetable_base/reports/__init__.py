@@ -1,8 +1,8 @@
 """
-Rapports du bloc provisoire. Leur code et leurs gabarits vivent encore dans `backend/app/reports/`
-(avec le moteur d'impression du socle) : ils rejoindront ce dossier quand les blocs seront séparés
-(plan_modularite.md, lot 8).
+Rapports du module `timetable_base` : emplois du temps (par ressource) et liste des cours. Leurs
+gabarits (`*.html`, `*.css`) sont dans ce dossier, empilés au-dessus de ceux du socle
+(`backend/app/reports/templates/`, voir reports/base.py::LayeredTemplateLoader).
 """
-from backend.app.reports import course_list, timetable
+from . import course_list, timetable
 
 REPORTS = [course_list.REPORT, *timetable.ALL_REPORTS]

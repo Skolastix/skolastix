@@ -6,7 +6,7 @@ from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains
-from backend.app.models.mef import Mef, MefService
+from backend.app.modules.base_school.models.mef import Mef, MefService
 
 
 class MefFrench(ModelExtension):

@@ -18,11 +18,11 @@ from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.models.course import Course
-from backend.app.models.classroom import Classroom
-from backend.app.models.classroom_closure import leaf_classroom_ids_under
-from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.models.preference import ResourcePreference
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.timetable_base.models.classroom_closure import leaf_classroom_ids_under
+from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+from backend.app.modules.timetable_base.models.preference import ResourcePreference
 from backend.app.modules.timetable_solver.models.course_placement_common import PreferenceData
 
 
@@ -34,7 +34,7 @@ def _effective_timeslot_and_fields(db: Session, course: Course):
     raison). Retourne None si aucun timeslot résolu (ni le cours, ni son parent) — la ligne doit
     alors être exclue du domaine.
     """
-    from backend.app.models.timeslot import Timeslot
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
     if course.timeslot_id:
         return db.get(Timeslot, course.timeslot_id)
@@ -145,7 +145,7 @@ def gather_classroom_assignment_data(
             # Reconstruit le même bitmask que gather_course_placement_data — dupliqué ici plutôt
             # que partagé : les deux domaines restent indépendants (pas de fait partagé entre les
             # deux), cohérent avec la séparation des deux moteurs.
-            from backend.app.models.period import Period
+            from backend.app.modules.base_school.models.period import Period
             db_periods = db.execute(select(Period)).scalars().unique().all()
             period_to_bit = {p.id: (1 << i) for i, p in enumerate(db_periods)}
             period_mask = sum(period_to_bit.get(p.id, 0) for p in course.periods)

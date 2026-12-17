@@ -314,6 +314,10 @@ const materialsList = ref<any[]>([]);
 const subjectsList = ref<any[]>([]);
 const schoolId = ref<number | null>(null);
 const loading = ref<boolean>(false);
+// Module emploi du temps (timetable_base) chargé par le serveur : sans lui (application réduite à
+// l'établissement, module base_school seul), aucune donnée de grille n'est chargée et aucune route
+// /api/timetable/* n'est appelée. Vrai tant que la liste des modules n'est pas connue.
+const timetableActive = ref<boolean>(true);
 
 // Modules frontend (voir modules/registry.ts) : l'application leur prête son indicateur de
 // chargement, le rechargement des données et les notifications ; ils lui fournissent des couches
@@ -712,6 +716,7 @@ const scoreData = ref<TimetableScore | null>(null);
 // timeslot.py) — remplace Timeslot.get_active_timeslots() qui faisait la même chose à la main
 // dans l'ancien endpoint dédié.
 async function loadData() {
+  if (!timetableActive.value) return;
   try {
     // Invalider explicitement avant de (re)fetch : loadData() est appelée dans des contextes où
     // le serveur vient de changer sous nos pieds (fin de résolution détectée via le jeton
@@ -1392,7 +1397,8 @@ async function onUpdateGenericInline(item: any) {
 
 async function onDeleteGeneric(item: any) {
   const resourceType = modelToResourceType[activeAdminModel.value];
-  if (resourceType) {
+  // Simulation de l'impact sur les cours placés : une route du module emploi du temps.
+  if (resourceType && timetableActive.value) {
     try {
       const sim = await api.simulateChange("DELETE_RESOURCE", resourceType, item.id);
       if (sim.impacted_sessions_count > 0) {
@@ -2177,6 +2183,7 @@ async function refreshActiveGenericPanelIfMatches(resource: string) {
 async function activateServerModules() {
   try {
     const modules = await api.fetchServerModules();
+    timetableActive.value = modules.some((m: any) => m.name === 'timetable_base');
     await activateModules(modules.map((m: any) => m.name));
     for (const entry of missingFrontendModules(modules)) {
       showNotification('error', `Le module « ${entry.module} » attend des composants absents de cette interface (${entry.missing.join(', ')}). Recompiler l'interface avec ces dossiers frontend.`);
