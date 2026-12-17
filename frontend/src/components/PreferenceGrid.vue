@@ -32,7 +32,7 @@
           v-model="activeBrush"
         />
         <div class="help-section">
-          <button class="btn-help" @click="showLegendModal = true" title="Légende de la grille">
+          <button class="btn-help" @click="showLegendModal = true" :title="_t('Légende de la grille')">
             ❓
           </button>
         </div>
@@ -41,9 +41,9 @@
       <template #grid-content v-if="resourceIds.length === 0">
         <div class="pref-placeholder">
           <div class="placeholder-icon">👈</div>
-          <div class="placeholder-title">Sélectionnez un élément</div>
+          <div class="placeholder-title">{{ _t('Sélectionnez un élément') }}</div>
           <div class="placeholder-subtitle">
-            Veuillez choisir un ou plusieurs éléments dans la liste de gauche pour configurer leurs vœux et contraintes horaires.
+            {{ _t('Veuillez choisir un ou plusieurs éléments dans la liste de gauche pour configurer leurs vœux et contraintes horaires.') }}
           </div>
         </div>
       </template>
@@ -68,21 +68,21 @@
         <div class="legend-modal-card glass-morphism">
           <div class="legend-modal-header">
             <div class="legend-modal-title">
-              <span class="legend-modal-title-icon">❓</span> Légende de la grille
+              <span class="legend-modal-title-icon">❓</span> {{ _t('Légende de la grille') }}
             </div>
             <button class="btn-close-legend" @click="showLegendModal = false">&times;</button>
           </div>
           
           <div class="legend-modal-body">
             <div class="legend-tip">
-              <strong>Astuce de saisie :</strong><br>
-              En restant cliqué, vous pouvez colorer plusieurs cases d'affilée en déplaçant votre souris.
+              <strong>{{ _t('Astuce de saisie :') }}</strong><br>
+              {{ _t('En restant cliqué, vous pouvez colorer plusieurs cases d\'affilée en déplaçant votre souris.') }}
               <br><br>
-              <strong>Cohérence &amp; Combinatoire :</strong>
+              <strong>{{ _t('Cohérence & Combinatoire :') }}</strong>
               <ul style="margin: 6px 0 0 16px; padding: 0; list-style-type: disc;">
-                <li><strong>Scission (Semaines A/B) :</strong> Si vous passez en semaine A et coloriez un créneau, l'ancienne préférence globale (Toutes semaines) est automatiquement scindée en deux enregistrements distincts (A et B) pour préserver la semaine B.</li>
-                <li><strong>Scission (Périodes) :</strong> Si vous appliquez une contrainte sur une période spécifique, le vœu annuel est scindé pour maintenir l'ancienne préférence sur les autres périodes.</li>
-                <li><strong>Visualisation :</strong> Lorsqu'au moins une des ressources ou des périodes diffère, la case apparaît hachurée. Un compteur numérique indique le nombre de ressources impactées (ex: <code>2/3</code>). Survolez la case pour voir le détail par enseignant/période !</li>
+                <li><strong>{{ _t('Scission (Semaines A/B) :') }}</strong> {{ _t('Si vous passez en semaine A et coloriez un créneau, l\'ancienne préférence globale (Toutes semaines) est automatiquement scindée en deux enregistrements distincts (A et B) pour préserver la semaine B.') }}</li>
+                <li><strong>{{ _t('Scission (Périodes) :') }}</strong> {{ _t('Si vous appliquez une contrainte sur une période spécifique, le vœu annuel est scindé pour maintenir l\'ancienne préférence sur les autres périodes.') }}</li>
+                <li><strong>{{ _t('Visualisation :') }}</strong> {{ _t('Lorsqu\'au moins une des ressources ou des périodes diffère, la case apparaît hachurée. Un compteur numérique indique le nombre de ressources impactées (ex:') }} <code>2/3</code>{{ _t('). Survolez la case pour voir le détail par enseignant/période !') }}</li>
               </ul>
             </div>
             
@@ -90,49 +90,49 @@
               <div class="legend-item">
                 <div class="legend-color-box pref-level-unsuited-hashed"></div>
                 <div class="legend-text">
-                  Indisponibilités sur au moins une période et/ou pour au moins une des ressources sélectionnées
+                  {{ _t('Indisponibilités sur au moins une période et/ou pour au moins une des ressources sélectionnées') }}
                 </div>
               </div>
 
               <div class="legend-item">
                 <div class="legend-color-box pref-level-undesirable-hashed"></div>
                 <div class="legend-text">
-                  Indisponibilités optionnelles sur au moins une période et/ou pour au moins une des ressources sélectionnées
+                  {{ _t('Indisponibilités optionnelles sur au moins une période et/ou pour au moins une des ressources sélectionnées') }}
                 </div>
               </div>
 
               <div class="legend-item">
                 <div class="legend-color-box pref-level-preferred-hashed"></div>
                 <div class="legend-text">
-                  Vœux sur au moins une période et/ou pour au moins une des ressources sélectionnées
+                  {{ _t('Vœux sur au moins une période et/ou pour au moins une des ressources sélectionnées') }}
                 </div>
               </div>
 
               <div class="legend-item">
                 <div class="legend-color-box pref-level-neutral-hashed"></div>
                 <div class="legend-text">
-                  Préférences neutres mais divergentes selon les ressources ou périodes
+                  {{ _t('Préférences neutres mais divergentes selon les ressources ou périodes') }}
                 </div>
               </div>
 
               <div class="legend-item">
                 <div class="legend-color-box pref-level-mixed-hashed"></div>
                 <div class="legend-text">
-                  Conflit direct (ex: une ressource souhaite ce créneau alors qu'une autre y est indisponible)
+                  {{ _t('Conflit direct (ex: une ressource souhaite ce créneau alors qu\'une autre y est indisponible)') }}
                 </div>
               </div>
 
               <div class="legend-item">
                 <div class="legend-color-box pref-level-off-hashed"></div>
                 <div class="legend-text">
-                  Demi-journée non ouvrée
+                  {{ _t('Demi-journée non ouvrée') }}
                 </div>
               </div>
 
               <div class="legend-item">
                 <div class="legend-color-box" style="display: flex; align-items: center; justify-content: center; font-weight: bold; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary);">2/3</div>
                 <div class="legend-text">
-                  Indique le nombre de ressources impactées (ex: 2 enseignants sur 3) lorsqu'une sélection multiple est active.
+                  {{ _t('Indique le nombre de ressources impactées (ex: 2 enseignants sur 3) lorsqu\'une sélection multiple est active.') }}
                 </div>
               </div>
             </div>
@@ -149,7 +149,7 @@
         :style="{ left: tooltipData.x + 'px', top: tooltipData.y + 'px' }"
       >
         <div class="tooltip-title">
-          Détails des vœux
+          {{ _t('Détails des vœux') }}
         </div>
         <div v-for="res in tooltipData.content" :key="res.resourceName" class="tooltip-resource">
           <div class="tooltip-resource-name">{{ res.resourceName }}</div>
@@ -171,6 +171,7 @@ import BrushPalette from './BrushPalette.vue';
 import { useTimeslotGrid, findTimeslotAt } from '../composables/useTimeslotGrid';
 import { useGenericCache } from '../composables/useGenericCache';
 import { fetchAllGenericItems } from '../services/api';
+import { _t } from '../i18n';
 
 const props = withDefaults(defineProps<{
   teachers: Teacher[];
@@ -303,7 +304,7 @@ watch(selectedPeriodIds, () => {
 
 const currentResourceName = computed(() => {
   if (resourceIds.value.length > 1) {
-    return `${resourceIds.value.length} ressources sélectionnées`;
+    return _t('{count} ressources sélectionnées', { count: resourceIds.value.length });
   }
   const id = resourceIds.value[0];
   if (!id) return '';
@@ -722,7 +723,7 @@ async function paintCell(day: number, hour: number) {
     // Rollback en cas d'erreur
     rawPreferences.value = previousRawPrefs;
     updateCombinedPreferences();
-    alert("Impossible d'enregistrer le vœu pour toutes les ressources sélectionnées. Veuillez réessayer.");
+    alert(_t("Impossible d'enregistrer le vœu pour toutes les ressources sélectionnées. Veuillez réessayer."));
   }
 }
 
@@ -769,14 +770,14 @@ function getCellLabel(day: number, hour: number): string {
   if (currentStandardDuration.value < 60) {
     return ''; // pas de texte dans les sous-cellules de 15/30 min pour un seul prof, la couleur suffit
   }
-  if (level === 'Preferred') return 'Vert / Préféré';
-  if (level === 'Undesirable') return 'Orange / Indésirable';
-  if (level === 'Unsuited') return 'Rouge / Indisponible';
-  if (level === 'Preferred-hashed') return 'Préféré (Partiel)';
-  if (level === 'Undesirable-hashed') return 'Indésirable (Partiel)';
-  if (level === 'Unsuited-hashed') return 'Indisponible (Partiel)';
-  if (level === 'Mixed-hashed') return 'Contraintes différentes';
-  return 'Neutre';
+  if (level === 'Preferred') return _t('Vert / Préféré');
+  if (level === 'Undesirable') return _t('Orange / Indésirable');
+  if (level === 'Unsuited') return _t('Rouge / Indisponible');
+  if (level === 'Preferred-hashed') return _t('Préféré (Partiel)');
+  if (level === 'Undesirable-hashed') return _t('Indésirable (Partiel)');
+  if (level === 'Unsuited-hashed') return _t('Indisponible (Partiel)');
+  if (level === 'Mixed-hashed') return _t('Contraintes différentes');
+  return _t('Neutre');
 }
 
 const isMouseDown = ref(false);
@@ -823,25 +824,25 @@ function updateTooltip(day: number, hour: number, event: MouseEvent) {
   
   const content = resourceIds.value.map(id => {
     const resOpt = resourceOptions.value.find(o => o.id === id);
-    const resourceName = resOpt ? resOpt.display_name : `Ressource ${id}`;
+    const resourceName = resOpt ? resOpt.display_name : _t('Ressource {id}', { id });
     const prefs = (rawPreferences.value[id] || []).filter(p => p.timeslot_id === ts.id);
     
     const details = prefs.map(pref => {
       const pNames = pref.period_ids && pref.period_ids.length > 0
         ? pref.period_ids.map((pid: number) => {
             const pObj = allPeriods.value.find(p => p.id === pid);
-            return pObj ? pObj.name : `Période ${pid}`;
+            return pObj ? pObj.name : _t('Période {number}', { number: pid });
           }).join(', ')
-        : "Année entière";
+        : _t('Année entière');
         
-      let weekLabel = 'Toutes semaines';
-      if (pref.week_type === 'A') weekLabel = 'Semaine A';
-      if (pref.week_type === 'B') weekLabel = 'Semaine B';
+      let weekLabel = _t('Toutes semaines');
+      if (pref.week_type === 'A') weekLabel = _t('Semaine A');
+      if (pref.week_type === 'B') weekLabel = _t('Semaine B');
       
-      let lvlLabel = 'Neutre';
-      if (pref.preference_level === 'Preferred') lvlLabel = 'Préféré';
-      if (pref.preference_level === 'Undesirable') lvlLabel = 'Indésirable';
-      if (pref.preference_level === 'Unsuited') lvlLabel = 'Indisponible';
+      let lvlLabel = _t('Neutre');
+      if (pref.preference_level === 'Preferred') lvlLabel = _t('Préféré');
+      if (pref.preference_level === 'Undesirable') lvlLabel = _t('Indésirable');
+      if (pref.preference_level === 'Unsuited') lvlLabel = _t('Indisponible');
       
       return {
         week: weekLabel,
@@ -853,9 +854,9 @@ function updateTooltip(day: number, hour: number, event: MouseEvent) {
     
     if (details.length === 0) {
       details.push({
-        week: 'Toutes semaines',
-        level: 'Neutre',
-        periods: 'Année entière',
+        week: _t('Toutes semaines'),
+        level: _t('Neutre'),
+        periods: _t('Année entière'),
         levelClass: 'tooltip-level-neutral'
       });
     }

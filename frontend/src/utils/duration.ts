@@ -3,6 +3,7 @@
 // (GenericList.vue/GenericForm.vue) affiche et édite une durée en minutes sans jamais faire de
 // requête réseau par champ (le pas de créneau, seule donnée externe nécessaire, est lu une fois
 // via useTimeslotGrid().currentStandardDuration, voir DurationInput.vue).
+import { _t } from '../i18n';
 
 // Même borne que get_duration_options côté backend (8h) — au-delà, un champ n'a pas vocation à
 // être un simple multiple du créneau standard édité via liste déroulante (voir architecture.md).
@@ -29,6 +30,6 @@ export function getDurationOptions(stepMinutes: number, includeZero = false): Ar
     const label = value >= 60 ? formatDurationMinutes(value) : `${value} min`;
     return { value, label };
   });
-  if (includeZero) options.unshift({ value: 0, label: 'Aucune' });
+  if (includeZero) options.unshift({ value: 0, label: _t('Aucune') });
   return options;
 }

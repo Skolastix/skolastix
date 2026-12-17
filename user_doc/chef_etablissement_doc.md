@@ -103,6 +103,11 @@ autre administrateur de la base peut vous aider — mais il ne peut pas non plus
 de passe à votre place (voir [§10.1](#101-comptes--droits), le champ mot de passe n'est jamais
 éditable depuis l'écran Comptes).
 
+**Langue** : le menu de votre compte (en haut à droite) propose « Français » et « English ».
+Le choix vaut pour vous seul, dans cette base : écrans, messages et documents imprimés passent dans
+cette langue, la page se recharge aussitôt. Les autres utilisateurs gardent la leur. Les valeurs
+saisies par l'établissement (noms des classes, des matières…) ne sont jamais traduites.
+
 ## 3. Prise en main de l'interface
 
 L'application s'organise en une arborescence à gauche et un ou plusieurs panneaux à droite selon

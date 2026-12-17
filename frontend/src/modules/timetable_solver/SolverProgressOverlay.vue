@@ -2,10 +2,10 @@
   <div class="solver-overlay-fullscreen" v-if="loading">
     <div class="spinner"></div>
     <div class="solver-overlay-label">
-      {{ solverIsQueued ? 'En file d\'attente...' : solverStatusLabel }}
+      {{ solverIsQueued ? _t('En file d\'attente...') : solverStatusLabel }}
     </div>
     <div v-if="!solverIsQueued && solverPipelineTotalSteps > 1" class="solver-pipeline-step">
-      Étape {{ solverPipelineStep }} sur {{ solverPipelineTotalSteps }}
+      {{ _t('Étape {step} sur {total}', { step: solverPipelineStep, total: solverPipelineTotalSteps }) }}
     </div>
     <!-- Progression best-effort (voir solver.py) : le score dur/doux le plus récent connu peut
          manquer par intermittence (limitation du paquet timefold bêta), le temps écoulé/limite
@@ -15,16 +15,16 @@
          affichée. -->
     <div class="solver-progress-info">
       <span v-if="solverIsQueued">
-        Position {{ solverQueuePosition }} sur {{ solverQueueLength }}
+        {{ _t('Position {position} sur {count}', { position: solverQueuePosition ?? '', count: solverQueueLength }) }}
       </span>
       <template v-else>
-        <span v-if="solverProgress">Score : {{ solverProgress.hard_score }}H / {{ solverProgress.medium_score !== undefined ? solverProgress.medium_score + 'M / ' : '' }}{{ solverProgress.soft_score }}S</span>
+        <span v-if="solverProgress">{{ _t('Score :') }} {{ solverProgress.hard_score }}H / {{ solverProgress.medium_score !== undefined ? solverProgress.medium_score + 'M / ' : '' }}{{ solverProgress.soft_score }}S</span>
         <span v-if="solverElapsedSeconds != null">
-          Temps écoulé : {{ Math.round(solverElapsedSeconds) }}s{{ solverTimeLimitSeconds ? ` / ${solverTimeLimitSeconds}s max` : '' }}
+          {{ _t('Temps écoulé : {seconds}s', { seconds: Math.round(solverElapsedSeconds) }) }}{{ solverTimeLimitSeconds ? ` / ${solverTimeLimitSeconds}s max` : '' }}
         </span>
       </template>
       <BaseButton variant="danger" size="sm" @click="stopSolve">
-        Arrêter le calcul
+        {{ _t('Arrêter le calcul') }}
       </BaseButton>
     </div>
   </div>
@@ -42,6 +42,7 @@
 import { computed } from 'vue';
 import BaseButton from '../../components/BaseButton.vue';
 import { getAppHost } from '../registry';
+import { _t } from '../../i18n';
 import {
   solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverIsQueued, solverQueuePosition,
   solverQueueLength, solverKind, solverPipelineStep, solverPipelineTotalSteps, stopSolve,
@@ -52,13 +53,13 @@ const loading = getAppHost().loading;
 // Même table que l'ancien TimetableGrid.vue (voir SolverState.kind côté backend) — null/undefined
 // (pas encore reçu un premier /status) retombe sur le libellé générique historique.
 const SOLVER_KIND_LABELS: Record<string, string> = {
-  COURSE_PLACEMENT: 'Placement automatique en cours...',
-  CLASSROOM_ASSIGNMENT: 'Attribution des salles en cours...',
-  OPTIMIZE_COURSE_PLACEMENT: 'Optimisation — placement des cours...',
-  OPTIMIZE_CLASSROOM_ASSIGNMENT: 'Optimisation — attribution des salles...',
+  COURSE_PLACEMENT: _t('Placement automatique en cours...'),
+  CLASSROOM_ASSIGNMENT: _t('Attribution des salles en cours...'),
+  OPTIMIZE_COURSE_PLACEMENT: _t('Optimisation — placement des cours...'),
+  OPTIMIZE_CLASSROOM_ASSIGNMENT: _t('Optimisation — attribution des salles...'),
 };
 const solverStatusLabel = computed(() => {
-  return (solverKind.value && SOLVER_KIND_LABELS[solverKind.value]) || 'Calcul de l\'emploi du temps optimal...';
+  return (solverKind.value && SOLVER_KIND_LABELS[solverKind.value]) || _t('Calcul de l\'emploi du temps optimal...');
 });
 </script>
 

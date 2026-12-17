@@ -28,6 +28,8 @@ import re
 from jinja2 import BaseLoader, Environment, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 
+from backend.app.core.i18n import _
+
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 # Formats papier — fragment CSS `@page` par nom, plutôt qu'un modèle `report.paperformat` comme
@@ -114,13 +116,17 @@ def _stylesheet(name: str) -> str:
 
 
 def _environment() -> Environment:
-    return Environment(
+    environment = Environment(
         loader=LayeredTemplateLoader(template_layers()),
         # Autoescape : un nom de cours ou de matière est une saisie utilisateur libre. Sans lui,
         # une matière nommée « <b>Maths » casserait la mise en page — et le gabarit est du HTML
         # rendu, donc la même surface d'injection qu'une page web.
         autoescape=select_autoescape(["html"]),
     )
+    # Textes des gabarits : `{{ _("Aucun cours à afficher.") }}`, dans la langue de l'utilisateur
+    # qui imprime (voir core/i18n).
+    environment.globals["_"] = _
+    return environment
 
 
 def _page_chrome_css(printed_on: str) -> str:
@@ -147,6 +153,7 @@ def _page_chrome_css(printed_on: str) -> str:
       quand elle aurait dû reprendre celui de sa propre ressource.
     """
     printed_on_escaped = printed_on.replace('"', '\\"')
+    page_label = _("Édité le {date} - Page", date=printed_on_escaped) + " "
     shared = (
         "border-bottom: 0.75pt solid #cbd5e1; padding-bottom: 1.5mm; vertical-align: bottom; "
         "font-family: sans-serif; font-size: 8pt; "
@@ -154,7 +161,7 @@ def _page_chrome_css(printed_on: str) -> str:
     return (
         "@page { "
         f'@top-left {{ content: string(resource-school, last); width: 50%; color: #0f172a; font-weight: bold; {shared} }} '
-        f'@top-right {{ content: "Édité le {printed_on_escaped} - Page " counter(page) " / " counter(pages); '
+        f'@top-right {{ content: "{page_label}" counter(page) " / " counter(pages); '
         f'width: 50%; text-align: right; color: #64748b; {shared} }} '
         "}"
     )
@@ -169,7 +176,8 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
     from backend.app.reports import extend_values
 
     values = extend_values(report, db, ids, params, report.get_values(db, ids, params))
-    printed_on = datetime.now().strftime("%d/%m/%Y à %Hh%M")
+    # Format de date traduisible : la langue de l'utilisateur qui imprime (voir core/i18n).
+    printed_on = datetime.now().strftime(_("%d/%m/%Y à %Hh%M"))
 
     stylesheet = _stylesheet("base.css")
     if report.extra_css:
@@ -177,7 +185,8 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
     stylesheet += "\n" + PAPERFORMATS[report.paperformat]
     stylesheet += "\n" + _page_chrome_css(printed_on)
 
-    title = report.document_title(db, ids) if report.document_title else (report.title or report.label)
+    # Libellés des rapports traduits dans la langue de celui qui imprime (voir core/i18n).
+    title = report.document_title(db, ids) if report.document_title else _(report.title or report.label)
 
     template = _environment().get_template(report.template)
     return template.render(
@@ -186,7 +195,7 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
         # <title> (onglet navigateur / métadonnées PDF) reste TOUJOURS le label du rapport, même
         # quand `title` (le <h1> visible) est délibérément vide (voir document_title ci-dessus) —
         # les deux n'ont pas la même fonction, une page sans titre visible garde un onglet lisible.
-        meta_title=report.label,
+        meta_title=_(report.label),
         printed_on=printed_on,
         **values,
     )

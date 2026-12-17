@@ -11,8 +11,8 @@
       <tbody>
         <tr v-for="(id, index) in localModel" :key="id + '-' + index">
           <td class="order-col">
-            <button class="order-btn" @click.prevent="moveUp(index)" :disabled="index === 0" title="Monter">▲</button>
-            <button class="order-btn" @click.prevent="moveDown(index)" :disabled="index === localModel.length - 1" title="Descendre">▼</button>
+            <button class="order-btn" @click.prevent="moveUp(index)" :disabled="index === 0" :title="_t('Monter')">▲</button>
+            <button class="order-btn" @click.prevent="moveDown(index)" :disabled="index === localModel.length - 1" :title="_t('Descendre')">▼</button>
           </td>
           <td v-for="col in columns" :key="col.key">
             <SearchableSelect
@@ -35,23 +35,23 @@
             <template v-else>{{ getCellValue(id, col) }}</template>
           </td>
           <td class="actions-col">
-            <button class="delete-btn" @click.prevent="removeItem(index)" title="Retirer">✕</button>
+            <button class="delete-btn" @click.prevent="removeItem(index)" :title="_t('Retirer')">✕</button>
           </td>
         </tr>
         <tr v-if="localModel.length === 0">
-          <td :colspan="columns.length + 2" class="empty-state">Aucun élément sélectionné.</td>
+          <td :colspan="columns.length + 2" class="empty-state">{{ _t('Aucun élément sélectionné.') }}</td>
         </tr>
       </tbody>
     </table>
 
     <div class="add-container" v-if="!disabled">
       <select v-model="selectedToAdd" class="add-select form-select">
-        <option :value="null" disabled>-- Ajouter un élément --</option>
+        <option :value="null" disabled>{{ _t('-- Ajouter un élément --') }}</option>
         <option v-for="opt in (isAssociationMode ? availablePickOptions : availableOptions)" :key="opt.value" :value="opt.value">
           {{ opt.label }}
         </option>
       </select>
-      <button class="add-btn" @click.prevent="addItem" :disabled="!selectedToAdd">Ajouter</button>
+      <button class="add-btn" @click.prevent="addItem" :disabled="!selectedToAdd">{{ _t('Ajouter') }}</button>
     </div>
   </div>
 </template>
@@ -61,6 +61,7 @@ import { ref, computed, watch, inject } from 'vue';
 import { fetchAllGenericItems, createGenericItem, updateGenericItem, deleteGenericItem } from '../../services/api';
 import SearchableSelect from '../SearchableSelect.vue';
 import { useNotificationStore } from '../../stores/notifications';
+import { _t } from '../../i18n';
 
 const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
 const openApiSpec = inject<any>('openApiSpec', ref(null));
@@ -91,7 +92,7 @@ watch(() => props.modelValue, (newVal) => {
 const selectedToAdd = ref<any>(null);
 
 const columns = computed(() => {
-  return props.widgetParams?.columns || [{ key: 'label', label: 'Élément' }];
+  return props.widgetParams?.columns || [{ key: 'label', label: _t('Élément') }];
 });
 
 // --- Mode association : la relation pointe vers un objet de liaison "possédé" (ex: MefDivision)
@@ -258,7 +259,7 @@ async function removeItem(index: number) {
       await deleteGenericItem(props.field.resource, id);
       notifyResourceMutated();
     } catch (err: any) {
-      notificationStore.showNotification('error', err.message || 'Échec de la suppression.');
+      notificationStore.showNotification('error', err.message || _t('Échec de la suppression.'));
       return;
     }
   }
@@ -283,7 +284,7 @@ async function addItem() {
         [pickField]: selectedToAdd.value
       });
     } catch (err: any) {
-      notificationStore.showNotification('error', err.message || 'Échec de l\'ajout.');
+      notificationStore.showNotification('error', err.message || _t('Échec de l\'ajout.'));
       return;
     }
     notifyResourceMutated();
@@ -319,7 +320,7 @@ async function onCellEdit(id: number, col: any, event: Event) {
     notifyResourceMutated();
     localRowData.value = { ...localRowData.value, [id]: updated };
   } catch (err: any) {
-    notificationStore.showNotification('error', err.message || 'Échec de l\'enregistrement.');
+    notificationStore.showNotification('error', err.message || _t('Échec de l\'enregistrement.'));
   }
   // Dans les deux cas, la saisie en brouillon n'a plus lieu d'être affichée : succès -> getCellValue
   // reflète déjà la nouvelle valeur ; échec -> on revient à la valeur serveur (rejeter la saisie).
@@ -345,7 +346,7 @@ async function onFkCellEdit(id: number, col: any, value: any) {
     notifyResourceMutated();
     localRowData.value = { ...localRowData.value, [id]: updated };
   } catch (err: any) {
-    notificationStore.showNotification('error', err.message || 'Échec de l\'enregistrement.');
+    notificationStore.showNotification('error', err.message || _t('Échec de l\'enregistrement.'));
   }
 }
 </script>

@@ -2,6 +2,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, String, ForeignKey
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _
 
 
 class RefCity(Base):
@@ -23,4 +24,4 @@ class RefCity(Base):
             RefCity.id != (self.id or 0),
         ).first()
         if existing:
-            raise ValueError(f"Une ville « {self.name} » avec le code postal « {self.zip_code} » existe déjà.")
+            raise ValueError(_("Une ville « {name} » avec le code postal « {zip_code} » existe déjà.", name=self.name, zip_code=self.zip_code))

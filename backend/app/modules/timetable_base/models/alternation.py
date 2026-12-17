@@ -3,6 +3,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_
 from sqlalchemy import Column, Integer, String, ForeignKey, Table, Enum
 from backend.app.models.base import Base, exposed
 from backend.app.modules.timetable_base.models.preference import WeekType
+from backend.app.core.i18n import _
 
 # Périodes couvertes par l'alternance. Un cours hebdomadaire de toute l'année n'en porte aucune :
 # son alternance vaut alors « toutes les semaines de l'année », sans restriction de période.
@@ -104,8 +105,7 @@ class Alternation(Base):
         attendu = week_type.value if hasattr(week_type, "value") else (week_type or "W")
         if attendu not in ("W", "A", "B"):
             raise ValueError(
-                f"Type de semaine « {attendu} » sans alternance possible : une alternance est une "
-                f"liste de semaines, et une quinzaine non tranchée n'en désigne aucune."
+                _("Type de semaine « {attendu} » sans alternance possible : une alternance est une liste de semaines, et une quinzaine non tranchée n'en désigne aucune.", attendu=attendu)
             )
         cible = set(period_ids or [])
         for alternation in db.query(cls).all():

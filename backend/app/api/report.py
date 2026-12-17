@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.database import get_db
 from backend.app.reports import REGISTRY, get_report
 from backend.app.reports.base import render_html, render_pdf
+from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/report")
 
@@ -28,7 +29,7 @@ def list_reports():
     return [
         {
             "name": report.name,
-            "label": report.label,
+            "label": _(report.label),  # dans la langue de l'utilisateur (voir core/i18n)
             "resource": report.model.__tablename__,
             "paperformat": report.paperformat,
         }
@@ -62,7 +63,7 @@ def generate_report(
     """
     report = get_report(report_name)
     if report is None:
-        raise HTTPException(status_code=404, detail=f"Rapport « {report_name} » inconnu.")
+        raise HTTPException(status_code=404, detail=_("Rapport « {report_name} » inconnu.", report_name=report_name))
 
     try:
         parsed_ids = [int(value) for value in ids.split(",") if value.strip()]

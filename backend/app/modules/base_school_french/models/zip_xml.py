@@ -10,6 +10,7 @@ import io
 import zipfile
 
 from backend.app.core.upload_limits import assert_within_limit
+from backend.app.core.i18n import _
 
 ZIP_MAGIC = b"PK\x03\x04"
 # Défense contre un .zip à des milliers d'entrées minuscules (l'équivalent, pour une archive, du
@@ -34,22 +35,20 @@ def extract_xml(data: bytes, filename_hint: str, label: str) -> bytes:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
-        raise ValueError(f"{label} : le fichier .zip est illisible.") from exc
+        raise ValueError(_("{label} : le fichier .zip est illisible.", label=label)) from exc
 
     membres = [i for i in archive.infolist() if not i.is_dir() and i.filename.lower().endswith(".xml")]
     if not membres:
-        raise ValueError(f"{label} : le fichier .zip ne contient aucun fichier .xml.")
+        raise ValueError(_("{label} : le fichier .zip ne contient aucun fichier .xml.", label=label))
     if len(membres) > _MAX_ZIP_ENTRIES:
-        raise ValueError(f"{label} : le fichier .zip contient trop de membres ({len(membres)}).")
+        raise ValueError(_("{label} : le fichier .zip contient trop de membres ({count}).", label=label, count=len(membres)))
 
     cible = next((m for m in membres if filename_hint.lower() in m.filename.lower()), None)
     if cible is None:
         if len(membres) > 1:
             noms = ", ".join(m.filename for m in membres)
             raise ValueError(
-                f"{label} : ce .zip contient plusieurs fichiers XML ({noms}) et aucun ne "
-                f"correspond à « {filename_hint} ». Déposez-le seul dans son propre .zip, ou "
-                f"déposez directement le fichier XML."
+                _("{label} : ce .zip contient plusieurs fichiers XML ({noms}) et aucun ne correspond à « {filename_hint} ». Déposez-le seul dans son propre .zip, ou déposez directement le fichier XML.", label=label, noms=noms, filename_hint=filename_hint)
             )
         cible = membres[0]
 

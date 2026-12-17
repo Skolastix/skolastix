@@ -4,6 +4,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapp
 from sqlalchemy import DateTime, ForeignKey, select, func
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
+from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -326,7 +327,7 @@ class CRUDMixin:
         from backend.app.models.user import User
         user = db.get(User, user_id)
         if not access_rows_for(db, cls, user, operation):
-            raise AccessDeniedError(f"Droit « {operation} » refusé sur {cls.__tablename__}.")
+            raise AccessDeniedError(_("Droit « {operation} » refusé sur {tablename}.", operation=operation, tablename=cls.__tablename__))
 
     def _check_instance_access(self, db: Session, operation: str):
         """Pendant instance de _check_class_access, pour update()/delete() : vérifie EN PLUS que
@@ -340,11 +341,11 @@ class CRUDMixin:
         user = db.get(User, user_id)
         has_access, clause = access_domain_clause(db, cls, user, operation)
         if not has_access:
-            raise AccessDeniedError(f"Droit « {operation} » refusé sur {cls.__tablename__}.")
+            raise AccessDeniedError(_("Droit « {operation} » refusé sur {tablename}.", operation=operation, tablename=cls.__tablename__))
         if clause is not None:
             exists = db.query(cls.id).filter(cls.id == self.id).filter(clause).first()
             if exists is None:
-                raise AccessDeniedError(f"Droit « {operation} » refusé sur cet enregistrement de {cls.__tablename__}.")
+                raise AccessDeniedError(_("Droit « {operation} » refusé sur cet enregistrement de {tablename}.", operation=operation, tablename=cls.__tablename__))
 
     @classmethod
     def create(cls, db: Session, vals: dict):
@@ -560,7 +561,7 @@ class CRUDMixin:
         records = cls.read(db, domain={"id": ids})
         if len(records) != len(ids):
             raise AccessDeniedError(
-                f"Certains enregistrements demandés de {cls.__tablename__} sont inaccessibles ou n'existent plus."
+                _("Certains enregistrements demandés de {tablename} sont inaccessibles ou n'existent plus.", tablename=cls.__tablename__)
             )
         # Ordre DEMANDÉ, pas __default_order__ : sur un lot désigné (imprimer les classes dans
         # l'ordre coché), c'est l'ordre de l'appelant qui fait foi. Même comportement qu'Odoo.
@@ -813,7 +814,7 @@ class CRUDMixin:
                         else:
                             child.update(db, {fk_attr: None})
                 elif db.query(child_cls).filter(getattr(child_cls, fk_attr) == self.id).first():
-                    raise ValueError(f"Impossible de supprimer : au moins un enregistrement dans « {other_table.name} » y fait encore référence.")
+                    raise ValueError(_("Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence.", name=other_table.name))
 
     def delete(self, db: Session):
         """
@@ -999,13 +1000,13 @@ class TransientModel:
 
     @classmethod
     def create(cls, db: Session, vals: dict):
-        raise UnsupportedOperationError(f"La création n'est pas supportée pour la ressource transitoire {cls.__tablename__ or cls.__name__}.")
+        raise UnsupportedOperationError(_("La création n'est pas supportée pour la ressource transitoire {value}.", value=cls.__tablename__ or cls.__name__))
 
     def update(self, db: Session, vals: dict):
-        raise UnsupportedOperationError(f"La mise à jour n'est pas supportée pour la ressource transitoire {self.__class__.__tablename__ or self.__class__.__name__}.")
+        raise UnsupportedOperationError(_("La mise à jour n'est pas supportée pour la ressource transitoire {value}.", value=self.__class__.__tablename__ or self.__class__.__name__))
 
     def delete(self, db: Session):
-        raise UnsupportedOperationError(f"La suppression n'est pas supportée pour la ressource transitoire {self.__class__.__tablename__ or self.__class__.__name__}.")
+        raise UnsupportedOperationError(_("La suppression n'est pas supportée pour la ressource transitoire {value}.", value=self.__class__.__tablename__ or self.__class__.__name__))
 
 from sqlalchemy import event
 from sqlalchemy.orm import object_session

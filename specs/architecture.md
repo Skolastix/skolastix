@@ -5064,3 +5064,73 @@ Une relecture indépendante a trouvé, et ces défauts ont été corrigés avec 
 
 `core/time_utils.py` (pas horaire, jours de la semaine) a rejoint le bloc
 (`modules/timetable_base/models/time_utils.py`) : aucun fichier du socle ne s'en servait.
+
+### L. Traductions (lot 9)
+
+**Principe.** Le texte **français sert de clé** : tant qu'une langue n'est pas choisie, rien ne
+change. Un fichier `.po` par langue (format gettext, ouvert par Poedit ou Weblate) :
+`backend/app/core/i18n/<langue>.po` pour le socle et les composants communs de l'interface,
+`i18n/<langue>.po` dans chaque module, pour ses textes Python, `ui.json`, gabarits, données livrées
+et ses composants Vue (`frontend/src/modules/<module>/`). Langues proposées : `core/i18n::LANGUAGES`
+(français, anglais). Le lecteur de `.po` est écrit dans le projet (`core/i18n/po.py`), sans
+dépendance : le plan prévoyait Babel, inutile pour ce format.
+
+**Langue de chaque requête.** `User.language` (colonne du socle, vide = langue de l'instance,
+`language:` d'`instance.yaml`, `fr` par défaut). Elle est `private` : l'API générique ne la lit ni ne
+l'écrit ; l'utilisateur la choisit depuis le menu de son compte (`PUT /api/ui/preferences`, limitée à
+ce champ de son propre compte, même contournement étroit du moteur de droits que le changement de
+mot de passe). `LanguageMiddleware` ouvre la langue de la requête d'après le navigateur
+(`Accept-Language`) ; `current_db_user` la remplace par celle du compte. Le code métier n'a rien à
+transmettre : `_()` la lit (objet mutable dans un `ContextVar`, que les dépendances synchrones,
+exécutées dans un fil de travail, peuvent modifier). La colonne est ajoutée aux bases existantes par
+la montée de `base_school` en 1.1.0 (le socle n'a pas de version propre ; `base_school` est toujours
+chargé).
+
+**Écrire un texte traduisible.**
+
+| Où | Comment |
+|---|---|
+| Python | `_("Droit « {operation} » refusé sur {tablename}.", operation=…, tablename=…)` ; jamais de f-string (un texte complété ne se traduit plus). `N_("…")` marque un texte traduit plus tard, à l'affichage (constantes) |
+| Libellés des modèles, actions, `ui.json` | Rien à faire : les valeurs des clés d'affichage (`label`, `title`, `help`, `placeholder`, `string`, `overrideLabel`…) sont relevées et traduites à la sortie |
+| Exception à message fixe | Rien à faire : le message est traduit tel quel à la sortie (`error_handlers.py`, `translate_detail`) |
+| Gabarits de rapports | `{{ _("Aucun cours à afficher.") }}` (`_` est une variable globale de Jinja) |
+| Vue / TypeScript | `_t('Enregistrer')`, `_t('Supprimer « {name} » ?', { name })` (`frontend/src/i18n.ts`) ; premier argument toujours littéral |
+
+**Traduction à la sortie.** Les structures assemblées une fois restent en français et ne sont jamais
+modifiées : menus (`/api/ui/menus`), actions (`/api/generic/<ressource>/actions`) et schéma sont
+traduits pour chaque requête (`translate_tree`, une copie par langue pour le schéma). Le schéma
+traduit est servi par `GET /api/ui/schema` (authentifié) ; le schéma public `/api/openapi.json` reste
+en français. Les **valeurs livrées** par les données des modules (`data/*.json` : « Demi-pensionnaire »,
+modalités…) sont traduites à l'affichage tant que l'établissement ne les a pas modifiées
+(`translate_delivered_values`, dans `sqla_to_dict`). Les **rapports** sortent dans la langue de celui
+qui imprime (textes, jours, format de la date d'édition).
+
+**Interface.** `main.ts` attend `initI18n()` avant le montage : connecté, la langue effective du
+compte (`GET /api/ui/preferences`) ; avant la connexion, celle que le serveur déduit du navigateur.
+En français, aucune traduction n'est chargée. Les textes viennent de `GET /api/ui/translations`
+(publique : l'écran de connexion en a besoin), limités aux entrées dont une référence est dans
+`frontend/`. Changer de langue enregistre le choix puis recharge la page (menus, schéma et caches).
+Dates et nombres : `locale()`.
+
+**Mettre à jour les fichiers.**
+
+```bash
+python -m backend.app.core.i18n extract   # relève les textes, met à jour tous les .po (traductions gardées)
+python -m backend.app.core.i18n stats     # traduits / total, par fichier
+```
+
+Un texte du socle n'est écrit que dans le `.po` du socle ; un texte présent dans plusieurs modules,
+dans chacun. Une entrée `fuzzy` (à relire) n'est pas utilisée.
+
+**Isofonctionnalité.** En français, tout est identique à la référence : textes inchangés, routes
+nouvelles hors du schéma publié, colonne `users.language` invisible (seul écart : le schéma de la
+base, accepté).
+
+**Tests.** `backend/tests/test_i18n.py` : fichiers `.po` (échappements, lignes multiples, entrées
+obsolètes et `fuzzy`), choix de la langue (navigateur, compte, instance), `_()` et ses paramètres,
+traduction des arbres (clés d'affichage seulement, arbre d'origine intact), messages d'erreur, valeurs
+livrées, routes, et le critère du lot : deux utilisateurs d'une même base voient l'un le français,
+l'autre l'anglais, écrans et rapports compris.
+
+**Pas encore fait** (voir plan § 7.3) : les textes français *enregistrés en base* (nom d'un cours
+composé, « Composé : … ») restent dans la langue de celui qui les a créés.

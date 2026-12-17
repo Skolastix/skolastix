@@ -5,8 +5,8 @@
         <table>
             <thead>
                 <tr>
-                    <th>Cours</th>
-                    <th class="numeric">Horaire</th>
+                    <th>{{ _("Cours") }}</th>
+                    <th class="numeric">{{ _("Horaire") }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -18,8 +18,8 @@
                 {% endfor %}
             </tbody>
         </table>
-        <p class="report-total">{{ lines|length }} cours</p>
+        <p class="report-total">{{ _("{count} cours", count=lines|length) }}</p>
     {% else %}
-        <p class="empty">Aucun cours à afficher.</p>
+        <p class="empty">{{ _("Aucun cours à afficher.") }}</p>
     {% endif %}
 {% endblock %}

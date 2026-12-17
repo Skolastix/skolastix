@@ -2679,7 +2679,8 @@ def test_frontend_constraint_translations_name_real_constraints():
     from klepsydrix_solver_py import score_course_placement
 
     solver_ts = (Path(__file__).resolve().parents[5] / "frontend" / "src" / "modules" / "timetable_solver" / "solver.ts").read_text(encoding="utf-8")
-    block = re.search(r"const constraintTranslations[^=]*=\s*\{(.*?)\n\};", solver_ts, re.S)
+    # Fonction (et non constante) depuis le lot 9 : les phrases passent par _t() à l'usage.
+    block = re.search(r"function constraintTranslations\(\)[^{]*\{\s*return \{(.*?)\n  \};", solver_ts, re.S)
     assert block, "constraintTranslations introuvable dans solver.ts"
     keys = re.findall(r'^\s*"([^"]+)"\s*:', block.group(1), re.M)
     assert keys

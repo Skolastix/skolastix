@@ -45,12 +45,12 @@
     >
       <template #actions>
         <div class="controls-group" style="display: flex; gap: 12px; align-items: center;">
-          <div v-if="showScore" class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.medium_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.medium_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : 'En attente...'">
-            Score: {{ scoreData ? scoreData.hard_score : '?' }}H / {{ scoreData ? scoreData.medium_score : '?' }}M / {{ scoreData ? scoreData.soft_score : '?' }}S
+          <div v-if="showScore" class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.medium_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.medium_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : _t('En attente...')">
+            {{ _t('Score: {hard}H / {medium}M / {soft}S', { hard: scoreData ? scoreData.hard_score : '?', medium: scoreData ? scoreData.medium_score : '?', soft: scoreData ? scoreData.soft_score : '?' }) }}
           </div>
 
           <BaseButton variant="secondary" @click="$emit('reset')" :disabled="loading">
-            Réinitialiser
+            {{ _t('Réinitialiser') }}
           </BaseButton>
         </div>
       </template>
@@ -100,7 +100,7 @@
         <div class="loader-overlay" v-if="isLoadingHeatmap">
           <div class="spinner"></div>
           <div style="color: #1e293b; font-weight: 500; font-size: 16px;">
-            Évaluation de la Heatmap...
+            {{ _t('Évaluation de la Heatmap...') }}
           </div>
         </div>
       </template>
@@ -127,6 +127,7 @@ import GridContainer from './GridContainer.vue';
 import Sidebar from './Sidebar.vue';
 import CourseCard from './CourseCard.vue';
 import { useTimeslotGrid, getTimeslotHour } from '../composables/useTimeslotGrid';
+import { _t } from '../i18n';
 
 const props = defineProps<{
   courses: Course[];
@@ -285,17 +286,17 @@ function getHeatmapStyle(scoreInfo: any) {
 }
 
 function getHeatmapTooltip(scoreInfo: any) {
-  let tooltip = `Score: Hard ${scoreInfo.hard}, Medium ${scoreInfo.medium}\n`;
+  let tooltip = _t('Score: Hard {hard}, Medium {medium}', { hard: scoreInfo.hard, medium: scoreInfo.medium }) + '\n';
   // Les raisons dont seul `impact_soft` est non nul sont des occurrences de `stability_penalty`
   // (pur départage interne) — pas des "contraintes déclenchées" à présenter comme un problème.
   const reasons = (scoreInfo.reasons || []).filter((r: any) => r.impact_hard !== 0 || r.impact_medium !== 0);
   if (reasons.length > 0) {
-    tooltip += "Explications :\n";
+    tooltip += _t('Explications :') + '\n';
     reasons.forEach((r: any) => {
       tooltip += `- ${r.name} (H: ${r.impact_hard}, M: ${r.impact_medium})\n`;
     });
   } else {
-    tooltip += "Aucune contrainte déclenchée.";
+    tooltip += _t('Aucune contrainte déclenchée.');
   }
   return tooltip;
 }

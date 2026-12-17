@@ -239,4 +239,9 @@ def current_db_user(
         raise HTTPException(status_code=403, detail={"code": "PASSWORD_CHANGE_REQUIRED"})
 
     db.klepsydrix_user_id = idp.user_id
+    # Langue de la requête (voir core/i18n) : celle du compte, à défaut celle de l'instance — plus
+    # celle du navigateur, posée par LanguageMiddleware pour les pages d'avant la connexion.
+    from backend.app.core.i18n import set_request_language
+    db.klepsydrix_language = idp.user.language
+    set_request_language(idp.user.language)
     return idp.user

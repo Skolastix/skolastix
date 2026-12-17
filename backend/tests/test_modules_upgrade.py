@@ -188,7 +188,8 @@ class TestLegacyDatabase:
         # Inscrite en 1.0.0, puis mise à niveau jusqu'à la version courante du bloc ; base_school,
         # extrait du bloc (lot 8), est inscrit sans installation.
         block_version = str(read_manifest(REPO_ROOT / "backend" / "app" / "modules" / "timetable_base").version)
-        assert after["ir_modules"] == [["base_school", "1.0.0", "installed"], ["timetable_base", block_version, "installed"]]
+        school_version = str(read_manifest(REPO_ROOT / "backend" / "app" / "modules" / "base_school").version)
+        assert after["ir_modules"] == [["base_school", school_version, "installed"], ["timetable_base", block_version, "installed"]]
         # Aucune installation rejouée : le réglage supprimé par l'établissement le reste.
         assert after["settings"] == before["settings"]
         assert "GROUP_NAME_SEPARATOR" not in [key for _, key in after["settings"]]

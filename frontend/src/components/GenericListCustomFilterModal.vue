@@ -1,27 +1,27 @@
 <template>
-  <BaseModal :model-value="modelValue" title="Filtre personnalisé" max-width="640px" @update:model-value="$emit('update:modelValue', $event)">
+  <BaseModal :model-value="modelValue" :title="_t('Filtre personnalisé')" max-width="640px" @update:model-value="$emit('update:modelValue', $event)">
     <div class="custom-filter-modal-body">
       <GenericListDomainGroupEditor :node="tree" :fields="filterableFields" :depth="0" @update:node="tree = $event" />
 
       <div class="save-block">
         <label class="save-toggle">
           <input type="checkbox" v-model="wantsToSave" />
-          Enregistrer ce filtre
+          {{ _t('Enregistrer ce filtre') }}
         </label>
         <div v-if="wantsToSave" class="save-fields">
           <input
             type="text"
             class="save-name-input"
-            placeholder="Nom du filtre"
+            :placeholder="_t('Nom du filtre')"
             v-model="filterName"
           />
           <label class="save-checkbox">
             <input type="checkbox" v-model="isShared" />
-            Partagé
+            {{ _t('Partagé') }}
           </label>
           <label class="save-checkbox">
             <input type="checkbox" v-model="isAutoApply" />
-            Application automatique
+            {{ _t('Application automatique') }}
           </label>
         </div>
       </div>
@@ -30,9 +30,9 @@
     </div>
 
     <template #footer>
-      <BaseButton variant="secondary" @click="$emit('update:modelValue', false)">Annuler</BaseButton>
+      <BaseButton variant="secondary" @click="$emit('update:modelValue', false)">{{ _t('Annuler') }}</BaseButton>
       <BaseButton variant="primary" :disabled="tree.children.length === 0 || saving" @click="apply">
-        {{ saving ? 'Application...' : 'Appliquer' }}
+        {{ saving ? _t('Application...') : _t('Appliquer') }}
       </BaseButton>
     </template>
   </BaseModal>
@@ -49,6 +49,7 @@ import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
 import GenericListDomainGroupEditor from './GenericListDomainGroupEditor.vue';
 import * as api from '../services/api';
+import { _t } from '../i18n';
 import { domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, type DomainGroupNode, type DomainNode } from '../utils/domain';
 
 interface FilterableField {
@@ -107,7 +108,7 @@ async function apply() {
 
   if (wantsToSave.value) {
     if (!filterName.value.trim()) {
-      errorMessage.value = 'Le nom du filtre est requis pour l\'enregistrer.';
+      errorMessage.value = _t('Le nom du filtre est requis pour l\'enregistrer.');
       return;
     }
     saving.value = true;
@@ -128,7 +129,7 @@ async function apply() {
       emit('update:modelValue', false);
       return;
     } catch (e: any) {
-      errorMessage.value = e?.message || 'Échec de l\'enregistrement du filtre.';
+      errorMessage.value = e?.message || _t('Échec de l\'enregistrement du filtre.');
       saving.value = false;
       return;
     }

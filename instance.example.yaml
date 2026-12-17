@@ -28,6 +28,11 @@ modules_acknowledged:
   - timetable_solver
   - timetable_french
 
+# Langue de l'instance (voir specs/architecture.md § 28.L) : celle des utilisateurs qui n'en ont pas
+# choisi une depuis le menu de leur compte. Avant la connexion, l'interface suit le navigateur.
+# Langues proposées : fr, en.
+language: fr
+
 # Dossiers supplémentaires où chercher des modules (dépôts tiers), en plus de backend/app/modules/.
 # modules_paths: []
 

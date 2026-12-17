@@ -15,6 +15,7 @@ from backend.app.modules.timetable_base.models.course_classroom_requirement impo
 from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 from backend.app.modules.base_school.models.group import Group
 from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
+from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/timetable")
 
@@ -58,7 +59,7 @@ def _require_course_access(db: Session, operation: str):
     user = db.get(User, user_id)
     has_access, clause = access_domain_clause(db, Course, user, operation)
     if not has_access:
-        raise HTTPException(status_code=403, detail=f"Droit « {operation} » refusé sur courses.")
+        raise HTTPException(status_code=403, detail=_("Droit « {operation} » refusé sur courses.", operation=operation))
     # clause None = droit total (au moins une ligne ir_model_access sans domaine) ; non-None =
     # restreint à un sous-ensemble, incompatible avec une action globale.
     if operation != "read" and clause is not None:

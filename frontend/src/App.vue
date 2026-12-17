@@ -64,13 +64,13 @@
         <section v-else-if="panel.component === 'GenericList' && panel.role === 'detail'" class="admin-main-content">
           <div v-if="detailListLoading" class="loader-container">
             <div class="spinner"></div>
-            <span>Chargement en cours...</span>
+            <span>{{ _t('Chargement en cours...') }}</span>
           </div>
           <div v-else-if="selectedParentIds.length !== 1" class="pref-placeholder">
             <div class="placeholder-icon">👈</div>
-            <div class="placeholder-title">Sélectionnez un élément</div>
+            <div class="placeholder-title">{{ _t('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
-              {{ panel.placeholderText || "Veuillez choisir un élément dans la liste de gauche." }}
+              {{ panel.placeholderText || _t('Veuillez choisir un élément dans la liste de gauche.') }}
             </div>
           </div>
           <GenericList
@@ -89,7 +89,7 @@
         <section v-else-if="panel.component === 'GenericList'" class="admin-main-content">
           <div v-if="genericLoading" class="loader-container">
             <div class="spinner"></div>
-            <span>Chargement en cours...</span>
+            <span>{{ _t('Chargement en cours...') }}</span>
           </div>
           <GenericList
             v-else
@@ -132,9 +132,9 @@
         <div v-else-if="panel.component === 'GenericForm'" class="panel-content-wrapper inline-form-panel">
           <div v-if="selectedParentIds.length === 0 && !isAddingInline" class="pref-placeholder">
             <div class="placeholder-icon">👈</div>
-            <div class="placeholder-title">Sélectionnez un élément</div>
+            <div class="placeholder-title">{{ _t('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
-              {{ panel.placeholderText || "Veuillez choisir un élément dans la liste de gauche." }}
+              {{ panel.placeholderText || _t('Veuillez choisir un élément dans la liste de gauche.') }}
             </div>
           </div>
           <GenericForm
@@ -209,9 +209,9 @@
          d'où le même gestionnaire de confirmation partagé (onConfirmPendingDelete). -->
     <ConfirmModal
       :show="showDeleteConfirmModal"
-      title="Confirmer la suppression"
+      :title="_t('Confirmer la suppression')"
       :message="deleteConfirmMessage"
-      confirm-label="Supprimer"
+      :confirm-label="_t('Supprimer')"
       variant="danger"
       @confirm="onConfirmPendingDelete"
       @cancel="showDeleteConfirmModal = false; pendingDeleteCallback = null"
@@ -250,11 +250,11 @@
       >
         <div style="flex: 1;">
           <div class="notification-title">
-            {{ notif.type === 'error' ? 'Alerte' : (notif.type === 'info' ? 'Info' : 'Succès') }}
+            {{ notif.type === 'error' ? _t('Alerte') : (notif.type === 'info' ? _t('Info') : _t('Succès')) }}
           </div>
           <div class="notification-desc" style="white-space: pre-wrap;">{{ notif.message }}</div>
         </div>
-        <button class="notification-close" @click="removeNotification(notif.id)" title="Fermer">✕</button>
+        <button class="notification-close" @click="removeNotification(notif.id)" :title="_t('Fermer')">✕</button>
       </div>
     </div>
   </div>
@@ -365,6 +365,7 @@ function notifyDataChanged() {
 import { useGridStore } from './stores/grid';
 import { storeToRefs } from 'pinia';
 import { parseLocationPath, parseLocationListState, syncUrl, type UrlListState } from './services/urlState';
+import { _t } from './i18n';
 const gridStore = useGridStore();
 const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, selectedCourseIds } = storeToRefs(gridStore);
 
@@ -489,7 +490,7 @@ const isEditModalDisabled = computed(() => {
 });
 
 const inlineFormTitle = computed(() => {
-  return isEditing.value ? `Modifier l'élément` : `Ajouter un élément`;
+  return isEditing.value ? _t("Modifier l'élément") : _t('Ajouter un élément');
 });
 
 async function onLeafChange(leaf: any, pathIds: string[] = []) {
@@ -775,13 +776,14 @@ async function loadData() {
       console.error("Score could not be fetched", e);
     }
   } catch (err: any) {
-    showNotification('error', err.message || 'Impossible de charger les données');
+    showNotification('error', err.message || _t('Impossible de charger les données'));
   }
 }
 
 async function loadOpenApiSpec() {
   try {
-    const res = await api.apiFetch('/api/openapi.json').then(r => r.json());
+    // Schéma traduit dans la langue de l'utilisateur (le schéma public, /api/openapi.json, est en français).
+    const res = await api.apiFetch('/api/ui/schema').then(r => r.json());
     openApiSpec.value = res;
   } catch (err: any) {
     console.error("Échec du chargement de la spécification OpenAPI", err);
@@ -845,7 +847,7 @@ async function loadGenericItems() {
   try {
     await genericListQuery.refetch();
   } catch (err: any) {
-    showNotification('error', err.message || 'Erreur lors du chargement des ressources');
+    showNotification('error', err.message || _t('Erreur lors du chargement des ressources'));
   }
 }
 
@@ -1094,7 +1096,7 @@ function onListStateChange(state: Omit<UrlListState, 'ids'>) {
 }
 
 async function onAddGeneric() {
-  formTitle.value = `Ajouter un élément`;
+  formTitle.value = _t('Ajouter un élément');
 
   // Valeurs par défaut : OpenAPI (statiques) puis serveur (dynamiques, voir CRUDMixin.default_get,
   // pendant Odoo default_get()) puis champs fixes ui.json (prioritaires, override explicite).
@@ -1128,7 +1130,7 @@ async function onAddGeneric() {
 }
 
 function onEditGeneric(item: any) {
-  formTitle.value = `Modifier l'élément`;
+  formTitle.value = _t("Modifier l'élément");
   formModel.value = { ...item };
   selectedRelatedRecords.value = [];
   isEditing.value = true;
@@ -1219,7 +1221,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
   try {
     if (selectedParentIds.value.length > 1) {
       if (Object.keys(value).length === 0) {
-        showNotification('info', 'Aucun champ modifié n\'a été détecté.');
+        showNotification('info', _t('Aucun champ modifié n\'a été détecté.'));
         return;
       }
       // Capture les réponses serveur (pas le payload envoyé) pour chaque ligne : même raison que
@@ -1245,7 +1247,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
           selectedParentIds.value.map(id => api.updateGenericItem(targetResource, id, value))
         );
       }
-      showNotification('success', 'Ressources modifiées en masse avec succès !');
+      showNotification('success', _t('Ressources modifiées en masse avec succès !'));
       loadFkOptionsForModel(targetResource);
 
       // Update local state directly instead of full reload if we modified the main resource
@@ -1266,7 +1268,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
       // payload soumis pour rafraîchir l'affichage local laissait ces champs dérivés périmés à
       // l'écran jusqu'à un F5.
       const updated = await api.updateGenericItem(targetResource, value.id, value);
-      showNotification('success', 'Ressource modifiée avec succès !');
+      showNotification('success', _t('Ressource modifiée avec succès !'));
       // Pas d'invalidateFkCache(targetResource) direct ici : le dispatch resource:mutated
       // juste en dessous s'en charge déjà (son handler l'appelle inconditionnellement pour la
       // ressource mutée) — l'appeler aussi ici doublait le nombre de requêtes réseau déclenchées
@@ -1307,7 +1309,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
       }
     } else {
       const created = await api.createGenericItem(targetResource, value);
-      showNotification('success', 'Ressource créée avec succès !');
+      showNotification('success', _t('Ressource créée avec succès !'));
       // Pas d'invalidateFkCache(targetResource) direct ici : le dispatch resource:mutated
       // juste en dessous s'en charge déjà (voir la même remarque plus haut dans cette fonction).
       loadFkOptionsForModel(targetResource);
@@ -1338,7 +1340,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
       detail: { resource_name: targetResource || activeAdminModel.value } 
     }));
   } catch (err: any) {
-    showNotification('error', err.message || 'Impossible d\'enregistrer la ressource.');
+    showNotification('error', err.message || _t('Impossible d\'enregistrer la ressource.'));
   }
 }
 
@@ -1362,7 +1364,7 @@ async function onUpdateGenericInline(item: any) {
       // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated en fin de fonction
       // s'en charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
       loadFkOptionsForModel(activeAdminModel.value);
-      showNotification('success', 'Élément créé directement !');
+      showNotification('success', _t('Élément créé directement !'));
     } else {
       // Capture et réutilise la réponse serveur (pas le payload envoyé) : une mise à jour peut
       // déclencher des effets de bord côté backend sur d'AUTRES champs que ceux soumis (ex:
@@ -1380,14 +1382,14 @@ async function onUpdateGenericInline(item: any) {
       // cache-là n'est pas explicitement rafraîchi (voir loadFkOptionsForModel, déjà utilisé au
       // changement d'onglet admin).
       loadFkOptionsForModel(activeAdminModel.value);
-      showNotification('success', 'Élément mis à jour directement !');
+      showNotification('success', _t('Élément mis à jour directement !'));
     }
 
     window.dispatchEvent(new CustomEvent('resource:mutated', {
       detail: { resource_name: activeAdminModel.value }
     }));
   } catch (err: any) {
-    showNotification('error', err.message || 'Échec de l\'enregistrement en ligne.');
+    showNotification('error', err.message || _t('Échec de l\'enregistrement en ligne.'));
     // En cas d'erreur, on restaure l'ancienne valeur, sauf si c'est une nouvelle ligne (pour ne pas perdre la saisie)
     if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
       setGenericItemAt(idx, oldItem);
@@ -1402,7 +1404,7 @@ async function onDeleteGeneric(item: any) {
     try {
       const sim = await api.simulateChange("DELETE_RESOURCE", resourceType, item.id);
       if (sim.impacted_sessions_count > 0) {
-        impactModalTitle.value = `Suppression de ${item.name || item.code || 'la ressource'}`;
+        impactModalTitle.value = _t('Suppression de {name}', { name: item.name || item.code || _t('la ressource') });
         impactedSessionsCount.value = sim.impacted_sessions_count;
         impactedSessions.value = sim.impacted_sessions;
         showImpactModal.value = true;
@@ -1417,7 +1419,7 @@ async function onDeleteGeneric(item: any) {
           // découvert en testant ce chemin — voir architecture.md §15.T sur cette même classe de
           // course au montage).
           await invalidateFkCache(activeAdminModel.value);
-          showNotification('success', 'Ressource supprimée et séances dépositionnées avec succès !');
+          showNotification('success', _t('Ressource supprimée et séances dépositionnées avec succès !'));
           showFormModal.value = false;
           formModel.value = {};
           await loadGenericItems();
@@ -1433,12 +1435,12 @@ async function onDeleteGeneric(item: any) {
   // Cas sans impact structurel (ou modèle non concerné par la simulation ci-dessus) : confirmation
   // générique (ConfirmModal.vue) plutôt que window.confirm() — voir onConfirmPendingDelete pour
   // l'exécution réelle, posée en pendingDeleteCallback comme pour le cas à impact ci-dessus.
-  deleteConfirmMessage.value = `Voulez-vous vraiment supprimer « ${item.name || item.code || 'cet élément'} » ? Cette action est irréversible.`;
+  deleteConfirmMessage.value = _t('Voulez-vous vraiment supprimer « {name} » ? Cette action est irréversible.', { name: item.name || item.code || _t('cet élément') });
   pendingDeleteCallback.value = async () => {
     await api.deleteGenericItem(activeAdminModel.value, item.id);
     // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
     // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
-    showNotification('success', 'Ressource supprimée avec succès !');
+    showNotification('success', _t('Ressource supprimée avec succès !'));
     showFormModal.value = false;
     formModel.value = {};
     loadGenericItems();
@@ -1459,7 +1461,7 @@ async function onConfirmPendingDelete() {
     try {
       await pendingDeleteCallback.value();
     } catch (err: any) {
-      showNotification('error', err.message || 'Échec de l\'opération de suppression.');
+      showNotification('error', err.message || _t('Échec de l\'opération de suppression.'));
     } finally {
       pendingDeleteCallback.value = null;
     }
@@ -1636,7 +1638,7 @@ async function loadDetailListItems() {
     const filterSet = new Set(filterValues);
     detailListItems.value = res.items.filter((item: any) => filterSet.has(item[filterField]));
   } catch (err: any) {
-    showNotification('error', err.message || 'Erreur lors du chargement de la liste détaillée');
+    showNotification('error', err.message || _t('Erreur lors du chargement de la liste détaillée'));
     detailListItems.value = [];
   } finally {
     detailListLoading.value = false;
@@ -1701,7 +1703,7 @@ async function onUpdateDetailGenericInline(item: any) {
       }
       invalidateFkCache(detailPanel.resourceKey);
       loadFkOptionsForModel(detailPanel.resourceKey);
-      showNotification('success', 'Élément créé directement !');
+      showNotification('success', _t('Élément créé directement !'));
     } else {
       // Capture et réutilise la réponse serveur (pas le payload envoyé) — voir même correctif dans
       // onUpdateGenericInline juste au-dessus.
@@ -1713,13 +1715,13 @@ async function onUpdateDetailGenericInline(item: any) {
       // Rafraîchit aussi le cache des ressources référencées par les champs relation de
       // detailPanel.resourceKey lui-même (voir commentaire équivalent dans onUpdateGenericInline).
       loadFkOptionsForModel(detailPanel.resourceKey);
-      showNotification('success', 'Élément mis à jour directement !');
+      showNotification('success', _t('Élément mis à jour directement !'));
     }
     window.dispatchEvent(new CustomEvent('resource:mutated', {
       detail: { resource_name: detailPanel.resourceKey }
     }));
   } catch (err: any) {
-    showNotification('error', err.message || 'Échec de l\'enregistrement en ligne.');
+    showNotification('error', err.message || _t('Échec de l\'enregistrement en ligne.'));
     if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
       detailListItems.value[idx] = oldItem;
     }
@@ -1778,7 +1780,7 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
   if (timeOptions.length === 0) {
     timeOptions.push({ 
       value: '', 
-      label: '⚠️ Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)' 
+      label: `⚠️ ${_t('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')}` 
     });
   }
 
@@ -1927,7 +1929,7 @@ const formFieldsConfig = computed(() => {
 
 // Actualisation centralisée du score, après une modification à la main : le module qui fournit le
 // score décrit son évolution (règle enfreinte, amélioration) ; sinon, simple confirmation.
-async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = 'Modification appliquée') {
+async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = _t('Modification appliquée')) {
   try {
     const newScore = await fetchModuleScore();
     scoreData.value = newScore;
@@ -1973,7 +1975,7 @@ async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A'
         notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
-    await refreshScoreAndNotify(oldScore, 'Le cours a été planifié avec succès.');
+    await refreshScoreAndNotify(oldScore, _t('Le cours a été planifié avec succès.'));
     
     // Alerte en cas de placement sur un créneau indisponible (Rouge / Unsuited) - T025b
     if (courseObj) {
@@ -1992,7 +1994,7 @@ async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A'
           )
         );
         if (unsuitedPref) {
-          showNotification('error', `🚨 Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !`);
+          showNotification('error', `🚨 ${_t('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !')}`);
         }
       } catch (e) {
         console.warn("Could not check preferences", e);
@@ -2000,7 +2002,7 @@ async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A'
     }
   } catch (err: any) {
     courses.value = previousCoursesState;
-    showNotification('error', err.message || 'Créneau horaire ou salle indisponible.');
+    showNotification('error', err.message || _t('Créneau horaire ou salle indisponible.'));
   }
 }
 
@@ -2023,10 +2025,10 @@ async function onUnassignCourse(courseId: number) {
         notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
-    showNotification('success', 'Le cours a été retiré de la grille.');
+    showNotification('success', _t('Le cours a été retiré de la grille.'));
   } catch (err: any) {
     courses.value = previousCoursesState;
-    showNotification('error', err.message || 'Impossible de retirer le cours.');
+    showNotification('error', err.message || _t('Impossible de retirer le cours.'));
   }
 }
 
@@ -2067,10 +2069,10 @@ async function onTogglePinCourse(courseId: number) {
         }
       });
     }
-    await refreshScoreAndNotify(oldScore, newPinState ? 'Le cours a été verrouillé.' : 'Le cours a été déverrouillé.');
+    await refreshScoreAndNotify(oldScore, newPinState ? _t('Le cours a été verrouillé.') : _t('Le cours a été déverrouillé.'));
   } catch (err: any) {
     courses.value = previousCoursesState;
-    showNotification('error', err.message || 'Impossible de modifier le verrouillage du cours.');
+    showNotification('error', err.message || _t('Impossible de modifier le verrouillage du cours.'));
   }
 }
 
@@ -2095,9 +2097,9 @@ async function onReset() {
       // timeslot_id/is_pinned, jamais les exigences de salle (voir plan salles §4) — les 2
       // domaines sont indépendants depuis la séparation COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT.
     });
-    await refreshScoreAndNotify(oldScore, 'Tous les cours ont été retirés de la grille.');
+    await refreshScoreAndNotify(oldScore, _t('Tous les cours ont été retirés de la grille.'));
   } catch (err: any) {
-    showNotification('error', err.message || 'Erreur lors de la réinitialisation');
+    showNotification('error', err.message || _t('Erreur lors de la réinitialisation'));
   } finally {
     loading.value = false;
   }
@@ -2186,7 +2188,7 @@ async function activateServerModules() {
     timetableActive.value = modules.some((m: any) => m.name === 'timetable_base');
     await activateModules(modules.map((m: any) => m.name));
     for (const entry of missingFrontendModules(modules)) {
-      showNotification('error', `Le module « ${entry.module} » attend des composants absents de cette interface (${entry.missing.join(', ')}). Recompiler l'interface avec ces dossiers frontend.`);
+      showNotification('error', _t('Le module « {module} » attend des composants absents de cette interface ({missing}). Recompiler l\'interface avec ces dossiers frontend.', { module: entry.module, missing: entry.missing.join(', ') }));
     }
   } catch {
     // whoami indisponible : aucun module frontend activé, l'interface de base fonctionne.
@@ -2226,9 +2228,9 @@ onMounted(async () => {
     // rejetée (les deux cas ci-dessous).
     notifyDataChanged();
     if (e.detail?.wasWriteAttempt) {
-      showNotification('error', 'Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n\'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer.');
+      showNotification('error', _t('Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n\'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer.'));
     } else {
-      showNotification('info', 'Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées.');
+      showNotification('info', _t('Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées.'));
     }
     reloadAllData();
   });

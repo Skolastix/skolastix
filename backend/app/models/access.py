@@ -12,6 +12,7 @@ from typing import Optional
 from sqlalchemy import Table, Column, Integer, String, Boolean, ForeignKey, Text, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.models.base import Base
+from backend.app.core.i18n import _
 
 res_group_implied = Table(
     "res_group_implied",
@@ -83,7 +84,7 @@ class ResGroup(Base):
             # désigné d'une nouvelle base au groupe Admin.
             forbidden_keys = set(vals.keys()) - {"user_ids"}
             if forbidden_keys:
-                raise ValueError(f"Le groupe « {self.name} » est généré par le système : seule son appartenance (utilisateurs) peut être modifiée.")
+                raise ValueError(_("Le groupe « {name} » est généré par le système : seule son appartenance (utilisateurs) peut être modifiée.", name=self.name))
 
         instance = super().update(db, vals)
 
@@ -94,7 +95,7 @@ class ResGroup(Base):
 
     def delete(self, db: Session):
         if self.is_system_generated:
-            raise ValueError(f"Le groupe « {self.name} » est généré par le système : il ne peut pas être supprimé.")
+            raise ValueError(_("Le groupe « {name} » est généré par le système : il ne peut pas être supprimé.", name=self.name))
         return super().delete(db)
 
 

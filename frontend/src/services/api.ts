@@ -1,3 +1,4 @@
+import { _t } from '../i18n';
 import { Course } from '../types';
 import { getSelectedDatabase, clearSelectedDatabase } from './dbSession';
 
@@ -161,17 +162,29 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
 export async function fetchMenus(): Promise<any> {
   const response = await apiFetch('/api/ui/menus');
   if (!response.ok) {
-    throw new Error('Erreur lors de la récupération des menus');
+    throw new Error(_t('Erreur lors de la récupération des menus'));
   }
   return response.json();
 }
 
 // Identité de l'utilisateur connecté sur la base courante + statut admin (super-admin d'instance OU
 // membre du groupe "Admin" DANS cette base) — voir architecture.md §19, ui_endpoints.py::whoami.
+// Langue choisie par l'utilisateur (voir i18n.ts, ui_endpoints.py::set_preferences).
+export async function saveLanguage(language: string | null): Promise<void> {
+  const response = await apiFetch('/api/ui/preferences', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language }),
+  });
+  if (!response.ok) {
+    throw new Error(_t("Impossible d'enregistrer la langue."));
+  }
+}
+
 export async function fetchWhoAmI(): Promise<{ id: number; display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean; max_upload_mb: number }> {
   const response = await apiFetch('/api/ui/whoami');
   if (!response.ok) {
-    throw new Error("Erreur lors de la récupération de l'identité connectée");
+    throw new Error(_t("Erreur lors de la récupération de l'identité connectée"));
   }
   const data = await response.json();
   setMaxUploadMb(data.max_upload_mb);
@@ -182,7 +195,7 @@ export async function fetchWhoAmI(): Promise<{ id: number; display_name: string;
 export async function fetchServerModules(): Promise<{ name: string; frontend_depends: string[] }[]> {
   const response = await apiFetch('/api/ui/modules');
   if (!response.ok) {
-    throw new Error('Erreur lors de la récupération des modules');
+    throw new Error(_t('Erreur lors de la récupération des modules'));
   }
   return response.json();
 }
@@ -218,7 +231,7 @@ export async function resetTimetable(): Promise<{ status: string }> {
     method: 'POST',
   });
   if (!response.ok) {
-    throw new Error('Erreur lors de la réinitialisation de l\'emploi du temps');
+    throw new Error(_t('Erreur lors de la réinitialisation de l\'emploi du temps'));
   }
   return response.json();
 }
@@ -242,7 +255,7 @@ export async function updateCourse(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || 'Conflit de planification détecté');
+    throw new Error(errorData.detail || _t('Conflit de planification détecté'));
   }
   return response.json();
 }
@@ -278,7 +291,7 @@ export async function fetchGenericList(
   }
   const response = await apiFetch(url);
   if (!response.ok) {
-    throw new Error(`Erreur lors du chargement de la ressource ${resourceName}`);
+    throw new Error(_t('Erreur lors du chargement de la ressource {name}', { name: resourceName }));
   }
   return response.json();
 }
@@ -319,7 +332,7 @@ export async function createGenericItem(resourceName: string, payload: any): Pro
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    let msg = `Erreur de création de la ressource ${resourceName}`;
+    let msg = _t('Erreur de création de la ressource {name}', { name: resourceName });
     if (errorData.detail) {
       if (Array.isArray(errorData.detail)) {
         msg = errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n');
@@ -361,7 +374,7 @@ export async function updateGenericItem(resourceName: string, id: number, payloa
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    let msg = `Erreur de mise à jour de la ressource ${resourceName}`;
+    let msg = _t('Erreur de mise à jour de la ressource {name}', { name: resourceName });
     if (errorData.detail) {
       if (Array.isArray(errorData.detail)) {
         msg = errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n');
@@ -380,7 +393,7 @@ export async function deleteGenericItem(resourceName: string, id: number): Promi
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    let msg = `Erreur de suppression de la ressource ${resourceName}`;
+    let msg = _t('Erreur de suppression de la ressource {name}', { name: resourceName });
     if (errorData.detail) {
       if (Array.isArray(errorData.detail)) {
         msg = errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n');
@@ -415,7 +428,7 @@ export async function simulateChange(action: string, resourceType: string, resou
     body: JSON.stringify({ action, resource_type: resourceType, resource_id: resourceId, payload }),
   });
   if (!response.ok) {
-    throw new Error('Erreur lors de la simulation de changement de structure');
+    throw new Error(_t('Erreur lors de la simulation de changement de structure'));
   }
   return response.json();
 }
@@ -433,7 +446,7 @@ export async function applyChange(action: string, resourceType: string, resource
     body: JSON.stringify({ action, resource_type: resourceType, resource_id: resourceId, payload }),
   });
   if (!response.ok) {
-    throw new Error('Erreur lors de l\'application de changement de structure');
+    throw new Error(_t('Erreur lors de l\'application de changement de structure'));
   }
   return response.json();
 }
@@ -453,7 +466,7 @@ export async function callInstanceMethod(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Erreur d'appel de méthode ${methodName} sur la ressource ${resourceName}`);
+    throw new Error(errorData.detail || _t("Erreur d'appel de méthode {method} sur la ressource {name}", { method: methodName, name: resourceName }));
   }
   return response.json();
 }
@@ -472,7 +485,7 @@ export async function callClassMethod(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Erreur d'appel de méthode ${methodName} sur la ressource ${resourceName}`);
+    throw new Error(errorData.detail || _t("Erreur d'appel de méthode {method} sur la ressource {name}", { method: methodName, name: resourceName }));
   }
   return response.json();
 }
@@ -480,7 +493,7 @@ export async function callClassMethod(
 export async function fetchGenericActions(resourceName: string): Promise<any[]> {
   const response = await apiFetch(`/api/generic/${resourceName}/actions`);
   if (!response.ok) {
-    throw new Error(`Erreur de chargement des actions pour ${resourceName}`);
+    throw new Error(_t('Erreur de chargement des actions pour {name}', { name: resourceName }));
   }
   return response.json();
 }
@@ -509,7 +522,7 @@ export async function downloadReport(
   const response = await apiFetch(`/api/report/${reportName}?${query}`);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || "Erreur lors de la génération du document.");
+    throw new Error(errorData.detail || _t('Erreur lors de la génération du document.'));
   }
 
   // Nom de fichier calculé côté serveur (équivalent de print_report_name chez Odoo), jamais

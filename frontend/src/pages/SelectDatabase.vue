@@ -3,17 +3,16 @@
     <div class="select-db-card">
       <BaseLogo size="lg" class="page-logo" />
 
-      <h1>Sélection de la base de données</h1>
+      <h1>{{ _t('Sélection de la base de données') }}</h1>
 
-      <div v-if="loading" class="state-message">Chargement des bases disponibles…</div>
+      <div v-if="loading" class="state-message">{{ _t('Chargement des bases disponibles…') }}</div>
       <div v-else-if="error" class="state-message error">{{ error }}</div>
       <!-- Liste vide = « aucune base où VOUS ayez un compte », jamais « aucune base sur
            l'instance » : la réponse est filtrée sur l'identité connectée (voir
            instance_admin.py::databases_for_identity), le message ne doit pas laisser croire
            à une instance vide. -->
       <div v-else-if="databases.length === 0" class="state-message error">
-        Aucune base de données n'est associée à votre compte sur cette instance.
-        Rapprochez-vous de l'administrateur de votre établissement.
+        {{ _t('Aucune base de données n\'est associée à votre compte sur cette instance. Rapprochez-vous de l\'administrateur de votre établissement.') }}
       </div>
       <ul v-else class="database-list">
         <li v-for="slug in databases" :key="slug">
@@ -31,6 +30,7 @@
 import { ref, onMounted } from 'vue';
 import { setSelectedDatabase } from '../services/dbSession';
 import BaseLogo from '../components/BaseLogo.vue';
+import { _t } from '../i18n';
 
 const databases = ref<string[]>([]);
 const loading = ref(true);
@@ -63,7 +63,7 @@ onMounted(async () => {
       return;
     }
     if (!response.ok) {
-      throw new Error('Erreur lors de la récupération de la liste des bases.');
+      throw new Error(_t('Erreur lors de la récupération de la liste des bases.'));
     }
     const data = await response.json();
     databases.value = data.databases || [];
@@ -73,7 +73,7 @@ onMounted(async () => {
       return;
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    error.value = e instanceof Error ? e.message : _t('Erreur inconnue.');
   } finally {
     loading.value = false;
   }

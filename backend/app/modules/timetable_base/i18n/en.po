@@ -1,0 +1,1619 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Klepsydrix\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: backend/app/modules/timetable_base/__manifest__.py:1
+msgid "Bloc provisoire : tout ce qui n'est pas encore détaché en module (établissement, personnes, classes, cours, grille, préparation de la rentrée…). Il se réduit au fil des lots du chantier de modularité, jusqu'à ne plus contenir que l'emploi du temps."
+msgstr "Provisional block: everything not yet split off into a module (school, people, classes, lessons, grid, start-of-year preparation…). It shrinks over the lots of the modularity project, until it contains only the timetable."
+
+#: backend/app/modules/timetable_base/__manifest__.py:1 backend/app/modules/timetable_base/reports/timetable.py:526 backend/app/modules/timetable_base/ui.json
+msgid "Emploi du temps"
+msgstr "Timetable"
+
+#: backend/app/modules/timetable_base/models/alternation.py:108
+msgid "Type de semaine « {attendu} » sans alternance possible : une alternance est une liste de semaines, et une quinzaine non tranchée n'en désigne aucune."
+msgstr "Week type “{attendu}” with no possible alternation: an alternation is a list of weeks, and an undecided fortnight designates none."
+
+#: backend/app/modules/timetable_base/models/alternation.py:38
+msgid "Code de l'alternance"
+msgstr "Alternation code"
+
+#: backend/app/modules/timetable_base/models/alternation.py:38
+msgid "ex: A-T1"
+msgstr "e.g. A-T1"
+
+#: backend/app/modules/timetable_base/models/alternation.py:39
+msgid "Nom de l'alternance"
+msgstr "Alternation name"
+
+#: backend/app/modules/timetable_base/models/alternation.py:39
+msgid "ex: Semaine A - Trimestre 1"
+msgstr "e.g. Week A - Term 1"
+
+#: backend/app/modules/timetable_base/models/alternation.py:40 backend/app/modules/timetable_base/models/modality.py:24 backend/app/modules/timetable_base/models/ref_classroom_type.py:12
+msgid "Libellé long"
+msgstr "Long label"
+
+#: backend/app/modules/timetable_base/models/alternation.py:41
+msgid "Couleur"
+msgstr "Colour"
+
+#: backend/app/modules/timetable_base/models/alternation.py:41
+msgid "ex: #F59E0B"
+msgstr "e.g. #F59E0B"
+
+#: backend/app/modules/timetable_base/models/alternation.py:42 backend/app/modules/timetable_base/models/week_calendar.py:30
+msgid "Type de semaine"
+msgstr "Week type"
+
+#: backend/app/modules/timetable_base/models/alternation.py:45
+msgid "Toutes les semaines"
+msgstr "Every week"
+
+#: backend/app/modules/timetable_base/models/alternation.py:52 backend/app/modules/timetable_base/models/course.py:229 backend/app/modules/timetable_base/models/course.py:353 backend/app/modules/timetable_base/models/preference.py:59
+msgid "Périodes"
+msgstr "Periods"
+
+#: backend/app/modules/timetable_base/models/alternation.py:53 backend/app/modules/timetable_base/models/course_classroom_requirement.py:19 backend/app/modules/timetable_base/models/division.py:32 backend/app/modules/timetable_base/models/family.py:11 backend/app/modules/timetable_base/models/group.py:74 backend/app/modules/timetable_base/models/modality.py:29 backend/app/modules/timetable_base/models/non_teaching_staff.py:24 backend/app/modules/timetable_base/models/subject.py:16 backend/app/modules/timetable_base/models/teacher.py:36 backend/app/modules/timetable_base/reports/course_list.html:8 backend/app/modules/timetable_base/ui.json
+msgid "Cours"
+msgstr "Lessons"
+
+#: backend/app/modules/timetable_base/models/alternation.py:55
+msgid "Semaines"
+msgstr "Weeks"
+
+#: backend/app/modules/timetable_base/models/classroom.py:116
+msgid "Toutes les salles d'un même groupe doivent être soit toutes à capacité illimitée, soit toutes à la même capacité numérique."
+msgstr "All the rooms in a given group must be either all of unlimited capacity, or all of the same numeric capacity."
+
+#: backend/app/modules/timetable_base/models/classroom.py:118
+msgid "Capacité incohérente dans ce groupe de salles (attendu {capacity})."
+msgstr "Inconsistent capacity in this room group (expected {capacity})."
+
+#: backend/app/modules/timetable_base/models/classroom.py:14 backend/app/modules/timetable_base/models/division.py:20 backend/app/modules/timetable_base/models/group.py:38 backend/app/modules/timetable_base/models/group.py:65 backend/app/modules/timetable_base/models/material.py:14 backend/app/modules/timetable_base/models/non_teaching_staff.py:15 backend/app/modules/timetable_base/models/teacher.py:21
+msgid "Imprimer l'emploi du temps"
+msgstr "Print the timetable"
+
+#: backend/app/modules/timetable_base/models/classroom.py:24
+msgid "Code de la salle"
+msgstr "Room code"
+
+#: backend/app/modules/timetable_base/models/classroom.py:24
+msgid "ex: S101"
+msgstr "e.g. S101"
+
+#: backend/app/modules/timetable_base/models/classroom.py:25 backend/app/modules/timetable_base/ui.json
+msgid "Nom de la salle"
+msgstr "Room name"
+
+#: backend/app/modules/timetable_base/models/classroom.py:25
+msgid "ex: Salle 101"
+msgstr "e.g. Room 101"
+
+#: backend/app/modules/timetable_base/models/classroom.py:29
+msgid "Capacité de places"
+msgstr "Seating capacity"
+
+#: backend/app/modules/timetable_base/models/classroom.py:31
+msgid "Type de salle"
+msgstr "Room type"
+
+#: backend/app/modules/timetable_base/models/classroom.py:35
+msgid "Groupe de salle"
+msgstr "Room group"
+
+#: backend/app/modules/timetable_base/models/classroom.py:37 backend/app/modules/timetable_base/models/course.py:325
+msgid "Établissement"
+msgstr "School"
+
+#: backend/app/modules/timetable_base/models/classroom.py:38
+msgid "Site / Bâtiment"
+msgstr "Site / Building"
+
+#: backend/app/modules/timetable_base/models/classroom.py:55
+msgid "Salles du groupe"
+msgstr "Rooms in the group"
+
+#: backend/app/modules/timetable_base/models/classroom.py:58
+msgid "Cours utilisant cette salle"
+msgstr "Lessons using this room"
+
+#: backend/app/modules/timetable_base/models/classroom.py:84
+msgid "Une salle ne peut pas être son propre groupe parent."
+msgstr "A room cannot be its own parent group."
+
+#: backend/app/modules/timetable_base/models/classroom.py:86
+msgid "Ce lien créerait un cycle dans l'arbre des groupes de salles."
+msgstr "This link would create a cycle in the room group tree."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:182
+msgid "Impossible de générer les parties de classe : une ligne de répartition ciblant une classe entière en mode Partie de classe n'a pas de matière renseignée."
+msgstr "Unable to generate the class parts: a distribution line targeting a whole class in Class part mode has no subject set."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:214
+msgid "Le dédoublement ne peut concerner que 2 lignes de répartition au maximum pour une même classe (division {division_id}, mode {mode})."
+msgstr "Splitting can concern at most 2 distribution lines for the same class (division {division_id}, mode {mode})."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:292
+msgid "Mode de ciblage de division inconnu : {mode!r} (attendu parmi {DIVISION_TARGET_MODES})."
+msgstr "Unknown division targeting mode: {mode!r} (expected one of {DIVISION_TARGET_MODES})."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:391
+msgid "La classe (division {division_id}) est ciblée avec des modes incompatibles entre plusieurs lignes de répartition ({value}) — une classe entière est exclusive, un dédoublement ne peut pas être mélangé à un autre mode ; seule une partie de classe peut apparaître sur plusieurs lignes."
+msgstr "The class (division {division_id}) is targeted with incompatible modes across several distribution lines ({value}) — a whole class is exclusive, a split cannot be mixed with another mode; only a class part can appear on several lines."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:400
+msgid "Un cours déjà placé sur la grille ne peut pas être décomposé, veuillez le dépositionner d'abord."
+msgstr "A lesson already placed on the grid cannot be broken down, please unplace it first."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:404
+msgid "Un mapping (répartition spatiale) est obligatoire pour composer le cours."
+msgstr "A mapping (spatial distribution) is required to compose the lesson."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:412
+msgid "Chaque ligne de répartition doit obligatoirement inclure au moins un professeur ET au moins un ensemble d'élèves (groupe, partie de classe ou classe)."
+msgstr "Each distribution line must include at least one teacher AND at least one set of students (group, class part or class)."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:415
+msgid "Chaque ligne de répartition doit obligatoirement indiquer une matière."
+msgstr "Each distribution line must specify a subject."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:419
+msgid "Mode de ciblage de division inconnu : {value!r} (attendu parmi {DIVISION_TARGET_MODES})."
+msgstr "Unknown division targeting mode: {value!r} (expected one of {DIVISION_TARGET_MODES})."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:424
+msgid "Un groupe, une partie de classe (champ direct) et une ou plusieurs classes ne peuvent pas être affectés simultanément sur la même ligne de répartition."
+msgstr "A group, a class part (direct field) and one or more classes cannot be assigned at the same time on the same distribution line."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:429
+msgid "Le professeur (ID: {teacher_id}) ne peut pas être affecté sur plusieurs lignes de répartition différentes."
+msgstr "The teacher (ID: {teacher_id}) cannot be assigned to several different distribution lines."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:436
+msgid "Le mode {mode} n'est pas applicable avec la répartition actuelle (ex: pas assez de lignes, groupes ou périodes). Modes possibles: {available_modes}"
+msgstr "Mode {mode} is not applicable with the current distribution (e.g. not enough lines, groups or periods). Possible modes: {available_modes}"
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:456
+msgid "Mode {mode} non implémenté (valeurs autorisées : 1-9)."
+msgstr "Mode {mode} not implemented (allowed values: 1-9)."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:744
+msgid "Mode 6 : le mapping doit contenir au moins 3 groupes configurés."
+msgstr "Mode 6: the mapping must contain at least 3 configured groups."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:779
+msgid "Mode 7 : le cours parent doit être lié à au moins une période."
+msgstr "Mode 7: the parent lesson must be linked to at least one period."
+
+#: backend/app/modules/timetable_base/models/composition_mode.py:846 backend/app/modules/timetable_base/models/course.py:186
+msgid "Mode de répartition temporelle"
+msgstr "Time distribution mode"
+
+#: backend/app/modules/timetable_base/models/constraint.py:104
+msgid "Classes concernées"
+msgstr "Classes concerned"
+
+#: backend/app/modules/timetable_base/models/constraint.py:104
+msgid "Si vide, la contrainte s'applique à toutes les classes. Sinon, uniquement aux classes sélectionnées."
+msgstr "If empty, the constraint applies to all classes. Otherwise, only to the selected classes."
+
+#: backend/app/modules/timetable_base/models/constraint.py:150
+msgid "target_subject_b_id est obligatoire."
+msgstr "target_subject_b_id is required."
+
+#: backend/app/modules/timetable_base/models/constraint.py:183 backend/app/modules/timetable_base/models/constraint.py:185
+msgid "Il n'est pas possible de modifier les matières associées après création."
+msgstr "The associated subjects cannot be changed after creation."
+
+#: backend/app/modules/timetable_base/models/constraint.py:208
+msgid "Type de contrainte"
+msgstr "Constraint type"
+
+#: backend/app/modules/timetable_base/models/constraint.py:209
+msgid "Forcer dans le même périmètre"
+msgstr "Force within the same scope"
+
+#: backend/app/modules/timetable_base/models/constraint.py:210
+msgid "Interdire dans le même périmètre"
+msgstr "Forbid within the same scope"
+
+#: backend/app/modules/timetable_base/models/constraint.py:211
+msgid "Imposer un ordre"
+msgstr "Impose an order"
+
+#: backend/app/modules/timetable_base/models/constraint.py:212
+msgid "Interdire qu'ils soient consécutifs"
+msgstr "Forbid them from being consecutive"
+
+#: backend/app/modules/timetable_base/models/constraint.py:217
+msgid "Ex: Journée, Demi-journée"
+msgstr "E.g. Day, Half-day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:217
+msgid "Périmètre"
+msgstr "Scope"
+
+#: backend/app/modules/timetable_base/models/constraint.py:218
+msgid "Même créneau"
+msgstr "Same time slot"
+
+#: backend/app/modules/timetable_base/models/constraint.py:219
+msgid "Même journée"
+msgstr "Same day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:220
+msgid "Même demi-journée"
+msgstr "Same half-day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:221
+msgid "Même quinzaine (A/B)"
+msgstr "Same fortnight (A/B)"
+
+#: backend/app/modules/timetable_base/models/constraint.py:222
+msgid "Fenêtre de N demi-journées"
+msgstr "Window of N half-days"
+
+#: backend/app/modules/timetable_base/models/constraint.py:227
+msgid "Ex: 3"
+msgstr "E.g. 3"
+
+#: backend/app/modules/timetable_base/models/constraint.py:227
+msgid "Nombre de demi-journées personnalisées"
+msgstr "Number of custom half-days"
+
+#: backend/app/modules/timetable_base/models/constraint.py:231
+msgid "Ex: Pas de math après sport"
+msgstr "E.g. No maths after sport"
+
+#: backend/app/modules/timetable_base/models/constraint.py:231
+msgid "Libellé de la contrainte"
+msgstr "Constraint label"
+
+#: backend/app/modules/timetable_base/models/constraint.py:235
+msgid "Est optionnel"
+msgstr "Is optional"
+
+#: backend/app/modules/timetable_base/models/constraint.py:235
+msgid "Si coché, la contrainte sera pénalisée sans empêcher la résolution."
+msgstr "If ticked, the constraint will be penalised without preventing resolution."
+
+#: backend/app/modules/timetable_base/models/constraint.py:242
+msgid "Cours concernés"
+msgstr "Lessons concerned"
+
+#: backend/app/modules/timetable_base/models/constraint.py:253
+msgid "Le périmètre (scope) est obligatoire pour les types FORCE_SAME_SCOPE et FORBID_SAME_SCOPE."
+msgstr "The scope is required for the FORCE_SAME_SCOPE and FORBID_SAME_SCOPE types."
+
+#: backend/app/modules/timetable_base/models/constraint.py:256
+msgid "Le périmètre (scope) est interdit pour ce type de contrainte."
+msgstr "The scope is not allowed for this constraint type."
+
+#: backend/app/modules/timetable_base/models/constraint.py:261
+msgid "Le nombre de demi-journées personnalisées est obligatoire lorsque le périmètre est CUSTOM_HALF_DAYS."
+msgstr "The number of custom half-days is required when the scope is CUSTOM_HALF_DAYS."
+
+#: backend/app/modules/timetable_base/models/constraint.py:264
+msgid "Le nombre de demi-journées personnalisées est interdit pour ce périmètre."
+msgstr "The number of custom half-days is not allowed for this scope."
+
+#: backend/app/modules/timetable_base/models/constraint.py:274
+msgid "Il n'est pas possible de modifier le type après création."
+msgstr "The type cannot be changed after creation."
+
+#: backend/app/modules/timetable_base/models/constraint.py:276
+msgid "Il n'est pas possible de modifier le périmètre (scope) après création."
+msgstr "The scope cannot be changed after creation."
+
+#: backend/app/modules/timetable_base/models/constraint.py:43
+msgid "ID ressource"
+msgstr "Resource ID"
+
+#: backend/app/modules/timetable_base/models/constraint.py:46
+msgid "Heures max par jour"
+msgstr "Max hours per day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:46
+msgid "Nombre maximum d'heures travaillées par jour."
+msgstr "Maximum number of hours worked per day."
+
+#: backend/app/modules/timetable_base/models/constraint.py:47
+msgid "Heures max matin"
+msgstr "Max morning hours"
+
+#: backend/app/modules/timetable_base/models/constraint.py:47
+msgid "Nombre maximum d'heures travaillées en matinée (avant 12h)."
+msgstr "Maximum number of hours worked in the morning (before 12:00)."
+
+#: backend/app/modules/timetable_base/models/constraint.py:48
+msgid "Heures max après-midi"
+msgstr "Max afternoon hours"
+
+#: backend/app/modules/timetable_base/models/constraint.py:48
+msgid "Nombre maximum d'heures travaillées l'après-midi (après 12h)."
+msgstr "Maximum number of hours worked in the afternoon (after 12:00)."
+
+#: backend/app/modules/timetable_base/models/constraint.py:49
+msgid "Jours de présence max"
+msgstr "Max days present"
+
+#: backend/app/modules/timetable_base/models/constraint.py:49
+msgid "Nombre maximum de jours de présence par semaine."
+msgstr "Maximum number of days present per week."
+
+#: backend/app/modules/timetable_base/models/constraint.py:50
+msgid "Amplitude horaire max par jour"
+msgstr "Max daily time span"
+
+#: backend/app/modules/timetable_base/models/constraint.py:50
+msgid "Nombre maximum d'heures écoulées entre le premier et le dernier cours de la journée."
+msgstr "Maximum number of hours elapsed between the first and the last lesson of the day."
+
+#: backend/app/modules/timetable_base/models/constraint.py:51
+msgid "Garantit de ne pas commencer avant l'heure définie."
+msgstr "Guarantees not starting before the set time."
+
+#: backend/app/modules/timetable_base/models/constraint.py:51
+msgid "Nombre de jours avec arrivée tardive"
+msgstr "Number of days with late arrival"
+
+#: backend/app/modules/timetable_base/models/constraint.py:52
+msgid "Heure d'arrivée tardive"
+msgstr "Late arrival time"
+
+#: backend/app/modules/timetable_base/models/constraint.py:52
+msgid "Heure minimum pour commencer, ex: 09:00"
+msgstr "Earliest start time, e.g. 09:00"
+
+#: backend/app/modules/timetable_base/models/constraint.py:53
+msgid "Garantit de terminer au plus tard à l'heure définie."
+msgstr "Guarantees finishing no later than the set time."
+
+#: backend/app/modules/timetable_base/models/constraint.py:53
+msgid "Nombre de jours avec départ anticipé"
+msgstr "Number of days with early departure"
+
+#: backend/app/modules/timetable_base/models/constraint.py:54
+msgid "Heure de départ anticipé"
+msgstr "Early departure time"
+
+#: backend/app/modules/timetable_base/models/constraint.py:54
+msgid "Heure maximum pour terminer, ex: 16:30"
+msgstr "Latest finish time, e.g. 16:30"
+
+#: backend/app/modules/timetable_base/models/constraint.py:55
+msgid "Jours libres garantis"
+msgstr "Guaranteed free days"
+
+#: backend/app/modules/timetable_base/models/constraint.py:55
+msgid "Nombre minimum de jours sans aucun cours dans la semaine."
+msgstr "Minimum number of days with no lessons at all in the week."
+
+#: backend/app/modules/timetable_base/models/constraint.py:56
+msgid "Demi-journées libres garanties"
+msgstr "Guaranteed free half-days"
+
+#: backend/app/modules/timetable_base/models/constraint.py:56
+msgid "Nombre minimum de demi-journées sans aucun cours dans la semaine."
+msgstr "Minimum number of half-days with no lessons at all in the week."
+
+#: backend/app/modules/timetable_base/models/constraint.py:57
+msgid "Matins travaillés max"
+msgstr "Max mornings worked"
+
+#: backend/app/modules/timetable_base/models/constraint.py:57
+msgid "Nombre maximum de matinées avec au moins un cours."
+msgstr "Maximum number of mornings with at least one lesson."
+
+#: backend/app/modules/timetable_base/models/constraint.py:58
+msgid "Après-midis travaillés max"
+msgstr "Max afternoons worked"
+
+#: backend/app/modules/timetable_base/models/constraint.py:58
+msgid "Nombre maximum d'après-midis avec au moins un cours."
+msgstr "Maximum number of afternoons with at least one lesson."
+
+#: backend/app/modules/timetable_base/models/constraint.py:59
+msgid "N'avoir cours qu'une demi-journée par jour"
+msgstr "Have lessons on only one half-day per day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:59
+msgid "Si coché, la ressource ne travaillera jamais le matin et l'après-midi le même jour."
+msgstr "If ticked, the resource will never work in the morning and the afternoon of the same day."
+
+#: backend/app/modules/timetable_base/models/constraint.py:60
+msgid "Heures de trou tolérées par semaine"
+msgstr "Gap hours tolerated per week"
+
+#: backend/app/modules/timetable_base/models/constraint.py:60
+msgid "Nombre d'heures creuses tolérées entre deux cours sur une semaine complète."
+msgstr "Number of gap hours tolerated between two lessons over a full week."
+
+#: backend/app/modules/timetable_base/models/constraint.py:63
+msgid "Déplacements inter-sites max"
+msgstr "Max movements between sites"
+
+#: backend/app/modules/timetable_base/models/constraint.py:63
+msgid "Nombre maximum de changements de site autorisés par jour."
+msgstr "Maximum number of site changes allowed per day."
+
+#: backend/app/modules/timetable_base/models/constraint.py:79
+msgid "Matière A"
+msgstr "Subject A"
+
+#: backend/app/modules/timetable_base/models/constraint.py:80
+msgid "Matière B"
+msgstr "Subject B"
+
+#: backend/app/modules/timetable_base/models/constraint.py:82
+msgid "Optionnelle"
+msgstr "Optional"
+
+#: backend/app/modules/timetable_base/models/constraint.py:82
+msgid "Si coché, la contrainte est traitée comme un vœu (soft) plutôt que stricte (hard)."
+msgstr "If ticked, the constraint is treated as a preference (soft) rather than strict (hard)."
+
+#: backend/app/modules/timetable_base/models/constraint.py:84
+msgid "Interdire la même demi-journée"
+msgstr "Forbid the same half-day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:84
+msgid "Les deux matières ne peuvent pas avoir lieu lors de la même demi-journée."
+msgstr "The two subjects cannot take place during the same half-day."
+
+#: backend/app/modules/timetable_base/models/constraint.py:85
+msgid "Interdire le même jour"
+msgstr "Forbid the same day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:85
+msgid "Les deux matières ne peuvent pas avoir lieu le même jour."
+msgstr "The two subjects cannot take place on the same day."
+
+#: backend/app/modules/timetable_base/models/constraint.py:86
+msgid "Interdire sur 2 jours consécutifs"
+msgstr "Forbid on 2 consecutive days"
+
+#: backend/app/modules/timetable_base/models/constraint.py:86
+msgid "Les deux matières ne peuvent pas avoir lieu sur deux jours qui se suivent."
+msgstr "The two subjects cannot take place on two consecutive days."
+
+#: backend/app/modules/timetable_base/models/constraint.py:87
+msgid "Demi-journées d'écart minimum"
+msgstr "Minimum half-day gap"
+
+#: backend/app/modules/timetable_base/models/constraint.py:87
+msgid "Nombre entier de demi-journées qui doivent obligatoirement séparer les deux matières."
+msgstr "Whole number of half-days that must separate the two subjects."
+
+#: backend/app/modules/timetable_base/models/constraint.py:89
+msgid "Interdire B suivant A"
+msgstr "Forbid B following A"
+
+#: backend/app/modules/timetable_base/models/constraint.py:89
+msgid "La matière B ne doit jamais suivre immédiatement la matière A."
+msgstr "Subject B must never immediately follow subject A."
+
+#: backend/app/modules/timetable_base/models/constraint.py:90
+msgid "Interdire A suivant B"
+msgstr "Forbid A following B"
+
+#: backend/app/modules/timetable_base/models/constraint.py:90
+msgid "La matière A ne doit jamais suivre immédiatement la matière B."
+msgstr "Subject A must never immediately follow subject B."
+
+#: backend/app/modules/timetable_base/models/constraint.py:92
+msgid "Max heures par jour"
+msgstr "Max hours per day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:92
+msgid "Nombre maximum d'heures par jour pour cette ressource."
+msgstr "Maximum number of hours per day for this resource."
+
+#: backend/app/modules/timetable_base/models/constraint.py:93
+msgid "Max heures par demi-journée"
+msgstr "Max hours per half-day"
+
+#: backend/app/modules/timetable_base/models/constraint.py:93
+msgid "Nombre maximum d'heures par demi-journée pour cette ressource."
+msgstr "Maximum number of hours per half-day for this resource."
+
+#: backend/app/modules/timetable_base/models/constraint.py:95
+msgid "A avant B"
+msgstr "A before B"
+
+#: backend/app/modules/timetable_base/models/constraint.py:95
+msgid "B avant A"
+msgstr "B before A"
+
+#: backend/app/modules/timetable_base/models/constraint.py:95
+msgid "Ordre hebdomadaire (A/B)"
+msgstr "Weekly order (A/B)"
+
+#: backend/app/modules/timetable_base/models/constraint.py:95
+msgid "Séquencement imposé de A et B dans la même semaine."
+msgstr "Imposed sequencing of A and B within the same week."
+
+#: backend/app/modules/timetable_base/models/constraint.py:96
+msgid "Exigences de placement par rapport aux cours d'un groupe."
+msgstr "Placement requirements relative to the lessons of a group."
+
+#: backend/app/modules/timetable_base/models/constraint.py:96
+msgid "Extrémités (Quinzaine)"
+msgstr "Ends (fortnight)"
+
+#: backend/app/modules/timetable_base/models/constraint.py:96
+msgid "Groupe après"
+msgstr "Group after"
+
+#: backend/app/modules/timetable_base/models/constraint.py:96
+msgid "Groupe aux extrémités"
+msgstr "Group at the ends"
+
+#: backend/app/modules/timetable_base/models/constraint.py:96
+msgid "Groupe avant"
+msgstr "Group before"
+
+#: backend/app/modules/timetable_base/models/constraint.py:96
+msgid "Ordre cours de groupe"
+msgstr "Group lesson order"
+
+#: backend/app/modules/timetable_base/models/constraint.py:97
+msgid "Demi-journées successives"
+msgstr "Successive half-days"
+
+#: backend/app/modules/timetable_base/models/constraint.py:97
+msgid "Empêche d'espacer deux cours d'une même matière de plus d'un certain seuil (ex: une demi-journée)."
+msgstr "Prevents spacing two lessons of the same subject further apart than a given threshold (e.g. one half-day)."
+
+#: backend/app/modules/timetable_base/models/constraint.py:97
+msgid "Espacement maximum (Même matière)"
+msgstr "Maximum spacing (same subject)"
+
+#: backend/app/modules/timetable_base/models/constraint.py:97
+msgid "Jours successifs"
+msgstr "Successive days"
+
+#: backend/app/modules/timetable_base/models/course.py:105
+msgid "Imprimer les cours (PDF)"
+msgstr "Print the lessons (PDF)"
+
+#: backend/app/modules/timetable_base/models/course.py:118
+msgid "Décomposer le cours"
+msgstr "Break down the lesson"
+
+#: backend/app/modules/timetable_base/models/course.py:1184
+msgid "Impossible de déplacer un cours épinglé : déverrouillez-le d'abord."
+msgstr "Unable to move a pinned lesson: unlock it first."
+
+#: backend/app/modules/timetable_base/models/course.py:1186
+msgid "Impossible de changer la salle d'un cours épinglé : déverrouillez-le d'abord."
+msgstr "Unable to change the room of a pinned lesson: unlock it first."
+
+#: backend/app/modules/timetable_base/models/course.py:1188
+msgid "Impossible de changer la semaine d'un cours épinglé : déverrouillez-le d'abord."
+msgstr "Unable to change the week of a pinned lesson: unlock it first."
+
+#: backend/app/modules/timetable_base/models/course.py:1203
+msgid "Un cours en semaine 'Toutes les semaines' (W) ne peut pas devenir Semaine A ou B lors d'un placement."
+msgstr "A lesson in week 'Every week' (W) cannot become Week A or B when placed."
+
+#: backend/app/modules/timetable_base/models/course.py:126
+msgid "1. Mapping et mode de répartition"
+msgstr "1. Mapping and distribution mode"
+
+#: backend/app/modules/timetable_base/models/course.py:133
+msgid "Répartition (mapping)"
+msgstr "Distribution (mapping)"
+
+#: backend/app/modules/timetable_base/models/course.py:138 backend/app/modules/timetable_base/models/course.py:230
+msgid "Professeurs"
+msgstr "Teachers"
+
+#: backend/app/modules/timetable_base/models/course.py:155 backend/app/modules/timetable_base/models/course.py:232
+msgid "Classes"
+msgstr "Classes"
+
+#: backend/app/modules/timetable_base/models/course.py:165 backend/app/modules/timetable_base/reports/timetable.py:88
+msgid "Partie de classe"
+msgstr "Class part"
+
+#: backend/app/modules/timetable_base/models/course.py:166
+msgid "Classe entière"
+msgstr "Whole class"
+
+#: backend/app/modules/timetable_base/models/course.py:167
+msgid "Dédoublement F-G"
+msgstr "F-G split"
+
+#: backend/app/modules/timetable_base/models/course.py:168
+msgid "Dédoublement Alpha"
+msgstr "Alpha split"
+
+#: backend/app/modules/timetable_base/models/course.py:196
+msgid "2. Aperçu des cours enfants (brouillon)"
+msgstr "2. Preview of child lessons (draft)"
+
+#: backend/app/modules/timetable_base/models/course.py:227
+msgid "Durée (min)"
+msgstr "Duration (min)"
+
+#: backend/app/modules/timetable_base/models/course.py:228
+msgid "Décalage"
+msgstr "Offset"
+
+#: backend/app/modules/timetable_base/models/course.py:235 backend/app/modules/timetable_base/reports/timetable.py:85
+msgid "Matériel"
+msgstr "Equipment"
+
+#: backend/app/modules/timetable_base/models/course.py:236 backend/app/modules/timetable_base/reports/timetable.py:83
+msgid "Personnel non enseignant"
+msgstr "Non-teaching staff"
+
+#: backend/app/modules/timetable_base/models/course.py:237
+msgid "Ressources à créer"
+msgstr "Resources to create"
+
+#: backend/app/modules/timetable_base/models/course.py:249
+msgid "Cours parent"
+msgstr "Parent lesson"
+
+#: backend/app/modules/timetable_base/models/course.py:255
+msgid "Créneau de placement"
+msgstr "Placement time slot"
+
+#: backend/app/modules/timetable_base/models/course.py:256
+msgid "Épinglé"
+msgstr "Pinned"
+
+#: backend/app/modules/timetable_base/models/course.py:261
+msgid "Décalage par rapport au parent"
+msgstr "Offset from the parent"
+
+#: backend/app/modules/timetable_base/models/course.py:263
+msgid "ex: A, B, W, Q"
+msgstr "e.g. A, B, W, Q"
+
+#: backend/app/modules/timetable_base/models/course.py:221 backend/app/modules/timetable_base/models/course.py:266
+msgid "Hebdomadaire"
+msgstr "Weekly"
+
+#: backend/app/modules/timetable_base/models/course.py:222 backend/app/modules/timetable_base/models/course.py:267
+msgid "Quinzaine à déterminer"
+msgstr "Fortnight to be determined"
+
+#: backend/app/modules/timetable_base/models/course.py:272
+msgid "Type de période"
+msgstr "Period type"
+
+#: backend/app/modules/timetable_base/models/course.py:231 backend/app/modules/timetable_base/models/course.py:273
+msgid "Co-enseignement"
+msgstr "Co-teaching"
+
+#: backend/app/modules/timetable_base/models/course.py:275 backend/app/modules/timetable_base/ui.json
+msgid "Durée"
+msgstr "Duration"
+
+#: backend/app/modules/timetable_base/models/course.py:276
+msgid "Nom / Libellé"
+msgstr "Name / Label"
+
+#: backend/app/modules/timetable_base/models/course.py:276
+msgid "ex: Cours de maths avancé"
+msgstr "e.g. Advanced maths lesson"
+
+#: backend/app/modules/timetable_base/models/course.py:277
+msgid "Mémo / Note interne"
+msgstr "Memo / Internal note"
+
+#: backend/app/modules/timetable_base/models/course.py:278
+msgid "Cours composé"
+msgstr "Composite lesson"
+
+#: backend/app/modules/timetable_base/models/course.py:279
+msgid "Structure verrouillée"
+msgstr "Locked structure"
+
+#: backend/app/modules/timetable_base/models/course.py:280
+msgid "Ne pas chevaucher les récréations"
+msgstr "Do not overlap breaks"
+
+#: backend/app/modules/timetable_base/models/course.py:281
+msgid "Statut de placement"
+msgstr "Placement status"
+
+#: backend/app/modules/timetable_base/models/course.py:284 backend/app/modules/timetable_base/reports/course_list.py:65
+msgid "Non placé"
+msgstr "Not placed"
+
+#: backend/app/modules/timetable_base/models/course.py:285
+msgid "Placé"
+msgstr "Placed"
+
+#: backend/app/modules/timetable_base/models/course.py:288
+msgid "Statut de décomposition"
+msgstr "Breakdown status"
+
+#: backend/app/modules/timetable_base/models/course.py:291
+msgid "Non ventilé"
+msgstr "Not distributed"
+
+#: backend/app/modules/timetable_base/models/course.py:292
+msgid "Partiellement ventilé"
+msgstr "Partially distributed"
+
+#: backend/app/modules/timetable_base/models/course.py:293
+msgid "Totalement ventilé"
+msgstr "Fully distributed"
+
+#: backend/app/modules/timetable_base/models/course.py:302
+msgid "Ressources insuffisamment ventilées"
+msgstr "Resources not sufficiently distributed"
+
+#: backend/app/modules/timetable_base/models/course.py:309
+msgid "Configuration de décomposition"
+msgstr "Breakdown configuration"
+
+#: backend/app/modules/timetable_base/models/course.py:316
+msgid "Modalité"
+msgstr "Modality"
+
+#: backend/app/modules/timetable_base/models/course.py:321
+msgid "Alternance"
+msgstr "Alternation"
+
+#: backend/app/modules/timetable_base/models/course.py:324
+msgid "Famille"
+msgstr "Family"
+
+#: backend/app/modules/timetable_base/models/course.py:212 backend/app/modules/timetable_base/models/course.py:332
+msgid "Cours enfants"
+msgstr "Child lessons"
+
+#: backend/app/modules/timetable_base/models/course.py:345
+msgid "Personnels non-enseignants"
+msgstr "Non-teaching staff"
+
+#: backend/app/modules/timetable_base/models/course.py:349
+msgid "Salles requises"
+msgstr "Required rooms"
+
+#: backend/app/modules/timetable_base/models/course.py:352
+msgid "Classes / Divisions"
+msgstr "Classes / Divisions"
+
+#: backend/app/modules/timetable_base/models/course.py:409 backend/app/modules/timetable_base/ui.json
+msgid "Élèves"
+msgstr "Students"
+
+#: backend/app/modules/timetable_base/models/course.py:416 backend/app/modules/timetable_base/reports/timetable.py:86
+msgid "Division"
+msgstr "Class"
+
+#: backend/app/modules/timetable_base/models/course.py:429
+msgid "Répartition initiale"
+msgstr "Initial distribution"
+
+#: backend/app/modules/timetable_base/models/course.py:449
+msgid "Mode de répartition (dernier utilisé)"
+msgstr "Distribution mode (last used)"
+
+#: backend/app/modules/timetable_base/models/course.py:579
+msgid "Un cours annuel (sans type de période défini) ne peut pas être associé à des périodes."
+msgstr "A yearly lesson (with no period type defined) cannot be associated with periods."
+
+#: backend/app/modules/timetable_base/models/course.py:584
+msgid "La période '{name}' (type {period_type_id}) ne correspond pas au type de période '{period_type_id2}' du cours."
+msgstr "The period '{name}' (type {period_type_id}) does not match the lesson's period type '{period_type_id2}'."
+
+#: backend/app/modules/timetable_base/models/course.py:679
+msgid "Un cours ne peut pas avoir comme parent un cours qui est lui-même enfant (2 niveaux maximum)."
+msgstr "A lesson cannot have as parent a lesson that is itself a child (2 levels maximum)."
+
+#: backend/app/modules/timetable_base/models/course.py:681
+msgid "Un cours complexe (ayant déjà des enfants) ne peut pas devenir l'enfant d'un autre cours."
+msgstr "A complex lesson (already having children) cannot become the child of another lesson."
+
+#: backend/app/modules/timetable_base/models/course.py:695
+msgid "Le cours enfant doit être le même jour que son parent."
+msgstr "The child lesson must be on the same day as its parent."
+
+#: backend/app/modules/timetable_base/models/course.py:699
+msgid "Le début d'un cours enfant ne peut pas être antérieur au début du cours parent."
+msgstr "The start of a child lesson cannot be earlier than the start of the parent lesson."
+
+#: backend/app/modules/timetable_base/models/course.py:705
+msgid "La fin d'un cours enfant ne peut pas être ultérieure à la fin du cours parent."
+msgstr "The end of a child lesson cannot be later than the end of the parent lesson."
+
+#: backend/app/modules/timetable_base/models/course.py:716
+msgid "Un cours enfant doit obligatoirement avoir une matière."
+msgstr "A child lesson must have a subject."
+
+#: backend/app/modules/timetable_base/models/course.py:729
+msgid "Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester."
+msgstr "Unable to remove the last resource of a lesson: at least one teacher, non-teaching staff member, room, class, group, equipment item or class part must remain."
+
+#: backend/app/modules/timetable_base/models/course.py:774
+msgid "Ce cours n'est pas composé."
+msgstr "This lesson is not composite."
+
+#: backend/app/modules/timetable_base/models/course.py:786
+msgid "Aucun cours fourni."
+msgstr "No lesson provided."
+
+#: backend/app/modules/timetable_base/models/course.py:790
+msgid "Le cours {id} est déjà un cours enfant."
+msgstr "Lesson {id} is already a child lesson."
+
+#: backend/app/modules/timetable_base/models/course.py:792
+msgid "Le cours {id} est déjà placé sur la grille, veuillez le dépositionner d'abord."
+msgstr "Lesson {id} is already placed on the grid, please unplace it first."
+
+#: backend/app/modules/timetable_base/models/course.py:851
+msgid "Impossible d'épingler un cours qui n'est pas placé sur un créneau."
+msgstr "Unable to pin a lesson that is not placed on a time slot."
+
+#: backend/app/modules/timetable_base/models/course.py:865
+msgid "Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q)."
+msgstr "Unable to place a lesson whose week (A or B) has not yet been determined (fortnight Q)."
+
+#: backend/app/modules/timetable_base/models/course.py:876
+msgid "Créneau invalide"
+msgstr "Invalid time slot"
+
+#: backend/app/modules/timetable_base/models/course.py:889
+msgid "Le cours déborde de la grille horaire de la journée."
+msgstr "The lesson overflows the day's timetable grid."
+
+#: backend/app/modules/timetable_base/models/course.py:906
+msgid "Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée)."
+msgstr "The lesson overlaps the {label} (“Do not overlap breaks” option enabled)."
+
+#: backend/app/modules/timetable_base/models/course.py:958
+msgid "Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"
+msgstr "Conflict: the teacher is already busy in this time slot (overlap)"
+
+#: backend/app/modules/timetable_base/models/course.py:963
+msgid "Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"
+msgstr "Conflict: the staff member is already busy in this time slot (overlap)"
+
+#: backend/app/modules/timetable_base/models/course.py:971
+msgid "Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"
+msgstr "Conflict: the room is already occupied in this time slot (overlap)"
+
+#: backend/app/modules/timetable_base/models/course.py:976
+msgid "Conflit : La division est déjà occupée sur ce créneau (chevauchement)"
+msgstr "Conflict: the class is already busy in this time slot (overlap)"
+
+#: backend/app/modules/timetable_base/models/course.py:991
+msgid "Impossible d'assigner un créneau directement à un cours enfant si son cours parent n'est pas encore planifié."
+msgstr "Unable to assign a time slot directly to a child lesson if its parent lesson is not yet scheduled."
+
+#: backend/app/modules/timetable_base/models/course.py:997
+msgid "Le cours enfant doit être placé le même jour que son parent."
+msgstr "The child lesson must be placed on the same day as its parent."
+
+#: backend/app/modules/timetable_base/models/course.py:999
+msgid "Le cours enfant ne peut pas commencer avant son parent."
+msgstr "The child lesson cannot start before its parent."
+
+#: backend/app/modules/timetable_base/models/course_classroom_requirement.py:107
+msgid "La salle ou le groupe d'une exigence ne peut plus être modifiée après création (seule la quantité l'est) — voir room_solver.py::_write_back_classroom_assignment pour le mécanisme de résolution."
+msgstr "The room or group of a requirement can no longer be changed after creation (only the quantity can) — see room_solver.py::_write_back_classroom_assignment for the resolution mechanism."
+
+#: backend/app/modules/timetable_base/models/course_classroom_requirement.py:24
+msgid "Salle ou groupe de salles"
+msgstr "Room or room group"
+
+#: backend/app/modules/timetable_base/models/course_classroom_requirement.py:35
+msgid "Nombre de salles"
+msgstr "Number of rooms"
+
+#: backend/app/modules/timetable_base/models/course_classroom_requirement.py:80
+msgid "Une exigence sur une salle précise (pas un groupe) ne peut porter que sur une seule salle (quantity=1)."
+msgstr "A requirement on a specific room (not a group) can only concern a single room (quantity=1)."
+
+#: backend/app/modules/timetable_base/models/division.py:29 backend/app/modules/timetable_base/models/teacher.py:34
+msgid "Salle préférée"
+msgstr "Preferred room"
+
+#: backend/app/modules/timetable_base/models/division.py:35 backend/app/modules/timetable_base/models/teacher.py:54
+msgid "Max Heures par Jour"
+msgstr "Max hours per day"
+
+#: backend/app/modules/timetable_base/models/division.py:36 backend/app/modules/timetable_base/models/teacher.py:55
+msgid "Max Heures par Matinée"
+msgstr "Max hours per morning"
+
+#: backend/app/modules/timetable_base/models/division.py:37 backend/app/modules/timetable_base/models/teacher.py:56
+msgid "Max Heures par Après-midi"
+msgstr "Max hours per afternoon"
+
+#: backend/app/modules/timetable_base/models/division.py:38 backend/app/modules/timetable_base/models/teacher.py:59
+msgid "Jours de démarrage tardif par Semaine"
+msgstr "Late start days per week"
+
+#: backend/app/modules/timetable_base/models/division.py:39 backend/app/modules/timetable_base/models/teacher.py:60
+msgid "Heure de démarrage au plus tôt"
+msgstr "Earliest start time"
+
+#: backend/app/modules/timetable_base/models/division.py:39 backend/app/modules/timetable_base/models/teacher.py:60
+msgid "ex: 08h30"
+msgstr "e.g. 08:30"
+
+#: backend/app/modules/timetable_base/models/division.py:40 backend/app/modules/timetable_base/models/teacher.py:61
+msgid "Jours de fin précoce par Semaine"
+msgstr "Early finish days per week"
+
+#: backend/app/modules/timetable_base/models/division.py:41 backend/app/modules/timetable_base/models/teacher.py:62
+msgid "Heure de fin au plus tard"
+msgstr "Latest finish time"
+
+#: backend/app/modules/timetable_base/models/division.py:41 backend/app/modules/timetable_base/models/teacher.py:62
+msgid "ex: 16h30"
+msgstr "e.g. 16:30"
+
+#: backend/app/modules/timetable_base/models/division.py:42 backend/app/modules/timetable_base/models/teacher.py:65
+msgid "Max Matinées travaillées par Semaine"
+msgstr "Max mornings worked per week"
+
+#: backend/app/modules/timetable_base/models/division.py:43 backend/app/modules/timetable_base/models/teacher.py:66
+msgid "Max Après-midis travaillées par Semaine"
+msgstr "Max afternoons worked per week"
+
+#: backend/app/modules/timetable_base/models/division.py:44 backend/app/modules/timetable_base/models/teacher.py:67
+msgid "Ne travailler qu'une demi-journée par jour"
+msgstr "Work only one half-day per day"
+
+#: backend/app/modules/timetable_base/models/division.py:45 backend/app/modules/timetable_base/models/teacher.py:68
+msgid "Max heures creuses (trous) par Semaine"
+msgstr "Max gap hours per week"
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:28 backend/app/modules/timetable_base/models/timeslot.py:33
+msgid "Jour de la semaine"
+msgstr "Day of the week"
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:31 backend/app/modules/timetable_base/wizards/grid_settings.py:125
+msgid "Heure d'ouverture"
+msgstr "Opening time"
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:34 backend/app/modules/timetable_base/wizards/grid_settings.py:126
+msgid "Heure de fermeture"
+msgstr "Closing time"
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:58
+msgid "L'heure de fermeture doit rester vide tant qu'aucune heure d'ouverture n'est saisie."
+msgstr "The closing time must stay empty as long as no opening time is entered."
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:60
+msgid "L'heure de fermeture est obligatoire dès qu'une heure d'ouverture est saisie."
+msgstr "The closing time is required as soon as an opening time is entered."
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:67
+msgid "L'heure de fermeture doit être postérieure à l'heure d'ouverture."
+msgstr "The closing time must be later than the opening time."
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:69
+msgid "L'heure de fermeture ne peut pas dépasser 23h59."
+msgstr "The closing time cannot exceed 23:59."
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:73
+msgid "Impossible de créer une ligne dans grid_day_settings : les 7 lignes (une par jour de la semaine) sont fixées à l'initialisation de la base."
+msgstr "Unable to create a row in grid_day_settings: the 7 rows (one per day of the week) are fixed when the database is initialised."
+
+#: backend/app/modules/timetable_base/models/grid_day_settings.py:79
+msgid "Impossible de supprimer une ligne de grid_day_settings : les 7 lignes (une par jour de la semaine) sont permanentes."
+msgstr "Unable to delete a row from grid_day_settings: the 7 rows (one per day of the week) are permanent."
+
+#: backend/app/modules/timetable_base/models/group.py:52
+msgid "Impossible de supprimer cette partie de classe : elle est rattachée à {count} cours ({value})."
+msgstr "Unable to delete this class part: it is attached to {count} lessons ({value})."
+
+#: backend/app/modules/timetable_base/models/material.py:24
+msgid "Code du matériel"
+msgstr "Equipment code"
+
+#: backend/app/modules/timetable_base/models/material.py:24
+msgid "ex: IPAD"
+msgstr "e.g. IPAD"
+
+#: backend/app/modules/timetable_base/models/material.py:25
+msgid "Nom du matériel"
+msgstr "Equipment name"
+
+#: backend/app/modules/timetable_base/models/material.py:25
+msgid "ex: Valise iPad Pro"
+msgstr "e.g. iPad Pro case"
+
+#: backend/app/modules/timetable_base/models/material.py:26
+msgid "Quantité disponible"
+msgstr "Available quantity"
+
+#: backend/app/modules/timetable_base/models/modality.py:22
+msgid "ex: CG"
+msgstr "e.g. CG"
+
+#: backend/app/modules/timetable_base/models/modality.py:23
+msgid "Libellé court"
+msgstr "Short label"
+
+#: backend/app/modules/timetable_base/models/modality.py:23
+msgid "ex: COURS"
+msgstr "e.g. LESSON"
+
+#: backend/app/modules/timetable_base/models/modality.py:24
+msgid "ex: COURS GENERAL"
+msgstr "e.g. GENERAL LESSON"
+
+#: backend/app/modules/timetable_base/models/preference.py:46
+msgid "Niveau"
+msgstr "Level"
+
+#: backend/app/modules/timetable_base/models/preference.py:75
+msgid "Une préférence de cours s'applique obligatoirement à toutes les semaines (W) : le type de semaine n'est pas modifiable pour ce type de ressource."
+msgstr "A lesson preference necessarily applies to every week (W): the week type cannot be changed for this resource type."
+
+#: backend/app/modules/timetable_base/models/preference.py:77
+msgid "Une préférence de cours s'applique obligatoirement à l'année entière : aucune période ne peut y être associée."
+msgstr "A lesson preference necessarily applies to the whole year: no period can be associated with it."
+
+#: backend/app/modules/timetable_base/models/school.py:13
+msgid "Poids pédagogique max par jour"
+msgstr "Max teaching weight per day"
+
+#: backend/app/modules/timetable_base/models/school.py:14
+msgid "Poids pédagogique max par matinée"
+msgstr "Max teaching weight per morning"
+
+#: backend/app/modules/timetable_base/models/school.py:15
+msgid "Poids pédagogique max par après-midi"
+msgstr "Max teaching weight per afternoon"
+
+#: backend/app/modules/timetable_base/models/site.py:12
+msgid "Code du site"
+msgstr "Site code"
+
+#: backend/app/modules/timetable_base/models/site.py:12
+msgid "ex: SITE_A"
+msgstr "e.g. SITE_A"
+
+#: backend/app/modules/timetable_base/models/site.py:13
+msgid "Nom du site"
+msgstr "Site name"
+
+#: backend/app/modules/timetable_base/models/site.py:13
+msgid "ex: Site Principal"
+msgstr "e.g. Main site"
+
+#: backend/app/modules/timetable_base/models/site.py:16
+msgid "Salles de classe"
+msgstr "Classrooms"
+
+#: backend/app/modules/timetable_base/models/site.py:22
+msgid "Site de départ"
+msgstr "Departure site"
+
+#: backend/app/modules/timetable_base/models/site.py:23
+msgid "Site d'arrivée"
+msgstr "Arrival site"
+
+#: backend/app/modules/timetable_base/models/site.py:24
+msgid "Temps de trajet (minutes)"
+msgstr "Travel time (minutes)"
+
+#: backend/app/modules/timetable_base/models/subject.py:14
+msgid "Poids Pédagogique"
+msgstr "Teaching weight"
+
+#: backend/app/modules/timetable_base/models/system_settings.py:102
+msgid "L'heure de début d'une récréation doit être un nombre de minutes après minuit."
+msgstr "The start time of a break must be a number of minutes after midnight."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:115
+msgid "Impossible de définir une récréation tant qu'aucune heure d'ouverture n'est saisie sur la grille horaire."
+msgstr "Unable to define a break as long as no opening time is entered on the timetable grid."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:118
+msgid "L'heure de la récréation doit être un multiple exact du pas horaire ({duration} min)."
+msgstr "The break time must be an exact multiple of the time step ({duration} min)."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:120
+msgid "L'heure de la récréation doit être antérieure à l'heure de fermeture la plus tardive de la grille."
+msgstr "The break time must be earlier than the latest closing time of the grid."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:124
+msgid "La récréation du matin doit commencer au moins un pas horaire après l'heure d'ouverture la plus matinale de la grille."
+msgstr "The morning break must start at least one time step after the earliest opening time of the grid."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:127
+msgid "La récréation du matin doit être strictement antérieure à la récréation de l'après-midi."
+msgstr "The morning break must be strictly earlier than the afternoon break."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:132
+msgid "La récréation de l'après-midi doit commencer au moins un pas horaire après l'heure d'ouverture la plus matinale et après la récréation du matin."
+msgstr "The afternoon break must start at least one time step after the earliest opening time and after the morning break."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:35
+msgid "[Grille horaire] : durée minimale d'un créneau (en minutes)"
+msgstr "[Timetable grid]: minimum duration of a time slot (in minutes)"
+
+#: backend/app/modules/timetable_base/models/system_settings.py:36
+msgid "[Grille horaire] : premier jour de la semaine"
+msgstr "[Timetable grid]: first day of the week"
+
+#: backend/app/modules/timetable_base/models/system_settings.py:37
+msgid "[Grille horaire] : heure de début de la récréation du matin"
+msgstr "[Timetable grid]: start time of the morning break"
+
+#: backend/app/modules/timetable_base/models/system_settings.py:38
+msgid "[Grille horaire] : heure de début de la récréation de l'après-midi"
+msgstr "[Timetable grid]: start time of the afternoon break"
+
+#: backend/app/modules/timetable_base/models/system_settings.py:40
+msgid "[Grille horaire] : horaires affichés par numéro de séquence"
+msgstr "[Timetable grid]: times displayed by sequence number"
+
+#: backend/app/modules/timetable_base/models/system_settings.py:63
+msgid "Le paramètre système STANDARD_TIMESLOT_DURATION est manquant ou invalide."
+msgstr "The system parameter STANDARD_TIMESLOT_DURATION is missing or invalid."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:74
+msgid "Il est impossible de supprimer le paramètre système '{key}'."
+msgstr "The system parameter '{key}' cannot be deleted."
+
+#: backend/app/modules/timetable_base/models/system_settings.py:90
+msgid "Le premier jour de la semaine doit être un entier compris entre 1 (lundi) et 7 (dimanche)."
+msgstr "The first day of the week must be an integer between 1 (Monday) and 7 (Sunday)."
+
+#: backend/app/modules/timetable_base/models/teacher.py:33
+msgid "Matière préférée"
+msgstr "Preferred subject"
+
+#: backend/app/modules/timetable_base/models/teacher.py:57
+msgid "Max Jours Présence par Semaine"
+msgstr "Max days present per week"
+
+#: backend/app/modules/timetable_base/models/teacher.py:58
+msgid "Max Heures Présence par Jour"
+msgstr "Max hours present per day"
+
+#: backend/app/modules/timetable_base/models/teacher.py:63
+msgid "Jours libres minimum par Semaine"
+msgstr "Minimum free days per week"
+
+#: backend/app/modules/timetable_base/models/teacher.py:64
+msgid "Demi-jours libres minimum par Semaine"
+msgstr "Minimum free half-days per week"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:53
+msgid "{field_label} ({minutes} min) doit être un multiple exact du créneau standard ({duration} min)."
+msgstr "{field_label} ({minutes} min) must be an exact multiple of the standard time slot ({duration} min)."
+
+#: backend/app/modules/timetable_base/models/time_utils.py:65
+msgid "Jour {day_of_week}"
+msgstr "Day {day_of_week}"
+
+#: backend/app/modules/timetable_base/models/timeslot.py:128
+msgid "L'offset ne peut pas être négatif."
+msgstr "The offset cannot be negative."
+
+#: backend/app/modules/timetable_base/models/timeslot.py:136
+msgid "Le créneau de destination (offset +{offset}) n'existe pas ou déborde de la journée."
+msgstr "The destination time slot (offset +{offset}) does not exist or overflows the day."
+
+#: backend/app/modules/timetable_base/models/timeslot.py:147
+msgid "Les deux créneaux doivent être le même jour."
+msgstr "Both time slots must be on the same day."
+
+#: backend/app/modules/timetable_base/models/timeslot.py:34
+msgid "Heure de début (minutes)"
+msgstr "Start time (minutes)"
+
+#: backend/app/modules/timetable_base/models/timeslot.py:61
+msgid "L'heure d'un créneau ne peut pas être négative."
+msgstr "The time of a time slot cannot be negative."
+
+#: backend/app/modules/timetable_base/models/timeslot.py:68
+msgid "Le créneau (avec une durée de {duration}min) déborde sur la journée suivante (> 24h)."
+msgstr "The time slot (with a duration of {duration} min) overflows into the next day (> 24h)."
+
+#: backend/app/modules/timetable_base/models/timeslot.py:71
+msgid "L'heure du créneau (minute {minutes_from_midnight}) n'est pas un multiple exact de la durée standard ({duration} minutes)."
+msgstr "The time of the time slot (minute {minutes_from_midnight}) is not an exact multiple of the standard duration ({duration} minutes)."
+
+#: backend/app/modules/timetable_base/models/week_calendar.py:135
+msgid "Impossible de générer le calendrier des semaines : aucun établissement ne porte de date de rentrée et de sortie des élèves."
+msgstr "Unable to generate the week calendar: no school has a start and end date for students."
+
+#: backend/app/modules/timetable_base/models/week_calendar.py:29
+msgid "Lundi de la semaine"
+msgstr "Monday of the week"
+
+#: backend/app/modules/timetable_base/models/week_calendar.py:40
+msgid "Une semaine du calendrier est de type A ou B. Le type W (toutes les semaines) qualifie un cours ou une alternance, jamais une semaine du calendrier."
+msgstr "A calendar week is of type A or B. Type W (every week) qualifies a lesson or an alternation, never a calendar week."
+
+#: backend/app/modules/timetable_base/models/week_calendar.py:57
+msgid "La semaine du {begin_date} commence avant le début de l'année scolaire ({debut})."
+msgstr "The week of {begin_date} starts before the start of the school year ({debut})."
+
+#: backend/app/modules/timetable_base/models/week_calendar.py:61
+msgid "La semaine du {begin_date} commence après la fin de l'année scolaire ({fin})."
+msgstr "The week of {begin_date} starts after the end of the school year ({fin})."
+
+#: backend/app/modules/timetable_base/models/week_calendar.py:66
+msgid "La semaine du {begin_date} commence pendant « {name} » ({begin_date2} → {end_date})."
+msgstr "The week of {begin_date} starts during “{name}” ({begin_date2} → {end_date})."
+
+#: backend/app/modules/timetable_base/models/week_calendar.py:69
+msgid "Fin de semaine"
+msgstr "End of week"
+
+#: backend/app/modules/timetable_base/reports/course_list.html:21
+msgid "{count} cours"
+msgstr "{count} lessons"
+
+#: backend/app/modules/timetable_base/reports/course_list.html:23
+msgid "Aucun cours à afficher."
+msgstr "No lessons to display."
+
+#: backend/app/modules/timetable_base/reports/course_list.py:64
+msgid "Cours n°{id}"
+msgstr "Lesson no. {id}"
+
+#: backend/app/modules/timetable_base/reports/course_list.py:86
+msgid "Liste des cours"
+msgstr "Lesson list"
+
+#: backend/app/modules/timetable_base/reports/timetable.html:66
+msgid "Aucune ressource à imprimer."
+msgstr "No resources to print."
+
+#: backend/app/modules/timetable_base/reports/timetable.py:561
+msgid "Emploi du temps (professeur)"
+msgstr "Timetable (teacher)"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:562
+msgid "Emploi du temps (personnel)"
+msgstr "Timetable (staff)"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:563
+msgid "Emploi du temps (salle)"
+msgstr "Timetable (room)"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:564
+msgid "Emploi du temps (matériel)"
+msgstr "Timetable (equipment)"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:565
+msgid "Emploi du temps (classe)"
+msgstr "Timetable (class)"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:566
+msgid "Emploi du temps (groupe)"
+msgstr "Timetable (group)"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:567
+msgid "Emploi du temps (partie de classe)"
+msgstr "Timetable (class part)"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:82 backend/app/modules/timetable_base/ui.json
+msgid "Professeur"
+msgstr "Teacher"
+
+#: backend/app/modules/timetable_base/timetable_routes.py:122
+msgid "Cours non trouvé"
+msgstr "Lesson not found"
+
+#: backend/app/modules/timetable_base/timetable_routes.py:62
+msgid "Droit « {operation} » refusé sur courses."
+msgstr "“{operation}” permission denied on courses."
+
+#: backend/app/modules/timetable_base/timetable_routes.py:66
+msgid "Cette action porte sur l'ensemble des cours, or votre droit d'écriture est restreint à une partie d'entre eux."
+msgstr "This action concerns all the lessons, but your write permission is restricted to some of them."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Administratif"
+msgstr "Administrative"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Alternances"
+msgstr "Alternations"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Après-midi"
+msgstr "Afternoon"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Calculée automatiquement s'il n'y a qu'une seule matière enseignée ; librement modifiable sinon."
+msgstr "Calculated automatically if only one subject is taught; freely editable otherwise."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Calendrier des semaines"
+msgstr "Week calendar"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Capacité"
+msgstr "Capacity"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Cible et Périmètre"
+msgstr "Target and scope"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Commencer"
+msgstr "Start"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Comportement temporel"
+msgstr "Time behaviour"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Contraintes"
+msgstr "Constraints"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Contraintes 2 à 2"
+msgstr "Pairwise constraints"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Cours impliqués"
+msgstr "Lessons involved"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Demi-journées libres"
+msgstr "Free half-days"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Décomposition"
+msgstr "Breakdown"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Empêchement de consécutivité"
+msgstr "Consecutiveness prevention"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Garantir (journées)"
+msgstr "Guarantee (days)"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Horaires Aménagés [A]"
+msgstr "Adapted timetables [A]"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Horaires maximum"
+msgstr "Maximum hours"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Incompatibilités"
+msgstr "Incompatibilities"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Interdire strictement d'avoir des cours prévus à la fois le matin et l'après-midi sur un même jour.\n- **Impact** : Règle dure du solveur."
+msgstr "Strictly forbid having lessons scheduled in both the morning and the afternoon of the same day.\n- **Impact**: Hard solver rule."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Journée"
+msgstr "Day"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Journées d'au plus (h)"
+msgstr "Days of at most (h)"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Jours max / sem."
+msgstr "Max days / wk"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Libellé"
+msgstr "Label"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Liste"
+msgstr "List"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Matin"
+msgstr "Morning"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Max Horaire [M]"
+msgstr "Max hours [M]"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Maximum Présentiel [P]"
+msgstr "Maximum in-person [P]"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Maximum de demi-journées de cours [J]"
+msgstr "Maximum half-days of lessons [J]"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Maximum de demi-journées de travail [J]"
+msgstr "Maximum half-days of work [J]"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Modalités de cours"
+msgstr "Lesson modalities"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "N'avoir cours\n qu'1/2 j. par j."
+msgstr "Lessons on\n only 1 half-day\n per day"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Ne travailler \n qu'1/2 j. par j."
+msgstr "Work on\n only 1 half-day\n per day"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Nom de famille"
+msgstr "Surname"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Nom de famille de l'enseignant"
+msgstr "Teacher's surname"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Nom de la classe"
+msgstr "Class name"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Nombre d'heures de trous tolérées"
+msgstr "Number of gap hours tolerated"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Nombre maximum d'heures de cours d'une classe par jour.\n- **Valeur type** : 6 à 8 heures."
+msgstr "Maximum number of hours of lessons for a class per day.\n- **Typical value**: 6 to 8 hours."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Nombre maximum d'heures de cours qu'un enseignant peut effectuer par jour.\n- **Valeur type** : 6 à 8 heures.\n- **Impact** : Règle dure dans le solveur."
+msgstr "Maximum number of hours of lessons a teacher can teach per day.\n- **Typical value**: 6 to 8 hours.\n- **Impact**: Hard rule in the solver."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Ordre"
+msgstr "Order"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Paramètres Généraux"
+msgstr "General settings"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Placement"
+msgstr "Placement"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Plages Libres Garanties [G]"
+msgstr "Guaranteed free slots [G]"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Préférences d'Optimisation"
+msgstr "Optimisation preferences"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Prénom de l'enseignant"
+msgstr "Teacher's first name"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Ressources"
+msgstr "Resources"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Rôle"
+msgstr "Role"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Sélectionnez une contrainte ou créez-en une nouvelle."
+msgstr "Select a constraint or create a new one."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Terminer"
+msgstr "Finish"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Veuillez choisir un enseignant dans la liste de gauche pour configurer ses contraintes."
+msgstr "Please choose a teacher in the list on the left to configure their constraints."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Veuillez choisir une classe dans la liste de gauche pour configurer ses contraintes."
+msgstr "Please choose a class in the list on the left to configure its constraints."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Veuillez choisir une contrainte dans la liste de gauche."
+msgstr "Please choose a constraint in the list on the left."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Visualiseur"
+msgstr "Viewer"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Volume d'heures maximum autorisées en matinée (avant 12h)."
+msgstr "Maximum volume of hours allowed in the morning (before 12:00)."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Volume d'heures maximum autorisées en matinée (avant 12h).\n- **Impact** : Permet de préserver la fatigue matinale."
+msgstr "Maximum volume of hours allowed in the morning (before 12:00).\n- **Impact**: Helps limit morning fatigue."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Volume d'heures maximum autorisées l'après-midi (à partir de 12h)."
+msgstr "Maximum volume of hours allowed in the afternoon (from 12:00)."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Volume d'heures maximum autorisées l'après-midi (à partir de 12h).\n- **Impact** : Permet d'éviter les surcharges de fin de journée."
+msgstr "Maximum volume of hours allowed in the afternoon (from 12:00).\n- **Impact**: Helps avoid overload at the end of the day."
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Vœux"
+msgstr "Preferences"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "Vœux et contraintes"
+msgstr "Preferences and constraints"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "jours/sem. au plus tard à"
+msgstr "days/wk at the latest at"
+
+#: backend/app/modules/timetable_base/ui.json
+msgid "jours/sem. au plus tôt à"
+msgstr "days/wk at the earliest at"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:133
+msgid "Séquence"
+msgstr "Sequence"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:139
+msgid "Début public"
+msgstr "Public start"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:140
+msgid "Fin publique"
+msgstr "Public end"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:160 backend/app/modules/timetable_base/wizards/grid_settings.py:178
+msgid "Premier jour de la semaine"
+msgstr "First day of the week"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:161 backend/app/modules/timetable_base/wizards/grid_settings.py:179
+msgid "Pas horaire (minutes)"
+msgstr "Time step (minutes)"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:162 backend/app/modules/timetable_base/wizards/grid_settings.py:189
+msgid "Heures d'ouverture"
+msgstr "Opening hours"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:165 backend/app/modules/timetable_base/wizards/grid_settings.py:210
+msgid "Horaires affichés"
+msgstr "Displayed times"
+
+#: backend/app/modules/timetable_base/ui.json backend/app/modules/timetable_base/wizards/grid_settings.py:169
+msgid "Grille horaire"
+msgstr "Timetable grid"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:174
+msgid "1. Premier jour et pas horaire"
+msgstr "1. First day and time step"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:185
+msgid "2. Heures d'ouverture de l'établissement"
+msgstr "2. School opening hours"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:195
+msgid "3. Heure des récréations"
+msgstr "3. Break times"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:206
+msgid "4. Aperçu des horaires affichés"
+msgstr "4. Preview of displayed times"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:216
+msgid "5. Confirmation"
+msgstr "5. Confirmation"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:231
+msgid "6. Résultat"
+msgstr "6. Result"

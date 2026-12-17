@@ -9,6 +9,7 @@ from backend.app.core.database import get_db
 from backend.app.core.modules import field_order, load_modules, ordered_names
 from backend.app.models.base import AUDIT_COLUMNS, Base
 import backend.app.models  # noqa: F401
+from backend.app.core.i18n import _
 
 # Modèles, extensions et assistants de tous les modules de l'instance (voir core/modules/) — ce
 # sont les __init__.py des modules qui disent quoi importer : plus aucune découverte automatique.
@@ -38,7 +39,7 @@ for sub in get_all_transient_models(TransientModel):
 
 def get_model_or_404(resource_name: str):
     if resource_name not in MODEL_MAP:
-        raise HTTPException(status_code=404, detail=f"Ressource '{resource_name}' non supportée.")
+        raise HTTPException(status_code=404, detail=_("Ressource '{resource_name}' non supportée.", resource_name=resource_name))
     return MODEL_MAP[resource_name]
 
 from pydantic import create_model, Field
@@ -91,7 +92,10 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
                 related_objs = getattr(obj, rel.key, [])
                 d[field_name] = [item.id for item in related_objs if hasattr(item, "id")]
 
-    return d
+    # Valeurs livrées par les données des modules (nomenclatures : « Demi-pensionnaire »…) traduites
+    # à l'affichage, tant que l'établissement ne les a pas modifiées (voir core/i18n).
+    from backend.app.core.i18n import translate_delivered_values
+    return translate_delivered_values(getattr(obj, "__tablename__", None), d)
 
 # Clés de `info` jamais publiées telles quelles dans le schéma : le libellé et le type ont leur
 # propre traduction (title, ui_type) ; `after` (place d'un champ ajouté par un module, voir
@@ -486,19 +490,19 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
     # exposer reviendrait à traiter toute la surface interne des modèles comme une API publique.
     # Refusé AVANT le contrôle de mode système ci-dessous : ce n'est pas une question de droits.
     if method_name.startswith("_"):
-        raise HTTPException(status_code=403, detail=f"Méthode '{method_name}' non autorisée en appel distant (méthode interne).")
+        raise HTTPException(status_code=403, detail=_("Méthode '{method_name}' non autorisée en appel distant (méthode interne).", method_name=method_name))
 
     user_id = getattr(db, "klepsydrix_user_id", None)
     if user_id is None:
         return
     required_operation = getattr(func, "_requires_access", None)
     if required_operation is None:
-        raise HTTPException(status_code=403, detail=f"Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access).")
+        raise HTTPException(status_code=403, detail=_("Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access).", method_name=method_name))
     from backend.app.core.access_control import access_rows_for
     from backend.app.models.user import User
     user = db.get(User, user_id)
     if not access_rows_for(db, model, user, required_operation):
-        raise HTTPException(status_code=403, detail=f"Droit « {required_operation} » refusé sur {model.__tablename__}.")
+        raise HTTPException(status_code=403, detail=_("Droit « {required_operation} » refusé sur {tablename}.", required_operation=required_operation, tablename=model.__tablename__))
 
 
 def make_class_call_endpoint(model):
@@ -508,11 +512,11 @@ def make_class_call_endpoint(model):
         db: Session = Depends(get_db)
     ):
         if not hasattr(model, method_name):
-            raise HTTPException(status_code=404, detail=f"Méthode '{method_name}' introuvable sur le modèle {model.__name__}.")
+            raise HTTPException(status_code=404, detail=_("Méthode '{method_name}' introuvable sur le modèle {name}.", method_name=method_name, name=model.__name__))
 
         func = getattr(model, method_name)
         if not callable(func):
-            raise HTTPException(status_code=400, detail=f"L'attribut '{method_name}' n'est pas exécutable.")
+            raise HTTPException(status_code=400, detail=_("L'attribut '{method_name}' n'est pas exécutable.", method_name=method_name))
 
         _check_rpc_access(model, method_name, func, db)
 
@@ -549,11 +553,11 @@ def make_instance_call_endpoint(model):
             raise HTTPException(status_code=404, detail="Instance introuvable.")
             
         if not hasattr(instance, method_name):
-            raise HTTPException(status_code=404, detail=f"Méthode '{method_name}' introuvable sur l'instance.")
+            raise HTTPException(status_code=404, detail=_("Méthode '{method_name}' introuvable sur l'instance.", method_name=method_name))
             
         func = getattr(instance, method_name)
         if not callable(func):
-            raise HTTPException(status_code=400, detail=f"L'attribut '{method_name}' n'est pas exécutable.")
+            raise HTTPException(status_code=400, detail=_("L'attribut '{method_name}' n'est pas exécutable.", method_name=method_name))
 
         _check_rpc_access(model, method_name, func, db)
 
@@ -583,7 +587,8 @@ def make_instance_call_endpoint(model):
 
 def make_actions_endpoint(model):
     def actions_endpoint():
-        return getattr(model, "__actions__", [])
+        from backend.app.core.i18n import translate_tree
+        return translate_tree(getattr(model, "__actions__", []))
     return actions_endpoint
 
 # Génération dynamique des routes explicites et typées au chargement pour toutes les ressources

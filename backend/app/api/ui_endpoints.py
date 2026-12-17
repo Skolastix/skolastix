@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db, current_db_user
 from backend.app.core.instance_session import InstanceSession, require_instance_session
+from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/ui")
 
@@ -20,7 +21,7 @@ def validate_menu_ids(nodes: list, parent_label: str = "racine") -> None:
     for node in nodes:
         node_id = node.get("id")
         if node_id in seen:
-            raise ValueError(f"ui.json invalide : id « {node_id} » dupliqué parmi les nœuds enfants de « {parent_label} ».")
+            raise ValueError(_("ui.json invalide : id « {node_id} » dupliqué parmi les nœuds enfants de « {parent_label} ».", node_id=node_id, parent_label=parent_label))
         seen.add(node_id)
         children = node.get("children")
         if children:
@@ -107,7 +108,9 @@ def get_menus(db: Session = Depends(get_db), user=Depends(current_db_user)):
     from backend.app.core.access_control import resolve_effective_group_objects
     from backend.app.core.modules.ui import assembled_ui, menus_for_output
     group_names = {g.name for g in resolve_effective_group_objects(user)}
-    return menus_for_output(filter_menu_for_user(assembled_ui(), db, user, group_names))
+    from backend.app.core.i18n import translate_tree
+    # Arbre assemblé une fois, en français ; traduit à la sortie dans la langue de l'utilisateur.
+    return translate_tree(menus_for_output(filter_menu_for_user(assembled_ui(), db, user, group_names)))
 
 
 @router.get("/whoami")
@@ -164,3 +167,72 @@ def get_modules(user=Depends(current_db_user)):
         {"name": manifest.name, "frontend_depends": list(manifest.frontend_depends)}
         for manifest in loaded_modules()
     ]
+
+
+# --------------------------------------------------------------------------------------------
+# Traductions (voir core/i18n, plan_modularite.md § 5.8) — routes techniques de l'interface, hors
+# du schéma publié.
+# --------------------------------------------------------------------------------------------
+
+from typing import Optional  # noqa: E402
+
+from fastapi import Request  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from backend.app.core.route_guard import system_scoped  # noqa: E402
+
+
+@router.get("/translations", include_in_schema=False)
+@system_scoped("Textes de l'interface, nécessaires dès l'écran de connexion, avant toute session. Aucune donnée de base.")
+def get_translations(lang: Optional[str] = None):
+    """Traductions des textes de l'interface dans la langue demandée (à défaut, celle du navigateur)."""
+    from backend.app.core.i18n import LANGUAGES, frontend_messages, get_language, normalize
+
+    language = normalize(lang) or get_language()
+    return {"language": language, "languages": LANGUAGES, "messages": frontend_messages(language)}
+
+
+@router.get("/preferences", include_in_schema=False)
+def get_preferences(user=Depends(current_db_user)):
+    """Langue choisie par l'utilisateur (vide : celle de l'instance) et langue effective."""
+    from backend.app.core.i18n import LANGUAGES, get_language
+
+    return {"language": user.language, "effective_language": get_language(), "languages": LANGUAGES}
+
+
+class PreferencesPayload(BaseModel):
+    language: Optional[str] = None
+
+
+@router.put("/preferences", include_in_schema=False)
+def set_preferences(payload: PreferencesPayload, db: Session = Depends(get_db), user=Depends(current_db_user)):
+    """
+    L'utilisateur change SA langue. Écriture limitée à ce champ de son propre compte : un compte
+    ordinaire n'a aucun droit d'écriture sur `users`. Bypass ÉTROIT du moteur de droits, même idiome
+    que le changement de mot de passe (auth_endpoints.py::change_password).
+    """
+    from backend.app.core.i18n import LANGUAGES, _, normalize
+
+    language = normalize(payload.language) if payload.language else None
+    if payload.language and language is None:
+        raise HTTPException(status_code=400, detail=_("Langue non proposée : {language}.", language=payload.language))
+    previous_user_id = getattr(db, "klepsydrix_user_id", None)
+    db.klepsydrix_user_id = None
+    try:
+        user.update(db, {"language": language})
+    finally:
+        db.klepsydrix_user_id = previous_user_id
+    db.commit()
+    return {"language": language, "languages": LANGUAGES}
+
+
+@router.get("/schema", include_in_schema=False)
+def get_schema(request: Request, user=Depends(current_db_user)):
+    """
+    Schéma de l'API (libellés des champs, des listes et des formulaires) dans la langue de
+    l'utilisateur. Le schéma public (`/api/openapi.json`) est calculé une fois, en français ; il est
+    traduit ici, une copie par langue.
+    """
+    from backend.app.core.i18n import translate_cached
+
+    return translate_cached("openapi", request.app.openapi())

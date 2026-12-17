@@ -2,7 +2,7 @@
   <aside class="app-sidebar">
     <div class="sidebar-header">
       <h2 class="sidebar-title">
-        Cours à planifier
+        {{ _t('Cours à planifier') }}
         <span class="badge" v-if="unassignedCourses.length > 0">{{ unassignedCourses.length }}</span>
       </h2>
     </div>
@@ -25,7 +25,7 @@
       />
 
       <div v-if="unassignedCourses.length === 0" style="text-align: center; color: var(--text-muted); margin-top: 40px; font-size: 14px;">
-        Tous les cours ont été planifiés ! 🎉
+        {{ _t('Tous les cours ont été planifiés !') }} 🎉
       </div>
     </div>
   </aside>
@@ -37,6 +37,7 @@ import { Course, Teacher, Division, Classroom } from '../types';
 import CourseCard from './CourseCard.vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { useDataStore } from '../stores/data';
+import { _t } from '../i18n';
 
 const dataStore = useDataStore();
 

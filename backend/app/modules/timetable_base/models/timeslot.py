@@ -6,6 +6,7 @@ from sqlalchemy import Column, Integer, UniqueConstraint, Float, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.models.base import Base, constrains, exposed
+from backend.app.core.i18n import _
 
 def _get_standard_duration_minutes() -> int:
     """STANDARD_TIMESLOT_DURATION dans une session dédiée — pour les contextes sans session déjà
@@ -64,10 +65,10 @@ class Timeslot(Base):
         duration = int(val)
         
         if self.minutes_from_midnight + duration > 24 * 60:
-            raise ValueError(f"Le créneau (avec une durée de {duration}min) déborde sur la journée suivante (> 24h).")
+            raise ValueError(_("Le créneau (avec une durée de {duration}min) déborde sur la journée suivante (> 24h).", duration=duration))
             
         if self.minutes_from_midnight % duration != 0:
-            raise ValueError(f"L'heure du créneau (minute {self.minutes_from_midnight}) n'est pas un multiple exact de la durée standard ({duration} minutes).")
+            raise ValueError(_("L'heure du créneau (minute {minutes_from_midnight}) n'est pas un multiple exact de la durée standard ({duration} minutes).", minutes_from_midnight=self.minutes_from_midnight, duration=duration))
 
     # Booléen calculé, non stocké — un créneau est "actif" quand son heure de début tombe sur un
     # multiple exact de la durée standard courante (STANDARD_TIMESLOT_DURATION, réglable en cours
@@ -132,7 +133,7 @@ class Timeslot(Base):
         ).order_by(Timeslot.minutes_from_midnight).limit(offset).all()
 
         if len(timeslots) < offset:
-            raise ValueError(f"Le créneau de destination (offset +{offset}) n'existe pas ou déborde de la journée.")
+            raise ValueError(_("Le créneau de destination (offset +{offset}) n'existe pas ou déborde de la journée.", offset=offset))
 
         return timeslots[-1].id
 

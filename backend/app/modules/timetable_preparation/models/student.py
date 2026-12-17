@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, mapped_column
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains, exposed
 from backend.app.modules.base_school.models.student import Student
+from backend.app.core.i18n import _
 
 
 class StudentPlanning(ModelExtension):
@@ -32,7 +33,7 @@ class StudentPlanning(ModelExtension):
         ):
             value = getattr(self, field)
             if value is not None and not (1 <= value <= 10):
-                raise ValueError(f"Le score « {label} » doit être compris entre 1 et 10 (ou vide si non évalué).")
+                raise ValueError(_("Le score « {label} » doit être compris entre 1 et 10 (ou vide si non évalué).", label=label))
 
     @exposed(info={"after": "display_name"})
     @property

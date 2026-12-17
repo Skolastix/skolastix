@@ -1,0 +1,775 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Klepsydrix\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: backend/app/modules/timetable_preparation/__manifest__.py:1
+msgid "Horaires des services (durées, répartitions, alignements, pondération), TRMD et volumes horaires annexes des enseignants, génération des cours, affectation des enseignants, groupes de spécialité et répartition des élèves dans les classes."
+msgstr "Teaching assignment hours (durations, distributions, alignments, weighting), TRMD and teachers' additional hours, lesson generation, teacher assignment, specialist subject groups and distribution of students into classes."
+
+#: backend/app/modules/timetable_preparation/__manifest__.py:1
+msgid "Préparation de la rentrée"
+msgstr "Start-of-year preparation"
+
+#: backend/app/modules/timetable_preparation/models/course.py:13
+msgid "Mission"
+msgstr "Assignment"
+
+#: backend/app/modules/timetable_preparation/models/course.py:25 backend/app/modules/timetable_preparation/models/course_teacher.py:40 backend/app/modules/timetable_preparation/models/inline_columns.py:9 backend/app/modules/timetable_preparation/models/mef.py:18 backend/app/modules/timetable_preparation/models/ref_weighting_coefficient.py:27 backend/app/modules/timetable_preparation/models/service_planning.py:550 backend/app/modules/timetable_preparation/ui.json
+msgid "Pondération"
+msgstr "Weighting"
+
+#: backend/app/modules/timetable_preparation/models/course.py:34
+msgid "Pondérations par intervenant"
+msgstr "Weightings by teacher"
+
+#: backend/app/modules/timetable_preparation/models/course.py:34
+msgid "À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours."
+msgstr "Only to be filled in for teachers whose weighting differs from that of the lesson."
+
+#: backend/app/modules/timetable_preparation/models/course.py:37
+msgid "Durée pondérée"
+msgstr "Weighted duration"
+
+#: backend/app/modules/timetable_preparation/models/course.py:54
+msgid "Pondérations hétérogènes"
+msgstr "Mixed weightings"
+
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:36 backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:17
+msgid "Cours"
+msgstr "Lesson"
+
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:37
+msgid "Enseignant"
+msgstr "Teacher"
+
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:59
+msgid "Impossible de pondérer un enseignant qui n'intervient pas sur ce cours : ajoutez-le d'abord aux enseignants du cours."
+msgstr "A teacher who does not teach this lesson cannot be given a weighting: first add them to the lesson's teachers."
+
+#: backend/app/modules/timetable_preparation/models/inline_columns.py:10 backend/app/modules/timetable_preparation/ui.json
+msgid "Durée classe entière"
+msgstr "Whole-class duration"
+
+#: backend/app/modules/timetable_preparation/models/inline_columns.py:11 backend/app/modules/timetable_preparation/ui.json
+msgid "Durée effectif réduit"
+msgstr "Reduced-size group duration"
+
+#: backend/app/modules/timetable_preparation/models/inline_columns.py:12
+msgid "Durée effectif dédoublé"
+msgstr "Split-class duration"
+
+#: backend/app/modules/timetable_preparation/models/inline_columns.py:13
+msgid "Élèves effectif réduit"
+msgstr "Students in reduced-size group"
+
+#: backend/app/modules/timetable_preparation/models/inline_columns.py:14 backend/app/modules/timetable_preparation/ui.json
+msgid "Durée totale"
+msgstr "Total duration"
+
+#: backend/app/modules/timetable_preparation/models/mef.py:19 backend/app/modules/timetable_preparation/models/service_planning.py:557
+msgid "Durée hebdo classe entière (min)"
+msgstr "Weekly whole-class duration (min)"
+
+#: backend/app/modules/timetable_preparation/models/mef.py:20 backend/app/modules/timetable_preparation/models/service_planning.py:558
+msgid "Durée hebdo effectif réduit (min)"
+msgstr "Weekly reduced-size group duration (min)"
+
+#: backend/app/modules/timetable_preparation/models/mef.py:21 backend/app/modules/timetable_preparation/models/service_planning.py:559
+msgid "Durée hebdo effectif dédoublé (min)"
+msgstr "Weekly split-class duration (min)"
+
+#: backend/app/modules/timetable_preparation/models/mef.py:22 backend/app/modules/timetable_preparation/models/service_planning.py:577 backend/app/modules/timetable_preparation/ui.json
+msgid "Élèves en effectif réduit"
+msgstr "Students in reduced-size group"
+
+#: backend/app/modules/timetable_preparation/models/ref_ara.py:12 backend/app/modules/timetable_preparation/models/teacher.py:244 backend/app/modules/timetable_preparation/models/teacher.py:41 backend/app/modules/timetable_preparation/ui.json
+msgid "ARA"
+msgstr "ARA"
+
+#: backend/app/modules/timetable_preparation/models/ref_ara.py:13 backend/app/modules/timetable_preparation/models/ref_are.py:13 backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:13
+msgid "Intitulé long"
+msgstr "Long title"
+
+#: backend/app/modules/timetable_preparation/models/ref_are.py:12 backend/app/modules/timetable_preparation/models/teacher.py:239 backend/app/modules/timetable_preparation/models/teacher.py:58 backend/app/modules/timetable_preparation/models/trmd_synthesis.py:63 backend/app/modules/timetable_preparation/ui.json
+msgid "ARE"
+msgstr "ARE"
+
+#: backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:12 backend/app/modules/timetable_preparation/models/teacher.py:254 backend/app/modules/timetable_preparation/models/teacher.py:92
+msgid "Mission Pacte"
+msgstr "Pacte assignment"
+
+#: backend/app/modules/timetable_preparation/models/ref_particular_mission.py:11 backend/app/modules/timetable_preparation/models/teacher.py:249 backend/app/modules/timetable_preparation/models/teacher.py:75
+msgid "Mission particulière"
+msgstr "Special assignment"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:341
+msgid "Service"
+msgstr "Teaching assignment"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:342
+msgid "Nombre d'occurrences"
+msgstr "Number of occurrences"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:343 backend/app/modules/timetable_preparation/models/teacher.py:110 backend/app/modules/timetable_preparation/models/teacher.py:300 backend/app/modules/timetable_preparation/models/teacher.py:42 backend/app/modules/timetable_preparation/models/teacher.py:59 backend/app/modules/timetable_preparation/models/teacher.py:76 backend/app/modules/timetable_preparation/models/teacher.py:93 backend/app/modules/timetable_preparation/ui.json
+msgid "Durée"
+msgstr "Duration"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:344 backend/app/modules/timetable_preparation/ui.json
+msgid "Périodicité"
+msgstr "Frequency"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:346
+msgid "Chaque semaine"
+msgstr "Every week"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:346
+msgid "Une semaine sur deux"
+msgstr "Every other week"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:348 backend/app/modules/timetable_preparation/ui.json
+msgid "Type de regroupement"
+msgstr "Grouping type"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:351
+msgid "Classe entière"
+msgstr "Whole class"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:352
+msgid "Dédoublement"
+msgstr "Split class"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:353
+msgid "Effectif réduit"
+msgstr "Reduced-size group"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:361
+msgid "Nb groupes"
+msgstr "No. of groups"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:364
+msgid "Besoin brut"
+msgstr "Gross requirement"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:365
+msgid "Besoin pondéré"
+msgstr "Weighted requirement"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:369
+msgid "Service MEF d'origine"
+msgstr "Original MEF teaching assignment"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:373
+msgid "Partagé avec les classes suivantes"
+msgstr "Shared with the following classes"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:390
+msgid "Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée."
+msgstr "A distribution already exists for this teaching assignment with the same frequency, grouping type and duration."
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:495
+msgid "ex: BARRETTE_LV2_3EME"
+msgstr "e.g. BLOCK_LV2_3EME"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:496
+msgid "ex: Barrette LV2 - Niveau 3ème"
+msgstr "e.g. LV2 block - 3EME level"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:501
+msgid "Couleur"
+msgstr "Colour"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:501
+msgid "ex: #3498DB"
+msgstr "e.g. #3498DB"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:504
+msgid "Services alignés"
+msgstr "Aligned teaching assignments"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:531
+msgid "Aligner"
+msgstr "Align"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:538
+msgid "Désaligner"
+msgstr "Unalign"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:546
+msgid "Alignement"
+msgstr "Alignment"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:556 backend/app/modules/timetable_preparation/ui.json
+msgid "Professeurs verrouillés"
+msgstr "Locked teachers"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:569
+msgid "Chaque ligne décrit les séances qu'un même élève suit chaque semaine. Le nombre de groupes parallèles nécessaires (dédoublement, effectif réduit) est calculé séparément dans la colonne \"Nb groupes\"."
+msgstr "Each row describes the sessions that a given student attends each week. The number of parallel groups required (split class, reduced-size group) is calculated separately in the \"No. of groups\" column."
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:569
+msgid "Détail cours par élève"
+msgstr "Lesson details per student"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:581
+msgid "Couleur alignement"
+msgstr "Alignment colour"
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:615
+msgid "Tous les services d'un même alignement doivent partager le même modèle de répartition."
+msgstr "All the teaching assignments in the same alignment must share the same distribution pattern."
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:648
+msgid "Il faut sélectionner au moins 2 services pour créer un alignement."
+msgstr "At least 2 teaching assignments must be selected to create an alignment."
+
+#: backend/app/modules/timetable_preparation/models/service_planning.py:650
+msgid "Tous les services sélectionnés doivent partager le même modèle de répartition pour être alignés."
+msgstr "All the selected teaching assignments must share the same distribution pattern to be aligned."
+
+#: backend/app/modules/timetable_preparation/models/settings.py:4
+msgid "Mutualiser les groupes à effectif réduit même sans alignement formel"
+msgstr "Pool reduced-size groups even without a formal alignment"
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:17 backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:275
+msgid "Spécialité"
+msgstr "Specialist subject"
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:18 backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:21 backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:231 backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:248 backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:335 backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:354
+msgid "Niveau"
+msgstr "Level"
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:19
+msgid "Seuil groupe (effectif max)"
+msgstr "Group threshold (max headcount)"
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:20
+msgid "Nombre de groupes max."
+msgstr "Max. number of groups"
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:30
+msgid "Ce seuil doit porter sur une matière marquée « Matière de Spécialité »."
+msgstr "This threshold must relate to a subject marked “Specialist subject”."
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:35
+msgid "Le seuil groupe (effectif max.) doit être strictement supérieur à 0."
+msgstr "The group threshold (max. headcount) must be strictly greater than 0."
+
+#: backend/app/modules/timetable_preparation/models/specialty_group_config.py:45
+msgid "Un seuil existe déjà pour ce couple Spécialité/Niveau."
+msgstr "A threshold already exists for this specialist subject/level pair."
+
+#: backend/app/modules/timetable_preparation/models/student.py:19
+msgid "1 = très absentéiste, 10 = jamais absent."
+msgstr "1 = very often absent, 10 = never absent."
+
+#: backend/app/modules/timetable_preparation/models/student.py:19
+msgid "Assiduité"
+msgstr "Attendance"
+
+#: backend/app/modules/timetable_preparation/models/student.py:22
+msgid "1 = résultats faibles, 10 = excellents résultats."
+msgstr "1 = poor results, 10 = excellent results."
+
+#: backend/app/modules/timetable_preparation/models/student.py:22
+msgid "Résultats scolaires"
+msgstr "Academic results"
+
+#: backend/app/modules/timetable_preparation/models/student.py:25
+msgid "1 = comportement difficile, 10 = comportement exemplaire."
+msgstr "1 = difficult behaviour, 10 = exemplary behaviour."
+
+#: backend/app/modules/timetable_preparation/models/student.py:25
+msgid "Comportement"
+msgstr "Behaviour"
+
+#: backend/app/modules/timetable_preparation/models/student.py:36
+msgid "Le score « {label} » doit être compris entre 1 et 10 (ou vide si non évalué)."
+msgstr "The “{label}” score must be between 1 and 10 (or empty if not assessed)."
+
+#: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:22
+msgid "À regrouper"
+msgstr "To group together"
+
+#: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:23
+msgid "À séparer"
+msgstr "To separate"
+
+#: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:42
+msgid "Type"
+msgstr "Type"
+
+#: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:44
+msgid "Notes"
+msgstr "Notes"
+
+#: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:46 backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:265 backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:276
+msgid "Élèves"
+msgstr "Students"
+
+#: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:51
+msgid "Une contrainte de regroupement/séparation doit porter sur au moins deux élèves."
+msgstr "A grouping/separation constraint must involve at least two students."
+
+#: backend/app/modules/timetable_preparation/models/subject.py:13
+msgid "Matière ETP"
+msgstr "FTE subject"
+
+#: backend/app/modules/timetable_preparation/models/subject.py:19
+msgid "Budgets TRMD"
+msgstr "TRMD budgets"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:109
+msgid "Autre établissement"
+msgstr "Other school"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:127
+msgid "Plafond HSA"
+msgstr "HSA ceiling"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:128
+msgid "Support temporaire (suppléant...)"
+msgstr "Temporary post (replacement…)"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:133
+msgid "Lignes ARA"
+msgstr "ARA lines"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:134
+msgid "Lignes ARE"
+msgstr "ARE lines"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:135
+msgid "Lignes Missions particulières"
+msgstr "Special assignment lines"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:136
+msgid "Lignes Missions Pacte"
+msgstr "Pacte assignment lines"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:137
+msgid "Lignes Autres établissements"
+msgstr "Other school lines"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:140 backend/app/modules/timetable_preparation/ui.json
+msgid "Préférences par niveau"
+msgstr "Preferences by level"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:147 backend/app/modules/timetable_preparation/ui.json
+msgid "Incompatibilités (équipe pédagogique)"
+msgstr "Incompatibilities (teaching team)"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:162
+msgid "Un enseignant ne peut pas être déclaré incompatible avec lui-même."
+msgstr "A teacher cannot be declared incompatible with themselves."
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:234
+msgid "Heures dans sa discipline"
+msgstr "Hours in their discipline"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:259
+msgid "Heures données à un autre établissement"
+msgstr "Hours given to another school"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:264
+msgid "Heures enseignées (brutes)"
+msgstr "Hours taught (gross)"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:271
+msgid "Heures enseignées (pondérées)"
+msgstr "Hours taught (weighted)"
+
+#: backend/app/modules/timetable_preparation/models/teacher.py:276
+msgid "HSA (surservice, si > 0) / Sous-service (si < 0)"
+msgstr "HSA (overtime, if > 0) / Undertime (if < 0)"
+
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:22
+msgid "1 = à affecter en priorité sur ce niveau, 5 = en dernier. Plusieurs niveaux peuvent partager la même priorité."
+msgstr "1 = to be assigned first at this level, 5 = last. Several levels can share the same priority."
+
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:22
+msgid "Priorité"
+msgstr "Priority"
+
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:26
+msgid "Laisser vide pour aucun plafond."
+msgstr "Leave empty for no ceiling."
+
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:26
+msgid "Nb max de classes sur ce niveau"
+msgstr "Max. number of classes at this level"
+
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:41
+msgid "La priorité doit être comprise entre 1 et 5."
+msgstr "The priority must be between 1 and 5."
+
+#: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:46
+msgid "Le nombre max de classes ne peut pas être négatif."
+msgstr "The maximum number of classes cannot be negative."
+
+#: backend/app/modules/timetable_preparation/models/trmd_budget.py:12
+msgid "Établissement"
+msgstr "School"
+
+#: backend/app/modules/timetable_preparation/models/trmd_budget.py:13 backend/app/modules/timetable_preparation/models/trmd_synthesis.py:57 backend/app/modules/timetable_preparation/ui.json
+msgid "Discipline"
+msgstr "Discipline"
+
+#: backend/app/modules/timetable_preparation/models/trmd_budget.py:14
+msgid "Heures Postes (HP)"
+msgstr "Post hours (HP)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_budget.py:15
+msgid "Heures Supp. Annuelles (HSA)"
+msgstr "Annual overtime hours (HSA)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_budget.py:16
+msgid "Postes budgétés (ETP)"
+msgstr "Budgeted posts (FTE)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:58
+msgid "Besoins"
+msgstr "Requirements"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:59
+msgid "Moyens définitifs"
+msgstr "Permanent resources"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:60
+msgid "Moyens provisoires"
+msgstr "Provisional resources"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:61
+msgid "Heures enseignées (besoin brut)"
+msgstr "Hours taught (gross requirement)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:62
+msgid "Heures pondérées (besoin)"
+msgstr "Weighted hours (requirement)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:64 backend/app/modules/timetable_preparation/ui.json
+msgid "Besoins totaux"
+msgstr "Total requirements"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:65 backend/app/modules/timetable_preparation/ui.json
+msgid "Nb postes déf."
+msgstr "No. of perm. posts"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:66 backend/app/modules/timetable_preparation/ui.json
+msgid "H. enseignées déf."
+msgstr "Perm. hours taught"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:67
+msgid "Heures données à un autre établissement déf."
+msgstr "Perm. hours given to another school"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:68
+msgid "Écart ressources déf. - besoins déf."
+msgstr "Perm. resources - perm. requirements gap"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:69 backend/app/modules/timetable_preparation/ui.json
+msgid "Nb postes temp."
+msgstr "No. of temp. posts"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:70 backend/app/modules/timetable_preparation/ui.json
+msgid "H. enseignées temp."
+msgstr "Temp. hours taught"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:71
+msgid "Heures données à un autre établissement temp."
+msgstr "Temp. hours given to another school"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:72 backend/app/modules/timetable_preparation/ui.json
+msgid "Moyens totaux"
+msgstr "Total resources"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:73 backend/app/modules/timetable_preparation/ui.json
+msgid "Ressource > besoin"
+msgstr "Resources > requirement"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:74
+msgid "HSA (Ressource < besoin)"
+msgstr "HSA (Resources < requirement)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:75 backend/app/modules/timetable_preparation/ui.json
+msgid "IMP"
+msgstr "IMP"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Durée dédoublement"
+msgstr "Split-class duration"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Effectif"
+msgstr "Headcount"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Effectif calculé"
+msgstr "Calculated headcount"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Effectif prévisionnel"
+msgstr "Expected headcount"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "HSA"
+msgstr "HSA"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Heures données déf."
+msgstr "Perm. hours given"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Heures données temp."
+msgstr "Temp. hours given"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Heures enseignées"
+msgstr "Hours taught"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Heures par discipline / MEF"
+msgstr "Hours by discipline / MEF"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Heures par professeur / division"
+msgstr "Hours by teacher / class"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Heures pondérées"
+msgstr "Weighted hours"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "MEF"
+msgstr "MEF"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "MEF / Division"
+msgstr "MEF / Class"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Missions Pacte"
+msgstr "Pacte assignments"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Missions particulières"
+msgstr "Special assignments"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Nom de la classe"
+msgstr "Class name"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Occurrences"
+msgstr "Occurrences"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Pondérations"
+msgstr "Weightings"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Professeur"
+msgstr "Teacher"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Professeur(s)"
+msgstr "Teacher(s)"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Professeurs par discipline / division"
+msgstr "Teachers by discipline / class"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Pré-rentrée"
+msgstr "Start of year"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Préférences d'affectation"
+msgstr "Assignment preferences"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Répartitions"
+msgstr "Distributions"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Répartitions par discipline / division"
+msgstr "Distributions by discipline / class"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Service dans un autre établissement"
+msgstr "Teaching assignment in another school"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Services par classe"
+msgstr "Teaching assignments by class"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Seuils de spécialité"
+msgstr "Specialist subject thresholds"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "TRMD"
+msgstr "TRMD"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Temps / élève hebdo"
+msgstr "Weekly time / student"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Total heures"
+msgstr "Total hours"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Veuillez choisir une classe dans la liste de gauche pour voir ses services."
+msgstr "Please choose a class from the list on the left to see its teaching assignments."
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Écart déf."
+msgstr "Perm. gap"
+
+#: backend/app/modules/timetable_preparation/ui.json
+msgid "Élèves à regrouper / séparer"
+msgstr "Students to group together / separate"
+
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:108
+msgid "Un Service directement lié à un Group ne peut porter que des répartitions de type Classe entière (FULL_CLASS) : le Group représente déjà la population cible, un dédoublement/effectif réduit supplémentaire n'est pas géré."
+msgstr "A teaching assignment directly linked to a Group can only have Whole class (FULL_CLASS) distributions: the Group already represents the target population, and an additional split class/reduced-size group is not supported."
+
+#: backend/app/modules/timetable_preparation/ui.json backend/app/modules/timetable_preparation/wizards/course_generation.py:227
+msgid "Générer les cours"
+msgstr "Generate lessons"
+
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:239
+msgid "Résultat"
+msgstr "Result"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:234 backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:264
+msgid "Parcours"
+msgstr "Pathways"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:235 backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:270
+msgid "Groupes à générer"
+msgstr "Groups to generate"
+
+#: backend/app/modules/timetable_preparation/ui.json backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:238
+msgid "Générer les groupes de spécialité"
+msgstr "Generate specialist subject groups"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:243
+msgid "1. Sélection du niveau"
+msgstr "1. Level selection"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:254 backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:361
+msgid "2. Aperçu"
+msgstr "2. Preview"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:259
+msgid "Parcours (combinaisons de spécialités)"
+msgstr "Pathways (specialist subject combinations)"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:277
+msgid "Groupes nécessaires"
+msgstr "Groups required"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:287 backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:383 backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:114
+msgid "3. Résultat"
+msgstr "3. Result"
+
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:42
+msgid "Ce niveau n'est pas configuré pour les enseignements de spécialité (le champ 'Plafond de vœux de spécialité' du niveau n'est pas défini)."
+msgstr "This level is not configured for specialist subjects (the level's “Specialist subject preferences limit” field is not set)."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:165
+msgid "Veuillez sélectionner un niveau avant de prévisualiser."
+msgstr "Please select a level before previewing."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:168
+msgid "Niveau introuvable."
+msgstr "Level not found."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:173
+msgid "Aucune division n'est rattachée aux MEF de ce niveau. Configurez d'abord les classes et leurs effectifs prévisionnels (Pré-rentrée > MEF)."
+msgstr "No class is linked to the MEFs of this level. First configure the classes and their expected headcounts (Start of year > MEF)."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:189
+msgid "Aucun élève n'appartient à un MEF de ce niveau."
+msgstr "No student belongs to an MEF of this level."
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:338 backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:366
+msgid "Répartition par classe"
+msgstr "Distribution by class"
+
+#: backend/app/modules/timetable_preparation/ui.json backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:344
+msgid "Affectation des élèves aux classes"
+msgstr "Assignment of students to classes"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:349
+msgid "1. Niveau et critères de répartition"
+msgstr "1. Level and distribution criteria"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:36
+msgid "Ignorer"
+msgstr "Ignore"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:37
+msgid "Répartir (poids faible)"
+msgstr "Distribute (low weight)"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:372
+msgid "Élèves affectés"
+msgstr "Assigned students"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:373
+msgid "Effectif prévu"
+msgstr "Planned headcount"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:38
+msgid "Répartir (poids moyen)"
+msgstr "Distribute (medium weight)"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:39
+msgid "Répartir (poids fort)"
+msgstr "Distribute (high weight)"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:40
+msgid "Regrouper (poids faible)"
+msgstr "Group together (low weight)"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:41
+msgid "Regrouper (poids moyen)"
+msgstr "Group together (medium weight)"
+
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:42
+msgid "Regrouper (poids fort)"
+msgstr "Group together (high weight)"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:62 backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:83
+msgid "Propositions"
+msgstr "Proposals"
+
+#: backend/app/modules/timetable_preparation/ui.json backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:66
+msgid "Affecter les professeurs"
+msgstr "Assign teachers"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:71
+msgid "1. Simulation"
+msgstr "1. Simulation"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:78
+msgid "2. Résultat de la simulation"
+msgstr "2. Simulation result"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:93
+msgid "Classe / Groupe"
+msgstr "Class / Group"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:95
+msgid "Professeur(s) proposé(s)"
+msgstr "Proposed teacher(s)"
+
+#: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:96
+msgid "Palier"
+msgstr "Stage"

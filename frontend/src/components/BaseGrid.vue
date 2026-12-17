@@ -3,7 +3,7 @@
     <div class="grid-wrapper" :class="{ 'mini-grid': isMini }">
       <div v-if="days.length > 0" class="timetable-grid" :style="{ gridTemplateColumns: computedGridTemplateColumns, gridTemplateRows: computedGridTemplateRows, minWidth: isMini ? '0' : undefined }">
         <!-- Coin supérieur gauche -->
-        <div class="grid-header-cell" style="position: sticky; left: 0; z-index: 12;" :style="{ gridRow: layoutMode === 'resource_columns' && activeResources && activeResources.length > 0 ? '1 / span 2' : '1' }">Horaire</div>
+        <div class="grid-header-cell" style="position: sticky; left: 0; z-index: 12;" :style="{ gridRow: layoutMode === 'resource_columns' && activeResources && activeResources.length > 0 ? '1 / span 2' : '1' }">{{ _t('Horaire') }}</div>
 
         <!-- En-têtes des jours -->
         <div v-for="day in days" :key="'day-'+day.value" class="grid-header-cell" :style="{ gridColumn: `span ${(layoutMode === 'resource_columns' && activeResources && activeResources.length > 0) ? activeResources.length : 1}` }">
@@ -81,7 +81,7 @@
                 <div
                   class="split-half split-half-a"
                   :class="{ 'drag-over': dragOverCells[getCellKey(col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60)) + '-A'] }"
-                  title="Semaine A"
+                  :title="_t('Semaine A')"
                   @dragover.prevent="$emit('cell-dragover', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event, 'A')"
                   @dragleave="$emit('cell-dragleave', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event, 'A')"
                   @drop="$emit('cell-drop', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event, 'A')"
@@ -89,7 +89,7 @@
                 <div
                   class="split-half split-half-b"
                   :class="{ 'drag-over': dragOverCells[getCellKey(col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60)) + '-B'] }"
-                  title="Semaine B"
+                  :title="_t('Semaine B')"
                   @dragover.prevent="$emit('cell-dragover', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event, 'B')"
                   @dragleave="$emit('cell-dragleave', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event, 'B')"
                   @drop="$emit('cell-drop', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event, 'B')"
@@ -107,20 +107,20 @@
           v-if="props.displayBreaks && morningBreakTopPx !== null"
           class="break-line"
           :style="{ top: morningBreakTopPx + 'px' }"
-          title="Récréation du matin"
+          :title="_t('Récréation du matin')"
         ></div>
         <div
           v-if="props.displayBreaks && afternoonBreakTopPx !== null"
           class="break-line"
           :style="{ top: afternoonBreakTopPx + 'px' }"
-          title="Récréation de l'après-midi"
+          :title="_t('Récréation de l\'après-midi')"
         ></div>
       </div>
 
       <div v-else class="no-timeslots-error">
         <div class="error-icon">⚠️</div>
-        <div class="error-title">Aucun créneau horaire configuré</div>
-        <div class="error-desc">Veuillez configurer les créneaux horaires afin d'afficher la grille.</div>
+        <div class="error-title">{{ _t('Aucun créneau horaire configuré') }}</div>
+        <div class="error-desc">{{ _t('Veuillez configurer les créneaux horaires afin d\'afficher la grille.') }}</div>
       </div>
 
       <!-- Overlay de chargement -->
@@ -132,6 +132,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
+import { _t } from '../i18n';
 
 const props = withDefaults(defineProps<{
   timeslots: any[];

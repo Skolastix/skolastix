@@ -10,6 +10,7 @@ import json
 from sqlalchemy.orm import Session
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.models.base import TransientModel
+from backend.app.core.i18n import _
 
 
 class CompositionError(Exception):
@@ -210,7 +211,7 @@ class CompositionModes:
 
         for (division_id, mode), row_indices in split_row_indices.items():
             if len(row_indices) > 2:
-                raise CompositionError(f"Le dédoublement ne peut concerner que 2 lignes de répartition au maximum pour une même classe (division {division_id}, mode {mode}).")
+                raise CompositionError(_("Le dédoublement ne peut concerner que 2 lignes de répartition au maximum pour une même classe (division {division_id}, mode {mode}).", division_id=division_id, mode=mode))
 
         split_partitions: dict[tuple, "Partition"] = {}
         split_pending_token: dict[tuple, str] = {}
@@ -288,7 +289,7 @@ class CompositionModes:
                         })
 
                 else:
-                    raise CompositionError(f"Mode de ciblage de division inconnu : {mode!r} (attendu parmi {CompositionModes.DIVISION_TARGET_MODES}).")
+                    raise CompositionError(_("Mode de ciblage de division inconnu : {mode!r} (attendu parmi {DIVISION_TARGET_MODES}).", mode=mode, DIVISION_TARGET_MODES=CompositionModes.DIVISION_TARGET_MODES))
 
             row['class_part_ids'] = class_part_ids
             row['division_ids'] = division_ids
@@ -387,10 +388,7 @@ class CompositionModes:
         for division_id, modes in modes_by_division.items():
             if len(modes) > 1:
                 raise CompositionError(
-                    f"La classe (division {division_id}) est ciblée avec des modes incompatibles entre "
-                    f"plusieurs lignes de répartition ({sorted(modes)}) — une classe entière est "
-                    f"exclusive, un dédoublement ne peut pas être mélangé à un autre mode ; seule une "
-                    f"partie de classe peut apparaître sur plusieurs lignes."
+                    _("La classe (division {division_id}) est ciblée avec des modes incompatibles entre plusieurs lignes de répartition ({value}) — une classe entière est exclusive, un dédoublement ne peut pas être mélangé à un autre mode ; seule une partie de classe peut apparaître sur plusieurs lignes.", division_id=division_id, value=sorted(modes))
                 )
 
     @staticmethod
@@ -418,7 +416,7 @@ class CompositionModes:
 
             for target in row.get('division_targets') or []:
                 if target.get('mode') not in CompositionModes.DIVISION_TARGET_MODES:
-                    raise CompositionError(f"Mode de ciblage de division inconnu : {target.get('mode')!r} (attendu parmi {CompositionModes.DIVISION_TARGET_MODES}).")
+                    raise CompositionError(_("Mode de ciblage de division inconnu : {value!r} (attendu parmi {DIVISION_TARGET_MODES}).", value=target.get('mode'), DIVISION_TARGET_MODES=CompositionModes.DIVISION_TARGET_MODES))
 
             # Vérification de l'exclusion mutuelle des cibles
             targets = [bool(row.get('group_ids')), bool(row.get('class_part_ids')), bool(row.get('division_targets'))]
@@ -428,14 +426,14 @@ class CompositionModes:
             # Vérification de l'unicité des profs par ligne
             for teacher_id in (row.get('teacher_ids') or []):
                 if teacher_id in seen_teachers:
-                    raise CompositionError(f"Le professeur (ID: {teacher_id}) ne peut pas être affecté sur plusieurs lignes de répartition différentes.")
+                    raise CompositionError(_("Le professeur (ID: {teacher_id}) ne peut pas être affecté sur plusieurs lignes de répartition différentes.", teacher_id=teacher_id))
                 seen_teachers.add(teacher_id)
 
         CompositionModes._validate_division_target_coherence(mapping)
 
         available_modes = CompositionModes.get_available_modes(db, course, mapping)
         if mode not in available_modes:
-            raise CompositionError(f"Le mode {mode} n'est pas applicable avec la répartition actuelle (ex: pas assez de lignes, groupes ou périodes). Modes possibles: {available_modes}")
+            raise CompositionError(_("Le mode {mode} n'est pas applicable avec la répartition actuelle (ex: pas assez de lignes, groupes ou périodes). Modes possibles: {available_modes}", mode=mode, available_modes=available_modes))
 
         CompositionModes._resolve_dynamic_groups(db, course, mapping, materialize=not preview)
 
@@ -455,7 +453,7 @@ class CompositionModes:
 
         method = getattr(CompositionModes, f"_mode_{mode}", None)
         if method is None:
-            raise CompositionError(f"Mode {mode} non implémenté (valeurs autorisées : 1-9).")
+            raise CompositionError(_("Mode {mode} non implémenté (valeurs autorisées : 1-9).", mode=mode))
 
         vals_list = method(db, course, mapping)
         # Calculé une seule fois ici (plutôt que dans _build_base_vals) car certains modes

@@ -8,6 +8,7 @@ présent (ancre `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE`), en tête sinon — l'ordre 
 """
 from backend.app.core.modules import ModelExtension
 from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.i18n import _
 
 DIVISION_PART_NAME_HAS_DIV_CODE = declare_setting("DIVISION_PART_NAME_HAS_DIV_CODE", "[Nommage parties de classe] : intégrer le code classe", after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"])
 DIVISION_PART_NAME_HAS_SUBJECT_CODE = declare_setting("DIVISION_PART_NAME_HAS_SUBJECT_CODE", "[Nommage parties de classe] : intégrer le code matière", after="DIVISION_PART_NAME_HAS_DIV_CODE")
@@ -56,7 +57,7 @@ class SystemSettingSchool(ModelExtension):
     def delete(self, db, **kwargs):
         # Paramètre sans lequel l'application ne sait plus fonctionner : suppression interdite.
         if self.key == SCHOOL_YEAR:
-            raise ValueError(f"Il est impossible de supprimer le paramètre système '{self.key}'.")
+            raise ValueError(_("Il est impossible de supprimer le paramètre système '{key}'.", key=self.key))
         return super().delete(db, **kwargs)
 
     @classmethod

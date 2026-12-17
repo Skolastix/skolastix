@@ -1,12 +1,17 @@
 // Pendant frontend de backend/app/core/date_utils.py — fonctions pures, sans dépendance Vue.
+import { _t } from '../i18n';
 
-export const DAY_NAMES: Record<number, string> = {
-  1: 'Lundi', 2: 'Mardi', 3: 'Mercredi', 4: 'Jeudi', 5: 'Vendredi', 6: 'Samedi', 7: 'Dimanche',
-};
+// Fonction plutôt que constante de module : une constante serait évaluée avant le chargement des
+// traductions (voir i18n.ts) et resterait toujours en français.
+export function dayNames(): Record<number, string> {
+  return {
+    1: _t('Lundi'), 2: _t('Mardi'), 3: _t('Mercredi'), 4: _t('Jeudi'), 5: _t('Vendredi'), 6: _t('Samedi'), 7: _t('Dimanche'),
+  };
+}
 
 // Mirroir exact de day_of_week_label (backend). Convention day_of_week: 1=lundi ... 7=dimanche.
 export function dayOfWeekLabel(dayOfWeek: number): string {
-  return DAY_NAMES[dayOfWeek] || `Jour ${dayOfWeek}`;
+  return dayNames()[dayOfWeek] || _t('Jour {day}', { day: dayOfWeek });
 }
 
 // Mirroir exact de day_of_week_sort_key (backend) : position 0-based d'un jour dans une semaine

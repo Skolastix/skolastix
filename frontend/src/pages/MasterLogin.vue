@@ -3,21 +3,21 @@
     <div class="login-card">
       <BaseLogo size="lg" class="page-logo" />
 
-      <h1>Mot de passe maître — console d'administration</h1>
+      <h1>{{ _t('Mot de passe maître — console d\'administration') }}</h1>
       <p class="hint">
-        Sans rapport avec un compte utilisateur normal — voir architecture.md §19.A.
+        {{ _t('Sans rapport avec un compte utilisateur normal — voir architecture.md §19.A.') }}
       </p>
 
       <form class="local-form" @submit.prevent="submit">
         <label>
-          Mot de passe maître
+          {{ _t('Mot de passe maître') }}
           <input v-model="password" type="password" autocomplete="off" required />
         </label>
         <div v-if="error" class="state-message error">{{ error }}</div>
-        <BaseButton type="submit" :loading="submitting">Entrer</BaseButton>
+        <BaseButton type="submit" :loading="submitting">{{ _t('Entrer') }}</BaseButton>
       </form>
 
-      <a class="back-link" href="/login">← Retour à la connexion normale</a>
+      <a class="back-link" href="/login">← {{ _t('Retour à la connexion normale') }}</a>
     </div>
   </div>
 </template>
@@ -26,6 +26,7 @@
 import { ref } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
+import { _t } from '../i18n';
 
 const password = ref('');
 const error = ref('');
@@ -46,15 +47,15 @@ async function submit() {
     });
     if (!response.ok) {
       const message = response.status === 404
-        ? "L'authentification par mot de passe maître n'est pas activée sur cette instance."
+        ? _t("L'authentification par mot de passe maître n'est pas activée sur cette instance.")
         : response.status === 403
-          ? 'Accès refusé (adresse non autorisée ou trop de tentatives).'
-          : 'Mot de passe incorrect.';
+          ? _t('Accès refusé (adresse non autorisée ou trop de tentatives).')
+          : _t('Mot de passe incorrect.');
       throw new Error(message);
     }
     window.location.href = nextUrl();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    error.value = e instanceof Error ? e.message : _t('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }

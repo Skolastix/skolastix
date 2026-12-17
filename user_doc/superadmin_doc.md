@@ -300,7 +300,10 @@ via la variable d'environnement `KLEPSYDRIX_CONFIG`.
 
 ```yaml
 modules:                     # obligatoire — modules chargés, voir « Modules » ci-dessous
+  - base_school
   - timetable_base
+
+language: fr                 # langue par défaut des utilisateurs (fr, en) — chacun peut choisir la sienne
 
 database:
   backend: sqlite            # sqlite | postgresql

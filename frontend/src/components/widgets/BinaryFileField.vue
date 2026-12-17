@@ -3,12 +3,12 @@
     <!-- L'action d'ouverture vient EN PREMIER, et porte son nom en toutes lettres : c'est la seule
          action toujours disponible, et la seule qui ait un sens quand le champ est encore vide.
          Une icône seule, rejetée tout à droite par le nom de fichier extensible, se lisait mal. -->
-    <button v-if="!disabled" type="button" class="btn-binary-browse" @click.stop="browse">Parcourir…</button>
+    <button v-if="!disabled" type="button" class="btn-binary-browse" @click.stop="browse">{{ _t('Parcourir…') }}</button>
     <span class="binary-field-name" :title="modelValue?.filename || ''">
-      {{ modelValue?.filename || 'Aucun fichier' }}
+      {{ modelValue?.filename || _t('Aucun fichier') }}
     </span>
-    <button v-if="hasValue" type="button" class="btn-binary-action" title="Télécharger" @click.stop="download">📥</button>
-    <button v-if="hasValue && !disabled" type="button" class="btn-binary-action" title="Effacer" @click.stop="clear">🗑</button>
+    <button v-if="hasValue" type="button" class="btn-binary-action" :title="_t('Télécharger')" @click.stop="download">📥</button>
+    <button v-if="hasValue && !disabled" type="button" class="btn-binary-action" :title="_t('Effacer')" @click.stop="clear">🗑</button>
     <input ref="fileInput" type="file" class="binary-field-input" @change="onFileChange" />
   </div>
 </template>
@@ -21,6 +21,7 @@
 // logique Télécharger/Effacer/Parcourir.
 import { computed, ref } from 'vue';
 import { getMaxUploadMb } from '../../services/api';
+import { _t } from '../../i18n';
 
 export interface BinaryValue {
   filename: string;
@@ -52,7 +53,7 @@ function download() {
   if (!props.modelValue?.data_base64) return;
   const link = document.createElement('a');
   link.href = `data:${props.modelValue.mime_type || 'application/octet-stream'};base64,${props.modelValue.data_base64}`;
-  link.download = props.modelValue.filename || 'fichier';
+  link.download = props.modelValue.filename || _t('fichier');
   link.click();
 }
 
@@ -66,7 +67,7 @@ function onFileChange(e: Event) {
   // suite ce qui ne va pas. Limite inconnue (whoami pas encore répondu) : on laisse passer.
   const limitMb = getMaxUploadMb();
   if (limitMb !== null && file.size > limitMb * 1024 * 1024) {
-    window.alert(`« ${file.name} » dépasse la taille maximale autorisée (${limitMb} Mo).`);
+    window.alert(_t('« {name} » dépasse la taille maximale autorisée ({limit} Mo).', { name: file.name, limit: limitMb }));
     input.value = '';
     return;
   }

@@ -22,6 +22,7 @@ from backend.app.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.school import School
 from backend.app.models.system_setting import SystemSetting
 from backend.app.core.html_text import esc
+from backend.app.core.i18n import _
 
 
 def _resolve_school(db: Session, school_id) -> School:
@@ -191,9 +192,7 @@ class WizardStsExport(TransientModel):
         if has_blocking(anomalies):
             bloquantes = [a for a in anomalies if a["severity"] == BLOCKING]
             raise ValueError(
-                f"{len(bloquantes)} anomalie(s) bloquante(s) subsistent : la remontée produirait "
-                f"un fichier rejeté par STS-web. Corrigez-les puis relancez l'audit. "
-                f"Première anomalie : {bloquantes[0]['label']} — {bloquantes[0]['message']}"
+                _("{count} anomalie(s) bloquante(s) subsistent : la remontée produirait un fichier rejeté par STS-web. Corrigez-les puis relancez l'audit. Première anomalie : {label} — {message}", count=len(bloquantes), label=bloquantes[0]['label'], message=bloquantes[0]['message'])
             )
 
         annee = SystemSetting.get_school_year(db)

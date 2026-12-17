@@ -7,22 +7,22 @@
           class="domain-connector-btn"
           :class="{ 'is-active': node.connector === '&' }"
           @click="setConnector('&')"
-        >ET</button>
+        >{{ _t('ET') }}</button>
         <button
           type="button"
           class="domain-connector-btn"
           :class="{ 'is-active': node.connector === '|' }"
           @click="setConnector('|')"
-        >OU</button>
+        >{{ _t('OU') }}</button>
       </div>
       <div class="domain-group-actions">
-        <button type="button" class="domain-add-btn" @click="addCondition">+ Condition</button>
-        <button type="button" class="domain-add-btn" @click="addGroup">+ Groupe</button>
-        <button v-if="depth > 0" type="button" class="domain-remove-group-btn" title="Supprimer ce groupe" @click="$emit('remove')">✕</button>
+        <button type="button" class="domain-add-btn" @click="addCondition">+ {{ _t('Condition') }}</button>
+        <button type="button" class="domain-add-btn" @click="addGroup">+ {{ _t('Groupe') }}</button>
+        <button v-if="depth > 0" type="button" class="domain-remove-group-btn" :title="_t('Supprimer ce groupe')" @click="$emit('remove')">✕</button>
       </div>
     </div>
 
-    <div v-if="node.children.length === 0" class="domain-empty">Aucune condition — ajoutez-en une.</div>
+    <div v-if="node.children.length === 0" class="domain-empty">{{ _t('Aucune condition — ajoutez-en une.') }}</div>
 
     <div v-for="(child, index) in node.children" :key="index" class="domain-child-row">
       <GenericListDomainGroupEditor
@@ -60,8 +60,8 @@
           :value="String(child.value)"
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
         >
-          <option value="true">Oui</option>
-          <option value="false">Non</option>
+          <option value="true">{{ _t('Oui') }}</option>
+          <option value="false">{{ _t('Non') }}</option>
         </select>
         <select
           v-else-if="fieldDef(child.field)?.type === 'select'"
@@ -78,7 +78,7 @@
           :value="child.value ?? ''"
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
         />
-        <button type="button" class="domain-remove-condition-btn" title="Supprimer cette condition" @click="removeChild(index)">✕</button>
+        <button type="button" class="domain-remove-condition-btn" :title="_t('Supprimer cette condition')" @click="removeChild(index)">✕</button>
       </div>
     </div>
   </div>
@@ -92,6 +92,7 @@ import {
   type DomainGroupNode, type DomainConditionNode, type DomainOperator,
   isDomainGroupNode, operatorsForFieldType,
 } from '../utils/domain';
+import { _t } from '../i18n';
 
 interface FilterableField {
   key: string;
@@ -120,8 +121,8 @@ function operatorsFor(fieldKey: string): DomainOperator[] {
 }
 
 const OPERATOR_LABELS: Record<DomainOperator, string> = {
-  '=': 'est égal à', '!=': 'est différent de', '>': '>', '<': '<', '>=': '≥', '<=': '≤',
-  in: 'fait partie de', 'not in': 'ne fait pas partie de', like: 'contient', ilike: 'contient (insensible à la casse)',
+  '=': _t('est égal à'), '!=': _t('est différent de'), '>': '>', '<': '<', '>=': '≥', '<=': '≤',
+  in: _t('fait partie de'), 'not in': _t('ne fait pas partie de'), like: _t('contient'), ilike: _t('contient (insensible à la casse)'),
 };
 function operatorLabel(op: DomainOperator): string {
   return OPERATOR_LABELS[op] || op;

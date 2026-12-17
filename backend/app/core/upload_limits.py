@@ -22,6 +22,7 @@ pèse légitimement des centaines de mégaoctets, une photo de trombinoscope non
 from starlette.responses import JSONResponse
 
 from backend.app.core.config import settings
+from backend.app.core.i18n import _
 
 _MB = 1024 * 1024
 # La restauration est la seule opération dont le volume légitime se compte en centaines de Mo.
@@ -42,8 +43,7 @@ def assert_within_limit(data: bytes, label: str = "Ce fichier") -> bytes:
     limit = settings.server.max_upload_mb * _MB
     if len(data) > limit:
         raise ValueError(
-            f"{label} dépasse la taille maximale autorisée "
-            f"({settings.server.max_upload_mb} Mo, voir server.max_upload_mb)."
+            _("{label} dépasse la taille maximale autorisée ({max_upload_mb} Mo, voir server.max_upload_mb).", label=label, max_upload_mb=settings.server.max_upload_mb)
         )
     return data
 

@@ -8,6 +8,7 @@ from sqlalchemy.orm import relationship, Session
 
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.group import ClassPart, Group
+from backend.app.core.i18n import _
 
 
 def _courses_using(db: Session, class_part: ClassPart, first_only: bool):
@@ -48,8 +49,7 @@ class ClassPartTimetable(ModelExtension):
         if linked_courses:
             names = sorted(c.name or f"Cours #{c.id}" for c in linked_courses.values())
             raise ValueError(
-                f"Impossible de supprimer cette partie de classe : elle est rattachée à "
-                f"{len(linked_courses)} cours ({', '.join(names)})."
+                _("Impossible de supprimer cette partie de classe : elle est rattachée à {count} cours ({value}).", count=len(linked_courses), value=', '.join(names))
             )
         return super().delete(db, **kwargs)
 

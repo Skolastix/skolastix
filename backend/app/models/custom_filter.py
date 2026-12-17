@@ -14,6 +14,7 @@ from typing import Optional
 from sqlalchemy import String, Text, Boolean, ForeignKey, UniqueConstraint, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _
 
 
 class CustomFilter(Base):
@@ -89,7 +90,7 @@ class CustomFilter(Base):
     def _validate_resource(self, db: Session):
         from backend.app.api.generic import MODEL_MAP  # import tardif : generic.py importe les modèles, pas l'inverse
         if self.resource not in MODEL_MAP:
-            raise ValueError(f"« {self.resource} » n'est pas une ressource connue.")
+            raise ValueError(_("« {resource} » n'est pas une ressource connue.", resource=self.resource))
 
     @constrains("domain", "resource")
     def _validate_domain(self, db: Session):
@@ -108,4 +109,4 @@ class CustomFilter(Base):
         try:
             compile_domain(target_model, self.domain, user)
         except Exception as e:
-            raise ValueError(f"Domaine de filtre invalide pour « {self.resource} » : {e}")
+            raise ValueError(_("Domaine de filtre invalide pour « {resource} » : {e}", resource=self.resource, e=e))

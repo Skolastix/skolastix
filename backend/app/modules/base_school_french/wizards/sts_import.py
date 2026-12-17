@@ -65,6 +65,7 @@ from backend.app.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 from backend.app.core.html_text import esc
 from backend.app.core.upload_limits import assert_within_limit
+from backend.app.core.i18n import _
 
 # Types d'objets proposés à l'import, dans l'ordre où ils doivent être traités : chacun peut
 # dépendre des précédents (une matière a besoin d'une discipline, un MEF d'un établissement,
@@ -144,19 +145,14 @@ def _resolve_school(db: Session, flux) -> School:
     expected_year = SystemSetting.get_school_year(db)
     if flux.school_year != expected_year:
         raise ValueError(
-            f"Ce fichier porte l'année scolaire {flux.school_year}-{flux.school_year + 1} alors "
-            f"que cette base est celle de {expected_year}-{expected_year + 1}. Une base vaut pour "
-            f"une année et une seule : importez le flux de la bonne année, ou corrigez le "
-            f"paramètre système « Année scolaire »."
+            _("Ce fichier porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}. Une base vaut pour une année et une seule : importez le flux de la bonne année, ou corrigez le paramètre système « Année scolaire ».", school_year=flux.school_year, value=flux.school_year + 1, expected_year=expected_year, value2=expected_year + 1)
         )
 
     school = db.query(School).filter(School.uai == flux.uai).first()
     if not school:
         connus = ", ".join(s.uai for s in db.query(School).order_by(School.uai).all()) or "aucun"
         raise ValueError(
-            f"Le RNE {flux.uai} de ce fichier ne correspond à aucun établissement de la base "
-            f"(RNE connus : {connus}). Créez l'établissement au préalable, ou importez le flux du "
-            f"bon RNE — STS-web produit un fichier par établissement."
+            _("Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE connus : {connus}). Créez l'établissement au préalable, ou importez le flux du bon RNE — STS-web produit un fichier par établissement.", uai=flux.uai, connus=connus)
         )
     return school
 

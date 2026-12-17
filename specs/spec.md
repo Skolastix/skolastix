@@ -157,6 +157,19 @@ enseignants, personnels, matières, MEF, élèves, et les imports si `base_schoo
 rubriques actuelles (« Emploi du temps », « Pré-rentrée ») ; **avec tous les modules, le menu est
 exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée.
 
+### Langue de l'interface
+
+Chaque utilisateur choisit sa langue (français ou anglais) depuis le menu de son compte ; sans choix,
+c'est la langue de l'instance (français par défaut), et avant la connexion celle du navigateur. Deux
+personnes connectées en même temps à la même base peuvent donc travailler l'une en français, l'autre
+en anglais : menus, écrans, libellés des champs, messages d'erreur, et **rapports imprimés** (dans la
+langue de celui qui imprime). Le choix est enregistré par base, puisqu'un compte existe par base.
+
+Les valeurs livrées avec l'application (régimes, modalités de cours…) s'affichent traduites tant que
+l'établissement ne les a pas modifiées ; une saisie de l'établissement reste telle quelle. Les textes
+enregistrés en base par l'application elle-même (nom d'un cours composé) restent pour l'instant dans
+la langue de celui qui les a créés.
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.

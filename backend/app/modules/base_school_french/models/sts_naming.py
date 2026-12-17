@@ -18,6 +18,7 @@ pas de champ `code`, c'est son nom généré (`compute_group_name`, de la forme 
 ce rôle et qui part dans `GROUPE/@CODE`.
 """
 import re
+from backend.app.core.i18n import _
 
 # Longueur maximale d'un nom de groupe accepté par STS-web.
 STS_GROUP_NAME_MAX_LENGTH = 8
@@ -42,14 +43,12 @@ def validate_sts_group_name(value: str):
         raise ValueError("Le nom d'un groupe est obligatoire.")
     if len(value) > STS_GROUP_NAME_MAX_LENGTH:
         raise ValueError(
-            f"Le nom d'un groupe ne peut pas dépasser {STS_GROUP_NAME_MAX_LENGTH} caractères "
-            f"(STS-web refuse au-delà) : « {value} » en compte {len(value)}."
+            _("Le nom d'un groupe ne peut pas dépasser {STS_GROUP_NAME_MAX_LENGTH} caractères (STS-web refuse au-delà) : « {value} » en compte {count}.", STS_GROUP_NAME_MAX_LENGTH=STS_GROUP_NAME_MAX_LENGTH, value=value, count=len(value))
         )
     if not _STS_ALLOWED_PATTERN.match(value):
         interdits = "".join(sorted(set(_STS_FORBIDDEN_PATTERN.findall(value))))
         raise ValueError(
-            f"Le nom d'un groupe ne peut contenir que des lettres, des chiffres, un point, "
-            f"un tiret ou un souligné — caractère(s) refusé(s) par STS-web : « {interdits} »."
+            _("Le nom d'un groupe ne peut contenir que des lettres, des chiffres, un point, un tiret ou un souligné — caractère(s) refusé(s) par STS-web : « {interdits} ».", interdits=interdits)
         )
 
 
@@ -66,8 +65,7 @@ def check_structure_name_is_unique(db, value: str, *, exclude_group_id=None, exc
         division_query = division_query.filter(Division.id != exclude_division_id)
     if division_query.first():
         raise ValueError(
-            f"« {value} » est déjà le code d'une classe. STS-web exige que classes, groupes et "
-            f"regroupements portent des identifiants tous distincts."
+            _("« {value} » est déjà le code d'une classe. STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts.", value=value)
         )
 
     group_query = db.query(Group).filter(Group.name == value)
@@ -75,6 +73,5 @@ def check_structure_name_is_unique(db, value: str, *, exclude_group_id=None, exc
         group_query = group_query.filter(Group.id != exclude_group_id)
     if group_query.first():
         raise ValueError(
-            f"« {value} » est déjà le nom d'un groupe. STS-web exige que classes, groupes et "
-            f"regroupements portent des identifiants tous distincts."
+            _("« {value} » est déjà le nom d'un groupe. STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts.", value=value)
         )

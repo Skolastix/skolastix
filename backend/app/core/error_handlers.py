@@ -23,6 +23,7 @@ import logging
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
+from backend.app.core.i18n import _, translate_detail
 from backend.app.models.base import AccessDeniedError, UnsupportedOperationError
 from backend.app.core.exclusive_mode import ExclusiveModeActiveError
 
@@ -39,8 +40,18 @@ BUSINESS_EXCEPTIONS = [
 
 def _make_handler(status_code: int):
     async def handler(request, exc):
-        return JSONResponse(status_code=status_code, content={"detail": str(exc)})
+        # Message traduit dans la langue de l'utilisateur s'il figure tel quel au catalogue (un
+        # message à trous l'est déjà, par `_()`, au moment où il est levé) — voir core/i18n.
+        return JSONResponse(status_code=status_code, content={"detail": translate_detail(str(exc))})
     return handler
+
+
+async def http_exception_handler(request, exc):
+    """HTTPException des routes : même traitement que FastAPI, message traduit (voir core/i18n)."""
+    from fastapi.exception_handlers import http_exception_handler as default_handler
+
+    exc.detail = translate_detail(exc.detail)
+    return await default_handler(request, exc)
 
 
 async def integrity_error_handler(request, exc: IntegrityError):
@@ -52,7 +63,7 @@ async def integrity_error_handler(request, exc: IntegrityError):
     logger.warning("Violation de contrainte d'intégrité sur %s : %s", request.url.path, exc)
     return JSONResponse(
         status_code=400,
-        content={"detail": "Cette opération viole une contrainte d'unicité ou de référence en base."},
+        content={"detail": _("Cette opération viole une contrainte d'unicité ou de référence en base.")},
     )
 
 
@@ -77,3 +88,5 @@ def register_exception_handlers(app) -> None:
     for exception_class, status_code in BUSINESS_EXCEPTIONS + _module_exceptions():
         app.add_exception_handler(exception_class, _make_handler(status_code))
     app.add_exception_handler(IntegrityError, integrity_error_handler)
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)

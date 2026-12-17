@@ -35,6 +35,7 @@ from typing import Mapping, Optional, TypeVar
 from pydantic import BaseModel
 
 from backend.app.core.config import settings
+from backend.app.core.i18n import _
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -74,7 +75,7 @@ def module_config(module: str, model: type[M], legacy: Optional[Mapping[str, str
     legacy = legacy or {}
     section = _extra(settings, module)
     if section is not None and not isinstance(section, dict):
-        raise ValueError(f"instance.yaml : la section « {module} » doit être un dictionnaire.")
+        raise ValueError(_("instance.yaml : la section « {module} » doit être un dictionnaire.", module=module))
     values = dict(section or {})
     for field in model.model_fields:
         old_name = legacy.get(field)

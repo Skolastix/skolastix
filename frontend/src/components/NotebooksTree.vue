@@ -1,7 +1,7 @@
 <template>
   <div class="shell">
     <div class="sidebar" :class="{ collapsed: isSidebarCollapsed }" id="sidebar">
-      <button class="sidebar-toggle" @click="toggleSidebar" title="Ouvrir / fermer le menu">
+      <button class="sidebar-toggle" @click="toggleSidebar" :title="_t('Ouvrir / fermer le menu')">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M15 6l-6 6 6 6"/>
         </svg>
@@ -111,19 +111,19 @@
              volontairement compactes : seule une icône pour le thème, seul le nom pour
              l'utilisateur (déconnexion/mot de passe regroupés dans son menu déroulant). -->
         <div class="topbar-actions">
-          <button type="button" class="topbar-icon-btn" @click="toggleTheme" title="Changer le thème">
+          <button type="button" class="topbar-icon-btn" @click="toggleTheme" :title="_t('Changer le thème')">
             {{ currentThemeIndex === 1 ? '🌙' : currentThemeIndex === 2 ? '⬛' : '☀️' }}
           </button>
           <button
             type="button"
             class="topbar-db-btn"
             @click="goToDatabaseSelection"
-            :title="`Changer de base de données (${currentDatabase})`"
+            :title="_t('Changer de base de données ({name})', { name: currentDatabase })"
           >
             <span class="topbar-icon">🗄️</span>
-            <span class="topbar-db-label">{{ currentDatabase || 'Base inconnue' }}</span>
+            <span class="topbar-db-label">{{ currentDatabase || _t('Base inconnue') }}</span>
           </button>
-          <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" title="Console d'administration">⚙️</a>
+          <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" :title="_t('Console d\'administration')">⚙️</a>
           <div class="topbar-user-wrapper" ref="userMenuRef">
             <button type="button" class="topbar-user-btn" @click="showUserMenu = !showUserMenu">
               <span class="topbar-user-name">{{ whoAmI?.display_name || '…' }}</span>
@@ -131,10 +131,21 @@
             </button>
             <div v-if="showUserMenu" class="topbar-user-menu">
               <a href="/password-change" class="topbar-user-menu-item">
-                <span class="topbar-icon">🔑</span> Changer mon mot de passe
+                <span class="topbar-icon">🔑</span> {{ _t('Changer mon mot de passe') }}
               </a>
+              <!-- Langue de l'interface et des rapports (voir i18n.ts) : enregistrée sur le compte. -->
+              <button
+                v-for="(label, code) in languages"
+                :key="code"
+                type="button"
+                class="topbar-user-menu-item"
+                :class="{ 'topbar-user-menu-item-active': code === language }"
+                @click="onChangeLanguage(code as string)"
+              >
+                <span class="topbar-icon">🌐</span> {{ label }}
+              </button>
               <button type="button" class="topbar-user-menu-item" @click="logout">
-                <span class="topbar-icon">🚪</span> Se déconnecter
+                <span class="topbar-icon">🚪</span> {{ _t('Se déconnecter') }}
               </button>
             </div>
           </div>
@@ -152,11 +163,11 @@
         <div v-else-if="activeLeafNode && (!activeLeafNode.panels || activeLeafNode.panels.length === 0)" class="empty-state-card">
           <div class="empty-illustration">📭</div>
           <span class="empty-title">{{ activeLeafNode.title }}</span>
-          <span class="empty-subtitle">Cet espace est vide pour le moment.</span>
+          <span class="empty-subtitle">{{ _t('Cet espace est vide pour le moment.') }}</span>
         </div>
         <div v-else class="empty-state">
           <div class="spinner"></div>
-          <span>Chargement de la vue...</span>
+          <span>{{ _t('Chargement de la vue...') }}</span>
         </div>
       </div>
     </div>
@@ -168,7 +179,8 @@ import { ref, shallowRef, onMounted, onUnmounted, watch } from 'vue';
 import SplitPanel from './SplitPanel.vue';
 import MenuIcon from './MenuIcon.vue';
 import BaseLogo from './BaseLogo.vue';
-import { fetchMenus, fetchWhoAmI, fetchGenericList } from '../services/api';
+import { fetchMenus, fetchWhoAmI, fetchGenericList, saveLanguage } from '../services/api';
+import { _t, changeLanguage, language, languages } from '../i18n';
 import { getSelectedDatabase, clearSelectedDatabase } from '../services/dbSession';
 import type { Panel } from '../types';
 
@@ -218,6 +230,12 @@ function goToDatabaseSelection() {
   clearSelectedDatabase();
   const next = window.location.pathname + window.location.search;
   window.location.href = `/select-database?next=${encodeURIComponent(next)}`;
+}
+
+async function onChangeLanguage(code: string) {
+  showUserMenu.value = false;
+  if (code === language.value) return;
+  await changeLanguage(code, saveLanguage);
 }
 
 async function logout() {
@@ -624,6 +642,7 @@ onUnmounted(() => {
   width: 100%;
 }
 .topbar-user-menu-item:hover { background: var(--bg-surface); }
+.topbar-user-menu-item-active { font-weight: 600; }
 .breadcrumb-segment .icon { width: 16px; height: 16px; }
 .breadcrumb-last { color: var(--text-primary); font-weight: 600; }
 .breadcrumb-sep { color: var(--text-muted); font-size: 13px; opacity: 0.5; margin: 0 2px; }

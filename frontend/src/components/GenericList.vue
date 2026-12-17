@@ -8,13 +8,13 @@
     <div class="list-actions-bar">
       <div class="list-actions-left">
         <span v-if="isMultiSelectAllowed && selectedIds.size > 0" class="toolbar-badge selection-badge">
-          {{ selectedIds.size }} sélectionné(s)
+          {{ _t('{count} sélectionné(s)', { count: selectedIds.size }) }}
           <button
             v-if="canExtendSelectionToAllFiltered"
             type="button"
             class="select-all-link"
             @click="selectAllFiltered"
-          >Tout sélectionner {{ filteredItems.length }}</button>
+          >{{ _t('Tout sélectionner {count}', { count: filteredItems.length }) }}</button>
         </span>
         <GenericListGroupByPicker
           v-if="listConfig?.showGroupByWidget !== false && !isTreeMode"
@@ -45,7 +45,7 @@
           :class="{ active: isTreeMode }"
           @click="treeModeEnabled = !treeModeEnabled"
         >
-          {{ isTreeMode ? '🌳 Vue arbre' : '☰ Vue liste' }}
+          {{ isTreeMode ? '🌳 ' + _t('Vue arbre') : '☰ ' + _t('Vue liste') }}
         </button>
       </div>
       <!-- Bouton unique "Imprimer" (ReportPrintMenu) déroule la liste des rapports disponibles ;
@@ -56,8 +56,8 @@
         :resolve-ids="resolveListPrintIds"
         :badge="selectedIds.size || undefined"
         :tooltip="selectedIds.size
-          ? `Imprimer uniquement les ${selectedIds.size} ligne(s) sélectionnée(s)`
-          : 'Imprimer toute la liste (aucune ligne sélectionnée)'"
+          ? _t('Imprimer uniquement les {count} ligne(s) sélectionnée(s)', { count: selectedIds.size })
+          : _t('Imprimer toute la liste (aucune ligne sélectionnée)')"
       />
     </div>
 
@@ -165,14 +165,14 @@
 
                   <!-- Sélecteur de colonnes (déplacé dans l'en-tête Action) -->
                   <div class="column-selector-wrapper" :ref="(el) => { dropdownRef = el as HTMLElement | null }">
-                    <button type="button" class="btn-icon-only-flat" @click.stop="toggleDropdown" title="Gérer les colonnes">
+                    <button type="button" class="btn-icon-only-flat" @click.stop="toggleDropdown" :title="_t('Gérer les colonnes')">
                       <svg xmlns="http://www.w3.org/2000/svg" class="icon-columns-settings" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                       </svg>
                     </button>
 
                     <div v-if="showDropdown" class="column-dropdown glass-morphism">
-                      <div class="dropdown-header">Affichage des colonnes</div>
+                      <div class="dropdown-header">{{ _t('Affichage des colonnes') }}</div>
                       <div class="dropdown-list">
                         <label v-for="col in internalColumns" :key="col.key" class="dropdown-item">
                           <input
@@ -205,14 +205,14 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="icon-add" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
                 </svg>
-                <span>Ajouter une ligne...</span>
+                <span>{{ _t('Ajouter une ligne...') }}</span>
               </div>
             </td>
           </tr>
 
           <tr v-if="!isGrouped && displayedItems.length === 0" class="empty-tr">
             <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" class="empty-td">
-              Aucune donnée à afficher.
+              {{ _t('Aucune donnée à afficher.') }}
             </td>
           </tr>
           <!-- Corps plat (regroupement inactif) : ligne de donnée extraite dans GenericListRow.vue,
@@ -236,7 +236,7 @@
             </GenericListGroupHeaderRow>
             <tr v-if="pagedGroupTree.length === 0" class="empty-tr">
               <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" class="empty-td">
-                Aucune donnée à afficher.
+                {{ _t('Aucune donnée à afficher.') }}
               </td>
             </tr>
           </template>
@@ -281,23 +281,23 @@
          choisir). -->
     <div v-if="listConfig?.enableFrontEndPagination !== false" class="list-pagination">
       <div class="pagination-left">
-        <span class="toolbar-badge">{{ displayedCount }} élément{{ displayedCount > 1 ? 's' : '' }} sur {{ filteredItems.length }}</span>
+        <span class="toolbar-badge">{{ displayedCount > 1 ? _t('{count} éléments sur {total}', { count: displayedCount, total: filteredItems.length }) : _t('{count} élément sur {total}', { count: displayedCount, total: filteredItems.length }) }}</span>
         <label class="per-page-selector">
-          Afficher
+          {{ _t('Afficher') }}
           <select v-model="perPage" class="select-custom">
             <option :value="10">10</option>
             <option :value="20">20</option>
             <option :value="30">30</option>
             <option :value="50">50</option>
             <option :value="100">100</option>
-            <option :value="PAGINATION_ALL">Tout</option>
+            <option :value="PAGINATION_ALL">{{ _t('Tout') }}</option>
           </select>
-          par page
+          {{ _t('par page') }}
         </label>
       </div>
       <div class="pagination-right" v-if="!isUnlimitedPerPage">
         <span class="pagination-info">
-          Page {{ currentPage }} sur {{ totalPages }}
+          {{ _t('Page {page} sur {total}', { page: currentPage, total: totalPages }) }}
         </span>
         <div class="pagination-buttons">
           <BaseButton 
@@ -363,6 +363,7 @@ import { getWidgetForContext } from './widgets/registry';
 import { formatDurationMinutes } from '../utils/duration';
 import { evaluateDomain, type DomainNode } from '../utils/domain';
 import * as api from '../services/api';
+import { _t } from '../i18n';
 
 interface ColumnDef {
   key: string;
@@ -1288,7 +1289,7 @@ async function deleteCustomFilter(id: number) {
     next.delete(id);
     activeCustomIds.value = next;
   } catch (e: any) {
-    alert(e?.message || 'Échec de la suppression du filtre.');
+    alert(e?.message || _t('Échec de la suppression du filtre.'));
   }
 }
 
@@ -1509,20 +1510,22 @@ function truncateDateForGrouping(iso: string, granularity: DateGroupGranularity)
   }
 }
 
-const MONTH_LABELS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const MONTH_LABELS = [_t('Janvier'), _t('Février'), _t('Mars'), _t('Avril'), _t('Mai'), _t('Juin'), _t('Juillet'), _t('Août'), _t('Septembre'), _t('Octobre'), _t('Novembre'), _t('Décembre')];
 
 function formatDateGroupLabel(truncated: string, granularity: DateGroupGranularity): string {
   switch (granularity) {
     case 'day':
       return truncated;
     case 'week':
-      return `Semaine du ${truncated}`;
+      return _t('Semaine du {date}', { date: truncated });
     case 'month': {
       const [y, m] = truncated.split('-');
       return `${MONTH_LABELS[Number(m) - 1] || m} ${y}`;
     }
-    case 'quarter':
-      return truncated.replace('-T', ' - T');
+    case 'quarter': {
+      const [year, quarter] = truncated.split('-T');
+      return _t('{year} - T{quarter}', { year, quarter });
+    }
     case 'year':
       return truncated;
   }
@@ -1534,7 +1537,7 @@ function formatDateGroupLabel(truncated: string, granularity: DateGroupGranulari
 // "Aucune valeur", dépliable comme n'importe quel autre (jamais exclu du regroupement).
 function resolveGroupBucket(level: GroupByLevel, rawValue: any): { bucketKey: string; label: string; value: any } {
   if (rawValue === null || rawValue === undefined) {
-    return { bucketKey: NULL_GROUP_BUCKET_KEY, label: 'Aucune valeur', value: null };
+    return { bucketKey: NULL_GROUP_BUCKET_KEY, label: _t('Aucune valeur'), value: null };
   }
   const field = getFieldDef(level.key);
   if (field?.type === 'date' && level.granularity) {

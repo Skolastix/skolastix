@@ -3,6 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, ForeignKey
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _
 
 class Classroom(Base):
     __tablename__ = "classrooms"
@@ -114,4 +115,4 @@ class Classroom(Base):
             if (sibling.capacity is None) != (self.capacity is None):
                 raise ValueError("Toutes les salles d'un même groupe doivent être soit toutes à capacité illimitée, soit toutes à la même capacité numérique.")
             if sibling.capacity is not None and sibling.capacity != self.capacity:
-                raise ValueError(f"Capacité incohérente dans ce groupe de salles (attendu {sibling.capacity}).")
+                raise ValueError(_("Capacité incohérente dans ce groupe de salles (attendu {capacity}).", capacity=sibling.capacity))

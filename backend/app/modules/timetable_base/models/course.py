@@ -6,6 +6,7 @@ from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, Text
 from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.models.base import Base, exposed, constrains, onchange, requires_access
+from backend.app.core.i18n import _
 
 
 class CourseWeekType(str, enum.Enum):
@@ -580,8 +581,7 @@ class Course(Base):
             for period in self.periods:
                 if period.period_type_id != self.period_type_id:
                     raise ValueError(
-                        f"La période '{period.name}' (type {period.period_type_id}) ne correspond pas "
-                        f"au type de période '{self.period_type_id}' du cours."
+                        _("La période '{name}' (type {period_type_id}) ne correspond pas au type de période '{period_type_id2}' du cours.", name=period.name, period_type_id=period.period_type_id, period_type_id2=self.period_type_id)
                     )
 
     # is_in_sts_scope et is_exported_to_sts (périmètre et verdict de la remontée STS) : ajoutés par
@@ -787,9 +787,9 @@ class Course(Base):
         
         for c in courses:
             if c.parent_id is not None:
-                raise ValueError(f"Le cours {c.id} est déjà un cours enfant.")
+                raise ValueError(_("Le cours {id} est déjà un cours enfant.", id=c.id))
             if c.timeslot_id is not None:
-                raise ValueError(f"Le cours {c.id} est déjà placé sur la grille, veuillez le dépositionner d'abord.")
+                raise ValueError(_("Le cours {id} est déjà placé sur la grille, veuillez le dépositionner d'abord.", id=c.id))
 
         first_course = courses[0]
 
@@ -903,7 +903,7 @@ class Course(Base):
                 if raw and raw.isdigit():
                     break_minutes = int(raw)
                     if target_start < break_minutes < target_end:
-                        raise ValueError(f"Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée).")
+                        raise ValueError(_("Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée).", label=label))
 
         target_week_type = getattr(self, 'week_type', 'W')
 

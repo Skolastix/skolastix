@@ -18,6 +18,7 @@ from sqlalchemy import Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _
 
 
 @dataclass
@@ -44,7 +45,7 @@ def declare_setting(key: str, label: str, *, required: bool = False, read_only: 
     frame = inspect.stack()[1]
     module = frame.frame.f_globals.get("__name__", "?")
     if key in _DECLARATIONS and _DECLARATIONS[key].module != module:
-        raise ValueError(f"Paramètre système « {key} » déjà déclaré par {_DECLARATIONS[key].module}.")
+        raise ValueError(_("Paramètre système « {key} » déjà déclaré par {module}.", key=key, module=_DECLARATIONS[key].module))
     _DECLARATIONS[key] = SettingDeclaration(key, label, module, required, read_only)
     if after is not None:
         _PLACES[key] = after
@@ -106,7 +107,7 @@ class SystemSetting(Base):
     @constrains("key")
     def _check_key_is_declared(self, db):
         if self.key not in _DECLARATIONS:
-            raise ValueError(f"Paramètre système inconnu : « {self.key} » (aucun module ne le déclare).")
+            raise ValueError(_("Paramètre système inconnu : « {key} » (aucun module ne le déclare).", key=self.key))
 
     @classmethod
     def get_system_setting_value(cls, db, key: str) -> str:

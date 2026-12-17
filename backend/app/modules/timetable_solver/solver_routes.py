@@ -37,6 +37,7 @@ from backend.app.modules.timetable_solver.models.solverforge_engine.course_place
     course_placement_problem_to_json,
     parse_course_placement_solution,
 )
+from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/solver")
 
@@ -122,7 +123,7 @@ def get_solver_problem(
     _require_course_access(db, "read")
     builder = _PROBLEM_BUILDERS.get(kind)
     if builder is None:
-        raise HTTPException(status_code=404, detail=f"Domaine solveur inconnu ou non WASM-portable : {kind!r}.")
+        raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))
     return builder(db, school_id, optimize_target, max_compute_seconds, max_no_progress_seconds)
 
 
@@ -161,13 +162,13 @@ def post_solver_result(
     _require_course_access(db, "write")
     handlers = _RESULT_HANDLERS.get(kind)
     if handlers is None:
-        raise HTTPException(status_code=404, detail=f"Domaine solveur inconnu ou non WASM-portable : {kind!r}.")
+        raise HTTPException(status_code=404, detail=_("Domaine solveur inconnu ou non WASM-portable : {kind!r}.", kind=kind))
     write_back, parse_solution = handlers
     try:
         schedule = body["schedule"]
         id_by_index = body["id_by_index"]
     except KeyError as error:
-        raise HTTPException(status_code=422, detail=f"Champ manquant dans le corps de la requête : {error}.")
+        raise HTTPException(status_code=422, detail=_("Champ manquant dans le corps de la requête : {error}.", error=error))
     solution = parse_solution(schedule, id_by_index)
     write_back(db, school_id, solution)
     db.commit()

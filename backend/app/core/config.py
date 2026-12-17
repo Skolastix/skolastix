@@ -6,6 +6,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource
+from backend.app.core.i18n import _
 
 # backend/app/core/config.py -> racine du dépôt (4 parents : core, app, backend, racine)
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -73,8 +74,7 @@ class ServerConfig(BaseModel):
                 )
             if not entry.startswith(("http://", "https://")):
                 raise ValueError(
-                    f"server.allowed_origins: « {entry} » doit inclure le schéma "
-                    f"(ex: https://{entry}) — le navigateur compare l'en-tête Origin tel quel."
+                    _("server.allowed_origins: « {entry} » doit inclure le schéma (ex: https://{entry}) — le navigateur compare l'en-tête Origin tel quel.", entry=entry)
                 )
         return value
     # Adresses/CIDR des reverse proxies de confiance (voir core/master_auth.py::_client_ip) — vide
@@ -267,6 +267,8 @@ class _YamlSourceWithEnvSubstitution(YamlConfigSettingsSource):
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Klepsydrix"
+    # Langue de l'instance (voir core/i18n) : celle d'un utilisateur qui n'en a pas choisi.
+    language: str = "fr"
     API_V1_STR: str = "/api"
 
     database: DatabaseConfig = DatabaseConfig(backend=DatabaseBackend.SQLITE, directory=str(REPO_ROOT))

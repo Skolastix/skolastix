@@ -71,6 +71,7 @@ from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice, StudentClassPartLink
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.models.system_setting import SystemSetting
+from backend.app.core.i18n import _
 
 ENTITY_LABELS = [
     ("students", "Élèves (identité et scolarité)"),
@@ -111,7 +112,7 @@ def _decode_upload(file_field, filename_hint: str, label: str):
     else:
         raw = (file_field or {}).get("data_base64")
         if not raw:
-            raise ValueError(f"{label} : le fichier fourni est vide ou illisible.")
+            raise ValueError(_("{label} : le fichier fourni est vide ou illisible.", label=label))
         data = assert_within_limit(base64.b64decode(raw), label)
     return extract_xml(data, filename_hint, label)
 
@@ -121,9 +122,7 @@ def _resolve_school(db: Session, uai: str) -> School:
     if not school:
         connus = ", ".join(s.uai for s in db.query(School).order_by(School.uai).all()) or "aucun"
         raise ValueError(
-            f"Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE "
-            f"connus : {connus}). Créez l'établissement au préalable, ou importez le fichier du "
-            f"bon RNE."
+            _("Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE connus : {connus}). Créez l'établissement au préalable, ou importez le fichier du bon RNE.", uai=uai, connus=connus)
         )
     return school
 
@@ -153,13 +152,11 @@ def _load(db: Session, students_file, parents_file):
     for flux, label in ((students_flux, "élèves"), (parents_flux, "responsables")):
         if flux.school_year != expected_year:
             raise ValueError(
-                f"Le fichier {label} porte l'année scolaire {flux.school_year}-{flux.school_year + 1} "
-                f"alors que cette base est celle de {expected_year}-{expected_year + 1}."
+                _("Le fichier {label} porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}.", label=label, school_year=flux.school_year, value=flux.school_year + 1, expected_year=expected_year, value2=expected_year + 1)
             )
     if students_flux.uai != parents_flux.uai:
         raise ValueError(
-            f"Le fichier élèves porte le RNE {students_flux.uai}, le fichier responsables le RNE "
-            f"{parents_flux.uai} — déposez deux exports du même établissement."
+            _("Le fichier élèves porte le RNE {uai}, le fichier responsables le RNE {uai2} — déposez deux exports du même établissement.", uai=students_flux.uai, uai2=parents_flux.uai)
         )
 
     school = _resolve_school(db, students_flux.uai)

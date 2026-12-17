@@ -2,6 +2,9 @@
 Utilitaires horaires de la grille (pas horaire, jours de la semaine, conversions) — du bloc
 provisoire (emploi du temps), venus de core/ : le socle ne connaît pas la grille horaire.
 """
+from backend.app.core.i18n import N_, _
+
+
 def minutes_to_hours(minutes: int) -> tuple[float, str]:
     """
     Convertit une durée exprimée en minutes en un couple (heures décimales, texte HhMM).
@@ -47,17 +50,19 @@ def validate_multiple_of_standard_timeslot(db, minutes: int, field_label: str):
     val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
     duration = int(val)
     if minutes % duration != 0:
-        raise ValueError(f"{field_label} ({minutes} min) doit être un multiple exact du créneau standard ({duration} min).")
+        raise ValueError(_("{field_label} ({minutes} min) doit être un multiple exact du créneau standard ({duration} min).", field_label=field_label, minutes=minutes, duration=duration))
 
 
-DAY_NAMES = {1: "Lundi", 2: "Mardi", 3: "Mercredi", 4: "Jeudi", 5: "Vendredi", 6: "Samedi", 7: "Dimanche"}
+DAY_NAMES = {1: N_("Lundi"), 2: N_("Mardi"), 3: N_("Mercredi"), 4: N_("Jeudi"), 5: N_("Vendredi"), 6: N_("Samedi"), 7: N_("Dimanche")}
 
 
 def day_of_week_label(day_of_week: int) -> str:
     """Jour de la semaine en toutes lettres. Convention day_of_week: 1=lundi ... 7=dimanche,
     partagée par Timeslot.day_of_week et GridDaySettings.day_of_week — seule source de vérité
     pour ce libellé, à ne pas dupliquer ailleurs (mirroir JS : frontend/src/utils/date.ts)."""
-    return DAY_NAMES.get(day_of_week, f"Jour {day_of_week}")
+    if day_of_week in DAY_NAMES:
+        return _(DAY_NAMES[day_of_week])  # dans la langue de l'utilisateur (voir core/i18n)
+    return _("Jour {day_of_week}", day_of_week=day_of_week)
 
 
 def get_first_day_of_week(db) -> int:

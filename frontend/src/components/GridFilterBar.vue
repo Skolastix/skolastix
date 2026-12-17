@@ -2,13 +2,13 @@
   <div class="filter-bar glass-morphism">
     <!-- 1. Établissement (School Selector) -->
     <div class="filter-item" v-if="!hideSchoolSelector && schools && schools.length > 0">
-      <label>Établissement :</label>
+      <label>{{ _t('Établissement :') }}</label>
       <select 
         :value="schoolId === null ? '' : schoolId" 
         @change="$emit('update:schoolId', ($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)" 
         class="select-custom"
       >
-        <option value="">Tous</option>
+        <option value="">{{ _t('Tous') }}</option>
         <option v-for="s in schools" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select>
     </div>
@@ -51,8 +51,8 @@
           @click.stop
         >
           <div style="padding: 4px 8px; border-bottom: 1px solid #eee; display: flex; gap: 8px;">
-            <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectAll(openDropdownType)">Tout</button>
-            <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectNone(openDropdownType)">Rien</button>
+            <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectAll(openDropdownType)">{{ _t('Tout') }}</button>
+            <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectNone(openDropdownType)">{{ _t('Rien') }}</button>
           </div>
           <label v-for="r in getActiveList(openDropdownType)" :key="r.id" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin: 0; cursor: pointer; border-bottom: 1px solid var(--border-color);">
             <input 
@@ -63,34 +63,34 @@
             />
             <span style="flex: 1; font-size: 13px;">{{ r.display_name }}</span>
           </label>
-          <div v-if="getActiveList(openDropdownType).length === 0" style="padding: 12px; color: var(--text-muted); text-align: center; font-size: 13px;">Aucune ressource</div>
+          <div v-if="getActiveList(openDropdownType).length === 0" style="padding: 12px; color: var(--text-muted); text-align: center; font-size: 13px;">{{ _t('Aucune ressource') }}</div>
         </div>
       </Teleport>
     </template>
     
     <!-- Alternation (Week Type) -->
     <div class="filter-item" v-if="!hideWeekSelector">
-      <label>Semaine :</label>
+      <label>{{ _t('Semaine :') }}</label>
       <select 
         :value="weekType" 
         @change="$emit('update:weekType', ($event.target as HTMLSelectElement).value as 'W' | 'A' | 'B')"
         class="select-custom select-small"
       >
-        <option value="W">Toutes</option>
-        <option value="A">Semaine A</option>
-        <option value="B">Semaine B</option>
+        <option value="W">{{ _t('Toutes') }}</option>
+        <option value="A">{{ _t('Semaine A') }}</option>
+        <option value="B">{{ _t('Semaine B') }}</option>
       </select>
     </div>
 
     <!-- Periods -->
     <div class="filter-item periods-group" v-if="!hidePeriodSelector">
-      <label>Période :</label>
+      <label>{{ _t('Période :') }}</label>
       <select 
         :value="periodTypeId === null ? '' : periodTypeId" 
         @change="onPeriodTypeSelect" 
         class="select-custom select-small"
       >
-        <option value="">Annuelle</option>
+        <option value="">{{ _t('Annuelle') }}</option>
         <option v-for="pt in filteredPeriodTypes" :key="pt.id" :value="pt.id">
           {{ pt.label || pt.name }}
         </option>
@@ -114,36 +114,36 @@
     <!-- Spacer pour pousser les actions vers la droite quand il y a de la place -->
     <div class="filter-spacer"></div>
 
-    <div v-if="showAutoTargetToggle" class="filter-item" title="Sélectionne automatiquement les ressources (classe, enseignant, etc.) du cours sur lequel vous cliquez pour filtrer la vue.">
-      <label>Ciblage auto :</label>
+    <div v-if="showAutoTargetToggle" class="filter-item" :title="_t('Sélectionne automatiquement les ressources (classe, enseignant, etc.) du cours sur lequel vous cliquez pour filtrer la vue.')">
+      <label>{{ _t('Ciblage auto :') }}</label>
       <BaseToggle v-model="autoTarget">
-        <template #left>Désactivé</template>
-        <template #right>Activé</template>
+        <template #left>{{ _t('Désactivé') }}</template>
+        <template #right>{{ _t('Activé') }}</template>
       </BaseToggle>
     </div>
 
     <div class="filter-item" v-if="mode === 'timetable'">
-      <label>Mise en page :</label>
+      <label>{{ _t('Mise en page :') }}</label>
       <select v-model="layoutMode" class="select-custom" style="min-width: 180px;">
-        <option value="merged">Assemblé sur la grille</option>
-        <option value="resource_columns">Une colonne par ressource</option>
-        <option value="resource_grids">Une grille par ressource</option>
+        <option value="merged">{{ _t('Assemblé sur la grille') }}</option>
+        <option value="resource_columns">{{ _t('Une colonne par ressource') }}</option>
+        <option value="resource_grids">{{ _t('Une grille par ressource') }}</option>
       </select>
     </div>
     
-    <div class="filter-item" v-if="mode === 'timetable' && showPlacementAssistantToggle" title="Lorsqu'activé et qu'un seul cours est sélectionné, affiche une carte de chaleur colorant chaque créneau selon le score du solveur (Vert = optimal, Orange = sous-optimal, Rouge = conflit). Au survol, les contraintes violées ou respectées sont détaillées.">
-      <label>Placement assisté :</label>
+    <div class="filter-item" v-if="mode === 'timetable' && showPlacementAssistantToggle" :title="_t('Lorsqu\'activé et qu\'un seul cours est sélectionné, affiche une carte de chaleur colorant chaque créneau selon le score du solveur (Vert = optimal, Orange = sous-optimal, Rouge = conflit). Au survol, les contraintes violées ou respectées sont détaillées.')">
+      <label>{{ _t('Placement assisté :') }}</label>
       <BaseToggle v-model="placementAssistantActive">
-        <template #left>Désactivé</template>
-        <template #right>Activé</template>
+        <template #left>{{ _t('Désactivé') }}</template>
+        <template #right>{{ _t('Activé') }}</template>
       </BaseToggle>
     </div>
     
-    <div class="filter-item" v-if="mode === 'timetable'" title="Interrupteur permettant d'alterner entre une vue compacte (où l'on voit les cours composés) et une vue détaillée (où l'on voit le détail des composants pour chaque cours composé).">
-      <label>Affichage :</label>
+    <div class="filter-item" v-if="mode === 'timetable'" :title="_t('Interrupteur permettant d\'alterner entre une vue compacte (où l\'on voit les cours composés) et une vue détaillée (où l\'on voit le détail des composants pour chaque cours composé).')">
+      <label>{{ _t('Affichage :') }}</label>
       <BaseToggle v-model="isDetailedView">
-        <template #left>Compact</template>
-        <template #right>Détaillé</template>
+        <template #left>{{ _t('Compact') }}</template>
+        <template #right>{{ _t('Détaillé') }}</template>
       </BaseToggle>
     </div>
     
@@ -154,6 +154,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import BaseToggle from './BaseToggle.vue';
+import { _t } from '../i18n';
 import { useGridStore } from '../stores/grid';
 import { storeToRefs } from 'pinia';
 
@@ -244,10 +245,10 @@ const filteredClassrooms = computed(() => {
 });
 
 const resourceTypes = computed(() => [
-  { key: 'teacher', label: '👨‍🏫 Ens.', list: filteredTeachers.value, selected: props.selectedTeacherIds },
-  { key: 'non_teaching_staff', label: '🧑‍💼 Pers.', list: filteredNonTeachingStaffs.value, selected: props.selectedNonTeachingStaffIds },
-  { key: 'division', label: '🎒 Classe', list: filteredDivisions.value, selected: props.selectedDivisionIds },
-  { key: 'classroom', label: '🏢 Salle', list: filteredClassrooms.value, selected: props.selectedClassroomIds }
+  { key: 'teacher', label: `👨‍🏫 ${_t('Ens.')}`, list: filteredTeachers.value, selected: props.selectedTeacherIds },
+  { key: 'non_teaching_staff', label: `🧑‍💼 ${_t('Pers.')}`, list: filteredNonTeachingStaffs.value, selected: props.selectedNonTeachingStaffIds },
+  { key: 'division', label: `🎒 ${_t('Classe')}`, list: filteredDivisions.value, selected: props.selectedDivisionIds },
+  { key: 'classroom', label: `🏢 ${_t('Salle')}`, list: filteredClassrooms.value, selected: props.selectedClassroomIds }
 ]);
 
 const openDropdownType = ref<string | null>(null);
@@ -279,12 +280,12 @@ function isResourceSelected(type: string, id: number) {
 }
 
 function getSelectionLabel(rt: any) {
-  if (rt.selected.length === 0) return 'Tous';
+  if (rt.selected.length === 0) return _t('Tous');
   if (rt.selected.length === 1) {
     const item = rt.list.find((r: any) => r.id === rt.selected[0]);
-    return item ? item.display_name : '1 sélectionné';
+    return item ? item.display_name : _t('1 sélectionné');
   }
-  return rt.selected.length + ' sélectionnés';
+  return _t('{count} sélectionnés', { count: rt.selected.length });
 }
 
 function onResourceCheckboxToggle(type: string, id: number, event: Event) {

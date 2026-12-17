@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core import db_registry
+from backend.app.core.i18n import _
 
 
 class WizardOptimizeTimetable(TransientModel):
@@ -78,8 +79,7 @@ class WizardOptimizeTimetable(TransientModel):
 
         if not (1 <= max_compute_seconds <= solver_config.optimize_max_compute_ceiling_seconds):
             raise ValueError(
-                f"La durée de calcul maximale doit être comprise entre 1 et "
-                f"{solver_config.optimize_max_compute_ceiling_seconds} secondes."
+                _("La durée de calcul maximale doit être comprise entre 1 et {optimize_max_compute_ceiling_seconds} secondes.", optimize_max_compute_ceiling_seconds=solver_config.optimize_max_compute_ceiling_seconds)
             )
         if not (1 <= max_no_progress_seconds <= max_compute_seconds):
             raise ValueError(

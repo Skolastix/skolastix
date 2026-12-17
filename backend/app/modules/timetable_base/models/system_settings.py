@@ -11,6 +11,7 @@ from sqlalchemy import func
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
 from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.i18n import _
 
 
 class SystemSettingKey(str, enum.Enum):
@@ -70,7 +71,7 @@ class SystemSettingTimetable(ModelExtension):
 
     def delete(self, db, **kwargs):
         if self.key in self._UNDELETABLE_KEYS:
-            raise ValueError(f"Il est impossible de supprimer le paramètre système '{self.key}'.")
+            raise ValueError(_("Il est impossible de supprimer le paramètre système '{key}'.", key=self.key))
         return super().delete(db, **kwargs)
 
     @classmethod
@@ -114,7 +115,7 @@ class SystemSettingTimetable(ModelExtension):
             raise ValueError("Impossible de définir une récréation tant qu'aucune heure d'ouverture n'est saisie sur la grille horaire.")
 
         if minutes % duration != 0:
-            raise ValueError(f"L'heure de la récréation doit être un multiple exact du pas horaire ({duration} min).")
+            raise ValueError(_("L'heure de la récréation doit être un multiple exact du pas horaire ({duration} min).", duration=duration))
         if minutes >= max_end:
             raise ValueError("L'heure de la récréation doit être antérieure à l'heure de fermeture la plus tardive de la grille.")
 

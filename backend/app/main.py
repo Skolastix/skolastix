@@ -162,6 +162,11 @@ app.add_middleware(OriginCheckMiddleware)
 # dépendances/l'endpoint suivants, voir architecture.md §16.F).
 app.add_middleware(DbSlugContextMiddleware)
 
+# Langue de la requête (voir core/i18n) : celle du navigateur avant la connexion, celle du compte
+# ensuite (posée par current_db_user).
+from backend.app.core.i18n import LanguageMiddleware
+app.add_middleware(LanguageMiddleware)
+
 # Un refus du moteur de droits doit être un 403 partout, y compris sur les chemins qu'aucun
 # try/except n'enveloppe (voir core/error_handlers.py) — sans quoi il remonterait en 500.
 register_exception_handlers(app)

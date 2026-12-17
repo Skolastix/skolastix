@@ -20,6 +20,7 @@ parallèles (ex: semaine A / semaine B sur le même créneau) côte à côte. M�
 utilisées par la grille écran (voir useTimeslotGrid.ts, BaseGrid.vue, CourseCard.vue), reconstruites
 côté serveur car le rendu HTML/CSS de WeasyPrint n'exécute aucun JS.
 """
+from backend.app.core.i18n import N_, _
 from datetime import datetime
 
 from sqlalchemy import select
@@ -78,13 +79,13 @@ _COLOR_MODE_BY_MODEL = {
 # "Emploi du temps — Division 6A" — le nom seul ne dit pas de quel type de ressource il s'agit
 # (« 6A » pourrait être une classe ou un groupe).
 _RESOURCE_TYPE_LABEL_BY_MODEL = {
-    Teacher: "Professeur",
-    NonTeachingStaff: "Personnel non enseignant",
-    Classroom: "Salle",
-    Material: "Matériel",
-    Division: "Division",
-    Group: "Groupe",
-    ClassPart: "Partie de classe",
+    Teacher: N_("Professeur"),
+    NonTeachingStaff: N_("Personnel non enseignant"),
+    Classroom: N_("Salle"),
+    Material: N_("Matériel"),
+    Division: N_("Division"),
+    Group: N_("Groupe"),
+    ClassPart: N_("Partie de classe"),
 }
 
 # Boîte de cours (voir _course_box_lines) : quelle catégorie de ressource se tait quand on imprime
@@ -512,7 +513,7 @@ def get_values_factory(model: type):
                     "courses": boxes,
                 })
 
-            resource_name = f"{_RESOURCE_TYPE_LABEL_BY_MODEL[model]} {resource.display_name}"
+            resource_name = f"{_(_RESOURCE_TYPE_LABEL_BY_MODEL[model])} {resource.display_name}"
             resource_school = resource_schools_by_id.get(getattr(resource, "school_id", None))
             pages.append({
                 "resource_name": resource_name,
@@ -522,7 +523,7 @@ def get_values_factory(model: type):
 
         schools = School.read(db)
         return {
-            "report_title": "Emploi du temps",
+            "report_title": _("Emploi du temps"),
             "days": days,
             "hour_rows": hour_rows,
             "pages": pages,
@@ -557,13 +558,13 @@ def _report_for(model: type, name: str, label: str) -> ReportDef:
     )
 
 
-REPORT_TEACHER = _report_for(Teacher, "timetable_teacher", "Emploi du temps (professeur)")
-REPORT_NON_TEACHING_STAFF = _report_for(NonTeachingStaff, "timetable_non_teaching_staff", "Emploi du temps (personnel)")
-REPORT_CLASSROOM = _report_for(Classroom, "timetable_classroom", "Emploi du temps (salle)")
-REPORT_MATERIAL = _report_for(Material, "timetable_material", "Emploi du temps (matériel)")
-REPORT_DIVISION = _report_for(Division, "timetable_division", "Emploi du temps (classe)")
-REPORT_GROUP = _report_for(Group, "timetable_group", "Emploi du temps (groupe)")
-REPORT_CLASS_PART = _report_for(ClassPart, "timetable_class_part", "Emploi du temps (partie de classe)")
+REPORT_TEACHER = _report_for(Teacher, "timetable_teacher", N_("Emploi du temps (professeur)"))
+REPORT_NON_TEACHING_STAFF = _report_for(NonTeachingStaff, "timetable_non_teaching_staff", N_("Emploi du temps (personnel)"))
+REPORT_CLASSROOM = _report_for(Classroom, "timetable_classroom", N_("Emploi du temps (salle)"))
+REPORT_MATERIAL = _report_for(Material, "timetable_material", N_("Emploi du temps (matériel)"))
+REPORT_DIVISION = _report_for(Division, "timetable_division", N_("Emploi du temps (classe)"))
+REPORT_GROUP = _report_for(Group, "timetable_group", N_("Emploi du temps (groupe)"))
+REPORT_CLASS_PART = _report_for(ClassPart, "timetable_class_part", N_("Emploi du temps (partie de classe)"))
 
 ALL_REPORTS = [
     REPORT_TEACHER,

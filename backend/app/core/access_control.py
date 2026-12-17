@@ -10,6 +10,7 @@ seule partie non triviale est la traversée de chemin pointé (`class_parts.stud
 """
 import json
 from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_
+from backend.app.core.i18n import _
 
 
 def resolve_effective_group_objects(user) -> set:
@@ -84,13 +85,13 @@ def _compile_path(model, parts: list, op: str, value):
     if len(parts) == 1:
         column = getattr(model, parts[0], None)
         if column is None:
-            raise ValueError(f"« {parts[0]} » n'existe pas sur {model.__name__} (chemin de domaine invalide).")
+            raise ValueError(_("« {value} » n'existe pas sur {name} (chemin de domaine invalide).", value=parts[0], name=model.__name__))
         return _OPERATORS[op](column, value)
 
     head, *rest = parts
     mapper = inspect(model)
     if head not in mapper.relationships:
-        raise ValueError(f"« {head} » n'est pas une relation de {model.__name__} (chemin de domaine invalide).")
+        raise ValueError(_("« {head} » n'est pas une relation de {name} (chemin de domaine invalide).", head=head, name=model.__name__))
     rel = mapper.relationships[head]
     target_cls = rel.mapper.class_
     sub_clause = _compile_path(target_cls, rest, op, value)
@@ -114,7 +115,7 @@ def _compile_term(model, domain: list, pos: int, user):
     field_path, op, value = token
     path = field_path.split(".")
     if op not in _OPERATORS:
-        raise ValueError(f"Opérateur de domaine non supporté : {op}")
+        raise ValueError(_("Opérateur de domaine non supporté : {op}", op=op))
     if _is_magic(value):
         value = _MAGIC_VALUES[value](user)
         if value is None:

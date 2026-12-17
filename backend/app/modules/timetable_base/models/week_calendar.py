@@ -4,6 +4,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session, object_session
 from sqlalchemy import Integer, Date, Enum
 from backend.app.models.base import Base, constrains, exposed
 from backend.app.modules.timetable_base.models.preference import WeekType
+from backend.app.core.i18n import _
 
 
 class WeekCalendar(Base):
@@ -53,18 +54,16 @@ class WeekCalendar(Base):
         debut, fin = _bornes_annee(db)
         if debut and self.begin_date < debut:
             raise ValueError(
-                f"La semaine du {self.begin_date} commence avant le début de l'année scolaire "
-                f"({debut})."
+                _("La semaine du {begin_date} commence avant le début de l'année scolaire ({debut}).", begin_date=self.begin_date, debut=debut)
             )
         if fin and self.begin_date > fin:
             raise ValueError(
-                f"La semaine du {self.begin_date} commence après la fin de l'année scolaire ({fin})."
+                _("La semaine du {begin_date} commence après la fin de l'année scolaire ({fin}).", begin_date=self.begin_date, fin=fin)
             )
         for vacances in _toutes_les_vacances(db):
             if vacances.contains(self.begin_date):
                 raise ValueError(
-                    f"La semaine du {self.begin_date} commence pendant « {vacances.name} » "
-                    f"({vacances.begin_date} → {vacances.end_date})."
+                    _("La semaine du {begin_date} commence pendant « {name} » ({begin_date2} → {end_date}).", begin_date=self.begin_date, name=vacances.name, begin_date2=vacances.begin_date, end_date=vacances.end_date)
                 )
 
     @exposed(info={"label": "Fin de semaine", "type": "date", "readOnly": True})

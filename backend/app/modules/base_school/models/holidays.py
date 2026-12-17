@@ -3,6 +3,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy import Integer, String, Date
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _
 
 
 class Holidays(Base):
@@ -25,8 +26,7 @@ class Holidays(Base):
     def _check_dates(self, db: Session):
         if self.begin_date and self.end_date and self.begin_date >= self.end_date:
             raise ValueError(
-                f"La date de début des vacances « {self.name} » doit être antérieure à leur date "
-                f"de fin ({self.begin_date} >= {self.end_date})."
+                _("La date de début des vacances « {name} » doit être antérieure à leur date de fin ({begin_date} >= {end_date}).", name=self.name, begin_date=self.begin_date, end_date=self.end_date)
             )
 
     def contains(self, jour: date) -> bool:

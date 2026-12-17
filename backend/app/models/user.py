@@ -12,6 +12,7 @@ from argon2.exceptions import VerifyMismatchError, InvalidHash
 from sqlalchemy import ForeignKey, String, JSON, DateTime, Boolean, UniqueConstraint, true as sa_true, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _
 
 # Argon2id (OWASP, argon2-cffi) : mémoire-difficile, résistant GPU/ASIC, sel et paramètres de coût
 # gérés par la bibliothèque (jamais à gérer soi-même) — voir architecture.md, provider "local".
@@ -31,7 +32,7 @@ def _validate_password_strength(password: str) -> None:
 
     min_length = settings.auth.password_min_length
     if len(password) < min_length:
-        raise ValueError(f"Le mot de passe doit contenir au moins {min_length} caractères.")
+        raise ValueError(_("Le mot de passe doit contenir au moins {min_length} caractères.", min_length=min_length))
 
     classes_present = sum([
         bool(re.search(r"[a-z]", password)),
@@ -75,6 +76,12 @@ class User(Base):
     session_epoch: Mapped[Optional[datetime]] = mapped_column(
         DateTime, nullable=True, info={"label": "Sessions invalidées avant", "private": True},
     )
+    # Langue de l'interface et des rapports (voir core/i18n) : vide = langue de l'instance. Choisie
+    # par l'utilisateur lui-même depuis le menu de son compte (PUT /api/ui/preferences, limitée à
+    # ce champ) : un compte ordinaire n'a pas le droit d'écrire dans `users`. Un compte existe par
+    # base, la langue se règle donc dans chaque base. `private` : hors de l'API générique (ni lue
+    # ni écrite par elle), seule la route dédiée y touche.
+    language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={"label": "Langue", "private": True})
 
     identity_providers: Mapped[list["UserIdentityProvider"]] = relationship(
         "UserIdentityProvider", back_populates="user", cascade="all, delete-orphan",
@@ -271,8 +278,7 @@ class HasUserAccount:
             existing = db.query(model).filter(model.user_id == self.user_id).first()
             if existing:
                 raise ValueError(
-                    f"Cet utilisateur est déjà rattaché à {model.__name__} #{existing.id} — "
-                    f"un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement."
+                    _("Cet utilisateur est déjà rattaché à {name} #{id} — un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement.", name=model.__name__, id=existing.id)
                 )
 
     def _sync_user_account(self, db: Session, vals: dict, mirror_fields: list):

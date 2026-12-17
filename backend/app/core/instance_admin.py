@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException
 from backend.app.core.config import settings
 from backend.app.core.instance_session import InstanceSession, require_instance_session
 from backend.app.core.master_auth import MASTER_PROVIDER_KEY
+from backend.app.core.i18n import _
 
 
 def is_super_admin(session: InstanceSession) -> bool:
@@ -120,5 +121,5 @@ def databases_for_identity(session: InstanceSession) -> list[str]:
 
 def require_admin_of(slug: str, session: InstanceSession = Depends(require_instance_session)) -> InstanceSession:
     if not is_super_admin(session) and not is_db_admin(session, slug):
-        raise HTTPException(status_code=403, detail=f"Vous n'êtes pas administrateur de la base « {slug} ».")
+        raise HTTPException(status_code=403, detail=_("Vous n'êtes pas administrateur de la base « {slug} ».", slug=slug))
     return session

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
 from backend.app.models.base import Base, constrains, exposed
 from backend.app.models.user import HasUserAccount
+from backend.app.core.i18n import _
 
 
 class Student(HasUserAccount, Base):
@@ -156,7 +157,7 @@ class Student(HasUserAccount, Base):
             MefDivision.mef_id == self.mef_id
         ).first()
         if not linked:
-            raise ValueError(f"Le MEF de l'élève {self.first_name} {self.last_name} doit être l'un des MEF liés à sa division.")
+            raise ValueError(_("Le MEF de l'élève {first_name} {last_name} doit être l'un des MEF liés à sa division.", first_name=self.first_name, last_name=self.last_name))
 
     @constrains("entry_date", "exit_date")
     def _check_exit_date_after_entry_date(self, db: Session):
@@ -207,7 +208,7 @@ class StudentSpecialtyChoice(Base):
             StudentSpecialtyChoice.id != (self.id or 0),
         ).count() + 1
         if count > limit:
-            raise ValueError(f"L'élève a déjà {limit} vœu(x) de spécialité, le plafond pour son niveau.")
+            raise ValueError(_("L'élève a déjà {limit} vœu(x) de spécialité, le plafond pour son niveau.", limit=limit))
 
     @constrains()
     def _check_unique_student_subject(self, db: Session):
@@ -372,8 +373,7 @@ class StudentClassPartLink(Base):
 
         if class_part.division_id != student.division_id:
             raise ValueError(
-                f"L'élève {student.first_name} {student.last_name} ne peut pas appartenir à la "
-                f"partie de classe {class_part.name} car elle depend d'une autre division."
+                _("L'élève {first_name} {last_name} ne peut pas appartenir à la partie de classe {name} car elle depend d'une autre division.", first_name=student.first_name, last_name=student.last_name, name=class_part.name)
             )
 
         autres_actifs = db.query(StudentClassPartLink).filter(
@@ -385,6 +385,5 @@ class StudentClassPartLink(Base):
             autre_part = autre.class_part or db.get(ClassPart, autre.class_part_id)
             if autre_part and autre_part.partition_id == class_part.partition_id:
                 raise ValueError(
-                    f"L'élève {student.first_name} {student.last_name} ne peut pas appartenir à "
-                    f"deux parties de la même partition."
+                    _("L'élève {first_name} {last_name} ne peut pas appartenir à deux parties de la même partition.", first_name=student.first_name, last_name=student.last_name)
                 )

@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, text
 
 from backend.app.core.config import settings, build_database_url, DatabaseBackend
 from backend.app.core import db_registry
+from backend.app.core.i18n import _
 
 
 def physical_slug_for_new_database(bare_name: str) -> str:
@@ -107,8 +108,7 @@ def assert_restorable(uploaded_content: bytes) -> None:
         expected, label = _PG_DUMP_MAGIC, "une archive pg_dump (format custom)"
     if not uploaded_content.startswith(expected):
         raise ValueError(
-            f"Ce fichier n'est pas {label} : la restauration est refusée avant toute écriture. "
-            "Utilisez un fichier produit par le bouton « Sauvegarder » de cette console."
+            _("Ce fichier n'est pas {label} : la restauration est refusée avant toute écriture. Utilisez un fichier produit par le bouton « Sauvegarder » de cette console.", label=label)
         )
 
 

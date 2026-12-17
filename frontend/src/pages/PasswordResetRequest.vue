@@ -3,28 +3,27 @@
     <div class="login-card">
       <BaseLogo size="lg" class="page-logo" />
 
-      <h1>Mot de passe oublié</h1>
+      <h1>{{ _t('Mot de passe oublié') }}</h1>
 
       <template v-if="!submitted">
-        <p class="hint">Provider "local" uniquement — voir architecture.md §17.G.</p>
+        <p class="hint">{{ _t('Provider "local" uniquement — voir architecture.md §17.G.') }}</p>
         <form class="local-form" @submit.prevent="submit">
           <label>
-            Base de données
-            <input v-model="dbSlug" type="text" placeholder="ex: timetable" required />
+            {{ _t('Base de données') }}
+            <input v-model="dbSlug" type="text" :placeholder="_t('ex: timetable')" required />
           </label>
           <label>
-            Identifiant
+            {{ _t('Identifiant') }}
             <input v-model="identifier" type="text" autocomplete="username" required />
           </label>
-          <BaseButton type="submit" :loading="submitting">Envoyer le lien</BaseButton>
+          <BaseButton type="submit" :loading="submitting">{{ _t('Envoyer le lien') }}</BaseButton>
         </form>
       </template>
       <p v-else class="hint">
-        Si un compte local correspond à cet identifiant, un email vient de lui être envoyé avec un
-        lien de réinitialisation.
+        {{ _t('Si un compte local correspond à cet identifiant, un email vient de lui être envoyé avec un lien de réinitialisation.') }}
       </p>
 
-      <a class="back-link" href="/login">← Retour à la connexion</a>
+      <a class="back-link" href="/login">← {{ _t('Retour à la connexion') }}</a>
     </div>
   </div>
 </template>
@@ -33,6 +32,7 @@
 import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
+import { _t } from '../i18n';
 
 const dbSlug = ref('');
 const identifier = ref('');

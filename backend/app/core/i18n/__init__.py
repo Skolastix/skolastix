@@ -1,0 +1,342 @@
+"""
+Traduction des textes (voir plan_modularite.md § 5.8, lot 9 ; architecture.md § 28.L).
+
+Le texte **français sert de clé**. Un fichier `.po` par langue : `core/i18n/<langue>.po` pour le
+socle, `i18n/<langue>.po` dans chaque module. Rien ne change tant qu'une langue n'est pas ajoutée :
+en français, tout est rendu tel quel.
+
+**La langue dépend de l'utilisateur** : celle de son compte (`User.language`), à défaut celle de
+l'instance (`language` dans instance.yaml, français par défaut) ; avant la connexion, celle du
+navigateur. Elle est fixée pour chaque requête (`LanguageMiddleware`, puis `current_db_user`), et
+le code métier n'a pas à la transmettre : `_()` la lit.
+
+```python
+raise ValueError(_("Droit {operation} refusé sur {model}.", operation=operation, model=name))
+```
+
+Un message à trous passe ses valeurs en arguments nommés, jamais en f-string : un message déjà
+complété ne pourrait plus être traduit.
+
+**Les textes assemblés une fois (menus, schéma, actions) restent en français** ; ils sont traduits à
+la sortie, pour chaque requête (`translate_tree`), avec au plus une copie traduite par langue.
+"""
+from __future__ import annotations
+
+import contextvars
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator, Optional
+
+from backend.app.core.i18n import po
+
+DEFAULT_LANGUAGE = "fr"
+# Langues proposées à l'utilisateur, avec leur nom dans leur propre langue.
+LANGUAGES = {"fr": "Français", "en": "English"}
+
+CORE_I18N_DIR = Path(__file__).parent
+
+# Clés des structures JSON (menus, écrans, schéma, actions) dont la valeur est un texte affiché.
+DISPLAY_KEYS = frozenset({
+    "title", "label", "help", "placeholder", "placeholderText", "string", "overrideLabel",
+    "description", "confirm", "confirmMessage", "subtitle", "emptyText", "buttonLabel", "tooltip",
+})
+
+
+# --------------------------------------------------------------------------------------------
+# Langue courante
+# --------------------------------------------------------------------------------------------
+
+class _LanguageHolder:
+    """Langue d'une requête. Un objet mutable : une dépendance FastAPI exécutée dans un fil de
+    travail (copie du contexte) peut la changer, et la route la voit."""
+    __slots__ = ("language",)
+
+    def __init__(self, language: Optional[str]):
+        self.language = language
+
+
+_REQUEST_LANGUAGE: contextvars.ContextVar[Optional[_LanguageHolder]] = contextvars.ContextVar(
+    "klepsydrix_language", default=None
+)
+
+
+def normalize(language: Optional[str]) -> Optional[str]:
+    """« en-US » → « en » ; None pour une langue non proposée."""
+    if not language:
+        return None
+    code = str(language).strip().replace("_", "-").split("-")[0].lower()
+    return code if code in LANGUAGES else None
+
+
+def instance_language() -> str:
+    try:
+        from backend.app.core.config import settings
+        return normalize(getattr(settings, "language", None)) or DEFAULT_LANGUAGE
+    except Exception:  # configuration absente (outils, tests isolés)
+        return DEFAULT_LANGUAGE
+
+
+def from_accept_language(header: Optional[str]) -> Optional[str]:
+    """Première langue proposée de l'en-tête Accept-Language, dans l'ordre de préférence."""
+    if not header:
+        return None
+    candidates = []
+    for position, part in enumerate(header.split(",")):
+        pieces = part.strip().split(";")
+        quality = 1.0
+        for piece in pieces[1:]:
+            if piece.strip().startswith("q="):
+                try:
+                    quality = float(piece.strip()[2:])
+                except ValueError:
+                    quality = 0.0
+        candidates.append((-quality, position, pieces[0]))
+    for _, _, tag in sorted(candidates):
+        code = normalize(tag)
+        if code:
+            return code
+    return None
+
+
+def get_language() -> str:
+    holder = _REQUEST_LANGUAGE.get()
+    return (holder.language if holder and holder.language else None) or instance_language()
+
+
+def set_request_language(language: Optional[str]) -> None:
+    """Fixe la langue de la requête en cours (sans effet hors requête)."""
+    holder = _REQUEST_LANGUAGE.get()
+    if holder is not None:
+        holder.language = normalize(language) or instance_language()
+
+
+def begin_request(language: Optional[str]):
+    return _REQUEST_LANGUAGE.set(_LanguageHolder(normalize(language)))
+
+
+def end_request(token) -> None:
+    _REQUEST_LANGUAGE.reset(token)
+
+
+@contextmanager
+def use_language(language: Optional[str]) -> Iterator[None]:
+    """Exécute un bloc dans une langue donnée (scripts, tests, rapports)."""
+    token = begin_request(language or instance_language())
+    try:
+        yield
+    finally:
+        end_request(token)
+
+
+# --------------------------------------------------------------------------------------------
+# Catalogues
+# --------------------------------------------------------------------------------------------
+
+_CATALOGS: dict[str, dict[str, str]] = {}
+_FRONTEND: dict[str, dict[str, str]] = {}
+_LOCK = threading.Lock()
+
+
+def catalog_files(language: str) -> list[Path]:
+    """Le `.po` du socle, puis celui de chaque module chargé, dans l'ordre de chargement."""
+    files = [CORE_I18N_DIR / f"{language}.po"]
+    try:
+        from backend.app.core.modules import loaded_modules
+        files += [manifest.path / "i18n" / f"{language}.po" for manifest in loaded_modules()]
+    except Exception:
+        pass
+    return [path for path in files if path.is_file()]
+
+
+def _load(language: str) -> None:
+    messages: dict[str, str] = {}
+    frontend: dict[str, str] = {}
+    for path in catalog_files(language):
+        _, entries = po.read(path)
+        for entry in entries:
+            if not entry.msgstr or entry.fuzzy:
+                continue
+            # Un module chargé après peut préciser la traduction d'un texte du socle ou d'un module
+            # dont il dépend.
+            messages[entry.msgid] = entry.msgstr
+            if any(reference.startswith("frontend/") for reference in entry.references):
+                frontend[entry.msgid] = entry.msgstr
+    _CATALOGS[language] = messages
+    _FRONTEND[language] = frontend
+
+
+def catalog(language: str) -> dict[str, str]:
+    if language == DEFAULT_LANGUAGE:
+        return {}
+    if language not in _CATALOGS:
+        with _LOCK:
+            if language not in _CATALOGS:
+                _load(language)
+    return _CATALOGS[language]
+
+
+def frontend_messages(language: str) -> dict[str, str]:
+    """Traductions des textes de l'interface (entrées dont une référence est dans `frontend/`)."""
+    catalog(language)
+    return _FRONTEND.get(language, {})
+
+
+def reset_catalogs() -> None:
+    """Pour les tests et après `extract` : relire les fichiers au prochain usage."""
+    with _LOCK:
+        _CATALOGS.clear()
+        _FRONTEND.clear()
+        _TREES.clear()
+
+
+def gettext(text: str, language: Optional[str] = None) -> str:
+    language = language or get_language()
+    if language == DEFAULT_LANGUAGE or not isinstance(text, str):
+        return text
+    return catalog(language).get(text, text)
+
+
+def _(text: str, **values) -> str:
+    translated = gettext(text)
+    return translated.format(**values) if values else translated
+
+
+def N_(text: str) -> str:
+    """Marque un texte à traduire plus tard, à l'affichage (relevé par `extract`), sans le traduire."""
+    return text
+
+
+# --------------------------------------------------------------------------------------------
+# Valeurs livrées par les données des modules
+# --------------------------------------------------------------------------------------------
+
+# Colonnes des données livrées (`data/*.json`) dont la valeur est un texte à traduire à l'affichage.
+DELIVERED_TEXT_COLUMNS = ("name", "long_name", "label")
+_DELIVERED: Optional[dict[str, dict[str, set]]] = None
+
+
+def delivered_values() -> dict[str, dict[str, set]]:
+    """{table: {colonne: {textes livrés}}}, d'après les `data/*.json` des modules chargés."""
+    global _DELIVERED
+    if _DELIVERED is None:
+        import json
+
+        found: dict[str, dict[str, set]] = {}
+        try:
+            from backend.app.core.modules import loaded_modules
+            manifests = loaded_modules()
+        except Exception:
+            manifests = []
+        for manifest in manifests:
+            for path in sorted((manifest.path / "data").glob("*.json")):
+                document = json.loads(path.read_text(encoding="utf-8"))
+                for record in document.get("records", []):
+                    for column in DELIVERED_TEXT_COLUMNS:
+                        if isinstance(record.get(column), str):
+                            found.setdefault(document["model"], {}).setdefault(column, set()).add(record[column])
+        _DELIVERED = found
+    return _DELIVERED
+
+
+def translate_delivered_values(table: Optional[str], record: dict) -> dict:
+    """
+    Traduit, dans un enregistrement renvoyé par l'API, les valeurs identiques au texte livré par les
+    données d'un module. Une valeur saisie ou modifiée par l'établissement n'a pas de traduction et
+    reste telle quelle. `display_name` suit le nom quand il en est la copie.
+    """
+    language = get_language()
+    if language == DEFAULT_LANGUAGE or not table:
+        return record
+    columns = delivered_values().get(table)
+    if not columns:
+        return record
+    messages = catalog(language)
+    for column, texts in columns.items():
+        value = record.get(column)
+        if value in texts and value in messages:
+            if record.get("display_name") == value:
+                record["display_name"] = messages[value]
+            record[column] = messages[value]
+    return record
+
+
+# --------------------------------------------------------------------------------------------
+# Traduction en sortie des structures assemblées
+# --------------------------------------------------------------------------------------------
+
+_TREES: dict[tuple[str, str, int], Any] = {}
+
+
+def translate_tree(node: Any, language: Optional[str] = None, keys: frozenset = DISPLAY_KEYS) -> Any:
+    """
+    Copie de `node` (dictionnaires et listes) où les valeurs des clés d'affichage sont traduites. En
+    français, `node` lui-même est rendu, sans copie. Les options d'une liste déroulante
+    (`options: [{value, label}]`) et les noms des filtres prédéfinis sont traduits aussi.
+    """
+    language = language or get_language()
+    if language == DEFAULT_LANGUAGE:
+        return node
+    messages = catalog(language)
+    if not messages:
+        return node
+
+    def walk(value: Any, parent_key: Optional[str] = None) -> Any:
+        if isinstance(value, dict):
+            result = {}
+            for key, item in value.items():
+                if isinstance(item, str) and (key in keys or (key == "name" and parent_key == "predefinedFilters")):
+                    result[key] = messages.get(item, item)
+                else:
+                    result[key] = walk(item, key)
+            return result
+        if isinstance(value, list):
+            return [walk(item, parent_key) for item in value]
+        return value
+
+    return walk(node)
+
+
+def translate_cached(name: str, node: Any, language: Optional[str] = None, keys: frozenset = DISPLAY_KEYS) -> Any:
+    """`translate_tree` mémorisé : une copie par langue et par structure (assemblée une fois)."""
+    language = language or get_language()
+    if language == DEFAULT_LANGUAGE:
+        return node
+    cache_key = (name, language, id(node))
+    if cache_key not in _TREES:
+        _TREES[cache_key] = translate_tree(node, language, keys)
+    return _TREES[cache_key]
+
+
+def translate_detail(detail: Any) -> Any:
+    """Message d'erreur renvoyé au client : traduit s'il figure tel quel au catalogue."""
+    if isinstance(detail, str):
+        return gettext(detail)
+    if isinstance(detail, dict) and isinstance(detail.get("message"), str):
+        return {**detail, "message": gettext(detail["message"])}
+    return detail
+
+
+class LanguageMiddleware:
+    """
+    Middleware ASGI : ouvre la langue de la requête, celle du navigateur (Accept-Language) à
+    défaut de mieux. Pour un utilisateur connecté, `current_db_user` la remplace ensuite par celle
+    de son compte (ou de l'instance). Middleware « brut », comme `DbSlugContextMiddleware`.
+    """
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        header = None
+        for name, value in scope.get("headers", ()):
+            if name == b"accept-language":
+                header = value.decode("latin-1")
+                break
+        token = begin_request(from_accept_language(header))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            end_request(token)

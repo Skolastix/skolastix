@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from backend.app.core.i18n import _
 
 
 class StsComplianceMixin:
@@ -67,8 +68,7 @@ class StsComplianceMixin:
         """
         if record.is_sts_compliant:
             raise ValueError(
-                f"Impossible de supprimer « {record.display_name} » : elle appartient à la "
-                f"nomenclature officielle STS-web (is_sts_compliant)."
+                _("Impossible de supprimer « {display_name} » : elle appartient à la nomenclature officielle STS-web (is_sts_compliant).", display_name=record.display_name)
             )
 
     @classmethod

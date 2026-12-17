@@ -138,6 +138,20 @@
       "drop_json_keys": [
         "subjects.columns.pedagogic_weight.default"
       ]
+    },
+    {
+      "écart": "Colonne users.language (lot 9, plan § 5.8) — langue de l'utilisateur, privée : invisible de l'API et des écrans",
+      "file": "db_(fresh|demo)_schema\\.json",
+      "drop_json_keys": [
+        "users.columns.language"
+      ]
+    },
+    {
+      "écart": "Colonne users.language (lot 9, plan § 5.8) — vide tant que l'utilisateur ne choisit pas de langue",
+      "file": "db_(fresh|demo)_data\\.json",
+      "drop_json_keys": [
+        "users.language"
+      ]
     }
   ],
   "file_renames": {

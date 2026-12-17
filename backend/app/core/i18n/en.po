@@ -1,0 +1,2223 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Klepsydrix\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: backend/app/api/auth_endpoints.py:165 frontend/src/pages/PasswordResetConfirm.vue:62
+msgid "Lien invalide ou expiré."
+msgstr "Invalid or expired link."
+
+#: backend/app/api/auth_endpoints.py:204
+msgid "Aucun compte local associé à cet utilisateur."
+msgstr "No local account is linked to this user."
+
+#: backend/app/api/auth_endpoints.py:210
+msgid "Mot de passe actuel incorrect."
+msgstr "Current password is incorrect."
+
+#: backend/app/api/auth_endpoints.py:238 backend/app/api/auth_endpoints.py:264
+msgid "Fournisseur d'identité inconnu."
+msgstr "Unknown identity provider."
+
+#: backend/app/api/auth_endpoints.py:277
+msgid "Le fournisseur d'identité n'a pas renvoyé d'identifiant exploitable."
+msgstr "The identity provider did not return a usable identifier."
+
+#: backend/app/api/auth_endpoints.py:79
+msgid "Identifiant ou mot de passe incorrect."
+msgstr "Incorrect username or password."
+
+#: backend/app/api/auth_endpoints.py:87
+msgid "Ce compte est désactivé."
+msgstr "This account is disabled."
+
+#: backend/app/api/generic.py:332
+msgid "Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."
+msgstr "The 'ids' parameter must be a comma-separated list of integers."
+
+#: backend/app/api/generic.py:361 backend/app/api/generic.py:370 backend/app/api/generic.py:394 backend/app/api/generic.py:458
+msgid "Élément introuvable."
+msgstr "Item not found."
+
+#: backend/app/api/generic.py:42
+msgid "Ressource '{resource_name}' non supportée."
+msgstr "Resource '{resource_name}' is not supported."
+
+#: backend/app/api/generic.py:493
+msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
+msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
+
+#: backend/app/api/generic.py:500
+msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
+msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
+
+#: backend/app/api/generic.py:505
+msgid "Droit « {required_operation} » refusé sur {tablename}."
+msgstr "“{required_operation}” permission denied on {tablename}."
+
+#: backend/app/api/generic.py:515
+msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
+msgstr "Method '{method_name}' not found on model {name}."
+
+#: backend/app/api/generic.py:519 backend/app/api/generic.py:560
+msgid "L'attribut '{method_name}' n'est pas exécutable."
+msgstr "Attribute '{method_name}' is not callable."
+
+#: backend/app/api/generic.py:553
+msgid "Instance introuvable."
+msgstr "Instance not found."
+
+#: backend/app/api/generic.py:556
+msgid "Méthode '{method_name}' introuvable sur l'instance."
+msgstr "Method '{method_name}' not found on the instance."
+
+#: backend/app/api/instance_endpoints.py:139 backend/app/api/instance_endpoints.py:152 backend/app/api/instance_endpoints.py:201 backend/app/api/instance_endpoints.py:223
+msgid "Base introuvable."
+msgstr "Database not found."
+
+#: backend/app/api/instance_endpoints.py:203 backend/app/api/instance_endpoints.py:225
+msgid "La confirmation ne correspond pas au nom de la base."
+msgstr "The confirmation does not match the database name."
+
+#: backend/app/api/instance_endpoints.py:207
+msgid "Fichier illisible (encodage base64 invalide)."
+msgstr "Unreadable file (invalid base64 encoding)."
+
+#: backend/app/api/instance_endpoints.py:141 backend/app/api/instance_endpoints.py:82
+msgid "Nom de base invalide (lettres, chiffres, tirets, underscores uniquement)."
+msgstr "Invalid database name (letters, digits, hyphens and underscores only)."
+
+#: backend/app/api/instance_endpoints.py:144 backend/app/api/instance_endpoints.py:85
+msgid "Cette base existe déjà."
+msgstr "This database already exists."
+
+#: backend/app/api/instance_endpoints.py:87
+msgid "Le fournisseur \"local\" n'est pas actif sur cette instance."
+msgstr "The \"local\" provider is not active on this instance."
+
+#: backend/app/api/report.py:66
+msgid "Rapport « {report_name} » inconnu."
+msgstr "Unknown report “{report_name}”."
+
+#: backend/app/api/report.py:71
+msgid "Le paramètre « ids » doit être une liste d'entiers séparés par des virgules."
+msgstr "The “ids” parameter must be a comma-separated list of integers."
+
+#: backend/app/api/report.py:78
+msgid "Le paramètre « params » doit être un objet JSON valide."
+msgstr "The “params” parameter must be a valid JSON object."
+
+#: backend/app/api/ui_endpoints.py:218
+msgid "Langue non proposée : {language}."
+msgstr "Language not offered: {language}."
+
+#: backend/app/api/ui_endpoints.py:24
+msgid "ui.json invalide : id « {node_id} » dupliqué parmi les nœuds enfants de « {parent_label} »."
+msgstr "Invalid ui.json: duplicate id “{node_id}” among the child nodes of “{parent_label}”."
+
+#: backend/app/core/access_control.py:118
+msgid "Opérateur de domaine non supporté : {op}"
+msgstr "Unsupported domain operator: {op}"
+
+#: backend/app/core/access_control.py:88
+msgid "« {value} » n'existe pas sur {name} (chemin de domaine invalide)."
+msgstr "“{value}” does not exist on {name} (invalid domain path)."
+
+#: backend/app/core/access_control.py:94
+msgid "« {head} » n'est pas une relation de {name} (chemin de domaine invalide)."
+msgstr "“{head}” is not a relation of {name} (invalid domain path)."
+
+#: backend/app/core/config.py:195
+msgid "super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin de base, voir SuperAdminPair) — utiliser un fournisseur OIDC fédéré, ou le mot de passe maître (master_db_local_auth) si aucun OIDC n'est encore actif."
+msgstr "super_admins: provider_key 'local' is refused (can be impersonated by any database admin, see SuperAdminPair) — use a federated OIDC provider, or the master password (master_db_local_auth) if no OIDC provider is active yet."
+
+#: backend/app/core/config.py:37
+msgid "database.directory est obligatoire quand database.backend=sqlite."
+msgstr "database.directory is required when database.backend=sqlite."
+
+#: backend/app/core/config.py:39
+msgid "database.host est obligatoire quand database.backend=postgresql."
+msgstr "database.host is required when database.backend=postgresql."
+
+#: backend/app/core/config.py:70
+msgid "server.allowed_origins: '*' est refusé — combiné à allow_credentials, il autorise n'importe quel site à appeler l'API avec le cookie de session de l'utilisateur. Listez explicitement les origines de l'IHM."
+msgstr "server.allowed_origins: '*' is refused — combined with allow_credentials, it lets any site call the API with the user's session cookie. List the origins of the web interface explicitly."
+
+#: backend/app/core/config.py:77
+msgid "server.allowed_origins: « {entry} » doit inclure le schéma (ex: https://{entry}) — le navigateur compare l'en-tête Origin tel quel."
+msgstr "server.allowed_origins: “{entry}” must include the scheme (e.g. https://{entry}) — the browser compares the Origin header as is."
+
+#: backend/app/core/database.py:73
+msgid "Les données ont été modifiées depuis votre dernier chargement (ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer."
+msgstr "The data has been modified since you last loaded it (e.g. an automatic solve has just finished). Reload the page before trying again."
+
+#: backend/app/core/db_admin_ops.py:111
+msgid "Ce fichier n'est pas {label} : la restauration est refusée avant toute écriture. Utilisez un fichier produit par le bouton « Sauvegarder » de cette console."
+msgstr "This file is not {label}: the restore is refused before anything is written. Use a file produced by the “Back up” button of this console."
+
+#: backend/app/core/error_handlers.py:66
+msgid "Cette opération viole une contrainte d'unicité ou de référence en base."
+msgstr "This operation violates a uniqueness or reference constraint in the database."
+
+#: backend/app/core/exclusive_mode.py:147
+msgid "Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée."
+msgstr "An automatic solve is in progress: no writes are allowed until it has finished."
+
+#: backend/app/core/instance_admin.py:124
+msgid "Vous n'êtes pas administrateur de la base « {slug} »."
+msgstr "You are not an administrator of the database “{slug}”."
+
+#: backend/app/core/instance_admin.py:25
+msgid "Réservé aux super-administrateurs."
+msgstr "Restricted to super-administrators."
+
+#: backend/app/core/master_auth.py:82 backend/app/core/master_auth.py:86
+msgid "Accès refusé."
+msgstr "Access denied."
+
+#: backend/app/core/master_auth.py:93 frontend/src/pages/MasterLogin.vue:53
+msgid "Mot de passe incorrect."
+msgstr "Incorrect password."
+
+#: backend/app/core/modules/instance_config.py:78
+msgid "instance.yaml : la section « {module} » doit être un dictionnaire."
+msgstr "instance.yaml: the “{module}” section must be a dictionary."
+
+#: backend/app/core/rate_limit.py:73
+msgid "Trop de tentatives. Réessayez dans quelques minutes."
+msgstr "Too many attempts. Try again in a few minutes."
+
+#: backend/app/core/upload_limits.py:46
+msgid "{label} dépasse la taille maximale autorisée ({max_upload_mb} Mo, voir server.max_upload_mb)."
+msgstr "{label} exceeds the maximum allowed size ({max_upload_mb} MB, see server.max_upload_mb)."
+
+#: backend/app/models/access.py:115
+msgid "Modèle (nom de table)"
+msgstr "Model (table name)"
+
+#: backend/app/models/access.py:116 backend/app/modules/base_school/models/service.py:41 backend/app/modules/timetable_base/reports/timetable.py:87 frontend/src/components/GenericListDomainGroupEditor.vue:20
+msgid "Groupe"
+msgstr "Group"
+
+#: backend/app/models/access.py:117
+msgid "Lecture"
+msgstr "Read"
+
+#: backend/app/models/access.py:118
+msgid "Écriture"
+msgstr "Write"
+
+#: backend/app/models/access.py:119
+msgid "Création"
+msgstr "Create"
+
+#: backend/app/models/access.py:120
+msgid "Suppression"
+msgstr "Delete"
+
+#: backend/app/models/access.py:123 backend/app/models/custom_filter.py:34
+msgid "Domaine (JSON)"
+msgstr "Domain (JSON)"
+
+#: backend/app/models/access.py:152
+msgid "Ce droit est généré par le système : il ne peut pas être modifié."
+msgstr "This permission is generated by the system: it cannot be modified."
+
+#: backend/app/models/access.py:157
+msgid "Ce droit est généré par le système : il ne peut pas être supprimé."
+msgstr "This permission is generated by the system: it cannot be deleted."
+
+#: backend/app/models/access.py:39 backend/app/modules/base_school/models/group.py:271
+msgid "Nom du groupe"
+msgstr "Group name"
+
+#: backend/app/models/access.py:128 backend/app/models/access.py:45 backend/app/modules/base_school/models/group.py:218 backend/app/modules/base_school/models/group.py:278
+msgid "Généré par le système"
+msgstr "System-generated"
+
+#: backend/app/models/access.py:57
+msgid "Groupes impliqués"
+msgstr "Included groups"
+
+#: backend/app/models/access.py:59 backend/app/modules/base_school/ui.json
+msgid "Utilisateurs"
+msgstr "Users"
+
+#: backend/app/models/access.py:60
+msgid "Droits"
+msgstr "Permissions"
+
+#: backend/app/models/access.py:144 backend/app/models/access.py:73
+msgid "Le champ is_system_generated ne peut être positionné que par le système."
+msgstr "The is_system_generated field can only be set by the system."
+
+#: backend/app/models/access.py:150 backend/app/models/access.py:79
+msgid "Le champ is_system_generated ne peut être modifié que par le système."
+msgstr "The is_system_generated field can only be modified by the system."
+
+#: backend/app/models/access.py:87
+msgid "Le groupe « {name} » est généré par le système : seule son appartenance (utilisateurs) peut être modifiée."
+msgstr "The group “{name}” is generated by the system: only its membership (users) can be modified."
+
+#: backend/app/models/access.py:92 backend/app/models/user.py:128
+msgid "Impossible de retirer le dernier utilisateur du groupe Admin."
+msgstr "Cannot remove the last user from the Admin group."
+
+#: backend/app/models/access.py:98
+msgid "Le groupe « {name} » est généré par le système : il ne peut pas être supprimé."
+msgstr "The group “{name}” is generated by the system: it cannot be deleted."
+
+#: backend/app/models/base.py:1003
+msgid "La création n'est pas supportée pour la ressource transitoire {value}."
+msgstr "Creation is not supported for the transient resource {value}."
+
+#: backend/app/models/base.py:1006
+msgid "La mise à jour n'est pas supportée pour la ressource transitoire {value}."
+msgstr "Update is not supported for the transient resource {value}."
+
+#: backend/app/models/base.py:1009
+msgid "La suppression n'est pas supportée pour la ressource transitoire {value}."
+msgstr "Deletion is not supported for the transient resource {value}."
+
+#: backend/app/models/base.py:330 backend/app/models/base.py:344
+msgid "Droit « {operation} » refusé sur {tablename}."
+msgstr "“{operation}” permission denied on {tablename}."
+
+#: backend/app/models/base.py:348
+msgid "Droit « {operation} » refusé sur cet enregistrement de {tablename}."
+msgstr "“{operation}” permission denied on this {tablename} record."
+
+#: backend/app/models/base.py:564
+msgid "Certains enregistrements demandés de {tablename} sont inaccessibles ou n'existent plus."
+msgstr "Some of the requested {tablename} records are inaccessible or no longer exist."
+
+#: backend/app/models/base.py:817
+msgid "Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence."
+msgstr "Cannot delete: at least one record in “{name}” still references it."
+
+#: backend/app/models/base.py:868
+msgid "Créé par"
+msgstr "Created by"
+
+#: backend/app/models/base.py:875
+msgid "Dernière modification par"
+msgstr "Last modified by"
+
+#: backend/app/models/base.py:880
+msgid "Créé le"
+msgstr "Created on"
+
+#: backend/app/models/base.py:885
+msgid "Dernière modification le"
+msgstr "Last modified on"
+
+#: backend/app/models/custom_filter.py:112
+msgid "Domaine de filtre invalide pour « {resource} » : {e}"
+msgstr "Invalid filter domain for “{resource}”: {e}"
+
+#: backend/app/models/custom_filter.py:30 frontend/src/components/GenericListCustomFilterModal.vue:15
+msgid "Nom du filtre"
+msgstr "Filter name"
+
+#: backend/app/models/custom_filter.py:32
+msgid "Ressource"
+msgstr "Resource"
+
+#: backend/app/models/custom_filter.py:35 frontend/src/components/GenericListCustomFilterModal.vue:20 frontend/src/components/GenericListFilterPicker.vue:28
+msgid "Partagé"
+msgstr "Shared"
+
+#: backend/app/models/custom_filter.py:36 frontend/src/components/GenericListCustomFilterModal.vue:24
+msgid "Application automatique"
+msgstr "Applied automatically"
+
+#: backend/app/models/custom_filter.py:52
+msgid "Propriétaire"
+msgstr "Owner"
+
+#: backend/app/models/custom_filter.py:87
+msgid "Un filtre personnalisé doit avoir un propriétaire."
+msgstr "A custom filter must have an owner."
+
+#: backend/app/models/custom_filter.py:93
+msgid "« {resource} » n'est pas une ressource connue."
+msgstr "“{resource}” is not a known resource."
+
+#: backend/app/models/password_reset_token.py:35
+msgid "Identité"
+msgstr "Identity"
+
+#: backend/app/models/password_reset_token.py:41
+msgid "Expire le"
+msgstr "Expires on"
+
+#: backend/app/models/password_reset_token.py:42
+msgid "Utilisé le"
+msgstr "Used on"
+
+#: backend/app/models/system_setting.py:110
+msgid "Paramètre système inconnu : « {key} » (aucun module ne le déclare)."
+msgstr "Unknown system setting: “{key}” (no module declares it)."
+
+#: backend/app/models/system_setting.py:48
+msgid "Paramètre système « {key} » déjà déclaré par {module}."
+msgstr "System setting “{key}” already declared by {module}."
+
+#: backend/app/models/system_setting.py:88
+msgid "Paramètre système"
+msgstr "System setting"
+
+#: backend/app/models/system_setting.py:94
+msgid "Valeur"
+msgstr "Value"
+
+#: backend/app/models/system_setting.py:94
+msgid "ex: 30"
+msgstr "e.g. 30"
+
+#: backend/app/models/user.py:114
+msgid "Impossible de supprimer l'adresse email d'un utilisateur."
+msgstr "Cannot remove a user's email address."
+
+#: backend/app/models/user.py:139
+msgid "Impossible de supprimer le dernier utilisateur du groupe Admin."
+msgstr "Cannot delete the last user of the Admin group."
+
+#: backend/app/models/user.py:154
+msgid "Utilisateur"
+msgstr "User"
+
+#: backend/app/models/user.py:155
+msgid "Fournisseur"
+msgstr "Provider"
+
+#: backend/app/models/user.py:155
+msgid "ex: educonnect"
+msgstr "e.g. educonnect"
+
+#: backend/app/models/user.py:156
+msgid "Identifiant externe"
+msgstr "External identifier"
+
+#: backend/app/models/user.py:157
+msgid "Première connexion"
+msgstr "First login"
+
+#: backend/app/models/user.py:158
+msgid "Dernière connexion"
+msgstr "Last login"
+
+#: backend/app/models/user.py:159 backend/app/modules/base_school/ui.json
+msgid "Paramètres"
+msgstr "Settings"
+
+#: backend/app/models/user.py:171
+msgid "Doit changer son mot de passe à la prochaine connexion"
+msgstr "Must change password at next login"
+
+#: backend/app/models/user.py:281
+msgid "Cet utilisateur est déjà rattaché à {name} #{id} — un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement."
+msgstr "This user is already linked to {name} #{id} — a user account can only be linked to a single record."
+
+#: backend/app/models/user.py:35
+msgid "Le mot de passe doit contenir au moins {min_length} caractères."
+msgstr "The password must contain at least {min_length} characters."
+
+#: backend/app/models/user.py:44
+msgid "Le mot de passe doit combiner au moins 3 des 4 catégories suivantes : majuscules, minuscules, chiffres, caractères spéciaux."
+msgstr "The password must combine at least 3 of the following 4 categories: uppercase letters, lowercase letters, digits, special characters."
+
+#: backend/app/models/user.py:58 backend/app/modules/base_school/models/parent.py:13 backend/app/modules/base_school/models/student.py:17 backend/app/modules/base_school/ui.json backend/app/modules/base_school_french/wizards/eleves_export.py:131 backend/app/modules/timetable_base/models/course.py:414 backend/app/modules/timetable_base/models/ref_classroom_type.py:11 backend/app/modules/timetable_preparation/models/service_planning.py:356 backend/app/modules/timetable_preparation/models/service_planning.py:496 backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:39
+msgid "Nom"
+msgstr "Last name"
+
+#: backend/app/models/user.py:59 backend/app/modules/base_school/models/non_teaching_staff.py:18 backend/app/modules/base_school/models/parent.py:14 backend/app/modules/base_school/models/student.py:16 backend/app/modules/base_school/models/teacher.py:26 backend/app/modules/base_school_french/wizards/eleves_export.py:132 backend/app/modules/timetable_base/models/course.py:415 backend/app/modules/timetable_base/ui.json
+msgid "Prénom"
+msgstr "First name"
+
+#: backend/app/models/user.py:60 backend/app/modules/base_school/models/parent.py:16 backend/app/modules/base_school/models/ref_external_school.py:26 backend/app/modules/base_school/models/teacher.py:47 backend/app/modules/base_school/ui.json
+msgid "Email"
+msgstr "Email"
+
+#: backend/app/models/user.py:66
+msgid "Actif"
+msgstr "Active"
+
+#: backend/app/models/user.py:77
+msgid "Sessions invalidées avant"
+msgstr "Sessions invalidated before"
+
+#: backend/app/models/user.py:84
+msgid "Langue"
+msgstr "Language"
+
+#: backend/app/models/user.py:93
+msgid "Fournisseurs d'identité"
+msgstr "Identity providers"
+
+#: backend/app/models/user.py:95 backend/app/modules/base_school/models/group.py:91 backend/app/modules/base_school/ui.json backend/app/modules/base_school_french/wizards/eleves_export.py:133 backend/app/modules/base_school_french/wizards/sts_import.py:981 backend/app/modules/timetable_base/models/course.py:147 backend/app/modules/timetable_base/models/course.py:234 backend/app/modules/timetable_base/models/course.py:355 frontend/src/components/CoursePopin.vue:191
+msgid "Groupes"
+msgstr "Groups"
+
+#: backend/app/reports/base.py:156
+msgid "Édité le {date} - Page"
+msgstr "Printed on {date} - Page"
+
+#: backend/app/reports/base.py:180
+msgid "%d/%m/%Y à %Hh%M"
+msgstr "%d/%m/%Y at %H:%M"
+
+#: frontend/src/App.vue:1224
+msgid "Aucun champ modifié n'a été détecté."
+msgstr "No modified field was detected."
+
+#: frontend/src/App.vue:1250
+msgid "Ressources modifiées en masse avec succès !"
+msgstr "Resources successfully modified in bulk!"
+
+#: frontend/src/App.vue:1271
+msgid "Ressource modifiée avec succès !"
+msgstr "Resource successfully modified!"
+
+#: frontend/src/App.vue:1312
+msgid "Ressource créée avec succès !"
+msgstr "Resource successfully created!"
+
+#: frontend/src/App.vue:1343
+msgid "Impossible d'enregistrer la ressource."
+msgstr "Unable to save the resource."
+
+#: frontend/src/App.vue:1367 frontend/src/App.vue:1706
+msgid "Élément créé directement !"
+msgstr "Item created directly!"
+
+#: frontend/src/App.vue:1385 frontend/src/App.vue:1718
+msgid "Élément mis à jour directement !"
+msgstr "Item updated directly!"
+
+#: frontend/src/App.vue:1392 frontend/src/App.vue:1724
+msgid "Échec de l'enregistrement en ligne."
+msgstr "Inline save failed."
+
+#: frontend/src/App.vue:1407
+msgid "Suppression de {name}"
+msgstr "Deleting {name}"
+
+#: frontend/src/App.vue:1407
+msgid "la ressource"
+msgstr "the resource"
+
+#: frontend/src/App.vue:1422
+msgid "Ressource supprimée et séances dépositionnées avec succès !"
+msgstr "Resource deleted and lessons unplaced successfully!"
+
+#: frontend/src/App.vue:1438
+msgid "Voulez-vous vraiment supprimer « {name} » ? Cette action est irréversible."
+msgstr "Do you really want to delete “{name}”? This action cannot be undone."
+
+#: frontend/src/App.vue:1438
+msgid "cet élément"
+msgstr "this item"
+
+#: frontend/src/App.vue:1443
+msgid "Ressource supprimée avec succès !"
+msgstr "Resource successfully deleted!"
+
+#: frontend/src/App.vue:1464
+msgid "Échec de l'opération de suppression."
+msgstr "Deletion failed."
+
+#: frontend/src/App.vue:1641
+msgid "Erreur lors du chargement de la liste détaillée"
+msgstr "Error loading the detailed list"
+
+#: frontend/src/App.vue:1783
+msgid "Veuillez d'abord générer la grille des créneaux (Paramètres > Périodes)"
+msgstr "Please generate the time slot grid first (Settings > Periods)"
+
+#: frontend/src/App.vue:1932
+msgid "Modification appliquée"
+msgstr "Change applied"
+
+#: frontend/src/App.vue:1978
+msgid "Le cours a été planifié avec succès."
+msgstr "The lesson has been scheduled successfully."
+
+#: frontend/src/App.vue:1997
+msgid "Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !"
+msgstr "Warning: time slot locked or unavailable (red) for this resource!"
+
+#: frontend/src/App.vue:2005
+msgid "Créneau horaire ou salle indisponible."
+msgstr "Time slot or room unavailable."
+
+#: frontend/src/App.vue:2028
+msgid "Le cours a été retiré de la grille."
+msgstr "The lesson has been removed from the grid."
+
+#: frontend/src/App.vue:2031
+msgid "Impossible de retirer le cours."
+msgstr "Unable to remove the lesson."
+
+#: frontend/src/App.vue:2072
+msgid "Le cours a été déverrouillé."
+msgstr "The lesson has been unlocked."
+
+#: frontend/src/App.vue:2072
+msgid "Le cours a été verrouillé."
+msgstr "The lesson has been locked."
+
+#: frontend/src/App.vue:2075
+msgid "Impossible de modifier le verrouillage du cours."
+msgstr "Unable to change the lesson lock."
+
+#: frontend/src/App.vue:2100
+msgid "Tous les cours ont été retirés de la grille."
+msgstr "All lessons have been removed from the grid."
+
+#: frontend/src/App.vue:2102
+msgid "Erreur lors de la réinitialisation"
+msgstr "Error during reset"
+
+#: frontend/src/App.vue:212 frontend/src/components/ImpactConfirmDialog.vue:42
+msgid "Confirmer la suppression"
+msgstr "Confirm deletion"
+
+#: frontend/src/App.vue:214 frontend/src/components/GenericForm.vue:38 frontend/src/components/GenericListRow.vue:196 frontend/src/pages/AdminConsole.vue:117 frontend/src/pages/AdminConsole.vue:39
+msgid "Supprimer"
+msgstr "Delete"
+
+#: frontend/src/App.vue:2191
+msgid "Le module « {module} » attend des composants absents de cette interface ({missing}). Recompiler l'interface avec ces dossiers frontend."
+msgstr "The module “{module}” expects components that are missing from this interface ({missing}). Rebuild the interface with these frontend folders."
+
+#: frontend/src/App.vue:2231
+msgid "Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer."
+msgstr "The data was modified in the meantime (e.g. an automatic solve has just finished). Your action was not applied — the up-to-date data has been reloaded, please try again."
+
+#: frontend/src/App.vue:2233
+msgid "Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées."
+msgstr "The data was updated in the background (e.g. an automatic solve has just finished) and has been reloaded."
+
+#: frontend/src/App.vue:253
+msgid "Alerte"
+msgstr "Warning"
+
+#: frontend/src/App.vue:253
+msgid "Info"
+msgstr "Info"
+
+#: frontend/src/App.vue:253
+msgid "Succès"
+msgstr "Success"
+
+#: frontend/src/App.vue:257
+msgid "Fermer"
+msgstr "Close"
+
+#: frontend/src/App.vue:1099 frontend/src/App.vue:493
+msgid "Ajouter un élément"
+msgstr "Add an item"
+
+#: frontend/src/App.vue:1133 frontend/src/App.vue:493
+msgid "Modifier l'élément"
+msgstr "Edit the item"
+
+#: frontend/src/App.vue:67 frontend/src/App.vue:92
+msgid "Chargement en cours..."
+msgstr "Loading..."
+
+#: frontend/src/App.vue:135 frontend/src/App.vue:71 frontend/src/components/PreferenceGrid.vue:44
+msgid "Sélectionnez un élément"
+msgstr "Select an item"
+
+#: frontend/src/App.vue:137 frontend/src/App.vue:73
+msgid "Veuillez choisir un élément dans la liste de gauche."
+msgstr "Please choose an item from the list on the left."
+
+#: frontend/src/App.vue:779
+msgid "Impossible de charger les données"
+msgstr "Unable to load the data"
+
+#: frontend/src/App.vue:850
+msgid "Erreur lors du chargement des ressources"
+msgstr "Error loading the resources"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:163 backend/app/modules/timetable_base/wizards/grid_settings.py:199 frontend/src/components/BaseGrid.vue:110
+msgid "Récréation du matin"
+msgstr "Morning break"
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:164 backend/app/modules/timetable_base/wizards/grid_settings.py:200 frontend/src/components/BaseGrid.vue:116
+msgid "Récréation de l'après-midi"
+msgstr "Afternoon break"
+
+#: frontend/src/components/BaseGrid.vue:122
+msgid "Aucun créneau horaire configuré"
+msgstr "No time slots configured"
+
+#: frontend/src/components/BaseGrid.vue:123
+msgid "Veuillez configurer les créneaux horaires afin d'afficher la grille."
+msgstr "Please configure the time slots to display the grid."
+
+#: backend/app/modules/timetable_base/reports/course_list.html:9 frontend/src/components/BaseGrid.vue:6
+msgid "Horaire"
+msgstr "Time"
+
+#: backend/app/modules/timetable_base/models/alternation.py:46 backend/app/modules/timetable_base/models/course.py:223 backend/app/modules/timetable_base/models/course.py:268 backend/app/modules/timetable_base/models/week_calendar.py:34 frontend/src/components/BaseGrid.vue:84 frontend/src/components/GridFilterBar.vue:80 frontend/src/components/PreferenceGrid.vue:839
+msgid "Semaine A"
+msgstr "Week A"
+
+#: backend/app/modules/timetable_base/models/alternation.py:47 backend/app/modules/timetable_base/models/course.py:224 backend/app/modules/timetable_base/models/course.py:269 backend/app/modules/timetable_base/models/week_calendar.py:34 frontend/src/components/BaseGrid.vue:92 frontend/src/components/GridFilterBar.vue:81 frontend/src/components/PreferenceGrid.vue:840
+msgid "Semaine B"
+msgstr "Week B"
+
+#: frontend/src/components/BrushPalette.vue:10
+msgid "Préféré (Vert - Bonus)"
+msgstr "Preferred (Green - Bonus)"
+
+#: backend/app/modules/timetable_base/models/preference.py:49 frontend/src/components/BrushPalette.vue:13 frontend/src/components/PreferenceGrid.vue:843
+msgid "Préféré"
+msgstr "Preferred"
+
+#: frontend/src/components/BrushPalette.vue:21
+msgid "Indésirable (Orange - Pénalité)"
+msgstr "Undesirable (Orange - Penalty)"
+
+#: backend/app/modules/timetable_base/models/preference.py:50 frontend/src/components/BrushPalette.vue:24 frontend/src/components/PreferenceGrid.vue:844
+msgid "Indésirable"
+msgstr "Undesirable"
+
+#: frontend/src/components/BrushPalette.vue:3
+msgid "Outil Vœu :"
+msgstr "Preference tool:"
+
+#: frontend/src/components/BrushPalette.vue:32
+msgid "Indisponible / Strict (Rouge - Interdit)"
+msgstr "Unavailable / Strict (Red - Forbidden)"
+
+#: backend/app/modules/timetable_base/models/preference.py:51 frontend/src/components/BrushPalette.vue:35 frontend/src/components/PreferenceGrid.vue:845
+msgid "Indisponible"
+msgstr "Unavailable"
+
+#: frontend/src/components/BrushPalette.vue:43
+msgid "Gomme (Neutre - Pas de contrainte)"
+msgstr "Eraser (Neutral - No constraint)"
+
+#: backend/app/modules/timetable_base/models/preference.py:52 frontend/src/components/BrushPalette.vue:46 frontend/src/components/PreferenceGrid.vue:780 frontend/src/components/PreferenceGrid.vue:842 frontend/src/components/PreferenceGrid.vue:858
+msgid "Neutre"
+msgstr "Neutral"
+
+#: frontend/src/components/ColorSwatchPicker.vue:53
+msgid "Effacer la couleur"
+msgstr "Clear colour"
+
+#: frontend/src/components/ColorSwatchPicker.vue:8
+msgid "Aucune couleur"
+msgstr "No colour"
+
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:232 frontend/src/components/ConfirmModal.vue:40
+msgid "Confirmation"
+msgstr "Confirmation"
+
+#: frontend/src/components/ConfirmModal.vue:41
+msgid "Confirmer"
+msgstr "Confirm"
+
+#: frontend/src/components/ConfirmModal.vue:42 frontend/src/components/GenericForm.vue:65 frontend/src/components/GenericListCustomFilterModal.vue:33 frontend/src/components/ImpactConfirmDialog.vue:35 frontend/src/components/widgets/WebcamCaptureModal.vue:69
+msgid "Annuler"
+msgstr "Cancel"
+
+#: frontend/src/components/ConsolidatedChip.vue:36
+msgid "{count} cours sur {total} possèdent cet attribut ({label})"
+msgstr "{count} of {total} lessons have this attribute ({label})"
+
+#: frontend/src/components/ConsolidatedChip.vue:38
+msgid "Attribut commun aux {total} cours sélectionnés"
+msgstr "Attribute shared by the {total} selected lessons"
+
+#: frontend/src/components/CourseCard.vue:103 frontend/src/components/CoursePopin.vue:395
+msgid "Aucune Matière"
+msgstr "No subject"
+
+#: frontend/src/components/CourseCard.vue:25
+msgid "Déverrouiller le cours"
+msgstr "Unlock the lesson"
+
+#: frontend/src/components/CourseCard.vue:25
+msgid "Verrouiller le cours"
+msgstr "Lock the lesson"
+
+#: frontend/src/components/CourseCard.vue:33
+msgid "Retirer de la grille"
+msgstr "Remove from the grid"
+
+#: frontend/src/components/CoursePopin.vue:11 frontend/src/components/GridFilterBar.vue:288
+msgid "{count} sélectionnés"
+msgstr "{count} selected"
+
+#: frontend/src/components/CoursePopin.vue:145
+msgid "Semaines multiples"
+msgstr "Multiple weeks"
+
+#: backend/app/modules/base_school/models/service.py:69 backend/app/modules/base_school/ui.json backend/app/modules/base_school_french/wizards/sts_import.py:979 backend/app/modules/timetable_base/models/course.py:344 frontend/src/components/CoursePopin.vue:189
+msgid "Enseignants"
+msgstr "Teachers"
+
+#: frontend/src/components/CoursePopin.vue:190
+msgid "Divisions"
+msgstr "Classes"
+
+#: frontend/src/components/CoursePopin.vue:191 frontend/src/components/CoursePopin.vue:192 frontend/src/components/CoursePopin.vue:194
+msgid "Inconnu"
+msgstr "Unknown"
+
+#: backend/app/modules/base_school/models/group.py:281 backend/app/modules/base_school/models/group.py:40 backend/app/modules/base_school/models/student.py:71 backend/app/modules/base_school/models/student.py:77 backend/app/modules/timetable_base/models/course.py:151 backend/app/modules/timetable_base/models/course.py:233 backend/app/modules/timetable_base/models/course.py:354 frontend/src/components/CoursePopin.vue:192
+msgid "Parties de classe"
+msgstr "Class parts"
+
+#: frontend/src/components/CoursePopin.vue:193
+msgid "Personnel"
+msgstr "Staff"
+
+#: backend/app/modules/timetable_base/models/course.py:351 backend/app/modules/timetable_base/ui.json frontend/src/components/CoursePopin.vue:194
+msgid "Matériels"
+msgstr "Equipment"
+
+#: backend/app/modules/base_school/models/group.py:83 backend/app/modules/base_school/models/mef.py:34 backend/app/modules/base_school/models/mef.py:55 backend/app/modules/base_school/models/service.py:42 backend/app/modules/base_school/models/student.py:102 backend/app/modules/base_school/models/student.py:190 backend/app/modules/timetable_base/models/course.py:139 backend/app/modules/timetable_base/models/course.py:217 backend/app/modules/timetable_base/models/course.py:252 backend/app/modules/timetable_base/ui.json backend/app/modules/timetable_preparation/ui.json backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:94 frontend/src/components/CoursePopin.vue:24
+msgid "Matière"
+msgstr "Subject"
+
+#: frontend/src/components/CoursePopin.vue:29
+msgid "-- Aucune matière --"
+msgstr "-- No subject --"
+
+#: frontend/src/components/CoursePopin.vue:301
+msgid "Erreur lors de la mise à jour du cours."
+msgstr "Error updating the lesson."
+
+#: frontend/src/components/CoursePopin.vue:361
+msgid "Non défini"
+msgstr "Not defined"
+
+#: backend/app/modules/timetable_base/models/course.py:171 backend/app/modules/timetable_base/ui.json frontend/src/components/CoursePopin.vue:209 frontend/src/components/CoursePopin.vue:56
+msgid "Salles"
+msgstr "Rooms"
+
+#: frontend/src/components/GenericForm.vue:1021
+msgid "Divergent (cliquez pour cocher)"
+msgstr "Differing (click to tick)"
+
+#: frontend/src/components/GenericForm.vue:1021 frontend/src/components/GenericListDomainGroupEditor.vue:64
+msgid "Non"
+msgstr "No"
+
+#: frontend/src/components/GenericForm.vue:1021 frontend/src/components/GenericListDomainGroupEditor.vue:63
+msgid "Oui"
+msgstr "Yes"
+
+#: frontend/src/components/GenericForm.vue:1048 frontend/src/components/SearchableMultiSelect.vue:35 frontend/src/components/SearchableSelect.vue:16
+msgid "-- Choisir --"
+msgstr "-- Choose --"
+
+#: frontend/src/components/GenericForm.vue:1048
+msgid "-- Divergent (Modifier) --"
+msgstr "-- Differing (Edit) --"
+
+#: frontend/src/components/GenericForm.vue:1071
+msgid "Divergent (cliquez pour choisir)"
+msgstr "Differing (click to choose)"
+
+#: frontend/src/components/GenericForm.vue:1109
+msgid "{count} type(s) de ressource"
+msgstr "{count} resource type(s)"
+
+#: frontend/src/components/GenericForm.vue:1233
+msgid "Onglet {number}"
+msgstr "Tab {number}"
+
+#: frontend/src/components/GenericForm.vue:1336
+msgid "Le champ « {label} » est obligatoire."
+msgstr "The “{label}” field is required."
+
+#: frontend/src/components/GenericForm.vue:16
+msgid "Modification groupée ({count} éléments)"
+msgstr "Bulk edit ({count} items)"
+
+#: frontend/src/components/GenericForm.vue:172
+msgid "Assistant"
+msgstr "Wizard"
+
+#: frontend/src/components/GenericForm.vue:1156 frontend/src/components/GenericForm.vue:18
+msgid "Modifié"
+msgstr "Modified"
+
+#: frontend/src/components/GenericForm.vue:18
+msgid "Seuls les champs marqués du badge"
+msgstr "Only the fields marked with the badge"
+
+#: frontend/src/components/GenericForm.vue:18
+msgid "seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés."
+msgstr "will be saved for all the selected items. The others will remain unchanged."
+
+#: frontend/src/components/GenericForm.vue:68 frontend/src/components/PeriodTransitionManager.vue:104 frontend/src/i18n.ts:3
+msgid "Enregistrer"
+msgstr "Save"
+
+#: frontend/src/components/GenericForm.vue:8
+msgid "Modification groupée"
+msgstr "Bulk edit"
+
+#: frontend/src/components/GenericForm.vue:909 frontend/src/components/GenericForm.vue:935 frontend/src/components/GenericForm.vue:980
+msgid "Valeurs différentes"
+msgstr "Different values"
+
+#: frontend/src/components/GenericForm.vue:959
+msgid "(Valeurs multiples - Saisir pour modifier)"
+msgstr "(Multiple values - Type to modify)"
+
+#: frontend/src/components/GenericList.vue:11
+msgid "{count} sélectionné(s)"
+msgstr "{count} selected"
+
+#: frontend/src/components/GenericList.vue:1292
+msgid "Échec de la suppression du filtre."
+msgstr "Failed to delete the filter."
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Août"
+msgstr "August"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Avril"
+msgstr "April"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Décembre"
+msgstr "December"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Février"
+msgstr "February"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Janvier"
+msgstr "January"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Juillet"
+msgstr "July"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Juin"
+msgstr "June"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Mai"
+msgstr "May"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Mars"
+msgstr "March"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Novembre"
+msgstr "November"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Octobre"
+msgstr "October"
+
+#: frontend/src/components/GenericList.vue:1513
+msgid "Septembre"
+msgstr "September"
+
+#: frontend/src/components/GenericList.vue:1520
+msgid "Semaine du {date}"
+msgstr "Week of {date}"
+
+#: frontend/src/components/GenericList.vue:1527
+msgid "{year} - T{quarter}"
+msgstr "{year} - Q{quarter}"
+
+#: frontend/src/components/GenericList.vue:1540
+msgid "Aucune valeur"
+msgstr "No value"
+
+#: frontend/src/components/GenericList.vue:168
+msgid "Gérer les colonnes"
+msgstr "Manage columns"
+
+#: frontend/src/components/GenericList.vue:17
+msgid "Tout sélectionner {count}"
+msgstr "Select all {count}"
+
+#: frontend/src/components/GenericList.vue:175
+msgid "Affichage des colonnes"
+msgstr "Column display"
+
+#: frontend/src/components/GenericList.vue:208
+msgid "Ajouter une ligne..."
+msgstr "Add a row..."
+
+#: frontend/src/components/GenericList.vue:215 frontend/src/components/GenericList.vue:239
+msgid "Aucune donnée à afficher."
+msgstr "No data to display."
+
+#: frontend/src/components/GenericList.vue:284
+msgid "{count} élément sur {total}"
+msgstr "{count} item of {total}"
+
+#: frontend/src/components/GenericList.vue:284
+msgid "{count} éléments sur {total}"
+msgstr "{count} items of {total}"
+
+#: frontend/src/components/GenericList.vue:286
+msgid "Afficher"
+msgstr "Show"
+
+#: frontend/src/components/GenericList.vue:293 frontend/src/components/GridFilterBar.vue:54
+msgid "Tout"
+msgstr "All"
+
+#: frontend/src/components/GenericList.vue:295
+msgid "par page"
+msgstr "per page"
+
+#: frontend/src/components/GenericList.vue:300
+msgid "Page {page} sur {total}"
+msgstr "Page {page} of {total}"
+
+#: frontend/src/components/GenericList.vue:48
+msgid "Vue arbre"
+msgstr "Tree view"
+
+#: frontend/src/components/GenericList.vue:48
+msgid "Vue liste"
+msgstr "List view"
+
+#: frontend/src/components/GenericList.vue:59
+msgid "Imprimer uniquement les {count} ligne(s) sélectionnée(s)"
+msgstr "Print only the {count} selected row(s)"
+
+#: frontend/src/components/GenericList.vue:60
+msgid "Imprimer toute la liste (aucune ligne sélectionnée)"
+msgstr "Print the whole list (no row selected)"
+
+#: frontend/src/components/GenericListCustomFilterModal.vue:111
+msgid "Le nom du filtre est requis pour l'enregistrer."
+msgstr "The filter name is required to save it."
+
+#: frontend/src/components/GenericListCustomFilterModal.vue:132
+msgid "Échec de l'enregistrement du filtre."
+msgstr "Failed to save the filter."
+
+#: frontend/src/components/GenericListCustomFilterModal.vue:2
+msgid "Filtre personnalisé"
+msgstr "Custom filter"
+
+#: frontend/src/components/GenericListCustomFilterModal.vue:35
+msgid "Application..."
+msgstr "Applying..."
+
+#: frontend/src/components/GenericListCustomFilterModal.vue:35
+msgid "Appliquer"
+msgstr "Apply"
+
+#: frontend/src/components/GenericListCustomFilterModal.vue:9
+msgid "Enregistrer ce filtre"
+msgstr "Save this filter"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:10
+msgid "ET"
+msgstr "AND"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:124
+msgid "est différent de"
+msgstr "is not equal to"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:124
+msgid "est égal à"
+msgstr "is equal to"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:125
+msgid "contient"
+msgstr "contains"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:125
+msgid "contient (insensible à la casse)"
+msgstr "contains (case-insensitive)"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:125
+msgid "fait partie de"
+msgstr "is one of"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:125
+msgid "ne fait pas partie de"
+msgstr "is not one of"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:16
+msgid "OU"
+msgstr "OR"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:19
+msgid "Condition"
+msgstr "Condition"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:21
+msgid "Supprimer ce groupe"
+msgstr "Delete this group"
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:25
+msgid "Aucune condition — ajoutez-en une."
+msgstr "No conditions — add one."
+
+#: frontend/src/components/GenericListDomainGroupEditor.vue:81
+msgid "Supprimer cette condition"
+msgstr "Delete this condition"
+
+#: frontend/src/components/GenericListFilterPicker.vue:14
+msgid "Filtres prédéfinis"
+msgstr "Predefined filters"
+
+#: frontend/src/components/GenericListFilterPicker.vue:22
+msgid "Filtres personnalisés"
+msgstr "Custom filters"
+
+#: frontend/src/components/GenericListFilterPicker.vue:23
+msgid "Aucun filtre enregistré."
+msgstr "No saved filters."
+
+#: frontend/src/components/GenericListFilterPicker.vue:34
+msgid "Supprimer ce filtre"
+msgstr "Delete this filter"
+
+#: frontend/src/components/GenericListFilterPicker.vue:38
+msgid "Filtre personnalisé…"
+msgstr "Custom filter…"
+
+#: frontend/src/components/GenericListFilterPicker.vue:42
+msgid "Filtre personnalisé actif (non enregistré)"
+msgstr "Custom filter active (not saved)"
+
+#: frontend/src/components/GenericListFilterPicker.vue:47 frontend/src/components/GenericPivot.vue:61 frontend/src/components/widgets/OwnedRelationField.vue:12
+msgid "Modifier"
+msgstr "Edit"
+
+#: frontend/src/components/GenericListFilterPicker.vue:48 frontend/src/components/widgets/BinaryFileField.vue:11
+msgid "Effacer"
+msgstr "Clear"
+
+#: frontend/src/components/GenericListFilterPicker.vue:7
+msgid "Filtrer"
+msgstr "Filter"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:15
+msgid "Aucun regroupement actif."
+msgstr "No active grouping."
+
+#: backend/app/modules/timetable_base/wizards/grid_settings.py:124 frontend/src/components/GenericListGroupByPicker.vue:26
+msgid "Jour"
+msgstr "Day"
+
+#: backend/app/modules/timetable_base/models/course.py:218 backend/app/modules/timetable_base/models/course.py:263 backend/app/modules/timetable_base/ui.json frontend/src/components/GenericListGroupByPicker.vue:27
+msgid "Semaine"
+msgstr "Week"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:28
+msgid "Mois"
+msgstr "Month"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:29
+msgid "Trimestre"
+msgstr "Quarter"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:30
+msgid "Année"
+msgstr "Year"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:32 frontend/src/components/widgets/Many2ManyOrderedList.vue:14
+msgid "Monter"
+msgstr "Move up"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:33 frontend/src/components/widgets/Many2ManyOrderedList.vue:15
+msgid "Descendre"
+msgstr "Move down"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:34 frontend/src/components/widgets/Many2ManyOrderedList.vue:38
+msgid "Retirer"
+msgstr "Remove"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:39
+msgid "-- Ajouter un champ --"
+msgstr "-- Add a field --"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:42 frontend/src/components/widgets/Many2ManyOrderedList.vue:54
+msgid "Ajouter"
+msgstr "Add"
+
+#: frontend/src/components/GenericListGroupByPicker.vue:13 frontend/src/components/GenericListGroupByPicker.vue:7
+msgid "Regrouper par"
+msgstr "Group by"
+
+#: frontend/src/components/GenericListModal.vue:21
+msgid "Lier un élément existant..."
+msgstr "Link an existing item..."
+
+#: frontend/src/components/GenericListModal.vue:290 frontend/src/components/widgets/Many2ManyOrderedList.vue:323 frontend/src/components/widgets/Many2ManyOrderedList.vue:349
+msgid "Échec de l'enregistrement."
+msgstr "Failed to save."
+
+#: frontend/src/components/GenericListModal.vue:308 frontend/src/components/widgets/Many2ManyOrderedList.vue:262
+msgid "Échec de la suppression."
+msgstr "Failed to delete."
+
+#: frontend/src/components/GenericListRow.vue:171
+msgid "{count} type(s)"
+msgstr "{count} type(s)"
+
+#: frontend/src/components/GenericListRow.vue:180
+msgid "Fichier"
+msgstr "File"
+
+#: frontend/src/components/GenericPivot.vue:291
+msgid "{count} valeur(s)"
+msgstr "{count} value(s)"
+
+#: frontend/src/components/GenericPivot.vue:364
+msgid "Échec de l'action."
+msgstr "Action failed."
+
+#: frontend/src/components/GenericPivot.vue:421
+msgid "Erreur lors du chargement du pivot."
+msgstr "Error loading the pivot."
+
+#: frontend/src/components/GenericPivot.vue:70
+msgid "Aucune donnée."
+msgstr "No data."
+
+#: frontend/src/components/GenericPivot.vue:9
+msgid "{count} service(s) sélectionné(s)"
+msgstr "{count} teaching assignment(s) selected"
+
+#: frontend/src/components/GridContainer.vue:90
+msgid "Veuillez sélectionner au moins une ressource pour afficher les grilles."
+msgstr "Please select at least one resource to display the grids."
+
+#: frontend/src/components/GridFilterBar.vue:11 frontend/src/components/GridFilterBar.vue:283
+msgid "Tous"
+msgstr "All"
+
+#: frontend/src/components/GridFilterBar.vue:117
+msgid "Sélectionne automatiquement les ressources (classe, enseignant, etc.) du cours sur lequel vous cliquez pour filtrer la vue."
+msgstr "Automatically selects the resources (class, teacher, etc.) of the lesson you click on to filter the view."
+
+#: frontend/src/components/GridFilterBar.vue:118
+msgid "Ciblage auto :"
+msgstr "Auto-targeting:"
+
+#: frontend/src/components/GridFilterBar.vue:120 frontend/src/components/GridFilterBar.vue:137
+msgid "Désactivé"
+msgstr "Disabled"
+
+#: frontend/src/components/GridFilterBar.vue:121 frontend/src/components/GridFilterBar.vue:138
+msgid "Activé"
+msgstr "Enabled"
+
+#: frontend/src/components/GridFilterBar.vue:126
+msgid "Mise en page :"
+msgstr "Layout:"
+
+#: frontend/src/components/GridFilterBar.vue:128
+msgid "Assemblé sur la grille"
+msgstr "Combined on the grid"
+
+#: frontend/src/components/GridFilterBar.vue:129
+msgid "Une colonne par ressource"
+msgstr "One column per resource"
+
+#: frontend/src/components/GridFilterBar.vue:130
+msgid "Une grille par ressource"
+msgstr "One grid per resource"
+
+#: frontend/src/components/GridFilterBar.vue:134
+msgid "Lorsqu'activé et qu'un seul cours est sélectionné, affiche une carte de chaleur colorant chaque créneau selon le score du solveur (Vert = optimal, Orange = sous-optimal, Rouge = conflit). Au survol, les contraintes violées ou respectées sont détaillées."
+msgstr "When enabled and a single lesson is selected, displays a heatmap colouring each time slot according to the solver score (Green = optimal, Orange = suboptimal, Red = conflict). On hover, the violated or satisfied constraints are detailed."
+
+#: frontend/src/components/GridFilterBar.vue:135
+msgid "Placement assisté :"
+msgstr "Placement assistance:"
+
+#: frontend/src/components/GridFilterBar.vue:142
+msgid "Interrupteur permettant d'alterner entre une vue compacte (où l'on voit les cours composés) et une vue détaillée (où l'on voit le détail des composants pour chaque cours composé)."
+msgstr "Switch between a compact view (showing composite lessons) and a detailed view (showing the components of each composite lesson)."
+
+#: frontend/src/components/GridFilterBar.vue:143
+msgid "Affichage :"
+msgstr "Display:"
+
+#: frontend/src/components/GridFilterBar.vue:145
+msgid "Compact"
+msgstr "Compact"
+
+#: frontend/src/components/GridFilterBar.vue:146
+msgid "Détaillé"
+msgstr "Detailed"
+
+#: frontend/src/components/GridFilterBar.vue:248
+msgid "Ens."
+msgstr "Tchr."
+
+#: frontend/src/components/GridFilterBar.vue:249
+msgid "Pers."
+msgstr "Staff"
+
+#: backend/app/modules/timetable_base/ui.json backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:371 frontend/src/components/GridFilterBar.vue:250
+msgid "Classe"
+msgstr "Class"
+
+#: backend/app/modules/timetable_base/reports/timetable.py:84 frontend/src/components/GridFilterBar.vue:251
+msgid "Salle"
+msgstr "Room"
+
+#: frontend/src/components/GridFilterBar.vue:286
+msgid "1 sélectionné"
+msgstr "1 selected"
+
+#: frontend/src/components/GridFilterBar.vue:5 frontend/src/components/PeriodTransitionManager.vue:7
+msgid "Établissement :"
+msgstr "School:"
+
+#: frontend/src/components/GridFilterBar.vue:55
+msgid "Rien"
+msgstr "None"
+
+#: frontend/src/components/GridFilterBar.vue:66
+msgid "Aucune ressource"
+msgstr "No resource"
+
+#: frontend/src/components/GridFilterBar.vue:73
+msgid "Semaine :"
+msgstr "Week:"
+
+#: frontend/src/components/GridFilterBar.vue:79
+msgid "Toutes"
+msgstr "All"
+
+#: frontend/src/components/GridFilterBar.vue:87
+msgid "Période :"
+msgstr "Period:"
+
+#: frontend/src/components/GridFilterBar.vue:93
+msgid "Annuelle"
+msgstr "Annual"
+
+#: frontend/src/components/ImpactConfirmDialog.vue:12
+msgid "NON PLANIFIÉ"
+msgstr "UNSCHEDULED"
+
+#: frontend/src/components/ImpactConfirmDialog.vue:12
+msgid "si vous validez ce changement."
+msgstr "if you confirm this change."
+
+#: frontend/src/components/ImpactConfirmDialog.vue:12
+msgid "vont être impactée(s) et passées au statut"
+msgstr "will be impacted and set to the status"
+
+#: frontend/src/components/ImpactConfirmDialog.vue:12
+msgid "{count} séance(s)"
+msgstr "{count} session(s)"
+
+#: frontend/src/components/ImpactConfirmDialog.vue:16
+msgid "Liste des séances impactées :"
+msgstr "List of impacted sessions:"
+
+#: frontend/src/components/ImpactConfirmDialog.vue:30
+msgid "Voulez-vous vraiment appliquer cette action ? Cette opération est irréversible."
+msgstr "Do you really want to apply this action? This operation cannot be undone."
+
+#: frontend/src/components/ImpactConfirmDialog.vue:4
+msgid "Impact structurel détecté"
+msgstr "Structural impact detected"
+
+#: frontend/src/components/NotebooksTree.vue:114
+msgid "Changer le thème"
+msgstr "Change theme"
+
+#: frontend/src/components/NotebooksTree.vue:121
+msgid "Changer de base de données ({name})"
+msgstr "Change database ({name})"
+
+#: frontend/src/components/NotebooksTree.vue:124
+msgid "Base inconnue"
+msgstr "Unknown database"
+
+#: frontend/src/components/NotebooksTree.vue:126
+msgid "Console d'administration"
+msgstr "Administration console"
+
+#: frontend/src/components/NotebooksTree.vue:134 frontend/src/pages/PasswordChange.vue:6
+msgid "Changer mon mot de passe"
+msgstr "Change my password"
+
+#: frontend/src/components/NotebooksTree.vue:148 frontend/src/pages/AdminConsole.vue:5
+msgid "Se déconnecter"
+msgstr "Log out"
+
+#: frontend/src/components/NotebooksTree.vue:166
+msgid "Cet espace est vide pour le moment."
+msgstr "This space is empty for now."
+
+#: frontend/src/components/NotebooksTree.vue:170
+msgid "Chargement de la vue..."
+msgstr "Loading the view..."
+
+#: frontend/src/components/NotebooksTree.vue:4
+msgid "Ouvrir / fermer le menu"
+msgstr "Open / close the menu"
+
+#: frontend/src/components/PeriodTransitionManager.vue:104
+msgid "Enregistrement..."
+msgstr "Saving..."
+
+#: frontend/src/components/PeriodTransitionManager.vue:16
+msgid "Année scolaire :"
+msgstr "School year:"
+
+#: frontend/src/components/PeriodTransitionManager.vue:16
+msgid "au"
+msgstr "to"
+
+#: frontend/src/components/PeriodTransitionManager.vue:22
+msgid "Sélectionnez un type de période à gauche pour configurer son calendrier."
+msgstr "Select a period type on the left to configure its calendar."
+
+#: frontend/src/components/PeriodTransitionManager.vue:241 frontend/src/components/PeriodTransitionManager.vue:271 frontend/src/components/PreferenceGrid.vue:834
+msgid "Période {number}"
+msgstr "Period {number}"
+
+#: frontend/src/components/PeriodTransitionManager.vue:256
+msgid "La période est trop courte pour être divisée."
+msgstr "The period is too short to be split."
+
+#: frontend/src/components/PeriodTransitionManager.vue:27
+msgid "Renseignez d'abord les dates de rentrée et de sortie dans la fiche établissement."
+msgstr "First fill in the start and end dates of the school year in the school record."
+
+#: frontend/src/components/PeriodTransitionManager.vue:314
+msgid "Enregistré avec succès !"
+msgstr "Saved successfully!"
+
+#: frontend/src/components/PeriodTransitionManager.vue:321
+msgid "Erreur : {message}"
+msgstr "Error: {message}"
+
+#: backend/app/modules/base_school/models/ref_accompaniment_project_type.py:13 backend/app/modules/base_school/models/ref_exit_reason.py:14 backend/app/modules/base_school/models/ref_job.py:14 backend/app/modules/base_school/models/ref_legal_guardian.py:13 backend/app/modules/base_school/models/ref_regime.py:14 backend/app/modules/base_school/models/ref_relative_link.py:14 backend/app/modules/base_school/models/ref_title.py:18 backend/app/modules/base_school/ui.json backend/app/modules/base_school_french/models/ref_academie.py:18 backend/app/modules/base_school_french/models/ref_function.py:13 backend/app/modules/base_school_french/models/ref_teacher_rank.py:17 backend/app/modules/timetable_base/models/modality.py:22 backend/app/modules/timetable_base/models/ref_classroom_type.py:10 backend/app/modules/timetable_base/ui.json backend/app/modules/timetable_preparation/models/ref_ara.py:11 backend/app/modules/timetable_preparation/models/ref_are.py:11 backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:11 backend/app/modules/timetable_preparation/models/service_planning.py:495 frontend/src/components/PeriodTransitionManager.vue:34
+msgid "Code"
+msgstr "Code"
+
+#: backend/app/modules/base_school/models/period.py:15 frontend/src/components/PeriodTransitionManager.vue:35
+msgid "Nom de la période"
+msgstr "Period name"
+
+#: frontend/src/components/PeriodTransitionManager.vue:36
+msgid "Date Début"
+msgstr "Start date"
+
+#: frontend/src/components/PeriodTransitionManager.vue:37
+msgid "Date Fin (Transition)"
+msgstr "End date (Transition)"
+
+#: frontend/src/components/PeriodTransitionManager.vue:4
+msgid "Calendrier des Périodes"
+msgstr "Period calendar"
+
+#: backend/app/modules/base_school/models/period.py:14 frontend/src/components/PeriodTransitionManager.vue:44
+msgid "ex: S1"
+msgstr "e.g. S1"
+
+#: backend/app/modules/base_school/models/period.py:15 frontend/src/components/PeriodTransitionManager.vue:47
+msgid "ex: Semestre 1"
+msgstr "e.g. Semester 1"
+
+#: frontend/src/components/PeriodTransitionManager.vue:51
+msgid "(Rentrée - Verrouillée)"
+msgstr "(Start - Locked)"
+
+#: frontend/src/components/PeriodTransitionManager.vue:59
+msgid "(Sortie - Verrouillée)"
+msgstr "(End - Locked)"
+
+#: frontend/src/components/PeriodTransitionManager.vue:77
+msgid "Supprimer (fusionne l'intervalle)"
+msgstr "Delete (merges the interval)"
+
+#: frontend/src/components/PeriodTransitionManager.vue:88
+msgid "Aucune période définie. Cliquez sur \"Ajouter une période\" pour commencer."
+msgstr "No period defined. Click “Add a period” to get started."
+
+#: frontend/src/components/PeriodTransitionManager.vue:97
+msgid "Ajouter une période"
+msgstr "Add a period"
+
+#: frontend/src/components/PreferenceGrid.vue:100
+msgid "Indisponibilités optionnelles sur au moins une période et/ou pour au moins une des ressources sélectionnées"
+msgstr "Optional unavailabilities on at least one period and/or for at least one of the selected resources"
+
+#: frontend/src/components/PreferenceGrid.vue:107
+msgid "Vœux sur au moins une période et/ou pour au moins une des ressources sélectionnées"
+msgstr "Preferences on at least one period and/or for at least one of the selected resources"
+
+#: frontend/src/components/PreferenceGrid.vue:114
+msgid "Préférences neutres mais divergentes selon les ressources ou périodes"
+msgstr "Neutral but differing preferences across resources or periods"
+
+#: frontend/src/components/PreferenceGrid.vue:121
+msgid "Conflit direct (ex: une ressource souhaite ce créneau alors qu'une autre y est indisponible)"
+msgstr "Direct conflict (e.g. one resource wants this slot while another is unavailable)"
+
+#: frontend/src/components/PreferenceGrid.vue:128
+msgid "Demi-journée non ouvrée"
+msgstr "Non-working half-day"
+
+#: frontend/src/components/PreferenceGrid.vue:135
+msgid "Indique le nombre de ressources impactées (ex: 2 enseignants sur 3) lorsqu'une sélection multiple est active."
+msgstr "Shows the number of resources affected (e.g. 2 teachers out of 3) when a multiple selection is active."
+
+#: frontend/src/components/PreferenceGrid.vue:152
+msgid "Détails des vœux"
+msgstr "Preference details"
+
+#: frontend/src/components/PreferenceGrid.vue:307
+msgid "{count} ressources sélectionnées"
+msgstr "{count} resources selected"
+
+#: frontend/src/components/PreferenceGrid.vue:35 frontend/src/components/PreferenceGrid.vue:71
+msgid "Légende de la grille"
+msgstr "Grid legend"
+
+#: frontend/src/components/PreferenceGrid.vue:46
+msgid "Veuillez choisir un ou plusieurs éléments dans la liste de gauche pour configurer leurs vœux et contraintes horaires."
+msgstr "Please choose one or more items from the list on the left to configure their preferences and time constraints."
+
+#: frontend/src/components/PreferenceGrid.vue:726
+msgid "Impossible d'enregistrer le vœu pour toutes les ressources sélectionnées. Veuillez réessayer."
+msgstr "Unable to save the preference for all the selected resources. Please try again."
+
+#: frontend/src/components/PreferenceGrid.vue:773
+msgid "Vert / Préféré"
+msgstr "Green / Preferred"
+
+#: frontend/src/components/PreferenceGrid.vue:774
+msgid "Orange / Indésirable"
+msgstr "Orange / Undesirable"
+
+#: frontend/src/components/PreferenceGrid.vue:775
+msgid "Rouge / Indisponible"
+msgstr "Red / Unavailable"
+
+#: frontend/src/components/PreferenceGrid.vue:776
+msgid "Préféré (Partiel)"
+msgstr "Preferred (Partial)"
+
+#: frontend/src/components/PreferenceGrid.vue:777
+msgid "Indésirable (Partiel)"
+msgstr "Undesirable (Partial)"
+
+#: frontend/src/components/PreferenceGrid.vue:778
+msgid "Indisponible (Partiel)"
+msgstr "Unavailable (Partial)"
+
+#: frontend/src/components/PreferenceGrid.vue:779
+msgid "Contraintes différentes"
+msgstr "Different constraints"
+
+#: frontend/src/components/PreferenceGrid.vue:78
+msgid "Astuce de saisie :"
+msgstr "Input tip:"
+
+#: frontend/src/components/PreferenceGrid.vue:79
+msgid "En restant cliqué, vous pouvez colorer plusieurs cases d'affilée en déplaçant votre souris."
+msgstr "Keep the mouse button pressed to colour several cells in a row by moving your mouse."
+
+#: frontend/src/components/PreferenceGrid.vue:81
+msgid "Cohérence & Combinatoire :"
+msgstr "Consistency & Combinatorics:"
+
+#: frontend/src/components/PreferenceGrid.vue:827
+msgid "Ressource {id}"
+msgstr "Resource {id}"
+
+#: frontend/src/components/PreferenceGrid.vue:83
+msgid "Scission (Semaines A/B) :"
+msgstr "Split (Weeks A/B):"
+
+#: frontend/src/components/PreferenceGrid.vue:83
+msgid "Si vous passez en semaine A et coloriez un créneau, l'ancienne préférence globale (Toutes semaines) est automatiquement scindée en deux enregistrements distincts (A et B) pour préserver la semaine B."
+msgstr "If you switch to week A and colour a slot, the former global preference (All weeks) is automatically split into two separate records (A and B) to preserve week B."
+
+#: frontend/src/components/PreferenceGrid.vue:836 frontend/src/components/PreferenceGrid.vue:859
+msgid "Année entière"
+msgstr "Whole year"
+
+#: frontend/src/components/PreferenceGrid.vue:838 frontend/src/components/PreferenceGrid.vue:857
+msgid "Toutes semaines"
+msgstr "All weeks"
+
+#: frontend/src/components/PreferenceGrid.vue:84
+msgid "Scission (Périodes) :"
+msgstr "Split (Periods):"
+
+#: frontend/src/components/PreferenceGrid.vue:84
+msgid "Si vous appliquez une contrainte sur une période spécifique, le vœu annuel est scindé pour maintenir l'ancienne préférence sur les autres périodes."
+msgstr "If you apply a constraint to a specific period, the annual preference is split to keep the former preference on the other periods."
+
+#: frontend/src/components/PreferenceGrid.vue:85
+msgid "). Survolez la case pour voir le détail par enseignant/période !"
+msgstr "). Hover over the cell to see the breakdown by teacher/period!"
+
+#: frontend/src/components/PreferenceGrid.vue:85
+msgid "Lorsqu'au moins une des ressources ou des périodes diffère, la case apparaît hachurée. Un compteur numérique indique le nombre de ressources impactées (ex:"
+msgstr "When at least one of the resources or periods differs, the cell appears hatched. A numeric counter shows the number of resources affected (e.g."
+
+#: frontend/src/components/PreferenceGrid.vue:85
+msgid "Visualisation :"
+msgstr "Visualisation:"
+
+#: frontend/src/components/PreferenceGrid.vue:93
+msgid "Indisponibilités sur au moins une période et/ou pour au moins une des ressources sélectionnées"
+msgstr "Unavailabilities on at least one period and/or for at least one of the selected resources"
+
+#: backend/app/modules/timetable_base/models/constraint.py:95 backend/app/modules/timetable_base/models/constraint.py:96 backend/app/modules/timetable_base/models/constraint.py:97 frontend/src/components/SearchableMultiSelect.vue:47 frontend/src/components/SearchableSelect.vue:27
+msgid "Aucun"
+msgstr "None"
+
+#: frontend/src/components/SearchableMultiSelect.vue:58 frontend/src/components/SearchableSelect.vue:45
+msgid "Aucun résultat trouvé"
+msgstr "No results found"
+
+#: frontend/src/components/Sidebar.vue:28
+msgid "Tous les cours ont été planifiés !"
+msgstr "All lessons have been scheduled!"
+
+#: frontend/src/components/Sidebar.vue:5
+msgid "Cours à planifier"
+msgstr "Lessons to schedule"
+
+#: frontend/src/components/TimetableGrid.vue:103
+msgid "Évaluation de la Heatmap..."
+msgstr "Evaluating the heatmap..."
+
+#: frontend/src/components/TimetableGrid.vue:289
+msgid "Score: Hard {hard}, Medium {medium}"
+msgstr "Score: Hard {hard}, Medium {medium}"
+
+#: frontend/src/components/TimetableGrid.vue:294
+msgid "Explications :"
+msgstr "Explanations:"
+
+#: frontend/src/components/TimetableGrid.vue:299
+msgid "Aucune contrainte déclenchée."
+msgstr "No constraint triggered."
+
+#: frontend/src/components/TimetableGrid.vue:48
+msgid "En attente..."
+msgstr "Waiting..."
+
+#: frontend/src/components/TimetableGrid.vue:49
+msgid "Score: {hard}H / {medium}M / {soft}S"
+msgstr "Score: {hard}H / {medium}M / {soft}S"
+
+#: frontend/src/components/TimetableGrid.vue:53
+msgid "Réinitialiser"
+msgstr "Reset"
+
+#: frontend/src/components/widgets/BinaryFileField.vue:10
+msgid "Télécharger"
+msgstr "Download"
+
+#: frontend/src/components/widgets/BinaryFileField.vue:56
+msgid "fichier"
+msgstr "file"
+
+#: frontend/src/components/widgets/BinaryFileField.vue:6
+msgid "Parcourir…"
+msgstr "Browse…"
+
+#: frontend/src/components/widgets/BinaryFileField.vue:70
+msgid "« {name} » dépasse la taille maximale autorisée ({limit} Mo)."
+msgstr "“{name}” exceeds the maximum allowed size ({limit} MB)."
+
+#: frontend/src/components/widgets/BinaryFileField.vue:8
+msgid "Aucun fichier"
+msgstr "No file"
+
+#: frontend/src/components/widgets/GenericWizard.vue:215
+msgid "Erreur lors de l'exécution de l'étape."
+msgstr "Error while running the step."
+
+#: frontend/src/components/widgets/GenericWizard.vue:31
+msgid "Précédent"
+msgstr "Previous"
+
+#: frontend/src/components/widgets/ImageField.vue:25
+msgid "Prendre une photo avec la webcam"
+msgstr "Take a photo with the webcam"
+
+#: backend/app/modules/base_school/models/teacher.py:41 backend/app/modules/base_school/ui.json frontend/src/components/widgets/ImageField.vue:28
+msgid "Photo"
+msgstr "Photo"
+
+#: frontend/src/components/widgets/Many2ManyOrderedList.vue:287
+msgid "Échec de l'ajout."
+msgstr "Failed to add."
+
+#: frontend/src/components/widgets/Many2ManyOrderedList.vue:42
+msgid "Aucun élément sélectionné."
+msgstr "No item selected."
+
+#: frontend/src/components/widgets/Many2ManyOrderedList.vue:49
+msgid "-- Ajouter un élément --"
+msgstr "-- Add an item --"
+
+#: frontend/src/components/widgets/Many2ManyOrderedList.vue:95
+msgid "Élément"
+msgstr "Item"
+
+#: frontend/src/components/widgets/OwnedRelationField.vue:12 frontend/src/components/widgets/RelationBrowserField.vue:14
+msgid "Consulter"
+msgstr "View"
+
+#: frontend/src/components/widgets/OwnedRelationField.vue:198
+msgid "Nouveau"
+msgstr "New"
+
+#: frontend/src/components/widgets/RelationBrowserField.vue:14
+msgid "Gérer"
+msgstr "Manage"
+
+#: frontend/src/components/widgets/ReportPrintMenu.vue:20
+msgid "Imprimer"
+msgstr "Print"
+
+#: frontend/src/components/widgets/ReportPrintMenu.vue:79 frontend/src/services/api.ts:525
+msgid "Erreur lors de la génération du document."
+msgstr "Error generating the document."
+
+#: frontend/src/components/widgets/SystemSettingValueField.vue:19
+msgid "Numérique"
+msgstr "Numeric"
+
+#: frontend/src/components/widgets/SystemSettingValueField.vue:20
+msgid "Alphabétique"
+msgstr "Alphabetical"
+
+#: frontend/src/components/widgets/TimeslotPickerField.vue:4 frontend/src/utils/duration.ts:33
+msgid "Aucune"
+msgstr "None"
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:124
+msgid "L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée (https). Utilisez le bouton Parcourir… pour choisir un fichier image."
+msgstr "Webcam access is not available: it requires a secure connection (https). Use the Browse… button to choose an image file."
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:140
+msgid "L'accès à la webcam a été refusé. Autorisez-le dans votre navigateur, puis réessayez."
+msgstr "Webcam access was denied. Allow it in your browser, then try again."
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:141
+msgid "Aucune webcam disponible (elle est peut-être utilisée par une autre application)."
+msgstr "No webcam available (it may be in use by another application)."
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:4
+msgid "Prendre une photo"
+msgstr "Take a photo"
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:53
+msgid "Placez votre visage dans l'ovale, regard vers l'objectif."
+msgstr "Place your face inside the oval, looking at the lens."
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:59
+msgid "Photo capturée"
+msgstr "Photo captured"
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:65
+msgid "Reprendre"
+msgstr "Retake"
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:66
+msgid "Utiliser cette photo"
+msgstr "Use this photo"
+
+#: frontend/src/components/widgets/WebcamCaptureModal.vue:75
+msgid "Prendre la photo"
+msgstr "Take the photo"
+
+#: frontend/src/composables/useTimeslotGrid.ts:91 frontend/src/utils/date.ts:14
+msgid "Jour {day}"
+msgstr "Day {day}"
+
+#: frontend/src/i18n.ts:6
+msgid "Voulez-vous vraiment supprimer « {name} » ?"
+msgstr "Do you really want to delete “{name}”?"
+
+#: frontend/src/pages/AdminConsole.vue:104
+msgid "Supprimer une base"
+msgstr "Delete a database"
+
+#: frontend/src/pages/AdminConsole.vue:107
+msgid "Suppression définitive de"
+msgstr "Permanent deletion of"
+
+#: frontend/src/pages/AdminConsole.vue:107
+msgid "et de toutes ses données."
+msgstr "and all its data."
+
+#: frontend/src/pages/AdminConsole.vue:14
+msgid "Administrateur de vos bases uniquement"
+msgstr "Administrator of your databases only"
+
+#: frontend/src/pages/AdminConsole.vue:14
+msgid "Super-administrateur — accès à toutes les bases"
+msgstr "Super-administrator — access to all databases"
+
+#: frontend/src/pages/AdminConsole.vue:16 frontend/src/pages/AdminConsole.vue:48
+msgid "Créer une base"
+msgstr "Create a database"
+
+#: frontend/src/pages/AdminConsole.vue:183
+msgid "Erreur lors du chargement des bases."
+msgstr "Error loading the databases."
+
+#: frontend/src/pages/AdminConsole.vue:183
+msgid "Vous n'avez accès à la console d'administration d'aucune base."
+msgstr "You do not have access to the administration console of any database."
+
+#: frontend/src/pages/AdminConsole.vue:189 frontend/src/pages/AdminConsole.vue:231 frontend/src/pages/AdminConsole.vue:261 frontend/src/pages/AdminConsole.vue:327 frontend/src/pages/AdminConsole.vue:356 frontend/src/pages/Login.vue:121 frontend/src/pages/Login.vue:153 frontend/src/pages/MasterLogin.vue:58 frontend/src/pages/PasswordChange.vue:80 frontend/src/pages/PasswordResetConfirm.vue:66 frontend/src/pages/SelectDatabase.vue:76
+msgid "Erreur inconnue."
+msgstr "Unknown error."
+
+#: frontend/src/pages/AdminConsole.vue:216
+msgid "Erreur lors de la création."
+msgstr "Error during creation."
+
+#: frontend/src/pages/AdminConsole.vue:226
+msgid "Base créée, mais l'envoi de l'email de réinitialisation a échoué (voir les journaux du serveur)."
+msgstr "Database created, but sending the reset email failed (see the server logs)."
+
+#: frontend/src/pages/AdminConsole.vue:227
+msgid "Base créée avec succès."
+msgstr "Database created successfully."
+
+#: frontend/src/pages/AdminConsole.vue:23
+msgid "Aucune base administrable pour cette identité."
+msgstr "No manageable database for this identity."
+
+#: frontend/src/pages/AdminConsole.vue:255
+msgid "Erreur lors de la duplication."
+msgstr "Error during duplication."
+
+#: frontend/src/pages/AdminConsole.vue:258
+msgid "Base « {name} » dupliquée avec succès."
+msgstr "Database “{name}” duplicated successfully."
+
+#: frontend/src/pages/AdminConsole.vue:28
+msgid "Base"
+msgstr "Database"
+
+#: frontend/src/pages/AdminConsole.vue:29
+msgid "Actions"
+msgstr "Actions"
+
+#: frontend/src/pages/AdminConsole.vue:293
+msgid "Lecture du fichier impossible."
+msgstr "Unable to read the file."
+
+#: frontend/src/pages/AdminConsole.vue:300
+msgid "Sélectionnez un fichier."
+msgstr "Select a file."
+
+#: frontend/src/pages/AdminConsole.vue:322
+msgid "Erreur lors de la restauration."
+msgstr "Error during restore."
+
+#: frontend/src/pages/AdminConsole.vue:325
+msgid "Base « {name} » restaurée avec succès."
+msgstr "Database “{name}” restored successfully."
+
+#: frontend/src/pages/AdminConsole.vue:350
+msgid "Erreur lors de la suppression."
+msgstr "Error during deletion."
+
+#: frontend/src/pages/AdminConsole.vue:353
+msgid "Base « {name} » supprimée."
+msgstr "Database “{name}” deleted."
+
+#: frontend/src/pages/AdminConsole.vue:36
+msgid "Sauvegarder"
+msgstr "Back up"
+
+#: frontend/src/pages/AdminConsole.vue:37 frontend/src/pages/AdminConsole.vue:75
+msgid "Dupliquer"
+msgstr "Duplicate"
+
+#: frontend/src/pages/AdminConsole.vue:38 frontend/src/pages/AdminConsole.vue:98
+msgid "Restaurer"
+msgstr "Restore"
+
+#: frontend/src/pages/AdminConsole.vue:4
+msgid "Klepsydrix — Console d'administration"
+msgstr "Klepsydrix — Administration console"
+
+#: frontend/src/pages/AdminConsole.vue:50
+msgid "Nom de la base"
+msgstr "Database name"
+
+#: frontend/src/pages/AdminConsole.vue:50
+msgid "ex: college-jean-jaures"
+msgstr "e.g. jean-jaures-school"
+
+#: frontend/src/pages/AdminConsole.vue:51
+msgid "Email de l'administrateur désigné"
+msgstr "Designated administrator's email"
+
+#: frontend/src/pages/AdminConsole.vue:51
+msgid "ex: proviseur@ac-exemple.fr"
+msgstr "e.g. head@school-example.org"
+
+#: frontend/src/pages/AdminConsole.vue:53
+msgid "L'administrateur désigné n'a pas besoin d'avoir déjà un compte : sa ligne d'identité sera rapprochée automatiquement lors de sa première connexion (email correspondant)."
+msgstr "The designated administrator does not need to already have an account: their identity row will be matched automatically at their first login (matching email)."
+
+#: frontend/src/pages/AdminConsole.vue:56
+msgid "Envoyer un lien de réinitialisation de mot de passe"
+msgstr "Send a password reset link"
+
+#: frontend/src/pages/AdminConsole.vue:59
+msgid "Un compte local sera créé pour cet email, sans mot de passe, et un lien de réinitialisation lui sera envoyé pour qu'il en définisse un."
+msgstr "A local account will be created for this email, without a password, and a reset link will be sent so they can set one."
+
+#: frontend/src/pages/AdminConsole.vue:63
+msgid "Créer"
+msgstr "Create"
+
+#: frontend/src/pages/AdminConsole.vue:69
+msgid "Dupliquer une base"
+msgstr "Duplicate a database"
+
+#: frontend/src/pages/AdminConsole.vue:71
+msgid "Source :"
+msgstr "Source:"
+
+#: frontend/src/pages/AdminConsole.vue:72
+msgid "Nom de la nouvelle base"
+msgstr "Name of the new database"
+
+#: frontend/src/pages/AdminConsole.vue:72
+msgid "ex: college-jean-jaures-test"
+msgstr "e.g. jean-jaures-school-test"
+
+#: frontend/src/pages/AdminConsole.vue:81
+msgid "Restaurer une base"
+msgstr "Restore a database"
+
+#: frontend/src/pages/AdminConsole.vue:84
+msgid "sera intégralement perdu et remplacé par le fichier importé."
+msgstr "will be entirely lost and replaced by the imported file."
+
+#: frontend/src/pages/AdminConsole.vue:84
+msgid "« Annule et remplace » — le contenu actuel de"
+msgstr "“Overwrite and replace” — the current contents of"
+
+#: frontend/src/pages/AdminConsole.vue:87
+msgid "Fichier de sauvegarde"
+msgstr "Backup file"
+
+#: frontend/src/pages/AdminConsole.vue:9
+msgid "Chargement…"
+msgstr "Loading…"
+
+#: frontend/src/pages/AdminConsole.vue:111 frontend/src/pages/AdminConsole.vue:92
+msgid "Tapez « {name} » pour confirmer"
+msgstr "Type “{name}” to confirm"
+
+#: frontend/src/pages/Login.vue:117
+msgid "Connexion impossible."
+msgstr "Unable to log in."
+
+#: frontend/src/pages/Login.vue:12
+msgid "Aucun fournisseur d'identité n'est actif sur cette instance."
+msgstr "No identity provider is active on this instance."
+
+#: frontend/src/pages/Login.vue:139
+msgid "Erreur lors de la récupération des fournisseurs d'identité."
+msgstr "Error retrieving the identity providers."
+
+#: frontend/src/pages/Login.vue:40 frontend/src/pages/PasswordResetRequest.vue:12
+msgid "Base de données"
+msgstr "Database"
+
+#: frontend/src/pages/Login.vue:41 frontend/src/pages/PasswordResetRequest.vue:13
+msgid "ex: timetable"
+msgstr "e.g. timetable"
+
+#: frontend/src/pages/Login.vue:44 frontend/src/pages/PasswordResetRequest.vue:16
+msgid "Identifiant"
+msgstr "Username"
+
+#: frontend/src/pages/Login.vue:48
+msgid "Mot de passe"
+msgstr "Password"
+
+#: frontend/src/pages/Login.vue:52 frontend/src/pages/PasswordResetConfirm.vue:27
+msgid "Se connecter"
+msgstr "Log in"
+
+#: frontend/src/pages/Login.vue:53
+msgid "Mot de passe oublié ?"
+msgstr "Forgot your password?"
+
+#: frontend/src/pages/Login.vue:57
+msgid "Mot de passe maître (administrateur d'instance)"
+msgstr "Master password (instance administrator)"
+
+#: frontend/src/pages/Login.vue:6
+msgid "Connexion"
+msgstr "Login"
+
+#: frontend/src/pages/Login.vue:87
+msgid "Ce compte a été désactivé."
+msgstr "This account has been disabled."
+
+#: frontend/src/pages/Login.vue:88
+msgid "Votre compte local est rattaché à une autre base de données. Connectez-vous à nouveau en indiquant la base souhaitée."
+msgstr "Your local account is linked to another database. Log in again, specifying the database you want."
+
+#: frontend/src/pages/Login.vue:9
+msgid "Chargement des fournisseurs d'identité…"
+msgstr "Loading identity providers…"
+
+#: frontend/src/pages/MasterLogin.vue:13
+msgid "Mot de passe maître"
+msgstr "Master password"
+
+#: frontend/src/pages/MasterLogin.vue:17
+msgid "Entrer"
+msgstr "Enter"
+
+#: frontend/src/pages/MasterLogin.vue:20
+msgid "Retour à la connexion normale"
+msgstr "Back to normal login"
+
+#: frontend/src/pages/MasterLogin.vue:50
+msgid "L'authentification par mot de passe maître n'est pas activée sur cette instance."
+msgstr "Master password authentication is not enabled on this instance."
+
+#: frontend/src/pages/MasterLogin.vue:52
+msgid "Accès refusé (adresse non autorisée ou trop de tentatives)."
+msgstr "Access denied (address not allowed or too many attempts)."
+
+#: frontend/src/pages/MasterLogin.vue:6
+msgid "Mot de passe maître — console d'administration"
+msgstr "Master password — administration console"
+
+#: frontend/src/pages/MasterLogin.vue:8
+msgid "Sans rapport avec un compte utilisateur normal — voir architecture.md §19.A."
+msgstr "Unrelated to a normal user account — see architecture.md §19.A."
+
+#: frontend/src/pages/PasswordChange.vue:14
+msgid "Mot de passe actuel"
+msgstr "Current password"
+
+#: frontend/src/pages/PasswordChange.vue:18 frontend/src/pages/PasswordResetConfirm.vue:14 frontend/src/pages/PasswordResetConfirm.vue:6
+msgid "Nouveau mot de passe"
+msgstr "New password"
+
+#: frontend/src/pages/PasswordChange.vue:22
+msgid "Confirmer le nouveau mot de passe"
+msgstr "Confirm the new password"
+
+#: frontend/src/pages/PasswordChange.vue:26
+msgid "8 caractères minimum, combinant au moins 3 des 4 catégories suivantes : majuscules, minuscules, chiffres, caractères spéciaux."
+msgstr "At least 8 characters, combining at least 3 of the following 4 categories: uppercase letters, lowercase letters, digits, special characters."
+
+#: frontend/src/pages/PasswordChange.vue:29 frontend/src/pages/PasswordResetConfirm.vue:22
+msgid "Valider"
+msgstr "Confirm"
+
+#: frontend/src/pages/PasswordChange.vue:31 frontend/src/pages/PasswordChange.vue:35
+msgid "Retour à l'application"
+msgstr "Back to the application"
+
+#: frontend/src/pages/PasswordChange.vue:34 frontend/src/pages/PasswordResetConfirm.vue:26
+msgid "Mot de passe mis à jour."
+msgstr "Password updated."
+
+#: frontend/src/pages/PasswordChange.vue:35
+msgid "Accéder à l'application"
+msgstr "Go to the application"
+
+#: frontend/src/pages/PasswordChange.vue:6
+msgid "Changement de mot de passe requis"
+msgstr "Password change required"
+
+#: frontend/src/pages/PasswordChange.vue:60 frontend/src/pages/PasswordResetConfirm.vue:50
+msgid "Les deux mots de passe ne correspondent pas."
+msgstr "The two passwords do not match."
+
+#: frontend/src/pages/PasswordChange.vue:76
+msgid "Impossible de changer le mot de passe."
+msgstr "Unable to change the password."
+
+#: frontend/src/pages/PasswordChange.vue:8
+msgid "Un administrateur a demandé que vous choisissiez un nouveau mot de passe avant de continuer."
+msgstr "An administrator has asked you to choose a new password before continuing."
+
+#: frontend/src/pages/PasswordResetConfirm.vue:18
+msgid "Confirmer le mot de passe"
+msgstr "Confirm the password"
+
+#: frontend/src/pages/PasswordResetConfirm.vue:9
+msgid "Lien invalide — il manque le jeton ou la base."
+msgstr "Invalid link — the token or the database is missing."
+
+#: frontend/src/pages/PasswordResetRequest.vue:19
+msgid "Envoyer le lien"
+msgstr "Send the link"
+
+#: frontend/src/pages/PasswordResetRequest.vue:23
+msgid "Si un compte local correspond à cet identifiant, un email vient de lui être envoyé avec un lien de réinitialisation."
+msgstr "If a local account matches this username, an email with a reset link has just been sent to it."
+
+#: frontend/src/pages/PasswordResetRequest.vue:26
+msgid "Retour à la connexion"
+msgstr "Back to login"
+
+#: frontend/src/pages/PasswordResetRequest.vue:6
+msgid "Mot de passe oublié"
+msgstr "Forgot password"
+
+#: frontend/src/pages/PasswordResetRequest.vue:9
+msgid "Provider \"local\" uniquement — voir architecture.md §17.G."
+msgstr "Provider \"local\" only — see architecture.md §17.G."
+
+#: frontend/src/pages/SelectDatabase.vue:15
+msgid "Aucune base de données n'est associée à votre compte sur cette instance. Rapprochez-vous de l'administrateur de votre établissement."
+msgstr "No database is associated with your account on this instance. Contact your school's administrator."
+
+#: frontend/src/pages/SelectDatabase.vue:6
+msgid "Sélection de la base de données"
+msgstr "Database selection"
+
+#: frontend/src/pages/SelectDatabase.vue:66
+msgid "Erreur lors de la récupération de la liste des bases."
+msgstr "Error retrieving the list of databases."
+
+#: frontend/src/pages/SelectDatabase.vue:8
+msgid "Chargement des bases disponibles…"
+msgstr "Loading the available databases…"
+
+#: frontend/src/services/api.ts:165
+msgid "Erreur lors de la récupération des menus"
+msgstr "Error retrieving the menus"
+
+#: frontend/src/services/api.ts:180
+msgid "Impossible d'enregistrer la langue."
+msgstr "Unable to save the language."
+
+#: frontend/src/services/api.ts:187
+msgid "Erreur lors de la récupération de l'identité connectée"
+msgstr "Error retrieving the logged-in identity"
+
+#: frontend/src/services/api.ts:198
+msgid "Erreur lors de la récupération des modules"
+msgstr "Error retrieving the modules"
+
+#: frontend/src/services/api.ts:234
+msgid "Erreur lors de la réinitialisation de l'emploi du temps"
+msgstr "Error resetting the timetable"
+
+#: frontend/src/services/api.ts:258
+msgid "Conflit de planification détecté"
+msgstr "Scheduling conflict detected"
+
+#: frontend/src/services/api.ts:294
+msgid "Erreur lors du chargement de la ressource {name}"
+msgstr "Error loading the resource {name}"
+
+#: frontend/src/services/api.ts:335
+msgid "Erreur de création de la ressource {name}"
+msgstr "Error creating the resource {name}"
+
+#: frontend/src/services/api.ts:377
+msgid "Erreur de mise à jour de la ressource {name}"
+msgstr "Error updating the resource {name}"
+
+#: frontend/src/services/api.ts:396
+msgid "Erreur de suppression de la ressource {name}"
+msgstr "Error deleting the resource {name}"
+
+#: frontend/src/services/api.ts:431
+msgid "Erreur lors de la simulation de changement de structure"
+msgstr "Error simulating the structure change"
+
+#: frontend/src/services/api.ts:449
+msgid "Erreur lors de l'application de changement de structure"
+msgstr "Error applying the structure change"
+
+#: frontend/src/services/api.ts:469 frontend/src/services/api.ts:488
+msgid "Erreur d'appel de méthode {method} sur la ressource {name}"
+msgstr "Error calling method {method} on the resource {name}"
+
+#: frontend/src/services/api.ts:496
+msgid "Erreur de chargement des actions pour {name}"
+msgstr "Error loading the actions for {name}"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:56 frontend/src/utils/date.ts:8
+msgid "Dimanche"
+msgstr "Sunday"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:56 frontend/src/utils/date.ts:8
+msgid "Jeudi"
+msgstr "Thursday"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:56 frontend/src/utils/date.ts:8
+msgid "Lundi"
+msgstr "Monday"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:56 frontend/src/utils/date.ts:8
+msgid "Mardi"
+msgstr "Tuesday"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:56 frontend/src/utils/date.ts:8
+msgid "Mercredi"
+msgstr "Wednesday"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:56 frontend/src/utils/date.ts:8
+msgid "Samedi"
+msgstr "Saturday"
+
+#: backend/app/modules/timetable_base/models/time_utils.py:56 frontend/src/utils/date.ts:8
+msgid "Vendredi"
+msgstr "Friday"
+
+#: frontend/src/utils/resourceFormatters.ts:11
+msgid "Classe inconnue"
+msgstr "Unknown class"
+
+#: frontend/src/utils/resourceFormatters.ts:15
+msgid "Non affectée"
+msgstr "Unassigned"
+
+#: frontend/src/utils/resourceFormatters.ts:17
+msgid "Salle inconnue"
+msgstr "Unknown room"
+
+#: frontend/src/utils/resourceFormatters.ts:29
+msgid "Personnel inconnu"
+msgstr "Unknown staff member"
+
+#: frontend/src/utils/resourceFormatters.ts:6
+msgid "Enseignant inconnu"
+msgstr "Unknown teacher"

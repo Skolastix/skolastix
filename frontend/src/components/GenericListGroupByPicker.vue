@@ -4,15 +4,15 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M3 12h18M3 20h18" />
       </svg>
-      <span>Regrouper par</span>
+      <span>{{ _t('Regrouper par') }}</span>
       <span v-if="modelValue.length > 0" class="groupby-count-badge">{{ modelValue.length }}</span>
     </button>
 
     <Teleport to="body">
       <div v-if="showPopover" class="groupby-popover glass-morphism" :style="dropdownStyle" ref="popoverRef">
-        <div class="groupby-popover-header">Regrouper par</div>
+        <div class="groupby-popover-header">{{ _t('Regrouper par') }}</div>
 
-        <div v-if="modelValue.length === 0" class="groupby-empty">Aucun regroupement actif.</div>
+        <div v-if="modelValue.length === 0" class="groupby-empty">{{ _t('Aucun regroupement actif.') }}</div>
 
         <div v-for="(level, index) in modelValue" :key="level.key" class="groupby-level-row">
           <span class="groupby-level-order">{{ index + 1 }}</span>
@@ -23,23 +23,23 @@
             :value="level.granularity || 'day'"
             @change="setGranularity(index, ($event.target as HTMLSelectElement).value)"
           >
-            <option value="day">Jour</option>
-            <option value="week">Semaine</option>
-            <option value="month">Mois</option>
-            <option value="quarter">Trimestre</option>
-            <option value="year">Année</option>
+            <option value="day">{{ _t('Jour') }}</option>
+            <option value="week">{{ _t('Semaine') }}</option>
+            <option value="month">{{ _t('Mois') }}</option>
+            <option value="quarter">{{ _t('Trimestre') }}</option>
+            <option value="year">{{ _t('Année') }}</option>
           </select>
-          <button type="button" class="groupby-move-btn" :disabled="index === 0" @click="moveLevel(index, -1)" title="Monter">▲</button>
-          <button type="button" class="groupby-move-btn" :disabled="index === modelValue.length - 1" @click="moveLevel(index, 1)" title="Descendre">▼</button>
-          <button type="button" class="groupby-remove-btn" @click="removeLevel(index)" title="Retirer">✕</button>
+          <button type="button" class="groupby-move-btn" :disabled="index === 0" @click="moveLevel(index, -1)" :title="_t('Monter')">▲</button>
+          <button type="button" class="groupby-move-btn" :disabled="index === modelValue.length - 1" @click="moveLevel(index, 1)" :title="_t('Descendre')">▼</button>
+          <button type="button" class="groupby-remove-btn" @click="removeLevel(index)" :title="_t('Retirer')">✕</button>
         </div>
 
         <div class="groupby-add-row" v-if="availableFields.length">
           <select v-model="selectedToAdd" class="groupby-add-select">
-            <option :value="null" disabled>-- Ajouter un champ --</option>
+            <option :value="null" disabled>{{ _t('-- Ajouter un champ --') }}</option>
             <option v-for="f in availableFields" :key="f.key" :value="f.key">{{ f.label }}</option>
           </select>
-          <button type="button" class="groupby-add-btn" :disabled="!selectedToAdd" @click="addLevel">Ajouter</button>
+          <button type="button" class="groupby-add-btn" :disabled="!selectedToAdd" @click="addLevel">{{ _t('Ajouter') }}</button>
         </div>
       </div>
     </Teleport>
@@ -61,6 +61,7 @@
 // un `position: fixed` calé sur l'ancre, hors du DOM du panneau, flotte au-dessus de tout le reste.
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
+import { _t } from '../i18n';
 
 interface GroupByLevel {
   key: string;

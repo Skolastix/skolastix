@@ -3,6 +3,7 @@ Rapport « Liste des cours » — nom du cours et horaire. Premier rapport du so
 minimal : il sert autant à imprimer une liste qu'à valider le socle en conditions réelles
 (pagination sur plusieurs pages, en-tête de tableau répété, accents).
 """
+from backend.app.core.i18n import N_, _
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -60,8 +61,8 @@ def get_values(db: Session, ids: list, params: dict) -> dict:
     for course in courses:
         timeslot = timeslots.get(course.timeslot_id)
         lines.append({
-            "name": course.name or f"Cours n°{course.id}",
-            "schedule": timeslot["label"] if timeslot else "Non placé",
+            "name": course.name or _("Cours n°{id}", id=course.id),
+            "schedule": timeslot["label"] if timeslot else _("Non placé"),
             # Clé de tri non rendue : les cours non placés passent en fin de liste, les autres
             # dans l'ordre chronologique réel (jour, puis heure). Le nom départage à horaire égal,
             # pour que deux éditions successives donnent le même document.
@@ -82,7 +83,7 @@ def filename(db: Session, ids: list) -> str:
 
 REPORT = ReportDef(
     name="course_list",
-    label="Liste des cours",
+    label=N_("Liste des cours"),
     model=Course,
     template="course_list.html",
     get_values=get_values,

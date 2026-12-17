@@ -1,16 +1,16 @@
 <template>
   <div class="brush-palette" :class="{ 'is-disabled': disabled }">
-    <span class="palette-label">Outil Vœu :</span>
+    <span class="palette-label">{{ _t('Outil Vœu :') }}</span>
     <div class="brush-buttons">
       <button 
         class="btn-brush brush-preferred" 
         :class="{ active: modelValue === 'Preferred' }"
         :disabled="disabled"
         @click="updateBrush('Preferred')"
-        title="Préféré (Vert - Bonus)"
+        :title="_t('Préféré (Vert - Bonus)')"
       >
         <span class="brush-dot bg-green"></span>
-        Préféré
+        {{ _t('Préféré') }}
       </button>
       
       <button 
@@ -18,10 +18,10 @@
         :class="{ active: modelValue === 'Undesirable' }"
         :disabled="disabled"
         @click="updateBrush('Undesirable')"
-        title="Indésirable (Orange - Pénalité)"
+        :title="_t('Indésirable (Orange - Pénalité)')"
       >
         <span class="brush-dot bg-orange"></span>
-        Indésirable
+        {{ _t('Indésirable') }}
       </button>
       
       <button 
@@ -29,10 +29,10 @@
         :class="{ active: modelValue === 'Unsuited' }"
         :disabled="disabled"
         @click="updateBrush('Unsuited')"
-        title="Indisponible / Strict (Rouge - Interdit)"
+        :title="_t('Indisponible / Strict (Rouge - Interdit)')"
       >
         <span class="brush-dot bg-red"></span>
-        Indisponible
+        {{ _t('Indisponible') }}
       </button>
 
       <button 
@@ -40,16 +40,17 @@
         :class="{ active: modelValue === 'Neutral' }"
         :disabled="disabled"
         @click="updateBrush('Neutral')"
-        title="Gomme (Neutre - Pas de contrainte)"
+        :title="_t('Gomme (Neutre - Pas de contrainte)')"
       >
         <span class="brush-dot bg-neutral"></span>
-        Neutre
+        {{ _t('Neutre') }}
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { _t } from '../i18n';
 type BrushType = 'Preferred' | 'Undesirable' | 'Unsuited' | 'Neutral';
 
 const props = defineProps<{
