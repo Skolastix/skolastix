@@ -299,6 +299,9 @@ depuis `instance.example.yaml` (le gabarit documenté et versionné). Le chemin 
 via la variable d'environnement `KLEPSYDRIX_CONFIG`.
 
 ```yaml
+modules:                     # obligatoire — modules chargés, voir « Modules » ci-dessous
+  - timetable_base
+
 database:
   backend: sqlite            # sqlite | postgresql
   directory: .                # obligatoire si backend=sqlite (répertoire des fichiers *.db)
@@ -365,6 +368,18 @@ auth:
     Timefold exige `./install.sh --with-timefold` (paquet et JDK) ; le backend **refuse de
     démarrer** avec `SOLVER_EXECUTION_MODE: client` et `SOLVER_ENGINE: timefold`, Timefold ne
     pouvant pas tourner dans un navigateur.
+- **Modules** : la liste `modules` dit quelles fonctions cette instance utilise, pour toutes ses
+  bases. Par défaut, elle contient tous les modules livrés ; on retire ceux dont on ne veut pas,
+  puis on redémarre. Sans cette ligne, le serveur refuse de démarrer et affiche la ligne à ajouter.
+  Lors d'une mise à jour, `install.sh` l'ajoute à un `instance.yaml` qui ne l'a pas encore (avec
+  tous les modules), puis signale les nouveaux modules sans les ajouter — sauf un module issu d'un
+  module déjà listé, ajouté une fois pour que la fonction ne disparaisse pas. Au démarrage, chaque
+  base est **mise à niveau automatiquement** (sauvegarde préalable ; en cas d'échec, la base est
+  restaurée et reste indisponible avec son motif dans les journaux, les autres bases continuent de
+  fonctionner). Pour choisir soi-même le moment, sur un serveur qui héberge beaucoup de bases :
+  `auto_upgrade: false`, puis `backend/.venv/bin/python -m backend.app.core.modules sync --db <base>`
+  (ou `--all`). Retirer un module ne supprime aucune donnée : ses écrans disparaissent, ses données
+  restent et reviennent avec lui.
 - Le fichier grandit au fil des chantiers (voir `instance.example.yaml` pour la version la plus à
   jour et entièrement commentée) — une seule section par domaine, jamais de fichier de config
   supplémentaire.

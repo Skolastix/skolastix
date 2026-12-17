@@ -28,13 +28,20 @@ def _yaml_str(value: str) -> str:
 def ensure_instance_yaml(layout: Layout) -> bool:
     """Crée instance.yaml au premier lancement (secret_key aléatoire propre à l'installation).
     Ne réécrit JAMAIS un fichier existant. Retourne True si le fichier vient d'être créé."""
+    from backend.app.core.modules.instance_file import available_modules, ensure_modules_line, modules_block
+
     if layout.instance_yaml.exists():
+        # Le fichier appartient à l'utilisateur ; seule la liste des modules est complétée lors
+        # d'une mise à jour (ligne ajoutée la première fois, modules extraits — voir instance_file.py).
+        ensure_modules_line(layout.instance_yaml)
         return False
+    names = [manifest.name for manifest in available_modules()]
     template = layout.instance_template.read_text(encoding="utf-8")
     content = template.format(
         data_dir=_yaml_str(str(layout.data_dir)),
         logs_dir=_yaml_str(str(layout.logs_dir)),
         secret_key=_yaml_str(secrets.token_urlsafe(48)),
+        modules_block=modules_block(names) + "\n" + modules_block(names, "modules_acknowledged"),
     )
     layout.instance_yaml.parent.mkdir(parents=True, exist_ok=True)
     tmp = layout.instance_yaml.with_suffix(".yaml.tmp")

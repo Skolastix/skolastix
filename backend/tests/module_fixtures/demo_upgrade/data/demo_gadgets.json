@@ -1,0 +1,9 @@
+{
+  "model": "demo_gadgets",
+  "key": "code",
+  "update": true,
+  "records": [
+    { "code": "G1", "label": "Premier" },
+    { "code": "G2", "label": "Second" }
+  ]
+}

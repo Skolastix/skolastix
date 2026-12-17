@@ -1,0 +1,292 @@
+"""
+Mise à niveau des bases existantes par les modules (voir specs/plan_modularite.md § 5.4 et 5.6,
+architecture.md § 28.C) — critère du lot 2 : une base créée avant un module est mise à niveau, en
+SQLite ET en PostgreSQL, sans rejouer son installation.
+
+Chaque étape tourne dans un processus séparé (la liste des modules est figée pour un processus),
+avec sa propre configuration d'instance, sur une copie du module de test `demo_upgrade` dont on fait
+varier la version d'une étape à l'autre.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+import yaml
+
+from backend.app.core.modules import ModuleError
+from backend.app.core.modules.instance_file import available_modules, ensure_modules_line
+from backend.app.core.modules.upgrade import compute_plan
+from backend.app.core.modules.manifest import read_manifest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = Path(__file__).parent / "module_fixtures"
+
+
+def _postgres_available() -> bool:
+    try:
+        import psycopg
+        with psycopg.connect("dbname=postgres host=/var/run/postgresql", connect_timeout=3):
+            return True
+    except Exception:
+        return False
+
+
+STEP_SCRIPT = r'''
+import json, sys
+from sqlalchemy import inspect, text
+command = json.loads(sys.argv[1])
+from backend.app.core import db_registry, db_admin_ops
+result = {}
+slug = command["slug"]
+if command["action"] == "create":
+    db_admin_ops.create_database(slug)
+    from backend.app.core.init_db import init_prod_data
+    init_prod_data(slug=slug)
+elif command["action"] == "make_legacy":
+    # Base d'avant les modules : ni table ir_modules, ni colonne module ; une saisie
+    # d'administrateur et un réglage supprimé par l'établissement, qui doivent survivre.
+    engine = db_registry.engine_for(slug)
+    with engine.begin() as c:
+        c.execute(text("DROP TABLE ir_modules"))
+        c.execute(text("ALTER TABLE ir_model_access DROP COLUMN module"))
+        c.execute(text("ALTER TABLE res_groups DROP COLUMN module"))
+        c.execute(text("DELETE FROM system_settings WHERE key = 'GROUP_NAME_SEPARATOR'"))
+        c.execute(text("INSERT INTO res_groups (name, is_system_generated) VALUES ('Vie scolaire', false)"))
+        gid = c.execute(text("SELECT id FROM res_groups WHERE name = 'Vie scolaire'")).scalar()
+        c.execute(text("INSERT INTO ir_model_access (model, group_id, perm_read, perm_write, perm_create, perm_unlink, is_system_generated) VALUES ('students', :g, true, false, false, false, false)"), {"g": gid})
+elif command["action"] == "upgrade":
+    from backend.app.core.modules.upgrade import upgrade_database
+    try:
+        plan = upgrade_database(slug)
+        result["needed"] = plan.needed
+        result["legacy"] = plan.legacy
+    except Exception as error:
+        result["error"] = str(error)
+engine = db_registry.engine_for(slug)
+with engine.connect() as c:
+    tables = set(inspect(c).get_table_names())
+    result["tables"] = sorted(t for t in tables if t.startswith("demo_") or t == "ir_modules")
+    result["material_columns"] = [col["name"] for col in inspect(c).get_columns("materials")]
+    if "ir_modules" in tables:
+        result["ir_modules"] = [list(r) for r in c.execute(text("SELECT name, version, state FROM ir_modules ORDER BY name"))]
+    has_module = "module" in [col["name"] for col in inspect(c).get_columns("ir_model_access")]
+    cols = "a.id, g.name, a.model, a.perm_read, a.perm_write, a.perm_create, a.perm_unlink, a.domain" + (", a.module" if has_module else "")
+    result["rights"] = [list(r) for r in c.execute(text(f"SELECT {cols} FROM ir_model_access a JOIN res_groups g ON g.id = a.group_id ORDER BY a.id"))]
+    result["settings"] = [list(r) for r in c.execute(text("SELECT id, key FROM system_settings ORDER BY id"))]
+    result["implied"] = [list(r) for r in c.execute(text("SELECT g.name, i.name FROM res_group_implied x JOIN res_groups g ON g.id = x.group_id JOIN res_groups i ON i.id = x.implied_group_id"))]
+    if "demo_gadgets" in tables:
+        result["gadgets"] = [list(r) for r in c.execute(text("SELECT code, label FROM demo_gadgets ORDER BY code"))]
+        result["logs"] = [r[0] for r in c.execute(text("SELECT event FROM demo_upgrade_logs ORDER BY id"))]
+db_registry.dispose(slug)
+print("RESULT=" + json.dumps(result, ensure_ascii=False, default=str))
+'''
+
+
+class Instance:
+    """Une instance de test : dossier de travail, configuration, copie du module demo_upgrade."""
+
+    def __init__(self, root: Path, backend: str):
+        self.root = root
+        self.backend = backend
+        self.modules_dir = root / "modules"
+        shutil.copytree(FIXTURES / "demo_upgrade", self.modules_dir / "demo_upgrade")
+        (root / "db").mkdir()
+        self.prefix = f"klepsydrix_t{uuid.uuid4().hex[:8]}_"
+        self.config_path = root / "instance.yaml"
+        self.set_version("1.0.0")
+
+    def set_version(self, version: str) -> None:
+        module = self.modules_dir / "demo_upgrade"
+        manifest = module / "__manifest__.py"
+        manifest.write_text(manifest.read_text(encoding="utf-8").replace(
+            next(line for line in manifest.read_text(encoding="utf-8").splitlines() if '"version"' in line),
+            f'    "version": "{version}",',
+        ), encoding="utf-8")
+        source = FIXTURES / "demo_upgrade" / "migrations"
+        target = module / "migrations"
+        shutil.rmtree(target)
+        target.mkdir()
+        (target / "__init__.py").write_text("", encoding="utf-8")
+        for child in source.iterdir():
+            if child.is_dir() and child.name.startswith("v") and tuple(map(int, child.name[1:].split("_"))) <= tuple(map(int, version.split("."))):
+                shutil.copytree(child, target / child.name)
+
+    def configure(self, modules: list[str]) -> None:
+        config = yaml.safe_load((REPO_ROOT / "instance.example.yaml").read_text(encoding="utf-8")) or {}
+        if self.backend == "sqlite":
+            config["database"] = {"backend": "sqlite", "directory": str(self.root / "db")}
+        else:
+            config["database"] = {"backend": "postgresql", "host": "/var/run/postgresql", "user": os.environ.get("USER", "ubuntu"),
+                                  "database_prefix": self.prefix}
+        config["secret_key"] = "tests-only-not-a-secret"
+        config["modules"] = modules
+        config["modules_paths"] = [str(self.modules_dir)]
+        config.pop("logging", None)
+        self.config_path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+    @property
+    def slug(self) -> str:
+        return "college" if self.backend == "sqlite" else f"{self.prefix}college"
+
+    def run(self, action: str, modules: list[str]) -> dict:
+        self.configure(modules)
+        process = subprocess.run(
+            [sys.executable, "-c", STEP_SCRIPT, json.dumps({"action": action, "slug": self.slug})],
+            cwd=REPO_ROOT, capture_output=True, text=True, env={**os.environ, "KLEPSYDRIX_CONFIG": str(self.config_path)},
+        )
+        lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
+        assert process.returncode == 0 and lines, process.stdout[-3000:] + process.stderr[-6000:]
+        return json.loads(lines[-1][len("RESULT="):])
+
+    def drop(self) -> None:
+        if self.backend == "postgresql":
+            subprocess.run(["dropdb", "-h", "/var/run/postgresql", "--if-exists", self.slug], capture_output=True)
+
+
+BASE = ["timetable_base"]
+WITH_DEMO = ["timetable_base", "demo_upgrade"]
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+def instance(request, tmp_path):
+    if request.param == "postgresql" and not _postgres_available():
+        pytest.skip("PostgreSQL local indisponible")
+    created = Instance(tmp_path, request.param)
+    yield created
+    created.drop()
+
+
+def _strip_module(rights: list) -> list:
+    return [row[:8] for row in rights]
+
+
+class TestLegacyDatabase:
+    def test_legacy_database_is_registered_without_reinstalling(self, instance):
+        instance.run("create", BASE)
+        before = instance.run("make_legacy", BASE)
+        assert "ir_modules" not in before["tables"]
+
+        after = instance.run("upgrade", BASE)
+        assert after.get("error") is None and after["needed"] and after["legacy"]
+        assert after["ir_modules"] == [["timetable_base", "1.0.0", "installed"]]
+        # Aucune installation rejouée : le réglage supprimé par l'établissement le reste.
+        assert after["settings"] == before["settings"]
+        assert "GROUP_NAME_SEPARATOR" not in [key for _, key in after["settings"]]
+        # Droits repris en place : mêmes lignes, mêmes identifiants, désormais marquées de leur module ;
+        # la saisie d'administrateur n'est pas touchée.
+        assert _strip_module(after["rights"]) == _strip_module(before["rights"])
+        admin_rows = [row for row in after["rights"] if row[1] == "Vie scolaire"]
+        assert admin_rows and admin_rows[0][8] is None
+        assert all(row[8] in ("core", "timetable_base") for row in after["rights"] if row[1] != "Vie scolaire")
+
+        again = instance.run("upgrade", BASE)
+        assert again["needed"] is False
+
+
+class TestModuleLifecycle:
+    def test_add_upgrade_remove_readd_and_failure(self, instance):
+        instance.run("create", BASE)
+
+        # Ajout du module à une base existante : table, colonne (unique), données, post_install, droits.
+        added = instance.run("upgrade", WITH_DEMO)
+        assert added.get("error") is None
+        assert {"demo_gadgets", "demo_upgrade_logs"} <= set(added["tables"])
+        assert "demo_serial" in added["material_columns"]
+        assert added["gadgets"] == [["G1", "Premier"], ["G2", "Second"]]
+        assert added["logs"] == ["post_install"]
+        assert ["demo_upgrade", "1.0.0", "installed"] in added["ir_modules"]
+        demo_rights = [row for row in added["rights"] if row[2] == "demo_gadgets"]
+        assert [(row[1], row[3:7], row[8]) for row in demo_rights] == [
+            ("Admin", [True, True, True, True], "demo_upgrade"),
+            ("Démo", [True, True, True, False], "demo_upgrade"),
+        ] or sorted((row[1], row[8]) for row in demo_rights) == [("Admin", "demo_upgrade"), ("Démo", "demo_upgrade")]
+        assert not [row for row in demo_rights if row[1] == "Consultation"]
+        assert ["Démo", "Consultation"] in added["implied"]
+
+        # Nouvelle version : scripts pre_ et post_ joués une fois, avec la version de départ.
+        instance.set_version("1.1.0")
+        upgraded = instance.run("upgrade", WITH_DEMO)
+        assert upgraded.get("error") is None
+        assert upgraded["logs"] == ["post_install", "pre 1.1.0 from 1.0.0", "post 1.1.0 from 1.0.0"]
+        assert ["demo_upgrade", "1.1.0", "installed"] in upgraded["ir_modules"]
+
+        # Retrait : droits retirés, la règle d'origine revient ; tables et données restent.
+        removed = instance.run("upgrade", BASE)
+        assert ["demo_upgrade", "1.1.0", "removed"] in removed["ir_modules"]
+        assert not [row for row in removed["rights"] if row[8] == "demo_upgrade"]
+        assert removed["gadgets"] == upgraded["gadgets"]
+
+        # Retour : mise à niveau, pas seconde installation.
+        readded = instance.run("upgrade", WITH_DEMO)
+        assert readded["logs"] == upgraded["logs"]
+        assert ["demo_upgrade", "1.1.0", "installed"] in readded["ir_modules"]
+
+        # Échec d'une migration : base restaurée dans son état précédent.
+        instance.set_version("1.2.0")
+        failed = instance.run("upgrade", WITH_DEMO)
+        assert "Échec volontaire" in failed["error"]
+        assert ["demo_upgrade", "1.1.0", "installed"] in failed["ir_modules"]
+        assert failed["logs"] == readded["logs"]
+
+
+class TestPlanAndConfig:
+    def _manifest(self, tmp_path, name, version, extracted_from=None, depends=()):
+        path = tmp_path / name
+        path.mkdir()
+        data = {"name": name, "version": version, "depends": list(depends)}
+        if extracted_from:
+            data["extracted_from"] = extracted_from
+        (path / "__manifest__.py").write_text(repr(data), encoding="utf-8")
+        (path / "__init__.py").write_text("", encoding="utf-8")
+        return read_manifest(path)
+
+    def test_extracted_module_is_registered_without_install(self, tmp_path):
+        from packaging.version import Version
+        block = self._manifest(tmp_path, "timetable_base", "1.1.0")
+        french = self._manifest(tmp_path, "timetable_french", "1.0.0", {"module": "timetable_base", "version": "1.1.0"})
+        plan = compute_plan({"timetable_base": (Version("1.0.0"), "installed")}, [block, french])
+        assert [m.name for m in plan.registered_only] == ["timetable_french"]
+        assert not plan.new
+        assert [(m.name, str(v)) for m, v in plan.upgraded] == [("timetable_base", "1.0.0")]
+        # Base créée après l'extraction : installation normale.
+        plan = compute_plan({"timetable_base": (Version("1.1.0"), "installed")}, [block, french])
+        assert [m.name for m in plan.new] == ["timetable_french"]
+
+    def test_downgrade_is_refused(self, tmp_path):
+        from packaging.version import Version
+        block = self._manifest(tmp_path, "timetable_base", "1.0.0")
+        with pytest.raises(ModuleError, match="plus récente"):
+            compute_plan({"timetable_base": (Version("1.2.0"), "installed")}, [block])
+
+    def test_example_config_lists_every_module(self):
+        listed = yaml.safe_load((REPO_ROOT / "instance.example.yaml").read_text(encoding="utf-8"))["modules"]
+        assert sorted(listed) == sorted(m.name for m in available_modules())
+
+    def test_ensure_config_adds_line_once_then_only_extracted_modules(self, tmp_path):
+        modules_dir = tmp_path / "mods"
+        modules_dir.mkdir()
+        self._manifest(modules_dir, "timetable_base", "1.0.0")
+        config = tmp_path / "instance.yaml"
+        config.write_text("# ma configuration\ndatabase:\n  backend: sqlite\n", encoding="utf-8")
+        ensure_modules_line(config, modules_dir)
+        data = yaml.safe_load(config.read_text(encoding="utf-8"))
+        assert data["modules"] == ["timetable_base"] and "# ma configuration" in config.read_text(encoding="utf-8")
+
+        self._manifest(modules_dir, "timetable_french", "1.0.0", {"module": "timetable_base", "version": "1.1.0"})
+        self._manifest(modules_dir, "councils", "1.0.0")
+        messages = ensure_modules_line(config, modules_dir)
+        data = yaml.safe_load(config.read_text(encoding="utf-8"))
+        assert data["modules"] == ["timetable_base", "timetable_french"]
+        assert any("councils" in m and "non ajouté" in m for m in messages)
+
+        # L'administrateur retire le module extrait : il n'est jamais remis.
+        config.write_text(config.read_text(encoding="utf-8").replace("  - timetable_french\n", "", 1), encoding="utf-8")
+        ensure_modules_line(config, modules_dir)
+        assert yaml.safe_load(config.read_text(encoding="utf-8"))["modules"] == ["timetable_base"]

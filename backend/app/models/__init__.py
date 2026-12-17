@@ -76,6 +76,10 @@ import backend.app.core.exclusive_mode  # noqa: E402,F401
 # Base.metadata.create_all() (init_db.py) la crée.
 import backend.app.models.classroom_closure  # noqa: E402,F401
 
+# Table ir_modules (modules réellement présents dans une base, voir core/modules/state.py) : PAS un
+# modèle ORM, même raisonnement que ci-dessus — importée tôt pour que create_all() la crée.
+import backend.app.core.modules.state  # noqa: E402,F401
+
 # Modules de l'instance (voir core/modules/, architecture.md § 28) : chargés ICI, dès que les
 # modèles du socle sont importés, pour que tout code qui importe les modèles — API, solveur,
 # scripts, tests — voie les mêmes classes, extensions comprises. Idempotent.

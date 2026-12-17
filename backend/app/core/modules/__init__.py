@@ -129,9 +129,10 @@ def requested_modules(available: dict[str, Manifest]) -> list[str]:
     from backend.app.core.config import settings
 
     if settings.modules is None:
-        # Pas de liste dans instance.yaml : tous les modules du dossier standard (les dossiers
-        # supplémentaires, eux, ne sont jamais chargés sans être nommés).
-        return [name for name, manifest in available.items() if manifest.path.parent == DEFAULT_MODULES_DIR]
+        # Pas de liste dans instance.yaml : le serveur refuse de démarrer et affiche la ligne à
+        # ajouter (voir instance_file.py — install.sh l'ajoute lors de la mise à jour).
+        from backend.app.core.modules.instance_file import missing_modules_message
+        raise ModuleError(missing_modules_message(settings.model_config.get("yaml_file")))
     return list(settings.modules)
 
 
@@ -179,6 +180,30 @@ def _check_field_places() -> None:
                     f"Module « {owner} » : le champ « {name} » de {target.__name__} se place après "
                     f"« {anchor} », qui n'existe pas."
                 )
+
+
+def all_models() -> dict:
+    """
+    {nom de table: classe} de toutes les ressources : modèles mappés et ressources virtuelles
+    (TransientModel). Même inventaire que `api/generic.py::MODEL_MAP`, sans importer l'API — dont
+    la construction des schémas lit la base par défaut, indisponible pendant une installation.
+    """
+    import backend.app.models  # noqa: F401
+    from backend.app.models.base import Base, TransientModel
+
+    load_modules()
+    result = {
+        mapper.class_.__tablename__: mapper.class_
+        for mapper in Base.registry.mappers
+        if getattr(mapper.class_, "__tablename__", None)
+    }
+    stack = list(TransientModel.__subclasses__())
+    while stack:
+        cls = stack.pop()
+        stack.extend(cls.__subclasses__())
+        if getattr(cls, "__tablename__", None):
+            result.setdefault(cls.__tablename__, cls)
+    return result
 
 
 def _module_attribute(manifest: Manifest, submodule: str):

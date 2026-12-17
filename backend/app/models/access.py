@@ -42,6 +42,10 @@ class ResGroup(Base):
     # (`user_ids`) reste modifiable — voir update() : un admin doit pouvoir ajouter/retirer des
     # membres du groupe Admin, seule sa structure propre est figée.
     is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Généré par le système"})
+    # Module qui a livré cette ligne (voir core/modules/security.py, architecture.md § 28.C) :
+    # NULL pour une saisie d'administrateur, jamais touchée par la synchronisation des droits.
+    # Technique, jamais exposée par l'API (private).
+    module: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, info={"private": True})
 
     # Héritage façon Odoo (res.groups.implied_ids) : appartenir à ce groupe donne aussi les droits
     # des groupes impliqués — résolu par resolve_effective_groups() (voir plus bas), pas ici.
@@ -121,6 +125,10 @@ class IrModelAccess(Base):
     # aucun carve-out ici : une ligne de droit système n'a pas d'équivalent "appartenance" à faire
     # évoluer, elle est protégée dans son intégralité.
     is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Généré par le système"})
+    # Module qui a livré cette ligne (voir core/modules/security.py, architecture.md § 28.C) :
+    # NULL pour une saisie d'administrateur, jamais touchée par la synchronisation des droits.
+    # Technique, jamais exposée par l'API (private).
+    module: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, info={"private": True})
 
     group: Mapped["ResGroup"] = relationship("ResGroup", back_populates="accesses")
 

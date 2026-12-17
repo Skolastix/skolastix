@@ -10,6 +10,10 @@
 # à chaque démarrage (variables d'environnement) : les modifier ici serait sans effet — le port se
 # règle dans desktop.json, à côté de ce fichier.
 
+# Modules chargés (voir le guide d'administration) : par défaut, tous ceux livrés avec cette
+# version. Retirer ceux dont on ne veut pas, puis relancer Klepsydrix. Les mises à jour signalent
+# les nouveaux modules sans les ajouter, sauf ceux extraits d'un module déjà listé.
+{modules_block}
 database:
   backend: sqlite
   directory: {data_dir}

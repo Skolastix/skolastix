@@ -13,6 +13,8 @@ sqlalchemy
 pydantic
 pydantic-settings
 pyyaml
+packaging
+python-jsonpath
 jinja2
 weasyprint
 argon2-cffi

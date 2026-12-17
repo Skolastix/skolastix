@@ -4581,3 +4581,84 @@ définissant un modèle, une extension, un assistant ou un rapport est bien impo
 démonstration `backend/tests/module_fixtures/demo_extension` étend un modèle (colonne, champ calculé,
 contrôle, surcharge de `update`), un écran, un rapport, ajoute une route et un point d'entrée ; il est
 chargé dans un processus séparé, la liste des modules étant figée pour un processus.
+
+### C. Faire évoluer les bases existantes (lot 2)
+
+**`ir_modules`** (`core/modules/state.py`) : une table technique par base — nom, version, état
+(`installed`, ou `removed` pour un module retiré de la liste, dont la ligne reste pour que son retour
+soit une mise à niveau et non une seconde installation). C'est une `Table` SQLAlchemy, pas un modèle :
+invisible de l'API générique et des droits.
+
+**Quand.** Au démarrage, pour chaque base de l'instance ; puis à la première requête pour une base
+créée, restaurée ou dupliquée ensuite (`database.py::resolve_database`). Le résultat est mémorisé
+par processus : une base à jour ne coûte qu'une lecture de `ir_modules`, une seule fois. Une base en
+retard est sauvegardée (`db_admin_ops.backup_database`), mise à niveau, et restaurée en cas d'échec :
+elle reste alors indisponible (503, `DATABASE_UPGRADE_FAILED`, motif dans les journaux) sans gêner les
+autres. Avec `auto_upgrade: false`, une base en retard répond `DATABASE_UPGRADE_REQUIRED` jusqu'à :
+
+```bash
+python -m backend.app.core.modules sync --db college-x   # ou --all
+```
+
+**Comment** (`core/modules/upgrade.py`). Le plan est calculé avant toute écriture (modules nouveaux,
+mis à niveau, inscrits sans installation, retirés), puis appliqué en quatre temps, chaque fois dans
+l'ordre des dépendances, dans une seule transaction :
+
+1. `hooks.pre_install(db)` des modules nouveaux, scripts `migrations/vX_Y_Z/pre_*.py` des autres ;
+2. ajouts automatiques (`schema.py`) : tables, colonnes, clés étrangères, index manquants — une
+   colonne `unique` reçoit un index unique séparé (SQLite refuse `ADD COLUMN … UNIQUE`) ;
+   `rebuild_sqlite_table()` est fourni aux scripts qui doivent recréer une table SQLite ;
+3. données `data/*.json` puis `hooks.post_install(db)` des modules nouveaux ; données suivies
+   (`"update": true`) puis scripts `post_*.py` des autres ;
+4. droits (`security.py`), puis versions dans `ir_modules`.
+
+Un script de migration expose `migrate(db, installed_version)`. Sont joués ceux des versions
+postérieures à la version installée, jusqu'à celle du manifeste incluse, comparées comme des versions
+(`packaging`) ; un dossier mal nommé ou plus récent que le manifeste est une erreur. Une base ne
+redescend jamais de version.
+
+**Base neuve.** `init_db.init_prod_data()` crée le schéma puis installe tous les modules
+(`install_new_database`). Le `post_install` du bloc provisoire est l'ancien contenu d'`init_prod_data`
+(`init_db.seed_reference_data`), joué dans le même ordre : les identifiants ne changent pas.
+
+**Bases d'avant les modules** (sans table `ir_modules`, ou table vide : schéma créé hors installation,
+comme dans les tests). Elles sont inscrites avec le bloc `timetable_base` en 1.0.0, sans rien rejouer
+d'autre que les ajouts automatiques et la reprise des droits. **Modules extraits** : si la base
+contient le module d'origine dans une version antérieure à `extracted_from.version`, le module extrait
+est inscrit en 1.0.0 sans installation, puis ses migrations suivantes s'appliquent. Chaque extraction
+fait donc monter la version de `timetable_base`.
+
+**Données initiales** (`data.py`). `{"model", "key", "update", "records"}` ; références
+`{"ref": "<table>", "key": "<valeur>"}` résolues par la clé déclarée pour cette table ; fichiers dans
+l'ordre alphabétique. Écriture directe dans la table, comme les anciennes insertions SQL : une donnée
+livrée n'a pas d'auteur, et certaines nomenclatures refusent la création par l'API.
+
+**Droits** (`security.py`, `core/security.json`). Les droits par défaut (tout pour Admin, lecture pour
+Consultation, sur chaque objet de chaque module) sont calculés en mémoire, puis complétés par le
+`security.json` du socle — objets sensibles fermés à Consultation, domaine des filtres personnels —
+et celui de chaque module : `groups` (avec `implies`), `access`, `override` (remplace toutes les
+règles déjà rassemblées pour un couple groupe-modèle ; motif obligatoire ; Admin ne se restreint pas ;
+deux modules sans lien de dépendance ne remplacent pas la même règle). Chaque ligne porte le `module`
+qui l'a livrée — celui qui possède l'objet pour une ligne par défaut —, dans une colonne technique,
+jamais publiée (`info={"private": True}`). L'écriture se fait **en place** : une ligne existante
+garde son identifiant ; celles d'un administrateur (`module` vide, `is_system_generated` faux) ne sont
+jamais touchées. La reprise d'une base d'avant les modules revient à reconnaître ses lignes générées
+(`is_system_generated`) par leur groupe et leur modèle, et à leur donner leur `module`.
+`init_db.seed_admin_access()`/`seed_readonly_access()` restent, pour les tests, comme calcul limité à
+un groupe.
+
+**La liste `modules` d'`instance.yaml`** est désormais obligatoire : sans elle, le serveur refuse de
+démarrer et affiche la ligne à ajouter. `instance.example.yaml` et le gabarit Windows listent tous les
+modules (un test le vérifie). Pour une installation existante, `install.sh` et le lanceur Windows
+appellent `ensure-config` (`instance_file.py`) : la ligne est ajoutée la première fois avec tous les
+modules ; ensuite, seul un module extrait d'un module listé est ajouté, une fois, et les vraies
+nouveautés sont signalées. `modules_acknowledged` retient ce qui a déjà été proposé, pour ne jamais
+remettre un module que l'administrateur a retiré. Le fichier est complété comme du texte : ses
+commentaires sont conservés.
+
+**Tests** (`backend/tests/test_modules_upgrade.py`, SQLite et PostgreSQL) : une base d'avant les
+modules est inscrite sans réinstallation (un réglage supprimé par l'établissement le reste, les droits
+gardent leurs identifiants, une saisie d'administrateur n'est pas touchée) ; avec le module
+`module_fixtures/demo_upgrade` : ajout à une base existante (table, colonne unique, données,
+`post_install`, groupe impliqué, `access` et `override`), migration 1.0 → 1.1, retrait puis retour sans
+réinstallation, et échec d'une migration suivi de la restauration de la base.

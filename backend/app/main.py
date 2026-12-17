@@ -83,6 +83,16 @@ async def lifespan(app: FastAPI):
     # configuration (aucun mode client pour Timefold, structurellement).
     assert_consistent_solver_configuration()
 
+    # Mise à niveau des bases en retard sur les modules chargés (voir core/modules/upgrade.py) —
+    # une base qui échoue reste indisponible, avec son motif, sans empêcher les autres de servir.
+    from backend.app.core import db_registry
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    for slug in sorted(db_registry.known_slugs()):
+        try:
+            ensure_database_ready(slug)
+        except DatabaseUnavailable as unavailable:
+            logging.getLogger(__name__).error(unavailable.message)
+
     # Points d'entrée de démarrage des modules (hooks.py::on_startup), dans l'ordre des dépendances
     # — voir core/modules/, architecture.md § 28.
     from backend.app.core.modules import run_hook

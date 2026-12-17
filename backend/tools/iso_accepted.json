@@ -1,0 +1,15 @@
+{
+  "description": "Écarts acceptés par specs/plan_modularite.md § 7.1, retirés des deux enregistrements avant comparaison. Toute règle ajoutée ici doit correspondre à une ligne du tableau « Écarts acceptés » du plan.",
+  "rules": [
+    {
+      "écart": "Table ir_modules et colonne module (lot 2) — invisibles de l'API et des écrans",
+      "file": "db_(fresh|demo)_schema\\.json",
+      "drop_json_keys": ["ir_modules", "ir_model_access.columns.module", "res_groups.columns.module"]
+    },
+    {
+      "écart": "Table ir_modules et colonne module (lot 2) — invisibles de l'API et des écrans",
+      "file": "db_(fresh|demo)_data\\.json",
+      "drop_json_keys": ["ir_modules", "ir_model_access.module", "res_groups.module"]
+    }
+  ]
+}

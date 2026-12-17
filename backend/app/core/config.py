@@ -295,6 +295,10 @@ class Settings(BaseSettings):
     # modules (dépôts tiers), en plus de backend/app/modules/.
     modules: Optional[list[str]] = None
     modules_paths: list[str] = []
+    # Mise à niveau automatique des bases en retard sur les modules (au démarrage, ou au premier
+    # accès d'une base créée ou restaurée ensuite). `false` : une base en retard répond « base à
+    # mettre à niveau » jusqu'à `python -m backend.app.core.modules sync --db <base>`.
+    auto_upgrade: bool = True
 
     # Limite de temps pour le solveur Timefold en secondes
     SOLVER_TIME_LIMIT_SECONDS: int = 300

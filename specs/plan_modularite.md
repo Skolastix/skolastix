@@ -54,7 +54,7 @@ Klepsydrix s'inspire d'Odoo depuis le début, et une bonne partie du chemin est 
   ([generic.py](../backend/app/api/generic.py)) : un modèle ajouté est exposé sans écrire de route ;
 - `create()`, `update()`, `delete()`, `@constrains`, `@onchange`, `__actions__` et les assistants
   existent déjà ([base.py](../backend/app/models/base.py)) ;
-- les écrans sont des **données** ([ui.json](../backend/app/api/ui.json)), filtrées selon les droits ;
+- les écrans sont des **données** ([ui.json](../backend/app/modules/timetable_base/ui.json)), filtrées selon les droits ;
 - les rapports passent par un registre ([reports/](../backend/app/reports/__init__.py)), et leurs
   gabarits Jinja savent déjà hériter les uns des autres ;
 - le frontend a un registre de widgets
@@ -1346,6 +1346,7 @@ une installation en français, où tous les modules sont actifs, reste identique
 |---|---|---|
 | 0. Référence | Terminé | Outil `backend/tools/iso_reference.py` ([architecture.md § 28.A](architecture.md)) ; deux ordres aléatoires fixés ; référence dans `logs/iso_reference/lot0/` |
 | 1. Mécanisme | Terminé | [architecture.md § 28.B](architecture.md). Bloc provisoire `timetable_base` (porte le `ui.json` complet et les rapports). Écart au plan, pour l'isofonctionnalité : les 37 champs écrits `"name"` ne sont pas réécrits dans le fichier ; ils sont normalisés en `{ "key": … }` en interne et repris tels quels en sortie. De même, les `id` donnés aux 47 onglets et groupes ne sortent pas de l'API |
+| 2. Bases existantes | Terminé | [architecture.md § 28.C](architecture.md). `ir_modules` est une table technique (pas un modèle) : invisible de l'API et des droits. Testé en SQLite et PostgreSQL. `instance.yaml` local complété par `ensure-config` (copie de l'original dans `logs/instance.yaml.avant-lot2`) |
 
 ## 8. Décisions prises
 

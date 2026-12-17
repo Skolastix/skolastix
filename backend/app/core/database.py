@@ -24,6 +24,14 @@ def resolve_database(request: Request, response: Response) -> str:
         raise HTTPException(status_code=428, detail={"code": "DATABASE_REQUIRED"})
     if not db_registry.is_known_slug(slug):
         raise HTTPException(status_code=404, detail={"code": "DATABASE_UNKNOWN"})
+    # Base à jour des modules chargés, ou mise à niveau automatiquement au premier accès (voir
+    # core/modules/upgrade.py) ; une base en retard ou dont la mise à niveau a échoué est
+    # indisponible — elle seule, les autres bases fonctionnent normalement.
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    try:
+        ensure_database_ready(slug)
+    except DatabaseUnavailable as unavailable:
+        raise HTTPException(status_code=503, detail={"code": unavailable.code, "message": unavailable.message})
     response.headers["X-Klepsydrix-Database"] = slug
     request.state.db_slug = slug
     return slug

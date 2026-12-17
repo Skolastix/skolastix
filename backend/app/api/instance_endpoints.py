@@ -206,6 +206,14 @@ def restore_database(slug: str, payload: RestoreDatabasePayload, session: Instan
     except (binascii.Error, ValueError):
         raise HTTPException(status_code=400, detail="Fichier illisible (encodage base64 invalide).")
     db_admin_ops.restore_database(slug, content)
+    # Une ancienne sauvegarde est mise à niveau dans la foulée (modules ajoutés ou mis à jour
+    # depuis) — voir core/modules/upgrade.py. En cas d'échec, elle reste restaurée telle quelle et
+    # indisponible, avec le motif.
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    try:
+        ensure_database_ready(slug)
+    except DatabaseUnavailable as unavailable:
+        return {"status": "success", "warning": unavailable.message}
     return {"status": "success"}
 
 

@@ -1,0 +1,12 @@
+{
+  "override": [
+    { "group": "Consultation", "model": "users", "perms": "", "reason": "Comptes : un consultant ne liste ni les comptes ni leurs adresses." },
+    { "group": "Consultation", "model": "user_identity_providers", "perms": "", "reason": "Connexions des comptes (fournisseurs d'identité, empreintes de mots de passe)." },
+    { "group": "Consultation", "model": "res_groups", "perms": "", "reason": "Configuration des droits." },
+    { "group": "Consultation", "model": "ir_model_access", "perms": "", "reason": "Configuration des droits." },
+    { "group": "Consultation", "model": "password_reset_tokens", "perms": "", "reason": "Jetons de réinitialisation de mot de passe." },
+    { "group": "Consultation", "model": "custom_filters", "perms": "r",
+      "domain": ["|", ["user_id", "=", "user.id"], ["is_shared", "=", true]],
+      "reason": "Un consultant ne voit que ses propres filtres et ceux partagés par leur auteur." }
+  ]
+}
