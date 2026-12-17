@@ -25,20 +25,13 @@ def _all_tablenames() -> list:
     synthèse TRMD) dès que le filtrage par droits du menu est devenu actif — les deux reposent sur
     un TransientModel (WizardCourseGeneration/TrmdLine), jamais une vraie table.
     """
-    import importlib
-    import pkgutil
+    from backend.app.core.modules import load_modules
     from backend.app.models.base import Base, TransientModel
-    import backend.app.models as models_package
+    import backend.app.models  # noqa: F401
 
-    # backend.app.models (__init__.py) n'importe pas TOUS les fichiers du paquet (ex:
-    # wizard_course_generation.py, trmd_synthesis.py — jamais réexportés là) : un simple `import
-    # backend.app.models` ne suffit donc PAS à faire apparaître leurs classes dans
-    # TransientModel.__subclasses__(), qui n'enregistre une sous-classe qu'une fois son module
-    # réellement exécuté. Même parcours pkgutil que generic.py::MODEL_MAP pour garantir une
-    # découverte complète, identique à celle réellement utilisée par l'API en production (où
-    # generic.py déclenche cette même découverte au chargement du process).
-    for _, module_name, _ in pkgutil.iter_modules(models_package.__path__):
-        importlib.import_module(f"backend.app.models.{module_name}")
+    # Tous les modèles, extensions et assistants des modules de l'instance (voir core/modules/) :
+    # ce sont les __init__.py des modules qui disent quoi importer, comme pour l'API générique.
+    load_modules()
 
     tablenames = [mapper.class_.__tablename__ for mapper in Base.registry.mappers if getattr(mapper.class_, "__tablename__", None)]
     tablenames += [

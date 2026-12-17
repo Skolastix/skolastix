@@ -132,9 +132,9 @@ class TestRealUiJsonWithAdminGroup:
         user = User.create(db_session, {"first_name": "Admin", "last_name": "Test", "email": None})
         admin_group.update(db_session, {"user_ids": [user.id]})
 
-        file_path = os.path.join(os.path.dirname(__file__), "..", "app", "api", "ui.json")
-        with open(file_path, "r", encoding="utf-8") as f:
-            raw = json.load(f)
+        # Arbre réel assemblé à partir des modules (voir core/modules/ui.py).
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        raw = menus_for_output(assembled_ui())
         validate_menu_ids(raw)
 
         filtered = filter_menu_for_user(raw, db_session, user, group_names={"Admin"})

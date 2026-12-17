@@ -4486,3 +4486,98 @@ successifs, après redémarrage, sont maintenant identiques) :
   `sqla_to_dict` fait de même pour les clés d'une réponse ;
 - `init_db._all_tablenames()` parcourait deux ensembles : la numérotation des lignes de droits
   créées à l'initialisation changeait d'une base à l'autre. La liste est désormais triée.
+
+### B. Le mécanisme (`backend/app/core/modules/`)
+
+**Où vivent les modules.** Un module est un dossier de `backend/app/modules/` (ou d'un dossier listé
+par `modules_paths` dans `instance.yaml`) qui contient au moins `__manifest__.py` et `__init__.py`.
+Les dossiers supplémentaires sont greffés au paquet `backend.app.modules` : un module tiers s'importe
+lui aussi comme `backend.app.modules.<nom>`. La clé `modules` d'`instance.yaml` dit lesquels charger ;
+leurs dépendances suivent d'office.
+
+**Le bloc provisoire `timetable_base`.** Tant que le métier n'est pas découpé, tout le code existant
+forme un seul module, `timetable_base`, dont les modèles vivent encore dans `backend/app/models/` et les
+rapports dans `backend/app/reports/` : ses `__init__.py` les importent un par un. Il porte aussi le
+`ui.json` complet d'aujourd'hui. Chaque lot du chantier en détache un module ; les fichiers ne
+rejoignent leur module qu'au lot 8.
+
+**Chargement** (`load_modules()`, idempotent). Il est déclenché à la fin de
+`backend/app/models/__init__.py` : tout code qui importe les modèles — API, solveur, scripts, tests —
+voit donc les mêmes classes, extensions comprises. Étapes : lire les manifestes (`ast.literal_eval`,
+sans exécuter le module), refuser une dépendance absente ou un cycle, vérifier les bibliothèques de
+`python_depends` (jamais installées automatiquement), trier — par profondeur dans l'arbre des
+dépendances puis par nom, comme Odoo, pour que l'ordre ne dépende jamais de la liste —, importer chaque
+module, puis contrôler les places des champs ajoutés. Une erreur (`ModuleError`) empêche le démarrage et
+nomme le module. `generic.py` et `init_db.py` ne font plus aucune découverte par `pkgutil`.
+
+```bash
+python -m backend.app.core.modules list               # modules chargés, dans l'ordre
+python -m backend.app.core.modules extensions Teacher # extensions appliquées à un modèle
+```
+
+**`ModelExtension`.** Une classe qui déclare `__extends__ = Modèle` complète ce modèle, qui reste le
+même objet Python :
+
+- ses **champs** (colonnes, relations, `related_field`, champs `@exposed`) sont ajoutés au modèle —
+  SQLAlchemy accepte qu'on ajoute un attribut mappé à une classe déjà déclarée, avant la configuration
+  des mappers. Pour un `TransientModel`, l'extension complète `_fields` et `_field_info` ;
+- ses **méthodes et attributs** passent devant ceux du modèle : une copie de l'extension est insérée en
+  tête de `__bases__`, et ce que le modèle définissait lui-même sous le même nom descend dans une couche
+  intermédiaire. Chaque `super()` passe ainsi au suivant : `Modèle → Ext2 → Ext1 → couche d'origine →
+  Base`.
+
+Deux détails de CPython sont en jeu, isolés dans `extension.py` et couverts par les tests :
+
+- Python n'accepte en tête de `__bases__` qu'une classe de même disposition mémoire que l'actuelle. La
+  copie insérée dérive donc de la première classe sans dictionnaire d'instance de la chaîne du modèle
+  (`Inspectable` pour un modèle SQLAlchemy, `object` pour un `TransientModel`) ;
+- `super()` sans argument lit la cellule `__class__` de la fonction. Les fonctions de la copie sont
+  recopiées avec une nouvelle cellule (la classe d'origine est encore en cours de création quand
+  l'extension s'applique), celles qui descendent dans la couche intermédiaire voient la leur réécrite.
+
+Règles contrôlées à la déclaration : colonne ajoutée facultative ou dotée d'un `server_default` ;
+méthode surchargée qui relaie `**kwargs` ; pas deux modules pour le même champ ; place déclarée
+(`info={"after": "<champ>"}`, ou `None` pour la fin) ; pas de redéfinition d'un champ existant.
+
+**Ordre des champs.** Un champ ajouté par un module irait en fin de table, donc en fin d'écran pour
+tous les écrans construits à partir du modèle. `generic.py::make_pydantic_model` ordonne colonnes,
+champs dérivés et relations avec `ordered_names()`, qui place chaque champ ajouté après celui qu'il
+désigne. La clé `after` n'est jamais publiée dans le schéma.
+
+**Écrans** (`core/modules/ui.py`). Le `ui.json` d'un module est une liste d'opérations — où (`menu`,
+`panel`, `path` en JSONPath RFC 9535, bibliothèque `python-jsonpath`) et quoi (`insert`, `attributes`,
+`replace`, `move`, `remove`) — appliquées dans l'ordre des dépendances, une fois, au premier appel de
+`/api/ui/menus`. Le bloc provisoire n'a qu'une opération : insérer l'arbre complet à la racine. Le
+chargeur note sur chaque menu et panneau le module qui l'a créé (clé interne `__module__`), ce qui
+traduit la forme courte `"panel": "module.id"` en un filtre JSONPath. Pour viser onglets et groupes,
+les 47 qui n'avaient pas d'`id` en ont reçu un. En interne, tous les champs de formulaire sont des
+objets `{"key": …}` (un filtre sur `key` les trouve tous). **La réponse envoyée à l'interface ne
+change pas** : clés internes et `id` des onglets et groupes en sont retirés, et un champ resté sans
+propriété reprend sa forme courte. Une rubrique devenue vide (`children: []`) est masquée par le
+filtre des droits, ce qui permettra à un module de créer une rubrique que d'autres remplissent.
+
+**Rapports.** Le registre (`reports/__init__.py::REGISTRY`) est assemblé, au premier accès, à partir
+du paquet `reports` de chaque module : `REPORTS` (ajouter), `HIDE` (masquer), `VALUE_EXTENDERS`
+(compléter les données passées au gabarit). Les gabarits sont empilés par
+`reports/base.py::LayeredTemplateLoader` : le socle en bas, puis le dossier `reports/` de chaque module.
+Dans un gabarit de module, `{% extends "timetable.html" %}` (son propre nom) désigne la version du
+dessous, comme `super()`. Un bloc inconnu de la version héritée empêche le démarrage (Jinja l'ignorerait
+en silence). Le gabarit d'emploi du temps a reçu des blocs plus fins, sans rien changer au document :
+`school_marker`, `page_title`, `hour_header`, `day_header`, `hour_column`, `course_content` — leurs
+noms font désormais contrat avec les modules.
+
+**Points d'entrée.** `hooks.py` : `on_startup(app)` et `on_shutdown(app)` (ordre inverse), appelés par
+le cycle de vie de l'application ; `pre_install`/`post_install` au lot 2. `routes.py` : un `router`
+inclus avec les mêmes dépendances que les routes applicatives, contrôlé par `route_guard`.
+
+**Traductions.** `core/i18n.py::_()` existe dès maintenant : les nouveaux messages s'écrivent
+`_("Droit {operation} refusé", operation=…)`. Tant qu'aucune langue n'est ajoutée, il renvoie le texte
+français complété.
+
+**Tests.** `backend/tests/test_modules_mechanism.py` : manifeste et ordre, `ModelExtension` sur une base
+déclarative isolée (deux extensions empilées, `super()` en méthode d'instance et de classe, les cinq
+règles), opérations sur les écrans et leurs erreurs, et un test qui vérifie que tout fichier
+définissant un modèle, une extension, un assistant ou un rapport est bien importé. Le module de
+démonstration `backend/tests/module_fixtures/demo_extension` étend un modèle (colonne, champ calculé,
+contrôle, surcharge de `update`), un écran, un rapport, ajoute une route et un point d'entrée ; il est
+chargé dans un processus séparé, la liste des modules étant figée pour un processus.

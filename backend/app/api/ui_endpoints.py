@@ -1,5 +1,3 @@
-import json
-import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -66,7 +64,10 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
         if node_groups and not (set(node_groups) & group_names):
             continue
 
-        if node.get("children"):
+        # Rubrique : affichée seulement si au moins un enfant subsiste — y compris une rubrique
+        # VIDE dès le départ (`children: []`), qu'un module peut créer pour que d'autres y
+        # déplacent leurs menus (plan_modularite.md § 6.4) : sans eux, elle n'a rien à montrer.
+        if isinstance(node.get("children"), list):
             kept_children = filter_menu_for_user(node["children"], db, user, group_names)
             if not kept_children:
                 continue
@@ -98,21 +99,15 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
 
 @router.get("/menus")
 def get_menus(db: Session = Depends(get_db), user=Depends(current_db_user)):
-    file_path = os.path.join(os.path.dirname(__file__), "ui.json")
-    if not os.path.exists(file_path):
-        return []
-
-    with open(file_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    try:
-        validate_menu_ids(data)
-    except ValueError as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
+    # Arbre des menus et écrans assemblé à partir du `ui.json` de chaque module chargé (voir
+    # core/modules/ui.py, architecture.md § 28), filtré selon les droits de l'utilisateur. L'arbre
+    # assemblé n'est jamais modifié : le filtrage en produit une copie, débarrassée ensuite des clés
+    # internes du mécanisme de modules. (Commentaire plutôt que docstring : une docstring de route
+    # devient la description publiée dans le schéma OpenAPI, qui doit rester identique.)
     from backend.app.core.access_control import resolve_effective_group_objects
+    from backend.app.core.modules.ui import assembled_ui, menus_for_output
     group_names = {g.name for g in resolve_effective_group_objects(user)}
-    return filter_menu_for_user(data, db, user, group_names)
+    return menus_for_output(filter_menu_for_user(assembled_ui(), db, user, group_names))
 
 
 @router.get("/whoami")

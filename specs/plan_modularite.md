@@ -1345,6 +1345,7 @@ une installation en français, où tous les modules sont actifs, reste identique
 | Lot | État | Notes |
 |---|---|---|
 | 0. Référence | Terminé | Outil `backend/tools/iso_reference.py` ([architecture.md § 28.A](architecture.md)) ; deux ordres aléatoires fixés ; référence dans `logs/iso_reference/lot0/` |
+| 1. Mécanisme | Terminé | [architecture.md § 28.B](architecture.md). Bloc provisoire `timetable_base` (porte le `ui.json` complet et les rapports). Écart au plan, pour l'isofonctionnalité : les 37 champs écrits `"name"` ne sont pas réécrits dans le fichier ; ils sont normalisés en `{ "key": … }` en interne et repris tels quels en sortie. De même, les `id` donnés aux 47 onglets et groupes ne sortent pas de l'API |
 
 ## 8. Décisions prises
 

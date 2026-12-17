@@ -5,6 +5,10 @@ pydantic>=2.0
 pydantic-settings>=2.0
 psycopg[binary]>=3.1
 pyyaml>=6.0
+# Modules (voir architecture.md § 28) : comparaison des versions de modules (manifestes, scripts de
+# migration — `v1_10_0` vient bien après `v1_9_0`) et assemblage des écrans par JSONPath (RFC 9535).
+packaging>=23.0
+python-jsonpath>=2.0
 # Impression PDF (voir architecture.md §22, backend/app/reports/) : rendu HTML/CSS -> PDF, avec
 # pagination en CSS Paged Media natif. Jinja2 est déjà tiré par Starlette, listé ici parce que les
 # gabarits de rapports en dépendent directement.

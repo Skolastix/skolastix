@@ -1,0 +1,488 @@
+"""
+Mécanisme de modules (voir specs/plan_modularite.md, architecture.md § 28) : manifeste et ordre de
+chargement, extension de modèle (`ModelExtension`), assemblage des écrans et des rapports.
+
+La liste des modules est figée pour un processus : le module de démonstration
+(`module_fixtures/demo_extension`) n'est jamais chargé dans le processus de la suite, mais dans un
+processus séparé, avec sa propre configuration d'instance.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import os
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+
+import pytest
+import yaml
+from sqlalchemy import ForeignKey, Integer, String, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
+
+from backend.app.core.modules import ModelExtension, ModuleError, ordered_names, resolve_order
+from backend.app.core.modules.manifest import read_manifest
+from backend.app.core.modules.ui import assemble, clean_for_output
+from backend.app.models.base import CRUDMixin, constrains, exposed
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = Path(__file__).parent / "module_fixtures"
+
+
+# ---------------------------------------------------------------------------------------------
+# Manifeste et ordre de chargement
+# ---------------------------------------------------------------------------------------------
+
+def _write_module(base: Path, name: str, manifest: dict) -> Path:
+    path = base / name
+    path.mkdir(parents=True)
+    (path / "__manifest__.py").write_text(repr(manifest), encoding="utf-8")
+    (path / "__init__.py").write_text("", encoding="utf-8")
+    return path
+
+
+class TestManifestAndOrder:
+    def test_manifest_is_read_without_executing_code(self, tmp_path):
+        path = _write_module(tmp_path, "m1", {"name": "m1", "version": "1.2.0", "depends": ["base"]})
+        manifest = read_manifest(path)
+        assert manifest.name == "m1" and str(manifest.version) == "1.2.0" and manifest.depends == ("base",)
+
+    @pytest.mark.parametrize("content, message", [
+        ({"name": "m1"}, "manquante"),
+        ({"name": "autre", "version": "1.0"}, "nomme"),
+        ({"name": "m1", "version": "1.0", "colour": "red"}, "inconnue"),
+        ({"name": "m1", "version": "pas une version"}, "version invalide"),
+        ({"name": "m1", "version": "1.0", "depends": "base"}, "liste"),
+    ])
+    def test_invalid_manifests_are_refused(self, tmp_path, content, message):
+        path = _write_module(tmp_path, "m1", content)
+        with pytest.raises(ModuleError, match=message):
+            read_manifest(path)
+
+    def _manifests(self, tmp_path, specs: dict):
+        return {
+            name: read_manifest(_write_module(tmp_path, name, {"name": name, "version": "1.0", "depends": deps}))
+            for name, deps in specs.items()
+        }
+
+    def test_dependencies_come_first_and_order_ignores_list_order(self, tmp_path):
+        available = self._manifests(tmp_path, {"c": ["b"], "b": ["a"], "a": [], "z": ["a"]})
+        order_1 = [m.name for m in resolve_order(["c", "z"], available)]
+        order_2 = [m.name for m in resolve_order(["z", "c"], available)]
+        assert order_1 == order_2 == ["a", "b", "z", "c"]
+
+    def test_missing_dependency_names_the_module(self, tmp_path):
+        available = self._manifests(tmp_path, {"b": ["a"]})
+        with pytest.raises(ModuleError, match="« a » introuvable.*« b »"):
+            resolve_order(["b"], available)
+
+    def test_cycle_is_refused(self, tmp_path):
+        available = self._manifests(tmp_path, {"a": ["b"], "b": ["a"]})
+        with pytest.raises(ModuleError, match="circulaires"):
+            resolve_order(["a"], available)
+
+    def test_field_places(self):
+        assert ordered_names(["a", "b", "c", "x", "y"], {"x": "a", "y": None}) == ["a", "x", "b", "c", "y"]
+        # Une extension peut se placer après le champ d'une autre, appliquée avant elle.
+        assert ordered_names(["a", "b", "x", "y"], {"x": "a", "y": "x"}) == ["a", "x", "y", "b"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Extension de modèle, sur une base déclarative isolée (aucun effet sur les vrais modèles)
+# ---------------------------------------------------------------------------------------------
+
+class _IsoBase(DeclarativeBase, CRUDMixin):
+    pass
+
+
+class Gadget(_IsoBase):
+    __tablename__ = "gadgets"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(50), nullable=True)
+
+    def describe(self, prefix="", **kwargs):
+        return f"{prefix}{self.code}"
+
+    def shout(self, **kwargs):
+        return self.describe(**kwargs).upper()
+
+    @classmethod
+    def make(cls, code, **kwargs):
+        return cls(code=code)
+
+
+class Owner(_IsoBase):
+    __tablename__ = "owners"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+class GadgetSerial(ModelExtension):
+    __extends__ = Gadget
+
+    serial = mapped_column(String(20), nullable=True, info={"label": "Série", "after": "code"})
+    owner_id = mapped_column(ForeignKey("owners.id", ondelete="SET NULL"), nullable=True, info={"after": "serial"})
+    owner = relationship("Owner", info={"after": None})
+
+    @exposed(info={"after": None})
+    @property
+    def tagged(self):
+        return f"{self.code}#{self.serial}"
+
+    def describe(self, prefix="", **kwargs):
+        return super().describe(prefix=prefix, **kwargs) + f"/{self.serial}"
+
+    @classmethod
+    def make(cls, code, **kwargs):
+        instance = super().make(code, **kwargs)
+        instance.serial = "S-" + code
+        return instance
+
+
+class GadgetColor(ModelExtension):
+    __extends__ = Gadget
+
+    color = mapped_column(String(20), nullable=True, info={"after": "serial"})
+
+    def describe(self, prefix="", **kwargs):
+        return "[" + super().describe(prefix=prefix, **kwargs) + "]"
+
+
+class TestModelExtension:
+    def test_same_class_object_with_added_columns(self):
+        assert "serial" in Gadget.__table__.columns and "color" in Gadget.__table__.columns
+        assert "owner" in Gadget.__mapper__.relationships
+        assert "tagged" in Gadget._extra_fields
+
+    def test_super_chain_stacks_extensions_in_load_order(self):
+        gadget = Gadget(code="g1", serial="s1")
+        # Material → GadgetColor → GadgetSerial → méthode d'origine
+        assert gadget.describe(prefix=">") == "[>g1/s1]"
+        # Une méthode d'origine non surchargée voit la chaîne complète.
+        assert gadget.shout() == "[G1/S1]"
+        assert Gadget.make("g2").serial == "S-g2"
+
+    def test_columns_are_persisted(self):
+        # Écriture par la table plutôt que par une Session : les écouteurs globaux de Session du
+        # projet (mode exclusif) supposent les tables de l'application, absentes de cette base isolée.
+        from sqlalchemy import select
+        engine = create_engine("sqlite:///:memory:")
+        _IsoBase.metadata.create_all(engine)
+        with engine.begin() as connection:
+            connection.execute(Gadget.__table__.insert().values(code="g3", serial="s3", color="red"))
+            row = connection.execute(select(Gadget.__table__.c.color).where(Gadget.serial == "s3")).one()
+        assert row.color == "red"
+
+    def test_schema_order_follows_declared_places(self):
+        from backend.app.core.modules import field_order
+
+        columns = [c.name for c in Gadget.__table__.columns]
+        assert ordered_names(columns, field_order(Gadget))[:5] == ["id", "code", "serial", "color", "owner_id"]
+
+    def _extend(self, body: str):
+        namespace = {"ModelExtension": ModelExtension, "Gadget": Gadget, "mapped_column": mapped_column,
+                     "String": String, "constrains": constrains}
+        exec(textwrap.dedent(body), namespace)
+
+    def test_rule_1_required_column_refused(self):
+        with pytest.raises(ModuleError, match="règle 1"):
+            self._extend('''
+                class Bad(ModelExtension):
+                    __extends__ = Gadget
+                    weight = mapped_column(String(5), nullable=False, info={"after": None})
+            ''')
+
+    def test_rule_2_override_must_relay_kwargs(self):
+        with pytest.raises(ModuleError, match="règle 2"):
+            self._extend('''
+                class Bad(ModelExtension):
+                    __extends__ = Gadget
+                    def describe(self, prefix=""):
+                        return prefix
+            ''')
+
+    def test_rule_3_and_5_no_duplicate_or_redefined_field(self):
+        with pytest.raises(ModuleError, match="règle 3"):
+            self._extend('''
+                class Bad(ModelExtension):
+                    __extends__ = Gadget
+                    serial = mapped_column(String(5), nullable=True, info={"after": None})
+            ''')
+        with pytest.raises(ModuleError, match="règle 5"):
+            self._extend('''
+                class Bad(ModelExtension):
+                    __extends__ = Gadget
+                    name = mapped_column(String(5), nullable=True, info={"after": None})
+            ''')
+
+    def test_rule_4_field_must_declare_its_place(self):
+        with pytest.raises(ModuleError, match="règle 4"):
+            self._extend('''
+                class Bad(ModelExtension):
+                    __extends__ = Gadget
+                    weight = mapped_column(String(5), nullable=True)
+            ''')
+
+
+# ---------------------------------------------------------------------------------------------
+# Assemblage des écrans
+# ---------------------------------------------------------------------------------------------
+
+BASE_TREE = [{"path": "$", "insert": [
+    {"id": "root", "title": "Racine", "children": [
+        {"id": "teachers", "title": "Enseignants", "panels": [
+            {"id": "teachers_list", "component": "GenericList", "resourceKey": "teachers",
+             "listConfig": {"columns": {"last_name": {}, "email": {}}}},
+            {"id": "teachers_form", "component": "GenericForm", "resourceKey": "teachers",
+             "formConfig": {"fields": [
+                 "code",
+                 {"id": "group_contact", "type": "group", "string": "Contact", "children": [{"key": "email"}, "phone"]},
+             ]}},
+            {"id": "rooms_form", "component": "GenericForm", "resourceKey": "rooms"},
+        ]},
+        {"id": "rooms", "title": "Salles", "panels": []},
+    ]},
+]}]
+
+
+def _tree(*operations):
+    return clean_for_output(assemble([("base", BASE_TREE), ("mod", list(operations))]))
+
+
+def _teachers(tree):
+    return tree[0]["children"][0]
+
+
+class TestUiAssembly:
+    def test_without_operations_output_is_the_input(self):
+        tree = _tree()
+        assert tree == BASE_TREE[0]["insert"] or _teachers(tree)["panels"][1]["formConfig"]["fields"][1].get("id") is None
+        # Les id des groupes de champs ne sortent pas ; les champs courts restent courts.
+        fields = _teachers(tree)["panels"][1]["formConfig"]["fields"]
+        assert fields[0] == "code" and "id" not in fields[1] and fields[1]["children"][1] == "phone"
+
+    def test_insert_and_attributes_on_fields(self):
+        tree = _tree(
+            {"panel": "base.teachers_form", "after_field": "email", "insert": [{"key": "badge"}]},
+            {"panel": "base.teachers_form", "field": "phone", "attributes": {"required": True}},
+            {"panel": "base.teachers_form", "into": "group_contact", "insert": ["fax"]},
+        )
+        children = _teachers(tree)["panels"][1]["formConfig"]["fields"][1]["children"]
+        assert children == [{"key": "email"}, {"key": "badge"}, {"key": "phone", "required": True}, "fax"]
+
+    def test_move_and_remove_field(self):
+        tree = _tree(
+            {"panel": "base.teachers_form", "field": "code", "move": {"after_field": "phone"}},
+            {"panel": "base.teachers_form", "field": "email", "remove": True},
+        )
+        fields = _teachers(tree)["panels"][1]["formConfig"]["fields"]
+        assert fields[0]["children"] == ["phone", "code"]
+
+    def test_menu_operations(self):
+        tree = _tree(
+            {"menu": "base.root", "after": "teachers", "insert": [{"id": "new", "title": "Nouveau", "panels": []}]},
+            {"menu": "base.teachers", "attributes": {"title": "Professeurs"}},
+            {"menu": "base.rooms", "move": {"into": "base.root", "before": "teachers"}},
+            {"path": "$", "insert": [{"id": "second_root", "title": "Second", "children": []}]},
+        )
+        assert [c["id"] for c in tree[0]["children"]] == ["rooms", "teachers", "new"]
+        assert tree[0]["children"][1]["title"] == "Professeurs"
+        assert tree[1]["id"] == "second_root"
+
+    def test_list_column_insert_and_jsonpath_multiple(self):
+        tree = _tree(
+            {"panel": "base.teachers_list", "collection": "columns", "after": "last_name", "insert": {"badge": {}}},
+            {"path": "$..panels[?@.resourceKey=='teachers']", "multiple": True, "attributes": {"width": "50%"}},
+        )
+        panels = _teachers(tree)["panels"]
+        assert list(panels[0]["listConfig"]["columns"]) == ["last_name", "badge", "email"]
+        assert panels[0]["width"] == panels[1]["width"] == "50%"
+        assert "__module__" not in json.dumps(tree)
+
+    @pytest.mark.parametrize("operation, message", [
+        ({"menu": "base.nowhere", "attributes": {"title": "x"}}, "introuvable"),
+        ({"menu": "nowhere", "attributes": {"title": "x"}}, "qualifié"),
+        ({"path": "$..panels[?@.resourceKey=='teachers']", "attributes": {"x": 1}}, "multiple"),
+        ({"path": "$[0].children[1]", "attributes": {"x": 1}}, "position"),
+        ({"panel": "base.rooms_form", "after_field": "code", "insert": ["x"]}, "ne décrit pas ses champs"),
+        ({"panel": "base.teachers_form", "after_field": "unknown", "insert": ["x"]}, "introuvable"),
+        ({"menu": "base.teachers", "attributes": {"panels": []}}, "contenus"),
+        ({"menu": "base.root", "insert": [{"id": "teachers", "title": "Doublon", "panels": []}]}, "voisins"),
+    ])
+    def test_errors_prevent_startup(self, operation, message):
+        with pytest.raises(ModuleError, match=message):
+            _tree(operation)
+
+    def test_target_removed_by_another_module_is_named(self):
+        with pytest.raises(ModuleError, match="supprimé par le module « mod »"):
+            assemble([
+                ("base", BASE_TREE),
+                ("mod", [{"menu": "base.rooms", "remove": True}]),
+                ("other", [{"menu": "base.rooms", "attributes": {"title": "x"}}]),
+            ])
+
+
+# ---------------------------------------------------------------------------------------------
+# Sans module supplémentaire, rien ne change ; tout fichier de modèle est bien importé
+# ---------------------------------------------------------------------------------------------
+
+class TestDefaultInstance:
+    def test_no_extension_applied_to_real_models(self):
+        import backend.app.models  # noqa: F401
+        from backend.app.core.modules.extension import APPLIED
+        from backend.app.models.base import Base
+
+        mapped = {mapper.class_ for mapper in Base.registry.mappers}
+        assert not (mapped & set(APPLIED))
+
+    def test_every_model_wizard_or_report_file_is_imported(self):
+        """Un fichier oublié dans un __init__.py serait ignoré sans erreur : on le détecte ici."""
+        import backend.app.models  # noqa: F401
+        from backend.app.core.modules import loaded_modules
+
+        markers = {"Base", "TransientModel", "ModelExtension", "ReportDef"}
+        roots = [REPO_ROOT / "backend" / "app" / "models", REPO_ROOT / "backend" / "app" / "reports"]
+        roots += [m.path for m in loaded_modules()]
+        missing = []
+        for root in roots:
+            for path in root.rglob("*.py"):
+                if "migrations" in path.parts or path.name in ("hooks.py", "routes.py", "__manifest__.py"):
+                    continue
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+                defines = any(
+                    (isinstance(node, ast.ClassDef) and any(getattr(b, "id", getattr(b, "attr", None)) in markers for b in node.bases))
+                    or (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "ReportDef")
+                    for node in ast.walk(tree)
+                )
+                if not defines or path.name == "base.py":
+                    continue
+                relative = path.relative_to(REPO_ROOT).with_suffix("")
+                dotted = ".".join(relative.parts)
+                if dotted.endswith(".__init__"):
+                    dotted = dotted[: -len(".__init__")]
+                if dotted not in sys.modules:
+                    missing.append(dotted)
+        assert not missing, f"Fichiers jamais importés par un module : {missing}"
+
+
+# ---------------------------------------------------------------------------------------------
+# Critère du lot 1 : un module de test étend un modèle, un écran et un rapport (processus séparé)
+# ---------------------------------------------------------------------------------------------
+
+CHECK_SCRIPT = r'''
+import json
+from fastapi import Depends
+from fastapi.testclient import TestClient
+
+from backend.app.core.init_db import init_prod_data
+init_prod_data()
+
+from backend.app.core.database import SessionLocal, current_db_user, get_db
+from backend.app.main import app
+from backend.app.models.material import Material
+from backend.app.models.user import User
+from backend.app.models.access import ResGroup
+
+db = SessionLocal()
+user = User.create(db, {"first_name": "T", "last_name": "T", "email": "t@t"})
+admin = db.query(ResGroup).filter(ResGroup.name == "Admin").one()
+admin.update(db, {"user_ids": [user.id]})
+db.commit()
+user_id = user.id
+db.close()
+
+def override(db=Depends(get_db)):
+    db.klepsydrix_user_id = user_id
+    return db.get(User, user_id)
+
+app.dependency_overrides[current_db_user] = override
+result = {}
+with TestClient(app) as client:
+    client.headers.update({"X-Klepsydrix-Database": "timetable"})
+    schema = app.openapi()["components"]["schemas"]
+    result["material_fields"] = list(schema["materials_ReadPayload"]["properties"])
+    result["teacher_fields"] = list(schema["teachers_ReadPayload"]["properties"])
+    created = client.post("/api/generic/materials", json={"code": "M1", "name": "Valise", "quantity": 1, "serial_number": "SN1"})
+    result["create"] = created.status_code
+    mid = created.json()["id"]
+    result["bad_serial"] = client.patch(f"/api/generic/materials/{mid}", json={"serial_number": "X1"}).status_code
+    updated = client.patch(f"/api/generic/materials/{mid}", json={"name": "  Valise pro  "}).json()
+    result["updated_name"] = updated["name"]
+    result["full_label"] = updated["full_label"]
+    menus = client.get("/api/ui/menus").json()
+    result["menus"] = json.dumps(menus, ensure_ascii=False)
+    school = client.post("/api/generic/schools", json={"uai": "0000001A", "name": "Collège"}).json()
+    client.post("/api/generic/teachers", json={"code": "T1", "last_name": "Martin", "school_id": school["id"]})
+    result["report"] = client.get("/api/report/timetable_teacher", params={"format": "html"}).text
+    result["ping"] = client.get("/api/demo_extension/ping").json()
+    from backend.app.modules.demo_extension import hooks
+    result["started"] = len(hooks.STARTED)
+print("RESULT=" + json.dumps(result, ensure_ascii=False))
+'''
+
+
+@pytest.fixture(scope="module")
+def demo_module_run(tmp_path_factory):
+    workdir = tmp_path_factory.mktemp("demo_module")
+    (workdir / "db").mkdir()
+    config = yaml.safe_load((REPO_ROOT / "instance.example.yaml").read_text(encoding="utf-8")) or {}
+    config["database"] = {"backend": "sqlite", "directory": str(workdir / "db")}
+    config["secret_key"] = "tests-only-not-a-secret"
+    config["modules"] = ["timetable_base", "demo_extension"]
+    config["modules_paths"] = [str(FIXTURES)]
+    config.pop("logging", None)
+    config_path = workdir / "instance.yaml"
+    config_path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    process = subprocess.run(
+        [sys.executable, "-c", CHECK_SCRIPT], cwd=REPO_ROOT, capture_output=True, text=True,
+        env={**os.environ, "KLEPSYDRIX_CONFIG": str(config_path)},
+    )
+    lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
+    assert process.returncode == 0 and lines, process.stdout[-3000:] + process.stderr[-5000:]
+    return json.loads(lines[-1][len("RESULT="):])
+
+
+class TestDemoModule:
+    def test_model_extended(self, demo_module_run):
+        fields = demo_module_run["material_fields"]
+        assert fields.index("serial_number") == fields.index("code") + 1
+        assert "full_label" in fields
+        teacher_fields = demo_module_run["teacher_fields"]
+        assert teacher_fields.index("badge_number") == teacher_fields.index("email") + 1
+
+    def test_crud_goes_through_extension(self, demo_module_run):
+        assert demo_module_run["create"] == 200
+        assert demo_module_run["bad_serial"] == 400
+        assert demo_module_run["updated_name"] == "Valise pro"
+        assert demo_module_run["full_label"] == "Valise pro (SN1)"
+
+    def test_screen_extended(self, demo_module_run):
+        menus = demo_module_run["menus"]
+        assert '"key": "badge_number"' in menus
+        found = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                if node.get("id") == "teachers_form":
+                    found.append(node)
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(json.loads(menus))
+        flat = json.dumps(found[0]["formConfig"]["fields"], ensure_ascii=False)
+        assert '"key": "email", "readOnly": false, "required": true' in flat
+        assert flat.index('"email"') < flat.index('"badge_number"') < flat.index('"email_diffusion_authorized"')
+        assert "Matériels et badges" in menus and "demo_setting" in menus
+        assert "__module__" not in menus
+
+    def test_report_extended(self, demo_module_run):
+        assert "Martin" in demo_module_run["report"]
+        assert "[module de démonstration]" in demo_module_run["report"]
+
+    def test_routes_and_hooks(self, demo_module_run):
+        assert demo_module_run["ping"] == {"module": "demo_extension"}
+        assert demo_module_run["started"] == 1

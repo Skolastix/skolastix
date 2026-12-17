@@ -23,7 +23,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+import re
+
+from jinja2 import BaseLoader, Environment, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -67,9 +69,53 @@ class ReportDef:
     extra_css: str = ""
 
 
+class LayeredTemplateLoader(BaseLoader):
+    """
+    Gabarits empilés par module (voir plan_modularite.md § 5.7, architecture.md § 28) : le socle
+    (`TEMPLATES_DIR`) en bas, puis le dossier `reports/` de chaque module, dans l'ordre des
+    dépendances. Un nom désigne la version la plus haute ; dans un gabarit de module,
+    `{% extends "timetable.html" %}` (son propre nom) désigne la version du dessous — exactement
+    comme `super()` pour un modèle. Ainsi deux modules modifient le même rapport l'un après
+    l'autre, chacun ne redéfinissant que les blocs voulus.
+    """
+
+    def __init__(self, layers: list):
+        self.layers = layers
+
+    def resolve(self, name: str, below: Optional[int] = None) -> tuple:
+        for index in reversed(range(len(self.layers) if below is None else below)):
+            candidate = self.layers[index] / name
+            if candidate.is_file():
+                return index, candidate
+        raise TemplateNotFound(name)
+
+    def get_source(self, environment, template):
+        name, _, below = template.partition("@")
+        index, path = self.resolve(name, int(below) if below else None)
+        source = path.read_text(encoding="utf-8")
+        source = re.sub(
+            r"({%-?\s*extends\s+)([\"'])" + re.escape(name) + r"\2",
+            lambda match: f'{match.group(1)}"{name}@{index}"',
+            source,
+        )
+        return source, str(path), lambda: path.is_file()
+
+
+def template_layers() -> list:
+    from backend.app.reports import module_template_dirs
+
+    return [TEMPLATES_DIR, *module_template_dirs()]
+
+
+def _stylesheet(name: str) -> str:
+    """Feuille de style d'un rapport : la version la plus haute parmi les couches de gabarits."""
+    _, path = LayeredTemplateLoader(template_layers()).resolve(name)
+    return path.read_text(encoding="utf-8")
+
+
 def _environment() -> Environment:
     return Environment(
-        loader=FileSystemLoader(TEMPLATES_DIR),
+        loader=LayeredTemplateLoader(template_layers()),
         # Autoescape : un nom de cours ou de matière est une saisie utilisateur libre. Sans lui,
         # une matière nommée « <b>Maths » casserait la mise en page — et le gabarit est du HTML
         # rendu, donc la même surface d'injection qu'une page web.
@@ -120,12 +166,14 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
     d'itérer sur un gabarit dans le navigateur sans regénérer un PDF, et c'est sur ce rendu que
     portent les tests de contenu — bien plus lisibles en cas d'échec qu'une comparaison d'octets.
     """
-    values = report.get_values(db, ids, params)
+    from backend.app.reports import extend_values
+
+    values = extend_values(report, db, ids, params, report.get_values(db, ids, params))
     printed_on = datetime.now().strftime("%d/%m/%Y à %Hh%M")
 
-    stylesheet = (TEMPLATES_DIR / "base.css").read_text(encoding="utf-8")
+    stylesheet = _stylesheet("base.css")
     if report.extra_css:
-        stylesheet += "\n" + (TEMPLATES_DIR / report.extra_css).read_text(encoding="utf-8")
+        stylesheet += "\n" + _stylesheet(report.extra_css)
     stylesheet += "\n" + PAPERFORMATS[report.paperformat]
     stylesheet += "\n" + _page_chrome_css(printed_on)
 

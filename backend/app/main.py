@@ -83,7 +83,15 @@ async def lifespan(app: FastAPI):
     # configuration (aucun mode client pour Timefold, structurellement).
     assert_consistent_solver_configuration()
 
+    # Points d'entrée de démarrage des modules (hooks.py::on_startup), dans l'ordre des dépendances
+    # — voir core/modules/, architecture.md § 28.
+    from backend.app.core.modules import run_hook
+    run_hook("on_startup", app)
+
     yield
+
+    # Arrêt : dans l'ordre inverse du démarrage (un module s'arrête avant ceux dont il dépend).
+    run_hook("on_shutdown", app, reverse=True)
 
     # Arrêt du process : interrompre proprement les résolutions serveur en cours plutôt que de les
     # laisser mourir avec lui (threads daemon) — leur meilleure solution est enregistrée, comme
@@ -194,6 +202,11 @@ app.include_router(solver_router, dependencies=[Depends(current_db_user), Depend
 app.include_router(ui_router)
 app.include_router(instance_router)
 app.include_router(auth_router)
+
+# Routes particulières des modules (routes.py, voir core/modules/) : mêmes dépendances que les
+# routes applicatives ci-dessus. Le garde-fou de portée (route_guard) s'applique aussi à elles.
+from backend.app.core.modules import include_module_routes
+include_module_routes(app, dependencies=[Depends(current_db_user), Depends(check_write_token)])
 
 # IHM compilée servie par ce process, dans tous les déploiements compilés (voir core/spa.py et
 # server.frontend_dist) — montée EN DERNIER : toutes les routes d'API ci-dessus sont essayées avant

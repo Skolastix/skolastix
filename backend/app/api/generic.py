@@ -2,18 +2,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional, Union
-import importlib
-import pkgutil
 import inspect
 from pydantic import BaseModel
 
 from backend.app.core.database import get_db
+from backend.app.core.modules import field_order, load_modules, ordered_names
 from backend.app.models.base import AUDIT_COLUMNS, Base
-import backend.app.models as models_package
+import backend.app.models  # noqa: F401
 
-# Découverte et import dynamique de tous les modèles dans backend.app.models
-for _, module_name, _ in pkgutil.iter_modules(models_package.__path__):
-    importlib.import_module(f"backend.app.models.{module_name}")
+# Modèles, extensions et assistants de tous les modules de l'instance (voir core/modules/) — ce
+# sont les __init__.py des modules qui disent quoi importer : plus aucune découverte automatique.
+load_modules()
 
 router = APIRouter(prefix="/api/generic")
 
@@ -142,7 +141,13 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
     if include_id:
         fields["id"] = (int, ...)
 
-    for column in model.__table__.columns:
+    # Ordre des champs : celui de la table, sauf pour les champs ajoutés par un module, qui
+    # prennent la place qu'ils déclarent (info["after"], voir core/modules/extension.py) — c'est
+    # cet ordre que suivent les écrans construits à partir du modèle.
+    places = field_order(model)
+    columns_by_name = {column.name: column for column in model.__table__.columns}
+    for column_name in ordered_names(list(columns_by_name), places):
+        column = columns_by_name[column_name]
         if column.name == "id":
             continue
         if column.name in AUDIT_COLUMNS and not include_id:
@@ -197,7 +202,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             fields[column.name] = (Optional[py_type], Field(pydantic_default, **field_kwargs))
             
     # Inclure également les champs virtuels et extra dans le schéma Pydantic
-    extra_fields = list(getattr(model, "_fields", [])) + list(getattr(model, "_extra_fields", []))
+    extra_fields = ordered_names(list(getattr(model, "_fields", [])) + list(getattr(model, "_extra_fields", [])), places)
     for field in extra_fields:
         field_type = getattr(model, "_extra_field_types", {}).get(field, Any)
         field_kwargs = {}
@@ -215,7 +220,8 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
     # Détecter et inclure automatiquement toutes les relations collection dans le schéma Pydantic
     from sqlalchemy.orm import Mapper
     if hasattr(model, "__mapper__") and isinstance(model.__mapper__, Mapper):
-        for rel in model.__mapper__.relationships:
+        relationships = {rel.key: rel for rel in model.__mapper__.relationships}
+        for rel in (relationships[key] for key in ordered_names(list(relationships), places)):
             if rel.uselist:
                 field_name = f"{rel.key}_ids"
                 if rel.key.endswith("s"):

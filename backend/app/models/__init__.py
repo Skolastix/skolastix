@@ -75,3 +75,10 @@ import backend.app.core.exclusive_mode  # noqa: E402,F401
 # (Table Core brute), même raisonnement que ci-dessus — son import doit se produire tôt pour que
 # Base.metadata.create_all() (init_db.py) la crée.
 import backend.app.models.classroom_closure  # noqa: E402,F401
+
+# Modules de l'instance (voir core/modules/, architecture.md § 28) : chargés ICI, dès que les
+# modèles du socle sont importés, pour que tout code qui importe les modèles — API, solveur,
+# scripts, tests — voie les mêmes classes, extensions comprises. Idempotent.
+from backend.app.core.modules import load_modules  # noqa: E402
+
+load_modules()
