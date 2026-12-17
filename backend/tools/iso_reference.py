@@ -452,6 +452,16 @@ def _apply_rules(relative: str, content: str, rules: list[dict]) -> str:
             content = re.sub(pattern, replacement, content)
         if "regex" in rule:
             content = re.sub(rule["regex"], rule.get("replace", ""), content)
+        if rule.get("console_messages") and relative.endswith(".json"):
+            # Console du navigateur : seuls comptent les messages distincts (première ligne, noms de
+            # fichiers compilés sans leur empreinte) — leur nombre dépend du nombre de rendus, et
+            # les traces de pile des noms de fichiers produits par la compilation.
+            data = json.loads(content)
+            data = {
+                page: sorted({re.sub(r"-[A-Za-z0-9_-]{8}\.js", ".js", message.splitlines()[0] if message else "") for message in messages})
+                for page, messages in data.items()
+            }
+            content = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True)
         resort = rule.get("resort")
         if resort and relative.endswith(".json"):
             data = json.loads(content)

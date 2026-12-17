@@ -178,6 +178,15 @@ export async function fetchWhoAmI(): Promise<{ id: number; display_name: string;
   return data;
 }
 
+// Modules chargés par le serveur et dossiers frontend qu'ils attendent (voir modules/registry.ts).
+export async function fetchServerModules(): Promise<{ name: string; frontend_depends: string[] }[]> {
+  const response = await apiFetch('/api/ui/modules');
+  if (!response.ok) {
+    throw new Error('Erreur lors de la récupération des modules');
+  }
+  return response.json();
+}
+
 // Wrapper partagé au niveau module : NotebooksTree.vue ET chaque GenericList.vue (icône poubelle
 // des filtres personnalisés, voir CustomFilter côté backend) ont besoin de cette identité — un seul
 // appel réseau pour toute la session plutôt qu'un par consommateur.

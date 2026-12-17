@@ -152,3 +152,15 @@ def whoami(
         # l'IHM (NotebooksTree.vue) : aucun aller-retour supplémentaire.
         "max_upload_mb": settings.server.max_upload_mb,
     }
+
+
+@router.get("/modules", include_in_schema=False)
+def get_modules(user=Depends(current_db_user)):
+    # Modules chargés par l'instance et dossiers frontend qu'ils attendent (voir core/modules/,
+    # frontend/src/modules/registry.ts) : l'interface active leurs composants et signale ceux qui
+    # manquent à sa compilation. Hors du schéma publié : route technique de l'interface.
+    from backend.app.core.modules import loaded_modules
+    return [
+        {"name": manifest.name, "frontend_depends": list(manifest.frontend_depends)}
+        for manifest in loaded_modules()
+    ]

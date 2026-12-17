@@ -1352,6 +1352,7 @@ une installation en français, où tous les modules sont actifs, reste identique
 | 3. Pilote `timetable_french` | Terminé | [architecture.md § 28.D](architecture.md). L'import STS (et son extension par `timetable_french` pour l'horaire hebdomadaire) attend le lot 4, avec `base_school_french`. `pytest.ini` ajouté pour les tests de modules |
 | 4. `base_school_french` | En partie | [architecture.md § 28.E](architecture.md). Fait : nomenclatures, attributs, règles de nommage STS, imports et exports, données, codes nationaux facultatifs en base (migration testée en SQLite et PostgreSQL). Renommage de `RefLevel` en `RefTeacherRank` fait (v1.1.0, migration testée). **Reste** : clés de paramètres déclarées par les modules (§ 5.12) — `SystemSetting` garde pour l'instant sa liste fermée de clés. Vingt fichiers de tests ignorés sans le module (données de départ à scinder) |
 | 5. `timetable_preparation` | Terminé | [architecture.md § 28.F](architecture.md). Douze colonnes reçoivent une valeur par défaut en base (migration testée en SQLite et PostgreSQL) ; ancres de repli pour l'ordre des champs et des menus |
+| 6. Frontend | Terminé | [architecture.md § 28.G](architecture.md). Modules annoncés par `GET /api/ui/modules` (hors schéma publié, `whoami` inchangé) ; aucun module n'a encore de dossier frontend |
 
 ## 8. Décisions prises
 

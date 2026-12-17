@@ -150,6 +150,10 @@
             @cancel="isAddingInline = false"
           />
         </div>
+
+        <!-- 5. Panneau fourni par un module frontend (voir modules/registry.ts) : tout composant
+             que ce fichier ne connaît pas est cherché dans le registre des modules. -->
+        <ModulePanel v-else :panel="panel" />
       </template>
     </NotebooksTree>
 
@@ -270,6 +274,8 @@
 import { ref, onMounted, watch, computed, provide, defineAsyncComponent } from 'vue';
 import type { Component, Ref } from 'vue';
 import NotebooksTree from './components/NotebooksTree.vue';
+import ModulePanel from './components/ModulePanel.vue';
+import { activateModules, missingFrontendModules } from './modules/registry';
 import SolverProgressOverlay from './components/SolverProgressOverlay.vue';
 import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from './types';
 import * as api from './services/api';
@@ -2342,6 +2348,21 @@ async function refreshActiveGenericPanelIfMatches(resource: string) {
   }
 }
 
+// Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont
+// activés, et un module dont l'interface n'a pas été compilée avec ses dossiers frontend
+// (`frontend_depends`) est signalé — ses écrans ne pourraient pas s'afficher.
+async function activateServerModules() {
+  try {
+    const modules = await api.fetchServerModules();
+    await activateModules(modules.map((m: any) => m.name));
+    for (const entry of missingFrontendModules(modules)) {
+      showNotification('error', `Le module « ${entry.module} » attend des composants absents de cette interface (${entry.missing.join(', ')}). Recompiler l'interface avec ces dossiers frontend.`);
+    }
+  } catch {
+    // whoami indisponible : aucun module frontend activé, l'interface de base fonctionne.
+  }
+}
+
 onMounted(async () => {
   // Aucune base sélectionnée (premier accès, cookie expiré/effacé) : redirection vers le
   // sélecteur avant toute autre chose — sans ça, tous les appels API qui suivent échoueraient en
@@ -2356,6 +2377,7 @@ onMounted(async () => {
   await loadTimeslotConfig();
   reloadAllData();
   checkStatus();
+  activateServerModules();
 
   // Jeton d'écriture périmé (voir services/api.ts::apiFetch, architecture.md "mode exclusif") :
   // le backend annonce un jeton différent de celui qu'on connaissait, sur n'importe quelle

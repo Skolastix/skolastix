@@ -22,6 +22,7 @@ import RelationBrowserField from './RelationBrowserField.vue';
 import ListPreviewField from './ListPreviewField.vue';
 import TimeslotPickerField from './TimeslotPickerField.vue';
 import ClockTimeField from './ClockTimeField.vue';
+import { getModuleWidget } from '../../modules/registry';
 
 export type WidgetContext = 'list' | 'form';
 
@@ -55,7 +56,8 @@ const REGISTRY: Record<string, WidgetRegistryEntry> = {
 export function getWidgetForContext(name: string | undefined, context: WidgetContext): any {
   if (!name) return null;
   const entry = REGISTRY[name];
-  if (!entry) return null;
+  // Widget inconnu ici : peut-être fourni par un module frontend (voir modules/registry.ts).
+  if (!entry) return getModuleWidget(name, context);
   const contexts = entry.contexts || ['form'];
   return contexts.includes(context) ? entry.component : null;
 }

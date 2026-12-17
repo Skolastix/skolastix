@@ -2,6 +2,11 @@
   "description": "Écarts acceptés par specs/plan_modularite.md § 7.1, retirés des deux enregistrements avant comparaison. Toute règle ajoutée ici doit correspondre à une ligne du tableau « Écarts acceptés » du plan.",
   "rules": [
     {
+      "écart": "Normalisation, pas un écart : messages de console comparés sans leur nombre ni leurs traces de pile",
+      "file": "screens/console\\.json",
+      "console_messages": true
+    },
+    {
       "écart": "Table ir_modules et colonne module (lot 2) — invisibles de l'API et des écrans",
       "file": "db_(fresh|demo)_schema\\.json",
       "drop_json_keys": [

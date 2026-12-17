@@ -4825,3 +4825,30 @@ chargé (`from backend.app.models import RefWeightingCoefficient` continue de fo
 marqueur de niveau module `requires_modules` n'est pas satisfait n'est même pas importé (ses imports
 peuvent viser les classes de ces modules). Sans les modules extraits, 245 tests passent ; avec tous,
 1201.
+
+### G. Frontend : modules miroirs (lot 6)
+
+Un module qui a ses propres composants graphiques fournit un dossier miroir
+`frontend/src/modules/<nom>/index.ts`, du même nom que son module backend, qui déclare ses panneaux
+et ses widgets (voir `frontend/src/modules/registry.ts`). Vite découvre seul ces dossiers
+(`import.meta.glob('./*/index.ts')`) : ajouter un module revient à ajouter son dossier. Chaque module
+forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme chargé.
+
+- **Annonce par le serveur** : `GET /api/ui/modules` (route technique, hors du schéma publié) liste les
+  modules chargés et leurs `frontend_depends`. Au démarrage, `App.vue` active les modules annoncés
+  (`activateModules`) et signale par une notification tout dossier frontend attendu mais absent de
+  l'interface compilée (`missingFrontendModules`).
+- **Panneaux** : `App.vue` délègue à `components/ModulePanel.vue` tout panneau dont il ne connaît pas
+  le composant ; les panneaux existants ne changent pas. Un module ajoute donc un type de panneau
+  sans toucher `App.vue`.
+- **Widgets** : `components/widgets/registry.ts::getWidgetForContext` cherche dans le registre des
+  modules un widget qu'il ne connaît pas.
+
+Activer ou désactiver un module livré ne demande jamais de recompiler l'interface, compilée avec les
+composants de tous les modules livrés. Un module tiers avec ses propres composants graphiques
+demanderait une recompilation (hors périmètre, plan § 5.10).
+
+Tests : `frontend/src/modules/registry.test.ts` (un panneau de module, déclaré par un faux module,
+s'affiche dans l'hôte générique ; un module non annoncé n'est jamais chargé ; dossiers manquants
+signalés). La comparaison à la référence normalise désormais la console du navigateur (messages
+distincts, sans les traces de pile, dont les noms de fichiers changent à chaque compilation).

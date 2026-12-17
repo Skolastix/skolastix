@@ -429,6 +429,7 @@ with TestClient(app) as client:
     result["service_fields"] = list(schema["services_ReadPayload"]["properties"])
     result["course_fields"] = list(schema["courses_ReadPayload"]["properties"])
     result["ping"] = client.get("/api/demo_extension/ping").json()
+    result["server_modules"] = client.get("/api/ui/modules").json()
     from backend.app.modules.demo_extension import hooks
     result["started"] = len(hooks.STARTED)
 print("RESULT=" + json.dumps(result, ensure_ascii=False))
@@ -512,4 +513,5 @@ class TestDemoModule:
 
     def test_routes_and_hooks(self, demo_module_run):
         assert demo_module_run["ping"] == {"module": "demo_extension"}
+        assert [m["name"] for m in demo_module_run["server_modules"]] == ["timetable_base", "demo_extension"]
         assert demo_module_run["started"] == 1
