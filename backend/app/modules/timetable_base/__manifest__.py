@@ -1,7 +1,7 @@
 {
     "name": "timetable_base",
     "label": "Emploi du temps",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": (
         "Bloc provisoire : tout ce qui n'est pas encore détaché en module (établissement, "
         "personnes, classes, cours, grille, préparation de la rentrée…). Il se réduit au fil des "

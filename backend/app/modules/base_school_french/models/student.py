@@ -1,0 +1,34 @@
+"""Attributs français ajoutés par le module base_school_french (voir plan_modularite.md § 6.3)."""
+from typing import Optional
+
+from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy.orm import mapped_column, relationship
+
+from backend.app.core.modules import ModelExtension
+from backend.app.models.student import Student, StudentSpecialtyChoice
+
+
+class StudentFrench(ModelExtension):
+    __extends__ = Student
+
+    # Identifiants SIECLE (ElevesAvecAdresses/ELEVE) : posés par l'import, jamais saisis à la main
+    # — d'où readOnly. `national_id` (ID_NATIONAL) sert de clé d'appariement à l'import ; `ine_bea`
+    # et `elenoet` n'ont pas cette garantie d'unicité (voir FORMATS_JUSTIFICATION.md) et ne sont
+    # conservés qu'à titre informatif.
+    national_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"after": "user_id", "label": "Identifiant national (INE)", "readOnly": True})
+    ine_bea = mapped_column(String(20), nullable=True, info={"after": "national_id", "label": "INE BEA", "readOnly": True})
+    elenoet = mapped_column(String(20), nullable=True, info={"after": "ine_bea", "label": "Numéro interne (ELENOET)", "readOnly": True})
+    # `@ELEVE_ID` du fichier — un QUATRIÈME identifiant, distinct des trois ci-dessus : c'est la clé
+    # interne à CET EXPORT SIECLE (pas une clé nationale stable comme national_id), utilisée dans le
+    # fichier pour croiser STRUCTURES/OPTIONS/RESPONSABLE entre eux. Rien ne garantit qu'elle reste
+    # la même d'un export à l'autre ; on ne l'utilise donc jamais comme clé d'appariement, mais elle
+    # doit être conservée pour retrouver, plus tard, à quel élève un futur export SIECLE (ex. le
+    # rattachement groupe/élève) doit se référer.
+    siecle_id = mapped_column(String(20), nullable=True, info={"after": "elenoet", "label": "Identifiant SIECLE (export)", "readOnly": True})
+
+
+class StudentSpecialtyChoiceFrench(ModelExtension):
+    __extends__ = StudentSpecialtyChoice
+
+    election_method_id = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"after": "rank", "label": "Modalité d'élection"})
+    election_method = relationship("RefElectionMethod", info={"after": None})

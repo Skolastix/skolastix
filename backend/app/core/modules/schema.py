@@ -99,4 +99,43 @@ def rebuild_sqlite_table(connection: Connection, table) -> None:
     connection.execute(text("PRAGMA foreign_keys=ON"))
 
 
-__all__ = ["add_missing_schema", "rebuild_sqlite_table", "Index"]
+def relax_not_null(connection: Connection, table_name: str, column_name: str) -> bool:
+    """
+    Rend une colonne facultative dans une base existante ; retourne True si elle ne l'était pas.
+
+    PostgreSQL : `ALTER COLUMN … DROP NOT NULL`. SQLite ne sait pas le faire : la table est recréée
+    à partir de SA PROPRE définition (`sqlite_master`), dont seule la clause `NOT NULL` de la
+    colonne est retirée, puis son contenu recopié et ses index recréés. Partir de la définition de
+    la base, et non des modèles chargés, garantit qu'aucune colonne n'est perdue — y compris celles
+    d'un module que l'instance ne charge pas.
+    """
+    columns = {column["name"]: column for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns or columns[column_name]["nullable"]:
+        return False
+    if connection.dialect.name != "sqlite":
+        connection.execute(text(f'ALTER TABLE "{table_name}" ALTER COLUMN "{column_name}" DROP NOT NULL'))
+        return True
+    create_sql = connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
+    ).scalar()
+    index_sqls = [row[0] for row in connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = :name AND sql IS NOT NULL"), {"name": table_name}
+    )]
+    import re
+    pattern = re.compile(rf'([(,]\s*"?{re.escape(column_name)}"?\s+[^,]*?)\s+NOT NULL', re.IGNORECASE)
+    new_sql, count = pattern.subn(r"\1", create_sql, count=1)
+    if count != 1:
+        raise RuntimeError(f"Définition de {table_name}.{column_name} introuvable dans le schéma SQLite.")
+    temporary = f"_relax_{table_name}"
+    new_sql = re.sub(rf'^CREATE TABLE\s+"?{re.escape(table_name)}"?', f'CREATE TABLE "{temporary}"', new_sql, count=1)
+    names = ", ".join(f'"{name}"' for name in columns)
+    connection.execute(text(new_sql))
+    connection.execute(text(f'INSERT INTO "{temporary}" ({names}) SELECT {names} FROM "{table_name}"'))
+    connection.execute(text(f'DROP TABLE "{table_name}"'))
+    connection.execute(text(f'ALTER TABLE "{temporary}" RENAME TO "{table_name}"'))
+    for sql in index_sqls:
+        connection.execute(text(sql))
+    return True
+
+
+__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "Index"]

@@ -88,3 +88,27 @@ def _reset_rate_limit():
     rate_limit.reset_all()
     yield
     rate_limit.reset_all()
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "requires_modules(*names): le test a besoin de ces modules (ignoré si l'instance de test ne les charge pas)",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    """
+    Marqueur `requires_modules` (voir architecture.md § 28.D) : un test dont les données de départ
+    utilisent des champs d'un module n'a de sens que si ce module est chargé — la suite se lance
+    aussi sans les modules extraits.
+    """
+    import backend.app.models  # noqa: F401
+    from backend.app.core.modules import loaded_modules
+
+    loaded = {m.name for m in loaded_modules()}
+    for item in items:
+        for mark in item.iter_markers("requires_modules"):
+            missing = sorted(set(mark.args) - loaded)
+            if missing:
+                item.add_marker(pytest.mark.skip(reason=f"Module(s) non chargé(s) : {', '.join(missing)}"))

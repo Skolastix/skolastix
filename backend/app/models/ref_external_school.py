@@ -17,7 +17,6 @@ class RefExternalSchool(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False, unique=True, info={"label": "Autre établissement"})
     long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": "Dénomination complémentaire"})
-    rne_code: Mapped[Optional[str]] = mapped_column(String(8), unique=True, nullable=True, info={"label": "Code UAI (RNE)"})
     sigle: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": "Sigle"})
     address_line1: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": "Adresse (ligne 1)"})
     address_line2: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": "Adresse (ligne 2)"})

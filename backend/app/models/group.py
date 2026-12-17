@@ -300,7 +300,7 @@ class Group(Base):
     # Le nom du groupe EST son identifiant STS : c'est lui qui part dans GROUPE/@CODE, le modèle
     # n'a pas de champ `code` distinct. D'où les contraintes de STS-web appliquées ici — 8
     # caractères, jeu de caractères restreint, et unicité partagée avec Division.code (voir
-    # _check_sts_name et backend/app/core/sts_naming.py).
+    # _check_sts_name, ajouté par le module base_school_french, et son models/sts_naming.py).
     name: Mapped[str] = mapped_column(String(8), unique=True, index=True, nullable=False, info={"label": "Nom du groupe", "placeholder": "ex: 6GMATHS1", "maxlength": 8})
     # GROUPE/LIBELLE_LONG du flux STS : le `name` est contraint à 8 caractères parce qu'il EST
     # le code STS, ce libellé porte donc la version lisible (« 6EME ALLEMAND LV1 »).
@@ -314,17 +314,17 @@ class Group(Base):
     class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=group_class_parts, back_populates="groups", info={"label": "Parties de classe"})
     courses: Mapped[list["Course"]] = relationship("Course", secondary="course_groups", back_populates="groups", info={"label": "Cours"})
 
-    @constrains("name")
-    def _check_sts_name(self, db: Session):
+    # _check_sts_name (conformité du nom à STS-web : longueur, caractères, unicité partagée avec les
+    # codes de classe) : ajouté par le module base_school_french.
+
+    @classmethod
+    def _sanitize_generated_name(cls, prefix: str, max_length: int, **kwargs) -> str:
         """
-        Conformité du nom à ce que STS-web accepte pour un GROUPE : longueur, jeu de caractères,
-        et unicité dans l'espace de noms partagé avec les codes de division. Contrainte dure et
-        non simple avertissement d'audit : un nom non conforme rend toute la remontée impossible,
-        mieux vaut le refuser à la saisie que le découvrir au moment de l'export.
+        Préfixe d'un nom de groupe généré, ramené à la longueur de la colonne — point d'extension :
+        le module base_school_french y applique les règles de nommage de STS-web (caractères
+        autorisés), le nom d'un groupe étant son identifiant dans le flux.
         """
-        from backend.app.core.sts_naming import validate_sts_group_name, check_structure_name_is_unique
-        validate_sts_group_name(self.name)
-        check_structure_name_is_unique(db, self.name, exclude_group_id=self.id)
+        return (prefix or "")[:max_length]
 
     def get_linked_groups(self, db: Session) -> list["Group"]:
         from sqlalchemy import select, or_
@@ -412,10 +412,10 @@ def compute_group_name(db: Session, division_id, subject_id, class_part_ids: lis
     # conforme — caractères autorisés seulement, et 8 caractères au plus, suffixe compris. On
     # assainit puis on réserve la place du suffixe avant de tronquer le préfixe, faute de quoi
     # la troncature mangerait le numéro et ferait collisionner tous les groupes d'une même
-    # matière. Voir backend/app/core/sts_naming.py.
-    from backend.app.core.sts_naming import sanitize_sts_code, STS_GROUP_NAME_MAX_LENGTH
+    # matière. Voir Group._sanitize_generated_name (règles de STS-web : module base_school_french).
+    STS_GROUP_NAME_MAX_LENGTH = Group.__table__.c.name.type.length
 
-    prefix = sanitize_sts_code(prefix, STS_GROUP_NAME_MAX_LENGTH)
+    prefix = Group._sanitize_generated_name(prefix, STS_GROUP_NAME_MAX_LENGTH)
     existing_count = db.query(Group).filter(Group.name.like(f"{prefix}%")).count()
     suffix = next_number_suffix(db, existing_count, "GROUP_NAME_NUMBER_FORMAT")
     name = prefix[: STS_GROUP_NAME_MAX_LENGTH - len(suffix)] + suffix

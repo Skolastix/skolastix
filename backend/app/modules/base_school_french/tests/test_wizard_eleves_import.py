@@ -15,12 +15,13 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.models.base import Base
 from backend.app.models import (
     School, Division, Mef, RefGrade, SystemSetting, Subject, Discipline, Student, Parent,
-    RefElectionMethod, RefRegime, RefTitle, RefLegalGuardian, StudentParentLink,
+    RefRegime, RefTitle, RefLegalGuardian, StudentParentLink,
 )
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.models.mef import MefDivision
 from backend.app.models.group import Group
 from backend.app.models.student import StudentSpecialtyChoice
-from backend.app.models.wizard_eleves_import import WizardElevesImport
+from backend.app.modules.base_school_french.wizards.eleves_import import WizardElevesImport
 from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()

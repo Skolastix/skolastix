@@ -408,6 +408,7 @@ with TestClient(app) as client:
     schema = app.openapi()["components"]["schemas"]
     result["material_fields"] = list(schema["materials_ReadPayload"]["properties"])
     result["teacher_fields"] = list(schema["teachers_ReadPayload"]["properties"])
+    result["student_fields"] = list(schema["students_ReadPayload"]["properties"])
     created = client.post("/api/generic/materials", json={"code": "M1", "name": "Valise", "quantity": 1, "serial_number": "SN1"})
     result["create"] = created.status_code
     mid = created.json()["id"]
@@ -487,6 +488,13 @@ class TestDemoModule:
     def test_report_extended(self, demo_module_run):
         assert "Martin" in demo_module_run["report"]
         assert "[module de démonstration]" in demo_module_run["report"]
+
+    def test_student_form_without_french_fields(self, demo_module_run):
+        """Critère du lot 4 : sans base_school_french, la fiche élève n'a plus ses champs français."""
+        fields = demo_module_run["student_fields"]
+        assert "last_name" in fields
+        assert not {"national_id", "ine_bea", "elenoet", "siecle_id"} & set(fields)
+        assert "epp_id" not in demo_module_run["teacher_fields"]
 
     def test_routes_and_hooks(self, demo_module_run):
         assert demo_module_run["ping"] == {"module": "demo_extension"}

@@ -20,20 +20,6 @@ class Student(HasUserAccount, Base):
     tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": "Tuteur"})
     user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": "Compte utilisateur"})
 
-    # Identifiants SIECLE (ElevesAvecAdresses/ELEVE) : posés par l'import, jamais saisis à la main
-    # — d'où readOnly. `national_id` (ID_NATIONAL) sert de clé d'appariement à l'import ; `ine_bea`
-    # et `elenoet` n'ont pas cette garantie d'unicité (voir FORMATS_JUSTIFICATION.md) et ne sont
-    # conservés qu'à titre informatif.
-    national_id: Mapped[Optional[str]] = mapped_column(String(20), unique=True, index=True, nullable=True, info={"label": "Identifiant national (INE)", "readOnly": True})
-    ine_bea: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": "INE BEA", "readOnly": True})
-    elenoet: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": "Numéro interne (ELENOET)", "readOnly": True})
-    # `@ELEVE_ID` du fichier — un QUATRIÈME identifiant, distinct des trois ci-dessus : c'est la clé
-    # interne à CET EXPORT SIECLE (pas une clé nationale stable comme national_id), utilisée dans le
-    # fichier pour croiser STRUCTURES/OPTIONS/RESPONSABLE entre eux. Rien ne garantit qu'elle reste
-    # la même d'un export à l'autre ; on ne l'utilise donc jamais comme clé d'appariement, mais elle
-    # doit être conservée pour retrouver, plus tard, à quel élève un futur export SIECLE (ex. le
-    # rattachement groupe/élève) doit se référer.
-    siecle_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": "Identifiant SIECLE (export)", "readOnly": True})
 
     # État civil, même patron que Teacher (NOM_USAGE -> last_name, NOM_DE_FAMILLE -> birth_last_name)
     birth_last_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": "Nom de naissance"})
@@ -125,7 +111,6 @@ class Student(HasUserAccount, Base):
                 "parentField": "student_id",
                 "columns": [
                     {"key": "subject_id", "label": "Matière", "editable": True},
-                    {"key": "election_method_id", "label": "Modalité d'élection", "resource": "ref_election_methods", "editable": True},
                 ],
             },
         },
@@ -242,11 +227,9 @@ class StudentSpecialtyChoice(Base):
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": "Élève"})
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": "Matière"})
     rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": "Rang", "min": 1, "max": 10})
-    election_method_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"label": "Modalité d'élection"})
 
     student: Mapped["Student"] = relationship("Student", back_populates="specialty_choices")
     subject: Mapped["Subject"] = relationship("Subject")
-    election_method: Mapped[Optional["RefElectionMethod"]] = relationship("RefElectionMethod")
 
     @constrains()
     def _check_specialty_count_within_grade_limit(self, db: Session):

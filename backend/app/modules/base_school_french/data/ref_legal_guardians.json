@@ -1,0 +1,19 @@
+{
+  "model": "ref_legal_guardians",
+  "key": "code",
+  "update": false,
+  "records": [
+    {
+      "code": "0",
+      "name": "Autre"
+    },
+    {
+      "code": "1",
+      "name": "Responsable légal 1"
+    },
+    {
+      "code": "2",
+      "name": "Responsable légal 2"
+    }
+  ]
+}

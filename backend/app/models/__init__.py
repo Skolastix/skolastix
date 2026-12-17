@@ -16,7 +16,6 @@ from backend.app.models.teacher import Teacher, TeacherAra, TeacherAre, TeacherD
 from backend.app.models.teacher_grade_preference import TeacherGradePreference
 from backend.app.models.division import Division
 from backend.app.models.material import Material
-from backend.app.models.ref_election_method import RefElectionMethod
 from backend.app.models.group import Partition, ClassPart, ClassPartLink, Group
 from backend.app.models.student import Student, StudentSpecialtyChoice, StudentParentLink, StudentClassPartLink, StudentAccompanimentProject
 from backend.app.models.student_grouping_constraint import StudentGroupingConstraint
@@ -53,17 +52,7 @@ from backend.app.models.ref_accompaniment_project_type import RefAccompanimentPr
 from backend.app.models.ref_relative_link import RefRelativeLink
 from backend.app.models.ref_legal_guardian import RefLegalGuardian
 from backend.app.models.ref_job import RefJob
-from backend.app.models.ref_degree import RefDegree
-from backend.app.models.ref_administrative_group import RefAdministrativeGroup
-from backend.app.models.ref_level import RefLevel
-from backend.app.models.ref_affectation_mode import RefAffectationMode
-from backend.app.models.ref_inspector import RefInspector
-from backend.app.models.ref_service_mode import RefServiceMode
-from backend.app.models.ref_function import RefFunction
-from backend.app.models.ref_support import RefSupport
-from backend.app.models.ref_support_type import RefSupportType
 from backend.app.models.ref_city import RefCity
-from backend.app.models.ref_academie import RefAcademie
 
 # Table de verrou "mode exclusif" (voir core/exclusive_mode.py) : PAS un modèle ORM (donc jamais
 # exposé via /api/generic), mais son import doit tout de même se produire tôt et systématiquement

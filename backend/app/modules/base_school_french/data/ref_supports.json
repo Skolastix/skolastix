@@ -1,0 +1,31 @@
+{
+  "model": "ref_supports",
+  "key": "name",
+  "update": false,
+  "records": [
+    {
+      "name": "CSR - Complément de service reçu"
+    },
+    {
+      "name": "BMP - Bloc de moyens provisoires"
+    },
+    {
+      "name": "CLR - Classe relais"
+    },
+    {
+      "name": "IS - Instituteur spécialisé de collèges"
+    },
+    {
+      "name": "ISES - Instituteur SES"
+    },
+    {
+      "name": "ISMF - Instituteur maître formateur"
+    },
+    {
+      "name": "PEGC - Poste de pegc des collèges"
+    },
+    {
+      "name": "UPI - Unité pédagogique d'intégration"
+    }
+  ]
+}

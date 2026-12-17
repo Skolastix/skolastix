@@ -87,45 +87,11 @@ class Teacher(HasUserAccount, Base):
     address_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": "Ville"})
     address_country_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_countries.id", ondelete="SET NULL"), nullable=True, info={"label": "Pays"})
 
-    # --- Données administratives ---
-    # Identifiant STS de l'individu — INDIVIDU/@ID du flux sts_emp, dit « identifiant EPP ».
-    # C'est la clé d'appariement de l'enseignant avec la base académique, et donc la clé de la
-    # remontée : un enseignant sans identifiant STS est une anomalie bloquante à l'export.
-    # Anciennement nommé `numen` : le NUMEN est un autre identifiant, qui ne circule
-    # pas dans ce flux.
-    epp_id: Mapped[Optional[str]] = mapped_column(String(20), unique=True, index=True, nullable=True, info={"label": "Identifiant EPP (STS)"})
-    # INDIVIDU/@TYPE : `epp` pour un personnel géré dans la base académique, `local` pour un
-    # personnel saisi directement dans STS par l'établissement. Non reconstructible depuis nos
-    # données — il faut donc le conserver tel qu'il a été reçu pour le rendre à l'identique lors de
-    # la remontée. Volontairement PAS dérivé de `epp_id is None` : rien n'établit qu'un individu
-    # `local` soit dépourvu d'identifiant, STS lui en attribuant probablement un localement.
-    is_epp: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true(), info={"label": "Géré dans la base académique (EPP)"})
     is_board_member: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Membre du conseil d'administration"})
 
-    # --- Données propres à l'enseignement ---
-    function_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_functions.id", ondelete="SET NULL"), nullable=True, info={"label": "Fonction"})
-    support_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_supports.id", ondelete="SET NULL"), nullable=True, info={"label": "Support"})
-    support_type_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_support_types.id", ondelete="SET NULL"), nullable=True, info={"label": "Type de support"})
     is_temporary_support: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Support temporaire (suppléant...)"})
-    support_comment: Mapped[Optional[str]] = mapped_column(String(500), nullable=True, info={"label": "Commentaire sur le support"})
 
-    # --- Dossier administratif : données propres au poste ---
-    degree_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_degrees.id", ondelete="SET NULL"), nullable=True, info={"label": "Diplôme le plus élevé"})
-    administrative_group_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_administrative_groups.id", ondelete="SET NULL"), nullable=True, info={"label": "Corps"})
-    administrative_group_entry_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date d'entrée dans le corps"})
-    level_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_levels.id", ondelete="SET NULL"), nullable=True, info={"label": "Grade"})
-    level_entry_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date d'entrée dans le grade"})
-    step: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"label": "Échelon"})
-    step_entry_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date d'entrée dans l'échelon"})
-    recruit_discipline_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="SET NULL"), nullable=True, info={"label": "Discipline de recrutement"})
-    affectation_mode_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_affectation_modes.id", ondelete="SET NULL"), nullable=True, info={"label": "Modalité d'affectation"})
-    affectation_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date d'affectation"})
 
-    # --- Dossier administratif : dernière inspection ---
-    last_inspection_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date de la dernière inspection"})
-    last_inspection_note: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": "Note de la dernière inspection"})
-    last_inspection_inspector_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_inspectors.id", ondelete="SET NULL"), nullable=True, info={"label": "Inspecteur"})
-    service_mode_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_service_modes.id", ondelete="SET NULL"), nullable=True, info={"label": "Modalité de service"})
 
     # Relations de navigation
     user: Mapped[Optional["User"]] = relationship("User", back_populates="teacher", foreign_keys=[user_id])
@@ -140,16 +106,6 @@ class Teacher(HasUserAccount, Base):
     birth_city: Mapped[Optional["RefCity"]] = relationship("RefCity", foreign_keys=[birth_city_id])
     address_city: Mapped[Optional["RefCity"]] = relationship("RefCity", foreign_keys=[address_city_id])
     address_country: Mapped[Optional["RefCountry"]] = relationship("RefCountry", foreign_keys=[address_country_id])
-    function: Mapped[Optional["RefFunction"]] = relationship("RefFunction", foreign_keys=[function_id])
-    support: Mapped[Optional["RefSupport"]] = relationship("RefSupport", foreign_keys=[support_id])
-    support_type: Mapped[Optional["RefSupportType"]] = relationship("RefSupportType", foreign_keys=[support_type_id])
-    degree: Mapped[Optional["RefDegree"]] = relationship("RefDegree", foreign_keys=[degree_id])
-    administrative_group: Mapped[Optional["RefAdministrativeGroup"]] = relationship("RefAdministrativeGroup", foreign_keys=[administrative_group_id])
-    level: Mapped[Optional["RefLevel"]] = relationship("RefLevel", foreign_keys=[level_id])
-    recruit_discipline: Mapped[Optional["Discipline"]] = relationship("Discipline", foreign_keys=[recruit_discipline_id])
-    affectation_mode: Mapped[Optional["RefAffectationMode"]] = relationship("RefAffectationMode", foreign_keys=[affectation_mode_id])
-    last_inspection_inspector: Mapped[Optional["RefInspector"]] = relationship("RefInspector", foreign_keys=[last_inspection_inspector_id])
-    service_mode: Mapped[Optional["RefServiceMode"]] = relationship("RefServiceMode", foreign_keys=[service_mode_id])
 
     # Lignes de volumes horaires annexes (ARA, ARE, discipline, missions, service ailleurs) —
     # relations 1-N possédées : détectées automatiquement par le moteur générique (parentField,

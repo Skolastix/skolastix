@@ -1,0 +1,28 @@
+{
+  "model": "ref_degrees",
+  "key": "name",
+  "update": false,
+  "records": [
+    {
+      "name": "CAP, BEP"
+    },
+    {
+      "name": "Baccalauréat, BP"
+    },
+    {
+      "name": "DEUG, BTS, DUT, DEUST"
+    },
+    {
+      "name": "Licence, licence professionnelle, BUT"
+    },
+    {
+      "name": "Maîtrise"
+    },
+    {
+      "name": "Master, diplôme d'études approfondies, diplôme d'études supérieures spécialisées, diplôme d'ingénieur"
+    },
+    {
+      "name": "Doctorat, habilitation à diriger des recherches"
+    }
+  ]
+}

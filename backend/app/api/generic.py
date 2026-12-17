@@ -95,8 +95,10 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
 
 # Clés de `info` jamais publiées telles quelles dans le schéma : le libellé et le type ont leur
 # propre traduction (title, ui_type) ; `after` (place d'un champ ajouté par un module, voir
-# core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur.
-_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after")
+# core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur ; `required` (colonne
+# facultative en base mais obligatoire pour le module qui l'ajoute, voir plus bas) n'est pas une
+# propriété JSON-Schema valide à ce niveau.
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "required")
 
 
 def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
@@ -184,7 +186,12 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         # qui ne reflète que "peut être omis d'un payload partiel" dès qu'une colonne a un default
         # — voir clean_payload : un champ non-nullable ne doit jamais offrir de bouton "effacer"
         # côté frontend, sans quoi le clic est un no-op silencieux).
-        json_schema_extra["nullable"] = column.nullable
+        # Une colonne ajoutée par un module peut être facultative en base (pour que le module puisse
+        # être retiré) tout en restant obligatoire pour lui : info={"required": True} (voir
+        # plan_modularite.md § 6.2). Elle est alors publiée exactement comme une colonne NOT NULL.
+        required_by_module = bool((column.info or {}).get("required"))
+        nullable = column.nullable and not required_by_module
+        json_schema_extra["nullable"] = nullable
 
         # Détection automatique de la ressource liée via la clé étrangère SQL
         if hasattr(column, "foreign_keys") and column.foreign_keys:
@@ -202,7 +209,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         elif all_optional or column.nullable or column.server_default is not None:
             pydantic_default = None
 
-        if pydantic_default is None and not all_optional and not column.nullable and column.default is None and column.server_default is None:
+        if pydantic_default is None and not all_optional and not nullable and column.default is None and column.server_default is None:
             fields[column.name] = (py_type, Field(..., **field_kwargs))
         else:
             fields[column.name] = (Optional[py_type], Field(pydantic_default, **field_kwargs))

@@ -45,11 +45,11 @@ from datetime import date as _date
 
 from sqlalchemy.orm import Session
 
-from backend.app.core.eleves_flux import ElevesFluxError, parse_eleves, parse_responsables
-from backend.app.core.zip_xml import extract_xml
+from backend.app.modules.base_school_french.models.eleves_flux import ElevesFluxError, parse_eleves, parse_responsables
+from backend.app.modules.base_school_french.models.zip_xml import extract_xml
 from backend.app.core.upload_limits import assert_within_limit
-from backend.app.core.ref_lookup import find_or_create_ref
-from backend.app.core.sts_naming import validate_sts_group_name
+from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref
+from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
 from backend.app.core.html_text import esc
 from backend.app.models.base import TransientModel, requires_access
 from backend.app.models.gender import GENDER_FROM_STS
@@ -61,7 +61,7 @@ from backend.app.models.ref_city import RefCity
 from backend.app.models.ref_country import RefCountry
 from backend.app.models.ref_exit_reason import RefExitReason
 from backend.app.models.ref_external_school import RefExternalSchool
-from backend.app.models.ref_election_method import RefElectionMethod
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.models.ref_job import RefJob
 from backend.app.models.ref_legal_guardian import RefLegalGuardian
 from backend.app.models.ref_regime import RefRegime

@@ -292,3 +292,48 @@ class TestPlanAndConfig:
         config.write_text(config.read_text(encoding="utf-8").replace("  - timetable_french\n", "", 1), encoding="utf-8")
         ensure_modules_line(config, modules_dir)
         assert yaml.safe_load(config.read_text(encoding="utf-8"))["modules"] == ["timetable_base"]
+
+
+class TestRelaxNotNull:
+    """Colonne obligatoire devenue facultative sur une base existante (migration du lot 4)."""
+
+    def _check(self, engine):
+        from sqlalchemy import inspect, text
+        from backend.app.core.modules.schema import relax_not_null
+
+        with engine.begin() as c:
+            c.execute(text('CREATE TABLE "demo_relax" (id INTEGER PRIMARY KEY, code VARCHAR(8) NOT NULL, other VARCHAR(5) NOT NULL, UNIQUE (code))'))
+            c.execute(text('CREATE INDEX ix_demo_relax_other ON demo_relax (other)'))
+            c.execute(text("INSERT INTO demo_relax (id, code, other) VALUES (1, 'A', 'x')"))
+        with engine.begin() as c:
+            assert relax_not_null(c, "demo_relax", "code") is True
+            assert relax_not_null(c, "demo_relax", "code") is False
+        with engine.begin() as c:
+            columns = {col["name"]: col for col in inspect(c).get_columns("demo_relax")}
+            assert columns["code"]["nullable"] is True and columns["other"]["nullable"] is False
+            assert c.execute(text("SELECT code, other FROM demo_relax")).all() == [("A", "x")]
+            assert "ix_demo_relax_other" in {i["name"] for i in inspect(c).get_indexes("demo_relax")}
+            c.execute(text("INSERT INTO demo_relax (id, code, other) VALUES (2, NULL, 'y')"))
+            with pytest.raises(Exception):
+                c.execute(text("INSERT INTO demo_relax (id, code, other) VALUES (3, 'A', 'z')"))
+
+    def test_sqlite(self, tmp_path):
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'relax.db'}"))
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_relax_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()

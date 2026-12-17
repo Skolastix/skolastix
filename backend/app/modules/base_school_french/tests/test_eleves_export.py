@@ -13,11 +13,11 @@ from backend.app.models import (
 )
 from backend.app.models.group import Partition, ClassPart, Group
 from backend.app.models.student import StudentClassPartLink
-from backend.app.core.eleves_export import (
+from backend.app.modules.base_school_french.models.eleves_export import (
     build_import_eleves, export_filename, eligible_and_excluded_students, ElevesExportError,
     validate_against_schema,
 )
-from backend.app.models.wizard_eleves_export import WizardElevesExport
+from backend.app.modules.base_school_french.wizards.eleves_export import WizardElevesExport
 from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()

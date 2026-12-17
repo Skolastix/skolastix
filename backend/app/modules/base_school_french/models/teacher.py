@@ -1,0 +1,57 @@
+"""Attributs français ajoutés par le module base_school_french (voir plan_modularite.md § 6.3)."""
+from typing import Optional
+
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, String, true as sa_true
+from sqlalchemy.orm import mapped_column, relationship
+
+from backend.app.core.modules import ModelExtension
+from backend.app.models.teacher import Teacher
+
+
+class TeacherFrench(ModelExtension):
+    __extends__ = Teacher
+
+    # --- Données administratives ---
+    # Identifiant STS de l'individu — INDIVIDU/@ID du flux sts_emp, dit « identifiant EPP ».
+    # C'est la clé d'appariement de l'enseignant avec la base académique, et donc la clé de la
+    # remontée : un enseignant sans identifiant STS est une anomalie bloquante à l'export.
+    # Anciennement nommé `numen` : le NUMEN est un autre identifiant, qui ne circule
+    # pas dans ce flux.
+    epp_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"after": "address_country_id", "label": "Identifiant EPP (STS)"})
+    # INDIVIDU/@TYPE : `epp` pour un personnel géré dans la base académique, `local` pour un
+    # personnel saisi directement dans STS par l'établissement. Non reconstructible depuis nos
+    # données — il faut donc le conserver tel qu'il a été reçu pour le rendre à l'identique lors de
+    # la remontée. Volontairement PAS dérivé de `epp_id is None` : rien n'établit qu'un individu
+    # `local` soit dépourvu d'identifiant, STS lui en attribuant probablement un localement.
+    is_epp = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true(), info={"after": "epp_id", "label": "Géré dans la base académique (EPP)"})
+    # --- Données propres à l'enseignement ---
+    function_id = mapped_column(Integer, ForeignKey("ref_functions.id", ondelete="SET NULL"), nullable=True, info={"after": "is_board_member", "label": "Fonction"})
+    support_id = mapped_column(Integer, ForeignKey("ref_supports.id", ondelete="SET NULL"), nullable=True, info={"after": "function_id", "label": "Support"})
+    support_type_id = mapped_column(Integer, ForeignKey("ref_support_types.id", ondelete="SET NULL"), nullable=True, info={"after": "support_id", "label": "Type de support"})
+    support_comment = mapped_column(String(500), nullable=True, info={"after": "is_temporary_support", "label": "Commentaire sur le support"})
+    # --- Dossier administratif : données propres au poste ---
+    degree_id = mapped_column(Integer, ForeignKey("ref_degrees.id", ondelete="SET NULL"), nullable=True, info={"after": "support_comment", "label": "Diplôme le plus élevé"})
+    administrative_group_id = mapped_column(Integer, ForeignKey("ref_administrative_groups.id", ondelete="SET NULL"), nullable=True, info={"after": "degree_id", "label": "Corps"})
+    administrative_group_entry_date = mapped_column(Date, nullable=True, info={"after": "administrative_group_id", "label": "Date d'entrée dans le corps"})
+    level_id = mapped_column(Integer, ForeignKey("ref_levels.id", ondelete="SET NULL"), nullable=True, info={"after": "administrative_group_entry_date", "label": "Grade"})
+    level_entry_date = mapped_column(Date, nullable=True, info={"after": "level_id", "label": "Date d'entrée dans le grade"})
+    step = mapped_column(Integer, nullable=True, info={"after": "level_entry_date", "label": "Échelon"})
+    step_entry_date = mapped_column(Date, nullable=True, info={"after": "step", "label": "Date d'entrée dans l'échelon"})
+    recruit_discipline_id = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="SET NULL"), nullable=True, info={"after": "step_entry_date", "label": "Discipline de recrutement"})
+    affectation_mode_id = mapped_column(Integer, ForeignKey("ref_affectation_modes.id", ondelete="SET NULL"), nullable=True, info={"after": "recruit_discipline_id", "label": "Modalité d'affectation"})
+    affectation_date = mapped_column(Date, nullable=True, info={"after": "affectation_mode_id", "label": "Date d'affectation"})
+    # --- Dossier administratif : dernière inspection ---
+    last_inspection_date = mapped_column(Date, nullable=True, info={"after": "affectation_date", "label": "Date de la dernière inspection"})
+    last_inspection_note = mapped_column(String(100), nullable=True, info={"after": "last_inspection_date", "label": "Note de la dernière inspection"})
+    last_inspection_inspector_id = mapped_column(Integer, ForeignKey("ref_inspectors.id", ondelete="SET NULL"), nullable=True, info={"after": "last_inspection_note", "label": "Inspecteur"})
+    service_mode_id = mapped_column(Integer, ForeignKey("ref_service_modes.id", ondelete="SET NULL"), nullable=True, info={"after": "last_inspection_inspector_id", "label": "Modalité de service"})
+    function = relationship("RefFunction", foreign_keys="Teacher.function_id", info={"after": None})
+    support = relationship("RefSupport", foreign_keys="Teacher.support_id", info={"after": None})
+    support_type = relationship("RefSupportType", foreign_keys="Teacher.support_type_id", info={"after": None})
+    degree = relationship("RefDegree", foreign_keys="Teacher.degree_id", info={"after": None})
+    administrative_group = relationship("RefAdministrativeGroup", foreign_keys="Teacher.administrative_group_id", info={"after": None})
+    level = relationship("RefLevel", foreign_keys="Teacher.level_id", info={"after": None})
+    recruit_discipline = relationship("Discipline", foreign_keys="Teacher.recruit_discipline_id", info={"after": None})
+    affectation_mode = relationship("RefAffectationMode", foreign_keys="Teacher.affectation_mode_id", info={"after": None})
+    last_inspection_inspector = relationship("RefInspector", foreign_keys="Teacher.last_inspection_inspector_id", info={"after": None})
+    service_mode = relationship("RefServiceMode", foreign_keys="Teacher.service_mode_id", info={"after": None})

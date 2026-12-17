@@ -44,20 +44,20 @@ import unicodedata
 
 from sqlalchemy.orm import Session
 
-from backend.app.core.sts_flux import parse, StsFluxError
-from backend.app.core.ref_lookup import find_or_create_ref as _find_or_create_ref
+from backend.app.modules.base_school_french.models.sts_flux import parse, StsFluxError
+from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref as _find_or_create_ref
 from backend.app.models.base import TransientModel, requires_access
 from backend.app.models.discipline import Discipline
 from backend.app.models.gender import GENDER_FROM_STS
 from backend.app.models.division import Division
 from backend.app.models.group import ClassPart, Group, Partition, _partition_code
 from backend.app.models.mef import Mef, MefDivision, MefService
-from backend.app.models.ref_academie import RefAcademie
+from backend.app.modules.base_school_french.models.ref_academie import RefAcademie
 from backend.app.models.ref_city import RefCity
-from backend.app.models.ref_function import RefFunction
-from backend.app.models.ref_election_method import RefElectionMethod
+from backend.app.modules.base_school_french.models.ref_function import RefFunction
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.models.ref_grade import RefGrade
-from backend.app.models.ref_level import RefLevel
+from backend.app.modules.base_school_french.models.ref_level import RefLevel
 from backend.app.models.school import School
 from backend.app.models.service import Service
 from backend.app.models.subject import Subject
@@ -409,7 +409,7 @@ def _build_plan(db: Session, flux, school: School, resolutions: dict) -> dict:
         cible = "update" if db.query(Division).filter(Division.code == division["code"]).first() else "create"
         plan["divisions"][cible].append({"code": division["code"], "label": division["name"]})
 
-    from backend.app.core.sts_naming import validate_sts_group_name
+    from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
 
     for groupe in flux.groups:
         if db.query(Group).filter(Group.name == groupe["code"]).first():
@@ -758,28 +758,13 @@ def _programme_vals(db: Session, flux) -> dict:
     couple, son horaire alimente le gabarit MefService et sa modalité d'élection le complète ;
     sinon le gabarit est créé à volumes nuls comme auparavant.
 
-    L'horaire va entièrement en `weekly_duration_full_class_minutes` : le programme donne un
-    volume total, jamais sa répartition entre classe entière, effectif réduit et dédoublé — c'est
-    au planificateur de la ventiler en pré-rentrée. Il est arrondi au pas horaire de la grille,
-    faute de quoi la contrainte de multiple du modèle le refuserait.
+    Ce module n'en retient que la modalité d'élection ; l'horaire est reporté par le module
+    timetable_french, qui étend `WizardStsImport._programme_entry` (voir son models/sts_import.py).
     """
-    from backend.app.core.time_utils import STANDARD_TIMESLOT_DURATION_MIN_MINUTES  # noqa: F401
-    pas = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
-    methodes = {m.code: m.id for m in db.query(RefElectionMethod).all()}
-
     vals = {}
     for programme in flux.programmes:
         cle = (programme["code_national"], programme["code_nomenclature"])
-        entree = {}
-        try:
-            minutes = round(float(programme["horaire"] or 0) * 60 / pas) * pas
-        except (TypeError, ValueError):
-            minutes = 0
-        if minutes:
-            entree["weekly_duration_full_class_minutes"] = minutes
-        methode = methodes.get((programme["election_code"] or "").strip())
-        if methode:
-            entree["election_method_id"] = methode
+        entree = WizardStsImport._programme_entry(db, programme)
         if entree:
             vals[cle] = entree
     return vals
@@ -957,6 +942,20 @@ def _resolution_html(mef_rows, subject_rows) -> str:
 
 
 class WizardStsImport(TransientModel):
+    @classmethod
+    def _programme_entry(cls, db: Session, programme: dict, **kwargs) -> dict:
+        """
+        Valeurs d'un gabarit MefService tirées d'un PROGRAMME du flux (voir _programme_vals) — point
+        d'extension. Ici : la modalité d'élection, quand le flux en donne une connue.
+        """
+        entree = {}
+        methode = db.query(RefElectionMethod).filter(
+            RefElectionMethod.code == (programme["election_code"] or "").strip()
+        ).first()
+        if methode:
+            entree["election_method_id"] = methode.id
+        return entree
+
     """Enregistrement singleton (id=1 fixe, pas de liste), voir ui.json."""
 
     __tablename__ = "wizard_sts_imports"

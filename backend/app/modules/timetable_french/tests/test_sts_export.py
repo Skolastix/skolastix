@@ -14,8 +14,9 @@ from backend.app.models.base import Base
 from backend.app.models import (
     School, SystemSetting, Discipline, Subject, Mef, Division, Teacher, Modality,
     Holidays, WeekCalendar, Alternation, Timeslot, Course, Group, Partition, ClassPart,
-    RefElectionMethod, RefWeightingCoefficient,
+    RefWeightingCoefficient,
 )
+from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.models.mef import MefDivision
 from backend.app.models.teacher import TeacherDiscipline
 from backend.app.models.week_calendar import generate_week_calendar

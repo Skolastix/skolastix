@@ -10,7 +10,6 @@ class Subject(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     code: Mapped[str] = mapped_column(String(15), unique=True, index=True, nullable=False, info={"label": "Code de la matière", "placeholder": "ex: MATHS"})
-    code_nomenclature: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False, info={"label": "Code nomenclature", "placeholder": "ex: 006600"})
     short_name: Mapped[str] = mapped_column(String(30), nullable=False, info={"label": "Libellé court", "placeholder": "ex: Maths"})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Libellé long", "placeholder": "ex: Mathématiques"})
     color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": "Code couleur", "type": "color", "placeholder": "ex: #3498DB"})

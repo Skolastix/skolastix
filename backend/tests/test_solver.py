@@ -19,6 +19,10 @@ from backend.app.models.period import Period
 from backend.app.models.constraint import CourseToCourseConstraint, SubjectToSubjectConstraint, ResourceConstraint
 from backend.tests.db_test_utils import make_test_engine
 
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 
 
 def solve_classroom_assignment(db, school_id, **kwargs):

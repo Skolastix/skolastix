@@ -10,7 +10,6 @@ class Mef(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": "Établissement"})
-    code_national: Mapped[str] = mapped_column(String(11), unique=True, index=True, nullable=False, info={"label": "Code National (MEF10)", "placeholder": "ex: 1001001211"})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Libellé", "placeholder": "ex: 6EME"})
     # Frontière de mutualisation de l'effectif réduit entre Service de MEF différents (voir
     # Service._reduced_pool_services) — obligatoire : un MEF représente toujours un niveau de
@@ -34,7 +33,6 @@ class Mef(Base):
                 "columns": [
                     {"key": "subject_id", "label": "Matière", "editable": True},
                     {"key": "discipline_id", "label": "Discipline", "resource": "disciplines", "editable": True},
-                    {"key": "election_method_id", "label": "Modalité d'élection", "resource": "ref_election_methods", "editable": True},
                     {"key": "student_count", "label": "Effectif", "editable": True},
                     {"key": "weighting_coefficient_id", "label": "Pondération", "resource": "ref_weighting_coefficients", "editable": True},
                     {"key": "weekly_duration_full_class_minutes", "label": "Durée classe entière", "editable": True},
@@ -62,7 +60,6 @@ class MefService(Base):
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": "MEF"})
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": "Matière"})
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": "Discipline"})
-    election_method_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"label": "Modalité d'élection"})
 
     student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Effectif attendu par division", "min": 0, "max": 50})
     # Pointeur vers RefWeightingCoefficient plutôt qu'un flottant libre (voir Course.
@@ -84,7 +81,6 @@ class MefService(Base):
     ref_grade_id = related_field("mef", "ref_grade_id", info={"label": "Niveau", "resource": "ref_grades", "readOnly": True})
     subject: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="mef_services")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
-    election_method: Mapped[Optional["RefElectionMethod"]] = relationship("RefElectionMethod")
     # Nommée _ref, pas weighting_coefficient : voir Course.weighting_coefficient_ref (la cible
     # porte elle-même une colonne du même nom).
     weighting_coefficient_ref: Mapped[Optional["RefWeightingCoefficient"]] = relationship("RefWeightingCoefficient")

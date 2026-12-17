@@ -4,7 +4,7 @@ racine `IMPORT_ELEVES`.
 
 Sens **montant** uniquement — de Klepsydrix vers SIECLE. Format reconstitué à partir de GEPI (voir
 le dossier d'analyse XML_STS_SCONET/xsd_et_norme/ExportGroupesSconet.xsd), avec deux écarts
-assumés — documentés en détail dans schemas/import_eleves.xsd — plutôt qu'une copie fidèle du
+assumés — documentés en détail dans import_eleves.xsd — plutôt qu'une copie fidèle du
 comportement de GEPI :
 - `CODE_GROUPE` porte le code structurel SIECLE réel (`Group.name`), pas un identifiant interne ;
 - `DATE_DEBUT_GROUPE` porte la date réelle du rattachement (`StudentClassPartLink.begin_date`),
@@ -29,7 +29,7 @@ from xml.etree import ElementTree as ET
 ROOT_TAG = "IMPORT_ELEVES"
 VERSION = "1.3"
 LOGICIEL = "KLEPSYDRIX"
-SCHEMA_PATH = pathlib.Path(__file__).parent / "schemas" / "import_eleves.xsd"
+SCHEMA_PATH = pathlib.Path(__file__).parent / "import_eleves.xsd"
 
 
 class ElevesExportError(RuntimeError):

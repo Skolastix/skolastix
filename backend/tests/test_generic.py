@@ -8,6 +8,10 @@ from backend.app.models.school import School
 from backend.app.models.material import Material
 from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
 
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 # Voir db_test_utils.py : SQLite en mémoire (StaticPool) par défaut, PostgreSQL local si
 # KLEPSYDRIX_TEST_DB_BACKEND=postgres.
 test_engine = make_test_engine()

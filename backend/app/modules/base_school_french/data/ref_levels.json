@@ -1,0 +1,19 @@
+{
+  "model": "ref_levels",
+  "key": "code",
+  "update": false,
+  "records": [
+    {
+      "code": "CN",
+      "name": "Classe Normale"
+    },
+    {
+      "code": "HC",
+      "name": "Hors Classe"
+    },
+    {
+      "code": "CE",
+      "name": "Classe exceptionnelle"
+    }
+  ]
+}

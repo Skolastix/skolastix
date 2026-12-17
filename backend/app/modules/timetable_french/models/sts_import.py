@@ -1,0 +1,28 @@
+"""
+Import STS-web (module base_school_french) : l'horaire hebdomadaire d'un PROGRAMME, quand le flux en
+porte un, alimente le gabarit MefService — volume total en classe entière, arrondi au pas horaire de
+la grille (voir base_school_french/wizards/sts_import.py::_programme_vals).
+"""
+from backend.app.core.modules import ModelExtension
+from backend.app.models.system_setting import SystemSetting
+from backend.app.modules.base_school_french.wizards.sts_import import WizardStsImport
+
+
+class WizardStsImportWeeklyHours(ModelExtension):
+    __extends__ = WizardStsImport
+
+    @classmethod
+    def _programme_entry(cls, db, programme, **kwargs) -> dict:
+        # L'horaire va entièrement en `weekly_duration_full_class_minutes` : le programme donne un
+        # volume total, jamais sa répartition entre classe entière, effectif réduit et dédoublé —
+        # c'est au planificateur de la ventiler en pré-rentrée. Il est arrondi au pas horaire de la
+        # grille, faute de quoi la contrainte de multiple du modèle le refuserait.
+        entree = super()._programme_entry(db, programme, **kwargs)
+        pas = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
+        try:
+            minutes = round(float(programme["horaire"] or 0) * 60 / pas) * pas
+        except (TypeError, ValueError):
+            minutes = 0
+        if minutes:
+            return {"weekly_duration_full_class_minutes": minutes, **entree}
+        return entree

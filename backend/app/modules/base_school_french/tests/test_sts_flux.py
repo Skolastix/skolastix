@@ -8,7 +8,7 @@ import pathlib
 # pyrefly: ignore [missing-import]
 import pytest
 
-from backend.app.core.sts_flux import parse, StsFlux, StsFluxError
+from backend.app.modules.base_school_french.models.sts_flux import parse, StsFlux, StsFluxError
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 

@@ -7,7 +7,7 @@
         "classe, service, cours), conformité des modalités et pondérations à la nomenclature "
         "nationale, modalités de cours de cette nomenclature."
     ),
-    "depends": ["timetable_base"],
+    "depends": ["timetable_base", "base_school_french"],
     "python_depends": ["xmlschema"],
     "extracted_from": {"module": "timetable_base", "version": "1.1.0"},
 }

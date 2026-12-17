@@ -2,7 +2,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Integer, String, Boolean, false as sa_false
 from backend.app.models.base import Base
-from backend.app.models.sts_compliance import StsComplianceMixin
+from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
 
 
 class RefElectionMethod(StsComplianceMixin, Base):

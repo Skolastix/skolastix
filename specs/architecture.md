@@ -2060,14 +2060,14 @@ compris ceux dont la colonne n'est pas affichée (candidats = `props.fields` en 
 `visibleColumns`). Émet vers `internalGroupBy`, jamais vers `props.listConfig`. Positionné dans la
 barre de pagination, à droite du badge "X sélectionné(s)" (`showGroupByWidget`).
 
-### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/core/sts_naming.py`)
+### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/modules/base_school_french/models/sts_naming.py`)
 
 **Le besoin** : STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts. Côté Klepsydrix cet identifiant vit dans deux tables — `Division.code` et `Group.name` — donc dans deux modèles qui ne se connaissent pas. Poser la contrainte des deux côtés à coups de copier-coller la ferait diverger à la première évolution.
 
 **Le pattern retenu** : un module `core/` **pur** porte la règle, et les deux `@constrains()` l'appellent, chacun en s'excluant lui-même de la recherche de doublon.
 
 ```python
-# backend/app/core/sts_naming.py — un seul endroit où la règle est écrite
+# backend/app/modules/base_school_french/models/sts_naming.py — un seul endroit où la règle est écrite
 def check_structure_name_is_unique(db, value, *, exclude_group_id=None, exclude_division_id=None):
     ...
 
@@ -4709,3 +4709,57 @@ La suite de tests désactive la mise à niveau automatique (`backend/conftest.py
 démarrent l'application réelle vérifient les bases du dossier configuré — en développement, celles du
 développeur —, et le passage « sans module » les aurait mises à niveau dans un sens, le passage complet
 dans l'autre (constaté). Les tests de la mise à niveau tournent dans leurs propres processus.
+
+### E. `base_school_french` : identifiants nationaux, carrière, imports (lot 4)
+
+`backend/app/modules/base_school_french/` regroupe ce dont une application de notes aurait aussi
+besoin en France :
+
+- **onze nomenclatures** (académies, modes d'élection, fonctions, supports et types de support,
+  diplômes, corps, grades, modalités d'affectation et de service, inspecteurs), leurs fichiers de
+  modèles déplacés dans `models/`, avec `StsComplianceMixin` ;
+- **les attributs français** des objets communs, ajoutés par extension (voir le plan, § 6.3) :
+  `School` (UAI, académie, codes nature et catégorie…), `Subject.code_nomenclature`, `Teacher`
+  (EPP et carrière : corps, grade, échelon, poste, dernière inspection — dix relations comprises),
+  `Student` (INE, INE BEA, ELENOET, identifiant SIECLE), `Parent`, `Mef.code_national`,
+  `election_method_id` sur `MefService`, `Service` (champ miroir) et `StudentSpecialtyChoice`,
+  `RefCity.insee_code`, `RefExternalSchool.rne_code` ;
+- **les règles de nommage de STS-web** (`models/naming.py`, `models/sts_naming.py`) : contrôles des
+  noms de groupes et des codes de classes, et assainissement des noms générés ;
+- **les imports SIECLE et STS-web, l'export SIECLE et OMOGEN** (`wizards/`), avec leurs utilitaires
+  venus de `core/` (`eleves_*`, `sts_flux`, `ref_lookup`, `zip_xml`, schéma XSD) ;
+- **les valeurs** des nomenclatures nationales (`data/*.json`) : civilités, régimes, responsables
+  légaux, dispositifs d'accompagnement, niveaux, diplômes, corps, grades, modalités, fonctions,
+  supports, modes d'élection — mêmes lignes, même ordre que l'ancien `init_db.py`.
+
+**Codes nationaux obligatoires.** `School.uai`, `Subject.code_nomenclature` et `Mef.code_national`
+deviennent facultatifs en base — le module doit pouvoir être retiré — et restent obligatoires :
+une règle `@constrains` du module les exige, et `info={"required": True}` les publie dans le schéma
+exactement comme une colonne obligatoire (même astérisque, pas de bouton d'effacement). Les bases
+existantes passent par la migration `timetable_base/migrations/v1_2_0` :
+`schema.relax_not_null()` fait un `DROP NOT NULL` sur PostgreSQL et, sur SQLite, recrée la table à
+partir de sa propre définition (`sqlite_master`) — et non des modèles chargés, pour ne perdre aucune
+colonne d'un module absent.
+
+**Points d'extension ajoutés au bloc**, sans effet sur son comportement :
+`Group._sanitize_generated_name()` (préfixe d'un nom de groupe généré),
+`WizardStsImport._programme_entry()` (valeurs tirées d'un programme du flux ; `timetable_french`
+y ajoute l'horaire hebdomadaire, arrondi au pas de la grille), et l'`info` des relations à liste
+intégrée (`Mef.mef_services`, `Student.specialty_choices`), où le module réinsère sa colonne
+« Modalité d'élection » (`models/inline_columns.py`). Écrans : les champs français de la fiche
+enseignant (dont l'onglet « Dossier administratif » entier), la colonne du détail des services, les
+quatre assistants et les onze nomenclatures du menu reprennent leur place (`ui.json`, généré à
+partir des positions d'origine). Les champs ajoutés par un module peuvent désormais se placer après
+le champ d'un module chargé plus tard (`ordered_names`).
+
+`timetable_base` passe en 1.2.0 ; `timetable_french` dépend désormais de `base_school_french`.
+
+**Garde-fou.** Un module que l'instance ne charge pas ne peut plus appliquer ses extensions, même si
+son code est importé par erreur (`extension.ALLOWED_MODULES`) : constaté avec un test qui importait
+le flux STS dans le passage « sans module ».
+
+**Tests.** Les tests des imports, de l'export SIECLE et du flux STS ont rejoint le module, avec leurs
+fichiers XML d'exemple. Vingt fichiers de `backend/tests/` construisent leurs données avec des codes
+nationaux : ils portent le marqueur `requires_modules("base_school_french")` et sont ignorés sans ce
+module (238 tests passent alors, 749 sont ignorés). Scinder ces données de départ fait partie du
+lot 8.

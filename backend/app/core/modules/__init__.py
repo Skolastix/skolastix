@@ -147,6 +147,8 @@ def load_modules() -> list[Manifest]:
         available = discover_modules(paths)
         ordered = resolve_order(requested_modules(available), available)
         _mount_paths(paths)
+        from backend.app.core.modules import extension as _extension
+        _extension.ALLOWED_MODULES = {manifest.name for manifest in ordered}
         for manifest in ordered:
             _check_python_depends(manifest)
         for manifest in ordered:

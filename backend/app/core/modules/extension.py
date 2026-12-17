@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import inspect
 import types
-from typing import Any
+from typing import Any, Optional
 
 from backend.app.core.modules.manifest import ModuleError
 
@@ -72,17 +72,28 @@ def ordered_names(names: list[str], after: dict[str, Any]) -> list[str]:
     Ordonne une liste de noms de champs en tenant compte des places déclarées par les extensions :
     un champ présent dans `after` est retiré de sa position naturelle (la fin, puisqu'il a été ajouté
     après coup) puis inséré juste après le champ désigné, ou en fin de liste pour `None`. Appliqué
-    dans l'ordre des extensions, ce qui permet à une extension de se placer après le champ d'une
-    autre.
+    dans l'ordre des extensions ; un champ dont l'ancre est elle-même un champ ajouté plus tard (par
+    un module chargé après) attend qu'elle soit placée, ce qui permet de se placer après le champ
+    d'un autre module quel que soit leur ordre de chargement.
     """
     placed = [name for name in names if name not in after]
-    for name, anchor in after.items():
-        if name not in names:
-            continue
-        if anchor is None or anchor not in placed:
-            placed.append(name)
-        else:
-            placed.insert(placed.index(anchor) + 1, name)
+    pending = [(name, anchor) for name, anchor in after.items() if name in names]
+    while pending:
+        remaining = []
+        for name, anchor in pending:
+            if anchor is None or anchor in placed:
+                if anchor is None:
+                    placed.append(name)
+                else:
+                    placed.insert(placed.index(anchor) + 1, name)
+            elif anchor in names:
+                remaining.append((name, anchor))
+            else:
+                placed.append(name)
+        if len(remaining) == len(pending):
+            placed.extend(name for name, _ in remaining)
+            break
+        pending = remaining
     return placed
 
 
@@ -128,7 +139,9 @@ def _existing_field_names(target: type) -> set[str]:
     names: set[str] = set()
     mapper = getattr(target, "__mapper__", None)
     if mapper is not None:
-        names |= {prop.key for prop in mapper.attrs}
+        # `_props` et non `attrs` : `attrs` déclencherait la configuration des mappers, prématurée
+        # tant que tous les modules ne sont pas chargés (relations encore incomplètes).
+        names |= set(mapper._props.keys())
         names |= {column.key for column in target.__table__.columns}
     names |= set(getattr(target, "_fields", []) or [])
     names |= set(getattr(target, "_extra_fields", []) or [])
@@ -335,6 +348,27 @@ def _extend_transient_fields(target, extension, label, owners, module) -> None:
             delattr(extension, attr)
 
 
+# Modules dont les extensions peuvent s'appliquer : ceux que le chargeur importe (voir
+# core/modules/__init__.py::load_modules). None tant que le chargement n'a pas commencé.
+ALLOWED_MODULES: Optional[set] = None
+
+
+def _refuse_unloaded_module(extension: type) -> None:
+    """
+    Un module que l'instance ne charge pas ne doit jamais modifier les modèles, même si son code
+    est importé par erreur (un test, un script) : ses extensions s'appliqueraient alors à moitié,
+    sans ses dépendances ni ses écrans.
+    """
+    if not extension.__module__.startswith("backend.app.modules."):
+        return
+    module = module_of(extension)
+    if ALLOWED_MODULES is not None and module not in ALLOWED_MODULES:
+        raise ModuleError(
+            f"Module « {module} » : importé alors que l'instance ne le charge pas (absent de la liste "
+            "« modules » d'instance.yaml) — ses extensions de modèles ne peuvent pas s'appliquer."
+        )
+
+
 class ModelExtension:
     """Classe de base d'une extension de modèle — voir la documentation du module."""
 
@@ -347,6 +381,7 @@ class ModelExtension:
         target = cls.__dict__["__extends__"]
         if not isinstance(target, type):
             raise ModuleError(f"{cls.__name__} : __extends__ doit désigner une classe de modèle.")
+        _refuse_unloaded_module(cls)
         apply_extension(target, cls)
 
 

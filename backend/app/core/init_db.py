@@ -221,120 +221,10 @@ def seed_reference_data(db: Session):
         {"value": json.dumps(public_display_hours_by_sequence)},
     )
 
-    # Tables de référence RH (fiche enseignant) — simples listes en texte libre. ref_country,
-    # ref_inspector, ref_ara, ref_are, ref_particular_mission, ref_pacte_mission,
-    # ref_external_school, ref_city, ref_exit_reasons, ref_relative_links, ref_jobs sont
-    # volontairement créées vides (aucune valeur de seed demandée, nomenclature non fermée
-    # complétée par les imports SIECLE) : seules les tables ci-dessous ont un contenu initial
-    # connu.
-    # code : valeur attendue de PERSONNE/LC_CIVILITE (ResponsablesAvecAdresses), qui n'a aucune
-    # énumération fermée côté SIECLE — les deux lignes ci-dessous sont celles qui reviennent
-    # dans les exemples connus, pas une liste exhaustive.
-    ref_titles_data = [("Monsieur", "M."), ("Madame", "MME")]
-    for name, code in ref_titles_data:
-        db.execute(text("INSERT INTO ref_titles (name, code) VALUES (:name, :code)"), {"name": name, "code": code})
-
-    # code : valeur attendue d'ELEVE/CODE_REGIME (ElevesAvecAdresses). Nomenclature fermée et
-    # connue (DP/DI/EX), contrairement à ref_exit_reasons/ref_relative_links/ref_jobs ci-dessus.
-    ref_regimes_data = [("DP", "Demi-pensionnaire"), ("DI", "Interne"), ("EX", "Externe")]
-    for code, name in ref_regimes_data:
-        db.execute(text("INSERT INTO ref_regimes (code, name) VALUES (:code, :name)"), {"code": code, "name": name})
-
-    # code : valeur attendue de RESPONSABLE/RESP_LEGAL (ResponsablesAvecAdresses). Nomenclature
-    # fermée et connue (0/1/2).
-    ref_legal_guardians_data = [("0", "Autre"), ("1", "Responsable légal 1"), ("2", "Responsable légal 2")]
-    for code, name in ref_legal_guardians_data:
-        db.execute(text("INSERT INTO ref_legal_guardians (code, name) VALUES (:code, :name)"), {"code": code, "name": name})
-
-    # Dispositifs d'accompagnement personnalisé — nomenclature fermée et connue de
-    # l'Éducation nationale (PPRE/PAP/PPS/PAI/ULIS), même statut que ref_regimes ci-dessus,
-    # utilisée comme critère par le wizard d'affectation aux classes (voir
-    # wizard_student_class_assignment.py).
-    ref_accompaniment_project_types_data = [
-        ("PPRE", "Programme Personnalisé de Réussite Éducative"),
-        ("PAP", "Plan d'Accompagnement Personnalisé"),
-        ("PPS", "Projet Personnalisé de Scolarisation"),
-        ("PAI", "Projet d'Accueil Individualisé"),
-        ("ULIS", "Unité Localisée pour l'Inclusion Scolaire"),
-    ]
-    for code, name in ref_accompaniment_project_types_data:
-        db.execute(text("INSERT INTO ref_accompaniment_project_types (code, name) VALUES (:code, :name)"), {"code": code, "name": name})
-
-    ref_degrees_data = [
-        "CAP, BEP",
-        "Baccalauréat, BP",
-        "DEUG, BTS, DUT, DEUST",
-        "Licence, licence professionnelle, BUT",
-        "Maîtrise",
-        "Master, diplôme d'études approfondies, diplôme d'études supérieures spécialisées, diplôme d'ingénieur",
-        "Doctorat, habilitation à diriger des recherches",
-    ]
-    for name in ref_degrees_data:
-        db.execute(text("INSERT INTO ref_degrees (name) VALUES (:name)"), {"name": name})
-
-    ref_administrative_groups_data = [
-        "Professeurs certifiés",
-        "Professeurs d’éducation physique et sportive (PEPS)",
-        "Professeurs de lycée professionnel (PLP)",
-        "Professeurs agrégés",
-        "Professeurs de chaire supérieure",
-    ]
-    for name in ref_administrative_groups_data:
-        db.execute(text("INSERT INTO ref_administrative_groups (name) VALUES (:name)"), {"name": name})
-
-    # code : clé d'appariement du flux STS (INDIVIDU/GRADE). Les valeurs ci-dessous sont des
-    # grades de carrière, sans équivalent connu dans le flux — d'où des codes locaux. L'import
-    # crée la ligne manquante quand il rencontre un code inconnu.
-    ref_levels_data = [("CN", "Classe Normale"), ("HC", "Hors Classe"), ("CE", "Classe exceptionnelle")]
-    for code, name in ref_levels_data:
-        db.execute(text("INSERT INTO ref_levels (code, name) VALUES (:code, :name)"), {"code": code, "name": name})
-
-    ref_affectation_modes_data = ["Poste définitif", "Réaffectation carte", "Remplacement"]
-    for name in ref_affectation_modes_data:
-        db.execute(text("INSERT INTO ref_affectation_modes (name) VALUES (:name)"), {"name": name})
-
-    ref_service_modes_data = ["Mi-temps", "Temps partiel", "Temps plein"]
-    for name in ref_service_modes_data:
-        db.execute(text("INSERT INTO ref_service_modes (name) VALUES (:name)"), {"name": name})
-
-    # code : clé d'appariement du flux STS (INDIVIDU/FONCTION). « ENS » est la seule valeur
-    # attestée du flux (voir FORMATS_JUSTIFICATION.md §2.8) ; les autres sont des codes locaux.
-    ref_functions_data = [("ENS", "Enseignant"), ("DIR", "Direction"), ("DOC", "Documentaliste"), ("SURV", "Surveillant")]
-    for code, name in ref_functions_data:
-        db.execute(text("INSERT INTO ref_functions (code, name) VALUES (:code, :name)"), {"code": code, "name": name})
-
-    ref_support_types_data = ["Principal", "Secondaire", "Gelé"]
-    for name in ref_support_types_data:
-        db.execute(text("INSERT INTO ref_support_types (name) VALUES (:name)"), {"name": name})
-
-    ref_support_data = [
-        "CSR - Complément de service reçu",
-        "BMP - Bloc de moyens provisoires",
-        "CLR - Classe relais",
-        "IS - Instituteur spécialisé de collèges",
-        "ISES - Instituteur SES",
-        "ISMF - Instituteur maître formateur",
-        "PEGC - Poste de pegc des collèges",
-        "UPI - Unité pédagogique d'intégration",
-    ]
-    for name in ref_support_data:
-        db.execute(text("INSERT INTO ref_supports (name) VALUES (:name)"), {"name": name})
-
-    # Niveaux de formation (RefGrade) — nomenclature nationale, présente dans TOUTE base de
-    # production (contrairement aux tables ref_* ci-dessus, laissées vides) : frontière de
-    # mutualisation de l'effectif réduit entre Service de MEF différents (voir
-    # Service._reduced_pool_services, spec.md « Mutualisation de l'effectif réduit »).
-    # specialty_choice_limit (plafond de vœux de spécialité, réforme du lycée) : 3 en Première,
-    # 2 en Terminale, NULL (non concerné) pour les autres niveaux — voir StudentSpecialtyChoice.
-    ref_grades_data = [
-        ("6EME", None), ("5EME", None), ("4EME", None), ("3EME", None), ("2NDE", None),
-        ("1ERE", 3), ("TERMINALE", 2),
-    ]
-    for name, specialty_choice_limit in ref_grades_data:
-        db.execute(
-            text("INSERT INTO ref_grades (name, specialty_choice_limit) VALUES (:name, :specialty_choice_limit)"),
-            {"name": name, "specialty_choice_limit": specialty_choice_limit},
-        )
+    # Nomenclatures (civilités, régimes, responsables légaux, dispositifs d'accompagnement, niveaux,
+    # diplômes, corps, grades, modalités d'affectation et de service, fonctions, supports, modes
+    # d'élection) : livrées par le module base_school_french (modules/base_school_french/data/),
+    # dans le même ordre — leurs valeurs sont celles de l'Éducation nationale.
 
     # Modalité de cours par défaut (« CG », cours général) — la seule que fournit ce bloc : sans
     # elle, on ne peut pas créer de cours (Course.modality_id vaut 1 par défaut, d'où son insertion
@@ -345,24 +235,6 @@ def seed_reference_data(db: Session):
         text("INSERT INTO modalities (code, name, long_name) VALUES (:code, :name, :long_name)"),
         {"code": "CG", "name": "COURS", "long_name": "COURS GENERAL"},
     )
-
-    # Modalités d'élection (nomenclature nationale STSWEB) — même statut que modalities
-    # ci-dessus : donnée de référence nationale, seedée ici et non par init_demo.py (déplacée
-    # depuis init_demo.py, qui n'en gardait qu'une lecture par SELECT).
-    election_methods_data = [
-        ("F", "FACULTATIF", "MATIERE ENSEIGNEE OPTION FACULTATIVE"),
-        ("L", "AJOUT ACAD", "AJOUT ACADEMIQUE AU PROGRAMME"),
-        ("N", "OBL OU FAC", "MATIERE ENSEIGNEE OBLIG. OU FACULTATIVE"),
-        ("O", "OBLIGATOIR", "MATIERE ENSEIGNEE OPTION OBLIGATOIRE"),
-        ("R", "ENS.RELIG.", "ENSEIGNEMENT RELIGIEUX"),
-        ("S", "TRONC COMM", "MATIERE ENSEIGNEE EN TRONC COMMUN"),
-        ("X", "MESURE SPE", "MESURE SPECIFIQUE"),
-    ]
-    for code, short_label, long_label in election_methods_data:
-        db.execute(text(
-            "INSERT INTO ref_election_methods (code, name, export_code, is_sts_compliant) "
-            "VALUES (:code, :name, :export_code, true)"
-        ), {"code": code, "name": long_label, "export_code": short_label})
 
     # Pondérations autorisées (voir RefWeightingCoefficient, docstring). 1.00 est insérée EN
     # PREMIER à dessein : Course/CourseTeacherWeighting/MefService/Service.

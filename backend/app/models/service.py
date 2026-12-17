@@ -84,7 +84,6 @@ class Service(Base):
     group_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, info={"label": "Groupe"})
     subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": "Matière"})
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": "Discipline"})
-    election_method_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"label": "Modalité d'élection"})
     alignment_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("alignments.id", ondelete="SET NULL"), nullable=True, info={"label": "Alignement"})
 
     student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Effectif", "min": 0, "max": 50})
@@ -112,7 +111,7 @@ class Service(Base):
     # reduced_group_student_count n'en fait plus partie : c'est désormais un related_field (voir
     # plus bas), toujours lu en direct depuis mef_service, donc il ne peut plus diverger.
     _MEF_SERVICE_MIRROR_FIELDS = (
-        "subject_id", "discipline_id", "election_method_id", "weighting_coefficient_id",
+        "subject_id", "discipline_id", "weighting_coefficient_id",
         "weekly_duration_full_class_minutes", "weekly_duration_reduced_minutes",
         "weekly_duration_split_minutes",
     )
@@ -136,7 +135,6 @@ class Service(Base):
     group: Mapped[Optional["Group"]] = relationship("Group")
     subject: Mapped[Optional["Subject"]] = relationship("Subject")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
-    election_method: Mapped[Optional["RefElectionMethod"]] = relationship("RefElectionMethod")
     # Nommée _ref, pas weighting_coefficient : voir Course.weighting_coefficient_ref.
     weighting_coefficient_ref: Mapped[Optional["RefWeightingCoefficient"]] = relationship("RefWeightingCoefficient")
     alignment: Mapped[Optional["Alignment"]] = relationship("Alignment", back_populates="services")

@@ -52,6 +52,10 @@ def test_every_out_of_request_session_is_justified_in_writing():
         relative = path.relative_to(APP_DIR).as_posix()
         if relative in _EXEMPT_FILES:
             continue
+        # Tests des modules (modules/<module>/tests/) : du code de test, rangé dans le module depuis
+        # le chantier de modularité, pas du code applicatif — même statut que backend/tests/.
+        if relative.startswith("modules/") and "/tests/" in relative:
+            continue
         lines = path.read_text(encoding="utf-8").splitlines()
         for index, line in enumerate(lines):
             if not _SESSION_OPENING.search(line):

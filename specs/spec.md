@@ -898,7 +898,7 @@ Regroupement d'élèves (éventuellement à effectif variable) constitué par l'
 > **Le `name` du groupe EST son identifiant STS** : c'est lui qui part dans `GROUPE/@CODE` du
 > flux. Le modèle n'a délibérément pas de champ `code` distinct, qui ferait doublon. Il porte
 > donc les trois contraintes de STS-web, toutes **dures** et vérifiées à la saisie
-> (`Group._check_sts_name`, `backend/app/core/sts_naming.py`) :
+> (`Group._check_sts_name`, `backend/app/modules/base_school_french/models/sts_naming.py`) :
 > 1. **8 caractères au maximum.** L'usage courant est de tronquer silencieusement au-delà, à
 >    l'export ; on préfère refuser à la création plutôt que découvrir la troncature au moment de
 >    la remontée.
@@ -1443,14 +1443,15 @@ Le format n'est pas publié par le ministère. La reconstitution utilisée est d
 STS-web des modalités et pondérations, modalités de la nomenclature nationale) forme le module
 `timetable_french` (voir [architecture.md § 28](architecture.md)). Sans lui, l'emploi du temps
 fonctionne sans aucune de ces notions, avec la seule modalité « CG » (cours général). L'import
-(fichier descendant) reste pour l'instant dans le bloc commun.
+(fichier descendant), comme les imports et l'export SIECLE, les identifiants nationaux et la
+carrière des enseignants, forme le module `base_school_french`.
 
 ### Import du flux descendant — implémenté
 
 Menu **Pré-rentrée > Importer un flux STS-web**, assistant en quatre étapes
 (`wizard_sts_import.py`) : *Fichier et contenu à importer* → *Correspondances* → *Aperçu* →
 *Résultat*. La lecture du XML est isolée dans un module pur sans accès base
-(`backend/app/core/sts_flux.py`), donc testable sur fichier seul et remplaçable sans risque.
+(`backend/app/modules/base_school_french/models/sts_flux.py`), donc testable sur fichier seul et remplaçable sans risque.
 
 > [!IMPORTANT]
 > **Un encart bleu, en tête de la première étape, annonce que la fonction est expérimentale** :

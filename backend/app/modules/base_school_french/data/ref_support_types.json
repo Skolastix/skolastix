@@ -1,0 +1,16 @@
+{
+  "model": "ref_support_types",
+  "key": "name",
+  "update": false,
+  "records": [
+    {
+      "name": "Principal"
+    },
+    {
+      "name": "Secondaire"
+    },
+    {
+      "name": "Gelé"
+    }
+  ]
+}

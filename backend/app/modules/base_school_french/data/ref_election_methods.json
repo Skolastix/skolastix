@@ -1,0 +1,49 @@
+{
+  "model": "ref_election_methods",
+  "key": "code",
+  "update": false,
+  "records": [
+    {
+      "code": "F",
+      "name": "MATIERE ENSEIGNEE OPTION FACULTATIVE",
+      "export_code": "FACULTATIF",
+      "is_sts_compliant": true
+    },
+    {
+      "code": "L",
+      "name": "AJOUT ACADEMIQUE AU PROGRAMME",
+      "export_code": "AJOUT ACAD",
+      "is_sts_compliant": true
+    },
+    {
+      "code": "N",
+      "name": "MATIERE ENSEIGNEE OBLIG. OU FACULTATIVE",
+      "export_code": "OBL OU FAC",
+      "is_sts_compliant": true
+    },
+    {
+      "code": "O",
+      "name": "MATIERE ENSEIGNEE OPTION OBLIGATOIRE",
+      "export_code": "OBLIGATOIR",
+      "is_sts_compliant": true
+    },
+    {
+      "code": "R",
+      "name": "ENSEIGNEMENT RELIGIEUX",
+      "export_code": "ENS.RELIG.",
+      "is_sts_compliant": true
+    },
+    {
+      "code": "S",
+      "name": "MATIERE ENSEIGNEE EN TRONC COMMUN",
+      "export_code": "TRONC COMM",
+      "is_sts_compliant": true
+    },
+    {
+      "code": "X",
+      "name": "MESURE SPECIFIQUE",
+      "export_code": "MESURE SPE",
+      "is_sts_compliant": true
+    }
+  ]
+}

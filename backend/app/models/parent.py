@@ -18,10 +18,6 @@ class Parent(HasUserAccount, Base):
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": "Compte utilisateur"}
     )
 
-    # Identifiant SIECLE (ResponsablesAvecAdresses/PERSONNE/@PERSONNE_ID) : posé par l'import,
-    # jamais saisi à la main — c'est la clé qui permet de retrouver le MÊME parent d'une fratrie
-    # plutôt que d'en recréer un exemplaire par enfant importé.
-    siecle_id: Mapped[Optional[str]] = mapped_column(String(20), unique=True, index=True, nullable=True, info={"label": "Identifiant SIECLE", "readOnly": True})
 
     # État civil, même patron que Teacher/Student (NOM_USAGE -> last_name, NOM_DE_FAMILLE ->
     # birth_last_name), plus la civilité (LC_CIVILITE -> title_id) et la profession (CODE_PROFESSION
@@ -50,7 +46,6 @@ class Parent(HasUserAccount, Base):
     address_line3: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": "Adresse (ligne 3)"})
     address_line4: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": "Adresse (ligne 4)"})
     address_zipcode: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": "Code postal"})
-    address_department_code: Mapped[Optional[str]] = mapped_column(String(3), nullable=True, info={"label": "Code département"})
     address_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": "Ville"})
     address_country_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_countries.id", ondelete="SET NULL"), nullable=True, info={"label": "Pays"})
 

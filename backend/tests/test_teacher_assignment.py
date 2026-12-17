@@ -23,6 +23,10 @@ from backend.app.solver.teacher_assignment_solver import (
 from backend.app.models.wizard_teacher_assignment import WizardTeacherAssignment
 from backend.tests.db_test_utils import make_test_engine
 
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 

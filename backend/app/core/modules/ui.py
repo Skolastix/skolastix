@@ -253,7 +253,7 @@ class UiAssembler:
             elif "into" in op:
                 container, index = self._field_slot(fields, module, ref, group=op["into"])
                 container = container[index].setdefault("children", [])
-                position = len(container)
+                position = self._position(container, op, module)
             elif "field" in op:
                 raise ModuleError(f"Module « {module} » : insert dans un panneau se place avec before_field, after_field ou into.")
             else:

@@ -4,12 +4,29 @@
     {
       "écart": "Table ir_modules et colonne module (lot 2) — invisibles de l'API et des écrans",
       "file": "db_(fresh|demo)_schema\\.json",
-      "drop_json_keys": ["ir_modules", "ir_model_access.columns.module", "res_groups.columns.module"]
+      "drop_json_keys": [
+        "ir_modules",
+        "ir_model_access.columns.module",
+        "res_groups.columns.module"
+      ]
     },
     {
       "écart": "Table ir_modules et colonne module (lot 2) — invisibles de l'API et des écrans",
       "file": "db_(fresh|demo)_data\\.json",
-      "drop_json_keys": ["ir_modules", "ir_model_access.module", "res_groups.module"]
+      "drop_json_keys": [
+        "ir_modules",
+        "ir_model_access.module",
+        "res_groups.module"
+      ]
+    },
+    {
+      "écart": "Codes nationaux devenus facultatifs en base (lot 4, plan § 6.2) — toujours exigés par base_school_french (@constrains) et publiés comme obligatoires dans le schéma",
+      "file": "db_(fresh|demo)_schema\\.json",
+      "drop_json_keys": [
+        "schools.columns.uai.nullable",
+        "subjects.columns.code_nomenclature.nullable",
+        "mefs.columns.code_national.nullable"
+      ]
     }
   ]
 }

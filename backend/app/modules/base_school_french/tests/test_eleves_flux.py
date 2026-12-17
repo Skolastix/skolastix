@@ -8,7 +8,7 @@ backend/tests/fixtures/ sont repris de exemple1/ du dossier d'analyse XML_STS_SC
 import pathlib
 import pytest
 
-from backend.app.core.eleves_flux import (
+from backend.app.modules.base_school_french.models.eleves_flux import (
     ElevesFluxError, parse_eleves, parse_responsables, ElevesFlux, ResponsablesFlux,
 )
 

@@ -19,7 +19,7 @@ from backend.app.models.group import Group
 from backend.app.models.mef import MefDivision, MefService
 from backend.app.models.service import Service
 from backend.app.models.teacher import TeacherDiscipline
-from backend.app.models.wizard_sts_import import WizardStsImport
+from backend.app.modules.base_school_french.wizards.sts_import import WizardStsImport
 from backend.tests.db_test_utils import make_test_engine
 from backend.app.core.html_text import esc
 
@@ -492,7 +492,7 @@ class TestDonneesEtablissement:
         assert school.phone == "0102030405"
 
     def test_academie_creee_a_la_demande(self, db_session):
-        from backend.app.models.ref_academie import RefAcademie
+        from backend.app.modules.base_school_french.models.ref_academie import RefAcademie
         _import(db_session)
         academie = db_session.query(RefAcademie).one()
         assert (academie.code, academie.name) == ("01", "PARIS")
@@ -541,7 +541,7 @@ class TestEtatCivilEnseignant:
     def test_grade_inconnu_cree_la_ligne_de_referentiel(self, db_session):
         """Le référentiel ne connaît pas « CERTIFIE » au départ : perdre l'information serait pire
         que d'ajouter une ligne, que l'utilisateur pourra renommer."""
-        from backend.app.models.ref_level import RefLevel
+        from backend.app.modules.base_school_french.models.ref_level import RefLevel
         assert db_session.query(RefLevel).filter(RefLevel.code == "CERTIFIE").first() is None
         _import(db_session)
         assert db_session.query(RefLevel).filter(RefLevel.code == "CERTIFIE").first() is not None
@@ -621,7 +621,7 @@ class TestProgrammes:
         assert gabarit.total_weekly_duration_minutes == 240
 
     def test_la_modalite_d_election_est_reprise(self, db_session):
-        from backend.app.models.ref_election_method import RefElectionMethod
+        from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
         methode = RefElectionMethod.create(db_session, {"code": "S", "name": "Tronc commun", "export_code": "TC"})
         self._importe(db_session, self._flux_avec_programmes())
         assert db_session.query(MefService).one().election_method_id == methode.id

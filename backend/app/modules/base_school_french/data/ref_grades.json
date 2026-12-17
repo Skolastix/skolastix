@@ -1,0 +1,35 @@
+{
+  "model": "ref_grades",
+  "key": "name",
+  "update": false,
+  "records": [
+    {
+      "name": "6EME",
+      "specialty_choice_limit": null
+    },
+    {
+      "name": "5EME",
+      "specialty_choice_limit": null
+    },
+    {
+      "name": "4EME",
+      "specialty_choice_limit": null
+    },
+    {
+      "name": "3EME",
+      "specialty_choice_limit": null
+    },
+    {
+      "name": "2NDE",
+      "specialty_choice_limit": null
+    },
+    {
+      "name": "1ERE",
+      "specialty_choice_limit": 3
+    },
+    {
+      "name": "TERMINALE",
+      "specialty_choice_limit": 2
+    }
+  ]
+}

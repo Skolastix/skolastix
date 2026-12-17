@@ -49,6 +49,10 @@ import backend.app.solver.solver_orchestration
 from backend.app.solver.engine_protocol import TerminationPolicy
 from backend.app.core.config import settings
 
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 def mock_start_course_placement(school_id=None, slug=None):
     """Appelée DIRECTEMENT par les tests qui exercaient jadis `POST /api/timetable/course-
     placement` (endpoint retiré — inutilisé par le frontend, voir plan_migration_multi_solver.md ;
