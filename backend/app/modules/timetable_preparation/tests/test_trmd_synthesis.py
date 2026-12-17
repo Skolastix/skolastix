@@ -12,7 +12,7 @@ from backend.app.models import (
     RefWeightingCoefficient,
 )
 from backend.app.models.mef import MefService
-from backend.app.models.trmd_synthesis import TrmdLine
+from backend.app.modules.timetable_preparation.models.trmd_synthesis import TrmdLine
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -80,7 +80,7 @@ class TestTrmdLineNeeds:
         mef_division_b = MefDivision.create(db_session, {"mef_id": mef.id, "division_id": division_b.id})
         s2 = db_session.query(Service).filter(Service.mef_service_id == mef_service.id, Service.mef_division_id == mef_division_b.id).one()
         mef_service.update(db_session, {"reduced_group_student_count": 10})
-        from backend.app.models.service import Alignment
+        from backend.app.modules.timetable_preparation.models.service_planning import Alignment
         alignment = Alignment.create(db_session, {"code": "AL_TRMD", "name": "Alignement TRMD"})
         s1.update(db_session, {"alignment_id": alignment.id, "student_count": 12})
         s2.update(db_session, {"alignment_id": alignment.id, "student_count": 13})

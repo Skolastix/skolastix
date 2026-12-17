@@ -1,0 +1,25 @@
+{
+  "model": "ref_weighting_coefficients",
+  "key": "weighting_coefficient",
+  "update": false,
+  "records": [
+    {
+      "weighting_coefficient": 1.0
+    },
+    {
+      "weighting_coefficient": 0.25
+    },
+    {
+      "weighting_coefficient": 0.5
+    },
+    {
+      "weighting_coefficient": 0.75
+    },
+    {
+      "weighting_coefficient": 1.25
+    },
+    {
+      "weighting_coefficient": 1.5
+    }
+  ]
+}

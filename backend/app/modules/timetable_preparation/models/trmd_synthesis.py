@@ -17,7 +17,7 @@ def _dedup_shared_reduced_repartitions(rows: list) -> list:
     la division est l'id minimal parmi {division propre} ∪ {shared_divisions} — déterministe,
     sans champ supplémentaire à synchroniser.
     """
-    from backend.app.models.service import RepartitionGroupType
+    from backend.app.modules.timetable_preparation.models.service_planning import RepartitionGroupType
 
     kept = []
     for r in rows:
@@ -118,7 +118,8 @@ class TrmdLine(TransientModel):
         from backend.app.models.discipline import Discipline
         from backend.app.models.teacher import Teacher, TeacherDiscipline
         from backend.app.models.mef import MefService
-        from backend.app.models.service import Service, ServiceRepartition
+        from backend.app.models.service import Service
+        from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
 
         results = []
         counter = 1

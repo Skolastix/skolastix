@@ -11,7 +11,7 @@ from backend.app.models import (
     Group, Service, ServiceRepartition, Alignment, SystemSetting, RefGrade,
     RefWeightingCoefficient,
 )
-from backend.app.models.service import RepartitionPeriodicity, RepartitionGroupType
+from backend.app.modules.timetable_preparation.models.service_planning import RepartitionPeriodicity, RepartitionGroupType
 from backend.app.core.time_utils import minutes_to_hours
 from backend.tests.db_test_utils import make_test_engine
 

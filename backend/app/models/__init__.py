@@ -9,40 +9,30 @@ from backend.app.models.discipline import Discipline
 from backend.app.models.family import Family
 from backend.app.models.subject import Subject
 from backend.app.models.mef import Mef, MefService, MefDivision
-from backend.app.models.trmd_budget import TrmdBudget
 from backend.app.models.ref_classroom_type import RefClassroomType
 from backend.app.models.classroom import Classroom
-from backend.app.models.teacher import Teacher, TeacherAra, TeacherAre, TeacherDiscipline, TeacherParticularMission, TeacherPacteMission, TeacherOtherSchool
-from backend.app.models.teacher_grade_preference import TeacherGradePreference
+from backend.app.models.teacher import Teacher, TeacherDiscipline
 from backend.app.models.division import Division
 from backend.app.models.material import Material
 from backend.app.models.group import Partition, ClassPart, ClassPartLink, Group
 from backend.app.models.student import Student, StudentSpecialtyChoice, StudentParentLink, StudentClassPartLink, StudentAccompanimentProject
-from backend.app.models.student_grouping_constraint import StudentGroupingConstraint
-from backend.app.models.specialty_group_config import SpecialtyGroupConfig
 from backend.app.models.period import Period
 from backend.app.models.period_type import PeriodType
 from backend.app.models.holidays import Holidays
 from backend.app.models.week_calendar import WeekCalendar
 from backend.app.models.alternation import Alternation
 from backend.app.models.modality import Modality
-from backend.app.models.ref_weighting_coefficient import RefWeightingCoefficient
 from backend.app.models.site import Site, SiteTravelTime
 from backend.app.models.timeslot import Timeslot
 from backend.app.models.grid_day_settings import GridDaySettings
 from backend.app.models.course import Course
 from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.models.course_teacher import CourseTeacherWeighting
-from backend.app.models.service import Service, ServiceRepartition, Alignment
+from backend.app.models.service import Service
 from backend.app.models.non_teaching_staff import NonTeachingStaff
 from backend.app.models.preference import ResourcePreference
 from backend.app.models.constraint import ResourceConstraint, CourseToCourseConstraint
 from backend.app.models.system_setting import SystemSetting
-from backend.app.models.ref_ara import RefAra
-from backend.app.models.ref_are import RefAre
 from backend.app.models.ref_grade import RefGrade
-from backend.app.models.ref_particular_mission import RefParticularMission
-from backend.app.models.ref_pacte_mission import RefPacteMission
 from backend.app.models.ref_external_school import RefExternalSchool
 from backend.app.models.ref_title import RefTitle
 from backend.app.models.ref_country import RefCountry
@@ -75,3 +65,18 @@ import backend.app.core.modules.state  # noqa: E402,F401
 from backend.app.core.modules import load_modules  # noqa: E402
 
 load_modules()
+
+
+def __getattr__(name):
+    """
+    Compatibilité : une classe de modèle déplacée dans un module (voir architecture.md § 28) reste
+    importable depuis ce paquet — `from backend.app.models import RefWeightingCoefficient` —
+    pourvu que son module soit chargé par l'instance. Rien n'est importé d'avance : la recherche
+    se fait parmi les classes déjà enregistrées.
+    """
+    from backend.app.models.base import Base
+
+    for mapper in Base.registry.mappers:
+        if mapper.class_.__name__ == name:
+            return mapper.class_
+    raise AttributeError(f"module 'backend.app.models' has no attribute {name!r}")

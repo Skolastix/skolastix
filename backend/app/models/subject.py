@@ -13,7 +13,6 @@ class Subject(Base):
     short_name: Mapped[str] = mapped_column(String(30), nullable=False, info={"label": "Libellé court", "placeholder": "ex: Maths"})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Libellé long", "placeholder": "ex: Mathématiques"})
     color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": "Code couleur", "type": "color", "placeholder": "ex: #3498DB"})
-    is_etp: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": "Matière ETP"})
     is_specialty: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Matière de Spécialité"})
     pedagogic_weight: Mapped[float] = mapped_column(Float, nullable=False, default=1.0, info={"label": "Poids Pédagogique", "min": 0.1, "max": 10.0, "step": "0.1"})
     # is_excluded_from_sts : ajouté par le module timetable_french (exclusion de la remontée STS).

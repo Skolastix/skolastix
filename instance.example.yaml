@@ -13,6 +13,7 @@
 modules:
   - timetable_base
   - base_school_french
+  - timetable_preparation
   - timetable_french
 
 # Modules déjà proposés par les mises à jour (voir backend/app/core/modules/instance_file.py) : un
@@ -20,6 +21,7 @@ modules:
 modules_acknowledged:
   - timetable_base
   - base_school_french
+  - timetable_preparation
   - timetable_french
 
 # Dossiers supplémentaires où chercher des modules (dépôts tiers), en plus de backend/app/modules/.

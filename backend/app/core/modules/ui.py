@@ -325,6 +325,12 @@ class UiAssembler:
 
     def _apply_on_element(self, parts: tuple, op: dict, module: str, action: str) -> None:
         node = _get(self.root, parts)
+        if action == "insert" and isinstance(node, dict) and op.get("collection") is None and isinstance(op["insert"], dict) \
+                and "formConfig" not in node and "panels" not in node and "children" not in node:
+            # Collection d'objets visée directement par un chemin (ex. les colonnes d'une liste
+            # intégrée à un champ : `…widgetParams.listConfig.columns`).
+            self._insert_into_dict(node, op, module)
+            return
         if action == "insert":
             collection, kind = self._collection_of(node, parts, op, module)
             if kind == "columns":
@@ -384,9 +390,15 @@ class UiAssembler:
         if anchor_key is None:
             return len(collection)
         anchor = op[anchor_key]
-        for index, item in enumerate(collection):
-            if isinstance(item, dict) and (item.get("id") == anchor or item.get("key") == anchor):
-                return index if anchor_key == "before" else index + 1
+        # Une liste d'ancres = repli : la première présente (l'élément d'un module facultatif peut
+        # manquer) ; si aucune ne l'est, en fin (after) ou en tête (before) de la collection.
+        candidates = anchor if isinstance(anchor, list) else [anchor]
+        for candidate in candidates:
+            for index, item in enumerate(collection):
+                if isinstance(item, dict) and (item.get("id") == candidate or item.get("key") == candidate):
+                    return index if anchor_key == "before" else index + 1
+        if isinstance(anchor, list):
+            return len(collection) if anchor_key == "after" else 0
         raise ModuleError(f"Module « {module} » : élément « {anchor} » introuvable pour placer l'insertion ({anchor_key}).")
 
     @staticmethod

@@ -175,8 +175,15 @@ def _check_field_places() -> None:
     for target in APPLIED:
         after = field_order(target)
         names = _existing_field_names(target)
+        mapper = getattr(target, "__mapper__", None)
+        if mapper is not None:
+            # Relations désignées par leur nom publié (`…_ids`) : même règle que
+            # generic.py::_collection_field_name (dupliquée pour ne pas importer l'API ici).
+            pass
+        names |= {_published_collection_name(key) for key in (mapper._props if mapper is not None else {})}
         for name, anchor in after.items():
-            if anchor is not None and anchor not in names:
+            candidates = list(anchor) if isinstance(anchor, (list, tuple)) else [anchor]
+            if anchor is not None and not any(candidate in names for candidate in candidates):
                 owner = _FIELD_OWNERS.get(target, {}).get(name, "?")
                 raise ModuleError(
                     f"Module « {owner} » : le champ « {name} » de {target.__name__} se place après "
@@ -206,6 +213,14 @@ def all_models() -> dict:
         if getattr(cls, "__tablename__", None):
             result.setdefault(cls.__tablename__, cls)
     return result
+
+
+def _published_collection_name(key: str) -> str:
+    if key.endswith("ies"):
+        return f"{key[:-3]}y_ids"
+    if key.endswith("s"):
+        return f"{key[:-1]}_ids"
+    return f"{key}_ids"
 
 
 def _module_attribute(manifest: Manifest, submodule: str):

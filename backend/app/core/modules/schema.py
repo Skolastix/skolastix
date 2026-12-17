@@ -138,4 +138,47 @@ def relax_not_null(connection: Connection, table_name: str, column_name: str) ->
     return True
 
 
-__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "Index"]
+def set_server_default(connection: Connection, table_name: str, column_name: str, default_sql: str) -> bool:
+    """
+    Donne une valeur par défaut en base à une colonne existante (ex. une colonne obligatoire passée
+    dans un module, qui doit rester remplissable si ce module est retiré) ; retourne True si elle
+    n'en avait pas. Même principe que relax_not_null : `ALTER COLUMN … SET DEFAULT` sur PostgreSQL,
+    table recréée à partir de sa propre définition sur SQLite.
+    """
+    columns = {column["name"]: column for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns or columns[column_name].get("default") is not None:
+        return False
+    if connection.dialect.name != "sqlite":
+        connection.execute(text(f'ALTER TABLE "{table_name}" ALTER COLUMN "{column_name}" SET DEFAULT {default_sql}'))
+        return True
+    import re
+    pattern = re.compile(rf'([(,]\s*"?{re.escape(column_name)}"?\s+[A-Za-z]+(\([^)]*\))?)', re.IGNORECASE)
+    _rebuild_sqlite_from_master(connection, table_name, lambda sql: pattern.subn(rf"\1 DEFAULT {default_sql}", sql, count=1))
+    return True
+
+
+def _rebuild_sqlite_from_master(connection: Connection, table_name: str, edit) -> None:
+    """Recrée une table SQLite à partir de sa définition (sqlite_master) modifiée par `edit`."""
+    import re
+    create_sql = connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
+    ).scalar()
+    index_sqls = [row[0] for row in connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = :name AND sql IS NOT NULL"), {"name": table_name}
+    )]
+    new_sql, count = edit(create_sql)
+    if count != 1:
+        raise RuntimeError(f"Définition de colonne introuvable dans le schéma SQLite de {table_name}.")
+    columns = [column["name"] for column in inspect(connection).get_columns(table_name)]
+    temporary = f"_rebuild_{table_name}"
+    new_sql = re.sub(rf'^CREATE TABLE\s+"?{re.escape(table_name)}"?', f'CREATE TABLE "{temporary}"', new_sql, count=1)
+    names = ", ".join(f'"{name}"' for name in columns)
+    connection.execute(text(new_sql))
+    connection.execute(text(f'INSERT INTO "{temporary}" ({names}) SELECT {names} FROM "{table_name}"'))
+    connection.execute(text(f'DROP TABLE "{table_name}"'))
+    connection.execute(text(f'ALTER TABLE "{temporary}" RENAME TO "{table_name}"'))
+    for sql in index_sqls:
+        connection.execute(text(sql))
+
+
+__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "set_server_default", "Index"]

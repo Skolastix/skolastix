@@ -22,16 +22,5 @@ class RefGrade(Base):
     # l'établissement, non fiable pour une règle métier).
     specialty_choice_limit: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None, info={"label": "Plafond de vœux de spécialité", "min": 1, "max": 10})
 
-    @classmethod
-    def create(cls, db: Session, vals: dict):
-        """
-        Cascade de création symétrique à Teacher.create() (même patron que MefService/MefDivision
-        -> Service, architecture.md §15.G) : un nouveau niveau reçoit automatiquement une ligne
-        TeacherGradePreference pour chaque enseignant déjà existant.
-        """
-        instance = super().create(db, vals)
-        from backend.app.models.teacher import Teacher
-        from backend.app.models.teacher_grade_preference import TeacherGradePreference
-        for teacher in db.query(Teacher).all():
-            TeacherGradePreference.generate_default(db, teacher, instance)
-        return instance
+    # create() (préférences d'affectation par niveau créées pour chaque enseignant) : ajouté par le
+    # module timetable_preparation.

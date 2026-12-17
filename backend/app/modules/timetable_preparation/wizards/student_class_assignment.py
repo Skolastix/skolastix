@@ -28,7 +28,7 @@ from backend.app.models.ref_grade import RefGrade
 from backend.app.models.mef import Mef, MefDivision
 from backend.app.models.division import Division
 from backend.app.models.student import Student
-from backend.app.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
+from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
 from backend.app.core.html_text import esc
 
 

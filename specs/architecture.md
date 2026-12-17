@@ -4773,3 +4773,55 @@ fichiers XML d'exemple. Vingt fichiers de `backend/tests/` construisent leurs do
 nationaux : ils portent le marqueur `requires_modules("base_school_french")` et sont ignorés sans ce
 module (238 tests passent alors, 749 sont ignorés). Scinder ces données de départ fait partie du
 lot 8.
+
+### F. `timetable_preparation` : préparation de la rentrée (lot 5)
+
+`backend/app/modules/timetable_preparation/` regroupe tout ce qui prépare la rentrée avant le
+placement des cours :
+
+- **dix-sept objets** déplacés : répartitions et alignements des services
+  (`models/service_planning.py`, avec les fonctions de synchronisation qui les entretiennent),
+  budgets et synthèse TRMD, lignes de volumes annexes des enseignants (ARA, ARE, missions, autres
+  établissements — `models/teacher.py`), préférences par niveau, pondérations par intervenant,
+  configurations des groupes de spécialité, contraintes de regroupement des élèves, et cinq
+  nomenclatures (ARA, ARE, missions Pacte et particulières, pondérations) ;
+- **les attributs** des objets communs, par extension : durées, effectif réduit, pondération,
+  alignement et verrouillage des enseignants de `Service` (et ses actions « Aligner » /
+  « Désaligner »), durées et pondération de `MefService`, plafond HSA, support temporaire,
+  incompatibilités et les neuf totaux d'heures de `Teacher`, durée de `TeacherDiscipline`, mission
+  et pondérations de `Course`, critères de répartition de `Student`, `Subject.is_etp`,
+  `Discipline.trmd_budgets`, et la création des préférences par niveau avec chaque `RefGrade` ;
+- **les assistants** de génération des cours, d'affectation des enseignants (et son solveur à flot
+  de coût minimal, venu de `solver/`), de création des groupes de spécialité et de répartition des
+  élèves ;
+- **les écrans** : les cinq tableaux des services, le TRMD, les groupes de spécialité, les
+  regroupements d'élèves, les quatre assistants, cinq nomenclatures, et les champs de la fiche
+  enseignant (dont l'onglet « Préférences d'affectation ») et du cours.
+
+**Points d'extension ajoutés au bloc**, sans effet sur son comportement :
+`MefService._mirror_vals_for_services()` (valeurs répercutées sur les services d'un gabarit), et la
+liste intégrée des matières d'une MEF, où le module réinsère ses colonnes
+(`models/inline_columns.py`).
+
+**Douze colonnes obligatoires** passées dans le module reçoivent une valeur par défaut en base,
+identique à leur défaut applicatif (plan, § 6.2) : on peut encore créer services, gabarits,
+enseignants et matières sans le module. Migration des bases existantes :
+`timetable_base/migrations/v1_3_0` (`schema.set_server_default()`, même principe que
+`relax_not_null()`). `timetable_base` passe en 1.3.0 ; `timetable_french` dépend désormais de
+`timetable_preparation` et de `base_school_french`, comme prévu au plan.
+
+**Ancres de repli.** Quand l'ordre d'origine mêle les éléments de plusieurs modules facultatifs, une
+place peut désigner une liste d'ancres, la première présente l'emportant : `info={"after": [...]}`
+pour un champ, `"after": [...]` / `"before": [...]` dans `ui.json` (à défaut, en fin ou en tête). Les
+menus insérés par les modules désignent ainsi tous leurs prédécesseurs d'origine, du plus proche au
+plus lointain : l'ordre d'origine se reconstitue quel que soit le jeu de modules. Une colonne française
+d'un écran de préparation est insérée par `timetable_french`, qui dépend des deux. Un test démarre
+chaque combinaison valide de modules (`test_every_valid_module_combination_starts`).
+
+**Compatibilité.** `backend.app.models` retrouve, à la demande, une classe déplacée dans un module
+chargé (`from backend.app.models import RefWeightingCoefficient` continue de fonctionner, PEP 562).
+
+**Tests.** Six fichiers de tests propres à la préparation ont rejoint le module. Un fichier dont le
+marqueur de niveau module `requires_modules` n'est pas satisfait n'est même pas importé (ses imports
+peuvent viser les classes de ces modules). Sans les modules extraits, 245 tests passent ; avec tous,
+1201.

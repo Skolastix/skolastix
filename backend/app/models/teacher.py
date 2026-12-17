@@ -14,18 +14,6 @@ teacher_subjects = Table(
     Column("subject_id", Integer, ForeignKey("subjects.id", ondelete="CASCADE"), primary_key=True),
 )
 
-# Incompatibilité entre deux enseignants (portée : jamais dans la même équipe pédagogique, voir
-# backend/app/solver/teacher_assignment.py) — stockée dans UN SEUL sens (teacher_id ->
-# incompatible_teacher_id) ; Teacher._mirror_incompatibilities maintient le sens inverse en
-# écriture directe sur cette table (pas de contrainte d'ordre canonique a<b ici, contrairement à
-# ClassPartLink : la relation ORM self-référentielle a besoin d'un sens fixe pour rester simple à
-# écrire via le mécanisme générique de collection _ids, voir CRUDMixin).
-teacher_incompatibilities = Table(
-    "teacher_incompatibilities",
-    Base.metadata,
-    Column("teacher_id", Integer, ForeignKey("teachers.id", ondelete="CASCADE"), primary_key=True),
-    Column("incompatible_teacher_id", Integer, ForeignKey("teachers.id", ondelete="CASCADE"), primary_key=True),
-)
 
 class Teacher(HasUserAccount, Base):
     __tablename__ = "teachers"
@@ -48,10 +36,6 @@ class Teacher(HasUserAccount, Base):
     code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": "Code Enseignant", "placeholder": "ex: T1"})
     first_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": "Prénom", "placeholder": "ex: Marc"})
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Nom de famille", "placeholder": "ex: Dupont"})
-    # Plafond HSA (palier 2 de capacité, voir backend/app/solver/teacher_assignment.py) — distinct
-    # de l'apport déclaré par discipline (TeacherDiscipline.duration_minutes, palier 1), qui n'a
-    # pas d'équivalent scalaire ici (remplace l'ancien max_weekly_hours, retiré, voir plus bas).
-    max_hsa_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=120, info={"label": "Plafond HSA", "type": "duration"})
 
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": "Établissement Principal"})
     # Nullable : un prof peut ne déclarer aucune matière préférée, même s'il a des matières
@@ -89,7 +73,6 @@ class Teacher(HasUserAccount, Base):
 
     is_board_member: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Membre du conseil d'administration"})
 
-    is_temporary_support: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Support temporaire (suppléant...)"})
 
 
 
@@ -107,12 +90,6 @@ class Teacher(HasUserAccount, Base):
     address_city: Mapped[Optional["RefCity"]] = relationship("RefCity", foreign_keys=[address_city_id])
     address_country: Mapped[Optional["RefCountry"]] = relationship("RefCountry", foreign_keys=[address_country_id])
 
-    # Lignes de volumes horaires annexes (ARA, ARE, discipline, missions, service ailleurs) —
-    # relations 1-N possédées : détectées automatiquement par le moteur générique (parentField,
-    # voir architecture.md §15.J) et exposées en popin CRUD via OwnedRelationField, sans widget
-    # dédié à écrire.
-    ara_lines: Mapped[list["TeacherAra"]] = relationship("TeacherAra", back_populates="teacher", passive_deletes="all", info={"label": "Lignes ARA"})
-    are_lines: Mapped[list["TeacherAre"]] = relationship("TeacherAre", back_populates="teacher", passive_deletes="all", info={"label": "Lignes ARE"})
     # required_field=True : un enseignant doit toujours être rattaché à au moins une discipline
     # (évite une ligne "Sans discipline" dans le TRMD) — bloque la soumission du formulaire tant
     # que la collection est vide (voir GenericForm.vue). Garde-fou définitif côté backend :
@@ -125,69 +102,6 @@ class Teacher(HasUserAccount, Base):
     # relations/collections : App.vue la fusionne directement dans le même `required` frontend que
     # les champs scalaires classiques, donc utilisable sur n'importe quel type de champ.
     discipline_lines: Mapped[list["TeacherDiscipline"]] = relationship("TeacherDiscipline", back_populates="teacher", passive_deletes="all", info={"label": "Lignes Discipline", "required_field": True})
-    particular_mission_lines: Mapped[list["TeacherParticularMission"]] = relationship("TeacherParticularMission", back_populates="teacher", passive_deletes="all", info={"label": "Lignes Missions particulières"})
-    pacte_mission_lines: Mapped[list["TeacherPacteMission"]] = relationship("TeacherPacteMission", back_populates="teacher", passive_deletes="all", info={"label": "Lignes Missions Pacte"})
-    other_school_lines: Mapped[list["TeacherOtherSchool"]] = relationship("TeacherOtherSchool", back_populates="teacher", passive_deletes="all", info={"label": "Lignes Autres établissements"})
-    # Relation possédée (voir architecture.md §15.J) : une ligne par RefGrade existant, générée
-    # automatiquement à la création (voir Teacher.create()/RefGrade.create() ci-dessous).
-    grade_preference_lines: Mapped[list["TeacherGradePreference"]] = relationship("TeacherGradePreference", back_populates="teacher", passive_deletes="all", info={"label": "Préférences par niveau"})
-    # Relation indépendante many2many (widget relation_browser, voir architecture.md §15.J.1) —
-    # symétrique par construction (voir _mirror_incompatibilities ci-dessous), jamais many2one.
-    incompatible_teachers: Mapped[list["Teacher"]] = relationship(
-        "Teacher", secondary=teacher_incompatibilities,
-        primaryjoin="Teacher.id == teacher_incompatibilities.c.teacher_id",
-        secondaryjoin="Teacher.id == teacher_incompatibilities.c.incompatible_teacher_id",
-        info={"label": "Incompatibilités (équipe pédagogique)", "resource": "teachers"},
-    )
-
-    @constrains("incompatible_teacher_ids")
-    def _mirror_incompatibilities(self, db: Session):
-        """
-        teacher_incompatibilities n'est stockée que dans un sens (self -> incompatible_teachers,
-        voir la déclaration de la table) — cette méthode maintient le sens inverse visible pour
-        chaque enseignant lié, en écriture DIRECTE sur la table d'association (pas via la
-        relation ORM de l'autre enseignant, pour ne pas redéclencher cette même méthode en
-        cascade sur lui). Une incompatibilité doit être visible des deux côtés, quel que soit
-        celui des deux enseignants édité en premier (portée §4.4 de la proposition : jamais dans
-        la même équipe pédagogique).
-        """
-        if any(t.id == self.id for t in self.incompatible_teachers):
-            raise ValueError("Un enseignant ne peut pas être déclaré incompatible avec lui-même.")
-
-        from sqlalchemy import select, insert, delete
-        current_ids = {t.id for t in self.incompatible_teachers}
-        mirrored_ids = {
-            row[0] for row in db.execute(
-                select(teacher_incompatibilities.c.teacher_id)
-                .where(teacher_incompatibilities.c.incompatible_teacher_id == self.id)
-            ).all()
-        }
-        to_add = current_ids - mirrored_ids
-        to_remove = mirrored_ids - current_ids
-        if to_add:
-            db.execute(insert(teacher_incompatibilities), [
-                {"teacher_id": tid, "incompatible_teacher_id": self.id} for tid in to_add
-            ])
-        if to_remove:
-            db.execute(delete(teacher_incompatibilities).where(
-                teacher_incompatibilities.c.teacher_id.in_(to_remove),
-                teacher_incompatibilities.c.incompatible_teacher_id == self.id,
-            ))
-
-    @classmethod
-    def create(cls, db: Session, vals: dict):
-        """
-        Cascade de création symétrique à RefGrade.create() (même patron que
-        MefService/MefDivision -> Service, architecture.md §15.G) : un nouvel enseignant reçoit
-        automatiquement une ligne TeacherGradePreference (priorité neutre 2, aucun plafond de
-        classes) pour chaque RefGrade déjà existant.
-        """
-        instance = super().create(db, vals)
-        from backend.app.models.ref_grade import RefGrade
-        from backend.app.models.teacher_grade_preference import TeacherGradePreference
-        for ref_grade in db.query(RefGrade).all():
-            TeacherGradePreference.generate_default(db, instance, ref_grade)
-        return instance
 
     @constrains("subject_ids", "preferred_subject_id")
     def _sync_preferred_subject(self, db: Session):
@@ -292,71 +206,6 @@ class Teacher(HasUserAccount, Base):
     # actif (ex: une liste Teacher normale), filter_discipline_id est absent et ces propriétés
     # retombent sur "aucun filtre" = somme totale du professeur.
 
-    @property
-    def _discipline_majeure_id(self) -> Optional[int]:
-        """
-        Discipline dont l'apport (discipline_lines) est le plus important pour ce professeur —
-        toujours calculée sur l'ENSEMBLE de ses lignes, jamais filtrée par le contexte ambiant.
-        Sert de référence pour ventiler ARE/ARA/missions/dons de service à une discipline précise
-        quand l'apport d'un enseignant est réparti sur plusieurs disciplines (voir spec.md — TODO
-        d'origine : "l'ARE/ARA/mission particulière/mission PACTE/dons de service sont rattachés
-        à la discipline dont l'apport est le plus important").
-        """
-        lines = self.discipline_lines
-        if not lines:
-            return None
-        return max(lines, key=lambda l: l.duration_minutes or 0).discipline_id
-
-    def _filter_discipline_id(self) -> Optional[int]:
-        from sqlalchemy.orm import object_session
-        return getattr(object_session(self), "filter_discipline_id", None)
-
-    def _sum_lines_by_own_discipline(self, lines) -> int:
-        """Chaque ligne porte sa propre discipline_id (ex: discipline_lines) — filtrage ligne à
-        ligne, pas de recours à la discipline majeure."""
-        filter_discipline_id = self._filter_discipline_id()
-        if filter_discipline_id is None:
-            return sum(l.duration_minutes or 0 for l in lines)
-        return sum(l.duration_minutes or 0 for l in lines if l.discipline_id == filter_discipline_id)
-
-    def _sum_lines_by_discipline_majeure(self, lines) -> int:
-        """Ces lignes (ARE/ARA/missions/dons de service) ne portent aucune discipline propre —
-        attribuées en bloc à la discipline majeure du professeur (tout ou rien)."""
-        filter_discipline_id = self._filter_discipline_id()
-        if filter_discipline_id is not None and filter_discipline_id != self._discipline_majeure_id:
-            return 0
-        return sum(l.duration_minutes or 0 for l in lines)
-
-    @exposed(info={"label": "Heures dans sa discipline", "type": "duration", "readOnly": True})
-    @property
-    def discipline_duration_minutes(self) -> int:
-        return self._sum_lines_by_own_discipline(self.discipline_lines)
-
-    @exposed(info={"label": "ARE", "type": "duration", "readOnly": True})
-    @property
-    def are_duration_minutes(self) -> int:
-        return self._sum_lines_by_discipline_majeure(self.are_lines)
-
-    @exposed(info={"label": "ARA", "type": "duration", "readOnly": True})
-    @property
-    def ara_duration_minutes(self) -> int:
-        return self._sum_lines_by_discipline_majeure(self.ara_lines)
-
-    @exposed(info={"label": "Mission particulière", "type": "duration", "readOnly": True})
-    @property
-    def particular_mission_duration_minutes(self) -> int:
-        return self._sum_lines_by_discipline_majeure(self.particular_mission_lines)
-
-    @exposed(info={"label": "Mission Pacte", "type": "duration", "readOnly": True})
-    @property
-    def pacte_mission_duration_minutes(self) -> int:
-        return self._sum_lines_by_discipline_majeure(self.pacte_mission_lines)
-
-    @exposed(info={"label": "Heures données à un autre établissement", "type": "duration", "readOnly": True})
-    @property
-    def other_school_duration_minutes(self) -> int:
-        return self._sum_lines_by_discipline_majeure(self.other_school_lines)
-
     # --- HSA/sous-service réels (voir teacher-assignment-proposal.md §6) ---
     #
     # Calculées à la demande, jamais stockées : elles dépendent de Course (via course_teachers)
@@ -366,75 +215,9 @@ class Teacher(HasUserAccount, Base):
     # contexte db.filter_discipline_id positionné) : contrairement à discipline_duration_minutes
     # et consorts ci-dessus, ces trois propriétés totalisent toutes les disciplines du professeur.
 
-    @exposed(info={"label": "Heures enseignées (brutes)", "type": "duration", "readOnly": True})
-    @property
-    def taught_raw_duration_minutes(self) -> int:
-        """Cours réels (placés ou non) rattachés au professeur, hors cours composés parents (voir
-        Course.children) : seuls les cours SANS enfant portent une durée réelle."""
-        return sum(c.duration_minutes for c in self.courses if not c.children)
-
-    @exposed(info={"label": "Heures enseignées (pondérées)", "type": "duration", "readOnly": True})
-    @property
-    def taught_weighted_duration_minutes(self) -> int:
-        return sum(c.weighted_duration_minutes for c in self.courses if not c.children)
-
-    @exposed(info={"label": "HSA (surservice, si > 0) / Sous-service (si < 0)", "type": "duration", "readOnly": True})
-    @property
-    def hsa_duration_minutes(self) -> int:
-        """
-        > 0 : surservice, HSA à payer. < 0 : sous-service. ARE et ARA sont toutes deux AJOUTÉES
-        (jamais décrémentées) : ce sont deux crédits qui comptent comme du service déjà rendu
-        sans passer par un vrai Course, donc réduisent d'autant l'écart par rapport à l'apport
-        déclaré (ORS) une fois additionnées au volume de cours réellement enseigné. CSD (heures
-        données à un autre établissement) compte de la même façon : c'est du service délivré,
-        ailleurs. Volontairement PAS l'image miroir exacte du plafond de capacité de
-        teacher_assignment_solver.py (voir teacher-assignment-proposal.md §5.2/§6) : cette propriété est
-        une vérité rétrospective sur les Course réels, l'autre un plafond heuristique qui guide
-        l'algorithme en amont — les deux n'ont pas besoin de coïncider.
-        """
-        return (
-            self.taught_weighted_duration_minutes
-            + self.are_duration_minutes + self.ara_duration_minutes + self.other_school_duration_minutes
-            - self.discipline_duration_minutes
-        )
 
 
-# Objets de liaison à volume horaire (teacher_id CASCADE, ref_*_id RESTRICT) — dans ce fichier
-# plutôt que dans un fichier dédié par classe, comme le reste du projet (MefService/MefDivision
-# dans mef.py, ServiceRepartition/Alignment dans service.py) : un fichier par objet N-à-N/de
-# liaison n'est pas la convention ici, il vit avec son modèle propriétaire.
-class TeacherAra(Base):
-    __tablename__ = "teacher_aras"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_ara_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_aras.id", ondelete="RESTRICT"), nullable=False, info={"label": "ARA"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
-
-    teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="ara_lines")
-    ref_ara: Mapped["RefAra"] = relationship("RefAra")
-
-    @constrains('duration_minutes')
-    def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
-        validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne ARA")
-
-
-class TeacherAre(Base):
-    __tablename__ = "teacher_ares"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_are_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_ares.id", ondelete="RESTRICT"), nullable=False, info={"label": "ARE"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
-
-    teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="are_lines")
-    ref_are: Mapped["RefAre"] = relationship("RefAre")
-
-    @constrains('duration_minutes')
-    def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
-        validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne ARE")
 
 
 class TeacherDiscipline(Base):
@@ -443,15 +226,9 @@ class TeacherDiscipline(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": "Discipline"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
 
     teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="discipline_lines")
     discipline: Mapped["Discipline"] = relationship("Discipline")
-
-    @constrains('duration_minutes')
-    def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
-        validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne discipline")
 
     def delete(self, db: Session):
         """
@@ -478,52 +255,7 @@ class TeacherDiscipline(Base):
         return super().delete(db)
 
 
-class TeacherParticularMission(Base):
-    __tablename__ = "teacher_particular_missions"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_particular_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_particular_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": "Mission particulière"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
-
-    teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="particular_mission_lines")
-    ref_particular_mission: Mapped["RefParticularMission"] = relationship("RefParticularMission")
-
-    @constrains('duration_minutes')
-    def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
-        validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne mission particulière")
 
 
-class TeacherPacteMission(Base):
-    __tablename__ = "teacher_pacte_missions"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_pacte_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": "Mission Pacte"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
-
-    teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="pacte_mission_lines")
-    ref_pacte_mission: Mapped["RefPacteMission"] = relationship("RefPacteMission")
-
-    @constrains('duration_minutes')
-    def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
-        validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne mission Pacte")
 
 
-class TeacherOtherSchool(Base):
-    __tablename__ = "teacher_other_schools"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_external_school_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="RESTRICT"), nullable=False, info={"label": "Autre établissement"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
-
-    teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="other_school_lines")
-    ref_external_school: Mapped["RefExternalSchool"] = relationship("RefExternalSchool")
-
-    @constrains('duration_minutes')
-    def _validate_duration(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
-        validate_multiple_of_standard_timeslot(db, self.duration_minutes, "La durée de la ligne autre établissement")

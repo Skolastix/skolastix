@@ -421,6 +421,13 @@ with TestClient(app) as client:
     school = client.post("/api/generic/schools", json={"uai": "0000001A", "name": "Collège"}).json()
     client.post("/api/generic/teachers", json={"code": "T1", "last_name": "Martin", "school_id": school["id"]})
     result["report"] = client.get("/api/report/timetable_teacher", params={"format": "html"}).text
+    # Critère du lot 5 : sans timetable_preparation, on saisit des cours sans horaires de service.
+    discipline = client.post("/api/generic/disciplines", json={"code": "D1", "name": "Disc"}).json()
+    subject = client.post("/api/generic/subjects", json={"code": "S1", "name": "Sujet", "short_name": "S", "discipline_id": discipline["id"]}).json()
+    course = client.post("/api/generic/courses", json={"subject_id": subject["id"], "duration_minutes": 60, "school_id": school["id"]})
+    result["course_status"] = course.status_code
+    result["service_fields"] = list(schema["services_ReadPayload"]["properties"])
+    result["course_fields"] = list(schema["courses_ReadPayload"]["properties"])
     result["ping"] = client.get("/api/demo_extension/ping").json()
     from backend.app.modules.demo_extension import hooks
     result["started"] = len(hooks.STARTED)
@@ -495,6 +502,13 @@ class TestDemoModule:
         assert "last_name" in fields
         assert not {"national_id", "ine_bea", "elenoet", "siecle_id"} & set(fields)
         assert "epp_id" not in demo_module_run["teacher_fields"]
+
+    def test_courses_and_services_without_planning(self, demo_module_run):
+        """Critère du lot 5 : sans timetable_preparation, cours et services se saisissent sans horaires."""
+        assert demo_module_run["course_status"] == 200, demo_module_run["course_status"]
+        assert "weekly_duration_full_class_minutes" not in demo_module_run["service_fields"]
+        assert "weighting_coefficient_id" not in demo_module_run["course_fields"]
+        assert "teacher_ids" in demo_module_run["service_fields"]
 
     def test_routes_and_hooks(self, demo_module_run):
         assert demo_module_run["ping"] == {"module": "demo_extension"}

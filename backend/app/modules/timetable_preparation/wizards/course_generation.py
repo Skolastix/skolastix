@@ -10,7 +10,8 @@ from backend.app.models.base import TransientModel, requires_access
 from backend.app.models.course import Course
 from backend.app.models.division import Division
 from backend.app.models.subject import Subject
-from backend.app.models.service import Service, Alignment, RepartitionGroupType, RepartitionPeriodicity
+from backend.app.models.service import Service
+from backend.app.modules.timetable_preparation.models.service_planning import Alignment, RepartitionGroupType, RepartitionPeriodicity
 from backend.app.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
 
 

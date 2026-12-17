@@ -28,7 +28,7 @@ class TeacherFrench(ModelExtension):
     function_id = mapped_column(Integer, ForeignKey("ref_functions.id", ondelete="SET NULL"), nullable=True, info={"after": "is_board_member", "label": "Fonction"})
     support_id = mapped_column(Integer, ForeignKey("ref_supports.id", ondelete="SET NULL"), nullable=True, info={"after": "function_id", "label": "Support"})
     support_type_id = mapped_column(Integer, ForeignKey("ref_support_types.id", ondelete="SET NULL"), nullable=True, info={"after": "support_id", "label": "Type de support"})
-    support_comment = mapped_column(String(500), nullable=True, info={"after": "is_temporary_support", "label": "Commentaire sur le support"})
+    support_comment = mapped_column(String(500), nullable=True, info={"after": ["is_temporary_support", "support_type_id"], "label": "Commentaire sur le support"})
     # --- Dossier administratif : données propres au poste ---
     degree_id = mapped_column(Integer, ForeignKey("ref_degrees.id", ondelete="SET NULL"), nullable=True, info={"after": "support_comment", "label": "Diplôme le plus élevé"})
     administrative_group_id = mapped_column(Integer, ForeignKey("ref_administrative_groups.id", ondelete="SET NULL"), nullable=True, info={"after": "degree_id", "label": "Corps"})

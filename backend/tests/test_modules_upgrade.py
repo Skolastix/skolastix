@@ -337,3 +337,79 @@ class TestRelaxNotNull:
             with admin.connect() as c:
                 c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
             admin.dispose()
+
+
+COMBINATION_SCRIPT = r'''
+import json
+from backend.app.core.init_db import init_prod_data
+init_prod_data()
+from backend.app.main import app
+from backend.app.core.modules.ui import assembled_ui, menus_for_output
+from backend.app.core.modules import loaded_modules
+schema = app.openapi()
+menus = menus_for_output(assembled_ui())
+print("RESULT=" + json.dumps({"modules": [m.name for m in loaded_modules()], "paths": len(schema["paths"])}))
+'''
+
+
+@pytest.mark.parametrize("modules", [
+    ["timetable_base"],
+    ["timetable_base", "base_school_french"],
+    ["timetable_base", "timetable_preparation"],
+    ["timetable_base", "base_school_french", "timetable_preparation"],
+    ["timetable_french"],
+])
+def test_every_valid_module_combination_starts(tmp_path, modules):
+    """Chaque combinaison de modules dont les dépendances sont satisfaites démarre : modèles,
+    extensions, écrans et schéma s'assemblent (ancres de repli comprises), base neuve installée."""
+    (tmp_path / "db").mkdir()
+    config = yaml.safe_load((REPO_ROOT / "instance.example.yaml").read_text(encoding="utf-8")) or {}
+    config["database"] = {"backend": "sqlite", "directory": str(tmp_path / "db")}
+    config["secret_key"] = "tests-only-not-a-secret"
+    config["modules"] = modules
+    config.pop("logging", None)
+    config_path = tmp_path / "instance.yaml"
+    config_path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    process = subprocess.run([sys.executable, "-c", COMBINATION_SCRIPT], cwd=REPO_ROOT, capture_output=True, text=True,
+                             env={**os.environ, "KLEPSYDRIX_CONFIG": str(config_path)})
+    lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
+    assert process.returncode == 0 and lines, process.stdout[-2000:] + process.stderr[-4000:]
+
+
+class TestSetServerDefault:
+    def _check(self, engine):
+        from sqlalchemy import inspect, text
+        from backend.app.core.modules.schema import set_server_default
+
+        with engine.begin() as c:
+            c.execute(text('CREATE TABLE "demo_default" (id INTEGER PRIMARY KEY, total INTEGER NOT NULL, label VARCHAR(10))'))
+            c.execute(text('CREATE INDEX ix_demo_default_label ON demo_default (label)'))
+            c.execute(text("INSERT INTO demo_default (id, total, label) VALUES (1, 5, 'a')"))
+        with engine.begin() as c:
+            assert set_server_default(c, "demo_default", "total", "'0'") is True
+            assert set_server_default(c, "demo_default", "total", "'0'") is False
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO demo_default (id, label) VALUES (2, 'b')"))
+            assert c.execute(text("SELECT total FROM demo_default ORDER BY id")).scalars().all() == [5, 0]
+            assert "ix_demo_default_label" in {i["name"] for i in inspect(c).get_indexes("demo_default")}
+
+    def test_sqlite(self, tmp_path):
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'default.db'}"))
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_default_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()

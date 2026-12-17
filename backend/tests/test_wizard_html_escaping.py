@@ -46,10 +46,5 @@ class TestWizardReportsEscapeTheirData:
     # test_skipped_report_… et test_missing_report_… (rapports de l'import STS-web) : déplacés avec
     # l'import dans le module base_school_french (tests/test_sts_import_html_escaping.py).
 
-    def test_teacher_assignment_warnings_are_escaped(self):
-        from backend.app.models.wizard_teacher_assignment import _render_warnings_html
-
-        html = _render_warnings_html([{"message": '<img src=x onerror="alert(1)">'}])
-
-        assert "<img" not in html
-        assert "&lt;img" in html
+    # test_teacher_assignment_warnings_are_escaped : déplacé avec l'assistant dans le module
+    # timetable_preparation (tests/test_teacher_assignment_html_escaping.py).

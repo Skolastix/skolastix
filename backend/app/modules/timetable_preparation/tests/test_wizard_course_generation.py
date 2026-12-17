@@ -11,7 +11,7 @@ from backend.app.models import (
 )
 from backend.app.models.mef import MefService
 from backend.app.models.group import Partition, ClassPart
-from backend.app.models.wizard_course_generation import generate_courses_from_services, WizardCourseGeneration
+from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services, WizardCourseGeneration
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :

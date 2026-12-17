@@ -19,8 +19,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.models.service import Service
-from backend.app.models.teacher import Teacher, TeacherDiscipline, teacher_incompatibilities
-from backend.app.models.teacher_grade_preference import TeacherGradePreference
+from backend.app.models.teacher import Teacher, TeacherDiscipline
+from backend.app.modules.timetable_preparation.models.teacher import teacher_incompatibilities
+from backend.app.modules.timetable_preparation.models.teacher_grade_preference import TeacherGradePreference
 from backend.app.models.preference import ResourcePreference, PreferenceLevel
 from backend.app.models.timeslot import Timeslot
 

@@ -1,5 +1,5 @@
 from backend.app.core.modules import ModelExtension
-from backend.app.models.wizard_course_generation import WizardCourseGeneration
+from backend.app.modules.timetable_preparation.wizards.course_generation import WizardCourseGeneration
 
 
 class WizardCourseGenerationSts(ModelExtension):

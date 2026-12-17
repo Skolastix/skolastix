@@ -307,25 +307,12 @@ class Course(Base):
     # que underventilated_resource_ids ci-dessus.
     composition_config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": "Configuration de décomposition", "type": "json", "readOnly": True, "hidden": True})
 
-    mission_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="SET NULL"), nullable=True, info={"label": "Mission"})
     # Modalité de cours (CODE_MOD_COURS du flux STS). Défaut 1 = « CG », cours général : la
     # modalité est seedée en PREMIER dans init_db.py précisément pour que cet identifiant soit
     # stable. « CG » est aussi la valeur de repli d'usage : un cours de modalité inconnue se
     # remonte en cours général. ondelete=RESTRICT : une modalité utilisée par un cours ne doit
     # pas pouvoir disparaître, la remontée STS en dépend.
     modality_id: Mapped[int] = mapped_column(Integer, ForeignKey("modalities.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": "Modalité"})
-    # Pointeur vers RefWeightingCoefficient plutôt qu'un flottant libre — seule façon de savoir si
-    # la valeur appartient à la nomenclature STS-web (RefWeightingCoefficient.is_sts_compliant,
-    # voir StsComplianceMixin) plutôt qu'une simple conviction locale. Même convention que
-    # modality_id : 1.00 est seedée EN PREMIER dans init_db.py pour que ce défaut (id=1) soit stable.
-    # Copiée telle quelle depuis Service.weighting_coefficient_id à la génération (voir
-    # wizard_course_generation.py) — jamais une FK vivante vers Service, cohérent avec le reste de
-    # la génération, qui copie plutôt que référence ; ni conversion ni recherche, la FK voyage à
-    # l'identique de MefService à Service puis à Course. Sert au calcul de
-    # weighted_duration_minutes ci-dessous, consommé par Teacher.hsa_duration_minutes (voir
-    # teacher-assignment-proposal.md §6). ondelete=RESTRICT : une pondération utilisée par un
-    # cours ne doit pas pouvoir disparaître.
-    weighting_coefficient_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": "Pondération", "resource": "ref_weighting_coefficients"})
     # Alternance STS (calendrier nommé de semaines) — champ CALCULÉ ET STOCKÉ (§15.F), jamais
     # saisi : il découle du couple (week_type, périodes) du cours, voir _sync_alternation.
     # Le solveur l'ignore totalement : il raisonne sur week_type, jamais sur des semaines
@@ -347,18 +334,8 @@ class Course(Base):
     subject_relation: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="courses")
     timeslot: Mapped[Optional["Timeslot"]] = relationship("Timeslot")
     period_type: Mapped[Optional["PeriodType"]] = relationship("PeriodType")
-    mission: Mapped[Optional["RefPacteMission"]] = relationship("RefPacteMission", back_populates="courses")
     modality: Mapped[Optional["Modality"]] = relationship("Modality", back_populates="courses")
-    # Nommée _ref et non weighting_coefficient : la cible porte elle-même une colonne
-    # weighting_coefficient (la valeur), un nom identique aurait masqué la valeur derrière l'objet
-    # — même raison que subject_relation ci-dessus, pas de collection inverse (voir School, retirée
-    # récemment pour la même raison : elle n'a aucun rôle métier, seule la FK porte le sens).
-    weighting_coefficient_ref: Mapped[Optional["RefWeightingCoefficient"]] = relationship("RefWeightingCoefficient")
     alternation: Mapped[Optional["Alternation"]] = relationship("Alternation", back_populates="courses")
-    teacher_weightings: Mapped[list["CourseTeacherWeighting"]] = relationship(
-        "CourseTeacherWeighting", back_populates="course", passive_deletes="all",
-        info={"label": "Pondérations par intervenant", "help": "À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours."},
-    )
     family: Mapped[Optional["Family"]] = relationship("Family", back_populates="courses")
     school: Mapped[Optional["School"]] = relationship("School")
     
@@ -389,12 +366,6 @@ class Course(Base):
             return False
         except ValueError:
             return True
-
-    @exposed(info={"label": "Durée pondérée", "type": "duration", "readOnly": True})
-    @property
-    def weighted_duration_minutes(self) -> int:
-        coefficient = self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
-        return round(self.duration_minutes * coefficient)
 
     def _resolve_students(self) -> list:
         """
@@ -612,28 +583,6 @@ class Course(Base):
                         f"La période '{period.name}' (type {period.period_type_id}) ne correspond pas "
                         f"au type de période '{self.period_type_id}' du cours."
                     )
-
-    def weighting_for(self, teacher_id: int) -> float:
-        """
-        Pondération applicable à un intervenant : la sienne si une exception est saisie, sinon
-        celle du cours. C'est le seul point de lecture — personne ne doit interroger
-        `teacher_weightings` directement, sous peine d'oublier le repli.
-        """
-        for ligne in self.teacher_weightings:
-            if ligne.teacher_id == teacher_id:
-                return ligne.weighting_coefficient_ref.weighting_coefficient if ligne.weighting_coefficient_ref else 1.0
-        return self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
-
-    @exposed(info={"label": "Pondérations hétérogènes", "readOnly": True})
-    @property
-    def has_heterogeneous_weighting(self) -> bool:
-        """
-        Vrai si les intervenants de ce cours n'ont pas tous la même pondération. STS-web n'en
-        accepte qu'une par service : c'est l'audit d'export qui doit le signaler, plutôt que de
-        laisser un arbitrage silencieux se produire.
-        """
-        valeurs = {self.weighting_for(t.id) for t in self.teachers}
-        return len(valeurs) > 1
 
     # is_in_sts_scope et is_exported_to_sts (périmètre et verdict de la remontée STS) : ajoutés par
     # le module timetable_french.

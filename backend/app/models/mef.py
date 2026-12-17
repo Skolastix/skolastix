@@ -34,12 +34,6 @@ class Mef(Base):
                     {"key": "subject_id", "label": "Matière", "editable": True},
                     {"key": "discipline_id", "label": "Discipline", "resource": "disciplines", "editable": True},
                     {"key": "student_count", "label": "Effectif", "editable": True},
-                    {"key": "weighting_coefficient_id", "label": "Pondération", "resource": "ref_weighting_coefficients", "editable": True},
-                    {"key": "weekly_duration_full_class_minutes", "label": "Durée classe entière", "editable": True},
-                    {"key": "weekly_duration_reduced_minutes", "label": "Durée effectif réduit", "editable": True},
-                    {"key": "weekly_duration_split_minutes", "label": "Durée effectif dédoublé", "editable": True},
-                    {"key": "reduced_group_student_count", "label": "Élèves effectif réduit", "editable": True},
-                    {"key": "total_weekly_duration_minutes", "label": "Durée totale"}
                 ]
             }
         }
@@ -62,17 +56,7 @@ class MefService(Base):
     discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": "Discipline"})
 
     student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Effectif attendu par division", "min": 0, "max": 50})
-    # Pointeur vers RefWeightingCoefficient plutôt qu'un flottant libre (voir Course.
-    # weighting_coefficient_id, même convention, StsComplianceMixin) : seule façon de savoir si la
-    # valeur appartient à la nomenclature STS-web. Défaut id=1 = 1.0, seedée en premier dans
-    # init_db.py. Recopiée telle quelle sur les Service générés (voir
-    # Service._MEF_SERVICE_MIRROR_FIELDS) : aucune conversion, la FK voyage à l'identique.
-    weighting_coefficient_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": "Pondération", "resource": "ref_weighting_coefficients"})
 
-    weekly_duration_full_class_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée hebdo classe entière (min)", "type": "duration", "durationIncludeZero": True})
-    weekly_duration_reduced_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée hebdo effectif réduit (min)", "type": "duration", "durationIncludeZero": True})
-    weekly_duration_split_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée hebdo effectif dédoublé (min)", "type": "duration", "durationIncludeZero": True})
-    reduced_group_student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Élèves en effectif réduit", "min": 0})
     # is_excluded_from_sts : ajouté par le module timetable_french (exclusion de la remontée STS).
 
     # Relations de navigation
@@ -81,17 +65,7 @@ class MefService(Base):
     ref_grade_id = related_field("mef", "ref_grade_id", info={"label": "Niveau", "resource": "ref_grades", "readOnly": True})
     subject: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="mef_services")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
-    # Nommée _ref, pas weighting_coefficient : voir Course.weighting_coefficient_ref (la cible
-    # porte elle-même une colonne du même nom).
-    weighting_coefficient_ref: Mapped[Optional["RefWeightingCoefficient"]] = relationship("RefWeightingCoefficient")
     services: Mapped[list["Service"]] = relationship("Service", back_populates="mef_service", info={"label": "Services générés"})
-
-    @exposed(info={"type": "duration", "readOnly": True})
-    @property
-    def total_weekly_duration_minutes(self) -> int:
-        return (self.weekly_duration_full_class_minutes or 0) \
-            + (self.weekly_duration_reduced_minutes or 0) \
-            + (self.weekly_duration_split_minutes or 0)
 
     @constrains()
     def _check_unique_mef_subject_pair(self, db: Session):
@@ -109,13 +83,6 @@ class MefService(Base):
         ).first()
         if duplicate:
             raise ValueError("Un MefService existe déjà pour ce couple MEF/matière.")
-
-    @constrains('weekly_duration_full_class_minutes', 'weekly_duration_reduced_minutes', 'weekly_duration_split_minutes')
-    def validate_weekly_durations_multiple(self, db: Session):
-        from backend.app.core.time_utils import validate_multiple_of_standard_timeslot
-        validate_multiple_of_standard_timeslot(db, self.weekly_duration_full_class_minutes, "La durée hebdomadaire classe entière du gabarit")
-        validate_multiple_of_standard_timeslot(db, self.weekly_duration_reduced_minutes, "La durée hebdomadaire effectif réduit du gabarit")
-        validate_multiple_of_standard_timeslot(db, self.weekly_duration_split_minutes, "La durée hebdomadaire effectif dédoublé du gabarit")
 
     @classmethod
     def create(cls, db, vals: dict):
@@ -151,19 +118,20 @@ class MefService(Base):
         """
         instance = super().update(db, vals)
         from backend.app.models.service import Service
-        mirror_vals = {field: getattr(self, field) for field in Service._MEF_SERVICE_MIRROR_FIELDS}
-        # reduced_group_student_count n'est plus un champ mirroir (Service le lit désormais en
-        # direct via un related_field vers ce MefService, voir Service.reduced_group_student_count)
-        # — sa valeur est donc déjà à jour sans propagation. On le repasse quand même explicitement
-        # ici pour que la clé apparaisse dans original_vals_keys côté CRUDMixin.update() et
-        # redéclenche _sync_reduced_repartitions (qui régénère les ServiceRepartition REDUCED avec
-        # le nouveau nombre de groupes) — sans ça, seul un changement direct de
-        # weekly_duration_reduced_minutes/student_count sur le Service la redéclencherait.
-        mirror_vals["reduced_group_student_count"] = self.reduced_group_student_count
+        mirror_vals = self._mirror_vals_for_services()
         services = db.query(Service).filter(Service.mef_service_id == self.id).all()
         for service in services:
             service.update(db, dict(mirror_vals))
         return instance
+
+    def _mirror_vals_for_services(self, **kwargs) -> dict:
+        """
+        Valeurs répercutées sur les Service générés à chaque modification du gabarit (voir update) —
+        point d'extension : un module peut y ajouter une clé qui n'est pas un champ miroir mais
+        doit redéclencher une règle du Service (timetable_preparation : effectif réduit).
+        """
+        from backend.app.models.service import Service
+        return {field: getattr(self, field) for field in Service._MEF_SERVICE_MIRROR_FIELDS}
 
     # Pas de delete() surchargé ici : Service.mef_service_id porte ondelete="CASCADE" (décision
     # métier : un Service généré ne doit jamais survivre à la suppression de son gabarit), donc

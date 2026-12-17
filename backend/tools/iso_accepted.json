@@ -29,6 +29,24 @@
       ]
     },
     {
+      "écart": "Valeur par défaut en base ajoutée aux colonnes obligatoires passées dans timetable_preparation (lot 5, plan § 6.2) — même valeur que le défaut applicatif, invisible",
+      "file": "db_(fresh|demo)_schema\\.json",
+      "drop_json_keys": [
+        "mef_services.columns.reduced_group_student_count.default",
+        "mef_services.columns.weekly_duration_full_class_minutes.default",
+        "mef_services.columns.weekly_duration_reduced_minutes.default",
+        "mef_services.columns.weekly_duration_split_minutes.default",
+        "services.columns.teachers_locked.default",
+        "services.columns.weekly_duration_full_class_minutes.default",
+        "services.columns.weekly_duration_reduced_minutes.default",
+        "services.columns.weekly_duration_split_minutes.default",
+        "subjects.columns.is_etp.default",
+        "teacher_disciplines.columns.duration_minutes.default",
+        "teachers.columns.is_temporary_support.default",
+        "teachers.columns.max_hsa_duration_minutes.default"
+      ]
+    },
+    {
       "écart": "RefLevel devient RefTeacherRank (lot 4) : noms techniques et adresse d'API",
       "file": "openapi\\.json",
       "renames": {

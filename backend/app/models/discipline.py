@@ -14,4 +14,3 @@ class Discipline(Base):
 
     # Relations de navigation
     subjects: Mapped[list["Subject"]] = relationship("Subject", back_populates="discipline", passive_deletes="all", info={"label": "Matières"})
-    trmd_budgets: Mapped[list["TrmdBudget"]] = relationship("TrmdBudget", back_populates="discipline", passive_deletes="all", info={"label": "Budgets TRMD"})

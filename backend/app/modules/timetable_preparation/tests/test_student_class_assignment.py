@@ -11,8 +11,8 @@ from backend.app.models import (
     Parent, RefLegalGuardian, RefCity, RefAccompanimentProjectType,
 )
 from backend.app.models.student import StudentParentLink, StudentAccompanimentProject
-from backend.app.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
-from backend.app.models.wizard_student_class_assignment import (
+from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
+from backend.app.modules.timetable_preparation.wizards.student_class_assignment import (
     _compute_class_assignment_plan, _apply_class_assignment_plan, WizardStudentClassAssignment,
 )
 from backend.tests.db_test_utils import make_test_engine
@@ -63,7 +63,7 @@ def _make_student(db, division, mef, first_name="A", last_name="B", **extra):
 def _default_criteria() -> dict:
     """Tous les critères désactivés — utile pour isoler le comportement testé (répartition par
     effectif seule, ou une seule contrainte GROUP/SEPARATE)."""
-    from backend.app.models.wizard_student_class_assignment import CRITERIA
+    from backend.app.modules.timetable_preparation.wizards.student_class_assignment import CRITERIA
     return {f"{key}_mode": "ignore" for key, _, _ in CRITERIA}
 
 

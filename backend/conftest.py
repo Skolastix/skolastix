@@ -112,3 +112,30 @@ def pytest_collection_modifyitems(config, items):
             missing = sorted(set(mark.args) - loaded)
             if missing:
                 item.add_marker(pytest.mark.skip(reason=f"Module(s) non chargé(s) : {', '.join(missing)}"))
+
+
+_REQUIRES_MODULES_RE = __import__("re").compile(r'^pytestmark = pytest\.mark\.requires_modules\(([^)]*)\)', __import__("re").MULTILINE)
+
+
+def pytest_ignore_collect(collection_path, config):
+    """
+    Un fichier de tests dont le marqueur `requires_modules` (au niveau du module) n'est pas
+    satisfait n'est même pas importé : ses imports peuvent viser des classes de ces modules.
+    """
+    path = str(collection_path)
+    if not path.endswith(".py") or "/tests/" not in path:
+        return None
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
+        return None
+    match = _REQUIRES_MODULES_RE.search(text)
+    if not match:
+        return None
+    required = {name.strip().strip("'\"") for name in match.group(1).split(",") if name.strip()}
+    import backend.app.models  # noqa: F401
+    from backend.app.core.modules import loaded_modules
+
+    if required - {m.name for m in loaded_modules()}:
+        return True
+    return None

@@ -233,7 +233,7 @@ class TestPonderationParIntervenant:
         assert ctx["course"].has_heterogeneous_weighting is False
 
     def test_exception_par_intervenant(self, db_session):
-        from backend.app.models.course_teacher import CourseTeacherWeighting
+        from backend.app.modules.timetable_preparation.models.course_teacher import CourseTeacherWeighting
         ctx = _contexte(db_session)
         id_1_25 = _weighting_id(db_session, 1.25)
         autre = Teacher.create(db_session, {"code": "T2", "last_name": "PETIT", "school_id": ctx["school"].id, "epp_id": "8950"})
@@ -247,7 +247,7 @@ class TestPonderationParIntervenant:
         assert ctx["course"].has_heterogeneous_weighting is True
 
     def test_heterogeneite_signalee_en_avertissement(self, db_session):
-        from backend.app.models.course_teacher import CourseTeacherWeighting
+        from backend.app.modules.timetable_preparation.models.course_teacher import CourseTeacherWeighting
         ctx = _contexte(db_session)
         id_1_25 = _weighting_id(db_session, 1.25)
         autre = Teacher.create(db_session, {"code": "T2", "last_name": "PETIT", "school_id": ctx["school"].id, "epp_id": "8950"})
@@ -262,7 +262,7 @@ class TestPonderationParIntervenant:
         assert not sts_audit.has_blocking(anomalies)
 
     def test_ponderer_un_enseignant_absent_du_cours_refuse(self, db_session):
-        from backend.app.models.course_teacher import CourseTeacherWeighting
+        from backend.app.modules.timetable_preparation.models.course_teacher import CourseTeacherWeighting
         ctx = _contexte(db_session)
         id_1_25 = _weighting_id(db_session, 1.25)
         etranger = Teacher.create(db_session, {"code": "T9", "last_name": "AILLEURS", "school_id": ctx["school"].id})
@@ -452,7 +452,7 @@ class TestWizard:
             self._wizard().rpc_export(db_session, school_id=ctx["school"].id)
 
     def test_un_avertissement_laisse_passer(self, db_session):
-        from backend.app.models.course_teacher import CourseTeacherWeighting
+        from backend.app.modules.timetable_preparation.models.course_teacher import CourseTeacherWeighting
         ctx = _contexte(db_session)
         id_1_25 = _weighting_id(db_session, 1.25)
         autre = Teacher.create(db_session, {"code": "T2", "last_name": "PETIT", "school_id": ctx["school"].id, "epp_id": "8950"})

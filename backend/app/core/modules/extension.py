@@ -77,7 +77,14 @@ def ordered_names(names: list[str], after: dict[str, Any]) -> list[str]:
     d'un autre module quel que soit leur ordre de chargement.
     """
     placed = [name for name in names if name not in after]
-    pending = [(name, anchor) for name, anchor in after.items() if name in names]
+    pending = []
+    for name, anchor in after.items():
+        if name not in names:
+            continue
+        if isinstance(anchor, (list, tuple)):
+            # Ancres de repli : la première qui existe (un champ d'un module facultatif peut manquer).
+            anchor = next((candidate for candidate in anchor if candidate in names), None)
+        pending.append((name, anchor))
     while pending:
         remaining = []
         for name, anchor in pending:

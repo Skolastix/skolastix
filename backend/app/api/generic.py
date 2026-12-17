@@ -101,6 +101,15 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
 _SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "required")
 
 
+def _collection_field_name(key: str) -> str:
+    """Nom publié d'une relation (même règle que sqla_to_dict et make_pydantic_model)."""
+    if key.endswith("ies"):
+        return f"{key[:-3]}y_ids"
+    if key.endswith("s"):
+        return f"{key[:-1]}_ids"
+    return f"{key}_ids"
+
+
 def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
     """
     Porte le libellé d'un champ dans le schéma, en distinguant **trois** états — et « clé absente »
@@ -233,8 +242,11 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
     # Détecter et inclure automatiquement toutes les relations collection dans le schéma Pydantic
     from sqlalchemy.orm import Mapper
     if hasattr(model, "__mapper__") and isinstance(model.__mapper__, Mapper):
-        relationships = {rel.key: rel for rel in model.__mapper__.relationships}
-        for rel in (relationships[key] for key in ordered_names(list(relationships), places)):
+        # Ordre des relations : sur leur nom publié (`…_ids`), comme les places déclarées par les
+        # extensions (info["after"]), qui désignent toujours un champ tel qu'on le voit dans le schéma.
+        relationships = {_collection_field_name(rel.key): rel for rel in model.__mapper__.relationships}
+        rel_places = {_collection_field_name(key): anchor for key, anchor in places.items() if key in model.__mapper__.relationships}
+        for rel in (relationships[name] for name in ordered_names(list(relationships), rel_places)):
             if rel.uselist:
                 field_name = f"{rel.key}_ids"
                 if rel.key.endswith("s"):

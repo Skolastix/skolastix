@@ -236,17 +236,8 @@ def seed_reference_data(db: Session):
         {"code": "CG", "name": "COURS", "long_name": "COURS GENERAL"},
     )
 
-    # Pondérations autorisées (voir RefWeightingCoefficient, docstring). 1.00 est insérée EN
-    # PREMIER à dessein : Course/CourseTeacherWeighting/MefService/Service.
-    # weighting_coefficient_id valent tous 1 par défaut, et doivent donc pointer vers 1.00.
-    weighting_coefficients_data = [1.00, 0.25, 0.5, 0.75, 1.25, 1.5]
-    # Leur conformité STS-web (is_sts_compliant) est posée par le module timetable_french
-    # (modules/timetable_french/data/ref_weighting_coefficients.json).
-    for value in weighting_coefficients_data:
-        db.execute(
-            text("INSERT INTO ref_weighting_coefficients (weighting_coefficient) VALUES (:value)"),
-            {"value": value},
-        )
+    # Pondérations autorisées (1.00 en premier : c'est le défaut, id=1) : livrées par le module
+    # timetable_preparation (modules/timetable_preparation/data/ref_weighting_coefficients.json).
 
 
 if __name__ == "__main__":

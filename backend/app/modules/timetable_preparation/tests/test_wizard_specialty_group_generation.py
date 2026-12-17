@@ -11,11 +11,11 @@ from backend.app.models import (
 )
 from backend.app.models.mef import MefService
 from backend.app.models.student import StudentSpecialtyChoice
-from backend.app.models.specialty_group_config import SpecialtyGroupConfig
+from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig
 from backend.app.models.group import Group
 from backend.app.models.service import Service
-from backend.app.models.wizard_course_generation import generate_courses_from_services
-from backend.app.models.wizard_specialty_group_generation import (
+from backend.app.modules.timetable_preparation.wizards.course_generation import generate_courses_from_services
+from backend.app.modules.timetable_preparation.wizards.specialty_group_generation import (
     _compute_specialty_plan, _apply_specialty_plan, WizardSpecialtyGroupGeneration,
 )
 from backend.tests.db_test_utils import make_test_engine

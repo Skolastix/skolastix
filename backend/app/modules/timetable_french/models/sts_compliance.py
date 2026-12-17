@@ -9,7 +9,7 @@ from sqlalchemy.orm import mapped_column
 
 from backend.app.core.modules import ModelExtension
 from backend.app.models.modality import Modality
-from backend.app.models.ref_weighting_coefficient import RefWeightingCoefficient
+from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
 from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
 
 
