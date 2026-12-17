@@ -1,5 +1,5 @@
 {
-  "model": "ref_levels",
+  "model": "ref_teacher_ranks",
   "key": "code",
   "update": false,
   "records": [

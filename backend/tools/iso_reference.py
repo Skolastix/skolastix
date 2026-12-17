@@ -442,15 +442,82 @@ def _accepted_rules() -> list[dict]:
 
 def _apply_rules(relative: str, content: str, rules: list[dict]) -> str:
     for rule in rules:
-        if not re.fullmatch(rule["file"], relative):
+        if "file" not in rule or not re.fullmatch(rule["file"], relative):
             continue
         if "drop_json_keys" in rule:
             data = json.loads(content)
             data = _drop_keys(data, rule["drop_json_keys"])
             content = json.dumps(data, ensure_ascii=False, indent=1)
+        for pattern, replacement in rule.get("renames", {}).items():
+            content = re.sub(pattern, replacement, content)
         if "regex" in rule:
             content = re.sub(rule["regex"], rule.get("replace", ""), content)
+        resort = rule.get("resort")
+        if resort and relative.endswith(".json"):
+            data = json.loads(content)
+            if resort == "recursive":
+                content = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True)
+            else:
+                for path in resort:
+                    data = _resort_path(data, path.split(".") if path else [])
+                content = json.dumps(data, ensure_ascii=False, indent=1)
+        if rule.get("resort_lists") and relative.endswith(".json"):
+            data = json.loads(content)
+            for path in rule["resort_lists"]:
+                data = _resort_lists(data, path.split("."))
+            content = json.dumps(data, ensure_ascii=False, indent=1)
+        if rule.get("resort_items") and relative.endswith(".json"):
+            data = json.loads(content)
+            node = data
+            parts = rule["resort_items"].split(".")
+            for part in parts[:-1]:
+                node = node[part]
+            node[parts[-1]] = sorted(node[parts[-1]], key=lambda r: json.dumps(r, sort_keys=True, ensure_ascii=False))
+            content = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True)
+        if rule.get("resort_rows") and relative.endswith(".json"):
+            data = json.loads(content)
+            data = {
+                key: sorted(rows, key=lambda r: json.dumps(r, sort_keys=True, ensure_ascii=False)) if isinstance(rows, list) else rows
+                for key, rows in data.items()
+            }
+            content = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True)
     return content
+
+
+def _resort_path(node, parts):
+    """Trie les clés du dictionnaire désigné (`*` : chacun des dictionnaires à ce niveau)."""
+    if not parts:
+        return {k: node[k] for k in sorted(node)} if isinstance(node, dict) else node
+    head, rest = parts[0], parts[1:]
+    if not isinstance(node, dict):
+        return node
+    if head == "*":
+        return {k: _resort_path(v, rest) for k, v in node.items()}
+    if head in node:
+        node = dict(node)
+        node[head] = _resort_path(node[head], rest)
+    return node
+
+
+def _resort_lists(node, parts):
+    if not parts:
+        return sorted(node, key=lambda v: json.dumps(v, sort_keys=True, ensure_ascii=False)) if isinstance(node, list) else node
+    head, rest = parts[0], parts[1:]
+    if not isinstance(node, dict):
+        return node
+    if head == "*":
+        return {k: _resort_lists(v, rest) for k, v in node.items()}
+    if head in node:
+        node = dict(node)
+        node[head] = _resort_lists(node[head], rest)
+    return node
+
+
+def _file_renames() -> dict:
+    path = Path(__file__).with_name("iso_accepted.json")
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8")).get("file_renames", {})
 
 
 def _drop_keys(data, paths: list[str]):
@@ -493,8 +560,11 @@ def _compare_images(a: Path, b: Path) -> str | None:
 
 def compare(reference: Path, new: Path, max_lines: int) -> int:
     rules = _accepted_rules()
+    renames = _file_renames()
     ref_files = {p.relative_to(reference).as_posix() for p in reference.rglob("*") if p.is_file()}
-    new_files = {p.relative_to(new).as_posix() for p in new.rglob("*") if p.is_file()}
+    # Fichiers renommés par un écart accepté : comparés sous leur nom de référence.
+    new_paths = {renames.get(p.relative_to(new).as_posix(), p.relative_to(new).as_posix()): p for p in new.rglob("*") if p.is_file()}
+    new_files = set(new_paths)
     problems = 0
     for missing in sorted(ref_files - new_files):
         print(f"✗ absent du nouvel enregistrement : {missing}")
@@ -504,13 +574,13 @@ def compare(reference: Path, new: Path, max_lines: int) -> int:
         problems += 1
     for relative in sorted(ref_files & new_files):
         if relative.endswith(".png"):
-            difference = _compare_images(reference / relative, new / relative)
+            difference = _compare_images(reference / relative, new_paths[relative])
             if difference:
                 print(f"✗ {relative} : {difference}")
                 problems += 1
             continue
         a = _apply_rules(relative, (reference / relative).read_text(encoding="utf-8"), rules)
-        b = _apply_rules(relative, (new / relative).read_text(encoding="utf-8"), rules)
+        b = _apply_rules(relative, new_paths[relative].read_text(encoding="utf-8"), rules)
         if a == b:
             continue
         problems += 1

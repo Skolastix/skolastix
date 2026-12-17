@@ -1322,7 +1322,7 @@ de définition, pour disposer d'une référence stable.
 
 | Écart | Visible par l'utilisateur ? |
 |---|---|
-| `RefLevel` devient `RefTeacherRank` (lot 4) : noms techniques et adresse d'API | Non : même écran, même adresse de page, mêmes droits |
+| `RefLevel` devient `RefTeacherRank` (lot 4) : noms techniques et adresse d'API ; dans une base neuve, la ligne de droits de cet objet change de rang (ordre des noms techniques) | Non : même écran, même adresse de page, mêmes droits |
 | Codes nationaux (`uai`, `code_nomenclature`, `code_national`) facultatifs en base (lot 4, § 6.2) | Non : toujours exigés par le module et publiés comme obligatoires |
 | Table `ir_modules`, colonne `module`, colonnes devenues facultatives en base | Non |
 | Ligne `modules` ajoutée dans `instance.yaml` | Non : ajoutée par la mise à jour |
@@ -1349,7 +1349,7 @@ une installation en français, où tous les modules sont actifs, reste identique
 | 1. Mécanisme | Terminé | [architecture.md § 28.B](architecture.md). Bloc provisoire `timetable_base` (porte le `ui.json` complet et les rapports). Écart au plan, pour l'isofonctionnalité : les 37 champs écrits `"name"` ne sont pas réécrits dans le fichier ; ils sont normalisés en `{ "key": … }` en interne et repris tels quels en sortie. De même, les `id` donnés aux 47 onglets et groupes ne sortent pas de l'API |
 | 2. Bases existantes | Terminé | [architecture.md § 28.C](architecture.md). `ir_modules` est une table technique (pas un modèle) : invisible de l'API et des droits. Testé en SQLite et PostgreSQL. `instance.yaml` local complété par `ensure-config` (copie de l'original dans `logs/instance.yaml.avant-lot2`) |
 | 3. Pilote `timetable_french` | Terminé | [architecture.md § 28.D](architecture.md). L'import STS (et son extension par `timetable_french` pour l'horaire hebdomadaire) attend le lot 4, avec `base_school_french`. `pytest.ini` ajouté pour les tests de modules |
-| 4. `base_school_french` | En partie | [architecture.md § 28.E](architecture.md). Fait : nomenclatures, attributs, règles de nommage STS, imports et exports, données, codes nationaux facultatifs en base (migration testée en SQLite et PostgreSQL). **Reste** : clés de paramètres déclarées par les modules, renommage de `RefLevel` en `RefTeacherRank` (v1.1.0). Vingt fichiers de tests ignorés sans le module (données de départ à scinder) |
+| 4. `base_school_french` | En partie | [architecture.md § 28.E](architecture.md). Fait : nomenclatures, attributs, règles de nommage STS, imports et exports, données, codes nationaux facultatifs en base (migration testée en SQLite et PostgreSQL). Renommage de `RefLevel` en `RefTeacherRank` fait (v1.1.0, migration testée). **Reste** : clés de paramètres déclarées par les modules (§ 5.12) — `SystemSetting` garde pour l'instant sa liste fermée de clés. Vingt fichiers de tests ignorés sans le module (données de départ à scinder) |
 
 ## 8. Décisions prises
 

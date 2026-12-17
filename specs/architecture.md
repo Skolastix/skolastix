@@ -4754,6 +4754,16 @@ le champ d'un module chargé plus tard (`ordered_names`).
 
 `timetable_base` passe en 1.2.0 ; `timetable_french` dépend désormais de `base_school_french`.
 
+**Renommage de `RefLevel` en `RefTeacherRank`** (version 1.1.0 du module) : table
+`ref_teacher_ranks`, `Teacher.rank_id`, `rank_entry_date` et la relation `rank`. Le script
+`migrations/v1_1_0/pre_rename_ref_levels.py` renomme la table (en retirant les anciens index, recréés
+sous leur nouveau nom par les ajouts automatiques), les colonnes, les lignes de droits et les filtres
+enregistrés ; il est joué avant les ajouts automatiques et testé sur une base à l'ancien schéma
+(SQLite, PostgreSQL). Le menu garde son identifiant, donc l'adresse de la page ; les libellés ne
+changent pas. Les lignes de droits par défaut étant créées dans l'ordre des noms techniques, celle de
+cet objet change de rang dans une base neuve. La comparaison à la référence neutralise ces écarts
+acceptés (renommage inverse, clés retriées, fichier `records/` renommé : `iso_accepted.json`).
+
 **Garde-fou.** Un module que l'instance ne charge pas ne peut plus appliquer ses extensions, même si
 son code est importé par erreur (`extension.ALLOWED_MODULES`) : constaté avec un test qui importait
 le flux STS dans le passage « sans module ».

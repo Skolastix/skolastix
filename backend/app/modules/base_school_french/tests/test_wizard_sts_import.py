@@ -535,16 +535,16 @@ class TestEtatCivilEnseignant:
         assert durand.gender == "M"
         assert durand.birth_date == datetime.date(1975, 3, 12)
         assert durand.birth_last_name == "DURAND"
-        assert durand.level.code == "CERTIFIE"
+        assert durand.rank.code == "CERTIFIE"
         assert durand.function.code == "ENS"
 
     def test_grade_inconnu_cree_la_ligne_de_referentiel(self, db_session):
         """Le référentiel ne connaît pas « CERTIFIE » au départ : perdre l'information serait pire
         que d'ajouter une ligne, que l'utilisateur pourra renommer."""
-        from backend.app.modules.base_school_french.models.ref_level import RefLevel
-        assert db_session.query(RefLevel).filter(RefLevel.code == "CERTIFIE").first() is None
+        from backend.app.modules.base_school_french.models.ref_teacher_rank import RefTeacherRank
+        assert db_session.query(RefTeacherRank).filter(RefTeacherRank.code == "CERTIFIE").first() is None
         _import(db_session)
-        assert db_session.query(RefLevel).filter(RefLevel.code == "CERTIFIE").first() is not None
+        assert db_session.query(RefTeacherRank).filter(RefTeacherRank.code == "CERTIFIE").first() is not None
 
     def test_discipline_prend_le_libelle_du_flux(self, db_session):
         """Avant, le nom recevait le code recopié alors que le libellé est dans le fichier."""

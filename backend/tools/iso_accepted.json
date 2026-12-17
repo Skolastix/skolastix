@@ -27,6 +27,90 @@
         "subjects.columns.code_nomenclature.nullable",
         "mefs.columns.code_national.nullable"
       ]
+    },
+    {
+      "écart": "RefLevel devient RefTeacherRank (lot 4) : noms techniques et adresse d'API",
+      "file": "openapi\\.json",
+      "renames": {
+        "ref_teacher_ranks": "ref_levels",
+        "RefTeacherRank": "RefLevel",
+        "\\brank_id\\b": "level_id",
+        "\\brank_entry_date\\b": "level_entry_date",
+        "Ref Teacher Ranks": "Ref Levels"
+      },
+      "resort": [
+        "paths",
+        "components.schemas"
+      ]
+    },
+    {
+      "écart": "RefLevel devient RefTeacherRank (lot 4)",
+      "file": "(records/.*|actions|exports|solver/.*|reports_registry)\\.json",
+      "renames": {
+        "ref_teacher_ranks": "ref_levels",
+        "RefTeacherRank": "RefLevel",
+        "\\brank_id\\b": "level_id",
+        "\\brank_entry_date\\b": "level_entry_date"
+      },
+      "resort": "recursive"
+    },
+    {
+      "écart": "RefLevel devient RefTeacherRank (lot 4)",
+      "file": "menus_.*\\.json",
+      "renames": {
+        "ref_teacher_ranks": "ref_levels",
+        "RefTeacherRank": "RefLevel",
+        "\\brank_id\\b": "level_id",
+        "\\brank_entry_date\\b": "level_entry_date"
+      }
+    },
+    {
+      "écart": "RefLevel devient RefTeacherRank (lot 4)",
+      "file": "db_(fresh|demo)_schema\\.json",
+      "renames": {
+        "ref_teacher_ranks": "ref_levels",
+        "RefTeacherRank": "RefLevel",
+        "\\brank_id\\b": "level_id",
+        "\\brank_entry_date\\b": "level_entry_date"
+      },
+      "resort": [
+        "",
+        "*.columns"
+      ],
+      "resort_lists": [
+        "*.foreign_keys",
+        "*.unique"
+      ]
+    },
+    {
+      "écart": "RefLevel devient RefTeacherRank (lot 4)",
+      "file": "db_(fresh|demo)_data\\.json",
+      "renames": {
+        "ref_teacher_ranks": "ref_levels",
+        "RefTeacherRank": "RefLevel",
+        "\\brank_id\\b": "level_id",
+        "\\brank_entry_date\\b": "level_entry_date"
+      },
+      "resort_rows": true
+    },
+    {
+      "écart": "RefLevel devient RefTeacherRank (lot 4) : les lignes de droits par défaut sont créées dans l'ordre des noms techniques — la ligne de cet objet change de rang, donc les identifiants des lignes suivantes",
+      "file": "records/ir_model_access\\.json",
+      "drop_json_keys": [
+        "body.items.id"
+      ],
+      "resort_items": "body.items"
+    },
+    {
+      "écart": "idem, contenu des bases",
+      "file": "db_(fresh|demo)_data\\.json",
+      "drop_json_keys": [
+        "ir_model_access.id"
+      ],
+      "resort_rows": true
     }
-  ]
+  ],
+  "file_renames": {
+    "records/ref_teacher_ranks.json": "records/ref_levels.json"
+  }
 }

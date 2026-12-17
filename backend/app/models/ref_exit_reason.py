@@ -6,7 +6,7 @@ from backend.app.models.base import Base
 class RefExitReason(Base):
     """Motif de sortie d'un élève (SIECLE `CODE_MOTIF_SORTIE`). Table volontairement vide au
     départ : le code n'a pas de nomenclature fermée connue, l'import crée la ligne manquante
-    plutôt que de perdre l'information, comme RefFunction/RefLevel pour les enseignants."""
+    plutôt que de perdre l'information, comme RefFunction/RefTeacherRank pour les enseignants."""
 
     __tablename__ = "ref_exit_reasons"
 

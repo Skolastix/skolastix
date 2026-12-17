@@ -4,8 +4,12 @@ from sqlalchemy import Integer, String
 from backend.app.models.base import Base
 
 
-class RefLevel(Base):
-    __tablename__ = "ref_levels"
+class RefTeacherRank(Base):
+    """
+    Grades de carrière d'un enseignant (Classe normale, Hors classe…) — anciennement `RefLevel`,
+    renommé en version 1.1.0 du module : il ne s'agit pas des niveaux scolaires (`RefGrade`).
+    """
+    __tablename__ = "ref_teacher_ranks"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     # Code du flux STS (INDIVIDU/FONCTION, INDIVIDU/GRADE) : c'est LA clé d'appariement à

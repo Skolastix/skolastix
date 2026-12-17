@@ -57,7 +57,7 @@ from backend.app.models.ref_city import RefCity
 from backend.app.modules.base_school_french.models.ref_function import RefFunction
 from backend.app.modules.base_school_french.models.ref_election_method import RefElectionMethod
 from backend.app.models.ref_grade import RefGrade
-from backend.app.modules.base_school_french.models.ref_level import RefLevel
+from backend.app.modules.base_school_french.models.ref_teacher_rank import RefTeacherRank
 from backend.app.models.school import School
 from backend.app.models.service import Service
 from backend.app.models.subject import Subject
@@ -599,7 +599,7 @@ def _apply_plan(db: Session, flux, school: School, plan: dict, selection: dict, 
                 "gender": GENDER_FROM_STS.get((teacher["sexe"] or "").strip()),
                 # GRADE et FONCTION sont appariés sur le CODE de leur référentiel ; la ligne est
                 # créée si le code est inconnu, plutôt que de perdre l'information.
-                "level_id": _find_or_create_ref(db, RefLevel, teacher["grade_code"]),
+                "rank_id": _find_or_create_ref(db, RefTeacherRank, teacher["grade_code"]),
                 "function_id": _find_or_create_ref(db, RefFunction, teacher["fonction_code"]),
             }
             vals = {k: v for k, v in vals.items() if v is not None or k in ("last_name", "is_epp")}
