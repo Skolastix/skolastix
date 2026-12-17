@@ -1327,8 +1327,8 @@ de définition, pour disposer d'une référence stable.
 | Valeur par défaut en base sur douze colonnes obligatoires passées dans `timetable_preparation` (lot 5, § 6.2), identique au défaut applicatif | Non |
 | Table `ir_modules`, colonne `module`, colonnes devenues facultatives en base | Non |
 | Ligne `modules` ajoutée dans `instance.yaml` | Non : ajoutée par la mise à jour |
-| Réglages du calcul dans la section `timetable_solver:` d'`instance.yaml` (lot 7) ; anciens noms `SOLVER_*` et `server.shutdown_solver_timeout_seconds` toujours lus ; le message de refus au démarrage (moteur Timefold en mode client) cite les nouveaux noms, suivis des anciens — *proposé, à valider* | Administrateur seulement : texte d'une erreur de configuration |
-| Au chargement de la page, les modules frontend sont activés avant le premier chargement des données (une requête `GET /api/ui/modules` les précède) (lot 7) — *proposé, à valider* | Non : mêmes écrans, une fraction de seconde de délai au premier affichage |
+| Réglages du calcul dans la section `timetable_solver:` d'`instance.yaml` (lot 7) ; anciens noms `SOLVER_*` et `server.shutdown_solver_timeout_seconds` toujours lus ; le message de refus au démarrage (moteur Timefold en mode client) cite les nouveaux noms, suivis des anciens | Administrateur seulement : texte d'une erreur de configuration |
+| Au chargement de la page, les modules frontend sont activés avant le premier chargement des données (une requête `GET /api/ui/modules` les précède) (lot 7) | Non : mêmes écrans, une fraction de seconde de délai au premier affichage |
 
 **Lots 9 à 11.** Ils apportent de vraies nouveautés. Celles-ci ne changent rien tant qu'on ne s'en sert pas :
 une installation en français, où tous les modules sont actifs, reste identique à la référence.
