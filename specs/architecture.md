@@ -3827,7 +3827,9 @@ rendus simultanés), `gc.disable()` le temps du rendu (ce qui neutralise aussi `
 sans effet quand le GC est désactivé), et attente d'une éventuelle collecte déjà en cours à l'entrée
 (suivie par `gc.callbacks`). Les objets WeasyPrint (Document, pages) doivent être créés ET libérés
 dans la garde — `render_pdf()` et `_page_count()` (tests) le font. Coût : aucune collecte cyclique
-pendant un rendu, quelques centaines de ms au plus.
+pendant toute la durée d'un rendu, et les rendus attendent les uns après les autres. Un rendu de
+grilles prend plusieurs secondes, voire plusieurs dizaines (voir §I) : pendant ce temps, toute autre
+impression servie par le même processus attend.
 
 **Reproduction** (sans la suite) : démarrer une JVM (`jpype.startJVM()`), appeler
 `java.lang.System.gc()` en boucle dans un thread Python, et `weasyprint.HTML(string=...).render()`
@@ -3835,6 +3837,50 @@ en boucle dans le thread principal sur un HTML riche en texte et en tableaux : p
 sur la machine de dev (aarch64), 8 essais sur 8 (7 aborts glibc, 1 segfault) ; aucun en 40 s avec
 chaque rendu sous la garde, 5 essais sur 5. Sans collecteur concurrent : aucun, 3 essais sur 3. Pistes écartées : `-Xrs` (signaux de la JVM — sans rapport, c'est glibc qui appelle `abort()`)
 et la finalisation des proxys JPype (les objets libérés au moment du crash sont ceux de WeasyPrint).
+
+### I. Performances du rendu des grilles
+
+**Mesure** (base de démo `timetable.db`, 2026-12-18) : le rendu coûte environ **0,17 s par page de
+grille**, presque entièrement dans WeasyPrint. La lecture des données et le gabarit Jinja pèsent
+moins de 2 % du total.
+
+| Rapport | Pages | Données + HTML | Mise en page | Écriture PDF | Taille |
+|---|---|---|---|---|---|
+| `timetable_teacher` | 40 | 0,1 s | 3,6 s | 3,3 s | 5,9 Mo |
+| `timetable_division` | 8 | 0,04 s | 1,2 s | 0,7 s | 1,2 Mo |
+| `course_list` | 3 | 0,02 s | 0,1 s | 0,02 s | 11 Ko |
+
+La base de démo est presque vide (72 cours pour 40 enseignants). Dans un vrai établissement, une
+grille porte une vingtaine de cours, et chaque page coûte davantage : imprimer les grilles de tous
+les enseignants d'un lycée prend **plusieurs dizaines de secondes**.
+
+**Les pointillés coûtaient la moitié du temps.** WeasyPrint dessine une bordure `dotted` point par
+point, chaque point étant un cercle de 4 courbes de Bézier. Le séparateur de créneau
+(`.timetable-hour-divider`) en produisait environ 130 000 sur 40 pages. Variantes mesurées sur ce
+même rapport :
+
+| Séparateur | Total | PDF |
+|---|---|---|
+| `1pt dotted` (avant) | 6,9 s | 5,9 Mo |
+| **`1pt dashed` (retenu)** | **4,9 s** | **337 Ko** |
+| `0.5pt solid` clair | 4,4 s | 151 Ko |
+| `repeating-linear-gradient` | 17 s | 2,2 Mo |
+| motif SVG répété en fond | 7,7 s | 1,4 Mo |
+
+Règle : **pas de bordure `dotted` dans un gabarit répété sur de nombreuses pages**. Les tests
+(`test_divider_is_dashed_and_behind_course_boxes`) le vérifient pour le séparateur de créneau.
+
+**Ce qui reste à gagner.** Le temps restant vient de la mise en page, écrite en Python pur. La
+grille est construite en flexbox, avec des centaines d'éléments en position absolue par page, que la
+mise en page flex recalcule plusieurs fois. Le §A recommandait `<table>`, que ce gabarit n'utilise
+pas : c'est la piste suivante, pas encore mesurée.
+
+**Conséquence sur l'architecture.** Avec des rendus de plusieurs dizaines de secondes, le verrou
+global du §H devient un vrai goulot d'étranglement : une seule impression à la fois par processus.
+Pour imprimer plusieurs documents en parallèle, il faudra faire les rendus dans des processus
+séparés (chacun avec son propre Pango et son propre ramasse-miettes), avec ou sans Timefold. Côté
+interface, une attente de cette durée appelle au moins un indicateur, voire un traitement en tâche
+de fond comme pour la résolution.
 
 ## 23. Idées pour Plus Tard
 

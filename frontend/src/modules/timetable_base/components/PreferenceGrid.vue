@@ -170,7 +170,7 @@ import GridContainer from './GridContainer.vue';
 import BrushPalette from './BrushPalette.vue';
 import { useTimeslotGrid, findTimeslotAt } from '../../../composables/useTimeslotGrid';
 import { useGenericCache } from '../../../composables/useGenericCache';
-import { fetchAllGenericItems } from '../../../services/api';
+import { apiFetch, fetchAllGenericItems } from '../../../services/api';
 import { _t } from '../../../i18n';
 
 const props = withDefaults(defineProps<{
@@ -688,7 +688,9 @@ async function paintCell(day: number, hour: number) {
   try {
     await Promise.all(
       ids.map(id =>
-        fetch('/api/generic/resource_preferences', {
+        // apiFetch, jamais fetch() brut : il porte l'en-tête de la base (X-Klepsydrix-Database,
+        // sans lequel le serveur répond 428) et le jeton d'écriture (mode exclusif).
+        apiFetch('/api/generic/resource_preferences', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
