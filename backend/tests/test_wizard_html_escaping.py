@@ -79,13 +79,3 @@ class TestWizardReportsEscapeTheirData:
 
         assert "<img" not in html
         assert "&lt;img" in html
-
-    def test_audit_report_escapes_the_school_name(self):
-        from backend.app.models.wizard_sts_export import _audit_html
-
-        class _School:
-            name = '<img src=x onerror="alert(1)">'
-
-        html = _audit_html([], _School())
-
-        assert "<img" not in html

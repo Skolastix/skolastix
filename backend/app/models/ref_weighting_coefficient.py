@@ -2,10 +2,9 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Integer, Float, Boolean, false as sa_false
 from backend.app.models.base import Base
-from backend.app.models.sts_compliance import StsComplianceMixin
 
 
-class RefWeightingCoefficient(StsComplianceMixin, Base):
+class RefWeightingCoefficient(Base):
     """
     Valeur de pondération autorisée, référencée par `Course`, `CourseTeacherWeighting`,
     `MefService` et `Service` (tous `weighting_coefficient_id`) — plutôt qu'un flottant libre sur
@@ -26,9 +25,8 @@ class RefWeightingCoefficient(StsComplianceMixin, Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     weighting_coefficient: Mapped[float] = mapped_column(Float, unique=True, nullable=False, info={"label": "Pondération", "min": 0.0, "max": 5.0, "step": "0.05"})
-    # Conformité à la nomenclature officielle STS-web (voir StsComplianceMixin) : vrai pour les
-    # valeurs seedées par init_db.py, jamais modifiable via l'API.
-    is_sts_compliant: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Conforme STS-web", "readOnly": True})
+    # is_sts_compliant (conformité à la nomenclature STS-web, et sa protection) : ajouté par le
+    # module timetable_french.
 
     @property
     def display_name(self) -> str:

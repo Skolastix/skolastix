@@ -4662,3 +4662,50 @@ gardent leurs identifiants, une saisie d'administrateur n'est pas touchée) ; av
 `module_fixtures/demo_upgrade` : ajout à une base existante (table, colonne unique, données,
 `post_install`, groupe impliqué, `access` et `override`), migration 1.0 → 1.1, retrait puis retour sans
 réinstallation, et échec d'une migration suivi de la restauration de la base.
+
+### D. Premier module extrait : `timetable_french` (lot 3)
+
+`backend/app/modules/timetable_french/` porte la **remontée vers STS-web** : audit et export
+(`models/sts_audit.py`, `models/sts_export.py` et le schéma `models/emp_sts.xsd`, venus de `core/`),
+l'assistant « Remonter vers STS-web » (`wizards/sts_export.py`), et les attributs qu'ils lisent,
+ajoutés par extension :
+
+| Modèle | Ajouté par `timetable_french` |
+|---|---|
+| `Subject`, `Division`, `MefService`, `Service`, `Course` | `is_excluded_from_sts` (trois niveaux d'exclusion volontaire) — miroir `Service` ← `MefService`, recopié sur les cours générés |
+| `Course` | `election_method_id` et sa relation, `is_in_sts_scope`, `is_exported_to_sts` |
+| `Modality`, `RefWeightingCoefficient` | `is_sts_compliant` et sa protection (mêmes contrôles que `StsComplianceMixin`, exposés en `check_create`/`check_update`/`check_delete`) |
+
+Ses écrans (`ui.json`) remettent à leur place le filtre prédéfini des classes, la colonne et les deux
+champs du cours, et l'entrée « Remonter vers STS-web » du menu Pré-rentrée. Ses données (`data/`)
+livrent les neuf modalités de la nomenclature nationale et la conformité des pondérations ; le bloc
+ne fournit plus que la modalité par défaut « CG ».
+
+Trois points d'extension ont été ajoutés au bloc pour l'occasion, sans rien changer à son
+comportement : `WizardCourseGeneration._course_vals_from_service()` (valeurs recopiées du service sur
+chaque cours généré), `Service._MEF_SERVICE_MIRROR_FIELDS` complétable par une extension, et un filtre
+prédéfini vide dans la liste des classes, où le module insère le sien.
+
+`timetable_base` passe en 1.1.0 et `timetable_french` déclare `extracted_from` : une base créée avant
+l'extraction l'inscrit sans réinstallation. La synchronisation des droits garde l'identifiant d'une
+ligne dont l'objet change de module (ici `wizard_sts_exports`).
+
+**Tests avec et sans le module.** Les tests d'un module vivent dans son dossier `tests/` (ici
+`test_sts_export.py`, et le test d'échappement du rapport d'audit, déplacés sans changer leurs
+vérifications). `backend/app/modules/conftest.py` ignore les tests des modules que l'instance ne
+charge pas. Les fixtures communes sont remontées dans `backend/conftest.py`. `pytest.ini` (à la racine)
+fixe la racine des tests et le mode d'import `importlib`, avec les paquets d'espace de noms : sans
+cela, pytest importerait les paquets des modules une seconde fois sous un autre nom, ce qui rejouerait
+leurs extensions. La suite se lance deux fois :
+
+```bash
+backend/.venv/bin/python -m pytest                                          # tous les modules
+KLEPSYDRIX_CONFIG=<instance.yaml listant seulement timetable_base> backend/.venv/bin/python -m pytest
+```
+
+Le jeu de démonstration (`init_demo.py`) suppose tous les modules installés.
+
+La suite de tests désactive la mise à niveau automatique (`backend/conftest.py`) : les tests qui
+démarrent l'application réelle vérifient les bases du dossier configuré — en développement, celles du
+développeur —, et le passage « sans module » les aurait mises à niveau dans un sens, le passage complet
+dans l'autre (constaté). Les tests de la mise à niveau tournent dans leurs propres processus.

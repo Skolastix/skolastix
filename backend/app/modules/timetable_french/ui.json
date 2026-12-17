@@ -1,0 +1,14 @@
+[
+  { "panel": "timetable_base.divisions_list", "path": "$.listConfig.predefinedFilters",
+    "insert": [{ "name": "Exclues de la remontée STS", "domain": [["is_excluded_from_sts", "=", true]] }] },
+
+  { "panel": "timetable_base.courses_list", "collection": "columns", "after": "mission_id",
+    "insert": { "election_method_id": { "visibleByDefault": false } } },
+
+  { "panel": "timetable_base.courses_form", "after_field": "alternation_id", "insert": ["is_excluded_from_sts"] },
+  { "panel": "timetable_base.courses_form", "after_field": "mission_id", "insert": ["election_method_id"] },
+
+  { "menu": "timetable_base.prerentree_root", "after": "eleves_export_action",
+    "insert": [{ "id": "sts_export_action", "icon": "wrench", "title": "Remonter vers STS-web",
+                 "action": { "resourceKey": "wizard_sts_exports", "actionId": "export_sts_flux" } }] }
+]

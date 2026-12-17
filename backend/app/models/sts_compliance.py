@@ -7,7 +7,9 @@ class StsComplianceMixin:
     STS-web (`is_sts_compliant=True`) et d'autres sont des valeurs ajoutées localement par un
     établissement, sans garantie d'être acceptées par STS-web à la remontée.
 
-    Partagé par `Modality`, `RefElectionMethod` et `RefWeightingCoefficient` : trois tables vers
+    Utilisé par `RefElectionMethod` ; `Modality` et `RefWeightingCoefficient` reçoivent la même
+    protection du module timetable_french (voir modules/timetable_french/models/sts_compliance.py,
+    qui appelle les contrôles `check_*` ci-dessous). Trois tables vers
     lesquelles un `Course` pointe, et dont la conformité conditionne `Course.is_exported_to_sts`
     (voir `sts_audit.py`, contrôles `_modalites_non_conformes` / `_modes_election_non_conformes` /
     `_ponderations_non_conformes`).
@@ -21,8 +23,8 @@ class StsComplianceMixin:
     `super().create()`/`.update()`/`.delete()` délèguent correctement à `CRUDMixin`.
     """
 
-    @classmethod
-    def create(cls, db: Session, vals: dict):
+    @staticmethod
+    def check_create(vals: dict) -> None:
         """
         Refuse une tentative de poser `is_sts_compliant` à vrai dès la création. Une clé absente,
         ou explicitement fausse, ne change rien au défaut (`False`) : seule une tentative de la
@@ -34,12 +36,12 @@ class StsComplianceMixin:
                 "officielle STS-web, posée une fois pour toutes par le seed de référence "
                 "(init_db.py), porte cette valeur."
             )
-        return super().create(db, vals)
 
-    def update(self, db: Session, vals: dict):
+    @staticmethod
+    def check_update(record, vals: dict) -> None:
         """
         Refuse tout changement RÉEL de `is_sts_compliant`, dans un sens comme dans l'autre. La
-        valeur courante (`self.is_sts_compliant`) est lue ICI, avant l'appel à `super().update()`
+        valeur courante (`record.is_sts_compliant`) est lue ICI, avant l'appel à `super().update()`
         qui la remplacerait déjà par celle du payload — un `@constrains` classique, qui ne
         s'exécute qu'après le flush interne de `CRUDMixin.update()`, arrive trop tard pour la
         comparer à l'ancienne valeur (voir architecture.md, section sur ce mixin).
@@ -49,23 +51,35 @@ class StsComplianceMixin:
         lecture seule non touchés), la bloquer casserait toute modification anodine d'une ligne
         déjà conforme (renommer un libellé, par exemple).
         """
-        if "is_sts_compliant" in vals and bool(vals["is_sts_compliant"]) != self.is_sts_compliant:
+        if "is_sts_compliant" in vals and bool(vals["is_sts_compliant"]) != record.is_sts_compliant:
             raise ValueError(
                 "is_sts_compliant n'est jamais modifiable : c'est la conformité à la nomenclature "
                 "STS-web, déterminée une fois pour toutes par le seed de référence."
             )
-        return super().update(db, vals)
 
-    def delete(self, db: Session):
+    @staticmethod
+    def check_delete(record) -> None:
         """
         Une ligne de la nomenclature officielle ne se supprime jamais, qu'elle soit référencée ou
         non par un cours — contrairement à une ligne non conforme ajoutée localement, qui reste
         une donnée ordinaire (protégée seulement si elle est effectivement utilisée, via
         `ondelete=RESTRICT` côté clé étrangère).
         """
-        if self.is_sts_compliant:
+        if record.is_sts_compliant:
             raise ValueError(
-                f"Impossible de supprimer « {self.display_name} » : elle appartient à la "
+                f"Impossible de supprimer « {record.display_name} » : elle appartient à la "
                 f"nomenclature officielle STS-web (is_sts_compliant)."
             )
+
+    @classmethod
+    def create(cls, db: Session, vals: dict):
+        StsComplianceMixin.check_create(vals)
+        return super().create(db, vals)
+
+    def update(self, db: Session, vals: dict):
+        StsComplianceMixin.check_update(self, vals)
+        return super().update(db, vals)
+
+    def delete(self, db: Session):
+        StsComplianceMixin.check_delete(self)
         return super().delete(db)

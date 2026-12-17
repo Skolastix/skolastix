@@ -90,14 +90,9 @@ class TestStructuralValidation:
                 "name": "X", "resource": "divisions", "domain": json.dumps([("not_a_real_field", "=", "x")]),
             })
 
-    def test_accepts_valid_domain_on_a_direct_field(self, db_session):
-        owner = _make_user_with_full_custom_filter_access(db_session)
-        _make_user_as(db_session, owner.id)
-        f = CustomFilter.create(db_session, {
-            "name": "Exclues STS", "resource": "divisions",
-            "domain": json.dumps([["is_excluded_from_sts", "=", True]]),
-        })
-        assert json.loads(f.domain) == [["is_excluded_from_sts", "=", True]]
+    # test_accepts_valid_domain_on_a_direct_field : déplacé dans le module timetable_french
+    # (modules/timetable_french/tests/test_custom_filter_sts.py) — son exemple de champ direct est
+    # l'exclusion de la remontée STS, que ce module ajoute aux classes.
 
 
 class TestConsultationReadScope:

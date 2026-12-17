@@ -1347,6 +1347,7 @@ une installation en français, où tous les modules sont actifs, reste identique
 | 0. Référence | Terminé | Outil `backend/tools/iso_reference.py` ([architecture.md § 28.A](architecture.md)) ; deux ordres aléatoires fixés ; référence dans `logs/iso_reference/lot0/` |
 | 1. Mécanisme | Terminé | [architecture.md § 28.B](architecture.md). Bloc provisoire `timetable_base` (porte le `ui.json` complet et les rapports). Écart au plan, pour l'isofonctionnalité : les 37 champs écrits `"name"` ne sont pas réécrits dans le fichier ; ils sont normalisés en `{ "key": … }` en interne et repris tels quels en sortie. De même, les `id` donnés aux 47 onglets et groupes ne sortent pas de l'API |
 | 2. Bases existantes | Terminé | [architecture.md § 28.C](architecture.md). `ir_modules` est une table technique (pas un modèle) : invisible de l'API et des droits. Testé en SQLite et PostgreSQL. `instance.yaml` local complété par `ensure-config` (copie de l'original dans `logs/instance.yaml.avant-lot2`) |
+| 3. Pilote `timetable_french` | Terminé | [architecture.md § 28.D](architecture.md). L'import STS (et son extension par `timetable_french` pour l'horaire hebdomadaire) attend le lot 4, avec `base_school_french`. `pytest.ini` ajouté pour les tests de modules |
 
 ## 8. Décisions prises
 

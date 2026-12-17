@@ -20,7 +20,7 @@ et `GROUPE/LIBELLE_LONG`, déclarées facultatives par le schéma (FORMATS_JUSTI
 
 **Le document est construit avec ElementTree, jamais par concaténation de chaînes** : c'est
 l'arbre qui garantit l'échappement des caractères, la fermeture des balises et l'encodage. Puis il
-est **validé contre le schéma** (`schemas/emp_sts.xsd`) avant d'être rendu. Un fichier invalide est
+est **validé contre le schéma** (`emp_sts.xsd`) avant d'être rendu. Un fichier invalide est
 une erreur de programmation ici, pas une donnée mal saisie — d'où une exception explicite plutôt
 qu'un fichier douteux transmis à l'académie.
 
@@ -32,7 +32,7 @@ from xml.etree import ElementTree as ET
 
 ROOT_TAG = "EDT_STS"
 
-SCHEMA_PATH = pathlib.Path(__file__).parent / "schemas" / "emp_sts.xsd"
+SCHEMA_PATH = pathlib.Path(__file__).parent / "emp_sts.xsd"
 
 EN_TETE = (
     " Fichier de remontee STS-web produit par Klepsydrix.\n\n"
@@ -241,7 +241,7 @@ def _ajouter_structure(racine, par_structure: dict):
 
 def validate_against_schema(contenu: str):
     """
-    Valide le document contre `schemas/emp_sts.xsd`. Filet de sécurité de dernier ressort : un
+    Valide le document contre `emp_sts.xsd`. Filet de sécurité de dernier ressort : un
     document invalide signale un défaut de CE module, pas une donnée mal saisie — les erreurs de
     données, elles, sont attrapées bien avant par l'audit. Mieux vaut refuser de produire que
     transmettre un fichier douteux à l'académie.

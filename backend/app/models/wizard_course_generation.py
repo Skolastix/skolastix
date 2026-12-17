@@ -67,7 +67,7 @@ def _courses_from_alignment(db: Session, alignment: Alignment) -> list[dict]:
                 "duration_minutes": repartition.duration_minutes,
                 "week_type": _week_type_for(repartition.periodicity),
                 "weighting_coefficient_id": template_service.weighting_coefficient_id,
-                "is_excluded_from_sts": template_service.is_excluded_from_sts,
+                **WizardCourseGeneration._course_vals_from_service(template_service),
             })
     return vals_list
 
@@ -117,7 +117,7 @@ def _courses_from_group_service(db: Session, service: Service) -> list[dict]:
             "duration_minutes": repartition.duration_minutes,
             "week_type": _week_type_for(repartition.periodicity),
             "weighting_coefficient_id": service.weighting_coefficient_id,
-            "is_excluded_from_sts": service.is_excluded_from_sts,
+            **WizardCourseGeneration._course_vals_from_service(service),
             "group_ids": [service.group_id],
         }
         for _ in range(repartition.occurrence_count):
@@ -150,7 +150,7 @@ def _courses_from_service(db: Session, service: Service) -> list[dict]:
             "duration_minutes": repartition.duration_minutes,
             "week_type": _week_type_for(repartition.periodicity),
             "weighting_coefficient_id": service.weighting_coefficient_id,
-            "is_excluded_from_sts": service.is_excluded_from_sts,
+            **WizardCourseGeneration._course_vals_from_service(service),
         }
 
         if repartition.group_type == RepartitionGroupType.FULL_CLASS:
@@ -204,6 +204,15 @@ def generate_courses_from_services(db: Session) -> dict:
 
 
 class WizardCourseGeneration(TransientModel):
+    @classmethod
+    def _course_vals_from_service(cls, service, **kwargs) -> dict:
+        """
+        Valeurs propres aux modules, recopiées du Service d'origine sur chaque cours généré —
+        point d'extension : un module qui ajoute un champ au cours et au service (ex.
+        timetable_french, exclusion de la remontée STS) surcharge cette méthode avec super().
+        """
+        return {}
+
     """
     Wizard (voir __actions__) qui régénère tous les Course à partir de la répartition des
     services — enregistrement singleton (id=1 fixe, pas de liste), voir ui.json.

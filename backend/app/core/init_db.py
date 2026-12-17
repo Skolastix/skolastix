@@ -336,28 +336,15 @@ def seed_reference_data(db: Session):
             {"name": name, "specialty_choice_limit": specialty_choice_limit},
         )
 
-    # Modalités de cours (CODE_MOD_COURS du flux STS), issues de la Base Académique des
-    # Nomenclatures : donnée de référence nationale, présente dans toute base de production
-    # au même titre que ref_grades. is_sts_compliant=true pour les neuf : c'est un INSERT SQL
-    # brut, seul chemin qui puisse écrire true (voir StsComplianceMixin, jamais via l'API).
-    # « CG » est inséré EN PREMIER à dessein : Course.modality_id vaut 1 par défaut, et c'est
-    # la modalité par défaut d'un cours. Ne pas réordonner cette liste sans changer ce défaut.
-    modalities_data = [
-        ("CG", "COURS", "COURS GENERAL"),
-        ("EC", "ENS. COMP.", "ENSEIGNEMENT COMPLEMENTAIRE"),
-        ("AT", "ATELIER", "ATELIER"),
-        ("TD", "TD", "TRAVAUX DIRIGES"),
-        ("AP", "ATP", "ATELIER DE PRATIQUE"),
-        ("TP", "TP", "TRAVAUX PRATIQUES"),
-        ("AI", "AIDE IND", "AIDE INDIVIDUALISEE - SOUTIEN"),
-        ("PL", "PLURIDISC", "PLURIDISCIPLINAIRE"),
-        ("MO", "MODULE", "MODULE MONO-DISCIPLINAIRE"),
-    ]
-    for code, name, long_name in modalities_data:
-        db.execute(
-            text("INSERT INTO modalities (code, name, long_name, is_sts_compliant) VALUES (:code, :name, :long_name, true)"),
-            {"code": code, "name": name, "long_name": long_name},
-        )
+    # Modalité de cours par défaut (« CG », cours général) — la seule que fournit ce bloc : sans
+    # elle, on ne peut pas créer de cours (Course.modality_id vaut 1 par défaut, d'où son insertion
+    # EN PREMIER). Les huit autres modalités de la nomenclature nationale (CODE_MOD_COURS du flux
+    # STS) et leur conformité STS-web sont livrées par le module timetable_french
+    # (modules/timetable_french/data/modalities.json), dans le même ordre.
+    db.execute(
+        text("INSERT INTO modalities (code, name, long_name) VALUES (:code, :name, :long_name)"),
+        {"code": "CG", "name": "COURS", "long_name": "COURS GENERAL"},
+    )
 
     # Modalités d'élection (nomenclature nationale STSWEB) — même statut que modalities
     # ci-dessus : donnée de référence nationale, seedée ici et non par init_demo.py (déplacée
@@ -381,9 +368,11 @@ def seed_reference_data(db: Session):
     # PREMIER à dessein : Course/CourseTeacherWeighting/MefService/Service.
     # weighting_coefficient_id valent tous 1 par défaut, et doivent donc pointer vers 1.00.
     weighting_coefficients_data = [1.00, 0.25, 0.5, 0.75, 1.25, 1.5]
+    # Leur conformité STS-web (is_sts_compliant) est posée par le module timetable_french
+    # (modules/timetable_french/data/ref_weighting_coefficients.json).
     for value in weighting_coefficients_data:
         db.execute(
-            text("INSERT INTO ref_weighting_coefficients (weighting_coefficient, is_sts_compliant) VALUES (:value, true)"),
+            text("INSERT INTO ref_weighting_coefficients (weighting_coefficient) VALUES (:value)"),
             {"value": value},
         )
 

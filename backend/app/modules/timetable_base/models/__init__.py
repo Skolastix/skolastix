@@ -83,7 +83,6 @@ from backend.app.models import wizard_grid_settings  # noqa: F401
 from backend.app.models import wizard_omogen_settings  # noqa: F401
 from backend.app.models import wizard_optimize_timetable  # noqa: F401
 from backend.app.models import wizard_specialty_group_generation  # noqa: F401
-from backend.app.models import wizard_sts_export  # noqa: F401
 from backend.app.models import wizard_sts_import  # noqa: F401
 from backend.app.models import wizard_student_class_assignment  # noqa: F401
 from backend.app.models import wizard_teacher_assignment  # noqa: F401

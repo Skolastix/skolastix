@@ -328,13 +328,18 @@ class TestUiAssembly:
 # ---------------------------------------------------------------------------------------------
 
 class TestDefaultInstance:
-    def test_no_extension_applied_to_real_models(self):
+    def test_only_loaded_modules_extend_real_models(self):
+        """Sans module supplémentaire, rien ne change : seules les extensions des modules chargés
+        par l'instance s'appliquent (jamais celles des modules de test)."""
         import backend.app.models  # noqa: F401
+        from backend.app.core.modules import loaded_modules
         from backend.app.core.modules.extension import APPLIED
         from backend.app.models.base import Base
 
         mapped = {mapper.class_ for mapper in Base.registry.mappers}
-        assert not (mapped & set(APPLIED))
+        loaded = {m.name for m in loaded_modules()}
+        for target in mapped & set(APPLIED):
+            assert {module for module, _ in APPLIED[target]} <= loaded, target
 
     def test_every_model_wizard_or_report_file_is_imported(self):
         """Un fichier oublié dans un __init__.py serait ignoré sans erreur : on le détecte ici."""

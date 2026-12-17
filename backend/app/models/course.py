@@ -331,12 +331,8 @@ class Course(Base):
     # Le solveur l'ignore totalement : il raisonne sur week_type, jamais sur des semaines
     # calendaires. ondelete=SET NULL : perdre l'alternance ne doit jamais emporter le cours.
     alternation_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("alternations.id", ondelete="SET NULL"), nullable=True, info={"label": "Alternance", "readOnly": True})
-    # Exclusion de la remontée STS portée par le cours lui-même — le niveau le plus fin des trois.
-    # Par défaut tout cours est remonté : c'est à l'utilisateur de désigner ceux qui ne doivent pas
-    # l'être (réunions, faux cours créés pour l'affichage...). Recopié du Service d'origine à la
-    # génération, puis modifiable cours par cours.
-    is_excluded_from_sts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Exclure de la remontée STS"})
-    election_method_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"label": "Mode d'élection"})
+    # is_excluded_from_sts, election_method_id (et la relation election_method) : ajoutés par le
+    # module timetable_french (remontée STS).
     family_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("families.id", ondelete="SET NULL"), nullable=True, info={"label": "Famille"})
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": "Établissement"})
 
@@ -363,7 +359,6 @@ class Course(Base):
         "CourseTeacherWeighting", back_populates="course", passive_deletes="all",
         info={"label": "Pondérations par intervenant", "help": "À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours."},
     )
-    election_method: Mapped[Optional["RefElectionMethod"]] = relationship("RefElectionMethod")
     family: Mapped[Optional["Family"]] = relationship("Family", back_populates="courses")
     school: Mapped[Optional["School"]] = relationship("School")
     
@@ -640,66 +635,8 @@ class Course(Base):
         valeurs = {self.weighting_for(t.id) for t in self.teachers}
         return len(valeurs) > 1
 
-    @property
-    def is_in_sts_scope(self) -> bool:
-        """
-        Périmètre VOULU par l'utilisateur : les **trois niveaux d'exclusion délibérée** — matière,
-        classe, service/cours. Aucun des trois n'est redondant : ils répondent à trois gestes
-        différents, exclure un enseignement, exclure une classe, exclure un cours.
-
-        Ne couvre RIEN d'autre — en particulier aucun critère technique (pondération nulle ou hors
-        nomenclature, modalité ou mode d'élection non conformes, quinzaine non tranchée). Un cours
-        qui échoue sur l'un de ces critères n'a pas été exclu par un choix de l'utilisateur : le
-        faire disparaître d'ici serait exactement l'écueil que ce champ existe pour éviter — voir
-        `is_exported_to_sts` pour le verdict complet, et `sts_audit.py` pour les anomalies
-        bloquantes dédiées à chacun de ces critères (`_ponderations_non_conformes`,
-        `_modalites_non_conformes`, `_modes_election_non_conformes`, `_quinzaines_non_tranchees`).
-
-        Le périmètre reste séparé du verdict pour la même raison qu'avant l'introduction de ces
-        contrôles : l'audit a besoin de désigner les cours qui *devraient* partir mais qu'un
-        critère technique retient. Sans cette distinction, ils sortiraient à la fois de l'export et
-        de l'audit — donc sans que personne ne l'apprenne.
-        """
-        if self.is_excluded_from_sts:
-            return False
-        if self.subject_relation is not None and self.subject_relation.is_excluded_from_sts:
-            return False
-        if any(d.is_excluded_from_sts for d in self.divisions):
-            return False
-        return True
-
-    @exposed(info={"label": "Remonté vers STS", "readOnly": True})
-    @property
-    def is_exported_to_sts(self) -> bool:
-        """
-        Verdict final : ce cours part-il dans le fichier de remontée ?
-
-        C'est le périmètre ci-dessus, moins quatre critères TECHNIQUES — aucun n'est un choix de
-        l'utilisateur, contrairement au périmètre :
-
-        - pondération nulle : STS-web ignore de toute façon les cours pondérés à zéro (« STSWEB ne
-          prend pas en compte les cours dont la pondération est à zéro ») ;
-        - pondération, modalité ou mode d'élection HORS NOMENCLATURE STS-web (voir
-          RefWeightingCoefficient/Modality/RefElectionMethod, StsComplianceMixin) ;
-        - quinzaine non tranchée (Q) : pas d'alternance (voir `_sync_alternation`), et une séance
-          sans `CODE_ALTERNANCE` est ignorée à la lecture — il n'y a pas de calendrier « une
-          semaine sur deux, on ne sait pas laquelle » à écrire.
-
-        Ces quatre critères ne sont PAS de simples conditions ici : chacun a son propre contrôle
-        d'audit bloquant (`sts_audit.py`), pour que l'échec soit signalé plutôt que silencieux.
-        """
-        if not self.is_in_sts_scope:
-            return False
-        if not self.weighting_coefficient_ref or not self.weighting_coefficient_ref.weighting_coefficient:
-            return False
-        if not self.weighting_coefficient_ref.is_sts_compliant:
-            return False
-        if self.modality is not None and not self.modality.is_sts_compliant:
-            return False
-        if self.election_method is not None and not self.election_method.is_sts_compliant:
-            return False
-        week_type = self.week_type.value if hasattr(self.week_type, 'value') else self.week_type
-        return week_type != CourseWeekType.Q.value
+    # is_in_sts_scope et is_exported_to_sts (périmètre et verdict de la remontée STS) : ajoutés par
+    # le module timetable_french.
 
     @constrains('week_type', 'period_ids', 'period_type_id', 'alternation_id')
     def _sync_alternation(self, db):

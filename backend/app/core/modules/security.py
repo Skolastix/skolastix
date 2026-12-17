@@ -242,15 +242,29 @@ def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
         (access_table.c.module.is_not(None)) | (access_table.c.is_system_generated.is_(True))
     )
     existing = [row for row in db.execute(query) if managed_group_ids is None or row.group_id in managed_group_ids]
-    by_exact = {}
-    by_legacy = {}
+    # Rapprochement d'une règle voulue avec une ligne existante, par ordre de préférence : même
+    # groupe, modèle ET module ; puis ligne générée d'avant les modules (sans module) ; puis ligne
+    # d'un autre module pour le même groupe et le même modèle (objet passé d'un module à un autre,
+    # lors d'une extraction). Dans tous les cas la ligne garde son identifiant.
+    by_exact: dict = {}
+    by_legacy: dict = {}
+    by_pair: dict = {}
     for row in existing:
         if row.module is not None:
             by_exact.setdefault((row.group_id, row.model, row.module), []).append(row)
         else:
             by_legacy.setdefault((row.group_id, row.model), []).append(row)
+        by_pair.setdefault((row.group_id, row.model), []).append(row)
 
-    kept = set()
+    kept: set = set()
+
+    def take(candidates):
+        for row in candidates or []:
+            if row.id not in kept:
+                kept.add(row.id)
+                return row
+        return None
+
     for rule in rules:
         values = {
             "model": rule.model,
@@ -263,17 +277,14 @@ def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
             "is_system_generated": True,
             "module": rule.module,
         }
-        candidates = by_exact.get((values["group_id"], rule.model, rule.module)) or by_legacy.get((values["group_id"], rule.model))
-        row = candidates.pop(0) if candidates else None
+        pair = (values["group_id"], rule.model)
+        row = take(by_exact.get(pair + (rule.module,))) or take(by_legacy.get(pair)) or take(by_pair.get(pair))
         if row is None:
             db.execute(access_table.insert().values(**values))
             continue
-        kept.add(row.id)
         current = {key: getattr(row, key) for key in values}
         if current != values:
             db.execute(access_table.update().where(access_table.c.id == row.id).values(**values))
     obsolete = [row.id for row in existing if row.id not in kept]
-    remaining = {row.id for rows in list(by_exact.values()) + list(by_legacy.values()) for row in rows}
-    obsolete = [row_id for row_id in obsolete if row_id in remaining]
     if obsolete:
         db.execute(access_table.delete().where(access_table.c.id.in_(obsolete)))

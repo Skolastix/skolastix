@@ -47,6 +47,14 @@ def pytest_runtest_makereport(item, call):
         report.longrepr = (str(item.path), item.location[1] or 0,
                            "Timefold non installé (./install.sh --with-timefold)")
 
+# Jamais de mise à niveau automatique des bases depuis la suite de tests : les tests qui démarrent
+# l'application réelle (TestClient en contexte, donc son cycle de vie) vérifient les bases du dossier
+# configuré — en développement, celles du développeur. Lancée avec une autre liste de modules (passage
+# « sans les modules extraits »), la suite les aurait mises à niveau dans un sens puis dans l'autre.
+# Les tests de la mise à niveau tournent dans leurs propres processus, avec leur propre configuration.
+settings.auto_upgrade = False
+
+
 @pytest.fixture(scope="session", autouse=True)
 def override_settings():
     settings.SOLVER_TIME_LIMIT_SECONDS = 2

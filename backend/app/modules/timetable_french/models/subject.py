@@ -1,0 +1,14 @@
+from sqlalchemy import Boolean, false as sa_false
+from sqlalchemy.orm import mapped_column
+
+from backend.app.core.modules import ModelExtension
+from backend.app.models.subject import Subject
+
+
+class SubjectSts(ModelExtension):
+    __extends__ = Subject
+
+    # Exclusion de la remontée STS, niveau 1 sur 3 (voir Course.is_exported_to_sts). C'est la
+    # matière dite « filtrable » : une matière de service intérieur (repas, réunion, permanence)
+    # est ignorée dans les emplois du temps communiqués à l'académie.
+    is_excluded_from_sts = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Exclure de la remontée STS", "after": "pedagogic_weight"})

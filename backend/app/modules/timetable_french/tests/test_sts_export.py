@@ -19,11 +19,11 @@ from backend.app.models import (
 from backend.app.models.mef import MefDivision
 from backend.app.models.teacher import TeacherDiscipline
 from backend.app.models.week_calendar import generate_week_calendar
-from backend.app.core import sts_audit
-from backend.app.core.sts_export import (
+from backend.app.modules.timetable_french.models import sts_audit
+from backend.app.modules.timetable_french.models.sts_export import (
     StsExportError, build_emp_sts, export_filename, validate_against_schema,
 )
-from backend.app.models.wizard_sts_export import WizardStsExport
+from backend.app.modules.timetable_french.wizards.sts_export import WizardStsExport
 from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()
@@ -58,6 +58,8 @@ def _weighting_id(db, value):
 @pytest.fixture
 def db_session():
     Base.metadata.create_all(bind=test_engine)
+    # Mode système assumé : base de test en mémoire, hors de toute requête (fixture de test, déplacée
+    # dans le dossier du module — le garde-fou des sessions parcourt désormais aussi ce dossier).
     db = TestSessionLocal()
     try:
         SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})

@@ -1,0 +1,61 @@
+"""
+Conformité à la nomenclature officielle STS-web des modalités de cours et des pondérations
+(`is_sts_compliant`), et sa protection — même règle que `StsComplianceMixin` (models/
+sts_compliance.py), qui protège les modes d'élection : la valeur n'est écrite que par les données
+livrées (data/), jamais par l'API.
+"""
+from sqlalchemy import Boolean, false as sa_false
+from sqlalchemy.orm import mapped_column
+
+from backend.app.core.modules import ModelExtension
+from backend.app.models.modality import Modality
+from backend.app.models.ref_weighting_coefficient import RefWeightingCoefficient
+from backend.app.models.sts_compliance import StsComplianceMixin
+
+
+def _compliance_column(after: str):
+    return mapped_column(
+        Boolean, nullable=False, default=False, server_default=sa_false(),
+        info={"label": "Conforme STS-web", "readOnly": True, "after": after},
+    )
+
+
+class ModalitySts(ModelExtension):
+    __extends__ = Modality
+
+    # Vrai pour les 9 modalités de la nomenclature nationale (data/modalities.json). Un cours
+    # pointant vers une modalité non conforme ne peut pas être remonté (Course.is_exported_to_sts).
+    is_sts_compliant = _compliance_column(after="long_name")
+
+    @classmethod
+    def create(cls, db, vals, **kwargs):
+        StsComplianceMixin.check_create(vals)
+        return super().create(db, vals, **kwargs)
+
+    def update(self, db, vals, **kwargs):
+        StsComplianceMixin.check_update(self, vals)
+        return super().update(db, vals, **kwargs)
+
+    def delete(self, db, **kwargs):
+        StsComplianceMixin.check_delete(self)
+        return super().delete(db, **kwargs)
+
+
+class RefWeightingCoefficientSts(ModelExtension):
+    __extends__ = RefWeightingCoefficient
+
+    # Vrai pour les valeurs de la nomenclature (data/ref_weighting_coefficients.json).
+    is_sts_compliant = _compliance_column(after="weighting_coefficient")
+
+    @classmethod
+    def create(cls, db, vals, **kwargs):
+        StsComplianceMixin.check_create(vals)
+        return super().create(db, vals, **kwargs)
+
+    def update(self, db, vals, **kwargs):
+        StsComplianceMixin.check_update(self, vals)
+        return super().update(db, vals, **kwargs)
+
+    def delete(self, db, **kwargs):
+        StsComplianceMixin.check_delete(self)
+        return super().delete(db, **kwargs)

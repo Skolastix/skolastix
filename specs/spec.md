@@ -1439,6 +1439,12 @@ l'autre**, à ne jamais confondre :
 
 Le format n'est pas publié par le ministère. La reconstitution utilisée est déduite du code de GEPI et CDT.
 
+**Modules.** La remontée (fichier montant : audit, export, exclusions de la remontée, conformité
+STS-web des modalités et pondérations, modalités de la nomenclature nationale) forme le module
+`timetable_french` (voir [architecture.md § 28](architecture.md)). Sans lui, l'emploi du temps
+fonctionne sans aucune de ces notions, avec la seule modalité « CG » (cours général). L'import
+(fichier descendant) reste pour l'instant dans le bloc commun.
+
 ### Import du flux descendant — implémenté
 
 Menu **Pré-rentrée > Importer un flux STS-web**, assistant en quatre étapes
@@ -1689,7 +1695,7 @@ _MEF_SERVICE_MIRROR_FIELDS`), et `Course` le recopie à son tour depuis le `Serv
 → Course, jamais une valeur à retrouver ou créer après coup.
 
 La nomenclature seedée par `init_db.py` : `1.00`, `0.25`, `0.5`, `0.75`, `1.25`, `1.5` — toutes
-`is_sts_compliant=True`. `1.00` est seedée EN PREMIER pour que le défaut (`id=1`, partagé par
+`is_sts_compliant=True` (posé par les données du module `timetable_french`). `1.00` est seedée EN PREMIER pour que le défaut (`id=1`, partagé par
 `Course`/`CourseTeacherWeighting`/`MefService`/`Service`) y corresponde. De même pour
 `RefElectionMethod`, déplacée de `init_demo.py` vers `init_db.py` : c'est une nomenclature
 nationale, pas une donnée de démonstration.
@@ -1704,7 +1710,7 @@ du cours.
 STS-web n'accepte qu'une pondération par service. Plutôt qu'un arbitrage silencieux,
 `has_heterogeneous_weighting` le signale en **avertissement** et l'export retient celle du cours.
 
-#### Audit préalable (`backend/app/core/sts_audit.py`)
+#### Audit préalable (`backend/app/modules/timetable_french/models/sts_audit.py`)
 
 Module pur, deux sévérités : **bloquant** sur les anomalies structurelles (le fichier serait rejeté
 ou faux), **avertissement** sur les écarts de volume. Quinze contrôles repris des trois logiciels
@@ -1722,11 +1728,11 @@ l'audit et non à la sérialisation, pour une raison d'usage : l'audit sait dire
 *quelle* matière est en cause, là où un échec de validation ne parle que du document. Même logique
 pour les trois contrôles de conformité : la ligne d'audit nomme le cours et la valeur fautive.
 
-#### Génération du fichier (`backend/app/core/sts_export.py`)
+#### Génération du fichier (`backend/app/modules/timetable_french/models/sts_export.py`)
 
 Le document est construit avec **`xml.etree.ElementTree`**, jamais par concaténation de chaînes :
 c'est l'arbre qui garantit l'échappement, la fermeture des balises et l'encodage. Il est ensuite
-**soumis au schéma reconstitué** (`backend/app/core/schemas/emp_sts.xsd`, via `xmlschema`) avant
+**soumis au schéma reconstitué** (`backend/app/modules/timetable_french/models/emp_sts.xsd`, via `xmlschema`) avant
 d'être rendu — dernier filet de sécurité. Un document non conforme signale un défaut du module et
 non une donnée mal saisie : il lève `StsExportError` plutôt que de partir vers l'académie.
 

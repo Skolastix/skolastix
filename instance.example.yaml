@@ -12,11 +12,13 @@
 # refuse de démarrer. Ajoutée aux installations existantes par la mise à jour (install.sh).
 modules:
   - timetable_base
+  - timetable_french
 
 # Modules déjà proposés par les mises à jour (voir backend/app/core/modules/instance_file.py) : un
 # module retiré de la liste ci-dessus par l'administrateur n'y est jamais remis.
 modules_acknowledged:
   - timetable_base
+  - timetable_french
 
 # Dossiers supplémentaires où chercher des modules (dépôts tiers), en plus de backend/app/modules/.
 # modules_paths: []

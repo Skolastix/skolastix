@@ -93,6 +93,12 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
 
     return d
 
+# Clés de `info` jamais publiées telles quelles dans le schéma : le libellé et le type ont leur
+# propre traduction (title, ui_type) ; `after` (place d'un champ ajouté par un module, voir
+# core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur.
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after")
+
+
 def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
     """
     Porte le libellé d'un champ dans le schéma, en distinguant **trois** états — et « clé absente »
@@ -127,7 +133,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             info = field_info.get(field, {})
             field_kwargs = {}
             if info:
-                json_schema_extra = {k: v for k, v in info.items() if k not in ("label", "type")}
+                json_schema_extra = {k: v for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
                 _apply_label(info, field_kwargs, json_schema_extra)
                 if "type" in info:
                     json_schema_extra["ui_type"] = info["type"]
@@ -169,7 +175,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         field_kwargs = {}
         json_schema_extra = {}
         if hasattr(column, "info") and column.info:
-            json_schema_extra = {k: (v() if callable(v) else v) for k, v in column.info.items() if k not in ("label", "type")}
+            json_schema_extra = {k: (v() if callable(v) else v) for k, v in column.info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
             _apply_label(column.info, field_kwargs, json_schema_extra)
             if "type" in column.info:
                 json_schema_extra["ui_type"] = column.info["type"]
@@ -209,7 +215,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         descriptor = getattr(model, field, None)
         info = getattr(descriptor, "info", None)
         if info:
-            json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in ("label", "type")}
+            json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
             _apply_label(info, field_kwargs, json_schema_extra)
             if "type" in info:
                 json_schema_extra["ui_type"] = info["type"]
@@ -251,7 +257,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
                             rel_schema_extra["parentField"] = rel.mapper.get_property_by_column(remote_col).key
                             break
                 for k, v in rel.info.items():
-                    if k not in ("label", "type"):
+                    if k not in _SCHEMA_PRIVATE_INFO_KEYS:
                         rel_schema_extra[k] = v() if callable(v) else v
                 # Une relation possédée (parentField présent, voir ci-dessus) accepte aussi des
                 # "commandes" façon Odoo one2many — un dict {id?, **champs} par ligne plutôt qu'un

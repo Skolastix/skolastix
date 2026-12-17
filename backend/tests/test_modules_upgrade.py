@@ -175,7 +175,9 @@ class TestLegacyDatabase:
 
         after = instance.run("upgrade", BASE)
         assert after.get("error") is None and after["needed"] and after["legacy"]
-        assert after["ir_modules"] == [["timetable_base", "1.0.0", "installed"]]
+        # Inscrite en 1.0.0, puis mise à niveau jusqu'à la version courante du bloc.
+        block_version = str(read_manifest(REPO_ROOT / "backend" / "app" / "modules" / "timetable_base").version)
+        assert after["ir_modules"] == [["timetable_base", block_version, "installed"]]
         # Aucune installation rejouée : le réglage supprimé par l'établissement le reste.
         assert after["settings"] == before["settings"]
         assert "GROUP_NAME_SEPARATOR" not in [key for _, key in after["settings"]]
