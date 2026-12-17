@@ -51,7 +51,4 @@ from backend.app.models import teacher  # noqa: F401
 from backend.app.models import timeslot  # noqa: F401
 from backend.app.models import user  # noqa: F401
 from backend.app.models import week_calendar  # noqa: F401
-from backend.app.models import wizard_classroom_assignment  # noqa: F401
-from backend.app.models import wizard_course_placement  # noqa: F401
 from backend.app.models import wizard_grid_settings  # noqa: F401
-from backend.app.models import wizard_optimize_timetable  # noqa: F401

@@ -357,7 +357,9 @@ print("RESULT=" + json.dumps({"modules": [m.name for m in loaded_modules()], "pa
     ["timetable_base", "base_school_french"],
     ["timetable_base", "timetable_preparation"],
     ["timetable_base", "base_school_french", "timetable_preparation"],
+    ["timetable_solver"],
     ["timetable_french"],
+    ["timetable_french", "timetable_solver"],
 ])
 def test_every_valid_module_combination_starts(tmp_path, modules):
     """Chaque combinaison de modules dont les dépendances sont satisfaites démarre : modèles,

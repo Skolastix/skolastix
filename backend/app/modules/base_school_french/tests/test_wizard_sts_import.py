@@ -291,6 +291,8 @@ class TestServices:
         assert db_session.query(Service).count() == 0
         assert db_session.query(MefService).count() == 0
 
+    @pytest.mark.requires_modules("timetable_french")
+
     def test_coche_le_gabarit_mef_est_cree(self, db_session):
         """Le fichier d'exemple porte une section PROGRAMMES : le gabarit reçoit donc son volume.
         Sans cette section, il serait créé à zéro — voir TestProgrammes."""
@@ -614,6 +616,8 @@ class TestProgrammes:
             **_selection(import_services=True),
         )
 
+    @pytest.mark.requires_modules("timetable_french")
+
     def test_l_horaire_alimente_le_gabarit(self, db_session):
         self._importe(db_session, self._flux_avec_programmes("4.00"))
         gabarit = db_session.query(MefService).one()
@@ -625,6 +629,8 @@ class TestProgrammes:
         methode = RefElectionMethod.create(db_session, {"code": "S", "name": "Tronc commun", "export_code": "TC"})
         self._importe(db_session, self._flux_avec_programmes())
         assert db_session.query(MefService).one().election_method_id == methode.id
+
+    @pytest.mark.requires_modules("timetable_french")
 
     def test_horaire_arrondi_au_pas_horaire(self, db_session):
         """1h10 n'est pas un multiple du pas de 30 min : la contrainte du modèle le refuserait."""

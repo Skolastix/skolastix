@@ -235,14 +235,21 @@ export async function fetchTimetableStatus(): Promise<{
   pipeline_total_steps: number;
 }> {
   const response = await apiFetch('/api/timetable/status');
+  // 404 : module timetable_solver non chargé par le serveur (voir backend/app/core/modules/) —
+  // aucun calcul ne peut être en cours.
+  if (response.status === 404) {
+    return { status: 'NOT_SOLVING', progress: 0, elapsed_seconds: 0, time_limit_seconds: null, queue_position: null, queue_length: 0, kind: null, pipeline_step: 0, pipeline_total_steps: 0 } as any;
+  }
   if (!response.ok) {
     throw new Error('Erreur lors de la récupération du statut');
   }
   return response.json();
 }
 
-export async function fetchTimetableScore(): Promise<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> }> {
+export async function fetchTimetableScore(): Promise<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> } | null> {
   const response = await apiFetch('/api/timetable/score');
+  // 404 : module timetable_solver non chargé — pas de score à afficher, la grille fonctionne sans.
+  if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error('Erreur lors de la récupération du score');
   }
@@ -267,6 +274,8 @@ export async function stopTimetable(): Promise<{ status: string; message: string
 
 export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'client' }> {
   const response = await apiFetch('/api/solver/mode');
+  // 404 : module timetable_solver non chargé — aucun calcul dans le navigateur.
+  if (response.status === 404) return { execution_mode: 'server' };
   if (!response.ok) {
     throw new Error('Erreur lors de la lecture du mode solveur');
   }

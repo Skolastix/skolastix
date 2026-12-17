@@ -121,9 +121,10 @@ class TestTimetableEndpointsGuard:
     architecture.md, "audit des contournements". _require_course_access() y a été ajouté
     explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule lecture du code.
     """
+    @pytest.mark.requires_modules("timetable_solver")
     def test_score_endpoint_requires_read_access(self, db_session):
         from fastapi import HTTPException
-        from backend.app.api.endpoints import get_score
+        from backend.app.modules.timetable_solver.timetable_routes import get_score
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Sans droit Cours"})
@@ -184,13 +185,15 @@ class TestTimetableEndpointsGuard:
         assert exc_info.value.status_code == 403
         assert "ensemble des cours" in exc_info.value.detail
 
+    @pytest.mark.requires_modules("timetable_solver")
+
     def test_read_endpoint_still_allowed_when_read_right_carries_a_domain(self, db_session):
         """
         Contrepartie explicite du test précédent : en LECTURE, un domaine ne bloque pas. score et
         heatmap renvoient des agrégats calculés sur tous les cours — limite assumée et documentée
         (architecture.md §18.F), vérifiée ici pour qu'elle ne change pas par accident.
         """
-        from backend.app.api.endpoints import get_score
+        from backend.app.modules.timetable_solver.timetable_routes import get_score
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Lecture Cours restreinte"})

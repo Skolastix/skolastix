@@ -4852,3 +4852,31 @@ Tests : `frontend/src/modules/registry.test.ts` (un panneau de module, déclaré
 s'affiche dans l'hôte générique ; un module non annoncé n'est jamais chargé ; dossiers manquants
 signalés). La comparaison à la référence normalise désormais la console du navigateur (messages
 distincts, sans les traces de pile, dont les noms de fichiers changent à chaque compilation).
+
+### H. `timetable_solver` : le calcul automatique (lot 7)
+
+`backend/app/modules/timetable_solver/` porte le calcul automatique de l'emploi du temps : les trois
+assistants (placement des cours, attribution des salles, optimisation — `wizards/`), leurs entrées de
+menu, et les routes du calcul — `timetable_routes.py` (`/api/timetable/status`, `score`,
+`courses/{id}/heatmap`, `stop`, venues de `api/endpoints.py`) et `solver_routes.py` (`/api/solver/*`,
+calcul dans le navigateur, venu de `api/`), mêmes adresses et mêmes noms de fonctions, donc même
+schéma publié. Ses points d'entrée (`hooks.py`) reprennent ce que faisait `main.py` : contrôle de
+cohérence `SOLVER_ENGINE`/`SOLVER_EXECUTION_MODE` au démarrage, arrêt propre des calculs en cours à
+l'arrêt (appelé dans un thread).
+
+**Le code des moteurs reste pour l'instant dans `backend/app/solver/`** (SolverForge et son espace de
+travail Rust, Timefold, orchestration) : le déplacer toucherait les scripts de compilation
+(`build_solverforge.sh`, `install.sh`, paquet Windows) et le dossier de compilation Rust (plusieurs
+gigaoctets). Seul le module l'importe désormais — le bloc, lui, n'en dépend plus — : le déplacement
+physique est un simple rangement, à faire avec la séparation des fichiers du lot 8.
+
+**Sans le module**, on place les cours à la main : le frontend traite une route du calcul absente
+(404) comme « aucun calcul en cours », « pas de score », « pas de calcul dans le navigateur »
+(`services/api.ts`), et l'aide au placement ne s'affiche pas. Le reste de la partie frontend du
+solveur (progression, score, aide au placement, WebAssembly) n'est pas encore un module frontend : la
+grille appelle encore directement ces fonctions (plan § 5.9 ; à reprendre avec le lot 8).
+
+`timetable_base` passe en 1.4.0 (extraction). Tests : `test_solver.py` et
+`test_rules_enforced_by_both_engines.py` ont rejoint le module ; les tests des routes du calcul
+restés ailleurs portent le marqueur `requires_modules("timetable_solver")`. Sans le module, 897 tests
+passent.

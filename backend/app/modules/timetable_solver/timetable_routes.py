@@ -1,0 +1,43 @@
+"""
+Routes du calcul sous /api/timetable (état, score, aide au placement, arrêt) — venues de
+api/endpoints.py, mêmes adresses et mêmes noms de fonctions (donc même schéma publié).
+"""
+from typing import Optional
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from backend.app.api.endpoints import _require_course_access
+from backend.app.core import db_registry
+from backend.app.core.database import get_db
+from backend.app.solver.solver_orchestration import SolverState
+
+router = APIRouter(prefix="/api/timetable")
+
+
+@router.get("/status")
+def get_status(db: Session = Depends(get_db)):
+    return SolverState.get_snapshot(db_registry.slug_for_session(db))
+
+from backend.app.solver.course_placement_solver import explain_timetable_score, calculate_course_heatmap
+
+@router.get("/score")
+def get_score(school_id: Optional[int] = None, db: Session = Depends(get_db)):
+    _require_course_access(db, "read")
+    return explain_timetable_score(db, school_id)
+
+@router.get("/courses/{course_id}/heatmap")
+def get_course_heatmap(course_id: int, school_id: Optional[int] = None, db: Session = Depends(get_db)):
+    _require_course_access(db, "read")
+    return calculate_course_heatmap(db, course_id, school_id)
+
+@router.post("/stop")
+def stop_solve(db: Session = Depends(get_db)):
+    _require_course_access(db, "write")
+    SolverState.stop_solving(db_registry.slug_for_session(db))
+    # Annule aussi bien une résolution encore en file d'attente qu'une résolution déjà en cours
+    # (voir SolverState.stop_solving) — message générique pour les deux cas. Vaut aussi pour les
+    # 3 nouveaux points d'entrée ci-dessous et pour le pipeline /optimize (voir
+    # SolverState.stop_solving/is_stop_requested, plan salles §4, cas limite documenté dans
+    # solver.py::_run_job_phases).
+    return {"status": "success", "message": "Résolution annulée."}

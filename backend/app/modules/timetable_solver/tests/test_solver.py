@@ -2681,7 +2681,7 @@ def test_frontend_constraint_translations_name_real_constraints():
     from pathlib import Path
     from klepsydrix_solver_py import score_course_placement
 
-    app_vue = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "App.vue").read_text(encoding="utf-8")
+    app_vue = (Path(__file__).resolve().parents[5] / "frontend" / "src" / "App.vue").read_text(encoding="utf-8")
     block = re.search(r"const constraintTranslations[^=]*=\s*\{(.*?)\n\};", app_vue, re.S)
     assert block, "constraintTranslations introuvable dans App.vue"
     keys = re.findall(r'^\s*"([^"]+)"\s*:', block.group(1), re.M)

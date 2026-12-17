@@ -2007,7 +2007,9 @@ async function refreshScoreAndNotify(oldScore: any, actionName: string = 'Modifi
     const newScore = await api.fetchTimetableScore();
     scoreData.value = newScore;
 
-    if (!oldScore) {
+    // Pas de score (module timetable_solver non chargé) ou pas de score précédent : simple
+    // confirmation.
+    if (!oldScore || !newScore) {
       showNotification('success', actionName);
       return;
     }

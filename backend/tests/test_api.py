@@ -2014,6 +2014,8 @@ def test_classroom_requirement_parent_quantity_manual_reduction_does_not_cascade
 # ferait le Worker WASM, pour vérifier uniquement le câblage HTTP <-> write-back.
 # =====================================================================================
 
+@pytest.mark.requires_modules("timetable_solver")
+
 def test_solver_mode_endpoint(db_session: Session):
     """Ne doit PAS dépendre de la valeur ambiante d'instance.yaml (gitignoré, flippée librement
     en dev entre "server"/"client" pour tester le mode client en vrai) — fixe explicitement
@@ -2043,9 +2045,15 @@ def test_solver_result_endpoint_rejects_unknown_kind(db_session: Session):
     assert response.status_code == 404
 
 
+@pytest.mark.requires_modules("timetable_solver")
+
+
 def test_solver_result_endpoint_rejects_missing_fields(db_session: Session):
     response = client.post("/api/solver/COURSE_PLACEMENT/result", json={"schedule": {}})
     assert response.status_code == 422
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_course_placement_problem_and_result_round_trip(db_session: Session):
@@ -2087,6 +2095,9 @@ def test_solver_course_placement_problem_and_result_round_trip(db_session: Sessi
 
     db_session.refresh(course)
     assert course.timeslot_id == target_timeslot_id
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: Session):
@@ -2143,12 +2154,17 @@ def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: S
 # change. Round-trips HTTP, pas de vrai solve (même convention que les tests ci-dessus).
 # -------------------------------------------------------------------------------------------
 
+@pytest.mark.requires_modules("timetable_solver")
+
 def test_solver_optimize_course_placement_problem_requires_params(db_session: Session):
     """Contrairement à COURSE_PLACEMENT seul, OPTIMIZE_COURSE_PLACEMENT n'a aucune valeur par
     défaut serveur pour la durée du budget — c'est l'utilisateur qui la choisit dans le wizard
     (wizard_optimize_timetable.py)."""
     response = client.get("/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem")
     assert response.status_code == 422
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_optimize_course_placement_without_replace_rooms_has_no_next(db_session: Session):
@@ -2184,6 +2200,9 @@ def test_solver_optimize_course_placement_without_replace_rooms_has_no_next(db_s
 
     db_session.refresh(course)
     assert course.timeslot_id == target_timeslot_id
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_optimize_course_placement_with_replace_rooms_chains_to_classroom_assignment(db_session: Session):
@@ -2231,6 +2250,9 @@ def test_solver_optimize_course_placement_with_replace_rooms_chains_to_classroom
     new_reqs = db_session.query(CourseClassroomRequirement).filter_by(course_id=course.id, classroom_id=group.id).all()
     assert len(new_reqs) == 1
     assert new_reqs[0].quantity == 1
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_optimize_classroom_assignment_problem_and_result_round_trip(db_session: Session):
