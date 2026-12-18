@@ -569,12 +569,12 @@ msgstr "Must change password at next login"
 msgid "Cet utilisateur est déjà rattaché à {name} #{id} — un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement."
 msgstr "This user is already linked to {name} #{id} — a user account can only be linked to a single record."
 
-#: backend/app/reports/base.py:157
+#: backend/app/reports/base.py:158
 #, python-brace-format
 msgid "Édité le {date} - Page"
 msgstr "Printed on {date} - Page"
 
-#: backend/app/reports/base.py:181
+#: backend/app/reports/base.py:182
 msgid "%d/%m/%Y à %Hh%M"
 msgstr "%d/%m/%Y at %H:%M"
 

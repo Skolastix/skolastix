@@ -25,7 +25,7 @@ import re
 from jinja2 import BaseLoader, Environment, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, ngettext
 from backend.app.core.pdf import get_engine
 # Réexporté : la garde a déménagé avec le moteur (voir core/pdf/weasyprint_engine.py), mais les
 # tests et d'éventuels rapports qui appellent WeasyPrint directement la cherchent encore ici.
@@ -127,6 +127,7 @@ def _environment() -> Environment:
     # Textes des gabarits : `{{ _("Aucun cours à afficher.") }}`, dans la langue de l'utilisateur
     # qui imprime (voir core/i18n).
     environment.globals["_"] = _
+    environment.globals["ngettext"] = ngettext
     return environment
 
 

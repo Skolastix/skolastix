@@ -51,6 +51,64 @@ def _write_po(path, entries, language="en"):
     write_catalog(path, catalog)
 
 
+class TestPluralsAndContexts:
+    """ngettext / pgettext (specs/plan_traductions.md, étape 6) : règle du pluriel lue dans le `.po`."""
+
+    @pytest.fixture
+    def plural_catalog(self, tmp_path, monkeypatch):
+        from babel.messages.catalog import Catalog
+        from backend.app.core.i18n.extract import write_catalog
+
+        catalog = Catalog(locale="en", header_comment="", fuzzy=False)
+        catalog.add(("{count} cours", "{count} cours"), ("{count} lesson", "{count} lessons"), locations=[("a.py", 1)])
+        catalog.add("Ouvrir", "Open", context="menu", locations=[("a.py", 2)])
+        catalog.add("Ouvrir", "Start", context="session", locations=[("a.py", 3)])
+        catalog.add(("{count} élève", "{count} élèves"), ("{count} pupil", "{count} pupils"), locations=[("a.py", 4)],
+                    flags=["fuzzy"])
+        path = tmp_path / "en.po"
+        write_catalog(path, catalog)
+        monkeypatch.setattr(i18n, "catalog_files", lambda language: [path])
+        i18n.reset_catalogs()
+        yield
+        i18n.reset_catalogs()
+
+    def test_french_follows_the_french_rule_without_catalog(self, plural_catalog):
+        from backend.app.core.i18n import ngettext
+
+        assert [ngettext("{count} élève", "{count} élèves", n, count=n) for n in (0, 1, 2)] == \
+            ["0 élève", "1 élève", "2 élèves"]
+
+    def test_english_follows_the_rule_of_its_catalog(self, plural_catalog):
+        from backend.app.core.i18n import ngettext
+
+        with use_language("en"):
+            assert [ngettext("{count} cours", "{count} cours", n, count=n) for n in (0, 1, 2)] == \
+                ["0 lessons", "1 lesson", "2 lessons"]
+            # Traduction « à relire » : non utilisée, texte source avec la règle du français.
+            assert ngettext("{count} élève", "{count} élèves", 2, count=2) == "2 élèves"
+
+    def test_contexts_tell_apart_two_meanings_of_one_text(self, plural_catalog):
+        from backend.app.core.i18n import pgettext
+
+        assert pgettext("menu", "Ouvrir") == "Ouvrir"
+        with use_language("en"):
+            assert (pgettext("menu", "Ouvrir"), pgettext("session", "Ouvrir")) == ("Open", "Start")
+            assert _("Ouvrir") == "Ouvrir"  # sans contexte : rien à traduire
+
+    def test_a_text_translated_while_modules_load_does_not_block(self, monkeypatch):
+        """Un module importé pendant le chargement d'un catalogue peut traduire un texte à l'import."""
+        def files(language):
+            assert _("Enregistrer") == "Enregistrer"  # appel imbriqué : rendu tel quel
+            return []
+        monkeypatch.setattr(i18n, "catalog_files", files)
+        i18n.reset_catalogs()
+        try:
+            with use_language("en"):
+                assert _("Enregistrer") == "Enregistrer"
+        finally:
+            i18n.reset_catalogs()
+
+
 class TestPoFiles:
     """Fichiers `.po` lus, écrits et fusionnés par Babel (specs/plan_traductions.md, étape 3)."""
 

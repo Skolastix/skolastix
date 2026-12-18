@@ -18,7 +18,7 @@
                 {% endfor %}
             </tbody>
         </table>
-        <p class="report-total">{{ _("{count} cours", count=lines|length) }}</p>
+        <p class="report-total">{{ ngettext("{count} cours", "{count} cours", lines|length, count=lines|length) }}</p>
     {% else %}
         <p class="empty">{{ _("Aucun cours à afficher.") }}</p>
     {% endif %}

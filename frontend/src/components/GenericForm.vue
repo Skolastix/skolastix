@@ -13,7 +13,7 @@
         <div v-if="isMultiEdit" class="multi-edit-banner">
           <span class="multi-edit-banner-icon">✏️</span>
           <div class="multi-edit-banner-content">
-            <div class="multi-edit-banner-title">{{ $gettext('Modification groupée (%{count} éléments)', { count: selectedRecords?.length ?? '' }) }}</div>
+            <div class="multi-edit-banner-title">{{ $ngettext('Modification groupée (%{count} éléments)', 'Modification groupée (%{count} éléments)', selectedRecords?.length ?? 0, { count: selectedRecords?.length ?? '' }) }}</div>
             <div class="multi-edit-banner-text">
               {{ $gettext('Seuls les champs marqués du badge') }} <span class="field-modified-badge-inline">✏️ {{ $gettext('Modifié') }}</span> {{ $gettext('seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés.') }}
             </div>
@@ -105,7 +105,7 @@ import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
 import { getWidgetForContext } from './widgets/registry';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
 
 const showWizard = ref(false);
 const modelActions = ref<any[]>([]);
@@ -1106,7 +1106,7 @@ const FormLayoutGrid: any = defineComponent({
                 class: 'form-json-summary',
                 style: inputStyle,
                 title: hasValue ? JSON.stringify(val, null, 2) : ''
-              }, hasValue ? $gettext('%{count} type(s) de ressource', { count: Object.keys(val).length }) : '—');
+              }, hasValue ? $ngettext('%{count} type(s) de ressource', '%{count} type(s) de ressource', Object.keys(val).length, { count: Object.keys(val).length }) : '—');
             } else if (field.type === 'binary') {
               // Widget par défaut de tout champ binaire (n'importe quel fichier) sans widget
               // explicite déclaré — voir BinaryFileField.vue. Un champ binaire avec

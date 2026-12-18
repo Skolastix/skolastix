@@ -56,7 +56,9 @@ msgstr "Neutral"
 
 #: src/modules/timetable_base/components/ConsolidatedChip.vue:36
 msgid "%{count} cours sur %{total} possèdent cet attribut (%{label})"
-msgstr "%{count} of %{total} lessons have this attribute (%{label})"
+msgid_plural "%{count} cours sur %{total} possèdent cet attribut (%{label})"
+msgstr[0] "%{count} of %{total} lessons has this attribute (%{label})"
+msgstr[1] "%{count} of %{total} lessons have this attribute (%{label})"
 
 #: src/modules/timetable_base/components/ConsolidatedChip.vue:38
 msgid "Attribut commun aux %{total} cours sélectionnés"
@@ -82,7 +84,9 @@ msgstr "No subject"
 #: src/modules/timetable_base/components/CoursePopin.vue:11
 #: src/modules/timetable_base/components/GridFilterBar.vue:288
 msgid "%{count} sélectionnés"
-msgstr "%{count} selected"
+msgid_plural "%{count} sélectionnés"
+msgstr[0] "%{count} selected"
+msgstr[1] "%{count} selected"
 
 #: src/modules/timetable_base/components/CoursePopin.vue:24
 msgid "Matière"
@@ -355,7 +359,9 @@ msgstr "Preference details"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:307
 msgid "%{count} ressources sélectionnées"
-msgstr "%{count} resources selected"
+msgid_plural "%{count} ressources sélectionnées"
+msgstr[0] "%{count} resource selected"
+msgstr[1] "%{count} resources selected"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:728
 msgid "Impossible d'enregistrer le vœu pour toutes les ressources sélectionnées. Veuillez réessayer."

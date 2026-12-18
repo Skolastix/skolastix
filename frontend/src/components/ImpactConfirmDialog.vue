@@ -9,7 +9,7 @@
     <!-- Corps du modal -->
     <div class="modal-body-content">
       <div class="alert-message">
-        <span class="highlight">{{ $gettext('%{count} séance(s)', { count: impactedCount }) }}</span> {{ $gettext('vont être impactée(s) et passées au statut') }} <span class="unplaced-badge">{{ $gettext('NON PLANIFIÉ') }}</span> {{ $gettext('si vous validez ce changement.') }}
+        <span class="highlight">{{ $ngettext('%{count} séance(s)', '%{count} séance(s)', impactedCount, { count: impactedCount }) }}</span> {{ $ngettext('vont être impactée(s) et passées au statut', 'vont être impactée(s) et passées au statut', impactedCount) }} <span class="unplaced-badge">{{ $gettext('NON PLANIFIÉ') }}</span> {{ $gettext('si vous validez ce changement.') }}
       </div>
 
       <div class="sessions-list-container">
@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
 
 interface ImpactedSession {
   session_id: number;

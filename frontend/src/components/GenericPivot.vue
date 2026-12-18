@@ -6,7 +6,7 @@
     <div v-else-if="error" class="pivot-error">{{ error }}</div>
     <template v-else>
       <div v-if="selectionEnabled && selectedServiceIds.length > 0" class="pivot-toolbar">
-        <span class="selection-badge">{{ $gettext('%{count} service(s) sélectionné(s)', { count: selectedServiceIds.length }) }}</span>
+        <span class="selection-badge">{{ $ngettext('%{count} service(s) sélectionné(s)', '%{count} service(s) sélectionné(s)', selectedServiceIds.length, { count: selectedServiceIds.length }) }}</span>
         <span v-if="actionError" class="pivot-action-error">{{ actionError }}</span>
         <BaseButton
           v-for="action in availableActions"
@@ -103,7 +103,7 @@ import BaseButton from './BaseButton.vue';
 import GenericListModal from './GenericListModal.vue';
 import { genericCacheKey } from '../composables/useGenericCache';
 import { formatDurationMinutes } from '../utils/duration';
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
 
 const queryClient = useQueryClient();
 
@@ -288,7 +288,7 @@ function listCellSummary(rowKey: string, colVal: string): { label: string; child
   const childIds = Array.from(new Set(svcIds.flatMap(id => recordsById.value[id]?.[childField] || [])));
   const labels = childIds.map(cid => map[cid] ?? String(cid));
   const joined = labels.join(', ');
-  const label = joined.length > 40 ? $gettext('%{count} valeur(s)', { count: labels.length }) : (joined || '—');
+  const label = joined.length > 40 ? $ngettext('%{count} valeur(s)', '%{count} valeur(s)', labels.length, { count: labels.length }) : (joined || '—');
   return { label, childIds };
 }
 

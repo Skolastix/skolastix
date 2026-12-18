@@ -8,7 +8,7 @@
     <!-- En-tête Draggable -->
     <div class="popin-header" @mousedown="startDrag">
       <div class="header-title-group">
-        <span v-if="courses.length > 1" class="header-badge">{{ $gettext('%{count} sélectionnés', { count: courses.length }) }}</span>
+        <span v-if="courses.length > 1" class="header-badge">{{ $ngettext('%{count} sélectionnés', '%{count} sélectionnés', courses.length, { count: courses.length }) }}</span>
         <span class="header-badge duration-badge" style="background-color: rgba(16, 185, 129, 0.08); color: #059669; border-color: rgba(16, 185, 129, 0.2);">⏱️ {{ totalDurationHours }}</span>
         <span v-if="headerWeekTypeLabel" class="header-badge week-badge">🔄 {{ headerWeekTypeLabel }}</span>
         <span v-if="headerPeriodCodes" class="header-badge period-badge">📅 {{ headerPeriodCodes }}</span>
@@ -88,7 +88,7 @@ import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group
 import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../../../utils/resourceFormatters';
 import { useDataStore } from '../../../stores/data';
 import * as api from '../../../services/api';
-import { $gettext } from '../../../i18n';
+import { $gettext, $ngettext } from '../../../i18n';
 
 const dataStore = useDataStore();
 

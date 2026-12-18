@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { $gettext } from '../../../i18n';
+import { $gettext, $ngettext } from '../../../i18n';
 
 const props = defineProps<{
   label: string;
@@ -33,7 +33,7 @@ const props = defineProps<{
 
 const tooltipText = computed(() => {
   if (props.isDivergent) {
-    return $gettext('%{count} cours sur %{total} possèdent cet attribut (%{label})', { count: props.count, total: props.total, label: props.label });
+    return $ngettext('%{count} cours sur %{total} possèdent cet attribut (%{label})', '%{count} cours sur %{total} possèdent cet attribut (%{label})', props.count, { count: props.count, total: props.total, label: props.label });
   }
   return $gettext('Attribut commun aux %{total} cours sélectionnés', { total: props.total });
 });

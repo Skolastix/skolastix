@@ -1144,7 +1144,9 @@ msgstr "Unable to delete a row from grid_day_settings: the 7 rows (one per day o
 #: backend/app/modules/timetable_base/models/group.py:52
 #, python-brace-format
 msgid "Impossible de supprimer cette partie de classe : elle est rattachée à {count} cours ({value})."
-msgstr "Unable to delete this class part: it is attached to {count} lessons ({value})."
+msgid_plural "Impossible de supprimer cette partie de classe : elle est rattachée à {count} cours ({value})."
+msgstr[0] "Unable to delete this class part: it is attached to {count} lesson ({value})."
+msgstr[1] "Unable to delete this class part: it is attached to {count} lessons ({value})."
 
 #: backend/app/modules/timetable_base/models/material.py:25
 msgid "Code du matériel"
@@ -1453,7 +1455,9 @@ msgstr "Time"
 #: backend/app/modules/timetable_base/reports/course_list.html:21
 #, python-brace-format
 msgid "{count} cours"
-msgstr "{count} lessons"
+msgid_plural "{count} cours"
+msgstr[0] "{count} lesson"
+msgstr[1] "{count} lessons"
 
 #: backend/app/modules/timetable_base/reports/course_list.html:23
 msgid "Aucun cours à afficher."

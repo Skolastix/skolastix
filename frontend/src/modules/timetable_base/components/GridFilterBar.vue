@@ -154,7 +154,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import BaseToggle from '../../../components/BaseToggle.vue';
-import { $gettext } from '../../../i18n';
+import { $gettext, $ngettext } from '../../../i18n';
 import { useGridStore } from '../../../stores/grid';
 import { storeToRefs } from 'pinia';
 
@@ -285,7 +285,7 @@ function getSelectionLabel(rt: any) {
     const item = rt.list.find((r: any) => r.id === rt.selected[0]);
     return item ? item.display_name : $gettext('1 sélectionné');
   }
-  return $gettext('%{count} sélectionnés', { count: rt.selected.length });
+  return $ngettext('%{count} sélectionnés', '%{count} sélectionnés', rt.selected.length, { count: rt.selected.length });
 }
 
 function onResourceCheckboxToggle(type: string, id: number, event: Event) {

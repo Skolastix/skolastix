@@ -171,7 +171,7 @@ import BrushPalette from './BrushPalette.vue';
 import { useTimeslotGrid, findTimeslotAt } from '../../../composables/useTimeslotGrid';
 import { useGenericCache } from '../../../composables/useGenericCache';
 import { apiFetch, fetchAllGenericItems } from '../../../services/api';
-import { $gettext } from '../../../i18n';
+import { $gettext, $ngettext } from '../../../i18n';
 
 const props = withDefaults(defineProps<{
   teachers: Teacher[];
@@ -304,7 +304,7 @@ watch(selectedPeriodIds, () => {
 
 const currentResourceName = computed(() => {
   if (resourceIds.value.length > 1) {
-    return $gettext('%{count} ressources sélectionnées', { count: resourceIds.value.length });
+    return $ngettext('%{count} ressources sélectionnées', '%{count} ressources sélectionnées', resourceIds.value.length, { count: resourceIds.value.length });
   }
   const id = resourceIds.value[0];
   if (!id) return '';

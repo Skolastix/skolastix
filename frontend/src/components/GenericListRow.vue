@@ -168,7 +168,7 @@
           v-else-if="ctx.getFieldDef(col.key)?.type === 'json'"
           class="inline-json-summary"
           :title="item[col.key] && Object.keys(item[col.key]).length ? JSON.stringify(item[col.key], null, 2) : ''"
-        >{{ item[col.key] && Object.keys(item[col.key]).length ? $gettext('%{count} type(s)', { count: Object.keys(item[col.key]).length }) : '—' }}</div>
+        >{{ item[col.key] && Object.keys(item[col.key]).length ? $ngettext('%{count} type(s)', '%{count} type(s)', Object.keys(item[col.key]).length, { count: Object.keys(item[col.key]).length }) : '—' }}</div>
 
         <!-- Champ binaire (n'importe quel fichier, avec ou sans widget="image") : jamais le
              contenu du fichier dans une cellule de liste — juste un badge de présence, le
@@ -219,7 +219,7 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
 
 const props = defineProps<{ item: any }>();
 

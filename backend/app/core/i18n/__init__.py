@@ -26,7 +26,7 @@ import contextvars
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Callable, Iterator, Optional
 
 DEFAULT_LANGUAGE = "fr"
 # Langues proposées à l'utilisateur, avec leur nom dans leur propre langue.
@@ -132,7 +132,13 @@ def use_language(language: Optional[str]) -> Iterator[None]:
 # --------------------------------------------------------------------------------------------
 
 _CATALOGS: dict[str, dict[str, str]] = {}
+# Pluriels : {(contexte, singulier): [formes]} ; textes à contexte : {(contexte, texte): traduction}.
+_PLURALS: dict[str, dict[tuple[Optional[str], str], list[str]]] = {}
+_CONTEXTS: dict[str, dict[tuple[str, str], str]] = {}
+# Règle du pluriel de chaque langue (en-tête « Plural-Forms » du `.po`) : nombre → indice de forme.
+_PLURAL_RULES: dict[str, Callable[[int], int]] = {}
 _LOCK = threading.Lock()
+_LOADING = threading.local()
 
 
 def catalog_files(language: str) -> list[Path]:
@@ -147,18 +153,35 @@ def catalog_files(language: str) -> list[Path]:
 
 
 def _load(language: str) -> None:
+    import gettext as gnu_gettext
+
     from babel.messages.pofile import read_po
 
     messages: dict[str, str] = {}
+    plurals: dict[tuple[Optional[str], str], list[str]] = {}
+    contexts: dict[tuple[str, str], str] = {}
+    rule: Optional[Callable[[int], int]] = None
     for path in catalog_files(language):
         with open(path, "rb") as handle:
             catalog = read_po(handle, locale=language)
+        if rule is None:
+            rule = gnu_gettext.c2py(catalog.plural_expr)
         for message in catalog:
-            if not isinstance(message.id, str) or not message.id or not message.string or message.fuzzy or message.context:
+            if not message.id or message.fuzzy:
                 continue
             # Un module chargé après peut préciser la traduction d'un texte du socle ou d'un module
             # dont il dépend.
-            messages[message.id] = message.string
+            if isinstance(message.id, (list, tuple)):
+                forms = list(message.string)
+                if forms and all(forms):
+                    plurals[(message.context, message.id[0])] = forms
+            elif message.string and message.context:
+                contexts[(message.context, message.id)] = message.string
+            elif message.string:
+                messages[message.id] = message.string
+    _PLURALS[language] = plurals
+    _CONTEXTS[language] = contexts
+    _PLURAL_RULES[language] = rule or (lambda n: int(n != 1))
     _CATALOGS[language] = messages
 
 
@@ -166,9 +189,18 @@ def catalog(language: str) -> dict[str, str]:
     if language == DEFAULT_LANGUAGE:
         return {}
     if language not in _CATALOGS:
+        if getattr(_LOADING, "active", False):
+            # Appel imbriqué pendant le chargement : l'import d'un module (déclenché par la liste
+            # des catalogues) peut lui-même traduire un texte. Rendu tel quel, sans attendre un
+            # verrou que ce même fil détient déjà.
+            return {}
         with _LOCK:
             if language not in _CATALOGS:
-                _load(language)
+                _LOADING.active = True
+                try:
+                    _load(language)
+                finally:
+                    _LOADING.active = False
     return _CATALOGS[language]
 
 
@@ -176,6 +208,9 @@ def reset_catalogs() -> None:
     """Pour les tests et après `extract` : relire les fichiers au prochain usage."""
     with _LOCK:
         _CATALOGS.clear()
+        _PLURALS.clear()
+        _CONTEXTS.clear()
+        _PLURAL_RULES.clear()
         _TREES.clear()
 
 
@@ -188,6 +223,40 @@ def gettext(text: str, language: Optional[str] = None) -> str:
 
 def _(text: str, **values) -> str:
     translated = gettext(text)
+    return translated.format(**values) if values else translated
+
+
+def npgettext(context: Optional[str], singular: str, plural: str, n: int, **values) -> str:
+    """
+    Pluriel : la forme qui convient au nombre `n`, selon la règle de la langue (en-tête du `.po`).
+    Sans traduction, la règle du français, langue des textes source : 0 et 1 au singulier. Les
+    valeurs à placer (dont, en général, le nombre lui-même) passent en arguments nommés :
+
+        ngettext("{count} cours", "{count} cours", count, count=count)
+    """
+    language = get_language()
+    forms = None
+    if language != DEFAULT_LANGUAGE:
+        catalog(language)
+        forms = _PLURALS.get(language, {}).get((context, singular))
+    if forms:
+        text = forms[min(_PLURAL_RULES[language](n), len(forms) - 1)]
+    else:
+        text = singular if n <= 1 else plural
+    return text.format(**values) if values else text
+
+
+def ngettext(singular: str, plural: str, n: int, **values) -> str:
+    return npgettext(None, singular, plural, n, **values)
+
+
+def pgettext(context: str, text: str, **values) -> str:
+    """Un même texte français, deux sens : le contexte les distingue (`pgettext("menu", "Ouvrir")`)."""
+    language = get_language()
+    translated = text
+    if language != DEFAULT_LANGUAGE:
+        catalog(language)
+        translated = _CONTEXTS.get(language, {}).get((context, text), text)
     return translated.format(**values) if values else translated
 
 

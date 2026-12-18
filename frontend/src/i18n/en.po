@@ -195,7 +195,9 @@ msgstr "Bulk edit"
 
 #: src/components/GenericForm.vue:16
 msgid "Modification groupée (%{count} éléments)"
-msgstr "Bulk edit (%{count} items)"
+msgid_plural "Modification groupée (%{count} éléments)"
+msgstr[0] "Bulk edit (%{count} item)"
+msgstr[1] "Bulk edit (%{count} items)"
 
 #: src/components/GenericForm.vue:18
 msgid "Seuls les champs marqués du badge"
@@ -257,7 +259,9 @@ msgstr "Differing (click to choose)"
 
 #: src/components/GenericForm.vue:1109
 msgid "%{count} type(s) de ressource"
-msgstr "%{count} resource type(s)"
+msgid_plural "%{count} type(s) de ressource"
+msgstr[0] "%{count} resource type"
+msgstr[1] "%{count} resource types"
 
 #: src/components/GenericForm.vue:1233
 msgid "Onglet %{number}"
@@ -593,7 +597,9 @@ msgstr "Failed to delete."
 
 #: src/components/GenericListRow.vue:171
 msgid "%{count} type(s)"
-msgstr "%{count} type(s)"
+msgid_plural "%{count} type(s)"
+msgstr[0] "%{count} type"
+msgstr[1] "%{count} types"
 
 #: src/components/GenericListRow.vue:180
 msgid "Fichier"
@@ -601,7 +607,9 @@ msgstr "File"
 
 #: src/components/GenericPivot.vue:9
 msgid "%{count} service(s) sélectionné(s)"
-msgstr "%{count} teaching assignment(s) selected"
+msgid_plural "%{count} service(s) sélectionné(s)"
+msgstr[0] "%{count} teaching assignment selected"
+msgstr[1] "%{count} teaching assignments selected"
 
 #: src/components/GenericPivot.vue:70
 msgid "Aucune donnée."
@@ -609,7 +617,9 @@ msgstr "No data."
 
 #: src/components/GenericPivot.vue:291
 msgid "%{count} valeur(s)"
-msgstr "%{count} value(s)"
+msgid_plural "%{count} valeur(s)"
+msgstr[0] "%{count} value"
+msgstr[1] "%{count} values"
 
 #: src/components/GenericPivot.vue:364
 msgid "Échec de l'action."
@@ -625,11 +635,15 @@ msgstr "Structural impact detected"
 
 #: src/components/ImpactConfirmDialog.vue:12
 msgid "%{count} séance(s)"
-msgstr "%{count} session(s)"
+msgid_plural "%{count} séance(s)"
+msgstr[0] "%{count} session"
+msgstr[1] "%{count} sessions"
 
 #: src/components/ImpactConfirmDialog.vue:12
 msgid "vont être impactée(s) et passées au statut"
-msgstr "will be impacted and set to the status"
+msgid_plural "vont être impactée(s) et passées au statut"
+msgstr[0] "will be impacted and set to the status"
+msgstr[1] "will be impacted and set to the status"
 
 #: src/components/ImpactConfirmDialog.vue:12
 msgid "NON PLANIFIÉ"

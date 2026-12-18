@@ -168,5 +168,7 @@ msgstr "3. File"
 #: backend/app/modules/timetable_french/wizards/sts_export.py:195
 #, python-brace-format
 msgid "{count} anomalie(s) bloquante(s) subsistent : la remontée produirait un fichier rejeté par STS-web. Corrigez-les puis relancez l'audit. Première anomalie : {label} — {message}"
-msgstr "{count} blocking anomaly(ies) remain: the upload would produce a file rejected by STS-web. Fix them, then run the audit again. First anomaly: {label} — {message}"
+msgid_plural "{count} anomalie(s) bloquante(s) subsistent : la remontée produirait un fichier rejeté par STS-web. Corrigez-les puis relancez l'audit. Première anomalie : {label} — {message}"
+msgstr[0] "{count} blocking anomaly remains: the upload would produce a file rejected by STS-web. Fix it, then run the audit again. First anomaly: {label} — {message}"
+msgstr[1] "{count} blocking anomalies remain: the upload would produce a file rejected by STS-web. Fix them, then run the audit again. First anomaly: {label} — {message}"
 
