@@ -110,6 +110,7 @@ sauvegardes.
 | Rust (rustup) + compilateur C | toolchain stable | compiler le moteur de résolution SolverForge, pour le serveur et pour le navigateur (WASM) |
 | Bibliothèques Pango/harfbuzz | — | rendu PDF par WeasyPrint (impression des emplois du temps) |
 | JDK + paquet `timefold` | JDK 17+ — **optionnels** | uniquement pour le moteur Timefold (comparaisons entre moteurs, tests différentiels ; sans lui, ces tests sont marqués « skipped ») : `./install.sh --with-timefold`, qui installe aussi `backend/requirements-with-timefold.txt` |
+| GNU gettext (`msgmerge`) | — (optionnel) | uniquement pour les **développeurs qui relèvent les textes de l'interface** à traduire (`npm run i18n:extract`, voir architecture.md § 28.L) : `apt install gettext`, `brew install gettext`, WSL sous Windows. Ni l'installation, ni la compilation de l'interface, ni le serveur n'en ont besoin |
 | PostgreSQL | — (optionnel) | uniquement si `database.backend: postgresql` dans `instance.yaml` — SQLite (par défaut) ne demande rien de plus |
 
 Tout le reste s'installe dans le dépôt lui-même : environnement virtuel Python (`backend/.venv`),

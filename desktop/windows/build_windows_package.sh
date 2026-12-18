@@ -175,6 +175,11 @@ for forbidden in timefold jpype JPype1 psycopg; do
 done
 # Suites de tests embarquées par certaines bibliothèques : jamais importées à l'exécution.
 rm -rf "$APP/python/Lib/site-packages/networkx/"*/tests "$APP/python/Lib/site-packages/networkx/"*/*/tests
+# Données CLDR de Babel (34 Mo, 1 149 langues et variantes) : seules celles des langues proposées
+# (core/i18n.LANGUAGES : français, anglais) et la racine commune servent — Babel lit un fichier par
+# langue utilisée, à la demande. Ajouter ici toute nouvelle langue proposée.
+find "$APP/python/Lib/site-packages/babel/locale-data" -name '*.dat' \
+  ! -name 'root.dat' ! -name 'fr.dat' ! -name 'fr_*.dat' ! -name 'en.dat' ! -name 'en_*.dat' -delete
 
 # compare_solver_engines.py : outil de développement qui importe Timefold dès son chargement —
 # inutilisable sans JVM, donc exclu comme timefold_engine.
