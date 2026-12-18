@@ -1,7 +1,8 @@
 # Plan : catalogues de traduction séparés, Babel côté serveur, vue3-gettext côté interface
 
-Document de suivi du chantier (voir AGENTS.md). Point de départ : les traductions livrées au lot 9 du
-[plan de modularité](plan_modularite.md) (§ 5.8, et [architecture.md § 28.L](architecture.md)).
+Document de suivi du chantier (voir AGENTS.md), **terminé le 18 décembre 2026 et archivé** : le
+mécanisme en place est décrit dans [architecture.md § 28.L](../architecture.md) ; bilan au § 13. Point de départ : les traductions livrées au lot 9 du
+[plan de modularité](../plan_modularite.md) (§ 5.8, et [architecture.md § 28.L](../architecture.md)).
 
 ## 1. L'essentiel
 
@@ -227,8 +228,8 @@ Chaque étape laisse l'application fonctionnelle, les tests au vert et la compar
 | 4. Interface : vue3-gettext | Fait (18 décembre 2026) | 581 appels `_t(` → `$gettext(` dans 54 fichiers (script), paramètres `%{nom}` ; `createGettext` dans `i18n.ts`, installé dans `main.ts` ; les fonctions s'importent de `i18n.ts` (scripts) ou s'emploient directement (gabarits). Transition : les catalogues servis par le serveur gardent `{nom}`, convertis au chargement. TypeScript vérifie désormais les paramètres (un oubli trouvé : valeur `null`) ; anglais vérifié dans le navigateur |
 | 5. Interface : catalogues séparés | Fait (18 décembre 2026) | `frontend/src/i18n/en.po` (334 textes), `modules/timetable_base/i18n/en.po` (116), `modules/timetable_solver/i18n/en.po` (38), relevés par `npm run i18n:extract` (vue-gettext-extract, une configuration par catalogue) ; compilés par un greffon Vite aux règles de `vue-gettext-compile` (test d'égalité), un fichier par langue et par module ; catalogue d'un module chargé à son activation. `GET /api/ui/translations` remplacée par `GET /api/ui/language` (langue seule, avant la connexion). Aucune traduction perdue : 1 180 textes serveur et 483 textes d'interface comptés avant / après. Les 3 textes que l'outil sautait sont retrouvés (deux constructions réécrites) ; test de contrôle par un vrai analyseur |
 | 6. Pluriels | Fait (18 décembre 2026) | Serveur : `ngettext`, `pgettext`, `npgettext` dans `core/i18n` (règle du pluriel lue dans l'en-tête de chaque `.po` ; sans traduction, règle du français) et `ngettext` dans les gabarits ; 3 textes convertis. Interface : 10 textes passés à `$ngettext`. **Français identique** : les deux formes françaises reprennent le texte actuel (« séance(s) ») ; les vraies formes françaises (« 1 séance », « 2 séances ») sont un changement visible, proposé à l'utilisateur. Défaut latent du lot 9 corrigé : blocage quand un module, importé pendant le chargement d'un catalogue, traduit un texte |
-| 7. Formats | Non commencé | |
-| 8. Documentation | Non commencé | |
+| 7. Formats | Fait (18 décembre 2026) | `frontend/src/utils/format.ts` et `core/i18n` (`format_time`, `format_duration`, `format_date`, `format_datetime`, `format_number`) ; 13 formats écrits à la main remplacés (en-têtes de la grille, cartes et fiche T, options horaires des formulaires, champs heure et durée, options de durée, transition de période, nom des créneaux, rapports, date d'édition, message du pas horaire ; une copie inutilisée supprimée dans `Sidebar.vue`) ; totaux des listes et du pivot passés par `formatNumber` ; l'entrée `%d/%m/%Y à %Hh%M` a quitté le `.po`. Anglais : « 08:30 », « 17/12/2026, 15:47 », « 1,234.5 », durées « 1h 30m » (choix par défaut, une ligne de `.po` à changer). Français : nombres bruts, comme avant. Restent volontairement fixes : nom de répartition enregistré en base, noms de fichiers, SIECLE |
+| 8. Documentation | Fait (18 décembre 2026) | architecture.md § 28.L réécrit ; plan de modularité § 5.8 ; spec.md (formats et pluriels dans une autre langue) ; superadmin_doc.md (GNU gettext, développeurs) ; ce document archivé |
 
 ## 12. Résultats de l'étape 0 (18 décembre 2026)
 
@@ -287,3 +288,41 @@ les textes.
 
 **Reste pour passer à l'étape 1** : l'accord de l'utilisateur pour les deux dépendances (Babel côté serveur,
 vue3-gettext côté interface) et pour GNU gettext sur les postes de développement.
+
+## 13. Bilan (18 décembre 2026)
+
+Étapes 1 à 8 faites en une journée, un commit par étape, chacune vérifiée : suites de tests serveur et
+interface au vert (hors un test du solveur connu pour échouer sous charge, qui passe seul), et
+comparaison à la référence : aucun écart en dehors des captures d'écran avec l'enregistrement fait juste
+avant le chantier (commit de l'étape 1), captures dans la tolérance de l'outil, mêmes messages de
+console. Les seuls écarts avec la référence du lot 0 sont les 7 rapports d'emploi du temps refaits par
+le chantier de l'impression (commit `2ee8540`), présents à l'identique avant ce chantier.
+
+**Écarts par rapport au plan, et pourquoi**
+
+| Plan | Réalisé | Pourquoi |
+|---|---|---|
+| `vue-gettext-compile` produit le JSON | Greffon Vite (`vite-plugin-po.ts`), mêmes règles, test d'égalité avec la commande | La commande n'exporte pas sa fonction et écrit des fichiers à produire avant chaque compilation ; le greffon compile à la volée, sans fichier intermédiaire ni outil supplémentaire |
+| « L'interface ne demande au serveur que la langue (`GET /api/ui/preferences`) » | `GET /api/ui/language` en plus, publique | Avant la connexion, il n'y a pas d'utilisateur : la langue du navigateur et celle de l'instance restent connues du seul serveur |
+| Étape 3 : `extract` ne lit plus le frontend | Retiré à l'étape 5 | Les textes d'interface devaient rester dans les `.po` du serveur jusqu'à leur déménagement, sous peine de perdre leurs traductions |
+| Nombres au format standard dans toutes les langues | Français : chiffres bruts, comme aujourd'hui | « 1 234,5 » serait un écart visible |
+| Pluriels : remplacement des « (s) » | Fait, mais les deux formes françaises reprennent le texte actuel | Isofonctionnalité ; les vraies formes françaises sont proposées à l'utilisateur |
+
+**Défauts trouvés en chemin**
+
+- *vue3-gettext* : relevé sans vraie analyse syntaxique (textes sautés sans prévenir, concaténation
+  tronquée) ; `msginit` recopie le français comme traduction anglaise. Parades : test de contrôle par un
+  vrai analyseur, création des `.po` par notre script, deux constructions réécrites. À signaler au
+  projet vue3-gettext.
+- *Lot 9* : blocage quand un catalogue se charge avant les modules et qu'un module, importé à ce
+  moment, traduit un texte (noms des jours calculés à l'import). Corrigé et testé.
+- *Marquage* : trois fonctions utilisaient `_` comme variable jetable, ce qui aurait rendu `_()`
+  inutilisable en leur sein (`UnboundLocalError`) ; renommées. Les manifestes, lus par
+  `ast.literal_eval`, ne peuvent pas porter `N_()` : extracteur dédié.
+
+**Décisions laissées à l'utilisateur**
+
+- Écrire les vraies formes françaises des 13 pluriels convertis (« 1 séance », « 2 séances ») : écart
+  visible, à accepter.
+- Format anglais des durées : « 1h 30m » par défaut (une ligne dans chaque catalogue).
+- Relecture humaine des traductions anglaises (inchangé depuis le lot 9).

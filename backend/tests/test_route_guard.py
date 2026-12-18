@@ -112,7 +112,7 @@ def test_inventaire_des_derogations():
         "/api/auth/oidc/login/{provider_key}",
         "/api/auth/oidc/callback/{provider_key}",
         # Langue de l'interface (core/i18n) : nécessaire dès l'écran de connexion. Aucune donnée de
-        # base ; les textes de l'interface, eux, sont compilés avec elle (plan_traductions.md).
+        # base ; les textes de l'interface, eux, sont compilés avec elle (specs/archive/plan_traductions.md).
         "/api/ui/language",
         # `/api/instance/databases` a été SUPPRIMÉE : elle servait la liste de tous les
         # établissements hébergés à n'importe quel anonyme. Le sélecteur passe désormais par

@@ -52,7 +52,7 @@ def _write_po(path, entries, language="en"):
 
 
 class TestPluralsAndContexts:
-    """ngettext / pgettext (specs/plan_traductions.md, étape 6) : règle du pluriel lue dans le `.po`."""
+    """ngettext / pgettext (specs/archive/plan_traductions.md, étape 6) : règle du pluriel lue dans le `.po`."""
 
     @pytest.fixture
     def plural_catalog(self, tmp_path, monkeypatch):
@@ -143,7 +143,7 @@ class TestFormats:
 
 
 class TestPoFiles:
-    """Fichiers `.po` lus, écrits et fusionnés par Babel (specs/plan_traductions.md, étape 3)."""
+    """Fichiers `.po` lus, écrits et fusionnés par Babel (specs/archive/plan_traductions.md, étape 3)."""
 
     def test_round_trip_keeps_escapes_and_references(self, tmp_path):
         from backend.app.core.i18n.extract import read_catalog
@@ -393,7 +393,7 @@ class TestDeliveredValues:
 class TestRoutes:
     def test_language_route_is_public_and_follows_the_browser(self):
         """Avant la connexion, l'interface ne demande au serveur que la langue : ses textes sont
-        compilés avec elle (catalogues séparés, specs/plan_traductions.md)."""
+        compilés avec elle (catalogues séparés, specs/archive/plan_traductions.md)."""
         from backend.app.main import app
 
         client = TestClient(app)

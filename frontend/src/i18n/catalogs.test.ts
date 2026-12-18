@@ -3,7 +3,7 @@
 // 1. Relevé de contrôle par un VRAI analyseur (compilateur de Vue et de TypeScript) : chaque texte
 //    passé à `$gettext`, `$ngettext`, `$pgettext` ou `$npgettext` doit figurer dans le `.po` de son
 //    catalogue, pour chaque langue. Le relevé de vue3-gettext (`npm run i18n:extract`) n'analyse pas
-//    vraiment la syntaxe et peut sauter un texte sans prévenir (specs/plan_traductions.md § 12) : ce
+//    vraiment la syntaxe et peut sauter un texte sans prévenir (specs/archive/plan_traductions.md § 12) : ce
 //    test le rattrape. En cas d'échec, lancer `npm run i18n:extract`, puis traduire.
 // 2. Le premier argument est toujours un texte littéral : ni variable, ni concaténation (le relevé ne
 //    les verrait pas).

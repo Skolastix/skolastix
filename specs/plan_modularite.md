@@ -711,10 +711,15 @@ Rien n'existe aujourd'hui : environ 1 060 libellés dans les modèles, 270 messa
 - **Un fichier `.po` par langue**, dans `core/i18n/` pour le socle et dans `i18n/` pour chaque module.
   Le **texte français sert de clé** : rien ne change tant qu'une langue n'est pas ajoutée, et les outils
   courants (Poedit, Weblate) fonctionnent.
-- Chaque `.po` couvre aussi les textes Vue de son module, et celui du socle les composants communs et la
-  page de connexion. Le serveur les envoie à l'interface, qui les affiche avec une fonction `_t()`.
+- ~~Chaque `.po` couvre aussi les textes Vue de son module, et celui du socle les composants communs et
+  la page de connexion. Le serveur les envoie à l'interface, qui les affiche avec une fonction `_t()`.~~
+  **Décision modifiée (18 décembre 2026, [archive/plan_traductions.md](archive/plan_traductions.md))** :
+  chaque module a son `.po`, **là où il se trouve** — un module serveur pour ses textes serveur, un
+  module d'interface (`frontend/src/modules/<module>/`) pour ses textes d'interface. Le serveur ne
+  contient ni ne sert plus aucun texte de l'interface, qui les affiche avec vue3-gettext (`$gettext`).
 - Une commande parcourt le code, les JSON et les gabarits, et met à jour les `.po`. Elle s'appuie sur
-  Babel, l'outil Python de référence, à ajouter aux dépendances.
+  Babel, l'outil Python de référence (lot 9 : lecteur écrit dans le projet ; Babel depuis le chantier
+  des traductions). L'interface a sa propre commande (`npm run i18n:extract`, vue3-gettext).
 
 **La langue dépend de l'utilisateur** (décidé). Deux personnes connectées en même temps à la même base
 peuvent voir les écrans et imprimer les rapports dans deux langues différentes. D'où la règle :
@@ -1360,7 +1365,7 @@ une installation en français, où tous les modules sont actifs, reste identique
 | 6. Frontend | Terminé | [architecture.md § 28.G](architecture.md). Modules annoncés par `GET /api/ui/modules` (hors schéma publié, `whoami` inchangé) ; aucun module n'a encore de dossier frontend |
 | 7. `timetable_solver` | Terminé | [architecture.md § 28.H](architecture.md). Moteurs déplacés dans le module (`models/`, code Rust compris ; scripts de compilation, d'installation et du paquet Windows adaptés ; binaire WebAssembly identique). Réglages dans la section `timetable_solver:` d'`instance.yaml`, anciens noms toujours lus (`core/modules/instance_config.py`). Module frontend `timetable_solver` : couche de progression, suivi des calculs, calcul dans le navigateur, aide au placement, score, par deux nouveaux points d'extension du registre (`overlays`, `setup`). Vérifié dans le navigateur avec et sans le module |
 | 8. `base_school` et `timetable_base` | Terminé | [architecture.md § 28.J](architecture.md). Bloc scindé en `base_school` et `timetable_base`, fichiers déplacés (modèles, assistant de grille, rapports et gabarits, routes `/api/timetable/*`) ; attributs de l'emploi du temps ajoutés par extensions (place « avant » ajoutée au mécanisme) ; rubrique « Établissement » et menus déplacés par `move` (menu identique à la référence) ; `base_school_french` ne dépend plus que de `base_school` ; suite de tests avec `base_school` seul ; interface vérifiée dans le navigateur avec `base_school` seul. Écart : `ClassPartLink` reste dans `base_school`. Grille, saisie des vœux et Fiche T sorties d'`App.vue` vers le module frontend `timetable_base` (nouveaux branchements de l'hôte, panneaux « page ») |
-| 9. Traductions | Terminé, sauf un point | [architecture.md § 28.L](architecture.md). `User.language` (privé, choisi depuis le menu du compte), langue de la requête (navigateur, compte, instance), `.po` du socle et de chaque module (lecteur écrit dans le projet, sans Babel), commande `extract`, traduction à la sortie des menus, du schéma, des actions, des messages d'erreur et des valeurs livrées ; rapports dans la langue de celui qui imprime ; textes Vue par `_t()` ; anglais traduit automatiquement, **à relire**. **Reste** : les textes français enregistrés en base (nom d'un cours composé) |
+| 9. Traductions | Terminé, sauf un point | [architecture.md § 28.L](architecture.md). `User.language` (privé, choisi depuis le menu du compte), langue de la requête (navigateur, compte, instance), `.po` du socle et de chaque module (lecteur écrit dans le projet, sans Babel), commande `extract`, traduction à la sortie des menus, du schéma, des actions, des messages d'erreur et des valeurs livrées ; rapports dans la langue de celui qui imprime ; textes Vue par `_t()` ; anglais traduit automatiquement, **à relire**. **Reste** : les textes français enregistrés en base (nom d'un cours composé). **Suite** (18 décembre 2026) : catalogues séparés, Babel et vue3-gettext, pluriels, formats — [archive/plan_traductions.md](archive/plan_traductions.md) |
 
 ## 8. Décisions prises
 

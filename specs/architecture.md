@@ -5292,15 +5292,24 @@ Une relecture indépendante a trouvé, et ces défauts ont été corrigés avec 
 `core/time_utils.py` (pas horaire, jours de la semaine) a rejoint le bloc
 (`modules/timetable_base/models/time_utils.py`) : aucun fichier du socle ne s'en servait.
 
-### L. Traductions (lot 9)
+### L. Traductions (lot 9, puis catalogues séparés)
 
 **Principe.** Le texte **français sert de clé** : tant qu'une langue n'est pas choisie, rien ne
-change. Un fichier `.po` par langue (format gettext, ouvert par Poedit ou Weblate) :
-`backend/app/core/i18n/<langue>.po` pour le socle et les composants communs de l'interface,
-`i18n/<langue>.po` dans chaque module, pour ses textes Python, `ui.json`, gabarits, données livrées
-et ses composants Vue (`frontend/src/modules/<module>/`). Langues proposées : `core/i18n::LANGUAGES`
-(français, anglais). Le lecteur de `.po` est écrit dans le projet (`core/i18n/po.py`), sans
-dépendance : le plan prévoyait Babel, inutile pour ce format.
+change. Les traductions sont dans des fichiers `.po` (format gettext, ouverts par Poedit ou Weblate),
+**un par module, là où il se trouve**, et **séparés entre serveur et interface** (chantier
+[archive/plan_traductions.md](archive/plan_traductions.md)) :
+
+| Côté | Fichiers | Relevé par | Utilisé par |
+|---|---|---|---|
+| Serveur, socle | `backend/app/core/i18n/<langue>.po` | Babel | `core/i18n` |
+| Serveur, module | `backend/app/modules/<module>/i18n/<langue>.po` | Babel + nos extracteurs | `core/i18n` |
+| Interface, commun | `frontend/src/i18n/<langue>.po` | `vue-gettext-extract` | vue3-gettext |
+| Interface, module | `frontend/src/modules/<module>/i18n/<langue>.po` | `vue-gettext-extract` | vue3-gettext, chargé à l'activation du module |
+
+Le serveur ne contient, ne relève ni ne sert aucun texte de l'interface : il ne lui fournit que la
+**langue** de l'utilisateur. Un texte présent des deux côtés (« Enregistrer ») est traduit dans chacun.
+Chaque côté utilise l'outil gettext standard de son écosystème : **Babel** (serveur) et
+**vue3-gettext** (interface). Langues proposées : `core/i18n::LANGUAGES` (français, anglais).
 
 **Langue de chaque requête.** `User.language` (colonne du socle, vide = langue de l'instance,
 `language:` d'`instance.yaml`, `fr` par défaut). Elle est `private` : l'API générique ne la lit ni ne
@@ -5310,18 +5319,26 @@ mot de passe). `LanguageMiddleware` ouvre la langue de la requête d'après le n
 (`Accept-Language`) ; `current_db_user` la remplace par celle du compte. Le code métier n'a rien à
 transmettre : `_()` la lit (objet mutable dans un `ContextVar`, que les dépendances synchrones,
 exécutées dans un fil de travail, peuvent modifier). La colonne est ajoutée aux bases existantes par
-la montée de `base_school` en 1.1.0 (le socle n'a pas de version propre ; `base_school` est toujours
-chargé).
+la montée de `base_school` en 1.1.0.
 
 **Écrire un texte traduisible.**
 
-| Où | Comment |
-|---|---|
-| Python | `_("Droit « {operation} » refusé sur {tablename}.", operation=…, tablename=…)` ; jamais de f-string (un texte complété ne se traduit plus). `N_("…")` marque un texte traduit plus tard, à l'affichage (constantes) |
-| Libellés des modèles, actions, `ui.json` | Rien à faire : les valeurs des clés d'affichage (`label`, `title`, `help`, `placeholder`, `string`, `overrideLabel`…) sont relevées et traduites à la sortie |
-| Exception à message fixe | Rien à faire : le message est traduit tel quel à la sortie (`error_handlers.py`, `translate_detail`) |
-| Gabarits de rapports | `{{ _("Aucun cours à afficher.") }}` (`_` est une variable globale de Jinja) |
-| Vue / TypeScript | `_t('Enregistrer')`, `_t('Supprimer « {name} » ?', { name })` (`frontend/src/i18n.ts`) ; premier argument toujours littéral |
+| Où | Comment | Pourquoi |
+|---|---|---|
+| Serveur, code exécuté pendant une requête | `_("Droit « {operation} » refusé sur {tablename}.", operation=…, tablename=…)` | Traduit tout de suite, dans la langue de l'utilisateur. Jamais de f-string (un texte complété ne se traduit plus) |
+| Serveur, texte évalué au chargement (libellés `info={"label": …}`, `__actions__`, `declare_setting`, constantes) | `N_("Libellé")` | Évalué une fois, au démarrage, sans utilisateur : marqué pour le relevé, traduit à l'affichage (`_lt` chez Odoo, `gettext_lazy` chez Django) |
+| Serveur, message fixe d'exception | `raise ValueError(_("Texte."))` | |
+| Serveur, pluriel | `ngettext("{count} cours", "{count} cours", n, count=n)` | Forme choisie selon la règle de la langue (en-tête du `.po`) ; sans traduction, règle du français (0 et 1 au singulier) |
+| Serveur, même texte et deux sens | `pgettext("menu", "Ouvrir")` | Le contexte distingue les traductions |
+| Gabarits de rapports | `{{ _("Aucun cours à afficher.") }}`, `{{ ngettext(…) }}` | Fonctions globales de Jinja |
+| `ui.json`, `data/*.json`, `__manifest__.py` | Rien à écrire | Nos extracteurs relèvent les valeurs des clés d'affichage |
+| Interface, gabarit | `{{ $gettext('Supprimer « %{name} » ?', { name }) }}` | Paramètres `%{nom}` ; TypeScript vérifie que chacun est fourni |
+| Interface, script | `import { $gettext } from '…/i18n'` | Mêmes fonctions, utilisables aussi hors composant |
+| Interface, pluriel et contexte | `$ngettext('%{n} élément', '%{n} éléments', n, { n })`, `$pgettext('menu', 'Ouvrir')` | |
+| Heures, durées, dates, nombres | `formatTime`, `formatDuration`, `formatDate`, `formatDateTime`, `formatNumber` (`frontend/src/utils/format.ts`) ; `format_time`… (`core/i18n`) | Jamais de format écrit à la main, voir plus bas |
+
+Le premier argument d'une fonction de traduction est **toujours un texte littéral** : ni variable, ni
+concaténation (`$gettext('a' + 'b')` serait relevé « a »).
 
 **Traduction à la sortie.** Les structures assemblées une fois restent en français et ne sont jamais
 modifiées : menus (`/api/ui/menus`), actions (`/api/generic/<ressource>/actions`) et schéma sont
@@ -5330,38 +5347,78 @@ traduit est servi par `GET /api/ui/schema` (authentifié) ; le schéma public `/
 en français. Les **valeurs livrées** par les données des modules (`data/*.json` : « Demi-pensionnaire »,
 modalités…) sont traduites à l'affichage tant que l'établissement ne les a pas modifiées
 (`translate_delivered_values`, dans `sqla_to_dict`). Les **rapports** sortent dans la langue de celui
-qui imprime (textes, jours, format de la date d'édition).
+qui imprime (textes, jours, date d'édition). Un message d'erreur non marqué est encore traduit à la
+sortie s'il figure tel quel au catalogue (`translate_detail`).
 
-**Interface.** `main.ts` attend `initI18n()` avant le montage : connecté, la langue effective du
-compte (`GET /api/ui/preferences`) ; avant la connexion, celle que le serveur déduit du navigateur.
-En français, aucune traduction n'est chargée. Les textes viennent de `GET /api/ui/translations`
-(publique : l'écran de connexion en a besoin), limités aux entrées dont une référence est dans
-`frontend/`. Changer de langue enregistre le choix puis recharge la page (menus, schéma et caches).
-Dates et nombres : `locale()`.
+**Interface.** `main.ts` installe vue3-gettext (`createGettext`, `i18n.ts`) et attend `initI18n()`
+avant le montage : connecté, la langue effective du compte (`GET /api/ui/preferences`) ; avant la
+connexion, celle que le serveur déduit du navigateur (`GET /api/ui/language`, publique : l'écran de
+connexion en a besoin, aucune donnée de base). Les `.po` de l'interface sont **compilés avec elle**
+par un greffon Vite (`frontend/vite-plugin-po.ts`), aux règles de `vue-gettext-compile` (entrées
+`fuzzy`, obsolètes et non traduites écartées ; un test vérifie l'égalité avec la commande) : un
+fichier par langue et par module, que le navigateur ne télécharge que pour la langue de
+l'utilisateur, et pour un module seulement s'il est activé (`modules/registry.ts::activateModules`
+appelle `loadModuleCatalog`). En français, rien n'est téléchargé. Le greffon évite des fichiers JSON
+intermédiaires à produire avant chaque compilation : ni `install.sh` ni le paquet Windows n'ont
+besoin des outils gettext. Changer de langue enregistre le choix puis recharge la page.
 
-**Mettre à jour les fichiers.**
+**Heures, durées, dates et nombres.** Une seule fonction par type de format et par côté, dans la
+langue de l'utilisateur. Le **français** garde exactement ses conventions (« 08h30 », « 8h30 » dans
+les en-têtes de la grille, « 1h30 », « 2h00 » sur les cartes de cours, « 17/12/2026 à 15h47 », nombres
+bruts), écrites explicitement : les formats standard du français donneraient « 08:30 ». Les **autres
+langues** prennent les formats standard (`Intl` dans le navigateur, Babel et ses données CLDR sur le
+serveur ; anglais britannique : « 08:30 », « 17/12/2026, 15:47 », « 1,234.5 »). Les **durées** n'ont
+pas de format standard compact : un modèle traduisible (`%{h}h%{m}` côté interface, `{h}h{m}` côté
+serveur ; anglais « 1h 30m »). Ne changent **jamais** de format : les échanges (dates ISO, minutes
+depuis minuit, valeur des `<input type="time">`), les fichiers administratifs (STS-web, SIECLE), les
+noms de fichiers, et les textes **enregistrés en base** (nom d'une répartition :
+`time_utils.minutes_to_hours`). Limite connue : les champs natifs du navigateur (date, nombre)
+suivent la langue du navigateur, pas celle de l'application.
+
+**Mettre à jour les catalogues.**
 
 ```bash
-python -m backend.app.core.i18n extract   # relève les textes, met à jour tous les .po (traductions gardées)
-python -m backend.app.core.i18n stats     # traduits / total, par fichier
+python -m backend.app.core.i18n extract   # serveur : relevé par Babel, fusion des .po (traductions gardées)
+python -m backend.app.core.i18n stats     # serveur : traduits / total, par fichier
+cd frontend && npm run i18n:extract       # interface : relevé par vue-gettext-extract, un catalogue par module
 ```
 
-Un texte du socle n'est écrit que dans le `.po` du socle ; un texte présent dans plusieurs modules,
-dans chacun. Une entrée `fuzzy` (à relire) n'est pas utilisée.
+- **Serveur** (`core/i18n/extract.py`) : Babel relève le Python (`_`, `gettext`, `N_`, `ngettext`,
+  `pgettext`, `npgettext`), les gabarits (`jinja2.ext:babel_extract`) et, par nos extracteurs branchés
+  sur Babel (`core/i18n/extractors.py`, comme Odoo branche son extracteur de vues XML), `ui.json`,
+  `data/*.json` et `__manifest__.py` (dictionnaire lu par `ast.literal_eval`, donc sans `N_()`). Un
+  texte du socle n'est écrit que dans le `.po` du socle ; un texte présent dans plusieurs modules, dans
+  chacun ; un texte qui change de fichier garde sa traduction. La fusion est celle de Babel
+  (`Catalog.update`) : un texte légèrement modifié garde sa traduction, marquée `fuzzy` (« à relire »,
+  non utilisée tant qu'un traducteur ne l'a pas validée).
+- **Interface** (`frontend/scripts/i18n-extract.mjs`) : lance `vue-gettext-extract` une fois par
+  catalogue, avec sa propre configuration. Il exige **GNU gettext** (`msgmerge` ; `apt install
+  gettext`), sur les seuls postes qui relèvent les textes. Le script crée lui-même un `.po` absent
+  (laissé à `msginit`, l'outil recopierait chaque texte français comme traduction anglaise).
+- **Défaut connu du relevé de vue3-gettext** : il n'analyse pas vraiment la syntaxe et ne reconnaît une
+  chaîne qu'après `(` ou `,`. Une virgule suivie d'un guillemet dans une autre chaîne ou un commentaire
+  (`"a,"`), ou un appel placé dans un gabarit littéral juste après une virgule
+  (`` notify('error', `🚨 ${$gettext('…')}`) ``), lui fait sauter des textes **sans prévenir**. Le test
+  `frontend/src/i18n/catalogs.test.ts` le rattrape : il relève les textes avec un vrai analyseur
+  (compilateurs de Vue et de TypeScript) et exige que chacun figure dans le `.po` de son catalogue.
+- **Tests de catalogues à jour**, des deux côtés (`test_i18n.py::TestExtraction::test_catalogs_are_up_to_date`,
+  `catalogs.test.ts`) : un texte ajouté au code sans relevé fait échouer les tests ; le message dit
+  quelle commande lancer.
 
-**Isofonctionnalité.** En français, tout est identique à la référence : textes inchangés, routes
-nouvelles hors du schéma publié, colonne `users.language` invisible (seul écart : le schéma de la
-base, accepté).
+**Isofonctionnalité.** En français, tout est identique à la référence : textes et formats inchangés,
+routes nouvelles hors du schéma publié, colonne `users.language` invisible (seul écart : le schéma de
+la base, accepté). Les pluriels convertis gardent en français les deux formes du texte d'origine
+(« séance(s) ») : les vraies formes françaises seraient un changement visible.
 
-**Tests.** `backend/tests/test_i18n.py` : fichiers `.po` (échappements, lignes multiples, entrées
-obsolètes et `fuzzy`), choix de la langue (navigateur, compte, instance), `_()` et ses paramètres,
-traduction des arbres (clés d'affichage seulement, arbre d'origine intact), messages d'erreur, valeurs
-livrées, routes, et le critère du lot : deux utilisateurs d'une même base voient l'un le français,
-l'autre l'anglais, écrans et rapports compris.
+**Tests.** `backend/tests/test_i18n.py` : catalogues (lecture et écriture par Babel, échappements,
+`fuzzy`), fusion (texte modifié, texte qui change de catalogue), relevé (toutes les sources,
+répartition par module, catalogues à jour), choix de la langue (navigateur, compte, instance), `_()`,
+pluriels et contextes, formats dans les deux langues, traduction des arbres, messages d'erreur, valeurs
+livrées, routes, et le critère du lot 9 : deux utilisateurs d'une même base voient l'un le français,
+l'autre l'anglais, écrans et rapports compris. Interface : `i18n.test.ts` (traduction, paramètres,
+pluriels, contextes, chargement du catalogue d'un module, rien en français), `utils/format.test.ts`,
+`i18n/catalogs.test.ts`.
 
-**Pas encore fait** (voir plan § 7.3) : les textes français *enregistrés en base* (nom d'un cours
-composé, « Composé : … ») restent dans la langue de celui qui les a créés.
-
-**Suite prévue** : séparer les catalogues du serveur et de l'interface, et outiller chaque côté avec
-l'outil gettext standard de son écosystème (Babel, vue3-gettext) — voir
-[plan_traductions.md](plan_traductions.md).
+**Pas encore fait** : les textes français *enregistrés en base* (nom d'un cours composé,
+« Composé : … ») restent dans la langue de celui qui les a créés ; les traductions anglaises, produites
+automatiquement, attendent une relecture humaine.

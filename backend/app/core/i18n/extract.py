@@ -1,6 +1,6 @@
 """
 Mise à jour des fichiers `.po` à partir du code (voir core/i18n, architecture.md § 28.L,
-specs/plan_traductions.md), avec Babel.
+specs/archive/plan_traductions.md), avec Babel.
 
     python -m backend.app.core.i18n extract            # toutes les langues proposées
     python -m backend.app.core.i18n extract --lang en
