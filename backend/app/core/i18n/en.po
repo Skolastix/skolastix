@@ -215,7 +215,7 @@ msgstr "{h}h"
 #: backend/app/core/i18n/__init__.py:315
 #, python-brace-format
 msgid "{h}h{m}"
-msgstr "{h}h {m}m"
+msgstr "{h}h{m}"
 
 #: backend/app/core/instance_admin.py:25
 msgid "Réservé aux super-administrateurs."

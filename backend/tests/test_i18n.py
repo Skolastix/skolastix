@@ -116,7 +116,7 @@ class TestFormats:
     @pytest.fixture
     def english(self):
         i18n.reset_catalogs()
-        i18n._CATALOGS["en"] = {"{h}h": "{h}h", "{h}h{m}": "{h}h {m}m"}
+        i18n._CATALOGS["en"] = {"{h}h": "{h}h", "{h}h{m}": "{h}h{m}"}
         yield
         i18n.reset_catalogs()
 
@@ -136,7 +136,7 @@ class TestFormats:
 
         with use_language("en"):
             assert (format_time(510), format_time(510, pad_hour=False)) == ("08:30", "8:30")
-            assert (format_duration(90), format_duration(120)) == ("1h 30m", "2h")
+            assert (format_duration(90), format_duration(120)) == ("1h30", "2h")
             assert format_date(date(2026, 12, 17)) == "17/12/2026"
             assert format_datetime(datetime(2026, 12, 17, 15, 47)) == "17/12/2026, 15:47"
             assert format_number(1234.5) == "1,234.5"

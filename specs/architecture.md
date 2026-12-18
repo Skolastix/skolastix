@@ -5369,7 +5369,7 @@ bruts), écrites explicitement : les formats standard du français donneraient �
 langues** prennent les formats standard (`Intl` dans le navigateur, Babel et ses données CLDR sur le
 serveur ; anglais britannique : « 08:30 », « 17/12/2026, 15:47 », « 1,234.5 »). Les **durées** n'ont
 pas de format standard compact : un modèle traduisible (`%{h}h%{m}` côté interface, `{h}h{m}` côté
-serveur ; anglais « 1h 30m »). Ne changent **jamais** de format : les échanges (dates ISO, minutes
+serveur ; en anglais, même forme qu'en français, « 1h30 », choix de l'utilisateur). Ne changent **jamais** de format : les échanges (dates ISO, minutes
 depuis minuit, valeur des `<input type="time">`), les fichiers administratifs (STS-web, SIECLE), les
 noms de fichiers, et les textes **enregistrés en base** (nom d'une répartition :
 `time_utils.minutes_to_hours`). Limite connue : les champs natifs du navigateur (date, nombre)

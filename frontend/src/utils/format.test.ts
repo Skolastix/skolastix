@@ -27,10 +27,10 @@ describe('formats en anglais (britannique)', () => {
   afterEach(() => setMessages('fr', {}));
 
   it('suivent les formats standard et le modèle traduit des durées', () => {
-    setMessages('en', { '%{h}h': '%{h}h', '%{h}h%{m}': '%{h}h %{m}m', '%{m} min': '%{m} min' });
+    setMessages('en', { '%{h}h': '%{h}h', '%{h}h%{m}': '%{h}h%{m}', '%{m} min': '%{m} min' });
     expect(formatTime(510)).toBe('08:30');
     expect(formatTime(480, { padHour: false })).toBe('8:00');
-    expect(formatDuration(90)).toBe('1h 30m');
+    expect(formatDuration(90)).toBe('1h30');
     expect(formatDuration(120)).toBe('2h');
     expect(formatDate(new Date(2026, 11, 17))).toBe('17/12/2026');
     expect(formatDateTime(new Date(2026, 11, 17, 15, 47))).toBe('17/12/2026, 15:47');

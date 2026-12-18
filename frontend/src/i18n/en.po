@@ -1381,7 +1381,7 @@ msgstr "%{h}h"
 
 #: src/utils/format.ts:40
 msgid "%{h}h%{m}"
-msgstr "%{h}h %{m}m"
+msgstr "%{h}h%{m}"
 
 #: src/utils/format.ts:45
 msgid "%{m} min"
