@@ -3,6 +3,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, validat
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import Integer, ForeignKey, UniqueConstraint
 from backend.app.models.base import Base, constrains, exposed
+from backend.app.core.i18n import _, N_
 
 
 class CourseClassroomRequirement(Base):
@@ -16,12 +17,12 @@ class CourseClassroomRequirement(Base):
     __tablename__ = "course_classroom_requirements"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": "Cours"})
+    course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Cours")})
     # Immuable après création (voir _validate_classroom_id_immutable) : seule quantity peut
     # évoluer sur une ligne existante — "résoudre" une exigence de groupe en une salle précise se
     # fait toujours en créant une NOUVELLE ligne (voir room_solver.py::_write_back_classroom_assignment),
     # jamais en réattribuant classroom_id sur la ligne existante.
-    classroom_id: Mapped[int] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": "Salle ou groupe de salles", "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_')"})
+    classroom_id: Mapped[int] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Salle ou groupe de salles"), "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_')"})
     # readOnlyExpr référence classroom_is_group (champ calculé ci-dessous, jamais stocké) : sur une
     # salle-feuille précise (pas un groupe), quantity vaut toujours 1 (voir _validate_leaf_quantity)
     # — le champ doit donc être en lecture seule dans ce cas, pas seulement rejeté après coup.
@@ -32,7 +33,7 @@ class CourseClassroomRequirement(Base):
     # serveur, empêchant de choisir un groupe de salles ET sa quantité dans le même geste. Le
     # garde-fou métier réel reste _validate_leaf_quantity ci-dessous, qui s'applique quoi qu'il
     # arrive à la création.
-    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": "Nombre de salles", "min": 1, "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_') && !model.classroom_is_group"})
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre de salles"), "min": 1, "readOnlyExpr": "model.id != null && !String(model.id).startsWith('new_') && !model.classroom_is_group"})
 
     # Attribut Python transitoire, PAS une colonne (pas de Mapped[...]/mapped_column) : jamais
     # persisté, jamais présent sur une ligne rechargée depuis la base. Passé explicitement par
@@ -77,7 +78,7 @@ class CourseClassroomRequirement(Base):
     @constrains('quantity', 'classroom_id')
     def _validate_leaf_quantity(self, db: Session):
         if not self.classroom.children_classrooms and self.quantity != 1:
-            raise ValueError("Une exigence sur une salle précise (pas un groupe) ne peut porter que sur une seule salle (quantity=1).")
+            raise ValueError(_("Une exigence sur une salle précise (pas un groupe) ne peut porter que sur une seule salle (quantity=1)."))
 
     @validates('classroom_id')
     def _validate_classroom_id_immutable(self, key, value):
@@ -104,7 +105,7 @@ class CourseClassroomRequirement(Base):
             return value  # première affectation, à la création : toujours autorisée
         if self.classroom_id == value:
             return value  # valeur resoumise identique (ex: édition de `quantity` seule) : rien à rejeter
-        raise ValueError("La salle ou le groupe d'une exigence ne peut plus être modifiée après création (seule la quantité l'est) — voir room_solver.py::_write_back_classroom_assignment pour le mécanisme de résolution.")
+        raise ValueError(_("La salle ou le groupe d'une exigence ne peut plus être modifiée après création (seule la quantité l'est) — voir room_solver.py::_write_back_classroom_assignment pour le mécanisme de résolution."))
 
     @constrains('course_id', 'classroom_id')
     def _cascade_decrement_parent_group_line(self, db: Session):

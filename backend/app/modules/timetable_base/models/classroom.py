@@ -3,7 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, ForeignKey
 from backend.app.models.base import Base, constrains
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 class Classroom(Base):
     __tablename__ = "classrooms"
@@ -13,7 +13,7 @@ class Classroom(Base):
     __actions__ = [
         {
             "id": "print_timetable",
-            "label": "Imprimer l'emploi du temps",
+            "label": N_("Imprimer l'emploi du temps"),
             "type": "report",
             "icon": "fa-print",
             "report": "timetable_classroom",
@@ -21,21 +21,21 @@ class Classroom(Base):
     ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": "Code de la salle", "placeholder": "ex: S101"})
-    name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Nom de la salle", "placeholder": "ex: Salle 101"})
+    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": N_("Code de la salle"), "placeholder": N_("ex: S101")})
+    name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la salle"), "placeholder": N_("ex: Salle 101")})
     # Nullable = capacité illimitée (ex: un groupe de salles "toutes équivalentes, pas de limite
     # connue") — condition posée pour l'homogénéité de groupe (_validate_capacity_homogeneity) :
     # NULL est une valeur comparable à part entière, pas une absence de contrainte.
-    capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"label": "Capacité de places", "min": 1, "max": 200})
+    capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"label": N_("Capacité de places"), "min": 1, "max": 200})
 
-    ref_classroom_type_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_classroom_types.id", ondelete="RESTRICT"), nullable=True, info={"label": "Type de salle"})
+    ref_classroom_type_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_classroom_types.id", ondelete="RESTRICT"), nullable=True, info={"label": N_("Type de salle")})
     # Groupe de salles auquel cette salle appartient (arbre, profondeur arbitraire — voir
     # classroom_closure.py pour la closure table qui maintient l'arbre à jour). NULL = salle
     # racine (autonome, ou groupe de plus haut niveau).
-    parent_classroom_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"label": "Groupe de salle"})
+    parent_classroom_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Groupe de salle")})
 
-    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": "Établissement"})
-    site_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("sites.id", ondelete="SET NULL"), nullable=True, info={"label": "Site / Bâtiment"})
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
+    site_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("sites.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Site / Bâtiment")})
 
     # Relations de navigation
     school: Mapped[Optional["School"]] = relationship("School")
@@ -52,10 +52,10 @@ class Classroom(Base):
     # rechargement en cascade à chaque édition, se ré-alimentant en boucle. Déjà redondant de
     # toute façon avec parent_classroom_id (même relation vue de l'autre sens) et avec la vue
     # arbre de la liste (listConfig.treeBy) qui affiche déjà cette hiérarchie visuellement.
-    children_classrooms: Mapped[list["Classroom"]] = relationship("Classroom", back_populates="parent_classroom", foreign_keys=[parent_classroom_id], info={"label": "Salles du groupe", "hidden": True})
+    children_classrooms: Mapped[list["Classroom"]] = relationship("Classroom", back_populates="parent_classroom", foreign_keys=[parent_classroom_id], info={"label": N_("Salles du groupe"), "hidden": True})
     # viewonly : Course est le seul propriétaire de CourseClassroomRequirement au sens CRUDMixin
     # (voir course_classroom_requirement.py).
-    classroom_requirements: Mapped[list["CourseClassroomRequirement"]] = relationship("CourseClassroomRequirement", back_populates="classroom", viewonly=True, info={"label": "Cours utilisant cette salle", "readOnly": True})
+    classroom_requirements: Mapped[list["CourseClassroomRequirement"]] = relationship("CourseClassroomRequirement", back_populates="classroom", viewonly=True, info={"label": N_("Cours utilisant cette salle"), "readOnly": True})
 
     @constrains()
     def _ensure_closure_reflexive_row(self, db: Session):
@@ -81,9 +81,9 @@ class Classroom(Base):
 
         if self.parent_classroom_id is not None:
             if self.parent_classroom_id == self.id:
-                raise ValueError("Une salle ne peut pas être son propre groupe parent.")
+                raise ValueError(_("Une salle ne peut pas être son propre groupe parent."))
             if detect_cycle(db, self.id, self.parent_classroom_id):
-                raise ValueError("Ce lien créerait un cycle dans l'arbre des groupes de salles.")
+                raise ValueError(_("Ce lien créerait un cycle dans l'arbre des groupes de salles."))
 
         reparent_subtree(db, self.id, self.parent_classroom_id)
 
@@ -113,6 +113,6 @@ class Classroom(Base):
         ).all()
         for sibling in siblings:
             if (sibling.capacity is None) != (self.capacity is None):
-                raise ValueError("Toutes les salles d'un même groupe doivent être soit toutes à capacité illimitée, soit toutes à la même capacité numérique.")
+                raise ValueError(_("Toutes les salles d'un même groupe doivent être soit toutes à capacité illimitée, soit toutes à la même capacité numérique."))
             if sibling.capacity is not None and sibling.capacity != self.capacity:
                 raise ValueError(_("Capacité incohérente dans ce groupe de salles (attendu {capacity}).", capacity=sibling.capacity))

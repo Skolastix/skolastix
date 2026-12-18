@@ -4,7 +4,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session, object_session
 from sqlalchemy import Integer, Date, Enum
 from backend.app.models.base import Base, constrains, exposed
 from backend.app.modules.timetable_base.models.preference import WeekType
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 class WeekCalendar(Base):
@@ -26,20 +26,20 @@ class WeekCalendar(Base):
     __tablename__ = "week_calendars"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    begin_date: Mapped[date] = mapped_column(Date, unique=True, index=True, nullable=False, info={"label": "Lundi de la semaine"})
+    begin_date: Mapped[date] = mapped_column(Date, unique=True, index=True, nullable=False, info={"label": N_("Lundi de la semaine")})
     week_type: Mapped[Any] = mapped_column(Enum(WeekType, name="week_type_enum"), nullable=False, info={
-        "label": "Type de semaine", "type": "select",
+        "label": N_("Type de semaine"), "type": "select",
         # W n'a aucun sens ici : une semaine du calendrier est A ou B, et un cours hebdomadaire
         # se rattache aux deux. C'est l'alternance qui porte le W, pas la semaine.
-        "options": [{"value": "A", "label": "Semaine A"}, {"value": "B", "label": "Semaine B"}],
+        "options": [{"value": "A", "label": N_("Semaine A")}, {"value": "B", "label": N_("Semaine B")}],
     })
 
     @constrains("week_type")
     def _check_week_type(self, db: Session):
         if self.week_type not in (WeekType.A, WeekType.B, "A", "B"):
             raise ValueError(
-                "Une semaine du calendrier est de type A ou B. Le type W (toutes les semaines) "
-                "qualifie un cours ou une alternance, jamais une semaine du calendrier."
+                _("Une semaine du calendrier est de type A ou B. Le type W (toutes les semaines) "
+                "qualifie un cours ou une alternance, jamais une semaine du calendrier.")
             )
 
     @constrains("begin_date")
@@ -66,7 +66,7 @@ class WeekCalendar(Base):
                     _("La semaine du {begin_date} commence pendant « {name} » ({begin_date2} → {end_date}).", begin_date=self.begin_date, name=vacances.name, begin_date2=vacances.begin_date, end_date=vacances.end_date)
                 )
 
-    @exposed(info={"label": "Fin de semaine", "type": "date", "readOnly": True})
+    @exposed(info={"label": N_("Fin de semaine"), "type": "date", "readOnly": True})
     @property
     def end_date(self) -> Optional[date]:
         """
@@ -133,8 +133,8 @@ def generate_week_calendar(db: Session, first_week_type: str = "A") -> int:
     debut, fin = _bornes_annee(db)
     if not debut or not fin:
         raise ValueError(
-            "Impossible de générer le calendrier des semaines : aucun établissement ne porte de "
-            "date de rentrée et de sortie des élèves."
+            _("Impossible de générer le calendrier des semaines : aucun établissement ne porte de "
+            "date de rentrée et de sortie des élèves.")
         )
     vacances = _toutes_les_vacances(db)
     existantes = {w.begin_date for w in db.query(WeekCalendar).all()}

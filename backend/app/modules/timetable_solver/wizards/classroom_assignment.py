@@ -8,6 +8,7 @@ room_constraints.py::teacher_room_continuity_penalty / division_room_continuity_
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
 from backend.app.core import db_registry
+from backend.app.core.i18n import _, N_
 
 
 class WizardClassroomAssignment(TransientModel):
@@ -15,22 +16,22 @@ class WizardClassroomAssignment(TransientModel):
     _fields = ["id", "optimize_target"]
     _field_info = {
         "optimize_target": {
-            "label": "Priorité de continuité des salles",
+            "label": N_("Priorité de continuité des salles"),
             "type": "select",
             "options": [
-                {"value": "TEACHER", "label": "Minimiser les déplacements des professeurs"},
-                {"value": "DIVISION", "label": "Minimiser les déplacements des divisions"},
+                {"value": "TEACHER", "label": N_("Minimiser les déplacements des professeurs")},
+                {"value": "DIVISION", "label": N_("Minimiser les déplacements des divisions")},
             ],
         },
     }
     __actions__ = [{
         "id": "start_classroom_assignment",
-        "label": "Attribuer les salles",
+        "label": N_("Attribuer les salles"),
         "type": "wizard",
         "steps": [
             {
                 "id": "params",
-                "title": "Priorité de continuité des salles",
+                "title": N_("Priorité de continuité des salles"),
                 "submitLabel": "Attribuer les salles",
                 "isLast": True,
                 "startsBackgroundJob": True,
@@ -41,11 +42,11 @@ class WizardClassroomAssignment(TransientModel):
                 "fields": [
                     {
                         "key": "optimize_target",
-                        "label": "Priorité de continuité des salles",
+                        "label": N_("Priorité de continuité des salles"),
                         "type": "select",
                         "options": [
-                            {"value": "TEACHER", "label": "Minimiser les déplacements des professeurs"},
-                            {"value": "DIVISION", "label": "Minimiser les déplacements des divisions"},
+                            {"value": "TEACHER", "label": N_("Minimiser les déplacements des professeurs")},
+                            {"value": "DIVISION", "label": N_("Minimiser les déplacements des divisions")},
                         ],
                     },
                 ],
@@ -66,7 +67,7 @@ class WizardClassroomAssignment(TransientModel):
         from backend.app.modules.timetable_solver.models.classroom_assignment_solver import start_classroom_assignment_async
 
         if optimize_target not in ("TEACHER", "DIVISION"):
-            raise ValueError("Priorité de continuité invalide.")
+            raise ValueError(_("Priorité de continuité invalide."))
 
         start_classroom_assignment_async(
             None,

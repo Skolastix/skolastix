@@ -5,8 +5,9 @@ dans les matières d'une MEF et dans les choix de spécialité d'un élève.
 """
 from backend.app.modules.base_school.models.mef import Mef
 from backend.app.modules.base_school.models.student import Student
+from backend.app.core.i18n import N_
 
-ELECTION_METHOD_COLUMN = {"key": "election_method_id", "label": "Modalité d'élection", "resource": "ref_election_methods", "editable": True}
+ELECTION_METHOD_COLUMN = {"key": "election_method_id", "label": N_("Modalité d'élection"), "resource": "ref_election_methods", "editable": True}
 
 
 def _insert_column(model, relationship_name: str, after_key: str, column: dict) -> None:

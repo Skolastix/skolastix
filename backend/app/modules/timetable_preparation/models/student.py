@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, mapped_column
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains, exposed
 from backend.app.modules.base_school.models.student import Student
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 class StudentPlanning(ModelExtension):
@@ -17,13 +17,13 @@ class StudentPlanning(ModelExtension):
     # voir wizard_student_class_assignment.py) — non renseigné (NULL) tant qu'aucune évaluation
     # n'a été saisie, plutôt qu'une valeur sentinelle dans le domaine 1-10.
     attendance_score = mapped_column(Integer, nullable=True, info={"after": "regime_id", 
-        "label": "Assiduité", "help": "1 = très absentéiste, 10 = jamais absent.", "min": 1, "max": 10, "step": "1",
+        "label": N_("Assiduité"), "help": N_("1 = très absentéiste, 10 = jamais absent."), "min": 1, "max": 10, "step": "1",
     })
     academic_score = mapped_column(Integer, nullable=True, info={"after": "attendance_score", 
-        "label": "Résultats scolaires", "help": "1 = résultats faibles, 10 = excellents résultats.", "min": 1, "max": 10, "step": "1",
+        "label": N_("Résultats scolaires"), "help": N_("1 = résultats faibles, 10 = excellents résultats."), "min": 1, "max": 10, "step": "1",
     })
     behavior_score = mapped_column(Integer, nullable=True, info={"after": "academic_score", 
-        "label": "Comportement", "help": "1 = comportement difficile, 10 = comportement exemplaire.", "min": 1, "max": 10, "step": "1",
+        "label": N_("Comportement"), "help": N_("1 = comportement difficile, 10 = comportement exemplaire."), "min": 1, "max": 10, "step": "1",
     })
 
     @constrains("attendance_score", "academic_score", "behavior_score")

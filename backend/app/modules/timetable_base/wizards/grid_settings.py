@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label, day_of_week_sort_key
 from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
+from backend.app.core.i18n import N_
 
 # Options à valeur ENTIÈRE (contrairement à SystemSetting.FIRST_DAY_OF_THE_WEEK_OPTIONS, à valeur
 # texte car SystemSetting.value est une colonne string) : le champ du wizard, lui, est un int Python
@@ -121,23 +122,23 @@ def _compute_impacted_course_count(db: Session, day_rows: list[dict], duration: 
 
 _DAY_ROWS_WIDGET_PARAMS = {
     "columns": [
-        {"key": "display_name", "label": "Jour", "width": 120},
-        {"key": "hour_day_start_minutes_after_midnight", "label": "Heure d'ouverture", "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
-        {"key": "hour_day_end_minutes_after_midnight", "label": "Heure de fermeture", "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}, "readOnlyExpr": "model.hour_day_start_minutes_after_midnight == null"},
+        {"key": "display_name", "label": N_("Jour"), "width": 120},
+        {"key": "hour_day_start_minutes_after_midnight", "label": N_("Heure d'ouverture"), "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
+        {"key": "hour_day_end_minutes_after_midnight", "label": N_("Heure de fermeture"), "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}, "readOnlyExpr": "model.hour_day_start_minutes_after_midnight == null"},
     ],
     "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
 }
 
 _DISPLAY_ROWS_WIDGET_PARAMS = {
     "columns": [
-        {"key": "sequence_number", "label": "Séquence", "width": 100, "readOnly": True},
+        {"key": "sequence_number", "label": N_("Séquence"), "width": 100, "readOnly": True},
         # Bornes déjà calculées côté serveur (_display_bounds, dans _render_display_rows) et
         # simplement lues par ClockTimeField.vue (widgetParams.{minField, maxField}) — le widget
         # lui-même ne connaît ni créneau ni pas horaire. Les 4 champs *_display_min/max_...
         # n'apparaissent nulle part dans ce tableau `columns` (list_preview ne rend que les
         # colonnes explicitement déclarées) : disponibles sur la ligne, jamais affichés.
-        {"key": "public_display_start_minutes_after_midnight", "label": "Début public", "width": 140, "widget": "clock_time", "widgetParams": {"minField": "start_display_min_minutes_after_midnight", "maxField": "start_display_max_minutes_after_midnight"}},
-        {"key": "public_display_end_minutes_after_midnight", "label": "Fin publique", "width": 140, "widget": "clock_time", "widgetParams": {"minField": "end_display_min_minutes_after_midnight", "maxField": "end_display_max_minutes_after_midnight"}},
+        {"key": "public_display_start_minutes_after_midnight", "label": N_("Début public"), "width": 140, "widget": "clock_time", "widgetParams": {"minField": "start_display_min_minutes_after_midnight", "maxField": "start_display_max_minutes_after_midnight"}},
+        {"key": "public_display_end_minutes_after_midnight", "label": N_("Fin publique"), "width": 140, "widget": "clock_time", "widgetParams": {"minField": "end_display_min_minutes_after_midnight", "maxField": "end_display_max_minutes_after_midnight"}},
     ],
     "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
 }
@@ -157,26 +158,26 @@ class WizardGridSettings(TransientModel):
     ]
     _field_info = {
         "intro_html": {"type": "html", "label": " ", "readOnly": True},
-        "first_day_of_week": {"label": "Premier jour de la semaine", "type": "select", "options": _FIRST_DAY_OF_THE_WEEK_OPTIONS},
-        "standard_timeslot_duration": {"label": "Pas horaire (minutes)", "type": "select", "options": get_standard_timeslot_duration_options()},
-        "day_rows": {"label": "Heures d'ouverture", "type": "text", "widget": "list_preview", "readOnly": True},
-        "morning_break_start_minutes_after_midnight": {"label": "Récréation du matin", "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
-        "afternoon_break_start_minutes_after_midnight": {"label": "Récréation de l'après-midi", "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
-        "display_rows": {"label": "Horaires affichés", "type": "text", "widget": "list_preview", "readOnly": True},
+        "first_day_of_week": {"label": N_("Premier jour de la semaine"), "type": "select", "options": _FIRST_DAY_OF_THE_WEEK_OPTIONS},
+        "standard_timeslot_duration": {"label": N_("Pas horaire (minutes)"), "type": "select", "options": get_standard_timeslot_duration_options()},
+        "day_rows": {"label": N_("Heures d'ouverture"), "type": "text", "widget": "list_preview", "readOnly": True},
+        "morning_break_start_minutes_after_midnight": {"label": N_("Récréation du matin"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
+        "afternoon_break_start_minutes_after_midnight": {"label": N_("Récréation de l'après-midi"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
+        "display_rows": {"label": N_("Horaires affichés"), "type": "text", "widget": "list_preview", "readOnly": True},
         "confirm_html": {"type": "html", "label": " ", "readOnly": True},
         "result_html": {"type": "html", "label": " ", "readOnly": True},
     }
     __actions__ = [{
         "id": "configure_grid",
-        "label": "Grille horaire",
+        "label": N_("Grille horaire"),
         "type": "wizard",
         "steps": [
             {
                 "id": "basics",
-                "title": "1. Premier jour et pas horaire",
+                "title": N_("1. Premier jour et pas horaire"),
                 "fields": [
-                    {"key": "first_day_of_week", "label": "Premier jour de la semaine", "type": "select", "options": _FIRST_DAY_OF_THE_WEEK_OPTIONS},
-                    {"key": "standard_timeslot_duration", "label": "Pas horaire (minutes)", "type": "select", "options": get_standard_timeslot_duration_options()},
+                    {"key": "first_day_of_week", "label": N_("Premier jour de la semaine"), "type": "select", "options": _FIRST_DAY_OF_THE_WEEK_OPTIONS},
+                    {"key": "standard_timeslot_duration", "label": N_("Pas horaire (minutes)"), "type": "select", "options": get_standard_timeslot_duration_options()},
                 ],
                 "submitLabel": "Suivant",
                 "rpc": "rpc_load_day_rows",
@@ -184,9 +185,9 @@ class WizardGridSettings(TransientModel):
             },
             {
                 "id": "day_hours",
-                "title": "2. Heures d'ouverture de l'établissement",
+                "title": N_("2. Heures d'ouverture de l'établissement"),
                 "fields": [
-                    {"key": "day_rows", "label": "Heures d'ouverture", "type": "text", "widget": "list_preview", "fullWidth": True, "widgetParams": _DAY_ROWS_WIDGET_PARAMS},
+                    {"key": "day_rows", "label": N_("Heures d'ouverture"), "type": "text", "widget": "list_preview", "fullWidth": True, "widgetParams": _DAY_ROWS_WIDGET_PARAMS},
                 ],
                 "submitLabel": "Suivant",
                 "rpc": "rpc_validate_day_rows",
@@ -194,10 +195,10 @@ class WizardGridSettings(TransientModel):
             },
             {
                 "id": "breaks",
-                "title": "3. Heure des récréations",
+                "title": N_("3. Heure des récréations"),
                 "fields": [
-                    {"key": "morning_break_start_minutes_after_midnight", "label": "Récréation du matin", "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
-                    {"key": "afternoon_break_start_minutes_after_midnight", "label": "Récréation de l'après-midi", "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
+                    {"key": "morning_break_start_minutes_after_midnight", "label": N_("Récréation du matin"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
+                    {"key": "afternoon_break_start_minutes_after_midnight", "label": N_("Récréation de l'après-midi"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
                 ],
                 "submitLabel": "Suivant",
                 "rpc": "rpc_preview_display",
@@ -205,9 +206,9 @@ class WizardGridSettings(TransientModel):
             },
             {
                 "id": "display_preview",
-                "title": "4. Aperçu des horaires affichés",
+                "title": N_("4. Aperçu des horaires affichés"),
                 "fields": [
-                    {"key": "display_rows", "label": "Horaires affichés", "type": "text", "widget": "list_preview", "fullWidth": True, "widgetParams": _DISPLAY_ROWS_WIDGET_PARAMS},
+                    {"key": "display_rows", "label": N_("Horaires affichés"), "type": "text", "widget": "list_preview", "fullWidth": True, "widgetParams": _DISPLAY_ROWS_WIDGET_PARAMS},
                 ],
                 "submitLabel": "Suivant",
                 "rpc": "rpc_compute_impact",
@@ -215,7 +216,7 @@ class WizardGridSettings(TransientModel):
             },
             {
                 "id": "confirm",
-                "title": "5. Confirmation",
+                "title": N_("5. Confirmation"),
                 "fields": [{"key": "confirm_html", "type": "html", "label": " "}],
                 "submitLabel": "Confirmer",
                 "rpc": "rpc_apply",
@@ -230,7 +231,7 @@ class WizardGridSettings(TransientModel):
             },
             {
                 "id": "result",
-                "title": "6. Résultat",
+                "title": N_("6. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
                 "submitLabel": "Fermer",

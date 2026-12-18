@@ -3,6 +3,7 @@ from sqlalchemy.orm import mapped_column
 
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.mef import MefService
+from backend.app.core.i18n import N_
 
 
 class MefServiceSts(ModelExtension):
@@ -13,4 +14,4 @@ class MefServiceSts(ModelExtension):
     # modification du gabarit la réécrase sur les Service générés (voir
     # Service._MEF_SERVICE_MIRROR_FIELDS, complété par service.py), donc sur les cours qui en
     # descendent.
-    is_excluded_from_sts = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Exclure de la remontée STS", "after": "reduced_group_student_count"})
+    is_excluded_from_sts = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Exclure de la remontée STS"), "after": "reduced_group_student_count"})

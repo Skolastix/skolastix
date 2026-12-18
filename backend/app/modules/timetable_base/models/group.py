@@ -8,7 +8,7 @@ from sqlalchemy.orm import relationship, Session
 
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.base_school.models.group import ClassPart, Group
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 def _courses_using(db: Session, class_part: ClassPart, first_only: bool):
@@ -37,7 +37,7 @@ class ClassPartTimetable(ModelExtension):
     __actions__ = [
         {
             "id": "print_timetable",
-            "label": "Imprimer l'emploi du temps",
+            "label": N_("Imprimer l'emploi du temps"),
             "type": "report",
             "icon": "fa-print",
             "report": "timetable_class_part",
@@ -64,11 +64,11 @@ class GroupTimetable(ModelExtension):
     __actions__ = [
         {
             "id": "print_timetable",
-            "label": "Imprimer l'emploi du temps",
+            "label": N_("Imprimer l'emploi du temps"),
             "type": "report",
             "icon": "fa-print",
             "report": "timetable_group",
         },
     ]
 
-    courses = relationship("Course", secondary="course_groups", back_populates="groups", info={"after": "class_part_ids", "label": "Cours"})
+    courses = relationship("Course", secondary="course_groups", back_populates="groups", info={"after": "class_part_ids", "label": N_("Cours")})

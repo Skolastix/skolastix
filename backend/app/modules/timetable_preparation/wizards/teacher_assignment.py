@@ -14,6 +14,7 @@ from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.timetable_preparation.models.teacher_assignment_solver import compute_assignment_proposal
 from backend.app.core.html_text import esc
+from backend.app.core.i18n import N_
 
 
 def _division_label(service: Service) -> str:
@@ -59,29 +60,29 @@ class WizardTeacherAssignment(TransientModel):
     _fields = ["id", "info_html", "proposals", "warnings_html", "result_html"]
     _field_info = {
         "info_html": {"type": "html", "label": " ", "readOnly": True},
-        "proposals": {"label": "Propositions", "type": "text", "widget": "list_preview", "readOnly": True},
+        "proposals": {"label": N_("Propositions"), "type": "text", "widget": "list_preview", "readOnly": True},
         "warnings_html": {"type": "html", "label": " ", "readOnly": True},
         "result_html": {"type": "html", "label": " ", "readOnly": True},
     }
     __actions__ = [{
         "id": "assign_teachers",
-        "label": "Affecter les professeurs",
+        "label": N_("Affecter les professeurs"),
         "type": "wizard",
         "steps": [
             {
                 "id": "confirm",
-                "title": "1. Simulation",
+                "title": N_("1. Simulation"),
                 "fields": [{"key": "info_html", "type": "html", "label": " "}],
                 "submitLabel": "Lancer la simulation",
                 "rpc": "rpc_simulate",
             },
             {
                 "id": "review",
-                "title": "2. Résultat de la simulation",
+                "title": N_("2. Résultat de la simulation"),
                 "fields": [
                     {"key": "warnings_html", "type": "html", "label": " "},
                     {
-                        "key": "proposals", "label": "Propositions", "type": "text", "widget": "list_preview", "fullWidth": True,
+                        "key": "proposals", "label": N_("Propositions"), "type": "text", "widget": "list_preview", "fullWidth": True,
                         # widgetParams.columns/listConfig : même dictionnaire de config qu'un panneau
                         # GenericList classique dans ui.json (ListPreviewField.vue en fait un
                         # passe-plat pur, voir ce fichier) — la seule différence avec un panneau
@@ -90,10 +91,10 @@ class WizardTeacherAssignment(TransientModel):
                         # backend réelle, voir _render_proposal_rows ci-dessous).
                         "widgetParams": {
                             "columns": [
-                                {"key": "division_label", "label": "Classe / Groupe", "width": 160},
-                                {"key": "subject_label", "label": "Matière", "width": 140},
-                                {"key": "teacher_labels", "label": "Professeur(s) proposé(s)", "width": 240},
-                                {"key": "tier", "label": "Palier", "width": 90},
+                                {"key": "division_label", "label": N_("Classe / Groupe"), "width": 160},
+                                {"key": "subject_label", "label": N_("Matière"), "width": 140},
+                                {"key": "teacher_labels", "label": N_("Professeur(s) proposé(s)"), "width": 240},
+                                {"key": "tier", "label": N_("Palier"), "width": 90},
                             ],
                             "listConfig": {
                                 "editableInline": False,
@@ -113,7 +114,7 @@ class WizardTeacherAssignment(TransientModel):
             },
             {
                 "id": "result",
-                "title": "3. Résultat",
+                "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
                 "submitLabel": "Fermer",

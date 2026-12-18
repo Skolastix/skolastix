@@ -5,6 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, UniqueConstraint, CheckConstraint, Table, Enum
 from sqlalchemy.orm import relationship, Session
 from backend.app.models.base import Base, constrains, related_field
+from backend.app.core.i18n import _, N_
 
 # Table de jointure Many-to-Many pour Group <-> ClassPart
 group_class_parts = Table(
@@ -29,15 +30,15 @@ class Partition(Base):
     # Unique dans toute la base, comme toute colonne `code` du projet : une partition appartient
     # à une division, mais son code reste un identifiant global, pas un libellé local. D'où le
     # préfixe par code de division sur les partitions auto-générées (voir _partition_code).
-    code: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False, info={"label": "Code de la partition", "placeholder": "ex: 6A-SCI"})
-    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Nom de la partition", "placeholder": "ex: Groupes de Langue"})
+    code: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False, info={"label": N_("Code de la partition"), "placeholder": N_("ex: 6A-SCI")})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de la partition"), "placeholder": N_("ex: Groupes de Langue")})
     division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"readOnly": True})
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Générée par le système"})
-    special_type: Mapped[Optional[PartitionSpecialType]] = mapped_column(Enum(PartitionSpecialType, name="partition_special_type_enum"), nullable=True, default=None, info={"label": "Type spécial", "readOnly": True})
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Générée par le système")})
+    special_type: Mapped[Optional[PartitionSpecialType]] = mapped_column(Enum(PartitionSpecialType, name="partition_special_type_enum"), nullable=True, default=None, info={"label": N_("Type spécial"), "readOnly": True})
 
     # Relations de navigation
     division: Mapped[Optional["Division"]] = relationship("Division", back_populates="partitions")
-    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", back_populates="partition", passive_deletes="all", info={"label": "Parties de classe"})
+    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", back_populates="partition", passive_deletes="all", info={"label": N_("Parties de classe")})
 
     @property
     def display_name(self) -> str:
@@ -52,22 +53,22 @@ class Partition(Base):
         # clé inconnue comme celle-ci (voir base.py, clean_payload).
         is_system_write = vals.pop('_system_write', False)
         if vals.get('special_type') is not None and not is_system_write:
-            raise ValueError("Le champ special_type ne peut être attribué que par le système, jamais depuis l'IHM.")
+            raise ValueError(_("Le champ special_type ne peut être attribué que par le système, jamais depuis l'IHM."))
         return super().create(db, vals)
 
     def update(self, db: Session, vals: dict):
         if 'division_id' in vals and vals['division_id'] != self.division_id:
-            raise ValueError("Il est strictement interdit de modifier la division d'une partition après sa création.")
+            raise ValueError(_("Il est strictement interdit de modifier la division d'une partition après sa création."))
 
         is_system_write = vals.pop('_system_write', False)
         if 'special_type' in vals and vals['special_type'] != self.special_type and not is_system_write:
-            raise ValueError("Le champ special_type ne peut être modifié que par le système, jamais depuis l'IHM.")
+            raise ValueError(_("Le champ special_type ne peut être modifié que par le système, jamais depuis l'IHM."))
 
         if self.special_type is not None:
             if ('name' in vals and vals['name'] != self.name) or ('code' in vals and vals['code'] != self.code):
-                raise ValueError("Une partition spéciale (special_type) ne peut pas être renommée : sa structure est gérée par le système.")
+                raise ValueError(_("Une partition spéciale (special_type) ne peut pas être renommée : sa structure est gérée par le système."))
             if 'class_part_ids' in vals:
-                raise ValueError("Impossible d'ajouter ou de retirer manuellement une partie d'une partition spéciale (special_type) : sa structure est gérée par le système.")
+                raise ValueError(_("Impossible d'ajouter ou de retirer manuellement une partie d'une partition spéciale (special_type) : sa structure est gérée par le système."))
 
         return super().update(db, vals)
 
@@ -78,17 +79,17 @@ class ClassPart(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     partition_id: Mapped[int] = mapped_column(Integer, ForeignKey("partitions.id", ondelete="CASCADE"), nullable=False, info={"readOnly": True})
-    division_id = related_field("partition", "division_id", info={"label": "Division", "readOnly": True})
-    name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Nom de la partie", "placeholder": "ex: Espagnol"})
-    subject_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True, info={"label": "Matière"})
-    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Nombre d'élèves", "min": 0, "max": 100})
-    color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": "Couleur", "type": "color", "placeholder": "ex: #2ECC71"})
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Générée par le système"})
+    division_id = related_field("partition", "division_id", info={"label": N_("Division"), "readOnly": True})
+    name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la partie"), "placeholder": N_("ex: Espagnol")})
+    subject_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Matière")})
+    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Nombre d'élèves"), "min": 0, "max": 100})
+    color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #2ECC71")})
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Générée par le système")})
 
     # Relations de navigation
     partition: Mapped[Optional["Partition"]] = relationship("Partition", back_populates="class_parts")
     subject: Mapped[Optional["Subject"]] = relationship("Subject")
-    groups: Mapped[list["Group"]] = relationship("Group", secondary=group_class_parts, back_populates="class_parts", info={"label": "Groupes"})
+    groups: Mapped[list["Group"]] = relationship("Group", secondary=group_class_parts, back_populates="class_parts", info={"label": N_("Groupes")})
     # Élèves ACTUELLEMENT inscrits (lien ouvert, end_date NULL) — MÊME nom et forme que l'ancien
     # Many-to-Many `student_class_parts` (voir Student.class_parts pour la justification complète :
     # c'est le chemin `class_parts.students.user_id` qu'utilise le moteur de droits).
@@ -98,19 +99,19 @@ class ClassPart(Base):
         primaryjoin="and_(ClassPart.id == StudentClassPartLink.class_part_id, StudentClassPartLink.end_date.is_(None))",
         secondaryjoin="StudentClassPartLink.student_id == Student.id",
         viewonly=True,
-        info={"label": "Élèves", "readOnly": True},
+        info={"label": N_("Élèves"), "readOnly": True},
     )
     # Historique complet et éditable (voir StudentClassPartLink) — depuis CETTE fiche pour un usage
     # administratif ponctuel (l'édition courante reste Student.class_part_links, côté élève).
     student_links: Mapped[list["StudentClassPartLink"]] = relationship(
         "StudentClassPartLink", back_populates="class_part", passive_deletes="all",
         info={
-            "label": "Élèves (historique)", "readOnly": True, "widget": "list_preview",
+            "label": N_("Élèves (historique)"), "readOnly": True, "widget": "list_preview",
             "widgetParams": {
                 "columns": [
-                    {"key": "student_id", "label": "Élève"},
-                    {"key": "begin_date", "label": "Date de début"},
-                    {"key": "end_date", "label": "Date de fin"},
+                    {"key": "student_id", "label": N_("Élève")},
+                    {"key": "begin_date", "label": N_("Date de début")},
+                    {"key": "end_date", "label": N_("Date de fin")},
                 ],
                 "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
             },
@@ -136,7 +137,7 @@ class ClassPart(Base):
         if partition_id and not is_system_write:
             partition = db.get(Partition, partition_id)
             if partition and partition.special_type is not None:
-                raise ValueError("Impossible d'ajouter manuellement une partie à une partition spéciale (special_type) : sa structure est gérée par le système.")
+                raise ValueError(_("Impossible d'ajouter manuellement une partie à une partition spéciale (special_type) : sa structure est gérée par le système."))
 
         instance = super().create(db, vals)
         instance._auto_generate_links(db)
@@ -144,7 +145,7 @@ class ClassPart(Base):
 
     def update(self, db: Session, vals: dict):
         if 'partition_id' in vals and vals['partition_id'] != self.partition_id:
-            raise ValueError("Il est strictement interdit de modifier l'attribut 'partition_id' d'une partie de classe après sa création.")
+            raise ValueError(_("Il est strictement interdit de modifier l'attribut 'partition_id' d'une partie de classe après sa création."))
         return super().update(db, vals)
 
     def delete(self, db: Session):
@@ -155,7 +156,7 @@ class ClassPart(Base):
         # cascade FK ondelete=CASCADE via _cascade_delete_dependents pose déjà ce flag avant
         # d'appeler .delete() sur chacune de ses parties).
         if self.partition and self.partition.special_type is not None and not getattr(self.partition, '_via_crud_mixin_delete', False):
-            raise ValueError("Impossible de retirer manuellement une partie d'une partition spéciale (special_type) : sa structure est gérée par le système.")
+            raise ValueError(_("Impossible de retirer manuellement une partie d'une partition spéciale (special_type) : sa structure est gérée par le système."))
 
         return super().delete(db)
 
@@ -213,9 +214,9 @@ class ClassPartLink(Base):
     __tablename__ = "class_part_links"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": "Partie de classe A"})
-    class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": "Partie de classe B"})
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": "Généré par le système"})
+    class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A")})
+    class_part_b_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe B")})
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": N_("Généré par le système")})
 
     # Relations de navigation
     class_part_a: Mapped[Optional["ClassPart"]] = relationship("ClassPart", foreign_keys=[class_part_a_id])
@@ -232,10 +233,10 @@ class ClassPartLink(Base):
             cp_a = db.get(ClassPart, self.class_part_a_id)
             cp_b = db.get(ClassPart, self.class_part_b_id)
             if cp_a and cp_b and cp_a.partition_id == cp_b.partition_id:
-                raise ValueError("Impossible de lier deux parties d'une même partition, elles sont disjointes par nature.")
+                raise ValueError(_("Impossible de lier deux parties d'une même partition, elles sont disjointes par nature."))
 
     def update(self, db: Session, vals: dict):
-        raise ValueError("Il est strictement interdit de modifier un lien entre parties de classe après sa création. Supprimez-le et recréez-le si nécessaire.")
+        raise ValueError(_("Il est strictement interdit de modifier un lien entre parties de classe après sa création. Supprimez-le et recréez-le si nécessaire."))
 
     def delete(self, db: Session):
         from sqlalchemy import select
@@ -254,7 +255,7 @@ class ClassPartLink(Base):
         ).scalars().all()
 
         if common_students:
-            raise ValueError("Impossible de supprimer ce lien d'incompatibilité car des élèves appartiennent simultanément aux deux parties de classe.")
+            raise ValueError(_("Impossible de supprimer ce lien d'incompatibilité car des élèves appartiennent simultanément aux deux parties de classe."))
             
         return super().delete(db)
 
@@ -268,17 +269,17 @@ class Group(Base):
     # n'a pas de champ `code` distinct. D'où les contraintes de STS-web appliquées ici — 8
     # caractères, jeu de caractères restreint, et unicité partagée avec Division.code (voir
     # _check_sts_name, ajouté par le module base_school_french, et son models/sts_naming.py).
-    name: Mapped[str] = mapped_column(String(8), unique=True, index=True, nullable=False, info={"label": "Nom du groupe", "placeholder": "ex: 6GMATHS1", "maxlength": 8})
+    name: Mapped[str] = mapped_column(String(8), unique=True, index=True, nullable=False, info={"label": N_("Nom du groupe"), "placeholder": N_("ex: 6GMATHS1"), "maxlength": 8})
     # GROUPE/LIBELLE_LONG du flux STS : le `name` est contraint à 8 caractères parce qu'il EST
     # le code STS, ce libellé porte donc la version lisible (« 6EME ALLEMAND LV1 »).
-    long_name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": "Libellé long", "placeholder": "ex: 6ème Allemand LV1"})
-    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Nombre d'élèves", "min": 0, "max": 100})
-    color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": "Couleur", "type": "color", "placeholder": "ex: #F59E0B"})
-    is_variable_size: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Taille variable"})
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Généré par le système"})
+    long_name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Libellé long"), "placeholder": N_("ex: 6ème Allemand LV1")})
+    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Nombre d'élèves"), "min": 0, "max": 100})
+    color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #F59E0B")})
+    is_variable_size: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Taille variable")})
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Généré par le système")})
 
     # Relations de navigation
-    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=group_class_parts, back_populates="groups", info={"label": "Parties de classe"})
+    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=group_class_parts, back_populates="groups", info={"label": N_("Parties de classe")})
 
     # _check_sts_name (conformité du nom à STS-web : longueur, caractères, unicité partagée avec les
     # codes de classe) : ajouté par le module base_school_french.
@@ -443,7 +444,7 @@ def find_partition(
     """
     strategies_set = [subject_ids is not None, special_type is not None, part_count is not None]
     if sum(strategies_set) != 1:
-        raise ValueError("find_partition attend exactement un des trois paramètres subject_ids, special_type ou part_count.")
+        raise ValueError(_("find_partition attend exactement un des trois paramètres subject_ids, special_type ou part_count."))
 
     if subject_ids is not None:
         wanted_subject_ids = set(subject_ids)

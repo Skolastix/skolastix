@@ -71,7 +71,7 @@ from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice, StudentClassPartLink
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.models.system_setting import SystemSetting
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 ENTITY_LABELS = [
     ("students", "Élèves (identité et scolarité)"),
@@ -138,9 +138,9 @@ def _load(db: Session, students_file, parents_file):
     dans CET import (voir docstring du module).
     """
     if not students_file:
-        raise ValueError("Le fichier élèves (ElevesAvecAdresses) est obligatoire.")
+        raise ValueError(_("Le fichier élèves (ElevesAvecAdresses) est obligatoire."))
     if not parents_file:
-        raise ValueError("Le fichier responsables (ResponsablesAvecAdresses) est obligatoire.")
+        raise ValueError(_("Le fichier responsables (ResponsablesAvecAdresses) est obligatoire."))
 
     try:
         students_flux = parse_eleves(_decode_upload(students_file, "Eleves", "Le fichier élèves"))
@@ -723,10 +723,10 @@ class WizardElevesImport(TransientModel):
         # piège que documenté dans teacher.py pour required_field). Le "required": True qui compte
         # réellement pour bloquer la soumission est celui de steps[].fields[] ci-dessous, lu par
         # GenericForm.vue, pas par make_pydantic_model.
-        "students_file": {"label": "Fichier élèves (ElevesAvecAdresses)", "type": "binary"},
-        "parents_file": {"label": "Fichier responsables (ResponsablesAvecAdresses)", "type": "binary"},
+        "students_file": {"label": N_("Fichier élèves (ElevesAvecAdresses)"), "type": "binary"},
+        "parents_file": {"label": N_("Fichier responsables (ResponsablesAvecAdresses)"), "type": "binary"},
         "header_html": {"type": "html", "label": None, "readOnly": True},
-        "summary_rows": {"label": "Contenu du fichier", "type": "text", "widget": "list_preview", "readOnly": True},
+        "summary_rows": {"label": N_("Contenu du fichier"), "type": "text", "widget": "list_preview", "readOnly": True},
         "skipped_html": {"type": "html", "label": None, "readOnly": True},
         "result_html": {"type": "html", "label": None, "readOnly": True},
     }
@@ -738,24 +738,24 @@ class WizardElevesImport(TransientModel):
 
     __actions__ = [{
         "id": "import_eleves_flux",
-        "label": "Importer les élèves et responsables",
+        "label": N_("Importer les élèves et responsables"),
         "type": "wizard",
         "steps": [
             {
                 "id": "upload",
-                "title": "1. Fichiers et contenu à importer",
+                "title": N_("1. Fichiers et contenu à importer"),
                 "fields": [
                     {"key": "info_html", "type": "html", "label": None},
-                    {"key": "students_file", "label": "Fichier élèves (ElevesAvecAdresses)", "type": "binary", "required": True},
-                    {"key": "parents_file", "label": "Fichier responsables (ResponsablesAvecAdresses)", "type": "binary", "required": True},
+                    {"key": "students_file", "label": N_("Fichier élèves (ElevesAvecAdresses)"), "type": "binary", "required": True},
+                    {"key": "parents_file", "label": N_("Fichier responsables (ResponsablesAvecAdresses)"), "type": "binary", "required": True},
                     {
                         "type": "group",
-                        "string": "Périmètre de l'import",
+                        "string": N_("Périmètre de l'import"),
                         "children": [
-                            {"key": "import_students", "label": "Importer les élèves (identité et scolarité)", "type": "boolean"},
-                            {"key": "import_groups", "label": "Importer la répartition des élèves dans les groupes", "type": "boolean"},
-                            {"key": "import_options", "label": "Importer les vœux de spécialité et options", "type": "boolean"},
-                            {"key": "import_responsables", "label": "Importer les responsables (identité, coordonnées, rattachement)", "type": "boolean"},
+                            {"key": "import_students", "label": N_("Importer les élèves (identité et scolarité)"), "type": "boolean"},
+                            {"key": "import_groups", "label": N_("Importer la répartition des élèves dans les groupes"), "type": "boolean"},
+                            {"key": "import_options", "label": N_("Importer les vœux de spécialité et options"), "type": "boolean"},
+                            {"key": "import_responsables", "label": N_("Importer les responsables (identité, coordonnées, rattachement)"), "type": "boolean"},
                         ],
                     },
                 ],
@@ -765,18 +765,18 @@ class WizardElevesImport(TransientModel):
             },
             {
                 "id": "review",
-                "title": "2. Aperçu",
+                "title": N_("2. Aperçu"),
                 "fields": [
                     {"key": "header_html", "type": "html", "label": None},
                     {
-                        "key": "summary_rows", "label": "Contenu du fichier", "type": "text",
+                        "key": "summary_rows", "label": N_("Contenu du fichier"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "entity", "label": "Type", "width": 220},
-                                {"key": "to_create", "label": "À créer", "width": 90},
-                                {"key": "to_update", "label": "À mettre à jour", "width": 130},
-                                {"key": "skipped", "label": "Laissés de côté", "width": 130},
+                                {"key": "entity", "label": N_("Type"), "width": 220},
+                                {"key": "to_create", "label": N_("À créer"), "width": 90},
+                                {"key": "to_update", "label": N_("À mettre à jour"), "width": 130},
+                                {"key": "skipped", "label": N_("Laissés de côté"), "width": 130},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
@@ -789,7 +789,7 @@ class WizardElevesImport(TransientModel):
             },
             {
                 "id": "result",
-                "title": "3. Résultat",
+                "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
                 "submitLabel": "Fermer",

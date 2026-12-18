@@ -10,7 +10,7 @@ import json
 from sqlalchemy.orm import Session
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.models.base import TransientModel
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 class CompositionError(Exception):
@@ -179,7 +179,7 @@ class CompositionModes:
                 if target.get('mode') != 'CLASS_PART':
                     continue
                 if not row.get('subject_id'):
-                    raise CompositionError("Impossible de générer les parties de classe : une ligne de répartition ciblant une classe entière en mode Partie de classe n'a pas de matière renseignée.")
+                    raise CompositionError(_("Impossible de générer les parties de classe : une ligne de répartition ciblant une classe entière en mode Partie de classe n'a pas de matière renseignée."))
                 subjects_by_division.setdefault(target['id'], set()).add(row.get('subject_id'))
 
         class_part_partitions_by_division: dict[int, "Partition"] = {}
@@ -397,11 +397,11 @@ class CompositionModes:
         # n'importe quel cours peut être décomposé, y compris un cours simple pas encore composé — la
         # décomposition elle-même est ce qui va lui créer des enfants et donc le rendre is_composed=True.
         if course.status == "PLACED":
-            raise CompositionError("Un cours déjà placé sur la grille ne peut pas être décomposé, veuillez le dépositionner d'abord.")
+            raise CompositionError(_("Un cours déjà placé sur la grille ne peut pas être décomposé, veuillez le dépositionner d'abord."))
 
         mapping = mapping or []
         if not mapping:
-            raise CompositionError("Un mapping (répartition spatiale) est obligatoire pour composer le cours.")
+            raise CompositionError(_("Un mapping (répartition spatiale) est obligatoire pour composer le cours."))
 
         seen_teachers = set()
         for row in mapping:
@@ -409,10 +409,10 @@ class CompositionModes:
             has_target = bool(row.get('group_ids') or row.get('class_part_ids') or row.get('division_targets'))
 
             if not has_teacher or not has_target:
-                raise CompositionError("Chaque ligne de répartition doit obligatoirement inclure au moins un professeur ET au moins un ensemble d'élèves (groupe, partie de classe ou classe).")
+                raise CompositionError(_("Chaque ligne de répartition doit obligatoirement inclure au moins un professeur ET au moins un ensemble d'élèves (groupe, partie de classe ou classe)."))
 
             if not row.get('subject_id'):
-                raise CompositionError("Chaque ligne de répartition doit obligatoirement indiquer une matière.")
+                raise CompositionError(_("Chaque ligne de répartition doit obligatoirement indiquer une matière."))
 
             for target in row.get('division_targets') or []:
                 if target.get('mode') not in CompositionModes.DIVISION_TARGET_MODES:
@@ -421,7 +421,7 @@ class CompositionModes:
             # Vérification de l'exclusion mutuelle des cibles
             targets = [bool(row.get('group_ids')), bool(row.get('class_part_ids')), bool(row.get('division_targets'))]
             if sum(targets) > 1:
-                raise CompositionError("Un groupe, une partie de classe (champ direct) et une ou plusieurs classes ne peuvent pas être affectés simultanément sur la même ligne de répartition.")
+                raise CompositionError(_("Un groupe, une partie de classe (champ direct) et une ou plusieurs classes ne peuvent pas être affectés simultanément sur la même ligne de répartition."))
                 
             # Vérification de l'unicité des profs par ligne
             for teacher_id in (row.get('teacher_ids') or []):
@@ -741,7 +741,7 @@ class CompositionModes:
         """
         children = []
         if len(mapping) < 3:
-            raise CompositionError("Mode 6 : le mapping doit contenir au moins 3 groupes configurés.")
+            raise CompositionError(_("Mode 6 : le mapping doit contenir au moins 3 groupes configurés."))
 
         # G1 (Semaines A et B)
         for week in ['A', 'B']:
@@ -776,7 +776,7 @@ class CompositionModes:
         children = []
         periods = list(course.periods)
         if not periods:
-            raise CompositionError("Mode 7 : le cours parent doit être lié à au moins une période.")
+            raise CompositionError(_("Mode 7 : le cours parent doit être lié à au moins une période."))
 
         for i, row in enumerate(mapping):
             vals = CompositionModes._build_base_vals(course, row)
@@ -843,7 +843,7 @@ class CompositionModeOption(TransientModel):
     # le numéro du mode) avant ce renommage.
     _fields = ["id", "name"]
     _field_info = {
-        "name": {"label": "Mode de répartition temporelle", "readOnly": True},
+        "name": {"label": N_("Mode de répartition temporelle"), "readOnly": True},
     }
 
     # Absents de _fields (donc jamais exposés en sortie, voir sqla_to_dict) : présents uniquement

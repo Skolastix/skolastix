@@ -34,9 +34,9 @@ class DatabaseConfig(BaseModel):
     @model_validator(mode="after")
     def _check_backend_requirements(self) -> "DatabaseConfig":
         if self.backend == DatabaseBackend.SQLITE and not self.directory:
-            raise ValueError("database.directory est obligatoire quand database.backend=sqlite.")
+            raise ValueError(_("database.directory est obligatoire quand database.backend=sqlite."))
         if self.backend == DatabaseBackend.POSTGRESQL and not self.host:
-            raise ValueError("database.host est obligatoire quand database.backend=postgresql.")
+            raise ValueError(_("database.host est obligatoire quand database.backend=postgresql."))
         return self
 
 
@@ -68,9 +68,9 @@ class ServerConfig(BaseModel):
         for entry in value:
             if entry.strip() == "*":
                 raise ValueError(
-                    "server.allowed_origins: '*' est refusé — combiné à allow_credentials, il "
+                    _("server.allowed_origins: '*' est refusé — combiné à allow_credentials, il "
                     "autorise n'importe quel site à appeler l'API avec le cookie de session de "
-                    "l'utilisateur. Listez explicitement les origines de l'IHM."
+                    "l'utilisateur. Listez explicitement les origines de l'IHM.")
                 )
             if not entry.startswith(("http://", "https://")):
                 raise ValueError(
@@ -165,21 +165,21 @@ class PrintingConfig(BaseModel):
     @classmethod
     def _non_negative_workers(cls, value):
         if value != "auto" and value < 0:
-            raise ValueError("printing.workers : entier positif ou nul, ou « auto ».")
+            raise ValueError(_("printing.workers : entier positif ou nul, ou « auto »."))
         return value
 
     @field_validator("timeout_seconds", "max_tasks_per_worker")
     @classmethod
     def _strictly_positive(cls, value: int) -> int:
         if value < 1:
-            raise ValueError("printing : timeout_seconds et max_tasks_per_worker doivent valoir au moins 1.")
+            raise ValueError(_("printing : timeout_seconds et max_tasks_per_worker doivent valoir au moins 1."))
         return value
 
     @field_validator("max_queue")
     @classmethod
     def _non_negative_queue(cls, value: int) -> int:
         if value < 0:
-            raise ValueError("printing.max_queue : entier positif ou nul.")
+            raise ValueError(_("printing.max_queue : entier positif ou nul."))
         return value
 
     def resolved_workers(self) -> int:
@@ -253,9 +253,9 @@ class SuperAdminPair(BaseModel):
     def _forbid_local_provider(cls, value: str) -> str:
         if value == "local":
             raise ValueError(
-                "super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin "
+                _("super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin "
                 "de base, voir SuperAdminPair) — utiliser un fournisseur OIDC fédéré, ou le mot de "
-                "passe maître (master_db_local_auth) si aucun OIDC n'est encore actif."
+                "passe maître (master_db_local_auth) si aucun OIDC n'est encore actif.")
             )
         return value
 

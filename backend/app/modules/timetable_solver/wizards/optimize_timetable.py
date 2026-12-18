@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core import db_registry
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 class WizardOptimizeTimetable(TransientModel):
@@ -20,25 +20,25 @@ class WizardOptimizeTimetable(TransientModel):
     _fields = ["id", "max_compute_seconds", "max_no_progress_seconds", "replace_rooms_with_groups"]
     _field_info = {
         "max_compute_seconds": {
-            "label": "Durée de calcul maximale (secondes)", "type": "number",
+            "label": N_("Durée de calcul maximale (secondes)"), "type": "number",
             "min": 1, "max": solver_config.optimize_max_compute_ceiling_seconds,
         },
         "max_no_progress_seconds": {
-            "label": "Arrêt si aucune amélioration pendant (secondes)", "type": "number", "min": 1,
+            "label": N_("Arrêt si aucune amélioration pendant (secondes)"), "type": "number", "min": 1,
         },
         "replace_rooms_with_groups": {
-            "label": "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer",
+            "label": N_("Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"),
             "type": "boolean",
         },
     }
     __actions__ = [{
         "id": "start_optimize",
-        "label": "Optimiser l'emploi du temps",
+        "label": N_("Optimiser l'emploi du temps"),
         "type": "wizard",
         "steps": [
             {
                 "id": "params",
-                "title": "Paramètres de l'optimisation",
+                "title": N_("Paramètres de l'optimisation"),
                 "submitLabel": "Lancer l'optimisation",
                 "isLast": True,
                 "startsBackgroundJob": True,
@@ -49,9 +49,9 @@ class WizardOptimizeTimetable(TransientModel):
                     "replace_rooms_with_groups": "replace_rooms_with_groups",
                 },
                 "fields": [
-                    {"key": "max_compute_seconds", "label": "Durée de calcul maximale (secondes)", "type": "number", "min": 1, "max": solver_config.optimize_max_compute_ceiling_seconds},
-                    {"key": "max_no_progress_seconds", "label": "Arrêt si aucune amélioration pendant (secondes)", "type": "number", "min": 1},
-                    {"key": "replace_rooms_with_groups", "label": "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer", "type": "boolean"},
+                    {"key": "max_compute_seconds", "label": N_("Durée de calcul maximale (secondes)"), "type": "number", "min": 1, "max": solver_config.optimize_max_compute_ceiling_seconds},
+                    {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant (secondes)"), "type": "number", "min": 1},
+                    {"key": "replace_rooms_with_groups", "label": N_("Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"), "type": "boolean"},
                 ],
             },
         ],
@@ -83,7 +83,7 @@ class WizardOptimizeTimetable(TransientModel):
             )
         if not (1 <= max_no_progress_seconds <= max_compute_seconds):
             raise ValueError(
-                "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
+                _("L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale.")
             )
 
         start_optimize_pipeline_async(

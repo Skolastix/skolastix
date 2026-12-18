@@ -2,6 +2,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Integer, String
 from backend.app.models.base import Base
+from backend.app.core.i18n import N_
 
 
 class RefAcademie(Base):
@@ -15,8 +16,8 @@ class RefAcademie(Base):
     __tablename__ = "ref_academies"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"label": "Code", "placeholder": "ex: 01"})
-    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Académie", "placeholder": "ex: PARIS"})
+    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"label": N_("Code"), "placeholder": N_("ex: 01")})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Académie"), "placeholder": N_("ex: PARIS")})
 
     # Relations de navigation
-    schools: Mapped[list["School"]] = relationship("School", back_populates="academie", passive_deletes="all", info={"label": "Établissements"})
+    schools: Mapped[list["School"]] = relationship("School", back_populates="academie", passive_deletes="all", info={"label": N_("Établissements")})

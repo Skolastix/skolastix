@@ -4,7 +4,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapp
 from sqlalchemy import DateTime, ForeignKey, select, func
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 logger = logging.getLogger(__name__)
 
@@ -865,24 +865,24 @@ class Base(DeclarativeBase, CRUDMixin):
         # légitimement aucun utilisateur à désigner.
         return mapped_column(
             ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
-            info={"label": "Créé par", "readOnly": True},
+            info={"label": N_("Créé par"), "readOnly": True},
         )
 
     @declared_attr
     def write_user_id(cls) -> Mapped[Optional[int]]:
         return mapped_column(
             ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
-            info={"label": "Dernière modification par", "readOnly": True},
+            info={"label": N_("Dernière modification par"), "readOnly": True},
         )
 
     @declared_attr
     def create_date(cls) -> Mapped[Optional[datetime]]:
-        return mapped_column(DateTime, nullable=True, info={"label": "Créé le", "readOnly": True})
+        return mapped_column(DateTime, nullable=True, info={"label": N_("Créé le"), "readOnly": True})
 
     @declared_attr
     def write_date(cls) -> Mapped[Optional[datetime]]:
         return mapped_column(
-            DateTime, nullable=True, info={"label": "Dernière modification le", "readOnly": True},
+            DateTime, nullable=True, info={"label": N_("Dernière modification le"), "readOnly": True},
         )
 
 def exposed(attr=None, *, info=None):

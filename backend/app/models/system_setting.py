@@ -18,7 +18,7 @@ from sqlalchemy import Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.models.base import Base, constrains
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 @dataclass
@@ -86,13 +86,13 @@ class SystemSetting(Base):
     # Simple texte en base (la liste des clés appartient aux modules) ; même longueur qu'avant, et
     # publié comme une énumération des clés déclarées (`python_type`, voir generic.py).
     key: Mapped[str] = mapped_column(String(49), index=True, unique=True, nullable=False, info={
-        "label": "Paramètre système",
+        "label": N_("Paramètre système"),
         "type": "select",
         "options": _key_options,
         "python_type": setting_key_enum,
     })
     value: Mapped[str] = mapped_column(Text, nullable=False, info={
-        "label": "Valeur", "placeholder": "ex: 30", "widget": "system_setting_value",
+        "label": N_("Valeur"), "placeholder": N_("ex: 30"), "widget": "system_setting_value",
         # Requis uniquement pour les paramètres qui doivent toujours porter une valeur exploitable
         # (voir architecture.md §15.F.bis) — un seul champ `value` partagé par toutes les clés, donc
         # une expression PAR LIGNE plutôt qu'un `required` statique qui s'appliquerait à toutes.

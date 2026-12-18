@@ -5,12 +5,13 @@ from sqlalchemy.orm import mapped_column, relationship
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import exposed
 from backend.app.modules.timetable_base.models.course import Course
+from backend.app.core.i18n import N_
 
 
 class CoursePlanning(ModelExtension):
     __extends__ = Course
 
-    mission_id = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="SET NULL"), nullable=True, info={"after": "composition_config", "label": "Mission"})
+    mission_id = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="SET NULL"), nullable=True, info={"after": "composition_config", "label": N_("Mission")})
     # Pointeur vers RefWeightingCoefficient plutôt qu'un flottant libre — seule façon de savoir si
     # la valeur appartient à la nomenclature STS-web (RefWeightingCoefficient.is_sts_compliant,
     # voir StsComplianceMixin) plutôt qu'une simple conviction locale. Même convention que
@@ -22,7 +23,7 @@ class CoursePlanning(ModelExtension):
     # weighted_duration_minutes ci-dessous, consommé par Teacher.hsa_duration_minutes (voir
     # teacher-assignment-proposal.md §6). ondelete=RESTRICT : une pondération utilisée par un
     # cours ne doit pas pouvoir disparaître.
-    weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "modality_id", "label": "Pondération", "resource": "ref_weighting_coefficients"})
+    weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "modality_id", "label": N_("Pondération"), "resource": "ref_weighting_coefficients"})
     mission = relationship("RefPacteMission", back_populates="courses", info={"after": None})
     # Nommée _ref et non weighting_coefficient : la cible porte elle-même une colonne
     # weighting_coefficient (la valeur), un nom identique aurait masqué la valeur derrière l'objet
@@ -31,10 +32,10 @@ class CoursePlanning(ModelExtension):
     weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})
     teacher_weightings = relationship(
         "CourseTeacherWeighting", back_populates="course", passive_deletes="all",
-        info={"after": "children_ids", "label": "Pondérations par intervenant", "help": "À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours."},
+        info={"after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
     )
 
-    @exposed(info={"after": "display_name", "label": "Durée pondérée", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True})
     @property
     def weighted_duration_minutes(self) -> int:
         coefficient = self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
@@ -51,7 +52,7 @@ class CoursePlanning(ModelExtension):
                 return ligne.weighting_coefficient_ref.weighting_coefficient if ligne.weighting_coefficient_ref else 1.0
         return self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
 
-    @exposed(info={"after": "composition_mode", "label": "Pondérations hétérogènes", "readOnly": True})
+    @exposed(info={"after": "composition_mode", "label": N_("Pondérations hétérogènes"), "readOnly": True})
     @property
     def has_heterogeneous_weighting(self) -> bool:
         """

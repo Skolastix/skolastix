@@ -65,7 +65,7 @@ from backend.app.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 from backend.app.core.html_text import esc
 from backend.app.core.upload_limits import assert_within_limit
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 # Types d'objets proposés à l'import, dans l'ordre où ils doivent être traités : chacun peut
 # dépendre des précédents (une matière a besoin d'une discipline, un MEF d'un établissement,
@@ -114,14 +114,14 @@ def _decode_upload(sts_file) -> bytes:
     voir architecture.md §15.Q.
     """
     if not sts_file:
-        raise ValueError("Aucun fichier n'a été fourni.")
+        raise ValueError(_("Aucun fichier n'a été fourni."))
     if isinstance(sts_file, (bytes, bytearray)):
         return assert_within_limit(bytes(sts_file), "Le fichier STS-web")
     if isinstance(sts_file, str):
         return assert_within_limit(base64.b64decode(sts_file), "Le fichier STS-web")
     data = (sts_file or {}).get("data_base64")
     if not data:
-        raise ValueError("Le fichier fourni est vide ou illisible.")
+        raise ValueError(_("Le fichier fourni est vide ou illisible."))
     # Le plafond est déjà appliqué au corps entier par ContentLengthLimitMiddleware ; ici seulement
     # pour dire à l'utilisateur CE QUI est trop gros, avec la limite en clair (voir upload_limits).
     return assert_within_limit(base64.b64decode(data), "Le fichier STS-web")
@@ -963,23 +963,23 @@ class WizardStsImport(TransientModel):
         "result_html",
     ]
     _field_info = {
-        "sts_file": {"label": "Fichier STS-web", "type": "binary"},
+        "sts_file": {"label": N_("Fichier STS-web"), "type": "binary"},
         "info_html": {"type": "html", "label": None, "readOnly": True},
         "header_html": {"type": "html", "label": None, "readOnly": True},
         "resolution_html": {"type": "html", "label": None, "readOnly": True},
-        "mef_rows": {"label": "MEF à rattacher à un niveau", "type": "text", "widget": "list_preview"},
-        "subject_rows": {"label": "Matières à rattacher à une discipline", "type": "text", "widget": "list_preview"},
-        "summary_rows": {"label": "Contenu du fichier", "type": "text", "widget": "list_preview", "readOnly": True},
+        "mef_rows": {"label": N_("MEF à rattacher à un niveau"), "type": "text", "widget": "list_preview"},
+        "subject_rows": {"label": N_("Matières à rattacher à une discipline"), "type": "text", "widget": "list_preview"},
+        "summary_rows": {"label": N_("Contenu du fichier"), "type": "text", "widget": "list_preview", "readOnly": True},
         "skipped_html": {"type": "html", "label": None, "readOnly": True},
         "missing_html": {"type": "html", "label": None, "readOnly": True},
-        "import_school": {"label": "Données communes de l'établissement", "type": "boolean"},
-        "import_disciplines": {"label": "Disciplines", "type": "boolean"},
-        "import_subjects": {"label": "Matières", "type": "boolean"},
-        "import_mefs": {"label": "MEF", "type": "boolean"},
-        "import_teachers": {"label": "Enseignants", "type": "boolean"},
-        "import_divisions": {"label": "Classes", "type": "boolean"},
-        "import_groups": {"label": "Groupes", "type": "boolean"},
-        "import_services": {"label": "Services", "type": "boolean"},
+        "import_school": {"label": N_("Données communes de l'établissement"), "type": "boolean"},
+        "import_disciplines": {"label": N_("Disciplines"), "type": "boolean"},
+        "import_subjects": {"label": N_("Matières"), "type": "boolean"},
+        "import_mefs": {"label": N_("MEF"), "type": "boolean"},
+        "import_teachers": {"label": N_("Enseignants"), "type": "boolean"},
+        "import_divisions": {"label": N_("Classes"), "type": "boolean"},
+        "import_groups": {"label": N_("Groupes"), "type": "boolean"},
+        "import_services": {"label": N_("Services"), "type": "boolean"},
         "result_html": {"type": "html", "label": None, "readOnly": True},
     }
 
@@ -998,27 +998,27 @@ class WizardStsImport(TransientModel):
 
     __actions__ = [{
         "id": "import_sts_flux",
-        "label": "Importer un flux STS-web",
+        "label": N_("Importer un flux STS-web"),
         "type": "wizard",
         "steps": [
             {
                 "id": "upload",
-                "title": "1. Fichier et contenu à importer",
+                "title": N_("1. Fichier et contenu à importer"),
                 "fields": [
                     {"key": "info_html", "type": "html", "label": None},
-                    {"key": "sts_file", "label": "Fichier STS-web", "type": "binary"},
+                    {"key": "sts_file", "label": N_("Fichier STS-web"), "type": "binary"},
                     {
                     "type": "group",
-                    "string": "Périmètre de l'import",
+                    "string": N_("Périmètre de l'import"),
                     "children": [
-                        {"key": "import_school", "label": "Importer les données communes de l'établissement (nom, académie, adresse, coordonnées…)", "type": "boolean"},
-                        {"key": "import_disciplines", "label": "Importer les disciplines", "type": "boolean"},
-                        {"key": "import_subjects", "label": "Importer les matières", "type": "boolean"},
-                        {"key": "import_mefs", "label": "Importer les MEF", "type": "boolean"},
-                        {"key": "import_teachers", "label": "Importer les enseignants", "type": "boolean"},
-                        {"key": "import_divisions", "label": "Importer les classes", "type": "boolean"},
-                        {"key": "import_groups", "label": "Importer les groupes", "type": "boolean"},
-                        {"key": "import_services", "label": "Importer les services (volumes horaires à compléter ensuite)", "type": "boolean"}
+                        {"key": "import_school", "label": N_("Importer les données communes de l'établissement (nom, académie, adresse, coordonnées…)"), "type": "boolean"},
+                        {"key": "import_disciplines", "label": N_("Importer les disciplines"), "type": "boolean"},
+                        {"key": "import_subjects", "label": N_("Importer les matières"), "type": "boolean"},
+                        {"key": "import_mefs", "label": N_("Importer les MEF"), "type": "boolean"},
+                        {"key": "import_teachers", "label": N_("Importer les enseignants"), "type": "boolean"},
+                        {"key": "import_divisions", "label": N_("Importer les classes"), "type": "boolean"},
+                        {"key": "import_groups", "label": N_("Importer les groupes"), "type": "boolean"},
+                        {"key": "import_services", "label": N_("Importer les services (volumes horaires à compléter ensuite)"), "type": "boolean"}
                         ]
                     }
                 ],
@@ -1028,30 +1028,30 @@ class WizardStsImport(TransientModel):
             },
             {
                 "id": "resolve",
-                "title": "2. Correspondances",
+                "title": N_("2. Correspondances"),
                 "fields": [
                     {"key": "header_html", "type": "html", "label": None},
                     {"key": "resolution_html", "type": "html", "label": None},
                     {
-                        "key": "mef_rows", "label": "MEF à rattacher à un niveau", "type": "text",
+                        "key": "mef_rows", "label": N_("MEF à rattacher à un niveau"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "code", "label": "Code MEF", "width": 130},
-                                {"key": "label", "label": "Libellé", "width": 280},
-                                {"key": "ref_grade_id", "label": "Niveau", "resource": "ref_grades", "editable": True, "width": 180},
+                                {"key": "code", "label": N_("Code MEF"), "width": 130},
+                                {"key": "label", "label": N_("Libellé"), "width": 280},
+                                {"key": "ref_grade_id", "label": N_("Niveau"), "resource": "ref_grades", "editable": True, "width": 180},
                             ],
                             "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
                     },
                     {
-                        "key": "subject_rows", "label": "Matières à rattacher à une discipline", "type": "text",
+                        "key": "subject_rows", "label": N_("Matières à rattacher à une discipline"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "code", "label": "Code matière", "width": 130},
-                                {"key": "label", "label": "Libellé", "width": 280},
-                                {"key": "discipline_id", "label": "Discipline", "resource": "disciplines", "editable": True, "width": 180},
+                                {"key": "code", "label": N_("Code matière"), "width": 130},
+                                {"key": "label", "label": N_("Libellé"), "width": 280},
+                                {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines", "editable": True, "width": 180},
                             ],
                             "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
@@ -1066,18 +1066,18 @@ class WizardStsImport(TransientModel):
             },
             {
                 "id": "review",
-                "title": "3. Aperçu",
+                "title": N_("3. Aperçu"),
                 "fields": [
                     {
-                        "key": "summary_rows", "label": "Contenu du fichier", "type": "text",
+                        "key": "summary_rows", "label": N_("Contenu du fichier"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "entity", "label": "Type", "width": 160},
-                                {"key": "to_create", "label": "À créer", "width": 90},
-                                {"key": "to_update", "label": "À mettre à jour", "width": 130},
-                                {"key": "skipped", "label": "Laissés de côté", "width": 130},
-                                {"key": "missing", "label": "Absents du fichier", "width": 140},
+                                {"key": "entity", "label": N_("Type"), "width": 160},
+                                {"key": "to_create", "label": N_("À créer"), "width": 90},
+                                {"key": "to_update", "label": N_("À mettre à jour"), "width": 130},
+                                {"key": "skipped", "label": N_("Laissés de côté"), "width": 130},
+                                {"key": "missing", "label": N_("Absents du fichier"), "width": 140},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
@@ -1094,7 +1094,7 @@ class WizardStsImport(TransientModel):
             },
             {
                 "id": "result",
-                "title": "4. Résultat",
+                "title": N_("4. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
                 "submitLabel": "Fermer",

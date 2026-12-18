@@ -8,17 +8,17 @@ présent (ancre `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE`), en tête sinon — l'ordre 
 """
 from backend.app.core.modules import ModelExtension
 from backend.app.models.system_setting import SystemSetting, declare_setting
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
-DIVISION_PART_NAME_HAS_DIV_CODE = declare_setting("DIVISION_PART_NAME_HAS_DIV_CODE", "[Nommage parties de classe] : intégrer le code classe", after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"])
-DIVISION_PART_NAME_HAS_SUBJECT_CODE = declare_setting("DIVISION_PART_NAME_HAS_SUBJECT_CODE", "[Nommage parties de classe] : intégrer le code matière", after="DIVISION_PART_NAME_HAS_DIV_CODE")
-DIVISION_PART_NAME_SEPARATOR = declare_setting("DIVISION_PART_NAME_SEPARATOR", "[Nommage parties de classe] : séparateur", after="DIVISION_PART_NAME_HAS_SUBJECT_CODE")
-DIVISION_PART_NAME_NUMBER_FORMAT = declare_setting("DIVISION_PART_NAME_NUMBER_FORMAT", "[Nommage parties de classe] : type numérotation", after="DIVISION_PART_NAME_SEPARATOR")
-GROUP_NAME_HAS_DIV_CODE = declare_setting("GROUP_NAME_HAS_DIV_CODE", "[Nommage groupe] : intégrer la première lettre du code classe", after="DIVISION_PART_NAME_NUMBER_FORMAT")
-GROUP_NAME_HAS_SUBJECT_CODE = declare_setting("GROUP_NAME_HAS_SUBJECT_CODE", "[Nommage groupe] : intégrer le code matière", after="GROUP_NAME_HAS_DIV_CODE")
-GROUP_NAME_SEPARATOR = declare_setting("GROUP_NAME_SEPARATOR", "[Nommage groupe] : séparateur", after="GROUP_NAME_HAS_SUBJECT_CODE")
-GROUP_NAME_NUMBER_FORMAT = declare_setting("GROUP_NAME_NUMBER_FORMAT", "[Nommage groupe] : type numérotation", after="GROUP_NAME_SEPARATOR")
-SCHOOL_YEAR = declare_setting("SCHOOL_YEAR", "Année scolaire (millésime de septembre)", required=True, after="GROUP_NAME_NUMBER_FORMAT")
+DIVISION_PART_NAME_HAS_DIV_CODE = declare_setting("DIVISION_PART_NAME_HAS_DIV_CODE", N_("[Nommage parties de classe] : intégrer le code classe"), after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"])
+DIVISION_PART_NAME_HAS_SUBJECT_CODE = declare_setting("DIVISION_PART_NAME_HAS_SUBJECT_CODE", N_("[Nommage parties de classe] : intégrer le code matière"), after="DIVISION_PART_NAME_HAS_DIV_CODE")
+DIVISION_PART_NAME_SEPARATOR = declare_setting("DIVISION_PART_NAME_SEPARATOR", N_("[Nommage parties de classe] : séparateur"), after="DIVISION_PART_NAME_HAS_SUBJECT_CODE")
+DIVISION_PART_NAME_NUMBER_FORMAT = declare_setting("DIVISION_PART_NAME_NUMBER_FORMAT", N_("[Nommage parties de classe] : type numérotation"), after="DIVISION_PART_NAME_SEPARATOR")
+GROUP_NAME_HAS_DIV_CODE = declare_setting("GROUP_NAME_HAS_DIV_CODE", N_("[Nommage groupe] : intégrer la première lettre du code classe"), after="DIVISION_PART_NAME_NUMBER_FORMAT")
+GROUP_NAME_HAS_SUBJECT_CODE = declare_setting("GROUP_NAME_HAS_SUBJECT_CODE", N_("[Nommage groupe] : intégrer le code matière"), after="GROUP_NAME_HAS_DIV_CODE")
+GROUP_NAME_SEPARATOR = declare_setting("GROUP_NAME_SEPARATOR", N_("[Nommage groupe] : séparateur"), after="GROUP_NAME_HAS_SUBJECT_CODE")
+GROUP_NAME_NUMBER_FORMAT = declare_setting("GROUP_NAME_NUMBER_FORMAT", N_("[Nommage groupe] : type numérotation"), after="GROUP_NAME_SEPARATOR")
+SCHOOL_YEAR = declare_setting("SCHOOL_YEAR", N_("Année scolaire (millésime de septembre)"), required=True, after="GROUP_NAME_NUMBER_FORMAT")
 
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT)
 NUMBER_FORMAT_ALPHABETIC = "alphabetique"
@@ -51,7 +51,7 @@ class SystemSettingSchool(ModelExtension):
         """
         value = cls.get_system_setting_value(db, SCHOOL_YEAR)
         if not value or not str(value).isdigit():
-            raise ValueError("Le paramètre système SCHOOL_YEAR est manquant ou invalide.")
+            raise ValueError(_("Le paramètre système SCHOOL_YEAR est manquant ou invalide."))
         return int(value)
 
     def delete(self, db, **kwargs):
@@ -69,4 +69,4 @@ class SystemSettingSchool(ModelExtension):
             # Même convention que ANNEE_SCOLAIRE/@ANNEE du fichier STS, avec lequel l'année est
             # confrontée à chaque import.
             if not str(value).isdigit() or len(str(value)) != 4:
-                raise ValueError("L'année scolaire doit être un millésime à 4 chiffres (ex: 2026 pour l'année scolaire 2026-2027).")
+                raise ValueError(_("L'année scolaire doit être un millésime à 4 chiffres (ex: 2026 pour l'année scolaire 2026-2027)."))

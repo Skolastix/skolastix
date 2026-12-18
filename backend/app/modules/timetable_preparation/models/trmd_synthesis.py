@@ -1,6 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel
+from backend.app.core.i18n import N_
 
 
 def _dedup_shared_reduced_repartitions(rows: list) -> list:
@@ -54,25 +55,25 @@ class TrmdLine(TransientModel):
     # generic.py), un TransientModel n'a que des noms de champs dans _fields — aucune introspection
     # de type possible, tout champ non explicitement typé ici reste Optional[Any] côté schéma.
     _field_info = {
-        "discipline_id": {"label": "Discipline", "resource": "disciplines", "type": "select", "readOnly": True},
-        "need_ids": {"label": "Besoins", "resource": "service_repartitions", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
-        "def_teacher_ids": {"label": "Moyens définitifs", "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
-        "temp_teacher_ids": {"label": "Moyens provisoires", "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
-        "need_raw_duration_minutes": {"label": "Heures enseignées (besoin brut)", "type": "duration", "readOnly": True},
-        "need_weighted_duration_minutes": {"label": "Heures pondérées (besoin)", "type": "duration", "readOnly": True},
-        "are_duration_minutes": {"label": "ARE", "type": "duration", "readOnly": True},
-        "total_needs": {"label": "Besoins totaux", "type": "number", "readOnly": True},
-        "def_teacher_count": {"label": "Nb postes déf.", "type": "number", "readOnly": True},
-        "def_teached_duration_minutes": {"label": "H. enseignées déf.", "type": "duration", "readOnly": True},
-        "def_given_duration_minutes": {"label": "Heures données à un autre établissement déf.", "type": "duration", "readOnly": True},
-        "def_gap_duration_minutes": {"label": "Écart ressources déf. - besoins déf.", "type": "duration", "readOnly": True},
-        "temp_teacher_count": {"label": "Nb postes temp.", "type": "number", "readOnly": True},
-        "temp_teached_duration_minutes": {"label": "H. enseignées temp.", "type": "duration", "readOnly": True},
-        "temp_given_duration_minutes": {"label": "Heures données à un autre établissement temp.", "type": "duration", "readOnly": True},
-        "total_ressource_duration_minutes": {"label": "Moyens totaux", "type": "duration", "readOnly": True},
-        "total_gap_duration_minutes": {"label": "Ressource > besoin", "type": "duration", "readOnly": True},
-        "total_hsa_duration_minutes": {"label": "HSA (Ressource < besoin)", "type": "duration", "readOnly": True},
-        "imp_duration_minutes": {"label": "IMP", "type": "duration", "readOnly": True},
+        "discipline_id": {"label": N_("Discipline"), "resource": "disciplines", "type": "select", "readOnly": True},
+        "need_ids": {"label": N_("Besoins"), "resource": "service_repartitions", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
+        "def_teacher_ids": {"label": N_("Moyens définitifs"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
+        "temp_teacher_ids": {"label": N_("Moyens provisoires"), "resource": "teachers", "type": "multiselect", "readOnly": True, "widget": "relation_browser"},
+        "need_raw_duration_minutes": {"label": N_("Heures enseignées (besoin brut)"), "type": "duration", "readOnly": True},
+        "need_weighted_duration_minutes": {"label": N_("Heures pondérées (besoin)"), "type": "duration", "readOnly": True},
+        "are_duration_minutes": {"label": N_("ARE"), "type": "duration", "readOnly": True},
+        "total_needs": {"label": N_("Besoins totaux"), "type": "number", "readOnly": True},
+        "def_teacher_count": {"label": N_("Nb postes déf."), "type": "number", "readOnly": True},
+        "def_teached_duration_minutes": {"label": N_("H. enseignées déf."), "type": "duration", "readOnly": True},
+        "def_given_duration_minutes": {"label": N_("Heures données à un autre établissement déf."), "type": "duration", "readOnly": True},
+        "def_gap_duration_minutes": {"label": N_("Écart ressources déf. - besoins déf."), "type": "duration", "readOnly": True},
+        "temp_teacher_count": {"label": N_("Nb postes temp."), "type": "number", "readOnly": True},
+        "temp_teached_duration_minutes": {"label": N_("H. enseignées temp."), "type": "duration", "readOnly": True},
+        "temp_given_duration_minutes": {"label": N_("Heures données à un autre établissement temp."), "type": "duration", "readOnly": True},
+        "total_ressource_duration_minutes": {"label": N_("Moyens totaux"), "type": "duration", "readOnly": True},
+        "total_gap_duration_minutes": {"label": N_("Ressource > besoin"), "type": "duration", "readOnly": True},
+        "total_hsa_duration_minutes": {"label": N_("HSA (Ressource < besoin)"), "type": "duration", "readOnly": True},
+        "imp_duration_minutes": {"label": N_("IMP"), "type": "duration", "readOnly": True},
     }
 
     def __init__(self, id, discipline_id, need_ids, def_teacher_ids, temp_teacher_ids,

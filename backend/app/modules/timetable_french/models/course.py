@@ -6,6 +6,7 @@ from sqlalchemy.orm import mapped_column, relationship
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import exposed
 from backend.app.modules.timetable_base.models.course import Course, CourseWeekType
+from backend.app.core.i18n import N_
 
 
 class CourseSts(ModelExtension):
@@ -15,8 +16,8 @@ class CourseSts(ModelExtension):
     # Par défaut tout cours est remonté : c'est à l'utilisateur de désigner ceux qui ne doivent pas
     # l'être (réunions, faux cours créés pour l'affichage...). Recopié du Service d'origine à la
     # génération (voir course_generation.py), puis modifiable cours par cours.
-    is_excluded_from_sts = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Exclure de la remontée STS", "after": "alternation_id"})
-    election_method_id = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"label": "Mode d'élection", "after": "is_excluded_from_sts"})
+    is_excluded_from_sts = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Exclure de la remontée STS"), "after": "alternation_id"})
+    election_method_id = mapped_column(Integer, ForeignKey("ref_election_methods.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Mode d'élection"), "after": "is_excluded_from_sts"})
     election_method = relationship("RefElectionMethod", info={"after": None})
 
     @property
@@ -47,7 +48,7 @@ class CourseSts(ModelExtension):
             return False
         return True
 
-    @exposed(info={"label": "Remonté vers STS", "readOnly": True, "after": "has_heterogeneous_weighting"})
+    @exposed(info={"label": N_("Remonté vers STS"), "readOnly": True, "after": "has_heterogeneous_weighting"})
     @property
     def is_exported_to_sts(self) -> bool:
         """

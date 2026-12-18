@@ -5,6 +5,7 @@ from backend.app.core import db_registry
 from backend.app.core.config import settings
 from backend.app.core.db_registry import DEFAULT_DB_NAME
 from backend.app.core.instance_session import require_instance_session, InstanceSession
+from backend.app.core.i18n import _
 
 engine = db_registry.engine_for(DEFAULT_DB_NAME)
 SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME)
@@ -72,8 +73,8 @@ def check_write_token(request: Request, response: Response, db: Session = Depend
     ):
         raise HTTPException(
             status_code=409,
-            detail="Les données ont été modifiées depuis votre dernier chargement "
-                   "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer.",
+            detail=_("Les données ont été modifiées depuis votre dernier chargement "
+                   "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer."),
             headers={"X-Write-Token": current_token},
         )
 

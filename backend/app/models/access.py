@@ -12,7 +12,7 @@ from typing import Optional
 from sqlalchemy import Table, Column, Integer, String, Boolean, ForeignKey, Text, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.models.base import Base
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 res_group_implied = Table(
     "res_group_implied",
@@ -36,13 +36,13 @@ class ResGroup(Base):
     __exclusive_mode_exempt__ = True
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, info={"label": "Nom du groupe"})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, info={"label": N_("Nom du groupe")})
     # Groupe créé par le seed (Admin, Consultation — voir init_db.py::seed_admin_access/
     # seed_readonly_access) : ni renommable ni supprimable (voir update/delete ci-dessous), même
     # patron que Partition.is_system_generated (models/group.py). Seule son appartenance
     # (`user_ids`) reste modifiable — voir update() : un admin doit pouvoir ajouter/retirer des
     # membres du groupe Admin, seule sa structure propre est figée.
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Généré par le système"})
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Généré par le système")})
     # Module qui a livré cette ligne (voir core/modules/security.py, architecture.md § 28.C) :
     # NULL pour une saisie d'administrateur, jamais touchée par la synchronisation des droits.
     # Technique, jamais exposée par l'API (private).
@@ -54,10 +54,10 @@ class ResGroup(Base):
         "ResGroup", secondary=res_group_implied,
         primaryjoin="ResGroup.id==res_group_implied.c.group_id",
         secondaryjoin="ResGroup.id==res_group_implied.c.implied_group_id",
-        info={"label": "Groupes impliqués"},
+        info={"label": N_("Groupes impliqués")},
     )
-    users: Mapped[list["User"]] = relationship("User", secondary=res_group_users, back_populates="groups", info={"label": "Utilisateurs"})
-    accesses: Mapped[list["IrModelAccess"]] = relationship("IrModelAccess", back_populates="group", info={"label": "Droits"})
+    users: Mapped[list["User"]] = relationship("User", secondary=res_group_users, back_populates="groups", info={"label": N_("Utilisateurs")})
+    accesses: Mapped[list["IrModelAccess"]] = relationship("IrModelAccess", back_populates="group", info={"label": N_("Droits")})
 
     @property
     def display_name(self) -> str:
@@ -70,13 +70,13 @@ class ResGroup(Base):
         # donc ne l'utilisent même pas ; ce garde-fou couvre tout futur code ORM).
         is_system_write = vals.pop('_system_write', False)
         if vals.get('is_system_generated') and not is_system_write:
-            raise ValueError("Le champ is_system_generated ne peut être positionné que par le système.")
+            raise ValueError(_("Le champ is_system_generated ne peut être positionné que par le système."))
         return super().create(db, vals)
 
     def update(self, db: Session, vals: dict):
         is_system_write = vals.pop('_system_write', False)
         if 'is_system_generated' in vals and vals['is_system_generated'] != self.is_system_generated and not is_system_write:
-            raise ValueError("Le champ is_system_generated ne peut être modifié que par le système.")
+            raise ValueError(_("Le champ is_system_generated ne peut être modifié que par le système."))
 
         if self.is_system_generated:
             # Carve-out volontaire : seule l'appartenance (user_ids) reste modifiable sur un groupe
@@ -89,7 +89,7 @@ class ResGroup(Base):
         instance = super().update(db, vals)
 
         if instance.name == "Admin" and not instance.users:
-            raise ValueError("Impossible de retirer le dernier utilisateur du groupe Admin.")
+            raise ValueError(_("Impossible de retirer le dernier utilisateur du groupe Admin."))
 
         return instance
 
@@ -112,20 +112,20 @@ class IrModelAccess(Base):
     __exclusive_mode_exempt__ = True
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    model: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": "Modèle (nom de table)"})
-    group_id: Mapped[int] = mapped_column(ForeignKey("res_groups.id", ondelete="CASCADE"), nullable=False, info={"label": "Groupe"})
-    perm_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": "Lecture"})
-    perm_write: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Écriture"})
-    perm_create: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Création"})
-    perm_unlink: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Suppression"})
+    model: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Modèle (nom de table)")})
+    group_id: Mapped[int] = mapped_column(ForeignKey("res_groups.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Groupe")})
+    perm_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, info={"label": N_("Lecture")})
+    perm_write: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Écriture")})
+    perm_create: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Création")})
+    perm_unlink: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Suppression")})
     # Domaine Odoo sérialisé JSON (liste de tuples/opérateurs logiques) — voir base.py::_compile_domain.
     # None/"" = aucune restriction par enregistrement (accès à tout, dans la limite des perm_*).
-    domain: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": "Domaine (JSON)"})
+    domain: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": N_("Domaine (JSON)")})
     # Ligne créée par le seed (seed_admin_access/seed_readonly_access, init_db.py) : ni modifiable
     # ni supprimable (voir update/delete ci-dessous) — contrairement à ResGroup.is_system_generated,
     # aucun carve-out ici : une ligne de droit système n'a pas d'équivalent "appartenance" à faire
     # évoluer, elle est protégée dans son intégralité.
-    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Généré par le système"})
+    is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Généré par le système")})
     # Module qui a livré cette ligne (voir core/modules/security.py, architecture.md § 28.C) :
     # NULL pour une saisie d'administrateur, jamais touchée par la synchronisation des droits.
     # Technique, jamais exposée par l'API (private).
@@ -141,18 +141,18 @@ class IrModelAccess(Base):
     def create(cls, db: Session, vals: dict):
         is_system_write = vals.pop('_system_write', False)
         if vals.get('is_system_generated') and not is_system_write:
-            raise ValueError("Le champ is_system_generated ne peut être positionné que par le système.")
+            raise ValueError(_("Le champ is_system_generated ne peut être positionné que par le système."))
         return super().create(db, vals)
 
     def update(self, db: Session, vals: dict):
         is_system_write = vals.pop('_system_write', False)
         if 'is_system_generated' in vals and vals['is_system_generated'] != self.is_system_generated and not is_system_write:
-            raise ValueError("Le champ is_system_generated ne peut être modifié que par le système.")
+            raise ValueError(_("Le champ is_system_generated ne peut être modifié que par le système."))
         if self.is_system_generated:
-            raise ValueError("Ce droit est généré par le système : il ne peut pas être modifié.")
+            raise ValueError(_("Ce droit est généré par le système : il ne peut pas être modifié."))
         return super().update(db, vals)
 
     def delete(self, db: Session):
         if self.is_system_generated:
-            raise ValueError("Ce droit est généré par le système : il ne peut pas être supprimé.")
+            raise ValueError(_("Ce droit est généré par le système : il ne peut pas être supprimé."))
         return super().delete(db)

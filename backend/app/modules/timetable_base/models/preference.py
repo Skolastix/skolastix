@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint, Table, Enum
 from sqlalchemy.orm import relationship
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _, N_
 
 class WeekType(str, enum.Enum):
     A = "A"
@@ -44,19 +45,19 @@ class ResourcePreference(Base):
     # BrushPalette.vue, et les INSERT bruts de init_demo.py) écrit/attend .value ("Unsuited").
     # WeekType n'a jamais eu ce problème (A="A", B="B", W="W" : .name == .value par coïncidence).
     preference_level: Mapped[Any] = mapped_column(Enum(PreferenceLevel, name="preference_level_enum", values_callable=lambda enum_cls: [e.value for e in enum_cls]), nullable=False, info={
-        "label": "Niveau", "type": "select",
+        "label": N_("Niveau"), "type": "select",
         "options": [
-            {"value": "Preferred", "label": "Préféré"},
-            {"value": "Undesirable", "label": "Indésirable"},
-            {"value": "Unsuited", "label": "Indisponible"},
-            {"value": "Neutral", "label": "Neutre"},
+            {"value": "Preferred", "label": N_("Préféré")},
+            {"value": "Undesirable", "label": N_("Indésirable")},
+            {"value": "Unsuited", "label": N_("Indisponible")},
+            {"value": "Neutral", "label": N_("Neutre")},
         ],
     })
     week_type: Mapped[Any] = mapped_column(Enum(WeekType, name="week_type_enum"), nullable=False, default=WeekType.W) # 'A', 'B', 'W'
 
     # Navigation
     timeslot: Mapped[Optional["Timeslot"]] = relationship("Timeslot")
-    periods: Mapped[list["Period"]] = relationship("Period", secondary=preference_periods, info={"label": "Périodes"})
+    periods: Mapped[list["Period"]] = relationship("Period", secondary=preference_periods, info={"label": N_("Périodes")})
 
     @staticmethod
     def _validate_course_preference_scope(resource_type, week_type, has_periods: bool):
@@ -72,9 +73,9 @@ class ResourcePreference(Base):
             return
         wt = week_type.value if hasattr(week_type, "value") else week_type
         if wt != "W":
-            raise ValueError("Une préférence de cours s'applique obligatoirement à toutes les semaines (W) : le type de semaine n'est pas modifiable pour ce type de ressource.")
+            raise ValueError(_("Une préférence de cours s'applique obligatoirement à toutes les semaines (W) : le type de semaine n'est pas modifiable pour ce type de ressource."))
         if has_periods:
-            raise ValueError("Une préférence de cours s'applique obligatoirement à l'année entière : aucune période ne peut y être associée.")
+            raise ValueError(_("Une préférence de cours s'applique obligatoirement à l'année entière : aucune période ne peut y être associée."))
 
     @constrains('resource_type', 'week_type', 'period_ids')
     def validate_course_preference_scope(self, db):

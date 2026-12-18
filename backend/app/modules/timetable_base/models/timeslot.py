@@ -6,7 +6,7 @@ from sqlalchemy import Column, Integer, UniqueConstraint, Float, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.models.base import Base, constrains, exposed
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 def _get_standard_duration_minutes() -> int:
     """STANDARD_TIMESLOT_DURATION dans une session dédiée — pour les contextes sans session déjà
@@ -30,8 +30,8 @@ class Timeslot(Base):
     __tablename__ = "timeslots"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": "Jour de la semaine", "min": 1, "max": 7}) # 1 = Lundi, 6 = Samedi
-    minutes_from_midnight: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": "Heure de début (minutes)", "min": 0, "max": 1440, "step": get_dynamic_step})          # ex: 480 = 8h00, 510 = 8h30
+    day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("Jour de la semaine"), "min": 1, "max": 7}) # 1 = Lundi, 6 = Samedi
+    minutes_from_midnight: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("Heure de début (minutes)"), "min": 0, "max": 1440, "step": get_dynamic_step})          # ex: 480 = 8h00, 510 = 8h30
 
     @classmethod
     def get_noon_boundary_minutes(cls, db):
@@ -58,7 +58,7 @@ class Timeslot(Base):
     @constrains('minutes_from_midnight')
     def _validate_hour_overflow(self, db):
         if self.minutes_from_midnight < 0:
-            raise ValueError("L'heure d'un créneau ne peut pas être négative.")
+            raise ValueError(_("L'heure d'un créneau ne peut pas être négative."))
             
         from backend.app.models.system_setting import SystemSetting
         val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
@@ -125,7 +125,7 @@ class Timeslot(Base):
         if offset == 0:
             return self.id
         if offset < 0:
-            raise ValueError("L'offset ne peut pas être négatif.")
+            raise ValueError(_("L'offset ne peut pas être négatif."))
 
         timeslots = db.query(Timeslot).filter(
             Timeslot.day_of_week == self.day_of_week,
@@ -144,7 +144,7 @@ class Timeslot(Base):
         get_offset_timeslot(db, offset), redonne other.id.
         """
         if other.day_of_week != self.day_of_week:
-            raise ValueError("Les deux créneaux doivent être le même jour.")
+            raise ValueError(_("Les deux créneaux doivent être le même jour."))
 
         return db.query(Timeslot).filter(
             Timeslot.day_of_week == self.day_of_week,

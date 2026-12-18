@@ -22,6 +22,7 @@ from backend.app.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.school import School
 from backend.app.models.system_setting import SystemSetting
 from backend.app.core.html_text import esc
+from backend.app.core.i18n import _, N_
 
 EXPERIMENTAL_NOTICE = (
     '<div style="border-left:4px solid #3B82F6;background:#EFF6FF;padding:12px 16px;'
@@ -42,10 +43,10 @@ EXPERIMENTAL_NOTICE = (
 
 def _resolve_school(db: Session, school_id) -> School:
     if not school_id:
-        raise ValueError("Choisissez l'établissement dont vous voulez exporter le rattachement élèves/groupes.")
+        raise ValueError(_("Choisissez l'établissement dont vous voulez exporter le rattachement élèves/groupes."))
     school = db.get(School, int(school_id))
     if not school:
-        raise ValueError("Établissement introuvable.")
+        raise ValueError(_("Établissement introuvable."))
     return school
 
 
@@ -95,24 +96,24 @@ class WizardElevesExport(TransientModel):
     ]
     _field_info = {
         "info_html": {"type": "html", "label": None, "readOnly": True},
-        "school_id": {"label": "Établissement", "resource": "schools"},
+        "school_id": {"label": N_("Établissement"), "resource": "schools"},
         "preview_html": {"type": "html", "label": None, "readOnly": True},
-        "summary_rows": {"label": "Élèves exportables", "type": "text", "widget": "list_preview", "readOnly": True},
+        "summary_rows": {"label": N_("Élèves exportables"), "type": "text", "widget": "list_preview", "readOnly": True},
         "result_html": {"type": "html", "label": None, "readOnly": True},
-        "export_file": {"label": "Fichier d'export", "type": "binary", "readOnly": True},
+        "export_file": {"label": N_("Fichier d'export"), "type": "binary", "readOnly": True},
     }
 
     __actions__ = [{
         "id": "export_eleves_flux",
-        "label": "Exporter le rattachement élèves/groupes vers SIECLE",
+        "label": N_("Exporter le rattachement élèves/groupes vers SIECLE"),
         "type": "wizard",
         "steps": [
             {
                 "id": "choose",
-                "title": "1. Établissement",
+                "title": N_("1. Établissement"),
                 "fields": [
                     {"key": "info_html", "type": "html", "label": None},
-                    {"key": "school_id", "label": "Établissement", "resource": "schools"},
+                    {"key": "school_id", "label": N_("Établissement"), "resource": "schools"},
                 ],
                 "submitLabel": "Analyser",
                 "rpc": "rpc_preview",
@@ -120,17 +121,17 @@ class WizardElevesExport(TransientModel):
             },
             {
                 "id": "review",
-                "title": "2. Aperçu",
+                "title": N_("2. Aperçu"),
                 "fields": [
                     {"key": "preview_html", "type": "html", "label": None},
                     {
-                        "key": "summary_rows", "label": "Élèves exportables", "type": "text",
+                        "key": "summary_rows", "label": N_("Élèves exportables"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "last_name", "label": "Nom", "width": 200},
-                                {"key": "first_name", "label": "Prénom", "width": 200},
-                                {"key": "groups_count", "label": "Groupes", "width": 100},
+                                {"key": "last_name", "label": N_("Nom"), "width": 200},
+                                {"key": "first_name", "label": N_("Prénom"), "width": 200},
+                                {"key": "groups_count", "label": N_("Groupes"), "width": 100},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
@@ -142,11 +143,11 @@ class WizardElevesExport(TransientModel):
             },
             {
                 "id": "result",
-                "title": "3. Fichier",
+                "title": N_("3. Fichier"),
                 "isLast": True,
                 "fields": [
                     {"key": "result_html", "type": "html", "label": " "},
-                    {"key": "export_file", "label": "Fichier d'export", "type": "binary"},
+                    {"key": "export_file", "label": N_("Fichier d'export"), "type": "binary"},
                 ],
                 "submitLabel": "Fermer",
             },

@@ -22,16 +22,16 @@ from backend.app.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.school import School
 from backend.app.models.system_setting import SystemSetting
 from backend.app.core.html_text import esc
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 def _resolve_school(db: Session, school_id) -> School:
     """Un fichier vaut pour un RNE et un seul : l'établissement est un choix, pas un défaut."""
     if not school_id:
-        raise ValueError("Choisissez l'établissement dont vous voulez remonter les services.")
+        raise ValueError(_("Choisissez l'établissement dont vous voulez remonter les services."))
     school = db.get(School, int(school_id))
     if not school:
-        raise ValueError("Établissement introuvable.")
+        raise ValueError(_("Établissement introuvable."))
     return school
 
 
@@ -83,24 +83,24 @@ class WizardStsExport(TransientModel):
     ]
     _field_info = {
         "info_html": {"type": "html", "label": " ", "readOnly": True},
-        "school_id": {"label": "Établissement", "resource": "schools"},
+        "school_id": {"label": N_("Établissement"), "resource": "schools"},
         "audit_html": {"type": "html", "label": " ", "readOnly": True},
-        "anomaly_rows": {"label": "Anomalies", "type": "text", "widget": "list_preview", "readOnly": True},
+        "anomaly_rows": {"label": N_("Anomalies"), "type": "text", "widget": "list_preview", "readOnly": True},
         "result_html": {"type": "html", "label": " ", "readOnly": True},
-        "export_file": {"label": "Fichier de remontée", "type": "binary", "readOnly": True},
+        "export_file": {"label": N_("Fichier de remontée"), "type": "binary", "readOnly": True},
     }
 
     __actions__ = [{
         "id": "export_sts_flux",
-        "label": "Remonter vers STS-web",
+        "label": N_("Remonter vers STS-web"),
         "type": "wizard",
         "steps": [
             {
                 "id": "choose",
-                "title": "1. Établissement",
+                "title": N_("1. Établissement"),
                 "fields": [
                     {"key": "info_html", "type": "html", "label": " "},
-                    {"key": "school_id", "label": "Établissement", "resource": "schools"},
+                    {"key": "school_id", "label": N_("Établissement"), "resource": "schools"},
                 ],
                 "submitLabel": "Auditer",
                 "rpc": "rpc_audit",
@@ -108,17 +108,17 @@ class WizardStsExport(TransientModel):
             },
             {
                 "id": "review",
-                "title": "2. Audit",
+                "title": N_("2. Audit"),
                 "fields": [
                     {"key": "audit_html", "type": "html", "label": " "},
                     {
-                        "key": "anomaly_rows", "label": "Anomalies", "type": "text",
+                        "key": "anomaly_rows", "label": N_("Anomalies"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "severity_label", "label": "Sévérité", "width": 120},
-                                {"key": "label", "label": "Objet", "width": 220},
-                                {"key": "message", "label": "Anomalie", "width": 520},
+                                {"key": "severity_label", "label": N_("Sévérité"), "width": 120},
+                                {"key": "label", "label": N_("Objet"), "width": 220},
+                                {"key": "message", "label": N_("Anomalie"), "width": 520},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
@@ -130,11 +130,11 @@ class WizardStsExport(TransientModel):
             },
             {
                 "id": "result",
-                "title": "3. Fichier",
+                "title": N_("3. Fichier"),
                 "isLast": True,
                 "fields": [
                     {"key": "result_html", "type": "html", "label": " "},
-                    {"key": "export_file", "label": "Fichier de remontée", "type": "binary"},
+                    {"key": "export_file", "label": N_("Fichier de remontée"), "type": "binary"},
                 ],
                 "submitLabel": "Fermer",
             },

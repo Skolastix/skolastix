@@ -1,4 +1,5 @@
 import enum
+from backend.app.core.i18n import N_
 
 
 class Gender(str, enum.Enum):
@@ -19,8 +20,8 @@ class Gender(str, enum.Enum):
 
 
 GENDER_OPTIONS = [
-    {"value": Gender.M.value, "label": "Masculin"},
-    {"value": Gender.F.value, "label": "Féminin"},
+    {"value": Gender.M.value, "label": N_("Masculin")},
+    {"value": Gender.F.value, "label": N_("Féminin")},
 ]
 
 # Valeurs du flux STS/SIECLE vers l'enum. Toute autre valeur (chaîne vide comprise) donne None.

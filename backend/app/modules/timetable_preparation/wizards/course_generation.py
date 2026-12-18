@@ -13,6 +13,7 @@ from backend.app.modules.base_school.models.subject import Subject
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.timetable_preparation.models.service_planning import Alignment, RepartitionGroupType, RepartitionPeriodicity
 from backend.app.modules.base_school.models.group import find_or_create_partition, find_or_create_group, PartitionSpecialType
+from backend.app.core.i18n import _, N_
 
 
 def _dedup_ids(ids) -> list:
@@ -106,9 +107,9 @@ def _courses_from_group_service(db: Session, service: Service) -> list[dict]:
     for repartition in service.repartitions:
         if repartition.group_type != RepartitionGroupType.FULL_CLASS:
             raise ValueError(
-                "Un Service directement lié à un Group ne peut porter que des répartitions de type "
+                _("Un Service directement lié à un Group ne peut porter que des répartitions de type "
                 "Classe entière (FULL_CLASS) : le Group représente déjà la population cible, un "
-                "dédoublement/effectif réduit supplémentaire n'est pas géré."
+                "dédoublement/effectif réduit supplémentaire n'est pas géré.")
             )
         base_vals = {
             "school_id": school_id,
@@ -121,7 +122,7 @@ def _courses_from_group_service(db: Session, service: Service) -> list[dict]:
             **WizardCourseGeneration._course_vals_from_service(service),
             "group_ids": [service.group_id],
         }
-        for _ in range(repartition.occurrence_count):
+        for _occurrence in range(repartition.occurrence_count):
             vals_list.append(dict(base_vals))
     return vals_list
 
@@ -226,19 +227,19 @@ class WizardCourseGeneration(TransientModel):
     _field_info = {"info_html": {"type": "html", "label": " ", "readOnly": True}}
     __actions__ = [{
         "id": "generate_courses",
-        "label": "Générer les cours",
+        "label": N_("Générer les cours"),
         "type": "wizard",
         "steps": [
             {
                 "id": "confirm",
-                "title": "Confirmation",
+                "title": N_("Confirmation"),
                 "fields": [{"key": "info_html", "type": "html", "label": " "}],
                 "submitLabel": "Générer les cours",
                 "rpc": "rpc_generate_courses",
             },
             {
                 "id": "result",
-                "title": "Résultat",
+                "title": N_("Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
                 "submitLabel": "Fermer",

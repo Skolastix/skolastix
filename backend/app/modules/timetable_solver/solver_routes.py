@@ -83,7 +83,7 @@ def _optimize_course_placement_problem(
     if max_compute_seconds is None or max_no_progress_seconds is None:
         raise HTTPException(
             status_code=422,
-            detail="OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params.",
+            detail=_("OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."),
         )
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id)
     schedule = course_placement_problem_to_json(

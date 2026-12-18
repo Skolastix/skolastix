@@ -11,6 +11,7 @@ de soumission n'aurait de sens ici, il n'y a rien à confirmer.
 """
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel
+from backend.app.core.i18n import N_
 
 
 class WizardOmogenSettings(TransientModel):
@@ -22,12 +23,12 @@ class WizardOmogenSettings(TransientModel):
     _field_info = {"info_html": {"type": "html", "label": " ", "readOnly": True}}
     __actions__ = [{
         "id": "configure_omogen",
-        "label": "Configurer OMOGEN",
+        "label": N_("Configurer OMOGEN"),
         "type": "wizard",
         "steps": [
             {
                 "id": "info",
-                "title": "Configurer OMOGEN",
+                "title": N_("Configurer OMOGEN"),
                 "isLast": True,
                 "editableForm": False,
                 "fields": [{"key": "info_html", "type": "html", "label": " "}],

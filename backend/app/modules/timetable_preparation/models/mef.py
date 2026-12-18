@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, mapped_column, relationship
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains, exposed
 from backend.app.modules.base_school.models.mef import MefService
+from backend.app.core.i18n import N_
 
 
 class MefServicePlanning(ModelExtension):
@@ -15,11 +16,11 @@ class MefServicePlanning(ModelExtension):
     # valeur appartient à la nomenclature STS-web. Défaut id=1 = 1.0, seedée en premier dans
     # init_db.py. Recopiée telle quelle sur les Service générés (voir
     # Service._MEF_SERVICE_MIRROR_FIELDS) : aucune conversion, la FK voyage à l'identique.
-    weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "student_count", "label": "Pondération", "resource": "ref_weighting_coefficients"})
-    weekly_duration_full_class_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weighting_coefficient_id", "label": "Durée hebdo classe entière (min)", "type": "duration", "durationIncludeZero": True})
-    weekly_duration_reduced_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_full_class_minutes", "label": "Durée hebdo effectif réduit (min)", "type": "duration", "durationIncludeZero": True})
-    weekly_duration_split_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_reduced_minutes", "label": "Durée hebdo effectif dédoublé (min)", "type": "duration", "durationIncludeZero": True})
-    reduced_group_student_count = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_split_minutes", "label": "Élèves en effectif réduit", "min": 0})
+    weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "student_count", "label": N_("Pondération"), "resource": "ref_weighting_coefficients"})
+    weekly_duration_full_class_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weighting_coefficient_id", "label": N_("Durée hebdo classe entière (min)"), "type": "duration", "durationIncludeZero": True})
+    weekly_duration_reduced_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_full_class_minutes", "label": N_("Durée hebdo effectif réduit (min)"), "type": "duration", "durationIncludeZero": True})
+    weekly_duration_split_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_reduced_minutes", "label": N_("Durée hebdo effectif dédoublé (min)"), "type": "duration", "durationIncludeZero": True})
+    reduced_group_student_count = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_split_minutes", "label": N_("Élèves en effectif réduit"), "min": 0})
     # Nommée _ref, pas weighting_coefficient : voir Course.weighting_coefficient_ref (la cible
     # porte elle-même une colonne du même nom).
     weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})

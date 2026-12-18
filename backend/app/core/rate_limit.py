@@ -28,6 +28,7 @@ from collections import defaultdict, deque
 from fastapi import HTTPException
 
 from backend.app.core.config import settings
+from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ def enforce(bucket: str, key: str, *, ip: str = "?") -> None:
         )
         raise HTTPException(
             status_code=429,
-            detail="Trop de tentatives. Réessayez dans quelques minutes.",
+            detail=_("Trop de tentatives. Réessayez dans quelques minutes."),
         )
 
 

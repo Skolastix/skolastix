@@ -13,6 +13,7 @@ from backend.app.models.base import Base, related_field, constrains, onchange, e
 from backend.app.models.user import HasUserAccount
 
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
+from backend.app.core.i18n import _, N_
 
 
 # Incompatibilité entre deux enseignants (portée : jamais dans la même équipe pédagogique, voir
@@ -38,8 +39,8 @@ class TeacherAra(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_ara_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_aras.id", ondelete="RESTRICT"), nullable=False, info={"label": "ARA"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
+    ref_ara_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_aras.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("ARA")})
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
 
     teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="ara_lines")
     ref_ara: Mapped["RefAra"] = relationship("RefAra")
@@ -55,8 +56,8 @@ class TeacherAre(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_are_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_ares.id", ondelete="RESTRICT"), nullable=False, info={"label": "ARE"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
+    ref_are_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_ares.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("ARE")})
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
 
     teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="are_lines")
     ref_are: Mapped["RefAre"] = relationship("RefAre")
@@ -72,8 +73,8 @@ class TeacherParticularMission(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_particular_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_particular_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": "Mission particulière"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
+    ref_particular_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_particular_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Mission particulière")})
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
 
     teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="particular_mission_lines")
     ref_particular_mission: Mapped["RefParticularMission"] = relationship("RefParticularMission")
@@ -89,8 +90,8 @@ class TeacherPacteMission(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_pacte_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": "Mission Pacte"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
+    ref_pacte_mission_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Mission Pacte")})
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
 
     teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="pacte_mission_lines")
     ref_pacte_mission: Mapped["RefPacteMission"] = relationship("RefPacteMission")
@@ -106,8 +107,8 @@ class TeacherOtherSchool(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
-    ref_external_school_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="RESTRICT"), nullable=False, info={"label": "Autre établissement"})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Durée", "type": "duration"})
+    ref_external_school_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Autre établissement")})
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Durée"), "type": "duration"})
 
     teacher: Mapped["Teacher"] = relationship("Teacher", back_populates="other_school_lines")
     ref_external_school: Mapped["RefExternalSchool"] = relationship("RefExternalSchool")
@@ -124,27 +125,27 @@ class TeacherPlanning(ModelExtension):
     # Plafond HSA (palier 2 de capacité, voir backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py) — distinct
     # de l'apport déclaré par discipline (TeacherDiscipline.duration_minutes, palier 1), qui n'a
     # pas d'équivalent scalaire ici (remplace l'ancien max_weekly_hours, retiré, voir plus bas).
-    max_hsa_duration_minutes = mapped_column(Integer, nullable=False, default=120, server_default="120", info={"after": "last_name", "label": "Plafond HSA", "type": "duration"})
-    is_temporary_support = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"after": ["support_type_id", "is_board_member"], "label": "Support temporaire (suppléant...)"})
+    max_hsa_duration_minutes = mapped_column(Integer, nullable=False, default=120, server_default="120", info={"after": "last_name", "label": N_("Plafond HSA"), "type": "duration"})
+    is_temporary_support = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"after": ["support_type_id", "is_board_member"], "label": N_("Support temporaire (suppléant...)")})
     # Lignes de volumes horaires annexes (ARA, ARE, discipline, missions, service ailleurs) —
     # relations 1-N possédées : détectées automatiquement par le moteur générique (parentField,
     # voir architecture.md §15.J) et exposées en popin CRUD via OwnedRelationField, sans widget
     # dédié à écrire.
-    ara_lines = relationship("TeacherAra", back_populates="teacher", passive_deletes="all", info={"after": "subject_ids", "label": "Lignes ARA"})
-    are_lines = relationship("TeacherAre", back_populates="teacher", passive_deletes="all", info={"after": "ara_line_ids", "label": "Lignes ARE"})
-    particular_mission_lines = relationship("TeacherParticularMission", back_populates="teacher", passive_deletes="all", info={"after": "discipline_line_ids", "label": "Lignes Missions particulières"})
-    pacte_mission_lines = relationship("TeacherPacteMission", back_populates="teacher", passive_deletes="all", info={"after": "particular_mission_line_ids", "label": "Lignes Missions Pacte"})
-    other_school_lines = relationship("TeacherOtherSchool", back_populates="teacher", passive_deletes="all", info={"after": "pacte_mission_line_ids", "label": "Lignes Autres établissements"})
+    ara_lines = relationship("TeacherAra", back_populates="teacher", passive_deletes="all", info={"after": "subject_ids", "label": N_("Lignes ARA")})
+    are_lines = relationship("TeacherAre", back_populates="teacher", passive_deletes="all", info={"after": "ara_line_ids", "label": N_("Lignes ARE")})
+    particular_mission_lines = relationship("TeacherParticularMission", back_populates="teacher", passive_deletes="all", info={"after": "discipline_line_ids", "label": N_("Lignes Missions particulières")})
+    pacte_mission_lines = relationship("TeacherPacteMission", back_populates="teacher", passive_deletes="all", info={"after": "particular_mission_line_ids", "label": N_("Lignes Missions Pacte")})
+    other_school_lines = relationship("TeacherOtherSchool", back_populates="teacher", passive_deletes="all", info={"after": "pacte_mission_line_ids", "label": N_("Lignes Autres établissements")})
     # Relation possédée (voir architecture.md §15.J) : une ligne par RefGrade existant, générée
     # automatiquement à la création (voir Teacher.create()/RefGrade.create() ci-dessous).
-    grade_preference_lines = relationship("TeacherGradePreference", back_populates="teacher", passive_deletes="all", info={"after": "other_school_line_ids", "label": "Préférences par niveau"})
+    grade_preference_lines = relationship("TeacherGradePreference", back_populates="teacher", passive_deletes="all", info={"after": "other_school_line_ids", "label": N_("Préférences par niveau")})
     # Relation indépendante many2many (widget relation_browser, voir architecture.md §15.J.1) —
     # symétrique par construction (voir _mirror_incompatibilities ci-dessous), jamais many2one.
     incompatible_teachers = relationship(
         "Teacher", secondary=teacher_incompatibilities,
         primaryjoin="Teacher.id == teacher_incompatibilities.c.teacher_id",
         secondaryjoin="Teacher.id == teacher_incompatibilities.c.incompatible_teacher_id",
-        info={"after": "grade_preference_line_ids", "label": "Incompatibilités (équipe pédagogique)", "resource": "teachers"},
+        info={"after": "grade_preference_line_ids", "label": N_("Incompatibilités (équipe pédagogique)"), "resource": "teachers"},
     )
 
     @constrains("incompatible_teacher_ids")
@@ -159,7 +160,7 @@ class TeacherPlanning(ModelExtension):
         la même équipe pédagogique).
         """
         if any(t.id == self.id for t in self.incompatible_teachers):
-            raise ValueError("Un enseignant ne peut pas être déclaré incompatible avec lui-même.")
+            raise ValueError(_("Un enseignant ne peut pas être déclaré incompatible avec lui-même."))
 
         from sqlalchemy import select, insert, delete
         current_ids = {t.id for t in self.incompatible_teachers}
@@ -231,49 +232,49 @@ class TeacherPlanning(ModelExtension):
             return 0
         return sum(l.duration_minutes or 0 for l in lines)
 
-    @exposed(info={"after": "display_name", "label": "Heures dans sa discipline", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "display_name", "label": N_("Heures dans sa discipline"), "type": "duration", "readOnly": True})
     @property
     def discipline_duration_minutes(self) -> int:
         return self._sum_lines_by_own_discipline(self.discipline_lines)
 
-    @exposed(info={"after": "discipline_duration_minutes", "label": "ARE", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "discipline_duration_minutes", "label": N_("ARE"), "type": "duration", "readOnly": True})
     @property
     def are_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.are_lines)
 
-    @exposed(info={"after": "are_duration_minutes", "label": "ARA", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "are_duration_minutes", "label": N_("ARA"), "type": "duration", "readOnly": True})
     @property
     def ara_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.ara_lines)
 
-    @exposed(info={"after": "ara_duration_minutes", "label": "Mission particulière", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "ara_duration_minutes", "label": N_("Mission particulière"), "type": "duration", "readOnly": True})
     @property
     def particular_mission_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.particular_mission_lines)
 
-    @exposed(info={"after": "particular_mission_duration_minutes", "label": "Mission Pacte", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "particular_mission_duration_minutes", "label": N_("Mission Pacte"), "type": "duration", "readOnly": True})
     @property
     def pacte_mission_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.pacte_mission_lines)
 
-    @exposed(info={"after": "pacte_mission_duration_minutes", "label": "Heures données à un autre établissement", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "pacte_mission_duration_minutes", "label": N_("Heures données à un autre établissement"), "type": "duration", "readOnly": True})
     @property
     def other_school_duration_minutes(self) -> int:
         return self._sum_lines_by_discipline_majeure(self.other_school_lines)
 
-    @exposed(info={"after": "other_school_duration_minutes", "label": "Heures enseignées (brutes)", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True})
     @property
     def taught_raw_duration_minutes(self) -> int:
         """Cours réels (placés ou non) rattachés au professeur, hors cours composés parents (voir
         Course.children) : seuls les cours SANS enfant portent une durée réelle."""
         return sum(c.duration_minutes for c in self.courses if not c.children)
 
-    @exposed(info={"after": "taught_raw_duration_minutes", "label": "Heures enseignées (pondérées)", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True})
     @property
     def taught_weighted_duration_minutes(self) -> int:
         return sum(c.weighted_duration_minutes for c in self.courses if not c.children)
 
-    @exposed(info={"after": "taught_weighted_duration_minutes", "label": "HSA (surservice, si > 0) / Sous-service (si < 0)", "type": "duration", "readOnly": True})
+    @exposed(info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True})
     @property
     def hsa_duration_minutes(self) -> int:
         """
@@ -297,7 +298,7 @@ class TeacherPlanning(ModelExtension):
 class TeacherDisciplinePlanning(ModelExtension):
     __extends__ = TeacherDiscipline
 
-    duration_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "discipline_id", "label": "Durée", "type": "duration"})
+    duration_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "discipline_id", "label": N_("Durée"), "type": "duration"})
 
     @constrains('duration_minutes')
     def _validate_duration(self, db: Session):

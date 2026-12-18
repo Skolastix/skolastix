@@ -70,14 +70,14 @@ async def generate_report(
     try:
         parsed_ids = [int(value) for value in ids.split(",") if value.strip()]
     except ValueError:
-        raise HTTPException(status_code=400, detail="Le paramètre « ids » doit être une liste d'entiers séparés par des virgules.")
+        raise HTTPException(status_code=400, detail=_("Le paramètre « ids » doit être une liste d'entiers séparés par des virgules."))
 
     try:
         report_params = json.loads(params) if params else {}
         if not isinstance(report_params, dict):
             raise ValueError
     except ValueError:
-        raise HTTPException(status_code=400, detail="Le paramètre « params » doit être un objet JSON valide.")
+        raise HTTPException(status_code=400, detail=_("Le paramètre « params » doit être un objet JSON valide."))
 
     # Route `async` (architecture.md §22.J) : la préparation lit la base, dont la session est
     # synchrone, donc dans un thread ; la conversion PDF passe ensuite par le pool d'impression

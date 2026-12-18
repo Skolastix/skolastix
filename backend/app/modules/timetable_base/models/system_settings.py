@@ -11,7 +11,7 @@ from sqlalchemy import func
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
 from backend.app.models.system_setting import SystemSetting, declare_setting
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 class SystemSettingKey(str, enum.Enum):
@@ -32,12 +32,12 @@ class SystemSettingKey(str, enum.Enum):
 
 
 K = SystemSettingKey
-declare_setting(K.STANDARD_TIMESLOT_DURATION.value, "[Grille horaire] : durée minimale d'un créneau (en minutes)", required=True)
-declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, "[Grille horaire] : premier jour de la semaine", required=True)
-declare_setting(K.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, "[Grille horaire] : heure de début de la récréation du matin")
-declare_setting(K.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, "[Grille horaire] : heure de début de la récréation de l'après-midi")
+declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("[Grille horaire] : durée minimale d'un créneau (en minutes)"), required=True)
+declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("[Grille horaire] : premier jour de la semaine"), required=True)
+declare_setting(K.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation du matin"))
+declare_setting(K.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation de l'après-midi"))
 # JSON généré par wizard_grid_settings.rpc_apply (voir _render_display_rows) : jamais éditable à la main.
-declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, "[Grille horaire] : horaires affichés par numéro de séquence", read_only=True)
+declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("[Grille horaire] : horaires affichés par numéro de séquence"), read_only=True)
 # Nommage des parties de classe et des groupes, année scolaire : déclarés par le module base_school
 # (models/settings.py), placés à la suite de ceux-ci.
 
@@ -60,7 +60,7 @@ class SystemSettingTimetable(ModelExtension):
         value = super().get_system_setting_value(db, key, **kwargs)
         if key == "STANDARD_TIMESLOT_DURATION":
             if not value or not value.isdigit():
-                raise ValueError("Le paramètre système STANDARD_TIMESLOT_DURATION est manquant ou invalide.")
+                raise ValueError(_("Le paramètre système STANDARD_TIMESLOT_DURATION est manquant ou invalide."))
         return value
 
     # Paramètre sans lequel la grille horaire ne sait plus fonctionner : suppression interdite
@@ -87,7 +87,7 @@ class SystemSettingTimetable(ModelExtension):
         key = key.value if hasattr(key, "value") else key
         if key == SystemSettingKey.FIRST_DAY_OF_THE_WEEK.value:
             if not str(value).isdigit() or not (1 <= int(value) <= 7):
-                raise ValueError("Le premier jour de la semaine doit être un entier compris entre 1 (lundi) et 7 (dimanche).")
+                raise ValueError(_("Le premier jour de la semaine doit être un entier compris entre 1 (lundi) et 7 (dimanche)."))
         elif key in (
             SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value,
             SystemSettingKey.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value,
@@ -99,7 +99,7 @@ class SystemSettingTimetable(ModelExtension):
         if value is None or str(value) == "":
             return
         if not str(value).isdigit():
-            raise ValueError("L'heure de début d'une récréation doit être un nombre de minutes après minuit.")
+            raise ValueError(_("L'heure de début d'une récréation doit être un nombre de minutes après minuit."))
         minutes = int(value)
 
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
@@ -112,24 +112,24 @@ class SystemSettingTimetable(ModelExtension):
             GridDaySettings.hour_day_end_minutes_after_midnight.isnot(None)
         ).scalar()
         if min_start is None or max_end is None:
-            raise ValueError("Impossible de définir une récréation tant qu'aucune heure d'ouverture n'est saisie sur la grille horaire.")
+            raise ValueError(_("Impossible de définir une récréation tant qu'aucune heure d'ouverture n'est saisie sur la grille horaire."))
 
         if minutes % duration != 0:
             raise ValueError(_("L'heure de la récréation doit être un multiple exact du pas horaire ({duration} min).", duration=duration))
         if minutes >= max_end:
-            raise ValueError("L'heure de la récréation doit être antérieure à l'heure de fermeture la plus tardive de la grille.")
+            raise ValueError(_("L'heure de la récréation doit être antérieure à l'heure de fermeture la plus tardive de la grille."))
 
         if key == SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value:
             if minutes < min_start + duration:
-                raise ValueError("La récréation du matin doit commencer au moins un pas horaire après l'heure d'ouverture la plus matinale de la grille.")
+                raise ValueError(_("La récréation du matin doit commencer au moins un pas horaire après l'heure d'ouverture la plus matinale de la grille."))
             afternoon = cls.get_system_setting_value(db, SystemSettingKey.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value)
             if afternoon and afternoon.isdigit() and minutes >= int(afternoon):
-                raise ValueError("La récréation du matin doit être strictement antérieure à la récréation de l'après-midi.")
+                raise ValueError(_("La récréation du matin doit être strictement antérieure à la récréation de l'après-midi."))
         else:
             morning = cls.get_system_setting_value(db, SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value)
             lower_bound = max(min_start, int(morning)) if morning and morning.isdigit() else min_start
             if minutes < lower_bound + duration:
-                raise ValueError("La récréation de l'après-midi doit commencer au moins un pas horaire après l'heure d'ouverture la plus matinale et après la récréation du matin.")
+                raise ValueError(_("La récréation de l'après-midi doit commencer au moins un pas horaire après l'heure d'ouverture la plus matinale et après la récréation du matin."))
 
     # Clés dont un changement invalide le cache ambiant de Timeslot._grid_context (voir
     # architecture.md §15.V) — pas horaire et horaires publics affichés par séquence.

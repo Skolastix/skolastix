@@ -27,6 +27,7 @@ from fastapi import HTTPException, Request
 from backend.app.core.config import settings
 from backend.app.core.client_ip import client_ip as _client_ip
 from backend.app.core import rate_limit
+from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -79,17 +80,17 @@ def verify_master_password(request: Request, password: str) -> None:
 
     if not _ip_allowed(ip):
         logger.warning("Authentification maître refusée (IP hors liste autorisée) depuis %s", ip)
-        raise HTTPException(status_code=403, detail="Accès refusé.")
+        raise HTTPException(status_code=403, detail=_("Accès refusé."))
 
     if not cfg.password_hash:
         logger.warning("Authentification maître activée sans db_master_password_hash configuré — refusée depuis %s", ip)
-        raise HTTPException(status_code=403, detail="Accès refusé.")
+        raise HTTPException(status_code=403, detail=_("Accès refusé."))
 
     try:
         _password_hasher.verify(cfg.password_hash, password)
     except (VerifyMismatchError, InvalidHash):
         rate_limit.record("login_master", ip)
         logger.warning("Échec d'authentification maître depuis %s", ip)
-        raise HTTPException(status_code=401, detail="Mot de passe incorrect.")
+        raise HTTPException(status_code=401, detail=_("Mot de passe incorrect."))
 
     logger.warning("Authentification maître RÉUSSIE depuis %s — accès complet à la console d'administration", ip)

@@ -2,6 +2,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, ForeignKey, UniqueConstraint
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _, N_
 
 
 class CourseTeacherWeighting(Base):
@@ -33,11 +34,11 @@ class CourseTeacherWeighting(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, info={"label": "Cours"})
-    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, info={"label": "Enseignant"})
+    course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Cours")})
+    teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Enseignant")})
     # Même pointeur que Course.weighting_coefficient_id (voir sa docstring) : défaut id=1 = 1.0,
     # ondelete=RESTRICT.
-    weighting_coefficient_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": "Pondération", "resource": "ref_weighting_coefficients"})
+    weighting_coefficient_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": N_("Pondération"), "resource": "ref_weighting_coefficients"})
 
     # Relations de navigation
     course: Mapped[Optional["Course"]] = relationship("Course", back_populates="teacher_weightings")
@@ -57,6 +58,6 @@ class CourseTeacherWeighting(Base):
         course = db.get(Course, self.course_id)
         if course and self.teacher_id not in {t.id for t in course.teachers}:
             raise ValueError(
-                "Impossible de pondérer un enseignant qui n'intervient pas sur ce cours : "
-                "ajoutez-le d'abord aux enseignants du cours."
+                _("Impossible de pondérer un enseignant qui n'intervient pas sur ce cours : "
+                "ajoutez-le d'abord aux enseignants du cours.")
             )

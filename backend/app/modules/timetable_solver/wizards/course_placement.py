@@ -9,6 +9,7 @@ wizard_course_generation.py) et un bouton de lancement.
 from sqlalchemy.orm import Session
 from backend.app.models.base import TransientModel, requires_access
 from backend.app.core import db_registry
+from backend.app.core.i18n import N_
 
 
 class WizardCoursePlacement(TransientModel):
@@ -20,12 +21,12 @@ class WizardCoursePlacement(TransientModel):
     _field_info = {"info_html": {"type": "html", "label": " ", "readOnly": True}}
     __actions__ = [{
         "id": "start_course_placement",
-        "label": "Placement automatique",
+        "label": N_("Placement automatique"),
         "type": "wizard",
         "steps": [
             {
                 "id": "confirm",
-                "title": "Placement automatique",
+                "title": N_("Placement automatique"),
                 "submitLabel": "Lancer le placement",
                 "isLast": True,
                 "startsBackgroundJob": True,

@@ -4,19 +4,20 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import relationship, Session
 from backend.app.models.base import Base, constrains, exposed, related_field
+from backend.app.core.i18n import _, N_
 
 class Mef(Base):
     __tablename__ = "mefs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": "Établissement"})
-    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Libellé", "placeholder": "ex: 6EME"})
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Libellé"), "placeholder": N_("ex: 6EME")})
     # Frontière de mutualisation de l'effectif réduit entre Service de MEF différents (voir
     # Service._reduced_pool_services) — obligatoire : un MEF représente toujours un niveau de
     # formation précis, jamais ambigu.
-    ref_grade_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_grades.id", ondelete="RESTRICT"), nullable=False, info={"label": "Niveau"})
-    forecast_student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Effectif prévisionnel d'élèves", "min": 0, "max": 1000})
-    max_students_per_class: Mapped[int] = mapped_column(Integer, nullable=False, default=30, info={"label": "Capacité maximale par classe", "min": 1, "max": 100})
+    ref_grade_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_grades.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Niveau")})
+    forecast_student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Effectif prévisionnel d'élèves"), "min": 0, "max": 1000})
+    max_students_per_class: Mapped[int] = mapped_column(Integer, nullable=False, default=30, info={"label": N_("Capacité maximale par classe"), "min": 1, "max": 100})
 
     # Relations de navigation
     school: Mapped[Optional["School"]] = relationship("School")
@@ -24,21 +25,21 @@ class Mef(Base):
     mef_services: Mapped[list["MefService"]] = relationship(
         "MefService", back_populates="mef", passive_deletes="all",
         info={
-            "label": "Services MEF",
+            "label": N_("Services MEF"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
                 "pickResource": "subjects",
                 "pickField": "subject_id",
                 "parentField": "mef_id",
                 "columns": [
-                    {"key": "subject_id", "label": "Matière", "editable": True},
-                    {"key": "discipline_id", "label": "Discipline", "resource": "disciplines", "editable": True},
-                    {"key": "student_count", "label": "Effectif", "editable": True},
+                    {"key": "subject_id", "label": N_("Matière"), "editable": True},
+                    {"key": "discipline_id", "label": N_("Discipline"), "resource": "disciplines", "editable": True},
+                    {"key": "student_count", "label": N_("Effectif"), "editable": True},
                 ]
             }
         }
     )
-    division_links: Mapped[list["MefDivision"]] = relationship("MefDivision", back_populates="mef", passive_deletes="all", info={"label": "Classes liées"})
+    division_links: Mapped[list["MefDivision"]] = relationship("MefDivision", back_populates="mef", passive_deletes="all", info={"label": N_("Classes liées")})
 
 class MefService(Base):
     """
@@ -51,21 +52,21 @@ class MefService(Base):
     __tablename__ = "mef_services"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": "MEF"})
-    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": "Matière"})
-    discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": "Discipline"})
+    mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
+    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Matière")})
+    discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Discipline")})
 
-    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Effectif attendu par division", "min": 0, "max": 50})
+    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Effectif attendu par division"), "min": 0, "max": 50})
 
     # is_excluded_from_sts : ajouté par le module timetable_french (exclusion de la remontée STS).
 
     # Relations de navigation
     mef: Mapped[Optional["Mef"]] = relationship("Mef", back_populates="mef_services")
     # Niveau du MEF d'origine (voir Mef.ref_grade_id) — lecture seule, jamais divergent.
-    ref_grade_id = related_field("mef", "ref_grade_id", info={"label": "Niveau", "resource": "ref_grades", "readOnly": True})
+    ref_grade_id = related_field("mef", "ref_grade_id", info={"label": N_("Niveau"), "resource": "ref_grades", "readOnly": True})
     subject: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="mef_services")
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
-    services: Mapped[list["Service"]] = relationship("Service", back_populates="mef_service", info={"label": "Services générés"})
+    services: Mapped[list["Service"]] = relationship("Service", back_populates="mef_service", info={"label": N_("Services générés")})
 
     @constrains()
     def _check_unique_mef_subject_pair(self, db: Session):
@@ -82,7 +83,7 @@ class MefService(Base):
             MefService.id != self.id,
         ).first()
         if duplicate:
-            raise ValueError("Un MefService existe déjà pour ce couple MEF/matière.")
+            raise ValueError(_("Un MefService existe déjà pour ce couple MEF/matière."))
 
     @classmethod
     def create(cls, db, vals: dict):
@@ -147,9 +148,9 @@ class MefDivision(Base):
     __tablename__ = "mef_divisions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": "MEF"})
-    division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"label": "Division"})
-    forecast_student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Effectif prévu", "min": 0, "max": 50})
+    mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
+    division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Division")})
+    forecast_student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Effectif prévu"), "min": 0, "max": 50})
 
     # Relations de navigation
     mef: Mapped[Optional["Mef"]] = relationship("Mef", back_populates="division_links")

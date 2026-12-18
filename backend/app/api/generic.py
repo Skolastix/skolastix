@@ -329,7 +329,7 @@ def make_list_endpoint(model):
             try:
                 domain["id"] = [int(v) for v in ids_param.split(",") if v.strip() != ""]
             except ValueError:
-                raise HTTPException(status_code=400, detail="Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules.")
+                raise HTTPException(status_code=400, detail=_("Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."))
 
         for key, value in request.query_params.items():
             if key in ["skip", "limit", "school_id", "ids"] or not is_filterable(key):
@@ -358,7 +358,7 @@ def make_get_endpoint(model):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
         return sqla_to_dict(item)
     return get_endpoint
 
@@ -367,7 +367,7 @@ def make_display_name_endpoint(model):
         from backend.app.core.access_control import get_display_name_unchecked
         name = get_display_name_unchecked(db, model, item_id)
         if name is None:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
         return {"id": item_id, "display_name": name}
     return display_name_endpoint
 
@@ -391,7 +391,7 @@ def make_update_endpoint(model, payload_schema):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
 
         cleaned_vals = model.clean_payload(payload.model_dump(exclude_unset=True), allow_null=True)
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
@@ -455,7 +455,7 @@ def make_delete_endpoint(model, resource_name: str):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         item.delete(db)
         return {"status": "success", "message": f"Élément {item_id} de {resource_name} supprimé avec succès."}
@@ -550,7 +550,7 @@ def make_instance_call_endpoint(model):
         instance = items[0] if items else None
 
         if not instance:
-            raise HTTPException(status_code=404, detail="Instance introuvable.")
+            raise HTTPException(status_code=404, detail=_("Instance introuvable."))
             
         if not hasattr(instance, method_name):
             raise HTTPException(status_code=404, detail=_("Méthode '{method_name}' introuvable sur l'instance.", method_name=method_name))

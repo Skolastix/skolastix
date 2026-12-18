@@ -12,6 +12,7 @@ from typing import Optional
 from sqlalchemy import ForeignKey, String, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.models.base import Base
+from backend.app.core.i18n import N_
 
 
 def _as_utc(dt: datetime) -> datetime:
@@ -32,14 +33,14 @@ class PasswordResetToken(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     user_identity_provider_id: Mapped[int] = mapped_column(
         ForeignKey("user_identity_providers.id", ondelete="CASCADE"), nullable=False,
-        info={"label": "Identité"},
+        info={"label": N_("Identité")},
     )
     # Jamais exposé par l'API générique (info={"private": True}, même mécanisme que
     # UserIdentityProvider.password_hash) — un admin de base a pourtant perm_read/write sur ce
     # modèle comme sur tout autre (voir seed_admin_access), donc rien d'autre ne l'en empêcherait.
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, info={"private": True})
-    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, info={"label": "Expire le"})
-    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, info={"label": "Utilisé le"})
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, info={"label": N_("Expire le")})
+    used_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, info={"label": N_("Utilisé le")})
 
     identity_provider: Mapped["UserIdentityProvider"] = relationship("UserIdentityProvider")
 

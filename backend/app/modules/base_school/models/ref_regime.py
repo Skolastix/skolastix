@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Integer, String
 from backend.app.models.base import Base
+from backend.app.core.i18n import N_
 
 
 class RefRegime(Base):
@@ -11,5 +12,5 @@ class RefRegime(Base):
     __tablename__ = "ref_regimes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"label": "Code"})
-    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Régime"})
+    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"label": N_("Code")})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Régime")})

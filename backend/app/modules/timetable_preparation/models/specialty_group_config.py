@@ -2,6 +2,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, ForeignKey
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _, N_
 
 
 class SpecialtyGroupConfig(Base):
@@ -14,10 +15,10 @@ class SpecialtyGroupConfig(Base):
     __tablename__ = "specialty_group_configs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": "Spécialité"})
-    ref_grade_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_grades.id", ondelete="CASCADE"), nullable=False, info={"label": "Niveau"})
-    max_students_per_group: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Seuil groupe (effectif max)", "min": 1, "max": 50})
-    max_groups_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None, info={"label": "Nombre de groupes max.", "min": 1})
+    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Spécialité")})
+    ref_grade_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_grades.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Niveau")})
+    max_students_per_group: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Seuil groupe (effectif max)"), "min": 1, "max": 50})
+    max_groups_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None, info={"label": N_("Nombre de groupes max."), "min": 1})
 
     subject: Mapped["Subject"] = relationship("Subject")
     ref_grade: Mapped["RefGrade"] = relationship("RefGrade")
@@ -27,12 +28,12 @@ class SpecialtyGroupConfig(Base):
         from backend.app.modules.base_school.models.subject import Subject
         subject = db.get(Subject, self.subject_id)
         if not subject or not subject.is_specialty:
-            raise ValueError("Ce seuil doit porter sur une matière marquée « Matière de Spécialité ».")
+            raise ValueError(_("Ce seuil doit porter sur une matière marquée « Matière de Spécialité »."))
 
     @constrains('max_students_per_group')
     def _check_max_students_positive(self, db: Session):
         if not self.max_students_per_group or self.max_students_per_group <= 0:
-            raise ValueError("Le seuil groupe (effectif max.) doit être strictement supérieur à 0.")
+            raise ValueError(_("Le seuil groupe (effectif max.) doit être strictement supérieur à 0."))
 
     @constrains()
     def _check_unique_subject_ref_grade_pair(self, db: Session):
@@ -42,4 +43,4 @@ class SpecialtyGroupConfig(Base):
             SpecialtyGroupConfig.id != self.id,
         ).first()
         if duplicate:
-            raise ValueError("Un seuil existe déjà pour ce couple Spécialité/Niveau.")
+            raise ValueError(_("Un seuil existe déjà pour ce couple Spécialité/Niveau."))

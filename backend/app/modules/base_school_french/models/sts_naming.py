@@ -40,7 +40,7 @@ def sanitize_sts_code(value: str, max_length: int = STS_GROUP_NAME_MAX_LENGTH) -
 def validate_sts_group_name(value: str):
     """Format d'un nom de groupe. Lève ValueError, ne corrige rien."""
     if not value:
-        raise ValueError("Le nom d'un groupe est obligatoire.")
+        raise ValueError(_("Le nom d'un groupe est obligatoire."))
     if len(value) > STS_GROUP_NAME_MAX_LENGTH:
         raise ValueError(
             _("Le nom d'un groupe ne peut pas dépasser {STS_GROUP_NAME_MAX_LENGTH} caractères (STS-web refuse au-delà) : « {value} » en compte {count}.", STS_GROUP_NAME_MAX_LENGTH=STS_GROUP_NAME_MAX_LENGTH, value=value, count=len(value))

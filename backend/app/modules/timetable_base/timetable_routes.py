@@ -65,8 +65,8 @@ def _require_course_access(db: Session, operation: str):
     if operation != "read" and clause is not None:
         raise HTTPException(
             status_code=403,
-            detail="Cette action porte sur l'ensemble des cours, or votre droit d'écriture est "
-                   "restreint à une partie d'entre eux.",
+            detail=_("Cette action porte sur l'ensemble des cours, or votre droit d'écriture est "
+                   "restreint à une partie d'entre eux."),
         )
 
 # GET "" (collation teachers/classrooms/divisions/timeslots/courses/non_teaching_staffs en un
@@ -119,7 +119,7 @@ def update_course(course_id: int, payload: CourseUpdate, db: Session = Depends(g
     items = Course.read(db, domain={"id": course_id})
     course = items[0] if items else None
     if not course:
-        raise HTTPException(status_code=404, detail="Cours non trouvé")
+        raise HTTPException(status_code=404, detail=_("Cours non trouvé"))
     
     vals = payload.model_dump(exclude_unset=True)
     if vals:

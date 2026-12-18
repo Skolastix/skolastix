@@ -40,6 +40,7 @@ from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
 from backend.app.core.pdf import worker
+from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ class PrintPool:
         self, engine_spec: str, workers: int, timeout_seconds: float, max_queue: int, max_tasks_per_worker: int,
     ):
         if workers < 1:
-            raise ValueError("PrintPool : au moins un processus.")
+            raise ValueError(_("PrintPool : au moins un processus."))
         self.engine_spec = engine_spec
         self.workers = workers
         self.timeout_seconds = timeout_seconds

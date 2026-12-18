@@ -7,18 +7,19 @@ from sqlalchemy.orm import mapped_column, relationship
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains
 from backend.app.modules.base_school.models.school import School
+from backend.app.core.i18n import _, N_
 
 
 class SchoolFrench(ModelExtension):
     __extends__ = School
 
-    uai = mapped_column(String(8), unique=True, index=True, nullable=True, info={"required": True, "after": "id", "label": "Code UAI (RNE)", "placeholder": "ex: 0750001A"})
-    academie_id = mapped_column(Integer, ForeignKey("ref_academies.id", ondelete="RESTRICT"), nullable=True, info={"after": "long_name", "label": "Académie"})
-    code_nature = mapped_column(String(10), nullable=True, info={"after": "sigle", "label": "Code nature", "placeholder": "ex: 340"})
-    code_categorie = mapped_column(String(10), nullable=True, info={"after": "code_nature", "label": "Code catégorie"})
-    statut = mapped_column(String(50), nullable=True, info={"after": "code_categorie", "label": "Statut"})
-    etablissement_sensible = mapped_column(String(10), nullable=True, info={"after": "statut", "label": "Établissement sensible"})
-    cedex = mapped_column(String(50), nullable=True, info={"after": "po_box", "label": "Cedex"})
+    uai = mapped_column(String(8), unique=True, index=True, nullable=True, info={"required": True, "after": "id", "label": N_("Code UAI (RNE)"), "placeholder": N_("ex: 0750001A")})
+    academie_id = mapped_column(Integer, ForeignKey("ref_academies.id", ondelete="RESTRICT"), nullable=True, info={"after": "long_name", "label": N_("Académie")})
+    code_nature = mapped_column(String(10), nullable=True, info={"after": "sigle", "label": N_("Code nature"), "placeholder": N_("ex: 340")})
+    code_categorie = mapped_column(String(10), nullable=True, info={"after": "code_nature", "label": N_("Code catégorie")})
+    statut = mapped_column(String(50), nullable=True, info={"after": "code_categorie", "label": N_("Statut")})
+    etablissement_sensible = mapped_column(String(10), nullable=True, info={"after": "statut", "label": N_("Établissement sensible")})
+    cedex = mapped_column(String(50), nullable=True, info={"after": "po_box", "label": N_("Cedex")})
     # Relations de navigation
     academie = relationship("RefAcademie", back_populates="schools", info={"after": None})
 
@@ -28,4 +29,4 @@ class SchoolFrench(ModelExtension):
     @constrains()
     def _check_uai_required(self, db):
         if not self.uai:
-            raise ValueError("Le code UAI (RNE) de l'établissement est obligatoire.")
+            raise ValueError(_("Le code UAI (RNE) de l'établissement est obligatoire."))

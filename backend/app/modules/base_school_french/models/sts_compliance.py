@@ -33,9 +33,9 @@ class StsComplianceMixin:
         """
         if vals.get("is_sts_compliant"):
             raise ValueError(
-                "is_sts_compliant ne peut pas être fixé à la création : seule la nomenclature "
+                _("is_sts_compliant ne peut pas être fixé à la création : seule la nomenclature "
                 "officielle STS-web, posée une fois pour toutes par le seed de référence "
-                "(init_db.py), porte cette valeur."
+                "(init_db.py), porte cette valeur.")
             )
 
     @staticmethod
@@ -54,8 +54,8 @@ class StsComplianceMixin:
         """
         if "is_sts_compliant" in vals and bool(vals["is_sts_compliant"]) != record.is_sts_compliant:
             raise ValueError(
-                "is_sts_compliant n'est jamais modifiable : c'est la conformité à la nomenclature "
-                "STS-web, déterminée une fois pour toutes par le seed de référence."
+                _("is_sts_compliant n'est jamais modifiable : c'est la conformité à la nomenclature "
+                "STS-web, déterminée une fois pour toutes par le seed de référence.")
             )
 
     @staticmethod

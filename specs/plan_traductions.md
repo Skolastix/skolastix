@@ -222,7 +222,7 @@ Chaque étape laisse l'application fonctionnelle, les tests au vert et la compar
 |---|---|---|
 | 0. Vérifications | Fait (18 décembre 2026) | Résultats au § 12 |
 | 1. Dépendances | Fait (18 décembre 2026) | Accord donné le 18 décembre 2026. Babel 2.19 ; vue3-gettext 4.0.1 et `pofile` (lecture des `.po` à la compilation de l'interface) ; `package-lock.json` complété sans perdre les variantes des autres plateformes ; paquet Windows : données CLDR réduites à 3,2 Mo |
-| 2. Serveur : marquage | Non commencé | |
+| 2. Serveur : marquage | Fait (18 décembre 2026) | 1 043 `N_()` et 189 `_()` dans 137 fichiers, par script (arbre syntaxique). Relevé maison identique avant / après ; Babel retrouve désormais les 1 522 textes serveur. Manifestes non marqués (lus par `ast.literal_eval`) : extracteur dédié à l'étape 3. Trois fonctions qui utilisaient `_` comme variable jetable, renommée |
 | 3. Serveur : relevé par Babel | Non commencé | |
 | 4. Interface : vue3-gettext | Non commencé | |
 | 5. Interface : catalogues séparés | Non commencé | |

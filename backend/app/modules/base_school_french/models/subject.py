@@ -7,12 +7,13 @@ from sqlalchemy.orm import mapped_column
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import constrains
 from backend.app.modules.base_school.models.subject import Subject
+from backend.app.core.i18n import _, N_
 
 
 class SubjectFrench(ModelExtension):
     __extends__ = Subject
 
-    code_nomenclature = mapped_column(String(20), unique=True, index=True, nullable=True, info={"required": True, "after": "code", "label": "Code nomenclature", "placeholder": "ex: 006600"})
+    code_nomenclature = mapped_column(String(20), unique=True, index=True, nullable=True, info={"required": True, "after": "code", "label": N_("Code nomenclature"), "placeholder": N_("ex: 006600")})
 
     # Obligatoire pour ce module, mais facultatif en base (plan_modularite.md § 6.2) : la colonne
     # doit pouvoir rester vide si le module est retiré. `info["required"]` garde le champ obligatoire
@@ -20,4 +21,4 @@ class SubjectFrench(ModelExtension):
     @constrains()
     def _check_code_nomenclature_required(self, db):
         if not self.code_nomenclature:
-            raise ValueError('Le code nomenclature de la matière est obligatoire.')
+            raise ValueError(_('Le code nomenclature de la matière est obligatoire.'))

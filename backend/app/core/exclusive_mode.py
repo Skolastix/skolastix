@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from sqlalchemy import Table, Column, Integer, Boolean, String, DateTime, select, update, insert, event
 from sqlalchemy.orm import Session
 from backend.app.models.base import Base
+from backend.app.core.i18n import _
 
 _ROW_ID = 1
 
@@ -145,5 +146,5 @@ def _check_exclusive_mode(session, flush_context, instances):
         return
     if is_exclusive_mode_active(session):
         raise ExclusiveModeActiveError(
-            "Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée."
+            _("Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée.")
         )

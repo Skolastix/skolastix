@@ -3,6 +3,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, String, Enum, ForeignKey, Table, Column
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _, N_
 
 
 student_grouping_constraint_members = Table(
@@ -19,8 +20,8 @@ class StudentGroupingConstraintType(str, enum.Enum):
 
 
 STUDENT_GROUPING_CONSTRAINT_TYPE_OPTIONS = [
-    {"value": StudentGroupingConstraintType.GROUP.value, "label": "À regrouper"},
-    {"value": StudentGroupingConstraintType.SEPARATE.value, "label": "À séparer"},
+    {"value": StudentGroupingConstraintType.GROUP.value, "label": N_("À regrouper")},
+    {"value": StudentGroupingConstraintType.SEPARATE.value, "label": N_("À séparer")},
 ]
 
 
@@ -36,16 +37,16 @@ class StudentGroupingConstraint(Base):
     __tablename__ = "student_grouping_constraints"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Nom"})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom")})
     constraint_type: Mapped[StudentGroupingConstraintType] = mapped_column(
         Enum(StudentGroupingConstraintType, name="student_grouping_constraint_type_enum"), nullable=False,
-        info={"label": "Type", "type": "select", "options": STUDENT_GROUPING_CONSTRAINT_TYPE_OPTIONS},
+        info={"label": N_("Type"), "type": "select", "options": STUDENT_GROUPING_CONSTRAINT_TYPE_OPTIONS},
     )
-    notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": "Notes"})
+    notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Notes")})
 
-    students: Mapped[list["Student"]] = relationship("Student", secondary=student_grouping_constraint_members, info={"label": "Élèves"})
+    students: Mapped[list["Student"]] = relationship("Student", secondary=student_grouping_constraint_members, info={"label": N_("Élèves")})
 
     @constrains()
     def _check_at_least_two_students(self, db: Session):
         if len(self.students) < 2:
-            raise ValueError("Une contrainte de regroupement/séparation doit porter sur au moins deux élèves.")
+            raise ValueError(_("Une contrainte de regroupement/séparation doit porter sur au moins deux élèves."))

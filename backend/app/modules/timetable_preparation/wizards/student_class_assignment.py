@@ -30,16 +30,17 @@ from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.timetable_preparation.models.student_grouping_constraint import StudentGroupingConstraint, StudentGroupingConstraintType
 from backend.app.core.html_text import esc
+from backend.app.core.i18n import _, N_
 
 
 CRITERION_MODE_OPTIONS = [
-    {"value": "ignore", "label": "Ignorer"},
-    {"value": "spread_1", "label": "Répartir (poids faible)"},
-    {"value": "spread_2", "label": "Répartir (poids moyen)"},
-    {"value": "spread_3", "label": "Répartir (poids fort)"},
-    {"value": "group_1", "label": "Regrouper (poids faible)"},
-    {"value": "group_2", "label": "Regrouper (poids moyen)"},
-    {"value": "group_3", "label": "Regrouper (poids fort)"},
+    {"value": "ignore", "label": N_("Ignorer")},
+    {"value": "spread_1", "label": N_("Répartir (poids faible)")},
+    {"value": "spread_2", "label": N_("Répartir (poids moyen)")},
+    {"value": "spread_3", "label": N_("Répartir (poids fort)")},
+    {"value": "group_1", "label": N_("Regrouper (poids faible)")},
+    {"value": "group_2", "label": N_("Regrouper (poids moyen)")},
+    {"value": "group_3", "label": N_("Regrouper (poids fort)")},
 ]
 
 # (clé du critère, libellé, valeur par défaut)
@@ -162,17 +163,17 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
     wizard_specialty_group_generation.py, même principe).
     """
     if not ref_grade_id:
-        raise ValueError("Veuillez sélectionner un niveau avant de prévisualiser.")
+        raise ValueError(_("Veuillez sélectionner un niveau avant de prévisualiser."))
     ref_grade = db.get(RefGrade, ref_grade_id)
     if not ref_grade:
-        raise ValueError("Niveau introuvable.")
+        raise ValueError(_("Niveau introuvable."))
 
     mef_divisions = db.query(MefDivision).join(Mef, MefDivision.mef_id == Mef.id).filter(Mef.ref_grade_id == ref_grade_id).all()
     division_ids = sorted({md.division_id for md in mef_divisions})
     if not division_ids:
         raise ValueError(
-            "Aucune division n'est rattachée aux MEF de ce niveau. Configurez d'abord les classes "
-            "et leurs effectifs prévisionnels (Pré-rentrée > MEF)."
+            _("Aucune division n'est rattachée aux MEF de ce niveau. Configurez d'abord les classes "
+            "et leurs effectifs prévisionnels (Pré-rentrée > MEF).")
         )
     target_divisions = [db.get(Division, did) for did in division_ids]
 
@@ -186,13 +187,13 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
 
     students = db.query(Student).join(Mef, Student.mef_id == Mef.id).filter(Mef.ref_grade_id == ref_grade_id).all()
     if not students:
-        raise ValueError("Aucun élève n'appartient à un MEF de ce niveau.")
+        raise ValueError(_("Aucun élève n'appartient à un MEF de ce niveau."))
     candidate_ids = {s.id for s in students}
     students_by_id = {s.id: s for s in students}
     student_buckets = {s.id: _student_buckets(s) for s in students}
 
     active_criteria = {}
-    for key, _, _ in CRITERIA:
+    for key, _label, _default in CRITERIA:
         decoded = _decode_mode(criteria_raw.get(f"{key}_mode"))
         if decoded is not None:
             active_criteria[key] = decoded
@@ -332,26 +333,26 @@ class WizardStudentClassAssignment(TransientModel):
     __tablename__ = "wizard_student_class_assignments"
     _fields = ["id", "ref_grade_id", "info_html", *[f"{key}_mode" for key, _, _ in CRITERIA], "warnings_html", "division_rows", "result_html"]
     _field_info = {
-        "ref_grade_id": {"label": "Niveau", "type": "select", "resource": "ref_grades"},
+        "ref_grade_id": {"label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
         "info_html": {"type": "html", "label": " ", "readOnly": True},
         "warnings_html": {"type": "html", "label": " ", "readOnly": True},
         "division_rows": {
-            "label": "Répartition par classe", "type": "text", "widget": "list_preview", "readOnly": True,
+            "label": N_("Répartition par classe"), "type": "text", "widget": "list_preview", "readOnly": True,
         },
         "result_html": {"type": "html", "label": " ", "readOnly": True},
     }
     _field_info.update({f"{key}_mode": {"label": label, "type": "select", "options": CRITERION_MODE_OPTIONS} for key, label, _ in CRITERIA})
     __actions__ = [{
         "id": "assign_students_to_classes",
-        "label": "Affectation des élèves aux classes",
+        "label": N_("Affectation des élèves aux classes"),
         "type": "wizard",
         "steps": [
             {
                 "id": "select",
-                "title": "1. Niveau et critères de répartition",
+                "title": N_("1. Niveau et critères de répartition"),
                 "fields": [
                     {"key": "info_html", "type": "html", "label": " "},
-                    {"key": "ref_grade_id", "label": "Niveau", "type": "select", "resource": "ref_grades"},
+                    {"key": "ref_grade_id", "label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
                     *_criteria_step_fields(),
                 ],
                 "submitLabel": "Prévisualiser",
@@ -360,17 +361,17 @@ class WizardStudentClassAssignment(TransientModel):
             },
             {
                 "id": "review",
-                "title": "2. Aperçu",
+                "title": N_("2. Aperçu"),
                 "fields": [
                     {"key": "warnings_html", "type": "html", "label": " "},
                     {
-                        "key": "division_rows", "label": "Répartition par classe", "type": "text",
+                        "key": "division_rows", "label": N_("Répartition par classe"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "division_label", "label": "Classe", "width": 160},
-                                {"key": "assigned_count", "label": "Élèves affectés", "width": 120},
-                                {"key": "capacity_label", "label": "Effectif prévu", "width": 120},
+                                {"key": "division_label", "label": N_("Classe"), "width": 160},
+                                {"key": "assigned_count", "label": N_("Élèves affectés"), "width": 120},
+                                {"key": "capacity_label", "label": N_("Effectif prévu"), "width": 120},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
@@ -382,7 +383,7 @@ class WizardStudentClassAssignment(TransientModel):
             },
             {
                 "id": "result",
-                "title": "3. Résultat",
+                "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
                 "submitLabel": "Fermer",

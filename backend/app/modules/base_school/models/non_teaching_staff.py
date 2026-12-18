@@ -6,6 +6,7 @@ from sqlalchemy.orm import relationship
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
 from backend.app.models.base import Base
 from backend.app.models.user import HasUserAccount
+from backend.app.core.i18n import N_
 
 class NonTeachingStaff(HasUserAccount, Base):
     __tablename__ = "non_teaching_staffs"
@@ -15,12 +16,12 @@ class NonTeachingStaff(HasUserAccount, Base):
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Prénom", "placeholder": "ex: Jean"})
-    last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Nom de famille", "placeholder": "ex: Dupont"})
+    first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom"), "placeholder": N_("ex: Jean")})
+    last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de famille"), "placeholder": N_("ex: Dupont")})
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
-    role: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Rôle / Fonction", "placeholder": "ex: AESH"})
-    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": "Établissement"})
-    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": "Compte utilisateur"})
+    role: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Rôle / Fonction"), "placeholder": N_("ex: AESH")})
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
 
     user: Mapped[Optional["User"]] = relationship("User", back_populates="non_teaching_staff", foreign_keys=[user_id])
 

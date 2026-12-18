@@ -3,7 +3,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_
 from sqlalchemy import Column, Integer, String, ForeignKey, Table, Enum
 from backend.app.models.base import Base, exposed
 from backend.app.modules.timetable_base.models.preference import WeekType
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 # Périodes couvertes par l'alternance. Un cours hebdomadaire de toute l'année n'en porte aucune :
 # son alternance vaut alors « toutes les semaines de l'année », sans restriction de période.
@@ -35,24 +35,24 @@ class Alternation(Base):
     __tablename__ = "alternations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"label": "Code de l'alternance", "placeholder": "ex: A-T1"})
-    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Nom de l'alternance", "placeholder": "ex: Semaine A - Trimestre 1"})
-    long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": "Libellé long"})
-    color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True, info={"label": "Couleur", "type": "color", "placeholder": "ex: #F59E0B"})
+    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"label": N_("Code de l'alternance"), "placeholder": N_("ex: A-T1")})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de l'alternance"), "placeholder": N_("ex: Semaine A - Trimestre 1")})
+    long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": N_("Libellé long")})
+    color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True, info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #F59E0B")})
     week_type: Mapped[Any] = mapped_column(Enum(WeekType, name="week_type_enum"), nullable=False, default=WeekType.W, info={
-        "label": "Type de semaine", "type": "select",
+        "label": N_("Type de semaine"), "type": "select",
         "options": [
-            {"value": "W", "label": "Toutes les semaines"},
-            {"value": "A", "label": "Semaine A"},
-            {"value": "B", "label": "Semaine B"},
+            {"value": "W", "label": N_("Toutes les semaines")},
+            {"value": "A", "label": N_("Semaine A")},
+            {"value": "B", "label": N_("Semaine B")},
         ],
     })
 
     # Relations de navigation
-    periods: Mapped[list["Period"]] = relationship("Period", secondary=alternation_periods, info={"label": "Périodes"})
-    courses: Mapped[list["Course"]] = relationship("Course", back_populates="alternation", passive_deletes="all", info={"label": "Cours"})
+    periods: Mapped[list["Period"]] = relationship("Period", secondary=alternation_periods, info={"label": N_("Périodes")})
+    courses: Mapped[list["Course"]] = relationship("Course", back_populates="alternation", passive_deletes="all", info={"label": N_("Cours")})
 
-    @exposed(info={"label": "Semaines", "resource": "week_calendars", "readOnly": True})
+    @exposed(info={"label": N_("Semaines"), "resource": "week_calendars", "readOnly": True})
     @property
     def week_calendar_ids(self) -> list:
         """

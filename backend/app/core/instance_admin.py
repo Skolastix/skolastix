@@ -22,7 +22,7 @@ def is_super_admin(session: InstanceSession) -> bool:
 
 def require_super_admin(session: InstanceSession = Depends(require_instance_session)) -> InstanceSession:
     if not is_super_admin(session):
-        raise HTTPException(status_code=403, detail="Réservé aux super-administrateurs.")
+        raise HTTPException(status_code=403, detail=_("Réservé aux super-administrateurs."))
     return session
 
 

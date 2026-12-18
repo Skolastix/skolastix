@@ -12,6 +12,7 @@ from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import Base, constrains, exposed, related_field
 from backend.app.modules.base_school.models.service import Service
+from backend.app.core.i18n import _, N_
 
 
 # Divisions avec lesquelles une ServiceRepartition de type REDUCED mutualise son effectif réduit
@@ -338,39 +339,39 @@ class ServiceRepartition(Base):
     __tablename__ = "service_repartitions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    service_id: Mapped[int] = mapped_column(Integer, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, info={"label": "Service"})
-    occurrence_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": "Nombre d'occurrences", "min": 1, "max": 20})
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": "Durée", "type": "duration"})
+    service_id: Mapped[int] = mapped_column(Integer, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Service")})
+    occurrence_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nombre d'occurrences"), "min": 1, "max": 20})
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
     periodicity: Mapped[Any] = mapped_column(Enum(RepartitionPeriodicity, name="repartition_periodicity_enum"), nullable=False, default=RepartitionPeriodicity.WEEKLY, info={
-        "label": "Périodicité", "type": "select",
-        "options": [{"value": "WEEKLY", "label": "Chaque semaine"}, {"value": "BIWEEKLY", "label": "Une semaine sur deux"}],
+        "label": N_("Périodicité"), "type": "select",
+        "options": [{"value": "WEEKLY", "label": N_("Chaque semaine")}, {"value": "BIWEEKLY", "label": N_("Une semaine sur deux")}],
     })
     group_type: Mapped[Any] = mapped_column(Enum(RepartitionGroupType, name="repartition_group_type_enum"), nullable=False, default=RepartitionGroupType.FULL_CLASS, info={
-        "label": "Type de regroupement", "type": "select",
+        "label": N_("Type de regroupement"), "type": "select",
         "options": [
-            {"value": "FULL_CLASS", "label": "Classe entière"},
-            {"value": "SPLIT", "label": "Dédoublement"},
-            {"value": "REDUCED", "label": "Effectif réduit"},
+            {"value": "FULL_CLASS", "label": N_("Classe entière")},
+            {"value": "SPLIT", "label": N_("Dédoublement")},
+            {"value": "REDUCED", "label": N_("Effectif réduit")},
         ],
     })
-    name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": "Nom", "readOnly": True})
+    name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Nom"), "readOnly": True})
     # Nombre de groupes parallèles nécessaires pour délivrer cette répartition (1 = classe entière,
     # 2 = dédoublement, N = effectif réduit mutualisé sur N groupes) — calculé et stocké (§15.F),
     # voir _sync_reduced_pool/_generate_repartition_service. Distinct de occurrence_count (nombre
     # de séances PAR ÉLÈVE par semaine) depuis leur séparation (plan Volet B).
-    group_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": "Nb groupes", "readOnly": True})
+    group_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Nb groupes"), "readOnly": True})
     # Besoin brut/pondéré en heures-professeur hebdomadaires de CETTE ligne — calculés et stockés
     # (§15.F, voir _compute_need_durations), consommés par le TRMD (trmd_synthesis.py).
-    raw_need_weekly_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Besoin brut", "type": "duration", "readOnly": True})
-    weighted_need_weekly_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Besoin pondéré", "type": "duration", "readOnly": True})
+    raw_need_weekly_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Besoin brut"), "type": "duration", "readOnly": True})
+    weighted_need_weekly_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Besoin pondéré"), "type": "duration", "readOnly": True})
 
     # Relations de navigation
     service: Mapped[Optional["Service"]] = relationship("Service", back_populates="repartitions")
-    mef_service_id = related_field("service", "mef_service_id", info={"label": "Service MEF d'origine", "resource": "mef_services", "readOnly": True})
+    mef_service_id = related_field("service", "mef_service_id", info={"label": N_("Service MEF d'origine"), "resource": "mef_services", "readOnly": True})
     # "Partagé avec les classes suivantes" (mutualisation REDUCED) — calculé et stocké, jamais
     # saisi manuellement (voir _sync_reduced_pool). readOnly : un payload IHM standard ne doit
     # jamais le cibler, seul le recalcul interne réassigne cette collection.
-    shared_divisions: Mapped[list["Division"]] = relationship("Division", secondary=service_repartition_divisions, info={"label": "Partagé avec les classes suivantes", "readOnly": True})
+    shared_divisions: Mapped[list["Division"]] = relationship("Division", secondary=service_repartition_divisions, info={"label": N_("Partagé avec les classes suivantes"), "readOnly": True})
 
     @constrains("duration_minutes")
     def validate_duration_multiple(self, db: Session):
@@ -387,7 +388,7 @@ class ServiceRepartition(Base):
             ServiceRepartition.id != self.id,
         ).first()
         if duplicate:
-            raise ValueError("Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée.")
+            raise ValueError(_("Une répartition existe déjà pour ce service avec la même périodicité, le même type de regroupement et la même durée."))
 
     @constrains()
     def _compute_name(self, db: Session):
@@ -492,16 +493,16 @@ class Alignment(Base):
     ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": "Code", "placeholder": "ex: BARRETTE_LV2_3EME"})
-    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": "Nom", "placeholder": "ex: Barrette LV2 - Niveau 3ème"})
+    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": N_("Code"), "placeholder": N_("ex: BARRETTE_LV2_3EME")})
+    name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom"), "placeholder": N_("ex: Barrette LV2 - Niveau 3ème")})
     # nullable, SANS default SQL : un default de colonne serait repris tel quel par le schéma
     # Pydantic (make_pydantic_model) et rendrait "couleur omise" indistinguable de "couleur =
     # #CCCCCC" au moment où create() ci-dessous inspecte vals — cassant l'affectation automatique.
     # En pratique jamais NULL en base : create() assigne toujours une couleur, fournie ou pastel.
-    color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True, info={"label": "Couleur", "type": "color", "placeholder": "ex: #3498DB"})
+    color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True, info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #3498DB")})
 
     # Relations de navigation
-    services: Mapped[list["Service"]] = relationship("Service", back_populates="alignment", info={"label": "Services alignés"})
+    services: Mapped[list["Service"]] = relationship("Service", back_populates="alignment", info={"label": N_("Services alignés")})
 
     @classmethod
     def create(cls, db: Session, vals: dict):
@@ -530,33 +531,33 @@ class ServicePlanning(ModelExtension):
     __actions__ = [
         {
             "id": "align_bulk",
-            "label": "Aligner",
+            "label": N_("Aligner"),
             "type": "bulk_api",
             "icon": "fa-link",
             "condition": "records.length >= 2"
         },
         {
             "id": "unalign_bulk",
-            "label": "Désaligner",
+            "label": N_("Désaligner"),
             "type": "bulk_api",
             "icon": "fa-unlink",
             "condition": "records.some(r => r.alignment_id)"
         }
     ]
-    alignment_id = mapped_column(Integer, ForeignKey("alignments.id", ondelete="SET NULL"), nullable=True, info={"after": ["election_method_id", "discipline_id"], "label": "Alignement"})
+    alignment_id = mapped_column(Integer, ForeignKey("alignments.id", ondelete="SET NULL"), nullable=True, info={"after": ["election_method_id", "discipline_id"], "label": N_("Alignement")})
     # Pointeur vers RefWeightingCoefficient, comme MefService.weighting_coefficient_id (voir sa
     # docstring) — champ MIROIR (voir _MEF_SERVICE_MIRROR_FIELDS ci-dessous) : la FK est recopiée
     # telle quelle depuis le gabarit, aucune conversion.
-    weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "student_count", "label": "Pondération", "resource": "ref_weighting_coefficients"})
+    weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "student_count", "label": N_("Pondération"), "resource": "ref_weighting_coefficients"})
     # Verrouillage explicite pour l'algorithme d'affectation automatique des professeurs (voir
     # backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py, teacher-assignment-proposal.md §4.5) : quand True,
     # l'algorithme n'écrit jamais dans Service.teachers pour cette ligne, qu'elle soit vide ou déjà
     # pourvue (couvre aussi le verrouillage partiel d'un co-enseignement). Purement une consigne
     # pour cet algorithme précis — n'empêche pas une édition manuelle de teachers via l'IHM/l'API.
-    teachers_locked = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"after": "weighting_coefficient_id", "label": "Professeurs verrouillés"})
-    weekly_duration_full_class_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "teachers_locked", "label": "Durée hebdo classe entière (min)", "type": "duration", "durationIncludeZero": True})
-    weekly_duration_reduced_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_full_class_minutes", "label": "Durée hebdo effectif réduit (min)", "type": "duration", "durationIncludeZero": True})
-    weekly_duration_split_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_reduced_minutes", "label": "Durée hebdo effectif dédoublé (min)", "type": "duration", "durationIncludeZero": True})
+    teachers_locked = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"after": "weighting_coefficient_id", "label": N_("Professeurs verrouillés")})
+    weekly_duration_full_class_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "teachers_locked", "label": N_("Durée hebdo classe entière (min)"), "type": "duration", "durationIncludeZero": True})
+    weekly_duration_reduced_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_full_class_minutes", "label": N_("Durée hebdo effectif réduit (min)"), "type": "duration", "durationIncludeZero": True})
+    weekly_duration_split_minutes = mapped_column(Integer, nullable=False, default=0, server_default="0", info={"after": "weekly_duration_reduced_minutes", "label": N_("Durée hebdo effectif dédoublé (min)"), "type": "duration", "durationIncludeZero": True})
     # Nommée _ref, pas weighting_coefficient : voir Course.weighting_coefficient_ref.
     weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})
     alignment = relationship("Alignment", back_populates="services", info={"after": None})
@@ -567,18 +568,18 @@ class ServicePlanning(ModelExtension):
     repartitions = relationship(
         "ServiceRepartition", back_populates="service",
         info={"after": "teacher_ids", 
-            "label": "Détail cours par élève",
-            "help": "Chaque ligne décrit les séances qu'un même élève suit chaque semaine. Le nombre de groupes parallèles nécessaires (dédoublement, effectif réduit) est calculé séparément dans la colonne \"Nb groupes\".",
+            "label": N_("Détail cours par élève"),
+            "help": N_("Chaque ligne décrit les séances qu'un même élève suit chaque semaine. Le nombre de groupes parallèles nécessaires (dédoublement, effectif réduit) est calculé séparément dans la colonne \"Nb groupes\"."),
         },
     )
     # Le nombre d'élèves en effectif réduit n'est plus modifiable sur le Service : le gabarit
     # MefService reste seul autoritaire (voir MefService.reduced_group_student_count) — lecture
     # directe, ne peut donc plus diverger (retiré de _MEF_SERVICE_MIRROR_FIELDS ci-dessus).
-    reduced_group_student_count = related_field("mef_service", "reduced_group_student_count", info={"after": "mef_id", "label": "Élèves en effectif réduit", "readOnly": True})
+    reduced_group_student_count = related_field("mef_service", "reduced_group_student_count", info={"after": "mef_id", "label": N_("Élèves en effectif réduit"), "readOnly": True})
     # Couleur de l'Alignment lié, à plat sur le Service — évite au frontend (ex: GenericPivot,
     # section 15.L de architecture.md) d'avoir à résoudre un chemin imbriqué "alignment.color" ;
     # même pattern que division_id/mef_id ci-dessus.
-    alignment_color = related_field("alignment", "color", info={"after": "ref_grade_id", "label": "Couleur alignement", "readOnly": True})
+    alignment_color = related_field("alignment", "color", info={"after": "ref_grade_id", "label": N_("Couleur alignement"), "readOnly": True})
 
     _MEF_SERVICE_MIRROR_FIELDS = Service._MEF_SERVICE_MIRROR_FIELDS + (
         "weighting_coefficient_id",
@@ -612,7 +613,7 @@ class ServicePlanning(ModelExtension):
         siblings = db.query(Service).filter(Service.alignment_id == self.alignment_id, Service.id != self.id).all()
         for sibling in siblings:
             if _repartition_signature(sibling) != _repartition_signature(self):
-                raise ValueError("Tous les services d'un même alignement doivent partager le même modèle de répartition.")
+                raise ValueError(_("Tous les services d'un même alignement doivent partager le même modèle de répartition."))
 
     @constrains("alignment_id")
     def _sync_reduced_pool_on_alignment_change(self, db: Session):
@@ -645,9 +646,9 @@ class ServicePlanning(ModelExtension):
         """
         services = db.query(cls).filter(cls.id.in_(ids)).all()
         if len(services) < 2:
-            raise ValueError("Il faut sélectionner au moins 2 services pour créer un alignement.")
+            raise ValueError(_("Il faut sélectionner au moins 2 services pour créer un alignement."))
         if len({_repartition_signature(s) for s in services}) > 1:
-            raise ValueError("Tous les services sélectionnés doivent partager le même modèle de répartition pour être alignés.")
+            raise ValueError(_("Tous les services sélectionnés doivent partager le même modèle de répartition pour être alignés."))
 
         # Capturé AVANT réaffectation : un service déjà aligné qui rejoint un nouvel Alignment
         # (toujours créé neuf, jamais fusionné - voir ci-dessus) quitte son Alignment précédent,

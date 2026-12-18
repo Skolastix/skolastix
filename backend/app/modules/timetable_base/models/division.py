@@ -9,6 +9,7 @@ from sqlalchemy.orm import mapped_column, relationship
 from backend.app.core.modules import ModelExtension
 from backend.app.models.base import related_field
 from backend.app.modules.base_school.models.division import Division
+from backend.app.core.i18n import N_
 
 
 class DivisionTimetable(ModelExtension):
@@ -19,30 +20,30 @@ class DivisionTimetable(ModelExtension):
     __actions__ = [
         {
             "id": "print_timetable",
-            "label": "Imprimer l'emploi du temps",
+            "label": N_("Imprimer l'emploi du temps"),
             "type": "report",
             "icon": "fa-print",
             "report": "timetable_division",
         },
     ]
 
-    preferred_classroom_id = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"after": "main_teacher_id", "label": "Salle préférée"})
+    preferred_classroom_id = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"after": "main_teacher_id", "label": N_("Salle préférée")})
 
     preferred_classroom = relationship("Classroom", foreign_keys=[preferred_classroom_id], info={"after": None})
-    courses = relationship("Course", secondary="course_divisions", back_populates="divisions", passive_deletes="all", info={"after": "partition_ids", "label": "Cours"})
+    courses = relationship("Course", secondary="course_divisions", back_populates="divisions", passive_deletes="all", info={"after": "partition_ids", "label": N_("Cours")})
 
     # Limites horaires de la classe, tirées de sa ligne ResourceConstraint.
-    max_hours_per_day = related_field("constraint_record", "max_hours_per_day", info={"before": "display_name", "label": "Max Heures par Jour", "min": 0, "max": 12, "step": "0.5"})
-    max_hours_per_am = related_field("constraint_record", "max_hours_per_am", info={"after": "max_hours_per_day", "label": "Max Heures par Matinée", "min": 0, "max": 8, "step": "0.5"})
-    max_hours_per_pm = related_field("constraint_record", "max_hours_per_pm", info={"after": "max_hours_per_am", "label": "Max Heures par Après-midi", "min": 0, "max": 8, "step": "0.5"})
-    late_start_days_per_week = related_field("constraint_record", "late_start_days_per_week", info={"after": "max_hours_per_pm", "label": "Jours de démarrage tardif par Semaine", "min": 0, "max": 6})
-    late_start_time = related_field("constraint_record", "late_start_time", info={"after": "late_start_days_per_week", "label": "Heure de démarrage au plus tôt", "type": "time", "placeholder": "ex: 08h30"})
-    early_end_days_per_week = related_field("constraint_record", "early_end_days_per_week", info={"after": "late_start_time", "label": "Jours de fin précoce par Semaine", "min": 0, "max": 6})
-    early_end_time = related_field("constraint_record", "early_end_time", info={"after": "early_end_days_per_week", "label": "Heure de fin au plus tard", "type": "time", "placeholder": "ex: 16h30"})
-    max_worked_am_per_week = related_field("constraint_record", "max_worked_am_per_week", info={"after": "early_end_time", "label": "Max Matinées travaillées par Semaine", "min": 0, "max": 6})
-    max_worked_pm_per_week = related_field("constraint_record", "max_worked_pm_per_week", info={"after": "max_worked_am_per_week", "label": "Max Après-midis travaillées par Semaine", "min": 0, "max": 6})
-    only_one_half_day_per_day = related_field("constraint_record", "only_one_half_day_per_day", default=False, info={"after": "max_worked_pm_per_week", "label": "Ne travailler qu'une demi-journée par jour"})
-    max_gap_hours_per_week = related_field("constraint_record", "max_gap_hours_per_week", default=2, info={"after": "only_one_half_day_per_day", "label": "Max heures creuses (trous) par Semaine", "min": 0, "max": 20})
+    max_hours_per_day = related_field("constraint_record", "max_hours_per_day", info={"before": "display_name", "label": N_("Max Heures par Jour"), "min": 0, "max": 12, "step": "0.5"})
+    max_hours_per_am = related_field("constraint_record", "max_hours_per_am", info={"after": "max_hours_per_day", "label": N_("Max Heures par Matinée"), "min": 0, "max": 8, "step": "0.5"})
+    max_hours_per_pm = related_field("constraint_record", "max_hours_per_pm", info={"after": "max_hours_per_am", "label": N_("Max Heures par Après-midi"), "min": 0, "max": 8, "step": "0.5"})
+    late_start_days_per_week = related_field("constraint_record", "late_start_days_per_week", info={"after": "max_hours_per_pm", "label": N_("Jours de démarrage tardif par Semaine"), "min": 0, "max": 6})
+    late_start_time = related_field("constraint_record", "late_start_time", info={"after": "late_start_days_per_week", "label": N_("Heure de démarrage au plus tôt"), "type": "time", "placeholder": N_("ex: 08h30")})
+    early_end_days_per_week = related_field("constraint_record", "early_end_days_per_week", info={"after": "late_start_time", "label": N_("Jours de fin précoce par Semaine"), "min": 0, "max": 6})
+    early_end_time = related_field("constraint_record", "early_end_time", info={"after": "early_end_days_per_week", "label": N_("Heure de fin au plus tard"), "type": "time", "placeholder": N_("ex: 16h30")})
+    max_worked_am_per_week = related_field("constraint_record", "max_worked_am_per_week", info={"after": "early_end_time", "label": N_("Max Matinées travaillées par Semaine"), "min": 0, "max": 6})
+    max_worked_pm_per_week = related_field("constraint_record", "max_worked_pm_per_week", info={"after": "max_worked_am_per_week", "label": N_("Max Après-midis travaillées par Semaine"), "min": 0, "max": 6})
+    only_one_half_day_per_day = related_field("constraint_record", "only_one_half_day_per_day", default=False, info={"after": "max_worked_pm_per_week", "label": N_("Ne travailler qu'une demi-journée par jour")})
+    max_gap_hours_per_week = related_field("constraint_record", "max_gap_hours_per_week", default=2, info={"after": "only_one_half_day_per_day", "label": N_("Max heures creuses (trous) par Semaine"), "min": 0, "max": 20})
 
 
     @property

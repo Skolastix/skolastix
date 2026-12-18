@@ -11,12 +11,13 @@ from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.modality import Modality
 from backend.app.modules.timetable_preparation.models.ref_weighting_coefficient import RefWeightingCoefficient
 from backend.app.modules.base_school_french.models.sts_compliance import StsComplianceMixin
+from backend.app.core.i18n import N_
 
 
 def _compliance_column(after: str):
     return mapped_column(
         Boolean, nullable=False, default=False, server_default=sa_false(),
-        info={"label": "Conforme STS-web", "readOnly": True, "after": after},
+        info={"label": N_("Conforme STS-web"), "readOnly": True, "after": after},
     )
 
 

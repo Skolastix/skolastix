@@ -6,45 +6,45 @@ from sqlalchemy.orm import Session
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
 from backend.app.models.base import Base, constrains, exposed
 from backend.app.models.user import HasUserAccount
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 class Student(HasUserAccount, Base):
     __tablename__ = "students"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Prénom"})
-    last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Nom"})
+    first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
+    last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
-    division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"label": "Division"})
-    mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": "MEF"})
-    tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": "Tuteur"})
-    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": "Compte utilisateur"})
+    division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Division")})
+    mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
+    tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Tuteur")})
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
 
 
     # État civil, même patron que Teacher (NOM_USAGE -> last_name, NOM_DE_FAMILLE -> birth_last_name)
-    birth_last_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": "Nom de naissance"})
-    birth_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date de naissance"})
-    birth_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": "Ville de naissance"})
+    birth_last_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Nom de naissance")})
+    birth_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de naissance")})
+    birth_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Ville de naissance")})
 
-    doublement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Redoublant"})
-    regime_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_regimes.id", ondelete="SET NULL"), nullable=True, info={"label": "Régime"})
+    doublement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Redoublant")})
+    regime_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_regimes.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Régime")})
 
 
     # Scolarité : DATE_ENTREE/DATE_SORTIE/CODE_MOTIF_SORTIE. `exit_reason_id` n'a de sens que si une
     # sortie est actée (readOnlyExpr côté IHM) — voir _check_exit_date_after_entry_date.
-    entry_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date d'entrée"})
-    exit_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date de sortie"})
+    entry_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date d'entrée")})
+    exit_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de sortie")})
     exit_reason_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("ref_exit_reasons.id", ondelete="SET NULL"), nullable=True,
-        info={"label": "Motif de sortie", "readOnlyExpr": "!model.exit_date"},
+        info={"label": N_("Motif de sortie"), "readOnlyExpr": "!model.exit_date"},
     )
 
     # Scolarité l'an dernier (SCOLARITE_AN_DERNIER) : CODE_STRUCTURE n'a pas de référentiel propre
     # (c'est un libellé de classe dans un autre établissement, jamais réutilisé ailleurs) et reste
     # en texte libre ; l'établissement d'origine, lui, est un référentiel partagé (RefExternalSchool).
-    last_year_level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": "Classe l'an dernier"})
-    last_year_school_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="SET NULL"), nullable=True, info={"label": "Établissement l'an dernier"})
+    last_year_level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Classe l'an dernier")})
+    last_year_school_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Établissement l'an dernier")})
 
     # Relations de navigation
     division: Mapped[Optional["Division"]] = relationship("Division", back_populates="students")
@@ -68,23 +68,23 @@ class Student(HasUserAccount, Base):
         primaryjoin="and_(Student.id == StudentClassPartLink.student_id, StudentClassPartLink.end_date.is_(None))",
         secondaryjoin="StudentClassPartLink.class_part_id == ClassPart.id",
         viewonly=True,
-        info={"label": "Parties de classe", "readOnly": True},
+        info={"label": N_("Parties de classe"), "readOnly": True},
     )
     # Historique complet et éditable (voir StudentClassPartLink) : plusieurs lignes possibles pour
     # le même ClassPart, un élève pouvant le quitter puis y revenir.
     class_part_links: Mapped[list["StudentClassPartLink"]] = relationship(
         "StudentClassPartLink", back_populates="student", passive_deletes="all", order_by="StudentClassPartLink.begin_date",
         info={
-            "label": "Parties de classe",
+            "label": N_("Parties de classe"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
                 "pickResource": "class_parts",
                 "pickField": "class_part_id",
                 "parentField": "student_id",
                 "columns": [
-                    {"key": "class_part_id", "label": "Partie de classe", "editable": True},
-                    {"key": "begin_date", "label": "Date de début", "editable": True},
-                    {"key": "end_date", "label": "Date de fin", "editable": True},
+                    {"key": "class_part_id", "label": N_("Partie de classe"), "editable": True},
+                    {"key": "begin_date", "label": N_("Date de début"), "editable": True},
+                    {"key": "end_date", "label": N_("Date de fin"), "editable": True},
                 ],
             },
         },
@@ -92,14 +92,14 @@ class Student(HasUserAccount, Base):
     specialty_choices: Mapped[list["StudentSpecialtyChoice"]] = relationship(
         "StudentSpecialtyChoice", back_populates="student", passive_deletes="all", order_by="StudentSpecialtyChoice.rank",
         info={
-            "label": "Vœux de spécialité et options",
+            "label": N_("Vœux de spécialité et options"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
                 "pickResource": "subjects",
                 "pickField": "subject_id",
                 "parentField": "student_id",
                 "columns": [
-                    {"key": "subject_id", "label": "Matière", "editable": True},
+                    {"key": "subject_id", "label": N_("Matière"), "editable": True},
                 ],
             },
         },
@@ -107,17 +107,17 @@ class Student(HasUserAccount, Base):
     accompaniment_projects: Mapped[list["StudentAccompanimentProject"]] = relationship(
         "StudentAccompanimentProject", back_populates="student", passive_deletes="all", order_by="StudentAccompanimentProject.start_date",
         info={
-            "label": "Projets d'accompagnement",
+            "label": N_("Projets d'accompagnement"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
                 "pickResource": "ref_accompaniment_project_types",
                 "pickField": "project_type_id",
                 "parentField": "student_id",
                 "columns": [
-                    {"key": "project_type_id", "label": "Dispositif", "editable": True},
-                    {"key": "start_date", "label": "Date de début", "editable": True},
-                    {"key": "end_date", "label": "Date de fin", "editable": True},
-                    {"key": "notes", "label": "Notes", "editable": True},
+                    {"key": "project_type_id", "label": N_("Dispositif"), "editable": True},
+                    {"key": "start_date", "label": N_("Date de début"), "editable": True},
+                    {"key": "end_date", "label": N_("Date de fin"), "editable": True},
+                    {"key": "notes", "label": N_("Notes"), "editable": True},
                 ],
             },
         },
@@ -129,21 +129,21 @@ class Student(HasUserAccount, Base):
     parent_links: Mapped[list["StudentParentLink"]] = relationship(
         "StudentParentLink", back_populates="student", passive_deletes="all",
         info={
-            "label": "Responsables",
+            "label": N_("Responsables"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
                 "pickResource": "parents",
                 "pickField": "parent_id",
                 "parentField": "student_id",
                 "columns": [
-                    {"key": "parent_id", "label": "Responsable", "editable": True},
-                    {"key": "relative_link_id", "label": "Lien de parenté", "resource": "ref_relative_links", "editable": True},
-                    {"key": "legal_guardian_id", "label": "Responsabilité légale", "resource": "ref_legal_guardians", "editable": True},
-                    {"key": "responsibility_level", "label": "Niveau de responsabilité", "editable": True},
-                    {"key": "pays_school_fees", "label": "Paie les frais scolaires", "editable": True},
-                    {"key": "is_financially_responsible", "label": "Responsable financier", "editable": True},
-                    {"key": "receives_financial_aid", "label": "Perçoit les aides financières", "editable": True},
-                    {"key": "is_contact", "label": "Contact", "editable": True},
+                    {"key": "parent_id", "label": N_("Responsable"), "editable": True},
+                    {"key": "relative_link_id", "label": N_("Lien de parenté"), "resource": "ref_relative_links", "editable": True},
+                    {"key": "legal_guardian_id", "label": N_("Responsabilité légale"), "resource": "ref_legal_guardians", "editable": True},
+                    {"key": "responsibility_level", "label": N_("Niveau de responsabilité"), "editable": True},
+                    {"key": "pays_school_fees", "label": N_("Paie les frais scolaires"), "editable": True},
+                    {"key": "is_financially_responsible", "label": N_("Responsable financier"), "editable": True},
+                    {"key": "receives_financial_aid", "label": N_("Perçoit les aides financières"), "editable": True},
+                    {"key": "is_contact", "label": N_("Contact"), "editable": True},
                 ],
             },
         },
@@ -162,7 +162,7 @@ class Student(HasUserAccount, Base):
     @constrains("entry_date", "exit_date")
     def _check_exit_date_after_entry_date(self, db: Session):
         if self.entry_date and self.exit_date and self.exit_date < self.entry_date:
-            raise ValueError("La date de sortie doit être postérieure ou égale à la date d'entrée.")
+            raise ValueError(_("La date de sortie doit être postérieure ou égale à la date d'entrée."))
 
     @property
     def display_name(self) -> str:
@@ -186,9 +186,9 @@ class StudentSpecialtyChoice(Base):
     __tablename__ = "student_specialty_choices"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": "Élève"})
-    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": "Matière"})
-    rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": "Rang", "min": 1, "max": 10})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Matière")})
+    rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Rang"), "min": 1, "max": 10})
 
     student: Mapped["Student"] = relationship("Student", back_populates="specialty_choices")
     subject: Mapped["Subject"] = relationship("Subject")
@@ -201,7 +201,7 @@ class StudentSpecialtyChoice(Base):
             return  # pas une matière de spécialité : aucun plafond à vérifier
         limit = self.student.mef.ref_grade.specialty_choice_limit if self.student and self.student.mef and self.student.mef.ref_grade else None
         if not limit:
-            raise ValueError("Le niveau de cet élève n'est pas configuré pour les enseignements de spécialité (RefGrade.specialty_choice_limit non défini).")
+            raise ValueError(_("Le niveau de cet élève n'est pas configuré pour les enseignements de spécialité (RefGrade.specialty_choice_limit non défini)."))
         count = db.query(StudentSpecialtyChoice).join(Subject).filter(
             StudentSpecialtyChoice.student_id == self.student_id,
             Subject.is_specialty.is_(True),
@@ -218,7 +218,7 @@ class StudentSpecialtyChoice(Base):
             StudentSpecialtyChoice.id != self.id,
         ).first()
         if duplicate:
-            raise ValueError("Cet élève a déjà un vœu pour cette spécialité.")
+            raise ValueError(_("Cet élève a déjà un vœu pour cette spécialité."))
 
 
 class StudentAccompanimentProject(Base):
@@ -232,11 +232,11 @@ class StudentAccompanimentProject(Base):
     __tablename__ = "student_accompaniment_projects"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": "Élève"})
-    project_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_accompaniment_project_types.id", ondelete="RESTRICT"), nullable=False, info={"label": "Dispositif"})
-    start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date de début"})
-    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date de fin"})
-    notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": "Notes"})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    project_type_id: Mapped[int] = mapped_column(Integer, ForeignKey("ref_accompaniment_project_types.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Dispositif")})
+    start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début")})
+    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin")})
+    notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Notes")})
 
     student: Mapped["Student"] = relationship("Student", back_populates="accompaniment_projects")
     project_type: Mapped["RefAccompanimentProjectType"] = relationship("RefAccompanimentProjectType")
@@ -244,7 +244,7 @@ class StudentAccompanimentProject(Base):
     @constrains()
     def _check_end_date_after_start_date(self, db: Session):
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            raise ValueError("La date de fin doit être postérieure ou égale à la date de début.")
+            raise ValueError(_("La date de fin doit être postérieure ou égale à la date de début."))
 
 
 class StudentParentLink(Base):
@@ -258,19 +258,19 @@ class StudentParentLink(Base):
     __tablename__ = "student_parent_links"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": "Élève"})
-    parent_id: Mapped[int] = mapped_column(Integer, ForeignKey("parents.id", ondelete="CASCADE"), nullable=False, info={"label": "Responsable"})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    parent_id: Mapped[int] = mapped_column(Integer, ForeignKey("parents.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Responsable")})
     # SIECLE CODE_PARENTE : nomenclature non fermée, complétée dynamiquement à l'import.
-    relative_link_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_relative_links.id", ondelete="SET NULL"), nullable=True, info={"label": "Lien de parenté"})
+    relative_link_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_relative_links.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Lien de parenté")})
     # SIECLE RESP_LEGAL : 0=Autre, 1=Responsable légal 1, 2=Responsable légal 2 (nomenclature seedée).
-    legal_guardian_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_legal_guardians.id", ondelete="SET NULL"), nullable=True, info={"label": "Responsabilité légale"})
+    legal_guardian_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_legal_guardians.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Responsabilité légale")})
     # SIECLE NIVEAU_RESPONSABILITE : domaine non établi (voir FORMATS_JUSTIFICATION.md côté GEPI),
     # conservé en texte libre plutôt que forcé dans une énumération inventée.
-    responsibility_level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": "Niveau de responsabilité"})
-    pays_school_fees: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Paie les frais scolaires"})
-    is_financially_responsible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Responsable financier"})
-    receives_financial_aid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Perçoit les aides financières"})
-    is_contact: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Contact"})
+    responsibility_level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Niveau de responsabilité")})
+    pays_school_fees: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Paie les frais scolaires")})
+    is_financially_responsible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Responsable financier")})
+    receives_financial_aid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Perçoit les aides financières")})
+    is_contact: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Contact")})
 
     student: Mapped["Student"] = relationship("Student", back_populates="parent_links")
     parent: Mapped["Parent"] = relationship("Parent", back_populates="student_links")
@@ -285,7 +285,7 @@ class StudentParentLink(Base):
             StudentParentLink.id != (self.id or 0),
         ).first()
         if duplicate:
-            raise ValueError("Ce responsable est déjà rattaché à cet élève.")
+            raise ValueError(_("Ce responsable est déjà rattaché à cet élève."))
 
 
 class StudentClassPartLink(Base):
@@ -304,10 +304,10 @@ class StudentClassPartLink(Base):
     __tablename__ = "student_class_part_links"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    class_part_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": "Partie de classe"})
-    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": "Élève"})
-    begin_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": "Date de début"})
-    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": "Date de fin"})
+    class_part_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe")})
+    student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
+    begin_date: Mapped[date] = mapped_column(Date, nullable=False, info={"label": N_("Date de début")})
+    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin")})
 
     class_part: Mapped["ClassPart"] = relationship("ClassPart", back_populates="student_links")
     student: Mapped["Student"] = relationship("Student", back_populates="class_part_links")
@@ -315,7 +315,7 @@ class StudentClassPartLink(Base):
     @constrains()
     def _check_exit_date_after_begin_date(self, db: Session):
         if self.end_date and self.end_date < self.begin_date:
-            raise ValueError("La date de fin doit être postérieure ou égale à la date de début.")
+            raise ValueError(_("La date de fin doit être postérieure ou égale à la date de début."))
 
     @constrains()
     def _check_unique_triplet(self, db: Session):
@@ -330,7 +330,7 @@ class StudentClassPartLink(Base):
         ).first()
         if duplicate:
             raise ValueError(
-                "Cet élève a déjà un rattachement à cette partie de classe commençant à la même date."
+                _("Cet élève a déjà un rattachement à cette partie de classe commençant à la même date.")
             )
 
     @constrains("class_part_id", "student_id", "end_date")
@@ -349,8 +349,8 @@ class StudentClassPartLink(Base):
         ).first()
         if duplicate:
             raise ValueError(
-                "Cet élève a déjà un rattachement ouvert (sans date de fin) à cette partie de "
-                "classe — clôturez-le (renseignez sa date de fin) avant d'en ouvrir un nouveau."
+                _("Cet élève a déjà un rattachement ouvert (sans date de fin) à cette partie de "
+                "classe — clôturez-le (renseignez sa date de fin) avant d'en ouvrir un nouveau.")
             )
 
     @constrains("class_part_id", "student_id", "end_date")

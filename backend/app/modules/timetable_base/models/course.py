@@ -6,7 +6,7 @@ from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, Text
 from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
 from backend.app.models.base import Base, exposed, constrains, onchange, requires_access
-from backend.app.core.i18n import _
+from backend.app.core.i18n import _, N_
 
 
 class CourseWeekType(str, enum.Enum):
@@ -110,14 +110,14 @@ class Course(Base):
             # ou GenericForm.vue) qui résout les ids ciblés selon son propre contexte — sélection
             # courante côté liste, enregistrement(s) affiché(s) côté formulaire.
             "id": "print_course_list",
-            "label": "Imprimer les cours (PDF)",
+            "label": N_("Imprimer les cours (PDF)"),
             "type": "report",
             "icon": "fa-print",
             "report": "course_list",
         },
         {
             "id": "compose_course",
-            "label": "Décomposer le cours",
+            "label": N_("Décomposer le cours"),
             "type": "wizard",
             "icon": "fa-sitemap",
             "condition": "record.status !== 'PLACED'",
@@ -125,19 +125,19 @@ class Course(Base):
             "steps": [
                 {
                     "id": "mapping",
-                    "title": "1. Mapping et mode de répartition",
+                    "title": N_("1. Mapping et mode de répartition"),
                     "submitLabel": "Générer l'aperçu",
                     "rpc": "rpc_preview_composition",
                     "rpcParams": {"mode": "composition_mode", "mapping": "composition_mapping"},
                     "fields": [
                         {
-                            "key": "composition_mapping", "label": "Répartition (mapping)", "type": "text",
+                            "key": "composition_mapping", "label": N_("Répartition (mapping)"), "type": "text",
                             "widget": "list_preview", "fullWidth": True,
                             "widgetParams": {
                                 "columns": [
-                                    {"key": "teacher_ids", "label": "Professeurs", "width": 200, "type": "multiselect", "resource": "teachers"},
+                                    {"key": "teacher_ids", "label": N_("Professeurs"), "width": 200, "type": "multiselect", "resource": "teachers"},
                                     {
-                                        "key": "subject_id", "label": "Matière", "width": 160, "type": "select", "resource": "subjects",
+                                        "key": "subject_id", "label": N_("Matière"), "width": 160, "type": "select", "resource": "subjects",
                                         # Pré-remplissage depuis la matière préférée du 1er professeur choisi sur CETTE
                                         # ligne — seulement si la matière n'a pas déjà été choisie (jamais d'écrasement),
                                         # voir ListPreviewField.vue::applyPrefills. Miroir de Course.composition_mapping/
@@ -145,15 +145,15 @@ class Course(Base):
                                         "prefillFromField": {"sourceField": "teacher_ids", "sourceItemField": "preferred_subject_id", "onlyIfEmpty": True},
                                     },
                                     {
-                                        "key": "group_ids", "label": "Groupes", "width": 160, "type": "multiselect", "resource": "groups",
+                                        "key": "group_ids", "label": N_("Groupes"), "width": 160, "type": "multiselect", "resource": "groups",
                                         "readOnlyExpr": "(model.class_part_ids && model.class_part_ids.length > 0) || (model.division_targets && model.division_targets.length > 0)",
                                     },
                                     {
-                                        "key": "class_part_ids", "label": "Parties de classe", "width": 160, "type": "multiselect", "resource": "class_parts",
+                                        "key": "class_part_ids", "label": N_("Parties de classe"), "width": 160, "type": "multiselect", "resource": "class_parts",
                                         "readOnlyExpr": "(model.group_ids && model.group_ids.length > 0) || (model.division_targets && model.division_targets.length > 0)",
                                     },
                                     {
-                                        "key": "division_targets", "label": "Classes", "width": 260, "type": "multiselect", "resource": "divisions",
+                                        "key": "division_targets", "label": N_("Classes"), "width": 260, "type": "multiselect", "resource": "divisions",
                                         "readOnlyExpr": "(model.group_ids && model.group_ids.length > 0) || (model.class_part_ids && model.class_part_ids.length > 0)",
                                         # Sous-mode par classe ciblée (voir SearchableMultiSelect.vue::itemModeOptions) :
                                         # modelValue de cette colonne devient [{id, mode}] au lieu de [id]. "CLASS_PART"
@@ -162,13 +162,13 @@ class Course(Base):
                                         # n'est PAS le champ class_part_ids ci-dessus (choix manuel d'une ClassPart déjà
                                         # connue). Voir CompositionModes.DIVISION_TARGET_MODES (composition_mode.py).
                                         "itemModeOptions": [
-                                            {"value": "CLASS_PART", "label": "Partie de classe"},
-                                            {"value": "WHOLE_CLASS", "label": "Classe entière"},
-                                            {"value": "HALF_GENDER", "label": "Dédoublement F-G"},
-                                            {"value": "HALF_ALPHA", "label": "Dédoublement Alpha"},
+                                            {"value": "CLASS_PART", "label": N_("Partie de classe")},
+                                            {"value": "WHOLE_CLASS", "label": N_("Classe entière")},
+                                            {"value": "HALF_GENDER", "label": N_("Dédoublement F-G")},
+                                            {"value": "HALF_ALPHA", "label": N_("Dédoublement Alpha")},
                                         ],
                                     },
-                                    {"key": "classroom_ids", "label": "Salles", "width": 160, "type": "multiselect", "resource": "classrooms"},
+                                    {"key": "classroom_ids", "label": N_("Salles"), "width": 160, "type": "multiselect", "resource": "classrooms"},
                                 ],
                                 "listConfig": {"editableInline": True, "disableAdd": False, "disableDelete": False, "allowMultiSelect": False},
                                 # Règles de cohérence entre lignes (voir ListPreviewField.vue::applyCrossRowRules) :
@@ -184,7 +184,7 @@ class Course(Base):
                             },
                         },
                         {
-                            "key": "composition_mode", "label": "Mode de répartition temporelle", "type": "select",
+                            "key": "composition_mode", "label": N_("Mode de répartition temporelle"), "type": "select",
                             "resource": "composition_mode_options", "fullWidth": True,
                             "dynamicOptionsFilter": {
                                 "filterQueryParam": "mapping", "sourceField": "composition_mapping",
@@ -195,7 +195,7 @@ class Course(Base):
                 },
                 {
                     "id": "preview",
-                    "title": "2. Aperçu des cours enfants (brouillon)",
+                    "title": N_("2. Aperçu des cours enfants (brouillon)"),
                     "submitLabel": "Valider",
                     "rpc": "rpc_save_composition",
                     # mapping/mode : toujours le brouillon ORIGINAL saisi à l'étape 1
@@ -210,31 +210,31 @@ class Course(Base):
                     "isLast": True,
                     "fields": [
                         {
-                            "key": "children_vals", "label": "Cours enfants", "type": "text",
+                            "key": "children_vals", "label": N_("Cours enfants"), "type": "text",
                             "widget": "list_preview", "fullWidth": True,
                             "widgetParams": {
                                 "columns": [
-                                    {"key": "subject_id", "label": "Matière", "width": 140, "type": "select", "resource": "subjects", "readOnly": True},
+                                    {"key": "subject_id", "label": N_("Matière"), "width": 140, "type": "select", "resource": "subjects", "readOnly": True},
                                     {
-                                        "key": "week_type", "label": "Semaine", "width": 140, "type": "select", "readOnly": False,
+                                        "key": "week_type", "label": N_("Semaine"), "width": 140, "type": "select", "readOnly": False,
                                         "options": [
-                                            {"value": "W", "label": "Hebdomadaire"},
-                                            {"value": "Q", "label": "Quinzaine à déterminer"},
-                                            {"value": "A", "label": "Semaine A"},
-                                            {"value": "B", "label": "Semaine B"},
+                                            {"value": "W", "label": N_("Hebdomadaire")},
+                                            {"value": "Q", "label": N_("Quinzaine à déterminer")},
+                                            {"value": "A", "label": N_("Semaine A")},
+                                            {"value": "B", "label": N_("Semaine B")},
                                         ],
                                     },
-                                    {"key": "duration_minutes", "label": "Durée (min)", "width": 110, "type": "number"},
-                                    {"key": "parent_timeslot_offset", "label": "Décalage", "width": 100, "type": "number"},
-                                    {"key": "period_ids", "label": "Périodes", "width": 160, "type": "multiselect", "resource": "periods"},
-                                    {"key": "teacher_ids", "label": "Professeurs", "width": 180, "type": "multiselect", "resource": "teachers", "readOnly": True},
-                                    {"key": "is_co_teaching", "label": "Co-enseignement", "width": 120, "type": "boolean", "readOnly": True},
-                                    {"key": "division_ids", "label": "Classes", "width": 140, "type": "multiselect", "resource": "divisions", "readOnly": True},
-                                    {"key": "class_part_ids", "label": "Parties de classe", "width": 160, "type": "multiselect", "resource": "class_parts", "readOnly": True},
-                                    {"key": "group_ids", "label": "Groupes", "width": 140, "type": "multiselect", "resource": "groups", "readOnly": True},
-                                    {"key": "material_ids", "label": "Matériel", "width": 140, "type": "multiselect", "resource": "materials", "readOnly": True},
-                                    {"key": "non_teaching_staff_ids", "label": "Personnel non enseignant", "width": 180, "type": "multiselect", "resource": "non_teaching_staffs", "readOnly": True},
-                                    {"key": "pending_summary", "label": "Ressources à créer", "width": 220, "type": "text", "readOnly": True},
+                                    {"key": "duration_minutes", "label": N_("Durée (min)"), "width": 110, "type": "number"},
+                                    {"key": "parent_timeslot_offset", "label": N_("Décalage"), "width": 100, "type": "number"},
+                                    {"key": "period_ids", "label": N_("Périodes"), "width": 160, "type": "multiselect", "resource": "periods"},
+                                    {"key": "teacher_ids", "label": N_("Professeurs"), "width": 180, "type": "multiselect", "resource": "teachers", "readOnly": True},
+                                    {"key": "is_co_teaching", "label": N_("Co-enseignement"), "width": 120, "type": "boolean", "readOnly": True},
+                                    {"key": "division_ids", "label": N_("Classes"), "width": 140, "type": "multiselect", "resource": "divisions", "readOnly": True},
+                                    {"key": "class_part_ids", "label": N_("Parties de classe"), "width": 160, "type": "multiselect", "resource": "class_parts", "readOnly": True},
+                                    {"key": "group_ids", "label": N_("Groupes"), "width": 140, "type": "multiselect", "resource": "groups", "readOnly": True},
+                                    {"key": "material_ids", "label": N_("Matériel"), "width": 140, "type": "multiselect", "resource": "materials", "readOnly": True},
+                                    {"key": "non_teaching_staff_ids", "label": N_("Personnel non enseignant"), "width": 180, "type": "multiselect", "resource": "non_teaching_staffs", "readOnly": True},
+                                    {"key": "pending_summary", "label": N_("Ressources à créer"), "width": 220, "type": "text", "readOnly": True},
                                 ],
                                 "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                             },
@@ -246,51 +246,51 @@ class Course(Base):
     ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    parent_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=True, info={"label": "Cours parent"})
+    parent_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=True, info={"label": N_("Cours parent")})
     
     # Pour les cours simples, un subject_id est requis. Pour les cours complexes (parents), il peut être NULL.
-    subject_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=True, info={"label": "Matière"})
+    subject_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=True, info={"label": N_("Matière")})
     
     # Placements et attributs directs
-    timeslot_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="SET NULL"), nullable=True, info={"label": "Créneau de placement"})
-    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Épinglé"})
+    timeslot_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Créneau de placement")})
+    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Épinglé")})
     
     # Offset pour les enfants de cours complexes (nombre de créneaux de décalage par rapport au
     # parent) — hidden : détail interne du wizard de décomposition (rpc_save_composition), jamais
     # pertinent à afficher ou éditer directement en liste/formulaire.
-    parent_timeslot_offset: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": "Décalage par rapport au parent", "hidden": True})
+    parent_timeslot_offset: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Décalage par rapport au parent"), "hidden": True})
     
     week_type: Mapped[Any] = mapped_column(Enum(CourseWeekType, name="course_week_type_enum"), nullable=False, default=CourseWeekType.W, info={
-        "label": "Semaine", "placeholder": "ex: A, B, W, Q", "type": "select",
+        "label": N_("Semaine"), "placeholder": N_("ex: A, B, W, Q"), "type": "select",
         "options": [
-            {"value": "W", "label": "Hebdomadaire"},
-            {"value": "Q", "label": "Quinzaine à déterminer"},
-            {"value": "A", "label": "Semaine A"},
-            {"value": "B", "label": "Semaine B"},
+            {"value": "W", "label": N_("Hebdomadaire")},
+            {"value": "Q", "label": N_("Quinzaine à déterminer")},
+            {"value": "A", "label": N_("Semaine A")},
+            {"value": "B", "label": N_("Semaine B")},
         ],
     })
-    period_type_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("period_types.id", ondelete="SET NULL"), nullable=True, info={"label": "Type de période"})
-    is_co_teaching: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Co-enseignement"})
+    period_type_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("period_types.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Type de période")})
+    is_co_teaching: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Co-enseignement")})
     
-    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": "Durée", "type": "duration"})
-    name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": "Nom / Libellé", "placeholder": "ex: Cours de maths avancé"})
-    memo: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": "Mémo / Note interne"})
-    is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Cours composé"})
-    lock_structure: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": "Structure verrouillée"})
-    forbid_break_overlap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Ne pas chevaucher les récréations"})
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
+    name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé")})
+    memo: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": N_("Mémo / Note interne")})
+    is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé")})
+    lock_structure: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Structure verrouillée")})
+    forbid_break_overlap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Ne pas chevaucher les récréations")})
     status: Mapped[Any] = mapped_column(Enum(CourseStatus, name="course_status_enum"), nullable=False, default=CourseStatus.UNPLACED, server_default="UNPLACED", info={
-        "label": "Statut de placement", "type": "select", "readOnly": True,
+        "label": N_("Statut de placement"), "type": "select", "readOnly": True,
         "options": [
-            {"value": "UNPLACED", "label": "Non placé"},
-            {"value": "PLACED", "label": "Placé"},
+            {"value": "UNPLACED", "label": N_("Non placé")},
+            {"value": "PLACED", "label": N_("Placé")},
         ],
     })
     decomposition_status: Mapped[Optional[Any]] = mapped_column(Enum(CourseDecompositionStatus, name="course_decomposition_status_enum"), nullable=True, default=CourseDecompositionStatus.UNVENTILATED, server_default="UNVENTILATED", info={
-        "label": "Statut de décomposition", "type": "select", "readOnly": True,
+        "label": N_("Statut de décomposition"), "type": "select", "readOnly": True,
         "options": [
-            {"value": "UNVENTILATED", "label": "Non ventilé"},
-            {"value": "PARTIALLY_VENTILATED", "label": "Partiellement ventilé"},
-            {"value": "FULLY_VENTILATED", "label": "Totalement ventilé"},
+            {"value": "UNVENTILATED", "label": N_("Non ventilé")},
+            {"value": "PARTIALLY_VENTILATED", "label": N_("Partiellement ventilé")},
+            {"value": "FULLY_VENTILATED", "label": N_("Totalement ventilé")},
         ],
     })
     # Recalculé dans recompute_status() en même temps que decomposition_status (voir
@@ -299,37 +299,37 @@ class Course(Base):
     # enfant, ou FULLY_VENTILATED. hidden: purement un détail d'implémentation du wizard de
     # décomposition (surlignage des ressources sous-ventilées côté CoursePopin/GenericWizard),
     # jamais un champ à afficher tel quel (JSON brut illisible en cellule/formulaire).
-    underventilated_resource_ids: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": "Ressources insuffisamment ventilées", "type": "json", "readOnly": True, "hidden": True})
+    underventilated_resource_ids: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": N_("Ressources insuffisamment ventilées"), "type": "json", "readOnly": True, "hidden": True})
     # {"mapping": [...], "mode": int} — dernière configuration du wizard "Décomposer le cours"
     # effectivement validée (voir rpc_save_composition, composition_mapping/composition_mode
     # ci-dessous). None tant que le cours n'a jamais été décomposé via ce wizard. Même patron que
     # underventilated_resource_ids (JSON brut, aucune validation de schéma au niveau colonne — la
     # forme est garantie par le seul point d'écriture, rpc_save_composition). hidden : même raison
     # que underventilated_resource_ids ci-dessus.
-    composition_config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": "Configuration de décomposition", "type": "json", "readOnly": True, "hidden": True})
+    composition_config: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": N_("Configuration de décomposition"), "type": "json", "readOnly": True, "hidden": True})
 
     # Modalité de cours (CODE_MOD_COURS du flux STS). Défaut 1 = « CG », cours général : la
     # modalité est seedée en PREMIER dans init_db.py précisément pour que cet identifiant soit
     # stable. « CG » est aussi la valeur de repli d'usage : un cours de modalité inconnue se
     # remonte en cours général. ondelete=RESTRICT : une modalité utilisée par un cours ne doit
     # pas pouvoir disparaître, la remontée STS en dépend.
-    modality_id: Mapped[int] = mapped_column(Integer, ForeignKey("modalities.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": "Modalité"})
+    modality_id: Mapped[int] = mapped_column(Integer, ForeignKey("modalities.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"label": N_("Modalité")})
     # Alternance STS (calendrier nommé de semaines) — champ CALCULÉ ET STOCKÉ (§15.F), jamais
     # saisi : il découle du couple (week_type, périodes) du cours, voir _sync_alternation.
     # Le solveur l'ignore totalement : il raisonne sur week_type, jamais sur des semaines
     # calendaires. ondelete=SET NULL : perdre l'alternance ne doit jamais emporter le cours.
-    alternation_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("alternations.id", ondelete="SET NULL"), nullable=True, info={"label": "Alternance", "readOnly": True})
+    alternation_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("alternations.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Alternance"), "readOnly": True})
     # is_excluded_from_sts, election_method_id (et la relation election_method) : ajoutés par le
     # module timetable_french (remontée STS).
-    family_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("families.id", ondelete="SET NULL"), nullable=True, info={"label": "Famille"})
-    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": "Établissement"})
+    family_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("families.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Famille")})
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
 
     # Relations de navigation hiérarchique
     parent: Mapped[Optional["Course"]] = relationship("Course", back_populates="children", remote_side=[id])
     # Pas de cascade="delete-orphan" ici : la suppression en cascade des Course enfants est
     # désormais pilotée par CRUDMixin._cascade_delete_dependents() à partir du ondelete=CASCADE
     # de Course.parent_id (voir base.py) — déclarer aussi une cascade ORM ferait doublon.
-    children: Mapped[list["Course"]] = relationship("Course", back_populates="parent", info={"label": "Cours enfants"})
+    children: Mapped[list["Course"]] = relationship("Course", back_populates="parent", info={"label": N_("Cours enfants")})
 
     # Relations de navigation Mto1
     subject_relation: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="courses")
@@ -341,18 +341,18 @@ class Course(Base):
     school: Mapped[Optional["School"]] = relationship("School")
     
     # Ressources N..N pures
-    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=course_teachers, back_populates="courses", info={"label": "Enseignants"})
-    non_teaching_staffs: Mapped[list["NonTeachingStaff"]] = relationship("NonTeachingStaff", secondary=course_non_teaching_staffs, back_populates="courses", info={"label": "Personnels non-enseignants"})
+    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=course_teachers, back_populates="courses", info={"label": N_("Enseignants")})
+    non_teaching_staffs: Mapped[list["NonTeachingStaff"]] = relationship("NonTeachingStaff", secondary=course_non_teaching_staffs, back_populates="courses", info={"label": N_("Personnels non-enseignants")})
     classroom_requirements: Mapped[list["CourseClassroomRequirement"]] = relationship(
         "CourseClassroomRequirement", back_populates="course",
         cascade="all, delete-orphan", passive_deletes=True,
-        info={"label": "Salles requises"}
+        info={"label": N_("Salles requises")}
     )
-    materials: Mapped[list["Material"]] = relationship("Material", secondary=course_materials, info={"label": "Matériels"})
-    divisions: Mapped[list["Division"]] = relationship("Division", secondary=course_divisions, back_populates="courses", info={"label": "Classes / Divisions"})
-    periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={"label": "Périodes"})
-    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": "Parties de classe"})
-    groups: Mapped[list["Group"]] = relationship("Group", secondary=course_groups, back_populates="courses", info={"label": "Groupes"})
+    materials: Mapped[list["Material"]] = relationship("Material", secondary=course_materials, info={"label": N_("Matériels")})
+    divisions: Mapped[list["Division"]] = relationship("Division", secondary=course_divisions, back_populates="courses", info={"label": N_("Classes / Divisions")})
+    periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={"label": N_("Périodes")})
+    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": N_("Parties de classe")})
+    groups: Mapped[list["Group"]] = relationship("Group", secondary=course_groups, back_populates="courses", info={"label": N_("Groupes")})
 
     @property
     def has_conflict(self) -> bool:
@@ -407,13 +407,13 @@ class Course(Base):
         return [s.id for s in self._resolve_students()]
 
     @exposed(info={
-        "label": "Élèves", "readOnly": True, "fullWidth": True,
+        "label": N_("Élèves"), "readOnly": True, "fullWidth": True,
         "widget": "list_preview",
         "widgetParams": {
             "columns": [
-                {"key": "last_name", "label": "Nom", "width": "34%"},
-                {"key": "first_name", "label": "Prénom", "width": "33%"},
-                {"key": "division_name", "label": "Division", "width": "33%"},
+                {"key": "last_name", "label": N_("Nom"), "width": "34%"},
+                {"key": "first_name", "label": N_("Prénom"), "width": "33%"},
+                {"key": "division_name", "label": N_("Division"), "width": "33%"},
             ],
             "listConfig": {"editableInline": False, "disableAdd": True, "disableEditModal": True, "allowMultiSelect": False},
         },
@@ -426,7 +426,7 @@ class Course(Base):
             for s in self._resolve_students()
         ]
 
-    @exposed(info={"label": "Répartition initiale", "readOnly": True})
+    @exposed(info={"label": N_("Répartition initiale"), "readOnly": True})
     @property
     def composition_mapping(self) -> list[dict]:
         """
@@ -446,7 +446,7 @@ class Course(Base):
         from backend.app.modules.timetable_base.models.composition_mode import CompositionModes
         return CompositionModes.default_mapping(self)
 
-    @exposed(info={"label": "Mode de répartition (dernier utilisé)", "readOnly": True})
+    @exposed(info={"label": N_("Mode de répartition (dernier utilisé)"), "readOnly": True})
     @property
     def composition_mode(self) -> Optional[int]:
         """
@@ -576,7 +576,7 @@ class Course(Base):
     def validate_periods_coherence(self, db):
         if not self.period_type_id:
             if self.periods:
-                raise ValueError("Un cours annuel (sans type de période défini) ne peut pas être associé à des périodes.")
+                raise ValueError(_("Un cours annuel (sans type de période défini) ne peut pas être associé à des périodes."))
         else:
             for period in self.periods:
                 if period.period_type_id != self.period_type_id:
@@ -676,9 +676,9 @@ class Course(Base):
 
         # 0. Contrainte de profondeur (2 niveaux max)
         if self.parent.parent_id is not None:
-            raise ValueError("Un cours ne peut pas avoir comme parent un cours qui est lui-même enfant (2 niveaux maximum).")
+            raise ValueError(_("Un cours ne peut pas avoir comme parent un cours qui est lui-même enfant (2 niveaux maximum)."))
         if self.children:
-            raise ValueError("Un cours complexe (ayant déjà des enfants) ne peut pas devenir l'enfant d'un autre cours.")
+            raise ValueError(_("Un cours complexe (ayant déjà des enfants) ne peut pas devenir l'enfant d'un autre cours."))
 
         # 1. Contraintes temporelles
         # Si le cours a un parent, son créneau effectif est déterminé par le créneau du parent et l'offset
@@ -692,17 +692,17 @@ class Course(Base):
         if effective_ts and self.parent and self.parent.timeslot:
             # Même jour obligatoire
             if effective_ts.day_of_week != self.parent.timeslot.day_of_week:
-                raise ValueError("Le cours enfant doit être le même jour que son parent.")
+                raise ValueError(_("Le cours enfant doit être le même jour que son parent."))
             
             # Heure de début
             if effective_ts.minutes_from_midnight < self.parent.timeslot.minutes_from_midnight:
-                raise ValueError("Le début d'un cours enfant ne peut pas être antérieur au début du cours parent.")
+                raise ValueError(_("Le début d'un cours enfant ne peut pas être antérieur au début du cours parent."))
             
             # Heure de fin
             child_end = effective_ts.minutes_from_midnight + self.duration_minutes
             parent_end = self.parent.timeslot.minutes_from_midnight + self.parent.duration_minutes
             if child_end > parent_end:
-                raise ValueError("La fin d'un cours enfant ne peut pas être ultérieure à la fin du cours parent.")
+                raise ValueError(_("La fin d'un cours enfant ne peut pas être ultérieure à la fin du cours parent."))
 
         # La contrainte de confinement (l'enfant ne peut pas avoir une ressource absente du
         # parent) n'est plus une rejection : elle est maintenue automatiquement par la cascade
@@ -713,7 +713,7 @@ class Course(Base):
         """Un cours qui a un parent doit obligatoirement avoir sa propre matière — contrairement
         au parent lui-même, qui peut rester sans matière propre (ex: "Pôle Sciences")."""
         if self.parent_id is not None and self.subject_id is None:
-            raise ValueError("Un cours enfant doit obligatoirement avoir une matière.")
+            raise ValueError(_("Un cours enfant doit obligatoirement avoir une matière."))
 
     @constrains('teacher_ids', 'non_teaching_staff_ids', 'classroom_requirement_ids', 'division_ids', 'group_ids', 'material_ids', 'class_part_ids')
     def validate_has_at_least_one_resource(self, db):
@@ -726,7 +726,7 @@ class Course(Base):
         """
         total = sum(len(getattr(self, rel)) for rel in self._RESOURCE_RELATIONS) + len(self.classroom_requirements)
         if total == 0:
-            raise ValueError("Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester.")
+            raise ValueError(_("Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester."))
 
     @constrains('subject_id', 'teacher_ids', 'division_ids', 'group_ids', 'class_part_ids', 'is_composed')
     def compute_name(self, db):
@@ -771,7 +771,7 @@ class Course(Base):
     def transform_to_simple_courses(self, db):
         """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se supprimant."""
         if not self.is_composed:
-            raise ValueError("Ce cours n'est pas composé.")
+            raise ValueError(_("Ce cours n'est pas composé."))
         
         for child in self.children:
             child.update(db, {'parent_id': None})
@@ -783,7 +783,7 @@ class Course(Base):
         """Regroupe plusieurs cours simples non placés en un seul cours complexe parent."""
         courses = db.query(cls).filter(cls.id.in_(course_ids)).all()
         if not courses:
-            raise ValueError("Aucun cours fourni.")
+            raise ValueError(_("Aucun cours fourni."))
         
         for c in courses:
             if c.parent_id is not None:
@@ -848,7 +848,7 @@ class Course(Base):
         cours non placé que de retirer le créneau d'un cours qui reste épinglé.
         """
         if self.is_pinned and self.timeslot_id is None:
-            raise ValueError("Impossible d'épingler un cours qui n'est pas placé sur un créneau.")
+            raise ValueError(_("Impossible d'épingler un cours qui n'est pas placé sur un créneau."))
 
     @constrains('timeslot_id', 'duration_minutes', 'week_type', 'period_id', 'parent_id', 'teacher_ids', 'classroom_requirement_ids', 'division_ids', 'non_teaching_staff_ids', 'forbid_break_overlap')
     def validate_placement_conflicts(self, db):
@@ -862,7 +862,7 @@ class Course(Base):
         # @constrains se déclenche sur tout create()/update() touchant timeslot_id OU week_type,
         # donc couvre aussi bien "placer un cours déjà Q" que "repasser en Q un cours déjà placé".
         if self.week_type == CourseWeekType.Q:
-            raise ValueError("Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q).")
+            raise ValueError(_("Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q)."))
 
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
         from backend.app.modules.base_school.models.teacher import Teacher
@@ -873,7 +873,7 @@ class Course(Base):
 
         target_ts = db.query(Timeslot).filter(Timeslot.id == target_ts_id).first()
         if not target_ts:
-            raise ValueError("Créneau invalide")
+            raise ValueError(_("Créneau invalide"))
 
         target_start = target_ts.minutes_from_midnight
         target_end = target_start + self.duration_minutes
@@ -886,7 +886,7 @@ class Course(Base):
         day_settings = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == target_ts.day_of_week).first()
         if day_settings and day_settings.hour_day_end_minutes_after_midnight is not None:
             if target_end > day_settings.hour_day_end_minutes_after_midnight:
-                raise ValueError("Le cours déborde de la grille horaire de la journée.")
+                raise ValueError(_("Le cours déborde de la grille horaire de la journée."))
 
         # Option "Ne pas chevaucher les récréations" : la récréation n'est stockée qu'avec une
         # minute de début (pas de durée en base, voir SystemSetting), donc le chevauchement
@@ -955,12 +955,12 @@ class Course(Base):
         t_ids = [t.id for t in self.teachers]
         if t_ids:
             if get_conflict_query(Course.teachers.any(Teacher.id.in_(t_ids))).first():
-                raise ValueError("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)")
+                raise ValueError(_("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"))
 
         s_ids = [s.id for s in self.non_teaching_staffs]
         if s_ids:
             if get_conflict_query(Course.non_teaching_staffs.any(NonTeachingStaff.id.in_(s_ids))).first():
-                raise ValueError("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)")
+                raise ValueError(_("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"))
 
         # Uniquement les exigences sur salle-feuille précise (pas d'enfant dans l'arbre) : une
         # exigence de groupe n'a pas d'équivalent « conflit immédiat » à la saisie manuelle, sa
@@ -968,12 +968,12 @@ class Course(Base):
         cr_ids = [r.classroom_id for r in self.classroom_requirements if not r.classroom.children_classrooms]
         if cr_ids:
             if get_conflict_query(Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id.in_(cr_ids))).first():
-                raise ValueError("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)")
+                raise ValueError(_("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"))
 
         d_ids = [d.id for d in self.divisions]
         if d_ids:
             if get_conflict_query(Course.divisions.any(Division.id.in_(d_ids))).first():
-                raise ValueError("Conflit : La division est déjà occupée sur ce créneau (chevauchement)")
+                raise ValueError(_("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"))
 
     @classmethod
     def _sync_vals_from_parent(cls, db, vals: dict, instance=None):
@@ -988,15 +988,15 @@ class Course(Base):
             # Si l'utilisateur ou le solveur force le timeslot_id de l'enfant, on recalcule l'offset
             if 'timeslot_id' in vals and vals['timeslot_id'] is not None:
                 if not parent.timeslot_id:
-                    raise ValueError("Impossible d'assigner un créneau directement à un cours enfant si son cours parent n'est pas encore planifié.")
+                    raise ValueError(_("Impossible d'assigner un créneau directement à un cours enfant si son cours parent n'est pas encore planifié."))
                 
                 child_ts = db.get(Timeslot, vals['timeslot_id'])
                 parent_ts = db.get(Timeslot, parent.timeslot_id)
                 if child_ts and parent_ts:
                     if child_ts.day_of_week != parent_ts.day_of_week:
-                        raise ValueError("Le cours enfant doit être placé le même jour que son parent.")
+                        raise ValueError(_("Le cours enfant doit être placé le même jour que son parent."))
                     if child_ts.minutes_from_midnight < parent_ts.minutes_from_midnight:
-                        raise ValueError("Le cours enfant ne peut pas commencer avant son parent.")
+                        raise ValueError(_("Le cours enfant ne peut pas commencer avant son parent."))
                     
                     # Inverse de Timeslot.get_offset_timeslot : le nombre de créneaux qui séparent
                     # le parent de l'enfant.
@@ -1181,11 +1181,11 @@ class Course(Base):
         new_is_pinned = vals.get('is_pinned', self.is_pinned)
         if self.is_pinned and new_is_pinned:
             if 'timeslot_id' in vals and vals['timeslot_id'] != self.timeslot_id:
-                raise ValueError("Impossible de déplacer un cours épinglé : déverrouillez-le d'abord.")
+                raise ValueError(_("Impossible de déplacer un cours épinglé : déverrouillez-le d'abord."))
             if 'classroom_requirement_ids' in vals:
-                raise ValueError("Impossible de changer la salle d'un cours épinglé : déverrouillez-le d'abord.")
+                raise ValueError(_("Impossible de changer la salle d'un cours épinglé : déverrouillez-le d'abord."))
             if 'week_type' in vals and str(vals['week_type']) != str(self.week_type.value):
-                raise ValueError("Impossible de changer la semaine d'un cours épinglé : déverrouillez-le d'abord.")
+                raise ValueError(_("Impossible de changer la semaine d'un cours épinglé : déverrouillez-le d'abord."))
 
         # Ceinture et bretelles pour le split de colonnes A/B du placement manuel (voir
         # attribution_week_type_auto.md, Échanges 3-4) : un cours de type W ne doit jamais
@@ -1200,7 +1200,7 @@ class Course(Base):
             old_week_type = self.week_type.value if hasattr(self.week_type, 'value') else self.week_type
             new_week_type = str(vals['week_type'])
             if old_week_type == 'W' and new_week_type in ('A', 'B'):
-                raise ValueError("Un cours en semaine 'Toutes les semaines' (W) ne peut pas devenir Semaine A ou B lors d'un placement.")
+                raise ValueError(_("Un cours en semaine 'Toutes les semaines' (W) ne peut pas devenir Semaine A ou B lors d'un placement."))
 
         # 1. Synchronisation avec le parent (si applicable)
         self.__class__._sync_vals_from_parent(db, vals, instance=self)

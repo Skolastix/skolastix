@@ -29,6 +29,7 @@ from backend.app.modules.base_school.models.group import (
 )
 from backend.app.modules.base_school.models.service import Service
 from backend.app.core.html_text import esc
+from backend.app.core.i18n import _, N_
 
 
 def _compute_specialty_plan(db: Session, ref_grade_id: int) -> dict:
@@ -40,8 +41,8 @@ def _compute_specialty_plan(db: Session, ref_grade_id: int) -> dict:
     ref_grade = db.get(RefGrade, ref_grade_id)
     if not ref_grade or not ref_grade.specialty_choice_limit:
         raise ValueError(
-            "Ce niveau n'est pas configuré pour les enseignements de spécialité "
-            "(le champ 'Plafond de vœux de spécialité' du niveau n'est pas défini)."
+            _("Ce niveau n'est pas configuré pour les enseignements de spécialité "
+            "(le champ 'Plafond de vœux de spécialité' du niveau n'est pas défini).")
         )
 
     students = db.query(Student).join(Mef, Student.mef_id == Mef.id).filter(Mef.ref_grade_id == ref_grade_id).all()
@@ -228,24 +229,24 @@ class WizardSpecialtyGroupGeneration(TransientModel):
     __tablename__ = "wizard_specialty_group_generations"
     _fields = ["id", "ref_grade_id", "info_html", "warnings_html", "parcours_rows", "groups_rows", "result_html"]
     _field_info = {
-        "ref_grade_id": {"label": "Niveau", "type": "select", "resource": "ref_grades"},
+        "ref_grade_id": {"label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
         "info_html": {"type": "html", "label": " ", "readOnly": True},
         "warnings_html": {"type": "html", "label": " ", "readOnly": True},
-        "parcours_rows": {"label": "Parcours", "type": "text", "widget": "list_preview", "readOnly": True},
-        "groups_rows": {"label": "Groupes à générer", "type": "text", "widget": "list_preview", "readOnly": True},
+        "parcours_rows": {"label": N_("Parcours"), "type": "text", "widget": "list_preview", "readOnly": True},
+        "groups_rows": {"label": N_("Groupes à générer"), "type": "text", "widget": "list_preview", "readOnly": True},
         "result_html": {"type": "html", "label": " ", "readOnly": True},
     }
     __actions__ = [{
         "id": "generate_specialty_groups",
-        "label": "Générer les groupes de spécialité",
+        "label": N_("Générer les groupes de spécialité"),
         "type": "wizard",
         "steps": [
             {
                 "id": "select",
-                "title": "1. Sélection du niveau",
+                "title": N_("1. Sélection du niveau"),
                 "fields": [
                     {"key": "info_html", "type": "html", "label": " "},
-                    {"key": "ref_grade_id", "label": "Niveau", "type": "select", "resource": "ref_grades"},
+                    {"key": "ref_grade_id", "label": N_("Niveau"), "type": "select", "resource": "ref_grades"},
                 ],
                 "submitLabel": "Prévisualiser",
                 "rpc": "rpc_preview",
@@ -253,28 +254,28 @@ class WizardSpecialtyGroupGeneration(TransientModel):
             },
             {
                 "id": "review",
-                "title": "2. Aperçu",
+                "title": N_("2. Aperçu"),
                 "fields": [
                     {"key": "warnings_html", "type": "html", "label": " "},
                     {
-                        "key": "parcours_rows", "label": "Parcours (combinaisons de spécialités)", "type": "text",
+                        "key": "parcours_rows", "label": N_("Parcours (combinaisons de spécialités)"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "combo_label", "label": "Parcours", "width": 260},
-                                {"key": "student_count", "label": "Élèves", "width": 90},
+                                {"key": "combo_label", "label": N_("Parcours"), "width": 260},
+                                {"key": "student_count", "label": N_("Élèves"), "width": 90},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
                     },
                     {
-                        "key": "groups_rows", "label": "Groupes à générer", "type": "text",
+                        "key": "groups_rows", "label": N_("Groupes à générer"), "type": "text",
                         "widget": "list_preview", "fullWidth": True,
                         "widgetParams": {
                             "columns": [
-                                {"key": "subject_label", "label": "Spécialité", "width": 200},
-                                {"key": "student_count", "label": "Élèves", "width": 90},
-                                {"key": "groups_needed", "label": "Groupes nécessaires", "width": 140},
+                                {"key": "subject_label", "label": N_("Spécialité"), "width": 200},
+                                {"key": "student_count", "label": N_("Élèves"), "width": 90},
+                                {"key": "groups_needed", "label": N_("Groupes nécessaires"), "width": 140},
                             ],
                             "listConfig": {"editableInline": False, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
                         },
@@ -286,7 +287,7 @@ class WizardSpecialtyGroupGeneration(TransientModel):
             },
             {
                 "id": "result",
-                "title": "3. Résultat",
+                "title": N_("3. Résultat"),
                 "isLast": True,
                 "fields": [{"key": "result_html", "type": "html", "label": " "}],
                 "submitLabel": "Fermer",
