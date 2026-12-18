@@ -12,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core import i18n
 from backend.app.core.i18n import (
-    LanguageMiddleware, _, from_accept_language, get_language, gettext, normalize, po,
+    LanguageMiddleware, _, from_accept_language, get_language, gettext, normalize,
     set_request_language, translate_detail, translate_tree, use_language,
 )
 from backend.app.models.base import Base
@@ -41,26 +41,38 @@ def english_catalog():
     i18n.reset_catalogs()
 
 
-class TestPoFiles:
-    def test_round_trip_keeps_escapes_and_references(self):
-        entries = [
-            po.Entry('Il a dit « oui » et "non"', 'He said “yes” and "no"', ["a.py:3", "b.vue:7"]),
-            po.Entry("Ligne 1\nLigne 2\tfin \\ fin", "Line 1\nLine 2\tend \\ end"),
-            po.Entry("À relire", "To review", flags=["fuzzy"]),
-        ]
-        header, parsed = po.parse(po.render({"Language": "en"}, entries))
-        assert header["Language"] == "en"
-        assert [(e.msgid, e.msgstr, e.references) for e in parsed] == [(e.msgid, e.msgstr, e.references) for e in entries]
-        assert parsed[2].fuzzy
+def _write_po(path, entries, language="en"):
+    """entries : [(texte, traduction, drapeaux)]"""
+    from babel.messages.catalog import Catalog
+    from backend.app.core.i18n.extract import write_catalog
 
-    def test_multiline_strings_and_obsolete_entries(self):
-        text = 'msgid ""\nmsgstr ""\n"Language: en\\n"\n\nmsgid "Bon"\n"jour"\nmsgstr "Hel"\n"lo"\n\n#~ msgid "Vieux"\n#~ msgstr "Old"\n'
-        _, entries = po.parse(text)
-        assert [(e.msgid, e.msgstr) for e in entries] == [("Bonjour", "Hello")]
+    catalog = Catalog(locale=language, header_comment="", fuzzy=False)
+    for msgid, msgstr, flags in entries:
+        catalog.add(msgid, msgstr, locations=[("a.py", 3)], flags=flags)
+    write_catalog(path, catalog)
+
+
+class TestPoFiles:
+    """Fichiers `.po` lus, écrits et fusionnés par Babel (specs/plan_traductions.md, étape 3)."""
+
+    def test_round_trip_keeps_escapes_and_references(self, tmp_path):
+        from backend.app.core.i18n.extract import read_catalog
+
+        path = tmp_path / "en.po"
+        _write_po(path, [
+            ('Il a dit « oui » et "non"', 'He said “yes” and "no"', ()),
+            ("Ligne 1\nLigne 2\tfin \\ fin", "Line 1\nLine 2\tend \\ end", ()),
+            ("À relire", "To review", ("fuzzy",)),
+        ])
+        catalog = read_catalog(path, "en")
+        assert catalog['Il a dit « oui » et "non"'].string == 'He said “yes” and "no"'
+        assert catalog["Ligne 1\nLigne 2\tfin \\ fin"].string == "Line 1\nLine 2\tend \\ end"
+        assert catalog["À relire"].fuzzy
+        assert path.read_text(encoding="utf-8").splitlines()[2] == '"Project-Id-Version: Klepsydrix\\n"'
 
     def test_fuzzy_entries_are_not_used(self, tmp_path, monkeypatch):
         path = tmp_path / "en.po"
-        po.write(path, {"Language": "en"}, [po.Entry("Oui", "Yes"), po.Entry("Non", "No", flags=["fuzzy"])])
+        _write_po(path, [("Oui", "Yes", ()), ("Non", "No", ("fuzzy",))])
         monkeypatch.setattr(i18n, "catalog_files", lambda language: [path])
         i18n.reset_catalogs()
         try:
@@ -68,6 +80,76 @@ class TestPoFiles:
             assert gettext("Non", "en") == "Non"
         finally:
             i18n.reset_catalogs()
+
+    def _update(self, tmp_path, monkeypatch, found, existing):
+        """Lance `extract.update` sur des catalogues temporaires : {module: [(texte, traduction, drapeaux)]}."""
+        from backend.app.core.i18n import extract
+
+        paths = {module: tmp_path / module / "en.po" for module in set(found) | set(existing)}
+        for module, entries in existing.items():
+            _write_po(paths[module], entries)
+        monkeypatch.setattr(extract, "collect", lambda: {
+            module: {(None, text): [("a.py", 1)] for text in texts} for module, texts in found.items()
+        })
+        monkeypatch.setattr(extract, "po_path", lambda module, language: paths[module])
+        monkeypatch.setattr(extract, "existing_catalogs", lambda language: [p for p in paths.values() if p.is_file()])
+        extract.update("en")
+        return {module: extract.read_catalog(path, "en") for module, path in paths.items()}
+
+    def test_a_slightly_changed_text_keeps_its_translation_to_review(self, tmp_path, monkeypatch):
+        catalogs = self._update(tmp_path, monkeypatch, found={"core": ["Droit refusé sur la table des cours."]},
+                                existing={"core": [("Droit refusé sur la table des cours", "Permission denied on the lessons table", ())]})
+        message = catalogs["core"]["Droit refusé sur la table des cours."]
+        assert message.string == "Permission denied on the lessons table"
+        assert message.fuzzy  # « à relire » : pas utilisée tant qu'un traducteur ne l'a pas validée
+        assert catalogs["core"].get("Droit refusé sur la table des cours") is None  # l'ancien texte disparaît
+
+    def test_a_text_moving_to_another_catalog_keeps_its_translation(self, tmp_path, monkeypatch):
+        catalogs = self._update(tmp_path, monkeypatch, found={"core": ["Enregistrer"], "module": []},
+                                existing={"module": [("Enregistrer", "Save", ())]})
+        assert catalogs["core"]["Enregistrer"].string == "Save"
+        assert not catalogs["core"]["Enregistrer"].fuzzy
+
+
+class TestExtraction:
+    """Relevé par Babel et nos extracteurs (backend/app/core/i18n/extract.py, extractors.py)."""
+
+    @pytest.fixture(scope="class")
+    def found(self):
+        from backend.app.core.i18n import extract
+
+        return extract.collect()
+
+    def test_every_kind_of_source_is_read(self, found):
+        def has(module, text):
+            return any(message == text for (_context, message) in found[module])
+
+        assert has("timetable_base", "Emploi du temps")  # __manifest__.py (libellé)
+        assert has("timetable_base", "Aucun cours à afficher.")  # gabarit de rapport (Jinja)
+        assert has("base_school", "Établissement")  # ui.json (menu)
+        assert has("__core__", "Identifiant ou mot de passe incorrect.")  # _() dans le code Python
+
+    def test_texts_go_to_the_catalog_of_their_module_and_shared_ones_to_the_core(self, found):
+        from backend.app.core.i18n.extract import CORE
+
+        core = set(found[CORE])
+        for module, messages in found.items():
+            if module != CORE:
+                assert not core & set(messages), module
+
+    def test_catalogs_are_up_to_date(self, found):
+        """Chaque texte relevé figure dans le `.po` de son module. En cas d'échec :
+        `python -m backend.app.core.i18n extract`, puis traduire les nouveaux textes."""
+        from backend.app.core.i18n.extract import po_path, read_catalog
+
+        missing = []
+        for module, messages in found.items():
+            if not messages:
+                continue
+            catalog = read_catalog(po_path(module, "en"), "en")
+            missing += [f"{module} : {message!r}" for (context, message) in messages
+                        if catalog.get(message, context) is None]
+        assert not missing, "\n".join(missing)
 
 
 class TestLanguage:

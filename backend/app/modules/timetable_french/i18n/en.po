@@ -1,108 +1,151 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Klepsydrix\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-18 13:03+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
 
-#: backend/app/modules/timetable_french/__manifest__.py:1
-msgid "Audit et export de l'emploi du temps vers STS-web : exclusions de la remontée (matière, classe, service, cours), conformité des modalités et pondérations à la nomenclature nationale, modalités de cours de cette nomenclature."
-msgstr "Audit and export of the timetable to STS-web: exclusions from the upload (subject, class, teaching assignment, lesson), compliance of modalities and weightings with the national nomenclature, lesson modalities from this nomenclature."
-
-#: backend/app/modules/timetable_french/__manifest__.py:1
+#: backend/app/modules/timetable_french/__manifest__.py:3
 msgid "Remontée vers STS-web"
 msgstr "Upload to STS-web"
 
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "AIDE IND"
-msgstr "INDIV. SUPPORT"
+#: backend/app/modules/timetable_french/__manifest__.py:6
+msgid "Audit et export de l'emploi du temps vers STS-web : exclusions de la remontée (matière, classe, service, cours), conformité des modalités et pondérations à la nomenclature nationale, modalités de cours de cette nomenclature."
+msgstr "Audit and export of the timetable to STS-web: exclusions from the upload (subject, class, teaching assignment, lesson), compliance of modalities and weightings with the national nomenclature, lesson modalities from this nomenclature."
 
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "AIDE INDIVIDUALISEE - SOUTIEN"
-msgstr "INDIVIDUALISED SUPPORT - TUTORING"
-
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "ATELIER"
-msgstr "WORKSHOP"
-
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "ATELIER DE PRATIQUE"
-msgstr "PRACTICE WORKSHOP"
-
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "ATP"
-msgstr "ATP"
-
-#: backend/app/modules/timetable_french/data/modalities.json
+#: backend/app/modules/timetable_french/data/modalities.json:6
 msgid "COURS"
 msgstr "LESSON"
 
-#: backend/app/modules/timetable_french/data/modalities.json
+#: backend/app/modules/timetable_french/data/modalities.json:6
 msgid "COURS GENERAL"
 msgstr "GENERAL LESSON"
 
-#: backend/app/modules/timetable_french/data/modalities.json
+#: backend/app/modules/timetable_french/data/modalities.json:7
 msgid "ENS. COMP."
 msgstr "ADD. TEACHING"
 
-#: backend/app/modules/timetable_french/data/modalities.json
+#: backend/app/modules/timetable_french/data/modalities.json:7
 msgid "ENSEIGNEMENT COMPLEMENTAIRE"
 msgstr "ADDITIONAL TEACHING"
 
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "MODULE"
-msgstr "MODULE"
+#: backend/app/modules/timetable_french/data/modalities.json:8
+msgid "ATELIER"
+msgstr "WORKSHOP"
 
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "MODULE MONO-DISCIPLINAIRE"
-msgstr "SINGLE-DISCIPLINE MODULE"
-
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "PLURIDISC"
-msgstr "MULTIDISC"
-
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "PLURIDISCIPLINAIRE"
-msgstr "MULTIDISCIPLINARY"
-
-#: backend/app/modules/timetable_french/data/modalities.json
+#: backend/app/modules/timetable_french/data/modalities.json:9
 msgid "TD"
 msgstr "TD"
 
-#: backend/app/modules/timetable_french/data/modalities.json
-msgid "TP"
-msgstr "TP"
-
-#: backend/app/modules/timetable_french/data/modalities.json
+#: backend/app/modules/timetable_french/data/modalities.json:9
 msgid "TRAVAUX DIRIGES"
 msgstr "TUTORIALS"
 
-#: backend/app/modules/timetable_french/data/modalities.json
+#: backend/app/modules/timetable_french/data/modalities.json:10
+msgid "ATP"
+msgstr "ATP"
+
+#: backend/app/modules/timetable_french/data/modalities.json:10
+msgid "ATELIER DE PRATIQUE"
+msgstr "PRACTICE WORKSHOP"
+
+#: backend/app/modules/timetable_french/data/modalities.json:11
+msgid "TP"
+msgstr "TP"
+
+#: backend/app/modules/timetable_french/data/modalities.json:11
 msgid "TRAVAUX PRATIQUES"
 msgstr "PRACTICAL WORK"
 
-#: backend/app/modules/timetable_french/models/course.py:18 backend/app/modules/timetable_french/models/division.py:14 backend/app/modules/timetable_french/models/mef.py:16 backend/app/modules/timetable_french/models/service.py:13 backend/app/modules/timetable_french/models/subject.py:14
+#: backend/app/modules/timetable_french/data/modalities.json:12
+msgid "AIDE IND"
+msgstr "INDIV. SUPPORT"
+
+#: backend/app/modules/timetable_french/data/modalities.json:12
+msgid "AIDE INDIVIDUALISEE - SOUTIEN"
+msgstr "INDIVIDUALISED SUPPORT - TUTORING"
+
+#: backend/app/modules/timetable_french/data/modalities.json:13
+msgid "PLURIDISC"
+msgstr "MULTIDISC"
+
+#: backend/app/modules/timetable_french/data/modalities.json:13
+msgid "PLURIDISCIPLINAIRE"
+msgstr "MULTIDISCIPLINARY"
+
+#: backend/app/modules/timetable_french/data/modalities.json:14
+msgid "MODULE"
+msgstr "MODULE"
+
+#: backend/app/modules/timetable_french/data/modalities.json:14
+msgid "MODULE MONO-DISCIPLINAIRE"
+msgstr "SINGLE-DISCIPLINE MODULE"
+
+#: backend/app/modules/timetable_french/models/course.py:19
+#: backend/app/modules/timetable_french/models/division.py:15
+#: backend/app/modules/timetable_french/models/mef.py:17
+#: backend/app/modules/timetable_french/models/service.py:14
+#: backend/app/modules/timetable_french/models/subject.py:15
 msgid "Exclure de la remontée STS"
 msgstr "Exclude from STS upload"
 
-#: backend/app/modules/timetable_french/models/course.py:19
+#: backend/app/modules/timetable_french/models/course.py:20
 msgid "Mode d'élection"
 msgstr "Election mode"
 
-#: backend/app/modules/timetable_french/models/course.py:50
+#: backend/app/modules/timetable_french/models/course.py:51
 msgid "Remonté vers STS"
 msgstr "Uploaded to STS"
 
-#: backend/app/modules/timetable_french/models/sts_compliance.py:19
+#: backend/app/modules/timetable_french/models/sts_compliance.py:20
 msgid "Conforme STS-web"
 msgstr "STS-web compliant"
 
-#: backend/app/modules/timetable_french/ui.json
+#: backend/app/modules/timetable_french/ui.json:9
+#: backend/app/modules/timetable_french/wizards/sts_export.py:95
+msgid "Remonter vers STS-web"
+msgstr "Upload to STS-web"
+
+#: backend/app/modules/timetable_french/ui.json:10
 msgid "Modalité d'élection"
 msgstr "Election modality"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:109
+#: backend/app/modules/timetable_french/wizards/sts_export.py:31
+msgid "Choisissez l'établissement dont vous voulez remonter les services."
+msgstr "Choose the school whose teaching assignments you want to upload."
+
+#: backend/app/modules/timetable_french/wizards/sts_export.py:34
+msgid "Établissement introuvable."
+msgstr "School not found."
+
+#: backend/app/modules/timetable_french/wizards/sts_export.py:86
+#: backend/app/modules/timetable_french/wizards/sts_export.py:103
+msgid "Établissement"
+msgstr "School"
+
+#: backend/app/modules/timetable_french/wizards/sts_export.py:88
+#: backend/app/modules/timetable_french/wizards/sts_export.py:115
+msgid "Anomalies"
+msgstr "Anomalies"
+
+#: backend/app/modules/timetable_french/wizards/sts_export.py:90
+#: backend/app/modules/timetable_french/wizards/sts_export.py:137
+msgid "Fichier de remontée"
+msgstr "Upload file"
+
+#: backend/app/modules/timetable_french/wizards/sts_export.py:100
+msgid "1. Établissement"
+msgstr "1. School"
+
+#: backend/app/modules/timetable_french/wizards/sts_export.py:111
 msgid "2. Audit"
 msgstr "2. Audit"
 
@@ -118,38 +161,12 @@ msgstr "Object"
 msgid "Anomalie"
 msgstr "Anomaly"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:131
+#: backend/app/modules/timetable_french/wizards/sts_export.py:133
 msgid "3. Fichier"
 msgstr "3. File"
 
 #: backend/app/modules/timetable_french/wizards/sts_export.py:195
+#, python-brace-format
 msgid "{count} anomalie(s) bloquante(s) subsistent : la remontée produirait un fichier rejeté par STS-web. Corrigez-les puis relancez l'audit. Première anomalie : {label} — {message}"
 msgstr "{count} blocking anomaly(ies) remain: the upload would produce a file rejected by STS-web. Fix them, then run the audit again. First anomaly: {label} — {message}"
 
-#: backend/app/modules/timetable_french/wizards/sts_export.py:31
-msgid "Choisissez l'établissement dont vous voulez remonter les services."
-msgstr "Choose the school whose teaching assignments you want to upload."
-
-#: backend/app/modules/timetable_french/wizards/sts_export.py:34
-msgid "Établissement introuvable."
-msgstr "School not found."
-
-#: backend/app/modules/timetable_french/wizards/sts_export.py:103 backend/app/modules/timetable_french/wizards/sts_export.py:86
-msgid "Établissement"
-msgstr "School"
-
-#: backend/app/modules/timetable_french/wizards/sts_export.py:114 backend/app/modules/timetable_french/wizards/sts_export.py:88
-msgid "Anomalies"
-msgstr "Anomalies"
-
-#: backend/app/modules/timetable_french/wizards/sts_export.py:137 backend/app/modules/timetable_french/wizards/sts_export.py:90
-msgid "Fichier de remontée"
-msgstr "Upload file"
-
-#: backend/app/modules/timetable_french/ui.json backend/app/modules/timetable_french/wizards/sts_export.py:93
-msgid "Remonter vers STS-web"
-msgstr "Upload to STS-web"
-
-#: backend/app/modules/timetable_french/wizards/sts_export.py:98
-msgid "1. Établissement"
-msgstr "1. School"

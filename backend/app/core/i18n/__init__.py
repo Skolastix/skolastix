@@ -28,8 +28,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-from backend.app.core.i18n import po
-
 DEFAULT_LANGUAGE = "fr"
 # Langues proposées à l'utilisateur, avec leur nom dans leur propre langue.
 LANGUAGES = {"fr": "Français", "en": "English"}
@@ -150,18 +148,21 @@ def catalog_files(language: str) -> list[Path]:
 
 
 def _load(language: str) -> None:
+    from babel.messages.pofile import read_po
+
     messages: dict[str, str] = {}
     frontend: dict[str, str] = {}
     for path in catalog_files(language):
-        _, entries = po.read(path)
-        for entry in entries:
-            if not entry.msgstr or entry.fuzzy:
+        with open(path, "rb") as handle:
+            catalog = read_po(handle, locale=language)
+        for message in catalog:
+            if not isinstance(message.id, str) or not message.id or not message.string or message.fuzzy or message.context:
                 continue
             # Un module chargé après peut préciser la traduction d'un texte du socle ou d'un module
             # dont il dépend.
-            messages[entry.msgid] = entry.msgstr
-            if any(reference.startswith("frontend/") for reference in entry.references):
-                frontend[entry.msgid] = entry.msgstr
+            messages[message.id] = message.string
+            if any(filename.startswith("frontend/") for filename, _line in message.locations):
+                frontend[message.id] = message.string
     _CATALOGS[language] = messages
     _FRONTEND[language] = frontend
 

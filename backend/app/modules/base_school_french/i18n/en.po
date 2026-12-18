@@ -1,424 +1,446 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Klepsydrix\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-18 13:03+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
 
-#: backend/app/modules/base_school_french/__manifest__.py:1
-msgid "Identifiants et codes nationaux (UAI, INE, EPP, nomenclatures BCN et MEF…), carrière des enseignants, nomenclatures nationales, règles de nommage de STS-web, imports SIECLE et STS-web, export SIECLE, OMOGEN."
-msgstr "National identifiers and codes (UAI, INE, EPP, BCN and MEF reference lists…), teachers' careers, national reference lists, STS-web naming rules, SIECLE and STS-web imports, SIECLE export, OMOGEN."
-
-#: backend/app/modules/base_school_french/__manifest__.py:1
+#: backend/app/modules/base_school_french/__manifest__.py:3
 msgid "Établissement — spécificités françaises"
 msgstr "School — French specifics"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json
-msgid "Plan d'Accompagnement Personnalisé"
-msgstr "Personalised Support Plan"
+#: backend/app/modules/base_school_french/__manifest__.py:6
+msgid "Identifiants et codes nationaux (UAI, INE, EPP, nomenclatures BCN et MEF…), carrière des enseignants, nomenclatures nationales, règles de nommage de STS-web, imports SIECLE et STS-web, export SIECLE, OMOGEN."
+msgstr "National identifiers and codes (UAI, INE, EPP, BCN and MEF reference lists…), teachers' careers, national reference lists, STS-web naming rules, SIECLE and STS-web imports, SIECLE export, OMOGEN."
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:8
 msgid "Programme Personnalisé de Réussite Éducative"
 msgstr "Personalised Educational Success Programme"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:12
+msgid "Plan d'Accompagnement Personnalisé"
+msgstr "Personalised Support Plan"
+
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:16
 msgid "Projet Personnalisé de Scolarisation"
 msgstr "Personalised Schooling Project"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:20
 msgid "Projet d'Accueil Individualisé"
 msgstr "Individual Reception Project"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:24
 msgid "Unité Localisée pour l'Inclusion Scolaire"
 msgstr "Local Unit for School Inclusion"
 
-#: backend/app/modules/base_school_french/data/ref_administrative_groups.json
-msgid "Professeurs agrégés"
-msgstr "Agrégé teachers"
-
-#: backend/app/modules/base_school_french/data/ref_administrative_groups.json
+#: backend/app/modules/base_school_french/data/ref_administrative_groups.json:7
 msgid "Professeurs certifiés"
 msgstr "Certified teachers"
 
-#: backend/app/modules/base_school_french/data/ref_administrative_groups.json
-msgid "Professeurs de chaire supérieure"
-msgstr "Senior chair teachers"
-
-#: backend/app/modules/base_school_french/data/ref_administrative_groups.json
-msgid "Professeurs de lycée professionnel (PLP)"
-msgstr "Vocational school teachers (PLP)"
-
-#: backend/app/modules/base_school_french/data/ref_administrative_groups.json
+#: backend/app/modules/base_school_french/data/ref_administrative_groups.json:10
 msgid "Professeurs d’éducation physique et sportive (PEPS)"
 msgstr "Physical education and sports teachers (PEPS)"
 
-#: backend/app/modules/base_school_french/data/ref_affectation_modes.json
+#: backend/app/modules/base_school_french/data/ref_administrative_groups.json:13
+msgid "Professeurs de lycée professionnel (PLP)"
+msgstr "Vocational school teachers (PLP)"
+
+#: backend/app/modules/base_school_french/data/ref_administrative_groups.json:16
+msgid "Professeurs agrégés"
+msgstr "Agrégé teachers"
+
+#: backend/app/modules/base_school_french/data/ref_administrative_groups.json:19
+msgid "Professeurs de chaire supérieure"
+msgstr "Senior chair teachers"
+
+#: backend/app/modules/base_school_french/data/ref_affectation_modes.json:7
 msgid "Poste définitif"
 msgstr "Permanent post"
 
-#: backend/app/modules/base_school_french/data/ref_affectation_modes.json
-msgid "Remplacement"
-msgstr "Replacement"
-
-#: backend/app/modules/base_school_french/data/ref_affectation_modes.json
+#: backend/app/modules/base_school_french/data/ref_affectation_modes.json:10
 msgid "Réaffectation carte"
 msgstr "Reassignment by staffing plan"
 
-#: backend/app/modules/base_school_french/data/ref_degrees.json
-msgid "Baccalauréat, BP"
-msgstr "Baccalauréat, BP"
+#: backend/app/modules/base_school_french/data/ref_affectation_modes.json:13
+msgid "Remplacement"
+msgstr "Replacement"
 
-#: backend/app/modules/base_school_french/data/ref_degrees.json
+#: backend/app/modules/base_school_french/data/ref_degrees.json:7
 msgid "CAP, BEP"
 msgstr "CAP, BEP"
 
-#: backend/app/modules/base_school_french/data/ref_degrees.json
+#: backend/app/modules/base_school_french/data/ref_degrees.json:10
+msgid "Baccalauréat, BP"
+msgstr "Baccalauréat, BP"
+
+#: backend/app/modules/base_school_french/data/ref_degrees.json:13
 msgid "DEUG, BTS, DUT, DEUST"
 msgstr "DEUG, BTS, DUT, DEUST"
 
-#: backend/app/modules/base_school_french/data/ref_degrees.json
-msgid "Doctorat, habilitation à diriger des recherches"
-msgstr "Doctorate, habilitation to supervise research"
-
-#: backend/app/modules/base_school_french/data/ref_degrees.json
+#: backend/app/modules/base_school_french/data/ref_degrees.json:16
 msgid "Licence, licence professionnelle, BUT"
 msgstr "Bachelor's degree, professional bachelor's degree, BUT"
 
-#: backend/app/modules/base_school_french/data/ref_degrees.json
-msgid "Master, diplôme d'études approfondies, diplôme d'études supérieures spécialisées, diplôme d'ingénieur"
-msgstr "Master's degree, DEA, DESS, engineering degree"
-
-#: backend/app/modules/base_school_french/data/ref_degrees.json
+#: backend/app/modules/base_school_french/data/ref_degrees.json:19
 msgid "Maîtrise"
 msgstr "Maîtrise"
 
-#: backend/app/modules/base_school_french/data/ref_election_methods.json
-msgid "AJOUT ACADEMIQUE AU PROGRAMME"
-msgstr "ACADEMIC ADDITION TO THE PROGRAMME"
+#: backend/app/modules/base_school_french/data/ref_degrees.json:22
+msgid "Master, diplôme d'études approfondies, diplôme d'études supérieures spécialisées, diplôme d'ingénieur"
+msgstr "Master's degree, DEA, DESS, engineering degree"
 
-#: backend/app/modules/base_school_french/data/ref_election_methods.json
-msgid "ENSEIGNEMENT RELIGIEUX"
-msgstr "RELIGIOUS EDUCATION"
+#: backend/app/modules/base_school_french/data/ref_degrees.json:25
+msgid "Doctorat, habilitation à diriger des recherches"
+msgstr "Doctorate, habilitation to supervise research"
 
-#: backend/app/modules/base_school_french/data/ref_election_methods.json
-msgid "MATIERE ENSEIGNEE EN TRONC COMMUN"
-msgstr "SUBJECT TAUGHT IN THE COMMON CORE"
-
-#: backend/app/modules/base_school_french/data/ref_election_methods.json
-msgid "MATIERE ENSEIGNEE OBLIG. OU FACULTATIVE"
-msgstr "SUBJECT TAUGHT COMPULSORY OR OPTIONAL"
-
-#: backend/app/modules/base_school_french/data/ref_election_methods.json
+#: backend/app/modules/base_school_french/data/ref_election_methods.json:8
 msgid "MATIERE ENSEIGNEE OPTION FACULTATIVE"
 msgstr "SUBJECT TAUGHT AS AN OPTIONAL ELECTIVE"
 
-#: backend/app/modules/base_school_french/data/ref_election_methods.json
+#: backend/app/modules/base_school_french/data/ref_election_methods.json:14
+msgid "AJOUT ACADEMIQUE AU PROGRAMME"
+msgstr "ACADEMIC ADDITION TO THE PROGRAMME"
+
+#: backend/app/modules/base_school_french/data/ref_election_methods.json:20
+msgid "MATIERE ENSEIGNEE OBLIG. OU FACULTATIVE"
+msgstr "SUBJECT TAUGHT COMPULSORY OR OPTIONAL"
+
+#: backend/app/modules/base_school_french/data/ref_election_methods.json:26
 msgid "MATIERE ENSEIGNEE OPTION OBLIGATOIRE"
 msgstr "SUBJECT TAUGHT AS A COMPULSORY ELECTIVE"
 
-#: backend/app/modules/base_school_french/data/ref_election_methods.json
+#: backend/app/modules/base_school_french/data/ref_election_methods.json:32
+msgid "ENSEIGNEMENT RELIGIEUX"
+msgstr "RELIGIOUS EDUCATION"
+
+#: backend/app/modules/base_school_french/data/ref_election_methods.json:38
+msgid "MATIERE ENSEIGNEE EN TRONC COMMUN"
+msgstr "SUBJECT TAUGHT IN THE COMMON CORE"
+
+#: backend/app/modules/base_school_french/data/ref_election_methods.json:44
 msgid "MESURE SPECIFIQUE"
 msgstr "SPECIFIC MEASURE"
 
-#: backend/app/modules/base_school_french/data/ref_functions.json
-msgid "Direction"
-msgstr "Management"
-
-#: backend/app/modules/base_school_french/data/ref_functions.json
-msgid "Documentaliste"
-msgstr "Librarian"
-
-#: backend/app/modules/base_school_french/data/ref_functions.json
+#: backend/app/modules/base_school_french/data/ref_functions.json:8
 msgid "Enseignant"
 msgstr "Teacher"
 
-#: backend/app/modules/base_school_french/data/ref_functions.json
+#: backend/app/modules/base_school_french/data/ref_functions.json:12
+msgid "Direction"
+msgstr "Management"
+
+#: backend/app/modules/base_school_french/data/ref_functions.json:16
+msgid "Documentaliste"
+msgstr "Librarian"
+
+#: backend/app/modules/base_school_french/data/ref_functions.json:20
 msgid "Surveillant"
 msgstr "Supervisor"
 
-#: backend/app/modules/base_school_french/data/ref_grades.json
-msgid "1ERE"
-msgstr "1ERE"
-
-#: backend/app/modules/base_school_french/data/ref_grades.json
-msgid "2NDE"
-msgstr "2NDE"
-
-#: backend/app/modules/base_school_french/data/ref_grades.json
-msgid "3EME"
-msgstr "3EME"
-
-#: backend/app/modules/base_school_french/data/ref_grades.json
-msgid "4EME"
-msgstr "4EME"
-
-#: backend/app/modules/base_school_french/data/ref_grades.json
-msgid "5EME"
-msgstr "5EME"
-
-#: backend/app/modules/base_school_french/data/ref_grades.json
+#: backend/app/modules/base_school_french/data/ref_grades.json:7
 msgid "6EME"
 msgstr "6EME"
 
-#: backend/app/modules/base_school_french/data/ref_grades.json
+#: backend/app/modules/base_school_french/data/ref_grades.json:11
+msgid "5EME"
+msgstr "5EME"
+
+#: backend/app/modules/base_school_french/data/ref_grades.json:15
+msgid "4EME"
+msgstr "4EME"
+
+#: backend/app/modules/base_school_french/data/ref_grades.json:19
+msgid "3EME"
+msgstr "3EME"
+
+#: backend/app/modules/base_school_french/data/ref_grades.json:23
+msgid "2NDE"
+msgstr "2NDE"
+
+#: backend/app/modules/base_school_french/data/ref_grades.json:27
+msgid "1ERE"
+msgstr "1ERE"
+
+#: backend/app/modules/base_school_french/data/ref_grades.json:31
 msgid "TERMINALE"
 msgstr "TERMINALE"
 
-#: backend/app/modules/base_school_french/data/ref_legal_guardians.json
+#: backend/app/modules/base_school_french/data/ref_legal_guardians.json:8
 msgid "Autre"
 msgstr "Other"
 
-#: backend/app/modules/base_school_french/data/ref_legal_guardians.json
+#: backend/app/modules/base_school_french/data/ref_legal_guardians.json:12
 msgid "Responsable légal 1"
 msgstr "Legal guardian 1"
 
-#: backend/app/modules/base_school_french/data/ref_legal_guardians.json
+#: backend/app/modules/base_school_french/data/ref_legal_guardians.json:16
 msgid "Responsable légal 2"
 msgstr "Legal guardian 2"
 
-#: backend/app/modules/base_school_french/data/ref_regimes.json
+#: backend/app/modules/base_school_french/data/ref_regimes.json:8
 msgid "Demi-pensionnaire"
 msgstr "Half-boarder"
 
-#: backend/app/modules/base_school_french/data/ref_regimes.json
-msgid "Externe"
-msgstr "Day student"
-
-#: backend/app/modules/base_school_french/data/ref_regimes.json
+#: backend/app/modules/base_school_french/data/ref_regimes.json:12
 msgid "Interne"
 msgstr "Boarder"
 
-#: backend/app/modules/base_school_french/data/ref_service_modes.json
+#: backend/app/modules/base_school_french/data/ref_regimes.json:16
+msgid "Externe"
+msgstr "Day student"
+
+#: backend/app/modules/base_school_french/data/ref_service_modes.json:7
 msgid "Mi-temps"
 msgstr "Half-time"
 
-#: backend/app/modules/base_school_french/data/ref_service_modes.json
+#: backend/app/modules/base_school_french/data/ref_service_modes.json:10
 msgid "Temps partiel"
 msgstr "Part-time"
 
-#: backend/app/modules/base_school_french/data/ref_service_modes.json
+#: backend/app/modules/base_school_french/data/ref_service_modes.json:13
 msgid "Temps plein"
 msgstr "Full-time"
 
-#: backend/app/modules/base_school_french/data/ref_support_types.json
-msgid "Gelé"
-msgstr "Frozen"
-
-#: backend/app/modules/base_school_french/data/ref_support_types.json
+#: backend/app/modules/base_school_french/data/ref_support_types.json:7
 msgid "Principal"
 msgstr "Main"
 
-#: backend/app/modules/base_school_french/data/ref_support_types.json
+#: backend/app/modules/base_school_french/data/ref_support_types.json:10
 msgid "Secondaire"
 msgstr "Secondary"
 
-#: backend/app/modules/base_school_french/data/ref_supports.json
-msgid "BMP - Bloc de moyens provisoires"
-msgstr "BMP - Provisional resources block"
+#: backend/app/modules/base_school_french/data/ref_support_types.json:13
+msgid "Gelé"
+msgstr "Frozen"
 
-#: backend/app/modules/base_school_french/data/ref_supports.json
-msgid "CLR - Classe relais"
-msgstr "CLR - Relay class"
-
-#: backend/app/modules/base_school_french/data/ref_supports.json
+#: backend/app/modules/base_school_french/data/ref_supports.json:7
 msgid "CSR - Complément de service reçu"
 msgstr "CSR - Received service supplement"
 
-#: backend/app/modules/base_school_french/data/ref_supports.json
+#: backend/app/modules/base_school_french/data/ref_supports.json:10
+msgid "BMP - Bloc de moyens provisoires"
+msgstr "BMP - Provisional resources block"
+
+#: backend/app/modules/base_school_french/data/ref_supports.json:13
+msgid "CLR - Classe relais"
+msgstr "CLR - Relay class"
+
+#: backend/app/modules/base_school_french/data/ref_supports.json:16
 msgid "IS - Instituteur spécialisé de collèges"
 msgstr "IS - Specialised secondary school teacher"
 
-#: backend/app/modules/base_school_french/data/ref_supports.json
+#: backend/app/modules/base_school_french/data/ref_supports.json:19
 msgid "ISES - Instituteur SES"
 msgstr "ISES - SES teacher"
 
-#: backend/app/modules/base_school_french/data/ref_supports.json
+#: backend/app/modules/base_school_french/data/ref_supports.json:22
 msgid "ISMF - Instituteur maître formateur"
 msgstr "ISMF - Teacher trainer"
 
-#: backend/app/modules/base_school_french/data/ref_supports.json
+#: backend/app/modules/base_school_french/data/ref_supports.json:25
 msgid "PEGC - Poste de pegc des collèges"
 msgstr "PEGC - Secondary school general teacher post"
 
-#: backend/app/modules/base_school_french/data/ref_supports.json
+#: backend/app/modules/base_school_french/data/ref_supports.json:28
 msgid "UPI - Unité pédagogique d'intégration"
 msgstr "UPI - Educational integration unit"
 
-#: backend/app/modules/base_school_french/data/ref_teacher_ranks.json
+#: backend/app/modules/base_school_french/data/ref_teacher_ranks.json:8
 msgid "Classe Normale"
 msgstr "Normal class"
 
-#: backend/app/modules/base_school_french/data/ref_teacher_ranks.json
-msgid "Classe exceptionnelle"
-msgstr "Exceptional class"
-
-#: backend/app/modules/base_school_french/data/ref_teacher_ranks.json
+#: backend/app/modules/base_school_french/data/ref_teacher_ranks.json:12
 msgid "Hors Classe"
 msgstr "Outside class"
 
-#: backend/app/modules/base_school_french/data/ref_titles.json
-msgid "Madame"
-msgstr "Mrs"
+#: backend/app/modules/base_school_french/data/ref_teacher_ranks.json:16
+msgid "Classe exceptionnelle"
+msgstr "Exceptional class"
 
-#: backend/app/modules/base_school_french/data/ref_titles.json
+#: backend/app/modules/base_school_french/data/ref_titles.json:7
 msgid "Monsieur"
 msgstr "Mr"
 
-#: backend/app/modules/base_school_french/models/inline_columns.py:9 backend/app/modules/base_school_french/models/mef.py:29 backend/app/modules/base_school_french/models/service.py:14 backend/app/modules/base_school_french/models/student.py:33
+#: backend/app/modules/base_school_french/data/ref_titles.json:11
+msgid "Madame"
+msgstr "Mrs"
+
+#: backend/app/modules/base_school_french/models/inline_columns.py:10
+#: backend/app/modules/base_school_french/models/mef.py:30
+#: backend/app/modules/base_school_french/models/service.py:15
+#: backend/app/modules/base_school_french/models/student.py:34
 msgid "Modalité d'élection"
 msgstr "Election method"
 
-#: backend/app/modules/base_school_french/models/mef.py:15
+#: backend/app/modules/base_school_french/models/mef.py:16
 msgid "Code National (MEF10)"
 msgstr "National code (MEF10)"
 
-#: backend/app/modules/base_school_french/models/mef.py:15
+#: backend/app/modules/base_school_french/models/mef.py:16
 msgid "ex: 1001001211"
 msgstr "e.g. 1001001211"
 
-#: backend/app/modules/base_school_french/models/mef.py:23
+#: backend/app/modules/base_school_french/models/mef.py:24
 msgid "Le code national (MEF10) de la formation est obligatoire."
 msgstr "The national code (MEF10) of the programme is required."
 
-#: backend/app/modules/base_school_french/models/parent.py:17
+#: backend/app/modules/base_school_french/models/parent.py:18
 msgid "Identifiant SIECLE"
 msgstr "SIECLE identifier"
 
-#: backend/app/modules/base_school_french/models/parent.py:18
+#: backend/app/modules/base_school_french/models/parent.py:19
 msgid "Code département"
 msgstr "Département code"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:18
+#: backend/app/modules/base_school_french/models/ref_academie.py:19
 msgid "ex: 01"
 msgstr "e.g. 01"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:19 backend/app/modules/base_school_french/models/school.py:16
+#: backend/app/modules/base_school_french/models/ref_academie.py:20
+#: backend/app/modules/base_school_french/models/school.py:17
 msgid "Académie"
 msgstr "Académie"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:19
+#: backend/app/modules/base_school_french/models/ref_academie.py:20
 msgid "ex: PARIS"
 msgstr "e.g. PARIS"
 
-#: backend/app/modules/base_school_french/models/ref_academie.py:22
+#: backend/app/modules/base_school_french/models/ref_academie.py:23
 msgid "Établissements"
 msgstr "Schools"
 
-#: backend/app/modules/base_school_french/models/ref_administrative_group.py:11 backend/app/modules/base_school_french/models/teacher.py:34 backend/app/modules/base_school_french/ui.json
+#: backend/app/modules/base_school_french/models/ref_administrative_group.py:12
+#: backend/app/modules/base_school_french/models/teacher.py:35
+#: backend/app/modules/base_school_french/ui.json:11
 msgid "Corps"
 msgstr "Corps"
 
-#: backend/app/modules/base_school_french/models/ref_affectation_mode.py:11 backend/app/modules/base_school_french/models/teacher.py:41
+#: backend/app/modules/base_school_french/models/ref_affectation_mode.py:12
+#: backend/app/modules/base_school_french/models/teacher.py:42
 msgid "Modalité d'affectation"
 msgstr "Assignment method"
 
-#: backend/app/modules/base_school_french/models/ref_city.py:18
+#: backend/app/modules/base_school_french/models/ref_city.py:19
 msgid "Code INSEE"
 msgstr "INSEE code"
 
-#: backend/app/modules/base_school_french/models/ref_degree.py:11
+#: backend/app/modules/base_school_french/models/ref_degree.py:12
 msgid "Diplôme"
 msgstr "Degree"
 
-#: backend/app/modules/base_school_french/models/ref_election_method.py:16
+#: backend/app/modules/base_school_french/models/ref_election_method.py:17
 msgid "Code de la méthode"
 msgstr "Method code"
 
-#: backend/app/modules/base_school_french/models/ref_election_method.py:16
+#: backend/app/modules/base_school_french/models/ref_election_method.py:17
 msgid "ex: STS"
 msgstr "e.g. STS"
 
-#: backend/app/modules/base_school_french/models/ref_election_method.py:17
+#: backend/app/modules/base_school_french/models/ref_election_method.py:18
 msgid "Nom de la méthode"
 msgstr "Method name"
 
-#: backend/app/modules/base_school_french/models/ref_election_method.py:17
+#: backend/app/modules/base_school_french/models/ref_election_method.py:18
 msgid "ex: STSWEB"
 msgstr "e.g. STSWEB"
 
-#: backend/app/modules/base_school_french/models/ref_election_method.py:18
+#: backend/app/modules/base_school_french/models/ref_election_method.py:19
 msgid "Code d'export"
 msgstr "Export code"
 
-#: backend/app/modules/base_school_french/models/ref_election_method.py:22
+#: backend/app/modules/base_school_french/models/ref_election_method.py:23
 msgid "Conforme STS-web"
 msgstr "STS-web compliant"
 
-#: backend/app/modules/base_school_french/models/ref_external_school.py:14 backend/app/modules/base_school_french/models/school.py:15
+#: backend/app/modules/base_school_french/models/ref_external_school.py:15
+#: backend/app/modules/base_school_french/models/school.py:16
 msgid "Code UAI (RNE)"
 msgstr "UAI code (RNE)"
 
-#: backend/app/modules/base_school_french/models/ref_function.py:14 backend/app/modules/base_school_french/models/teacher.py:28
+#: backend/app/modules/base_school_french/models/ref_function.py:15
+#: backend/app/modules/base_school_french/models/teacher.py:29
 msgid "Fonction"
 msgstr "Position"
 
-#: backend/app/modules/base_school_french/models/ref_inspector.py:11 backend/app/modules/base_school_french/models/teacher.py:46
+#: backend/app/modules/base_school_french/models/ref_inspector.py:12
+#: backend/app/modules/base_school_french/models/teacher.py:47
 msgid "Inspecteur"
 msgstr "Inspector"
 
-#: backend/app/modules/base_school_french/models/ref_service_mode.py:11 backend/app/modules/base_school_french/models/teacher.py:47
+#: backend/app/modules/base_school_french/models/ref_service_mode.py:12
+#: backend/app/modules/base_school_french/models/teacher.py:48
 msgid "Modalité de service"
 msgstr "Service method"
 
-#: backend/app/modules/base_school_french/models/ref_support.py:11 backend/app/modules/base_school_french/models/teacher.py:29
+#: backend/app/modules/base_school_french/models/ref_support.py:12
+#: backend/app/modules/base_school_french/models/teacher.py:30
 msgid "Support"
 msgstr "Post"
 
-#: backend/app/modules/base_school_french/models/ref_support_type.py:11 backend/app/modules/base_school_french/models/teacher.py:30
+#: backend/app/modules/base_school_french/models/ref_support_type.py:12
+#: backend/app/modules/base_school_french/models/teacher.py:31
 msgid "Type de support"
 msgstr "Post type"
 
-#: backend/app/modules/base_school_french/models/ref_teacher_rank.py:18 backend/app/modules/base_school_french/models/teacher.py:36
+#: backend/app/modules/base_school_french/models/ref_teacher_rank.py:19
+#: backend/app/modules/base_school_french/models/teacher.py:37
 msgid "Grade"
 msgstr "Grade"
 
-#: backend/app/modules/base_school_french/models/school.py:15
+#: backend/app/modules/base_school_french/models/school.py:16
 msgid "ex: 0750001A"
 msgstr "e.g. 0750001A"
 
-#: backend/app/modules/base_school_french/models/school.py:17
+#: backend/app/modules/base_school_french/models/school.py:18
 msgid "Code nature"
 msgstr "Nature code"
 
-#: backend/app/modules/base_school_french/models/school.py:17
+#: backend/app/modules/base_school_french/models/school.py:18
 msgid "ex: 340"
 msgstr "e.g. 340"
 
-#: backend/app/modules/base_school_french/models/school.py:18
+#: backend/app/modules/base_school_french/models/school.py:19
 msgid "Code catégorie"
 msgstr "Category code"
 
-#: backend/app/modules/base_school_french/models/school.py:19
+#: backend/app/modules/base_school_french/models/school.py:20
 msgid "Statut"
 msgstr "Status"
 
-#: backend/app/modules/base_school_french/models/school.py:20
+#: backend/app/modules/base_school_french/models/school.py:21
 msgid "Établissement sensible"
 msgstr "Sensitive school"
 
-#: backend/app/modules/base_school_french/models/school.py:21
+#: backend/app/modules/base_school_french/models/school.py:22
 msgid "Cedex"
 msgstr "Cedex"
 
-#: backend/app/modules/base_school_french/models/school.py:31
+#: backend/app/modules/base_school_french/models/school.py:32
 msgid "Le code UAI (RNE) de l'établissement est obligatoire."
 msgstr "The school's UAI code (RNE) is required."
 
-#: backend/app/modules/base_school_french/models/settings.py:7
+#: backend/app/modules/base_school_french/models/settings.py:9
 msgid "[Export SIECLE] : numéro du dernier envoi élèves/groupes (NUM_ENVOI)"
 msgstr "[SIECLE export]: number of the last students/groups submission (NUM_ENVOI)"
 
-#: backend/app/modules/base_school_french/models/sts_compliance.py:35
+#: backend/app/modules/base_school_french/models/sts_compliance.py:36
 msgid "is_sts_compliant ne peut pas être fixé à la création : seule la nomenclature officielle STS-web, posée une fois pour toutes par le seed de référence (init_db.py), porte cette valeur."
 msgstr "is_sts_compliant cannot be set on creation: only the official STS-web reference list, created once and for all by the reference seed (init_db.py), carries this value."
 
-#: backend/app/modules/base_school_french/models/sts_compliance.py:56
+#: backend/app/modules/base_school_french/models/sts_compliance.py:57
 msgid "is_sts_compliant n'est jamais modifiable : c'est la conformité à la nomenclature STS-web, déterminée une fois pour toutes par le seed de référence."
 msgstr "is_sts_compliant can never be modified: it is compliance with the STS-web reference list, determined once and for all by the reference seed."
 
 #: backend/app/modules/base_school_french/models/sts_compliance.py:71
+#, python-brace-format
 msgid "Impossible de supprimer « {display_name} » : elle appartient à la nomenclature officielle STS-web (is_sts_compliant)."
 msgstr "“{display_name}” cannot be deleted: it belongs to the official STS-web reference list (is_sts_compliant)."
 
@@ -427,206 +449,237 @@ msgid "Le nom d'un groupe est obligatoire."
 msgstr "A group name is required."
 
 #: backend/app/modules/base_school_french/models/sts_naming.py:46
+#, python-brace-format
 msgid "Le nom d'un groupe ne peut pas dépasser {STS_GROUP_NAME_MAX_LENGTH} caractères (STS-web refuse au-delà) : « {value} » en compte {count}."
 msgstr "A group name cannot exceed {STS_GROUP_NAME_MAX_LENGTH} characters (STS-web rejects anything longer): “{value}” has {count}."
 
 #: backend/app/modules/base_school_french/models/sts_naming.py:51
+#, python-brace-format
 msgid "Le nom d'un groupe ne peut contenir que des lettres, des chiffres, un point, un tiret ou un souligné — caractère(s) refusé(s) par STS-web : « {interdits} »."
 msgstr "A group name can only contain letters, digits, a full stop, a hyphen or an underscore — character(s) rejected by STS-web: “{interdits}”."
 
 #: backend/app/modules/base_school_french/models/sts_naming.py:68
+#, python-brace-format
 msgid "« {value} » est déjà le code d'une classe. STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts."
 msgstr "“{value}” is already a class code. STS-web requires classes, groups and groupings to have all-distinct identifiers."
 
 #: backend/app/modules/base_school_french/models/sts_naming.py:76
+#, python-brace-format
 msgid "« {value} » est déjà le nom d'un groupe. STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts."
 msgstr "“{value}” is already a group name. STS-web requires classes, groups and groupings to have all-distinct identifiers."
 
-#: backend/app/modules/base_school_french/models/student.py:18
+#: backend/app/modules/base_school_french/models/student.py:19
 msgid "Identifiant national (INE)"
 msgstr "National identifier (INE)"
 
-#: backend/app/modules/base_school_french/models/student.py:19
+#: backend/app/modules/base_school_french/models/student.py:20
 msgid "INE BEA"
 msgstr "INE BEA"
 
-#: backend/app/modules/base_school_french/models/student.py:20
+#: backend/app/modules/base_school_french/models/student.py:21
 msgid "Numéro interne (ELENOET)"
 msgstr "Internal number (ELENOET)"
 
-#: backend/app/modules/base_school_french/models/student.py:27
+#: backend/app/modules/base_school_french/models/student.py:28
 msgid "Identifiant SIECLE (export)"
 msgstr "SIECLE identifier (export)"
 
-#: backend/app/modules/base_school_french/models/subject.py:15
+#: backend/app/modules/base_school_french/models/subject.py:16
 msgid "Code nomenclature"
 msgstr "Reference list code"
 
-#: backend/app/modules/base_school_french/models/subject.py:15
+#: backend/app/modules/base_school_french/models/subject.py:16
 msgid "ex: 006600"
 msgstr "e.g. 006600"
 
-#: backend/app/modules/base_school_french/models/subject.py:23
+#: backend/app/modules/base_school_french/models/subject.py:24
 msgid "Le code nomenclature de la matière est obligatoire."
 msgstr "The subject's reference list code is required."
 
-#: backend/app/modules/base_school_french/models/teacher.py:20
+#: backend/app/modules/base_school_french/models/teacher.py:21
 msgid "Identifiant EPP (STS)"
 msgstr "EPP identifier (STS)"
 
-#: backend/app/modules/base_school_french/models/teacher.py:26
+#: backend/app/modules/base_school_french/models/teacher.py:27
 msgid "Géré dans la base académique (EPP)"
 msgstr "Managed in the academic database (EPP)"
 
-#: backend/app/modules/base_school_french/models/teacher.py:31
+#: backend/app/modules/base_school_french/models/teacher.py:32
 msgid "Commentaire sur le support"
 msgstr "Comment on the post"
 
-#: backend/app/modules/base_school_french/models/teacher.py:33
+#: backend/app/modules/base_school_french/models/teacher.py:34
 msgid "Diplôme le plus élevé"
 msgstr "Highest degree"
 
-#: backend/app/modules/base_school_french/models/teacher.py:35
+#: backend/app/modules/base_school_french/models/teacher.py:36
 msgid "Date d'entrée dans le corps"
 msgstr "Date of entry into the corps"
 
-#: backend/app/modules/base_school_french/models/teacher.py:37
+#: backend/app/modules/base_school_french/models/teacher.py:38
 msgid "Date d'entrée dans le grade"
 msgstr "Date of entry into the grade"
 
-#: backend/app/modules/base_school_french/models/teacher.py:38
+#: backend/app/modules/base_school_french/models/teacher.py:39
 msgid "Échelon"
 msgstr "Step"
 
-#: backend/app/modules/base_school_french/models/teacher.py:39
+#: backend/app/modules/base_school_french/models/teacher.py:40
 msgid "Date d'entrée dans l'échelon"
 msgstr "Date of entry into the step"
 
-#: backend/app/modules/base_school_french/models/teacher.py:40
+#: backend/app/modules/base_school_french/models/teacher.py:41
 msgid "Discipline de recrutement"
 msgstr "Recruitment discipline"
 
-#: backend/app/modules/base_school_french/models/teacher.py:42
+#: backend/app/modules/base_school_french/models/teacher.py:43
 msgid "Date d'affectation"
 msgstr "Assignment date"
 
-#: backend/app/modules/base_school_french/models/teacher.py:44
+#: backend/app/modules/base_school_french/models/teacher.py:45
 msgid "Date de la dernière inspection"
 msgstr "Date of last inspection"
 
-#: backend/app/modules/base_school_french/models/teacher.py:45
+#: backend/app/modules/base_school_french/models/teacher.py:46
 msgid "Note de la dernière inspection"
 msgstr "Last inspection mark"
 
 #: backend/app/modules/base_school_french/models/zip_xml.py:38
+#, python-brace-format
 msgid "{label} : le fichier .zip est illisible."
 msgstr "{label}: the .zip file is unreadable."
 
 #: backend/app/modules/base_school_french/models/zip_xml.py:42
+#, python-brace-format
 msgid "{label} : le fichier .zip ne contient aucun fichier .xml."
 msgstr "{label}: the .zip file contains no .xml file."
 
 #: backend/app/modules/base_school_french/models/zip_xml.py:44
+#, python-brace-format
 msgid "{label} : le fichier .zip contient trop de membres ({count})."
 msgstr "{label}: the .zip file contains too many members ({count})."
 
 #: backend/app/modules/base_school_french/models/zip_xml.py:51
+#, python-brace-format
 msgid "{label} : ce .zip contient plusieurs fichiers XML ({noms}) et aucun ne correspond à « {filename_hint} ». Déposez-le seul dans son propre .zip, ou déposez directement le fichier XML."
 msgstr "{label}: this .zip contains several XML files ({noms}) and none matches “{filename_hint}”. Upload it alone in its own .zip, or upload the XML file directly."
 
-#: backend/app/modules/base_school_french/ui.json
-msgid "Académies"
-msgstr "Académies"
-
-#: backend/app/modules/base_school_french/ui.json
-msgid "Dernière inspection"
-msgstr "Last inspection"
-
-#: backend/app/modules/base_school_french/ui.json
-msgid "Diplômes"
-msgstr "Degrees"
-
-#: backend/app/modules/base_school_french/ui.json
-msgid "Données propres au poste"
-msgstr "Post-specific data"
-
-#: backend/app/modules/base_school_french/ui.json
+#: backend/app/modules/base_school_french/ui.json:6
 msgid "Dossier administratif"
 msgstr "Administrative file"
 
-#: backend/app/modules/base_school_french/ui.json
-msgid "Fonctions"
-msgstr "Positions"
+#: backend/app/modules/base_school_french/ui.json:6
+msgid "Données propres au poste"
+msgstr "Post-specific data"
 
-#: backend/app/modules/base_school_french/ui.json
-msgid "Grades"
-msgstr "Grades"
+#: backend/app/modules/base_school_french/ui.json:6
+msgid "Dernière inspection"
+msgstr "Last inspection"
 
-#: backend/app/modules/base_school_french/ui.json
-msgid "Inspecteurs"
-msgstr "Inspectors"
+#: backend/app/modules/base_school_french/ui.json:7
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1001
+msgid "Importer un flux STS-web"
+msgstr "Import an STS-web feed"
 
-#: backend/app/modules/base_school_french/ui.json
-msgid "Modalités d'affectation"
-msgstr "Assignment methods"
+#: backend/app/modules/base_school_french/ui.json:8
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:741
+msgid "Importer les élèves et responsables"
+msgstr "Import students and guardians"
 
-#: backend/app/modules/base_school_french/ui.json
-msgid "Modalités de service"
-msgstr "Service methods"
-
-#: backend/app/modules/base_school_french/ui.json
-msgid "Modes d'élection"
-msgstr "Election methods"
-
-#: backend/app/modules/base_school_french/ui.json
-msgid "Supports"
-msgstr "Posts"
-
-#: backend/app/modules/base_school_french/ui.json
-msgid "Types de support"
-msgstr "Post types"
-
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:100 backend/app/modules/base_school_french/wizards/eleves_export.py:126
-msgid "Élèves exportables"
-msgstr "Exportable students"
-
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:102 backend/app/modules/base_school_french/wizards/eleves_export.py:149
-msgid "Fichier d'export"
-msgstr "Export file"
-
-#: backend/app/modules/base_school_french/ui.json backend/app/modules/base_school_french/wizards/eleves_export.py:105
+#: backend/app/modules/base_school_french/ui.json:9
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:108
 msgid "Exporter le rattachement élèves/groupes vers SIECLE"
 msgstr "Export student/group assignments to SIECLE"
 
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:110
-msgid "1. Établissement"
-msgstr "1. School"
+#: backend/app/modules/base_school_french/ui.json:10
+#: backend/app/modules/base_school_french/wizards/omogen_settings.py:26
+#: backend/app/modules/base_school_french/wizards/omogen_settings.py:31
+msgid "Configurer OMOGEN"
+msgstr "Configure OMOGEN"
 
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:121 backend/app/modules/base_school_french/wizards/eleves_import.py:766
-msgid "2. Aperçu"
-msgstr "2. Preview"
+#: backend/app/modules/base_school_french/ui.json:12
+msgid "Modalités d'affectation"
+msgstr "Assignment methods"
 
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:143
-msgid "3. Fichier"
-msgstr "3. File"
+#: backend/app/modules/base_school_french/ui.json:13
+msgid "Diplômes"
+msgstr "Degrees"
 
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:45
+#: backend/app/modules/base_school_french/ui.json:14
+msgid "Modes d'élection"
+msgstr "Election methods"
+
+#: backend/app/modules/base_school_french/ui.json:15
+msgid "Fonctions"
+msgstr "Positions"
+
+#: backend/app/modules/base_school_french/ui.json:16
+msgid "Académies"
+msgstr "Académies"
+
+#: backend/app/modules/base_school_french/ui.json:17
+msgid "Inspecteurs"
+msgstr "Inspectors"
+
+#: backend/app/modules/base_school_french/ui.json:18
+msgid "Grades"
+msgstr "Grades"
+
+#: backend/app/modules/base_school_french/ui.json:19
+msgid "Modalités de service"
+msgstr "Service methods"
+
+#: backend/app/modules/base_school_french/ui.json:20
+msgid "Supports"
+msgstr "Posts"
+
+#: backend/app/modules/base_school_french/ui.json:21
+msgid "Types de support"
+msgstr "Post types"
+
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:46
 msgid "Choisissez l'établissement dont vous voulez exporter le rattachement élèves/groupes."
 msgstr "Choose the school whose student/group assignments you want to export."
 
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:48
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:49
 msgid "Établissement introuvable."
 msgstr "School not found."
 
-#: backend/app/modules/base_school_french/wizards/eleves_export.py:115 backend/app/modules/base_school_french/wizards/eleves_export.py:98
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:99
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:116
 msgid "Établissement"
 msgstr "School"
 
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:101
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:128
+msgid "Élèves exportables"
+msgstr "Exportable students"
+
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:103
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:150
+msgid "Fichier d'export"
+msgstr "Export file"
+
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:113
+msgid "1. Établissement"
+msgstr "1. School"
+
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:124
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:768
+msgid "2. Aperçu"
+msgstr "2. Preview"
+
+#: backend/app/modules/base_school_french/wizards/eleves_export.py:146
+msgid "3. Fichier"
+msgstr "3. File"
+
 #: backend/app/modules/base_school_french/wizards/eleves_import.py:115
+#, python-brace-format
 msgid "{label} : le fichier fourni est vide ou illisible."
 msgstr "{label}: the file provided is empty or unreadable."
 
 #: backend/app/modules/base_school_french/wizards/eleves_import.py:125
+#, python-brace-format
 msgid "Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE connus : {connus}). Créez l'établissement au préalable, ou importez le fichier du bon RNE."
 msgstr "The RNE {uai} in this file does not match any school in the database (known RNEs: {connus}). Create the school first, or import the file for the right RNE."
 
@@ -639,34 +692,38 @@ msgid "Le fichier responsables (ResponsablesAvecAdresses) est obligatoire."
 msgstr "The guardians file (ResponsablesAvecAdresses) is required."
 
 #: backend/app/modules/base_school_french/wizards/eleves_import.py:155
+#, python-brace-format
 msgid "Le fichier {label} porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}."
 msgstr "The {label} file is for the school year {school_year}-{value} whereas this database is for {expected_year}-{value2}."
 
 #: backend/app/modules/base_school_french/wizards/eleves_import.py:159
+#, python-brace-format
 msgid "Le fichier élèves porte le RNE {uai}, le fichier responsables le RNE {uai2} — déposez deux exports du même établissement."
 msgstr "The students file has RNE {uai}, the guardians file has RNE {uai2} — upload two exports from the same school."
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:726 backend/app/modules/base_school_french/wizards/eleves_import.py:749
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:726
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:749
 msgid "Fichier élèves (ElevesAvecAdresses)"
 msgstr "Students file (ElevesAvecAdresses)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:727 backend/app/modules/base_school_french/wizards/eleves_import.py:750
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:727
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:750
 msgid "Fichier responsables (ResponsablesAvecAdresses)"
 msgstr "Guardians file (ResponsablesAvecAdresses)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:729 backend/app/modules/base_school_french/wizards/eleves_import.py:771 backend/app/modules/base_school_french/wizards/sts_import.py:1071 backend/app/modules/base_school_french/wizards/sts_import.py:972
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:729
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:772
+#: backend/app/modules/base_school_french/wizards/sts_import.py:972
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1072
 msgid "Contenu du fichier"
 msgstr "File contents"
 
-#: backend/app/modules/base_school_french/ui.json backend/app/modules/base_school_french/wizards/eleves_import.py:739
-msgid "Importer les élèves et responsables"
-msgstr "Import students and guardians"
-
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:744
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:746
 msgid "1. Fichiers et contenu à importer"
 msgstr "1. Files and content to import"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:751 backend/app/modules/base_school_french/wizards/sts_import.py:1010
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:753
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1012
 msgid "Périmètre de l'import"
 msgstr "Import scope"
 
@@ -686,31 +743,92 @@ msgstr "Import specialist subject preferences and options"
 msgid "Importer les responsables (identité, coordonnées, rattachement)"
 msgstr "Import guardians (identity, contact details, links)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:776 backend/app/modules/base_school_french/wizards/sts_import.py:1076
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:776
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1076
 msgid "Type"
 msgstr "Type"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:777 backend/app/modules/base_school_french/wizards/sts_import.py:1077
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:777
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1077
 msgid "À créer"
 msgstr "To create"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:778 backend/app/modules/base_school_french/wizards/sts_import.py:1078
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:778
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1078
 msgid "À mettre à jour"
 msgstr "To update"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:779 backend/app/modules/base_school_french/wizards/sts_import.py:1079
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:779
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1079
 msgid "Laissés de côté"
 msgstr "Left aside"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:790
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:792
 msgid "3. Résultat"
 msgstr "3. Result"
 
-#: backend/app/modules/base_school_french/ui.json backend/app/modules/base_school_french/wizards/omogen_settings.py:23 backend/app/modules/base_school_french/wizards/omogen_settings.py:28
-msgid "Configurer OMOGEN"
-msgstr "Configure OMOGEN"
+#: backend/app/modules/base_school_french/wizards/sts_import.py:117
+msgid "Aucun fichier n'a été fourni."
+msgstr "No file was provided."
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1004
+#: backend/app/modules/base_school_french/wizards/sts_import.py:124
+msgid "Le fichier fourni est vide ou illisible."
+msgstr "The file provided is empty or unreadable."
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:148
+#, python-brace-format
+msgid "Ce fichier porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}. Une base vaut pour une année et une seule : importez le flux de la bonne année, ou corrigez le paramètre système « Année scolaire »."
+msgstr "This file is for the school year {school_year}-{value} whereas this database is for {expected_year}-{value2}. A database covers one year only: import the feed for the right year, or correct the “School year” system setting."
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:155
+#, python-brace-format
+msgid "Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE connus : {connus}). Créez l'établissement au préalable, ou importez le flux du bon RNE — STS-web produit un fichier par établissement."
+msgstr "The RNE {uai} in this file does not match any school in the database (known RNEs: {connus}). Create the school first, or import the feed for the right RNE — STS-web produces one file per school."
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:966
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1009
+msgid "Fichier STS-web"
+msgstr "STS-web file"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:970
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1036
+msgid "MEF à rattacher à un niveau"
+msgstr "MEFs to link to a level"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:971
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1048
+msgid "Matières à rattacher à une discipline"
+msgstr "Subjects to link to a discipline"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:975
+msgid "Données communes de l'établissement"
+msgstr "School common data"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:976
+msgid "Disciplines"
+msgstr "Disciplines"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:977
+msgid "Matières"
+msgstr "Subjects"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:978
+msgid "MEF"
+msgstr "MEFs"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:979
+msgid "Enseignants"
+msgstr "Teachers"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:980
+msgid "Classes"
+msgstr "Classes"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:982
+msgid "Services"
+msgstr "Teaching assignments"
+
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1006
 msgid "1. Fichier et contenu à importer"
 msgstr "1. File and content to import"
 
@@ -746,7 +864,7 @@ msgstr "Import groups"
 msgid "Importer les services (volumes horaires à compléter ensuite)"
 msgstr "Import teaching assignments (hours to be completed afterwards)"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1029
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1031
 msgid "2. Correspondances"
 msgstr "2. Mappings"
 
@@ -754,7 +872,8 @@ msgstr "2. Mappings"
 msgid "Code MEF"
 msgstr "MEF code"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1041 backend/app/modules/base_school_french/wizards/sts_import.py:1053
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1041
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1053
 msgid "Libellé"
 msgstr "Label"
 
@@ -770,7 +889,7 @@ msgstr "Subject code"
 msgid "Discipline"
 msgstr "Discipline"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1067
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1069
 msgid "3. Aperçu"
 msgstr "3. Preview"
 
@@ -778,66 +897,7 @@ msgstr "3. Preview"
 msgid "Absents du fichier"
 msgstr "Missing from the file"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1095
+#: backend/app/modules/base_school_french/wizards/sts_import.py:1097
 msgid "4. Résultat"
 msgstr "4. Result"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:117
-msgid "Aucun fichier n'a été fourni."
-msgstr "No file was provided."
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:124
-msgid "Le fichier fourni est vide ou illisible."
-msgstr "The file provided is empty or unreadable."
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:148
-msgid "Ce fichier porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}. Une base vaut pour une année et une seule : importez le flux de la bonne année, ou corrigez le paramètre système « Année scolaire »."
-msgstr "This file is for the school year {school_year}-{value} whereas this database is for {expected_year}-{value2}. A database covers one year only: import the feed for the right year, or correct the “School year” system setting."
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:155
-msgid "Le RNE {uai} de ce fichier ne correspond à aucun établissement de la base (RNE connus : {connus}). Créez l'établissement au préalable, ou importez le flux du bon RNE — STS-web produit un fichier par établissement."
-msgstr "The RNE {uai} in this file does not match any school in the database (known RNEs: {connus}). Create the school first, or import the feed for the right RNE — STS-web produces one file per school."
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1009 backend/app/modules/base_school_french/wizards/sts_import.py:966
-msgid "Fichier STS-web"
-msgstr "STS-web file"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1035 backend/app/modules/base_school_french/wizards/sts_import.py:970
-msgid "MEF à rattacher à un niveau"
-msgstr "MEFs to link to a level"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1047 backend/app/modules/base_school_french/wizards/sts_import.py:971
-msgid "Matières à rattacher à une discipline"
-msgstr "Subjects to link to a discipline"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:975
-msgid "Données communes de l'établissement"
-msgstr "School common data"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:976
-msgid "Disciplines"
-msgstr "Disciplines"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:977
-msgid "Matières"
-msgstr "Subjects"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:978
-msgid "MEF"
-msgstr "MEFs"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:979
-msgid "Enseignants"
-msgstr "Teachers"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:980
-msgid "Classes"
-msgstr "Classes"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:982
-msgid "Services"
-msgstr "Teaching assignments"
-
-#: backend/app/modules/base_school_french/ui.json backend/app/modules/base_school_french/wizards/sts_import.py:999
-msgid "Importer un flux STS-web"
-msgstr "Import an STS-web feed"

@@ -1,84 +1,116 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Klepsydrix\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-18 13:03+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
 
-#: backend/app/modules/timetable_solver/__manifest__.py:1
+#: backend/app/modules/timetable_solver/__manifest__.py:3
 msgid "Calcul automatique de l'emploi du temps"
 msgstr "Automatic timetable calculation"
 
-#: backend/app/modules/timetable_solver/__manifest__.py:1
+#: backend/app/modules/timetable_solver/__manifest__.py:6
 msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
 msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:126 backend/app/modules/timetable_solver/solver_routes.py:165
+#: backend/app/modules/timetable_solver/solver_routes.py:86
+msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
+msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
+
+#: backend/app/modules/timetable_solver/solver_routes.py:126
+#: backend/app/modules/timetable_solver/solver_routes.py:165
+#, python-brace-format
 msgid "Domaine solveur inconnu ou non WASM-portable : {kind!r}."
 msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
 
 #: backend/app/modules/timetable_solver/solver_routes.py:171
+#, python-brace-format
 msgid "Champ manquant dans le corps de la requête : {error}."
 msgstr "Missing field in the request body: {error}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:84
-msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
-msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
-
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:17 backend/app/modules/timetable_solver/wizards/classroom_assignment.py:31 backend/app/modules/timetable_solver/wizards/classroom_assignment.py:42
-msgid "Priorité de continuité des salles"
-msgstr "Room continuity priority"
-
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:21 backend/app/modules/timetable_solver/wizards/classroom_assignment.py:47
-msgid "Minimiser les déplacements des professeurs"
-msgstr "Minimise teacher movements"
-
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:22 backend/app/modules/timetable_solver/wizards/classroom_assignment.py:48
-msgid "Minimiser les déplacements des divisions"
-msgstr "Minimise class movements"
-
-#: backend/app/modules/timetable_solver/ui.json backend/app/modules/timetable_solver/wizards/classroom_assignment.py:26
-msgid "Attribuer les salles"
-msgstr "Assign rooms"
-
-#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:69
-msgid "Priorité de continuité invalide."
-msgstr "Invalid continuity priority."
-
-#: backend/app/modules/timetable_solver/ui.json backend/app/modules/timetable_solver/wizards/course_placement.py:21 backend/app/modules/timetable_solver/wizards/course_placement.py:26
+#: backend/app/modules/timetable_solver/ui.json:2
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:24
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:29
 msgid "Placement automatique"
 msgstr "Automatic placement"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:22 backend/app/modules/timetable_solver/wizards/optimize_timetable.py:52
-msgid "Durée de calcul maximale (secondes)"
-msgstr "Maximum calculation time (seconds)"
+#: backend/app/modules/timetable_solver/ui.json:3
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:29
+msgid "Attribuer les salles"
+msgstr "Assign rooms"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:26 backend/app/modules/timetable_solver/wizards/optimize_timetable.py:53
-msgid "Arrêt si aucune amélioration pendant (secondes)"
-msgstr "Stop if no improvement for (seconds)"
-
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:29 backend/app/modules/timetable_solver/wizards/optimize_timetable.py:54
-msgid "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"
-msgstr "Reset rooms already assigned to group status before reassigning them"
-
-#: backend/app/modules/timetable_solver/ui.json backend/app/modules/timetable_solver/wizards/optimize_timetable.py:34
+#: backend/app/modules/timetable_solver/ui.json:4
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:36
 msgid "Optimiser l'emploi du temps"
 msgstr "Optimise the timetable"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:39
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:19
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:34
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:45
+msgid "Priorité de continuité des salles"
+msgstr "Room continuity priority"
+
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:22
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:48
+msgid "Minimiser les déplacements des professeurs"
+msgstr "Minimise teacher movements"
+
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:23
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:49
+msgid "Minimiser les déplacements des divisions"
+msgstr "Minimise class movements"
+
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:70
+msgid "Priorité de continuité invalide."
+msgstr "Invalid continuity priority."
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:23
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:52
+msgid "Durée de calcul maximale (secondes)"
+msgstr "Maximum calculation time (seconds)"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:27
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:53
+msgid "Arrêt si aucune amélioration pendant (secondes)"
+msgstr "Stop if no improvement for (seconds)"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:30
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:54
+msgid "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"
+msgstr "Reset rooms already assigned to group status before reassigning them"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:41
 msgid "Paramètres de l'optimisation"
 msgstr "Optimisation settings"
 
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:82
+#, python-brace-format
 msgid "La durée de calcul maximale doit être comprise entre 1 et {optimize_max_compute_ceiling_seconds} secondes."
 msgstr "The maximum calculation time must be between 1 and {optimize_max_compute_ceiling_seconds} seconds."
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:85
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:86
 msgid "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
 msgstr "The no-improvement stop must be between 1 second and the maximum calculation time."
 
+#: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:5
+msgid "En file d'attente..."
+msgstr "Queued..."
+
+#: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:8
+#, python-brace-format
+msgid "Étape {step} sur {total}"
+msgstr "Step {step} of {total}"
+
 #: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:18
+#, python-brace-format
 msgid "Position {position} sur {count}"
 msgstr "Position {position} of {count}"
 
@@ -87,16 +119,13 @@ msgid "Score :"
 msgstr "Score:"
 
 #: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:23
+#, python-brace-format
 msgid "Temps écoulé : {seconds}s"
 msgstr "Elapsed time: {seconds}s"
 
 #: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:27
 msgid "Arrêter le calcul"
 msgstr "Stop calculation"
-
-#: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:5
-msgid "En file d'attente..."
-msgstr "Queued..."
 
 #: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:56
 msgid "Placement automatique en cours..."
@@ -118,18 +147,6 @@ msgstr "Optimisation — room assignment..."
 msgid "Calcul de l'emploi du temps optimal..."
 msgstr "Calculating the optimal timetable..."
 
-#: frontend/src/modules/timetable_solver/SolverProgressOverlay.vue:8
-msgid "Étape {step} sur {total}"
-msgstr "Step {step} of {total}"
-
-#: frontend/src/modules/timetable_solver/api.ts:104
-msgid "Erreur lors de la récupération du problème solveur"
-msgstr "Error while retrieving the solver problem"
-
-#: frontend/src/modules/timetable_solver/api.ts:127
-msgid "Erreur lors de la soumission du résultat solveur"
-msgstr "Error while submitting the solver result"
-
 #: frontend/src/modules/timetable_solver/api.ts:30
 msgid "Erreur lors de la récupération du statut"
 msgstr "Error while retrieving the status"
@@ -146,7 +163,20 @@ msgstr "Error while interrupting the solver"
 msgid "Erreur lors de la lecture du mode solveur"
 msgstr "Error while reading the solver mode"
 
-#: frontend/src/modules/timetable_solver/solver.ts:171 frontend/src/modules/timetable_solver/solver.ts:176
+#: frontend/src/modules/timetable_solver/api.ts:104
+msgid "Erreur lors de la récupération du problème solveur"
+msgstr "Error while retrieving the solver problem"
+
+#: frontend/src/modules/timetable_solver/api.ts:127
+msgid "Erreur lors de la soumission du résultat solveur"
+msgstr "Error while submitting the solver result"
+
+#: frontend/src/modules/timetable_solver/solver.ts:87
+msgid "Erreur pendant la résolution."
+msgstr "Error during solving."
+
+#: frontend/src/modules/timetable_solver/solver.ts:171
+#: frontend/src/modules/timetable_solver/solver.ts:176
 msgid "Interruption demandée..."
 msgstr "Interruption requested..."
 
@@ -203,6 +233,7 @@ msgid "Ce déplacement dépasse le volume horaire par demi-journée permis pour 
 msgstr "This move exceeds the permitted hours per half-day for this subject."
 
 #: frontend/src/modules/timetable_solver/solver.ts:223
+#, python-brace-format
 msgid "Règle enfreinte : {name}"
 msgstr "Rule broken: {name}"
 
@@ -211,21 +242,21 @@ msgid "Le planning a été dégradé."
 msgstr "The timetable has been degraded."
 
 #: frontend/src/modules/timetable_solver/solver.ts:226
+#, python-brace-format
 msgid "Attention : {message}"
 msgstr "Warning: {message}"
 
 #: frontend/src/modules/timetable_solver/solver.ts:228
+#, python-brace-format
 msgid "Info : {message}"
 msgstr "Info: {message}"
 
 #: frontend/src/modules/timetable_solver/solver.ts:231
+#, python-brace-format
 msgid "Amélioration du planning ! Nouveau score : {hard}H / {medium}M / {soft}S."
 msgstr "Timetable improved! New score: {hard}H / {medium}M / {soft}S."
-
-#: frontend/src/modules/timetable_solver/solver.ts:87
-msgid "Erreur pendant la résolution."
-msgstr "Error during solving."
 
 #: frontend/src/modules/timetable_solver/useClientSolve.ts:63
 msgid "Erreur du Worker solveur"
 msgstr "Solver worker error"
+
