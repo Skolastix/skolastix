@@ -301,6 +301,12 @@ msgid "Code département"
 msgstr "Département code"
 
 #: backend/app/modules/base_school_french/models/ref_academie.py:19
+#: backend/app/modules/base_school_french/models/ref_function.py:14
+#: backend/app/modules/base_school_french/models/ref_teacher_rank.py:18
+msgid "Code"
+msgstr "Code"
+
+#: backend/app/modules/base_school_french/models/ref_academie.py:19
 msgid "ex: 01"
 msgstr "e.g. 01"
 

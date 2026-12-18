@@ -284,7 +284,7 @@ function onRestoreFileChange(event: Event) {
   restoreFile.value = input.files?.[0] || null;
 }
 
-// Même lecture que BinaryFileField.vue (readAsDataURL puis découpe du préfixe "data:...;base64,")
+// Même lecture que BinaryFileField.vue (readAsDataURL puis découpe du préfixe « data:…;base64, »)
 // — un seul et même format d'échange pour tous les fichiers envoyés à l'API.
 function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

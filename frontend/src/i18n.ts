@@ -1,11 +1,11 @@
 // Traduction de l'interface (voir specs/architecture.md § 28.L) : vue3-gettext.
 //
-// Le texte FRANÇAIS sert de clé : `$gettext('Enregistrer')` rend « Enregistrer » en français, sa
+// Le texte FRANÇAIS sert de clé : `$gettext` rend « Enregistrer » tel quel en français, sa
 // traduction sinon. Un texte à trous passe ses valeurs en paramètres `%{nom}`, jamais par
-// concaténation (TypeScript vérifie que chaque paramètre du texte est fourni) :
-//
-//   $gettext('Voulez-vous vraiment supprimer « %{name} » ?', { name: item.name })
-//   $ngettext('%{n} élément', '%{n} éléments', n, { n })
+// concaténation (TypeScript vérifie que chaque paramètre du texte est fourni), par exemple pour
+// « Voulez-vous vraiment supprimer « %{name} » ? » : `$gettext(texte, { name: item.name })`. Le
+// pluriel : `$ngettext(singulier, pluriel, n, { n })`. (Pas d'appel écrit en entier dans ce
+// commentaire : l'outil de relevé le prendrait pour un texte à traduire.)
 //
 // Dans un gabarit, `$gettext` est disponible directement ; dans un script, on l'importe d'ici.
 //
@@ -50,6 +50,31 @@ export function setMessages(lang: string, catalog: Catalog): void {
   gettext.translations = lang === DEFAULT_LANGUAGE ? {} : { [lang]: { ...catalog } };
 }
 
+// Catalogues de l'interface, un par module d'interface (voir specs/architecture.md § 28.L) :
+// `src/i18n/<langue>.po` (commun) et `src/modules/<module>/i18n/<langue>.po`. Vite les compile et
+// les découpe en un fichier par langue et par module (vite-plugin-po.ts) : le navigateur ne
+// télécharge que la langue de l'utilisateur, et le catalogue d'un module seulement quand le module
+// est activé. En français, rien n'est téléchargé.
+type CatalogLoader = () => Promise<{ default: Catalog }>;
+const COMMON_CATALOGS = import.meta.glob<{ default: Catalog }>('./i18n/*.po') as Record<string, CatalogLoader>;
+const MODULE_CATALOGS = import.meta.glob<{ default: Catalog }>('./modules/*/i18n/*.po') as Record<string, CatalogLoader>;
+
+/** Ajoute des traductions à celles de la langue courante. */
+function addMessages(catalog: Catalog): void {
+  const lang = language.value;
+  gettext.translations = { [lang]: { ...(gettext.translations[lang] || {}), ...catalog } };
+}
+
+async function loadCatalog(loaders: Record<string, CatalogLoader>, path: string): Promise<void> {
+  if (language.value === DEFAULT_LANGUAGE || !loaders[path]) return;
+  addMessages((await loaders[path]()).default);
+}
+
+/** Catalogue d'un module d'interface, à son activation (voir modules/registry.ts). */
+export function loadModuleCatalog(module: string, loaders: Record<string, CatalogLoader> = MODULE_CATALOGS): Promise<void> {
+  return loadCatalog(loaders, `./modules/${module}/i18n/${language.value}.po`);
+}
+
 async function fetchJson(url: string): Promise<any | null> {
   try {
     const headers = new Headers();
@@ -63,27 +88,16 @@ async function fetchJson(url: string): Promise<any | null> {
 }
 
 /**
- * Détermine la langue et charge les traductions. Connecté : la langue du compte, sinon celle de
- * l'instance (le serveur répond par la langue effective) ; avant la connexion, le serveur choisit
- * d'après le navigateur. En français, aucune traduction n'est chargée.
+ * Détermine la langue, puis charge le catalogue commun. Connecté : la langue du compte, sinon celle
+ * de l'instance (le serveur répond par la langue effective) ; avant la connexion, le serveur choisit
+ * d'après le navigateur. Le serveur ne fournit que la langue : les textes de l'interface sont ici.
  */
 export async function initI18n(): Promise<void> {
-  const preferences = getSelectedDatabase() ? await fetchJson('/api/ui/preferences') : null;
-  const requested = preferences?.effective_language;
-  if (preferences?.languages) languages.value = preferences.languages;
-  if (requested === DEFAULT_LANGUAGE) {
-    setMessages(DEFAULT_LANGUAGE, {});
-    return;
-  }
-  const catalog = await fetchJson(requested ? `/api/ui/translations?lang=${encodeURIComponent(requested)}` : '/api/ui/translations');
-  if (!catalog) return;
-  languages.value = catalog.languages || languages.value;
-  // Transition (étape 4 du plan des traductions) : les catalogues servis par le serveur écrivent
-  // encore les paramètres `{nom}`, l'interface `%{nom}`.
-  const toGettext = (text: string) => text.replace(/\{(\w+)\}/g, '%{$1}');
-  const messages: Record<string, string> = {};
-  for (const [msgid, msgstr] of Object.entries<string>(catalog.messages || {})) messages[toGettext(msgid)] = toGettext(msgstr);
-  setMessages(catalog.language || DEFAULT_LANGUAGE, messages);
+  const answer = (getSelectedDatabase() ? await fetchJson('/api/ui/preferences') : null) || await fetchJson('/api/ui/language');
+  if (answer?.languages) languages.value = answer.languages;
+  const requested = answer?.effective_language || answer?.language || DEFAULT_LANGUAGE;
+  setMessages(requested in languages.value ? requested : DEFAULT_LANGUAGE, {});
+  await loadCatalog(COMMON_CATALOGS, `./i18n/${language.value}.po`);
   document.documentElement.lang = language.value;
 }
 

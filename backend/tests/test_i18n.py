@@ -36,7 +36,6 @@ def english_catalog():
     """Catalogue anglais injecté ; les vrais fichiers sont relus après le test."""
     i18n.reset_catalogs()
     i18n._CATALOGS["en"] = dict(EN)
-    i18n._FRONTEND["en"] = {"Enregistrer": "Save"}
     yield
     i18n.reset_catalogs()
 
@@ -301,18 +300,20 @@ class TestDeliveredValues:
 
 
 class TestRoutes:
-    def test_translations_route_is_public_and_follows_the_browser(self, english_catalog):
+    def test_language_route_is_public_and_follows_the_browser(self):
+        """Avant la connexion, l'interface ne demande au serveur que la langue : ses textes sont
+        compilés avec elle (catalogues séparés, specs/plan_traductions.md)."""
         from backend.app.main import app
 
         client = TestClient(app)
-        english = client.get("/api/ui/translations", headers={"Accept-Language": "en-US"}).json()
-        assert english["language"] == "en" and english["messages"] == {"Enregistrer": "Save"}
-        french = client.get("/api/ui/translations", headers={"Accept-Language": "fr-FR"}).json()
-        assert french["language"] == "fr" and french["messages"] == {}
-        assert client.get("/api/ui/translations?lang=en").json()["language"] == "en"
+        english = client.get("/api/ui/language", headers={"Accept-Language": "en-US"}).json()
+        assert english == {"language": "en", "languages": {"fr": "Français", "en": "English"}}
+        assert client.get("/api/ui/language", headers={"Accept-Language": "fr-FR"}).json()["language"] == "fr"
+        assert client.get("/api/ui/language", headers={"Accept-Language": "de"}).json()["language"] == "fr"  # instance
+        assert client.get("/api/ui/translations").status_code in (404, 405)  # plus de textes servis
 
     def test_new_routes_stay_out_of_the_published_schema(self):
         from backend.app.main import app
 
         paths = app.openapi()["paths"]
-        assert not any(path.startswith(("/api/ui/translations", "/api/ui/preferences", "/api/ui/schema")) for path in paths)
+        assert not any(path.startswith(("/api/ui/language", "/api/ui/preferences", "/api/ui/schema")) for path in paths)

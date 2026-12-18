@@ -132,7 +132,6 @@ def use_language(language: Optional[str]) -> Iterator[None]:
 # --------------------------------------------------------------------------------------------
 
 _CATALOGS: dict[str, dict[str, str]] = {}
-_FRONTEND: dict[str, dict[str, str]] = {}
 _LOCK = threading.Lock()
 
 
@@ -151,7 +150,6 @@ def _load(language: str) -> None:
     from babel.messages.pofile import read_po
 
     messages: dict[str, str] = {}
-    frontend: dict[str, str] = {}
     for path in catalog_files(language):
         with open(path, "rb") as handle:
             catalog = read_po(handle, locale=language)
@@ -161,10 +159,7 @@ def _load(language: str) -> None:
             # Un module chargé après peut préciser la traduction d'un texte du socle ou d'un module
             # dont il dépend.
             messages[message.id] = message.string
-            if any(filename.startswith("frontend/") for filename, _line in message.locations):
-                frontend[message.id] = message.string
     _CATALOGS[language] = messages
-    _FRONTEND[language] = frontend
 
 
 def catalog(language: str) -> dict[str, str]:
@@ -177,17 +172,10 @@ def catalog(language: str) -> dict[str, str]:
     return _CATALOGS[language]
 
 
-def frontend_messages(language: str) -> dict[str, str]:
-    """Traductions des textes de l'interface (entrées dont une référence est dans `frontend/`)."""
-    catalog(language)
-    return _FRONTEND.get(language, {})
-
-
 def reset_catalogs() -> None:
     """Pour les tests et après `extract` : relire les fichiers au prochain usage."""
     with _LOCK:
         _CATALOGS.clear()
-        _FRONTEND.clear()
         _TREES.clear()
 
 

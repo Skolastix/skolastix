@@ -108,6 +108,13 @@ msgstr "Weekly split-class duration (min)"
 msgid "Élèves en effectif réduit"
 msgstr "Students in reduced-size group"
 
+#: backend/app/modules/timetable_preparation/models/ref_ara.py:12
+#: backend/app/modules/timetable_preparation/models/ref_are.py:12
+#: backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:12
+#: backend/app/modules/timetable_preparation/models/service_planning.py:496
+msgid "Code"
+msgstr "Code"
+
 #: backend/app/modules/timetable_preparation/models/ref_ara.py:13
 #: backend/app/modules/timetable_preparation/models/teacher.py:42
 #: backend/app/modules/timetable_preparation/models/teacher.py:245
@@ -728,6 +735,10 @@ msgstr "Weightings"
 #: backend/app/modules/timetable_preparation/wizards/course_generation.py:110
 msgid "Un Service directement lié à un Group ne peut porter que des répartitions de type Classe entière (FULL_CLASS) : le Group représente déjà la population cible, un dédoublement/effectif réduit supplémentaire n'est pas géré."
 msgstr "A teaching assignment directly linked to a Group can only have Whole class (FULL_CLASS) distributions: the Group already represents the target population, and an additional split class/reduced-size group is not supported."
+
+#: backend/app/modules/timetable_preparation/wizards/course_generation.py:235
+msgid "Confirmation"
+msgstr "Confirmation"
 
 #: backend/app/modules/timetable_preparation/wizards/course_generation.py:242
 msgid "Résultat"

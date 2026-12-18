@@ -12,12 +12,13 @@ Ce qui est relevé (le texte français est la clé) :
   `npgettext()` — extracteur Python de Babel ;
 - gabarits de rapports (`*.html`) : `_()`, `ngettext()` — extracteur Jinja (`jinja2.ext.babel_extract`) ;
 - `ui.json` des modules (clés d'affichage, noms des filtres prédéfinis), `data/*.json` (textes livrés),
-  `__manifest__.py` (libellé, description) — nos extracteurs, branchés sur Babel (`extractors.py`) ;
-- frontend (`frontend/src`, `.vue` et `.ts`, hors tests) : `_t('…')` — jusqu'à ce que l'interface ait
-  ses propres catalogues (étape 5 du plan des traductions).
+  `__manifest__.py` (libellé, description) — nos extracteurs, branchés sur Babel (`extractors.py`).
 
-Chaque texte va dans le `.po` de son module (`backend/app/modules/<m>/` ou
-`frontend/src/modules/<m>/`), ou dans celui du socle (`backend/app/core/i18n/`). Un texte présent dans
+Les textes de l'interface ont leurs propres catalogues, relevés par l'outil de vue3-gettext
+(`npm run i18n:extract`, frontend/scripts/i18n-extract.mjs) : le serveur ne lit pas le frontend.
+
+Chaque texte va dans le `.po` de son module (`backend/app/modules/<m>/i18n/`), ou dans celui du socle
+(`backend/app/core/i18n/`). Un texte présent dans
 le socle n'est écrit que là ; un texte de plusieurs modules, dans chacun. La fusion est celle de Babel
 (`Catalog.update`) : les traductions existantes sont conservées ; un texte légèrement modifié garde
 sa traduction, marquée `fuzzy` (« à relire ») ; un texte disparu du code est retiré du fichier. Un
@@ -39,7 +40,6 @@ from backend.app.core.i18n import CORE_I18N_DIR, DEFAULT_LANGUAGE, LANGUAGES
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 APP = REPO_ROOT / "backend" / "app"
-FRONTEND = REPO_ROOT / "frontend" / "src"
 CORE = "__core__"
 PROJECT = "Klepsydrix"
 
@@ -61,8 +61,6 @@ KEYWORDS = {
 
 def _method(path: Path) -> Optional[str]:
     """Extracteur Babel d'un fichier (None : fichier non relevé)."""
-    if path.is_relative_to(FRONTEND):
-        return f"{_EXTRACTORS}:extract_frontend" if path.suffix in (".vue", ".ts") else None
     if path.name == "__manifest__.py":
         return f"{_EXTRACTORS}:extract_manifest"
     if path.suffix == ".py":
@@ -79,8 +77,6 @@ def _method(path: Path) -> Optional[str]:
 def _module_of(path: Path) -> str:
     parts = path.relative_to(REPO_ROOT).parts
     if parts[:3] == ("backend", "app", "modules") and len(parts) > 4:
-        return parts[3]
-    if parts[:3] == ("frontend", "src", "modules") and len(parts) > 4:
         return parts[3]
     return CORE
 
@@ -110,9 +106,7 @@ MessageKey = tuple  # (contexte, identifiant) ; identifiant : texte, ou (singuli
 def collect() -> dict[str, dict[MessageKey, list[tuple[str, int]]]]:
     """{module: {(contexte, identifiant): [(fichier, ligne)]}}, dans l'ordre de première apparition."""
     found: dict[str, dict] = defaultdict(dict)
-    for root in (APP, FRONTEND):
-        if not root.is_dir():
-            continue
+    for root in (APP,):
         for path in _files(root):
             module = _module_of(path)
             relative = path.relative_to(REPO_ROOT).as_posix()

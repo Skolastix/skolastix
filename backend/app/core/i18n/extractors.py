@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import ast
 import json
-import re
 from typing import Iterator
 
 from backend.app.core.i18n import DELIVERED_TEXT_COLUMNS, DISPLAY_KEYS
@@ -67,20 +66,3 @@ def extract_manifest(fileobj, keywords, comment_tags, options) -> _Extracted:
                 if isinstance(key, ast.Constant) and key.value in DISPLAY_KEYS and isinstance(value, ast.Constant) \
                         and isinstance(value.value, str):
                     yield value.lineno, None, value.value, []
-
-
-# Interface (jusqu'à l'étape 5 du plan des traductions, où elle aura ses propres catalogues).
-# Les textes s'y écrivent `%{nom}` (vue3-gettext) ; les catalogues du serveur gardent `{nom}`.
-_FRONTEND_CALL = re.compile(r"""\$gettext\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)""")
-
-
-def _unescape_js(text: str) -> str:
-    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), text)
-
-
-def extract_frontend(fileobj, keywords, comment_tags, options) -> _Extracted:
-    content = fileobj.read().decode("utf-8")
-    for match in _FRONTEND_CALL.finditer(content):
-        raw = next(group for group in match.groups() if group is not None)
-        text = re.sub(r"%\{(\w+)\}", r"{\1}", _unescape_js(raw))
-        yield content.count("\n", 0, match.start()) + 1, None, text, []

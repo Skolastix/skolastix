@@ -182,14 +182,17 @@ from pydantic import BaseModel  # noqa: E402
 from backend.app.core.route_guard import system_scoped  # noqa: E402
 
 
-@router.get("/translations", include_in_schema=False)
-@system_scoped("Textes de l'interface, nécessaires dès l'écran de connexion, avant toute session. Aucune donnée de base.")
-def get_translations(lang: Optional[str] = None):
-    """Traductions des textes de l'interface dans la langue demandée (à défaut, celle du navigateur)."""
-    from backend.app.core.i18n import LANGUAGES, frontend_messages, get_language, normalize
+@router.get("/language", include_in_schema=False)
+@system_scoped("Langue de l'interface, nécessaire dès l'écran de connexion, avant toute session. Aucune donnée de base.")
+def get_interface_language():
+    """
+    Langue de l'interface avant la connexion : celle du navigateur (Accept-Language) parmi les
+    langues proposées, à défaut celle de l'instance. Les textes de l'interface ne passent pas par le
+    serveur : ils sont compilés avec elle (frontend/src/i18n, specs/architecture.md § 28.L).
+    """
+    from backend.app.core.i18n import LANGUAGES, get_language
 
-    language = normalize(lang) or get_language()
-    return {"language": language, "languages": LANGUAGES, "messages": frontend_messages(language)}
+    return {"language": get_language(), "languages": LANGUAGES}
 
 
 @router.get("/preferences", include_in_schema=False)

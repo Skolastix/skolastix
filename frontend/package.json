@@ -11,7 +11,8 @@
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "docs:screenshots:chef": "node scripts/doc-screenshots/capture-chef-etablissement.mjs",
-    "docs:screenshots:superadmin": "node scripts/doc-screenshots/capture-superadmin.mjs"
+    "docs:screenshots:superadmin": "node scripts/doc-screenshots/capture-superadmin.mjs",
+    "i18n:extract": "node scripts/i18n-extract.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

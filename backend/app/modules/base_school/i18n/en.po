@@ -532,6 +532,18 @@ msgstr "Period type"
 msgid "Code de la période"
 msgstr "Period code"
 
+#: backend/app/modules/base_school/models/period.py:15
+msgid "ex: S1"
+msgstr "e.g. S1"
+
+#: backend/app/modules/base_school/models/period.py:16
+msgid "Nom de la période"
+msgstr "Period name"
+
+#: backend/app/modules/base_school/models/period.py:16
+msgid "ex: Semestre 1"
+msgstr "e.g. Semester 1"
+
 #: backend/app/modules/base_school/models/period_type.py:13
 msgid "Libellé du type de période"
 msgstr "Period type label"
@@ -544,6 +556,17 @@ msgstr "e.g. Term"
 #: backend/app/modules/base_school/ui.json:534
 msgid "Périodes"
 msgstr "Periods"
+
+#: backend/app/modules/base_school/models/ref_accompaniment_project_type.py:14
+#: backend/app/modules/base_school/models/ref_exit_reason.py:15
+#: backend/app/modules/base_school/models/ref_job.py:15
+#: backend/app/modules/base_school/models/ref_legal_guardian.py:14
+#: backend/app/modules/base_school/models/ref_regime.py:15
+#: backend/app/modules/base_school/models/ref_relative_link.py:15
+#: backend/app/modules/base_school/models/ref_title.py:19
+#: backend/app/modules/base_school/ui.json:132
+msgid "Code"
+msgstr "Code"
 
 #: backend/app/modules/base_school/models/ref_accompaniment_project_type.py:15
 #: backend/app/modules/base_school/models/student.py:117
@@ -892,6 +915,11 @@ msgstr "e.g. Marc"
 #: backend/app/modules/base_school/models/teacher.py:30
 msgid "Établissement Principal"
 msgstr "Main school"
+
+#: backend/app/modules/base_school/models/teacher.py:42
+#: backend/app/modules/base_school/ui.json:167
+msgid "Photo"
+msgstr "Photo"
 
 #: backend/app/modules/base_school/models/teacher.py:43
 msgid "Autorisation de diffuser la photo"

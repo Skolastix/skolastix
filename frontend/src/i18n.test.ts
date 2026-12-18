@@ -1,7 +1,7 @@
 // Traduction de l'interface (vue3-gettext) : le texte français sert de clé (voir i18n.ts,
 // architecture.md § 28.L).
 import { afterEach, describe, expect, it } from 'vitest';
-import { $gettext, $ngettext, $pgettext, locale, setMessages } from './i18n';
+import { $gettext, $ngettext, $pgettext, loadModuleCatalog, locale, setMessages } from './i18n';
 
 describe('$gettext', () => {
   afterEach(() => setMessages('fr', {}));
@@ -35,5 +35,21 @@ describe('$gettext', () => {
     setMessages('en', { Ouvrir: { menu: 'Open', session: 'Start' } });
     expect($pgettext('menu', 'Ouvrir')).toBe('Open');
     expect($pgettext('session', 'Ouvrir')).toBe('Start');
+  });
+
+  it("ajoute le catalogue d'un module à son activation, sans perdre le catalogue commun", async () => {
+    setMessages('en', { Enregistrer: 'Save' });
+    const loaders = { './modules/demo/i18n/en.po': async () => ({ default: { 'Placement automatique': 'Automatic placement' } }) };
+    await loadModuleCatalog('demo', loaders);
+    expect($gettext('Placement automatique')).toBe('Automatic placement');
+    expect($gettext('Enregistrer')).toBe('Save');
+    await loadModuleCatalog('absent', loaders); // module sans catalogue : rien à charger
+    expect($gettext('Enregistrer')).toBe('Save');
+  });
+
+  it("ne télécharge rien en français", async () => {
+    let called = false;
+    await loadModuleCatalog('demo', { './modules/demo/i18n/fr.po': async () => { called = true; return { default: {} }; } });
+    expect(called).toBe(false);
   });
 });

@@ -21,6 +21,7 @@
 // revient à ajouter son dossier, sans fichier central à modifier. Le code d'un module forme un
 // fichier séparé, téléchargé seulement si le serveur annonce le module comme chargé (whoami) — et
 // chacun de ses composants seulement quand il est affiché.
+import { loadModuleCatalog } from '../i18n';
 import { defineAsyncComponent, shallowReactive } from 'vue';
 import type { Component, Ref } from 'vue';
 import type { QueryClient } from '@tanstack/vue-query';
@@ -161,7 +162,9 @@ export async function activateModules(names: string[], loaders: Record<string, L
   for (const name of names) {
     if (activated.has(name) || !byName[name]) continue;
     activated.add(name);
-    const definition = (await byName[name]()).default || {};
+    // Le catalogue de traduction du module arrive avec lui (rien en français, voir i18n.ts).
+    const [loaded] = await Promise.all([byName[name](), loadModuleCatalog(name)]);
+    const definition = loaded.default || {};
     for (const [panelName, load] of Object.entries(definition.panels || {})) {
       panels[panelName] = defineAsyncComponent(load);
     }
