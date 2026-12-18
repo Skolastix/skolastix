@@ -352,8 +352,9 @@ En développement, `./start_services.sh start` lance aussi l'exécuteur à part 
 automatique : `./start_services.sh restart` après une modification du code des calculs.
 
 **Mémoire à prévoir** : chaque worker a ses processus d'impression (`printing.workers`, 100 à
-200 Mo chacun) ; avec `server_calculations: process`, chaque calcul simultané a son processus (100
-à 200 Mo de plus), et sa propre JVM avec Timefold — `jvm_max_heap_mb` borne alors **chaque**
+200 Mo chacun) ; avec `server_calculations: process`, chaque calcul simultané a son processus (150
+à 250 Mo de plus — environ 200 Mo mesurés avec SolverForge sur la base de démonstration), et sa
+propre JVM avec Timefold — `jvm_max_heap_mb` borne alors **chaque**
 calcul, et le total peut atteindre `max_concurrent_solves × jvm_max_heap_mb` (l'exécuteur l'écrit
 dans son journal au démarrage).
 

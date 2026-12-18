@@ -889,7 +889,9 @@ fin). Le processus de calcul ouvre sa propre session (la fabrique de sessions de
 donc être transmissible : `_default_session`, fonction de module), ignore SIGINT/SIGTERM (c'est
 l'exécuteur qui l'arrête proprement ; `KillMode=mixed` dans les unités systemd). Plantage : le tube
 se ferme, l'exécuteur lève le verrou de la base (`failed`), remplace le processus, les autres calculs
-continuent. À l'inverse, un processus de calcul dont l'exécuteur meurt sans prévenir sort aussitôt, sans rien
+continuent. Mémoire : environ 200 Mo par processus de calcul (mesuré avec SolverForge sur la base
+de démonstration, 190 à 205 Mo pendant le calcul ; 98 Mo pour l'exécuteur à part), d'où les « 150 à
+250 Mo » de la documentation. À l'inverse, un processus de calcul dont l'exécuteur meurt sans prévenir sort aussitôt, sans rien
 écrire : le nouvel exécuteur marque le calcul interrompu et lève le verrou, et un orphelin qui
 écrirait ensuite dans une base redevenue modifiable serait pire que tout perdre. Avec Timefold, une JVM par processus : `jvm_max_heap_mb` borne alors chaque calcul (le
 total possible est écrit dans le journal au démarrage).

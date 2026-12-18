@@ -83,7 +83,7 @@ timetable_solver:
   server_executor: in_web
   # - comment tourne chaque calcul : thread (défaut, le moins de mémoire, mais un plantage du moteur
   #   emporte tous les calculs en cours) ou process (un processus par calcul : un plantage n'emporte
-  #   que le sien ; compter 100 à 200 Mo de plus par calcul simultané, une JVM de plus avec Timefold).
+  #   que le sien ; compter 150 à 250 Mo de plus par calcul simultané, une JVM de plus avec Timefold).
   server_calculations: thread
   # Tas maximal de la JVM (-Xmx, en Mo, Timefold uniquement) : protège la RAM de l'hôte si plusieurs
   # résolutions tournent en même temps. Avec server_calculations: thread, toutes les résolutions
