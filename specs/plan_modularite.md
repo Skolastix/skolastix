@@ -1338,7 +1338,7 @@ de définition, pour disposer d'une référence stable.
 | Correction demandée (après le lot 8) : la saisie d'un vœu sur la grille des vœux s'enregistre de nouveau ; la requête partait sans l'en-tête de la base (`fetch` brut au lieu d'`apiFetch`) et le serveur la refusait (428), depuis le passage à plusieurs bases, bien avant le lot 0 | Oui : le vœu posé est enregistré |
 | Colonne `users.language` (lot 9), langue choisie par l'utilisateur, privée | Non : absente de l'API et des écrans |
 | Colonne `ir_modules.active` et deux routes de la console d'administration (lot 10) : modules activés dans une base | Administrateurs seulement : bouton « Modules » dans la console ; avec tous les modules actifs, l'application est identique |
-| Champ « Langue pour les documents » (`document_language`) sur les enseignants, personnels, élèves et responsables (lot 11) | Oui : un champ de plus dans ces formulaires (en fin du groupe « Données administratives » pour les enseignants, en dernier ailleurs). Vide, rien ne change dans les documents |
+| Champ « Langue pour les documents » (`document_language`) sur les enseignants, personnels, élèves et responsables (lot 11) — accepté par l'utilisateur le 18 décembre 2026 | Oui : un champ de plus dans ces formulaires (en fin du groupe « Données administratives » pour les enseignants, en dernier ailleurs). Vide, rien ne change dans les documents |
 
 **Lots 9 à 11.** Ils apportent de vraies nouveautés. Celles-ci ne changent rien tant qu'on ne s'en sert pas :
 une installation en français, où tous les modules sont actifs, reste identique à la référence.
