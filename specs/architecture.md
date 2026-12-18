@@ -3870,12 +3870,33 @@ même rapport :
 Règle : **pas de bordure `dotted` dans un gabarit répété sur de nombreuses pages**. Les tests
 (`test_divider_is_dashed_and_behind_course_boxes`) le vérifient pour le séparateur de créneau.
 
-**Ce qui reste à gagner.** Le temps restant vient de la mise en page, écrite en Python pur. La
-grille est construite en flexbox, avec des centaines d'éléments en position absolue par page, que la
-mise en page flex recalcule plusieurs fois. Le §A recommandait `<table>`, que ce gabarit n'utilise
-pas : c'est la piste suivante, pas encore mesurée.
+**La structure en flexbox coûtait l'autre moitié.** Le temps restant venait de la mise en page,
+écrite en Python pur. La grille était construite en flexbox, avec une centaine d'éléments en
+position absolue par page : WeasyPrint recalcule plusieurs fois le contenu de chaque enfant flex,
+soit environ 1 000 calculs d'éléments positionnés par page (comptés au profileur). La structure
+extérieure est désormais un **tableau à largeurs fixes** (`table-layout: fixed`, une ligne
+d'en-têtes, une ligne de colonnes), qui calcule chaque case une seule fois. Le positionnement en
+pourcentage à l'intérieur de chaque colonne ne change pas : il vit dans une zone interne
+`.timetable-col-area` en `position: relative`, parce que `position: relative` sur une case de
+tableau n'est pas défini en CSS 2.1. Le gabarit ne gagne que ces deux balises ; ses blocs Jinja,
+donc les surcharges des modules, sont intacts.
 
-**Conséquence sur l'architecture.** Avec des rendus de plusieurs dizaines de secondes, le verrou
+| Structure (40 grilles enseignants, en tirets) | Grilles de la démo (1 à 2 cours) | Grilles remplies (24 cours, simulées) |
+|---|---|---|
+| flexbox (avant) | 4,3 s | 10,6 s |
+| **tableau fixe (retenu)** | **2,7 s** | **4,3 s** |
+| éléments flottants | 2,9 s | 5,0 s |
+
+Soit environ **0,11 s par page remplie**, contre 0,27 s. Rendu comparé à l'image : seule la largeur
+des colonnes bouge d'environ un pixel. Depuis le départ (pointillés et flexbox), les 40 grilles de la
+démo passent de 6,9 s à 2,7 s, et leur PDF de 5,9 Mo à 340 Ko.
+
+Règle, qui précise le ⚠️ du §A : **pas de flexbox pour la structure d'un gabarit répété sur de
+nombreuses pages**, surtout autour d'éléments positionnés ; un tableau à largeurs fixes fait la même
+chose en une passe.
+
+**Conséquence sur l'architecture.** Même divisé par deux ou trois, un rendu de grilles reste long
+pour un gros établissement (de l'ordre de 15 à 20 s pour 150 enseignants, par extrapolation). Le verrou
 global du §H devient un vrai goulot d'étranglement : une seule impression à la fois par processus.
 Pour imprimer plusieurs documents en parallèle, il faudra faire les rendus dans des processus
 séparés (chacun avec son propre Pango et son propre ramasse-miettes), avec ou sans Timefold. Côté

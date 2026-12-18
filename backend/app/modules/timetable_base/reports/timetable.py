@@ -11,8 +11,8 @@ ressource (contournerait le domaine d'accès de `Course`, voir reports/base.py) 
 d'association (colonnes brutes) servent à corréler des ids, la lecture réelle des cours passe par
 `Course.read()`/`browse()`.
 
-Positionnement en POURCENTAGE (pas de `<tr>` par créneau) : chaque colonne jour est un unique
-conteneur `position: relative` sur toute la hauteur de la grille, dans lequel créneaux gris
+Positionnement en POURCENTAGE (pas de `<tr>` par créneau) : chaque colonne jour porte un unique
+conteneur `position: relative` sur toute la hauteur de la grille (.timetable-col-area), dans lequel créneaux gris
 (inactifs), trait de récréation et boîtes de cours sont positionnés en `top`/`height`/`left`/`width`
 absolus — seule façon d'obtenir une hauteur de boîte proportionnelle à la durée réelle du cours (un
 cours d'1h doit être deux fois plus haut qu'un cours de 30 min) tout en gardant plusieurs cours
@@ -349,7 +349,9 @@ def _day_lines(day_value: int, hour_rows: list, row_templates: list, existing_da
     rasterisation, un trait traversait visiblement un cours malgré z-index inférieur. Le replacer en
     enfant direct de CHAQUE .timetable-day-col (frère immédiat des boîtes de cours qu'il doit pouvoir
     recouvrir, exactement comme .timetable-break-line — jamais pris en défaut, seul le séparateur
-    l'était) restaure un empilement fiable, sans aucun découpage géométrique à faire ici.
+    l'était) restaure un empilement fiable, sans aucun découpage géométrique à faire ici. (Depuis
+    le passage de la structure en tableau, ces frères vivent dans .timetable-col-area, la zone
+    interne de la colonne : la relation de fratrie, elle, n'a pas changé.)
 
     Retourne (dividers, breaks), chacun `[{top_pct}, ...]`.
     """

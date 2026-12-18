@@ -3,16 +3,24 @@ Grille d'emploi du temps (reports/timetable.py) — une page par ressource impri
 base.css (voir ReportDef.extra_css) : rien ici n'est réutilisé par un autre rapport.
 
 Positionnement en POURCENTAGE plutôt qu'un <tr> par créneau (voir docstring de timetable.py) :
-chaque colonne jour est un bloc `position: relative` de hauteur FIXE (.timetable-body-row), dans
-lequel créneaux gris, trait de récréation et boîtes de cours sont posés en `top`/`height` absolus —
+chaque colonne porte une zone `position: relative` de hauteur FIXE (.timetable-col-area), dans
+laquelle créneaux gris, trait de récréation et boîtes de cours sont posés en `top`/`height` absolus —
 seule façon d'obtenir une hauteur de boîte proportionnelle à la durée réelle d'un cours tout en
 gardant plusieurs cours parallèles côte à côte (voir CourseCard.vue, même modèle
 overlapIndex/overlapCount).
 
-Hauteur de .timetable-body-row : constante délibérée, pas un calcul dynamique — voir le commentaire
+Hauteur de .timetable-col-area : constante délibérée, pas un calcul dynamique — voir le commentaire
 détaillé au-dessus de la règle elle-même, plus bas, pour le calcul exact du budget disponible. Avec
 un pas horaire fin (STANDARD_TIMESLOT_DURATION) et une grande amplitude, les lignes deviennent
 mécaniquement très fines : c'est le prix de tenir sur une seule page, pas un bug.
+
+Structure extérieure en TABLEAU à largeurs fixes (`table-layout: fixed`), jamais en flexbox : une
+ligne d'en-têtes, une ligne de colonnes. WeasyPrint recalcule plusieurs fois le contenu de chaque
+enfant flex, donc chaque élément positionné qu'il contient (environ 1 000 calculs par page pour une
+centaine d'éléments) ; un tableau fixe calcule chaque case une seule fois. Mesuré sur 40 grilles
+de 24 cours : 10,6 s en flexbox, 4,5 s en tableau, rendu identique (architecture.md §22.I).
+`position: relative` sur une case de tableau n'étant pas fiable (non défini en CSS 2.1), c'est la
+zone interne .timetable-col-area qui sert de repère aux éléments positionnés.
 */
 h2.timetable-page-title {
     font-size: 12pt;
@@ -26,13 +34,15 @@ h2.timetable-page-title {
 }
 
 .timetable-wrapper {
-    display: flex;
-    flex-direction: column;
+    display: table;
+    table-layout: fixed;
+    width: 100%;
+    border-spacing: 0;
 }
 
-.timetable-header-row {
-    display: flex;
-    border-bottom: 1pt solid #94a3b8;
+.timetable-header-row,
+.timetable-body-row {
+    display: table-row;
 }
 
 .timetable-hour-header,
@@ -44,16 +54,20 @@ h2.timetable-page-title {
     color: #475569;
     text-align: center;
     padding: 3pt 0;
+    display: table-cell;
+    /* Sur les cases et non sur la ligne : une bordure de ligne de tableau n'existe qu'en
+       `border-collapse: collapse`. */
+    border-bottom: 1pt solid #94a3b8;
 }
 
+/* Largeur posée sur la première ligne : c'est elle qui fixe les colonnes en `table-layout: fixed`,
+   les colonnes jour se partageant le reste à parts égales. */
 .timetable-hour-header {
     width: 18mm;
-    flex-shrink: 0;
     border-right: 1pt solid #cbd5e1;
 }
 
 .timetable-day-header {
-    flex: 1;
     border-right: 1pt solid #e2e8f0;
 }
 
@@ -70,16 +84,18 @@ h2.timetable-page-title {
    (.timetable-header-row) en consomment environ 15mm — 145mm laisse une marge de sécurité mesurée
    empiriquement (rendu PDF réel, voir TestTimetablePageBudget dans test_reports_timetable.py, qui
    vérifie qu'une grille d'une seule ressource tient bien sur une seule page produite). */
-.timetable-body-row {
-    display: flex;
-    height: 145mm;
+.timetable-col-area {
     position: relative;
+    height: 145mm;
+}
+
+.timetable-hour-col,
+.timetable-day-col {
+    display: table-cell;
+    vertical-align: top;
 }
 
 .timetable-hour-col {
-    width: 18mm;
-    flex-shrink: 0;
-    position: relative;
     border-right: 1pt solid #cbd5e1;
 }
 
@@ -106,9 +122,9 @@ h2.timetable-page-title {
     transform: translateY(-100%);
 }
 
-/* Posé directement dans .timetable-body-row (voir timetable.html), PAS dans .timetable-hour-col :
-   left:0/right:0 s'étend alors sur toute la largeur de la grille (horaire + tous les jours), pas
-   seulement la colonne horaire. En tirets — `border-top` (pas `background-color`, qui ne peut
+/* Posé dans la zone de CHAQUE colonne (.timetable-col-area, voir timetable.html et
+   timetable.py::_day_lines), frère direct des boîtes de cours qu'il doit pouvoir recouvrir.
+   En tirets — `border-top` (pas `background-color`, qui ne peut
    pas produire de tirets) sur un élément `height: 0`. Jamais `dotted` : WeasyPrint dessine chaque
    point comme un cercle (4 courbes de Bézier), soit ~130 000 cercles pour 40 grilles — mesuré :
    3,3 s d'écriture et 5,9 Mo de PDF, contre 0,6 s et 337 Ko en tirets (architecture.md §22.I).
@@ -125,9 +141,12 @@ h2.timetable-page-title {
 }
 
 .timetable-day-col {
-    flex: 1;
-    position: relative;
     border-right: 1pt solid #e2e8f0;
+}
+
+/* Un cours ne déborde jamais sur la colonne voisine ; la colonne horaire, elle, laisse dépasser
+   ses étiquettes (translateY). */
+.timetable-day-col .timetable-col-area {
     overflow: hidden;
 }
 

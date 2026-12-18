@@ -24,7 +24,7 @@
                            sans condition par jour — voir col.dividers ci-dessous pour le pendant
                            PAR JOUR (celui qui doit disparaître sur les cases grisées / sous un
                            cours). #}
-                        <div class="timetable-hour-col">
+                        <div class="timetable-hour-col"><div class="timetable-col-area">
                             {% block hour_column scoped %}{% for row in hour_rows %}
                                 {% if row.show_divider_after %}
                                     <div class="timetable-hour-divider" style="top: {{ row.bottom_pct }}%;"></div>
@@ -32,9 +32,9 @@
                                 <span class="timetable-hour-start" style="top: {{ row.top_pct }}%;">{{ row.start_label }}</span>
                                 <span class="timetable-hour-end" style="top: {{ row.bottom_pct }}%;">{{ row.end_label }}</span>
                             {% endfor %}{% endblock %}
-                        </div>
+                        </div></div>
                         {% for col in page.day_columns %}
-                            <div class="timetable-day-col">
+                            <div class="timetable-day-col"><div class="timetable-col-area">
                                 {% for block in col.inactive_blocks %}
                                     <div class="timetable-inactive-block" style="top: {{ block.top_pct }}%; height: {{ block.height_pct }}%;"></div>
                                 {% endfor %}
@@ -56,7 +56,7 @@
                                         {% if course.week_badge %}<div class="timetable-week-badge timetable-week-badge--{{ course.week_badge|lower }}">{{ course.week_badge }}</div>{% endif %}{% endblock %}
                                     </div>
                                 {% endfor %}
-                            </div>
+                            </div></div>
                         {% endfor %}
                     </div>
                 </div>
