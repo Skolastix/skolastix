@@ -108,8 +108,11 @@ h2.timetable-page-title {
 
 /* Posé directement dans .timetable-body-row (voir timetable.html), PAS dans .timetable-hour-col :
    left:0/right:0 s'étend alors sur toute la largeur de la grille (horaire + tous les jours), pas
-   seulement la colonne horaire. En pointillés — `border-top` (pas `background-color`, qui ne peut
-   pas produire de pointillés) sur un élément `height: 0`. z-index STRICTEMENT sous
+   seulement la colonne horaire. En tirets — `border-top` (pas `background-color`, qui ne peut
+   pas produire de tirets) sur un élément `height: 0`. Jamais `dotted` : WeasyPrint dessine chaque
+   point comme un cercle (4 courbes de Bézier), soit ~130 000 cercles pour 40 grilles — mesuré :
+   3,3 s d'écriture et 5,9 Mo de PDF, contre 0,6 s et 337 Ko en tirets (architecture.md §22.I).
+   Un dégradé ou un motif SVG répété est plus lent encore. z-index STRICTEMENT sous
    .timetable-course-box (2) : un cours à cheval sur la ligne la recouvre entièrement (fond opaque
    de la boîte), la ligne ne doit jamais transparaître à travers un cours. */
 .timetable-hour-divider {
@@ -117,7 +120,7 @@ h2.timetable-page-title {
     left: 0;
     right: 0;
     height: 0;
-    border-top: 1pt dotted #94a3b8;
+    border-top: 1pt dashed #94a3b8;
     z-index: 1;
 }
 
@@ -142,8 +145,8 @@ h2.timetable-page-title {
     z-index: 0;
 }
 
-/* Trait de récréation : plus épais que le pointillé de créneau (.timetable-hour-divider) pour
-   rester bien distinct de lui, et toujours en trait PLEIN (background-color, jamais dotted) — "en
+/* Trait de récréation : plus épais que le tireté de créneau (.timetable-hour-divider) pour
+   rester bien distinct de lui, et toujours en trait PLEIN (background-color, jamais en tirets) — "en
    arrière-plan" signifie sous les boîtes de cours (jamais les masquer), pas sous les cases grisées
    — d'où un z-index intermédiaire, comme à l'écran (BaseGrid.vue, .break-line en surimpression du
    fond mais sous les cours). */
