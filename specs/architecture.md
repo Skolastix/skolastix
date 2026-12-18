@@ -5213,3 +5213,7 @@ l'autre l'anglais, écrans et rapports compris.
 
 **Pas encore fait** (voir plan § 7.3) : les textes français *enregistrés en base* (nom d'un cours
 composé, « Composé : … ») restent dans la langue de celui qui les a créés.
+
+**Suite prévue** : séparer les catalogues du serveur et de l'interface, et outiller chaque côté avec
+l'outil gettext standard de son écosystème (Babel, vue3-gettext) — voir
+[plan_traductions.md](plan_traductions.md).
