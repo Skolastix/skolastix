@@ -8,7 +8,7 @@
     <!-- En-tête Draggable -->
     <div class="popin-header" @mousedown="startDrag">
       <div class="header-title-group">
-        <span v-if="courses.length > 1" class="header-badge">{{ _t('{count} sélectionnés', { count: courses.length }) }}</span>
+        <span v-if="courses.length > 1" class="header-badge">{{ $gettext('%{count} sélectionnés', { count: courses.length }) }}</span>
         <span class="header-badge duration-badge" style="background-color: rgba(16, 185, 129, 0.08); color: #059669; border-color: rgba(16, 185, 129, 0.2);">⏱️ {{ totalDurationHours }}</span>
         <span v-if="headerWeekTypeLabel" class="header-badge week-badge">🔄 {{ headerWeekTypeLabel }}</span>
         <span v-if="headerPeriodCodes" class="header-badge period-badge">📅 {{ headerPeriodCodes }}</span>
@@ -21,12 +21,12 @@
       <!-- Section Matière (singulier : un cours n'a qu'un seul subject_id, contrairement aux
            autres sections ci-dessous qui sont toutes des relations N-N) -->
       <div class="consolidated-section">
-        <div class="section-title">{{ subjectCount }} 📖 {{ _t('Matière') }}</div>
+        <div class="section-title">{{ subjectCount }} 📖 {{ $gettext('Matière') }}</div>
         <div v-if="isSingle" class="editable-field" :style="subjectFieldStyle">
           <SearchableSelect
             :modelValue="singleCourse.subject_id ?? null"
             :options="subjectOptions"
-            :placeholder="_t('-- Aucune matière --')"
+            :placeholder="$gettext('-- Aucune matière --')"
             @update:modelValue="(val: any) => updateCourseField('subject_id', val)"
           />
         </div>
@@ -53,7 +53,7 @@
 
       <!-- Salles : section séparée, voir commentaire de RESOURCE_TYPES ci-dessus. -->
       <div class="consolidated-section">
-        <div class="section-title">{{ classroomRequirementCount }} 🏢 {{ _t('Salles') }}</div>
+        <div class="section-title">{{ classroomRequirementCount }} 🏢 {{ $gettext('Salles') }}</div>
         <div v-if="isSingle" class="editable-field">
           <OwnedRelationField
             :modelValue="classroomRequirementIds"
@@ -88,7 +88,7 @@ import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group
 import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../../../utils/resourceFormatters';
 import { useDataStore } from '../../../stores/data';
 import * as api from '../../../services/api';
-import { _t } from '../../../i18n';
+import { $gettext } from '../../../i18n';
 
 const dataStore = useDataStore();
 
@@ -142,7 +142,7 @@ function weekTypeLabelFor(weekType: string): string {
 const headerWeekTypeLabel = computed(() => {
   const distinct = new Set(props.courses.map(c => c.week_type));
   if (distinct.size === 0) return '';
-  if (distinct.size > 1) return _t('Semaines multiples');
+  if (distinct.size > 1) return $gettext('Semaines multiples');
   return weekTypeLabelFor(props.courses[0].week_type);
 });
 
@@ -186,12 +186,12 @@ const materialOptions = computed(() => props.materials.map((m: any) => ({ value:
 // d'ids de Classroom mais une collection possédée de CourseClassroomRequirement avec quantity —
 // voir plan salles §1.4/§1.5/§1.7 — rendue par OwnedRelationField, pas SearchableMultiSelect).
 const RESOURCE_TYPES = [
-  { key: 'teacher_ids', label: _t('Enseignants'), icon: '👨‍🏫', options: teacherOptions, nameFn: (id: number) => getTeacherName(props.teachers, id) },
-  { key: 'division_ids', label: _t('Divisions'), icon: '🎒', options: divisionOptions, nameFn: (id: number) => getDivisionName(props.divisions, id) },
-  { key: 'group_ids', label: _t('Groupes'), icon: '👥', options: groupOptions, nameFn: (id: number) => props.groups.find((g: any) => g.id === id)?.display_name || _t('Inconnu') },
-  { key: 'class_part_ids', label: _t('Parties de classe'), icon: '🧩', options: classPartOptions, nameFn: (id: number) => props.classParts.find((cp: any) => cp.id === id)?.display_name || _t('Inconnu') },
-  { key: 'non_teaching_staff_ids', label: _t('Personnel'), icon: '🧑‍💼', options: nonTeachingStaffOptions, nameFn: (id: number) => getNonTeachingStaffName(props.nonTeachingStaffs, id) },
-  { key: 'material_ids', label: _t('Matériels'), icon: '📦', options: materialOptions, nameFn: (id: number) => props.materials.find((m: any) => m.id === id)?.display_name || _t('Inconnu') },
+  { key: 'teacher_ids', label: $gettext('Enseignants'), icon: '👨‍🏫', options: teacherOptions, nameFn: (id: number) => getTeacherName(props.teachers, id) },
+  { key: 'division_ids', label: $gettext('Divisions'), icon: '🎒', options: divisionOptions, nameFn: (id: number) => getDivisionName(props.divisions, id) },
+  { key: 'group_ids', label: $gettext('Groupes'), icon: '👥', options: groupOptions, nameFn: (id: number) => props.groups.find((g: any) => g.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'class_part_ids', label: $gettext('Parties de classe'), icon: '🧩', options: classPartOptions, nameFn: (id: number) => props.classParts.find((cp: any) => cp.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'non_teaching_staff_ids', label: $gettext('Personnel'), icon: '🧑‍💼', options: nonTeachingStaffOptions, nameFn: (id: number) => getNonTeachingStaffName(props.nonTeachingStaffs, id) },
+  { key: 'material_ids', label: $gettext('Matériels'), icon: '📦', options: materialOptions, nameFn: (id: number) => props.materials.find((m: any) => m.id === id)?.display_name || $gettext('Inconnu') },
 ];
 
 // SECTION SALLES — voir commentaire ci-dessus. `field.options` embarque classroom_id (en plus de
@@ -206,7 +206,7 @@ function classroomRequirementLabel(classroomId: number, quantity: number): strin
 const classroomRequirementField = computed(() => ({
   resource: 'course_classroom_requirements',
   parentField: 'course_id',
-  label: _t('Salles'),
+  label: $gettext('Salles'),
   options: dataStore.courseClassroomRequirements.map(r => ({
     value: r.id,
     label: classroomRequirementLabel(r.classroom_id, r.quantity),
@@ -298,7 +298,7 @@ async function updateCourseField(field: string, value: any) {
     const updated = await api.updateGenericItem('courses', course.id, { [field]: value });
     emit('course-updated', updated);
   } catch (e: any) {
-    emit('error', e.message || _t("Erreur lors de la mise à jour du cours."));
+    emit('error', e.message || $gettext("Erreur lors de la mise à jour du cours."));
   }
 }
 
@@ -358,7 +358,7 @@ function stopDrag() {
 function consolidate(attrGetter: (c: Course) => string) {
   const counts: Record<string, number> = {};
   props.courses.forEach(c => {
-    const val = attrGetter(c) || _t('Non défini');
+    const val = attrGetter(c) || $gettext('Non défini');
     counts[val] = (counts[val] || 0) + 1;
   });
 
@@ -392,7 +392,7 @@ function consolidateResource(field: string, nameFn: (id: number) => string) {
 }
 
 const consolidatedSubjects = computed(() => {
-  return consolidate(c => props.subjects.find((s: any) => s.id === c.subject_id)?.short_name || _t('Aucune Matière'));
+  return consolidate(c => props.subjects.find((s: any) => s.id === c.subject_id)?.short_name || $gettext('Aucune Matière'));
 });
 </script>
 

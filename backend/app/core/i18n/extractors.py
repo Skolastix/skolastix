@@ -70,7 +70,8 @@ def extract_manifest(fileobj, keywords, comment_tags, options) -> _Extracted:
 
 
 # Interface (jusqu'à l'étape 5 du plan des traductions, où elle aura ses propres catalogues).
-_FRONTEND_CALL = re.compile(r"""\b_t\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)""")
+# Les textes s'y écrivent `%{nom}` (vue3-gettext) ; les catalogues du serveur gardent `{nom}`.
+_FRONTEND_CALL = re.compile(r"""\$gettext\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)""")
 
 
 def _unescape_js(text: str) -> str:
@@ -81,4 +82,5 @@ def extract_frontend(fileobj, keywords, comment_tags, options) -> _Extracted:
     content = fileobj.read().decode("utf-8")
     for match in _FRONTEND_CALL.finditer(content):
         raw = next(group for group in match.groups() if group is not None)
-        yield content.count("\n", 0, match.start()) + 1, None, _unescape_js(raw), []
+        text = re.sub(r"%\{(\w+)\}", r"{\1}", _unescape_js(raw))
+        yield content.count("\n", 0, match.start()) + 1, None, text, []

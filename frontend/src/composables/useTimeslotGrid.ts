@@ -1,7 +1,7 @@
 import { computed, Ref } from 'vue';
 import { useGenericCache } from './useGenericCache';
 import { dayOfWeekSortKey } from '../utils/date';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 // Exports de plain functions (pas dans la closure du composable ci-dessous) : appelables
 // n'importe où — store Pinia, autre composable... — sans dépendre d'un contexte Vue setup()
@@ -88,7 +88,7 @@ export function useTimeslotGrid(timeslotsRef?: Ref<any[]>) {
     const uniqueDaysMap = new Map();
     timeslotsRef.value.forEach(t => {
       if (!uniqueDaysMap.has(t.day_of_week)) {
-        uniqueDaysMap.set(t.day_of_week, t.day_of_week_str || _t('Jour {day}', { day: t.day_of_week }));
+        uniqueDaysMap.set(t.day_of_week, t.day_of_week_str || $gettext('Jour %{day}', { day: t.day_of_week }));
       }
     });
 

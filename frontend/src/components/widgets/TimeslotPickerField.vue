@@ -1,7 +1,7 @@
 <template>
   <span v-if="disabled" class="timeslot-picker-display">{{ formatClockTime(modelValue) }}</span>
   <select v-else class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
-    <option v-if="includeEmpty" value="">{{ _t('Aucune') }}</option>
+    <option v-if="includeEmpty" value="">{{ $gettext('Aucune') }}</option>
     <option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
   </select>
 </template>
@@ -18,7 +18,7 @@
 import { computed } from 'vue';
 import { useTimeslotGrid } from '../../composables/useTimeslotGrid';
 import { formatClockTime } from '../../utils/date';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 const props = defineProps<{
   modelValue: number | null;

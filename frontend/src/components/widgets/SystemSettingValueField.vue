@@ -13,11 +13,11 @@
 // aller-retour serveur : la correspondance clé -> type de contrôle est une pure question d'affichage,
 // tenue ici. Au-delà de cette liste (ex: les séparateurs), on retombe sur un simple champ texte.
 import { computed } from 'vue';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 const NUMBER_FORMAT_OPTIONS = [
-  { value: 'numerique', label: _t('Numérique') },
-  { value: 'alphabetique', label: _t('Alphabétique') },
+  { value: 'numerique', label: $gettext('Numérique') },
+  { value: 'alphabetique', label: $gettext('Alphabétique') },
 ];
 
 const SETTING_FIELD_TYPES: Record<string, { type: string; options?: typeof NUMBER_FORMAT_OPTIONS }> = {

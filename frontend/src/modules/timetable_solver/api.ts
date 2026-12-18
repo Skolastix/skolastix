@@ -2,7 +2,7 @@
 // courses/{id}/heatmap et /api/solver/*). Ce module frontend n'est activé que si le serveur charge
 // ce module (voir modules/registry.ts) : ces routes existent donc toujours quand on les appelle.
 import { apiFetch } from '../../services/api';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 // progress/elapsed_seconds/time_limit_seconds : null tant qu'aucune résolution n'est en cours (ou
 // pas encore de score connu pour `progress` — voir solver_orchestration.py, le
@@ -27,7 +27,7 @@ export async function fetchTimetableStatus(): Promise<{
 }> {
   const response = await apiFetch('/api/timetable/status');
   if (!response.ok) {
-    throw new Error(_t('Erreur lors de la récupération du statut'));
+    throw new Error($gettext('Erreur lors de la récupération du statut'));
   }
   return response.json();
 }
@@ -35,7 +35,7 @@ export async function fetchTimetableStatus(): Promise<{
 export async function fetchTimetableScore(): Promise<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> } | null> {
   const response = await apiFetch('/api/timetable/score');
   if (!response.ok) {
-    throw new Error(_t('Erreur lors de la récupération du score'));
+    throw new Error($gettext('Erreur lors de la récupération du score'));
   }
   return response.json();
 }
@@ -45,7 +45,7 @@ export async function stopTimetable(): Promise<{ status: string; message: string
     method: 'POST',
   });
   if (!response.ok) {
-    throw new Error(_t('Erreur lors de l\'interruption du solveur'));
+    throw new Error($gettext('Erreur lors de l\'interruption du solveur'));
   }
   return response.json();
 }
@@ -66,7 +66,7 @@ export async function fetchCourseHeatmap(courseId: number): Promise<Record<strin
 export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'client' }> {
   const response = await apiFetch('/api/solver/mode');
   if (!response.ok) {
-    throw new Error(_t('Erreur lors de la lecture du mode solveur'));
+    throw new Error($gettext('Erreur lors de la lecture du mode solveur'));
   }
   return response.json();
 }
@@ -101,7 +101,7 @@ export async function fetchSolverProblem(
   const response = await apiFetch(`/api/solver/${kind}/problem${query}`);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || _t('Erreur lors de la récupération du problème solveur'));
+    throw new Error(errorData.detail || $gettext('Erreur lors de la récupération du problème solveur'));
   }
   return response.json();
 }
@@ -124,7 +124,7 @@ export async function postSolverResult(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || _t('Erreur lors de la soumission du résultat solveur'));
+    throw new Error(errorData.detail || $gettext('Erreur lors de la soumission du résultat solveur'));
   }
   return response.json();
 }

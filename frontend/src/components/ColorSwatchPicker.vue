@@ -5,7 +5,7 @@
     class="swatch-trigger"
     :class="{ 'swatch-trigger--empty': !localValue }"
     :style="localValue ? { backgroundColor: localValue } : {}"
-    :title="localValue || _t('Aucune couleur')"
+    :title="localValue || $gettext('Aucune couleur')"
     @click="togglePicker"
   >
     <span v-if="!localValue" class="swatch-empty-icon">Ø</span>
@@ -50,7 +50,7 @@
         </div>
         <!-- Bouton Effacer -->
         <button type="button" class="swatch-clear-btn" @click="clearColor">
-          Ø {{ _t('Effacer la couleur') }}
+          Ø {{ $gettext('Effacer la couleur') }}
         </button>
       </div>
     </div>
@@ -59,7 +59,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 const props = defineProps<{
   modelValue: string;

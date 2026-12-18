@@ -5,7 +5,7 @@
   <div v-if="!headless" :class="inline ? 'inline-form-container' : 'modal-overlay'">
     <div :class="inline ? 'generic-form-inline' : 'generic-form-modal glass-morphism'">
       <div class="form-header">
-        <h3 class="form-title">{{ isMultiEdit ? _t('Modification groupée') : title }}</h3>
+        <h3 class="form-title">{{ isMultiEdit ? $gettext('Modification groupée') : title }}</h3>
         <button v-if="!inline" class="btn-close" @click="handleCancel">×</button>
       </div>
 
@@ -13,9 +13,9 @@
         <div v-if="isMultiEdit" class="multi-edit-banner">
           <span class="multi-edit-banner-icon">✏️</span>
           <div class="multi-edit-banner-content">
-            <div class="multi-edit-banner-title">{{ _t('Modification groupée ({count} éléments)', { count: selectedRecords?.length ?? '' }) }}</div>
+            <div class="multi-edit-banner-title">{{ $gettext('Modification groupée (%{count} éléments)', { count: selectedRecords?.length ?? '' }) }}</div>
             <div class="multi-edit-banner-text">
-              {{ _t('Seuls les champs marqués du badge') }} <span class="field-modified-badge-inline">✏️ {{ _t('Modifié') }}</span> {{ _t('seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés.') }}
+              {{ $gettext('Seuls les champs marqués du badge') }} <span class="field-modified-badge-inline">✏️ {{ $gettext('Modifié') }}</span> {{ $gettext('seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés.') }}
             </div>
           </div>
         </div>
@@ -35,7 +35,7 @@
                volontairement pour ne coupler ce composant à aucun besoin spécifique. -->
           <slot name="actions-start"></slot>
           <BaseButton v-if="localModel && localModel.id && !isMultiEdit && isDeletableForm" type="button" variant="danger" class="btn-delete" @click="handleDelete">
-            {{ _t('Supprimer') }}
+            {{ $gettext('Supprimer') }}
           </BaseButton>
 
           <!-- Actions dynamiques métier du modèle -->
@@ -62,10 +62,10 @@
           />
 
           <BaseButton type="button" variant="secondary" @click="handleCancel">
-            {{ _t('Annuler') }}
+            {{ $gettext('Annuler') }}
           </BaseButton>
           <BaseButton v-if="isEditableForm" type="submit" variant="primary">
-            {{ props.submitLabel || _t('Enregistrer') }}
+            {{ props.submitLabel || $gettext('Enregistrer') }}
           </BaseButton>
         </div>
       </form>
@@ -105,7 +105,7 @@ import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
 import { getWidgetForContext } from './widgets/registry';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 const showWizard = ref(false);
 const modelActions = ref<any[]>([]);
@@ -169,7 +169,7 @@ function onWizardSuccess(payload: { startsBackgroundJob: boolean }) {
 function handleActionClick(action: any) {
   if (action.type === 'wizard') {
     activeAction.value = action;
-    activeActionTitle.value = action.label || action.name || _t('Assistant');
+    activeActionTitle.value = action.label || action.name || $gettext('Assistant');
     showWizard.value = true;
     return;
   }
@@ -906,7 +906,7 @@ const FormLayoutGrid: any = defineComponent({
                 options: options,
                 dynamicSource: dynamicSource,
                 disabled: disabled,
-                placeholder: isDivergent(key) && !isModified(key) ? _t('Valeurs différentes') : field.placeholder,
+                placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
                 style: inputStyle,
                 'onUpdate:modelValue': (val: any) => {
@@ -932,7 +932,7 @@ const FormLayoutGrid: any = defineComponent({
                 options: options,
                 dynamicSource: dynamicSource,
                 disabled: disabled,
-                placeholder: isDivergent(key) && !isModified(key) ? _t('Valeurs différentes') : field.placeholder,
+                placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
                 nullable: field.nullable,
                 style: inputStyle,
@@ -956,7 +956,7 @@ const FormLayoutGrid: any = defineComponent({
                 required: required && !gridProps.isMultiEdit,
                 disabled: disabled,
                 placeholder: isDivergent(key) && !isModified(key)
-                  ? _t('(Valeurs multiples - Saisir pour modifier)')
+                  ? $gettext('(Valeurs multiples - Saisir pour modifier)')
                   : (field.placeholder || ''),
                 onInput: (e: Event) => {
                   gridProps.localModel[key] = (e.target as HTMLInputElement).value;
@@ -977,7 +977,7 @@ const FormLayoutGrid: any = defineComponent({
                 min: field.min,
                 max: field.max,
                 step: field.step || '1',
-                placeholder: isDivergent(key) && !isModified(key) ? _t('Valeurs différentes') : '',
+                placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : '',
                 onInput: (e: Event) => {
                   const val = (e.target as HTMLInputElement).value;
                   gridProps.localModel[key] = val !== '' ? Number(val) : null;
@@ -1018,7 +1018,7 @@ const FormLayoutGrid: any = defineComponent({
                     'toggle-status',
                     isDivergent(key) && !isModified(key) ? 'status-divergent' : ''
                   ]
-                }, gridProps.localModel[key] === undefined ? _t('Divergent (cliquez pour cocher)') : (gridProps.localModel[key] ? _t('Oui') : _t('Non')))
+                }, gridProps.localModel[key] === undefined ? $gettext('Divergent (cliquez pour cocher)') : (gridProps.localModel[key] ? $gettext('Oui') : $gettext('Non')))
               ]);
             } else if (field.type === 'select') {
               inputElement = h('select', {
@@ -1045,7 +1045,7 @@ const FormLayoutGrid: any = defineComponent({
                 // choisir enverrait null, silencieusement ignoré par clean_payload côté backend
                 // — seule une vraie option (déjà présente dans field.options, ex: "Aucune") l'est.
                 field.nullable !== false
-                  ? h('option', { value: '' }, isDivergent(key) && !isModified(key) ? _t('-- Divergent (Modifier) --') : _t('-- Choisir --'))
+                  ? h('option', { value: '' }, isDivergent(key) && !isModified(key) ? $gettext('-- Divergent (Modifier) --') : $gettext('-- Choisir --'))
                   : null,
                 ...(field.options || []).map(opt =>
                   h('option', { value: opt.value }, opt.label)
@@ -1068,7 +1068,7 @@ const FormLayoutGrid: any = defineComponent({
                   }
                 }),
                 isDivergent(key) && !isModified(key)
-                  ? h('span', { class: 'color-divergent-text' }, _t('Divergent (cliquez pour choisir)'))
+                  ? h('span', { class: 'color-divergent-text' }, $gettext('Divergent (cliquez pour choisir)'))
                   : null
               ]);
             } else if (field.type === 'duration') {
@@ -1106,7 +1106,7 @@ const FormLayoutGrid: any = defineComponent({
                 class: 'form-json-summary',
                 style: inputStyle,
                 title: hasValue ? JSON.stringify(val, null, 2) : ''
-              }, hasValue ? _t('{count} type(s) de ressource', { count: Object.keys(val).length }) : '—');
+              }, hasValue ? $gettext('%{count} type(s) de ressource', { count: Object.keys(val).length }) : '—');
             } else if (field.type === 'binary') {
               // Widget par défaut de tout champ binaire (n'importe quel fichier) sans widget
               // explicite déclaré — voir BinaryFileField.vue. Un champ binaire avec
@@ -1153,7 +1153,7 @@ const FormLayoutGrid: any = defineComponent({
                 required ? h('span', { class: 'required-indicator' }, ' *') : null,
                 elem.help ? h(BaseTooltip, { htmlContent: renderMarkdown(elem.help) }) : null
               ]),
-              isModified(key) ? h('span', { class: 'field-modified-badge', style: { marginLeft: '0px', marginTop: '4px' } }, `✏️ ${_t('Modifié')}`) : null
+              isModified(key) ? h('span', { class: 'field-modified-badge', style: { marginLeft: '0px', marginTop: '4px' } }, `✏️ ${$gettext('Modifié')}`) : null
             ]);
 
             return [ labelElement, inputElement ];
@@ -1230,7 +1230,7 @@ const NotebookLayout: any = defineComponent({
               e.preventDefault();
               activeIndex.value = i;
             }
-          }, page.string || _t('Onglet {number}', { number: i + 1 }))
+          }, page.string || $gettext('Onglet %{number}', { number: i + 1 }))
         )),
         h('div', {
           class: 'form-notebook-page',
@@ -1333,7 +1333,7 @@ function validateRequiredFields(): boolean {
   for (const ref of invalid.path) {
     notebookActiveIndex[ref.notebookId] = ref.pageIndex;
   }
-  notificationStore.showNotification('error', _t('Le champ « {label} » est obligatoire.', { label: invalid.label }));
+  notificationStore.showNotification('error', $gettext('Le champ « %{label} » est obligatoire.', { label: invalid.label }));
   return false;
 }
 

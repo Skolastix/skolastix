@@ -9,7 +9,7 @@ import * as api from './api';
 import { useClientSolve } from './useClientSolve';
 import { useLocalHeatmap } from './useLocalHeatmap';
 import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 // État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
 // (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
@@ -84,7 +84,7 @@ async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<an
 
   solvePromise
     .catch((err: any) => {
-      host.notify('error', err?.message || _t('Erreur pendant la résolution.'));
+      host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
     })
     .finally(() => {
       clientSolveActive.value = false;
@@ -168,14 +168,14 @@ export async function stopSolve() {
     // ci-dessous (ack de la DEMANDE, pas du résultat final — l'annulation réelle n'est effective
     // qu'entre deux paquets).
     clientSolve.cancel();
-    host.notify('success', _t('Interruption demandée...'));
+    host.notify('success', $gettext('Interruption demandée...'));
     return;
   }
   try {
     const result = await api.stopTimetable();
-    host.notify('success', result.message || _t('Interruption demandée...'));
+    host.notify('success', result.message || $gettext('Interruption demandée...'));
   } catch (err: any) {
-    host.notify('error', err.message || _t('Erreur lors de l\'interruption'));
+    host.notify('error', err.message || $gettext('Erreur lors de l\'interruption'));
   }
 }
 
@@ -191,21 +191,21 @@ async function fetchHeatmap(courseId: number): Promise<Record<string, any> | nul
 // constraints.py) et SolverForge (`.named()`, klepsydrix_solver_core/.../constraints.rs). Une clé
 // qui ne correspond à aucune contrainte n'est jamais lue : l'alerte retombe sur le nom brut
 // ("Règle enfreinte : …"). Une fonction, pas une constante de module : les phrases passent par
-// `_t()` à l'usage, une fois les traductions chargées (voir i18n.ts).
+// `$gettext()` à l'usage, une fois les traductions chargées (voir i18n.ts).
 function constraintTranslations(): Record<string, string> {
   return {
-    "Teacher conflict": _t("Ce déplacement crée un conflit d'emploi du temps pour le professeur."),
-    "Leaf classroom conflict": _t("Ce déplacement crée une double réservation pour cette salle."),
-    "Division conflict": _t("Ce déplacement crée un conflit pour cette classe (ils ont déjà cours)."),
-    "Minimize timetable disruption": _t("Vous avez éloigné le cours de son créneau d'origine."),
-    "Student group subject variety": _t("Ce déplacement force les élèves à suivre deux cours de suite de la même matière."),
-    "Teacher time efficiency": _t("Ce déplacement crée un 'trou' dans l'emploi du temps du professeur."),
-    "Division time efficiency": _t("Ce déplacement crée un 'trou' dans l'emploi du temps des élèves."),
-    "Teacher max presence hours per day": _t("Ce déplacement allonge la journée du professeur au-delà de l'amplitude permise."),
-    "Teacher min free half days per week": _t("Ce déplacement prive le professeur d'une demi-journée libre garantie."),
-    "Subject Min Free Half Days Between Mandatory": _t("Ce déplacement rapproche trop deux matières qui doivent être espacées."),
-    "Subject Max Hours Per Day Mandatory": _t("Ce déplacement dépasse le volume horaire journalier permis pour cette matière."),
-    "Subject Max Hours Per Half Day Mandatory": _t("Ce déplacement dépasse le volume horaire par demi-journée permis pour cette matière."),
+    "Teacher conflict": $gettext("Ce déplacement crée un conflit d'emploi du temps pour le professeur."),
+    "Leaf classroom conflict": $gettext("Ce déplacement crée une double réservation pour cette salle."),
+    "Division conflict": $gettext("Ce déplacement crée un conflit pour cette classe (ils ont déjà cours)."),
+    "Minimize timetable disruption": $gettext("Vous avez éloigné le cours de son créneau d'origine."),
+    "Student group subject variety": $gettext("Ce déplacement force les élèves à suivre deux cours de suite de la même matière."),
+    "Teacher time efficiency": $gettext("Ce déplacement crée un 'trou' dans l'emploi du temps du professeur."),
+    "Division time efficiency": $gettext("Ce déplacement crée un 'trou' dans l'emploi du temps des élèves."),
+    "Teacher max presence hours per day": $gettext("Ce déplacement allonge la journée du professeur au-delà de l'amplitude permise."),
+    "Teacher min free half days per week": $gettext("Ce déplacement prive le professeur d'une demi-journée libre garantie."),
+    "Subject Min Free Half Days Between Mandatory": $gettext("Ce déplacement rapproche trop deux matières qui doivent être espacées."),
+    "Subject Max Hours Per Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire journalier permis pour cette matière."),
+    "Subject Max Hours Per Half Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire par demi-journée permis pour cette matière."),
   };
 }
 
@@ -220,15 +220,15 @@ function scoreChangeNotification(oldScore: TimetableScore, newScore: TimetableSc
   if (comparison < 0) {
     const ruleName = mostDegradedConstraint(newScore.matches, oldScore.matches);
     const brokenRule = ruleName
-      ? (constraintTranslations()[ruleName] || _t('Règle enfreinte : {name}', { name: ruleName }))
-      : _t('Le planning a été dégradé.');
+      ? (constraintTranslations()[ruleName] || $gettext('Règle enfreinte : %{name}', { name: ruleName }))
+      : $gettext('Le planning a été dégradé.');
     if (newLevels.hard < oldLevels.hard) {
-      return { type: 'error' as const, message: `🚨 ${_t('Attention : {message}', { message: brokenRule })}` };
+      return { type: 'error' as const, message: `🚨 ${$gettext('Attention : %{message}', { message: brokenRule })}` };
     }
-    return { type: 'error' as const, message: `⚠️ ${_t('Info : {message}', { message: brokenRule })}` };
+    return { type: 'error' as const, message: `⚠️ ${$gettext('Info : %{message}', { message: brokenRule })}` };
   }
   if (comparison > 0) {
-    return { type: 'success' as const, message: `✨ ${_t('Amélioration du planning ! Nouveau score : {hard}H / {medium}M / {soft}S.', { hard: newLevels.hard, medium: newLevels.medium, soft: newLevels.soft })}` };
+    return { type: 'success' as const, message: `✨ ${$gettext('Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S.', { hard: newLevels.hard, medium: newLevels.medium, soft: newLevels.soft })}` };
   }
   return null;
 }

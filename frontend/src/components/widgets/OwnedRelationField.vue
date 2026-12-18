@@ -9,7 +9,7 @@
     <button
       type="button"
       class="btn-edit-related"
-      :title="disabled ? _t('Consulter') : _t('Modifier')"
+      :title="disabled ? $gettext('Consulter') : $gettext('Modifier')"
       @click.stop="showModal = true"
     >{{ disabled ? '👁' : '✏️' }}</button>
 
@@ -64,7 +64,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import GenericListModal from '../GenericListModal.vue';
 import * as api from '../../services/api';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 const props = withDefaults(defineProps<{
   modelValue: any[];
@@ -195,7 +195,7 @@ const tags = computed(() => {
       const opt = options.find((o: any) => String(o.value) === String(row.id));
       return { key: row.id, label: opt ? opt.label : String(row.id), highlighted: isHighlighted(row) };
     }
-    return { key: `new_${idx}`, label: _t('Nouveau'), highlighted: false };
+    return { key: `new_${idx}`, label: $gettext('Nouveau'), highlighted: false };
   });
 });
 </script>

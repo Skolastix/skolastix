@@ -1549,7 +1549,7 @@ msgstr "No webcam available (it may be in use by another application)."
 msgid "Jour {day}"
 msgstr "Day {day}"
 
-#: frontend/src/i18n.ts:6
+#: frontend/src/i18n.ts:7
 #, python-brace-format
 msgid "Voulez-vous vraiment supprimer « {name} » ?"
 msgstr "Do you really want to delete “{name}”?"

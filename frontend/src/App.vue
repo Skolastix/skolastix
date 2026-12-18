@@ -9,13 +9,13 @@
         <section v-if="panel.component === 'GenericList' && panel.role === 'detail'" class="admin-main-content">
           <div v-if="detailListLoading" class="loader-container">
             <div class="spinner"></div>
-            <span>{{ _t('Chargement en cours...') }}</span>
+            <span>{{ $gettext('Chargement en cours...') }}</span>
           </div>
           <div v-else-if="selectedParentIds.length !== 1" class="pref-placeholder">
             <div class="placeholder-icon">👈</div>
-            <div class="placeholder-title">{{ _t('Sélectionnez un élément') }}</div>
+            <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
-              {{ panel.placeholderText || _t('Veuillez choisir un élément dans la liste de gauche.') }}
+              {{ panel.placeholderText || $gettext('Veuillez choisir un élément dans la liste de gauche.') }}
             </div>
           </div>
           <GenericList
@@ -34,7 +34,7 @@
         <section v-else-if="panel.component === 'GenericList'" class="admin-main-content">
           <div v-if="genericLoading" class="loader-container">
             <div class="spinner"></div>
-            <span>{{ _t('Chargement en cours...') }}</span>
+            <span>{{ $gettext('Chargement en cours...') }}</span>
           </div>
           <GenericList
             v-else
@@ -77,9 +77,9 @@
         <div v-else-if="panel.component === 'GenericForm'" class="panel-content-wrapper inline-form-panel">
           <div v-if="selectedParentIds.length === 0 && !isAddingInline" class="pref-placeholder">
             <div class="placeholder-icon">👈</div>
-            <div class="placeholder-title">{{ _t('Sélectionnez un élément') }}</div>
+            <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
-              {{ panel.placeholderText || _t('Veuillez choisir un élément dans la liste de gauche.') }}
+              {{ panel.placeholderText || $gettext('Veuillez choisir un élément dans la liste de gauche.') }}
             </div>
           </div>
           <GenericForm
@@ -154,9 +154,9 @@
          d'où le même gestionnaire de confirmation partagé (onConfirmPendingDelete). -->
     <ConfirmModal
       :show="showDeleteConfirmModal"
-      :title="_t('Confirmer la suppression')"
+      :title="$gettext('Confirmer la suppression')"
       :message="deleteConfirmMessage"
-      :confirm-label="_t('Supprimer')"
+      :confirm-label="$gettext('Supprimer')"
       variant="danger"
       @confirm="onConfirmPendingDelete"
       @cancel="showDeleteConfirmModal = false; pendingDeleteCallback = null"
@@ -176,11 +176,11 @@
       >
         <div style="flex: 1;">
           <div class="notification-title">
-            {{ notif.type === 'error' ? _t('Alerte') : (notif.type === 'info' ? _t('Info') : _t('Succès')) }}
+            {{ notif.type === 'error' ? $gettext('Alerte') : (notif.type === 'info' ? $gettext('Info') : $gettext('Succès')) }}
           </div>
           <div class="notification-desc" style="white-space: pre-wrap;">{{ notif.message }}</div>
         </div>
-        <button class="notification-close" @click="removeNotification(notif.id)" :title="_t('Fermer')">✕</button>
+        <button class="notification-close" @click="removeNotification(notif.id)" :title="$gettext('Fermer')">✕</button>
       </div>
     </div>
   </div>
@@ -239,7 +239,7 @@ async function reloadModuleData() {
 }
 
 import { parseLocationPath, parseLocationListState, syncUrl, type UrlListState } from './services/urlState';
-import { _t } from './i18n';
+import { $gettext } from './i18n';
 
 // Onglet actif et configuration des Notebooks (T032) : 'admin' pour un écran générique (listes,
 // formulaires), 'page' pour une page de module (ex. : la grille d'emploi du temps, voir
@@ -321,7 +321,7 @@ const isEditModalDisabled = computed(() => {
 });
 
 const inlineFormTitle = computed(() => {
-  return isEditing.value ? _t("Modifier l'élément") : _t('Ajouter un élément');
+  return isEditing.value ? $gettext("Modifier l'élément") : $gettext('Ajouter un élément');
 });
 
 async function onLeafChange(leaf: any, pathIds: string[] = []) {
@@ -579,7 +579,7 @@ async function loadGenericItems() {
   try {
     await genericListQuery.refetch();
   } catch (err: any) {
-    showNotification('error', err.message || _t('Erreur lors du chargement des ressources'));
+    showNotification('error', err.message || $gettext('Erreur lors du chargement des ressources'));
   }
 }
 
@@ -821,7 +821,7 @@ function onListStateChange(state: Omit<UrlListState, 'ids'>) {
 }
 
 async function onAddGeneric() {
-  formTitle.value = _t('Ajouter un élément');
+  formTitle.value = $gettext('Ajouter un élément');
 
   // Valeurs par défaut : OpenAPI (statiques) puis serveur (dynamiques, voir CRUDMixin.default_get,
   // pendant Odoo default_get()) puis champs fixes ui.json (prioritaires, override explicite).
@@ -855,7 +855,7 @@ async function onAddGeneric() {
 }
 
 function onEditGeneric(item: any) {
-  formTitle.value = _t("Modifier l'élément");
+  formTitle.value = $gettext("Modifier l'élément");
   formModel.value = { ...item };
   selectedRelatedRecords.value = [];
   isEditing.value = true;
@@ -946,7 +946,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
   try {
     if (selectedParentIds.value.length > 1) {
       if (Object.keys(value).length === 0) {
-        showNotification('info', _t('Aucun champ modifié n\'a été détecté.'));
+        showNotification('info', $gettext('Aucun champ modifié n\'a été détecté.'));
         return;
       }
       // Capture les réponses serveur (pas le payload envoyé) pour chaque ligne : même raison que
@@ -972,7 +972,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
           selectedParentIds.value.map(id => api.updateGenericItem(targetResource, id, value))
         );
       }
-      showNotification('success', _t('Ressources modifiées en masse avec succès !'));
+      showNotification('success', $gettext('Ressources modifiées en masse avec succès !'));
       loadFkOptionsForModel(targetResource);
 
       // Update local state directly instead of full reload if we modified the main resource
@@ -993,7 +993,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
       // payload soumis pour rafraîchir l'affichage local laissait ces champs dérivés périmés à
       // l'écran jusqu'à un F5.
       const updated = await api.updateGenericItem(targetResource, value.id, value);
-      showNotification('success', _t('Ressource modifiée avec succès !'));
+      showNotification('success', $gettext('Ressource modifiée avec succès !'));
       // Pas d'invalidateFkCache(targetResource) direct ici : le dispatch resource:mutated
       // juste en dessous s'en charge déjà (son handler l'appelle inconditionnellement pour la
       // ressource mutée) — l'appeler aussi ici doublait le nombre de requêtes réseau déclenchées
@@ -1034,7 +1034,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
       }
     } else {
       const created = await api.createGenericItem(targetResource, value);
-      showNotification('success', _t('Ressource créée avec succès !'));
+      showNotification('success', $gettext('Ressource créée avec succès !'));
       // Pas d'invalidateFkCache(targetResource) direct ici : le dispatch resource:mutated
       // juste en dessous s'en charge déjà (voir la même remarque plus haut dans cette fonction).
       loadFkOptionsForModel(targetResource);
@@ -1065,7 +1065,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
       detail: { resource_name: targetResource || activeAdminModel.value } 
     }));
   } catch (err: any) {
-    showNotification('error', err.message || _t('Impossible d\'enregistrer la ressource.'));
+    showNotification('error', err.message || $gettext('Impossible d\'enregistrer la ressource.'));
   }
 }
 
@@ -1089,7 +1089,7 @@ async function onUpdateGenericInline(item: any) {
       // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated en fin de fonction
       // s'en charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
       loadFkOptionsForModel(activeAdminModel.value);
-      showNotification('success', _t('Élément créé directement !'));
+      showNotification('success', $gettext('Élément créé directement !'));
     } else {
       // Capture et réutilise la réponse serveur (pas le payload envoyé) : une mise à jour peut
       // déclencher des effets de bord côté backend sur d'AUTRES champs que ceux soumis (ex:
@@ -1107,14 +1107,14 @@ async function onUpdateGenericInline(item: any) {
       // cache-là n'est pas explicitement rafraîchi (voir loadFkOptionsForModel, déjà utilisé au
       // changement d'onglet admin).
       loadFkOptionsForModel(activeAdminModel.value);
-      showNotification('success', _t('Élément mis à jour directement !'));
+      showNotification('success', $gettext('Élément mis à jour directement !'));
     }
 
     window.dispatchEvent(new CustomEvent('resource:mutated', {
       detail: { resource_name: activeAdminModel.value }
     }));
   } catch (err: any) {
-    showNotification('error', err.message || _t('Échec de l\'enregistrement en ligne.'));
+    showNotification('error', err.message || $gettext('Échec de l\'enregistrement en ligne.'));
     // En cas d'erreur, on restaure l'ancienne valeur, sauf si c'est une nouvelle ligne (pour ne pas perdre la saisie)
     if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
       setGenericItemAt(idx, oldItem);
@@ -1132,7 +1132,7 @@ async function onDeleteGeneric(item: any) {
   }
   if (impact) {
     const confirmedImpact = impact;
-    impactModalTitle.value = _t('Suppression de {name}', { name: item.name || item.code || _t('la ressource') });
+    impactModalTitle.value = $gettext('Suppression de %{name}', { name: item.name || item.code || $gettext('la ressource') });
     impactedSessionsCount.value = confirmedImpact.count;
     impactedSessions.value = confirmedImpact.sessions;
     showImpactModal.value = true;
@@ -1146,7 +1146,7 @@ async function onDeleteGeneric(item: any) {
       // l'un des deux fetchQuery en vol (CancelledError visible à l'utilisateur, découvert en
       // testant ce chemin — voir architecture.md §15.T sur cette même classe de course au montage).
       await invalidateFkCache(activeAdminModel.value);
-      showNotification('success', _t('Ressource supprimée et séances dépositionnées avec succès !'));
+      showNotification('success', $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
       showFormModal.value = false;
       formModel.value = {};
       await loadGenericItems();
@@ -1158,12 +1158,12 @@ async function onDeleteGeneric(item: any) {
   // Cas sans impact structurel (ou modèle non concerné par la simulation ci-dessus) : confirmation
   // générique (ConfirmModal.vue) plutôt que window.confirm() — voir onConfirmPendingDelete pour
   // l'exécution réelle, posée en pendingDeleteCallback comme pour le cas à impact ci-dessus.
-  deleteConfirmMessage.value = _t('Voulez-vous vraiment supprimer « {name} » ? Cette action est irréversible.', { name: item.name || item.code || _t('cet élément') });
+  deleteConfirmMessage.value = $gettext('Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible.', { name: item.name || item.code || $gettext('cet élément') });
   pendingDeleteCallback.value = async () => {
     await api.deleteGenericItem(activeAdminModel.value, item.id);
     // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
     // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
-    showNotification('success', _t('Ressource supprimée avec succès !'));
+    showNotification('success', $gettext('Ressource supprimée avec succès !'));
     showFormModal.value = false;
     formModel.value = {};
     loadGenericItems();
@@ -1184,7 +1184,7 @@ async function onConfirmPendingDelete() {
     try {
       await pendingDeleteCallback.value();
     } catch (err: any) {
-      showNotification('error', err.message || _t('Échec de l\'opération de suppression.'));
+      showNotification('error', err.message || $gettext('Échec de l\'opération de suppression.'));
     } finally {
       pendingDeleteCallback.value = null;
     }
@@ -1361,7 +1361,7 @@ async function loadDetailListItems() {
     const filterSet = new Set(filterValues);
     detailListItems.value = res.items.filter((item: any) => filterSet.has(item[filterField]));
   } catch (err: any) {
-    showNotification('error', err.message || _t('Erreur lors du chargement de la liste détaillée'));
+    showNotification('error', err.message || $gettext('Erreur lors du chargement de la liste détaillée'));
     detailListItems.value = [];
   } finally {
     detailListLoading.value = false;
@@ -1426,7 +1426,7 @@ async function onUpdateDetailGenericInline(item: any) {
       }
       invalidateFkCache(detailPanel.resourceKey);
       loadFkOptionsForModel(detailPanel.resourceKey);
-      showNotification('success', _t('Élément créé directement !'));
+      showNotification('success', $gettext('Élément créé directement !'));
     } else {
       // Capture et réutilise la réponse serveur (pas le payload envoyé) — voir même correctif dans
       // onUpdateGenericInline juste au-dessus.
@@ -1438,13 +1438,13 @@ async function onUpdateDetailGenericInline(item: any) {
       // Rafraîchit aussi le cache des ressources référencées par les champs relation de
       // detailPanel.resourceKey lui-même (voir commentaire équivalent dans onUpdateGenericInline).
       loadFkOptionsForModel(detailPanel.resourceKey);
-      showNotification('success', _t('Élément mis à jour directement !'));
+      showNotification('success', $gettext('Élément mis à jour directement !'));
     }
     window.dispatchEvent(new CustomEvent('resource:mutated', {
       detail: { resource_name: detailPanel.resourceKey }
     }));
   } catch (err: any) {
-    showNotification('error', err.message || _t('Échec de l\'enregistrement en ligne.'));
+    showNotification('error', err.message || $gettext('Échec de l\'enregistrement en ligne.'));
     if (idx !== -1 && oldItem && !String(item.id).startsWith('new_')) {
       detailListItems.value[idx] = oldItem;
     }
@@ -1725,7 +1725,7 @@ async function activateServerModules() {
     const modules = await api.fetchServerModules();
     await activateModules(modules.map((m: any) => m.name));
     for (const entry of missingFrontendModules(modules)) {
-      showNotification('error', _t('Le module « {module} » attend des composants absents de cette interface ({missing}). Recompiler l\'interface avec ces dossiers frontend.', { module: entry.module, missing: entry.missing.join(', ') }));
+      showNotification('error', $gettext('Le module « %{module} » attend des composants absents de cette interface (%{missing}). Recompiler l\'interface avec ces dossiers frontend.', { module: entry.module, missing: entry.missing.join(', ') }));
     }
   } catch {
     // whoami indisponible : aucun module frontend activé, l'interface de base fonctionne.
@@ -1767,9 +1767,9 @@ onMounted(async () => {
     // rejetée (les deux cas ci-dessous).
     notifyDataChanged();
     if (e.detail?.wasWriteAttempt) {
-      showNotification('error', _t('Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n\'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer.'));
+      showNotification('error', $gettext('Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n\'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer.'));
     } else {
-      showNotification('info', _t('Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées.'));
+      showNotification('info', $gettext('Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées.'));
     }
     reloadAllData();
   });

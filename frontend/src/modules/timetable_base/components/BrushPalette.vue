@@ -1,16 +1,16 @@
 <template>
   <div class="brush-palette" :class="{ 'is-disabled': disabled }">
-    <span class="palette-label">{{ _t('Outil Vœu :') }}</span>
+    <span class="palette-label">{{ $gettext('Outil Vœu :') }}</span>
     <div class="brush-buttons">
       <button 
         class="btn-brush brush-preferred" 
         :class="{ active: modelValue === 'Preferred' }"
         :disabled="disabled"
         @click="updateBrush('Preferred')"
-        :title="_t('Préféré (Vert - Bonus)')"
+        :title="$gettext('Préféré (Vert - Bonus)')"
       >
         <span class="brush-dot bg-green"></span>
-        {{ _t('Préféré') }}
+        {{ $gettext('Préféré') }}
       </button>
       
       <button 
@@ -18,10 +18,10 @@
         :class="{ active: modelValue === 'Undesirable' }"
         :disabled="disabled"
         @click="updateBrush('Undesirable')"
-        :title="_t('Indésirable (Orange - Pénalité)')"
+        :title="$gettext('Indésirable (Orange - Pénalité)')"
       >
         <span class="brush-dot bg-orange"></span>
-        {{ _t('Indésirable') }}
+        {{ $gettext('Indésirable') }}
       </button>
       
       <button 
@@ -29,10 +29,10 @@
         :class="{ active: modelValue === 'Unsuited' }"
         :disabled="disabled"
         @click="updateBrush('Unsuited')"
-        :title="_t('Indisponible / Strict (Rouge - Interdit)')"
+        :title="$gettext('Indisponible / Strict (Rouge - Interdit)')"
       >
         <span class="brush-dot bg-red"></span>
-        {{ _t('Indisponible') }}
+        {{ $gettext('Indisponible') }}
       </button>
 
       <button 
@@ -40,17 +40,17 @@
         :class="{ active: modelValue === 'Neutral' }"
         :disabled="disabled"
         @click="updateBrush('Neutral')"
-        :title="_t('Gomme (Neutre - Pas de contrainte)')"
+        :title="$gettext('Gomme (Neutre - Pas de contrainte)')"
       >
         <span class="brush-dot bg-neutral"></span>
-        {{ _t('Neutre') }}
+        {{ $gettext('Neutre') }}
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { _t } from '../../../i18n';
+import { $gettext } from '../../../i18n';
 type BrushType = 'Preferred' | 'Undesirable' | 'Unsuited' | 'Neutral';
 
 const props = defineProps<{

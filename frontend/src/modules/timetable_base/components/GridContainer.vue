@@ -87,7 +87,7 @@
               </BaseGrid>
             </div>
             <div v-if="!activeResources || activeResources.length === 0" style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); padding: 2rem;">
-              {{ _t('Veuillez sélectionner au moins une ressource pour afficher les grilles.') }}
+              {{ $gettext('Veuillez sélectionner au moins une ressource pour afficher les grilles.') }}
             </div>
           </div>
 
@@ -127,7 +127,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { _t } from '../../../i18n';
+import { $gettext } from '../../../i18n';
 import GridFilterBar from './GridFilterBar.vue';
 import BrushPalette from './BrushPalette.vue';
 import BaseGrid from '../../../components/BaseGrid.vue';

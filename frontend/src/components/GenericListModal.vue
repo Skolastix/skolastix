@@ -18,7 +18,7 @@
           <SearchableSelect
             :modelValue="null"
             :options="attachCandidates"
-            :placeholder="_t('Lier un élément existant...')"
+            :placeholder="$gettext('Lier un élément existant...')"
             :nullable="false"
             @update:modelValue="onAttachExisting"
           />
@@ -54,7 +54,7 @@ import GenericList from './GenericList.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import * as api from '../services/api';
 import { useNotificationStore } from '../stores/notifications';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 const notificationStore = useNotificationStore();
 
@@ -287,7 +287,7 @@ async function onUpdateItem(item: any) {
     } else if (idx !== -1) {
       items.value.splice(idx, 1);
     }
-    notificationStore.showNotification('error', err.message || _t('Échec de l\'enregistrement.'));
+    notificationStore.showNotification('error', err.message || $gettext('Échec de l\'enregistrement.'));
   }
 }
 
@@ -305,7 +305,7 @@ async function onDelete(item: any) {
   } catch (err: any) {
     // La ligne reste affichée : rien à faire côté état local, l'échec est déjà silencieux là —
     // mais l'utilisateur doit être prévenu (voir onUpdateItem, même correctif).
-    notificationStore.showNotification('error', err.message || _t('Échec de la suppression.'));
+    notificationStore.showNotification('error', err.message || $gettext('Échec de la suppression.'));
   }
 }
 </script>

@@ -4,14 +4,14 @@
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M6 8h12M10 12h4" />
       </svg>
-      <span>{{ _t('Filtrer') }}</span>
+      <span>{{ $gettext('Filtrer') }}</span>
       <span v-if="activeCount > 0" class="filter-count-badge">{{ activeCount }}</span>
     </button>
 
     <Teleport to="body">
       <div v-if="showPopover" class="filter-popover glass-morphism" :style="dropdownStyle" ref="popoverRef">
         <div v-if="predefinedFilters.length" class="filter-section">
-          <div class="filter-section-header">{{ _t('Filtres prédéfinis') }}</div>
+          <div class="filter-section-header">{{ $gettext('Filtres prédéfinis') }}</div>
           <label v-for="f in predefinedFilters" :key="f.name" class="filter-row">
             <input type="checkbox" :checked="activePredefinedNames.has(f.name)" @change="$emit('toggle-predefined', f.name)" />
             <span class="filter-row-label">{{ f.name }}</span>
@@ -19,33 +19,33 @@
         </div>
 
         <div class="filter-section">
-          <div class="filter-section-header">{{ _t('Filtres personnalisés') }}</div>
-          <div v-if="customFilters.length === 0" class="filter-empty">{{ _t('Aucun filtre enregistré.') }}</div>
+          <div class="filter-section-header">{{ $gettext('Filtres personnalisés') }}</div>
+          <div v-if="customFilters.length === 0" class="filter-empty">{{ $gettext('Aucun filtre enregistré.') }}</div>
           <div v-for="f in customFilters" :key="f.id" class="filter-row filter-row-custom">
             <label class="filter-row-checkbox-label">
               <input type="checkbox" :checked="activeCustomIds.has(f.id)" @change="$emit('toggle-custom', f.id)" />
               <span class="filter-row-label">{{ f.name }}</span>
-              <span v-if="f.is_shared" class="filter-shared-badge" :title="_t('Partagé')">⇄</span>
+              <span v-if="f.is_shared" class="filter-shared-badge" :title="$gettext('Partagé')">⇄</span>
             </label>
             <button
               v-if="currentUserId != null && f.user_id === currentUserId"
               type="button"
               class="filter-delete-btn"
-              :title="_t('Supprimer ce filtre')"
+              :title="$gettext('Supprimer ce filtre')"
               @click="$emit('delete-custom-filter', f.id)"
             >🗑</button>
           </div>
-          <button type="button" class="filter-custom-btn" @click="onOpenCustomBuilder">{{ _t('Filtre personnalisé…') }}</button>
+          <button type="button" class="filter-custom-btn" @click="onOpenCustomBuilder">{{ $gettext('Filtre personnalisé…') }}</button>
         </div>
 
         <div v-if="hasCustomDomain" class="filter-section filter-adhoc-row">
-          <span class="filter-row-label">{{ _t('Filtre personnalisé actif (non enregistré)') }}</span>
+          <span class="filter-row-label">{{ $gettext('Filtre personnalisé actif (non enregistré)') }}</span>
           <div class="filter-adhoc-actions">
             <!-- Rouvre la popin avec l'arbre du domaine actif déjà chargé (voir
                  GenericList.vue::adhocCustomDomain passé en initial-domain à la popin — même
                  événement que "Filtre personnalisé…", la popin se pré-remplit d'elle-même). -->
-            <button type="button" class="filter-clear-btn" @click="onOpenCustomBuilder">{{ _t('Modifier') }}</button>
-            <button type="button" class="filter-clear-btn" @click="$emit('clear-custom-domain')">{{ _t('Effacer') }}</button>
+            <button type="button" class="filter-clear-btn" @click="onOpenCustomBuilder">{{ $gettext('Modifier') }}</button>
+            <button type="button" class="filter-clear-btn" @click="$emit('clear-custom-domain')">{{ $gettext('Effacer') }}</button>
           </div>
         </div>
       </div>
@@ -66,7 +66,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import type { DomainNode } from '../utils/domain';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 interface PredefinedFilterDef {
   name: string;

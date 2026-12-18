@@ -1,20 +1,20 @@
 import { useDataStore } from '../stores/data';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 export function getTeacherName(teachers: any[] | undefined, id: number): string {
   const store = useDataStore();
-  return store.teacherMap[id]?.display_name || _t('Enseignant inconnu');
+  return store.teacherMap[id]?.display_name || $gettext('Enseignant inconnu');
 }
 
 export function getDivisionName(divisions: any[] | undefined, id: number): string {
   const store = useDataStore();
-  return store.divisionMap[id]?.display_name || _t('Classe inconnue');
+  return store.divisionMap[id]?.display_name || $gettext('Classe inconnue');
 }
 
 export function getClassroomName(classrooms: any[] | undefined, id: number | null): string {
-  if (id === null) return _t('Non affectée');
+  if (id === null) return $gettext('Non affectée');
   const store = useDataStore();
-  return store.classroomMap[id]?.display_name || _t('Salle inconnue');
+  return store.classroomMap[id]?.display_name || $gettext('Salle inconnue');
 }
 
 export function onCourseDragStart(event: DragEvent, courseId: number) {
@@ -26,5 +26,5 @@ export function onCourseDragStart(event: DragEvent, courseId: number) {
 
 export function getNonTeachingStaffName(staffs: any[] | undefined, id: number): string {
   const store = useDataStore();
-  return store.nonTeachingStaffMap[id]?.display_name || _t('Personnel inconnu');
+  return store.nonTeachingStaffMap[id]?.display_name || $gettext('Personnel inconnu');
 }

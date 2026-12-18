@@ -168,7 +168,7 @@
           v-else-if="ctx.getFieldDef(col.key)?.type === 'json'"
           class="inline-json-summary"
           :title="item[col.key] && Object.keys(item[col.key]).length ? JSON.stringify(item[col.key], null, 2) : ''"
-        >{{ item[col.key] && Object.keys(item[col.key]).length ? _t('{count} type(s)', { count: Object.keys(item[col.key]).length }) : '—' }}</div>
+        >{{ item[col.key] && Object.keys(item[col.key]).length ? $gettext('%{count} type(s)', { count: Object.keys(item[col.key]).length }) : '—' }}</div>
 
         <!-- Champ binaire (n'importe quel fichier, avec ou sans widget="image") : jamais le
              contenu du fichier dans une cellule de liste — juste un badge de présence, le
@@ -177,7 +177,7 @@
           v-else-if="ctx.getFieldDef(col.key)?.type === 'binary'"
           class="inline-binary-badge"
           :title="item[col.key]?.filename || ''"
-        >{{ item[col.key]?.data_base64 ? '📎 ' + _t('Fichier') : '—' }}</span>
+        >{{ item[col.key]?.data_base64 ? '📎 ' + $gettext('Fichier') : '—' }}</span>
 
         <!-- Texte standard (ex: nom, code) -->
         <input
@@ -193,7 +193,7 @@
     </td>
     <td class="body-td actions-td">
       <div class="actions-group">
-        <button v-if="!ctx.disableDelete()" type="button" class="btn-action btn-delete" @click.stop="ctx.onDeleteItem(item)" :title="_t('Supprimer')">
+        <button v-if="!ctx.disableDelete()" type="button" class="btn-action btn-delete" @click.stop="ctx.onDeleteItem(item)" :title="$gettext('Supprimer')">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
@@ -219,7 +219,7 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 const props = defineProps<{ item: any }>();
 

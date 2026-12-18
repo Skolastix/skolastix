@@ -1,7 +1,7 @@
 <template>
   <BaseModal 
     :modelValue="show" 
-    :title="_t('Impact structurel détecté')" 
+    :title="$gettext('Impact structurel détecté')" 
     max-width="580px"
     @update:modelValue="!$event && $emit('cancel')"
     :closeOnOutside="true"
@@ -9,11 +9,11 @@
     <!-- Corps du modal -->
     <div class="modal-body-content">
       <div class="alert-message">
-        <span class="highlight">{{ _t('{count} séance(s)', { count: impactedCount }) }}</span> {{ _t('vont être impactée(s) et passées au statut') }} <span class="unplaced-badge">{{ _t('NON PLANIFIÉ') }}</span> {{ _t('si vous validez ce changement.') }}
+        <span class="highlight">{{ $gettext('%{count} séance(s)', { count: impactedCount }) }}</span> {{ $gettext('vont être impactée(s) et passées au statut') }} <span class="unplaced-badge">{{ $gettext('NON PLANIFIÉ') }}</span> {{ $gettext('si vous validez ce changement.') }}
       </div>
 
       <div class="sessions-list-container">
-        <div class="list-header">{{ _t('Liste des séances impactées :') }}</div>
+        <div class="list-header">{{ $gettext('Liste des séances impactées :') }}</div>
         <div class="sessions-scroll">
           <div v-for="sess in impactedSessions" :key="sess.session_id" class="session-item">
             <div class="session-main">
@@ -27,19 +27,19 @@
         </div>
       </div>
 
-      <p class="confirmation-question">{{ _t('Voulez-vous vraiment appliquer cette action ? Cette opération est irréversible.') }}</p>
+      <p class="confirmation-question">{{ $gettext('Voulez-vous vraiment appliquer cette action ? Cette opération est irréversible.') }}</p>
     </div>
 
     <!-- Pied de page -->
     <template #footer>
-      <BaseButton variant="secondary" @click="$emit('cancel')">{{ _t('Annuler') }}</BaseButton>
+      <BaseButton variant="secondary" @click="$emit('cancel')">{{ $gettext('Annuler') }}</BaseButton>
       <BaseButton variant="danger" @click="$emit('confirm')">
         <template #icon>
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="icon-btn">
             <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
           </svg>
         </template>
-        {{ _t('Confirmer la suppression') }}
+        {{ $gettext('Confirmer la suppression') }}
       </BaseButton>
     </template>
   </BaseModal>
@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 interface ImpactedSession {
   session_id: number;

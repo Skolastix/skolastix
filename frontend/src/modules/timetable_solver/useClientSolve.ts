@@ -4,7 +4,7 @@
 // reste un unique composant, inconscient de savoir quel chemin tourne derrière.
 import * as api from './api';
 import type { SolverProblemKind } from './api';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 export type SolverKind = 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT';
 type WorkerDomain = 'course_placement' | 'classroom_assignment';
@@ -60,7 +60,7 @@ export function useClientSolve(refs: ProgressRefs) {
       worker.onerror = (event: ErrorEvent) => {
         worker.terminate();
         activeWorker = null;
-        reject(new Error(event.message || _t('Erreur du Worker solveur')));
+        reject(new Error(event.message || $gettext('Erreur du Worker solveur')));
       };
 
       worker.postMessage({ domain, json, chunkSeconds: CHUNK_SECONDS });

@@ -13,7 +13,7 @@
         type="text"
         class="form-input searchable-select-input"
         :class="{ 'has-value': modelValue !== null && modelValue !== '' }"
-        :placeholder="placeholder || _t('-- Choisir --')"
+        :placeholder="placeholder || $gettext('-- Choisir --')"
         :value="searchQuery"
         :disabled="disabled"
         @focus="handleFocus"
@@ -24,7 +24,7 @@
         @keydown.escape.prevent="closeDropdown"
       />
       <span v-else class="disabled-text">
-        {{ searchQuery || _t('Aucun') }}
+        {{ searchQuery || $gettext('Aucun') }}
       </span>
 
       <!-- mousedown.prevent (pas click) : sur mousedown le navigateur retire déjà le focus de
@@ -42,7 +42,7 @@
     <Teleport to="body">
       <div v-if="isOpen && !disabled" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
         <div v-if="filteredOptions.length === 0" class="no-options">
-          {{ _t('Aucun résultat trouvé') }}
+          {{ $gettext('Aucun résultat trouvé') }}
         </div>
         <div
           v-else
@@ -72,7 +72,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 
 interface Option {
   value: any;

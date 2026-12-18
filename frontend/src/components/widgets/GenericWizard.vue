@@ -28,7 +28,7 @@
     >
       <template #actions-start>
         <BaseButton v-if="currentStepIndex > 0" type="button" variant="secondary" class="wizard-back-btn" @click="goBack">
-          {{ _t('Précédent') }}
+          {{ $gettext('Précédent') }}
         </BaseButton>
       </template>
     </GenericForm>
@@ -72,7 +72,7 @@ import { ref, computed, reactive, inject } from 'vue';
 import GenericForm from '../GenericForm.vue';
 import BaseButton from '../BaseButton.vue';
 import * as api from '../../services/api';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 // Fourni par App.vue (provide('fkOptionsCache', ...)) — GenericForm.vue, lui, ne le lit jamais
 // directement : pour un formulaire de RESSOURCE classique, c'est App.vue qui pré-résout
@@ -212,7 +212,7 @@ async function onStepSubmit(payload: Record<string, any>) {
     if (result && typeof result === 'object') Object.assign(draft, result);
     advanceOrFinish(step);
   } catch (e: any) {
-    errorMessage.value = e.message || _t("Erreur lors de l'exécution de l'étape.");
+    errorMessage.value = e.message || $gettext("Erreur lors de l'exécution de l'étape.");
   } finally {
     loading.value = false;
   }

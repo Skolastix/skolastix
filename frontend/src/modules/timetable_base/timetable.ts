@@ -12,7 +12,7 @@ import { useDataStore } from '../../stores/data';
 import { useGridStore } from '../../stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
 import { getTimeslotHour } from '../../composables/useTimeslotGrid';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 const host = (): AppHost => getAppHost();
 
@@ -162,7 +162,7 @@ export async function loadData() {
       console.error("Score could not be fetched", e);
     }
   } catch (err: any) {
-    host().notify('error', err.message || _t('Impossible de charger les données'));
+    host().notify('error', err.message || $gettext('Impossible de charger les données'));
   }
 }
 
@@ -177,7 +177,7 @@ export function updateDefaultSelection() {
 
 // Actualisation centralisée du score, après une modification à la main : le module qui fournit le
 // score décrit son évolution (règle enfreinte, amélioration) ; sinon, simple confirmation.
-export async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = _t('Modification appliquée')) {
+export async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = $gettext('Modification appliquée')) {
   try {
     const newScore = await fetchModuleScore();
     scoreData.value = newScore;
@@ -223,7 +223,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
         notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
-    await refreshScoreAndNotify(oldScore, _t('Le cours a été planifié avec succès.'));
+    await refreshScoreAndNotify(oldScore, $gettext('Le cours a été planifié avec succès.'));
     
     // Alerte en cas de placement sur un créneau indisponible (Rouge / Unsuited) - T025b
     if (courseObj) {
@@ -242,7 +242,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
           )
         );
         if (unsuitedPref) {
-          host().notify('error', `🚨 ${_t('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !')}`);
+          host().notify('error', `🚨 ${$gettext('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !')}`);
         }
       } catch (e) {
         console.warn("Could not check preferences", e);
@@ -250,7 +250,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
     }
   } catch (err: any) {
     courses.value = previousCoursesState;
-    host().notify('error', err.message || _t('Créneau horaire ou salle indisponible.'));
+    host().notify('error', err.message || $gettext('Créneau horaire ou salle indisponible.'));
   }
 }
 
@@ -273,10 +273,10 @@ export async function onUnassignCourse(courseId: number) {
         notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
-    host().notify('success', _t('Le cours a été retiré de la grille.'));
+    host().notify('success', $gettext('Le cours a été retiré de la grille.'));
   } catch (err: any) {
     courses.value = previousCoursesState;
-    host().notify('error', err.message || _t('Impossible de retirer le cours.'));
+    host().notify('error', err.message || $gettext('Impossible de retirer le cours.'));
   }
 }
 
@@ -317,10 +317,10 @@ export async function onTogglePinCourse(courseId: number) {
         }
       });
     }
-    await refreshScoreAndNotify(oldScore, newPinState ? _t('Le cours a été verrouillé.') : _t('Le cours a été déverrouillé.'));
+    await refreshScoreAndNotify(oldScore, newPinState ? $gettext('Le cours a été verrouillé.') : $gettext('Le cours a été déverrouillé.'));
   } catch (err: any) {
     courses.value = previousCoursesState;
-    host().notify('error', err.message || _t('Impossible de modifier le verrouillage du cours.'));
+    host().notify('error', err.message || $gettext('Impossible de modifier le verrouillage du cours.'));
   }
 }
 
@@ -335,9 +335,9 @@ export async function onReset() {
       // timeslot_id/is_pinned, jamais les exigences de salle (voir plan salles §4) — les 2
       // domaines sont indépendants depuis la séparation COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT.
     });
-    await refreshScoreAndNotify(oldScore, _t('Tous les cours ont été retirés de la grille.'));
+    await refreshScoreAndNotify(oldScore, $gettext('Tous les cours ont été retirés de la grille.'));
   } catch (err: any) {
-    host().notify('error', err.message || _t('Erreur lors de la réinitialisation'));
+    host().notify('error', err.message || $gettext('Erreur lors de la réinitialisation'));
   } finally {
     host().loading.value = false;
   }
@@ -405,7 +405,7 @@ function formTimeOptions() {
   if (timeOptions.length === 0) {
     timeOptions.push({
       value: '',
-      label: `⚠️ ${_t('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')}`
+      label: `⚠️ ${$gettext('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')}`
     });
   }
   return timeOptions;

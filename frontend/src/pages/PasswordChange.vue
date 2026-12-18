@@ -3,36 +3,36 @@
     <div class="login-card">
       <BaseLogo size="lg" class="page-logo" />
 
-      <h1>{{ forced ? _t('Changement de mot de passe requis') : _t('Changer mon mot de passe') }}</h1>
+      <h1>{{ forced ? $gettext('Changement de mot de passe requis') : $gettext('Changer mon mot de passe') }}</h1>
       <p v-if="forced" class="hint">
-        {{ _t('Un administrateur a demandé que vous choisissiez un nouveau mot de passe avant de continuer.') }}
+        {{ $gettext('Un administrateur a demandé que vous choisissiez un nouveau mot de passe avant de continuer.') }}
       </p>
 
       <template v-if="!submitted">
         <form class="local-form" @submit.prevent="submit">
           <label>
-            {{ _t('Mot de passe actuel') }}
+            {{ $gettext('Mot de passe actuel') }}
             <input v-model="currentPassword" type="password" autocomplete="current-password" required />
           </label>
           <label>
-            {{ _t('Nouveau mot de passe') }}
+            {{ $gettext('Nouveau mot de passe') }}
             <input v-model="newPassword" type="password" autocomplete="new-password" required minlength="8" />
           </label>
           <label>
-            {{ _t('Confirmer le nouveau mot de passe') }}
+            {{ $gettext('Confirmer le nouveau mot de passe') }}
             <input v-model="confirmPassword" type="password" autocomplete="new-password" required minlength="8" />
           </label>
           <p class="hint">
-            {{ _t('8 caractères minimum, combinant au moins 3 des 4 catégories suivantes : majuscules, minuscules, chiffres, caractères spéciaux.') }}
+            {{ $gettext('8 caractères minimum, combinant au moins 3 des 4 catégories suivantes : majuscules, minuscules, chiffres, caractères spéciaux.') }}
           </p>
           <div v-if="error" class="state-message error">{{ error }}</div>
-          <BaseButton type="submit" :loading="submitting">{{ _t('Valider') }}</BaseButton>
+          <BaseButton type="submit" :loading="submitting">{{ $gettext('Valider') }}</BaseButton>
         </form>
-        <a v-if="!forced" class="back-link" href="/">← {{ _t('Retour à l\'application') }}</a>
+        <a v-if="!forced" class="back-link" href="/">← {{ $gettext('Retour à l\'application') }}</a>
       </template>
       <template v-else>
-        <p class="hint">{{ _t('Mot de passe mis à jour.') }}</p>
-        <a class="back-link" :href="next">{{ forced ? _t("Accéder à l'application") : _t("Retour à l'application") }} →</a>
+        <p class="hint">{{ $gettext('Mot de passe mis à jour.') }}</p>
+        <a class="back-link" :href="next">{{ forced ? $gettext("Accéder à l'application") : $gettext("Retour à l'application") }} →</a>
       </template>
     </div>
   </div>
@@ -42,7 +42,7 @@
 import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
-import { _t } from '../i18n';
+import { $gettext } from '../i18n';
 import { apiFetch } from '../services/api';
 
 const forced = ref(false);
@@ -57,7 +57,7 @@ const error = ref('');
 async function submit() {
   error.value = '';
   if (newPassword.value !== confirmPassword.value) {
-    error.value = _t('Les deux mots de passe ne correspondent pas.');
+    error.value = $gettext('Les deux mots de passe ne correspondent pas.');
     return;
   }
   submitting.value = true;
@@ -73,11 +73,11 @@ async function submit() {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : _t('Impossible de changer le mot de passe.'));
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Impossible de changer le mot de passe.'));
     }
     submitted.value = true;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : _t('Erreur inconnue.');
+    error.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }

@@ -1,7 +1,7 @@
 <template>
   <BaseModal
     :modelValue="modelValue"
-    :title="_t('Prendre une photo')"
+    :title="$gettext('Prendre une photo')"
     maxWidth="620px"
     :closeOnOutside="false"
     @update:modelValue="close"
@@ -50,29 +50,29 @@
           />
         </svg>
 
-        <div class="capture-hint">{{ _t('Placez votre visage dans l\'ovale, regard vers l\'objectif.') }}</div>
+        <div class="capture-hint">{{ $gettext('Placez votre visage dans l\'ovale, regard vers l\'objectif.') }}</div>
       </div>
 
       <!-- Contrôle avant validation : une photo d'identité ratée se voit tout de suite, et se
            reprend en un clic — plutôt que d'être découverte plus tard dans la fiche. -->
       <div v-if="preview" class="capture-stage" :style="{ aspectRatio: String(ratio) }">
-        <img :src="preview" class="capture-preview" :alt="_t('Photo capturée')" />
+        <img :src="preview" class="capture-preview" :alt="$gettext('Photo capturée')" />
       </div>
     </div>
 
     <template #footer>
       <template v-if="preview">
-        <BaseButton variant="secondary" @click="retake">{{ _t('Reprendre') }}</BaseButton>
-        <BaseButton variant="primary" @click="confirm">{{ _t('Utiliser cette photo') }}</BaseButton>
+        <BaseButton variant="secondary" @click="retake">{{ $gettext('Reprendre') }}</BaseButton>
+        <BaseButton variant="primary" @click="confirm">{{ $gettext('Utiliser cette photo') }}</BaseButton>
       </template>
       <template v-else>
-        <BaseButton variant="secondary" @click="close">{{ _t('Annuler') }}</BaseButton>
+        <BaseButton variant="secondary" @click="close">{{ $gettext('Annuler') }}</BaseButton>
         <!-- Aucun bouton de capture quand la webcam est hors de portée (absente, refusée, ou
              connexion non sécurisée) : il ne resterait qu'à cliquer sur un bouton qui ne peut rien
              faire. La seule issue est de fermer et de passer par « Parcourir… », le message
              d'erreur le dit — autant ne proposer que cette issue. -->
         <BaseButton v-if="!error" variant="primary" :disabled="!streaming" @click="capture">
-          {{ _t('Prendre la photo') }}
+          {{ $gettext('Prendre la photo') }}
         </BaseButton>
       </template>
     </template>
@@ -92,7 +92,7 @@ import BaseModal from '../BaseModal.vue';
 import BaseButton from '../BaseButton.vue';
 import type { BinaryValue } from './BinaryFileField.vue';
 import { FACE_GUIDE, ID_PHOTO_OUTPUT_WIDTH, ID_PHOTO_RATIO, computeCropRect } from './photoCrop';
-import { _t } from '../../i18n';
+import { $gettext } from '../../i18n';
 
 const props = withDefaults(defineProps<{
   modelValue: boolean;
@@ -121,7 +121,7 @@ async function start() {
   error.value = '';
   preview.value = null;
   if (!navigator.mediaDevices?.getUserMedia) {
-    error.value = _t("L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée (https). Utilisez le bouton Parcourir… pour choisir un fichier image.");
+    error.value = $gettext("L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée (https). Utilisez le bouton Parcourir… pour choisir un fichier image.");
     return;
   }
   try {
@@ -137,8 +137,8 @@ async function start() {
     // lui-même, et elle n'a rien à voir avec une webcam absente ou déjà occupée.
     streaming.value = false;
     error.value = e?.name === 'NotAllowedError'
-      ? _t("L'accès à la webcam a été refusé. Autorisez-le dans votre navigateur, puis réessayez.")
-      : _t("Aucune webcam disponible (elle est peut-être utilisée par une autre application).");
+      ? $gettext("L'accès à la webcam a été refusé. Autorisez-le dans votre navigateur, puis réessayez.")
+      : $gettext("Aucune webcam disponible (elle est peut-être utilisée par une autre application).");
     return;
   }
 
