@@ -698,6 +698,8 @@ blocage dur, juste une latence accrue). Une garantie dure ("l'API reste réactiv
 nécessiterait d'isoler les résolutions dans un process séparé (cgroups/`nice`, applicables au niveau
 process, jamais à des threads individuels d'un même process) — décision explicite de ne PAS faire ce
 choix pour l'instant, tout reste dans le même process.
+Ce choix est revu par [plan_resolutions_hors_processus.md](plan_resolutions_hors_processus.md)
+(proposition du 2026-12-18) : un exécuteur des résolutions, éventuellement dans son propre processus.
 
 **La heatmap (`GET /courses/{id}/heatmap`, `calculate_course_heatmap`) NE PASSE JAMAIS par
 `_SOLVE_SEMAPHORE`/cette file d'attente** — délibéré, question posée explicitement avant de conclure
@@ -2256,6 +2258,9 @@ vraie table, voir §11) — insuffisant si Klepsydrix tournait un jour en plusie
 en parallèle (répartition de charge). Acceptable tant qu'un seul process tourne par déploiement,
 l'hypothèse implicite de toute l'architecture actuelle du solveur (thread du même process). À
 reconsidérer sur le même modèle qu'`exclusive_mode_state` si ce besoin devient réel.
+C'est l'objet de [plan_resolutions_hors_processus.md](plan_resolutions_hors_processus.md)
+(proposition du 2026-12-18) : les changements d'état passent dans `exclusive_mode_state`, la
+progression reste en mémoire dans un exécuteur unique, interrogé par un canal local.
 
 ### D. Frontend — cookie, écho d'en-tête, sélecteur de base
 
@@ -5423,3 +5428,53 @@ pluriels, contextes, chargement du catalogue d'un module, rien en français), `u
 **Pas encore fait** : les textes français *enregistrés en base* (nom d'un cours composé,
 « Composé : … ») restent dans la langue de celui qui les a créés ; les traductions anglaises, produites
 automatiquement, attendent une relecture humaine.
+
+### M. Activation des modules base par base (lot 10)
+
+Les modules restent des **modules d'instance** (choix B du plan, § 4) : mêmes classes et mêmes tables
+dans toutes les bases. Une base peut en revanche **désactiver** un module chargé ; il y est alors
+*masqué*, jamais désinstallé. Tout est dans `core/modules/activation.py`.
+
+**État.** Colonne `ir_modules.active` (vraie par défaut, ajoutée aux bases existantes par la montée de
+`base_school` en 1.2.0). `inactive_modules(db)` la lit **une fois par session** (une requête) et la
+garde dans `db.info` : le réglage vaut dès la requête suivante, sans redémarrage ni cache à vider
+entre processus. Seuls comptent les modules chargés par l'instance.
+
+**Ce que retire un module inactif, et où :**
+
+| Quoi | Où | Comment |
+|---|---|---|
+| Menus, écrans, champs ajoutés aux écrans des autres | `ui.py::assembled_ui(inactive)` | Arbre assemblé sans les opérations du module, mémorisé par ensemble de modules inactifs |
+| Champs dans les écrans construits à partir du modèle | `GET /api/ui/schema` → `filter_openapi()` | Retire ses ressources (routes et schémas), les champs qu'il ajoute (`_FIELD_OWNERS`, noms publiés), ses clés de paramètres système ; une copie par ensemble, puis une traduction par langue. `/api/openapi.json` reste celui de l'instance |
+| Droits | `security.py::compute_rights(inactive=…)`, appelé par `sync_rights` | Ni droits par défaut sur ses objets, ni règles de son `security.json` ; un `override` qu'il posait disparaît et la règle d'origine revient. Ses groupes restent, avec leurs membres |
+| API | `resource_guard` (chaque route générique), `module_guard` (chaque route de `routes.py`) | 403 « Le module … n'est pas activé dans cette base » |
+| Écritures | `generic.py`, création et modification | Un champ d'un module inactif est ignoré : il garde sa valeur (un formulaire renvoie l'enregistrement complet) |
+| Méthodes appelables (`/call/…`) | `_check_rpc_access` | Refus si la méthode n'existe que par une couche du module |
+| Actions | `GET …/actions` | `__actions__` relu dans la chaîne des classes sans les couches du module (`active_attribute`), puis sans les actions qui ouvrent l'un de ses rapports ou assistants |
+| Rapports | `reports/__init__.py::available_reports(inactive)`, `render_html` | Registre, `HIDE`, `VALUE_EXTENDERS` et couches de gabarits sans le module ; un rapport à lui répond 403 |
+| Interface | `GET /api/ui/modules` | Ne l'annonce pas : ses composants ne sont pas chargés |
+
+**Règles** (`check_change`) : un module dont dépend un module actif ne se désactive pas ; un module ne
+s'active pas tant qu'un module dont il dépend est inactif. `set_module_active()` écrit l'état puis
+resynchronise les droits, dans la transaction de l'appelant.
+
+**Console** (`api/instance_endpoints.py`, `pages/AdminConsole.vue`) :
+`GET /api/instance/admin/databases/{slug}/modules` et `PUT …/modules/{nom}` (`{"active": bool}`),
+pour un super-administrateur ou un administrateur de la base (`require_admin_of`). La base est
+d'abord mise à niveau si besoin (`ensure_database_ready`). Un refus des règles répond 409 avec le
+message. Dans la console, un interrupteur par module, appliqué aussitôt.
+
+**Limite connue** (plan, § 4) : une méthode qu'un module ajoute ou surcharge sur un modèle *partagé*
+(un contrôle à l'enregistrement d'un cours) reste active dans toutes les bases ; de même, les valeurs
+de paramètres système d'un module inactif restent listées dans l'écran des paramètres. Des règles
+incompatibles entre deux clients demandent deux instances.
+
+**Isofonctionnalité.** Avec tous les modules actifs, rien ne change : chaque filtre a un chemin direct
+quand l'ensemble des modules inactifs est vide (schéma, actions, rapports), et l'arbre des menus est
+assemblé exactement comme avant.
+
+**Tests** (`backend/tests/test_modules_activation.py`) : règles de dépendance, lecture une fois par
+session, droits retirés puis rendus à l'identique, assemblage des menus sans chaque module (et sans
+tous ceux qui en dépendent), schéma filtré sans toucher à celui de l'instance, écritures, actions,
+rapports, et un parcours complet par l'API (module désactivé, route refusée, champ masqué qui garde
+sa valeur, retour sans perte).

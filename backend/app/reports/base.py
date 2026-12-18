@@ -104,21 +104,22 @@ class LayeredTemplateLoader(BaseLoader):
         return source, str(path), lambda: path.is_file()
 
 
-def template_layers() -> list:
+def template_layers(inactive: frozenset = frozenset()) -> list:
+    """Couches de gabarits : le socle, puis chaque module actif (lot 10 : sans ceux désactivés dans la base)."""
     from backend.app.reports import module_template_dirs
 
-    return [TEMPLATES_DIR, *module_template_dirs()]
+    return [TEMPLATES_DIR, *module_template_dirs(inactive)]
 
 
-def _stylesheet(name: str) -> str:
+def _stylesheet(name: str, inactive: frozenset = frozenset()) -> str:
     """Feuille de style d'un rapport : la version la plus haute parmi les couches de gabarits."""
-    _, path = LayeredTemplateLoader(template_layers()).resolve(name)
+    _, path = LayeredTemplateLoader(template_layers(inactive)).resolve(name)
     return path.read_text(encoding="utf-8")
 
 
-def _environment() -> Environment:
+def _environment(inactive: frozenset = frozenset()) -> Environment:
     environment = Environment(
-        loader=LayeredTemplateLoader(template_layers()),
+        loader=LayeredTemplateLoader(template_layers(inactive)),
         # Autoescape : un nom de cours ou de matière est une saisie utilisateur libre. Sans lui,
         # une matière nommée « <b>Maths » casserait la mise en page — et le gabarit est du HTML
         # rendu, donc la même surface d'injection qu'une page web.
@@ -175,22 +176,24 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
     d'itérer sur un gabarit dans le navigateur sans regénérer un PDF, et c'est sur ce rendu que
     portent les tests de contenu — bien plus lisibles en cas d'échec qu'une comparaison d'octets.
     """
+    from backend.app.core.modules.activation import inactive_modules
     from backend.app.reports import extend_values
 
-    values = extend_values(report, db, ids, params, report.get_values(db, ids, params))
+    inactive = inactive_modules(db)
+    values = extend_values(report, db, ids, params, report.get_values(db, ids, params), inactive)
     # Date et heure dans la langue de l'utilisateur qui imprime (voir core/i18n, format_datetime).
     printed_on = format_datetime(datetime.now())
 
-    stylesheet = _stylesheet("base.css")
+    stylesheet = _stylesheet("base.css", inactive)
     if report.extra_css:
-        stylesheet += "\n" + _stylesheet(report.extra_css)
+        stylesheet += "\n" + _stylesheet(report.extra_css, inactive)
     stylesheet += "\n" + PAPERFORMATS[report.paperformat]
     stylesheet += "\n" + _page_chrome_css(printed_on)
 
     # Libellés des rapports traduits dans la langue de celui qui imprime (voir core/i18n).
     title = report.document_title(db, ids) if report.document_title else _(report.title or report.label)
 
-    template = _environment().get_template(report.template)
+    template = _environment(inactive).get_template(report.template)
     return template.render(
         stylesheet=stylesheet,
         title=title,

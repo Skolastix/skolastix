@@ -274,7 +274,14 @@ def run_hook(hook: str, *args, reverse: bool = False) -> None:
 
 
 def include_module_routes(app, dependencies: list) -> None:
-    """Inclut le `router` de chaque `routes.py`, une fois tous les modèles prêts."""
+    """
+    Inclut le `router` de chaque `routes.py`, une fois tous les modèles prêts. Chaque route refuse
+    l'accès dans une base où son module est désactivé (lot 10, voir activation.py).
+    """
+    from fastapi import Depends
+
+    from backend.app.core.modules.activation import module_guard, register_module_routes
+
     for manifest in loaded_modules():
         routes = _module_attribute(manifest, "routes")
         if routes is None:
@@ -282,7 +289,8 @@ def include_module_routes(app, dependencies: list) -> None:
         router = getattr(routes, "router", None)
         if router is None:
             raise ModuleError(f"Module « {manifest.name} » : routes.py doit définir `router` (APIRouter).")
-        app.include_router(router, dependencies=dependencies)
+        register_module_routes(manifest.name, router)
+        app.include_router(router, dependencies=[*dependencies, Depends(module_guard(manifest.name))])
 
 
 def module_data_file(manifest: Manifest, name: str) -> Optional[Path]:

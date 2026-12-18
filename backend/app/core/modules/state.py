@@ -9,8 +9,11 @@ modèle) : invisible de l'API générique et des droits, comme le verrou du mode
 `state` : `installed`, ou `removed` pour un module retiré de la liste — sa ligne reste, avec sa
 version, pour que son retour soit une mise à niveau et non une seconde installation (ses données sont
 toujours là).
+
+`active` : le module est-il activé dans cette base (lot 10, voir activation.py) ? Vrai par défaut ;
+un module désactivé reste installé, avec ses tables et ses données.
 """
-from sqlalchemy import Column, Integer, String, Table
+from sqlalchemy import Boolean, Column, Integer, String, Table, true
 
 from backend.app.models.base import Base
 
@@ -21,4 +24,5 @@ ir_modules = Table(
     Column("name", String(64), nullable=False, unique=True),
     Column("version", String(32), nullable=False),
     Column("state", String(16), nullable=False, server_default="installed"),
+    Column("active", Boolean, nullable=False, server_default=true()),
 )

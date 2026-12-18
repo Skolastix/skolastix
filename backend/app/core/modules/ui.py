@@ -477,17 +477,23 @@ def assemble(modules: list[tuple[str, list]]) -> list:
     return assembler.root
 
 
-_ASSEMBLED: Optional[list] = None
+_ASSEMBLED: dict = {}
 
 
-def assembled_ui() -> list:
-    """Arbre des écrans de l'instance, assemblé une fois (texte français, jamais modifié ensuite)."""
-    global _ASSEMBLED
-    if _ASSEMBLED is None:
+def assembled_ui(inactive: frozenset = frozenset()) -> list:
+    """
+    Arbre des écrans, assemblé une fois par ensemble de modules désactivés (texte français, jamais
+    modifié ensuite). Un module désactivé dans une base (lot 10, voir activation.py) n'y applique
+    aucune opération : ni ses menus, ni ses écrans, ni ce qu'il ajoute aux écrans des autres.
+    """
+    tree = _ASSEMBLED.get(inactive)
+    if tree is None:
         from backend.app.core.modules import loaded_modules
 
         modules = []
         for manifest in loaded_modules():
+            if manifest.name in inactive:
+                continue
             path = manifest.path / "ui.json"
             if path.is_file():
                 try:
@@ -495,8 +501,8 @@ def assembled_ui() -> list:
                 except ValueError as error:
                     raise ModuleError(f"Module « {manifest.name} » : ui.json illisible ({error}).") from error
                 modules.append((manifest.name, operations))
-        _ASSEMBLED = assemble(modules)
-    return _ASSEMBLED
+        tree = _ASSEMBLED[inactive] = assemble(modules)
+    return tree
 
 
 def menus_for_output(tree: list) -> list:

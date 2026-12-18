@@ -110,11 +110,13 @@ def model_owners() -> dict[str, str]:
     return owners
 
 
-def _security_sources() -> list[tuple[str, dict]]:
+def _security_sources(inactive: frozenset = frozenset()) -> list[tuple[str, dict]]:
     from backend.app.core.modules import loaded_modules
 
     sources = [(CORE, json.loads(CORE_SECURITY_FILE.read_text(encoding="utf-8")))]
     for manifest in loaded_modules():
+        if manifest.name in inactive:
+            continue
         path = manifest.path / "security.json"
         if path.is_file():
             try:
@@ -144,10 +146,14 @@ def _depends_on(module: str, other: str) -> bool:
     return False
 
 
-def compute_rights(only_groups: Optional[set] = None) -> tuple[list[GroupDef], list[AccessRule]]:
-    """Groupes et lignes de droits voulus, dans l'ordre d'écriture."""
+def compute_rights(only_groups: Optional[set] = None, inactive: frozenset = frozenset()) -> tuple[list[GroupDef], list[AccessRule]]:
+    """
+    Groupes et lignes de droits voulus, dans l'ordre d'écriture. `inactive` : modules désactivés
+    dans la base (lot 10, voir activation.py) — ni droits par défaut sur leurs objets, ni règles
+    de leur `security.json` ; un `override` qu'ils posaient disparaît, et la règle d'origine revient.
+    """
     owners = model_owners()
-    tables = sorted(owners)
+    tables = sorted(table for table in owners if owners[table] not in inactive)
     groups: dict[str, GroupDef] = {ADMIN: GroupDef(ADMIN, CORE), CONSULTATION: GroupDef(CONSULTATION, CORE)}
     rules: list[AccessRule] = [
         AccessRule(ADMIN, table, frozenset(PERMS), None, owners[table]) for table in tables
@@ -156,7 +162,7 @@ def compute_rights(only_groups: Optional[set] = None) -> tuple[list[GroupDef], l
     ]
     overridden_by: dict[tuple[str, str], str] = {}
 
-    for module, data in _security_sources():
+    for module, data in _security_sources(inactive):
         where = "Socle (core/security.json)" if module == CORE else f"Module « {module} » (security.json)"
         unknown = set(data) - {"groups", "access", "override"}
         if unknown:
@@ -213,7 +219,9 @@ def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
     """Écrit en base les groupes et droits calculés par compute_rights() (voir la documentation du module)."""
     from backend.app.models.access import IrModelAccess, ResGroup, res_group_implied
 
-    groups, rules = compute_rights(only_groups)
+    from backend.app.core.modules.activation import read_inactive
+
+    groups, rules = compute_rights(only_groups, read_inactive(db.connection()))
     group_table = ResGroup.__table__
     access_table = IrModelAccess.__table__
 

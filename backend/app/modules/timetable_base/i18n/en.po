@@ -20,8 +20,8 @@ msgid "Emploi du temps"
 msgstr "Timetable"
 
 #: backend/app/modules/timetable_base/__manifest__.py:6
-msgid "Bloc provisoire : tout ce qui n'est pas encore détaché en module (établissement, personnes, classes, cours, grille, préparation de la rentrée…). Il se réduit au fil des lots du chantier de modularité, jusqu'à ne plus contenir que l'emploi du temps."
-msgstr "Provisional block: everything not yet split off into a module (school, people, classes, lessons, grid, start-of-year preparation…). It shrinks over the lots of the modularity project, until it contains only the timetable."
+msgid "L'emploi du temps : cours, grille horaire et placement à la main, salles, matériels, alternances, vœux et contraintes, impression des emplois du temps."
+msgstr "The timetable: lessons, timetable grid and manual placement, rooms, equipment, alternations, preferences and constraints, timetable printing."
 
 #: backend/app/modules/timetable_base/models/alternation.py:38
 msgid "Code de l'alternance"

@@ -12,6 +12,10 @@ Le registre est **assemblé à partir des modules** (voir plan_modularite.md § 
   existant le remplace, et peut en hériter (modifier une partie, voir base.py::LayeredTemplateLoader).
 
 Aucune route à écrire : `api/report.py` est générique et paramétré par le nom du rapport.
+
+Un module désactivé dans une base (lot 10, voir core/modules/activation.py) n'y apporte rien : ni
+ses rapports, ni ce qu'il masque ou complète, ni ses gabarits. `REGISTRY` est le registre de
+l'instance (tous les modules) ; `available_reports(inactive)` celui d'une base.
 """
 from __future__ import annotations
 
@@ -22,19 +26,21 @@ from typing import Iterator, Optional
 from backend.app.reports.base import ReportDef
 
 
-def _module_reports():
-    """(manifeste, paquet `reports` du module) pour chaque module chargé qui en a un, dans l'ordre."""
+def _module_reports(inactive: frozenset = frozenset()):
+    """(manifeste, paquet `reports` du module) pour chaque module chargé et actif qui en a un, dans l'ordre."""
     from backend.app.core.modules import loaded_modules
 
     for manifest in loaded_modules():
+        if manifest.name in inactive:
+            continue
         package = sys.modules.get(f"backend.app.modules.{manifest.name}.reports")
         if package is not None:
             yield manifest, package
 
 
-def module_template_dirs() -> list[Path]:
+def module_template_dirs(inactive: frozenset = frozenset()) -> list[Path]:
     dirs = []
-    for _, package in _module_reports():
+    for _, package in _module_reports(inactive):
         directory = getattr(package, "TEMPLATES_DIR", Path(package.__file__).parent)
         if directory is not None and Path(directory).is_dir() and (
             any(Path(directory).glob("*.htm*")) or any(Path(directory).glob("*.css"))
@@ -43,12 +49,15 @@ def module_template_dirs() -> list[Path]:
     return dirs
 
 
-def _assemble() -> dict[str, ReportDef]:
+_OWNERS: dict[str, str] = {}
+
+
+def _assemble(inactive: frozenset = frozenset()) -> dict[str, ReportDef]:
     from backend.app.core.modules import ModuleError
 
     registry: dict[str, ReportDef] = {}
     owners: dict[str, str] = {}
-    for manifest, package in _module_reports():
+    for manifest, package in _module_reports(inactive):
         for report in getattr(package, "REPORTS", []):
             if report.name in registry:
                 raise ModuleError(f"Module « {manifest.name} » : le rapport « {report.name} » existe déjà (module « {owners[report.name]} »).")
@@ -58,11 +67,12 @@ def _assemble() -> dict[str, ReportDef]:
             if name not in registry:
                 raise ModuleError(f"Module « {manifest.name} » : rapport à masquer « {name} » introuvable.")
             del registry[name]
-    _check_template_blocks()
+    _check_template_blocks(inactive)
+    _OWNERS.update(owners)
     return registry
 
 
-def _check_template_blocks() -> None:
+def _check_template_blocks(inactive: frozenset = frozenset()) -> None:
     """
     Jinja ignore en silence un bloc mal orthographié : un gabarit de module qui hérite d'une
     version du dessous ne peut redéfinir que des blocs qui y existent (nom faisant contrat).
@@ -72,9 +82,9 @@ def _check_template_blocks() -> None:
     from backend.app.core.modules import ModuleError
     from backend.app.reports.base import LayeredTemplateLoader, _environment, template_layers
 
-    environment = _environment()
+    environment = _environment(inactive)
     loader: LayeredTemplateLoader = environment.loader
-    layers = template_layers()
+    layers = template_layers(inactive)
 
     def blocks_of(name: str, below: Optional[int]) -> set[str]:
         source, _, _ = loader.get_source(environment, f"{name}@{below}" if below is not None else name)
@@ -149,13 +159,31 @@ class _Registry(dict):
 REGISTRY: dict[str, ReportDef] = _Registry()
 
 
-def get_report(name: str) -> ReportDef | None:
-    return REGISTRY.get(name)
+_AVAILABLE: dict[frozenset, dict[str, ReportDef]] = {}
 
 
-def extend_values(report: ReportDef, db, ids: list, params: dict, values: dict) -> dict:
-    """Données du rapport complétées par les modules qui le demandent, dans l'ordre des dépendances."""
-    for _, package in _module_reports():
+def available_reports(inactive: frozenset = frozenset()) -> dict[str, ReportDef]:
+    """Rapports d'une base : ceux de ses modules actifs (lot 10). Assemblé une fois par ensemble."""
+    if not inactive:
+        return REGISTRY
+    if inactive not in _AVAILABLE:
+        _AVAILABLE[inactive] = _assemble(inactive)
+    return _AVAILABLE[inactive]
+
+
+def report_owner(name: str) -> str | None:
+    """Module qui déclare le rapport `name` (None : rapport inconnu)."""
+    REGISTRY.get(name)  # assemble le registre au premier appel
+    return _OWNERS.get(name)
+
+
+def get_report(name: str, inactive: frozenset = frozenset()) -> ReportDef | None:
+    return available_reports(inactive).get(name)
+
+
+def extend_values(report: ReportDef, db, ids: list, params: dict, values: dict, inactive: frozenset = frozenset()) -> dict:
+    """Données du rapport complétées par les modules actifs qui le demandent, dans l'ordre des dépendances."""
+    for _, package in _module_reports(inactive):
         extender = getattr(package, "VALUE_EXTENDERS", {}).get(report.name)
         if extender is not None:
             values = extender(db, ids, params, values) or values

@@ -33,6 +33,7 @@
             <tr v-for="slug in databases" :key="slug">
               <td class="db-name">{{ slug }}</td>
               <td class="db-actions">
+                <button class="link-button" @click="openModules(slug)">{{ $gettext('Modules') }}</button>
                 <button class="link-button" @click="downloadBackup(slug)">{{ $gettext('Sauvegarder') }}</button>
                 <button v-if="isSuperAdmin" class="link-button" @click="openDuplicate(slug)">{{ $gettext('Dupliquer') }}</button>
                 <button class="link-button" @click="openRestore(slug)">{{ $gettext('Restaurer') }}</button>
@@ -98,6 +99,36 @@
           <BaseButton type="submit" :loading="submitting" :disabled="restoreConfirm !== targetSlug">{{ $gettext('Restaurer') }}</BaseButton>
         </div>
       </form>
+    </BaseModal>
+
+    <!-- Modules activés dans une base (lot 10, voir core/modules/activation.py) -->
+    <BaseModal v-model="showModulesModal" :title="$gettext('Modules de la base « %{name} »', { name: targetSlug })" width="560px">
+      <div class="modal-form">
+        <p class="hint">
+          {{ $gettext('Un module désactivé disparaît de cette base seulement : menus, écrans, droits, rapports. Ses données sont conservées et reviennent s\'il est réactivé.') }}
+        </p>
+        <div v-if="modulesLoading" class="state-message">{{ $gettext('Chargement…') }}</div>
+        <ul v-else class="module-list">
+          <!-- Clé renouvelée à chaque réponse : un changement refusé remet l'interrupteur à sa place. -->
+          <li v-for="module in modules" :key="`${module.name}-${modulesVersion}`" class="module-item">
+            <BaseToggle
+              :model-value="module.active"
+              :disabled="modulesSaving !== ''"
+              @update:model-value="(value: boolean) => toggleModule(module, value)"
+            >
+              <template #right>
+                <span class="module-label">{{ module.label }}</span>
+                <span class="module-meta">{{ module.name }} · {{ module.version }}</span>
+              </template>
+            </BaseToggle>
+            <p v-if="module.description" class="module-description">{{ module.description }}</p>
+            <p v-if="module.depends.length" class="module-description">
+              {{ $gettext('Dépend de : %{names}', { names: module.depends.join(', ') }) }}
+            </p>
+          </li>
+        </ul>
+        <div v-if="modulesError" class="state-message error">{{ modulesError }}</div>
+      </div>
     </BaseModal>
 
     <!-- Supprimer une base (destructif) -->
@@ -173,6 +204,22 @@ const deleteConfirm = ref('');
 const deleteError = ref('');
 
 const targetSlug = ref('');
+
+interface DatabaseModule {
+  name: string;
+  label: string;
+  description: string;
+  version: string;
+  active: boolean;
+  depends: string[];
+  dependents: string[];
+}
+const showModulesModal = ref(false);
+const modules = ref<DatabaseModule[]>([]);
+const modulesLoading = ref(false);
+const modulesSaving = ref('');
+const modulesError = ref('');
+const modulesVersion = ref(0);
 
 async function loadDatabases() {
   loading.value = true;
@@ -261,6 +308,53 @@ async function submitDuplicate() {
     duplicateError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
+  }
+}
+
+async function openModules(slug: string) {
+  targetSlug.value = slug;
+  modules.value = [];
+  modulesError.value = '';
+  showModulesModal.value = true;
+  modulesLoading.value = true;
+  try {
+    const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(slug)}/modules`);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors du chargement des modules.'));
+    }
+    modules.value = (await response.json()).modules || [];
+  } catch (e) {
+    modulesError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
+  } finally {
+    modulesLoading.value = false;
+  }
+}
+
+// Un module se (dés)active aussitôt, sans bouton d'enregistrement : le serveur refuse un changement
+// qui laisserait un module actif sans l'un de ceux dont il dépend, et renvoie l'état de tous.
+async function toggleModule(module: DatabaseModule, active: boolean) {
+  modulesSaving.value = module.name;
+  modulesError.value = '';
+  try {
+    const response = await apiFetch(
+      `/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/modules/${encodeURIComponent(module.name)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active }),
+      },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la modification du module.'));
+    }
+    modules.value = data.modules || [];
+  } catch (e) {
+    modulesError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
+  } finally {
+    modulesSaving.value = '';
+    modulesVersion.value += 1;
   }
 }
 
@@ -476,6 +570,38 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--spacing-md);
 }
+.module-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.module-item {
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 8px;
+}
+
+.module-label {
+  font-weight: 600;
+}
+
+.module-meta {
+  margin-left: 8px;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
+.module-description {
+  margin: 4px 0 0 0;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
 .hint {
   font-size: 0.85rem;
   color: var(--text-muted);

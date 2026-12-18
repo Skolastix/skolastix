@@ -157,6 +157,12 @@ enseignants, personnels, matières, MEF, élèves, et les imports si `base_schoo
 rubriques actuelles (« Emploi du temps », « Pré-rentrée ») ; **avec tous les modules, le menu est
 exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée.
 
+**Modules actifs par base.** Les modules choisis pour l'instance sont actifs dans toutes ses bases. La
+console d'administration permet, pour une base, d'en **désactiver** : le module disparaît alors de
+cette base seulement (menus, écrans, champs qu'il ajoute, droits, rapports, accès par l'API), mais ses
+données restent et reviennent s'il est réactivé. Un module dont dépend un module actif ne se désactive
+pas ; un module ne se réactive pas avant ceux dont il dépend.
+
 ### Langue de l'interface
 
 Chaque utilisateur choisit sa langue (français ou anglais) depuis le menu de son compte ; sans choix,

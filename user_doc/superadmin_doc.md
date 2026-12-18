@@ -549,8 +549,8 @@ super-admin instance-wide).
 ## 7. Console d'administration
 
 Accessible sur `/admin` une fois authentifié. Liste les bases administrables et propose, selon le
-niveau d'accès : sauvegarder, dupliquer, restaurer, supprimer, et (super-admin uniquement) créer
-une base.
+niveau d'accès : choisir les modules actifs, sauvegarder, dupliquer, restaurer, supprimer, et
+(super-admin uniquement) créer une base.
 
 <!-- SCREENSHOT: admin-console -->
 ![Console d'administration — liste des bases](screenshots/superadmin/admin-console.png)
@@ -558,7 +558,8 @@ une base.
 Deux niveaux d'accès à cette console (bandeau en haut de page) :
 - **Super-administrateur** : voit et administre **toutes** les bases de l'instance.
 - **Admin d'une base** (membre du groupe "Admin" dans cette base précise) : ne voit que cette
-  base, et seulement les actions Sauvegarder/Restaurer/Supprimer (jamais Créer ni Dupliquer).
+  base, et seulement les actions Modules/Sauvegarder/Restaurer/Supprimer (jamais Créer ni
+  Dupliquer).
 
 ### Créer une base
 
@@ -580,6 +581,24 @@ Réservé au super-administrateur. Renseigner :
 
 Créer une base reconstruit tout le schéma depuis zéro (`init_db.py::init_prod_data`) — sensiblement
 plus lent (quelques secondes) que les autres actions.
+
+### Modules
+
+Les modules chargés par l'instance (liste `modules` d'`instance.yaml`) sont actifs dans toutes les
+bases. **Modules** ouvre, pour une base, la liste de ces modules, chacun avec un interrupteur :
+
+- **désactiver** un module le fait disparaître de **cette base seulement** — ses menus, ses écrans,
+  les champs qu'il ajoute aux écrans des autres, ses droits, ses rapports et ses routes d'API (qui
+  répondent alors par un refus). Ses tables et ses données restent ;
+- **réactiver** un module le fait revenir tel qu'il était, données comprises.
+
+Le changement vaut dès la requête suivante, sans redémarrage ; les utilisateurs connectés le voient
+en rechargeant la page. Un module dont dépend un module actif ne peut pas être désactivé (désactiver
+d'abord ceux qui en dépendent), et un module ne se réactive pas avant ceux dont il dépend : la
+console affiche alors le message du serveur et remet l'interrupteur à sa place.
+
+⚠️ Limite : une règle de contrôle qu'un module ajoute à un objet partagé (par exemple une
+vérification à l'enregistrement d'un cours) reste appliquée dans toutes les bases de l'instance.
 
 ### Dupliquer une base
 

@@ -226,3 +226,63 @@ def delete_database(slug: str, confirm: str, session: InstanceSession = Depends(
         raise HTTPException(status_code=400, detail=_("La confirmation ne correspond pas au nom de la base."))
     db_admin_ops.delete_database(slug)
     return {"status": "success"}
+
+
+# --------------------------------------------------------------------------------------------
+# Modules activés dans une base (lot 10, voir core/modules/activation.py, architecture.md § 28.M)
+# --------------------------------------------------------------------------------------------
+
+def _ready_session(slug: str):
+    """Session système sur une base à jour (mise à niveau d'abord, comme à la première requête)."""
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+
+    if not db_registry.is_known_slug(slug):
+        raise HTTPException(status_code=404, detail=_("Base introuvable."))
+    try:
+        ensure_database_ready(slug)
+    except DatabaseUnavailable as unavailable:
+        raise HTTPException(status_code=503, detail={"code": unavailable.code, "message": unavailable.message})
+    # MODE SYSTÈME assumé : réglage de la console d'administration, réservé à un super-admin ou à un
+    # admin de cette base (require_admin_of) ; il touche une table technique et les droits livrés.
+    return db_registry.sessionmaker_for(slug)()
+
+
+@router.get("/admin/databases/{slug}/modules")
+def list_database_modules(slug: str, session: InstanceSession = Depends(require_admin_of)):
+    """Modules de l'instance et leur état dans cette base (actif ou non), dans l'ordre de chargement."""
+    from backend.app.core.modules.activation import module_states
+
+    db = _ready_session(slug)
+    try:
+        return {"modules": module_states(db)}
+    finally:
+        db.close()
+
+
+class ModuleActivationPayload(BaseModel):
+    active: bool
+
+
+@router.put("/admin/databases/{slug}/modules/{name}")
+def set_database_module(slug: str, name: str, payload: ModuleActivationPayload, session: InstanceSession = Depends(require_admin_of)):
+    """
+    Active ou désactive un module dans cette base, sans redémarrage : ses menus, écrans, droits,
+    rapports et routes disparaissent ou reviennent à la requête suivante ; ses données restent.
+    Refusé si un module actif en dépend (désactivation) ou s'il dépend d'un module inactif
+    (activation).
+    """
+    from backend.app.core.modules import ModuleError
+    from backend.app.core.modules.activation import module_states, set_module_active
+
+    db = _ready_session(slug)
+    try:
+        try:
+            set_module_active(db, name, payload.active)
+        except ModuleError as error:
+            db.rollback()
+            raise HTTPException(status_code=409, detail=str(error))
+        db.commit()
+        logger.info("Base %s : module %s %s", slug, name, "activé" if payload.active else "désactivé")
+        return {"modules": module_states(db)}
+    finally:
+        db.close()

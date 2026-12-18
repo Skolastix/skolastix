@@ -373,7 +373,9 @@ def make_display_name_endpoint(model):
 
 def make_create_endpoint(model, payload_schema):
     def create_endpoint(payload: payload_schema, db: Session = Depends(get_db)):
-        cleaned_payload = model.clean_payload(payload.model_dump())
+        from backend.app.core.modules.activation import inactive_modules, strip_inactive_fields
+        # Champs d'un module désactivé dans cette base (lot 10) : jamais écrits.
+        cleaned_payload = strip_inactive_fields(model, model.clean_payload(payload.model_dump()), inactive_modules(db))
         # Aucune traduction d'exception ici : les exceptions métier de la couche modèle
         # (ValueError, AccessDeniedError, UnsupportedOperationError…) sont mappées une fois pour
         # toutes par core/error_handlers.py. Tout ce qui n'y figure pas est un bug et doit remonter
@@ -393,7 +395,11 @@ def make_update_endpoint(model, payload_schema):
         if not item:
             raise HTTPException(status_code=404, detail=_("Élément introuvable."))
 
-        cleaned_vals = model.clean_payload(payload.model_dump(exclude_unset=True), allow_null=True)
+        from backend.app.core.modules.activation import inactive_modules, strip_inactive_fields
+        # Champs d'un module désactivé dans cette base (lot 10) : ils gardent leur valeur.
+        cleaned_vals = strip_inactive_fields(
+            model, model.clean_payload(payload.model_dump(exclude_unset=True), allow_null=True), inactive_modules(db)
+        )
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         updated_item = item.update(db, cleaned_vals)
         if updated_item is None:
@@ -492,6 +498,15 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
     if method_name.startswith("_"):
         raise HTTPException(status_code=403, detail=_("Méthode '{method_name}' non autorisée en appel distant (méthode interne).", method_name=method_name))
 
+    # Méthode apportée par un module désactivé dans cette base (lot 10) : refusée comme le reste de
+    # son API. Une méthode qu'il ne fait que surcharger reste appelable (voir activation.py, limite).
+    from backend.app.core.modules.activation import active_attribute, class_module, inactive_modules, refusal
+    inactive = inactive_modules(db)
+    if inactive and active_attribute(model, method_name, inactive) is None:
+        owner = next((class_module(cls) for cls in model.__mro__ if method_name in cls.__dict__), None)
+        if owner in inactive:
+            raise refusal(owner)
+
     user_id = getattr(db, "klepsydrix_user_id", None)
     if user_id is None:
         return
@@ -586,13 +601,24 @@ def make_instance_call_endpoint(model):
     return instance_call_endpoint
 
 def make_actions_endpoint(model):
-    def actions_endpoint():
+    def actions_endpoint(db: Session = Depends(get_db)):
         from backend.app.core.i18n import translate_tree
-        return translate_tree(getattr(model, "__actions__", []))
+        from backend.app.core.modules.activation import active_attribute, filter_actions, inactive_modules
+        inactive = inactive_modules(db)
+        if not inactive:
+            return translate_tree(getattr(model, "__actions__", []))
+        # Lot 10 : sans les actions déclarées par un module désactivé dans cette base, ni celles qui
+        # ouvrent l'un de ses rapports ou assistants.
+        return translate_tree(filter_actions(active_attribute(model, "__actions__", inactive, []), inactive))
     return actions_endpoint
 
-# Génération dynamique des routes explicites et typées au chargement pour toutes les ressources
+# Génération dynamique des routes explicites et typées au chargement pour toutes les ressources.
+# Chaque route refuse l'accès si le module de la ressource est désactivé dans la base (lot 10,
+# voir core/modules/activation.py).
+from backend.app.core.modules.activation import resource_guard  # noqa: E402
+
 for resource_name, model in MODEL_MAP.items():
+    guard = [Depends(resource_guard(resource_name))]
     create_schema = make_pydantic_model(model, all_optional=False)
     update_schema = make_pydantic_model(model, all_optional=True)
     read_schema = make_pydantic_model(model, include_id=True)
@@ -610,7 +636,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=list_schema,
         summary=f"Lister les {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     # 1.5. Obtenir les actions génériques du modèle (GET /api/generic/{resource_name}/actions)
     router.add_api_route(
@@ -619,7 +646,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=List[Dict[str, Any]],
         summary=f"Obtenir les actions métier sur {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     
     # 2. Obtenir une ressource spécifique (GET /api/generic/{resource_name}/{item_id})
@@ -629,7 +657,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=read_schema,
         summary=f"Obtenir un(e) {resource_name} par ID",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 2bis. Libellé seul d'une ressource, en lecture privilégiée (voir architecture.md,
@@ -641,7 +670,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=Dict[str, Any],
         summary=f"Obtenir le libellé (display_name) d'un(e) {resource_name} par ID, sans contrôle de droit",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 3. Créer une nouvelle ressource (POST /api/generic/{resource_name})
@@ -651,7 +681,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=read_schema,
         summary=f"Créer un(e) {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     
     # 4. Mettre à jour une ressource (PATCH /api/generic/{resource_name}/{item_id})
@@ -661,7 +692,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["PATCH"],
         response_model=read_schema,
         summary=f"Mettre à jour un(e) {resource_name} par ID",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     
     # 5. Supprimer une ressource (DELETE /api/generic/{resource_name}/{item_id})
@@ -671,7 +703,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["DELETE"],
         response_model=Dict[str, Any],
         summary=f"Supprimer un(e) {resource_name} par ID",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 6. Onchange de formulaire (POST /api/generic/{resource_name}/onchange)
@@ -681,7 +714,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Dict[str, Any],
         summary=f"Obtenir les modifications automatiques pour {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 6bis. Valeurs par défaut d'un nouvel enregistrement, dépendantes d'un contexte
@@ -692,7 +726,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Dict[str, Any],
         summary=f"Obtenir les valeurs par défaut pour un nouvel(le) {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 6. Appel de méthode de classe dynamique (POST /api/generic/{resource_name}/call/{method_name})
@@ -702,7 +737,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Any,
         summary=f"Appeler une méthode de classe sur {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 7. Appel de méthode d'instance dynamique (POST /api/generic/{resource_name}/{item_id}/call/{method_name})
@@ -712,6 +748,7 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Any,
         summary=f"Appeler une méthode d'instance sur {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 

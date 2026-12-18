@@ -152,6 +152,15 @@
       "drop_json_keys": [
         "users.language"
       ]
+    },
+    {
+      "écart": "Console d'administration : modules activés dans une base (lot 10, plan § 4) — deux routes ajoutées, réservées aux administrateurs ; avec tous les modules actifs, rien d'autre ne change",
+      "file": "openapi\\.json",
+      "drop_json_keys": [
+        "paths./api/instance/admin/databases/{slug}/modules",
+        "paths./api/instance/admin/databases/{slug}/modules/{name}",
+        "components.schemas.ModuleActivationPayload"
+      ]
     }
   ],
   "file_renames": {

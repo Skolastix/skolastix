@@ -106,11 +106,14 @@ def get_menus(db: Session = Depends(get_db), user=Depends(current_db_user)):
     # internes du mécanisme de modules. (Commentaire plutôt que docstring : une docstring de route
     # devient la description publiée dans le schéma OpenAPI, qui doit rester identique.)
     from backend.app.core.access_control import resolve_effective_group_objects
+    from backend.app.core.modules.activation import inactive_modules
     from backend.app.core.modules.ui import assembled_ui, menus_for_output
     group_names = {g.name for g in resolve_effective_group_objects(user)}
     from backend.app.core.i18n import translate_tree
-    # Arbre assemblé une fois, en français ; traduit à la sortie dans la langue de l'utilisateur.
-    return translate_tree(menus_for_output(filter_menu_for_user(assembled_ui(), db, user, group_names)))
+    # Arbre assemblé une fois par ensemble de modules actifs (lot 10 : sans les modules désactivés
+    # dans cette base), en français ; traduit à la sortie dans la langue de l'utilisateur.
+    tree = assembled_ui(inactive_modules(db))
+    return translate_tree(menus_for_output(filter_menu_for_user(tree, db, user, group_names)))
 
 
 @router.get("/whoami")
@@ -158,14 +161,15 @@ def whoami(
 
 
 @router.get("/modules", include_in_schema=False)
-def get_modules(user=Depends(current_db_user)):
-    # Modules chargés par l'instance et dossiers frontend qu'ils attendent (voir core/modules/,
+def get_modules(db: Session = Depends(get_db), user=Depends(current_db_user)):
+    # Modules chargés par l'instance et ACTIVÉS dans cette base (lot 10, voir
+    # core/modules/activation.py), avec les dossiers frontend qu'ils attendent (voir
     # frontend/src/modules/registry.ts) : l'interface active leurs composants et signale ceux qui
     # manquent à sa compilation. Hors du schéma publié : route technique de l'interface.
-    from backend.app.core.modules import loaded_modules
+    from backend.app.core.modules.activation import active_manifests, inactive_modules
     return [
         {"name": manifest.name, "frontend_depends": list(manifest.frontend_depends)}
-        for manifest in loaded_modules()
+        for manifest in active_manifests(inactive_modules(db))
     ]
 
 
@@ -229,13 +233,24 @@ def set_preferences(payload: PreferencesPayload, db: Session = Depends(get_db), 
     return {"language": language, "languages": LANGUAGES}
 
 
+_FILTERED_SCHEMAS: dict = {}
+
+
 @router.get("/schema", include_in_schema=False)
-def get_schema(request: Request, user=Depends(current_db_user)):
+def get_schema(request: Request, db: Session = Depends(get_db), user=Depends(current_db_user)):
     """
     Schéma de l'API (libellés des champs, des listes et des formulaires) dans la langue de
-    l'utilisateur. Le schéma public (`/api/openapi.json`) est calculé une fois, en français ; il est
-    traduit ici, une copie par langue.
+    l'utilisateur, sans ce qu'apportent les modules désactivés dans cette base (lot 10). Le schéma
+    public (`/api/openapi.json`) est calculé une fois, en français, pour toute l'instance ; il est
+    filtré ici (une copie par ensemble de modules actifs) puis traduit (une copie par langue).
     """
     from backend.app.core.i18n import translate_cached
+    from backend.app.core.modules.activation import filter_openapi, inactive_modules
 
-    return translate_cached("openapi", request.app.openapi())
+    inactive = inactive_modules(db)
+    if not inactive:
+        return translate_cached("openapi", request.app.openapi())
+    schema = _FILTERED_SCHEMAS.get(inactive)
+    if schema is None:
+        schema = _FILTERED_SCHEMAS[inactive] = filter_openapi(request.app.openapi(), inactive)
+    return translate_cached("openapi:" + ",".join(sorted(inactive)), schema)

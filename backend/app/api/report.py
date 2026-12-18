@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.database import get_db
 from backend.app.core.pdf.pool import convert_pdf
-from backend.app.reports import REGISTRY, get_report
+from backend.app.reports import available_reports, get_report
 from backend.app.reports.base import TEMPLATES_DIR, render_html
 from backend.app.core.i18n import _
 
@@ -26,8 +26,9 @@ router = APIRouter(prefix="/api/report")
 
 
 @router.get("/registry", summary="Lister les rapports disponibles")
-def list_reports():
+def list_reports(db: Session = Depends(get_db)):
     """Sert à l'IHM (et au débogage) pour connaître les rapports sans les coder en dur côté client."""
+    from backend.app.core.modules.activation import inactive_modules
     return [
         {
             "name": report.name,
@@ -35,7 +36,8 @@ def list_reports():
             "resource": report.model.__tablename__,
             "paperformat": report.paperformat,
         }
-        for report in REGISTRY.values()
+        # Rapports des modules actifs dans cette base (lot 10, voir core/modules/activation.py).
+        for report in available_reports(inactive_modules(db)).values()
     ]
 
 
@@ -63,7 +65,12 @@ async def generate_report(
     alors `AccessDeniedError` — traduite en 403 par le gestionnaire global — plutôt que de
     produire un document amputé d'apparence complète (§18.I).
     """
-    report = get_report(report_name)
+    from backend.app.core.modules.activation import inactive_modules, refusal
+    from backend.app.reports import report_owner
+    inactive = inactive_modules(db)
+    report = get_report(report_name, inactive)
+    if report is None and report_owner(report_name) in inactive:
+        raise refusal(report_owner(report_name))
     if report is None:
         raise HTTPException(status_code=404, detail=_("Rapport « {report_name} » inconnu.", report_name=report_name))
 

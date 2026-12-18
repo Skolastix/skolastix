@@ -51,40 +51,40 @@ msgid "Le paramètre 'ids' doit être une liste d'entiers séparés par des virg
 msgstr "The 'ids' parameter must be a comma-separated list of integers."
 
 #: backend/app/api/generic.py:361 backend/app/api/generic.py:370
-#: backend/app/api/generic.py:394 backend/app/api/generic.py:458
+#: backend/app/api/generic.py:396 backend/app/api/generic.py:464
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: backend/app/api/generic.py:493
+#: backend/app/api/generic.py:499
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
 msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
 
-#: backend/app/api/generic.py:500
+#: backend/app/api/generic.py:515
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
 msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
 
-#: backend/app/api/generic.py:505
+#: backend/app/api/generic.py:520
 #, python-brace-format
 msgid "Droit « {required_operation} » refusé sur {tablename}."
 msgstr "“{required_operation}” permission denied on {tablename}."
 
-#: backend/app/api/generic.py:515
+#: backend/app/api/generic.py:530
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
 msgstr "Method '{method_name}' not found on model {name}."
 
-#: backend/app/api/generic.py:519 backend/app/api/generic.py:560
+#: backend/app/api/generic.py:534 backend/app/api/generic.py:575
 #, python-brace-format
 msgid "L'attribut '{method_name}' n'est pas exécutable."
 msgstr "Attribute '{method_name}' is not callable."
 
-#: backend/app/api/generic.py:553
+#: backend/app/api/generic.py:568
 msgid "Instance introuvable."
 msgstr "Instance not found."
 
-#: backend/app/api/generic.py:556
+#: backend/app/api/generic.py:571
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur l'instance."
 msgstr "Method '{method_name}' not found on the instance."
@@ -107,6 +107,7 @@ msgstr "The \"local\" provider is not active on this instance."
 #: backend/app/api/instance_endpoints.py:153
 #: backend/app/api/instance_endpoints.py:202
 #: backend/app/api/instance_endpoints.py:224
+#: backend/app/api/instance_endpoints.py:240
 msgid "Base introuvable."
 msgstr "Database not found."
 
@@ -119,16 +120,16 @@ msgstr "The confirmation does not match the database name."
 msgid "Fichier illisible (encodage base64 invalide)."
 msgstr "Unreadable file (invalid base64 encoding)."
 
-#: backend/app/api/report.py:68
+#: backend/app/api/report.py:75
 #, python-brace-format
 msgid "Rapport « {report_name} » inconnu."
 msgstr "Unknown report “{report_name}”."
 
-#: backend/app/api/report.py:73
+#: backend/app/api/report.py:80
 msgid "Le paramètre « ids » doit être une liste d'entiers séparés par des virgules."
 msgstr "The “ids” parameter must be a comma-separated list of integers."
 
-#: backend/app/api/report.py:80
+#: backend/app/api/report.py:87
 msgid "Le paramètre « params » doit être un objet JSON valide."
 msgstr "The “params” parameter must be a valid JSON object."
 
@@ -137,7 +138,7 @@ msgstr "The “params” parameter must be a valid JSON object."
 msgid "ui.json invalide : id « {node_id} » dupliqué parmi les nœuds enfants de « {parent_label} »."
 msgstr "Invalid ui.json: duplicate id “{node_id}” among the child nodes of “{parent_label}”."
 
-#: backend/app/api/ui_endpoints.py:221
+#: backend/app/api/ui_endpoints.py:225
 #, python-brace-format
 msgid "Langue non proposée : {language}."
 msgstr "Language not offered: {language}."
@@ -233,6 +234,26 @@ msgstr "Access denied."
 #: backend/app/core/master_auth.py:94
 msgid "Mot de passe incorrect."
 msgstr "Incorrect password."
+
+#: backend/app/core/modules/activation.py:254
+#, python-brace-format
+msgid "Le module « {module} » n'est pas activé dans cette base."
+msgstr "The “{module}” module is not enabled in this database."
+
+#: backend/app/core/modules/activation.py:306
+#, python-brace-format
+msgid "Module « {module} » inconnu de cette instance."
+msgstr "Module “{module}” is unknown to this instance."
+
+#: backend/app/core/modules/activation.py:311
+#, python-brace-format
+msgid "Le module « {module} » dépend de modules inactifs : {missing}. Activez-les d'abord."
+msgstr "The “{module}” module depends on disabled modules: {missing}. Enable them first."
+
+#: backend/app/core/modules/activation.py:321
+#, python-brace-format
+msgid "Le module « {module} » est nécessaire à des modules actifs : {dependents}. Désactivez-les d'abord."
+msgstr "The “{module}” module is required by enabled modules: {dependents}. Disable them first."
 
 #: backend/app/core/modules/instance_config.py:78
 #, python-brace-format
@@ -579,7 +600,7 @@ msgstr "Must change password at next login"
 msgid "Cet utilisateur est déjà rattaché à {name} #{id} — un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement."
 msgstr "This user is already linked to {name} #{id} — a user account can only be linked to a single record."
 
-#: backend/app/reports/base.py:158
+#: backend/app/reports/base.py:159
 #, python-brace-format
 msgid "Édité le {date} - Page"
 msgstr "Printed on {date} - Page"
