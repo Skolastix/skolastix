@@ -33,9 +33,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Lister tous les cours non placés qui peuvent aller dans ce créeaux (et les classer par "poids")
     - Afficher les permuttaions possibles de cours déjà placés.
     - Voir les salles libres sur un créneau et les cours sans salle
-    - Pause méridienne : garantir à chaque classe et à chaque enseignant un temps libre pour
-      déjeuner dans une plage paramétrée, sans en imposer l'heure (spécifiée : `spec.md`, BR-006).
-      Plus tard : capacité de la cantine et répartition des classes entre services
+    - Demi-pension : garantir à chaque classe et à chaque enseignant un service de repas libre,
+      sans en imposer l'heure, et respecter la capacité de chaque service en élèves (spécifiée :
+      `spec.md`, BR-006)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement
