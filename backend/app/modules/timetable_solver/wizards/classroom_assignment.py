@@ -73,5 +73,6 @@ class WizardClassroomAssignment(TransientModel):
             None,
             db_registry.slug_for_session(db),
             optimize_target=optimize_target,
+            db=db,
         )
         return {"status": "success", "mutated_resources": ["course_classroom_requirements"]}

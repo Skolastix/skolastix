@@ -59,6 +59,16 @@ settings.auto_upgrade = False
 # pool a ses propres tests (test_pdf_pool.py, et test_api.py qui le réactive explicitement).
 settings.printing.workers = 0
 
+# Fichiers de fonctionnement (verrou de l'exécuteur des calculs, adresse de son canal) dans un dossier
+# propre à cette session de tests : un serveur de développement qui tourne à côté tient le verrou de
+# l'instance du dépôt, et la suite ne doit jamais ni le lui prendre, ni l'attendre. Variable
+# d'environnement plutôt que réglage : les processus que les tests démarrent en héritent. Les types
+# de calcul factices des tests de l'exécuteur (executor_test_kinds.py) ne sont reconnus qu'ici.
+import os as _os
+import tempfile as _tempfile
+_os.environ["KLEPSYDRIX_RUNTIME_DIR"] = _tempfile.mkdtemp(prefix="klepsydrix-run-")
+_os.environ["KLEPSYDRIX_TEST_JOB_KINDS"] = "1"
+
 
 @pytest.fixture(scope="session", autouse=True)
 def override_settings():
@@ -68,6 +78,11 @@ def override_settings():
     if module_manifest("timetable_solver") is not None:
         from backend.app.modules.timetable_solver.models.config import solver_config
         solver_config.time_limit_seconds = 2
+        # Pas de reprise des bases au démarrage de l'exécuteur : celles du dossier configuré sont, en
+        # développement, celles du développeur (même raison que auto_upgrade ci-dessus). Les tests
+        # de l'exécuteur la font sur leur propre base.
+        from backend.app.modules.timetable_solver.models import executor
+        executor.recover_on_start = False
 
 
 @pytest.fixture(scope="session", autouse=True)

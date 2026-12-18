@@ -50,5 +50,5 @@ class WizardCoursePlacement(TransientModel):
     def rpc_start_course_placement(self, db: Session) -> dict:
         from backend.app.modules.timetable_solver.models.course_placement_solver import start_course_placement_async
 
-        start_course_placement_async(None, db_registry.slug_for_session(db))
+        start_course_placement_async(None, db_registry.slug_for_session(db), db=db)
         return {"status": "success", "mutated_resources": ["courses"]}

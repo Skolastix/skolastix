@@ -256,9 +256,11 @@ Vérification :
 - `./start_services.sh logs` en cas de doute — voir aussi §10 pour les erreurs courantes.
 
 **Arrêter ou redémarrer pendant une résolution serveur** (`stop`, `restart`, Ctrl+C, SIGTERM) :
-le backend interrompt d'abord proprement les résolutions en cours, comme le bouton « Arrêter »,
-et **enregistre leur meilleure solution** avant de s'arrêter. Le journal affiche alors
-« Arrêt du serveur : interruption propre de N résolution(s) en cours ». Le délai accordé est
+l'exécuteur des calculs (dans le backend par défaut, à part avec `server_executor: separate`, §2.8)
+interrompt d'abord proprement les résolutions en cours, comme le bouton « Arrêter », et
+**enregistre leur meilleure solution** avant de s'arrêter. Le journal affiche alors
+« Arrêt : interruption propre de N résolution(s) en cours ». Les demandes encore **en file
+d'attente** ne sont pas perdues : elles restent demandées et repartent au démarrage suivant. Le délai accordé est
 `timetable_solver.shutdown_timeout_seconds` (60 s par défaut, voir `instance.example.yaml`) ; au-delà,
 la résolution est perdue. `start_services.sh stop` attend la fin du process jusqu'à 90 s avant
 un arrêt forcé (`kill -9`). Un `kill -9` direct, lui, perd toujours la résolution en cours.
@@ -277,7 +279,9 @@ Ses commentaires couvrent l'installation, la mise à jour et la rotation des jou
 importants :
 
 - écoute sur `127.0.0.1` uniquement : joignable seulement via le reverse proxy ;
-- **un seul worker**, obligatoire : l'état des résolutions en cours vit en mémoire du process ;
+- **un seul worker** avec le réglage par défaut (`timetable_solver.server_executor: in_web`) : l'exécuteur
+  des calculs vit dans le site, et un deuxième worker refuse de démarrer. Pour plusieurs workers,
+  voir §2.8 ;
 - `TimeoutStopSec=90`, au-dessus de `timetable_solver.shutdown_timeout_seconds` : un arrêt ou un
   redémarrage pendant une résolution enregistre sa meilleure solution ;
 - journaux dans `/var/log/klepsydrix/backend.log`, l'emplacement attendu par les jails fail2ban
@@ -292,6 +296,69 @@ sudo systemctl enable --now klepsydrix
 ```
 
 Mise à jour : `git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix`.
+
+### 2.8 Calculs serveur : où et comment ils tournent, plusieurs workers
+
+Ne concerne que les calculs faits **sur le serveur** (`timetable_solver.execution_mode: server`,
+seul mode possible avec Timefold). En mode `client` (défaut), les calculs tournent dans le
+navigateur et rien de ce qui suit ne s'applique.
+
+Trois acteurs :
+
+- **le site** : les workers uvicorn, qui répondent aux clics, affichent les pages, impriment ;
+- **l'exécuteur des calculs** : le chef de file, toujours **unique** par instance. Il tient la file
+  d'attente de toutes les bases, démarre un calcul quand une place se libère
+  (`max_concurrent_solves`), et sait où en est chacun (score, temps écoulé) ;
+- **les calculs** eux-mêmes.
+
+Deux réglages indépendants de la section `timetable_solver:` :
+
+- `server_executor` — où vit l'exécuteur : `in_web` (défaut), dans le site, qui n'a alors qu'**un**
+  worker ; `separate`, dans son propre programme, avec son service systemd
+  ([`deploy/systemd/klepsydrix-solver.service.example`](../deploy/systemd/klepsydrix-solver.service.example)) :
+  le site peut avoir autant de workers qu'on veut, tous à égalité, et se relancer sans interrompre
+  aucun calcul ;
+- `server_calculations` — comment tourne chaque calcul : `thread` (défaut), dans le processus de
+  l'exécuteur, le moins de mémoire, mais un plantage du moteur emporte tous les calculs en cours ;
+  `process`, un processus par calcul : un plantage n'emporte que le sien.
+
+| Case | Réglages | Processus (8 calculs, 3 workers) | Un calcul plante | On relance le site | À installer | Pour qui |
+|---|---|---|---|---|---|---|
+| A | `in_web` + `thread` | 1 | Tout tombe : site et calculs | Calculs perdus | Rien de plus | Version de bureau, petit serveur (défaut) |
+| B | `in_web` + `process` | 1 web + jusqu'à 8 | Seul ce calcul est perdu | Calculs perdus | Rien de plus | Petit serveur qui veut isoler les plantages |
+| C | `separate` + `thread` | 3 web + 1 exécuteur | Tous les calculs perdus, le site reste debout | Les calculs continuent | Le service de calcul | Plusieurs workers, mémoire comptée |
+| D | `separate` + `process` | 3 web + 1 exécuteur + jusqu'à 8 | Seul ce calcul est perdu | Les calculs continuent | Le service de calcul | Plusieurs workers, le plus robuste |
+
+Dans les quatre cases, l'utilisateur voit la même chose : mêmes écrans, même progression, même
+bouton « Arrêter », arrêt immédiat. La base ne reçoit que les changements d'état d'un calcul
+(demandé, en cours, terminé), jamais sa progression.
+
+**Passer à plusieurs workers** (cases C et D) :
+
+1. `server_executor: separate` dans `instance.yaml` ;
+2. installer et démarrer le service de calcul, avec le **même** `KLEPSYDRIX_CONFIG` et le **même**
+   utilisateur que le site (ils se retrouvent par le dossier `run/` à côté d'`instance.yaml`) :
+   ```bash
+   sudo cp deploy/systemd/klepsydrix-solver.service.example /etc/systemd/system/klepsydrix-solver.service
+   sudo nano /etc/systemd/system/klepsydrix-solver.service      # chemins, utilisateur
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now klepsydrix-solver
+   ```
+3. dans `klepsydrix.service`, `--workers N` (par exemple le nombre de cœurs), puis
+   `sudo systemctl restart klepsydrix`.
+
+En développement, `./start_services.sh start` lance aussi l'exécuteur à part quand
+`server_executor` vaut `separate` (journal `logs/executor-<port>.log`), sans rechargement
+automatique : `./start_services.sh restart` après une modification du code des calculs.
+
+**Mémoire à prévoir** : chaque worker a ses processus d'impression (`printing.workers`, 100 à
+200 Mo chacun) ; avec `server_calculations: process`, chaque calcul simultané a son processus (100
+à 200 Mo de plus), et sa propre JVM avec Timefold — `jvm_max_heap_mb` borne alors **chaque**
+calcul, et le total peut atteindre `max_concurrent_solves × jvm_max_heap_mb` (l'exécuteur l'écrit
+dans son journal au démarrage).
+
+**Limiteur de débit de la connexion** : son compteur est propre à chaque worker. Avec N workers, il
+est N fois plus permissif ; fail2ban (§4) reste la protection recommandée.
 
 ## 3. Configuration de l'instance (`instance.yaml`)
 
@@ -388,8 +455,10 @@ printing:                         # impression PDF, section facultative
     démarrer** avec `execution_mode: client` et `engine: timefold`, Timefold ne pouvant pas
     tourner dans un navigateur.
 
-  La même section règle les durées de calcul, le nombre de résolutions simultanées et le délai
-  d'arrêt (voir `instance.example.yaml`). Une variable d'environnement
+  La même section règle les durées de calcul, le nombre de résolutions simultanées
+  (`max_concurrent_solves`), le délai d'arrêt, et, pour les calculs serveur, où vit l'exécuteur des
+  calculs et comment tourne chaque calcul (`server_executor`, `server_calculations` : voir §2.8 et
+  `instance.example.yaml`). Une variable d'environnement
   `TIMETABLE_SOLVER__<RÉGLAGE>` (ex. `TIMETABLE_SOLVER__ENGINE`) l'emporte sur le fichier. Sans le
   module `timetable_solver`, les cours se placent à la main : ni assistants de calcul, ni score,
   ni aide au placement.
@@ -703,6 +772,9 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Écriture rejetée juste après une résolution automatique | 409 (jeton d'écriture périmé) | Une autre opération (résolution, import...) a changé l'état de la base entretemps — recharger la page (l'IHM le fait généralement seule) et réessayer l'action. |
 | Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `timetable_solver.engine: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
 | « Moteur 'timefold' indisponible dans cette installation » | — | `timetable_solver.engine: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
+| Le backend refuse de démarrer : « server_executor « in_web » n'accepte qu'un seul worker web » | — | Lancé avec `--workers` > 1 (ou deux backends sur la même instance) alors que l'exécuteur des calculs vit dans le site : `--workers 1`, ou `timetable_solver.server_executor: separate` avec son service de calcul (§2.8). |
+| « Exécuteur des calculs injoignable » dans le journal ; calculs serveur bloqués « en file d'attente » | — | `server_executor: separate` sans service de calcul démarré : `systemctl status klepsydrix-solver` (§2.8). Les demandes restent en file et partent dès qu'il démarre. |
+| « Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté » | 503 | « Arrêter » pendant que le service de calcul est arrêté ou planté : le relancer (`systemctl restart klepsydrix-solver`) ; à son démarrage, un calcul resté « en cours » est marqué interrompu et la base redevient modifiable. |
 | PDF d'emploi du temps vide ou en erreur | — | Bibliothèques Pango/cairo/harfbuzz absentes du système (WeasyPrint) — voir §2.1. |
 | « Trop d'impressions en cours : réessayez dans un instant » | 503 | File d'impression pleine (`printing.max_queue`) : passager. Si c'est fréquent, augmenter `printing.workers` (mémoire : 100 à 200 Mo par processus) ou `max_queue`. |
 | « Le document a pris trop de temps à générer » | 504 | Conversion plus longue que `printing.timeout_seconds` : imprimer moins de ressources à la fois, ou augmenter ce délai. |

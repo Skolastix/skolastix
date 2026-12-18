@@ -7763,10 +7763,10 @@ def test_build_classroom_assignment_problem_partial_threads_optimize_target(db_s
 
 
 # =====================================================================================
-# SolverState (solver.py) — file d'attente et suivi de progression. Classe entièrement en Python
+# SolverState (solver_orchestration.py) — file d'attente et suivi de progression. Classe entièrement en Python
 # pur (threading.Lock, pas de JPype) : aucune limite de traçabilité coverage.py ici, contrairement
 # aux contraintes ci-dessus — ces tests visaient un VRAI trou (zéro test jusqu'ici, confirmé par
-# grep). `_queue_order`/`_cancel_requested`/`_states` sont des attributs de CLASSE partagés par
+# grep). `_queue_order`/`_states` sont des attributs de CLASSE partagés par
 # toute la suite : chaque test utilise un slug unique et se nettoie (dequeue/set_not_solving) pour
 # ne jamais polluer un test exécuté après lui.
 # =====================================================================================
@@ -7797,13 +7797,10 @@ def test_solver_state_enqueue_tracks_queue_position_and_length():
         SolverState.dequeue("test_slug_queue_b")
 
 
-def test_solver_state_stop_solving_marks_cancel_while_still_queued():
-    """stop_solving sur un job encore EN FILE positionne stop_requested ET cancel_requested, mais
-    ne retire PAS le slug de la file lui-même (c'est _run_job, au moment où il consulte
-    is_cancel_requested, qui s'en retire via dequeue) — voir le docstring de stop_solving. Ne
-    vérifie pas une position absolue (==1) : `_queue_order` est partagée par toute la suite (voir
-    le commentaire de test_solver_state_enqueue_tracks_queue_position_and_length ci-dessus),
-    d'autres slugs peuvent déjà être en file avant ce test."""
+def test_solver_state_stop_solving_leaves_the_queue_to_the_executor():
+    """stop_solving ne s'occupe que du calcul EN COURS : une demande encore en file est annulée par
+    l'exécuteur, en base (executor.py::SolveExecutor.stop, test_executor.py) — stop_solving la
+    laisse dans la file et ne fait que poser le drapeau d'arrêt."""
     from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
     try:
         SolverState.enqueue("test_slug_stop_queued")
@@ -7811,11 +7808,11 @@ def test_solver_state_stop_solving_marks_cancel_while_still_queued():
         SolverState.stop_solving("test_slug_stop_queued")
 
         assert SolverState.is_stop_requested("test_slug_stop_queued") is True
-        assert SolverState.is_cancel_requested("test_slug_stop_queued") is True
         position, _ = SolverState.queue_snapshot("test_slug_stop_queued")
         assert position is not None
     finally:
         SolverState.dequeue("test_slug_stop_queued")
+        SolverState.set_not_solving("test_slug_stop_queued")
 
 
 def test_solver_state_stop_solving_terminates_active_solver():
@@ -8223,6 +8220,8 @@ def test_solverforge_never_moves_a_pinned_course_under_conflict_pressure(db_sess
 def _fresh_solver_states(monkeypatch):
     from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
     monkeypatch.setattr(SolverState, "_states", {})
+    monkeypatch.setattr(SolverState, "_queue_order", [])
+    monkeypatch.setattr(SolverState, "_dispatch_paused", False)  # stop_all le pose : rendu après le test
     return SolverState
 
 
@@ -8232,9 +8231,11 @@ def test_stop_all_returns_immediately_without_active_job(monkeypatch):
 
 
 def test_stop_all_interrupts_and_waits_for_the_best_solution_to_be_written(monkeypatch):
-    """Ce que fait réellement `_run_job` après `terminate_early()` : le moteur rend sa meilleure
-    solution, le thread l'écrit en base, PUIS repasse à NOT_SOLVING. stop_all doit attendre cette
-    écriture — sinon le process s'arrêterait au milieu (threads daemon)."""
+    """Ce que fait réellement un calcul après `terminate_early()` : le moteur rend sa meilleure
+    solution, le calcul l'écrit en base, PUIS repasse à NOT_SOLVING. stop_all doit attendre cette
+    écriture — sinon le process s'arrêterait au milieu. Une demande encore EN FILE n'est pas
+    annulée : elle reste demandée en base et sera calculée au prochain démarrage
+    (architecture.md §9.J) ; plus aucune ne démarre pendant l'arrêt."""
     import threading
     import time as _time
     SolverState = _fresh_solver_states(monkeypatch)
@@ -8249,21 +8250,12 @@ def test_stop_all_interrupts_and_waits_for_the_best_solution_to_be_written(monke
             threading.Thread(target=_finish, daemon=True).start()
 
     SolverState.set_solving("db_a", _Handle(), kind="COURSE_PLACEMENT")
-    SolverState.enqueue("db_b", kind="CLASSROOM_ASSIGNMENT")  # en file : annulé sans démarrer
-    # _run_job retire un job annulé de la file et repasse NOT_SOLVING ; simulé ici.
-    original_cancel = SolverState.request_cancel_queued
-
-    def _cancel(slug):
-        cancelled = original_cancel(slug)
-        if cancelled:
-            SolverState.dequeue(slug)
-            SolverState.set_not_solving(slug)
-        return cancelled
-    monkeypatch.setattr(SolverState, "request_cancel_queued", _cancel)
+    SolverState.enqueue("db_b", kind="CLASSROOM_ASSIGNMENT")  # en file : gardée pour le prochain démarrage
 
     assert SolverState.stop_all(timeout=5) is True
     assert written.is_set()
-    assert SolverState.active_jobs() == []
+    assert SolverState.active_jobs() == [("db_b", "QUEUED", "CLASSROOM_ASSIGNMENT")]
+    assert SolverState._dispatch_paused is True
 
 
 def test_stop_all_gives_up_after_the_timeout(monkeypatch):

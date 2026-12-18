@@ -92,6 +92,7 @@ class WizardOptimizeTimetable(TransientModel):
             max_compute_seconds=max_compute_seconds,
             max_no_progress_seconds=max_no_progress_seconds,
             replace_rooms_with_groups=replace_rooms_with_groups,
+            db=db,
         )
         # mutated_resources : "courses" (COURSE_PLACEMENT réécrit timeslot/week_type) et
         # "course_classroom_requirements" (CLASSROOM_ASSIGNMENT réécrit classroom_id/quantity, si

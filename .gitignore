@@ -253,3 +253,6 @@ frontend/playwright/.cache/
 
 # Journaux du développement (start_services.sh) et crashs JVM (logs/log_jvm/)
 logs/
+
+# Fichiers de fonctionnement d'une instance (verrous, canal local) : backend/app/core/runtime_files.py
+/run/

@@ -30,6 +30,7 @@ inscrit en 1.0.0, sans installation ; ses scripts de migration suivants s'appliq
 from __future__ import annotations
 
 import importlib
+from contextlib import contextmanager
 import logging
 import re
 import threading
@@ -307,7 +308,8 @@ def ensure_database_ready(slug: str) -> None:
         with _LOCK:
             status = _STATUS.get(slug)
             if status is None:
-                status = _check_or_upgrade(slug, settings.auto_upgrade)
+                with _instance_upgrade_lock(settings.auto_upgrade):
+                    status = _check_or_upgrade(slug, settings.auto_upgrade)
                 # « À mettre à niveau » n'est pas mémorisé : la commande sync, lancée dans un autre
                 # processus, doit être prise en compte sans redémarrage (une lecture d'ir_modules).
                 if status[0] != "upgrade_required":
@@ -315,6 +317,25 @@ def ensure_database_ready(slug: str) -> None:
     state, message = status
     if state != "ready":
         raise DatabaseUnavailable(slug, "DATABASE_UPGRADE_REQUIRED" if state == "upgrade_required" else "DATABASE_UPGRADE_FAILED", message)
+
+
+@contextmanager
+def _instance_upgrade_lock(auto_upgrade: bool):
+    """Plusieurs workers web d'une même instance (`--workers N`) démarrent en même temps et
+    vérifient les mêmes bases : un verrou de fichier d'instance fait qu'un seul les met à niveau,
+    les autres attendent puis constatent qu'elles sont prêtes (architecture.md §9.J). Sans mise à
+    niveau automatique, une simple lecture : pas de verrou."""
+    if not auto_upgrade:
+        yield
+        return
+    from backend.app.core.runtime_files import FileLock, runtime_directory
+    lock = FileLock(runtime_directory() / "database_upgrade.lock")
+    if not lock.acquire(timeout=600):
+        logger.warning("Verrou de mise à niveau des bases toujours tenu après 10 minutes : vérification sans lui.")
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def _check_or_upgrade(slug: str, auto_upgrade: bool) -> tuple[str, str]:

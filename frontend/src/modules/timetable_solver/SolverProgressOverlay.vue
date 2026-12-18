@@ -14,8 +14,10 @@
          n'ont de sens (la résolution n'a pas encore démarré) — seule la position dans la file est
          affichée. -->
     <div class="solver-progress-info">
-      <span v-if="solverIsQueued">
-        {{ $gettext('Position %{position} sur %{count}', { position: solverQueuePosition ?? '', count: solverQueueLength }) }}
+      <!-- Position inconnue quand l'exécuteur des calculs à part ne répond pas (le site ne lit alors
+           que la base, architecture.md §9.J) : rien plutôt que « Position sur 0 ». -->
+      <span v-if="solverIsQueued && solverQueuePosition != null">
+        {{ $gettext('Position %{position} sur %{count}', { position: solverQueuePosition, count: solverQueueLength }) }}
       </span>
       <template v-else>
         <span v-if="solverProgress">{{ $gettext('Score :') }} {{ solverProgress.hard_score }}H / {{ solverProgress.medium_score !== undefined ? solverProgress.medium_score + 'M / ' : '' }}{{ solverProgress.soft_score }}S</span>

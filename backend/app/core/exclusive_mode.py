@@ -15,10 +15,23 @@ de paramètres système). `exclusive_mode_state` est une Table SQLAlchemy Core, 
 dérivée de Base : generic.py découvre ses ressources via Base.registry.mappers (uniquement les
 classes ORM mappées), qui n'inclut jamais une Table Core brute — cette table reste donc invisible
 à /api/generic/* sans qu'il faille de liste d'exclusion explicite à maintenir.
+
+**Travail de fond** (colonnes `job_*`, voir architecture.md §9.J) :
+la même ligne porte aussi l'état du travail qui tient ce verrou — demandé (`queued`), en cours
+(`running`), au repos (`idle`). Le socle ne sait rien du solveur : `job_kind` et `job_params` sont
+ceux du module qui demande le travail (aujourd'hui timetable_solver), qui les relit pour le lancer.
+Seuls les CHANGEMENTS d'état passent par la base, et toujours par un `UPDATE … WHERE` conditionnel
+(compare-and-set) : correct entre processus, sous SQLite comme sous PostgreSQL. La progression d'un
+calcul (score, temps écoulé, phase, place dans la file) n'y est jamais écrite : elle vit dans la
+mémoire de l'exécuteur. Passer « en cours » pose le verrou dans le même `UPDATE`, et la fin du
+calcul le lève dans le commit de ses résultats : jamais de calcul en cours sans verrou, ni
+l'inverse, et pas une écriture de plus qu'avant pendant le calcul.
 """
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Table, Column, Integer, Boolean, String, DateTime, select, update, insert, event
+from typing import Optional
+
+from sqlalchemy import JSON, Table, Column, Integer, Boolean, String, DateTime, select, update, insert, event, text
 from sqlalchemy.orm import Session
 from backend.app.models.base import Base
 from backend.app.core.i18n import _
@@ -34,7 +47,17 @@ exclusive_mode_state = Table(
     Column("exclusive_started_at", DateTime, nullable=True),
     Column("exclusive_ended_at", DateTime, nullable=True),
     Column("write_token", String(36), nullable=False),
+    # Travail de fond (voir la docstring du fichier). `job_status` : idle / queued / running.
+    Column("job_status", String(20), nullable=False, default="idle", server_default=text("'idle'")),
+    Column("job_kind", String(50), nullable=True),
+    Column("job_params", JSON, nullable=True),
+    Column("job_requested_at", DateTime, nullable=True),
+    Column("job_requested_by", String(100), nullable=True),
+    # Issue du dernier travail : done, stopped, failed, interrupted.
+    Column("job_outcome", String(20), nullable=True),
 )
+
+JOB_IDLE, JOB_QUEUED, JOB_RUNNING = "idle", "queued", "running"
 
 
 class ExclusiveModeActiveError(Exception):
@@ -47,27 +70,100 @@ class ExclusiveModeActiveError(Exception):
 
 
 def _ensure_row(db: Session):
+    """Crée la ligne si elle n'existe pas encore. Deux requêtes peuvent la créer en même temps
+    (deux clics, deux workers, sur une base neuve) : « INSERT … ON CONFLICT DO NOTHING » (SQLite
+    et PostgreSQL), pour que la seconde ne fasse rien au lieu d'échouer."""
     existing = db.execute(select(exclusive_mode_state.c.id).where(exclusive_mode_state.c.id == _ROW_ID)).first()
     if existing is None:
-        db.execute(insert(exclusive_mode_state).values(id=_ROW_ID, exclusive_active=False, write_token=str(uuid.uuid4())))
+        values = {"id": _ROW_ID, "exclusive_active": False, "write_token": str(uuid.uuid4())}
+        dialect = db.get_bind().dialect.name
+        if dialect == "sqlite":
+            from sqlalchemy.dialects.sqlite import insert as dialect_insert
+        elif dialect == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert as dialect_insert
+        else:
+            db.execute(insert(exclusive_mode_state).values(**values))
+            return
+        db.execute(dialect_insert(exclusive_mode_state).values(**values).on_conflict_do_nothing(index_elements=["id"]))
 
 
-def enter_exclusive_mode(db: Session, user: str = "admin"):
+def _row():
+    return exclusive_mode_state.c.id == _ROW_ID
+
+
+def request_job(db: Session, kind: str, params: dict, user: Optional[str] = None) -> bool:
     """
-    Commit immédiatement, dans une transaction dédiée : le mode exclusif doit être visible par les
-    AUTRES sessions/requêtes dès cet instant, pas seulement quand la session du solveur commitera
-    (à la toute fin de la résolution) — sans quoi il ne bloquerait littéralement rien pendant toute
-    la durée du solve.
+    Demande un travail de fond : passe la ligne de `idle` à `queued`, seulement si elle était au
+    repos. Faux si un travail est déjà demandé ou en cours sur cette base (deuxième clic, ou
+    autre worker web) : l'appelant ne fait rien, comme avant. Commit dédié : la demande doit être
+    visible de l'exécuteur, qui peut vivre dans un autre processus.
     """
     _ensure_row(db)
-    db.execute(update(exclusive_mode_state).where(exclusive_mode_state.c.id == _ROW_ID).values(
-        exclusive_active=True, exclusive_user=user,
+    result = db.execute(update(exclusive_mode_state).where(_row(), exclusive_mode_state.c.job_status == JOB_IDLE).values(
+        job_status=JOB_QUEUED, job_kind=kind, job_params=params,
+        job_requested_at=datetime.now(timezone.utc), job_requested_by=user,
+    ))
+    db.commit()
+    return result.rowcount == 1
+
+
+def cancel_queued_job(db: Session) -> bool:
+    """Annule une demande encore en file (`queued` → `idle`) : aucune donnée lue, aucun verrou
+    posé. Faux si la demande n'était plus en file (déjà prise en charge, ou rien de demandé)."""
+    result = db.execute(update(exclusive_mode_state).where(_row(), exclusive_mode_state.c.job_status == JOB_QUEUED).values(
+        job_status=JOB_IDLE, job_outcome="stopped",
+    ))
+    db.commit()
+    return result.rowcount == 1
+
+
+def read_job(db: Session) -> Optional[dict]:
+    """État du travail de fond de cette base, ou None si la ligne n'existe pas encore."""
+    row = db.execute(select(
+        exclusive_mode_state.c.job_status, exclusive_mode_state.c.job_kind, exclusive_mode_state.c.job_params,
+        exclusive_mode_state.c.job_requested_at, exclusive_mode_state.c.job_requested_by,
+        exclusive_mode_state.c.job_outcome, exclusive_mode_state.c.exclusive_active,
+    ).where(_row())).first()
+    db.commit()  # lecture seule : ne garde pas de transaction ouverte (SQLite verrouillerait le fichier)
+    if row is None:
+        return None
+    return {
+        "status": row.job_status, "kind": row.job_kind, "params": row.job_params or {},
+        "requested_at": row.job_requested_at, "requested_by": row.job_requested_by,
+        "outcome": row.job_outcome, "exclusive_active": bool(row.exclusive_active),
+    }
+
+
+def claim_job(db: Session) -> Optional[dict]:
+    """
+    Prise en charge par l'exécuteur : `queued` → `running` ET pose du verrou d'écriture, dans le
+    MÊME `UPDATE` (jamais de calcul en cours sans verrou, ni l'inverse). Remplace l'ancien
+    `enter_exclusive_mode`, dont il garde la règle : commit immédiat, le verrou doit être visible
+    des autres sessions dès cet instant, pas seulement à la fin du calcul. Rend la demande prise
+    en charge ({kind, params, requested_by}), ou None si elle n'était plus en file (annulée
+    entre-temps) : l'exécuteur passe alors à la suivante.
+
+    La condition porte aussi sur `job_requested_at` : une demande annulée puis relancée entre la
+    lecture et l'`UPDATE` ne peut pas être prise en charge avec les paramètres de la précédente.
+    """
+    job = read_job(db)
+    if job is None or job["status"] != JOB_QUEUED:
+        return None
+    result = db.execute(update(exclusive_mode_state).where(
+        _row(), exclusive_mode_state.c.job_status == JOB_QUEUED,
+        exclusive_mode_state.c.job_requested_at == job["requested_at"],
+    ).values(
+        job_status=JOB_RUNNING, job_outcome=None,
+        exclusive_active=True, exclusive_user=job["requested_by"] or "admin",
         exclusive_started_at=datetime.now(timezone.utc), exclusive_ended_at=None,
     ))
     db.commit()
+    if result.rowcount != 1:
+        return None
+    return job
 
 
-def exit_exclusive_mode_and_rotate_token(db: Session) -> str:
+def exit_exclusive_mode_and_rotate_token(db: Session, outcome: str = "done") -> str:
     """
     NE COMMIT PAS elle-même : appelée juste avant le commit final qui persiste aussi les résultats
     du solveur (voir _run_job_phases), pour que sortie du mode exclusif + rotation du jeton +
@@ -79,27 +175,50 @@ def exit_exclusive_mode_and_rotate_token(db: Session) -> str:
     new_token = str(uuid.uuid4())
     db.execute(update(exclusive_mode_state).where(exclusive_mode_state.c.id == _ROW_ID).values(
         exclusive_active=False, exclusive_ended_at=datetime.now(timezone.utc), write_token=new_token,
+        job_status=JOB_IDLE, job_outcome=outcome,
     ))
     return new_token
 
 
-def clear_exclusive_mode(db: Session):
+def clear_exclusive_mode(db: Session, outcome: str = "failed"):
     """
     Lève le mode exclusif SANS toucher au jeton d'écriture : les données n'ont pas changé, aucune
-    raison d'invalider les navigateurs déjà à jour. Deux appelants :
-    - Le démarrage du process (main.py) : on sait qu'aucune résolution n'est réellement en cours
-      juste après un boot, quel que soit l'état laissé en base par un arrêt brutal précédent.
+    raison d'invalider les navigateurs déjà à jour. Le travail repasse au repos, avec son issue
+    (`failed` par défaut, `interrupted` à la reprise). Trois appelants :
+    - La reprise au démarrage de l'exécuteur (recover_job ci-dessous) : un travail resté « en
+      cours » ne peut être que le reste d'un exécuteur mort, puisqu'il est unique.
+    - Un processus de calcul mort en cours de route (exécuteur, `server_calculations: process`).
     - Le chemin d'erreur de _run_job_phases : une exception pendant la résolution fait
       échouer le commit final qui aurait normalement levé le mode exclusif via
       exit_exclusive_mode_and_rotate_token — sans ce rattrapage, une résolution en erreur
       laisserait le mode exclusif bloqué jusqu'au prochain redémarrage du process.
-    Commit dédié, comme enter_exclusive_mode : doit être visible immédiatement.
+    Commit dédié, comme claim_job : doit être visible immédiatement.
     """
     _ensure_row(db)
     db.execute(update(exclusive_mode_state).where(exclusive_mode_state.c.id == _ROW_ID).values(
         exclusive_active=False, exclusive_user=None, exclusive_started_at=None, exclusive_ended_at=None,
+        job_status=JOB_IDLE, job_outcome=outcome,
     ))
     db.commit()
+
+
+def recover_job(db: Session) -> Optional[dict]:
+    """
+    Reprise au démarrage de l'exécuteur (et de lui seul — jamais d'un worker web, qui ne sait pas
+    si un calcul tourne ailleurs). Un travail « en cours », ou un verrou resté posé, est le reste
+    d'un exécuteur mort : verrou levé sans nouveau jeton, issue `interrupted` — rendu avec le statut
+    « interrupted », pour que l'exécuteur le journalise. Une demande en file est rendue telle quelle,
+    pour être calculée : elle survit au redémarrage.
+    """
+    job = read_job(db)
+    if job is None:
+        return None
+    if job["status"] == JOB_RUNNING or job["exclusive_active"]:
+        clear_exclusive_mode(db, outcome="interrupted")
+        return {**job, "status": "interrupted"}
+    if job["status"] == JOB_QUEUED:
+        return job
+    return None
 
 
 def is_exclusive_mode_active(db: Session) -> bool:

@@ -48,23 +48,11 @@ attach_to_handlers(logging.getLogger())
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Un mode exclusif encore actif en base au démarrage ne peut être que le résidu d'un arrêt
-    # brutal du process précédent (kill, crash) pendant une résolution — puisqu'on vient tout
-    # juste de démarrer, aucune résolution n'est réellement en cours. Sans ce nettoyage, ce résidu
-    # bloquerait toute écriture indéfiniment. Ne touche PAS le jeton d'écriture : les données en
-    # base n'ont pas changé du fait de ce redémarrage (voir core/exclusive_mode.py).
-    # Uniquement la base par défaut mono-process (DEFAULT_DB_NAME) : les autres bases de l'instance
-    # ne sont nettoyées qu'à la première requête qui les résout (voir get_db/resolve_database).
-    from backend.app.core.database import SessionLocal
-    from backend.app.core.exclusive_mode import clear_exclusive_mode
-    # MODE SYSTÈME assumé : au démarrage, hors de toute requête, il n'existe aucun utilisateur
-    # courant à qui rapporter cette écriture — et c'est une donnée d'infrastructure (le verrou du
-    # mode exclusif), pas une donnée d'établissement.
-    db = SessionLocal()
-    try:
-        clear_exclusive_mode(db)
-    finally:
-        db.close()
+    # Le verrou du mode exclusif resté posé par un arrêt brutal pendant une résolution n'est plus
+    # levé ici : un worker web ne sait pas si un calcul tourne ailleurs (exécuteur à part, autre
+    # worker). C'est l'exécuteur des calculs, unique par instance, qui reprend les bases à son
+    # démarrage (timetable_solver, executor.py::SolveExecutor.recover — voir
+    # architecture.md §9.J).
 
     # Refuse de démarrer si une route n'est ni authentifiée ni marquée @system_scoped — voir
     # core/route_guard.py pour le pourquoi (une route qui oublie current_db_user ne plante pas,

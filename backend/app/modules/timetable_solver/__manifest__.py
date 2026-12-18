@@ -1,7 +1,7 @@
 {
     "name": "timetable_solver",
     "label": "Calcul automatique de l'emploi du temps",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": (
         "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution "
         "des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."

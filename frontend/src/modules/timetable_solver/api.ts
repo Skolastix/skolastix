@@ -45,7 +45,16 @@ export async function stopTimetable(): Promise<{ status: string; message: string
     method: 'POST',
   });
   if (!response.ok) {
-    throw new Error($gettext('Erreur lors de l\'interruption du solveur'));
+    // Message du serveur quand il en donne un : « le service de calcul ne répond pas » (503, exécuteur
+    // des calculs à part injoignable — architecture.md §9.J) dit à l'utilisateur ce qui se passe.
+    let detail = '';
+    try {
+      const body = await response.json();
+      if (typeof body?.detail === 'string') detail = body.detail;
+    } catch {
+      // corps absent ou illisible : message générique
+    }
+    throw new Error(detail || $gettext('Erreur lors de l\'interruption du solveur'));
   }
   return response.json();
 }

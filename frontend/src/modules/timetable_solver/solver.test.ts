@@ -12,6 +12,7 @@ vi.mock('./api', () => ({
   fetchSolverMode: vi.fn(),
   fetchCourseHeatmap: vi.fn(),
   fetchTimetableScore: vi.fn(),
+  fetchTimetableStatus: vi.fn(),
 }));
 
 import * as api from './api';
@@ -38,5 +39,37 @@ describe('fetchHeatmap', () => {
     expect(await hooks.fetchHeatmap!(42)).toEqual({ '7': { hard: -1, medium: 0, soft: 0 } });
     expect(getHeatmap).toHaveBeenCalledWith(42);
     expect(api.fetchCourseHeatmap).not.toHaveBeenCalled();
+  });
+});
+
+describe('sondage du statut d\'une résolution serveur', () => {
+  const solving = {
+    status: 'SOLVING', progress: null, elapsed_seconds: 1, time_limit_seconds: null, queue_position: null,
+    queue_length: 0, kind: 'COURSE_PLACEMENT', pipeline_step: 1, pipeline_total_steps: 1,
+  };
+  const idle = { ...solving, status: 'NOT_SOLVING', kind: null, elapsed_seconds: null };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+
+  it('continue de sonder après une erreur passagère pendant un calcul (site qui redémarre)', async () => {
+    vi.mocked(api.fetchTimetableStatus)
+      .mockResolvedValueOnce(solving as any)
+      .mockRejectedValueOnce(new Error('502'))
+      .mockResolvedValueOnce(idle as any);
+    const local = { loading: ref(false), reloadData: vi.fn(), notify: vi.fn() };
+    const hooks = setupSolver(local as any);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await hooks.start!();
+    expect(local.loading.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000); // erreur : le calcul reste affiché, le sondage continue
+    expect(local.loading.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000); // le statut répond de nouveau : calcul terminé
+    expect(local.loading.value).toBe(false);
+    expect(local.reloadData).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });

@@ -26,6 +26,10 @@ FRONTEND_MARKER="$FRONTEND_DIR/"
 LOG_DIR="$BASE_DIR/logs"
 mkdir -p "$LOG_DIR"
 BACKEND_LOG="$LOG_DIR/backend.log"
+# Exécuteur des calculs à part (timetable_solver.server_executor: separate) : un fichier de PID par
+# port de backend, comme deux instances de développement côte à côte.
+EXECUTOR_LOG="$LOG_DIR/executor-$BACKEND_PORT.log"
+EXECUTOR_PID_FILE="$LOG_DIR/executor-$BACKEND_PORT.pid"
 FRONTEND_LOG="$LOG_DIR/frontend.log"
 
 show_help() {
@@ -106,6 +110,64 @@ start_frontend() {
     fi
 }
 
+# Valeur de timetable_solver.server_executor (in_web ou separate), lue par l'application elle-même.
+configured_executor() {
+    PYTHONPATH="$BASE_DIR" "$BACKEND_DIR/.venv/bin/python" -c \
+        "from backend.app.modules.timetable_solver.models.config import solver_config; print(solver_config.server_executor)" 2>/dev/null
+}
+
+# PID de l'exécuteur à part lancé par ce script, s'il tourne encore.
+executor_pid() {
+    [ -f "$EXECUTOR_PID_FILE" ] || return 1
+    local pid
+    pid=$(cat "$EXECUTOR_PID_FILE")
+    if kill -0 "$pid" 2>/dev/null && ps -o args= -p "$pid" | grep -q "timetable_solver.executor"; then
+        echo "$pid"
+        return 0
+    fi
+    return 1
+}
+
+start_executor() {
+    [ "$(configured_executor)" = "separate" ] || return 0
+    local pid
+    if pid=$(executor_pid); then
+        echo "⚠️  L'exécuteur des calculs est déjà en cours d'exécution (PID: $pid)"
+        return 0
+    fi
+    echo "🚀 Démarrage de l'exécuteur des calculs (timetable_solver.server_executor: separate)..."
+    PYTHONPATH="$BASE_DIR" "$BACKEND_DIR/.venv/bin/python" -m backend.app.modules.timetable_solver.executor > "$EXECUTOR_LOG" 2>&1 &
+    pid=$!
+    echo "$pid" > "$EXECUTOR_PID_FILE"
+    sleep 2
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "✅ Exécuteur des calculs démarré (PID: $pid). Sans rechargement automatique : après une"
+        echo "   modification du code des calculs, ./start_services.sh restart."
+    else
+        echo "❌ Échec du démarrage de l'exécuteur des calculs. Consultez le fichier : $EXECUTOR_LOG"
+        rm -f "$EXECUTOR_PID_FILE"
+    fi
+}
+
+stop_executor() {
+    local pid
+    pid=$(executor_pid) || { rm -f "$EXECUTOR_PID_FILE"; return 0; }
+    echo "🛑 Arrêt de l'exécuteur des calculs (PID: $pid)..."
+    kill "$pid" 2>/dev/null
+    # Même délai que le backend : les calculs en cours enregistrent leur meilleure solution.
+    local waited=0
+    while kill -0 "$pid" 2>/dev/null && [ $waited -lt $BACKEND_STOP_TIMEOUT ]; do
+        sleep 1
+        waited=$((waited + 1))
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "⚠️  Exécuteur toujours actif après ${BACKEND_STOP_TIMEOUT} s : arrêt forcé."
+        kill -9 "$pid" 2>/dev/null
+    fi
+    rm -f "$EXECUTOR_PID_FILE"
+    echo "✅ Exécuteur des calculs arrêté."
+}
+
 start_services() {
     echo "=========================================================="
     echo " Démarrage des services Klepsydrix..."
@@ -147,7 +209,10 @@ start_services() {
         fi
     fi
 
-    # 2. Vérification et démarrage du frontend
+    # 2. Exécuteur des calculs à part, si l'instance le demande (sinon il vit dans le backend)
+    start_executor
+
+    # 3. Vérification et démarrage du frontend
     ours=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
     foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
     if [ -n "$ours" ]; then
@@ -221,6 +286,8 @@ stop_services() {
         echo "ℹ️  Le backend n'était pas en cours d'exécution."
     fi
 
+    stop_executor
+
     pid=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
     foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
     if [ -n "$foreign" ]; then
@@ -253,6 +320,12 @@ status_services() {
         echo "Backend  [FastAPI] : ARRÊTÉ"
     fi
 
+    if pid=$(executor_pid); then
+        echo "Exécuteur [calculs] : EN COURS D'EXÉCUTION (PID: $pid)"
+    elif [ "$(configured_executor)" = "separate" ]; then
+        echo "Exécuteur [calculs] : ARRÊTÉ (server_executor: separate — les calculs serveur attendent)"
+    fi
+
     pid=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
     foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
     if [ -n "$pid" ]; then
@@ -276,6 +349,12 @@ show_logs() {
         tail -n 10 "$BACKEND_LOG"
     else
         echo "Aucun fichier log pour le backend."
+    fi
+
+    if [ -f "$EXECUTOR_LOG" ]; then
+        echo ""
+        echo "=== 10 DERNIÈRES LIGNES DES LOGS DE L'EXÉCUTEUR DES CALCULS ($EXECUTOR_LOG) ==="
+        tail -n 10 "$EXECUTOR_LOG"
     fi
 
     echo ""

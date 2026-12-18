@@ -1,4 +1,3 @@
-import threading
 from typing import Optional
 
 from sqlalchemy import select
@@ -7,7 +6,7 @@ from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy, lazy_engine, resolve_engine
-from backend.app.modules.timetable_solver.models.solver_orchestration import SOLVER_ENGINE, SolverState, _run_job
+from backend.app.modules.timetable_solver.models.solver_orchestration import SOLVER_ENGINE
 
 # Registres PROPRES à ce fichier d'entrée, un par domaine — construits directement depuis les
 # adaptateurs de chaque moteur, jamais en important course_placement_solver.py ou
@@ -26,23 +25,12 @@ _CLASSROOM_ASSIGNMENT_ENGINES = {
 }
 
 
-def start_optimize_pipeline_async(
-    school_id: Optional[int],
-    slug: Optional[str],
-    max_compute_seconds: int,
-    max_no_progress_seconds: int,
-    replace_rooms_with_groups: bool,
-    max_compute_classroom_seconds: Optional[int] = None,
-    max_no_progress_classroom_seconds: Optional[int] = None,
-):
-    """POST /optimize (endpoint 4a/4b, plan salles §4) — pipeline 1 ou 2 phases dans une seule
-    fenêtre de mode exclusif : 4a (COURSE_PLACEMENT, budget complet, pas de best_score_feasible)
-    puis, si `replace_rooms_with_groups`, la mutation "salle précise -> groupe parent" et 4b
+def build_optimize_pipeline_phases(params: dict) -> list:
+    """Phases du pipeline OPTIMIZE (endpoint 4a/4b, plan salles §4), rebâties par l'exécuteur à
+    partir de la demande enregistrée en base (job_kinds.py) : 1 ou 2 phases dans une seule fenêtre
+    de mode exclusif — 4a (COURSE_PLACEMENT, budget complet, pas de best_score_feasible) puis, si
+    `replace_rooms_with_groups`, la mutation "salle précise -> groupe parent" et 4b
     (CLASSROOM_ASSIGNMENT)."""
-    slug = slug or DEFAULT_DB_NAME
-    if SolverState.get_status(slug) in ("SOLVING", "QUEUED"):
-        return
-
     course_placement_engine = resolve_engine(_COURSE_PLACEMENT_ENGINES, SOLVER_ENGINE)
     classroom_assignment_engine = resolve_engine(_CLASSROOM_ASSIGNMENT_ENGINES, SOLVER_ENGINE)
 
@@ -51,13 +39,13 @@ def start_optimize_pipeline_async(
         "engine": course_placement_engine,
         "policy": TerminationPolicy(
             best_score_feasible=False,
-            spent_limit_seconds=max_compute_seconds,
-            unimproved_spent_limit_seconds=max_no_progress_seconds,
+            spent_limit_seconds=params["max_compute_seconds"],
+            unimproved_spent_limit_seconds=params["max_no_progress_seconds"],
         ),
     }]
-    if replace_rooms_with_groups:
-        classroom_spent_limit = max_compute_classroom_seconds or solver_config.time_limit_seconds
-        classroom_unimproved_limit = max_no_progress_classroom_seconds or solver_config.unimproved_time_limit_seconds
+    if params.get("replace_rooms_with_groups"):
+        classroom_spent_limit = params.get("max_compute_classroom_seconds") or solver_config.time_limit_seconds
+        classroom_unimproved_limit = params.get("max_no_progress_classroom_seconds") or solver_config.unimproved_time_limit_seconds
         phases.append({
             "kind": "OPTIMIZE_CLASSROOM_ASSIGNMENT",
             "mutation_before": _reset_classroom_requirements_to_groups,
@@ -67,17 +55,32 @@ def start_optimize_pipeline_async(
                 unimproved_spent_limit_seconds=classroom_unimproved_limit,
             ),
         })
+    return phases
 
-    # kind au niveau job = celui de la 1ère phase (toujours COURSE_PLACEMENT, voir plan) — chaque
-    # phase écrase ensuite ce kind avec le sien propre via SolverState.set_solving() dans
-    # solver_orchestration._run_solve_phase.
-    kind = "OPTIMIZE_COURSE_PLACEMENT"
-    SolverState.enqueue(slug, kind=kind, pipeline_total_steps=len(phases))
-    thread = threading.Thread(target=_run_job, kwargs={
-        "school_id": school_id, "slug": slug, "kind": kind, "phases": phases,
-    })
-    thread.daemon = True
-    thread.start()
+
+def start_optimize_pipeline_async(
+    school_id: Optional[int],
+    slug: Optional[str],
+    max_compute_seconds: int,
+    max_no_progress_seconds: int,
+    replace_rooms_with_groups: bool,
+    max_compute_classroom_seconds: Optional[int] = None,
+    max_no_progress_classroom_seconds: Optional[int] = None,
+    db=None,
+):
+    """POST /optimize — demande le pipeline à l'exécuteur (executor.py::request_solve) ; ne fait
+    rien si un calcul est déjà demandé ou en cours. Le kind de la demande est celui de la 1re phase
+    (toujours OPTIMIZE_COURSE_PLACEMENT) ; chaque phase affiche ensuite le sien
+    (solver_orchestration._run_solve_phase)."""
+    from backend.app.modules.timetable_solver.models.executor import request_solve
+    request_solve(slug or DEFAULT_DB_NAME, "OPTIMIZE_COURSE_PLACEMENT", {
+        "school_id": school_id,
+        "max_compute_seconds": max_compute_seconds,
+        "max_no_progress_seconds": max_no_progress_seconds,
+        "replace_rooms_with_groups": bool(replace_rooms_with_groups),
+        "max_compute_classroom_seconds": max_compute_classroom_seconds,
+        "max_no_progress_classroom_seconds": max_no_progress_classroom_seconds,
+    }, db=db)
 
 
 def _reset_classroom_requirements_to_groups(db):

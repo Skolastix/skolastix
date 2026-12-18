@@ -136,7 +136,11 @@ async function checkStatus() {
     }
   } catch (err) {
     console.error('Erreur lors de la vérification du statut', err);
-    if (pollingInterval) {
+    // Erreur passagère pendant un calcul affiché (typiquement : le site redémarre — avec l'exécuteur
+    // des calculs à part, le calcul lui survit, architecture.md §9.J) : le sondage continue, et
+    // l'affichage se remet à jour dès que le statut répond. Arrêter ici figeait la progression
+    // jusqu'au rechargement de la page.
+    if (!host.loading.value && pollingInterval) {
       window.clearInterval(pollingInterval);
       pollingInterval = undefined;
     }

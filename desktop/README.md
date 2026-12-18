@@ -39,7 +39,7 @@ l'installation serveur classique (`install.sh`).
 | `%LOCALAPPDATA%\Programs\Klepsydrix\app-X.Y.Z\` | une version complète (CPython, dépendances, moteur Rust, IHM, Pango) | jamais modifié : une nouvelle version = un nouveau dossier |
 | `…\Programs\Klepsydrix\current.txt`, `previous.txt` | version active, version de retour arrière | oui (bascule) |
 | `…\Programs\Klepsydrix\current\` | jonction NTFS vers la version active, cible des raccourcis et de l'entrée Run | oui (bascule) |
-| `%LOCALAPPDATA%\Klepsydrix\` | `instance.yaml`, `desktop.json`, `data\*.db`, `logs\` | **jamais** |
+| `%LOCALAPPDATA%\Klepsydrix\` | `instance.yaml`, `desktop.json`, `data\*.db`, `logs\`, `run\` (verrou de l'exécuteur des calculs) | **jamais** |
 
 `instance.yaml` est généré au premier lancement, avec une `secret_key` aléatoire propre au poste,
 puis n'est plus jamais réécrit. Il n'est pas nécessaire de le modifier.
@@ -204,6 +204,15 @@ mais **pas encore observés** sur Windows :
    jonction pendant que l'explorateur a le dossier ouvert.
 8. « Quitter » : aucun `pythonw.exe` résiduel, et le port est libéré.
 9. Un passage VirusTotal du paquet.
+10. L'exécuteur des calculs serveur (architecture.md §9.J ; la version de bureau garde les réglages
+    par défaut, `server_executor: in_web` et `server_calculations: thread`) :
+    - `%LOCALAPPDATA%\Klepsydrix\run\solver_executor.lock` apparaît au démarrage (verrou
+      `msvcrt.locking`), et un deuxième lancement de l'application sur le même port est refusé
+      sans toucher au premier ;
+    - après un arrêt brutal (fin de tâche pendant un calcul serveur), le redémarrage lève le
+      verrou d'écriture de la base (calcul marqué interrompu) ;
+    - pour qui voudrait `server_calculations: process` : aucune console ne s'ouvre, et le
+      processus de calcul disparaît à « Quitter ».
 
 ## Pistes non traitées (volontairement)
 

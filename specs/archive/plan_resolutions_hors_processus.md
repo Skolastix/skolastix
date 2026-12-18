@@ -1,8 +1,8 @@
 # Plan : sortir les résolutions du processus web
 
-> **Statut : plan validé le 18 décembre 2026, implémentation à venir.** Document de suivi de chantier : à
-> déplacer dans `specs/archive/` une fois terminé ; les conclusions durables iront dans
-> [architecture.md](architecture.md) (§9.G, §16.C, §27).
+> **Statut : terminé le 18 décembre 2026** (lots 1 à 4), archivé. Conclusions durables dans
+> [architecture.md](../architecture.md) §9.J (et §9.G, §15.T, §16.C, §27.D mis à jour) ; guide
+> super-admin §2.8. Reste à observer sur un vrai Windows : desktop/README.md, point 10.
 
 ## 1. L'essentiel
 
@@ -507,7 +507,7 @@ deux cases B et D.
 | Lot | État |
 |---|---|
 | 0 — ce document | Validé le 18 décembre 2026 (aucune écriture de progression en base ; deux réglages `server_executor` et `server_calculations`) |
-| 1 — exécuteur, case A | — |
-| 2 — exécuteur à part, case C | — |
-| 3 — un processus par calcul, cases B et D | — |
-| 4 — documentation et clôture | — |
+| 1 — exécuteur, case A | Fait le 18 décembre 2026. En plus du plan : création concurrente de la ligne du verrou rendue sûre (`INSERT … ON CONFLICT DO NOTHING`), un « Arrêter » cliqué pendant la préparation du calcul n'est plus perdu |
+| 2 — exécuteur à part, case C | Fait le 18 décembre 2026, avec le verrou de mise à niveau des bases (§7) avancé depuis le lot 4 |
+| 3 — un processus par calcul, cases B et D | Fait le 18 décembre 2026. En plus du plan : une demande arrivée pendant que l'exécuteur range un calcul fini est rattrapée (relecture de la ligne à chaque fin de calcul). Mémoire par processus non mesurée avec un vrai moteur |
+| 4 — documentation et clôture | Fait le 18 décembre 2026 : architecture.md §9.J, guide super-admin §2.8 et §10, instance.example.yaml, deploy/systemd/, desktop/README.md point 10. Vérifié dans le navigateur en case D (2 workers, exécuteur à part, processus de calcul, SolverForge) ; écart avec « frontend inchangé » : trois retouches de l'interface trouvées à cette occasion (sondage qui survit à une relance du site, position inconnue non affichée, message d'erreur de l'arrêt), et un processus de calcul qui sort sans rien écrire quand son exécuteur meurt |

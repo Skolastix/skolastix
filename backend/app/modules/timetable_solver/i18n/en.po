@@ -100,3 +100,7 @@ msgstr "The maximum calculation time must be between 1 and {optimize_max_compute
 msgid "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
 msgstr "The no-improvement stop must be between 1 second and the maximum calculation time."
 
+
+#: backend/app/modules/timetable_solver/timetable_routes.py:45
+msgid "Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté."
+msgstr "The calculation service is not responding: the running calculation could not be stopped."

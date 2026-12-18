@@ -36,8 +36,11 @@ def instance_yaml(monkeypatch):
 
 
 def test_every_setting_keeps_its_former_name():
-    """Une installation existante n'a rien à réécrire : chaque réglage garde son ancien nom."""
-    assert set(LEGACY_NAMES) == set(SolverConfig.model_fields)
+    """Une installation existante n'a rien à réécrire : chaque réglage garde son ancien nom. Sauf
+    ceux apparus après le passage à la section `timetable_solver:`, qui n'en ont jamais eu
+    (architecture.md §9.J)."""
+    born_in_the_section = {"server_executor", "server_calculations"}
+    assert set(LEGACY_NAMES) == set(SolverConfig.model_fields) - born_in_the_section
 
 
 def test_section_is_read(instance_yaml):

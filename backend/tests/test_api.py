@@ -74,7 +74,10 @@ def mock_start_course_placement(school_id=None, slug=None):
                 best_score_feasible=True, spent_limit_seconds=solver_config.course_placement_ceiling_seconds,
             ),
         }]
-        backend.app.modules.timetable_solver.models.solver_orchestration.SolverState.enqueue(slug, kind="COURSE_PLACEMENT", pipeline_total_steps=1)
+        # Demande puis prise en charge (verrou posé), comme le feraient le site puis l'exécuteur.
+        from backend.app.core.exclusive_mode import claim_job, request_job
+        request_job(db, "COURSE_PLACEMENT", {"school_id": school_id})
+        claim_job(db)
         backend.app.modules.timetable_solver.models.solver_orchestration._run_job_phases(db, db, school_id, slug, "COURSE_PLACEMENT", phases)
     finally:
         db.close()

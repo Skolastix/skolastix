@@ -4,7 +4,7 @@ import time
 
 from backend.app.core import db_registry
 from backend.app.core.database import DEFAULT_DB_NAME
-from backend.app.core.exclusive_mode import enter_exclusive_mode, exit_exclusive_mode_and_rotate_token, clear_exclusive_mode
+from backend.app.core.exclusive_mode import exit_exclusive_mode_and_rotate_token, clear_exclusive_mode
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
 
@@ -65,7 +65,7 @@ class _PerDbSolverState:
         # pipeline_total_steps : 1/1 pour un solve simple, 1 ou 2 sur 2 pour le pipeline
         # d'optimisation (endpoint /optimize). stop_requested : positionné par stop_solving(),
         # consulté par l'orchestrateur du pipeline ENTRE deux phases (pas seulement pendant
-        # solver.solve()) — voir le cas limite documenté dans _run_job.
+        # solver.solve()) — voir le cas limite documenté dans _run_job_phases.
         "kind", "pipeline_step", "pipeline_total_steps", "stop_requested",
     )
 
@@ -83,33 +83,29 @@ class _PerDbSolverState:
         self.stop_requested = False
 
 
-# Sémaphore GLOBAL (toutes bases confondues), pas par base — voir architecture.md, "Concurrence des
-# résolutions" : chaque résolution Timefold est mono-thread côté JVM et CPU-intensive tout le temps
-# de son budget (le solveur s'arrête sur une durée, pas un nombre d'itérations — diluer le CPU
-# entre trop de résolutions à la fois ne les fait pas durer plus longtemps, ça dégrade leur QUALITÉ
-# dans le même budget de temps). Taille fixée une fois au démarrage du process, sur
-# `solver_config.max_concurrent_solves`.
-_SOLVE_SEMAPHORE = threading.Semaphore(solver_config.max_concurrent_solves)
-
-
 class SolverState:
     """
-    État du solveur, indexé par slug de base (voir architecture.md, multi-base) — un attribut de
-    CLASSE partagé par tout le process bloquerait à tort une résolution sur la base B pendant
-    qu'une résolution tourne sur la base A. `_states` reste néanmoins un dict en mémoire process
-    (pas en base, contrairement à exclusive_mode_state) : limite connue si Klepsydrix tournait un
-    jour en plusieurs process/instances en parallèle (load balancing) — acceptable tant qu'un seul
-    process tourne par déploiement, l'hypothèse implicite de toute l'architecture actuelle du
-    solveur (thread du même process, pas un worker séparé).
+    État des calculs serveur, indexé par slug de base (voir architecture.md, multi-base) — un
+    attribut de CLASSE partagé par tout le process bloquerait à tort une résolution sur la base B
+    pendant qu'une résolution tourne sur la base A.
 
-    `_queue_order`/`_cancel_requested` : suivi de la file d'attente (voir _SOLVE_SEMAPHORE), séparé
-    de l'état par base ci-dessus — une file est par nature une notion transverse à toutes les
-    bases, pas un état qui appartient à une seule d'entre elles.
+    Vit dans le processus de l'EXÉCUTEUR (executor.py, architecture.md §9.J), le seul à faire tourner des calculs : c'est ce qui le rend juste même quand le site a
+    plusieurs workers (`server_executor: separate`), qui le consultent par le canal local. Ce qui
+    change pendant un calcul (score, temps écoulé, phase, poignée d'arrêt) n'est jamais écrit en
+    base ; seuls les changements d'état y passent (core/exclusive_mode.py).
+
+    `_queue_order` : la file d'attente de l'exécuteur, toutes bases confondues, dans l'ordre des
+    demandes — séparée de l'état par base ci-dessus, une file étant par nature une notion
+    transverse à toutes les bases.
     """
     _states: dict = {}
     _queue_lock = threading.Lock()
     _queue_order: list = []
-    _cancel_requested: set = set()
+    # Posé par stop_all : plus aucune demande en file ne démarre (l'exécuteur le consulte avant de
+    # prendre une demande en charge) — sans quoi la place libérée par un calcul arrêté serait
+    # aussitôt reprise par la demande suivante, pendant l'arrêt même. Levé au démarrage de
+    # l'exécuteur.
+    _dispatch_paused: bool = False
 
     @classmethod
     def _for(cls, slug: str) -> _PerDbSolverState:
@@ -120,10 +116,9 @@ class SolverState:
     @classmethod
     def enqueue(cls, slug: str, kind: str = None, pipeline_total_steps: int = 1):
         """
-        Place `slug` en file d'attente — appelé à la fois par les fonctions `start_*_async` (tout
-        de suite, dans le thread de la requête HTTP, pour que `/status` reflète l'état QUEUED sans
-        attendre que le thread de résolution démarre réellement) et par `_run_job` elle-même
-        (idempotent : `_queue_order` n'accumule jamais deux fois le même slug).
+        Place `slug` en file d'attente — appelé par l'exécuteur dès qu'il apprend une demande
+        (`wake`, ou reprise au démarrage). Idempotent : `_queue_order` n'accumule jamais deux fois
+        le même slug.
         """
         state = cls._for(slug)
         with state.lock:
@@ -137,34 +132,22 @@ class SolverState:
             state.pipeline_total_steps = pipeline_total_steps
             state.stop_requested = False
         with cls._queue_lock:
-            cls._cancel_requested.discard(slug)
             if slug not in cls._queue_order:
                 cls._queue_order.append(slug)
 
     @classmethod
     def dequeue(cls, slug: str):
-        """Retire `slug` de la file — un emplacement vient d'être obtenu (ou la file d'attente a
-        été annulée)."""
+        """Retire `slug` de la file — un emplacement vient d'être obtenu (ou la demande a été
+        annulée)."""
         with cls._queue_lock:
             if slug in cls._queue_order:
                 cls._queue_order.remove(slug)
-            cls._cancel_requested.discard(slug)
 
     @classmethod
-    def request_cancel_queued(cls, slug: str) -> bool:
-        """Demande l'annulation d'un job encore EN FILE (pas encore démarré) — voir stop_solving.
-        Retourne False si `slug` n'est plus dans la file (déjà démarré, ou déjà terminé/annulé) :
-        l'appelant doit alors essayer d'interrompre une résolution active à la place."""
+    def queued_slugs(cls) -> list:
+        """La file, dans l'ordre : la prochaine base à calculer en tête."""
         with cls._queue_lock:
-            if slug in cls._queue_order:
-                cls._cancel_requested.add(slug)
-                return True
-            return False
-
-    @classmethod
-    def is_cancel_requested(cls, slug: str) -> bool:
-        with cls._queue_lock:
-            return slug in cls._cancel_requested
+            return list(cls._queue_order)
 
     @classmethod
     def queue_snapshot(cls, slug: str):
@@ -181,13 +164,14 @@ class SolverState:
         (voir engine_protocol.py) — pour Timefold, l'objet solveur natif lui-même (expose déjà
         `.terminate_early()`), pour un futur moteur, n'importe quel objet exposant cette même
         méthode. `pipeline_step`/`pipeline_total_steps` : identifie la phase courante d'un job à
-        plusieurs étapes (voir _run_job) — ex. "1/2" puis "2/2" pour le pipeline d'optimisation. Ne
-        PAS repasser par NOT_SOLVING entre deux phases d'un même job (voir _run_job) : ce
+        plusieurs étapes (voir _run_job_phases) — ex. "1/2" puis "2/2" pour le pipeline d'optimisation. Ne
+        PAS repasser par NOT_SOLVING entre deux phases d'un même job (voir _run_job_phases) : ce
         changement de phase appelle set_solving() directement, jamais set_not_solving() entre les
         deux, pour éviter un flicker "pas de solve en cours" côté IHM entre les deux étapes.
         """
         state = cls._for(slug)
         with state.lock:
+            stop_already_requested = state.stop_requested
             state.active_solver = solver
             state.status = "SOLVING"
             state.progress = None
@@ -199,6 +183,13 @@ class SolverState:
             state.pipeline_step = pipeline_step
             if pipeline_total_steps is not None:
                 state.pipeline_total_steps = pipeline_total_steps
+        # « Arrêter » cliqué pendant la préparation du calcul (aucune poignée encore) : appliqué dès
+        # que la poignée existe, au lieu d'être perdu.
+        if stop_already_requested and solver is not None:
+            try:
+                solver.terminate_early()
+            except Exception:
+                pass
 
     @classmethod
     def set_solving_status(cls, slug: str):
@@ -236,35 +227,44 @@ class SolverState:
         return jobs
 
     @classmethod
+    def solving_jobs(cls) -> list:
+        """Les seules résolutions EN COURS (pas celles en file) : [(slug, status, kind)]."""
+        return [job for job in cls.active_jobs() if job[1] == "SOLVING"]
+
+    @classmethod
     def stop_all(cls, timeout: float) -> bool:
-        """Arrêt propre de TOUTES les résolutions serveur, toutes bases — exactement le bouton
-        « Arrêter » de l'IHM (`stop_solving`) appliqué à chacune : un job en file est annulé, un job
-        en cours est interrompu via `terminate_early()` et SA MEILLEURE SOLUTION EST ÉCRITE EN BASE
-        par son propre thread (`_run_job`). Attend que ces écritures soient terminées (plus aucun
-        job actif), au plus `timeout` secondes.
+        """Arrêt propre de toutes les résolutions serveur EN COURS, toutes bases — exactement le
+        bouton « Arrêter » de l'IHM (`stop_solving`) appliqué à chacune : interrompue via
+        `terminate_early()`, SA MEILLEURE SOLUTION EST ÉCRITE EN BASE par son propre calcul.
+        Attend que ces écritures soient terminées, au plus `timeout` secondes.
 
-        Appelé à l'arrêt du process (`main.py::lifespan`, tout déploiement : serveur Linux via
-        start_services.sh, lanceur desktop). Sans lui, les threads de résolution étant des threads
-        daemon, un SIGTERM pendant un calcul le tuait net : meilleure solution perdue sans
-        avertissement, seul le verrou du mode exclusif était nettoyé au démarrage suivant.
+        Les demandes encore EN FILE ne sont pas annulées : elles restent demandées en base
+        (`job_status = queued`) et seront calculées au prochain démarrage de l'exécuteur
+        (architecture.md §9.J). Plus aucune ne démarre à partir d'ici
+        (`_dispatch_paused`).
 
-        Retourne False si des jobs tournent encore à l'expiration du délai — ils seront alors tués
-        avec le process, comme avant."""
-        jobs = cls.active_jobs()
+        Appelé à l'arrêt de l'exécuteur (executor.py, tout déploiement) et par le lanceur de la
+        version de bureau. Sans lui, un SIGTERM pendant un calcul le tuait net : meilleure solution
+        perdue sans avertissement.
+
+        Retourne False si des calculs tournent encore à l'expiration du délai — ils seront alors
+        tués avec le process, comme avant."""
+        cls._dispatch_paused = True
+        jobs = cls.solving_jobs()
         if not jobs:
             return True
-        logger.warning("Arrêt du serveur : interruption propre de %d résolution(s) en cours (%s).",
-                       len(jobs), ", ".join(f"{slug}:{kind}:{status}" for slug, status, kind in jobs))
+        logger.warning("Arrêt : interruption propre de %d résolution(s) en cours (%s).",
+                       len(jobs), ", ".join(f"{slug}:{kind}" for slug, _, kind in jobs))
         for slug, _, _ in jobs:
             cls.stop_solving(slug)
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if not cls.active_jobs():
+            if not cls.solving_jobs():
                 logger.warning("Résolutions arrêtées, meilleures solutions enregistrées.")
                 return True
             time.sleep(0.2)
         logger.error("Résolution(s) toujours active(s) après %ss : %s — interrompue(s) sans "
-                     "enregistrement par l'arrêt du process.", timeout, cls.active_jobs())
+                     "enregistrement par l'arrêt du process.", timeout, cls.solving_jobs())
         return False
 
     @classmethod
@@ -276,25 +276,20 @@ class SolverState:
     @classmethod
     def stop_solving(cls, slug: str):
         """
-        Deux cas distincts, essayés dans cet ordre : `slug` encore EN FILE (pas encore démarré) →
-        annulé sans jamais avoir lu la base ni bloqué l'écriture (voir _run_job) ;
-        `slug` déjà EN COURS de résolution → interruption via terminate_early() sur le handle
-        remonté par `on_started` (comportement inchangé, quel que soit le moteur — voir
-        engine_protocol.py). Rien à faire si ni l'un ni l'autre (déjà terminé, ou fenêtre très
-        étroite entre la sortie de file et l'enregistrement de active_solver — best-effort, comme
-        le reste du suivi de progression, voir set_progress ci-dessous).
+        Interrompt la résolution EN COURS de `slug` via terminate_early() sur le handle remonté par
+        `on_started` (quel que soit le moteur — voir engine_protocol.py ; en
+        `server_calculations: process`, un handle de l'exécuteur qui transmet l'arrêt au processus
+        de calcul). Une demande encore EN FILE est annulée par l'exécuteur lui-même, en base
+        (executor.py::stop), jamais ici.
 
-        `stop_requested` est positionné inconditionnellement (pas seulement dans le cas
-        "résolution active") : un pipeline à 2 phases (_run_job) doit aussi pouvoir être interrompu
-        PENDANT la mutation entre les deux phases, un moment où aucun solveur n'est actif pour
-        que terminate_early() ait quoi que ce soit à intercepter (voir plan salles §4, cas limite).
+        `stop_requested` est positionné inconditionnellement (pas seulement quand un solveur est
+        actif) : un pipeline à 2 phases doit aussi pouvoir être interrompu PENDANT la mutation entre
+        les deux phases, un moment où aucun solveur n'est actif pour que terminate_early() ait quoi
+        que ce soit à intercepter (voir plan salles §4, cas limite).
         """
         state = cls._for(slug)
         with state.lock:
             state.stop_requested = True
-        if cls.request_cancel_queued(slug):
-            return
-        with state.lock:
             if state.active_solver:
                 try:
                     state.active_solver.terminate_early()
@@ -343,7 +338,7 @@ class SolverState:
         Réponse complète pour /status : statut, dernier score connu, temps écoulé/limite, position
         dans la file — tout ce dont le frontend a besoin pour afficher une progression, sans jamais
         exposer l'état interne des entités de la solution (voir la mise en garde dans
-        _run_job). `queue_position`/`queue_length` valent None/0 hors statut QUEUED.
+        _run_job_phases). `queue_position`/`queue_length` valent None/0 hors statut QUEUED.
         """
         state = cls._for(slug)
         with state.lock:
@@ -376,45 +371,16 @@ class SolverState:
 # n'importe jamais un module de moteur concret (ni timefold_engine, ni solverforge_engine).
 # ---------------------------------------------------------------------------------------------
 
-def _run_job(school_id, slug, kind, phases, db_session=None):
-    """
-    Point d'entrée générique pour un job à 1 ou 2 phases. `phases` : liste de 1 (solve simple) ou 2
-    (pipeline /optimize) dicts {"kind", "engine", "policy", "mutation_before"?} — voir
-    _run_solve_phase pour leur usage.
-    """
-    if db_session is not None:
-        db = db_session
-        slug = slug or db_registry.slug_for_engine(db.bind) or DEFAULT_DB_NAME
-    else:
-        slug = slug or DEFAULT_DB_NAME
-        # MODE SYSTÈME assumé : la résolution tourne dans un THREAD de fond, détaché de la requête
-        # qui l'a déclenchée (voir architecture.md §9.F) — il n'y a plus de session HTTP, donc plus
-        # d'utilisateur courant. Le solveur doit de toute façon voir TOUS les cours pour produire un
-        # emploi du temps cohérent : le restreindre aux droits du demandeur produirait une solution
-        # fausse, pas une solution filtrée. L'autorisation a eu lieu en amont, sur la route.
-        db = db_registry.sessionmaker_for(slug)()
-
-    SolverState.enqueue(slug, kind=kind, pipeline_total_steps=len(phases))
-    acquired = False
-    try:
-        while not acquired:
-            acquired = _SOLVE_SEMAPHORE.acquire(timeout=0.5)
-            if not acquired and SolverState.is_cancel_requested(slug):
-                SolverState.dequeue(slug)
-                SolverState.set_not_solving(slug)
-                return None
-        SolverState.dequeue(slug)
-        SolverState.set_solving_status(slug)
-        return _run_job_phases(db, db_session, school_id, slug, kind, phases)
-    finally:
-        if acquired:
-            _SOLVE_SEMAPHORE.release()
-
-
-def _run_job_phases(db, db_session, school_id, slug, kind, phases):
+def _run_job_phases(db, db_session, school_id, slug, kind, phases, state=None):
     """
     Exécute les 1 ou 2 phases du job l'une après l'autre, dans une seule fenêtre de mode exclusif
-    (une seule entrée/sortie, pas une par phase — voir plan salles §4). Commits intermédiaires
+    (une seule entrée/sortie, pas une par phase — voir plan salles §4). Le verrou est DÉJÀ posé
+    quand on arrive ici : par la prise en charge de la demande (core/exclusive_mode.py::claim_job,
+    appelée par l'exécuteur), dans le même `UPDATE` que le passage « en cours ».
+
+    `state` : où ranger la progression — `SolverState` (défaut, calcul dans le processus de
+    l'exécuteur), ou son relais dans un processus de calcul (`server_calculations: process`,
+    executor.py), qui la renvoie à l'exécuteur par son tube. Commits intermédiaires
     après chaque phase et après chaque mutation, pour la résilience (le mode exclusif reste actif
     en base tout du long, ces commits ne rouvrent l'écriture à personne d'autre que cette
     session).
@@ -427,23 +393,21 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases):
     phase suivante — sans quoi un stop pendant la mutation laisserait les salles remises à l'état
     "groupe" sans jamais être réattribuées.
     """
-    entered_exclusive = False
+    state = state or SolverState
     try:
-        enter_exclusive_mode(db, user="admin")
-        entered_exclusive = True
         db.info["bypass_exclusive_mode"] = True
 
         total_steps = len(phases)
         last_solution = None
         for step_index, phase in enumerate(phases, start=1):
-            if SolverState.is_stop_requested(slug):
+            if state.is_stop_requested(slug):
                 break
 
             mutation_before = phase.get("mutation_before")
             if mutation_before is not None:
                 mutation_before(db)
                 db.commit()
-                if SolverState.is_stop_requested(slug):
+                if state.is_stop_requested(slug):
                     break
 
             last_solution = _run_solve_phase(
@@ -454,33 +418,34 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases):
                 school_id=school_id,
                 pipeline_step=step_index,
                 pipeline_total_steps=total_steps,
+                state=state,
             )
             db.commit()
 
         # exit_exclusive_mode_and_rotate_token ne commit pas elle-même : sa mise à jour part dans
         # LE MÊME commit que le résultat de la dernière phase exécutée — même raisonnement
         # d'atomicité que le write-back solveur en général (même schéma partout dans ce fichier).
-        exit_exclusive_mode_and_rotate_token(db)
+        # `job_outcome` (stopped/done) part dans ce même commit, avec le retour au repos.
+        exit_exclusive_mode_and_rotate_token(db, outcome="stopped" if state.is_stop_requested(slug) else "done")
         db.commit()
         return last_solution
 
     except Exception as e:
         db.rollback()
         logger.error("Job thread error: %s", e)
-        if entered_exclusive:
-            try:
-                clear_exclusive_mode(db)
-            except Exception:
-                db.rollback()
+        try:
+            clear_exclusive_mode(db, outcome="failed")
+        except Exception:
+            db.rollback()
         raise e
     finally:
         if not db_session:
             db.close()
-        SolverState.set_not_solving(slug)
+        state.set_not_solving(slug)
 
 
 def _run_solve_phase(db, slug, phase_kind, engine: SolverEngine, policy: TerminationPolicy,
-                      school_id, pipeline_step, pipeline_total_steps):
+                      school_id, pipeline_step, pipeline_total_steps, state=None):
     """
     Une phase = construire le problème (`engine.build_problem`), lancer `engine.run_solve` avec le
     `TerminationPolicy` de CETTE phase, écrire le résultat en base (`engine.write_back` ne commit
@@ -493,13 +458,14 @@ def _run_solve_phase(db, slug, phase_kind, engine: SolverEngine, policy: Termina
     deux phases, voir SolverState.set_solving) pour que le passage 1/2 -> 2/2 n'affiche jamais de
     "pas de solve en cours" côté IHM.
     """
+    state = state or SolverState
     problem = engine.build_problem(db, school_id)
 
     def _on_started(handle):
-        SolverState.set_solving(slug, handle, kind=phase_kind, pipeline_step=pipeline_step, pipeline_total_steps=pipeline_total_steps)
+        state.set_solving(slug, handle, kind=phase_kind, pipeline_step=pipeline_step, pipeline_total_steps=pipeline_total_steps)
 
     def _on_progress(*scores):
-        SolverState.set_progress(slug, *scores)
+        state.set_progress(slug, *scores)
 
     solution = engine.run_solve(problem, policy, _on_progress, _on_started)
     engine.write_back(db, school_id, solution)

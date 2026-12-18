@@ -6,6 +6,7 @@ ou dans `server:` (`shutdown_solver_timeout_seconds`), sont toujours lus : une i
 existante n'a rien à réécrire.
 """
 import os
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -49,10 +50,24 @@ class SolverConfig(BaseModel):
     # (repli à 4), à baisser pour garder des cœurs à l'API.
     max_concurrent_solves: int = Field(default_factory=lambda: os.cpu_count() or 4)
 
+    # Où vit l'exécuteur des calculs serveur (architecture.md §9.J) :
+    # "in_web" (défaut) dans le processus web, qui n'a alors qu'un seul worker ; "separate" dans son
+    # propre programme (python -m backend.app.modules.timetable_solver.executor), le site pouvant
+    # alors avoir autant de workers qu'on veut. Sans effet en execution_mode="client".
+    server_executor: Literal["in_web", "separate"] = "in_web"
+
+    # Comment l'exécuteur fait tourner chaque calcul (même plan, § 5.3) : "thread" (défaut, le moins
+    # de mémoire, mais un plantage de moteur emporte tous les calculs) ou "process" (un processus par
+    # place de calcul : un plantage n'emporte que son calcul). En "process" avec Timefold, chaque
+    # processus a sa propre JVM : jvm_max_heap_mb borne alors CHAQUE calcul.
+    server_calculations: Literal["thread", "process"] = "thread"
+
     # Tas maximal de la JVM (-Xmx, en Mo — Timefold uniquement, timefold_engine/constraints.py).
-    # Sans borne, la JVM, partagée par toutes les résolutions du process (architecture.md § 9.F),
-    # prend jusqu'à 1/4 de la RAM : la borne protège l'hôte du swap si plusieurs résolutions
-    # volumineuses tournent en même temps.
+    # Sans borne, une JVM prend jusqu'à 1/4 de la RAM : la borne protège l'hôte du swap si plusieurs
+    # résolutions volumineuses tournent en même temps. En server_calculations="thread", toutes les
+    # résolutions partagent UNE JVM (architecture.md § 9.F) : la borne vaut pour toutes ensemble. En
+    # "process", chaque processus de calcul a la sienne : la borne vaut pour chacun, et le total peut
+    # atteindre max_concurrent_solves × jvm_max_heap_mb (l'exécuteur l'écrit dans le journal).
     jvm_max_heap_mb: int = 2048
 
     # Arrêt du process (SIGTERM, Ctrl+C, redémarrage) pendant une résolution serveur : délai

@@ -74,13 +74,28 @@ timetable_solver:
   # Nombre de résolutions serveur simultanées, toutes bases confondues, avant mise en file d'attente
   # (voir architecture.md, « Concurrence des résolutions »). Par défaut : nombre de cœurs.
   # max_concurrent_solves: 4
+  # Les deux réglages suivants ne concernent que les calculs SERVEUR (execution_mode: server), et
+  # sont indépendants (architecture.md §9.J, guide super-admin §2.8) :
+  # - où vit l'exécuteur des calculs (le chef de file qui tient la file d'attente et lance les
+  #   calculs) : in_web (défaut), dans le site, qui n'a alors qu'UN worker uvicorn ; separate, dans
+  #   son propre programme (deploy/systemd/klepsydrix-solver.service.example), le site pouvant alors
+  #   avoir plusieurs workers et redémarrer sans interrompre les calculs ;
+  server_executor: in_web
+  # - comment tourne chaque calcul : thread (défaut, le moins de mémoire, mais un plantage du moteur
+  #   emporte tous les calculs en cours) ou process (un processus par calcul : un plantage n'emporte
+  #   que le sien ; compter 100 à 200 Mo de plus par calcul simultané, une JVM de plus avec Timefold).
+  server_calculations: thread
   # Tas maximal de la JVM (-Xmx, en Mo, Timefold uniquement) : protège la RAM de l'hôte si plusieurs
-  # résolutions tournent en même temps.
+  # résolutions tournent en même temps. Avec server_calculations: thread, toutes les résolutions
+  # partagent UNE JVM : la borne vaut pour toutes ensemble. Avec process, chaque calcul a SA JVM : la
+  # borne vaut pour chacun, et le total peut atteindre max_concurrent_solves × jvm_max_heap_mb
+  # (l'exécuteur l'écrit dans son journal au démarrage).
   # jvm_max_heap_mb: 2048
-  # Arrêt du serveur (start_services.sh stop/restart, Ctrl+C) pendant une résolution : délai, en
-  # secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer leur meilleure
-  # solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Doit rester sous le délai
-  # de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
+  # Arrêt de l'exécuteur (start_services.sh stop/restart, Ctrl+C, systemctl stop) pendant une
+  # résolution : délai, en secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer
+  # leur meilleure solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Les demandes
+  # encore en file, elles, restent demandées et repartent au démarrage suivant. Doit rester sous le
+  # délai de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
   shutdown_timeout_seconds: 60
   # Autres réglages, rarement utiles (secondes) : course_placement_ceiling_seconds (300),
   # optimize_max_compute_ceiling_seconds (43200), optimize_default_max_compute_seconds (3600),

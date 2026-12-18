@@ -1,10 +1,9 @@
-import threading
 from typing import Optional
 
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core.database import DEFAULT_DB_NAME
 from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy, lazy_engine, resolve_engine
-from backend.app.modules.timetable_solver.models.solver_orchestration import SOLVER_ENGINE, SolverState, _run_job
+from backend.app.modules.timetable_solver.models.solver_orchestration import SOLVER_ENGINE
 
 # Registre PROPRE à ce fichier d'entrée — jamais importé depuis solver_orchestration.py ni depuis
 # les autres fichiers d'entrée (optimize_pipeline_solver.py construit le sien séparément) : voir
@@ -33,29 +32,28 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def start_course_placement_async(school_id: Optional[int] = None, slug: Optional[str] = None):
-    """POST /course-placement (endpoint 2, plan salles §4) — remplace « Générer », résout
-    timeslot/week_type seuls (domaine COURSE_PLACEMENT), s'arrête à la 1ère solution faisable ou
-    au plafond SOLVER_COURSE_PLACEMENT_CEILING_SECONDS."""
-    slug = slug or DEFAULT_DB_NAME
-    if SolverState.get_status(slug) in ("SOLVING", "QUEUED"):
-        return
+def build_course_placement_phases(params: dict) -> list:
+    """Phases du calcul COURSE_PLACEMENT, rebâties par l'exécuteur à partir de la demande
+    enregistrée en base (job_kinds.py) : timeslot/week_type seuls, arrêt à la 1re solution
+    faisable ou au plafond course_placement_ceiling_seconds."""
     engine = resolve_engine(_ENGINES, SOLVER_ENGINE)
-    SolverState.enqueue(slug, kind="COURSE_PLACEMENT", pipeline_total_steps=1)
     policy = TerminationPolicy(
         best_score_feasible=True,
         spent_limit_seconds=solver_config.course_placement_ceiling_seconds,
     )
-    phases = [{
+    return [{
         "kind": "COURSE_PLACEMENT",
         "engine": engine,
         "policy": policy,
     }]
-    thread = threading.Thread(target=_run_job, kwargs={
-        "school_id": school_id, "slug": slug, "kind": "COURSE_PLACEMENT", "phases": phases,
-    })
-    thread.daemon = True
-    thread.start()
+
+
+def start_course_placement_async(school_id: Optional[int] = None, slug: Optional[str] = None, db=None):
+    """POST /course-placement (endpoint 2, plan salles §4) — remplace « Générer » : demande le
+    calcul à l'exécuteur (executor.py::request_solve), qui le lancera dès qu'une place est libre.
+    Ne fait rien si un calcul est déjà demandé ou en cours sur cette base."""
+    from backend.app.modules.timetable_solver.models.executor import request_solve
+    request_solve(slug or DEFAULT_DB_NAME, "COURSE_PLACEMENT", {"school_id": school_id}, db=db)
 
 
 def explain_timetable_score(db, school_id: Optional[int] = None) -> dict:

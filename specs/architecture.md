@@ -643,6 +643,14 @@ risque en amont.
 
 ### G. Concurrence des résolutions — sémaphore global, file d'attente
 
+> **Mis à jour le 2026-12-18 (§9.J).** Le sémaphore `_SOLVE_SEMAPHORE` et l'attente de `_run_job`
+> ont été remplacés par l'**exécuteur des calculs**, unique par instance : `max_concurrent_solves`
+> est devenu le nombre de ses places, la file vit dans sa mémoire (dans l'ordre des demandes), et
+> l'état d'une demande (en file, en cours) passe en base. Les règles de ce paragraphe restent
+> vraies — limite globale toutes bases confondues, données lues et verrou posé seulement quand une
+> place se libère, annulation d'une demande en file sans rien lire ni verrouiller — et valent
+> désormais aussi avec plusieurs workers uvicorn.
+
 Timefold s'arrête sur un budget de **temps** (`timetable_solver.time_limit_seconds`/
 `timetable_solver.unimproved_time_limit_seconds`), pas un nombre d'itérations, et chaque résolution est
 mono-thread côté JVM mais CPU-intensive pendant toute sa durée. Sans limite, une dizaine de bases
@@ -698,8 +706,8 @@ blocage dur, juste une latence accrue). Une garantie dure ("l'API reste réactiv
 nécessiterait d'isoler les résolutions dans un process séparé (cgroups/`nice`, applicables au niveau
 process, jamais à des threads individuels d'un même process) — décision explicite de ne PAS faire ce
 choix pour l'instant, tout reste dans le même process.
-Ce choix est revu par [plan_resolutions_hors_processus.md](plan_resolutions_hors_processus.md)
-(proposition du 2026-12-18) : un exécuteur des résolutions, éventuellement dans son propre processus.
+Revu depuis (§9.J) : avec `timetable_solver.server_executor: separate`, les calculs tournent dans le
+service de calcul, à qui son unité systemd donne une priorité plus basse (`Nice=`, `CPUWeight=`).
 
 **La heatmap (`GET /courses/{id}/heatmap`, `calculate_course_heatmap`) NE PASSE JAMAIS par
 `_SOLVE_SEMAPHORE`/cette file d'attente** — délibéré, question posée explicitement avant de conclure
@@ -792,6 +800,121 @@ Vérifié en conditions réelles (provider local, le seul testable sans dépenda
 `last_login_at` avance à la connexion, reste STRICTEMENT identique après plusieurs requêtes
 authentifiées supplémentaires sans nouvelle connexion, puis avance de nouveau après une seconde
 connexion réelle.
+
+### J. Exécuteur des calculs serveur — un chef de file unique, deux réglages, l'état en base
+
+Chantier du 2026-12-18 (suivi : [archive/plan_resolutions_hors_processus.md](archive/plan_resolutions_hors_processus.md)).
+Ne concerne que les calculs **serveur** (`execution_mode: server`) ; en mode client (WebAssembly),
+rien de ce qui suit ne s'applique.
+
+**Le problème.** Tout l'état d'une résolution vivait dans la mémoire du processus web qui l'avait
+lancée (`SolverState`, sémaphore, thread) : avec plusieurs workers uvicorn, `/status` et
+« Arrêter » arrivaient une fois sur deux au mauvais processus (progression qui clignote, faux
+« Résolution annulée »), deux clics pouvaient lancer deux calculs sur la même base, et la limite
+de calculs simultanés était multipliée par N. Et un plantage du moteur emportait le site entier.
+
+**Les acteurs.** Le **site** (workers uvicorn) ; l'**exécuteur** (`models/executor.py`,
+`SolveExecutor`), chef de file **unique par instance** : il tient la file de toutes les bases,
+démarre un calcul quand une place se libère (`max_concurrent_solves`) et sait où en est chacun
+(`SolverState`, dans SA mémoire) ; les **calculs**. Le site ne parle à l'exécuteur qu'à travers un
+client (`get_client()`) : `status`, `wake`, `stop`, `active_jobs`.
+
+**Deux réglages indépendants** (`timetable_solver`, `models/config.py`) :
+
+| | `server_calculations: thread` (défaut) | `server_calculations: process` |
+|---|---|---|
+| **`server_executor: in_web`** (défaut, 1 worker) | A : un processus, le fonctionnement d'avant | B : le site + un processus par place de calcul |
+| **`server_executor: separate`** (N workers) | C : N web + l'exécuteur | D : N web + l'exécuteur + un processus par place |
+
+- `in_web` : l'exécuteur démarre avec le site (`hooks.py::on_startup`), appelé directement
+  (`LocalClient`). `separate` : programme à part, `python -m backend.app.modules.timetable_solver.executor`
+  (`models/executor_service.py`, unité `deploy/systemd/klepsydrix-solver.service.example`), joint par
+  un canal local (`RemoteClient`).
+- **Unicité** : verrou de fichier `run/solver_executor.lock` (`core/runtime_files.py`, `fcntl.flock` /
+  `msvcrt.locking`), libéré par le système à la mort du processus. En `in_web`, un deuxième worker
+  qui ne l'obtient pas (après 15 s d'attente, le temps qu'un prédécesseur se ferme au rechargement)
+  **refuse de démarrer** avec un message qui dit quoi faire : jamais de worker « plus égal que les
+  autres », ni de reprise du rôle d'un worker à l'autre. Le dossier `run/` est à côté du fichier de
+  configuration (`KLEPSYDRIX_CONFIG`), ou `KLEPSYDRIX_RUNTIME_DIR` (la suite de tests s'en sert).
+
+**Ce qui va en base : les changements d'état seulement** (`core/exclusive_mode.py`, colonnes `job_*` de
+`exclusive_mode_state`, une ligne par base — §15.T). Chaque transition est un `UPDATE … WHERE`
+conditionnel (compare-and-set), correct entre processus sous SQLite comme sous PostgreSQL :
+
+| Moment | Qui | Écriture | Avant le chantier |
+|---|---|---|---|
+| Lancer (`request_job`, `idle → queued`) | site | type, paramètres JSON, date et auteur | **nouvelle** |
+| Prendre en charge (`claim_job`, `queued → running`) | exécuteur | statut ET verrou dans le même `UPDATE` | existait (`enter_exclusive_mode`) |
+| Fin de chaque phase | calcul | résultats | existait |
+| Terminer / échouer | calcul | `idle`, issue (`done`, `stopped`, `failed`), verrou levé, nouveau jeton (sauf échec) | existait |
+| Annuler une demande en file (`cancel_queued_job`) | site ou exécuteur | `queued → idle`, issue `stopped` | **nouvelle**, rare |
+
+Une seule écriture de plus par résolution, au lancement ; **aucune pendant le calcul** (score,
+temps écoulé, phase, place dans la file restent dans la mémoire de l'exécuteur — vérifié par
+`test_nothing_is_written_in_base_while_calculating`). Elle apporte le refus d'un double lancement
+entre processus, et la **survie d'une demande en file à un redémarrage** (seul écart visible avec
+l'avant, voulu). Un calcul ne transporte que des données (`job_kind`, `job_params`) : ses phases
+sont rebâties au moment du calcul par `models/job_kinds.py` (registre `kind → constructeur de
+phases` des trois fichiers d'entrée).
+
+**Reprise au démarrage** (`SolveExecutor.recover`, l'exécuteur seul — plus jamais `main.py`, qui ne
+sait pas si un calcul tourne ailleurs) : une ligne `running` (ou un verrou resté posé) est le reste
+d'un exécuteur mort → verrou levé sans nouveau jeton, issue `interrupted` ; une ligne `queued` est
+remise en file, dans l'ordre des demandes. À la fin de chaque calcul, l'exécuteur relit aussi la
+ligne de la base : une nouvelle demande arrivée pendant qu'il rangeait le calcul fini n'attend pas
+le prochain démarrage.
+
+**Arrêt.** « Arrêter » sur une demande en file l'annule en base ; sur un calcul en cours, il est
+transmis tout de suite à l'exécuteur, qui appelle `terminate_early()` (en `process`, par le tube du
+processus de calcul) — aucun délai de plus qu'avant, aucune écriture. Un arrêt cliqué pendant la
+préparation du calcul, avant que le moteur ait rendu sa poignée, est appliqué dès qu'elle existe
+(`SolverState.set_solving`) au lieu d'être perdu. Arrêt de l'exécuteur (`SolverState.stop_all`) :
+les calculs en cours enregistrent leur meilleure solution ; les demandes en file restent demandées,
+et plus aucune ne démarre pendant l'arrêt (`_dispatch_paused`).
+
+**Canal local** (`models/executor_channel.py`, `separate` seulement) : `multiprocessing.connection`,
+socket Unix (tube nommé sous Windows), adresse et clé tirée au hasard à chaque démarrage dans
+`run/solver_executor.json` (mode 0600). Authentification HMAC de la bibliothèque, messages **JSON**
+(`send_bytes`/`recv_bytes`, jamais pickle), opérations et nom de base validés, réponse attendue 2 s.
+Exécuteur injoignable : `/status` répond avec la base, sans progression ; « Arrêter » annule en base
+une demande en file, mais répond **503 explicite** pour un calcul en cours (jamais un faux
+« annulée ») ; le journal le signale (au plus une fois par minute), et dès le démarrage du site.
+
+**Processus de calcul** (`models/executor_processes.py`, `server_calculations: process`) : un processus
+par place, `spawn`, créé à la demande puis gardé (ni Python ni JVM à redémarrer à chaque calcul),
+remplacé après `RECYCLE_AFTER` (20) calculs. Pas de `ProcessPoolExecutor`, qui déclare tout le pool
+cassé à la mort d'un seul processus : chaque place a son `multiprocessing.Process` et deux tubes
+privés (ordres : lancer/arrêter/quitter ; événements : phase, score au plus une fois par seconde,
+fin). Le processus de calcul ouvre sa propre session (la fabrique de sessions de l'exécuteur doit
+donc être transmissible : `_default_session`, fonction de module), ignore SIGINT/SIGTERM (c'est
+l'exécuteur qui l'arrête proprement ; `KillMode=mixed` dans les unités systemd). Plantage : le tube
+se ferme, l'exécuteur lève le verrou de la base (`failed`), remplace le processus, les autres calculs
+continuent. À l'inverse, un processus de calcul dont l'exécuteur meurt sans prévenir sort aussitôt, sans rien
+écrire : le nouvel exécuteur marque le calcul interrompu et lève le verrou, et un orphelin qui
+écrirait ensuite dans une base redevenue modifiable serait pire que tout perdre. Avec Timefold, une JVM par processus : `jvm_max_heap_mb` borne alors chaque calcul (le
+total possible est écrit dans le journal au démarrage).
+
+**Interface** : la réponse de `/status` est inchangée. Trois retouches, venues de la vérification
+dans le navigateur avec l'exécuteur à part : le sondage du statut continue après une erreur passagère
+pendant un calcul affiché (site qui redémarre — le calcul, lui, continue ; avant, l'affichage restait
+figé jusqu'au rechargement de la page) ; la place dans la file n'est affichée que si elle est connue
+(exécuteur injoignable : pas de « Position sur 0 ») ; l'échec de « Arrêter » affiche le message du
+serveur (`modules/timetable_solver/solver.ts`, `SolverProgressOverlay.vue`, `api.ts`).
+
+**Plusieurs workers : les autres points traités** — la mise à niveau automatique des bases au
+démarrage passe par un verrou de fichier d'instance (`core/modules/upgrade.py::_instance_upgrade_lock`) :
+un seul worker met une base à niveau, les autres attendent puis la trouvent prête. Restent par
+processus, sans dommage : le cache d'engines de `db_registry`, le pool d'impression (N × `printing.workers`
+processus, à compter en mémoire). Reste par processus, limite documentée : le limiteur de débit de la
+connexion (§24), N fois plus permissif avec N workers — fail2ban reste la protection recommandée.
+
+**Tests** : `timetable_solver/tests/test_executor.py` (écritures conditionnelles, file, capacité,
+arrêt, reprise, nombre d'écritures, unicité, processus de calcul : plantage isolé, `kill -9`,
+arrêt par le tube, remplacement), `test_executor_channel.py` (exécuteur dans un autre processus,
+deux « workers » qui partagent sa file, client sans clé, messages non JSON, exécuteur absent puis
+démarré, exécuteur tué puis remplacé, case D). Calcul factice `TEST_SCRIPTED`
+(`tests/executor_test_kinds.py`), reconnu seulement quand la suite l'active
+(`KLEPSYDRIX_TEST_JOB_KINDS`).
 
 ---
 
@@ -1666,7 +1789,9 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
-**Le besoin** : pendant qu'une résolution automatique tourne (`solver_orchestration.py::_run_job`, potentiellement plusieurs minutes), un utilisateur peut modifier des données que le solveur est en train d'exploiter (ex: les contraintes d'un enseignant), ou voir sa propre écriture silencieusement écrasée par le résultat du solveur à la fin. Deux mécanismes complémentaires, à deux niveaux différents :
+> **Mis à jour le 2026-12-18 (§9.J).** La même ligne `exclusive_mode_state` porte aussi l'état du travail de fond qui tient le verrou (colonnes `job_*` : demandé, en cours, au repos, et son issue). `enter_exclusive_mode` est devenu `claim_job`, qui passe la demande « en cours » et pose le verrou dans le même `UPDATE` ; la levée du verrou résiduel au démarrage a quitté `main.py` pour la reprise de l'exécuteur des calculs. Le reste de cette section est inchangé.
+
+**Le besoin** : pendant qu'une résolution automatique tourne (`solver_orchestration.py::_run_job_phases`, potentiellement plusieurs minutes), un utilisateur peut modifier des données que le solveur est en train d'exploiter (ex: les contraintes d'un enseignant), ou voir sa propre écriture silencieusement écrasée par le résultat du solveur à la fin. Deux mécanismes complémentaires, à deux niveaux différents :
 
 - **Mode exclusif** : bloque toute écriture pendant qu'une résolution est active, sauf la résolution elle-même.
 - **Jeton d'écriture** : détecte, indépendamment du mode exclusif, qu'un navigateur travaille sur des données devenues périmées (typiquement juste après la fin d'une résolution) — y compris sur une simple lecture, pour permettre un rechargement silencieux avant même qu'une écriture ne soit tentée et rejetée.
@@ -1679,7 +1804,7 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 - `enter_exclusive_mode()` **commit immédiatement**, dans une transaction dédiée : le mode exclusif doit être visible par les AUTRES sessions dès cet instant, pas seulement quand la session du solveur commitera (à la toute fin de la résolution) — sinon il ne bloquerait littéralement rien pendant toute la durée du solve.
 - `exit_exclusive_mode_and_rotate_token()` **ne commit PAS elle-même** : appelée juste avant le commit unique qui persiste aussi les résultats du solveur, pour que levée du mode exclusif + rotation du jeton + écriture des résultats forment une seule transaction atomique. Un crash entre deux commits séparés laisserait sinon un jeton périmé pointer vers des données pourtant déjà changées (ou l'inverse : un jeton fraîchement roté alors que les données n'ont en réalité pas bougé).
 - Chemin d'erreur (`except Exception` de `_solve_timetable_job`) : le `db.rollback()` défait la tentative de sortie si elle avait été atteinte, mais PAS l'entrée en mode exclusif (déjà commitée séparément). `clear_exclusive_mode()` est donc appelée explicitement dans ce chemin, **sans rotation du jeton** (aucune donnée n'a réellement changé) — sans ce rattrapage, une résolution en erreur laisserait le mode exclusif bloqué jusqu'au prochain redémarrage.
-- Démarrage du process (`main.py`, `lifespan`) : lève inconditionnellement tout mode exclusif résiduel — un mode exclusif encore actif au boot ne peut être que le résidu d'un arrêt brutal (kill, crash) du process précédent, puisqu'on vient de démarrer aucune résolution n'est réellement en cours. Ne touche jamais le jeton (les données n'ont pas changé du fait du redémarrage). Limite connue : suppose un seul process par base à un instant donné — à revisiter si/quand plusieurs process partagent une même base.
+- Démarrage de l'**exécuteur des calculs** (§9.J, `SolveExecutor.recover`, autrefois `main.py`) : lève tout mode exclusif résiduel, résidu d'un arrêt brutal de l'exécuteur précédent — l'exécuteur étant unique par instance (verrou de fichier), aucun calcul n'est en cours ailleurs. Ne touche jamais le jeton (les données n'ont pas changé du fait du redémarrage). Un worker web, lui, ne lève plus jamais ce verrou : il ne sait pas si un calcul tourne dans un autre processus.
 
 **Jeton d'écriture — `WriteTokenMiddleware` (`core/write_token_middleware.py`), pas une dépendance route par route** : doit envelopper aussi bien les endpoints génériques que les routes métier (`/api/timetable/*`, RPC), d'où un middleware plutôt qu'un `Depends()` posé au cas par cas. Attache l'en-tête `X-Write-Token` (valeur courante) à **chaque** réponse, lecture ou écriture. Pour les méthodes d'écriture (POST/PUT/PATCH/DELETE), rejette (409, avant même d'atteindre le handler) si le jeton envoyé par le navigateur diffère du jeton courant — un jeton **absent** n'est jamais rejeté (client qui ne participe pas encore à ce mécanisme, script interne, tests `TestClient`) : c'est un filet de sécurité additif, pas une authentification obligatoire. `CORSMiddleware` doit déclarer `expose_headers=["X-Write-Token"]` — sans ça, `allow_headers` autorise bien la requête à porter l'en-tête, mais le navigateur bloque silencieusement sa LECTURE côté JS sur la réponse.
 
@@ -2258,9 +2383,9 @@ vraie table, voir §11) — insuffisant si Klepsydrix tournait un jour en plusie
 en parallèle (répartition de charge). Acceptable tant qu'un seul process tourne par déploiement,
 l'hypothèse implicite de toute l'architecture actuelle du solveur (thread du même process). À
 reconsidérer sur le même modèle qu'`exclusive_mode_state` si ce besoin devient réel.
-C'est l'objet de [plan_resolutions_hors_processus.md](plan_resolutions_hors_processus.md)
-(proposition du 2026-12-18) : les changements d'état passent dans `exclusive_mode_state`, la
-progression reste en mémoire dans un exécuteur unique, interrogé par un canal local.
+Fait le 2026-12-18 (§9.J) : `SolverState` vit dans l'exécuteur des calculs, unique par instance ;
+les changements d'état passent dans `exclusive_mode_state`, et les workers web interrogent
+l'exécuteur (appel direct en `server_executor: in_web`, canal local en `separate`).
 
 ### D. Frontend — cookie, écho d'en-tête, sélecteur de base
 
@@ -4634,12 +4759,15 @@ aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et
 
 ### D. Arrêt pendant une résolution
 
-À l'arrêt du process (SIGTERM, Ctrl+C, `systemctl stop/restart`), le `lifespan` de FastAPI appelle
-`SolverState.stop_all(timetable_solver.shutdown_timeout_seconds)` (60 s par défaut) : chaque
-résolution serveur en cours est interrompue comme par le bouton « Arrêter », et sa meilleure
-solution est écrite en base avant la sortie. Sans cela, les threads de résolution (daemon)
-mouraient avec le process et le travail était perdu. `start_services.sh` attend jusqu'à 90 s
-avant un `kill -9`, comme `TimeoutStopSec` de systemd. Un calcul **dans le navigateur** n'est pas
+À l'arrêt de l'exécuteur des calculs (§9.J : le site en `server_executor: in_web`, par son
+`lifespan` ; le service de calcul en `separate`, sur SIGTERM ou Ctrl+C), `SolverState.stop_all(
+timetable_solver.shutdown_timeout_seconds)` (60 s par défaut) interrompt chaque résolution serveur en
+cours comme le bouton « Arrêter », et sa meilleure solution est écrite en base avant la sortie. Sans
+cela, le travail était perdu. Les demandes encore **en file** restent demandées en base et repartent
+au démarrage suivant. En `separate`, relancer le site n'interrompt aucun calcul. `start_services.sh`
+attend jusqu'à 90 s avant un `kill -9` (backend comme exécuteur à part), comme `TimeoutStopSec` de
+systemd ; les unités systemd sont en `KillMode=mixed`, pour que SIGTERM n'atteigne que le processus
+principal, qui arrête lui-même ses processus de calcul. Un calcul **dans le navigateur** n'est pas
 concerné : il ne dépend pas du serveur.
 
 ### E. Distribution Windows autonome
