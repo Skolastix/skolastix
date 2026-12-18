@@ -87,11 +87,11 @@ le **texte source sert de clé**. Vérifié dans sa documentation (jshmrtn.githu
 - Dans un gabarit, ces fonctions sont disponibles directement ; dans un `<script setup>`,
   `const { $gettext } = useGettext()`.
 - Paramètres : `%{nom}` (et non `{nom}` comme aujourd'hui).
-- Les valeurs des paramètres sont **échappées pour le HTML par défaut** ; on peut le désactiver pour un rendu
-  par `v-html`.
+- Les valeurs des paramètres ne sont **pas échappées** par la fonction (version 4, vérifié à l'étape 0) : dans
+  `{{ }}`, Vue échappe le résultat une seule fois ; un rendu par `v-html` doit échapper lui-même ses paramètres.
 - Configuration : `createGettext({ availableLanguages, defaultLanguage, translations })`, puis `app.use(…)`.
-- Les traductions sont annoncées comme réactives ; le mécanisme de changement de langue sans rechargement n'est
-  pas décrit (nous rechargeons de toute façon la page).
+- Les traductions sont réactives : remplacer `translations` ou `current` met à jour l'affichage (vérifié à
+  l'étape 0).
 
 **Pendant le développement**
 
@@ -99,15 +99,13 @@ le **texte source sert de clé**. Vérifié dans sa documentation (jshmrtn.githu
   `.po` par langue, avec rapprochement approximatif (`fuzzyMatching`) quand un texte change.
 - `vue-gettext-compile` produit le JSON chargé par l'interface ; les entrées `fuzzy` et obsolètes n'y sont pas
   reprises.
-- Les noms de fonctions reconnus sont configurables (`input.parserOptions.mapping`), dans `gettext.config.js`.
-- **Ces commandes exigent les utilitaires GNU gettext** sur la machine (`apt install gettext`, `brew install
-  gettext`, WSL sous Windows). Seuls les postes qui relèvent ou compilent les traductions en ont besoin, pas les
-  serveurs qui exécutent l'application — si le JSON compilé est versionné ou produit à la compilation de
-  l'interface (à trancher à l'étape 0).
+- Les noms de fonctions reconnus sont configurables (`input.parserOptions.mapping`), dans `gettext.config.js` ;
+  l'option `--config` des deux commandes permet un fichier de configuration par module.
+- **Seul le relevé exige les utilitaires GNU gettext** (`msgmerge`, `msginit` ; `apt install gettext`, `brew
+  install gettext`, WSL sous Windows) ; la compilation est écrite en JavaScript et n'en a pas besoin (vérifié à
+  l'étape 0). Seuls les postes qui relèvent les textes en ont besoin.
 
-**Non documenté** (à vérifier à l'étape 0) : plusieurs catalogues (un par module) et leur fusion à l'exécution ;
-le chargement d'une langue à la demande ; la forme exacte du JSON compilé ; le traitement des arguments qui ne
-sont pas des littéraux.
+Les points que la documentation ne précisait pas ont été vérifiés à l'étape 0, voir § 12.
 
 **Pourquoi elle plutôt que vue-i18n**, standard de fait de l'écosystème Vue : vue-i18n raisonne par clés
 (`menu.enregistrer`) et fichiers JSON ou YAML ; il obligerait à nommer chacun des quelque 800 textes de
@@ -176,7 +174,7 @@ Chaque étape laisse l'application fonctionnelle, les tests au vert et la compar
 | Étape | Contenu | Terminé quand |
 |---|---|---|
 | **0. Vérifications** (prototype, rien de commité) | **Babel** : installation (venv, paquet Windows, taille) ; l'extracteur Jinja retrouve les `_()` des rapports ; brancher un extracteur JSON. **vue3-gettext** : version et activité (`npm view vue3-gettext version time`) ; un `.po` par module (une configuration par dossier, ou un script qui lance l'outil par dossier) ; chargement d'une langue à la demande et ajout du catalogue d'un module à son activation ; forme du JSON compilé ; échappement HTML des paramètres dans `{{ }}` (pas de double échappement d'un nom contenant `&` ou `<`) ; où compiler le JSON (versionné, ou à la compilation de l'interface, ce qui ajouterait GNU gettext à `install.sh` et au paquet Windows) | Chaque point vérifié, ou son contournement connu ; **accord de l'utilisateur pour les deux dépendances** |
-| **1. Dépendances** | Babel dans `backend/requirements*.txt`, `desktop/requirements-windows.txt` ; vue3-gettext dans `frontend/package.json` ; GNU gettext documenté pour les développeurs (et, selon l'étape 0, dans `install.sh`) | Installation et mise à jour passent sur Linux et Windows |
+| **1. Dépendances** | Babel dans `backend/requirements*.txt`, `desktop/requirements-windows.txt` ; vue3-gettext dans `frontend/package.json` ; GNU gettext documenté pour les développeurs qui relèvent les textes (pas dans `install.sh`, voir § 12) ; données CLDR de Babel réduites au français et à l'anglais dans le paquet Windows | Installation et mise à jour passent sur Linux et Windows |
 | **2. Serveur : marquage** | Script : `N_()` sur les libellés écrits dans les dictionnaires et `declare_setting` ; `_()` sur les messages fixes d'exception. Textes inchangés | Le relevé actuel trouve exactement les mêmes textes serveur qu'avant ; référence identique |
 | **3. Serveur : relevé par Babel** | `core/i18n/po.py` remplacé par `babel.messages.pofile` ; `extract` garde sa commande et la règle « un `.po` par module », délègue à Babel (Python `_`, `N_`, `ngettext` ; Jinja ; nos extracteurs JSON) et fusionne par `Catalog.update`. Il ne lit plus le frontend | Les `.po` serveur gardent tous leurs textes et traductions ; un texte modifié pour essai garde sa traduction, en `fuzzy` |
 | **4. Interface : vue3-gettext** | `createGettext` dans `main.ts`, langue fournie par `GET /api/ui/preferences` avant le montage (comme aujourd'hui) ; script de conversion : `_t(` → `$gettext(` (gabarits) et `useGettext()` (scripts), `{nom}` → `%{nom}` ; `i18n.ts` réduit au choix de la langue et à `locale()` | Rendu français identique ; vue-tsc et vitest au vert |
@@ -200,12 +198,14 @@ Chaque étape laisse l'application fonctionnelle, les tests au vert et la compar
 
 | Risque | Parade |
 |---|---|
+| Le relevé de vue3-gettext n'est pas une vraie analyse syntaxique : une chaîne contenant une virgule suivie d'un guillemet (`"a,"`, même dans un commentaire) lui fait sauter le texte suivant ; une concaténation (`'a' + 'b'`) donne un texte tronqué (étape 0 : 3 textes sur 489 manqués, sans message) | Test frontend de contrôle : relevé par un vrai analyseur (`vue/compiler-sfc` et `typescript`, déjà présents) des premiers arguments littéraux de `$gettext`…, qui doivent tous figurer dans le `.pot` ; défaut à signaler au projet vue3-gettext |
+| `msginit` (création d'un `.po` absent) recopie, pour l'anglais, chaque texte français comme traduction, et échoue au premier lancement | Ne jamais le laisser créer un `.po` : nos scripts créent les fichiers (étape 5, et toute nouvelle langue) |
 | vue3-gettext a une communauté restreinte (de l'ordre d'une centaine d'étoiles sur GitHub) et pourrait être abandonnée | Le format reste le `.po` standard : en cas d'abandon, un petit chargeur maison des JSON compilés (ou vue-i18n alimenté par les `.po`) le remplace sans toucher aux traductions |
 | Un catalogue par module n'est pas prévu par vue3-gettext | Vérifié à l'étape 0 ; à défaut, un script lance l'extraction et la compilation dossier par dossier |
-| GNU gettext obligatoire pour les outils de l'interface (Windows : WSL) | Limité aux postes de développement si le JSON compilé est versionné (étape 0) |
-| Double échappement HTML des paramètres | Vérifié à l'étape 0, avec un test |
+| GNU gettext obligatoire pour le relevé côté interface (Windows : WSL) | Limité aux postes qui relèvent les textes : la compilation n'en a pas besoin (étape 0) |
+| Échappement HTML des paramètres | Vérifié à l'étape 0 : pas de double échappement dans `{{ }}` ; paramètres non échappés en `v-html` (aucun usage aujourd'hui) ; un test le garde |
 | La conversion des appels change un texte par erreur | Scripts mécaniques, comparaison des listes de textes, comparaison à la référence |
-| Poids du paquet Windows (Babel et ses données CLDR) | Mesuré à l'étape 0 |
+| Poids du paquet Windows (Babel et ses données CLDR) | Mesuré à l'étape 0 : 36 Mo, ramenés à 1,1 Mo en ne gardant que le français et l'anglais (voir § 12) |
 
 ## 10. Hors périmètre
 
@@ -220,7 +220,7 @@ Chaque étape laisse l'application fonctionnelle, les tests au vert et la compar
 
 | Étape | État | Notes |
 |---|---|---|
-| 0. Vérifications | Non commencé | |
+| 0. Vérifications | Fait (18 décembre 2026), en attente de l'accord sur les dépendances | Résultats au § 12 |
 | 1. Dépendances | Non commencé | Demande l'accord de l'utilisateur |
 | 2. Serveur : marquage | Non commencé | |
 | 3. Serveur : relevé par Babel | Non commencé | |
@@ -229,3 +229,61 @@ Chaque étape laisse l'application fonctionnelle, les tests au vert et la compar
 | 6. Pluriels | Non commencé | |
 | 7. Formats | Non commencé | |
 | 8. Documentation | Non commencé | |
+
+## 12. Résultats de l'étape 0 (18 décembre 2026)
+
+Prototype dans un dossier temporaire, sans rien installer ni modifier dans le projet : Babel 2.19.0 installé à
+part, vue3-gettext 4.0.1 dans un projet npm jetable, GNU gettext 0.23.2 extrait du paquet Ubuntu sans
+installation système. Les relevés lisent les vrais sources du projet, en lecture seule.
+
+**Babel (serveur)**
+
+| Point | Résultat |
+|---|---|
+| Paquet | 2.19.0, licence BSD, sans dépendance ; Python pur (`py3-none-any`), donc installable tel quel pour Windows |
+| Taille | 36 Mo, dont 34 Mo de données CLDR (`babel/locale-data` : un fichier par langue et variante, 1 149 en tout — noms des mois et des jours, formats de dates et de nombres, règles de pluriel, noms de pays et de monnaies). En ne gardant que `root`, `fr*`, `en*` et `global.dat` : 1,1 Mo. Babel charge un fichier par langue utilisée, à la demande : l'élagage du paquet Windows est sans risque tant que les langues proposées y restent |
+| Relevé Python (`_`, `gettext`, `N_`, `ngettext`) | Identique au relevé actuel pour les appels : 116 couples (fichier, texte) |
+| Gabarits Jinja (`jinja2.ext:babel_extract`) | Les 5 textes des rapports retrouvés |
+| Extracteurs JSON branchés (`module:fonction` dans la table des méthodes) | `ui.json` et `data/*.json` : 281 couples, identiques au relevé actuel |
+| Bilan du relevé | 402 couples relevés par Babel = 402 du relevé actuel pour ces sources, rien en plus ni en moins, en 5 s. Restent **1 120 couples (137 fichiers)** que seul notre relevé trouve aujourd'hui — libellés de dictionnaires, `declare_setting`, messages d'exception : c'est l'étendue du marquage de l'étape 2 |
+| Lecture des `.po` | Les 7 catalogues relus par Babel donnent exactement les mêmes entrées (texte, traduction, `fuzzy`) que notre lecteur |
+| Écriture | Contenu identique après réécriture ; la mise en forme change une fois (en-tête complété, références sur plusieurs lignes) : diff de mise en forme attendu à l'étape 3 |
+| Fusion | Un texte modifié (« du solveur » → « du moteur ») garde sa traduction, marquée `fuzzy` |
+| Pluriels | Lus dans l'en-tête (`nplurals=2; plural=(n != 1)` en anglais). Le français de CLDR a 3 formes (« 1 000 000 de cours ») : sans effet, le français étant la langue source sans catalogue |
+| Formats | `en_GB` : « 17/12/2026, 15:47 », « 1,234.5 » ; 9 ms au premier appel (chargement des données), 4 µs ensuite. Import de `babel.dates` : 11 ms, une fois |
+
+**vue3-gettext (interface)**
+
+| Point | Résultat |
+|---|---|
+| Version et activité | 4.0.1 (16 juin 2026) ; 4.0.0 le 4 juin 2026 après deux ans de préversions ; licence MIT ; 4 dépendances (`pofile`, `glob`, `lilconfig`, `command-line-args`) ; 2,6 Mo installé, seule la partie exécution part dans l'interface |
+| Un `.po` par module | Oui : un fichier de configuration par dossier, passé par `--config` (essayé avec le commun et les deux modules d'interface) |
+| Relevé, comparé au relevé actuel des `_t(` | Commun 333 / 335, `timetable_base` 115 / 116, `timetable_solver` 38 / 38. Les 3 manqués viennent d'un défaut de l'outil, voir § 9 et ci-dessous |
+| Chargement d'une langue à la demande | Oui : `translations` et `current` sont modifiables après la création, et l'affichage suit |
+| Catalogue d'un module ajouté à son activation | Oui : fusion des objets puis réaffectation de `translations` ; les textes du module apparaissent, ceux du commun restent (371 entrées) |
+| Forme du JSON compilé | `{"en": {"texte": "traduction"}}` ; pluriel : liste des formes ; contexte : `{contexte: traduction}`. Un fichier par langue (`splitJson`) ou un fichier pour toutes. Les entrées `fuzzy` sont écartées. Catalogue commun : 19 ko, 7 ko compressé |
+| Échappement HTML | La version 4 n'échappe pas les paramètres (contrairement à ce qu'indiquait la documentation) : un nom « R&D <b> » s'affiche correctement dans `{{ }}`, sans double échappement. En `v-html`, rien n'échappe : à proscrire avec des paramètres (aucun cas aujourd'hui ; `BaseTooltip` affiche une aide du serveur) |
+| Français sans catalogue | Texte source et paramètres rendus ; avec `sourceCodeLanguage: 'fr'`, « 0 élément », « 2 éléments » |
+| GNU gettext | Nécessaire au relevé seulement (`msgmerge`, `msginit`), pas à la compilation |
+
+**Défauts trouvés dans le relevé de vue3-gettext**, sans aucun message d'avertissement :
+
+- l'outil découpe le texte sans vraie analyse syntaxique et ne reconnaît une chaîne qu'après `(` ou `,` ; une
+  virgule suivie d'un guillemet à l'intérieur d'une autre chaîne ou d'un commentaire (`"a,"`, le commentaire
+  `"data:...;base64,"` d'`AdminConsole.vue`) le désynchronise, et le texte suivant est perdu ;
+- `$gettext('a' + 'b')` est relevé « a » ;
+- `msginit` recopie le texte français comme traduction anglaise à la création d'un `.po`.
+
+Parades retenues (§ 9) : un test de contrôle par un vrai analyseur, nos scripts qui créent les `.po`, et un
+signalement au projet.
+
+**Décision proposée : où compiler le JSON.** À la compilation de l'interface (`npm run build`, et au démarrage du
+serveur de développement), puisque la compilation n'exige pas GNU gettext : rien à ajouter à `install.sh` ni au
+paquet Windows, et pas de fichier produit à versionner. GNU gettext n'est demandé qu'aux développeurs qui relèvent
+les textes.
+
+**Non essayé, mécanisme standard** : le découpage par Vite des JSON par langue et par module
+(`import.meta.glob`, import dynamique), à mettre en place à l'étape 5.
+
+**Reste pour passer à l'étape 1** : l'accord de l'utilisateur pour les deux dépendances (Babel côté serveur,
+vue3-gettext côté interface) et pour GNU gettext sur les postes de développement.
