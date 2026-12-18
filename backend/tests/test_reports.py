@@ -134,6 +134,27 @@ class TestCourseListReport:
         assert pdf.startswith(b"%PDF-")
         assert len(pdf) > 1000
 
+    def test_pdf_conversion_goes_through_the_configured_engine(self, db_session, monkeypatch):
+        """Seule la conversion passe par le moteur (architecture.md §22.J) : il reçoit le HTML
+        déjà préparé — le même que `?format=html` — et son résultat est rendu tel quel."""
+        from backend.app.reports import base
+
+        _make_courses(db_session)
+        received = {}
+
+        class FakeEngine:
+            name = "fake"
+
+            def convert(self, html, base_url):
+                received.update(html=html, base_url=base_url)
+                return b"%PDF-fake"
+
+        monkeypatch.setattr(base, "get_engine", lambda: FakeEngine())
+        pdf = render_pdf(get_report("course_list"), db_session, [], {})
+        assert pdf == b"%PDF-fake"
+        assert received["base_url"] == str(base.TEMPLATES_DIR)
+        assert "Mathématiques" in received["html"]
+
 
 class TestReportRights:
     """

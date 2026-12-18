@@ -106,6 +106,18 @@ msgstr "Unknown report “{report_name}”."
 msgid "Le paramètre « ids » doit être une liste d'entiers séparés par des virgules."
 msgstr "The “ids” parameter must be a comma-separated list of integers."
 
+#: backend/app/core/pdf/pool.py
+msgid "Trop d'impressions en cours : réessayez dans un instant."
+msgstr "Too many prints in progress: please try again in a moment."
+
+#: backend/app/core/pdf/pool.py
+msgid "Le document a pris trop de temps à générer."
+msgstr "The document took too long to generate."
+
+#: backend/app/core/pdf/pool.py
+msgid "La génération du document a échoué."
+msgstr "The document could not be generated."
+
 #: backend/app/api/report.py:78
 msgid "Le paramètre « params » doit être un objet JSON valide."
 msgstr "The “params” parameter must be a valid JSON object."

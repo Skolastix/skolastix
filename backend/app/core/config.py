@@ -2,7 +2,7 @@ import os
 import re
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource
@@ -136,6 +136,64 @@ class SmtpConfig(BaseModel):
     # STARTTLS (port 587, cas courant) si vrai ; SSL implicite (port 465) si faux. Un seul des deux
     # gérés pour l'instant — pas de besoin identifié d'un mode "aucun chiffrement".
     use_tls: bool = True
+
+
+class PrintingConfig(BaseModel):
+    """
+    Section `printing:` — impression PDF (voir architecture.md §22.J). `engine` désigne le moteur
+    qui convertit en PDF le HTML préparé par le serveur ; seuls les moteurs déclarés dans
+    `core/pdf::ENGINES` sont acceptés, et un nom inconnu empêche le démarrage plutôt que de faire
+    échouer la première impression.
+    """
+    engine: str = "weasyprint"
+    # Processus d'impression (core/pdf/pool.py). 0 = conversion dans le processus du serveur,
+    # une à la fois (comportement historique). "auto" = nombre de cœurs moins un, entre 1 et 4.
+    workers: Union[int, Literal["auto"]] = 0
+    # Durée maximale d'une conversion, attente dans la file non comprise. Au-delà, les processus
+    # d'impression sont arrêtés et recréés.
+    timeout_seconds: int = 300
+    # Impressions acceptées EN PLUS de celles en cours ; au-delà, refus immédiat (503) plutôt
+    # qu'une attente sans limite.
+    max_queue: int = 20
+    # Un processus d'impression est remplacé après ce nombre de conversions (fuites de mémoire
+    # des bibliothèques natives, Pango notamment).
+    max_tasks_per_worker: int = 50
+
+    @field_validator("workers")
+    @classmethod
+    def _non_negative_workers(cls, value):
+        if value != "auto" and value < 0:
+            raise ValueError("printing.workers : entier positif ou nul, ou « auto ».")
+        return value
+
+    @field_validator("timeout_seconds", "max_tasks_per_worker")
+    @classmethod
+    def _strictly_positive(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("printing : timeout_seconds et max_tasks_per_worker doivent valoir au moins 1.")
+        return value
+
+    @field_validator("max_queue")
+    @classmethod
+    def _non_negative_queue(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("printing.max_queue : entier positif ou nul.")
+        return value
+
+    def resolved_workers(self) -> int:
+        """Nombre réel de processus d'impression (« auto » résolu selon la machine)."""
+        if self.workers == "auto":
+            return max(1, min(4, (os.cpu_count() or 2) - 1))
+        return self.workers
+
+    @field_validator("engine")
+    @classmethod
+    def _known_engine(cls, value: str) -> str:
+        from backend.app.core.pdf import ENGINES
+
+        if value not in ENGINES:
+            raise ValueError(f"printing.engine : moteur PDF inconnu « {value} » (disponibles : {', '.join(sorted(ENGINES))}).")
+        return value
 
 
 class AuthConfig(BaseModel):
@@ -280,6 +338,7 @@ class Settings(BaseSettings):
     super_admins: list[SuperAdminPair] = []
     master_db_local_auth: MasterAuthConfig = MasterAuthConfig()
     smtp: SmtpConfig = SmtpConfig()
+    printing: PrintingConfig = PrintingConfig()
     auth: AuthConfig = AuthConfig()
     # Signe les cookies de session instance (itsdangerous, voir core/instance_session.py) — valeur
     # de démonstration ci-dessous, à surcharger IMPÉRATIVEMENT en production (${env:...}, voir

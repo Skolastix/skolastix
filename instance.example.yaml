@@ -226,6 +226,21 @@ smtp:
   from_address: noreply@klepsydrix.example.com
   use_tls: true
 
+# Impression PDF — voir architecture.md §22.J. Le moteur convertit en PDF le HTML préparé par le
+# serveur (données, droits, traductions) ; il ne touche jamais à la base. Seul moteur disponible
+# pour l'instance : weasyprint. Section facultative.
+printing:
+  engine: weasyprint
+  # Processus d'impression : plusieurs impressions en même temps, une par processus (~95 Mo
+  # chacun). 0 = dans le serveur, une à la fois ; auto = nombre de cœurs moins un, entre 1 et 4.
+  workers: 0
+  # Durée maximale d'une conversion (attente dans la file non comprise), en secondes.
+  timeout_seconds: 300
+  # Impressions acceptées en attente, en plus de celles en cours ; au-delà, refus immédiat (503).
+  max_queue: 20
+  # Conversions avant remplacement d'un processus (fuites de mémoire de Pango).
+  max_tasks_per_worker: 50
+
 # Règles métier d'authentification transverses (pas propres à un fournisseur précis).
 auth:
   # Durée de vie d'un lien de réinitialisation de mot de passe, en minutes.

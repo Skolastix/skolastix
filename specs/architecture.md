@@ -3821,7 +3821,7 @@ l'interpréteur, quel que soit le thread qui la mène.
 JVM tourne. Le même risque existe sans JPype (collecte automatique déclenchée par un autre thread
 du pool), jamais observé.
 
-**Correctif** (`reports/base.py`). Tout travail WeasyPrint passe par `weasyprint_gc_guard()` :
+**Correctif** (`core/pdf/weasyprint_engine.py`, réexporté par `reports/base.py`, voir §J). Tout travail WeasyPrint passe par `weasyprint_gc_guard()` :
 verrou global (les rendus sont aussi sérialisés entre eux, Pango/fontconfig ne supportant pas deux
 rendus simultanés), `gc.disable()` le temps du rendu (ce qui neutralise aussi `PyGC_Collect()`,
 sans effet quand le GC est désactivé), et attente d'une éventuelle collecte déjà en cours à l'entrée
@@ -3902,6 +3902,96 @@ Pour imprimer plusieurs documents en parallèle, il faudra faire les rendus dans
 séparés (chacun avec son propre Pango et son propre ramasse-miettes), avec ou sans Timefold. Côté
 interface, une attente de cette durée appelle au moins un indicateur, voire un traitement en tâche
 de fond comme pour la résolution.
+
+### J. Moteur PDF interchangeable et pool d'impression (`core/pdf/`)
+
+**Besoin.** Un rendu de grilles prend plusieurs secondes, voire plusieurs dizaines (§I), et le
+verrou du §H n'en laisse passer qu'un à la fois par processus : une impression attend toutes celles
+lancées avant elle, quel que soit l'établissement. Un pool de processus d'impression permet de
+traiter plusieurs impressions en même temps. Il ne rend **pas** une impression isolée plus rapide :
+les pages d'un même document restent dans un seul processus.
+
+**Découpage.** Seule la conversion HTML → PDF change de place. La lecture des données (droits via
+`read()`/`browse()`, §B), les traductions et le gabarit Jinja (`render_html`) restent dans le
+processus du serveur, qui a la session de base et l'utilisateur. Le moteur reçoit une chaîne HTML et
+rend des octets PDF : il ne touche jamais à la base ni aux droits.
+
+**Interface de moteur.** `PdfEngine.convert(html, base_url) -> bytes`, une implémentation par moteur,
+choisie par `printing.engine` dans instance.yaml — même principe que `SOLVER_ENGINE` pour les
+moteurs de résolution. Les moteurs vivent dans `backend/app/core/pdf/` et non dans `reports/` :
+importer `backend.app.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules,
+alors qu'un processus d'impression ne doit importer **que** son moteur (pas de base, pas de JVM, donc
+plus aucun risque du §H dans ce processus). `weasyprint_gc_guard()` y a déménagé pour la même raison
+(`reports/base.py` le réexporte).
+
+**Pool (`core/pdf/pool.py`).** Le pool ne garde **aucun état entre deux requêtes** : la requête arrive, le
+PDF est rendu, la réponse part. Il fonctionne donc tel quel avec plusieurs processus uvicorn, chacun
+ayant son propre pool — contrairement à `SolverState` (§16.C), qui impose aujourd'hui `--workers 1`.
+Le jour où il y aurait plusieurs processus, régler (processus uvicorn × processus d'impression)
+selon les cœurs.
+
+| | WeasyPrint (bibliothèque) | Paper Muncher (ligne de commande, plus tard) |
+|---|---|---|
+| Forme du pool | processus Python gardés ouverts (`ProcessPoolExecutor`), en **`spawn` partout**, jamais `fork` (threads uvicorn, JVM) | un processus par document, simultanéité bornée |
+| Démarrage | 0,3 s (import et préchauffage), mesuré | à mesurer |
+| Mémoire | ~95 Mo par processus, mesuré | à mesurer |
+| Plantage | le pool passe en état « cassé » : le recréer, relancer une fois les rendus en cours | seul ce document échoue |
+| Délai dépassé | arrêter les processus et recréer le pool | arrêter le processus |
+| Fuites de Pango | recyclage (`max_tasks_per_child`) | sans objet |
+
+Mesure d'échelle (8 impressions de 5 grilles, 4 cœurs) : 7,2 s avec 1 processus, 3,8 s avec 2,
+2,1 s avec 4. Sur le pool réel, 4 impressions simultanées des 40 grilles enseignants de la démo :
+
+| | Durée totale | Attente de la dernière impression servie |
+|---|---|---|
+| `workers: 0` (dans le serveur, une à la fois) | 8,9 s | 8,9 s |
+| `workers: 1` | 8,1 s | 8,1 s |
+| `workers: auto` (3 sur 4 cœurs) | 4,6 s | 4,6 s |
+| `workers: 4` | 3,3 s | 3,3 s |
+
+**`spawn` partout, pas `forkserver` sous Linux.** `forkserver` ferait gagner l'import de WeasyPrint
+(0,3 s) à chaque création de processus, mais ses enfants ré-importent quand même le script principal
+du parent, comme avec `spawn` : aucun avantage d'isolation, et un comportement différent de Windows,
+où seul `spawn` existe. Un seul mode, donc le même comportement testé partout.
+
+⚠️ **Contrainte qui en découle** : chaque processus d'impression ré-importe le script principal du
+parent (`__main__`). Tout point d'entrée qui démarre le serveur doit donc protéger son lancement par
+`if __name__ == "__main__":` — sinon chaque processus d'impression tenterait de démarrer un serveur
+(Python lève alors « An attempt has been made to start a new process before the current process has
+finished its bootstrapping phase »). Vérifié pour les trois points d'entrée actuels : le script
+`uvicorn` (développement, `start_services.sh`, et production, `deploy/systemd`) et
+`klepsydrix_desktop/__main__.py`.
+
+**Réglages** (`printing:` dans instance.yaml, `core/config.py::PrintingConfig`) : `workers` (0 = dans
+le serveur ; `auto` = cœurs moins un, entre 1 et 4), `timeout_seconds` (300, conversion seule, attente
+non comprise), `max_queue` (20 impressions en attente au-delà de celles en cours), `max_tasks_per_worker`
+(50 conversions avant remplacement d'un processus).
+
+**Comportements prévus.** Pool créé à la première impression (pas 95 Mo par processus sur une
+instance où personne n'imprime), arrêté à l'extinction du serveur ; file pleine → 503 « impressions
+en cours, réessayez dans un instant » plutôt qu'une attente sans limite ; endpoint `async`, le HTML
+préparé dans un thread (`run_in_threadpool`, la session est synchrone), la conversion attendue par
+`await` — plus aucun thread uvicorn bloqué pendant un rendu. Version de bureau : un seul processus
+d'impression plutôt que le rendu dans le serveur, pour qu'un plantage de Pango ne fasse pas tomber
+toute l'application ; `WEASYPRINT_DLL_DIRECTORIES` est posé dans `os.environ` avant le démarrage du
+serveur, donc hérité par les processus enfants.
+
+**Interface utilisateur.** Rien à changer : l'endpoint répond toujours directement avec le PDF, le
+bouton « Imprimer » affiche déjà un sablier et le message d'erreur du serveur. Des impressions en
+tâche de fond (position dans la file, téléchargement à la fin) demanderaient de garder leur état en
+base, pour ne pas recréer la limite de `SolverState` : écarté tant que le besoin n'est pas avéré.
+
+**Avancement.**
+- Lot 1 (fait) : `PdfEngine`, moteur WeasyPrint, `printing.engine`, `render_pdf` branché sur le
+  moteur. Rendu toujours dans le processus du serveur : aucun changement de comportement.
+- Lot 2 (fait) : le pool, ses réglages, l'endpoint `async`, les erreurs 503/500
+  (`core/error_handlers.py`), l'arrêt du pool à l'extinction du serveur, et ses tests
+  (`test_pdf_pool.py` : vrais processus, parallélisme, file pleine, délai, plantage relancé une fois,
+  plantage répété, conversion voisine préservée, recyclage ; aucun module de l'application ni JPype
+  chargé dans un processus d'impression ; bout en bout dans `test_api.py`). `workers` vaut encore 0
+  par défaut : aucun changement tant que le lot 4 n'a pas fixé les valeurs par défaut.
+- Lot 3 : retouches de l'interface (503 affiché en avertissement).
+- Lot 4 : réglages par défaut du serveur et de la version de bureau, vérification sous Windows.
 
 ## 23. Idées pour Plus Tard
 

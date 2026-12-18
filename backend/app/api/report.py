@@ -14,10 +14,12 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.database import get_db
+from backend.app.core.pdf.pool import convert_pdf
 from backend.app.reports import REGISTRY, get_report
-from backend.app.reports.base import render_html, render_pdf
+from backend.app.reports.base import TEMPLATES_DIR, render_html
 from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/report")
@@ -38,7 +40,7 @@ def list_reports():
 
 
 @router.get("/{report_name}", summary="Générer un rapport (PDF par défaut)")
-def generate_report(
+async def generate_report(
     report_name: str,
     ids: str = Query("", description="Identifiants séparés par des virgules. Vide = tout ce qui est accessible."),
     format: str = Query("pdf", pattern="^(pdf|html)$"),
@@ -77,15 +79,20 @@ def generate_report(
     except ValueError:
         raise HTTPException(status_code=400, detail="Le paramètre « params » doit être un objet JSON valide.")
 
+    # Route `async` (architecture.md §22.J) : la préparation lit la base, dont la session est
+    # synchrone, donc dans un thread ; la conversion PDF passe ensuite par le pool d'impression
+    # (ou un thread si `printing.workers` vaut 0). Aucun thread n'est bloqué pendant un rendu.
+    html = await run_in_threadpool(render_html, report, db, parsed_ids, report_params)
     if format == "html":
-        return Response(content=render_html(report, db, parsed_ids, report_params), media_type="text/html")
+        return Response(content=html, media_type="text/html")
 
-    pdf = render_pdf(report, db, parsed_ids, report_params)
+    # Le nom de fichier est calculé côté serveur (équivalent de `print_report_name` d'Odoo) et
+    # jamais reconstruit côté client. Volontairement sans accent : évite d'avoir à recourir à
+    # l'encodage RFC 5987 (filename*=UTF-8'') pour un gain nul.
+    filename = await run_in_threadpool(report.filename, db, parsed_ids)
+    pdf = await convert_pdf(html, base_url=str(TEMPLATES_DIR))
     return Response(
         content=pdf,
         media_type="application/pdf",
-        # Le nom de fichier est calculé côté serveur (équivalent de `print_report_name` d'Odoo) et
-        # jamais reconstruit côté client. Volontairement sans accent : évite d'avoir à recourir à
-        # l'encodage RFC 5987 (filename*=UTF-8'') pour un gain nul.
-        headers={"Content-Disposition": f'attachment; filename="{report.filename(db, parsed_ids)}"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

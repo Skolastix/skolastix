@@ -26,6 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from backend.app.core.i18n import _, translate_detail
 from backend.app.models.base import AccessDeniedError, UnsupportedOperationError
 from backend.app.core.exclusive_mode import ExclusiveModeActiveError
+from backend.app.core.pdf.pool import PrintEngineError, PrintQueueFullError, PrintTimeoutError
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,9 @@ BUSINESS_EXCEPTIONS = [
     (UnsupportedOperationError, 405),  # opération interdite sur ce modèle (ex: création d'un TransientModel)
     (ExclusiveModeActiveError, 423),   # écriture pendant une résolution du solveur
     (ValueError, 400),                 # validation métier — convention du projet
+    (PrintQueueFullError, 503),        # pool d'impression saturé (core/pdf/pool.py) : réessayer
+    (PrintTimeoutError, 503),          # conversion trop longue, processus d'impression recréés
+    (PrintEngineError, 500),           # processus d'impression en échec deux fois de suite
 ]
 
 

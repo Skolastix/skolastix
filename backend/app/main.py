@@ -103,6 +103,11 @@ async def lifespan(app: FastAPI):
     import asyncio
     await asyncio.to_thread(run_hook, "on_shutdown", app, reverse=True)
 
+    # Processus d'impression (core/pdf/pool.py) : arrêtés en dernier, aucune conversion en cours
+    # n'a plus de requête à qui répondre.
+    from backend.app.core.pdf.pool import shutdown_pool
+    shutdown_pool()
+
 
 
 app = FastAPI(

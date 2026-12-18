@@ -168,6 +168,24 @@ def test_report_endpoint_returns_a_pdf_with_a_filename(db_session: Session):
     assert response.content.startswith(b"%PDF-")
 
 
+def test_report_endpoint_through_the_print_pool(db_session: Session, monkeypatch):
+    """Même bout en bout, la conversion passant cette fois par un processus d'impression
+    (`printing.workers`, architecture.md §22.J) : même PDF, même nom de fichier."""
+    from backend.app.core.config import settings
+    from backend.app.core.pdf import pool
+
+    monkeypatch.setattr(settings.printing, "workers", 1)
+    monkeypatch.setattr(pool, "_pool", None)
+    try:
+        response = client.get("/api/report/course_list")
+        assert pool._pool is not None, "la conversion n'est pas passée par le pool"
+    finally:
+        pool.shutdown_pool()
+    assert response.status_code == 200
+    assert "liste-des-cours-" in response.headers["content-disposition"]
+    assert response.content.startswith(b"%PDF-")
+
+
 def test_report_endpoint_html_format_is_readable(db_session: Session):
     """`?format=html` — le rendu d'itération/débogage, emprunté à /report/html/ d'Odoo."""
     response = client.get("/api/report/course_list?format=html")

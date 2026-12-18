@@ -1,5 +1,5 @@
 """
-Tests de `weasyprint_gc_guard()` (reports/base.py) — voir architecture.md §22.H.
+Tests de `weasyprint_gc_guard()` (core/pdf/weasyprint_engine.py) — voir architecture.md §22.H.
 
 Le plantage qu'elle prévient (collecte Python lancée par le thread Java de JPype pendant qu'un rendu
 est dans Pango) est une course : un test qui tenterait de la provoquer serait lent et probabiliste.
@@ -11,7 +11,7 @@ import threading
 import time
 import weakref
 
-from backend.app.reports.base import weasyprint_gc_guard
+from backend.app.core.pdf.weasyprint_engine import weasyprint_gc_guard
 
 # Exactement l'appel que fait JPype depuis son thread Java (JPGarbageCollection::triggered).
 _PyGC_Collect = ctypes.pythonapi.PyGC_Collect
