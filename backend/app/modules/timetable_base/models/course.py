@@ -938,15 +938,22 @@ class Course(Base):
             elif target_week_type == 'B':
                 query = query.filter(Course.week_type.in_(['B', 'W']))
                 
-            # Règle 3 : Orthogonalité Périodique (Périodes Multiples)
-            if self.period_type_id and self.periods:
+            # Règle 3 : Orthogonalité Périodique, appréciée sur les DATES des périodes (même règle
+            # que les masques des moteurs, timetable_solver/models/period_masks.py). Un cours
+            # sans période est annuel et coexiste avec tout. Comparer les identifiants ou les
+            # types ne suffit pas : les semestres 1 de deux établissements d'une cité scolaire
+            # sont deux périodes du même type aux mêmes dates, et un cours du trimestre 3 ne
+            # coexiste jamais avec un cours du semestre 1 bien que leurs types diffèrent.
+            if self.periods:
+                from sqlalchemy import and_
                 from backend.app.modules.base_school.models.period import Period
-                target_period_ids = [p.id for p in self.periods]
                 query = query.filter(
                     or_(
-                        Course.period_type_id == None,
-                        Course.period_type_id != self.period_type_id,
-                        Course.periods.any(Period.id.in_(target_period_ids))
+                        ~Course.periods.any(),
+                        Course.periods.any(or_(*(
+                            and_(Period.start_date <= p.end_date, Period.end_date >= p.start_date)
+                            for p in self.periods
+                        )))
                     )
                 )
 

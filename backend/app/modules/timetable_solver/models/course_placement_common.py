@@ -22,6 +22,7 @@ from backend.app.modules.base_school.models.group import ClassPartLink
 from backend.app.modules.timetable_base.models.preference import ResourcePreference
 from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, CourseToCourseConstraint, SubjectToSubjectConstraint
 from backend.app.modules.base_school.models.period import Period
+from backend.app.modules.timetable_solver.models.period_masks import build_period_masks, combined_period_mask
 
 
 @dataclass
@@ -253,7 +254,9 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     timeslots_map = {ts.id: TimeslotData(ts.id, ts.day_of_week, ts.minutes_from_midnight, end_of_day_by_day[ts.day_of_week], noon_boundary_minutes, morning_break_minutes, afternoon_break_minutes) for ts in db_timeslots}
 
     links_list = [ClassPartLinkData(link.class_part_a_id, link.class_part_b_id) for link in db_links]
-    period_to_bit = {p.id: (1 << i) for i, p in enumerate(db_periods)}
+    # Un bit par tranche de calendrier, pas par période : deux périodes qui se recouvrent dans le
+    # temps (T1 et S1, « Année » et S2…) partagent un bit (voir period_masks.py).
+    period_to_mask = build_period_masks(db_periods)
 
     preferences_list = [
         PreferenceData(
@@ -264,7 +267,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             preference_level=pref.preference_level,
             week_type=pref.week_type,
             period_ids=[p.id for p in pref.periods],
-            period_mask=sum(period_to_bit.get(p.id, 0) for p in pref.periods)
+            period_mask=combined_period_mask(period_to_mask, (p.id for p in pref.periods))
         ) for pref in db_preferences
     ]
     # Sentinelle catch-all pour classroom_group_capacity (constraints.py) : sans elle, la
@@ -492,7 +495,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             all_division_ids=list(division_ids),
             is_full_class=(len(c.divisions) > 0 and len(c.groups) == 0 and len(c.class_parts) == 0),
             period_ids=p_ids,
-            period_mask=sum(period_to_bit.get(pid, 0) for pid in p_ids),
+            period_mask=combined_period_mask(period_to_mask, p_ids),
             duration_minutes=c.duration_minutes
         ))
 

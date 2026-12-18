@@ -4470,6 +4470,33 @@ vers la forme commune `{course_id: (timeslot_id, week_type)}`. Les cours d'un au
 sont épinglés d'office et jamais réécrits (§12.E). Côté SolverForge, le verrouillage passe par
 `#[planning_pin]`.
 
+**Masques de périodes : un bit par tranche de calendrier, pas par période**
+(`timetable_solver/models/period_masks.py`, depuis le 2026-12-18). Les moteurs testent la
+coexistence de deux éléments dans l'année (cours, vœu, besoin en salle) par
+`periods_overlap(mask_a, mask_b)` : un ET binaire, un masque nul valant « toute l'année ». La
+collecte construit ces masques avec `build_period_masks` : l'année est découpée aux dates de début
+et de fin de toutes les périodes, chaque tranche couverte par au moins une période reçoit un bit,
+et une période allume les bits des tranches qu'elle couvre. Le masque d'un élément rattaché à
+plusieurs périodes est l'union (`combined_period_mask`, un OU et non une somme, puisque des
+périodes qui se recouvrent partagent des bits). Deux masques se recoupent donc si et seulement si
+les dates se recoupent, quel que soit le type de période.
+
+Avant, chaque période avait son propre bit : le trimestre 1 et le semestre 1, une période
+« Année » et le semestre 2, ou les semestres 1 du collège et du lycée d'une cité scolaire (mêmes
+dates, deux périodes) ne partageaient aucun bit. Les moteurs les croyaient incompatibles dans le
+temps et pouvaient enregistrer une même ressource sur les deux au même créneau. Les moteurs
+eux-mêmes (`periods_overlap` en Python et en Rust) n'ont pas changé.
+
+Le placement manuel (`Course.validate_placement_conflicts`, règle 3) compare lui aussi les
+dates : deux cours coexistent si l'un est sans période (annuel) ou si une période de l'un
+recoupe une période de l'autre. Il comparait auparavant les types puis les identifiants, ce qui
+se trompait dans les deux sens : deux types différents étaient toujours en conflit (même T3 et
+S1, qui ne se recoupent jamais), deux périodes de même type jamais, sauf identité (les deux S1
+d'une cité scolaire passaient).
+
+Le masque traverse PyO3 vers un `i64` : au plus 63 tranches,
+`build_period_masks` lève une erreur explicite au-delà. Tests : `tests/test_period_masks.py`.
+
 ### E. Les deux moteurs
 
 - **SolverForge** (`solverforge_engine/`, **par défaut**) : moteur de recherche locale en Rust (crate

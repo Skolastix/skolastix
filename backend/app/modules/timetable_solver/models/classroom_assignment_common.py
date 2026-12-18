@@ -24,6 +24,7 @@ from backend.app.modules.timetable_base.models.classroom_closure import leaf_cla
 from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 from backend.app.modules.timetable_base.models.preference import ResourcePreference
 from backend.app.modules.timetable_solver.models.course_placement_common import PreferenceData
+from backend.app.modules.timetable_solver.models.period_masks import build_period_masks, combined_period_mask
 
 
 def _effective_timeslot_and_fields(db: Session, course: Course):
@@ -133,6 +134,7 @@ def gather_classroom_assignment_data(
     fixed_bookings: List[FixedRoomBookingData] = []
     candidate_classroom_ids_by_group = {}
     all_classrooms_seen = {}
+    period_to_mask: Optional[dict[int, int]] = None
 
     for course in all_courses:
         effective_ts = _effective_timeslot_and_fields(db, course)
@@ -142,13 +144,13 @@ def gather_classroom_assignment_data(
         week_type_value = course.week_type.value if hasattr(course.week_type, "value") else course.week_type
         period_mask = 0  # aligné sur la valeur par défaut utilisée côté COURSE_PLACEMENT pour un cours sans période explicite ; voir note ci-dessous.
         if course.periods:
-            # Reconstruit le même bitmask que gather_course_placement_data — dupliqué ici plutôt
-            # que partagé : les deux domaines restent indépendants (pas de fait partagé entre les
-            # deux), cohérent avec la séparation des deux moteurs.
-            from backend.app.modules.base_school.models.period import Period
-            db_periods = db.execute(select(Period)).scalars().unique().all()
-            period_to_bit = {p.id: (1 << i) for i, p in enumerate(db_periods)}
-            period_mask = sum(period_to_bit.get(p.id, 0) for p in course.periods)
+            # Mêmes tranches de calendrier que gather_course_placement_data (period_masks.py) :
+            # une fonction pure partagée, pas un fait partagé — les deux domaines restent
+            # indépendants. Construites une seule fois, au premier cours qui en a besoin.
+            if period_to_mask is None:
+                from backend.app.modules.base_school.models.period import Period
+                period_to_mask = build_period_masks(db.execute(select(Period)).scalars().unique().all())
+            period_mask = combined_period_mask(period_to_mask, (p.id for p in course.periods))
 
         teacher_ids = [t.id for t in course.teachers]
         division_ids = [d.id for d in course.divisions]
