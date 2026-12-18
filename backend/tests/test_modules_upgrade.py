@@ -155,6 +155,15 @@ class Instance:
         assert process.returncode == 0 and lines, process.stdout[-3000:] + process.stderr[-6000:]
         return json.loads(lines[-1][len("RESULT="):])
 
+    def cli(self, arguments: list[str], modules: list[str]) -> subprocess.CompletedProcess:
+        """La commande `python -m backend.app.core.modules …`, avec la configuration de cette instance."""
+        self.configure(modules)
+        return subprocess.run(
+            [sys.executable, "-m", "backend.app.core.modules", *arguments],
+            cwd=REPO_ROOT, capture_output=True, text=True, env={**os.environ, "KLEPSYDRIX_CONFIG": str(self.config_path)},
+            timeout=120,
+        )
+
     def drop(self) -> None:
         if self.backend == "postgresql":
             subprocess.run(["dropdb", "-h", "/var/run/postgresql", "--if-exists", self.slug], capture_output=True)
@@ -254,6 +263,63 @@ class TestModuleLifecycle:
         assert "Échec volontaire" in failed["error"]
         assert ["demo_upgrade", "1.1.0", "installed"] in failed["ir_modules"]
         assert failed["logs"] == readded["logs"]
+
+
+class TestPurge:
+    """Purge d'un module retiré (core/modules/purge.py, architecture.md § 28.N)."""
+
+    def test_purge_removes_what_the_module_brought(self, instance):
+        instance.run("create", BASE)
+        added = instance.run("upgrade", WITH_DEMO)
+        assert {"demo_serial", "demo_gadget_id"} <= set(added["material_columns"])
+        assert "DEMO_UPGRADE_SETTING" in [key for _, key in added["settings"]]
+        purge = ["purge", "demo_upgrade", "--db", instance.slug, "--yes"]
+
+        # Refusée tant que l'instance charge le module, puis tant que la base n'a pas constaté son retrait.
+        loaded = instance.cli(purge, WITH_DEMO)
+        assert loaded.returncode == 1 and "chargé par l'instance" in loaded.stderr
+        not_synced = instance.cli(purge, BASE)
+        assert not_synced.returncode == 1 and "synchronisez" in not_synced.stderr
+
+        removed = instance.run("upgrade", BASE)
+        assert ["demo_upgrade", "1.0.0", "removed"] in removed["ir_modules"]
+
+        # Sans --yes : compte rendu seulement.
+        dry = instance.cli(purge[:-1], BASE)
+        assert dry.returncode == 0, dry.stderr
+        assert "demo_gadgets" in dry.stdout and "materials.demo_gadget_id" in dry.stdout and "Rien n'a été supprimé" in dry.stdout
+        assert set(instance.run("upgrade", BASE)["tables"]) >= {"demo_gadgets", "demo_upgrade_logs"}
+
+        done = instance.cli(purge, BASE)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "Purge faite" in done.stdout
+        after = instance.run("upgrade", BASE)
+        assert after["tables"] == ["ir_modules"]
+        assert not {"demo_serial", "demo_gadget_id"} & set(after["material_columns"])
+        assert [row for row in after["ir_modules"] if row[0] == "demo_upgrade"] == []
+        assert not [row for row in after["rights"] if row[1] == "Démo" or row[2] == "demo_gadgets"]
+        assert not [pair for pair in after["implied"] if "Démo" in pair]
+        assert "DEMO_UPGRADE_SETTING" not in [key for _, key in after["settings"]]
+        # Rien d'autre n'a bougé : mêmes droits et mêmes paramètres que sans le module.
+        assert _strip_module(after["rights"]) == _strip_module(removed["rights"])
+        assert after["settings"] == [row for row in removed["settings"] if row[1] != "DEMO_UPGRADE_SETTING"]
+
+        # Un retour est une installation neuve.
+        back = instance.run("upgrade", WITH_DEMO)
+        assert back["logs"] == ["post_install"]
+        assert ["demo_upgrade", "1.0.0", "installed"] in back["ir_modules"]
+
+    def test_without_columns_keeps_everything_else(self):
+        from backend.app.core.modules.purge import _without_columns
+
+        sql = (
+            'CREATE TABLE materials (\n\tid INTEGER NOT NULL, \n\tcode VARCHAR(20), \n\tlabel VARCHAR(50) DEFAULT \'a,b\', \n'
+            '\tPRIMARY KEY (id), \n\tUNIQUE (code), \n\tFOREIGN KEY(gadget_id) REFERENCES demo_gadgets (id)\n'
+            '\t, gadget_id INTEGER REFERENCES "demo_gadgets" ("id") ON DELETE SET NULL, demo_serial VARCHAR(30))'
+        )
+        result = _without_columns(sql, "materials", {"gadget_id", "demo_serial"})
+        assert "gadget_id" not in result and "demo_serial" not in result
+        assert "label VARCHAR(50) DEFAULT 'a,b'" in result and "PRIMARY KEY (id)" in result and "UNIQUE (code)" in result
 
 
 class TestPlanAndConfig:

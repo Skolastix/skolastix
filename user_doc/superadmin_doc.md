@@ -599,6 +599,28 @@ console affiche alors le message du serveur et remet l'interrupteur à sa place.
 
 ⚠️ Limite : une règle de contrôle qu'un module ajoute à un objet partagé (par exemple une
 vérification à l'enregistrement d'un cours) reste appliquée dans toutes les bases de l'instance.
+Pour retirer **complètement** un module, et le cas échéant ses données, voir « Retirer un module de
+l'instance » ci-dessous.
+
+### Retirer un module de l'instance, et purger ses données
+
+Pour retirer un module de **toute l'instance**, l'enlever de la liste `modules` d'`instance.yaml`
+puis redémarrer le service : ses écrans disparaissent de toutes les bases, mais **rien n'est
+supprimé** — remis dans la liste, il revient avec toutes ses données.
+
+Pour effacer aussi ses données d'une base (tables, colonnes ajoutées, droits, groupes, paramètres),
+une commande explicite, base par base, en ligne de commande sur le serveur :
+
+```bash
+python -m backend.app.core.modules purge <module> --db <base>          # affiche ce qui serait supprimé
+python -m backend.app.core.modules purge <module> --db <base> --yes    # supprime
+```
+
+La base est sauvegardée avant (le chemin de la sauvegarde est affiché), et restaurée si la purge
+échoue. La commande refuse tant que le module est dans la liste d'`instance.yaml`, tant que la base
+n'a pas été synchronisée depuis son retrait (`python -m backend.app.core.modules sync --db <base>`,
+ou un redémarrage), et tant qu'un autre module présent dans la base en dépend (le purger d'abord).
+Après une purge, remettre le module dans la liste le réinstalle comme neuf.
 
 ### Dupliquer une base
 

@@ -5,6 +5,7 @@ Outils en ligne de commande du mécanisme de modules (voir architecture.md § 28
     python -m backend.app.core.modules extensions Teacher # extensions appliquées à un modèle
     python -m backend.app.core.modules sync --db college-x # mettre une base à niveau (ou --all)
     python -m backend.app.core.modules ensure-config instance.yaml  # liste « modules » (mises à jour)
+    python -m backend.app.core.modules purge <module> --db college-x [--yes]  # effacer un module retiré
 """
 import argparse
 import sys
@@ -22,7 +23,25 @@ def main(argv=None) -> int:
     target.add_argument("--all", action="store_true", help="Toutes les bases de l'instance")
     p_conf = sub.add_parser("ensure-config", help="Ajouter ou compléter la liste « modules » d'un instance.yaml existant")
     p_conf.add_argument("path", help="Chemin d'instance.yaml")
+    p_purge = sub.add_parser(
+        "purge",
+        help="Effacer d'une base ce qu'un module retiré y a apporté (tables, colonnes, droits, groupes, paramètres)",
+    )
+    p_purge.add_argument("module", help="Nom du module, déjà retiré de la liste « modules » d'instance.yaml")
+    p_purge.add_argument("--db", required=True, help="Nom de la base")
+    p_purge.add_argument("--yes", action="store_true", help="Purger vraiment (sans : affiche seulement ce qui serait supprimé)")
     args = parser.parse_args(argv)
+
+    if args.command == "purge":
+        from backend.app.core.modules import ModuleError
+        from backend.app.core.modules.purge import purge
+        try:
+            for line in purge(args.module, args.db, apply=args.yes):
+                print(line)
+        except ModuleError as error:
+            print(f"✗ {error}", file=sys.stderr)
+            return 1
+        return 0
 
     if args.command == "ensure-config":
         from pathlib import Path

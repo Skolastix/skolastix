@@ -5478,3 +5478,47 @@ session, droits retirés puis rendus à l'identique, assemblage des menus sans c
 tous ceux qui en dépendent), schéma filtré sans toucher à celui de l'instance, écritures, actions,
 rapports, et un parcours complet par l'API (module désactivé, route refusée, champ masqué qui garde
 sa valeur, retour sans perte).
+
+### N. Purge d'un module retiré (`core/modules/purge.py`)
+
+Retirer un module de la liste `modules` d'`instance.yaml` ne supprime rien (§ C) : il revient sans
+perte. La **purge** efface d'une base ce qu'il y avait apporté ; elle est explicite, base par base :
+
+```bash
+python -m backend.app.core.modules purge timetable_french --db college-x         # compte rendu seulement
+python -m backend.app.core.modules purge timetable_french --db college-x --yes   # purge
+```
+
+**Conditions**, vérifiées avant toute écriture : le module n'est plus chargé par l'instance ; la base
+a constaté son retrait (`ir_modules.state = removed`, après une synchronisation) ; son code est
+toujours sur le disque ; aucun autre module encore présent dans la base (installé ou retiré) n'en
+dépend — ceux-là se purgent d'abord.
+
+**Ce qui lui appartient** est relevé dans le processus de la commande, jamais dans le serveur : les
+modules de l'instance sont chargés et le schéma qu'ils décrivent est noté ; les modules dont dépend
+le module à purger, s'ils ne sont plus chargés, sont importés ; puis le module lui-même. La
+différence est exactement ce qu'il apporte : tables (modèles et tables d'association), colonnes
+ajoutées aux tables des autres, ressources (pour les droits), clés de paramètres système. Les groupes
+sont ceux de son `security.json`.
+
+**Ce qui est supprimé**, dans une transaction, après une sauvegarde gardée (dossier `backups/` à côté
+des bases SQLite ; fichier de `pg_dump` sinon) et restaurée au moindre échec : ses lignes de droits
+(par `module` et par ressource), ses groupes et ce qui les désigne (membres, groupes impliqués), les
+valeurs de ses paramètres système, ses colonnes ajoutées, ses tables, puis sa ligne d'`ir_modules` —
+s'il revient, c'est une installation neuve. En SQLite, une colonne qui porte une clé étrangère ou un
+index ne se supprime pas en place : la table est recréée à partir de **sa propre définition**
+(`sqlite_master`), privée de ces colonnes et des contraintes qui les citent, comme `relax_not_null`
+(§ C) — les colonnes d'un module que l'instance ne charge pas sont ainsi conservées. Une contrainte
+ou un index sur plusieurs colonnes dont une seule est à supprimer arrête la purge (cas à traiter à la
+main). Aucune référence orpheline nouvelle n'est acceptée (`PRAGMA foreign_key_check`, comparé avant
+et après).
+
+**Ce qui reste** : les lignes qu'il avait livrées dans les tables d'autres modules (`data/*.json`,
+`post_install`). Elles sont devenues des données comme les autres, que d'autres enregistrements
+peuvent désigner.
+
+**Tests** (`backend/tests/test_modules_upgrade.py::TestPurge`, SQLite et PostgreSQL) : avec le module
+`demo_upgrade` (tables, colonne unique et clé étrangère ajoutées à `materials`, groupe impliqué,
+`access` et `override`, paramètre système) : refus tant qu'il est chargé puis tant que la base n'a
+pas constaté son retrait, compte rendu sans `--yes`, purge complète sans toucher au reste (mêmes
+droits, mêmes paramètres qu'avant son installation), puis retour par une installation neuve.
