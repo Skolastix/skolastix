@@ -160,9 +160,9 @@ class Timeslot(Base):
 
     @property
     def display_name(self) -> str:
-        h = self.minutes_from_midnight // 60
-        m = self.minutes_from_midnight % 60
-        return f"{self.day_of_week_str} {h:02d}h{m:02d}"
+        from backend.app.core.i18n import format_time
+
+        return f"{self.day_of_week_str} {format_time(self.minutes_from_midnight)}"
 
     @classmethod
     def update_timeslot_on_weekgrid_change(cls, db, day_of_week: int):

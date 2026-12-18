@@ -1,5 +1,5 @@
 <template>
-  <span v-if="disabled" class="clock-time-display">{{ formatClockTime(modelValue) }}</span>
+  <span v-if="disabled" class="clock-time-display">{{ formatTime(modelValue) }}</span>
   <input
     v-else
     type="time"
@@ -20,7 +20,8 @@
 // widget est donc réutilisable pour n'importe quel champ heure borné par deux valeurs d'une même
 // ligne, sans rapport avec une grille horaire.
 import { computed } from 'vue';
-import { formatClockTime, minutesToTimeInputValue, timeInputValueToMinutes } from '../../utils/date';
+import { minutesToTimeInputValue, timeInputValueToMinutes } from '../../utils/date';
+import { formatTime } from '../../utils/format';
 
 const props = defineProps<{
   modelValue: number | null;

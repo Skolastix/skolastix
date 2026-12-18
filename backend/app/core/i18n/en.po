@@ -207,6 +207,16 @@ msgstr "This operation violates a uniqueness or reference constraint in the data
 msgid "Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée."
 msgstr "An automatic solve is in progress: no writes are allowed until it has finished."
 
+#: backend/app/core/i18n/__init__.py:314
+#, python-brace-format
+msgid "{h}h"
+msgstr "{h}h"
+
+#: backend/app/core/i18n/__init__.py:315
+#, python-brace-format
+msgid "{h}h{m}"
+msgstr "{h}h {m}m"
+
 #: backend/app/core/instance_admin.py:25
 msgid "Réservé aux super-administrateurs."
 msgstr "Restricted to super-administrators."
@@ -573,8 +583,4 @@ msgstr "This user is already linked to {name} #{id} — a user account can only 
 #, python-brace-format
 msgid "Édité le {date} - Page"
 msgstr "Printed on {date} - Page"
-
-#: backend/app/reports/base.py:182
-msgid "%d/%m/%Y à %Hh%M"
-msgstr "%d/%m/%Y at %H:%M"
 

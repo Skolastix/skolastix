@@ -76,8 +76,8 @@ msgstr "Lock the lesson"
 msgid "Retirer de la grille"
 msgstr "Remove from the grid"
 
-#: src/modules/timetable_base/components/CourseCard.vue:103
-#: src/modules/timetable_base/components/CoursePopin.vue:395
+#: src/modules/timetable_base/components/CourseCard.vue:100
+#: src/modules/timetable_base/components/CoursePopin.vue:393
 msgid "Aucune Matière"
 msgstr "No subject"
 
@@ -97,49 +97,49 @@ msgid "-- Aucune matière --"
 msgstr "-- No subject --"
 
 #: src/modules/timetable_base/components/CoursePopin.vue:56
-#: src/modules/timetable_base/components/CoursePopin.vue:209
+#: src/modules/timetable_base/components/CoursePopin.vue:207
 msgid "Salles"
 msgstr "Rooms"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:145
+#: src/modules/timetable_base/components/CoursePopin.vue:143
 msgid "Semaines multiples"
 msgstr "Multiple weeks"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:189
+#: src/modules/timetable_base/components/CoursePopin.vue:187
 msgid "Enseignants"
 msgstr "Teachers"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:190
+#: src/modules/timetable_base/components/CoursePopin.vue:188
 msgid "Divisions"
 msgstr "Classes"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:191
+#: src/modules/timetable_base/components/CoursePopin.vue:189
 msgid "Groupes"
 msgstr "Groups"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:191
+#: src/modules/timetable_base/components/CoursePopin.vue:189
+#: src/modules/timetable_base/components/CoursePopin.vue:190
 #: src/modules/timetable_base/components/CoursePopin.vue:192
-#: src/modules/timetable_base/components/CoursePopin.vue:194
 msgid "Inconnu"
 msgstr "Unknown"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:192
+#: src/modules/timetable_base/components/CoursePopin.vue:190
 msgid "Parties de classe"
 msgstr "Class parts"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:193
+#: src/modules/timetable_base/components/CoursePopin.vue:191
 msgid "Personnel"
 msgstr "Staff"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:194
+#: src/modules/timetable_base/components/CoursePopin.vue:192
 msgid "Matériels"
 msgstr "Equipment"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:301
+#: src/modules/timetable_base/components/CoursePopin.vue:299
 msgid "Erreur lors de la mise à jour du cours."
 msgstr "Error updating the lesson."
 
-#: src/modules/timetable_base/components/CoursePopin.vue:361
+#: src/modules/timetable_base/components/CoursePopin.vue:359
 msgid "Non défini"
 msgstr "Not defined"
 
@@ -195,8 +195,12 @@ msgid "Annuelle"
 msgstr "Annual"
 
 #: src/modules/timetable_base/components/GridFilterBar.vue:117
-msgid "Sélectionne automatiquement les ressources (classe, enseignant, etc.) du cours sur lequel vous cliquez pour filtrer la vue."
-msgstr "Automatically selects the resources (class, teacher, etc.) of the lesson you click on to filter the view."
+msgid ""
+"Sélectionne automatiquement les ressources (classe, enseignant, etc.) du "
+"cours sur lequel vous cliquez pour filtrer la vue."
+msgstr ""
+"Automatically selects the resources (class, teacher, etc.) of the lesson you "
+"click on to filter the view."
 
 #: src/modules/timetable_base/components/GridFilterBar.vue:118
 msgid "Ciblage auto :"
@@ -229,16 +233,29 @@ msgid "Une grille par ressource"
 msgstr "One grid per resource"
 
 #: src/modules/timetable_base/components/GridFilterBar.vue:134
-msgid "Lorsqu'activé et qu'un seul cours est sélectionné, affiche une carte de chaleur colorant chaque créneau selon le score du solveur (Vert = optimal, Orange = sous-optimal, Rouge = conflit). Au survol, les contraintes violées ou respectées sont détaillées."
-msgstr "When enabled and a single lesson is selected, displays a heatmap colouring each time slot according to the solver score (Green = optimal, Orange = suboptimal, Red = conflict). On hover, the violated or satisfied constraints are detailed."
+msgid ""
+"Lorsqu'activé et qu'un seul cours est sélectionné, affiche une carte de "
+"chaleur colorant chaque créneau selon le score du solveur (Vert = optimal, "
+"Orange = sous-optimal, Rouge = conflit). Au survol, les contraintes violées "
+"ou respectées sont détaillées."
+msgstr ""
+"When enabled and a single lesson is selected, displays a heatmap colouring "
+"each time slot according to the solver score (Green = optimal, Orange = "
+"suboptimal, Red = conflict). On hover, the violated or satisfied constraints "
+"are detailed."
 
 #: src/modules/timetable_base/components/GridFilterBar.vue:135
 msgid "Placement assisté :"
 msgstr "Placement assistance:"
 
 #: src/modules/timetable_base/components/GridFilterBar.vue:142
-msgid "Interrupteur permettant d'alterner entre une vue compacte (où l'on voit les cours composés) et une vue détaillée (où l'on voit le détail des composants pour chaque cours composé)."
-msgstr "Switch between a compact view (showing composite lessons) and a detailed view (showing the components of each composite lesson)."
+msgid ""
+"Interrupteur permettant d'alterner entre une vue compacte (où l'on voit les "
+"cours composés) et une vue détaillée (où l'on voit le détail des composants "
+"pour chaque cours composé)."
+msgstr ""
+"Switch between a compact view (showing composite lessons) and a detailed "
+"view (showing the components of each composite lesson)."
 
 #: src/modules/timetable_base/components/GridFilterBar.vue:143
 msgid "Affichage :"
@@ -282,16 +299,24 @@ msgid "Sélectionnez un élément"
 msgstr "Select an item"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:46
-msgid "Veuillez choisir un ou plusieurs éléments dans la liste de gauche pour configurer leurs vœux et contraintes horaires."
-msgstr "Please choose one or more items from the list on the left to configure their preferences and time constraints."
+msgid ""
+"Veuillez choisir un ou plusieurs éléments dans la liste de gauche pour "
+"configurer leurs vœux et contraintes horaires."
+msgstr ""
+"Please choose one or more items from the list on the left to configure their "
+"preferences and time constraints."
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:78
 msgid "Astuce de saisie :"
 msgstr "Input tip:"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:79
-msgid "En restant cliqué, vous pouvez colorer plusieurs cases d'affilée en déplaçant votre souris."
-msgstr "Keep the mouse button pressed to colour several cells in a row by moving your mouse."
+msgid ""
+"En restant cliqué, vous pouvez colorer plusieurs cases d'affilée en "
+"déplaçant votre souris."
+msgstr ""
+"Keep the mouse button pressed to colour several cells in a row by moving "
+"your mouse."
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:81
 msgid "Cohérence & Combinatoire :"
@@ -302,56 +327,91 @@ msgid "Scission (Semaines A/B) :"
 msgstr "Split (Weeks A/B):"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:83
-msgid "Si vous passez en semaine A et coloriez un créneau, l'ancienne préférence globale (Toutes semaines) est automatiquement scindée en deux enregistrements distincts (A et B) pour préserver la semaine B."
-msgstr "If you switch to week A and colour a slot, the former global preference (All weeks) is automatically split into two separate records (A and B) to preserve week B."
+msgid ""
+"Si vous passez en semaine A et coloriez un créneau, l'ancienne préférence "
+"globale (Toutes semaines) est automatiquement scindée en deux "
+"enregistrements distincts (A et B) pour préserver la semaine B."
+msgstr ""
+"If you switch to week A and colour a slot, the former global preference (All "
+"weeks) is automatically split into two separate records (A and B) to "
+"preserve week B."
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:84
 msgid "Scission (Périodes) :"
 msgstr "Split (Periods):"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:84
-msgid "Si vous appliquez une contrainte sur une période spécifique, le vœu annuel est scindé pour maintenir l'ancienne préférence sur les autres périodes."
-msgstr "If you apply a constraint to a specific period, the annual preference is split to keep the former preference on the other periods."
+msgid ""
+"Si vous appliquez une contrainte sur une période spécifique, le vœu annuel "
+"est scindé pour maintenir l'ancienne préférence sur les autres périodes."
+msgstr ""
+"If you apply a constraint to a specific period, the annual preference is "
+"split to keep the former preference on the other periods."
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:85
 msgid "Visualisation :"
 msgstr "Visualisation:"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:85
-msgid "Lorsqu'au moins une des ressources ou des périodes diffère, la case apparaît hachurée. Un compteur numérique indique le nombre de ressources impactées (ex:"
-msgstr "When at least one of the resources or periods differs, the cell appears hatched. A numeric counter shows the number of resources affected (e.g."
+msgid ""
+"Lorsqu'au moins une des ressources ou des périodes diffère, la case apparaît "
+"hachurée. Un compteur numérique indique le nombre de ressources impactées "
+"(ex:"
+msgstr ""
+"When at least one of the resources or periods differs, the cell appears "
+"hatched. A numeric counter shows the number of resources affected (e.g."
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:85
 msgid "). Survolez la case pour voir le détail par enseignant/période !"
 msgstr "). Hover over the cell to see the breakdown by teacher/period!"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:93
-msgid "Indisponibilités sur au moins une période et/ou pour au moins une des ressources sélectionnées"
-msgstr "Unavailabilities on at least one period and/or for at least one of the selected resources"
+msgid ""
+"Indisponibilités sur au moins une période et/ou pour au moins une des "
+"ressources sélectionnées"
+msgstr ""
+"Unavailabilities on at least one period and/or for at least one of the "
+"selected resources"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:100
-msgid "Indisponibilités optionnelles sur au moins une période et/ou pour au moins une des ressources sélectionnées"
-msgstr "Optional unavailabilities on at least one period and/or for at least one of the selected resources"
+msgid ""
+"Indisponibilités optionnelles sur au moins une période et/ou pour au moins "
+"une des ressources sélectionnées"
+msgstr ""
+"Optional unavailabilities on at least one period and/or for at least one of "
+"the selected resources"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:107
-msgid "Vœux sur au moins une période et/ou pour au moins une des ressources sélectionnées"
-msgstr "Preferences on at least one period and/or for at least one of the selected resources"
+msgid ""
+"Vœux sur au moins une période et/ou pour au moins une des ressources "
+"sélectionnées"
+msgstr ""
+"Preferences on at least one period and/or for at least one of the selected "
+"resources"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:114
 msgid "Préférences neutres mais divergentes selon les ressources ou périodes"
 msgstr "Neutral but differing preferences across resources or periods"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:121
-msgid "Conflit direct (ex: une ressource souhaite ce créneau alors qu'une autre y est indisponible)"
-msgstr "Direct conflict (e.g. one resource wants this slot while another is unavailable)"
+msgid ""
+"Conflit direct (ex: une ressource souhaite ce créneau alors qu'une autre y "
+"est indisponible)"
+msgstr ""
+"Direct conflict (e.g. one resource wants this slot while another is "
+"unavailable)"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:128
 msgid "Demi-journée non ouvrée"
 msgstr "Non-working half-day"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:135
-msgid "Indique le nombre de ressources impactées (ex: 2 enseignants sur 3) lorsqu'une sélection multiple est active."
-msgstr "Shows the number of resources affected (e.g. 2 teachers out of 3) when a multiple selection is active."
+msgid ""
+"Indique le nombre de ressources impactées (ex: 2 enseignants sur 3) "
+"lorsqu'une sélection multiple est active."
+msgstr ""
+"Shows the number of resources affected (e.g. 2 teachers out of 3) when a "
+"multiple selection is active."
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:152
 msgid "Détails des vœux"
@@ -364,8 +424,12 @@ msgstr[0] "%{count} resource selected"
 msgstr[1] "%{count} resources selected"
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:728
-msgid "Impossible d'enregistrer le vœu pour toutes les ressources sélectionnées. Veuillez réessayer."
-msgstr "Unable to save the preference for all the selected resources. Please try again."
+msgid ""
+"Impossible d'enregistrer le vœu pour toutes les ressources sélectionnées. "
+"Veuillez réessayer."
+msgstr ""
+"Unable to save the preference for all the selected resources. Please try "
+"again."
 
 #: src/modules/timetable_base/components/PreferenceGrid.vue:775
 msgid "Vert / Préféré"
@@ -449,55 +513,55 @@ msgstr "Explanations:"
 msgid "Aucune contrainte déclenchée."
 msgstr "No constraint triggered."
 
-#: src/modules/timetable_base/timetable.ts:165
+#: src/modules/timetable_base/timetable.ts:167
 msgid "Impossible de charger les données"
 msgstr "Unable to load the data"
 
-#: src/modules/timetable_base/timetable.ts:180
+#: src/modules/timetable_base/timetable.ts:182
 msgid "Modification appliquée"
 msgstr "Change applied"
 
-#: src/modules/timetable_base/timetable.ts:226
+#: src/modules/timetable_base/timetable.ts:228
 msgid "Le cours a été planifié avec succès."
 msgstr "The lesson has been scheduled successfully."
 
-#: src/modules/timetable_base/timetable.ts:245
-msgid "Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !"
+#: src/modules/timetable_base/timetable.ts:247
+msgid ""
+"Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !"
 msgstr "Warning: time slot locked or unavailable (red) for this resource!"
 
-#: src/modules/timetable_base/timetable.ts:253
+#: src/modules/timetable_base/timetable.ts:255
 msgid "Créneau horaire ou salle indisponible."
 msgstr "Time slot or room unavailable."
 
-#: src/modules/timetable_base/timetable.ts:276
+#: src/modules/timetable_base/timetable.ts:278
 msgid "Le cours a été retiré de la grille."
 msgstr "The lesson has been removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:279
+#: src/modules/timetable_base/timetable.ts:281
 msgid "Impossible de retirer le cours."
 msgstr "Unable to remove the lesson."
 
-#: src/modules/timetable_base/timetable.ts:320
+#: src/modules/timetable_base/timetable.ts:322
 msgid "Le cours a été verrouillé."
 msgstr "The lesson has been locked."
 
-#: src/modules/timetable_base/timetable.ts:320
+#: src/modules/timetable_base/timetable.ts:322
 msgid "Le cours a été déverrouillé."
 msgstr "The lesson has been unlocked."
 
-#: src/modules/timetable_base/timetable.ts:323
+#: src/modules/timetable_base/timetable.ts:325
 msgid "Impossible de modifier le verrouillage du cours."
 msgstr "Unable to change the lesson lock."
 
-#: src/modules/timetable_base/timetable.ts:338
+#: src/modules/timetable_base/timetable.ts:340
 msgid "Tous les cours ont été retirés de la grille."
 msgstr "All lessons have been removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:340
+#: src/modules/timetable_base/timetable.ts:342
 msgid "Erreur lors de la réinitialisation"
 msgstr "Error during reset"
 
-#: src/modules/timetable_base/timetable.ts:408
+#: src/modules/timetable_base/timetable.ts:410
 msgid "Veuillez d'abord générer la grille des créneaux (Paramètres > Périodes)"
 msgstr "Please generate the time slot grid first (Settings > Periods)"
-

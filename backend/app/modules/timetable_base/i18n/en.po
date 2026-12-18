@@ -14,7 +14,7 @@ msgstr ""
 "Generated-By: Babel 2.19.0\n"
 
 #: backend/app/modules/timetable_base/__manifest__.py:3
-#: backend/app/modules/timetable_base/reports/timetable.py:528
+#: backend/app/modules/timetable_base/reports/timetable.py:527
 #: backend/app/modules/timetable_base/ui.json:9
 msgid "Emploi du temps"
 msgstr "Timetable"
@@ -1328,6 +1328,11 @@ msgstr "The morning break must be strictly earlier than the afternoon break."
 msgid "La récréation de l'après-midi doit commencer au moins un pas horaire après l'heure d'ouverture la plus matinale et après la récréation du matin."
 msgstr "The afternoon break must start at least one time step after the earliest opening time and after the morning break."
 
+#: backend/app/modules/timetable_base/models/system_settings.py:184
+#, python-brace-format
+msgid "Modification interdite : le cours (ID {id}) est positionné sur un créneau ({time}) qui n'est pas un multiple de {duration} minutes."
+msgstr "Change refused: lesson (ID {id}) is placed on a time slot ({time}) that is not a multiple of {duration} minutes."
+
 #: backend/app/modules/timetable_base/models/teacher.py:34
 msgid "Matière préférée"
 msgstr "Preferred subject"
@@ -1348,40 +1353,40 @@ msgstr "Minimum free days per week"
 msgid "Demi-jours libres minimum par Semaine"
 msgstr "Minimum free half-days per week"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:53
+#: backend/app/modules/timetable_base/models/time_utils.py:55
 #, python-brace-format
 msgid "{field_label} ({minutes} min) doit être un multiple exact du créneau standard ({duration} min)."
 msgstr "{field_label} ({minutes} min) must be an exact multiple of the standard time slot ({duration} min)."
 
-#: backend/app/modules/timetable_base/models/time_utils.py:56
+#: backend/app/modules/timetable_base/models/time_utils.py:58
 msgid "Lundi"
 msgstr "Monday"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:56
+#: backend/app/modules/timetable_base/models/time_utils.py:58
 msgid "Mardi"
 msgstr "Tuesday"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:56
+#: backend/app/modules/timetable_base/models/time_utils.py:58
 msgid "Mercredi"
 msgstr "Wednesday"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:56
+#: backend/app/modules/timetable_base/models/time_utils.py:58
 msgid "Jeudi"
 msgstr "Thursday"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:56
+#: backend/app/modules/timetable_base/models/time_utils.py:58
 msgid "Vendredi"
 msgstr "Friday"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:56
+#: backend/app/modules/timetable_base/models/time_utils.py:58
 msgid "Samedi"
 msgstr "Saturday"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:56
+#: backend/app/modules/timetable_base/models/time_utils.py:58
 msgid "Dimanche"
 msgstr "Sunday"
 
-#: backend/app/modules/timetable_base/models/time_utils.py:65
+#: backend/app/modules/timetable_base/models/time_utils.py:67
 #, python-brace-format
 msgid "Jour {day_of_week}"
 msgstr "Day {day_of_week}"
@@ -1485,31 +1490,31 @@ msgstr "Teacher"
 msgid "Salle"
 msgstr "Room"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:563
+#: backend/app/modules/timetable_base/reports/timetable.py:562
 msgid "Emploi du temps (professeur)"
 msgstr "Timetable (teacher)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:564
+#: backend/app/modules/timetable_base/reports/timetable.py:563
 msgid "Emploi du temps (personnel)"
 msgstr "Timetable (staff)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:565
+#: backend/app/modules/timetable_base/reports/timetable.py:564
 msgid "Emploi du temps (salle)"
 msgstr "Timetable (room)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:566
+#: backend/app/modules/timetable_base/reports/timetable.py:565
 msgid "Emploi du temps (matériel)"
 msgstr "Timetable (equipment)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:567
+#: backend/app/modules/timetable_base/reports/timetable.py:566
 msgid "Emploi du temps (classe)"
 msgstr "Timetable (class)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:568
+#: backend/app/modules/timetable_base/reports/timetable.py:567
 msgid "Emploi du temps (groupe)"
 msgstr "Timetable (group)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:569
+#: backend/app/modules/timetable_base/reports/timetable.py:568
 msgid "Emploi du temps (partie de classe)"
 msgstr "Timetable (class part)"
 

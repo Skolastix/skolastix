@@ -360,7 +360,7 @@ import GenericListCustomFilterModal from './GenericListCustomFilterModal.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
 import { getWidgetForContext } from './widgets/registry';
-import { formatDurationMinutes } from '../utils/duration';
+import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, type DomainNode } from '../utils/domain';
 import * as api from '../services/api';
 import { $gettext } from '../i18n';
@@ -1833,7 +1833,7 @@ const columnTotals = computed<Record<string, number>>(() => {
 function formatColumnTotal(key: string): string | number {
   const total = columnTotals.value[key];
   if (total === undefined) return '';
-  return getFieldDef(key)?.type === 'duration' ? formatDurationMinutes(total) : total;
+  return getFieldDef(key)?.type === 'duration' ? formatDuration(total) : formatNumber(total);
 }
 
 // Sur-en-têtes de colonnes (voir listConfig.columnGroups) : true dès qu'au moins une entrée est
@@ -2209,7 +2209,7 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
 });
 
 function formatSubtotal(key: string, value: number): string | number {
-  return getFieldDef(key)?.type === 'duration' ? formatDurationMinutes(value) : value;
+  return getFieldDef(key)?.type === 'duration' ? formatDuration(value) : formatNumber(value);
 }
 
 provide(GENERIC_LIST_GROUP_CONTEXT, {

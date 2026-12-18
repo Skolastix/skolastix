@@ -25,7 +25,7 @@ import re
 from jinja2 import BaseLoader, Environment, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 
-from backend.app.core.i18n import _, ngettext
+from backend.app.core.i18n import _, format_datetime, ngettext
 from backend.app.core.pdf import get_engine
 # Réexporté : la garde a déménagé avec le moteur (voir core/pdf/weasyprint_engine.py), mais les
 # tests et d'éventuels rapports qui appellent WeasyPrint directement la cherchent encore ici.
@@ -178,8 +178,8 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
     from backend.app.reports import extend_values
 
     values = extend_values(report, db, ids, params, report.get_values(db, ids, params))
-    # Format de date traduisible : la langue de l'utilisateur qui imprime (voir core/i18n).
-    printed_on = datetime.now().strftime(_("%d/%m/%Y à %Hh%M"))
+    # Date et heure dans la langue de l'utilisateur qui imprime (voir core/i18n, format_datetime).
+    printed_on = format_datetime(datetime.now())
 
     stylesheet = _stylesheet("base.css")
     if report.extra_css:

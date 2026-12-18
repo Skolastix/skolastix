@@ -170,6 +170,10 @@ l'établissement ne les a pas modifiées ; une saisie de l'établissement reste 
 enregistrés en base par l'application elle-même (nom d'un cours composé) restent pour l'instant dans
 la langue de celui qui les a créés.
 
+Dans une autre langue que le français, les heures, dates et nombres suivent les conventions de cette
+langue (en anglais : « 08:30 », « 17/12/2026 », « 1,234.5 ») et les quantités s'accordent (« 1 lesson »,
+« 2 lessons ») ; le français garde les conventions habituelles de l'application (« 08h30 », « 1h30 »).
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.

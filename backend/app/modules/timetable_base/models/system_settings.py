@@ -173,16 +173,18 @@ class SystemSettingTimetable(ModelExtension):
             # 1. Si on augmente la durée, on vérifie d'abord qu'aucun cours n'est placé sur un créneau qui deviendrait hors-grille
             #    (sauté si le wizard de grille assume déjà les dépositionnements induits — voir bypass_grid_checks)
             if new_duration > old_duration and not bypass_grid_checks:
+                from backend.app.core.i18n import format_time
                 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-                from backend.app.modules.timetable_base.models.time_utils import minutes_to_hours
                 # On inspecte les cours qui ont un timeslot assigné
                 for c in db.query(Course).join(Timeslot).filter(Course.timeslot_id != None).all():
                     if c.timeslot.minutes_from_midnight % new_duration != 0:
-                        _, hour_text = minutes_to_hours(c.timeslot.minutes_from_midnight)
-                        raise ValueError(
-                            f"Modification interdite : le cours (ID {c.id}) est positionné sur un créneau "
-                            f"({hour_text}) qui n'est pas un multiple de {new_duration} minutes."
-                        )
+                        # Jamais une heure pleine ici (multiple de tout pas valide, diviseur de 60) :
+                        # « 8h30 », comme avant (minutes_to_hours).
+                        raise ValueError(_(
+                            "Modification interdite : le cours (ID {id}) est positionné sur un créneau "
+                            "({time}) qui n'est pas un multiple de {duration} minutes.",
+                            id=c.id, time=format_time(c.timeslot.minutes_from_midnight, pad_hour=False), duration=new_duration,
+                        ))
 
             # 2. Ensuite, on vérifie et on recalcule les offsets relatifs des cours enfants
             courses_with_offset = db.query(Course).filter(Course.parent_timeslot_offset > 0).all()

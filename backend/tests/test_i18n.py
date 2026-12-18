@@ -109,6 +109,39 @@ class TestPluralsAndContexts:
             i18n.reset_catalogs()
 
 
+class TestFormats:
+    """Formats d'affichage (core/i18n, étape 7 du plan des traductions) : français inchangé, autres
+    langues au format standard (Babel). Les modèles de durée sont injectés comme une traduction."""
+
+    @pytest.fixture
+    def english(self):
+        i18n.reset_catalogs()
+        i18n._CATALOGS["en"] = {"{h}h": "{h}h", "{h}h{m}": "{h}h {m}m"}
+        yield
+        i18n.reset_catalogs()
+
+    def test_french_keeps_the_current_conventions(self):
+        from datetime import date, datetime
+        from backend.app.core.i18n import format_date, format_datetime, format_duration, format_number, format_time
+
+        assert (format_time(510), format_time(510, pad_hour=False), format_time(None)) == ("08h30", "8h30", "")
+        assert (format_duration(90), format_duration(120), format_duration(120, show_zero_minutes=True)) == ("1h30", "2h", "2h00")
+        assert format_date(date(2026, 12, 17)) == "17/12/2026"
+        assert format_datetime(datetime(2026, 12, 17, 15, 47)) == "17/12/2026 à 15h47"
+        assert format_number(1234.5) == "1234.5"
+
+    def test_english_uses_standard_formats(self, english):
+        from datetime import date, datetime
+        from backend.app.core.i18n import format_date, format_datetime, format_duration, format_number, format_time
+
+        with use_language("en"):
+            assert (format_time(510), format_time(510, pad_hour=False)) == ("08:30", "8:30")
+            assert (format_duration(90), format_duration(120)) == ("1h 30m", "2h")
+            assert format_date(date(2026, 12, 17)) == "17/12/2026"
+            assert format_datetime(datetime(2026, 12, 17, 15, 47)) == "17/12/2026, 15:47"
+            assert format_number(1234.5) == "1,234.5"
+
+
 class TestPoFiles:
     """Fichiers `.po` lus, écrits et fusionnés par Babel (specs/plan_traductions.md, étape 3)."""
 

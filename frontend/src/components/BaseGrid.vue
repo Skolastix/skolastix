@@ -27,7 +27,7 @@
         <template v-for="(hour, index) in hours" :key="hour">
           <!-- Cellule d'heure à gauche -->
           <div class="grid-time-cell" :ref="(el) => { if (index === 0) gridCellRef = el as HTMLElement | null }">
-            {{ hour }}h00 - {{ hour + 1 }}h00
+            {{ formatTime(hour * 60, { padHour: false }) }} - {{ formatTime((hour + 1) * 60, { padHour: false }) }}
           </div>
 
           <!-- Cellules de la grille pour chaque colonne -->
@@ -133,6 +133,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { $gettext } from '../i18n';
+import { formatTime } from '../utils/format';
 
 const props = withDefaults(defineProps<{
   timeslots: any[];

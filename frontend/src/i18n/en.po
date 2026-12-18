@@ -769,20 +769,20 @@ msgstr "Add a period"
 msgid "Enregistrement..."
 msgstr "Saving..."
 
-#: src/components/PeriodTransitionManager.vue:241
-#: src/components/PeriodTransitionManager.vue:271
+#: src/components/PeriodTransitionManager.vue:242
+#: src/components/PeriodTransitionManager.vue:272
 msgid "Période %{number}"
 msgstr "Period %{number}"
 
-#: src/components/PeriodTransitionManager.vue:256
+#: src/components/PeriodTransitionManager.vue:257
 msgid "La période est trop courte pour être divisée."
 msgstr "The period is too short to be split."
 
-#: src/components/PeriodTransitionManager.vue:314
+#: src/components/PeriodTransitionManager.vue:315
 msgid "Enregistré avec succès !"
 msgstr "Saved successfully!"
 
-#: src/components/PeriodTransitionManager.vue:321
+#: src/components/PeriodTransitionManager.vue:322
 msgid "Erreur : %{message}"
 msgstr "Error: %{message}"
 
@@ -877,7 +877,7 @@ msgstr "Numeric"
 msgid "Alphabétique"
 msgstr "Alphabetical"
 
-#: src/components/widgets/TimeslotPickerField.vue:4 src/utils/duration.ts:33
+#: src/components/widgets/TimeslotPickerField.vue:4 src/utils/duration.ts:25
 msgid "Aucune"
 msgstr "None"
 
@@ -1374,6 +1374,18 @@ msgstr "Saturday"
 #: src/utils/date.ts:8
 msgid "Dimanche"
 msgstr "Sunday"
+
+#: src/utils/format.ts:39
+msgid "%{h}h"
+msgstr "%{h}h"
+
+#: src/utils/format.ts:40
+msgid "%{h}h%{m}"
+msgstr "%{h}h %{m}m"
+
+#: src/utils/format.ts:45
+msgid "%{m} min"
+msgstr "%{m} min"
 
 #: src/utils/resourceFormatters.ts:6
 msgid "Enseignant inconnu"

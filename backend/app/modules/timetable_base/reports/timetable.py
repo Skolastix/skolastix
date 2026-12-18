@@ -240,10 +240,9 @@ def _week_badge(course):
 def _format_minutes(minutes) -> str:
     """Case blanche (pas de repli) si `minutes` est None — voir Timeslot.public_display_*, une
     valeur explicitement absente du réglage PUBLIC_DISPLAY_HOURS_BY_SEQUENCE."""
-    if minutes is None:
-        return ""
-    hours, mins = divmod(int(minutes), 60)
-    return f"{hours:02d}h{mins:02d}"
+    from backend.app.core.i18n import format_time
+
+    return format_time(minutes)
 
 
 def _sequence_rows(all_timeslots: list) -> list:

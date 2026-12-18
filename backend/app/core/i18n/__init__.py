@@ -266,6 +266,89 @@ def N_(text: str) -> str:
 
 
 # --------------------------------------------------------------------------------------------
+# Formats d'affichage : heures, durées, dates, nombres (pendant de frontend/src/utils/format.ts)
+# --------------------------------------------------------------------------------------------
+#
+# Une seule fonction par type de format, dans la langue de l'utilisateur. Le FRANÇAIS garde
+# exactement ses conventions (« 08h30 », « 1h30 », « 17/12/2026 à 15h47 »), écrites ici : les
+# formats standard du français donneraient « 08:30 ». Les AUTRES LANGUES prennent les formats
+# standard (Babel, données CLDR) : en anglais britannique « 08:30 », « 17/12/2026, 15:47 ». Les
+# DURÉES n'ont pas de format standard compact : un modèle traduisible (« {h}h{m} »).
+#
+# Ne concerne que l'AFFICHAGE : les échanges (dates ISO, minutes depuis minuit), les fichiers
+# administratifs (STS-web, SIECLE), les noms de fichiers et les textes ENREGISTRÉS en base (nom
+# d'une répartition, time_utils.minutes_to_hours) gardent leur format fixe.
+
+# Variante régionale de chaque langue pour les formats (même choix que locale() côté interface).
+_FORMAT_LOCALES = {"fr": "fr_FR", "en": "en_GB"}
+
+
+def _format_locale(language: str) -> str:
+    return _FORMAT_LOCALES.get(language, language)
+
+
+def format_time(minutes_from_midnight: Optional[int], pad_hour: bool = True) -> str:
+    """Heure de la journée, en minutes depuis minuit : « 08h30 » (ou « 8h30 » sans `pad_hour`)."""
+    if minutes_from_midnight is None:
+        return ""
+    hours, minutes = divmod(int(minutes_from_midnight), 60)
+    language = get_language()
+    if language == DEFAULT_LANGUAGE:
+        return f"{hours:02d}h{minutes:02d}" if pad_hour else f"{hours}h{minutes:02d}"
+    from datetime import time
+
+    from babel.dates import format_time as babel_format_time, get_time_format
+
+    pattern = get_time_format("short", locale=_format_locale(language)).pattern
+    if not pad_hour:
+        pattern = pattern.replace("HH", "H").replace("hh", "h")
+    return babel_format_time(time(hours, minutes), pattern, locale=_format_locale(language))
+
+
+def format_duration(minutes: Optional[int], show_zero_minutes: bool = False) -> str:
+    """Durée, en minutes : « 1h30 », « 2h » (ou « 2h00 » avec `show_zero_minutes`)."""
+    if minutes is None:
+        return ""
+    hours, rest = divmod(int(minutes), 60)
+    if rest == 0 and not show_zero_minutes:
+        return _("{h}h", h=hours)
+    return _("{h}h{m}", h=hours, m=str(rest).zfill(2))
+
+
+def format_date(value) -> str:
+    """Date : « 17/12/2026 »."""
+    language = get_language()
+    if language == DEFAULT_LANGUAGE:
+        return value.strftime("%d/%m/%Y")
+    from babel.dates import format_date as babel_format_date
+
+    return babel_format_date(value, "short", locale=_format_locale(language))
+
+
+def format_datetime(value) -> str:
+    """Date et heure : « 17/12/2026 à 15h47 » en français ; « 17/12/2026, 15:47 » en anglais."""
+    language = get_language()
+    if language == DEFAULT_LANGUAGE:
+        return value.strftime("%d/%m/%Y à %Hh%M")
+    from babel.dates import format_datetime as babel_format_datetime
+
+    return babel_format_datetime(value, "short", locale=_format_locale(language))
+
+
+def format_number(value) -> str:
+    """Nombre : le français garde l'affichage actuel (chiffres bruts) ; les autres langues, le
+    format standard (« 1,234.5 » en anglais britannique)."""
+    if value is None:
+        return ""
+    language = get_language()
+    if language == DEFAULT_LANGUAGE:
+        return str(value)
+    from babel.numbers import format_decimal
+
+    return format_decimal(value, locale=_format_locale(language))
+
+
+# --------------------------------------------------------------------------------------------
 # Valeurs livrées par les données des modules
 # --------------------------------------------------------------------------------------------
 

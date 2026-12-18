@@ -112,7 +112,8 @@
 import { ref, computed, watch } from 'vue';
 import * as api from '../services/api';
 import { useGenericCache } from '../composables/useGenericCache';
-import { $gettext, locale } from '../i18n';
+import { $gettext } from '../i18n';
+import { formatDate } from '../utils/format';
 
 interface School {
   id: number;
@@ -204,7 +205,7 @@ function formatDateNice(dateStr: string): string {
   if (!dateStr) return '';
   try {
     const d = new Date(dateStr);
-    return d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return formatDate(d);
   } catch {
     return dateStr;
   }

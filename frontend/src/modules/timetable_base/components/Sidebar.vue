@@ -67,12 +67,6 @@ const unassignedCourses = computed(() => {
   return props.courses.filter(c => c.timeslot_id === null && !c.parent_id);
 });
 
-function formatDuration(minutes: number) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const mStr = String(m).padStart(2, '0');
-  return `${h}h${mStr}`;
-}
 
 import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, onCourseDragStart } from '../../../utils/resourceFormatters';
 

@@ -63,6 +63,7 @@
 import { computed } from 'vue';
 import { Course } from '../../../types';
 import { $gettext } from '../../../i18n';
+import { formatDuration } from '../../../utils/format';
 
 const props = defineProps<{
   course: Course;
@@ -86,11 +87,7 @@ defineEmits<{
 }>();
 
 const formattedDuration = computed(() => {
-  const m = props.course.duration_minutes || 0;
-  const h = Math.floor(m / 60);
-  const min = m % 60;
-  const mStr = String(min).padStart(2, '0');
-  return `${h}h${mStr}`;
+  return formatDuration(props.course.duration_minutes || 0, { showZeroMinutes: true });
 });
 
 // subject_id est la seule source de vérité (voir architecture.md §15.U) : subject/color n'est

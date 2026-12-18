@@ -7,7 +7,9 @@ from backend.app.core.i18n import N_, _
 
 def minutes_to_hours(minutes: int) -> tuple[float, str]:
     """
-    Convertit une durée exprimée en minutes en un couple (heures décimales, texte HhMM).
+    Convertit une durée exprimée en minutes en un couple (heures décimales, texte HhMM). Texte au
+    format FIXE, enregistré en base (nom d'une répartition, service_planning.py) : pour l'affichage,
+    core/i18n.format_duration, dans la langue de l'utilisateur.
     L'heure n'est jamais paddée (1 chiffre en dessous de 10h, davantage au-delà), et les
     minutes sont omises quand la durée tombe sur un nombre exact d'heures.
     Ex: 90 -> (1.5, "1h30"), 60 -> (1.0, "1h"), 630 -> (10.5, "10h30").

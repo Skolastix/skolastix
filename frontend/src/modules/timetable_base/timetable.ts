@@ -13,6 +13,8 @@ import { useGridStore } from '../../stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
 import { getTimeslotHour } from '../../composables/useTimeslotGrid';
 import { $gettext } from '../../i18n';
+import { timeInputValueToMinutes } from '../../utils/date';
+import { formatTime } from '../../utils/format';
 
 const host = (): AppHost => getAppHost();
 
@@ -398,7 +400,7 @@ function formTimeOptions() {
   });
   const timeOptions = Array.from(timeSet).sort().map(val => ({
     value: val,
-    label: val.replace(':', 'h')
+    label: formatTime(timeInputValueToMinutes(val)),
   }));
 
   // Si aucune grille n'est encore générée, on met une option d'avertissement

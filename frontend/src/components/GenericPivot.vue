@@ -102,7 +102,7 @@ import * as api from '../services/api';
 import BaseButton from './BaseButton.vue';
 import GenericListModal from './GenericListModal.vue';
 import { genericCacheKey } from '../composables/useGenericCache';
-import { formatDurationMinutes } from '../utils/duration';
+import { formatDuration, formatNumber } from '../utils/format';
 import { $gettext, $ngettext } from '../i18n';
 
 const queryClient = useQueryClient();
@@ -277,7 +277,7 @@ function isDurationField(field: string): boolean {
 // duration — même principe que formatColumnTotal dans GenericList.vue.
 function formatAggregateValue(recordIds: number[], field: string, agg?: string): string | number {
   const total = aggregateValue(recordIds, field, agg);
-  return isDurationField(field) ? formatDurationMinutes(total) : total;
+  return isDurationField(field) ? formatDuration(total) : formatNumber(total);
 }
 
 function listCellSummary(rowKey: string, colVal: string): { label: string; childIds: number[] } {

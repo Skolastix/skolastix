@@ -64,7 +64,7 @@ def _method(path: Path) -> Optional[str]:
     if path.name == "__manifest__.py":
         return f"{_EXTRACTORS}:extract_manifest"
     if path.suffix == ".py":
-        return None if path.parent == CORE_I18N_DIR else "python"
+        return None if path == Path(__file__).resolve() else "python"
     if path.suffix == ".html":
         return "jinja2.ext:babel_extract"
     if path.name == "ui.json":

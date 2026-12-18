@@ -89,6 +89,7 @@ import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffN
 import { useDataStore } from '../../../stores/data';
 import * as api from '../../../services/api';
 import { $gettext, $ngettext } from '../../../i18n';
+import { formatDuration } from '../../../utils/format';
 
 const dataStore = useDataStore();
 
@@ -118,10 +119,7 @@ const singleCourse = computed(() => props.courses[0]);
 
 const totalDurationHours = computed(() => {
   const sumMinutes = props.courses.reduce((acc, c) => acc + (c.duration_minutes || 0), 0);
-  const h = Math.floor(sumMinutes / 60);
-  const m = sumMinutes % 60;
-  const mStr = String(m).padStart(2, '0');
-  return `${h}h${mStr}`;
+  return formatDuration(sumMinutes, { showZeroMinutes: true });
 });
 
 // LIBELLÉ DE SEMAINE (EN-TÊTE) — résolu via le schéma OpenAPI déjà injecté par App.vue (même

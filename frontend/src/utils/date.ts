@@ -20,17 +20,8 @@ export function dayOfWeekSortKey(dayOfWeek: number, firstDayOfWeek: number): num
   return ((dayOfWeek - firstDayOfWeek) % 7 + 7) % 7;
 }
 
-// "480" -> "08h00" — même convention d'affichage que Timeslot.display_name (backend), pour les
-// listes déroulantes d'horaires (voir TimeslotPickerField.vue) et les champs "heure" natifs
-// (ClockTimeField.vue).
-export function formatClockTime(minutesFromMidnight: number | null | undefined): string {
-  if (minutesFromMidnight === null || minutesFromMidnight === undefined) return '';
-  const h = Math.floor(minutesFromMidnight / 60);
-  const m = minutesFromMidnight % 60;
-  return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
-}
-
-// "08:00" (valeur native d'un <input type="time">) <-> 480. Pendant HTML5 de formatClockTime.
+// "08:00" (valeur native d'un <input type="time">) <-> 480 : format d'échange, jamais traduit
+// (l'affichage passe par formatTime, utils/format.ts).
 export function minutesToTimeInputValue(minutesFromMidnight: number | null | undefined): string {
   if (minutesFromMidnight === null || minutesFromMidnight === undefined) return '';
   const h = Math.floor(minutesFromMidnight / 60);
