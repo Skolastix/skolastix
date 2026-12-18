@@ -306,7 +306,7 @@ le chantier de l'impression (commit `2ee8540`), présents à l'identique avant c
 | « L'interface ne demande au serveur que la langue (`GET /api/ui/preferences`) » | `GET /api/ui/language` en plus, publique | Avant la connexion, il n'y a pas d'utilisateur : la langue du navigateur et celle de l'instance restent connues du seul serveur |
 | Étape 3 : `extract` ne lit plus le frontend | Retiré à l'étape 5 | Les textes d'interface devaient rester dans les `.po` du serveur jusqu'à leur déménagement, sous peine de perdre leurs traductions |
 | Nombres au format standard dans toutes les langues | Français : chiffres bruts, comme aujourd'hui | « 1 234,5 » serait un écart visible |
-| Pluriels : remplacement des « (s) » | Fait, mais les deux formes françaises reprennent le texte actuel | Isofonctionnalité ; les vraies formes françaises sont proposées à l'utilisateur |
+| Pluriels : remplacement des « (s) » | Fait, mais les deux formes françaises reprennent le texte actuel | Isofonctionnalité ; décision de l'utilisateur (18 décembre 2026) : garder « (s) » en français |
 
 **Défauts trouvés en chemin**
 
@@ -322,7 +322,7 @@ le chantier de l'impression (commit `2ee8540`), présents à l'identique avant c
 
 **Décisions laissées à l'utilisateur**
 
-- Écrire les vraies formes françaises des 13 pluriels convertis (« 1 séance », « 2 séances ») : écart
-  visible, à accepter.
+- ~~Écrire les vraies formes françaises des 13 pluriels convertis (« 1 séance », « 2 séances »)~~ :
+  **décidé le 18 décembre 2026, on garde « (s) »** en français ; seules les autres langues accordent.
 - Format anglais des durées : « 1h 30m » par défaut (une ligne dans chaque catalogue).
 - Relecture humaine des traductions anglaises (inchangé depuis le lot 9).

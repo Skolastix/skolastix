@@ -5408,7 +5408,8 @@ cd frontend && npm run i18n:extract       # interface : relevé par vue-gettext-
 **Isofonctionnalité.** En français, tout est identique à la référence : textes et formats inchangés,
 routes nouvelles hors du schéma publié, colonne `users.language` invisible (seul écart : le schéma de
 la base, accepté). Les pluriels convertis gardent en français les deux formes du texte d'origine
-(« séance(s) ») : les vraies formes françaises seraient un changement visible.
+(« séance(s) ») : choix confirmé par l'utilisateur (18 décembre 2026) ; seules les autres langues
+accordent. Un nouveau pluriel peut, lui, écrire ses deux vraies formes françaises.
 
 **Tests.** `backend/tests/test_i18n.py` : catalogues (lecture et écriture par Babel, échappements,
 `fuzzy`), fusion (texte modifié, texte qui change de catalogue), relevé (toutes les sources,
