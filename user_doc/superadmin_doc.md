@@ -352,8 +352,21 @@ smtp:                             # voir §8
 auth:
   password_reset_ttl_minutes: 60
   session_idle_timeout_minutes: 43200   # 30 jours par défaut
+
+printing:                         # impression PDF, section facultative
+  workers: auto                   # processus d'impression (0 = dans le serveur)
+  timeout_seconds: 300
+  max_queue: 20
+  max_tasks_per_worker: 50
 ```
 
+- **Impression (`printing:`)** : chaque impression PDF est convertie dans un processus séparé, ce
+  qui permet à plusieurs utilisateurs d'imprimer **en même temps** sans s'attendre les uns les autres
+  (une impression seule ne va pas plus vite). `workers: auto` (défaut) prend le nombre de cœurs moins
+  un, entre 1 et 4 ; compter **100 à 200 Mo de mémoire par processus**, créés seulement à la
+  première impression. `0` revient à l'ancien fonctionnement : une impression à la fois, dans le
+  serveur. Au-delà de `max_queue` impressions en attente, les suivantes sont refusées avec « Trop
+  d'impressions en cours : réessayez dans un instant ». Détails : `specs/architecture.md` §22.J.
 - La convention `${env:NOM_VAR}` substitue la variable d'environnement correspondante — utile
   pour tout secret (mot de passe SMTP, `secret_key`...) sans l'écrire en clair dans le fichier.
 - **Cas PostgreSQL** : renseigner `database.host` (chemin de socket local commençant par `/`, ou
@@ -649,3 +662,6 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `timetable_solver.engine: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
 | « Moteur 'timefold' indisponible dans cette installation » | — | `timetable_solver.engine: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
 | PDF d'emploi du temps vide ou en erreur | — | Bibliothèques Pango/cairo/harfbuzz absentes du système (WeasyPrint) — voir §2.1. |
+| « Trop d'impressions en cours : réessayez dans un instant » | 503 | File d'impression pleine (`printing.max_queue`) : passager. Si c'est fréquent, augmenter `printing.workers` (mémoire : 100 à 200 Mo par processus) ou `max_queue`. |
+| « Le document a pris trop de temps à générer » | 504 | Conversion plus longue que `printing.timeout_seconds` : imprimer moins de ressources à la fois, ou augmenter ce délai. |
+| « La génération du document a échoué » | 500 | Le processus d'impression a échoué deux fois de suite sur ce document : voir `backend.log` (souvent Pango absent, §2.1). |

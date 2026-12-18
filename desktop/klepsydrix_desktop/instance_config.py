@@ -9,6 +9,7 @@ Doit être appliqué AVANT le premier import de `backend.app.core.config` : `set
 instancié une fois pour toutes, au chargement du module.
 """
 import json
+import re
 import secrets
 from pathlib import Path
 
@@ -50,6 +51,14 @@ def ensure_instance_yaml(layout: Layout) -> bool:
     return True
 
 
+def _has_printing_section(instance_yaml: Path) -> bool:
+    """Section `printing:` de premier niveau présente (sans dépendre de PyYAML, comme le reste de
+    ce module)."""
+    if not instance_yaml.exists():
+        return False
+    return re.search(r"(?m)^printing\s*:", instance_yaml.read_text(encoding="utf-8")) is not None
+
+
 def server_url(port: int) -> str:
     return f"http://127.0.0.1:{port}"
 
@@ -69,6 +78,14 @@ def environment(layout: Layout, port: int) -> dict:
         # seule après extraction (les .pyc sont précompilés au build, voir build_windows_package.sh).
         "PYTHONDONTWRITEBYTECODE": "1",
     }
+    if not _has_printing_section(layout.instance_yaml):
+        # Un seul processus d'impression (architecture.md §22.J) : un poste, un utilisateur, rien à
+        # paralléliser — mais Pango tourne hors du processus du serveur, donc un plantage pendant
+        # un rendu ne fait plus tomber toute l'application. Seulement si instance.yaml ne règle pas
+        # l'impression lui-même : les installations créées avant ce réglage n'ont pas la section
+        # (le gabarit la contient désormais), et une variable d'environnement l'emporterait sur un
+        # choix explicite de l'utilisateur.
+        env["PRINTING__WORKERS"] = "1"
     if layout.gtk_bin.is_dir():
         # WeasyPrint (impression PDF) charge Pango via ces dossiers (os.add_dll_directory) — voir
         # weasyprint/text/ffi.py. Fontconfig trouve sa configuration relativement à sa DLL

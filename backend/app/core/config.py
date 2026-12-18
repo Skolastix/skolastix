@@ -147,8 +147,10 @@ class PrintingConfig(BaseModel):
     """
     engine: str = "weasyprint"
     # Processus d'impression (core/pdf/pool.py). 0 = conversion dans le processus du serveur,
-    # une à la fois (comportement historique). "auto" = nombre de cœurs moins un, entre 1 et 4.
-    workers: Union[int, Literal["auto"]] = 0
+    # une à la fois (comportement historique). "auto" = nombre de cœurs moins un, entre 1 et 4 :
+    # un cœur reste au serveur. Créés à la première impression seulement (100 à 200 Mo chacun). La
+    # version de bureau en impose 1 sauf réglage explicite (desktop/…/instance_config.py).
+    workers: Union[int, Literal["auto"]] = "auto"
     # Durée maximale d'une conversion, attente dans la file non comprise. Au-delà, les processus
     # d'impression sont arrêtés et recréés.
     timeout_seconds: int = 300

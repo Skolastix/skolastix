@@ -190,7 +190,14 @@ mais **pas encore observés** sur Windows :
 2. La jonction `current` (`mklink /J`) est créée sans droits, et les raccourcis fonctionnent.
 3. `pythonw.exe -m klepsydrix_desktop` démarre sans console, et l'icône apparaît.
 4. L'assistant Tk du premier lancement s'affiche, et la connexion fonctionne avec le compte créé.
-5. L'impression d'un rapport PDF fonctionne (DLL Pango, fontconfig et polices Windows).
+5. L'impression d'un rapport PDF fonctionne (DLL Pango, fontconfig et polices Windows), **dans le
+   processus d'impression séparé** (`printing.workers: 1`, architecture.md §22.J) :
+   - aucune fenêtre de console ne s'ouvre au moment de la première impression (processus enfant
+     lancé par `pythonw.exe` en mode `spawn`) ;
+   - le processus enfant trouve bien les DLL Pango (`WEASYPRINT_DLL_DIRECTORIES`, hérité) : un
+     échec ici donne « La génération du document a échoué » et une trace dans les journaux ;
+   - un deuxième `pythonw.exe` apparaît dans le gestionnaire des tâches après la première
+     impression, et disparaît à « Quitter » (voir aussi le point 8).
 6. La bascule « Démarrer avec Windows » : fermer puis rouvrir la session, et vérifier que le
    serveur est actif sans conflit de port.
 7. La mise à jour réelle 0.x → 0.y depuis une GitHub Release, ainsi que le remplacement de la

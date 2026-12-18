@@ -231,9 +231,10 @@ smtp:
 # pour l'instance : weasyprint. Section facultative.
 printing:
   engine: weasyprint
-  # Processus d'impression : plusieurs impressions en même temps, une par processus (~95 Mo
-  # chacun). 0 = dans le serveur, une à la fois ; auto = nombre de cœurs moins un, entre 1 et 4.
-  workers: 0
+  # Processus d'impression : plusieurs impressions en même temps, une par processus (100 à
+  # 200 Mo chacun, créés à la première impression). 0 = dans le serveur, une à la fois ; auto (défaut) =
+  # nombre de cœurs moins un, entre 1 et 4.
+  workers: auto
   # Durée maximale d'une conversion (attente dans la file non comprise), en secondes.
   timeout_seconds: 300
   # Impressions acceptées en attente, en plus de celles en cours ; au-delà, refus immédiat (503).

@@ -3934,7 +3934,7 @@ selon les cœurs.
 |---|---|---|
 | Forme du pool | processus Python gardés ouverts (`ProcessPoolExecutor`), en **`spawn` partout**, jamais `fork` (threads uvicorn, JVM) | un processus par document, simultanéité bornée |
 | Démarrage | 0,3 s (import et préchauffage), mesuré | à mesurer |
-| Mémoire | ~95 Mo par processus, mesuré | à mesurer |
+| Mémoire | ~95 Mo après préchauffage, 150 à 170 Mo après un rendu de 40 grilles, mesuré | à mesurer |
 | Plantage | le pool passe en état « cassé » : le recréer, relancer une fois les rendus en cours | seul ce document échoue |
 | Délai dépassé | arrêter les processus et recréer le pool | arrêter le processus |
 | Fuites de Pango | recyclage (`max_tasks_per_child`) | sans objet |
@@ -3967,7 +3967,7 @@ le serveur ; `auto` = cœurs moins un, entre 1 et 4), `timeout_seconds` (300, co
 non comprise), `max_queue` (20 impressions en attente au-delà de celles en cours), `max_tasks_per_worker`
 (50 conversions avant remplacement d'un processus).
 
-**Comportements prévus.** Pool créé à la première impression (pas 95 Mo par processus sur une
+**Comportements prévus.** Pool créé à la première impression (pas 100 à 200 Mo par processus sur une
 instance où personne n'imprime), arrêté à l'extinction du serveur ; file pleine → 503 « impressions
 en cours, réessayez dans un instant » plutôt qu'une attente sans limite ; endpoint `async`, le HTML
 préparé dans un thread (`run_in_threadpool`, la session est synchrone), la conversion attendue par
@@ -4002,13 +4002,27 @@ base, pour ne pas recréer la limite de `SolverState` : écarté tant que le bes
   (`core/error_handlers.py`), l'arrêt du pool à l'extinction du serveur, et ses tests
   (`test_pdf_pool.py` : vrais processus, parallélisme, file pleine, délai, plantage relancé une fois,
   plantage répété, conversion voisine préservée, recyclage ; aucun module de l'application ni JPype
-  chargé dans un processus d'impression ; bout en bout dans `test_api.py`). `workers` vaut encore 0
-  par défaut : aucun changement tant que le lot 4 n'a pas fixé les valeurs par défaut.
+  chargé dans un processus d'impression ; bout en bout dans `test_api.py`).
 - Lot 3 (fait) : 503 présenté comme une information, délai dépassé passé de 503 à 504. Vérifié
   dans le navigateur sur une instance de test (`workers: 1`, `max_queue: 0`) : deux impressions
   simultanées des 40 grilles, la première aboutit, la seconde affiche « Trop d'impressions en
   cours : réessayez dans un instant » en information.
-- Lot 4 : réglages par défaut du serveur et de la version de bureau, vérification sous Windows.
+- Lot 4 (fait) : valeurs par défaut. **Serveur** : `workers: auto` (cœurs moins un, entre 1 et 4 —
+  un cœur reste au serveur). **Version de bureau** : 1 processus, écrit dans le gabarit
+  `instance.template.yaml` des nouvelles installations, et imposé par l'environnement
+  (`PRINTING__WORKERS=1`, `instance_config.environment`) aux installations antérieures qui n'ont pas
+  de section `printing:` — jamais contre un réglage explicite, une variable d'environnement
+  l'emportant sur instance.yaml. **Suite de tests** : `workers: 0` (`backend/conftest.py`), pour ne
+  pas créer de pool à chaque test qui imprime ; le pool a ses propres tests. Exploitation :
+  `user_doc/superadmin_doc.md` §3 et §10, mémoire à prévoir dans `deploy/systemd`.
+  Vérifié en mode `--reload` (celui de `start_services.sh`, où le serveur tourne lui-même dans un
+  processus enfant) sur une instance de test sans section `printing:` : « Pool d'impression
+  démarré : 3 processus », trois impressions simultanées des 40 grilles abouties.
+  ⚠️ **Non vérifié sous Windows** (aucune machine disponible) : console, DLL Pango dans le
+  processus enfant et arrêt à « Quitter » sont ajoutés à la liste de `desktop/README.md`. Au
+  ré-import du script principal par `spawn` (voir plus haut), le processus enfant charge
+  `klepsydrix_desktop.__main__` sous le nom `__mp_main__` : ses imports de premier niveau sont
+  légers, et son lancement est protégé.
 
 ## 23. Idées pour Plus Tard
 

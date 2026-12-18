@@ -59,6 +59,25 @@ def test_environment_points_server_to_loopback_and_solverforge(tmp_path):
     assert env["KLEPSYDRIX_CONFIG"].endswith("instance.yaml")
 
 
+def test_printing_defaults_to_one_process_unless_configured(tmp_path):
+    """Un processus d'impression sur un poste (architecture.md §22.J) : imposé par
+    l'environnement aux installations antérieures, jamais contre un réglage explicite."""
+    layout = _layout(tmp_path)
+    instance_config.ensure_instance_yaml(layout)
+    config = yaml.safe_load(layout.instance_yaml.read_text(encoding="utf-8"))
+    assert config["printing"] == {"workers": 1}
+    # Section présente (nouvelle installation, ou choix de l'utilisateur) : rien d'imposé.
+    assert "PRINTING__WORKERS" not in instance_config.environment(layout, 47390)
+
+    # Installation antérieure, sans la section : un seul processus quand même.
+    text = layout.instance_yaml.read_text(encoding="utf-8")
+    start = text.index("# Impression PDF")
+    end = text.index("  workers: 1\n") + len("  workers: 1\n")
+    layout.instance_yaml.write_text(text[:start] + text[end:], encoding="utf-8")
+    assert "printing" not in yaml.safe_load(layout.instance_yaml.read_text(encoding="utf-8"))
+    assert instance_config.environment(layout, 47390)["PRINTING__WORKERS"] == "1"
+
+
 def test_settings_defaults_and_roundtrip(tmp_path):
     path = tmp_path / "desktop.json"
     settings = DesktopSettings.load(path)

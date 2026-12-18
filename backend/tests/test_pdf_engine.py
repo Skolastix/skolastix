@@ -22,6 +22,16 @@ def test_default_engine_is_weasyprint():
     assert PrintingConfig().engine == "weasyprint"
 
 
+def test_default_workers_leave_one_core_to_the_server(monkeypatch):
+    """`auto` par défaut (architecture.md §22.J) : cœurs moins un, entre 1 et 4."""
+    import os
+
+    assert PrintingConfig().workers == "auto"
+    for cores, expected in ((1, 1), (2, 1), (4, 3), (16, 4)):
+        monkeypatch.setattr(os, "cpu_count", lambda cores=cores: cores)
+        assert PrintingConfig().resolved_workers() == expected
+
+
 def test_unknown_engine_is_refused_at_configuration_time():
     """Un nom de moteur inconnu doit empêcher le démarrage, pas faire échouer la première
     impression des semaines plus tard."""

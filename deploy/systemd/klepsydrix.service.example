@@ -46,7 +46,9 @@ Environment=KLEPSYDRIX_CONFIG=/chemin/vers/klepsydrix/instance.yaml
 # - 127.0.0.1 : joignable UNIQUEMENT via le reverse proxy (HTTPS), jamais en direct depuis le
 #   réseau. Le port doit être celui du `reverse_proxy` du Caddyfile.
 # - --workers 1 : OBLIGATOIRE. L'état des résolutions en cours vit en mémoire du process
-#   (SolverState) ; plusieurs workers verraient chacun un état différent.
+#   (SolverState) ; plusieurs workers verraient chacun un état différent. Les impressions PDF, elles,
+#   tournent dans des processus enfants (instance.yaml, printing.workers : par défaut cœurs moins un,
+#   100 à 200 Mo chacun) : à compter dans la mémoire du service si vous la limitez (MemoryMax).
 # - Pas de --reload : c'est un outil de développement.
 # - --proxy-headers --forwarded-allow-ips 127.0.0.1 (défaut d'uvicorn, rendu explicite) : le
 #   schéma https et l'hôte public sont repris des en-têtes du proxy local, sans quoi les URL

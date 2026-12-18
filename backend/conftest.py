@@ -54,6 +54,11 @@ def pytest_runtest_makereport(item, call):
 # Les tests de la mise à niveau tournent dans leurs propres processus, avec leur propre configuration.
 settings.auto_upgrade = False
 
+# Conversions PDF dans le processus des tests, une à la fois, comme `printing.workers: 0` : un pool
+# de processus par test qui imprime ralentirait toute la suite et survivrait d'un test à l'autre. Le
+# pool a ses propres tests (test_pdf_pool.py, et test_api.py qui le réactive explicitement).
+settings.printing.workers = 0
+
 
 @pytest.fixture(scope="session", autouse=True)
 def override_settings():

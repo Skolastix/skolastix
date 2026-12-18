@@ -17,7 +17,7 @@ Choix de conception, chacun dicté par un mode de défaillance :
   seule méthode sous Windows (version de bureau), donc un seul comportement à tester. Coût : environ
   0,3 s par processus, une fois à sa création.
 - **Créé à la première impression**, pas au démarrage : une instance où personne n'imprime ne paie
-  pas ~95 Mo par processus.
+  pas 100 à 200 Mo par processus.
 - **File bornée** (`max_queue`) : au-delà, `PrintQueueFullError` (503) plutôt qu'une attente sans
   limite. Le délai (`timeout_seconds`) ne compte que la conversion elle-même : une place n'est
   demandée au pool qu'une fois un processus libre (sémaphore de la taille du pool).
