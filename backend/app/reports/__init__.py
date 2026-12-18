@@ -68,6 +68,8 @@ def _assemble(inactive: frozenset = frozenset()) -> dict[str, ReportDef]:
                 raise ModuleError(f"Module « {manifest.name} » : rapport à masquer « {name} » introuvable.")
             del registry[name]
     _check_template_blocks(inactive)
+    for report in registry.values():
+        _check_language_field(report)
     _OWNERS.update(owners)
     return registry
 
@@ -179,6 +181,39 @@ def report_owner(name: str) -> str | None:
 
 def get_report(name: str, inactive: frozenset = frozenset()) -> ReportDef | None:
     return available_reports(inactive).get(name)
+
+
+def _check_language_field(report: ReportDef) -> None:
+    """
+    `language_field` (lot 11) : un chemin d'attributs à partir de l'objet imprimé (`document_language`,
+    `responsable.document_language`), qui désigne UN destinataire — jamais une liste. Contrôlé au
+    premier accès au registre : une faute de frappe empêcherait sinon, en silence, la langue du
+    destinataire de s'appliquer.
+    """
+    if not report.language_field:
+        return
+    from sqlalchemy.orm import RelationshipProperty
+
+    from backend.app.core.modules import ModuleError
+
+    model = report.model
+    parts = report.language_field.split(".")
+    for index, part in enumerate(parts):
+        mapper = getattr(model, "__mapper__", None)
+        prop = mapper.attrs.get(part) if mapper is not None else None
+        last = index == len(parts) - 1
+        if prop is None:
+            raise ModuleError(f"Rapport « {report.name} » : language_field « {report.language_field} » — « {part} » inconnu sur {model.__name__}.")
+        if last:
+            if isinstance(prop, RelationshipProperty):
+                raise ModuleError(f"Rapport « {report.name} » : language_field « {report.language_field} » doit finir sur une colonne.")
+            return
+        if not isinstance(prop, RelationshipProperty) or prop.uselist:
+            raise ModuleError(
+                f"Rapport « {report.name} » : language_field « {report.language_field} » — « {part} » doit "
+                "désigner un seul enregistrement (relation vers un objet, pas une liste)."
+            )
+        model = prop.mapper.class_
 
 
 def extend_values(report: ReportDef, db, ids: list, params: dict, values: dict, inactive: frozenset = frozenset()) -> dict:

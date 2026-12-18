@@ -300,7 +300,7 @@ msgstr "System-generated"
 msgid "Groupes impliqués"
 msgstr "Included groups"
 
-#: backend/app/models/access.py:59 backend/app/modules/base_school/ui.json:693
+#: backend/app/models/access.py:59 backend/app/modules/base_school/ui.json:696
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -497,8 +497,8 @@ msgid "Le mot de passe doit combiner au moins 3 des 4 catégories suivantes : ma
 msgstr "The password must combine at least 3 of the following 4 categories: uppercase letters, lowercase letters, digits, special characters."
 
 #: backend/app/models/user.py:58
-#: backend/app/modules/base_school/models/parent.py:14
-#: backend/app/modules/base_school/models/student.py:17
+#: backend/app/modules/base_school/models/parent.py:15
+#: backend/app/modules/base_school/models/student.py:18
 #: backend/app/modules/base_school/ui.json:95
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:414
@@ -510,10 +510,10 @@ msgid "Nom"
 msgstr "Last name"
 
 #: backend/app/models/user.py:59
-#: backend/app/modules/base_school/models/non_teaching_staff.py:19
-#: backend/app/modules/base_school/models/parent.py:15
-#: backend/app/modules/base_school/models/student.py:16
-#: backend/app/modules/base_school/models/teacher.py:27
+#: backend/app/modules/base_school/models/non_teaching_staff.py:20
+#: backend/app/modules/base_school/models/parent.py:16
+#: backend/app/modules/base_school/models/student.py:17
+#: backend/app/modules/base_school/models/teacher.py:28
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:415
 #: backend/app/modules/timetable_base/ui.json:687
@@ -521,9 +521,9 @@ msgid "Prénom"
 msgstr "First name"
 
 #: backend/app/models/user.py:60
-#: backend/app/modules/base_school/models/parent.py:17
+#: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
-#: backend/app/modules/base_school/models/teacher.py:48
+#: backend/app/modules/base_school/models/teacher.py:49
 #: backend/app/modules/base_school/ui.json:213
 msgid "Email"
 msgstr "Email"
@@ -587,7 +587,7 @@ msgstr "First login"
 msgid "Dernière connexion"
 msgstr "Last login"
 
-#: backend/app/models/user.py:159 backend/app/modules/base_school/ui.json:487
+#: backend/app/models/user.py:159 backend/app/modules/base_school/ui.json:490
 msgid "Paramètres"
 msgstr "Settings"
 
@@ -600,7 +600,7 @@ msgstr "Must change password at next login"
 msgid "Cet utilisateur est déjà rattaché à {name} #{id} — un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement."
 msgstr "This user is already linked to {name} #{id} — a user account can only be linked to a single record."
 
-#: backend/app/reports/base.py:159
+#: backend/app/reports/base.py:182 backend/app/reports/base.py:222
 #, python-brace-format
 msgid "Édité le {date} - Page"
 msgstr "Printed on {date} - Page"

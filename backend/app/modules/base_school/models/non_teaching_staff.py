@@ -7,8 +7,9 @@ from backend.app.modules.base_school.models.gender import Gender, gender_field_i
 from backend.app.models.base import Base
 from backend.app.models.user import HasUserAccount
 from backend.app.core.i18n import N_
+from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 
-class NonTeachingStaff(HasUserAccount, Base):
+class NonTeachingStaff(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "non_teaching_staffs"
 
     # Impression PDF (voir architecture.md §22, reports/timetable.py) — voir Teacher pour le
@@ -22,6 +23,8 @@ class NonTeachingStaff(HasUserAccount, Base):
     role: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Rôle / Fonction"), "placeholder": N_("ex: AESH")})
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
     user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
+    # Langue de ses documents (lot 11) : un rapport qui la déclare rédige sa page dans cette langue.
+    document_language: Mapped[Optional[str]] = document_language_column()
 
     user: Mapped[Optional["User"]] = relationship("User", back_populates="non_teaching_staff", foreign_keys=[user_id])
 

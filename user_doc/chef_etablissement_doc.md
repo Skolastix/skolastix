@@ -676,6 +676,13 @@ Parties de classe) — chaque impression produit un PDF de la grille hebdomadair
 choisie. La liste des cours (§6.7) dispose elle aussi de sa propre impression, sous forme de
 tableau plutôt que de grille.
 
+**Langue de chaque page** : la fiche d'un enseignant ou d'un personnel porte une **Langue pour les
+documents**. Si elle est renseignée, son emploi du temps imprimé est rédigé dans cette langue (jours,
+heures, titres, et l'en-tête « Édité le… — Page… »), quelle que soit la vôtre ; sinon, il l'est dans
+votre langue. Imprimer plusieurs enseignants d'un coup produit ainsi un seul PDF où chaque page est
+dans la langue de son destinataire. Les emplois du temps des salles, classes et groupes restent dans
+votre langue.
+
 ### 9.2 Remonter vers STS-web
 
 Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Klepsydrix peut renvoyer

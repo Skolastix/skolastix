@@ -5522,3 +5522,45 @@ peuvent désigner.
 `access` et `override`, paramètre système) : refus tant qu'il est chargé puis tant que la base n'a
 pas constaté son retrait, compte rendu sans `--yes`, purge complète sans toucher au reste (mêmes
 droits, mêmes paramètres qu'avant son installation), puis retour par une installation neuve.
+
+### O. Langue du destinataire dans les rapports (lot 11)
+
+**Donnée.** `document_language` (« Langue pour les documents », facultative) sur les quatre modèles de
+personnes de `base_school` — `Teacher`, `NonTeachingStaff`, `Student`, `Parent` —, déclarée une fois
+dans `base_school/models/document_language.py` : la colonne (`document_language_column()`, liste de
+choix des langues proposées, chacune sous son propre nom) et son contrôle (`HasDocumentLanguage`,
+déclaré avant `Base` comme `HasUserAccount`). Ajoutée aux bases existantes par la montée de
+`base_school` en 1.3.0. Dans le formulaire des enseignants (décrit dans `ui.json`), elle termine le
+groupe « Données administratives » ; les autres formulaires, construits à partir du modèle, la montrent
+en dernier.
+
+**Déclaration.** `ReportDef.language_field` : un chemin d'attributs à partir de l'objet imprimé sur une
+page (`"document_language"`, ou `"responsable.document_language"`). Contrôlé au premier accès au
+registre (`reports/__init__.py::_check_language_field`) : chaque étape existe, les étapes
+intermédiaires désignent **un** enregistrement (jamais une liste), la dernière une colonne.
+`reports/base.py::recipient_language(language_field, record)` suit le chemin et rend une langue
+proposée, ou `None` (langue de celui qui imprime). Les emplois du temps d'un enseignant et d'un
+personnel déclarent `document_language`.
+
+**Rendu, page par page.** Le rapport rédige chaque page dans sa langue : `timetable.py` calcule ce qui
+en dépend (jours, heures, titre) une fois par langue, sous `use_language`, et le place dans la page ;
+il annonce les langues employées dans `page_languages`. Le gabarit appelle `page_language(page.language)`
+au début de chaque page : les textes qu'il écrit lui-même (`_("Horaire")`) suivent. `render_html`
+rend le gabarit sous sa propre langue courante (`use_language`), si bien que ce changement ne touche
+ni le nom du fichier ni le reste de la requête.
+
+**En-tête répété.** « Édité le… — Page » vit dans `@page { @top-right }` (§ 22). Quand une page au
+moins n'est pas dans la langue de celui qui imprime, il suit chaque page par le même mécanisme que
+l'établissement : chaque page dépose son libellé (`.page-printed-marker`, `string-set`), lu par
+`string(printed-label, first)`. Sinon le libellé reste écrit une fois dans la feuille de style, et le
+document est identique à celui d'avant le lot 11.
+
+**Non fait** (aucun rapport n'en a besoin aujourd'hui) : un chemin qui désigne **plusieurs**
+destinataires (deux responsables d'un élève) et produirait une page pour chacun ; il est refusé au
+démarrage.
+
+**Tests** (`backend/tests/test_reports_recipient_language.py`) : une page par destinataire dans sa
+langue (textes calculés et texte du gabarit), en-tête par page, document dans une seule langue
+inchangé, destinataire anglophone imprimé seul, rapport sans `language_field`, langue de la requête
+intacte après le rendu, valeur refusée, chemins contrôlés. Vérifié aussi sur le PDF réel : un document
+de trois pages porte « Édité le… », « Printed on… », « Édité le… ».

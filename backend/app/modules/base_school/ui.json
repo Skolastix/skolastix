@@ -316,6 +316,9 @@
                                     {
                                       "key": "is_board_member",
                                       "readOnly": false
+                                    },
+                                    {
+                                      "key": "document_language"
                                     }
                                   ]
                                 },

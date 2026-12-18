@@ -14,7 +14,8 @@ msgstr ""
 "Generated-By: Babel 2.19.0\n"
 
 #: backend/app/modules/timetable_base/__manifest__.py:3
-#: backend/app/modules/timetable_base/reports/timetable.py:527
+#: backend/app/modules/timetable_base/reports/timetable.py:501
+#: backend/app/modules/timetable_base/reports/timetable.py:509
 #: backend/app/modules/timetable_base/ui.json:9
 msgid "Emploi du temps"
 msgstr "Timetable"
@@ -1454,6 +1455,7 @@ msgid "Impossible de générer le calendrier des semaines : aucun établissement
 msgstr "Unable to generate the week calendar: no school has a start and end date for students."
 
 #: backend/app/modules/timetable_base/reports/course_list.html:9
+#: backend/app/modules/timetable_base/reports/timetable.html:20
 msgid "Horaire"
 msgstr "Time"
 
@@ -1477,7 +1479,7 @@ msgstr "Lesson no. {id}"
 msgid "Liste des cours"
 msgstr "Lesson list"
 
-#: backend/app/modules/timetable_base/reports/timetable.html:66
+#: backend/app/modules/timetable_base/reports/timetable.html:70
 msgid "Aucune ressource à imprimer."
 msgstr "No resources to print."
 
@@ -1490,31 +1492,31 @@ msgstr "Teacher"
 msgid "Salle"
 msgstr "Room"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:562
+#: backend/app/modules/timetable_base/reports/timetable.py:589
 msgid "Emploi du temps (professeur)"
 msgstr "Timetable (teacher)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:563
+#: backend/app/modules/timetable_base/reports/timetable.py:590
 msgid "Emploi du temps (personnel)"
 msgstr "Timetable (staff)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:564
+#: backend/app/modules/timetable_base/reports/timetable.py:591
 msgid "Emploi du temps (salle)"
 msgstr "Timetable (room)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:565
+#: backend/app/modules/timetable_base/reports/timetable.py:592
 msgid "Emploi du temps (matériel)"
 msgstr "Timetable (equipment)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:566
+#: backend/app/modules/timetable_base/reports/timetable.py:593
 msgid "Emploi du temps (classe)"
 msgstr "Timetable (class)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:567
+#: backend/app/modules/timetable_base/reports/timetable.py:594
 msgid "Emploi du temps (groupe)"
 msgstr "Timetable (group)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:568
+#: backend/app/modules/timetable_base/reports/timetable.py:595
 msgid "Emploi du temps (partie de classe)"
 msgstr "Timetable (class part)"
 

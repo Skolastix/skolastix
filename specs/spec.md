@@ -180,6 +180,15 @@ Dans une autre langue que le français, les heures, dates et nombres suivent les
 langue (en anglais : « 08:30 », « 17/12/2026 », « 1,234.5 ») et les quantités s'accordent (« 1 lesson »,
 « 2 lessons ») ; le français garde les conventions habituelles de l'application (« 08h30 », « 1h30 »).
 
+**Langue du destinataire.** Chaque personne (enseignant, personnel, élève, responsable) peut porter une
+**langue pour les documents** (champ facultatif de sa fiche). Un document qui lui est destiné est alors
+rédigé dans cette langue, quelle que soit celle de l'utilisateur qui imprime : un même PDF peut contenir
+une page en français pour M. X et une page en anglais pour Mme Y, sans rien choisir au moment
+d'imprimer. L'en-tête répété (« Édité le… — Page… ») suit la langue de chaque page. Sans langue pour
+les documents, ou pour un document qui ne s'adresse pas à une personne (emploi du temps d'une salle,
+d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
+d'un enseignant et d'un personnel suivent cette règle.
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.

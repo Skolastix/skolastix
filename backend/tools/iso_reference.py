@@ -448,6 +448,13 @@ def _apply_rules(relative: str, content: str, rules: list[dict]) -> str:
             data = json.loads(content)
             data = _drop_keys(data, rule["drop_json_keys"])
             content = json.dumps(data, ensure_ascii=False, indent=1)
+        if "drop_json_items" in rule:
+            # Éléments de liste ajoutés (un champ dans un formulaire décrit) : retirés partout où
+            # ils apparaissent, désignés par une clé et sa valeur ({"key": "document_language"}).
+            data = json.loads(content)
+            for item in rule["drop_json_items"]:
+                data = _drop_items(data, item)
+            content = json.dumps(data, ensure_ascii=False, indent=1)
         for pattern, replacement in rule.get("renames", {}).items():
             content = re.sub(pattern, replacement, content)
         if "regex" in rule:
@@ -535,6 +542,18 @@ def _drop_keys(data, paths: list[str]):
     for path in paths:
         data = _drop_path(data, path.split("."))
     return data
+
+
+def _drop_items(node, match: dict):
+    """Retire, de toutes les listes, les objets dont les clés de `match` ont ces valeurs."""
+    if isinstance(node, list):
+        return [
+            _drop_items(item, match) for item in node
+            if not (isinstance(item, dict) and all(item.get(k) == v for k, v in match.items()))
+        ]
+    if isinstance(node, dict):
+        return {k: _drop_items(v, match) for k, v in node.items()}
+    return node
 
 
 def _drop_path(node, parts):

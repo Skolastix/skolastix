@@ -5,9 +5,10 @@ from backend.app.modules.base_school.models.gender import Gender, gender_field_i
 from backend.app.models.base import Base
 from backend.app.models.user import HasUserAccount
 from backend.app.core.i18n import N_
+from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 
 
-class Parent(HasUserAccount, Base):
+class Parent(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "parents"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
@@ -49,6 +50,8 @@ class Parent(HasUserAccount, Base):
     address_zipcode: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, info={"label": N_("Code postal")})
     address_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Ville")})
     address_country_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_countries.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Pays")})
+    # Langue de ses documents (lot 11) : un rapport qui la déclare rédige sa page dans cette langue.
+    document_language: Mapped[Optional[str]] = document_language_column()
 
     user: Mapped[Optional["User"]] = relationship("User", back_populates="parent", foreign_keys=[user_id])
     title: Mapped[Optional["RefTitle"]] = relationship("RefTitle", foreign_keys=[title_id])

@@ -8,13 +8,17 @@
                    cette page, la valeur par défaut posée une fois par layout.html (voir son
                    commentaire) : chaque page peut ainsi montrer un établissement différent. Posé
                    même quand vide ("") pour ne jamais laisser transparaître la valeur de la page
-                   précédente (string-set conserve sinon la dernière valeur vue). #}
-                {% block school_marker scoped %}<div class="page-school-marker" data-school="{{ page.resource_school_name }}"></div>{% endblock %}
-                <h2 class="timetable-page-title">{% block page_title scoped %}{{ report_title }} — {{ page.resource_name }}{% endblock %}</h2>
+                   précédente (string-set conserve sinon la dernière valeur vue).
+                   Langue de la page (lot 11, langue du destinataire) : `page_language` règle celle
+                   des textes de la page ; quand le document mêle plusieurs langues,
+                   `.page-printed-marker` dépose aussi « Édité le… Page » dans la langue de la page
+                   (voir reports/base.py::_page_chrome_css). #}
+                {% set page_marker = page_language(page.language) if page_language is defined else "" %}{% block school_marker scoped %}<div class="page-school-marker" data-school="{{ page.resource_school_name }}"></div>{% endblock %}{% if per_page_label %}<div class="page-printed-marker" data-label="{{ printed_labels[page.language] }}"></div>{% endif %}
+                <h2 class="timetable-page-title">{% block page_title scoped %}{{ page.report_title }} — {{ page.resource_name }}{% endblock %}</h2>
                 <div class="timetable-wrapper">
                     <div class="timetable-header-row">
-                        <div class="timetable-hour-header">{% block hour_header %}Horaire{% endblock %}</div>
-                        {% for day in days %}
+                        <div class="timetable-hour-header">{% block hour_header %}{{ _("Horaire") }}{% endblock %}</div>
+                        {% for day in page.days %}
                             <div class="timetable-day-header">{% block day_header scoped %}{{ day.label }}{% endblock %}</div>
                         {% endfor %}
                     </div>
@@ -25,7 +29,7 @@
                            PAR JOUR (celui qui doit disparaître sur les cases grisées / sous un
                            cours). #}
                         <div class="timetable-hour-col"><div class="timetable-col-area">
-                            {% block hour_column scoped %}{% for row in hour_rows %}
+                            {% block hour_column scoped %}{% for row in page.hour_rows %}
                                 {% if row.show_divider_after %}
                                     <div class="timetable-hour-divider" style="top: {{ row.bottom_pct }}%;"></div>
                                 {% endif %}

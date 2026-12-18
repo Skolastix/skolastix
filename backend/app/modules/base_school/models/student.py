@@ -7,9 +7,10 @@ from backend.app.modules.base_school.models.gender import Gender, gender_field_i
 from backend.app.models.base import Base, constrains, exposed
 from backend.app.models.user import HasUserAccount
 from backend.app.core.i18n import _, N_
+from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 
 
-class Student(HasUserAccount, Base):
+class Student(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "students"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -45,6 +46,8 @@ class Student(HasUserAccount, Base):
     # en texte libre ; l'établissement d'origine, lui, est un référentiel partagé (RefExternalSchool).
     last_year_level: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Classe l'an dernier")})
     last_year_school_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_external_schools.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Établissement l'an dernier")})
+    # Langue de ses documents (lot 11) : un rapport qui la déclare rédige sa page dans cette langue.
+    document_language: Mapped[Optional[str]] = document_language_column()
 
     # Relations de navigation
     division: Mapped[Optional["Division"]] = relationship("Division", back_populates="students")

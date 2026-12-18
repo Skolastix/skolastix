@@ -7,6 +7,7 @@ from backend.app.modules.base_school.models.gender import Gender, gender_field_i
 from backend.app.models.base import Base, related_field, constrains, onchange, exposed
 from backend.app.models.user import HasUserAccount
 from backend.app.core.i18n import _, N_
+from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 
 teacher_subjects = Table(
     "teacher_subjects",
@@ -16,7 +17,7 @@ teacher_subjects = Table(
 )
 
 
-class Teacher(HasUserAccount, Base):
+class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "teachers"
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
@@ -58,6 +59,8 @@ class Teacher(HasUserAccount, Base):
     address_country_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_countries.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Pays")})
 
     is_board_member: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Membre du conseil d'administration")})
+    # Langue de ses documents (lot 11) : un rapport qui la déclare rédige sa page dans cette langue.
+    document_language: Mapped[Optional[str]] = document_language_column()
 
 
 

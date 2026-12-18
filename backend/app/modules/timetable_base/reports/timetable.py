@@ -20,7 +20,7 @@ parallèles (ex: semaine A / semaine B sur le même créneau) côte à côte. M�
 utilisées par la grille écran (voir useTimeslotGrid.ts, BaseGrid.vue, CourseCard.vue), reconstruites
 côté serveur car le rendu HTML/CSS de WeasyPrint n'exécute aucun JS.
 """
-from backend.app.core.i18n import N_, _
+from backend.app.core.i18n import N_, _, get_language, use_language
 from datetime import datetime
 
 from sqlalchemy import select
@@ -47,7 +47,7 @@ from backend.app.modules.base_school.models.subject import Subject
 from backend.app.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.reports.base import ReportDef
+from backend.app.reports.base import ReportDef, recipient_language
 
 # Table d'association + colonne pointant vers la ressource, par modèle — Classroom est à part
 # (CourseClassroomRequirement est une vraie entité, pas une table d'association pure, voir
@@ -443,7 +443,7 @@ def _layout_course_boxes(
     return boxes
 
 
-def get_values_factory(model: type):
+def get_values_factory(model: type, language_field: str = None):
     """Construit le `get_values(db, ids, params)` d'un `ReportDef` pour `model` — toute la logique
     (résolution des cours, grille jours/séquences, couleur, contenu des boîtes) est écrite une
     seule fois ci-dessus et partagée par les 7 entrées du registre, seul le modèle (donc la table
@@ -494,8 +494,27 @@ def get_values_factory(model: type):
         resource_school_ids = {resource.school_id for resource in resources if getattr(resource, "school_id", None)}
         resource_schools_by_id = {s.id: s for s in School.read(db, domain={"id": list(resource_school_ids)})} if resource_school_ids else {}
 
+        # Langue du destinataire (lot 11) : chaque page est rédigée dans la langue de la personne
+        # imprimée (`document_language`), à défaut dans celle de l'utilisateur qui imprime. Ce qui
+        # dépend de la langue (jours, heures, titres) est calculé une fois par langue.
+        printer_language = get_language()
+        by_language = {printer_language: {"days": days, "hour_rows": hour_rows, "report_title": _("Emploi du temps")}}
+
+        def language_context(language: str) -> dict:
+            if language not in by_language:
+                with use_language(language):
+                    by_language[language] = {
+                        "days": [{"value": d, "label": day_of_week_label(d)} for d in days_present],
+                        "hour_rows": _build_hour_rows(_sequence_rows(all_timeslots)),
+                        "report_title": _("Emploi du temps"),
+                    }
+            return by_language[language]
+
         pages = []
         for resource in resources:
+            language = recipient_language(language_field, resource) or printer_language
+            context = language_context(language)
+            day_labels = {day["value"]: day["label"] for day in context["days"]}
             courses = _leaf_courses_for_resource(db, model, resource.id)
             labels = _resolve_course_labels(db, courses)
             courses_by_day = _group_courses_by_day(courses, timeslots_by_id, seq_to_row_index)
@@ -507,16 +526,21 @@ def get_values_factory(model: type):
                 meta = day_meta[day["value"]]
                 day_columns.append({
                     "value": day["value"],
-                    "label": meta["label"],
+                    "label": day_labels[day["value"]],
                     "inactive_blocks": meta["inactive_blocks"],
                     "dividers": meta["dividers"],
                     "breaks": meta["breaks"],
                     "courses": boxes,
                 })
 
-            resource_name = f"{_(_RESOURCE_TYPE_LABEL_BY_MODEL[model])} {resource.display_name}"
+            with use_language(language):
+                resource_name = f"{_(_RESOURCE_TYPE_LABEL_BY_MODEL[model])} {resource.display_name}"
             resource_school = resource_schools_by_id.get(getattr(resource, "school_id", None))
             pages.append({
+                "language": language,
+                "report_title": context["report_title"],
+                "days": context["days"],
+                "hour_rows": context["hour_rows"],
                 "resource_name": resource_name,
                 "resource_school_name": resource_school.display_name if resource_school else "",
                 "day_columns": day_columns,
@@ -524,10 +548,11 @@ def get_values_factory(model: type):
 
         schools = School.read(db)
         return {
-            "report_title": _("Emploi du temps"),
+            "report_title": by_language[printer_language]["report_title"],
             "days": days,
             "hour_rows": hour_rows,
             "pages": pages,
+            "page_languages": sorted({page["language"] for page in pages}),
             "school_name": schools[0].display_name if len(schools) == 1 else "",
         }
 
@@ -545,22 +570,24 @@ def _no_document_title(db: Session, ids: list) -> str:
     return ""
 
 
-def _report_for(model: type, name: str, label: str) -> ReportDef:
+def _report_for(model: type, name: str, label: str, language_field: str = None) -> ReportDef:
     return ReportDef(
         name=name,
         label=label,
         model=model,
         template="timetable.html",
-        get_values=get_values_factory(model),
+        get_values=get_values_factory(model, language_field),
         filename=filename,
         paperformat="a4-landscape",
         document_title=_no_document_title,
         extra_css="timetable.css",
+        language_field=language_field,
     )
 
 
-REPORT_TEACHER = _report_for(Teacher, "timetable_teacher", N_("Emploi du temps (professeur)"))
-REPORT_NON_TEACHING_STAFF = _report_for(NonTeachingStaff, "timetable_non_teaching_staff", N_("Emploi du temps (personnel)"))
+# Une personne imprimée reçoit son emploi du temps dans sa langue pour les documents (lot 11).
+REPORT_TEACHER = _report_for(Teacher, "timetable_teacher", N_("Emploi du temps (professeur)"), "document_language")
+REPORT_NON_TEACHING_STAFF = _report_for(NonTeachingStaff, "timetable_non_teaching_staff", N_("Emploi du temps (personnel)"), "document_language")
 REPORT_CLASSROOM = _report_for(Classroom, "timetable_classroom", N_("Emploi du temps (salle)"))
 REPORT_MATERIAL = _report_for(Material, "timetable_material", N_("Emploi du temps (matériel)"))
 REPORT_DIVISION = _report_for(Division, "timetable_division", N_("Emploi du temps (classe)"))

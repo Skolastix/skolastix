@@ -25,7 +25,7 @@ import re
 from jinja2 import BaseLoader, Environment, TemplateNotFound, select_autoescape
 from sqlalchemy.orm import Session
 
-from backend.app.core.i18n import _, format_datetime, ngettext
+from backend.app.core.i18n import _, format_datetime, get_language, ngettext, normalize, set_request_language, use_language
 from backend.app.core.pdf import get_engine
 # Réexporté : la garde a déménagé avec le moteur (voir core/pdf/weasyprint_engine.py), mais les
 # tests et d'éventuels rapports qui appellent WeasyPrint directement la cherchent encore ici.
@@ -70,6 +70,23 @@ class ReportDef:
     # règles réellement communes (pagination, en-tête d'établissement, table générique) restent
     # dans base.css ; tout le reste (ex: la grille d'emploi du temps) vit dans son propre fichier.
     extra_css: str = ""
+    # Langue du destinataire (lot 11, plan_modularite.md § 5.8) : chemin d'attributs, à partir de
+    # l'objet imprimé sur une page, vers la langue de celui à qui la page est destinée
+    # (`document_language`, ou `responsable.document_language`). Vide, ou valeur vide : langue de
+    # celui qui imprime. Contrôlé au premier accès au registre (reports/__init__.py).
+    language_field: Optional[str] = None
+
+
+def recipient_language(language_field: Optional[str], record) -> Optional[str]:
+    """Langue du destinataire d'une page, d'après `ReportDef.language_field` (None : celle de l'utilisateur qui imprime)."""
+    if not language_field or record is None:
+        return None
+    value = record
+    for part in language_field.split("."):
+        value = getattr(value, part, None)
+        if value is None:
+            return None
+    return normalize(value)
 
 
 class LayeredTemplateLoader(BaseLoader):
@@ -132,7 +149,7 @@ def _environment(inactive: frozenset = frozenset()) -> Environment:
     return environment
 
 
-def _page_chrome_css(printed_on: str) -> str:
+def _page_chrome_css(printed_on: str, per_page_label: bool = False) -> str:
     """
     En-tête COURANT (répété sur CHAQUE page, contrairement à du contenu de flux normal qui ne
     s'affiche qu'une fois) : établissement à gauche, heure d'impression + pagination à droite, un
@@ -154,17 +171,26 @@ def _page_chrome_css(printed_on: str) -> str:
       deux (la valeur par défaut, potentiellement vide) au lieu du second qui doit gagner — bug
       constaté : la première page d'un document multi-ressources affichait un établissement vide
       quand elle aurait dû reprendre celui de sa propre ressource.
+
+    `per_page_label` (lot 11, langue du destinataire) : un document dont des pages sont dans une
+    autre langue que celle de l'utilisateur qui imprime. « Édité le… Page » suit alors la langue de
+    chaque page, par le même mécanisme que l'établissement : chaque page dépose son libellé
+    (`.page-printed-marker`, voir timetable.html), lu par `string(printed-label, first)`. Sinon,
+    rien ne change : le libellé est écrit ici, une fois.
     """
     printed_on_escaped = printed_on.replace('"', '\\"')
     page_label = _("Édité le {date} - Page", date=printed_on_escaped) + " "
+    label_content = "string(printed-label, first)" if per_page_label else f'"{page_label}"'
+    marker_rule = ".page-printed-marker { string-set: printed-label attr(data-label); } " if per_page_label else ""
     shared = (
         "border-bottom: 0.75pt solid #cbd5e1; padding-bottom: 1.5mm; vertical-align: bottom; "
         "font-family: sans-serif; font-size: 8pt; "
     )
     return (
-        "@page { "
+        marker_rule
+        + "@page { "
         f'@top-left {{ content: string(resource-school, last); width: 50%; color: #0f172a; font-weight: bold; {shared} }} '
-        f'@top-right {{ content: "{page_label}" counter(page) " / " counter(pages); '
+        f'@top-right {{ content: {label_content} counter(page) " / " counter(pages); '
         f'width: 50%; text-align: right; color: #64748b; {shared} }} '
         "}"
     )
@@ -182,28 +208,50 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
     inactive = inactive_modules(db)
     values = extend_values(report, db, ids, params, report.get_values(db, ids, params), inactive)
     # Date et heure dans la langue de l'utilisateur qui imprime (voir core/i18n, format_datetime).
-    printed_on = format_datetime(datetime.now())
+    printed_at = datetime.now()
+    printed_on = format_datetime(printed_at)
+    printer_language = get_language()
+
+    # Langue du destinataire (lot 11) : un rapport dont les pages ne sont pas toutes dans la langue
+    # de celui qui imprime le dit dans `page_languages` ; « Édité le… Page » suit alors chaque page.
+    page_languages = [language for language in values.get("page_languages", []) if language]
+    per_page_label = any(language != printer_language for language in page_languages)
+    printed_labels = {}
+    for language in page_languages:
+        with use_language(language):
+            printed_labels[language] = _("Édité le {date} - Page", date=format_datetime(printed_at)) + " "
+
+    def page_language(language: Optional[str]) -> str:
+        """Appelé par le gabarit au début de chaque page : ses textes (`_()`) suivent cette langue."""
+        set_request_language(language or printer_language)
+        return ""
 
     stylesheet = _stylesheet("base.css", inactive)
     if report.extra_css:
         stylesheet += "\n" + _stylesheet(report.extra_css, inactive)
     stylesheet += "\n" + PAPERFORMATS[report.paperformat]
-    stylesheet += "\n" + _page_chrome_css(printed_on)
+    stylesheet += "\n" + _page_chrome_css(printed_on, per_page_label)
 
     # Libellés des rapports traduits dans la langue de celui qui imprime (voir core/i18n).
     title = report.document_title(db, ids) if report.document_title else _(report.title or report.label)
 
     template = _environment(inactive).get_template(report.template)
-    return template.render(
-        stylesheet=stylesheet,
-        title=title,
-        # <title> (onglet navigateur / métadonnées PDF) reste TOUJOURS le label du rapport, même
-        # quand `title` (le <h1> visible) est délibérément vide (voir document_title ci-dessus) —
-        # les deux n'ont pas la même fonction, une page sans titre visible garde un onglet lisible.
-        meta_title=_(report.label),
-        printed_on=printed_on,
-        **values,
-    )
+    # Rendu dans sa propre langue courante : `page_language` la change page par page sans que le
+    # reste de la requête (nom du fichier, messages) en soit affecté.
+    with use_language(printer_language):
+        return template.render(
+            page_language=page_language,
+            per_page_label=per_page_label,
+            printed_labels=printed_labels,
+            stylesheet=stylesheet,
+            title=title,
+            # <title> (onglet navigateur / métadonnées PDF) reste TOUJOURS le label du rapport, même
+            # quand `title` (le <h1> visible) est délibérément vide (voir document_title ci-dessus) —
+            # les deux n'ont pas la même fonction, une page sans titre visible garde un onglet lisible.
+            meta_title=_(report.label),
+            printed_on=printed_on,
+            **values,
+        )
 
 
 def render_pdf(report: ReportDef, db: Session, ids: list, params: dict) -> bytes:

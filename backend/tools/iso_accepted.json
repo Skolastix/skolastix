@@ -161,6 +161,61 @@
         "paths./api/instance/admin/databases/{slug}/modules/{name}",
         "components.schemas.ModuleActivationPayload"
       ]
+    },
+    {
+      "écart": "Champ « Langue pour les documents » (document_language) sur les personnes (lot 11, plan § 5.8) — colonne facultative ajoutée",
+      "file": "db_(fresh|demo)_schema\\.json",
+      "drop_json_keys": [
+        "teachers.columns.document_language",
+        "students.columns.document_language",
+        "parents.columns.document_language",
+        "non_teaching_staffs.columns.document_language"
+      ]
+    },
+    {
+      "écart": "Champ « Langue pour les documents » (document_language) sur les personnes (lot 11, plan § 5.8) — vide pour tous",
+      "file": "db_(fresh|demo)_data\\.json",
+      "drop_json_keys": [
+        "teachers.document_language",
+        "students.document_language",
+        "parents.document_language",
+        "non_teaching_staffs.document_language"
+      ]
+    },
+    {
+      "écart": "Champ « Langue pour les documents » (document_language) sur les personnes (lot 11, plan § 5.8) — servi par l'API générique (vide)",
+      "file": "records/(teachers|students|parents|non_teaching_staffs)\\.json",
+      "drop_json_keys": [
+        "body.document_language",
+        "body.items.document_language"
+      ]
+    },
+    {
+      "écart": "Champ « Langue pour les documents » (document_language) sur les personnes (lot 11, plan § 5.8) — publié dans le schéma des personnes",
+      "file": "openapi\\.json",
+      "drop_json_keys": [
+        "components.schemas.teachers_ReadPayload.properties.document_language",
+        "components.schemas.teachers_CreatePayload.properties.document_language",
+        "components.schemas.teachers_UpdatePayload.properties.document_language",
+        "components.schemas.students_ReadPayload.properties.document_language",
+        "components.schemas.students_CreatePayload.properties.document_language",
+        "components.schemas.students_UpdatePayload.properties.document_language",
+        "components.schemas.parents_ReadPayload.properties.document_language",
+        "components.schemas.parents_CreatePayload.properties.document_language",
+        "components.schemas.parents_UpdatePayload.properties.document_language",
+        "components.schemas.non_teaching_staffs_ReadPayload.properties.document_language",
+        "components.schemas.non_teaching_staffs_CreatePayload.properties.document_language",
+        "components.schemas.non_teaching_staffs_UpdatePayload.properties.document_language"
+      ]
+    },
+    {
+      "écart": "Champ « Langue pour les documents » (document_language) sur les personnes (lot 11, plan § 5.8) — ajouté au formulaire décrit des enseignants",
+      "file": "menus_[a-z]+\\.json",
+      "drop_json_items": [
+        {
+          "key": "document_language"
+        }
+      ]
     }
   ],
   "file_renames": {
