@@ -506,6 +506,12 @@ export async function fetchGenericActions(resourceName: string): Promise<any[]> 
 // X-Klepsydrix-Database, que resolve_database exige (428 sinon — voir core/database.py). Ce
 // détour a l'avantage de garder l'impression sur le chemin unique d'apiFetch, donc de continuer à
 // bénéficier du suivi du jeton d'écriture et des redirections d'authentification.
+// Impression refusée parce que trop d'impressions sont déjà en cours (503, pool d'impression saturé
+// — voir architecture.md §22.J). Seul échec PASSAGER de l'impression : l'appelant le présente comme
+// une simple information (« réessayez dans un instant »), pas comme une erreur. Un délai dépassé
+// (504) ou un échec du moteur (500) restent des erreurs : les relancer n'y changerait rien.
+export class PrintBusyError extends Error {}
+
 export async function downloadReport(
   reportName: string,
   ids: number[] = [],
@@ -522,7 +528,8 @@ export async function downloadReport(
   const response = await apiFetch(`/api/report/${reportName}?${query}`);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || _t('Erreur lors de la génération du document.'));
+    const message = errorData.detail || _t('Erreur lors de la génération du document.');
+    throw response.status === 503 ? new PrintBusyError(message) : new Error(message);
   }
 
   // Nom de fichier calculé côté serveur (équivalent de print_report_name chez Odoo), jamais

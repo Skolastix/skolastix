@@ -186,6 +186,26 @@ def test_report_endpoint_through_the_print_pool(db_session: Session, monkeypatch
     assert response.content.startswith(b"%PDF-")
 
 
+@pytest.mark.parametrize("error_name, status", [
+    ("PrintQueueFullError", 503),  # passager : l'interface propose de réessayer
+    ("PrintTimeoutError", 504),    # pas passager : réessayer échouerait de même
+    ("PrintEngineError", 500),
+])
+def test_print_errors_map_to_http_statuses(db_session: Session, monkeypatch, error_name, status):
+    """Seul l'état passager du pool est un 503 (architecture.md §22.J) : l'interface le présente
+    comme une information, tout le reste comme une erreur."""
+    from backend.app.api import report
+    from backend.app.core.pdf import pool
+
+    async def failing_conversion(html, base_url):
+        raise getattr(pool, error_name)("message traduit")
+
+    monkeypatch.setattr(report, "convert_pdf", failing_conversion)
+    response = client.get("/api/report/course_list")
+    assert response.status_code == status
+    assert response.json()["detail"] == "message traduit"
+
+
 def test_report_endpoint_html_format_is_readable(db_session: Session):
     """`?format=html` — le rendu d'itération/débogage, emprunté à /report/html/ d'Odoo."""
     response = client.get("/api/report/course_list?format=html")

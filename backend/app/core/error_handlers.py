@@ -37,7 +37,7 @@ BUSINESS_EXCEPTIONS = [
     (ExclusiveModeActiveError, 423),   # écriture pendant une résolution du solveur
     (ValueError, 400),                 # validation métier — convention du projet
     (PrintQueueFullError, 503),        # pool d'impression saturé (core/pdf/pool.py) : réessayer
-    (PrintTimeoutError, 503),          # conversion trop longue, processus d'impression recréés
+    (PrintTimeoutError, 504),          # conversion trop longue : réessayer n'y changerait rien
     (PrintEngineError, 500),           # processus d'impression en échec deux fois de suite
 ]
 

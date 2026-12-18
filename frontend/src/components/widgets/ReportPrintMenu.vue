@@ -57,10 +57,11 @@ const props = defineProps<{
 const notificationStore = useNotificationStore();
 
 const isOpen = ref(false);
-// Génération PDF potentiellement longue (WeasyPrint, plusieurs secondes sur un rapport de
-// plusieurs pages — voir architecture.md §22.A) : sans indicateur, un clic sans effet visible
-// immédiat lit comme un bouton cassé. Réutilise le sablier déjà porté par BaseButton (voir son
-// prop `loading`) plutôt que d'en inventer un nouveau ici.
+// Génération PDF potentiellement longue (plusieurs secondes, voire plusieurs dizaines pour les
+// grilles de tout un établissement — voir architecture.md §22.I — plus l'attente dans la file du
+// pool d'impression, §22.J) : sans indicateur, un clic sans effet visible immédiat lit comme un
+// bouton cassé. Réutilise le sablier déjà porté par BaseButton (voir son prop `loading`) plutôt
+// que d'en inventer un nouveau ici.
 const pending = ref(false);
 const containerRef = ref<HTMLElement | null>(null);
 const dropdownRef = ref<HTMLElement | null>(null);
@@ -76,7 +77,10 @@ async function runAction(action: any) {
   try {
     await api.downloadReport(action.report, props.resolveIds());
   } catch (error: any) {
-    notificationStore.showNotification('error', error?.message || _t("Erreur lors de la génération du document."));
+    // File d'impression pleine (503) : passager, présenté comme une information qui disparaît
+    // seule — pas une erreur rouge à fermer à la main pour un simple « réessayez ».
+    const type = error instanceof api.PrintBusyError ? 'info' : 'error';
+    notificationStore.showNotification(type, error?.message || _t("Erreur lors de la génération du document."));
   } finally {
     pending.value = false;
   }

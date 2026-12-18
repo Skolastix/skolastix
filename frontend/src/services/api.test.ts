@@ -223,3 +223,31 @@ describe('apiFetch', () => {
     expect(apiModule.getWriteToken()).toBe('jeton-abc');
   });
 });
+
+describe('downloadReport', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function failingDownload(status: number, detail: string) {
+    vi.resetModules();
+    const api = await import('./api');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse({ status, body: { detail } })));
+    const error = await api.downloadReport('course_list').catch((caught) => caught);
+    return { api, error };
+  }
+
+  it("503 (file d'impression pleine) lève PrintBusyError avec le message du serveur", async () => {
+    const { api, error } = await failingDownload(503, "Trop d'impressions en cours : réessayez dans un instant.");
+    expect(error).toBeInstanceOf(api.PrintBusyError);
+    expect(error.message).toBe("Trop d'impressions en cours : réessayez dans un instant.");
+  });
+
+  it("504 (délai dépassé) et 500 restent des erreurs ordinaires : les relancer n'y changerait rien", async () => {
+    for (const status of [504, 500]) {
+      const { api, error } = await failingDownload(status, 'Le document a pris trop de temps à générer.');
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(api.PrintBusyError);
+    }
+  });
+});

@@ -50,11 +50,13 @@ class PrintUnavailableError(Exception):
 
 
 class PrintQueueFullError(PrintUnavailableError):
-    """Trop d'impressions en attente (503)."""
+    """Trop d'impressions en attente (503) : SEUL cas passager, que l'interface présente comme une
+    simple information (« réessayez dans un instant »)."""
 
 
 class PrintTimeoutError(PrintUnavailableError):
-    """Conversion plus longue que `printing.timeout_seconds` (503)."""
+    """Conversion plus longue que `printing.timeout_seconds` (504) : la relancer échouerait de la
+    même façon, ce n'est donc pas un 503."""
 
 
 class PrintEngineError(PrintUnavailableError):

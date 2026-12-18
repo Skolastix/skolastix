@@ -3971,26 +3971,43 @@ non comprise), `max_queue` (20 impressions en attente au-delà de celles en cour
 instance où personne n'imprime), arrêté à l'extinction du serveur ; file pleine → 503 « impressions
 en cours, réessayez dans un instant » plutôt qu'une attente sans limite ; endpoint `async`, le HTML
 préparé dans un thread (`run_in_threadpool`, la session est synchrone), la conversion attendue par
-`await` — plus aucun thread uvicorn bloqué pendant un rendu. Version de bureau : un seul processus
+`await` — plus aucun thread uvicorn bloqué pendant un rendu.
+
+**Codes d'erreur, choisis selon ce que l'utilisateur peut y faire** (`core/error_handlers.py`) :
+
+| Situation | Statut | Réessayer aide ? | Affichage (`ReportPrintMenu.vue`) |
+|---|---|---|---|
+| File pleine (`PrintQueueFullError`) | 503 | oui, dans un instant | information bleue, qui disparaît seule (`PrintBusyError`, `services/api.ts`) |
+| Délai dépassé (`PrintTimeoutError`) | 504 | non, le même document échouera de même | erreur rouge |
+| Deux échecs du moteur (`PrintEngineError`) | 500 | non | erreur rouge |
+
+Le délai dépassé renvoyait 503 dans une première version : un « réessayez » qui échouerait
+forcément. Seul l'état passager du serveur mérite 503.
+
+Version de bureau : un seul processus
 d'impression plutôt que le rendu dans le serveur, pour qu'un plantage de Pango ne fasse pas tomber
 toute l'application ; `WEASYPRINT_DLL_DIRECTORIES` est posé dans `os.environ` avant le démarrage du
 serveur, donc hérité par les processus enfants.
 
-**Interface utilisateur.** Rien à changer : l'endpoint répond toujours directement avec le PDF, le
-bouton « Imprimer » affiche déjà un sablier et le message d'erreur du serveur. Des impressions en
+**Interface utilisateur.** L'endpoint répond toujours directement avec le PDF : le bouton
+« Imprimer » affichait déjà un sablier et le message d'erreur du serveur, seule la présentation du
+503 change (tableau ci-dessus). Des impressions en
 tâche de fond (position dans la file, téléchargement à la fin) demanderaient de garder leur état en
 base, pour ne pas recréer la limite de `SolverState` : écarté tant que le besoin n'est pas avéré.
 
 **Avancement.**
 - Lot 1 (fait) : `PdfEngine`, moteur WeasyPrint, `printing.engine`, `render_pdf` branché sur le
   moteur. Rendu toujours dans le processus du serveur : aucun changement de comportement.
-- Lot 2 (fait) : le pool, ses réglages, l'endpoint `async`, les erreurs 503/500
+- Lot 2 (fait) : le pool, ses réglages, l'endpoint `async`, les erreurs 503/504/500
   (`core/error_handlers.py`), l'arrêt du pool à l'extinction du serveur, et ses tests
   (`test_pdf_pool.py` : vrais processus, parallélisme, file pleine, délai, plantage relancé une fois,
   plantage répété, conversion voisine préservée, recyclage ; aucun module de l'application ni JPype
   chargé dans un processus d'impression ; bout en bout dans `test_api.py`). `workers` vaut encore 0
   par défaut : aucun changement tant que le lot 4 n'a pas fixé les valeurs par défaut.
-- Lot 3 : retouches de l'interface (503 affiché en avertissement).
+- Lot 3 (fait) : 503 présenté comme une information, délai dépassé passé de 503 à 504. Vérifié
+  dans le navigateur sur une instance de test (`workers: 1`, `max_queue: 0`) : deux impressions
+  simultanées des 40 grilles, la première aboutit, la seconde affiche « Trop d'impressions en
+  cours : réessayez dans un instant » en information.
 - Lot 4 : réglages par défaut du serveur et de la version de bureau, vérification sous Windows.
 
 ## 23. Idées pour Plus Tard
