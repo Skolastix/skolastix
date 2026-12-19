@@ -38,6 +38,29 @@ export function pushEntry(kind: EntryKind, text: string): void {
   assistant.entries.push({ id: nextId++, kind, text });
 }
 
+/**
+ * Trace d'un outil (« Lu : cours (28) ») : les traces successives d'une même question tiennent sur une
+ * ligne, le verbe n'étant pas répété (« Lu : cours (28) · matières (12) · Calculé : TRMD (9) »).
+ */
+export function mergeTrace(line: string, trace: string): string {
+  const verbOf = (text: string) => /^([^:]{1,30}) : /.exec(text)?.[1];
+  const segments = line.split(' · ');
+  let lastVerb: string | undefined;
+  for (const segment of segments) lastVerb = verbOf(segment) ?? lastVerb;
+  const verb = verbOf(trace);
+  return `${line} · ${verb && verb === lastVerb ? trace.slice(verb.length + 3) : trace}`;
+}
+
+export function appendTrace(trace: string): void {
+  const last = assistant.entries[assistant.entries.length - 1];
+  if (last?.kind === 'trace') {
+    last.text = mergeTrace(last.text, trace);
+    saveConversation();
+  } else {
+    pushEntry('trace', trace);
+  }
+}
+
 export function clearConversation(): void {
   assistant.entries.splice(0);
   assistant.history.splice(0);

@@ -2,12 +2,15 @@
 // HTML. Un lien n'est cliquable que si `resolveLink` le reconnaît (écran de l'application, rapport) ;
 // sinon son libellé s'affiche en texte simple (spec §6.F).
 import { defineComponent, h, type PropType, type VNode } from 'vue';
+import MenuIcon from '../../components/MenuIcon.vue';
 import { parseMarkdown, type Block, type Inline } from './markdown';
 
 /** Lien reconnu : un écran de l'application, ou un rapport à télécharger (par l'API, qui exige
  *  l'en-tête de la base : jamais un simple lien vers l'adresse du rapport). */
 export interface ResolvedLink {
   kind: 'screen' | 'download';
+  /** Icône de la cible (MenuIcon) : liste, grille, fiche, tableau croisé, téléchargement. */
+  icon: string;
   label: string;
   open: () => void;
 }
@@ -30,7 +33,7 @@ function renderInlines(inlines: Inline[], resolveLink: (href: string, label: str
           class: 'assistant-chip',
           href: '#',
           onClick: (event: MouseEvent) => { event.preventDefault(); link.open(); },
-        }, [h('span', { class: 'assistant-chip-icon', 'aria-hidden': 'true' }, link.kind === 'download' ? '⤓' : '→'), link.label]);
+        }, [h(MenuIcon, { name: link.icon, 'aria-hidden': 'true' }), link.label]);
       }
     }
   });

@@ -62,7 +62,9 @@ class TrmdLine(TransientModel):
         "need_raw_duration_minutes": {"label": N_("Heures enseignées (besoin brut)"), "type": "duration", "readOnly": True},
         "need_weighted_duration_minutes": {"label": N_("Heures pondérées (besoin)"), "type": "duration", "readOnly": True},
         "are_duration_minutes": {"label": N_("ARE"), "type": "duration", "readOnly": True},
-        "total_needs": {"label": N_("Besoins totaux"), "type": "number", "readOnly": True},
+        # En minutes, comme les autres durées (besoin pondéré + ARE) : type "duration", affiché en
+        # heures comme ses voisines — en "number", l'écran montrait 360 à côté de « 6h ».
+        "total_needs": {"label": N_("Besoins totaux"), "type": "duration", "readOnly": True},
         "def_teacher_count": {"label": N_("Nb postes déf."), "type": "number", "readOnly": True},
         "def_teached_duration_minutes": {"label": N_("H. enseignées déf."), "type": "duration", "readOnly": True},
         "def_given_duration_minutes": {"label": N_("Heures données à un autre établissement déf."), "type": "duration", "readOnly": True},

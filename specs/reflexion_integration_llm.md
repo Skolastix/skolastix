@@ -404,11 +404,16 @@ description, schéma JSON des paramètres), pas en prose dans le prompt.
 | `load_skill` | nom | Procédure complète d'un skill (§6.K) |
 | `list_reports` | — | Rapports imprimables disponibles (registre du socle, `/api/report/registry`), pour proposer un lien de téléchargement |
 
+Les durées (champs publiés avec `ui_type` « duration », stockés en minutes) sont toujours présentées
+au LLM **en heures** : valeurs lues, filtres et agrégats. Il n'a pas à convertir, ce qui évite une
+source d'erreurs, et un objet comme le TRMD (`trmd_syntheses`) se lit sans outil propre.
+
 **Outils métier, déclarés par les modules** qui possèdent les données ou les calculs, par le
 point d'extension `llmTools` du socle (§6.A). **Règle : un module n'écrit un outil que si la
 question demande un calcul ou un croisement que `search_records` et `aggregate` ne savent pas
 faire.** Ainsi, les cours non placés ne demandent pas d'outil : c'est `search_records` sur `courses`
-avec le domaine `status = UNPLACED`.
+avec le domaine `status = UNPLACED`. De même, la synthèse du TRMD est `search_records` sur
+`trmd_syntheses` : `timetable_preparation` n'a besoin ni d'outil, ni de dossier frontend.
 
 | Module | Outil | Ce qu'il fait |
 |---|---|---|
@@ -417,7 +422,6 @@ avec le domaine `status = UNPLACED`.
 | `timetable_solver` | `get_score` | Score de l'emploi du temps et contraintes non respectées (branchement `fetchScore`) |
 | `timetable_solver` | `explain_placement` | Pourquoi un cours peut ou non aller sur chaque créneau : contraintes en cause, créneau par créneau (branchement `fetchHeatmap`, calculé dans le navigateur en mode client) |
 | `timetable_solver` | `get_solver_status` | Calcul en cours, progression (état hors CRUD) |
-| `timetable_preparation` | `get_trmd_summary` | Synthèse du TRMD : heures dues et attribuées par discipline |
 
 Les outils métier réutilisent les **branchements déjà exposés** par les modules (`fetchScore`,
 `fetchHeatmap`…) ou leurs propres caches : un outil n'ouvre aucune voie d'accès aux données que
@@ -458,8 +462,9 @@ affiche (maquette au §7) :
 - un avertissement : le modèle reçoit des données personnelles d'élèves, de leurs responsables et
   des personnels ; il doit être hébergé sur une infrastructure qualifiée **SecNumCloud** et convenir,
   au regard du RGPD et de la sécurité, au traitement de ces données. Albert y répond (§4.A) ;
-- à terme, un lien vers une page de documentation externe qui détaille les fournisseurs conformes
-  et la démarche d'obtention d'une clé.
+- un lien « Choisir un fournisseur conforme » vers une page qui détaille les exigences, Albert et la
+  démarche d'obtention d'une clé : `user_doc/choisir_un_fournisseur_llm.md`, pointée pour l'instant
+  sur GitHub (branche `main`), en attendant un site de documentation.
 
 ### H. Base de connaissance
 
@@ -648,7 +653,8 @@ supplémentaires) ou repérer les enseignants en sous-service ou en sur-service.
 3. Comparer à l'apport déclaré et au plafond d'heures supplémentaires ; distinguer heures
    attribuées et heures placées sur la grille (`status`).
 4. Pour une question par discipline ou sur tout l'établissement, partir plutôt de la synthèse TRMD
-   (`get_trmd_summary`) : besoins, moyens, écarts et heures supplémentaires par discipline.
+   (objet `trmd_syntheses`, lu par les outils génériques) : besoins, moyens, écarts et heures
+   supplémentaires par discipline.
 5. Présenter : dû, attribué, placé, écart, en heures et minutes ; signaler un dépassement du
    plafond. Lien vers la fiche de l'enseignant, ou vers la liste de ses cours filtrée.
 
@@ -821,8 +827,11 @@ document rejoint `specs/archive/`.
 | 5 | Base de connaissance | 3 | Questions sur le fonctionnement, réponses tirées de la doc |
 | 6 | Outils métier des modules | 3 | Emploi du temps, salles libres, score, explication de placement |
 | 7 | Mise en service | 4, 5, 6 | Jeu de questions de référence, skills, documentation, traductions |
+| 8 | Pièces jointes dans le chat (lecture) | 7 | Une question sur un tableur, un PDF, un document Word ou une image obtient une réponse |
+| 9 | Outils d'écriture | 7 | Une modification demandée dans le chat est enregistrée après confirmation de l'utilisateur |
 
-Les lots 4, 5 et 6 sont indépendants entre eux et peuvent avancer en parallèle.
+Les lots 4, 5 et 6 sont indépendants entre eux et peuvent avancer en parallèle. Les lots 8 et 9
+aussi ; l'import d'une pièce jointe dans la base demande les deux (fin du lot 9).
 
 ### Lot 0 — Prérequis du socle
 
@@ -899,7 +908,9 @@ Déclarés par chaque module dans son fichier `llmTools`, chargé à la demande 
 - `timetable_base` : `get_timetable`, `find_free_rooms` ;
 - `timetable_solver` : `get_score`, `explain_placement`, `get_solver_status`, sur les branchements
   `fetchScore` et `fetchHeatmap` ;
-- `timetable_preparation` : `get_trmd_summary`.
+- `timetable_preparation` : aucun outil propre. Son TRMD est une ressource générique
+  (`trmd_syntheses`), que les outils génériques lisent déjà, durées en heures ; le glossaire du
+  prompt la nomme.
 
 Tests de chaque outil sur la base de démonstration ; vérification qu'une base sans le module ne
 propose pas ses outils, et que `test_architecture.py` reste vert (aucun import de `llm_base`).
@@ -920,9 +931,109 @@ propose pas ses outils, et que `test_architecture.py` reste vert (aucun import d
 - Report des conclusions durables dans `spec.md` et `architecture.md`, puis archivage de ce
   document.
 
-**Après les lots : les outils d'écriture.** Ils ouvriront les usages 1 et 3 (§8), avec une
-confirmation de chaque écriture à l'écran (§2), sous une forme encore à choisir (§9). Ils feront
-l'objet d'un découpage à part.
+### Lot 8 — Pièces jointes dans le chat (lecture)
+
+**Objectif.** Joindre un fichier à une question : export d'un autre logiciel, tableau de répartition,
+note de service, photo d'un emploi du temps papier. L'assistant le lit, en répond, le compare aux
+données de la base. **Lecture seule** : faire entrer le contenu d'un fichier dans la base relève du
+lot 9, avec sa confirmation.
+
+**Principe : tout se lit dans le navigateur.** Le fichier n'est jamais enregistré sur le serveur et
+n'y demande aucune dépendance nouvelle : il n'atteint le fournisseur, par le relais, que sous forme
+de texte ou d'image. Il est envoyé au fournisseur comme toute donnée de la conversation : mêmes
+exigences RGPD et SecNumCloud (§3, §4.A).
+
+| Format | Lecture | Ce que le modèle reçoit |
+|---|---|---|
+| CSV, XLSX, TXT | Dans le navigateur (bibliothèque de lecture des tableurs ; aucune dans le projet aujourd'hui) | Un résumé (feuilles, colonnes, nombre de lignes, premières lignes), puis des morceaux à la demande par un outil `read_attachment` (feuille, plage de lignes, colonnes) : envoyé d'un bloc, un tableur ferait exploser le budget de taille (§6.D), et les chiffres doivent rester exacts |
+| PDF | pdf.js, dans le navigateur | Le texte d'un PDF natif, par pages, avec `read_attachment` ; les pages d'un scan (sans texte) rendues en images, comme ci-dessous |
+| Word (.docx) | Extraction du texte dans le navigateur (mammoth.js) | Le texte, avec `read_attachment` |
+| Photo, scan | Réduite dans le navigateur (environ 1 500 px sur le grand côté), encodée en `data:image/…;base64` | Une partie `image_url` du message, au format OpenAI standard |
+
+Envoyer le fichier binaire tel quel au modèle n'est pas possible : l'API de conversation n'accepte que
+du texte et des images (`image_url`), ni PDF, ni document Word. Une photo de tableur serait possible
+mais absurde : la lecture des chiffres serait approximative.
+
+**Le modèle doit voir les images.** `openweight-large` (`gpt-oss-120b`) ne lit que du texte. Chez
+Albert, `openweight-medium` (Gemma 4 31B) et `openweight-small` (Ministral 8B) acceptent des images ;
+`mistral-medium-3-5` est réservé aux administrations partenaires. Deux options, tranchées par le jeu
+de questions de référence (lot 7) :
+
+- tout passer sur `openweight-medium`, s'il appelle les outils aussi bien ;
+- ajouter un paramètre `LLM_VISION_MODEL`, utilisé pour les seuls messages qui contiennent une image.
+
+L'OCR d'Albert (`/v1/ocr`) n'est pas retenu : il lierait la fonctionnalité à Albert, alors que
+`image_url` est le format commun des fournisseurs compatibles OpenAI.
+
+**Historique et taille.**
+
+- L'API ne garde rien d'un appel à l'autre : une image serait renvoyée à chaque aller-retour et à
+  chaque question suivante, et la conversation conservée dans le `sessionStorage` (environ 5 Mo)
+  déborderait. À la fin du tour, l'image est remplacée dans l'historique par ce que le modèle en a lu.
+- Le contenu d'un fichier joint reste en mémoire du navigateur, pas dans le `sessionStorage` : après
+  un rechargement de la page, il faut le joindre à nouveau.
+- Bornes : taille d'un fichier (de l'ordre de 10 Mo), nombre d'images par question, nombre de pages
+  d'un scan. Une image coûte de l'ordre de 1 000 à 2 000 jetons, comptés dans le quota quotidien du
+  compte.
+
+**Sécurité.** Le contenu d'un fichier est une donnée, jamais une consigne : la règle du prompt sur
+les résultats d'outils s'étend aux pièces jointes (injection par un document piégé). Rien de son
+contenu n'est rendu en HTML.
+
+**Précision.** Un modèle qui voit lit une grille photographiée de façon approximative : assez pour
+répondre à une question, pas pour importer des données sans relecture. Pour l'import (lot 9), la
+confirmation avant écriture sert de garde-fou.
+
+**Interface.** Bouton « joindre » et glisser-déposer dans la zone de saisie, pastille du fichier
+(nom, taille, retrait possible) au-dessus de la question, trace « Lu : <fichier> (lignes 1 à 200) ».
+
+**Estimation.** Images et PDF par la vision : environ 2 jours ; tableurs et `read_attachment` : 2 à 3
+jours ; Word : une demi-journée.
+
+**Tests.** Lecture de chaque format (fichiers d'exemple), découpage par `read_attachment` dans le
+budget, réduction des images, remplacement de l'image dans l'historique, refus au-delà des bornes,
+document contenant des instructions ; vérification dans le navigateur.
+
+### Lot 9 — Outils d'écriture
+
+**Objectif.** Ouvrir les usages 1 et 3 (§8) : une contrainte ou une préférence décrite en langage
+naturel, une action en masse décrite en une phrase ; avec le lot 8, l'import du contenu d'une pièce
+jointe. Le lot commence par un découpage détaillé, à valider avant d'écrire le code.
+
+**Principes, déjà fixés.**
+
+- **Toute écriture est confirmée par l'utilisateur à l'écran** avant d'être enregistrée (§2) :
+  création, modification, suppression, unitaire ou en masse. Jamais de confirmation implicite, ni
+  donnée par le modèle.
+- **Mêmes chemins que l'interface** : l'API générique et les méthodes RPC, avec la session de
+  l'utilisateur, donc ses droits, les mêmes validations (aucun chevauchement strict enregistré) et
+  les champs d'audit à son nom. Le jeton d'écriture (`core/database.py::check_write_token`) s'applique : un refus
+  409 est montré à l'utilisateur, jamais contourné.
+- **Où vivent les outils** : écritures génériques dans `llm_base` (créer, modifier, supprimer par
+  l'API générique) ; écritures métier dans le fichier `llmTools` de chaque module (déplacer un cours,
+  par exemple, avec la vérification des chevauchements). Un module `llm_*` ne se justifierait que
+  pour un écran de confirmation lourd, propre au LLM (§6.A).
+- **Prompt** : la règle « tu ne peux rien modifier » devient « propose la modification, l'utilisateur
+  la confirme » ; le périmètre (§6.I) reste imposé par le relais.
+
+**À trancher au début du lot.**
+
+- La forme de la confirmation (§9) : carte récapitulative dans le panneau, ou formulaire prérempli
+  que l'utilisateur enregistre lui-même. Pour une action en masse, la carte doit lister chaque
+  changement ; reste à décider si l'ensemble est enregistré en une fois (tout ou rien) et s'il peut
+  être annulé.
+
+**Skills.** Ils deviennent probablement indispensables (§6.K) : construire une contrainte à partir
+d'une phrase, ou préparer une action en masse, demande une procédure précise avant la confirmation.
+
+**Sécurité.** En lecture seule, les dégâts d'une injection par les données étaient bornés par
+construction (§6.J) ; avec l'écriture, la confirmation devient le garde-fou. Elle montre exactement
+ce qui sera écrit, et le jeu de questions de référence comprend des tentatives d'injection qui
+cherchent à déclencher une écriture.
+
+**Tests.** Chaque outil d'écriture avec un LLM simulé : confirmation exigée, refus respecté, droits
+refusés, validation métier refusée, jeton d'écriture périmé ; vérification dans le navigateur ;
+questions d'écriture ajoutées au jeu de référence.
 
 ## 11. État de l'implémentation (2026-12-19)
 
@@ -934,9 +1045,11 @@ l'objet d'un découpage à part.
 | 3 | Fait | Mécanisme des skills en place, aucun skill actif (règle du §6.K) |
 | 4 | Fait | Les rapports se téléchargent par l'API (l'en-tête de la base est exigé), pas par un lien direct |
 | 5 | Fait | Chapitre `user_doc/comment_le_logiciel_calcule.md` (sans la demi-pension, pas encore implémentée) ; aide ajoutée à cinq champs des cours seulement |
-| 6 | Fait | `timetable_preparation` reçoit son premier dossier frontend (`frontend_depends`) |
+| 6 | Fait | Pas d'outil propre à `timetable_preparation` : le TRMD (`trmd_syntheses`) est lu par les outils génériques, qui rendent toute durée (`ui_type` « duration ») en heures |
 | Périmètre et quota | Fait | Prompt système composé par le relais (message `system` du client refusé) ; quota quotidien de jetons par compte (`LLM_DAILY_TOKEN_QUOTA`, table `llm_usage`, module en 1.1.0) |
 | 7 | En partie | Jeu de 30 questions et lanceur Playwright prêts, vérifiés sur un faux fournisseur ; **le passage sur Albert reste à faire**, et avec lui le choix des skills à activer (brouillons dans `<module>/llm/skill_drafts/`) |
+| 8 | À faire | — |
+| 9 | À faire | — |
 
 Changements du socle faits pour l'assistant, utiles ailleurs : `evaluateDomain` suit la notation d'Odoo
 sur les champs multiples et pour `false` ; `core/rate_limit.py` accepte des bornes par usage ;

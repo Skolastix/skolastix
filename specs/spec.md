@@ -178,8 +178,9 @@ Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.m
   (nom ou alias du modèle) et `LLM_DAILY_TOKEN_QUOTA` (jetons par compte et par jour, nombre entier,
   0 = sans plafond). Une base neuve les reçoit préremplis pour Albert (DINUM), clé vide, quota de
   2 millions de jetons. Tant
-  que l'un manque, le panneau explique quoi faire (lien vers les paramètres pour un administrateur) et
-  rappelle les exigences SecNumCloud et RGPD.
+  que l'un manque, le panneau explique quoi faire (lien vers les paramètres pour un administrateur),
+  rappelle les exigences SecNumCloud et RGPD et renvoie à la page « Choisir un fournisseur
+  conforme » (`user_doc/choisir_un_fournisseur_llm.md`).
 - **Lecture seule** : l'assistant lit avec les droits de l'utilisateur, jamais les comptes, les droits,
   les filtres personnels ni les assistants (wizards). Il ne modifie rien : il donne la démarche et un
   lien vers l'écran. Toute écriture future sera confirmée par l'utilisateur.

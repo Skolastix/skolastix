@@ -48,7 +48,8 @@ GLOSSARY = """Glossaire :
 - Alternance A/B : un cours peut n'avoir lieu qu'une semaine sur deux (semaine A ou B).
 - Vœux et contraintes : préférences et indisponibilités des enseignants, classes, salles, cours.
 - Placement automatique : calcul qui place les cours en respectant les contraintes ; le score compte les contraintes non respectées (dures : interdites ; moyennes et souples : pénalités).
-- TRMD : tableau de répartition des moyens par discipline (heures dues, moyens en enseignants, heures postes HP, heures supplémentaires HSA)."""
+- TRMD : tableau de répartition des moyens par discipline (heures dues, moyens en enseignants, heures postes HP, heures supplémentaires HSA) ; objet "trmd_syntheses", une ligne par discipline.
+- Durées : les outils les rendent toujours en heures, même quand le nom du champ finit par "_minutes"."""
 
 MAX_CONTEXT_VALUE = 120
 

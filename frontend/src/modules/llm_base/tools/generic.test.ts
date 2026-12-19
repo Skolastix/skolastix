@@ -15,7 +15,7 @@ vi.mock('../context', async (importOriginal) => {
             properties: {
               id: { type: 'integer', title: 'ID' },
               name: { type: 'string', title: 'Nom' },
-              duration_minutes: { type: 'integer', title: 'Durée' },
+              duration_minutes: { type: 'integer', title: 'Durée', ui_type: 'duration' },
               status: { $ref: '#/components/schemas/CourseStatus', title: 'Statut' },
               subject_id: { anyOf: [{ type: 'integer' }, { type: 'null' }], title: 'Matière', resource: 'subjects' },
               division_ids: { type: 'array', title: 'Classes', resource: 'divisions' },
@@ -85,9 +85,10 @@ describe('outils génériques de l\'assistant', () => {
       resource: 'courses', group_by: ['division_ids'], measures: [{ op: 'count' }, { op: 'sum', field: 'duration_minutes' }],
     }, context);
     expect(result.records).toEqual([
-      { division_ids: '6eA', count: 2, sum_duration_minutes: 180 },
-      { division_ids: '6eB', count: 2, sum_duration_minutes: 180 },
+      { division_ids: '6eA', count: 2, sum_duration_minutes: 3 },
+      { division_ids: '6eB', count: 2, sum_duration_minutes: 3 },
     ]);
+    expect(result.durations_in_hours).toEqual(['duration_minutes']);
     const total: any = await tool('aggregate').execute({ resource: 'courses', domain: [['status', '=', 'UNPLACED']] }, context);
     expect(total.records).toEqual([{ count: 2 }]);
   });
@@ -96,5 +97,22 @@ describe('outils génériques de l\'assistant', () => {
     const result: any = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['name', 'status'] }, context);
     expect(result.record).toEqual({ id: 1, name: 'Maths 6eA', status: 'PLACED' });
     await expect(tool('get_record').execute({ resource: 'courses', id: 99 }, context)).rejects.toThrow('Aucun enregistrement');
+  });
+
+  it('présente les durées en heures : description, lecture, filtre et agrégat', async () => {
+    const fields = await describeFields('courses');
+    expect(fields.find((f) => f.name === 'duration_minutes')).toMatchObject({ type: 'duration', unit: 'heures' });
+    const long: any = await tool('search_records').execute({
+      resource: 'courses', domain: [['duration_minutes', '>=', 1.5]], fields: ['name', 'duration_minutes'],
+    }, context);
+    expect(long.records).toEqual([{ id: 3, name: 'EPS 6eA-6eB', duration_minutes: 2 }]);
+    expect(long.durations_in_hours).toEqual(['duration_minutes']);
+    const record: any = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['duration_minutes'] }, context);
+    expect(record.record.duration_minutes).toBe(1);
+    const byDuration: any = await tool('aggregate').execute({ resource: 'courses', group_by: ['duration_minutes'], measures: [{ op: 'avg', field: 'duration_minutes' }] }, context);
+    expect(byDuration.records).toEqual([
+      { duration_minutes: '1', avg_duration_minutes: 1 },
+      { duration_minutes: '2', avg_duration_minutes: 2 },
+    ]);
   });
 });

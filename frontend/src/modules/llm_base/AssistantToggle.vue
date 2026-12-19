@@ -9,12 +9,13 @@
     :title="$gettext('Assistant (Ctrl + .)')"
     :aria-pressed="assistant.open"
     @click="toggle"
-  >✦</button>
+  ><MenuIcon name="sparkles" /></button>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { assistant } from './state';
+import MenuIcon from '../../components/MenuIcon.vue';
 
 // Bouton visible tant que l'état n'est pas connu, et quand le compte a accès (même si l'assistant
 // n'est pas encore configuré : le panneau explique alors quoi faire).
@@ -36,6 +37,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <style scoped>
-.assistant-toggle { font-size: 16px; color: var(--accent-primary); }
+.assistant-toggle { color: var(--accent-primary); --menu-icon-size: 17px; display: inline-flex; align-items: center; }
 .assistant-toggle.active { background: var(--bg-secondary); }
 </style>

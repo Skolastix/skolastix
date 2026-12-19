@@ -12,8 +12,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Les réponses peuvent contenir des erreurs."
-msgstr "Answers may contain mistakes."
+msgid "les réponses peuvent contenir des erreurs"
+msgstr "answers may contain mistakes"
 
 msgid "Vous regardez : %{where}"
 msgstr "You are viewing: %{where}"
@@ -80,3 +80,9 @@ msgstr "Unknown tool: %{name}"
 
 msgid "Je n'ai pas pu terminer : la question a demandé trop d'étapes. Reformulez-la plus précisément."
 msgstr "I could not finish: the question required too many steps. Rephrase it more precisely."
+
+msgid "Choisir un fournisseur conforme"
+msgstr "Choose a compliant provider"
+
+msgid "Réservé aux administrateurs de la base."
+msgstr "Reserved for database administrators."

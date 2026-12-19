@@ -858,7 +858,7 @@ ou avec le bouton 🗑 du panneau. Le serveur ne garde que des informations tech
 de mots échangés), jamais le contenu. Les questions et les données nécessaires aux réponses sont en
 revanche envoyées au fournisseur du modèle de langage : c'est pourquoi celui-ci doit être hébergé
 sur une infrastructure qualifiée SecNumCloud et convenir au traitement de données personnelles
-d'élèves (voir ci-dessous).
+d'élèves (voir ci-dessous, et [Choisir un fournisseur conforme](choisir_un_fournisseur_llm.md)).
 
 **Mettre en service l'assistant (administrateur de la base).**
 

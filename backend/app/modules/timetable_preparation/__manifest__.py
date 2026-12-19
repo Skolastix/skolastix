@@ -9,7 +9,5 @@
     ),
     "depends": ["timetable_base"],
     "python_depends": ["networkx"],
-    # Dossier frontend/src/modules/timetable_preparation/ : outils de l'assistant (synthèse du TRMD).
-    "frontend_depends": ["timetable_preparation"],
     "extracted_from": {"module": "timetable_base", "version": "1.3.0"},
 }

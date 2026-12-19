@@ -15,6 +15,8 @@ export interface Screen {
   title: string;
   /** Ressources affichées par la feuille (resourceKey de ses panneaux), dans l'ordre. */
   resources: string[];
+  /** Composant du premier panneau (GenericList, TimetableGrid…) : la nature de l'écran. */
+  component?: string;
 }
 
 let cache: Promise<Screen[]> | null = null;
@@ -30,6 +32,7 @@ function collect(nodes: any[], parents: { id: string; title?: string }[], out: S
         path: chain.map((entry) => entry.id),
         title: chain.map((entry) => entry.title).filter(Boolean).join(' › '),
         resources,
+        component: node.panels.find((panel: any) => panel?.component)?.component,
       });
     }
     if (Array.isArray(node.children)) collect(node.children, chain, out);
@@ -70,7 +73,7 @@ export function screenForResource(screens: Screen[], resource: string): Screen |
  * et l'URL de l'application, ou null si la feuille n'existe pas ou n'est pas accessible (le lien
  * s'affiche alors en texte simple, spec §6.F).
  */
-export function resolveInternalLink(href: string, screens: Screen[]): { screen: Screen; url: string } | null {
+export function resolveInternalLink(href: string, screens: Screen[]): { screen: Screen; url: string; hasIds: boolean } | null {
   const match = /^klepsydrix:([A-Za-z0-9_]+)(?:\?(.*))?$/.exec(href.trim());
   if (!match) return null;
   const screen = screens.find((candidate) => candidate.id === match[1]);
@@ -87,5 +90,26 @@ export function resolveInternalLink(href: string, screens: Screen[]): { screen: 
       return null;
     }
   }
-  return { screen, url: screenUrl(screen, { ids, domain }) };
+  return { screen, url: screenUrl(screen, { ids, domain }), hasIds: ids.length > 0 };
+}
+
+/**
+ * Icône d'un lien vers un écran (MenuIcon), selon ce qu'il ouvre : une grille (emploi du temps,
+ * préférences), un tableau croisé, une fiche (formulaire seul, ou liste ouverte sur des
+ * enregistrements précis), sinon une liste.
+ */
+export function screenIcon(screen: Screen, hasIds = false): string {
+  switch (screen.component) {
+    case 'TimetableGrid':
+    case 'PreferenceGrid':
+      return 'grid';
+    case 'GenericPivot':
+      return 'bar-chart-2';
+    case 'GenericForm':
+      return 'file-text';
+    case 'GenericList':
+      return hasIds ? 'file-text' : 'list';
+    default:
+      return 'arrow-right';
+  }
 }

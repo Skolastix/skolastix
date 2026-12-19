@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { nextTick } from 'vue';
-import { assistant, bindStorage, clearConversation, pushEntry } from './state';
+import { appendTrace, assistant, bindStorage, clearConversation, mergeTrace, pushEntry } from './state';
 
 describe('conversation de l\'assistant (sessionStorage)', () => {
   beforeEach(() => {
@@ -26,5 +26,20 @@ describe('conversation de l\'assistant (sessionStorage)', () => {
     expect(assistant.entries.map((e) => e.text)).toEqual(['nouvelle']);
     expect(assistant.history).toHaveLength(1);
     expect(JSON.parse(sessionStorage.getItem('k')!).entries[0].text).toBe('nouvelle');
+  });
+
+  it('regroupe les traces d\'une question sur une ligne, sans répéter le verbe', () => {
+    pushEntry('user', 'Quels cours ne sont pas placés ?');
+    appendTrace('Lu : cours de 6eB (28)');
+    appendTrace('Lu : matières (12)');
+    appendTrace('Calculé : TRMD (9 disciplines)');
+    expect(assistant.entries.map((e) => [e.kind, e.text])).toEqual([
+      ['user', 'Quels cours ne sont pas placés ?'],
+      ['trace', 'Lu : cours de 6eB (28) · matières (12) · Calculé : TRMD (9 disciplines)'],
+    ]);
+    pushEntry('assistant', 'Quatre cours.');
+    appendTrace('Lu : salles (3)');
+    expect(assistant.entries).toHaveLength(4);
+    expect(mergeTrace('emploi du temps', 'Lu : salles (3)')).toBe('emploi du temps · Lu : salles (3)');
   });
 });

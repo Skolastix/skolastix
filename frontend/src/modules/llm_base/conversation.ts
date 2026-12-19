@@ -1,7 +1,7 @@
 // Orchestration d'une question : état du panneau, prompt, outils, harnais. Séparé du composant pour
 // rester testable et réutilisable (ex. une question envoyée depuis un autre écran).
 import { getAppHost, loadModuleLlmTools, type LlmTool } from '../registry';
-import { assistant, pushEntry } from './state';
+import { appendTrace, assistant, pushEntry } from './state';
 import { relayChat } from './api';
 import { compactHistory, runTurn } from './harness';
 import { chatContext, type ScreenContext } from './prompt';
@@ -61,7 +61,7 @@ export async function ask(question: string): Promise<void> {
       tools,
       context: toolContext(),
       relay: (messages, definitions) => relayChat(messages, definitions, context),
-      events: { onTrace: (trace) => pushEntry('trace', trace) },
+      events: { onTrace: appendTrace },
     });
     pushEntry('assistant', answer || $gettext("Je n'ai pas de réponse à donner."));
   } catch (error: any) {

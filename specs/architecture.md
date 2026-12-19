@@ -1870,6 +1870,15 @@ Deux bugs de course distincts trouvés et corrigés en vérifiant ce changement 
 
 **Corollaire du même bug, trouvé en réexaminant `loadFkOptionsForModel('schools')`** (§15.T, "comportement résiduel non corrigé") — cette caractérisation s'est révélée incomplète : le comportement n'est "sans conséquence" QUE dans le cas précis "premier chargement, `activeAdminModel` encore à sa valeur par défaut `'schools'`" (dont les dépendances FK recoupent par coïncidence celles de `loadData()`, voir plus haut). Testé le cas non couvert jusqu'ici — naviguer d'un panneau admin **vers** la grille EDT (pas juste y atterrir directement) : `onLeafChange` ne remet jamais `activeAdminModel` à zéro pour une feuille sans panneau `GenericForm` (la grille EDT elle-même) — il garde la valeur du DERNIER panneau admin visité. Résultat observé (Disciplines → Visualiseur, navigation SPA sans rechargement) : `loadFkOptionsForModel('disciplines')` se redéclenchait sur la grille, tirant `disciplines`/`trmd_budgets` — deux requêtes sans aucun rapport avec les besoins de la grille, contrairement au cas `schools` initial. Corrigé en ajoutant `activeTab.value !== 'admin'` au garde du watch (même principe que `refreshActiveGenericPanel`, juste en dessous dans le même fichier) : `loadFkOptionsForModel` ne se déclenche plus que si un panneau admin est effectivement affiché, quel que soit `activeAdminModel`. Revérifié : atterrissage direct sur la grille (inchangé, `schools`/period_types/periods/groups/class_parts/materials/subjects toujours chargés normalement) et navigation Disciplines → Visualiseur (`disciplines`/`trmd_budgets` ne réapparaissent plus après la navigation).
 
+**Effet de bord de ce garde, corrigé le 2026-12-19.** Au chargement direct d'une URL (ou d'un
+rechargement), la feuille est restaurée avant l'activation des modules : `activeTab` vaut alors
+`'unknown'` (`tabOf`), et ne passe à `'admin'` qu'ensuite (`activateServerModules`). Le watch ne
+surveillant pas `activeTab`, il ne se redéclenchait pas à ce moment-là : les options des relations
+de l'écran n'étaient jamais chargées. Invisible pour les ressources que `loadData()` charge de toute
+façon (enseignants, classes, salles…), le défaut se voyait sur les autres : la colonne Discipline du
+TRMD affichait « Aucun » sur toutes les lignes après un rechargement de la page. Corrigé en ajoutant
+`activeTab` aux sources du watch (le garde reste le même).
+
 ### V. Contexte Ambiant Générique sur `db` pour des Propriétés Calculées (extension de la section G)
 
 Le drapeau ambiant posé sur `db` (section G — réentrance de cascades ORM) se généralise à un
@@ -5847,6 +5856,16 @@ des titres), racinisation minimale du français, index reconstruit quand un fich
 - `AppHost.navigate(url)` : même chemin qu'un retour navigateur (`App.vue::restoreFromLocation`).
 - `AppHost.setSidePanelWidth(px)` : variable `--module-side-panel-width`, que `.shell` retranche de sa
   largeur ; l'écran se resserre au lieu de passer sous le panneau.
+- `MenuIcon.vue` : icônes au trait du menu, réutilisées par le panneau (étincelles, corbeille,
+  croix, bouclier, base de données, liste, grille, envoi…) ; taille réglable par la variable CSS
+  `--menu-icon-size` (18 px par défaut).
+
+**Panneau (`AssistantPanel.vue`).** Les traces des outils d'une même question tiennent sur une ligne,
+sans répéter le verbe (`state.ts::appendTrace`). Un lien vers un écran porte l'icône de ce qu'il
+ouvre, déduite du composant du premier panneau de la feuille (`screens.ts::screenIcon` : liste,
+grille d'emploi du temps ou de préférences, tableau croisé, fiche quand le lien vise des
+enregistrements précis) ; un rapport, l'icône de téléchargement. L'état « non configuré » renvoie à
+`user_doc/choisir_un_fournisseur_llm.md` sur GitHub (`links.ts`).
 
 **Harnais (`harness.ts`, `conversation.ts`).** Boucle d'au plus 8 appels au modèle par question ;
 paramètres vérifiés contre le schéma JSON de l'outil ; erreurs d'outil renvoyées au modèle ; résultat
@@ -5860,10 +5879,12 @@ reçoit une copie de l'historique à chaque appel.
 `get_record`, `aggregate`, `list_screens`, `list_reports`, `load_skill`, `search_documentation`. Lecture
 par le cache partagé (`queryClient.fetchQuery(genericCacheKey(…))`), filtrage par `evaluateDomain`,
 relations rendues par leur nom, budget de taille (20 % de la fenêtre, 3 caractères par jeton), champs
-personnels exclus des valeurs par défaut. Métier : `timetable_base` (`get_timetable`,
+personnels exclus des valeurs par défaut, durées (`ui_type` « duration », stockées en minutes)
+rendues en heures dans les valeurs, les filtres (valeur donnée en heures) et les agrégats, avec la
+liste `durations_in_hours` dans chaque résultat. Métier : `timetable_base` (`get_timetable`,
 `find_free_rooms`), `timetable_solver` (`get_score`, `explain_placement` sur `fetchHeatmap`,
-`get_solver_status`), `timetable_preparation` (`get_trmd_summary`, premier fichier de son dossier
-frontend).
+`get_solver_status`). Une ressource générique n'a pas besoin d'outil propre : le TRMD
+(`trmd_syntheses`, `timetable_preparation`) est lu par les outils génériques, sans dossier frontend.
 
 **Domaines côté interface (`utils/domain.ts`).** `evaluateDomain` suit désormais la notation d'Odoo sur
 un champ multiple (`*_ids` : « = » et « in » testent l'appartenance) et pour `false` (valeur vide) :

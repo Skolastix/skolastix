@@ -12,6 +12,25 @@ const TECHNICAL_FIELDS = new Set(['display_name', 'create_user_id', 'write_user_
 const DEFAULT_FIELD_COUNT = 12;
 const MAX_RELATED_NAMES = 20;
 
+// Durées (champs publiés avec ui_type "duration", stockés en minutes) : toujours présentées au modèle
+// en heures, dans les valeurs lues, les filtres et les agrégats — un TRMD, un service ou un cours se
+// lisent en heures, et le modèle n'a pas à convertir (source d'erreurs). Le nom technique d'un tel
+// champ peut finir par « _minutes » : `unit` et `durations_in_hours` le signalent.
+const HOURS_NOTE = 'Durées en heures (même si le nom du champ finit par _minutes).';
+
+export function minutesToHours(value: unknown): unknown {
+  return typeof value === 'number' ? Math.round((value / 60) * 100) / 100 : value;
+}
+
+function hoursToMinutes(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(hoursToMinutes);
+  return typeof value === 'number' ? Math.round(value * 60) : value;
+}
+
+function durationFields(fieldNames: Iterable<string>, fields: Map<string, FieldInfo>): string[] {
+  return [...fieldNames].filter((name) => fields.get(name)?.type === 'duration');
+}
+
 export interface FieldInfo {
   name: string;
   label: string;
@@ -20,6 +39,8 @@ export interface FieldInfo {
   values?: unknown[];
   options?: { value: unknown; label: string }[];
   help?: string;
+  /** « heures » pour une durée (valeurs converties depuis les minutes stockées). */
+  unit?: string;
 }
 
 function resolveType(prop: any): any {
@@ -52,8 +73,10 @@ export async function describeFields(resource: string): Promise<FieldInfo[]> {
       const ref = base?.$ref || prop?.$ref || (prop?.allOf && prop.allOf[0]?.$ref);
       if (ref) values = schemas[ref.split('/').pop()]?.enum;
       if (base?.enum) values = base.enum;
-      const type = values ? 'enum' : base?.type === 'array' ? 'array' : base?.type || 'string';
+      const isDuration = (prop.ui_type || base?.ui_type) === 'duration';
+      const type = isDuration ? 'duration' : values ? 'enum' : base?.type === 'array' ? 'array' : base?.type || 'string';
       const info: FieldInfo = { name, label: prop.title || name, type };
+      if (isDuration) info.unit = 'heures';
       if (prop.resource || base?.resource) info.resource = prop.resource || base.resource;
       if (values) info.values = values;
       if (prop.help) info.help = prop.help;
@@ -73,7 +96,10 @@ function checkDomain(domain: unknown, fields: Map<string, FieldInfo>): DomainNod
     if (field !== 'id' && !fields.has(field)) throw new Error(`Champ inconnu dans le domaine : ${field}. Champs disponibles : ${[...fields.keys()].join(', ')}.`);
     if (!DOMAIN_OPERATORS.includes(op)) throw new Error(`Opérateur inconnu : ${op}. Opérateurs : ${DOMAIN_OPERATORS.join(', ')}.`);
   }
-  return domain as DomainNode;
+  // Valeurs des durées données en heures par le modèle, comparées aux minutes stockées.
+  return domain.map((token) => (Array.isArray(token) && fields.get(token[0])?.type === 'duration'
+    ? [token[0], token[1], hoursToMinutes(token[2])]
+    : token)) as DomainNode;
 }
 
 async function relatedNames(resource: string, ids: number[], context: LlmToolContext): Promise<Map<number, string>> {
@@ -114,6 +140,8 @@ async function project(records: any[], fieldNames: string[], fields: Map<string,
         if (value.length > MAX_RELATED_NAMES) out[`${name}_count`] = value.length;
       } else if (names && typeof value === 'number') {
         out[name] = { id: value, name: names.get(value) || `#${value}` };
+      } else if (fields.get(name)?.type === 'duration') {
+        out[name] = minutesToHours(value);
       } else {
         out[name] = value;
       }
@@ -160,7 +188,7 @@ function fitInBudget(base: Record<string, unknown>, rows: any[], budget: number)
 
 const domainSchema = {
   type: 'array',
-  description: 'Filtre en notation Odoo : liste de conditions [champ, opérateur, valeur] (ET implicite), avec "|" et "!" en préfixe. Opérateurs : =, !=, >, <, >=, <=, in, not in, like, ilike. false désigne une valeur vide. Sur un champ multiple (*_ids), "=" teste l\'appartenance.',
+  description: 'Filtre en notation Odoo : liste de conditions [champ, opérateur, valeur] (ET implicite), avec "|" et "!" en préfixe. Opérateurs : =, !=, >, <, >=, <=, in, not in, like, ilike. false désigne une valeur vide. Sur un champ multiple (*_ids), "=" teste l\'appartenance. Sur une durée, la valeur est en heures.',
   items: {},
 };
 
@@ -180,7 +208,7 @@ const listResources: LlmTool = {
 
 const describeResource: LlmTool = {
   name: 'describe_resource',
-  description: 'Décrit les champs d\'un objet : nom, libellé, type, objet lié (resource), valeurs possibles. À appeler avant de filtrer sur un champ que tu ne connais pas.',
+  description: 'Décrit les champs d\'un objet : nom, libellé, type, objet lié (resource), valeurs possibles, aide. Une durée (type "duration") est toujours exprimée en heures. À appeler avant de filtrer sur un champ que tu ne connais pas.',
   parameters: { type: 'object', properties: { resource: { type: 'string', description: 'Nom technique (ex. "courses")' } }, required: ['resource'] },
   async execute(args) {
     return { resource: args.resource, fields: await describeFields(args.resource) };
@@ -220,7 +248,8 @@ const searchRecords: LlmTool = {
     const limit = Math.max(1, Math.min(args.limit || 100, 1000));
     const page = records.slice(offset, offset + limit);
     const rows = await project(page, fieldNames, fields, context);
-    return fitInBudget({ resource: args.resource, total: records.length, offset }, rows, context.budget);
+    const durations = durationFields(fieldNames, fields);
+    return fitInBudget({ resource: args.resource, total: records.length, offset, ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) }, rows, context.budget);
   },
   summarize: (args, result) => `Lu : ${args.resource} (${result?.returned ?? 0}${result?.total > (result?.returned ?? 0) ? ` sur ${result.total}` : ''})`,
 };
@@ -240,7 +269,8 @@ const getRecord: LlmTool = {
     const record = (await context.readAll(args.resource)).find((candidate) => candidate.id === args.id);
     if (!record) throw new Error(`Aucun enregistrement ${args.id} dans ${args.resource} (ou il n'est pas visible pour cet utilisateur).`);
     const [projected] = await project([record], fieldNames, fields, context);
-    return { resource: args.resource, record: projected };
+    const durations = durationFields(fieldNames, fields);
+    return { resource: args.resource, record: projected, ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) };
   },
   summarize: (args, result) => `Lu : ${args.resource} ${result?.record ? '« ' + (labelOf(result.record) || args.id) + ' »' : args.id}`,
 };
@@ -290,7 +320,8 @@ const aggregate: LlmTool = {
     const keyValues = (record: any): string[][] => groupBy.map((name) => {
       const value = record[name];
       const values = Array.isArray(value) ? (value.length ? value : [null]) : [value];
-      return values.map((v) => (v === null || v === undefined ? '(vide)' : names.get(name)?.get(v) ?? String(v)));
+      const isDuration = fields.get(name)?.type === 'duration';
+      return values.map((v) => (v === null || v === undefined ? '(vide)' : names.get(name)?.get(v) ?? String(isDuration ? minutesToHours(v) : v)));
     });
     const groups = new Map<string, { key: Record<string, string>; rows: any[] }>();
     for (const record of records) {
@@ -307,17 +338,19 @@ const aggregate: LlmTool = {
       if (measure.op === 'count') return rows.length;
       const numbers = rows.map((row) => row[measure.field!]).filter((value) => typeof value === 'number');
       if (!numbers.length) return null;
+      const inHours = (value: number) => (fields.get(measure.field!)?.type === 'duration' ? minutesToHours(value) as number : value);
       switch (measure.op) {
-        case 'sum': return numbers.reduce((a, b) => a + b, 0);
-        case 'avg': return Math.round((numbers.reduce((a, b) => a + b, 0) / numbers.length) * 100) / 100;
-        case 'min': return Math.min(...numbers);
-        case 'max': return Math.max(...numbers);
+        case 'sum': return inHours(numbers.reduce((a, b) => a + b, 0));
+        case 'avg': return Math.round((inHours(numbers.reduce((a, b) => a + b, 0)) / numbers.length) * 100) / 100;
+        case 'min': return inHours(Math.min(...numbers));
+        case 'max': return inHours(Math.max(...numbers));
       }
     };
     const label = (measure: Measure) => (measure.op === 'count' ? 'count' : `${measure.op}_${measure.field}`);
     const rows = [...groups.values()].map((group) => ({ ...group.key, ...Object.fromEntries(measures.map((m) => [label(m), compute(group.rows, m)])) }));
     if (!groupBy.length && rows.length === 0) rows.push(Object.fromEntries(measures.map((m) => [label(m), m.op === 'count' ? 0 : null])) as any);
-    return fitInBudget({ resource: args.resource, matched: records.length, groups: rows.length }, rows, context.budget);
+    const durations = durationFields([...groupBy, ...measures.map((m) => m.field || '')], fields);
+    return fitInBudget({ resource: args.resource, matched: records.length, groups: rows.length, ...(durations.length ? { durations_in_hours: durations, note: HOURS_NOTE } : {}) }, rows, context.budget);
   },
   summarize: (args, result) => `Calculé : ${args.resource} (${result?.matched ?? 0} enregistrements${result?.groups > 1 ? `, ${result.groups} groupes` : ''})`,
 };

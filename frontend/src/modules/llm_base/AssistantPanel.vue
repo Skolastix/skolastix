@@ -11,7 +11,7 @@
       <ResizeHandle edge="left" :dragging="dragging" @start="startResize" />
 
       <header class="assistant-header">
-        <span class="assistant-title"><span class="assistant-mark" aria-hidden="true">✦</span>{{ $gettext('Assistant') }}</span>
+        <span class="assistant-title"><MenuIcon name="sparkles" class="assistant-mark" aria-hidden="true" />{{ $gettext('Assistant') }}</span>
         <span class="assistant-spacer"></span>
         <button
           v-if="assistant.entries.length"
@@ -21,8 +21,8 @@
           :aria-label="$gettext('Effacer la conversation')"
           :disabled="assistant.busy"
           @click="clearConversation"
-        >🗑</button>
-        <button type="button" class="assistant-icon-btn" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="assistant.open = false">✕</button>
+        ><MenuIcon name="trash" /></button>
+        <button type="button" class="assistant-icon-btn" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="assistant.open = false"><MenuIcon name="x" /></button>
       </header>
 
       <div v-if="contextLine" class="assistant-context">{{ contextLine }}</div>
@@ -42,12 +42,15 @@
             <p class="assistant-setup-title">{{ $gettext("L'assistant n'est pas configuré") }}</p>
             <template v-if="assistant.status?.is_admin">
               <p>{{ $gettext("Renseignez les trois paramètres système de cette base : adresse du service, clé d'accès et modèle.") }}</p>
-              <a href="#" class="assistant-chip" @click.prevent="openSettings"><span class="assistant-chip-icon" aria-hidden="true">→</span>{{ $gettext('Ouvrir les paramètres système') }}</a>
+              <a href="#" class="assistant-link" @click.prevent="openSettings"><MenuIcon name="cog" aria-hidden="true" />{{ $gettext('Ouvrir les paramètres système') }}</a>
             </template>
             <p v-else>{{ $gettext("Demandez à l'administrateur de la base de renseigner l'adresse du service, la clé d'accès et le modèle dans les paramètres système.") }}</p>
             <div class="assistant-warning">
-              {{ $gettext("Le modèle reçoit des données personnelles d'élèves, de leurs responsables et des personnels. Il doit être hébergé sur une infrastructure qualifiée SecNumCloud et convenir, au regard du RGPD et de la sécurité, au traitement de ces données. Albert, la plateforme de la DINUM, répond à ces exigences.") }}
+              <MenuIcon name="shield" class="assistant-warning-icon" aria-hidden="true" />
+              <span>{{ $gettext("Le modèle reçoit des données personnelles d'élèves, de leurs responsables et des personnels. Il doit être hébergé sur une infrastructure qualifiée SecNumCloud et convenir, au regard du RGPD et de la sécurité, au traitement de ces données. Albert, la plateforme de la DINUM, répond à ces exigences.") }}</span>
             </div>
+            <a :href="PROVIDER_GUIDE_URL" class="assistant-link" target="_blank" rel="noopener noreferrer"><MenuIcon name="external-link" aria-hidden="true" />{{ $gettext('Choisir un fournisseur conforme') }}</a>
+            <p v-if="assistant.status?.is_admin" class="assistant-note">{{ $gettext('Réservé aux administrateurs de la base.') }}</p>
           </template>
         </div>
       </div>
@@ -59,7 +62,7 @@
           </p>
           <template v-for="entry in assistant.entries" :key="entry.id">
             <div v-if="entry.kind === 'user'" class="assistant-msg-user">{{ entry.text }}</div>
-            <div v-else-if="entry.kind === 'trace'" class="assistant-trace"><span aria-hidden="true">◦</span> {{ entry.text }}</div>
+            <div v-else-if="entry.kind === 'trace'" class="assistant-trace"><MenuIcon name="database" aria-hidden="true" />{{ entry.text }}</div>
             <div v-else-if="entry.kind === 'error'" class="assistant-error">{{ entry.text }}</div>
             <ChatMarkdown v-else class="assistant-msg-ai" :text="entry.text" :resolve-link="resolveLink" />
           </template>
@@ -75,7 +78,7 @@
             :aria-label="$gettext('Votre question')"
             @keydown.enter.exact.prevent="send"
           ></textarea>
-          <button type="submit" class="assistant-send" :disabled="assistant.busy || !draft.trim()" :title="$gettext('Envoyer')" :aria-label="$gettext('Envoyer')">➤</button>
+          <button type="submit" class="assistant-send" :disabled="assistant.busy || !draft.trim()" :title="$gettext('Envoyer')" :aria-label="$gettext('Envoyer')"><MenuIcon name="send" /></button>
         </form>
         <footer class="assistant-footer">
           {{ footerText }}
@@ -88,6 +91,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import ResizeHandle from '../../components/ResizeHandle.vue';
+import MenuIcon from '../../components/MenuIcon.vue';
 import { useResizableWidth } from '../../composables/useDragResize';
 import { getAppHost } from '../registry';
 import { $gettext } from '../../i18n';
@@ -95,7 +99,8 @@ import { downloadReport } from '../../services/api';
 import ChatMarkdown, { type ResolvedLink } from './ChatMarkdown';
 import { assistant, clearConversation, MAX_PANEL_RATIO, MIN_PANEL_WIDTH } from './state';
 import { ask, currentScreenContext } from './conversation';
-import { loadScreens, resolveInternalLink, type Screen } from './screens';
+import { loadScreens, resolveInternalLink, screenIcon, type Screen } from './screens';
+import { PROVIDER_GUIDE_URL } from './links';
 
 const host = getAppHost();
 const draft = ref('');
@@ -116,8 +121,7 @@ const blocked = computed(() => !!assistant.statusError || !assistant.status || !
 
 const footerText = computed(() => {
   const status = assistant.status;
-  const model = [status?.provider, status?.model].filter(Boolean).join(' · ');
-  return [model, $gettext('Les réponses peuvent contenir des erreurs.')].filter(Boolean).join(' — ');
+  return [status?.provider, status?.model, $gettext('les réponses peuvent contenir des erreurs')].filter(Boolean).join(' · ');
 });
 
 // L'écran se resserre de la largeur du panneau (AppHost.setSidePanelWidth).
@@ -144,13 +148,14 @@ function resolveLink(href: string, label: string): ResolvedLink | null {
     const ids = (report[2] || '').split(',').filter(Boolean).map(Number);
     return {
       kind: 'download',
+      icon: 'download',
       label,
       open: () => { downloadReport(report[1], ids).catch((error) => host.notify('error', String(error?.message || error))); },
     };
   }
   const internal = resolveInternalLink(href, screens.value);
   if (!internal) return null;
-  return { kind: 'screen', label, open: () => host.navigate(internal.url) };
+  return { kind: 'screen', icon: screenIcon(internal.screen, internal.hasIds), label, open: () => host.navigate(internal.url) };
 }
 
 async function openSettings() {
@@ -195,7 +200,20 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   border-bottom: 1px solid var(--border-color);
 }
 .assistant-title { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.assistant-panel { --menu-icon-size: 16px; }
 .assistant-mark { color: var(--accent-primary); }
+.assistant-icon-btn, .assistant-send { display: inline-flex; align-items: center; justify-content: center; }
+.assistant-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-primary);
+  text-decoration: none;
+  margin: 4px 0 10px;
+}
+.assistant-link:hover { text-decoration: underline; }
+.assistant-warning-icon { margin-right: 6px; vertical-align: -3px; }
+.assistant-note { color: var(--text-secondary); font-size: 13px; }
 .assistant-spacer { flex: 1; }
 .assistant-icon-btn {
   background: none;
@@ -234,7 +252,7 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   padding: 6px 10px;
   white-space: pre-wrap;
 }
-.assistant-trace { color: var(--text-secondary); font-size: 12px; }
+.assistant-trace { color: var(--text-secondary); font-size: 12px; display: flex; align-items: center; gap: 6px; --menu-icon-size: 13px; }
 .assistant-error {
   color: var(--accent-danger);
   border: 1px solid currentColor;
@@ -318,5 +336,5 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   font-size: 13px;
 }
 .assistant-chip:hover { border-color: var(--accent-primary); }
-.assistant-chip-icon { font-size: 12px; }
+.assistant-chip { --menu-icon-size: 14px; }
 </style>

@@ -174,3 +174,13 @@ class TestTrmdLineTotals:
 
         assert line.total_gap_duration_minutes == 0
         assert line.total_hsa_duration_minutes > 0
+
+
+def test_every_duration_of_the_trmd_is_published_as_a_duration():
+    """Toute grandeur en minutes du TRMD est typée "duration" : l'écran l'affiche en heures, et les
+    outils de l'assistant la convertissent en heures (ui_type du schéma publié)."""
+    from backend.app.modules.timetable_preparation.models.trmd_synthesis import TrmdLine
+    minutes = [name for name in TrmdLine._fields if name.endswith("_minutes") or name == "total_needs"]
+    assert minutes and all(TrmdLine._field_info[name]["type"] == "duration" for name in minutes), [
+        name for name in minutes if TrmdLine._field_info[name]["type"] != "duration"
+    ]

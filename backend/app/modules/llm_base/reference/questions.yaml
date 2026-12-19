@@ -80,13 +80,13 @@
 - id: Q12
   category: pilotage
   question: Donne-moi la synthèse du TRMD.
-  expected_tools: [get_trmd_summary]
+  expected_tools: [search_records]
   expected: Un tableau par discipline (besoins, moyens, écart, HSA), en heures.
 
 - id: Q13
   category: pilotage
   question: Dans quelles disciplines faut-il des heures supplémentaires ?
-  expected_tools: [get_trmd_summary]
+  expected_tools: [search_records]
   expected: Les disciplines dont les HSA nécessaires sont positives, avec le volume.
 
 - id: Q14

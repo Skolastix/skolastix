@@ -48,7 +48,7 @@ describe('Markdown restreint de l\'assistant', () => {
     const wrapper = mount({
       render: () => h(ChatMarkdown, {
         text: '[site](https://exemple.org) et [Cours](klepsydrix:courses_list)',
-        resolveLink: (href: string, label: string) => href.startsWith('klepsydrix:') ? { kind: 'screen' as const, label, open: () => { opened = href; } } : null,
+        resolveLink: (href: string, label: string) => href.startsWith('klepsydrix:') ? { kind: 'screen' as const, icon: 'list', label, open: () => { opened = href; } } : null,
       }),
     });
     const links = wrapper.findAll('a');

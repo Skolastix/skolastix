@@ -754,7 +754,13 @@ async function loadFkOptionsForModel(model: string) {
 // contrairement au cas "premier chargement" ci-dessus (activeAdminModel === 'schools' par défaut,
 // dont les dépendances FK recoupent par coïncidence celles de loadData()). Même garde que
 // refreshActiveGenericPanel un peu plus bas.
-watch([activeAdminModel, openApiSpec, activeLeaf], () => {
+//
+// activeTab parmi les sources : au chargement direct d'une URL, la feuille est restaurée AVANT
+// l'activation des modules — activeTab vaut alors 'unknown' (tabOf) et ne passe à 'admin' qu'après
+// (onModulesActivated). Sans cette source, le watch ne se redéclenchait pas à ce moment-là : les
+// options des relations de l'écran n'étaient jamais chargées, et une relation que rien d'autre ne
+// charge (ex. disciplines sur le TRMD) s'affichait « Aucun » après un rechargement de la page.
+watch([activeAdminModel, openApiSpec, activeLeaf, activeTab], () => {
   if (!activeLeaf.value || activeTab.value !== 'admin') return;
   loadFkOptionsForModel(activeAdminModel.value);
 }, { immediate: true });
