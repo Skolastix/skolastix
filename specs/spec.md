@@ -173,9 +173,11 @@ Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.m
   les autres panneaux, qui reste ouvert pendant la navigation. Réservé au groupe « Assistant », attribué
   à tous les comptes de la base (à l'installation du module et à chaque création de compte) ;
   l'administrateur peut en retirer un compte.
-- **Configuration, base par base** : trois paramètres système, `LLM_ENDPOINT` (adresse, jusqu'à `/v1`,
-  URL complète exigée), `LLM_API_KEY` (clé, paramètre secret : jamais renvoyée en clair) et `LLM_MODEL`
-  (nom ou alias du modèle). Une base neuve les reçoit préremplis pour Albert (DINUM), clé vide. Tant
+- **Configuration, base par base** : quatre paramètres système, `LLM_ENDPOINT` (adresse, jusqu'à `/v1`,
+  URL complète exigée), `LLM_API_KEY` (clé, paramètre secret : jamais renvoyée en clair), `LLM_MODEL`
+  (nom ou alias du modèle) et `LLM_DAILY_TOKEN_QUOTA` (jetons par compte et par jour, nombre entier,
+  0 = sans plafond). Une base neuve les reçoit préremplis pour Albert (DINUM), clé vide, quota de
+  2 millions de jetons. Tant
   que l'un manque, le panneau explique quoi faire (lien vers les paramètres pour un administrateur) et
   rappelle les exigences SecNumCloud et RGPD.
 - **Lecture seule** : l'assistant lit avec les droits de l'utilisateur, jamais les comptes, les droits,
@@ -185,8 +187,13 @@ Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.m
   et vers un rapport (`klepsydrix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
 - **Conversation** : dans le navigateur seulement (sessionStorage, par base et par compte), effacée par
   le bouton du panneau et à la déconnexion. Le serveur ne journalise que des métadonnées.
-- **Limites** : 30 questions par minute et par compte ; 8 appels au modèle au plus par question ;
-  conversation de 200 messages au plus.
+- **Périmètre** : l'assistant ne traite que ce qui relève du logiciel et de l'organisation de
+  l'établissement (emplois du temps, services, classes, salles, contraintes, calcul, TRMD, rentrée) ;
+  toute autre demande est refusée en une phrase. Ces règles sont posées par le serveur : le navigateur
+  ne peut pas les remplacer.
+- **Limites** : 30 questions par minute et par compte ; quota quotidien de jetons par compte (question
+  et réponse, tous allers-retours compris), au-delà duquel le compte est refusé jusqu'au lendemain ;
+  8 appels au modèle au plus par question ; conversation de 200 messages au plus.
 
 ### Langue de l'interface
 

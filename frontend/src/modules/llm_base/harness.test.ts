@@ -27,16 +27,17 @@ describe('harnais de l\'assistant', () => {
     const history: ApiMessage[] = [{ role: 'user', content: 'Combien de classes ?' }];
     const traces: string[] = [];
     const answer = await runTurn({
-      systemPrompt: 'Tu es l\'assistant.', history, tools: [countTool], context,
+      history, tools: [countTool], context,
       relay: async (messages, tools) => { sent.push(messages); expect(tools[0].function.name).toBe('aggregate'); return { message: replies.shift()! }; },
       events: { onTrace: (t) => traces.push(t) },
     });
     expect(answer).toBe('Il y a **3** classes.');
     expect(traces).toEqual(['Calculé : divisions (3)']);
     expect(sent).toHaveLength(2);
-    expect(sent[0][0]).toEqual({ role: 'system', content: 'Tu es l\'assistant.' });
-    expect(sent[1].map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
-    expect(JSON.parse(sent[1][3].content as string)).toEqual({ resource: 'divisions', count: 3 });
+    // Aucun message « system » : le relais compose le prompt (backend llm_base/prompt.py).
+    expect(sent[0]).toEqual([{ role: 'user', content: 'Combien de classes ?' }]);
+    expect(sent[1].map((m) => m.role)).toEqual(['user', 'assistant', 'tool']);
+    expect(JSON.parse(sent[1][2].content as string)).toEqual({ resource: 'divisions', count: 3 });
     expect(history.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'assistant']);
   });
 
@@ -44,7 +45,7 @@ describe('harnais de l\'assistant', () => {
     const history: ApiMessage[] = [{ role: 'user', content: 'boucle' }];
     let calls = 0;
     const answer = await runTurn({
-      systemPrompt: '', history, tools: [countTool], context, maxRounds: 3,
+      history, tools: [countTool], context, maxRounds: 3,
       relay: async () => { calls += 1; return { message: { role: 'assistant', content: null, tool_calls: [call(`c${calls}`, 'aggregate', { resource: 'x' })] } }; },
     });
     expect(calls).toBe(3);

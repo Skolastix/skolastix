@@ -35,6 +35,8 @@ class LlmConfig:
     endpoint: str
     api_key: str
     model: str
+    # Jetons par compte et par jour ; 0 = sans plafond (paramètre LLM_DAILY_TOKEN_QUOTA).
+    daily_token_quota: int = 0
 
     @property
     def configured(self) -> bool:
@@ -51,12 +53,17 @@ class LlmConfig:
 
 def read_config(db) -> LlmConfig:
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.modules.llm_base.models.settings import LLM_API_KEY, LLM_ENDPOINT, LLM_MODEL
+    from backend.app.modules.llm_base.models.settings import (
+        DEFAULT_DAILY_TOKEN_QUOTA, LLM_API_KEY, LLM_DAILY_TOKEN_QUOTA, LLM_ENDPOINT, LLM_MODEL,
+    )
 
     def value(key: str) -> str:
         return (SystemSetting.get_system_setting_value(db, key) or "").strip()
 
-    return LlmConfig(endpoint=value(LLM_ENDPOINT).rstrip("/"), api_key=value(LLM_API_KEY), model=value(LLM_MODEL))
+    # Paramètre absent ou vide : la valeur par défaut, jamais « sans plafond » par accident.
+    quota = value(LLM_DAILY_TOKEN_QUOTA) or DEFAULT_DAILY_TOKEN_QUOTA
+    return LlmConfig(endpoint=value(LLM_ENDPOINT).rstrip("/"), api_key=value(LLM_API_KEY), model=value(LLM_MODEL),
+                     daily_token_quota=int(quota) if quota.isdigit() else int(DEFAULT_DAILY_TOKEN_QUOTA))
 
 
 class ProviderError(Exception):

@@ -531,8 +531,8 @@ class TestSystemSettingDeclarations:
         llm_keys = [k for k in all_keys if k.startswith("LLM_")]
         keys = [k for k in all_keys if k not in llm_keys]
         if "llm_base" in loaded:
-            assert llm_keys == ["LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL"]
-            assert all_keys[-3:] == llm_keys
+            assert llm_keys == ["LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL", "LLM_DAILY_TOKEN_QUOTA"]
+            assert all_keys[-len(llm_keys):] == llm_keys
         if {"base_school_french", "timetable_preparation"} <= loaded:
             # Même ordre que l'ancienne énumération fermée du socle.
             assert keys == [

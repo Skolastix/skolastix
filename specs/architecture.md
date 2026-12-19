@@ -4895,6 +4895,12 @@ d'audit, empreintes de mots de passe, date du jour dans les documents.
 Les écarts acceptés (plan, § 7.1) sont décrits dans `backend/tools/iso_accepted.json` : chaque règle
 vise des fichiers et retire des deux côtés, avant comparaison, ce qu'elle autorise à différer.
 
+**Captures : comparaison inopérante jusqu'au 2026-12-19.** Les captures étaient comparées en RGBA ; or
+`getbbox()` ne regarde alors que la transparence (Pillow ≥ 10), toujours identique pour des captures
+opaques : aucune différence de pixels n'était signalée. Elles sont désormais comparées en RGB. Relues
+après coup, les captures des lots 8, 10 et 11 diffèrent de la référence sur 4, 12 et 11 pages : ces
+écarts n'ont jamais été examinés.
+
 **La référence est celle du lot 0** et se régénère à tout moment depuis son commit. Elle est gardée
 localement dans `logs/iso_reference/lot0/` (ignoré par git, 13 Mo).
 
@@ -5794,8 +5800,8 @@ Conception, choix et lots : [reflexion_integration_llm.md](reflexion_integration
 documentation, groupe « Assistant ») et `frontend/src/modules/llm_base/` (panneau, harnais, outils
 génériques), déclaré par `frontend_depends`. `llm_base` ne dépend que du socle.
 
-**Paramètres.** `models/settings.py` déclare `LLM_ENDPOINT`, `LLM_API_KEY` (`secret=True`, §28.I) et
-`LLM_MODEL`, placés en fin de liste (ancres de repli). `hooks.py::post_install` pose les valeurs
+**Paramètres.** `models/settings.py` déclare `LLM_ENDPOINT`, `LLM_API_KEY` (`secret=True`, §28.I),
+`LLM_MODEL` et `LLM_DAILY_TOKEN_QUOTA`, placés en fin de liste (ancres de repli). `hooks.py::post_install` pose les valeurs
 d'Albert (clé vide), écrit tout de suite le groupe « Assistant » (`sync_rights(only_groups=…)` : les
 groupes des modules ne sont sinon écrits qu'après `post_install`) et y range tous les comptes ;
 `models/user.py` y ajoute chaque compte créé.
@@ -5809,6 +5815,22 @@ configuré, ajoute la clé, limite le débit par compte (30 par minute, `core/ra
 désormais des bornes propres à chaque usage) et la taille (200 messages, 64 outils, 1,5 million de
 caractères), traduit les erreurs du fournisseur (clé refusée, modèle inconnu, quota, délai) et ne
 journalise qu'une ligne de métadonnées par échange.
+
+**Prompt imposé par le relais (`prompt.py`).** Le relais compose le prompt système (rôle, périmètre,
+règles, liens, glossaire, contexte, skills des modules actifs) et le place en tête ; le schéma de la
+requête n'admet pas le rôle `system` (422). Sans cela, `/api/llm/chat` serait un accès généraliste au
+modèle pour qui l'appelle directement, avec la clé de la base. Le navigateur envoie le champ
+`context` (`screen_title`, `record_label`, `resource` contrôlé par motif, `record_id`, `language`
+`fr`/`en`) ; chaque texte est ramené à une ligne de 120 caractères au plus et cité entre guillemets.
+
+**Quota quotidien (`models/usage.py`).** Table brute `llm_usage` (compte, jour, requêtes, jetons de la
+question et de la réponse) — pas un modèle ORM, que l'API générique exposerait. Le relais refuse
+(429) un compte qui a atteint `LLM_DAILY_TOKEN_QUOTA` avant d'appeler le fournisseur, puis ajoute
+l'`usage` renvoyé, dans une session ouverte après l'appel. En base plutôt qu'en mémoire : le quota
+survit à un redémarrage et vaut pour tous les workers. Paramètre absent ou vide : valeur par défaut,
+jamais « sans plafond ». Module en 1.1.0 : la table vient des ajouts automatiques, le paramètre d'une
+migration `post_` pour les bases où le module était installé. `GET /api/llm/status` renvoie
+`daily_token_quota` et `tokens_used_today`.
 
 **Connaissance (`knowledge.py`).** `GET /api/llm/skills`, `/skills/{nom}` : procédures Markdown des
 modules actifs (`<module>/llm/skills/*.md`, en-tête `name`/`description`). `GET /api/llm/docs/search` :
@@ -5829,8 +5851,9 @@ des titres), racinisation minimale du français, index reconstruit quand un fich
 **Harnais (`harness.ts`, `conversation.ts`).** Boucle d'au plus 8 appels au modèle par question ;
 paramètres vérifiés contre le schéma JSON de l'outil ; erreurs d'outil renvoyées au modèle ; résultat
 hors budget remplacé par une consigne ; historique allégé près de la fenêtre (résultats d'outils
-anciens, puis échanges anciens) ; tour inachevé retiré de l'historique en cas d'erreur. Prompt système
-recomposé à chaque tour (`prompt.ts` : règles, liens, glossaire, contexte de l'écran, skills).
+anciens, puis échanges anciens) ; tour inachevé retiré de l'historique en cas d'erreur. Le
+navigateur ne compose pas le prompt : `prompt.ts` ne produit que le contexte de l'écran, et le relais
+reçoit une copie de l'historique à chaque appel.
 
 **Outils.** Génériques (`tools/generic.ts`, `tools/navigation.ts`) : `list_resources`,
 `describe_resource` (schéma publié, libellés des options, aide des champs), `search_records`,

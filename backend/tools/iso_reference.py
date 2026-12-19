@@ -579,8 +579,11 @@ def _drop_path(node, parts):
 def _compare_images(a: Path, b: Path) -> str | None:
     from PIL import Image, ImageChops
 
-    image_a = Image.open(a).convert("RGBA")
-    image_b = Image.open(b).convert("RGBA")
+    # En RGB, pas en RGBA : sur une image RGBA, getbbox() ne regarde que la transparence (Pillow ≥ 10,
+    # `alpha_only=True` par défaut) — la différence de deux captures opaques y est toujours vide, et
+    # aucune différence de pixels n'était signalée.
+    image_a = Image.open(a).convert("RGB")
+    image_b = Image.open(b).convert("RGB")
     if image_a.size != image_b.size:
         return f"taille {image_a.size} ≠ {image_b.size}"
     box = ImageChops.difference(image_a, image_b).getbbox()

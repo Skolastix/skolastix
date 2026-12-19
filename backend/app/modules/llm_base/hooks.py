@@ -14,7 +14,12 @@ def post_install(db: Session):
         exists = db.execute(text("SELECT 1 FROM system_settings WHERE key = :key"), {"key": key}).first()
         if not exists:
             db.execute(text("INSERT INTO system_settings (key, value) VALUES (:key, :value)"), {"key": key, "value": value})
-    # Les groupes des modules ne sont écrits qu'après post_install (upgrade.py, étape 4) : celui-ci
-    # l'est tout de suite, pour y ranger les comptes existants. L'étape 4 le retrouvera par son nom.
-    sync_rights(db, only_groups={ASSISTANT_GROUP})
-    add_to_assistant_group(db, db.query(User).all())
+    # Base qui a déjà des comptes (module ajouté après coup) : les groupes des modules ne sont écrits
+    # qu'après post_install (upgrade.py, étape 4), donc celui-ci l'est tout de suite pour y ranger
+    # les comptes existants ; l'étape 4 le retrouvera par son nom. Base neuve (aucun compte) : rien à
+    # faire ici — créé en avance, le groupe passerait devant Admin et Consultation et décalerait leurs
+    # identifiants ; l'étape 4 le crée à son rang, et chaque compte créé ensuite y entre (models/user.py).
+    users = db.query(User).all()
+    if users:
+        sync_rights(db, only_groups={ASSISTANT_GROUP})
+        add_to_assistant_group(db, users)

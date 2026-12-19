@@ -33,59 +33,71 @@ msgstr "[Assistant]: access key"
 msgid "[Assistant] : modèle"
 msgstr "[Assistant]: model"
 
-#: backend/app/modules/llm_base/models/settings.py:34
+#: backend/app/modules/llm_base/models/settings.py:18
+msgid "[Assistant] : jetons par compte et par jour (0 = sans plafond)"
+msgstr "[Assistant]: tokens per account per day (0 = no limit)"
+
+#: backend/app/modules/llm_base/models/settings.py:41
 #, python-brace-format
 msgid "L'adresse du fournisseur doit être une URL complète (ex : {example})."
 msgstr "The provider address must be a full URL (e.g. {example})."
 
-#: backend/app/modules/llm_base/provider.py:109
+#: backend/app/modules/llm_base/models/settings.py:44
+msgid "Le quota de l'assistant est un nombre entier de jetons (0 : sans plafond)."
+msgstr "The assistant quota is a whole number of tokens (0: no limit)."
+
+#: backend/app/modules/llm_base/provider.py:116
 msgid "Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."
 msgstr "The provider rejects the access key: check the key system setting."
 
-#: backend/app/modules/llm_base/provider.py:111
+#: backend/app/modules/llm_base/provider.py:118
 msgid "Le fournisseur ne connaît pas ce modèle ou cette adresse : vérifiez les paramètres système de l'assistant."
 msgstr "The provider does not know this model or address: check the assistant's system settings."
 
-#: backend/app/modules/llm_base/provider.py:113
+#: backend/app/modules/llm_base/provider.py:120
 msgid "Le quota du fournisseur est atteint. Réessayez dans quelques minutes."
 msgstr "The provider's quota has been reached. Try again in a few minutes."
 
-#: backend/app/modules/llm_base/provider.py:114
+#: backend/app/modules/llm_base/provider.py:121
 #, python-brace-format
 msgid "Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard."
 msgstr "The provider returned an error ({status}). Try again later."
 
-#: backend/app/modules/llm_base/provider.py:127
+#: backend/app/modules/llm_base/provider.py:139
 msgid "Le fournisseur n'a pas répondu à temps. Réessayez, ou posez une question plus simple."
 msgstr "The provider did not answer in time. Try again, or ask a simpler question."
 
-#: backend/app/modules/llm_base/provider.py:129
+#: backend/app/modules/llm_base/provider.py:141
 msgid "Le fournisseur est injoignable : vérifiez l'adresse dans les paramètres système de l'assistant."
 msgstr "The provider cannot be reached: check the address in the assistant's system settings."
 
-#: backend/app/modules/llm_base/provider.py:136
+#: backend/app/modules/llm_base/provider.py:148
 msgid "Réponse du fournisseur illisible."
 msgstr "Unreadable response from the provider."
 
-#: backend/app/modules/llm_base/routes.py:92
-#: backend/app/modules/llm_base/routes.py:135
+#: backend/app/modules/llm_base/routes.py:130
+#: backend/app/modules/llm_base/routes.py:184
 msgid "L'assistant n'est pas ouvert à votre compte : demandez à l'administrateur de la base."
 msgstr "The assistant is not enabled for your account: ask the database administrator."
 
-#: backend/app/modules/llm_base/routes.py:94
+#: backend/app/modules/llm_base/routes.py:132
 msgid "L'assistant n'est pas configuré : renseignez l'adresse, la clé et le modèle dans les paramètres système."
 msgstr "The assistant is not set up: fill in the address, key and model in the system settings."
 
-#: backend/app/modules/llm_base/routes.py:96
-#: backend/app/modules/llm_base/routes.py:99
+#: backend/app/modules/llm_base/routes.py:134
+#: backend/app/modules/llm_base/routes.py:147
 msgid "Conversation trop longue : effacez-la pour en commencer une nouvelle."
 msgstr "Conversation too long: clear it to start a new one."
 
-#: backend/app/modules/llm_base/routes.py:103
+#: backend/app/modules/llm_base/routes.py:137
+msgid "Vous avez atteint le quota quotidien de l'assistant pour votre compte. Il sera rétabli demain ; l'administrateur de la base peut le relever dans les paramètres système."
+msgstr "You have reached the assistant's daily quota for your account. It will be restored tomorrow; the database administrator can raise it in the system settings."
+
+#: backend/app/modules/llm_base/routes.py:151
 msgid "Trop de questions en peu de temps. Réessayez dans une minute."
 msgstr "Too many questions in a short time. Try again in a minute."
 
-#: backend/app/modules/llm_base/routes.py:151
+#: backend/app/modules/llm_base/routes.py:200
 #, python-brace-format
 msgid "Procédure inconnue : {name}."
 msgstr "Unknown procedure: {name}."

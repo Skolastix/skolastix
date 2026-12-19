@@ -2,7 +2,7 @@
 {
     "name": "llm_base",
     "label": "Assistant",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": (
         "Assistant conversationnel branché sur un modèle de langage (Albert, de la DINUM, par "
         "défaut) : il répond aux questions sur les données de l'établissement et sur le logiciel, "

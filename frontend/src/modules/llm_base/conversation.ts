@@ -4,7 +4,7 @@ import { getAppHost, loadModuleLlmTools, type LlmTool } from '../registry';
 import { assistant, pushEntry } from './state';
 import { relayChat } from './api';
 import { compactHistory, runTurn } from './harness';
-import { buildSystemPrompt, loadSkillList, type ScreenContext } from './prompt';
+import { chatContext, type ScreenContext } from './prompt';
 import { historyBudget, labelOf, toolContext } from './context';
 import { loadScreens } from './screens';
 import { genericTools } from './tools/generic';
@@ -53,14 +53,14 @@ export async function ask(question: string): Promise<void> {
   const userMessage = { role: 'user' as const, content: text };
   assistant.history.push(userMessage);
   try {
-    const [tools, skills, screenContext] = await Promise.all([loadTools(), loadSkillList(), currentScreenContext()]);
+    const [tools, screenContext] = await Promise.all([loadTools(), currentScreenContext()]);
     compactHistory(assistant.history, historyBudget());
+    const context = chatContext(screenContext);
     const answer = await runTurn({
-      systemPrompt: buildSystemPrompt(screenContext, skills),
       history: assistant.history,
       tools,
       context: toolContext(),
-      relay: relayChat,
+      relay: (messages, definitions) => relayChat(messages, definitions, context),
       events: { onTrace: (trace) => pushEntry('trace', trace) },
     });
     pushEntry('assistant', answer || $gettext("Je n'ai pas de réponse à donner."));

@@ -779,6 +779,11 @@ def seed_demo_data():
         # que le moteur de droits est actif (aucune ligne ir_model_access sans groupe).
         admin_group_id = db.execute(text("SELECT id FROM res_groups WHERE name = 'Admin'")).scalar()
         db.execute(text("INSERT INTO res_group_users (group_id, user_id) VALUES (:group_id, :user_id)"), {"group_id": admin_group_id, "user_id": demo_user_id})
+        # Groupe « Assistant » (module llm_base, s'il est chargé) : attribué à tout compte créé par
+        # User.create (modules/llm_base/models/user.py), que ce SQL brut contourne.
+        assistant_group_id = db.execute(text("SELECT id FROM res_groups WHERE name = 'Assistant'")).scalar()
+        if assistant_group_id:
+            db.execute(text("INSERT INTO res_group_users (group_id, user_id) VALUES (:group_id, :user_id)"), {"group_id": assistant_group_id, "user_id": demo_user_id})
         db.commit()
 
         print(f"[SEED DEMO] Succès ! Jeu d'essai V2 généré avec : 2 établissements, 9 disciplines, 9 matières, 40 profs, {len(divisions)} divisions, {len(classrooms)} salles et {course_count} cours/séances.")

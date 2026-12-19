@@ -782,13 +782,15 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | « Le document a pris trop de temps à générer » | 504 | Conversion plus longue que `printing.timeout_seconds` : imprimer moins de ressources à la fois, ou augmenter ce délai. |
 | « La génération du document a échoué » | 500 | Le processus d'impression a échoué deux fois de suite sur ce document : voir `backend.log` (souvent Pango absent, §2.1). |
 | « Le fournisseur refuse la clé d'accès… » / « Le quota du fournisseur est atteint » | 502 / 429 | Assistant : clé de la base invalide, ou quota du compte Albert épuisé — voir §11. |
+| « Vous avez atteint le quota quotidien de l'assistant pour votre compte » | 429 | Quota de la base (`LLM_DAILY_TOKEN_QUOTA`) atteint par ce compte : rétabli le lendemain, ou relever le paramètre — voir §11. |
 
 ## 11. Assistant (module `llm_base`)
 
 Le module **Assistant** (`llm_base`) ajoute un chat qui répond aux questions sur les données et sur le
 logiciel (voir le guide du chef d'établissement, §13). Il est chargé comme les autres modules
 (`modules:` d'`instance.yaml`) et se règle **base par base**, par l'administrateur de chaque base,
-dans ses paramètres système : adresse du fournisseur, clé, modèle. L'instance n'a rien à configurer.
+dans ses paramètres système : adresse du fournisseur, clé, modèle, quota. L'instance n'a rien à
+configurer.
 
 - **Fournisseur.** La première version prend en charge **Albert** (DINUM), compatible OpenAI, hébergé
   sur des infrastructures qualifiées SecNumCloud, sans conservation des contenus. Chaque
@@ -798,8 +800,13 @@ dans ses paramètres système : adresse du fournisseur, clé, modèle. L'instanc
   bloque.
 - **Charge.** Le relais est asynchrone : une conversation en attente n'occupe aucun thread du
   serveur. Chaque compte est limité à 30 questions par minute.
+- **Usage borné.** Le serveur impose lui-même les consignes du modèle, dont le périmètre (emplois du
+  temps et organisation de l'établissement) : un appel direct à l'API ne peut pas les remplacer. Le
+  paramètre `LLM_DAILY_TOKEN_QUOTA` plafonne la consommation de chaque compte par jour (2 millions de
+  jetons par défaut, soit de l'ordre de vingt à quarante questions ; 0 = sans plafond). La
+  consommation est tenue en base (table `llm_usage`).
 - **Journal.** `backend.log` porte une ligne « Assistant : base=… utilisateur=… jetons=… durée=…
   statut=… » par échange : des métadonnées seulement, jamais le contenu.
 - **Retirer l'assistant.** Retirer `llm_base` de `modules:` (ou le désactiver pour une base depuis la
-  console) : le bouton disparaît ; ses trois paramètres et le groupe « Assistant » restent en base,
-  sans effet.
+  console) : le bouton disparaît ; ses paramètres, le groupe « Assistant » et la table `llm_usage`
+  restent en base, sans effet.

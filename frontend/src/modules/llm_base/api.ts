@@ -1,6 +1,7 @@
 // Appels du module llm_base à son backend (/api/llm, voir backend/app/modules/llm_base/routes.py).
 import { apiFetch } from '../../services/api';
 import { $gettext } from '../../i18n';
+import type { ChatContext } from './prompt';
 
 export interface LlmStatus {
   configured: boolean;
@@ -10,11 +11,14 @@ export interface LlmStatus {
   model: string | null;
   /** Fenêtre de contexte du modèle, en jetons (null : inconnue, ou assistant non configuré). */
   context_window: number | null;
+  /** Jetons par compte et par jour (0 : sans plafond) et consommation du jour. */
+  daily_token_quota?: number;
+  tokens_used_today?: number;
 }
 
 /** Message au format OpenAI, tel que le relais le transmet au fournisseur. */
 export interface ApiMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool';
+  role: 'user' | 'assistant' | 'tool';
   content?: string | null;
   tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
   tool_call_id?: string;
@@ -41,11 +45,11 @@ export async function fetchLlmStatus(): Promise<LlmStatus> {
   return response.json();
 }
 
-export async function relayChat(messages: ApiMessage[], tools: ToolDefinition[]): Promise<{ message: ApiMessage; finish_reason?: string }> {
+export async function relayChat(messages: ApiMessage[], tools: ToolDefinition[], context?: ChatContext): Promise<{ message: ApiMessage; finish_reason?: string }> {
   const response = await apiFetch('/api/llm/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, tools: tools.length ? tools : undefined }),
+    body: JSON.stringify({ messages, tools: tools.length ? tools : undefined, context }),
   });
   if (!response.ok) throw new Error(await errorMessage(response));
   return response.json();

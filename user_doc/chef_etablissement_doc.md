@@ -848,7 +848,9 @@ fait-il ? » vise l'enseignant ouvert).
 - Il cherche dans la documentation, et s'appuie sur le moteur de calcul pour expliquer un placement.
 
 **Ce qu'il ne fait pas (pour l'instant).** Il ne modifie rien : pour une modification, il explique la
-démarche et donne le lien vers l'écran où la faire. Il peut se tromper : vérifiez ce qui compte, en
+démarche et donne le lien vers l'écran où la faire. Il ne répond qu'aux questions sur le logiciel et
+l'organisation de l'établissement : une demande sans rapport (rédiger un courrier quelconque,
+traduire, faire un devoir…) est refusée poliment. Il peut se tromper : vérifiez ce qui compte, en
 suivant ses liens.
 
 **Confidentialité.** La conversation reste dans votre navigateur : elle disparaît à la déconnexion,
@@ -863,13 +865,16 @@ d'élèves (voir ci-dessous).
 1. Obtenir une clé d'accès à **Albert**, la plateforme de modèles de langage de l'État (DINUM) : sur
    le site d'Albert, se connecter avec son compte **ProConnect** d'agent public, puis créer une clé
    dans la rubrique des clés d'API. Notez-la : elle n'est affichée qu'une fois.
-2. Dans **Paramètres › Config globale**, renseigner les trois paramètres **[Assistant]** : l'adresse
+2. Dans **Paramètres › Config globale**, renseigner les paramètres **[Assistant]** : l'adresse
    (préremplie pour Albert), la clé, et le modèle (prérempli : `openweight-large`). La clé n'est
-   jamais réaffichée : le champ montre seulement ses derniers caractères.
+   jamais réaffichée : le champ montre seulement ses derniers caractères. Le quota (jetons par compte
+   et par jour, prérempli à 2 millions, soit de l'ordre de vingt à quarante questions) peut être
+   relevé, ou mis à 0 pour le supprimer.
 3. Tous les comptes de la base ont accès à l'assistant (groupe **Assistant**). Pour le retirer à un
    compte, retirez-le de ce groupe dans **Comptes & droits**.
 
-Si le panneau indique « L'assistant n'est pas configuré », l'un des trois paramètres manque. Si une
+Si le panneau indique « L'assistant n'est pas configuré », l'adresse, la clé ou le modèle manque. Si
+un compte a atteint le quota quotidien de la base, ses questions sont refusées jusqu'au lendemain. Si une
 question échoue avec un message sur la clé ou le quota, vérifiez la clé, ou réessayez plus tard : le
 quota d'Albert est compté par compte et par jour.
 

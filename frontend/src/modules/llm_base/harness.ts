@@ -108,7 +108,6 @@ export async function executeToolCall(
  * `history` les réponses du modèle et les résultats des outils, et renvoie le texte final.
  */
 export async function runTurn(options: {
-  systemPrompt: string;
   history: ApiMessage[];
   tools: LlmTool[];
   context: LlmToolContext;
@@ -116,12 +115,14 @@ export async function runTurn(options: {
   events?: TurnEvents;
   maxRounds?: number;
 }): Promise<string> {
-  const { systemPrompt, history, tools, context, relay, events } = options;
+  const { history, tools, context, relay, events } = options;
   const byName = new Map(tools.map((tool) => [tool.name, tool]));
   const definitions = toolDefinitions(tools);
   const maxRounds = options.maxRounds ?? MAX_ROUNDS;
   for (let round = 0; round < maxRounds; round += 1) {
-    const { message } = await relay([{ role: 'system', content: systemPrompt }, ...history], definitions);
+    // Pas de prompt système ici : le relais le compose et le pose lui-même (prompt.ts). Une copie de
+    // l'historique : le harnais continue d'y ajouter des messages après l'envoi.
+    const { message } = await relay([...history], definitions);
     const calls = message.tool_calls || [];
     history.push(calls.length
       ? { role: 'assistant', content: message.content ?? null, tool_calls: calls }
