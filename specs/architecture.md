@@ -5822,7 +5822,9 @@ l'appel au fournisseur, client `httpx.AsyncClient` partagé (un par boucle d'év
 nouvelle tentative si le fournisseur a fermé la connexion gardée ouverte. Le relais impose le modèle
 configuré, ajoute la clé, limite le débit par compte (30 par minute, `core/rate_limit.py`, qui accepte
 désormais des bornes propres à chaque usage) et la taille (200 messages, 64 outils, 1,5 million de
-caractères), traduit les erreurs du fournisseur (clé refusée, modèle inconnu, quota, délai) et ne
+caractères), traduit les erreurs du fournisseur (clé refusée, modèle inconnu, quota, délai) en y
+joignant la raison qu'il donne (`provider.py::provider_reason` : `error.message`, `error.metadata.raw`
+d'OpenRouter, `detail` ; une ligne de 300 caractères au plus, jamais de HTML, clé retirée) et ne
 journalise qu'une ligne de métadonnées par échange.
 
 **Prompt imposé par le relais (`prompt.py`).** Le relais compose le prompt système (rôle, périmètre,

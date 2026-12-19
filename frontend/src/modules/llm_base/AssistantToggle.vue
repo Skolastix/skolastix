@@ -9,7 +9,7 @@
     :title="$gettext('Assistant (Ctrl + .)')"
     :aria-pressed="assistant.open"
     @click="toggle"
-  ><MenuIcon name="sparkles" /></button>
+  ><MenuIcon name="sparkles" /><span class="assistant-toggle-label">{{ $gettext('Assistant') }}</span></button>
 </template>
 
 <script setup lang="ts">
@@ -37,6 +37,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <style scoped>
-.assistant-toggle { color: var(--accent-primary); --menu-icon-size: 17px; display: inline-flex; align-items: center; }
+.topbar-icon-btn.assistant-toggle { color: var(--accent-primary); --menu-icon-size: 17px; display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 8px; }
+.assistant-toggle-label { font-size: 13px; font-weight: 600; }
 .assistant-toggle.active { background: var(--bg-secondary); }
 </style>

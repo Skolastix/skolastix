@@ -515,58 +515,58 @@ msgstr "Hours taught (gross requirement)"
 msgid "Heures pondérées (besoin)"
 msgstr "Weighted hours (requirement)"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:65
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:67
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Besoins totaux"
 msgstr "Total requirements"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:66
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:68
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Nb postes déf."
 msgstr "No. of perm. posts"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:67
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:69
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "H. enseignées déf."
 msgstr "Perm. hours taught"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:68
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:70
 msgid "Heures données à un autre établissement déf."
 msgstr "Perm. hours given to another school"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:69
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:71
 msgid "Écart ressources déf. - besoins déf."
 msgstr "Perm. resources - perm. requirements gap"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:70
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:72
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Nb postes temp."
 msgstr "No. of temp. posts"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:71
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:73
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "H. enseignées temp."
 msgstr "Temp. hours taught"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:72
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:74
 msgid "Heures données à un autre établissement temp."
 msgstr "Temp. hours given to another school"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:73
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:75
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Moyens totaux"
 msgstr "Total resources"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:74
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:76
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Ressource > besoin"
 msgstr "Resources > requirement"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:75
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:77
 msgid "HSA (Ressource < besoin)"
 msgstr "HSA (Resources < requirement)"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:76
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:78
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "IMP"
 msgstr "IMP"

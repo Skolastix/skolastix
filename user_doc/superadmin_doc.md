@@ -781,7 +781,8 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | « Trop d'impressions en cours : réessayez dans un instant » | 503 | File d'impression pleine (`printing.max_queue`) : passager. Si c'est fréquent, augmenter `printing.workers` (mémoire : 100 à 200 Mo par processus) ou `max_queue`. |
 | « Le document a pris trop de temps à générer » | 504 | Conversion plus longue que `printing.timeout_seconds` : imprimer moins de ressources à la fois, ou augmenter ce délai. |
 | « La génération du document a échoué » | 500 | Le processus d'impression a échoué deux fois de suite sur ce document : voir `backend.log` (souvent Pango absent, §2.1). |
-| « Le fournisseur refuse la clé d'accès… » / « Le quota du fournisseur est atteint » | 502 / 429 | Assistant : clé de la base invalide, ou quota du compte Albert épuisé — voir §11. |
+| « Le fournisseur refuse la clé d'accès… » / « Le quota du fournisseur est atteint » | 502 / 429 | Assistant : clé de la base invalide, ou quota du compte Albert épuisé — voir §11. La fin du message (« Réponse du fournisseur : … ») reprend la raison donnée par le fournisseur. |
+| « Le fournisseur ne connaît pas ce modèle ou cette adresse… » | 502 | Assistant : nom du modèle ou adresse erronés ; la « Réponse du fournisseur » indique souvent le bon nom (ex. une variante gratuite retirée). |
 | « Vous avez atteint le quota quotidien de l'assistant pour votre compte » | 429 | Quota de la base (`LLM_DAILY_TOKEN_QUOTA`) atteint par ce compte : rétabli le lendemain, ou relever le paramètre — voir §11. |
 
 ## 11. Assistant (module `llm_base`)

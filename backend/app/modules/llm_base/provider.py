@@ -12,6 +12,7 @@ requête ici, et n'apparaît dans aucun journal.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -111,14 +112,61 @@ def _headers(config: LlmConfig) -> dict:
     return {"Authorization": f"Bearer {config.api_key}", "Content-Type": "application/json"}
 
 
-def _error_for_status(status: int) -> ProviderError:
+MAX_REASON_CHARS = 300
+
+
+def provider_reason(response: httpx.Response, config: LlmConfig) -> Optional[str]:
+    """
+    La raison d'un refus, telle que le fournisseur la donne (« This model is unavailable for free…
+    use this slug instead: … ») : souvent la seule indication utile pour corriger un paramètre. Lue
+    dans les formes courantes — OpenAI et OpenRouter (`error.message`, et `error.metadata.raw` pour
+    l'erreur d'un fournisseur en amont), FastAPI et Albert (`detail`), ou `message` —, ramenée à une
+    ligne courte, jamais du HTML (page d'erreur d'un proxy), et la clé d'accès toujours retirée.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    reason = None
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict):
+            raw = (error.get("metadata") or {}).get("raw") if isinstance(error.get("metadata"), dict) else None
+            reason = raw if isinstance(raw, str) and raw.strip() else error.get("message")
+        elif isinstance(error, str):
+            reason = error
+        if not reason:
+            detail = body.get("detail")
+            if isinstance(detail, list):
+                detail = "; ".join(str(item.get("msg", item)) if isinstance(item, dict) else str(item) for item in detail)
+            reason = detail if isinstance(detail, str) else body.get("message")
+    elif body is None:
+        text = response.text.strip()
+        reason = text if text and not text.startswith("<") else None
+    if not isinstance(reason, str):
+        return None
+    reason = " ".join(reason.split())
+    if config.api_key:
+        reason = reason.replace(config.api_key, "…")
+    # Toute autre chaîne qui ressemble à une clé (jeton Bearer, clé « sk-… »).
+    reason = re.sub(r"(?i)\b(bearer\s+)?sk-[A-Za-z0-9_-]{8,}", "…", reason)
+    if len(reason) > MAX_REASON_CHARS:
+        reason = reason[:MAX_REASON_CHARS - 1] + "…"
+    return reason or None
+
+
+def _error_for_status(status: int, reason: Optional[str] = None) -> ProviderError:
     if status in (401, 403):
-        return ProviderError(502, _("Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."), status)
-    if status == 404:
-        return ProviderError(502, _("Le fournisseur ne connaît pas ce modèle ou cette adresse : vérifiez les paramètres système de l'assistant."), status)
-    if status == 429:
-        return ProviderError(429, _("Le quota du fournisseur est atteint. Réessayez dans quelques minutes."), status)
-    return ProviderError(502, _("Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard.", status=status), status)
+        error = ProviderError(502, _("Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."), status)
+    elif status == 404:
+        error = ProviderError(502, _("Le fournisseur ne connaît pas ce modèle ou cette adresse : vérifiez les paramètres système de l'assistant."), status)
+    elif status == 429:
+        error = ProviderError(429, _("Le quota du fournisseur est atteint. Réessayez dans quelques minutes."), status)
+    else:
+        error = ProviderError(502, _("Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard.", status=status), status)
+    if reason:
+        error.message = _("{message} Réponse du fournisseur : « {reason} »", message=error.message, reason=reason)
+    return error
 
 
 async def chat_completion(config: LlmConfig, messages: list[dict], tools: Optional[list[dict]] = None) -> dict:
@@ -140,7 +188,7 @@ async def chat_completion(config: LlmConfig, messages: list[dict], tools: Option
     except httpx.HTTPError:
         raise ProviderError(502, _("Le fournisseur est injoignable : vérifiez l'adresse dans les paramètres système de l'assistant."))
     if response.status_code >= 400:
-        raise _error_for_status(response.status_code)
+        raise _error_for_status(response.status_code, provider_reason(response, config))
     try:
         data = response.json()
         data["choices"][0]["message"]

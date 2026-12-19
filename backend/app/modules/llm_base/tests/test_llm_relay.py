@@ -50,6 +50,7 @@ class FakeProvider:
         self.reply = {"role": "assistant", "content": "Bonjour."}
         self.models = {"data": [{"id": "openai/gpt-oss-120b", "aliases": ["openweight-large"], "max_context_length": 128000}]}
         self.raise_timeout = False
+        self.error_body = {"detail": "erreur"}
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -58,7 +59,7 @@ class FakeProvider:
         if request.url.path.endswith("/models"):
             return httpx.Response(200, json=self.models)
         if self.status != 200:
-            return httpx.Response(self.status, json={"detail": "erreur"})
+            return httpx.Response(self.status, json=self.error_body)
         return httpx.Response(200, json={
             "choices": [{"message": self.reply, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 12, "completion_tokens": 3},
@@ -179,6 +180,37 @@ def test_provider_errors_become_readable_messages(db_session, fake, status, expe
     response = _ask()
     assert response.status_code == expected
     assert SECRET not in response.text
+
+
+def test_the_provider_reason_is_shown_to_the_user(db_session, fake):
+    """La raison donnée par le fournisseur est souvent la seule indication utile (ici, OpenRouter
+    qui a retiré la variante gratuite d'un modèle) : elle suit le message du relais."""
+    _configure(db_session)
+    fake.status = 404
+    fake.error_body = {"error": {"message": "This model is unavailable for free. The paid version is available now - use this slug instead: openai/gpt-oss-120b", "code": 404}, "user_id": "user_123"}
+    response = _ask()
+    assert response.status_code == 502
+    detail = response.json()["detail"]
+    assert detail.startswith("Le fournisseur ne connaît pas ce modèle")
+    assert "Réponse du fournisseur : « This model is unavailable for free." in detail
+    assert "use this slug instead: openai/gpt-oss-120b »" in detail
+    assert "user_123" not in detail
+
+
+def _reason(status: int, key: str = SECRET, **kwargs) -> str | None:
+    from backend.app.modules.llm_base.provider import LlmConfig, provider_reason
+    return provider_reason(httpx.Response(status, **kwargs), LlmConfig(endpoint="https://x/v1", api_key=key, model="m"))
+
+
+def test_provider_reason_reads_the_usual_shapes_and_never_the_key():
+    upstream = {"error": {"message": "Provider returned error", "code": 429, "metadata": {"raw": "gemma is temporarily rate-limited upstream."}}}
+    assert _reason(429, json=upstream) == "gemma is temporarily rate-limited upstream."
+    assert _reason(422, json={"detail": [{"msg": "field required"}, {"msg": "bad model"}]}) == "field required; bad model"
+    assert _reason(400, json={"message": "context too long"}) == "context too long"
+    assert _reason(401, json={"error": {"message": f"Invalid key {SECRET} (Bearer sk-other-0123456789)"}}) == "Invalid key … (…)"
+    assert _reason(502, text="<html><body>Bad gateway</body></html>") is None
+    assert _reason(500, text="upstream\n  timeout") == "upstream timeout"
+    assert len(_reason(500, json={"detail": "x" * 1000})) == 300
 
 
 def test_a_connection_closed_by_the_provider_is_retried_once(db_session, fake):

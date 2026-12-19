@@ -46,32 +46,37 @@ msgstr "The provider address must be a full URL (e.g. {example})."
 msgid "Le quota de l'assistant est un nombre entier de jetons (0 : sans plafond)."
 msgstr "The assistant quota is a whole number of tokens (0: no limit)."
 
-#: backend/app/modules/llm_base/provider.py:116
+#: backend/app/modules/llm_base/provider.py:160
 msgid "Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."
 msgstr "The provider rejects the access key: check the key system setting."
 
-#: backend/app/modules/llm_base/provider.py:118
+#: backend/app/modules/llm_base/provider.py:162
 msgid "Le fournisseur ne connaît pas ce modèle ou cette adresse : vérifiez les paramètres système de l'assistant."
 msgstr "The provider does not know this model or address: check the assistant's system settings."
 
-#: backend/app/modules/llm_base/provider.py:120
+#: backend/app/modules/llm_base/provider.py:164
 msgid "Le quota du fournisseur est atteint. Réessayez dans quelques minutes."
 msgstr "The provider's quota has been reached. Try again in a few minutes."
 
-#: backend/app/modules/llm_base/provider.py:121
+#: backend/app/modules/llm_base/provider.py:166
 #, python-brace-format
 msgid "Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard."
 msgstr "The provider returned an error ({status}). Try again later."
 
-#: backend/app/modules/llm_base/provider.py:139
+#: backend/app/modules/llm_base/provider.py:168
+#, python-brace-format
+msgid "{message} Réponse du fournisseur : « {reason} »"
+msgstr "{message} Provider response: “{reason}”"
+
+#: backend/app/modules/llm_base/provider.py:187
 msgid "Le fournisseur n'a pas répondu à temps. Réessayez, ou posez une question plus simple."
 msgstr "The provider did not answer in time. Try again, or ask a simpler question."
 
-#: backend/app/modules/llm_base/provider.py:141
+#: backend/app/modules/llm_base/provider.py:189
 msgid "Le fournisseur est injoignable : vérifiez l'adresse dans les paramètres système de l'assistant."
 msgstr "The provider cannot be reached: check the address in the assistant's system settings."
 
-#: backend/app/modules/llm_base/provider.py:148
+#: backend/app/modules/llm_base/provider.py:196
 msgid "Réponse du fournisseur illisible."
 msgstr "Unreadable response from the provider."
 
