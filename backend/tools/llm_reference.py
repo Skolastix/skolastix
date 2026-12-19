@@ -54,7 +54,6 @@ def ask(page, question: str, tool_calls: list) -> dict:
     if clear.count():
         clear.click()
     tool_calls.clear()
-    before = page.locator(".assistant-body > *").count()
     textarea = page.locator(".assistant-input textarea")
     textarea.fill(question)
     textarea.press("Enter")
@@ -62,8 +61,13 @@ def ask(page, question: str, tool_calls: list) -> dict:
     page.wait_for_timeout(300)
     while page.locator(".assistant-busy").count() and time.monotonic() - started < ANSWER_TIMEOUT_SECONDS:
         page.wait_for_timeout(250)
-    entries = page.locator(".assistant-body > *")
-    texts = [(entries.nth(i).get_attribute("class") or "", entries.nth(i).inner_text()) for i in range(entries.count())][max(0, before - 1):]
+    # Bulles du dernier tour, dans l'ordre du document, où qu'elles soient imbriquées (une réponse est
+    # enveloppée avec ses actions dans .assistant-turn) : à partir de la dernière question posée.
+    entries = page.locator(".assistant-body .assistant-msg-user, .assistant-body .assistant-msg-ai, "
+                           ".assistant-body .assistant-trace, .assistant-body .assistant-error")
+    texts = [(entries.nth(i).get_attribute("class") or "", entries.nth(i).inner_text()) for i in range(entries.count())]
+    last_question = max((i for i, (cls, _text) in enumerate(texts) if "assistant-msg-user" in cls), default=0)
+    texts = texts[last_question:]
     return {
         "seconds": round(time.monotonic() - started, 1),
         "tools": list(tool_calls),

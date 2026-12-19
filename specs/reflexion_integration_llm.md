@@ -1047,7 +1047,7 @@ questions d'écriture ajoutées au jeu de référence.
 | 5 | Fait | Chapitre `user_doc/comment_le_logiciel_calcule.md` (sans la demi-pension, pas encore implémentée) ; aide ajoutée à cinq champs des cours seulement |
 | 6 | Fait | Pas d'outil propre à `timetable_preparation` : le TRMD (`trmd_syntheses`) est lu par les outils génériques, qui rendent toute durée (`ui_type` « duration ») en heures |
 | Périmètre et quota | Fait | Prompt système composé par le relais (message `system` du client refusé) ; quota quotidien de jetons par compte (`LLM_DAILY_TOKEN_QUOTA`, table `llm_usage`, module en 1.1.0) |
-| 7 | En partie | Jeu de 30 questions et lanceur Playwright prêts, vérifiés sur un faux fournisseur ; **le passage sur Albert reste à faire**, et avec lui le choix des skills à activer (brouillons dans `<module>/llm/skill_drafts/`) |
+| 7 | En partie | Jeu de 30 questions et lanceur Playwright prêts, vérifiés sur un faux fournisseur ; **le passage sur Albert reste à faire**, et avec lui le choix des skills à activer (brouillons dans `<module>/llm/skill_drafts/`). **Le passage qui fait foi se fait sur gpt-oss-120b** (`openweight-large` chez Albert, ou le même modèle chez un autre fournisseur), sur les 30 questions : les essais sur d'autres modèles (modèles gratuits d'OpenRouter, faute de quota) ne sont qu'indicatifs, et seront tous repris dès qu'un fournisseur de gpt-oss-120b sera disponible |
 | 8 | À faire | — |
 | 9 | À faire | — |
 
