@@ -9,14 +9,10 @@
         <slot :panel="panel" :index="index"></slot>
       </div>
       
-      <!-- Separator Splitter Bar -->
-      <div 
-        v-if="index < panels.length - 1" 
-        class="split-panel-resizer"
-        :class="{ dragging: activeResizerIndex === index }"
-        @mousedown.prevent="startDrag($event, index)"
-      >
-        <div class="resizer-line"></div>
+      <!-- Séparateur de 1 px, portant la poignée unifiée (components/ResizeHandle.vue) : il ne prend
+           aucune autre place dans la mise en page. -->
+      <div v-if="index < panels.length - 1" class="split-panel-divider">
+        <ResizeHandle edge="center" :dragging="activeResizerIndex === index" @start="startDrag($event, index)" />
       </div>
     </template>
   </div>
@@ -25,6 +21,8 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import type { Panel } from '../types';
+import ResizeHandle from './ResizeHandle.vue';
+import { useDragResize } from '../composables/useDragResize';
 
 const props = defineProps<{
   panels: Panel[];
@@ -47,67 +45,40 @@ watch(() => props.panels, () => {
   initWidths();
 }, { deep: true });
 
-// Gestion du drag-and-drop pour le redimensionnement vertical (horizontal sizing)
-let startX = 0;
+// Largeur minimale de chaque panneau, de part et d'autre du séparateur.
+const MIN_PANEL_WIDTH_PX = 150;
+
+// Glissement d'un séparateur : il déplace la largeur d'un panneau vers son voisin (geste commun,
+// composables/useDragResize.ts). Les largeurs restent exprimées en pourcentage du conteneur.
+let pendingIndex = 0;
 let initialLeftWidth = 0;
 let initialRightWidth = 0;
-let leftIndex = 0;
-let rightIndex = 0;
+
+const { start } = useDragResize({
+  onStart: () => {
+    const items = containerRef.value?.querySelectorAll('.split-panel-item');
+    if (!items) return false;
+    initialLeftWidth = (items[pendingIndex] as HTMLElement).getBoundingClientRect().width;
+    initialRightWidth = (items[pendingIndex + 1] as HTMLElement).getBoundingClientRect().width;
+    activeResizerIndex.value = pendingIndex;
+  },
+  onMove: (deltaX) => {
+    if (activeResizerIndex.value === null || !containerRef.value) return;
+    // Bornes : chaque panneau garde au moins MIN_PANEL_WIDTH_PX.
+    const delta = Math.min(initialRightWidth - MIN_PANEL_WIDTH_PX, Math.max(MIN_PANEL_WIDTH_PX - initialLeftWidth, deltaX));
+    const totalContainerWidth = containerRef.value.getBoundingClientRect().width;
+    const index = activeResizerIndex.value;
+    widths.value[index] = `${((initialLeftWidth + delta) / totalContainerWidth) * 100}%`;
+    widths.value[index + 1] = `${((initialRightWidth - delta) / totalContainerWidth) * 100}%`;
+  },
+  onEnd: () => {
+    activeResizerIndex.value = null;
+  },
+});
 
 function startDrag(event: MouseEvent, index: number) {
-  if (!containerRef.value) return;
-  
-  activeResizerIndex.value = index;
-  leftIndex = index;
-  rightIndex = index + 1;
-  
-  startX = event.clientX;
-  
-  // Obtenir les largeurs initiales en pixels
-  const items = containerRef.value.querySelectorAll('.split-panel-item');
-  const leftItem = items[leftIndex] as HTMLElement;
-  const rightItem = items[rightIndex] as HTMLElement;
-  
-  initialLeftWidth = leftItem.getBoundingClientRect().width;
-  initialRightWidth = rightItem.getBoundingClientRect().width;
-  
-  window.addEventListener('mousemove', handleDrag);
-  window.addEventListener('mouseup', stopDrag);
-}
-
-let isDraggingRaf = false;
-
-function handleDrag(event: MouseEvent) {
-  if (activeResizerIndex.value === null || !containerRef.value) return;
-  if (isDraggingRaf) return;
-  isDraggingRaf = true;
-  
-  requestAnimationFrame(() => {
-    isDraggingRaf = false;
-    if (activeResizerIndex.value === null || !containerRef.value) return;
-    
-    const deltaX = event.clientX - startX;
-    const newLeftWidthPx = initialLeftWidth + deltaX;
-    const newRightWidthPx = initialRightWidth - deltaX;
-    
-    // Contrainte de largeur minimale (150px) pour chaque panneau
-    if (newLeftWidthPx < 150 || newRightWidthPx < 150) return;
-    
-    const totalContainerWidth = containerRef.value.getBoundingClientRect().width;
-    
-    // Convertir en pourcentage
-    const leftPercent = (newLeftWidthPx / totalContainerWidth) * 100;
-    const rightPercent = (newRightWidthPx / totalContainerWidth) * 100;
-    
-    widths.value[leftIndex] = `${leftPercent}%`;
-    widths.value[rightIndex] = `${rightPercent}%`;
-  });
-}
-
-function stopDrag() {
-  activeResizerIndex.value = null;
-  window.removeEventListener('mousemove', handleDrag);
-  window.removeEventListener('mouseup', stopDrag);
+  pendingIndex = index;
+  start(event);
 }
 </script>
 
@@ -130,36 +101,11 @@ function stopDrag() {
   flex-direction: column;
 }
 
-.split-panel-resizer {
-  width: 10px;
-  min-width: 10px;
-  height: 100%;
-  cursor: col-resize;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.split-panel-divider {
   position: relative;
-  z-index: 10;
-  user-select: none;
-  background-color: transparent;
-  transition: background-color 0.2s ease;
-}
-
-.split-panel-resizer:hover,
-.split-panel-resizer.dragging {
-  background-color: rgba(99, 102, 241, 0.08); /* Indigo léger */
-}
-
-.resizer-line {
-  width: 2px;
+  flex: 0 0 1px;
+  width: 1px;
   height: 100%;
-  background-color: #E2E8F0; /* Border slate-200 */
-  transition: background-color 0.2s ease, width 0.2s ease;
-}
-
-.split-panel-resizer:hover .resizer-line,
-.split-panel-resizer.dragging .resizer-line {
-  background-color: var(--accent-primary); /* Indigo-500 */
-  width: 4px;
+  background-color: var(--border-color);
 }
 </style>

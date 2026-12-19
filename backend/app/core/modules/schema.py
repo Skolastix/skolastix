@@ -1,0 +1,188 @@
+"""
+Ajouts automatiques au schéma d'une base existante (voir plan_modularite.md § 5.4) : tables,
+colonnes, clés étrangères et index que décrivent les modèles mais que la base n'a pas encore.
+
+La colonne est déjà décrite dans le modèle : la redécrire dans un script serait une seconde version
+à tenir à jour. Comme Odoo, le mécanisme crée seul ce qui manque, et réserve les scripts à ce qu'il
+ne peut pas deviner — renommer, supprimer ou changer un type reste toujours écrit à la main. Un
+second passage ne fait rien.
+
+Deux limites de SQLite, gérées ici :
+
+- une colonne ne peut pas être ajoutée avec une contrainte `UNIQUE` : l'unicité passe par un index
+  unique, créé juste après ;
+- une colonne obligatoire ne peut pas devenir facultative (et plus généralement, une table ne se
+  modifie pas en place) : `rebuild_sqlite_table()` recrée la table et recopie son contenu, pour les
+  scripts de migration qui en ont besoin.
+"""
+from __future__ import annotations
+
+from sqlalchemy import Index, inspect, text
+from sqlalchemy.engine import Connection
+from sqlalchemy.schema import CreateColumn, CreateIndex
+
+
+def _column_ddl(connection: Connection, column) -> str:
+    ddl = str(CreateColumn(column).compile(dialect=connection.dialect)).strip()
+    # CreateColumn rend aussi « PRIMARY KEY »/« UNIQUE » quand la colonne les porte : jamais pour
+    # une colonne ajoutée après coup (l'unicité passe par un index, voir plus bas).
+    ddl = ddl.replace(" UNIQUE", "")
+    fks = list(column.foreign_keys)
+    if fks:
+        fk = fks[0]
+        target = fk.column
+        ddl += f' REFERENCES "{target.table.name}" ("{target.name}")'
+        if fk.ondelete:
+            ddl += f" ON DELETE {fk.ondelete}"
+    return ddl
+
+
+def add_missing_schema(connection: Connection, metadata) -> list[str]:
+    """Crée ce qui manque ; retourne la liste des ajouts (pour le journal)."""
+    done: list[str] = []
+    inspector = inspect(connection)
+    existing_tables = set(inspector.get_table_names())
+
+    missing_tables = [table for table in metadata.sorted_tables if table.name not in existing_tables]
+    if missing_tables:
+        metadata.create_all(connection, tables=missing_tables, checkfirst=True)
+        done += [f"table {table.name}" for table in missing_tables]
+
+    for table in metadata.sorted_tables:
+        if table.name not in existing_tables:
+            continue
+        present = {column["name"] for column in inspector.get_columns(table.name)}
+        for column in table.columns:
+            if column.name in present:
+                continue
+            if not column.nullable and column.server_default is None:
+                raise RuntimeError(
+                    f"Colonne {table.name}.{column.name} obligatoire sans valeur par défaut en base : "
+                    "impossible de l'ajouter à une table existante."
+                )
+            connection.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN {_column_ddl(connection, column)}'))
+            done.append(f"colonne {table.name}.{column.name}")
+            if column.unique:
+                index_name = f"uq_{table.name}_{column.name}"
+                connection.execute(text(f'CREATE UNIQUE INDEX "{index_name}" ON "{table.name}" ("{column.name}")'))
+                done.append(f"index unique {index_name}")
+
+        indexes = {index["name"] for index in inspect(connection).get_indexes(table.name)}
+        for index in table.indexes:
+            if index.name and index.name not in indexes:
+                connection.execute(CreateIndex(index))
+                done.append(f"index {index.name}")
+    return done
+
+
+def rebuild_sqlite_table(connection: Connection, table) -> None:
+    """
+    Recrée une table SQLite selon sa définition actuelle et recopie son contenu (colonnes communes).
+    À utiliser depuis un script de migration, quand SQLite ne sait pas modifier la table en place
+    (colonne obligatoire devenue facultative, contrainte modifiée…). Sans effet sur PostgreSQL, où
+    le script utilise `ALTER TABLE` directement.
+    """
+    if connection.dialect.name != "sqlite":
+        return
+    old_columns = {column["name"] for column in inspect(connection).get_columns(table.name)}
+    common = [column.name for column in table.columns if column.name in old_columns]
+    # Ordre sûr : nouvelle table sous un nom temporaire, copie, suppression de l'ancienne, puis
+    # renommage de la nouvelle. Renommer d'abord l'ancienne ferait réécrire par SQLite (≥ 3.26) les
+    # clés étrangères des autres tables vers le nom temporaire, ensuite supprimé.
+    import re
+    from sqlalchemy.schema import CreateTable
+    temporary = f"_rebuild_{table.name}"
+    create_sql = str(CreateTable(table).compile(dialect=connection.dialect))
+    create_sql = re.sub(rf'^\s*CREATE TABLE\s+"?{re.escape(table.name)}"?', f'CREATE TABLE "{temporary}"', create_sql, count=1)
+    connection.execute(text(create_sql))
+    columns = ", ".join(f'"{name}"' for name in common)
+    connection.execute(text(f'INSERT INTO "{temporary}" ({columns}) SELECT {columns} FROM "{table.name}"'))
+    connection.execute(text(f'DROP TABLE "{table.name}"'))
+    connection.execute(text(f'ALTER TABLE "{temporary}" RENAME TO "{table.name}"'))
+    for index in table.indexes:
+        connection.execute(CreateIndex(index))
+
+
+def relax_not_null(connection: Connection, table_name: str, column_name: str) -> bool:
+    """
+    Rend une colonne facultative dans une base existante ; retourne True si elle ne l'était pas.
+
+    PostgreSQL : `ALTER COLUMN … DROP NOT NULL`. SQLite ne sait pas le faire : la table est recréée
+    à partir de SA PROPRE définition (`sqlite_master`), dont seule la clause `NOT NULL` de la
+    colonne est retirée, puis son contenu recopié et ses index recréés. Partir de la définition de
+    la base, et non des modèles chargés, garantit qu'aucune colonne n'est perdue — y compris celles
+    d'un module que l'instance ne charge pas.
+    """
+    columns = {column["name"]: column for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns or columns[column_name]["nullable"]:
+        return False
+    if connection.dialect.name != "sqlite":
+        connection.execute(text(f'ALTER TABLE "{table_name}" ALTER COLUMN "{column_name}" DROP NOT NULL'))
+        return True
+    create_sql = connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
+    ).scalar()
+    index_sqls = [row[0] for row in connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = :name AND sql IS NOT NULL"), {"name": table_name}
+    )]
+    import re
+    pattern = re.compile(rf'([(,]\s*"?{re.escape(column_name)}"?\s+[^,]*?)\s+NOT NULL', re.IGNORECASE)
+    new_sql, count = pattern.subn(r"\1", create_sql, count=1)
+    if count != 1:
+        raise RuntimeError(f"Définition de {table_name}.{column_name} introuvable dans le schéma SQLite.")
+    temporary = f"_relax_{table_name}"
+    new_sql = re.sub(rf'^CREATE TABLE\s+"?{re.escape(table_name)}"?', f'CREATE TABLE "{temporary}"', new_sql, count=1)
+    names = ", ".join(f'"{name}"' for name in columns)
+    connection.execute(text(new_sql))
+    connection.execute(text(f'INSERT INTO "{temporary}" ({names}) SELECT {names} FROM "{table_name}"'))
+    connection.execute(text(f'DROP TABLE "{table_name}"'))
+    connection.execute(text(f'ALTER TABLE "{temporary}" RENAME TO "{table_name}"'))
+    for sql in index_sqls:
+        connection.execute(text(sql))
+    return True
+
+
+def set_server_default(connection: Connection, table_name: str, column_name: str, default_sql: str) -> bool:
+    """
+    Donne une valeur par défaut en base à une colonne existante (ex. une colonne obligatoire passée
+    dans un module, qui doit rester remplissable si ce module est retiré) ; retourne True si elle
+    n'en avait pas. Même principe que relax_not_null : `ALTER COLUMN … SET DEFAULT` sur PostgreSQL,
+    table recréée à partir de sa propre définition sur SQLite.
+    """
+    columns = {column["name"]: column for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns or columns[column_name].get("default") is not None:
+        return False
+    if connection.dialect.name != "sqlite":
+        connection.execute(text(f'ALTER TABLE "{table_name}" ALTER COLUMN "{column_name}" SET DEFAULT {default_sql}'))
+        return True
+    import re
+    pattern = re.compile(rf'([(,]\s*"?{re.escape(column_name)}"?\s+[A-Za-z]+(\([^)]*\))?)', re.IGNORECASE)
+    _rebuild_sqlite_from_master(connection, table_name, lambda sql: pattern.subn(rf"\1 DEFAULT {default_sql}", sql, count=1))
+    return True
+
+
+def _rebuild_sqlite_from_master(connection: Connection, table_name: str, edit) -> None:
+    """Recrée une table SQLite à partir de sa définition (sqlite_master) modifiée par `edit`."""
+    import re
+    create_sql = connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"), {"name": table_name}
+    ).scalar()
+    index_sqls = [row[0] for row in connection.execute(
+        text("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = :name AND sql IS NOT NULL"), {"name": table_name}
+    )]
+    new_sql, count = edit(create_sql)
+    if count != 1:
+        raise RuntimeError(f"Définition de colonne introuvable dans le schéma SQLite de {table_name}.")
+    columns = [column["name"] for column in inspect(connection).get_columns(table_name)]
+    temporary = f"_rebuild_{table_name}"
+    new_sql = re.sub(rf'^CREATE TABLE\s+"?{re.escape(table_name)}"?', f'CREATE TABLE "{temporary}"', new_sql, count=1)
+    names = ", ".join(f'"{name}"' for name in columns)
+    connection.execute(text(new_sql))
+    connection.execute(text(f'INSERT INTO "{temporary}" ({names}) SELECT {names} FROM "{table_name}"'))
+    connection.execute(text(f'DROP TABLE "{table_name}"'))
+    connection.execute(text(f'ALTER TABLE "{temporary}" RENAME TO "{table_name}"'))
+    for sql in index_sqls:
+        connection.execute(text(sql))
+
+
+__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "set_server_default", "Index"]

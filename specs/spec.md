@@ -137,6 +137,95 @@ Charger une configuration JSON décrivant un arbre de notebooks avec au niveau 1
 
 ## Requirements *(mandatory)*
 
+### Modules de l'application
+
+L'application est découpée en modules, que l'administrateur de l'instance choisit (voir
+[architecture.md § 28](architecture.md)) :
+
+| Module | Ce qu'il apporte à l'utilisateur |
+|---|---|
+| `base_school` (« Établissement ») | Établissements, matières, enseignants, personnels, élèves et responsables, classes, groupes, MEF, services (qui enseigne quoi à qui), périodes, vacances, comptes et paramètres. Toujours présent : c'est ce dont une application scolaire a besoin, emploi du temps ou non |
+| `base_school_french` | Identifiants nationaux, carrière des enseignants, imports SIECLE et STS-web, export SIECLE, OMOGEN |
+| `timetable_base` (« Emploi du temps ») | Cours, grille horaire et placement à la main, salles, matériels, alternances, vœux et contraintes, impression des emplois du temps |
+| `timetable_preparation` (« Pré-rentrée ») | Horaires des services, TRMD, génération des cours, affectation des enseignants, répartition des élèves |
+| `timetable_solver` | Calcul automatique, score, aide au placement |
+| `timetable_french` | Remontée de l'emploi du temps vers STS-web |
+| `llm_base` (« Assistant ») | Assistant conversationnel : répond aux questions sur les données et sur le logiciel, avec les droits de l'utilisateur, en lecture seule (voir « Assistant » ci-dessous) |
+
+**Avec `base_school` seul**, le menu présente deux rubriques : « Établissement » (classes, groupes,
+enseignants, personnels, matières, MEF, élèves, et les imports si `base_school_french` est là) et
+« Paramètres ». Chaque module de l'emploi du temps reprend ensuite les menus qui le concernent dans les
+rubriques actuelles (« Emploi du temps », « Pré-rentrée ») ; **avec tous les modules, le menu est
+exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée.
+
+**Modules actifs par base.** Les modules choisis pour l'instance sont actifs dans toutes ses bases. La
+console d'administration permet, pour une base, d'en **désactiver** : le module disparaît alors de
+cette base seulement (menus, écrans, champs qu'il ajoute, droits, rapports, accès par l'API), mais ses
+données restent et reviennent s'il est réactivé. Un module dont dépend un module actif ne se désactive
+pas ; un module ne se réactive pas avant ceux dont il dépend.
+
+### Assistant (module `llm_base`)
+
+Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.md) ; mécanismes :
+[architecture.md § 28.P](architecture.md).
+
+- **Accès** : bouton ✦ de la barre du haut ou Ctrl + . ; panneau latéral droit, redimensionnable comme
+  les autres panneaux, qui reste ouvert pendant la navigation. Réservé au groupe « Assistant », attribué
+  à tous les comptes de la base (à l'installation du module et à chaque création de compte) ;
+  l'administrateur peut en retirer un compte.
+- **Configuration, base par base** : quatre paramètres système, `LLM_ENDPOINT` (adresse, jusqu'à `/v1`,
+  URL complète exigée), `LLM_API_KEY` (clé, paramètre secret : jamais renvoyée en clair), `LLM_MODEL`
+  (nom ou alias du modèle) et `LLM_DAILY_TOKEN_QUOTA` (jetons par compte et par jour, nombre entier,
+  0 = sans plafond). Une base neuve les reçoit préremplis pour Albert (DINUM), clé vide, quota de
+  2 millions de jetons. Tant
+  que l'un manque, le panneau explique quoi faire (lien vers les paramètres pour un administrateur),
+  rappelle les exigences SecNumCloud et RGPD et renvoie à la page « Choisir un fournisseur
+  conforme » (`user_doc/choisir_un_fournisseur_llm.md`).
+- **Lecture seule** : l'assistant lit avec les droits de l'utilisateur, jamais les comptes, les droits,
+  les filtres personnels ni les assistants (wizards). Il ne modifie rien : il donne la démarche et un
+  lien vers l'écran. Toute écriture future sera confirmée par l'utilisateur.
+- **Liens** : seuls les liens vers un écran accessible à l'utilisateur (`klepsydrix:<écran>?id=…&domain=…`)
+  et vers un rapport (`klepsydrix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
+- **Conversation** : dans le navigateur seulement (sessionStorage, par base et par compte), effacée par
+  le bouton du panneau et à la déconnexion. Sous les bulles, au survol : **copier une réponse** (texte
+  brut et mise en forme ; liens rendus par leur libellé, tableaux en colonnes pour un tableur),
+  **modifier une question** (la suite de la conversation est effacée, puis la question modifiée est
+  posée) et, sous une erreur, **réessayer**. Pas de conversations multiples ni d'avis sur les réponses :
+  ils demanderaient de conserver des conversations. Le serveur ne journalise que des métadonnées.
+- **Périmètre** : l'assistant ne traite que ce qui relève du logiciel et de l'organisation de
+  l'établissement (emplois du temps, services, classes, salles, contraintes, calcul, TRMD, rentrée) ;
+  toute autre demande est refusée en une phrase. Ces règles sont posées par le serveur : le navigateur
+  ne peut pas les remplacer.
+- **Limites** : 30 questions par minute et par compte ; quota quotidien de jetons par compte (question
+  et réponse, tous allers-retours compris), au-delà duquel le compte est refusé jusqu'au lendemain ;
+  8 appels au modèle au plus par question ; conversation de 200 messages au plus.
+
+### Langue de l'interface
+
+Chaque utilisateur choisit sa langue (français ou anglais) depuis le menu de son compte ; sans choix,
+c'est la langue de l'instance (français par défaut), et avant la connexion celle du navigateur. Deux
+personnes connectées en même temps à la même base peuvent donc travailler l'une en français, l'autre
+en anglais : menus, écrans, libellés des champs, messages d'erreur, et **rapports imprimés** (dans la
+langue de celui qui imprime). Le choix est enregistré par base, puisqu'un compte existe par base.
+
+Les valeurs livrées avec l'application (régimes, modalités de cours…) s'affichent traduites tant que
+l'établissement ne les a pas modifiées ; une saisie de l'établissement reste telle quelle. Les textes
+enregistrés en base par l'application elle-même (nom d'un cours composé) restent pour l'instant dans
+la langue de celui qui les a créés.
+
+Dans une autre langue que le français, les heures, dates et nombres suivent les conventions de cette
+langue (en anglais : « 08:30 », « 17/12/2026 », « 1,234.5 ») et les quantités s'accordent (« 1 lesson »,
+« 2 lessons ») ; le français garde les conventions habituelles de l'application (« 08h30 », « 1h30 »).
+
+**Langue du destinataire.** Chaque personne (enseignant, personnel, élève, responsable) peut porter une
+**langue pour les documents** (champ facultatif de sa fiche). Un document qui lui est destiné est alors
+rédigé dans cette langue, quelle que soit celle de l'utilisateur qui imprime : un même PDF peut contenir
+une page en français pour M. X et une page en anglais pour Mme Y, sans rien choisir au moment
+d'imprimer. L'en-tête répété (« Édité le… — Page… ») suit la langue de chaque page. Sans langue pour
+les documents, ou pour un document qui ne s'adresse pas à une personne (emploi du temps d'une salle,
+d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
+d'un enseignant et d'un personnel suivent cette règle.
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.
@@ -237,7 +326,7 @@ deux niveaux (hard, soft).
 > **Exceptions (Principe d'Orthogonalité) :** Ce chevauchement virtuel sur la grille est autorisé si et seulement si les deux cours satisfont l'une des trois conditions d'orthogonalité suivantes :
 > 1. **Orthogonalité Structurelle (Inclusion - Cours Composés) :** Les deux cours représentent le même événement physique (ex: l'un est le cours composé parent et l'autre est son cours simple enfant, ou il s'agit de deux cours simples enfants issus du même cours composé). Leurs ressources sont donc naturellement partagées et ne sont pas en double réservation.
 > 2. **Orthogonalité Hebdomadaire (Alternance) :** Les cours n'ont jamais lieu la même semaine (ex: Semaine A vs Semaine B).
-> 3. **Orthogonalité Périodique (Calendrier) :** Les cours n'ont jamais lieu au cours de la même période de l'année (ex: Semestre 1 vs Semestre 2).
+> 3. **Orthogonalité Périodique (Calendrier) :** Les cours n'ont jamais lieu au cours de la même période de l'année (ex: Semestre 1 vs Semestre 2). L'orthogonalité s'apprécie sur les **dates** des périodes, pas sur leur identité : un cours du trimestre 1 et un cours du semestre 1 ne sont pas orthogonaux (septembre–novembre commun), pas plus qu'un cours annuel et un cours semestriel, ni deux cours des semestres 1 de deux établissements d'une cité scolaire. Le placement manuel et les deux moteurs appliquent la même règle (voir `architecture.md` §26.D, « Masques de périodes »).
 > 
 > **Mécanisme d'Incompatibilité Transitive (Classes, Parties et Groupes) :**
 > Si les ressources simples (enseignant, salle) sont naturellement exclusives, les entités d'élèves nécessitent une évaluation spécifique en raison de leurs imbrications. La `ClassPart` (ou `Division` si non subdivisée) agit comme la ressource atomique standard, mais son exclusivité s'étend via :
@@ -259,6 +348,7 @@ deux niveaux (hard, soft).
 > Les contraintes structurelles définies par ressource (ex: Max heures par jour, limitation du nombre de demi-journées, temps de trajet inter-sites) garantissent la viabilité légale, logistique et physiologique de l'emploi du temps. 
 > Ces plafonds sont des règles absolues que le solveur doit respecter intégralement sous peine d'échec de la validation.
 > *Note d'optimisation : Seuls certains paramètres qualitatifs liés au confort agissent comme des règles souples (🟢 Soft, niveau medium du score). C'est le cas des **trous** (`max_gap_hours_per_week`, enseignants et classes) : le trou d'une journée est le temps libre entre le premier et le dernier cours de la ressource (jamais les bords de journée), sommé sur la semaine, et calculé séparément pour la semaine A et la semaine B (la pire des deux est retenue). Chaque minute de trou est pénalisée, même sous le seuil ; la part qui dépasse `max_gap_hours_per_week` l'est dix fois plus.*
+> *Demi-pension (BR-006) : pour une ressource soumise à la demi-pension et non dispensée, le trou d'une journée est diminué du temps du repas. Parmi les services qui la concernent ce jour-là, on retient ceux pendant lesquels elle est entièrement libre et qui se situent entre son premier et son dernier cours ; la durée du plus long est déduite du trou. Seul le temps libre au-delà reste un trou : avec des services d'une heure, une coupure de 12h30 à 13h30 ne compte pas, une coupure de 11h30 à 13h30 compte pour une heure.*
 
 **BR-004: Option de Non-Chevauchement des Récréations (`Course.forbid_break_overlap`)**
 > **Nature : 🔴 Hard Rule (Stricte, opt-in par cours)**
@@ -278,7 +368,79 @@ deux niveaux (hard, soft).
 >
 > La règle nommée est celle dont l'impact s'est le plus dégradé, avec un libellé en français quand il existe. Retirer un cours de la grille dégrade le score hard (un cours non placé coûte 1 point), mais n'enfreint aucune règle : l'alerte reste alors générique (« Le planning a été dégradé »).
 
+**BR-006: Demi-pension**
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'au moins un service de demi-pension est paramétré** — *spécifiée le 2026-12-18, pas encore implémentée.*
+>
+> **Besoin** : chaque élève et chaque enseignant doit pouvoir déjeuner. L'établissement sert ses repas en un ou plusieurs **services** à heures fixes (par exemple un 1er service de 11h30 à 12h30 et un 2e de 12h30 à 13h30), et chacun doit être libre pendant l'un d'eux. Le logiciel choisit lequel, en optimisant les emplois du temps, ce qui permet de faire déjeuner les classes à des heures différentes. Le réfectoire a une capacité : un service ne peut pas accueillir plus d'élèves qu'il n'a de places. Quand tout l'établissement déjeune à heure fixe selon un planning établi, la demi-pension n'a pas besoin d'être paramétrée : un créneau rouge dans la grille des vœux (BR-002) suffit.
+>
+> **Paramétrage** :
+> - les **services de demi-pension** (`HalfBoardService`, §0ter) : horaires, jours, publics concernés (classes, enseignants ou les deux) et capacité en élèves. Un jour sans aucun service (par exemple le mercredi) n'est pas soumis à la règle ;
+> - par ressource, la case `half_board_exempt` d'une contrainte enseignant ou classe (`ResourceConstraint`, §15.A et §15.C) **dispense** la ressource : un enseignant qui ne travaille que le matin, une classe d'externes.
+>
+> **Principe d'évaluation : au plus près de l'emploi du temps réellement vécu.** La règle ne s'évalue jamais sur un emploi du temps « aplati » qui superposerait des cours ne se déroulant pas ensemble. Elle s'évalue sur chaque **emploi du temps réel**, défini par trois axes :
+> 1. **qui** : l'enseignant, ou, pour une classe, chacun de ses **profils d'élèves** (ci-dessous) ;
+> 2. **quand dans l'année** : chaque **tranche de calendrier** (ci-dessous) ;
+> 3. **quelle semaine** : la semaine A et la semaine B (un cours `W` est présent dans les deux, un cours `A` ou `B` dans la sienne seulement).
+>
+> **Profils d'élèves d'une classe.** Un profil est une combinaison de parties de classe (`ClassPart`) de la division que peut suivre un même élève : **au plus une partie par partition**, et des parties **deux à deux liées** par un `ClassPartLink` (le lien signifie que les deux parties ont ou peuvent avoir des élèves en commun ; un lien supprimé parce qu'aucun élève n'est commun aux deux parties exclut la combinaison). Seuls les profils **maximaux** sont évalués (on ne peut leur ajouter aucune partie) : un profil plus petit suit moins de cours, donc a au moins autant de temps libre, et ne peut pas être en défaut si les profils maximaux ne le sont pas. Une classe sans partition a un seul profil, la classe entière. Un cours concerne un profil s'il porte sur la classe entière, ou s'il porte sur une partie de classe du profil, directement ou par un groupe qui la contient (y compris un groupe inter-classes). Exemple : avec une partition « Demi-classe » (G1, G2) et une partition « LV2 » (Espagnol, Allemand), la classe a quatre profils (G1+Esp, G1+All, G2+Esp, G2+All).
+>
+> **Tranches de calendrier.** L'année scolaire est découpée en tranches aux dates de début et de fin de toutes les périodes (`Period`) portées par les cours de la ressource. Ce découpage se fait sur les **dates**, et non sur l'identité des périodes : un cours du trimestre 1 et un cours du semestre 1 coexistent bien de septembre à novembre. Un cours sans période (cours annuel) est présent dans toutes les tranches ; un cours avec périodes est présent dans les tranches couvertes par l'une d'elles. Un cours **annuel coexiste donc toujours avec un cours semestriel ou trimestriel** : l'année contient chaque semestre, et le cours annuel est présent dans chaque tranche où l'autre l'est. Il en va de même si l'établissement a créé une période explicite couvrant toute l'année (type « Année ») : sur les dates, elle contient chaque semestre et chaque trimestre. Deux tranches dont les ensembles de cours présents sont identiques n'en font qu'une. C'est le découpage qu'utilisent déjà les moteurs pour l'orthogonalité périodique (BR-001).
+>
+> **Règle 1 — un service libre.** Pour chaque emploi du temps réel et chaque jour qui a au moins un service concernant la ressource, la ressource doit être **entièrement libre pendant au moins un de ces services** : aucun de ses cours présents ce jour-là ne recoupe les horaires du service. Seuls comptent les services ouverts ce jour-là et destinés à son public (un service réservé aux enseignants ne compte pas pour une classe). Conséquences :
+> - une ressource sans cours pendant l'un des services respecte la règle, qu'elle ait cours le reste de la journée ou non ;
+> - le temps libre au-delà de la fermeture de la grille compte comme libre : une classe qui finit à 11h30 un jour fermé l'après-midi est libre pendant tous les services ;
+> - une classe qui a cours de 12h00 à 13h00 alors que les services sont 11h30–12h30 et 12h30–13h30 est en défaut : elle a une heure libre, mais à cheval sur les deux services.
+>
+> **Pénalité de la règle 1** : niveau hard, graduée. Pour un emploi du temps réel et un jour, on mesure, dans chaque service concernant la ressource, le temps occupé par ses cours, et on retient le service le moins occupé : 1000 points (le poids d'une violation, voir « Hiérarchie du score ») par pas horaire occupé, arrondi au pas supérieur. Pour une ressource et un jour, on retient la pire tranche et la pire semaine de chaque profil, puis on additionne : sur les jours, et pour une classe sur ses profils en défaut. Ainsi, libérer un service pour un profil améliore toujours le score, même si d'autres profils restent en défaut. Exemple au pas de 30 minutes : un profil dont le service le moins occupé l'est 30 minutes = 1000 points, entièrement = 2000 points pour un service d'une heure. Libellé : « Demi-pension : aucun service libre » (noms techniques `division_half_board` et `teacher_half_board`, identiques dans les deux moteurs).
+>
+> **Règle 2 — capacité des services, comptée en élèves.** Les élèves qui déjeunent sur place doivent pouvoir être répartis entre les services sans dépasser la capacité de chacun (`HalfBoardService.capacity`, vide = pas de limite). Les enseignants n'occupent pas de place : la capacité ne compte que les élèves.
+> - **Qui compte** : les élèves demi-pensionnaires et internes (régime `DP` et ses régimes rattachés, comme `DI`, voir `RefRegime`). Les externes ne comptent pas. Un élève sans régime renseigné compte, par prudence.
+> - **Unités de répartition** : les élèves d'une classe qui suivent exactement les mêmes parties de classe déjeunent ensemble ; chaque combinaison réellement suivie forme une unité, dont l'effectif est le nombre de ses élèves qui comptent. Une unité ne peut être placée que dans un service pendant lequel elle est libre (ses cours : ceux de la classe entière et ceux de ses parties). Une classe dont aucun élève n'est saisi forme une seule unité, d'effectif `Division.student_count`, qui doit être libre pendant le service pour tous ses profils.
+> - **Répartition** : pour chaque jour, chaque tranche et chaque semaine, le logiciel cherche une répartition des unités entre les services où elles sont libres qui respecte les capacités. Ce calcul est **exact** (un problème de flot maximal, petit : quelques services, quelques centaines d'unités) : s'il existe une répartition sans dépassement, il la trouve. Il ne s'agit pas d'une nouvelle décision du solveur : la répartition se déduit des cours placés.
+> - **Pénalité** : niveau hard, 1000 points par élève qui ne trouve pas de place, en retenant la pire tranche et la pire semaine de chaque jour, puis en additionnant sur les jours. Libellé : « Demi-pension : capacité dépassée » (nom technique `half_board_capacity`).
+> - **Restitution** : la répartition retenue (quelles classes, quels groupes, combien d'élèves à chaque service, chaque jour) est consultable après le calcul, pour la vie scolaire et le service de restauration.
+>
+> **Placement manuel** : les deux règles dépendent de l'ensemble des cours de la journée, pas du seul cours déplacé. Comme les autres contraintes par ressource (BR-003), elles **ne bloquent pas** le placement manuel côté API. Elles dégradent le score hard, et l'alerte « 🚨 Attention » de BR-005 les nomme. L'aide au placement (heatmap) en tient compte d'office, puisqu'elle repose sur le score.
+>
+> **Interaction avec les trous (BR-003)** : sans précaution, le temps du repas compterait comme un trou et la minimisation des trous, toujours active, pousserait le solveur à remplir le midi. Le calcul du trou d'une journée en déduit donc le service, voir la note de BR-003.
+>
+> **Interaction avec l'amplitude** : `max_presence_hours_per_day` (enseignants) ne change pas, le repas reste compris dans l'amplitude de présence.
+>
+> **Pseudo-cours « Repas »** : le contournement qui crée un cours de matière filtrable (`is_excluded_from_sts`) pour représenter le repas devient inutile, et même nuisible : comme tout cours, il occupe la ressource et l'empêche d'être libre pendant un service. Un établissement qui l'utilisait doit supprimer ces cours en paramétrant ses services.
+>
+> **Mise en œuvre en deux temps** : la règle 1 d'abord (services, dispense, déduction des trous), puis la règle 2 (régimes, unités de répartition, capacité, restitution). Sans capacité renseignée sur aucun service, la règle 2 est sans effet : la première étape est donc utilisable seule.
+>
+> **Limites assumées (hors périmètre)** :
+> - dans une cité scolaire, les services sont communs à tous les établissements de la base (un seul réfectoire) ;
+> - les profils d'élèves de la règle 1 sont déduits de la structure (partitions et liens), pas de la répartition nominative des élèves : une combinaison de parties qu'aucun élève ne suit réellement est évaluée tant que le lien entre ces parties existe. Le moyen de l'exclure est celui qui existe déjà : supprimer le lien, ce qui n'est permis que si aucun élève n'est commun aux deux parties (§6bis) ;
+> - la règle 2 suppose la répartition des élèves dans les parties de classe à jour : un élève pas encore placé dans une partition est vu sans les cours de cette partition, donc libre plus souvent qu'il ne le sera ;
+> - le régime et les parties de classe pris en compte sont ceux en vigueur au moment du calcul, sans suivre leurs changements en cours d'année.
+> - une classe dont la structure (partitions et liens) produit un trop grand nombre de profils d'élèves distincts n'est pas évaluée par approximation : le calcul automatique refuse de démarrer avec un message qui la nomme. Deux profils qui suivent exactement les mêmes cours ne comptent que pour un. Le moyen d'y remédier est de supprimer les liens entre parties qui n'ont aucun élève en commun (voir `architecture.md`, §26.D).
+>
+> **Scénarios d'acceptation** (services : 1er de 11h30 à 12h30, 2e de 12h30 à 13h30, du lundi au vendredi, pour les classes et les enseignants, pas de 30 minutes) :
+> 1. **Given** une classe ayant cours de 8h00 à 12h30 puis de 13h30 à 17h00, **When** le score est calculé, **Then** la règle 1 est respectée (2e service libre) et le trou de la journée vaut 0 (le service est déduit).
+> 2. **Given** une classe ayant cours de 8h00 à 12h00 puis de 13h00 à 17h00, **When** le score est calculé, **Then** elle a une heure libre, mais chaque service est occupé 30 minutes : la classe est pénalisée de 1000 points hard.
+> 3. **Given** un enseignant dont la contrainte porte `half_board_exempt`, **When** il a cours de 8h00 à 14h00 sans interruption, **Then** aucune pénalité de demi-pension n'est appliquée.
+> 4. **Given** aucun service paramétré, **When** le solveur tourne, **Then** son résultat est identique à celui d'avant l'introduction de la règle.
+> 5. **Given** des services ouverts du lundi au vendredi sauf le mercredi, **When** une classe a cours le mercredi de 8h00 à 14h00, **Then** aucune pénalité n'est appliquée pour ce mercredi.
+> 6. **Given** un 3e service de 13h30 à 14h30 réservé aux enseignants, **When** une classe n'est libre que de 13h30 à 14h30, **Then** la classe est en défaut : ce service ne la concerne pas.
+> 7. **Given** une classe dont les seuls cours entre 11h30 et 13h30 sont un cours en semaine A de 11h30 à 12h30 et un cours en semaine B de 12h30 à 13h30, **When** le score est calculé, **Then** chaque semaine laisse un service libre et la règle 1 est respectée.
+> 8. **Given** une classe partagée en deux demi-groupes G1 et G2 (partition « Demi-classe »), en classe entière de 8h00 à 11h30 et de 13h30 à 17h00, G1 ayant cours de 11h30 à 12h30 et G2 de 12h30 à 13h30, **When** le score est calculé, **Then** G1 a le 2e service libre, G2 le 1er, et la règle 1 est respectée.
+> 9. **Given** une classe avec une partition « LV2 » (Espagnol, Allemand) et une partition « Latin » (une seule partie, Latin), en classe entière de 8h00 à 11h30 et de 13h30 à 17h00, le Latin ayant cours de 11h30 à 12h30 et l'Allemand de 12h30 à 13h30, **When** le lien Latin–Allemand existe, **Then** le profil Latin+Allemand n'a aucun service libre et la classe est pénalisée de 2000 points hard ; **When** ce lien a été supprimé (aucun latiniste germaniste), **Then** les profils évalués sont Latin+Espagnol (2e service libre) et Allemand (1er service libre), et la règle 1 est respectée.
+> 10. **Given** un enseignant ayant cours de 8h00 à 11h30 et de 13h30 à 17h00 toute l'année, un cours du semestre 1 de 11h30 à 12h30 et un cours du semestre 2 de 12h30 à 13h30, **When** le score est calculé, **Then** chaque semestre laisse un service libre et la règle 1 est respectée. **Given** le même enseignant avec le second cours au trimestre 1 au lieu du semestre 2, **Then** la tranche commune au trimestre 1 et au semestre 1 n'a aucun service libre, et l'enseignant est pénalisé.
+> 11. **Given** le même enseignant, avec un cours annuel de 11h30 à 12h30 (sans période, ou rattaché à une période couvrant toute l'année) et un cours du semestre 2 de 12h30 à 13h30, **When** le score est calculé, **Then** la tranche du semestre 2 n'a aucun service libre (le cours annuel y est présent) et l'enseignant est pénalisé ; la tranche du semestre 1 garde le 2e service libre.
+> 12. **Given** deux services de 100 places et deux classes de 60 demi-pensionnaires chacune, toutes deux libres seulement pendant le 1er service, **When** le score est calculé, **Then** 20 élèves n'ont pas de place : pénalité de 20 000 points hard. **When** l'une des classes est aussi libre pendant le 2e service, **Then** une répartition sans dépassement existe (une classe à chaque service) et la règle 2 est respectée.
+> 13. **Given** une classe de 30 élèves dont 10 externes, **When** les places sont comptées, **Then** elle occupe 20 places.
+> 14. **Given** une classe dont les demi-groupes G1 (12 demi-pensionnaires) et G2 (13) ont chacun un service libre différent, **When** la répartition est calculée, **Then** G1 et G2 sont comptés chacun dans son service (12 et 13 places), et non la classe entière dans un seul.
+
 ### Domaines de résolution du solveur : Placement des cours et Attribution des salles
+
+**Module.** Tout le calcul automatique — placement, attribution des salles, optimisation, aide au
+placement (heatmap), score de l'emploi du temps et alertes après un déplacement — forme le module
+`timetable_solver` (voir [architecture.md § 28.H](architecture.md)). Sans lui, l'emploi du temps
+se construit à la main : la grille, le glisser-déposer, le verrouillage et le retrait d'un cours
+fonctionnent, mais ni les assistants de calcul, ni le score, ni l'interrupteur « Placement
+assisté » ne sont proposés.
 
 Contrairement à une hypothèse initiale de conception, la salle n'est **pas** une variable résolue dans la même passe de résolution que le créneau horaire et la semaine d'alternance. Une étude comparative des logiciels du marché les plus matures a montré qu'ils séparent structurellement le placement horaire de l'attribution précise des salles — et que ce découplage répond à un problème réel : les préférences de salle (fines, volatiles) ne doivent influencer qu'un choix secondaire, une fois la grille horaire posée, plutôt que de polluer le score qui pilote l'acceptation des mouvements du solveur principal. La salle est donc, pendant le placement horaire, une **ressource contrainte** (une exigence de quantité sur un groupe de salles, garantissant qu'« au moins une salle du groupe sera libre », voir **CourseClassroomRequirement**, section 10bis) plutôt qu'une variable résolue directement — le choix de la salle précise est déporté vers une résolution dédiée, ultérieure, pilotée par les préférences (professeur, division, ordre, capacité).
 
@@ -294,14 +456,14 @@ Deux domaines de résolution distincts en résultent, désignés `COURSE_PLACEME
 
 Un seul solve actif par base à la fois, quel que soit son type (pas de résolution `COURSE_PLACEMENT` et `CLASSROOM_ASSIGNMENT` en parallèle sur la même base) — la Heatmap est la seule exemption : elle continue de tourner indépendamment de tout solve en cours. Entre les étapes 4a et 4b du wizard d'optimisation, la remise à l'état groupe des salles déjà attribuées (si la case est cochée) est une simple opération de données, pas une résolution — un arrêt demandé par l'utilisateur à cet instant précis est pris en compte explicitement avant de lancer l'étape 4b, pour ne jamais laisser des salles remises à l'état groupe sans être réattribuées.
 
-**Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`SOLVER_EXECUTION_MODE: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
+**Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`timetable_solver.execution_mode: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
 - la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;
 - **fermer l'onglet interrompt le calcul** ;
 - dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
 
-Le mode serveur (`SOLVER_EXECUTION_MODE: server`) reste disponible, avec le tableau ci-dessus tel quel.
+Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, avec le tableau ci-dessus tel quel.
 
-**Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`server.shutdown_solver_timeout_seconds`, 60 s par défaut).
+**Arrêt d'une résolution** : le bouton « Arrêter » interrompt la résolution et enregistre la meilleure solution trouvée. Un arrêt ou un redémarrage du **serveur** pendant une résolution serveur fait de même, dans la limite d'un délai configurable (`timetable_solver.shutdown_timeout_seconds`, 60 s par défaut).
 
 **Pourquoi un moteur de contraintes plutôt qu'un algorithme classique pour l'attribution des salles (`CLASSROOM_ASSIGNMENT`)**
 
@@ -421,13 +583,31 @@ Défauts seedés : lundi-vendredi 8h-18h, samedi 8h-12h (fermé l'après-midi), 
 
 **Affichage des récréations sur la grille** : `BaseGrid.vue` accepte une prop `displayBreaks` (Booléen, défaut `true`) qui active/désactive le rendu des lignes de récréation — ce n'est pas une donnée métier (pas de `SystemSetting` dédié), seulement un paramètre du composant graphique.
 
-**Réconciliation des `Timeslot` (`Timeslot.update_timeslot_on_weekgrid_change(db, day_of_week)`)** : appelée automatiquement à chaque modification d'une ligne `GridDaySettings` (heure d'ouverture/fermeture) — et par le wizard pour les 7 jours quand seul le pas horaire change. **Différentielle**, pas un « tout supprimer / tout recréer » : un créneau dont la minute reste dans la nouvelle amplitude (et multiple du pas courant) garde son `id` inchangé, donc les `Course.timeslot_id` qui le référencent restent posés — seuls les créneaux qui disparaissent réellement (hors nouvelle amplitude, ou non multiples du nouveau pas) dépositionnent les cours qui les occupaient avant d'être supprimés. Élargir une amplitude, ou réduire le pas horaire vers un sous-multiple du précédent, ne dépositionne donc aucun cours.
+**Réconciliation des `Timeslot` (`Timeslot.update_timeslot_on_weekgrid_change(db, day_of_week)`)** : appelée automatiquement à chaque modification d'une ligne `GridDaySettings` (heure d'ouverture/fermeture) — et par le wizard pour les 7 jours quand seul le pas horaire change. **Différentielle**, pas un « tout supprimer / tout recréer » : un créneau dont la minute reste dans la nouvelle amplitude (et multiple du pas courant) garde son `id` inchangé, donc les `Course.timeslot_id` qui le référencent restent posés — seuls les créneaux qui disparaissent réellement (hors nouvelle amplitude, ou non multiples du nouveau pas) dépositionnent les cours qui les occupaient avant d'être supprimés. Élargir une amplitude, ou réduire le pas horaire vers un sous-multiple du précédent, ne dépositionne donc aucun cours. Les services de demi-pension (§0ter), qui ne référencent pas de créneau, ne sont pas touchés par la réconciliation : l'assistant les contrôle à part (voir §0ter, « Modification de la grille horaire »).
 
 **Nouveaux champs calculés de `Timeslot`** (non stockés, calculés à la demande) :
 *   `intraday_sequence_number` : numéro de séquence dans la journée — `(minutes_from_midnight - <plus petite heure d'ouverture parmi tous les GridDaySettings>) / STANDARD_TIMESLOT_DURATION + 1`. Calculé sur l'heure d'ouverture la plus matinale TOUS JOURS confondus : le premier créneau d'un jour n'ouvrant que l'après-midi n'a donc pas la séquence 1.
 *   `public_display_start_minutes_after_midnight` / `public_display_end_minutes_after_midnight` : horaires à afficher pour ce créneau, lus dans `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE` via `intraday_sequence_number` ; repli sur l'heure réelle du créneau si la séquence est absente de ce réglage.
 
 **Auto-lancement** : si aucun `Timeslot` n'existe et que l'utilisateur a le droit d'écriture sur `wizard_grid_settings`, le wizard s'ouvre automatiquement à la connexion.
+
+### 0ter. HalfBoardService (Service de demi-pension)
+Un créneau de repas de l'établissement, pendant lequel les élèves et les enseignants concernés peuvent déjeuner (voir **BR-006**). Saisi dans l'écran **Paramètres > Demi-pension**, une liste de services. Aucun service = demi-pension non gérée par le logiciel.
+*   `id` : Clé primaire (Entier)
+*   `name` : Libellé (Chaîne, ex: "1er service")
+*   `start_minutes_after_midnight` : heure de début du service (Entier, minutes depuis minuit, multiple du pas horaire courant).
+*   `duration_minutes` : durée du service (Entier, minutes, strictement positive, multiple du pas horaire courant). Même représentation que les cours (`Course.duration_minutes`), que les moteurs manipulent déjà sous la forme (début, durée). Le service doit tenir dans les heures d'ouverture de chacun de ses jours (`GridDaySettings`).
+
+    Le service ne référence **pas** un créneau (`Timeslot`) : un créneau est un couple (jour, heure), alors qu'un service est ouvert plusieurs jours. Il ne dépend donc pas de la réconciliation des créneaux (§0bis), mais l'assistant « Grille horaire » le contrôle (voir ci-dessous).
+*   Deux services peuvent se chevaucher : une suite de services décalés (11h30–12h30, 12h00–13h00, 12h30–13h30) laisse au logiciel une heure de repas glissante.
+*   `days_of_week` : jours où le service est ouvert (liste d'entiers 1-7, 1=lundi, au moins un jour). Un jour sans aucun service n'est pas soumis à la règle (ex: le mercredi d'un collège sans repas ce jour-là).
+*   `for_divisions` : le service accueille les classes (Booléen, par défaut `True`)
+*   `for_teachers` : le service accueille les enseignants (Booléen, par défaut `True`). Au moins l'un des deux est coché. Un établissement qui ne veut gérer que la pause des enseignants ne coche que celui-ci sur tous ses services, et inversement.
+*   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte les élèves demi-pensionnaires et internes, pas les enseignants (BR-006, règle 2). L'écran propose une aide « Répartir également » qui remplit chaque capacité avec le nombre de demi-pensionnaires divisé par le nombre de services, arrondi au supérieur.
+
+**Affichage sur la grille** : les services apparaissent en surimpression légère sur la grille, avec la même prop `displayBreaks` que les récréations.
+
+**Modification de la grille horaire** : un changement de pas horaire ou d'heures d'ouverture peut rendre un service non conforme : début ou durée non multiples du nouveau pas, ou service débordant des heures d'ouverture d'un de ses jours. L'étape de confirmation chiffrée de l'assistant « Grille horaire » liste ces services à côté des cours dépositionnés. L'application n'est pas bloquée, car corriger les services avant de changer la grille est parfois impossible (passage d'un pas de 45 à 60 minutes, par exemple). Les services restent en base tels quels, et tant qu'un service est non conforme, le calcul automatique refuse de démarrer avec un message qui le nomme, jusqu'à sa correction dans **Paramètres > Demi-pension**. Le logiciel ne les ignore pas en silence et ne les recale pas d'office : l'heure du repas est un choix de l'établissement.
 
 ### 1. Course (Cours)
 Le conteneur logique de cours — l'entité effectivement placée par le solveur sur la grille. Contrairement à une ancienne version de ce document, les ressources (professeurs, classes, groupes) sont portées par de vraies relations N-à-N, pas par des clés étrangères singulières : un cours simple en porte typiquement une seule de chaque, mais un cours composé parent ou un cours en co-enseignement peut en porter plusieurs. **Ces deux notions sont indépendantes** : `is_composed` (voir ci-dessous) ne dépend que de la présence de cours enfants, jamais du nombre de ressources liées — un cours multi-ressource (ex: co-enseignement à 2 profs) n'est pas nécessairement composé, et réciproquement.
@@ -526,6 +706,7 @@ Le conteneur logique de cours — l'entité effectivement placée par le solveur
 *   `long_label` : Libellé long national officiel de la matière (Chaîne, e.g. `ACCOMPAGNEMENT PERSONNALISE`)
 *   `edition_label` : Libellé d'édition personnalisé pour l'impression des bulletins et documents (Chaîne, e.g. `Accompagnement personnalisé`)
 *   `is_etp` : Indicateur si la matière est comptabilisée dans les Equivalents Temps Plein (ETP) pour les dotations et le TRMD (Booléen, par défaut `False`)
+    *   ⚠️ **Point ouvert, à régler plus tard** : ce champ est saisissable dans l'écran Matières, mais aucun calcul ne le lit (le TRMD compte toutes les matières). Restent à définir son effet exact sur le TRMD et les dotations, et sa valeur par défaut (`True` dans le code, `False` ci-dessus).
 *   `is_specialty` : Indicateur si la matière est une spécialité (ou option) (Booléen, par défaut `False`). Cet attribut permet de filtrer l'interface utilisateur pour n'afficher que les matières de spécialité lors de la constitution des barrettes complexes d'alignement.
 *   `color` : Code couleur d'affichage (Chaîne hexadécimale ou HSL pour la grille)
 *   `pedagogic_weight` : Facteur de poids pédagogique (Réel, e.g. 1.5 pour matières dites « lourdes » nécessitant d'être réparties de manière équilibrée dans la semaine)
@@ -880,7 +1061,7 @@ Découpage logique disjoint des élèves d'une Division (ex : la partition "Lang
 
 > **Composition avec ClassPart :** Supprimer une `Partition` supprime automatiquement toutes ses `ClassPart` (relation de composition, `ondelete=CASCADE`) — y compris pour une `Partition` typée (`special_type`), le verrouillage structurel ci-dessus ne s'appliquant qu'au retrait MANUEL d'une partie isolée, jamais à la suppression de la partition qui la contient.
 
-> **Résolution dynamique (`find_or_create_partition`, `backend/app/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) pour trouver ou créer, pour une Division donnée, la `Partition` correspondant à exactement UNE des trois stratégies mutuellement exclusives :
+> **Résolution dynamique (`find_or_create_partition`, `backend/app/modules/base_school/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) pour trouver ou créer, pour une Division donnée, la `Partition` correspondant à exactement UNE des trois stratégies mutuellement exclusives :
 > - `subject_ids` (liste de matières) : réutilise la première `Partition` de cette Division dont les `ClassPart` couvrent AU MOINS ces matières (des matières supplémentaires sur la partition existante sont tolérées) ; sinon en crée une nouvelle (non typée), avec une `ClassPart` par matière (`is_system_generated=True`).
 > - `special_type` : réutilise la `Partition` de cette Division déjà typée avec ce `special_type` ; sinon en crée une nouvelle avec ses deux `ClassPart` fixes (voir ci-dessus), `is_system_generated=True`.
 > - `part_count` (nombre de parties) : réutilise la `Partition` de cette Division qui possède exactement ce nombre de `ClassPart` ; sinon en crée une nouvelle (non typée) avec N `ClassPart` (`is_system_generated=True`).
@@ -897,7 +1078,7 @@ Regroupement d'élèves (éventuellement à effectif variable) constitué par l'
 > **Le `name` du groupe EST son identifiant STS** : c'est lui qui part dans `GROUPE/@CODE` du
 > flux. Le modèle n'a délibérément pas de champ `code` distinct, qui ferait doublon. Il porte
 > donc les trois contraintes de STS-web, toutes **dures** et vérifiées à la saisie
-> (`Group._check_sts_name`, `backend/app/core/sts_naming.py`) :
+> (`Group._check_sts_name`, `backend/app/modules/base_school_french/models/sts_naming.py`) :
 > 1. **8 caractères au maximum.** L'usage courant est de tronquer silencieusement au-delà, à
 >    l'export ; on préfère refuser à la création plutôt que découvrir la troncature au moment de
 >    la remontée.
@@ -919,7 +1100,7 @@ Regroupement d'élèves (éventuellement à effectif variable) constitué par l'
 > - **Recherche des groupes liés (`get_linked_groups`) :** Retourne tous les autres groupes qui possèdent une partie de classe incompatible avec l'une des parties du groupe actuel.
 >   * *Définition du lien* : Un groupe $G'$ est lié à $G$ s'il contient au moins une partie de classe $CP'$ qui est liée (via `ClassPartLink`) à l'une des parties de classe $CP$ de $G$.
 >   * Un groupe n'est jamais lié à lui-même (le groupe actuel est exclu du résultat).
-> - **Résolution dynamique (`find_or_create_group`, `backend/app/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) qui, à partir d'une liste de `ClassPart` et d'une matière, cherche le `Group` composé EXACTEMENT de ces `ClassPart` (même ensemble, ordre indifférent — jamais un `Group` qui en contiendrait un sous-ensemble ou un sur-ensemble) ; s'il n'existe pas, en crée un nouveau (`is_system_generated=True`).
+> - **Résolution dynamique (`find_or_create_group`, `backend/app/modules/base_school/models/group.py`) :** point d'entrée réutilisable (composition de cours, mais pas seulement) qui, à partir d'une liste de `ClassPart` et d'une matière, cherche le `Group` composé EXACTEMENT de ces `ClassPart` (même ensemble, ordre indifférent — jamais un `Group` qui en contiendrait un sous-ensemble ou un sur-ensemble) ; s'il n'existe pas, en crée un nouveau (`is_system_generated=True`).
 
 > **Partition** : son `code` est unique dans toute la base comme n'importe quel autre `code`
 > (voir la convention en tête de section), et unique **par construction** : `_partition_code` le
@@ -1152,6 +1333,9 @@ Garantit les conditions de service et l'aménagement du temps de travail des pro
     *   `max_worked_pm_per_week` : Nombre maximum d'après-midis travaillés par semaine (Entier)
     *   `only_one_half_day_per_day` : Si vrai, interdit de travailler plus d'une demi-journée par jour (Booléen, par défaut `False`)
 
+*   **Demi-pension** (voir **BR-006**) :
+    *   `half_board_exempt` : Dispense cet enseignant de la règle de demi-pension (ex: un enseignant qui ne travaille que le matin) (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+
 *   **Préférences d'Optimisation** (Seuils tolérés lors du calcul automatique) :
     *   `max_gap_hours_per_week` : Nombre d'heures de trous tolérées par semaine (Heures de Trou Tolérées / H.T.T.) (Entier, par défaut `2`)
 
@@ -1173,6 +1357,9 @@ Délimite les conditions de travail des élèves d'une division (classe entière
     *   `max_worked_am_per_week` : Nombre maximum de matinées travaillées par semaine (Entier)
     *   `max_worked_pm_per_week` : Nombre maximum d'après-midis travaillés par semaine (Entier)
     *   `only_one_half_day_per_day` : Si vrai, interdit d'avoir des cours sur plus d'une demi-journée le même jour (Booléen, par défaut `False`)
+
+*   **Demi-pension** (voir **BR-006**) :
+    *   `half_board_exempt` : Dispense cette classe de la règle de demi-pension (ex: une classe d'externes) (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
 
 *   **Préférences d'Optimisation** (Trous / Permanence des élèves) :
     *   `max_gap_hours_per_week` : Nombre d'heures de trous tolérées par semaine pour la classe (Entier, par défaut `2`)
@@ -1438,12 +1625,19 @@ l'autre**, à ne jamais confondre :
 
 Le format n'est pas publié par le ministère. La reconstitution utilisée est déduite du code de GEPI et CDT.
 
+**Modules.** La remontée (fichier montant : audit, export, exclusions de la remontée, conformité
+STS-web des modalités et pondérations, modalités de la nomenclature nationale) forme le module
+`timetable_french` (voir [architecture.md § 28](architecture.md)). Sans lui, l'emploi du temps
+fonctionne sans aucune de ces notions, avec la seule modalité « CG » (cours général). L'import
+(fichier descendant), comme les imports et l'export SIECLE, les identifiants nationaux et la
+carrière des enseignants, forme le module `base_school_french`.
+
 ### Import du flux descendant — implémenté
 
 Menu **Pré-rentrée > Importer un flux STS-web**, assistant en quatre étapes
 (`wizard_sts_import.py`) : *Fichier et contenu à importer* → *Correspondances* → *Aperçu* →
 *Résultat*. La lecture du XML est isolée dans un module pur sans accès base
-(`backend/app/core/sts_flux.py`), donc testable sur fichier seul et remplaçable sans risque.
+(`backend/app/modules/base_school_french/models/sts_flux.py`), donc testable sur fichier seul et remplaçable sans risque.
 
 > [!IMPORTANT]
 > **Un encart bleu, en tête de la première étape, annonce que la fonction est expérimentale** :
@@ -1688,7 +1882,7 @@ _MEF_SERVICE_MIRROR_FIELDS`), et `Course` le recopie à son tour depuis le `Serv
 → Course, jamais une valeur à retrouver ou créer après coup.
 
 La nomenclature seedée par `init_db.py` : `1.00`, `0.25`, `0.5`, `0.75`, `1.25`, `1.5` — toutes
-`is_sts_compliant=True`. `1.00` est seedée EN PREMIER pour que le défaut (`id=1`, partagé par
+`is_sts_compliant=True` (posé par les données du module `timetable_french`). `1.00` est seedée EN PREMIER pour que le défaut (`id=1`, partagé par
 `Course`/`CourseTeacherWeighting`/`MefService`/`Service`) y corresponde. De même pour
 `RefElectionMethod`, déplacée de `init_demo.py` vers `init_db.py` : c'est une nomenclature
 nationale, pas une donnée de démonstration.
@@ -1703,7 +1897,7 @@ du cours.
 STS-web n'accepte qu'une pondération par service. Plutôt qu'un arbitrage silencieux,
 `has_heterogeneous_weighting` le signale en **avertissement** et l'export retient celle du cours.
 
-#### Audit préalable (`backend/app/core/sts_audit.py`)
+#### Audit préalable (`backend/app/modules/timetable_french/models/sts_audit.py`)
 
 Module pur, deux sévérités : **bloquant** sur les anomalies structurelles (le fichier serait rejeté
 ou faux), **avertissement** sur les écarts de volume. Quinze contrôles repris des trois logiciels
@@ -1721,11 +1915,11 @@ l'audit et non à la sérialisation, pour une raison d'usage : l'audit sait dire
 *quelle* matière est en cause, là où un échec de validation ne parle que du document. Même logique
 pour les trois contrôles de conformité : la ligne d'audit nomme le cours et la valeur fautive.
 
-#### Génération du fichier (`backend/app/core/sts_export.py`)
+#### Génération du fichier (`backend/app/modules/timetable_french/models/sts_export.py`)
 
 Le document est construit avec **`xml.etree.ElementTree`**, jamais par concaténation de chaînes :
 c'est l'arbre qui garantit l'échappement, la fermeture des balises et l'encodage. Il est ensuite
-**soumis au schéma reconstitué** (`backend/app/core/schemas/emp_sts.xsd`, via `xmlschema`) avant
+**soumis au schéma reconstitué** (`backend/app/modules/timetable_french/models/emp_sts.xsd`, via `xmlschema`) avant
 d'être rendu — dernier filet de sécurité. Un document non conforme signale un défaut du module et
 non une donnée mal saisie : il lève `StsExportError` plutôt que de partir vers l'académie.
 

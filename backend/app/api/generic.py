@@ -2,18 +2,18 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional, Union
-import importlib
-import pkgutil
 import inspect
 from pydantic import BaseModel
 
 from backend.app.core.database import get_db
+from backend.app.core.modules import field_order, load_modules, ordered_names
 from backend.app.models.base import AUDIT_COLUMNS, Base
-import backend.app.models as models_package
+import backend.app.models  # noqa: F401
+from backend.app.core.i18n import _
 
-# Découverte et import dynamique de tous les modèles dans backend.app.models
-for _, module_name, _ in pkgutil.iter_modules(models_package.__path__):
-    importlib.import_module(f"backend.app.models.{module_name}")
+# Modèles, extensions et assistants de tous les modules de l'instance (voir core/modules/) — ce
+# sont les __init__.py des modules qui disent quoi importer : plus aucune découverte automatique.
+load_modules()
 
 router = APIRouter(prefix="/api/generic")
 
@@ -39,7 +39,7 @@ for sub in get_all_transient_models(TransientModel):
 
 def get_model_or_404(resource_name: str):
     if resource_name not in MODEL_MAP:
-        raise HTTPException(status_code=404, detail=f"Ressource '{resource_name}' non supportée.")
+        raise HTTPException(status_code=404, detail=_("Ressource '{resource_name}' non supportée.", resource_name=resource_name))
     return MODEL_MAP[resource_name]
 
 from pydantic import create_model, Field
@@ -63,7 +63,9 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
         if isinstance(obj, TransientModel):
             fields = list(extra_fields)
         else:
-            fields = list(set(fields + list(extra_fields)))
+            # Ordre stable (colonnes puis champs dérivés, dédoublonnés) : un `set` rendait l'ordre
+            # des clés de la réponse aléatoire d'un démarrage à l'autre.
+            fields = list(dict.fromkeys(fields + list(extra_fields)))
         
     if not fields:
         return {}
@@ -90,7 +92,33 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
                 related_objs = getattr(obj, rel.key, [])
                 d[field_name] = [item.id for item in related_objs if hasattr(item, "id")]
 
+    # Valeurs livrées par les données des modules (nomenclatures : « Demi-pensionnaire »…) traduites
+    # à l'affichage, tant que l'établissement ne les a pas modifiées (voir core/i18n).
+    from backend.app.core.i18n import translate_delivered_values
+    d = translate_delivered_values(getattr(obj, "__tablename__", None), d)
+    # Valeurs qui ne quittent jamais le serveur en clair (ex. paramètre système secret, voir
+    # SystemSetting._api_masked_values) : remplacées par leur masque.
+    masked_values = getattr(obj, "_api_masked_values", None)
+    if masked_values is not None:
+        d.update(masked_values())
     return d
+
+# Clés de `info` jamais publiées telles quelles dans le schéma : le libellé et le type ont leur
+# propre traduction (title, ui_type) ; `after` (place d'un champ ajouté par un module, voir
+# core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur ; `required` (colonne
+# facultative en base mais obligatoire pour le module qui l'ajoute, voir plus bas) n'est pas une
+# propriété JSON-Schema valide à ce niveau.
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type")
+
+
+def _collection_field_name(key: str) -> str:
+    """Nom publié d'une relation (même règle que sqla_to_dict et make_pydantic_model)."""
+    if key.endswith("ies"):
+        return f"{key[:-3]}y_ids"
+    if key.endswith("s"):
+        return f"{key[:-1]}_ids"
+    return f"{key}_ids"
+
 
 def _apply_label(info, field_kwargs: dict, json_schema_extra: dict):
     """
@@ -126,7 +154,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             info = field_info.get(field, {})
             field_kwargs = {}
             if info:
-                json_schema_extra = {k: v for k, v in info.items() if k not in ("label", "type")}
+                json_schema_extra = {k: v for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
                 _apply_label(info, field_kwargs, json_schema_extra)
                 if "type" in info:
                     json_schema_extra["ui_type"] = info["type"]
@@ -140,7 +168,13 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
     if include_id:
         fields["id"] = (int, ...)
 
-    for column in model.__table__.columns:
+    # Ordre des champs : celui de la table, sauf pour les champs ajoutés par un module, qui
+    # prennent la place qu'ils déclarent (info["after"], voir core/modules/extension.py) — c'est
+    # cet ordre que suivent les écrans construits à partir du modèle.
+    places = field_order(model)
+    columns_by_name = {column.name: column for column in model.__table__.columns}
+    for column_name in ordered_names(list(columns_by_name), places):
+        column = columns_by_name[column_name]
         if column.name == "id":
             continue
         if column.name in AUDIT_COLUMNS and not include_id:
@@ -158,11 +192,15 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             py_type = column.type.python_type
         except Exception:
             py_type = Any
+        # Type publié imposé par le modèle (ex. SystemSetting.key : une énumération des clés
+        # déclarées par les modules, calculée au moment de publier le schéma).
+        if callable((column.info or {}).get("python_type")):
+            py_type = column.info["python_type"]()
             
         field_kwargs = {}
         json_schema_extra = {}
         if hasattr(column, "info") and column.info:
-            json_schema_extra = {k: (v() if callable(v) else v) for k, v in column.info.items() if k not in ("label", "type")}
+            json_schema_extra = {k: (v() if callable(v) else v) for k, v in column.info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
             _apply_label(column.info, field_kwargs, json_schema_extra)
             if "type" in column.info:
                 json_schema_extra["ui_type"] = column.info["type"]
@@ -171,7 +209,12 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         # qui ne reflète que "peut être omis d'un payload partiel" dès qu'une colonne a un default
         # — voir clean_payload : un champ non-nullable ne doit jamais offrir de bouton "effacer"
         # côté frontend, sans quoi le clic est un no-op silencieux).
-        json_schema_extra["nullable"] = column.nullable
+        # Une colonne ajoutée par un module peut être facultative en base (pour que le module puisse
+        # être retiré) tout en restant obligatoire pour lui : info={"required": True} (voir
+        # plan_modularite.md § 6.2). Elle est alors publiée exactement comme une colonne NOT NULL.
+        required_by_module = bool((column.info or {}).get("required"))
+        nullable = column.nullable and not required_by_module
+        json_schema_extra["nullable"] = nullable
 
         # Détection automatique de la ressource liée via la clé étrangère SQL
         if hasattr(column, "foreign_keys") and column.foreign_keys:
@@ -189,20 +232,20 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         elif all_optional or column.nullable or column.server_default is not None:
             pydantic_default = None
 
-        if pydantic_default is None and not all_optional and not column.nullable and column.default is None and column.server_default is None:
+        if pydantic_default is None and not all_optional and not nullable and column.default is None and column.server_default is None:
             fields[column.name] = (py_type, Field(..., **field_kwargs))
         else:
             fields[column.name] = (Optional[py_type], Field(pydantic_default, **field_kwargs))
             
     # Inclure également les champs virtuels et extra dans le schéma Pydantic
-    extra_fields = list(getattr(model, "_fields", [])) + list(getattr(model, "_extra_fields", []))
+    extra_fields = ordered_names(list(getattr(model, "_fields", [])) + list(getattr(model, "_extra_fields", [])), places)
     for field in extra_fields:
         field_type = getattr(model, "_extra_field_types", {}).get(field, Any)
         field_kwargs = {}
         descriptor = getattr(model, field, None)
         info = getattr(descriptor, "info", None)
         if info:
-            json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in ("label", "type")}
+            json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
             _apply_label(info, field_kwargs, json_schema_extra)
             if "type" in info:
                 json_schema_extra["ui_type"] = info["type"]
@@ -213,7 +256,11 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
     # Détecter et inclure automatiquement toutes les relations collection dans le schéma Pydantic
     from sqlalchemy.orm import Mapper
     if hasattr(model, "__mapper__") and isinstance(model.__mapper__, Mapper):
-        for rel in model.__mapper__.relationships:
+        # Ordre des relations : sur leur nom publié (`…_ids`), comme les places déclarées par les
+        # extensions (info["after"]), qui désignent toujours un champ tel qu'on le voit dans le schéma.
+        relationships = {_collection_field_name(rel.key): rel for rel in model.__mapper__.relationships}
+        rel_places = {_collection_field_name(key): anchor for key, anchor in places.items() if key in model.__mapper__.relationships}
+        for rel in (relationships[name] for name in ordered_names(list(relationships), rel_places)):
             if rel.uselist:
                 field_name = f"{rel.key}_ids"
                 if rel.key.endswith("s"):
@@ -243,7 +290,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
                             rel_schema_extra["parentField"] = rel.mapper.get_property_by_column(remote_col).key
                             break
                 for k, v in rel.info.items():
-                    if k not in ("label", "type"):
+                    if k not in _SCHEMA_PRIVATE_INFO_KEYS:
                         rel_schema_extra[k] = v() if callable(v) else v
                 # Une relation possédée (parentField présent, voir ci-dessus) accepte aussi des
                 # "commandes" façon Odoo one2many — un dict {id?, **champs} par ligne plutôt qu'un
@@ -288,7 +335,7 @@ def make_list_endpoint(model):
             try:
                 domain["id"] = [int(v) for v in ids_param.split(",") if v.strip() != ""]
             except ValueError:
-                raise HTTPException(status_code=400, detail="Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules.")
+                raise HTTPException(status_code=400, detail=_("Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."))
 
         for key, value in request.query_params.items():
             if key in ["skip", "limit", "school_id", "ids"] or not is_filterable(key):
@@ -317,7 +364,7 @@ def make_get_endpoint(model):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
         return sqla_to_dict(item)
     return get_endpoint
 
@@ -326,13 +373,15 @@ def make_display_name_endpoint(model):
         from backend.app.core.access_control import get_display_name_unchecked
         name = get_display_name_unchecked(db, model, item_id)
         if name is None:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
         return {"id": item_id, "display_name": name}
     return display_name_endpoint
 
 def make_create_endpoint(model, payload_schema):
     def create_endpoint(payload: payload_schema, db: Session = Depends(get_db)):
-        cleaned_payload = model.clean_payload(payload.model_dump())
+        from backend.app.core.modules.activation import inactive_modules, strip_inactive_fields
+        # Champs d'un module désactivé dans cette base (lot 10) : jamais écrits.
+        cleaned_payload = strip_inactive_fields(model, model.clean_payload(payload.model_dump()), inactive_modules(db))
         # Aucune traduction d'exception ici : les exceptions métier de la couche modèle
         # (ValueError, AccessDeniedError, UnsupportedOperationError…) sont mappées une fois pour
         # toutes par core/error_handlers.py. Tout ce qui n'y figure pas est un bug et doit remonter
@@ -350,9 +399,20 @@ def make_update_endpoint(model, payload_schema):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
 
-        cleaned_vals = model.clean_payload(payload.model_dump(exclude_unset=True), allow_null=True)
+        from backend.app.core.modules.activation import inactive_modules, strip_inactive_fields
+        # Champs d'un module désactivé dans cette base (lot 10) : ils gardent leur valeur.
+        cleaned_vals = strip_inactive_fields(
+            model, model.clean_payload(payload.model_dump(exclude_unset=True), allow_null=True), inactive_modules(db)
+        )
+        # Masque renvoyé tel quel (le client n'a jamais eu la vraie valeur, voir sqla_to_dict) :
+        # valeur inchangée, retirée avant que le modèle et ses extensions ne la voient.
+        masked_values = getattr(item, "_api_masked_values", None)
+        if masked_values is not None:
+            for field_name, mask in masked_values().items():
+                if field_name in cleaned_vals and cleaned_vals[field_name] == mask:
+                    del cleaned_vals[field_name]
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         updated_item = item.update(db, cleaned_vals)
         if updated_item is None:
@@ -414,7 +474,7 @@ def make_delete_endpoint(model, resource_name: str):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
-            raise HTTPException(status_code=404, detail="Élément introuvable.")
+            raise HTTPException(status_code=404, detail=_("Élément introuvable."))
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         item.delete(db)
         return {"status": "success", "message": f"Élément {item_id} de {resource_name} supprimé avec succès."}
@@ -449,19 +509,28 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
     # exposer reviendrait à traiter toute la surface interne des modèles comme une API publique.
     # Refusé AVANT le contrôle de mode système ci-dessous : ce n'est pas une question de droits.
     if method_name.startswith("_"):
-        raise HTTPException(status_code=403, detail=f"Méthode '{method_name}' non autorisée en appel distant (méthode interne).")
+        raise HTTPException(status_code=403, detail=_("Méthode '{method_name}' non autorisée en appel distant (méthode interne).", method_name=method_name))
+
+    # Méthode apportée par un module désactivé dans cette base (lot 10) : refusée comme le reste de
+    # son API. Une méthode qu'il ne fait que surcharger reste appelable (voir activation.py, limite).
+    from backend.app.core.modules.activation import active_attribute, class_module, inactive_modules, refusal
+    inactive = inactive_modules(db)
+    if inactive and active_attribute(model, method_name, inactive) is None:
+        owner = next((class_module(cls) for cls in model.__mro__ if method_name in cls.__dict__), None)
+        if owner in inactive:
+            raise refusal(owner)
 
     user_id = getattr(db, "klepsydrix_user_id", None)
     if user_id is None:
         return
     required_operation = getattr(func, "_requires_access", None)
     if required_operation is None:
-        raise HTTPException(status_code=403, detail=f"Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access).")
+        raise HTTPException(status_code=403, detail=_("Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access).", method_name=method_name))
     from backend.app.core.access_control import access_rows_for
     from backend.app.models.user import User
     user = db.get(User, user_id)
     if not access_rows_for(db, model, user, required_operation):
-        raise HTTPException(status_code=403, detail=f"Droit « {required_operation} » refusé sur {model.__tablename__}.")
+        raise HTTPException(status_code=403, detail=_("Droit « {required_operation} » refusé sur {tablename}.", required_operation=required_operation, tablename=model.__tablename__))
 
 
 def make_class_call_endpoint(model):
@@ -471,11 +540,11 @@ def make_class_call_endpoint(model):
         db: Session = Depends(get_db)
     ):
         if not hasattr(model, method_name):
-            raise HTTPException(status_code=404, detail=f"Méthode '{method_name}' introuvable sur le modèle {model.__name__}.")
+            raise HTTPException(status_code=404, detail=_("Méthode '{method_name}' introuvable sur le modèle {name}.", method_name=method_name, name=model.__name__))
 
         func = getattr(model, method_name)
         if not callable(func):
-            raise HTTPException(status_code=400, detail=f"L'attribut '{method_name}' n'est pas exécutable.")
+            raise HTTPException(status_code=400, detail=_("L'attribut '{method_name}' n'est pas exécutable.", method_name=method_name))
 
         _check_rpc_access(model, method_name, func, db)
 
@@ -509,14 +578,14 @@ def make_instance_call_endpoint(model):
         instance = items[0] if items else None
 
         if not instance:
-            raise HTTPException(status_code=404, detail="Instance introuvable.")
+            raise HTTPException(status_code=404, detail=_("Instance introuvable."))
             
         if not hasattr(instance, method_name):
-            raise HTTPException(status_code=404, detail=f"Méthode '{method_name}' introuvable sur l'instance.")
+            raise HTTPException(status_code=404, detail=_("Méthode '{method_name}' introuvable sur l'instance.", method_name=method_name))
             
         func = getattr(instance, method_name)
         if not callable(func):
-            raise HTTPException(status_code=400, detail=f"L'attribut '{method_name}' n'est pas exécutable.")
+            raise HTTPException(status_code=400, detail=_("L'attribut '{method_name}' n'est pas exécutable.", method_name=method_name))
 
         _check_rpc_access(model, method_name, func, db)
 
@@ -545,12 +614,24 @@ def make_instance_call_endpoint(model):
     return instance_call_endpoint
 
 def make_actions_endpoint(model):
-    def actions_endpoint():
-        return getattr(model, "__actions__", [])
+    def actions_endpoint(db: Session = Depends(get_db)):
+        from backend.app.core.i18n import translate_tree
+        from backend.app.core.modules.activation import active_attribute, filter_actions, inactive_modules
+        inactive = inactive_modules(db)
+        if not inactive:
+            return translate_tree(getattr(model, "__actions__", []))
+        # Lot 10 : sans les actions déclarées par un module désactivé dans cette base, ni celles qui
+        # ouvrent l'un de ses rapports ou assistants.
+        return translate_tree(filter_actions(active_attribute(model, "__actions__", inactive, []), inactive))
     return actions_endpoint
 
-# Génération dynamique des routes explicites et typées au chargement pour toutes les ressources
+# Génération dynamique des routes explicites et typées au chargement pour toutes les ressources.
+# Chaque route refuse l'accès si le module de la ressource est désactivé dans la base (lot 10,
+# voir core/modules/activation.py).
+from backend.app.core.modules.activation import resource_guard  # noqa: E402
+
 for resource_name, model in MODEL_MAP.items():
+    guard = [Depends(resource_guard(resource_name))]
     create_schema = make_pydantic_model(model, all_optional=False)
     update_schema = make_pydantic_model(model, all_optional=True)
     read_schema = make_pydantic_model(model, include_id=True)
@@ -568,7 +649,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=list_schema,
         summary=f"Lister les {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     # 1.5. Obtenir les actions génériques du modèle (GET /api/generic/{resource_name}/actions)
     router.add_api_route(
@@ -577,7 +659,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=List[Dict[str, Any]],
         summary=f"Obtenir les actions métier sur {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     
     # 2. Obtenir une ressource spécifique (GET /api/generic/{resource_name}/{item_id})
@@ -587,7 +670,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=read_schema,
         summary=f"Obtenir un(e) {resource_name} par ID",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 2bis. Libellé seul d'une ressource, en lecture privilégiée (voir architecture.md,
@@ -599,7 +683,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["GET"],
         response_model=Dict[str, Any],
         summary=f"Obtenir le libellé (display_name) d'un(e) {resource_name} par ID, sans contrôle de droit",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 3. Créer une nouvelle ressource (POST /api/generic/{resource_name})
@@ -609,7 +694,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=read_schema,
         summary=f"Créer un(e) {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     
     # 4. Mettre à jour une ressource (PATCH /api/generic/{resource_name}/{item_id})
@@ -619,7 +705,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["PATCH"],
         response_model=read_schema,
         summary=f"Mettre à jour un(e) {resource_name} par ID",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
     
     # 5. Supprimer une ressource (DELETE /api/generic/{resource_name}/{item_id})
@@ -629,7 +716,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["DELETE"],
         response_model=Dict[str, Any],
         summary=f"Supprimer un(e) {resource_name} par ID",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 6. Onchange de formulaire (POST /api/generic/{resource_name}/onchange)
@@ -639,7 +727,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Dict[str, Any],
         summary=f"Obtenir les modifications automatiques pour {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 6bis. Valeurs par défaut d'un nouvel enregistrement, dépendantes d'un contexte
@@ -650,7 +739,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Dict[str, Any],
         summary=f"Obtenir les valeurs par défaut pour un nouvel(le) {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 6. Appel de méthode de classe dynamique (POST /api/generic/{resource_name}/call/{method_name})
@@ -660,7 +750,8 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Any,
         summary=f"Appeler une méthode de classe sur {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 
     # 7. Appel de méthode d'instance dynamique (POST /api/generic/{resource_name}/{item_id}/call/{method_name})
@@ -670,6 +761,7 @@ for resource_name, model in MODEL_MAP.items():
         methods=["POST"],
         response_model=Any,
         summary=f"Appeler une méthode d'instance sur {resource_name}",
-        tags=[resource_name]
+        tags=[resource_name],
+        dependencies=guard,
     )
 

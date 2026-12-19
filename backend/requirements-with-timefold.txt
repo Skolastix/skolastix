@@ -1,6 +1,6 @@
 # Dépendances Python du moteur Timefold, OPTIONNEL : le moteur par défaut est SolverForge.
 # Utile pour choisir SOLVER_ENGINE: timefold, pour l'outil de comparaison
-# (python -m backend.app.solver.compare_solver_engines) et pour les tests différentiels qui
+# (python -m backend.app.modules.timetable_solver.models.compare_solver_engines) et pour les tests différentiels qui
 # comparent chaque contrainte Rust à son équivalent Timefold — sans lui, ces tests sont marqués
 # « skipped » (backend/tests/conftest.py).
 #

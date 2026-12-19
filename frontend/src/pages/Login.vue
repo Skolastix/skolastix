@@ -3,13 +3,13 @@
     <div class="login-card">
       <BaseLogo size="lg" class="page-logo" />
 
-      <h1>Connexion</h1>
+      <h1>{{ $gettext('Connexion') }}</h1>
 
       <div v-if="reasonMessage" class="state-message error">{{ reasonMessage }}</div>
-      <div v-if="loading" class="state-message">Chargement des fournisseurs d'identité…</div>
+      <div v-if="loading" class="state-message">{{ $gettext('Chargement des fournisseurs d\'identité…') }}</div>
       <div v-else-if="loadError" class="state-message error">{{ loadError }}</div>
       <div v-else-if="providers.length === 0" class="state-message error">
-        Aucun fournisseur d'identité n'est actif sur cette instance.
+        {{ $gettext('Aucun fournisseur d\'identité n\'est actif sur cette instance.') }}
       </div>
       <template v-else>
         <ul class="provider-list">
@@ -37,24 +37,24 @@
 
         <form v-if="showLocalForm" class="local-form" @submit.prevent="loginLocal">
           <label>
-            Base de données
-            <input v-model="dbSlug" type="text" placeholder="ex: timetable" required />
+            {{ $gettext('Base de données') }}
+            <input v-model="dbSlug" type="text" :placeholder="$gettext('ex: timetable')" required />
           </label>
           <label>
-            Identifiant
+            {{ $gettext('Identifiant') }}
             <input v-model="identifier" type="text" autocomplete="username" required />
           </label>
           <label>
-            Mot de passe
+            {{ $gettext('Mot de passe') }}
             <input v-model="password" type="password" autocomplete="current-password" required />
           </label>
           <div v-if="localError" class="state-message error">{{ localError }}</div>
-          <BaseButton type="submit" :loading="submitting">Se connecter</BaseButton>
-          <a class="forgot-link" :href="`/password-reset/request${dbSlug ? `?db=${encodeURIComponent(dbSlug)}` : ''}`">Mot de passe oublié ?</a>
+          <BaseButton type="submit" :loading="submitting">{{ $gettext('Se connecter') }}</BaseButton>
+          <a class="forgot-link" :href="`/password-reset/request${dbSlug ? `?db=${encodeURIComponent(dbSlug)}` : ''}`">{{ $gettext('Mot de passe oublié ?') }}</a>
         </form>
       </template>
 
-      <a class="master-link" href="/login/master">Mot de passe maître (administrateur d'instance)</a>
+      <a class="master-link" href="/login/master">{{ $gettext('Mot de passe maître (administrateur d\'instance)') }}</a>
     </div>
   </div>
 </template>
@@ -63,6 +63,7 @@
 import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
+import { $gettext } from '../i18n';
 
 interface Provider {
   key: string;
@@ -83,9 +84,10 @@ const submitting = ref(false);
 // Motif du renvoi vers cette page (?reason=, posé par services/api.ts) — un message par cause,
 // jamais un message générique : chacune appelle une action différente de l'utilisateur.
 const REASON_MESSAGES: Record<string, string> = {
-  inactive: 'Ce compte a été désactivé.',
-  'wrong-database': "Votre compte local est rattaché à une autre base de données. "
-    + 'Connectez-vous à nouveau en indiquant la base souhaitée.',
+  inactive: $gettext('Ce compte a été désactivé.'),
+  'wrong-database': $gettext(
+    "Votre compte local est rattaché à une autre base de données. Connectez-vous à nouveau en indiquant la base souhaitée.",
+  ),
 };
 const reasonMessage = ref('');
 
@@ -112,11 +114,11 @@ async function loginLocal() {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : 'Connexion impossible.');
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Connexion impossible.'));
     }
     window.location.href = nextUrl();
   } catch (e) {
-    localError.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    localError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }
@@ -134,7 +136,7 @@ onMounted(async () => {
 
   try {
     const response = await fetch('/api/auth/providers');
-    if (!response.ok) throw new Error('Erreur lors de la récupération des fournisseurs d\'identité.');
+    if (!response.ok) throw new Error($gettext('Erreur lors de la récupération des fournisseurs d\'identité.'));
     providers.value = await response.json();
 
     // Un seul fournisseur fédéré (OIDC) actif : redirection directe, l'utilisateur ne voit jamais
@@ -148,7 +150,7 @@ onMounted(async () => {
       showLocalForm.value = true;
     }
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    loadError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     loading.value = false;
   }

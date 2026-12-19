@@ -1,0 +1,13 @@
+{
+  "model": "ref_weighting_coefficients",
+  "key": "weighting_coefficient",
+  "update": true,
+  "records": [
+    { "weighting_coefficient": 1.0, "is_sts_compliant": true },
+    { "weighting_coefficient": 0.25, "is_sts_compliant": true },
+    { "weighting_coefficient": 0.5, "is_sts_compliant": true },
+    { "weighting_coefficient": 0.75, "is_sts_compliant": true },
+    { "weighting_coefficient": 1.25, "is_sts_compliant": true },
+    { "weighting_coefficient": 1.5, "is_sts_compliant": true }
+  ]
+}

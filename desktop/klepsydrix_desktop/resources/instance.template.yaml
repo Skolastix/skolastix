@@ -10,6 +10,10 @@
 # à chaque démarrage (variables d'environnement) : les modifier ici serait sans effet — le port se
 # règle dans desktop.json, à côté de ce fichier.
 
+# Modules chargés (voir le guide d'administration) : par défaut, tous ceux livrés avec cette
+# version. Retirer ceux dont on ne veut pas, puis relancer Klepsydrix. Les mises à jour signalent
+# les nouveaux modules sans les ajouter, sauf ceux extraits d'un module déjà listé.
+{modules_block}
 database:
   backend: sqlite
   directory: {data_dir}
@@ -25,8 +29,14 @@ server:
 # Clé de signature des cookies de session — tirée au hasard pour CETTE installation.
 secret_key: {secret_key}
 
-SOLVER_ENGINE: solverforge
-SOLVER_EXECUTION_MODE: client
+timetable_solver:
+  engine: solverforge
+  execution_mode: client
+
+# Impression PDF : un processus d'impression séparé, pour qu'un incident pendant un rendu ne fasse
+# pas tomber l'application. 0 = rendu dans l'application elle-même.
+printing:
+  workers: 1
 
 identity_providers:
   - key: local

@@ -1,0 +1,106 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Klepsydrix\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-18 13:03+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: backend/app/modules/timetable_solver/__manifest__.py:3
+msgid "Calcul automatique de l'emploi du temps"
+msgstr "Automatic timetable calculation"
+
+#: backend/app/modules/timetable_solver/__manifest__.py:6
+msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
+msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
+
+#: backend/app/modules/timetable_solver/solver_routes.py:86
+msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
+msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
+
+#: backend/app/modules/timetable_solver/solver_routes.py:126
+#: backend/app/modules/timetable_solver/solver_routes.py:165
+#, python-brace-format
+msgid "Domaine solveur inconnu ou non WASM-portable : {kind!r}."
+msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
+
+#: backend/app/modules/timetable_solver/solver_routes.py:171
+#, python-brace-format
+msgid "Champ manquant dans le corps de la requête : {error}."
+msgstr "Missing field in the request body: {error}."
+
+#: backend/app/modules/timetable_solver/ui.json:2
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:24
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:29
+msgid "Placement automatique"
+msgstr "Automatic placement"
+
+#: backend/app/modules/timetable_solver/ui.json:3
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:29
+msgid "Attribuer les salles"
+msgstr "Assign rooms"
+
+#: backend/app/modules/timetable_solver/ui.json:4
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:36
+msgid "Optimiser l'emploi du temps"
+msgstr "Optimise the timetable"
+
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:19
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:34
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:45
+msgid "Priorité de continuité des salles"
+msgstr "Room continuity priority"
+
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:22
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:48
+msgid "Minimiser les déplacements des professeurs"
+msgstr "Minimise teacher movements"
+
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:23
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:49
+msgid "Minimiser les déplacements des divisions"
+msgstr "Minimise class movements"
+
+#: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:70
+msgid "Priorité de continuité invalide."
+msgstr "Invalid continuity priority."
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:23
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:52
+msgid "Durée de calcul maximale (secondes)"
+msgstr "Maximum calculation time (seconds)"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:27
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:53
+msgid "Arrêt si aucune amélioration pendant (secondes)"
+msgstr "Stop if no improvement for (seconds)"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:30
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:54
+msgid "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"
+msgstr "Reset rooms already assigned to group status before reassigning them"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:41
+msgid "Paramètres de l'optimisation"
+msgstr "Optimisation settings"
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:82
+#, python-brace-format
+msgid "La durée de calcul maximale doit être comprise entre 1 et {optimize_max_compute_ceiling_seconds} secondes."
+msgstr "The maximum calculation time must be between 1 and {optimize_max_compute_ceiling_seconds} seconds."
+
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:86
+msgid "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
+msgstr "The no-improvement stop must be between 1 second and the maximum calculation time."
+
+
+#: backend/app/modules/timetable_solver/timetable_routes.py:45
+msgid "Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté."
+msgstr "The calculation service is not responding: the running calculation could not be stopped."

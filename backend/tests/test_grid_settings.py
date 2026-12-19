@@ -11,9 +11,13 @@ from backend.app.models.base import Base
 from backend.app.models import (
     School, Discipline, Subject, SystemSetting, GridDaySettings, Timeslot, Course,
 )
-from backend.app.models.wizard_grid_settings import WizardGridSettings, _display_bounds
-from backend.app.core.time_utils import get_standard_timeslot_duration_options
+from backend.app.modules.timetable_base.wizards.grid_settings import WizardGridSettings, _display_bounds
+from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
 from backend.tests.db_test_utils import make_test_engine
+
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)

@@ -93,9 +93,9 @@ fil des chantiers d'autres sections indépendantes (`server`, `smtp`, `auth`, `i
 fichiers de config.
 
 **Chargement** (`backend/app/core/config.py`) : `pydantic-settings` (`BaseSettings`) avec une
-source YAML personnalisée (`YamlConfigSettingsSource`), qui reste prioritaire sur `.env` (celui-ci
-ne porte plus que `SOLVER_TIME_LIMIT_SECONDS`/`SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS`, backward
-compatible). Convention `${env:NOM_VAR}` dans une valeur YAML : substituée par la variable
+source YAML personnalisée (`YamlConfigSettingsSource`), qui reste prioritaire sur `.env` (plus
+utilisé). Les réglages d'un module vivent dans sa propre section (`timetable_solver:`, § 28.H) ;
+les anciens noms `SOLVER_*` du premier niveau restent lus. Convention `${env:NOM_VAR}` dans une valeur YAML : substituée par la variable
 d'environnement correspondante — permet de référencer un secret (mot de passe SMTP, client OIDC...)
 sans l'écrire en clair dans le fichier, valable pour n'importe quelle section future sans code
 supplémentaire (substitution récursive sur tout le dict chargé).
@@ -158,7 +158,7 @@ Pour simplifier les redémarrages de l'environnement de **développement**, un s
 
 ## 4. Flux d'Optimisation de l'Emploi du Temps
 
-Deux chemins, selon `SOLVER_EXECUTION_MODE` (§26.H). Les deux finissent par la même écriture en
+Deux chemins, selon `timetable_solver.execution_mode` (§26.H). Les deux finissent par la même écriture en
 base (§26.D).
 
 **Mode client (par défaut) : le calcul tourne dans le navigateur.**
@@ -274,7 +274,7 @@ Pour garantir l'intégrité métier des données avant leur enregistrement en ba
 - **Exécution automatique** : Lors d'un `.create()` ou d'un `.update()`, le `CRUDMixin` filtre les méthodes annotées par `@constrains`. Si les champs modifiés par le payload font partie de ceux surveillés par le décorateur, la méthode est automatiquement invoquée.
 - **Sécurité et Feedback UI** : Si la règle métier est violée, la méthode lève explicitement une `ValueError`. Cette exception remonte jusqu'au gestionnaire de transaction (`get_db`) qui exécute un `db.rollback()` pour annuler l'intégralité des modifications. L'erreur est finalement transmise au frontend sous forme de code `HTTP 400 Bad Request`, affichant le texte de l'erreur directement dans le composant `GenericForm.vue` de l'utilisateur.
 - **Génération automatique de relations/données dérivées** : Les méthodes de contraintes ou événements de cycle de vie sont également utilisés pour propager automatiquement des modifications de structure. Par exemple, la création d'une `ClassPart` au sein d'une partition engendre automatiquement la création de liens `ClassPartLink` d'exclusion avec toutes les autres parties de classe des autres partitions de la même division.
-- **Piège découvert : un `create()` surchargé qui ne passe jamais par `CRUDMixin.create()` ne déclenche JAMAIS `@constrains`** (`ResourcePreference.create()`, `backend/app/models/preference.py`, voir `attribution_week_type_auto.md` Échange 9). Certains modèles ont une logique de création trop spécifique pour la boucle générique (ici : upsert, scission et fusion de plages A/B/W en une grille de préférences) — leur `create()` construit alors les instances `cls(...)` directement et fait `db.add()`/`db.flush()` sans jamais appeler `super().create()`. Comme le dispatch `@constrains` vit *dans* `CRUDMixin.create()`/`update()`, un tel `create()` personnalisé ne le traverse jamais : une règle purement déclarée en `@constrains` y reste silencieusement lettre morte, sans erreur ni avertissement à l'écriture de la méthode. Le correctif générique n'est pas d'éviter ce pattern (l'upsert/scission reste le plus clair pour ce cas), mais de **valider explicitement en tête d'un tel `create()` personnalisé**, en plus (pas à la place) du `@constrains` classique qui continue de couvrir `update()` — une méthode statique partagée entre les deux évite la duplication de la règle elle-même. Avant de faire confiance à un `@constrains` sur un modèle donné, vérifier que son `create()` (s'il est surchargé) appelle bien `super().create()` quelque part.
+- **Piège découvert : un `create()` surchargé qui ne passe jamais par `CRUDMixin.create()` ne déclenche JAMAIS `@constrains`** (`ResourcePreference.create()`, `backend/app/modules/timetable_base/models/preference.py`, voir `attribution_week_type_auto.md` Échange 9). Certains modèles ont une logique de création trop spécifique pour la boucle générique (ici : upsert, scission et fusion de plages A/B/W en une grille de préférences) — leur `create()` construit alors les instances `cls(...)` directement et fait `db.add()`/`db.flush()` sans jamais appeler `super().create()`. Comme le dispatch `@constrains` vit *dans* `CRUDMixin.create()`/`update()`, un tel `create()` personnalisé ne le traverse jamais : une règle purement déclarée en `@constrains` y reste silencieusement lettre morte, sans erreur ni avertissement à l'écriture de la méthode. Le correctif générique n'est pas d'éviter ce pattern (l'upsert/scission reste le plus clair pour ce cas), mais de **valider explicitement en tête d'un tel `create()` personnalisé**, en plus (pas à la place) du `@constrains` classique qui continue de couvrir `update()` — une méthode statique partagée entre les deux évite la duplication de la règle elle-même. Avant de faire confiance à un `@constrains` sur un modèle donné, vérifier que son `create()` (s'il est surchargé) appelle bien `super().create()` quelque part.
 
 **3. Alternative native : `@validates` (SQLAlchemy), quand `@constrains` arrive trop tard**
 
@@ -357,7 +357,7 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
   - **Retirer** déclenche un `DELETE` immédiat de la ligne (et non un simple détachement), car la ligne n'a pas d'existence en dehors de cette association.
   - Une colonne peut être marquée `"editable": true` : elle se rend alors comme un champ `<input>` et déclenche un `PATCH` direct sur la ligne au changement (ex: la saisie de l'effectif prévu), indépendamment du bouton "Enregistrer" du formulaire parent.
   - **Invalidation du cache FK après écriture directe** : puisque `Ajouter`/`Retirer`/l'édition de colonne écrivent directement sur `field.resource` (ex: `mef_services`) en dehors du cycle de soumission du formulaire parent, ce dernier n'invalide jamais ce cache (il n'invalide que sa propre ressource, ex: `mefs`). Le widget émet donc lui-même un `window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: field.resource } }))` après chaque écriture réussie ; le listener global dans `App.vue` (`onMounted`) invalide alors systématiquement `fkOptionsCache`/le cache TanStack Query de cette ressource. Sans ce signal, tout consommateur de `fkOptionsCache[resource]` (y compris le repli `field.options` du widget lui-même pour les lignes pas encore éditées dans la session en cours) affiche des données périmées jusqu'au prochain changement de menu actif — un bug réel rencontré et corrigé sur le widget "Services MEF".
-  - Exemple (`Division.mef_links`, dans `backend/app/models/division.py`) :
+  - Exemple (`Division.mef_links`, dans `backend/app/modules/base_school/models/division.py`) :
     ```python
     info={
         "widget": "many2many_ordered_list",
@@ -411,7 +411,7 @@ Ceci autorise un traitement imbriqué sur un AUTRE enregistrement (id différent
 **4. Piège associé : ne pas laisser un recalcul dérivé s'exécuter sur un état intermédiaire**
 Quand une cascade fait plusieurs écritures successives (ex: supprimer puis recréer plusieurs lignes liées) et qu'une fonction dérivée dépend de l'ENSEMBLE de ces lignes, la garder « auto-déclenchée » à chaque écriture individuelle expose des états transitoires incomplets (ex: 0 ligne juste après la suppression, 1 ligne sur 2 après la première recréation). La garde de réentrance suffit à éviter la boucle infinie, mais pas ce problème-là : il faut en plus **suspendre totalement** le recalcul dérivé pendant toute la durée de la cascade, puis l'appeler explicitement **une seule fois**, une fois la cascade stabilisée — plutôt que de compter sur ses déclenchements automatiques.
 
-**Implémentation de référence** : `_sync_aligned_repartitions` / `_recompute_service_weekly_durations` (`backend/app/models/service.py`) combinent les trois techniques ci-dessus — garde par identifiant (`db._weekly_duration_sync_service_id`) pour la réentrance directe, garde booléenne (`db._syncing_alignment_repartitions`) pour suspendre un recalcul dérivé pendant toute une cascade multi-écritures, puis appel explicite unique de ce recalcul une fois la cascade terminée.
+**Implémentation de référence** : `_sync_aligned_repartitions` / `_recompute_service_weekly_durations` (`backend/app/modules/base_school/models/service.py`) combinent les trois techniques ci-dessus — garde par identifiant (`db._weekly_duration_sync_service_id`) pour la réentrance directe, garde booléenne (`db._syncing_alignment_repartitions`) pour suspendre un recalcul dérivé pendant toute une cascade multi-écritures, puis appel explicite unique de ce recalcul une fois la cascade terminée.
 
 ---
 
@@ -607,7 +607,7 @@ Pour éliminer les effets de bord et garantir des temps d'exécution extrêmemen
 Timefold n'est installé qu'avec `./install.sh --with-timefold`. Sans lui, les tests qui en ont besoin sont marqués « skipped » par `backend/tests/conftest.py` au lieu d'échouer, et seulement si Timefold est réellement absent : là où il est installé, aucun échec n'est masqué. Les imports de Timefold dans les tests sont donc paresseux (dans les tests qui l'utilisent, jamais en tête de fichier).
 
 ### D. Comparer les deux moteurs
-`python -m backend.app.solver.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
+`python -m backend.app.modules.timetable_solver.models.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
 
 ### E. Mesure de couverture
 Possible avec `coverage.py` et `pytest-cov` (non installé par défaut). Les anciens chiffres (88 % du backend, 98 % de `constraints.py`) datent de l'époque où Timefold était le seul moteur et ne sont plus à jour.
@@ -628,7 +628,7 @@ possible) dans le répertoire COURANT du process — la racine du dépôt, puisq
 lance uvicorn sans `cd` préalable dans `backend/` — jamais nettoyé automatiquement.
 
 **Corrigé** : `constraints.py` appelle explicitement `timefold.solver.init(get_default_jvm_path(),
-"-XX:ErrorFile=<repo_root>/logs/log_jvm/hs_err_pid%p.log", "-Xmx<SOLVER_JVM_MAX_HEAP_MB>m")` AVANT le
+"-XX:ErrorFile=<repo_root>/logs/log_jvm/hs_err_pid%p.log", "-Xmx<timetable_solver.jvm_max_heap_mb>m")` AVANT le
 premier `ensure_init()` (qui lève `RuntimeError` si appelé après coup, si la JVM est déjà démarrée —
 d'où l'obligation de le poser strictement avant). `<repo_root>` est calculé depuis `Path(__file__)`
 (pas depuis le `cwd` du process) — fiable quel que soit le répertoire d'où le backend est lancé.
@@ -636,15 +636,23 @@ Vérifié en conditions réelles (pas seulement supposé) : `ManagementFactory.g
 getInputArguments()` côté Java confirme bien `-XX:ErrorFile=.../logs/log_jvm/hs_err_pid%p.log` et
 `-Xmx2048m` (valeur par défaut) une fois la JVM démarrée. Le répertoire `logs/log_jvm/` est créé à la
 volée (`Path.mkdir(parents=True, exist_ok=True)`) ; son contenu (`*.log`) est déjà couvert par la règle `*.log` du
-`.gitignore` racine, aucune entrée dédiée nécessaire. Le `-Xmx` (`settings.SOLVER_JVM_MAX_HEAP_MB`,
+`.gitignore` racine, aucune entrée dédiée nécessaire. Le `-Xmx` (`timetable_solver.jvm_max_heap_mb`,
 défaut 2048 Mo, `.env`) protège contre l'épuisement de la RAM de l'hôte si plusieurs résolutions
 volumineuses tournaient en même temps — voir § G ci-dessous pour la limite qui borne justement ce
 risque en amont.
 
 ### G. Concurrence des résolutions — sémaphore global, file d'attente
 
-Timefold s'arrête sur un budget de **temps** (`SOLVER_TIME_LIMIT_SECONDS`/
-`SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS`), pas un nombre d'itérations, et chaque résolution est
+> **Mis à jour le 2026-12-18 (§9.J).** Le sémaphore `_SOLVE_SEMAPHORE` et l'attente de `_run_job`
+> ont été remplacés par l'**exécuteur des calculs**, unique par instance : `max_concurrent_solves`
+> est devenu le nombre de ses places, la file vit dans sa mémoire (dans l'ordre des demandes), et
+> l'état d'une demande (en file, en cours) passe en base. Les règles de ce paragraphe restent
+> vraies — limite globale toutes bases confondues, données lues et verrou posé seulement quand une
+> place se libère, annulation d'une demande en file sans rien lire ni verrouiller — et valent
+> désormais aussi avec plusieurs workers uvicorn.
+
+Timefold s'arrête sur un budget de **temps** (`timetable_solver.time_limit_seconds`/
+`timetable_solver.unimproved_time_limit_seconds`), pas un nombre d'itérations, et chaque résolution est
 mono-thread côté JVM mais CPU-intensive pendant toute sa durée. Sans limite, une dizaine de bases
 qui demandent une résolution à la même seconde lanceraient une dizaine de threads Java concurrents,
 qui se partageraient les mêmes cœurs CPU — la résolution ne durerait pas plus longtemps (le budget
@@ -655,7 +663,7 @@ concurrents prennent bien ~2s au total, pas 8s — donc rien n'empêchait techni
 CPU réelle de s'installer sans un tel garde-fou).
 
 **`_SOLVE_SEMAPHORE`** (`solver_orchestration.py`) : sémaphore global (toutes bases confondues, pas par base),
-taille `settings.SOLVER_MAX_CONCURRENT_SOLVES` (défaut : nombre de cœurs de la machine, `.env`) —
+taille `timetable_solver.max_concurrent_solves` (défaut : nombre de cœurs de la machine, `.env`) —
 créé une fois au démarrage du process, comme `_SOLVER_FACTORY_CACHE`. Au-delà de cette limite, une
 nouvelle demande passe en file d'attente plutôt que de démarrer immédiatement.
 
@@ -668,7 +676,7 @@ qu'APRÈS cette attente, jamais avant. Deux raisons :
 1. Une base dont la résolution est seulement en attente reste **normalement modifiable** — aucune
    raison de bloquer l'écriture d'une base qui n'a même pas commencé à résoudre, juste parce que
    d'autres bases occupent tous les emplacements du sémaphore. Vérifié en conditions réelles (pas
-   seulement supposé) : avec `SOLVER_MAX_CONCURRENT_SOLVES=1`, deux bases en concurrence, un
+   seulement supposé) : avec `timetable_solver.max_concurrent_solves=1`, deux bases en concurrence, un
    `PATCH /api/generic/teachers/1` sur la base encore `QUEUED` répond bien `200 OK` pendant que
    l'autre `SOLVING` bloquerait la même requête avec `423`.
 2. Une fois la résolution effectivement lancée, elle travaille toujours sur les données les plus
@@ -693,11 +701,13 @@ bien pour annuler une attente que pour interrompre une résolution en cours.
 
 ⚠️ **Ce que cette limite NE garantit PAS** : c'est un simple compteur, pas une priorité OS. Tous les
 threads (requêtes API comme résolutions) restent égaux devant l'ordonnanceur Linux — rien n'empêche
-`SOLVER_MAX_CONCURRENT_SOLVES` résolutions simultanées de ralentir l'API par contention CPU (pas de
+`timetable_solver.max_concurrent_solves` résolutions simultanées de ralentir l'API par contention CPU (pas de
 blocage dur, juste une latence accrue). Une garantie dure ("l'API reste réactive quoi qu'il arrive")
 nécessiterait d'isoler les résolutions dans un process séparé (cgroups/`nice`, applicables au niveau
 process, jamais à des threads individuels d'un même process) — décision explicite de ne PAS faire ce
 choix pour l'instant, tout reste dans le même process.
+Revu depuis (§9.J) : avec `timetable_solver.server_executor: separate`, les calculs tournent dans le
+service de calcul, à qui son unité systemd donne une priorité plus basse (`Nice=`, `CPUWeight=`).
 
 **La heatmap (`GET /courses/{id}/heatmap`, `calculate_course_heatmap`) NE PASSE JAMAIS par
 `_SOLVE_SEMAPHORE`/cette file d'attente** — délibéré, question posée explicitement avant de conclure
@@ -791,6 +801,123 @@ Vérifié en conditions réelles (provider local, le seul testable sans dépenda
 authentifiées supplémentaires sans nouvelle connexion, puis avance de nouveau après une seconde
 connexion réelle.
 
+### J. Exécuteur des calculs serveur — un chef de file unique, deux réglages, l'état en base
+
+Chantier du 2026-12-18 (suivi : [archive/plan_resolutions_hors_processus.md](archive/plan_resolutions_hors_processus.md)).
+Ne concerne que les calculs **serveur** (`execution_mode: server`) ; en mode client (WebAssembly),
+rien de ce qui suit ne s'applique.
+
+**Le problème.** Tout l'état d'une résolution vivait dans la mémoire du processus web qui l'avait
+lancée (`SolverState`, sémaphore, thread) : avec plusieurs workers uvicorn, `/status` et
+« Arrêter » arrivaient une fois sur deux au mauvais processus (progression qui clignote, faux
+« Résolution annulée »), deux clics pouvaient lancer deux calculs sur la même base, et la limite
+de calculs simultanés était multipliée par N. Et un plantage du moteur emportait le site entier.
+
+**Les acteurs.** Le **site** (workers uvicorn) ; l'**exécuteur** (`models/executor.py`,
+`SolveExecutor`), chef de file **unique par instance** : il tient la file de toutes les bases,
+démarre un calcul quand une place se libère (`max_concurrent_solves`) et sait où en est chacun
+(`SolverState`, dans SA mémoire) ; les **calculs**. Le site ne parle à l'exécuteur qu'à travers un
+client (`get_client()`) : `status`, `wake`, `stop`, `active_jobs`.
+
+**Deux réglages indépendants** (`timetable_solver`, `models/config.py`) :
+
+| | `server_calculations: thread` (défaut) | `server_calculations: process` |
+|---|---|---|
+| **`server_executor: in_web`** (défaut, 1 worker) | A : un processus, le fonctionnement d'avant | B : le site + un processus par place de calcul |
+| **`server_executor: separate`** (N workers) | C : N web + l'exécuteur | D : N web + l'exécuteur + un processus par place |
+
+- `in_web` : l'exécuteur démarre avec le site (`hooks.py::on_startup`), appelé directement
+  (`LocalClient`). `separate` : programme à part, `python -m backend.app.modules.timetable_solver.executor`
+  (`models/executor_service.py`, unité `deploy/systemd/klepsydrix-solver.service.example`), joint par
+  un canal local (`RemoteClient`).
+- **Unicité** : verrou de fichier `run/solver_executor.lock` (`core/runtime_files.py`, `fcntl.flock` /
+  `msvcrt.locking`), libéré par le système à la mort du processus. En `in_web`, un deuxième worker
+  qui ne l'obtient pas (après 15 s d'attente, le temps qu'un prédécesseur se ferme au rechargement)
+  **refuse de démarrer** avec un message qui dit quoi faire : jamais de worker « plus égal que les
+  autres », ni de reprise du rôle d'un worker à l'autre. Le dossier `run/` est à côté du fichier de
+  configuration (`KLEPSYDRIX_CONFIG`), ou `KLEPSYDRIX_RUNTIME_DIR` (la suite de tests s'en sert).
+
+**Ce qui va en base : les changements d'état seulement** (`core/exclusive_mode.py`, colonnes `job_*` de
+`exclusive_mode_state`, une ligne par base — §15.T). Chaque transition est un `UPDATE … WHERE`
+conditionnel (compare-and-set), correct entre processus sous SQLite comme sous PostgreSQL :
+
+| Moment | Qui | Écriture | Avant le chantier |
+|---|---|---|---|
+| Lancer (`request_job`, `idle → queued`) | site | type, paramètres JSON, date et auteur | **nouvelle** |
+| Prendre en charge (`claim_job`, `queued → running`) | exécuteur | statut ET verrou dans le même `UPDATE` | existait (`enter_exclusive_mode`) |
+| Fin de chaque phase | calcul | résultats | existait |
+| Terminer / échouer | calcul | `idle`, issue (`done`, `stopped`, `failed`), verrou levé, nouveau jeton (sauf échec) | existait |
+| Annuler une demande en file (`cancel_queued_job`) | site ou exécuteur | `queued → idle`, issue `stopped` | **nouvelle**, rare |
+
+Une seule écriture de plus par résolution, au lancement ; **aucune pendant le calcul** (score,
+temps écoulé, phase, place dans la file restent dans la mémoire de l'exécuteur — vérifié par
+`test_nothing_is_written_in_base_while_calculating`). Elle apporte le refus d'un double lancement
+entre processus, et la **survie d'une demande en file à un redémarrage** (seul écart visible avec
+l'avant, voulu). Un calcul ne transporte que des données (`job_kind`, `job_params`) : ses phases
+sont rebâties au moment du calcul par `models/job_kinds.py` (registre `kind → constructeur de
+phases` des trois fichiers d'entrée).
+
+**Reprise au démarrage** (`SolveExecutor.recover`, l'exécuteur seul — plus jamais `main.py`, qui ne
+sait pas si un calcul tourne ailleurs) : une ligne `running` (ou un verrou resté posé) est le reste
+d'un exécuteur mort → verrou levé sans nouveau jeton, issue `interrupted` ; une ligne `queued` est
+remise en file, dans l'ordre des demandes. À la fin de chaque calcul, l'exécuteur relit aussi la
+ligne de la base : une nouvelle demande arrivée pendant qu'il rangeait le calcul fini n'attend pas
+le prochain démarrage.
+
+**Arrêt.** « Arrêter » sur une demande en file l'annule en base ; sur un calcul en cours, il est
+transmis tout de suite à l'exécuteur, qui appelle `terminate_early()` (en `process`, par le tube du
+processus de calcul) — aucun délai de plus qu'avant, aucune écriture. Un arrêt cliqué pendant la
+préparation du calcul, avant que le moteur ait rendu sa poignée, est appliqué dès qu'elle existe
+(`SolverState.set_solving`) au lieu d'être perdu. Arrêt de l'exécuteur (`SolverState.stop_all`) :
+les calculs en cours enregistrent leur meilleure solution ; les demandes en file restent demandées,
+et plus aucune ne démarre pendant l'arrêt (`_dispatch_paused`).
+
+**Canal local** (`models/executor_channel.py`, `separate` seulement) : `multiprocessing.connection`,
+socket Unix (tube nommé sous Windows), adresse et clé tirée au hasard à chaque démarrage dans
+`run/solver_executor.json` (mode 0600). Authentification HMAC de la bibliothèque, messages **JSON**
+(`send_bytes`/`recv_bytes`, jamais pickle), opérations et nom de base validés, réponse attendue 2 s.
+Exécuteur injoignable : `/status` répond avec la base, sans progression ; « Arrêter » annule en base
+une demande en file, mais répond **503 explicite** pour un calcul en cours (jamais un faux
+« annulée ») ; le journal le signale (au plus une fois par minute), et dès le démarrage du site.
+
+**Processus de calcul** (`models/executor_processes.py`, `server_calculations: process`) : un processus
+par place, `spawn`, créé à la demande puis gardé (ni Python ni JVM à redémarrer à chaque calcul),
+remplacé après `RECYCLE_AFTER` (20) calculs. Pas de `ProcessPoolExecutor`, qui déclare tout le pool
+cassé à la mort d'un seul processus : chaque place a son `multiprocessing.Process` et deux tubes
+privés (ordres : lancer/arrêter/quitter ; événements : phase, score au plus une fois par seconde,
+fin). Le processus de calcul ouvre sa propre session (la fabrique de sessions de l'exécuteur doit
+donc être transmissible : `_default_session`, fonction de module), ignore SIGINT/SIGTERM (c'est
+l'exécuteur qui l'arrête proprement ; `KillMode=mixed` dans les unités systemd). Plantage : le tube
+se ferme, l'exécuteur lève le verrou de la base (`failed`), remplace le processus, les autres calculs
+continuent. Mémoire : environ 200 Mo par processus de calcul (mesuré avec SolverForge sur la base
+de démonstration, 190 à 205 Mo pendant le calcul ; 98 Mo pour l'exécuteur à part), d'où les « 150 à
+250 Mo » de la documentation. À l'inverse, un processus de calcul dont l'exécuteur meurt sans prévenir sort aussitôt, sans rien
+écrire : le nouvel exécuteur marque le calcul interrompu et lève le verrou, et un orphelin qui
+écrirait ensuite dans une base redevenue modifiable serait pire que tout perdre. Avec Timefold, une JVM par processus : `jvm_max_heap_mb` borne alors chaque calcul (le
+total possible est écrit dans le journal au démarrage).
+
+**Interface** : la réponse de `/status` est inchangée. Trois retouches, venues de la vérification
+dans le navigateur avec l'exécuteur à part : le sondage du statut continue après une erreur passagère
+pendant un calcul affiché (site qui redémarre — le calcul, lui, continue ; avant, l'affichage restait
+figé jusqu'au rechargement de la page) ; la place dans la file n'est affichée que si elle est connue
+(exécuteur injoignable : pas de « Position sur 0 ») ; l'échec de « Arrêter » affiche le message du
+serveur (`modules/timetable_solver/solver.ts`, `SolverProgressOverlay.vue`, `api.ts`).
+
+**Plusieurs workers : les autres points traités** — la mise à niveau automatique des bases au
+démarrage passe par un verrou de fichier d'instance (`core/modules/upgrade.py::_instance_upgrade_lock`) :
+un seul worker met une base à niveau, les autres attendent puis la trouvent prête. Restent par
+processus, sans dommage : le cache d'engines de `db_registry`, le pool d'impression (N × `printing.workers`
+processus, à compter en mémoire). Reste par processus, limite documentée : le limiteur de débit de la
+connexion (§24), N fois plus permissif avec N workers — fail2ban reste la protection recommandée.
+
+**Tests** : `timetable_solver/tests/test_executor.py` (écritures conditionnelles, file, capacité,
+arrêt, reprise, nombre d'écritures, unicité, processus de calcul : plantage isolé, `kill -9`,
+arrêt par le tube, remplacement), `test_executor_channel.py` (exécuteur dans un autre processus,
+deux « workers » qui partagent sa file, client sans clé, messages non JSON, exécuteur absent puis
+démarré, exécuteur tué puis remplacé, case D). Calcul factice `TEST_SCRIPTED`
+(`tests/executor_test_kinds.py`), reconnu seulement quand la suite l'active
+(`KLEPSYDRIX_TEST_JOB_KINDS`).
+
 ---
 
 ## 10. Gestion du Temps et Granularité de la Grille
@@ -824,7 +951,7 @@ Quand l'amplitude d'un jour (`GridDaySettings.hour_day_start/end_minutes_after_m
 
 **`bypass_grid_checks` (`SystemSetting.update()`/`create()`)** : le wizard applique pas horaire → jours → récréations dans une seule transaction ; les validations croisées de `SystemSetting` (ex: la récréation doit rester dans la grille) traverseraient sinon des états intermédiaires transitoirement incohérents. Le wizard désactive ces vérifications pendant la transition (`bypass_grid_checks=True`) puis les rejoue explicitement une fois l'état stabilisé — la transaction entière (`get_db`) rollback automatiquement si cette revalidation finale échoue, donc rien n'est jamais persisté à moitié.
 
-**Rotation de l'ordre des jours (`FIRST_DAY_OF_THE_WEEK`)** : `backend/app/core/time_utils.py` (`day_of_week_sort_key`) et son mirroir `frontend/src/utils/date.ts` (`dayOfWeekSortKey`) sont l'UNIQUE point de tri par jour — `useTimeslotGrid.ts::days` (donc `BaseGrid.vue`/`PreferenceGrid.vue`) et `course_list.py` (rapport imprimé) l'utilisent tous les deux, sans dupliquer la logique de rotation. Convention `day_of_week` partagée par `Timeslot`, `GridDaySettings` : 1=lundi ... 7=dimanche.
+**Rotation de l'ordre des jours (`FIRST_DAY_OF_THE_WEEK`)** : `backend/app/modules/timetable_base/models/time_utils.py` (`day_of_week_sort_key`) et son mirroir `frontend/src/utils/date.ts` (`dayOfWeekSortKey`) sont l'UNIQUE point de tri par jour — `useTimeslotGrid.ts::days` (donc `BaseGrid.vue`/`PreferenceGrid.vue`) et `course_list.py` (rapport imprimé) l'utilisent tous les deux, sans dupliquer la logique de rotation. Convention `day_of_week` partagée par `Timeslot`, `GridDaySettings` : 1=lundi ... 7=dimanche.
 
 **`Timeslot.get_noon_boundary_minutes(db)` dérivée de la grille, pas figée à midi** : consommée par la collecte des données de résolution (`course_placement_common.py`, un seul appel par résolution — valeur globale à toute la grille, pas par jour — plutôt qu'un appel par créneau dans la compréhension qui construit `PlanningTimeslot`) pour classer un créneau matin/après-midi (`max_pedagogic_weight_per_morning/afternoon`, contraintes `HALF_DAY`). Calculée comme le point milieu **absolu** de l'amplitude globale (`min(hour_day_start) + (max(hour_day_end) - min(hour_day_start)) / 2`, tous jours confondus) — PAS la simple demi-durée `(max_end - min_start) / 2` seule, qui comparée telle quelle à un `minutes_from_midnight` absolu classerait tout l'après-midi comme antérieur à la césure (ex: grille 8h-18h → demi-durée seule = 5h du matin, alors que le point milieu réel est 13h). Repli sur 12h00 tant qu'aucune `GridDaySettings` n'est configurée — préserve le comportement historique dans les tests qui ne seedent pas la grille.
 
@@ -918,7 +1045,7 @@ L'intégration du solveur Timefold au sein de Klepsydrix soulève des défis sp�
 Timefold procède systématiquement en deux phases :
 1. **Construction Heuristic (CH)** : Le solveur construit le premier brouillon de l'emploi du temps en évaluant de manière exhaustive (produit cartésien) chaque créneau horaire et chaque salle pour chaque cours, sans jamais revenir en arrière. En raison de la complexité des contraintes Python (surcoût JPype), cette phase demande un temps incombressable (ex: 20 à 30 secondes).
 2. **Local Search (LS)** : Le solveur permute des cours existants pour améliorer le score global.
-*Corollaire* : Une limite de temps trop stricte (`SOLVER_TIME_LIMIT_SECONDS=5`) forcera le solveur à s'arrêter en plein milieu de la phase CH, générant un emploi du temps partiellement vide. La limite doit être dimensionnée pour permettre aux deux phases de s'exécuter (ex: 60 secondes).
+*Corollaire* : Une limite de temps trop stricte (`timetable_solver.time_limit_seconds=5`) forcera le solveur à s'arrêter en plein milieu de la phase CH, générant un emploi du temps partiellement vide. La limite doit être dimensionnée pour permettre aux deux phases de s'exécuter (ex: 60 secondes).
 
 ### B. Mémorisation et Immobilisation des Salles Pré-assignées
 Dans Timefold, la variable `classroom` est une `@PlanningVariable`. Par défaut, le solveur a la liberté totale d'écraser une salle saisie manuellement s'il trouve une meilleure optimisation globale.
@@ -945,8 +1072,8 @@ Cette architecture est un choix assumé : elle retire la complexité d'affectati
 
 Le `week_type` (`A`/`B`/`W`/`Q`, règle de référence : `specs/spec.md`, champ `Course.week_type` ; historique des décisions : `specs/archive/attribution_week_type_auto.md`) peut être résolu automatiquement par le solveur, en plus du placement manuel par glisser-déposer (§ ci-dessous, IHM), aussi bien pour un cours simple qu'un cours composé. Ceci s'appuie sur une capacité Timefold jusqu'ici inutilisée dans le projet : le **`ValueRangeProvider` à portée ENTITÉ**.
 
-- **Différence avec `timeslotRange`/`classroomRange`** : ces derniers sont déclarés une seule fois, au niveau de `PlanningTimetable` (`@planning_solution`), et partagés par tous les `PlanningCourse` — l'espace de valeurs possibles est identique pour chaque cours. Pour `week_type`, l'espace de valeurs légales dépend de CE cours précis (un cours en semaine `W` n'a par définition aucune raison de pouvoir devenir `A`/`B`, voir `spec.md`). Timefold permet de déclarer un `ValueRangeProvider(id=...)` directement sur un champ *stocké* de l'entité elle-même (`week_type_range: Annotated[List[str], ValueRangeProvider(id='weekTypeRange')]`, dans `PlanningCourse`, `backend/app/solver/constraints.py`), peuplé à la construction — chaque instance a alors son propre range. **Vérifié par un spike dédié** (deux scripts autonomes exécutés directement contre le `timefold` réel du projet, 1.24.0b0) avant toute implémentation : (1) le mécanisme fonctionne bien via un champ stocké — PAS une méthode/`@property` calculée (`@ValueRangeProvider(...)` sur une méthode lève `TypeError: 'ValueRangeProvider' object is not callable`, ce n'est pas un décorateur) ; (2) le type doit être un générique paramétré (`List[str]`, pas `list` nu — sinon `IllegalArgumentException: ... has no generic parameters` côté JVM) ; (3) `@PlanningPin` gèle une variable à portée entité exactement comme les variables à portée globale, sans code additionnel.
-- **Calcul du range** (`gather_course_placement_data`, `backend/app/solver/course_placement_common.py`, commun aux deux moteurs) : tout cours — simple OU composé — dont le `week_type` BDD (`c.week_type`, agrégat `_sync_parent_week_type` pour un composé) vaut `A`, `B` ou `Q` reçoit `week_type_range = ["A", "B"]`. Seul `W` reste singleton (`["W"]`) — jamais de choix, comportement identique à avant cette phase. Ceci ne distingue plus `is_composed` : la règle `_sync_parent_week_type` (§ ci-dessous, `course.py`) garantit qu'un parent composé n'affiche `A`/`B`/`Q` QUE si TOUS ses enfants partagent uniformément cette même valeur — un cours composé porte donc, exactement comme un cours simple, une ambiguïté A/B réellement résoluble par le solveur dès que son agrégat n'est pas `W`.
+- **Différence avec `timeslotRange`/`classroomRange`** : ces derniers sont déclarés une seule fois, au niveau de `PlanningTimetable` (`@planning_solution`), et partagés par tous les `PlanningCourse` — l'espace de valeurs possibles est identique pour chaque cours. Pour `week_type`, l'espace de valeurs légales dépend de CE cours précis (un cours en semaine `W` n'a par définition aucune raison de pouvoir devenir `A`/`B`, voir `spec.md`). Timefold permet de déclarer un `ValueRangeProvider(id=...)` directement sur un champ *stocké* de l'entité elle-même (`week_type_range: Annotated[List[str], ValueRangeProvider(id='weekTypeRange')]`, dans `PlanningCourse`, `backend/app/modules/timetable_solver/models/constraints.py`), peuplé à la construction — chaque instance a alors son propre range. **Vérifié par un spike dédié** (deux scripts autonomes exécutés directement contre le `timefold` réel du projet, 1.24.0b0) avant toute implémentation : (1) le mécanisme fonctionne bien via un champ stocké — PAS une méthode/`@property` calculée (`@ValueRangeProvider(...)` sur une méthode lève `TypeError: 'ValueRangeProvider' object is not callable`, ce n'est pas un décorateur) ; (2) le type doit être un générique paramétré (`List[str]`, pas `list` nu — sinon `IllegalArgumentException: ... has no generic parameters` côté JVM) ; (3) `@PlanningPin` gèle une variable à portée entité exactement comme les variables à portée globale, sans code additionnel.
+- **Calcul du range** (`gather_course_placement_data`, `backend/app/modules/timetable_solver/models/course_placement_common.py`, commun aux deux moteurs) : tout cours — simple OU composé — dont le `week_type` BDD (`c.week_type`, agrégat `_sync_parent_week_type` pour un composé) vaut `A`, `B` ou `Q` reçoit `week_type_range = ["A", "B"]`. Seul `W` reste singleton (`["W"]`) — jamais de choix, comportement identique à avant cette phase. Ceci ne distingue plus `is_composed` : la règle `_sync_parent_week_type` (§ ci-dessous, `course.py`) garantit qu'un parent composé n'affiche `A`/`B`/`Q` QUE si TOUS ses enfants partagent uniformément cette même valeur — un cours composé porte donc, exactement comme un cours simple, une ambiguïté A/B réellement résoluble par le solveur dès que son agrégat n'est pas `W`.
 - **Valeur de départ** : `None` pour un cours `Q` (comme `timeslot`/`classroom`), sa valeur actuelle pour un cours déjà résolu `A`/`B` (point de départ naturel pour la recherche, comme pour `classroom` § B ci-dessus — rien n'empêche pour autant le solveur de la faire basculer si c'est meilleur). Important : la valeur de départ doit toujours être `None` ou un membre du range déclaré — une valeur hors range (ex: laisser `"Q"` alors que le range est `["A","B"]`) n'est pas reprise en compte par le solveur et peut y rester bloquée indéfiniment.
 - **`_sync_parent_week_type` (`course.py`)** : le parent remonte en `W` en cas de vrai conflit (un enfant `W`, ou à la fois un enfant `A` et un enfant `B`) ; s'il n'y a pas de conflit et que tous les enfants partagent exactement `A` (ou exactement `B`), le parent prend cette valeur ; dans tous les autres cas (tous `Q`, ou un mélange `A`+`Q`, ou `B`+`Q`), le parent est `Q` (voir `spec.md`, tableau de vérité complet). Un parent `Q` peut donc regrouper des enfants déjà individuellement résolus (`A` ou `B`) aux côtés d'enfants encore `Q` : la cascade ci-dessous peut alors faire basculer un enfant déjà résolu si c'est la lettre retenue pour l'ensemble du groupe.
 - **Écriture en retour et cascade** (`_solve_timetable_job`) : `db_course.week_type = pc.week_type` pour le cours de premier niveau (vérifié empiriquement que SQLAlchemy coerce correctement une chaîne Python brute vers la colonne `Enum(CourseWeekType, ...)`). Pour un cours **composé**, la lettre résolue est ensuite reportée à tous les enfants — même boucle que la cascade de `timeslot_id` déjà existante (`for child in db_course.children: ...`) — mais uniquement si le `week_type` du parent a changé pendant le solving (comparaison avec sa valeur avant écriture, capturée juste avant). Un cours composé resté stable (déjà sur sa lettre) ne touche donc jamais ses enfants.
@@ -1021,7 +1148,7 @@ Le `ScoreDirector` extrait la liste des `ConstraintMatch` (les contraintes enfre
 
 ### C. Cours Non Initialisés : Régression Corrigée (Sentinelles, pas d'Épinglage ici)
 
-Application concrète, côté Heatmap, du piège général décrit § 12.E (conséquence 2 : entité non initialisée invisible aux contraintes) — **sans aucun rapport avec l'épinglage** cette fois. L'implémentation réelle de ce module (§ 2 de `backend/app/solver/timefold_engine/java_heatmap_hook/README.md`) appelle directement `setWorkingSolution()` puis `calculateScore()` sur les données telles que chargées depuis la base, **sans jamais exécuter la phase de Construction Heuristic** — celle qui, normalement, assigne une valeur à chaque variable de planification encore indécise. Un cours dont `classroom` (ou `week_type`, pour un cours encore `Q`) vaut `None` reste donc non initialisé, et invisible à `teacher_conflict`/`division_conflict`/`resource_preference_*`, pendant toute la durée du calcul — que ce cours soit le cours CIBLE ou un simple AUTRE cours déjà placé avec lequel il pourrait entrer en conflit.
+Application concrète, côté Heatmap, du piège général décrit § 12.E (conséquence 2 : entité non initialisée invisible aux contraintes) — **sans aucun rapport avec l'épinglage** cette fois. L'implémentation réelle de ce module (§ 2 de `backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/README.md`) appelle directement `setWorkingSolution()` puis `calculateScore()` sur les données telles que chargées depuis la base, **sans jamais exécuter la phase de Construction Heuristic** — celle qui, normalement, assigne une valeur à chaque variable de planification encore indécise. Un cours dont `classroom` (ou `week_type`, pour un cours encore `Q`) vaut `None` reste donc non initialisé, et invisible à `teacher_conflict`/`division_conflict`/`resource_preference_*`, pendant toute la durée du calcul — que ce cours soit le cours CIBLE ou un simple AUTRE cours déjà placé avec lequel il pourrait entrer en conflit.
 
 **Symptôme observé** (cas très fréquent : la majorité des cours n'ont pas encore de salle avant leur premier passage par le solveur) : grille de suggestion entièrement neutre, aucun impact des préférences de ressources ni des cours déjà placés, quel que soit le créneau testé.
 
@@ -1225,7 +1352,7 @@ def delete(self, db):
 - `CRUDMixin.default_get(cls, db, context) -> dict` (`backend/app/models/base.py`) : point d'extension à surcharger par modèle, retourne `{}` par défaut. Reçoit une vraie session `db` et peut donc interroger la base — comme `@onchange`, désormais, pour les méthodes qui le demandent explicitement (voir §15.R).
 - `POST /api/generic/{resource}/defaults` (`backend/app/api/generic.py`, `make_defaults_endpoint`) : fusionne les défauts statiques déjà connus du schéma (même extraction que `make_pydantic_model`, `column.default.arg`) avec le résultat de `model.default_get(db, payload.context)`.
 - `api.fetchDefaults(resource, context)` (`frontend/src/services/api.ts`) : appelle cet endpoint ; retourne `{}` silencieusement en cas d'échec (un défaut manquant ne doit jamais bloquer un ajout, contrairement à un vrai échec de `create`/`update`).
-- Exemple (`Service.default_get`, `backend/app/models/service.py`) :
+- Exemple (`Service.default_get`, `backend/app/modules/base_school/models/service.py`) :
   ```python
   @classmethod
   def default_get(cls, db, context: dict) -> dict:
@@ -1664,7 +1791,9 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
-**Le besoin** : pendant qu'une résolution automatique tourne (`solver_orchestration.py::_run_job`, potentiellement plusieurs minutes), un utilisateur peut modifier des données que le solveur est en train d'exploiter (ex: les contraintes d'un enseignant), ou voir sa propre écriture silencieusement écrasée par le résultat du solveur à la fin. Deux mécanismes complémentaires, à deux niveaux différents :
+> **Mis à jour le 2026-12-18 (§9.J).** La même ligne `exclusive_mode_state` porte aussi l'état du travail de fond qui tient le verrou (colonnes `job_*` : demandé, en cours, au repos, et son issue). `enter_exclusive_mode` est devenu `claim_job`, qui passe la demande « en cours » et pose le verrou dans le même `UPDATE` ; la levée du verrou résiduel au démarrage a quitté `main.py` pour la reprise de l'exécuteur des calculs. Le reste de cette section est inchangé.
+
+**Le besoin** : pendant qu'une résolution automatique tourne (`solver_orchestration.py::_run_job_phases`, potentiellement plusieurs minutes), un utilisateur peut modifier des données que le solveur est en train d'exploiter (ex: les contraintes d'un enseignant), ou voir sa propre écriture silencieusement écrasée par le résultat du solveur à la fin. Deux mécanismes complémentaires, à deux niveaux différents :
 
 - **Mode exclusif** : bloque toute écriture pendant qu'une résolution est active, sauf la résolution elle-même.
 - **Jeton d'écriture** : détecte, indépendamment du mode exclusif, qu'un navigateur travaille sur des données devenues périmées (typiquement juste après la fin d'une résolution) — y compris sur une simple lecture, pour permettre un rechargement silencieux avant même qu'une écriture ne soit tentée et rejetée.
@@ -1677,7 +1806,7 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 - `enter_exclusive_mode()` **commit immédiatement**, dans une transaction dédiée : le mode exclusif doit être visible par les AUTRES sessions dès cet instant, pas seulement quand la session du solveur commitera (à la toute fin de la résolution) — sinon il ne bloquerait littéralement rien pendant toute la durée du solve.
 - `exit_exclusive_mode_and_rotate_token()` **ne commit PAS elle-même** : appelée juste avant le commit unique qui persiste aussi les résultats du solveur, pour que levée du mode exclusif + rotation du jeton + écriture des résultats forment une seule transaction atomique. Un crash entre deux commits séparés laisserait sinon un jeton périmé pointer vers des données pourtant déjà changées (ou l'inverse : un jeton fraîchement roté alors que les données n'ont en réalité pas bougé).
 - Chemin d'erreur (`except Exception` de `_solve_timetable_job`) : le `db.rollback()` défait la tentative de sortie si elle avait été atteinte, mais PAS l'entrée en mode exclusif (déjà commitée séparément). `clear_exclusive_mode()` est donc appelée explicitement dans ce chemin, **sans rotation du jeton** (aucune donnée n'a réellement changé) — sans ce rattrapage, une résolution en erreur laisserait le mode exclusif bloqué jusqu'au prochain redémarrage.
-- Démarrage du process (`main.py`, `lifespan`) : lève inconditionnellement tout mode exclusif résiduel — un mode exclusif encore actif au boot ne peut être que le résidu d'un arrêt brutal (kill, crash) du process précédent, puisqu'on vient de démarrer aucune résolution n'est réellement en cours. Ne touche jamais le jeton (les données n'ont pas changé du fait du redémarrage). Limite connue : suppose un seul process par base à un instant donné — à revisiter si/quand plusieurs process partagent une même base.
+- Démarrage de l'**exécuteur des calculs** (§9.J, `SolveExecutor.recover`, autrefois `main.py`) : lève tout mode exclusif résiduel, résidu d'un arrêt brutal de l'exécuteur précédent — l'exécuteur étant unique par instance (verrou de fichier), aucun calcul n'est en cours ailleurs. Ne touche jamais le jeton (les données n'ont pas changé du fait du redémarrage). Un worker web, lui, ne lève plus jamais ce verrou : il ne sait pas si un calcul tourne dans un autre processus.
 
 **Jeton d'écriture — `WriteTokenMiddleware` (`core/write_token_middleware.py`), pas une dépendance route par route** : doit envelopper aussi bien les endpoints génériques que les routes métier (`/api/timetable/*`, RPC), d'où un middleware plutôt qu'un `Depends()` posé au cas par cas. Attache l'en-tête `X-Write-Token` (valeur courante) à **chaque** réponse, lecture ou écriture. Pour les méthodes d'écriture (POST/PUT/PATCH/DELETE), rejette (409, avant même d'atteindre le handler) si le jeton envoyé par le navigateur diffère du jeton courant — un jeton **absent** n'est jamais rejeté (client qui ne participe pas encore à ce mécanisme, script interne, tests `TestClient`) : c'est un filet de sécurité additif, pas une authentification obligatoire. `CORSMiddleware` doit déclarer `expose_headers=["X-Write-Token"]` — sans ça, `allow_headers` autorise bien la requête à porter l'en-tête, mais le navigateur bloque silencieusement sa LECTURE côté JS sur la réponse.
 
@@ -1741,6 +1870,15 @@ Deux bugs de course distincts trouvés et corrigés en vérifiant ce changement 
 
 **Corollaire du même bug, trouvé en réexaminant `loadFkOptionsForModel('schools')`** (§15.T, "comportement résiduel non corrigé") — cette caractérisation s'est révélée incomplète : le comportement n'est "sans conséquence" QUE dans le cas précis "premier chargement, `activeAdminModel` encore à sa valeur par défaut `'schools'`" (dont les dépendances FK recoupent par coïncidence celles de `loadData()`, voir plus haut). Testé le cas non couvert jusqu'ici — naviguer d'un panneau admin **vers** la grille EDT (pas juste y atterrir directement) : `onLeafChange` ne remet jamais `activeAdminModel` à zéro pour une feuille sans panneau `GenericForm` (la grille EDT elle-même) — il garde la valeur du DERNIER panneau admin visité. Résultat observé (Disciplines → Visualiseur, navigation SPA sans rechargement) : `loadFkOptionsForModel('disciplines')` se redéclenchait sur la grille, tirant `disciplines`/`trmd_budgets` — deux requêtes sans aucun rapport avec les besoins de la grille, contrairement au cas `schools` initial. Corrigé en ajoutant `activeTab.value !== 'admin'` au garde du watch (même principe que `refreshActiveGenericPanel`, juste en dessous dans le même fichier) : `loadFkOptionsForModel` ne se déclenche plus que si un panneau admin est effectivement affiché, quel que soit `activeAdminModel`. Revérifié : atterrissage direct sur la grille (inchangé, `schools`/period_types/periods/groups/class_parts/materials/subjects toujours chargés normalement) et navigation Disciplines → Visualiseur (`disciplines`/`trmd_budgets` ne réapparaissent plus après la navigation).
 
+**Effet de bord de ce garde, corrigé le 2026-12-19.** Au chargement direct d'une URL (ou d'un
+rechargement), la feuille est restaurée avant l'activation des modules : `activeTab` vaut alors
+`'unknown'` (`tabOf`), et ne passe à `'admin'` qu'ensuite (`activateServerModules`). Le watch ne
+surveillant pas `activeTab`, il ne se redéclenchait pas à ce moment-là : les options des relations
+de l'écran n'étaient jamais chargées. Invisible pour les ressources que `loadData()` charge de toute
+façon (enseignants, classes, salles…), le défaut se voyait sur les autres : la colonne Discipline du
+TRMD affichait « Aucun » sur toutes les lignes après un rechargement de la page. Corrigé en ajoutant
+`activeTab` aux sources du watch (le garde reste le même).
+
 ### V. Contexte Ambiant Générique sur `db` pour des Propriétés Calculées (extension de la section G)
 
 Le drapeau ambiant posé sur `db` (section G — réentrance de cascades ORM) se généralise à un
@@ -1767,7 +1905,7 @@ sur un comportement par défaut sensé ("aucun filtre" = agrégat total), jamais
 
 **Implémentation de référence** : `Teacher.discipline_duration_minutes`/`are_duration_minutes`/
 `ara_duration_minutes`/`particular_mission_duration_minutes`/`pacte_mission_duration_minutes`/
-`other_school_duration_minutes` (`backend/app/models/teacher.py`), lues sous
+`other_school_duration_minutes` (`backend/app/modules/base_school/models/teacher.py`), lues sous
 `db.filter_discipline_id` par `TrmdLine.read()` (`trmd_synthesis.py`, voir spec.md « TrmdLine ») pour ne compter
 que l'apport d'un enseignant sur UNE discipline précise. Deux façons de filtrer selon le champ :
 `discipline_duration_minutes` filtre ligne à ligne (chaque `TeacherDiscipline` porte sa propre
@@ -2060,14 +2198,14 @@ compris ceux dont la colonne n'est pas affichée (candidats = `props.fields` en 
 `visibleColumns`). Émet vers `internalGroupBy`, jamais vers `props.listConfig`. Positionné dans la
 barre de pagination, à droite du badge "X sélectionné(s)" (`showGroupByWidget`).
 
-### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/core/sts_naming.py`)
+### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/modules/base_school_french/models/sts_naming.py`)
 
 **Le besoin** : STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts. Côté Klepsydrix cet identifiant vit dans deux tables — `Division.code` et `Group.name` — donc dans deux modèles qui ne se connaissent pas. Poser la contrainte des deux côtés à coups de copier-coller la ferait diverger à la première évolution.
 
 **Le pattern retenu** : un module `core/` **pur** porte la règle, et les deux `@constrains()` l'appellent, chacun en s'excluant lui-même de la recherche de doublon.
 
 ```python
-# backend/app/core/sts_naming.py — un seul endroit où la règle est écrite
+# backend/app/modules/base_school_french/models/sts_naming.py — un seul endroit où la règle est écrite
 def check_structure_name_is_unique(db, value, *, exclude_group_id=None, exclude_division_id=None):
     ...
 
@@ -2185,6 +2323,28 @@ class StsComplianceMixin:
 
 **`PAGINATION_ALL` est un sentinel de POSITION dans le sélecteur, jamais une taille de page réelle.** C'est le piège corrigé à l'introduction de ce paramètre : plusieurs endroits de `GenericList.vue` qui paginent (`totalPages`, `paginatedItems`, `pagedTreeRootRows` en mode arbre, `pagedGroupTree` en mode groupé) comparaient déjà `perPage.value === 10000` en dur pour détecter "Tout" et court-circuiter vers l'ensemble COMPLET (non tronqué) — correct par construction, mais fragile : un magic number répété à plusieurs endroits, sans garantie qu'un futur point de pagination s'en souvienne. Centralisé désormais dans une constante nommée (`PAGINATION_ALL = 10000`) et un computed dédié (`isUnlimitedPerPage`), pour qu'il n'existe plus qu'UN SEUL endroit à faire confiance — et pour que la règle soit explicite : quelle que soit la taille réelle de la ressource (bien au-delà de 10000 lignes y compris), "Tout"/`enableFrontEndPagination: false` affiche l'intégralité du jeu filtré, jamais tronqué à cette valeur. La performance sur un très grand jeu plat (non groupé, non arbre) reste assurée par le rendu virtuel (voir section C ci-dessus, `isVirtualMode`), pas par une troncature.
 
+### AF. Redimensionnement unifié des panneaux (`useDragResize.ts`, `ResizeHandle.vue`)
+
+Un seul geste de redimensionnement dans toute l'application (lot 0 de
+[reflexion_integration_llm.md](reflexion_integration_llm.md), §7). Avant, il était écrit trois fois,
+avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
+
+- **`composables/useDragResize.ts`** : le geste seul. Suivi de la souris image par image
+  (`requestAnimationFrame`), curseur `col-resize` et sélection de texte suspendue pendant le
+  glissement, nettoyage garanti (fin du glissement ou démontage). L'appelant reçoit le
+  déplacement horizontal (`onMove(deltaX)`) et décide de ce qu'il change. `useResizableWidth`
+  couvre le cas d'une seule largeur bornée, avec le sens selon le côté de la poignée (`edge`) et
+  des bornes évaluées au début de chaque glissement.
+- **`components/ResizeHandle.vue`** : la poignée. Zone de saisie de 8 px posée à cheval sur une
+  bordure (`edge` : `left`, `right`, ou `center` quand le parent est lui-même un séparateur de
+  1 px), sans place dans la mise en page ; au repos, seule la bordure du panneau se voit ; ligne
+  d'accent de 3 px (`--accent-primary`) au survol après 150 ms et pendant le glissement.
+- **Utilisateurs** : `SplitPanel.vue` (séparateur de 1 px entre panneaux, qui remplace la
+  gouttière de 10 px ; chaque panneau garde 150 px), `GridContainer.vue` (liste des cours à placer,
+  de 200 px à la largeur qui laisse 300 px à la grille, 800 px au plus), `BaseGrid.vue` (colonnes
+  des jours, 100 px au moins, en partant de la largeur réelle de l'en-tête), et le panneau de
+  l'assistant (module `llm_base`).
+
 ## 16. Architecture Multi-Base et Routage HTTP
 
 Une même instance Klepsydrix peut héberger plusieurs bases indépendantes (une par établissement/
@@ -2242,7 +2402,7 @@ ressource non authentifiée ne divulgue cette liste.
 
 ### C. `SolverState` par base
 
-`SolverState` (aujourd'hui `backend/app/solver/solver_orchestration.py`, alors `solver.py`) était un singleton process-wide : une résolution sur
+`SolverState` (aujourd'hui `backend/app/modules/timetable_solver/models/solver_orchestration.py`, alors `solver.py`) était un singleton process-wide : une résolution sur
 une base aurait à tort bloqué l'IHM de toutes les autres. Chaque méthode de classe prend désormais
 un `slug` explicite et va chercher/crée son propre état isolé (`_PerDbSolverState`, verrou compris)
 dans un dict `{slug: état}`. Un appelant qui ne connaît pas le slug (tests, tout code interne
@@ -2256,6 +2416,9 @@ vraie table, voir §11) — insuffisant si Klepsydrix tournait un jour en plusie
 en parallèle (répartition de charge). Acceptable tant qu'un seul process tourne par déploiement,
 l'hypothèse implicite de toute l'architecture actuelle du solveur (thread du même process). À
 reconsidérer sur le même modèle qu'`exclusive_mode_state` si ce besoin devient réel.
+Fait le 2026-12-18 (§9.J) : `SolverState` vit dans l'exécuteur des calculs, unique par instance ;
+les changements d'état passent dans `exclusive_mode_state`, et les workers web interrogent
+l'exécuteur (appel direct en `server_executor: in_web`, canal local en `separate`).
 
 ### D. Frontend — cookie, écho d'en-tête, sélecteur de base
 
@@ -2913,6 +3076,12 @@ compilation — PAS un `eval()` de code arbitraire (contrairement à Odoo) : `us
 `user.non_teaching_staff.id`/`user.parent.id` (relations réciproques ajoutées sur `User`, voir §17.A,
 `viewonly=True` — simples raccourcis de lecture, la FK réelle reste portée par l'objet-personne).
 
+Une valeur magique **vide** (`user.teacher.id` pour un utilisateur qui n'est pas enseignant) ne
+désigne aucun enregistrement : le terme devient un `NULL` SQL, jamais `champ IS NULL` — ce qui
+ouvrirait l'accès à tous les enregistrements où le champ est vide (ex : les élèves sans tuteur).
+`NULL` plutôt que faux, pour que ni `!` ni `!=` ne rouvrent l'accès ; l'autre branche d'un `|` garde
+son effet. Un `null` écrit explicitement dans la règle garde son sens (« champ vide »).
+
 ### D. `display_name` d'une relation non lisible
 
 `GET /api/generic/{resource}/{item_id}/display_name` (`generic.py::make_display_name_endpoint`) —
@@ -2943,7 +3112,7 @@ ajouter. Une méthode métier sans écriture interne et sans vérification expli
 protégée non plus dans Odoo — le refus par défaut retenu ici est délibérément **plus strict** que le
 comportement réel d'Odoo, pas un simple alignement dessus.
 
-### F. Audit des contournements du CRUD (`backend/app/api/endpoints.py`)
+### F. Audit des contournements du CRUD (`backend/app/modules/timetable_base/timetable_routes.py`)
 
 `/api/timetable/*` (score, heatmap, solve/stop/reset, structures/simulate-change/apply-change) ne
 passe jamais par le CRUD générique — deux traitements distincts, selon que la route mute des
@@ -3406,7 +3575,7 @@ déconnexion, redirection `/admin` → `/login` sans session.
 
 ## 20. Affectation Automatique des Besoins aux Professeurs — Algorithme Classique (Flot à Coût Minimal)
 
-Module d'automatisation de la phase pré-rentrée (`backend/app/solver/teacher_assignment.py` +
+Module d'automatisation de la phase pré-rentrée (`backend/app/modules/timetable_preparation/models/teacher_assignment_solver.py` +
 `backend/app/models/wizard_teacher_assignment.py`) qui propose une affectation `Teacher` →
 `Service` (non verrouillé) sur l'ensemble de l'établissement. Historique de conception complet :
 `specs/archive/teacher-assignment-proposal.md`. Argumentaire classique vs
@@ -3764,7 +3933,7 @@ modèle par rapport, mais rien n'empêche de mutualiser tout le reste.
   affichées par ligne réutilisent telles quelles les propriétés déjà exposées sur `Timeslot`
   (`public_display_start/end_minutes_after_midnight`, pilotées par `PUBLIC_DISPLAY_HOURS_BY_
   SEQUENCE` — une valeur `None` explicite y reste une case blanche, pas un repli). L'ordre des
-  colonnes (jours) réutilise `day_of_week_sort_key`/`get_first_day_of_week` (`core/time_utils.py`),
+  colonnes (jours) réutilise `day_of_week_sort_key`/`get_first_day_of_week` (`modules/timetable_base/models/time_utils.py`),
   déjà mutualisé et déjà consommé par `course_list.py`.
 - **Couleur, selon ce qui est imprimé** (règle produit, pas une déduction technique) :
   - Professeur / Personnel non enseignant / Salle / Matériel (une ressource qui SERT des classes) →
@@ -3810,18 +3979,20 @@ Java (« Garbage-collecting », `<no Python frame>`), soit le thread du rendu �
 « Garbage-collecting » pour le thread qui reçoit le signal dès qu'une collecte est en cours dans
 l'interpréteur, quel que soit le thread qui la mène.
 
-**Production aussi.** Même configuration dès que `SOLVER_ENGINE: timefold` a servi une résolution :
+**Production aussi.** Même configuration dès que `timetable_solver.engine: timefold` a servi une résolution :
 `generate_report` est un `def` synchrone, exécuté dans le pool de threads d'uvicorn, pendant que la
 JVM tourne. Le même risque existe sans JPype (collecte automatique déclenchée par un autre thread
 du pool), jamais observé.
 
-**Correctif** (`reports/base.py`). Tout travail WeasyPrint passe par `weasyprint_gc_guard()` :
+**Correctif** (`core/pdf/weasyprint_engine.py`, réexporté par `reports/base.py`, voir §J). Tout travail WeasyPrint passe par `weasyprint_gc_guard()` :
 verrou global (les rendus sont aussi sérialisés entre eux, Pango/fontconfig ne supportant pas deux
 rendus simultanés), `gc.disable()` le temps du rendu (ce qui neutralise aussi `PyGC_Collect()`,
 sans effet quand le GC est désactivé), et attente d'une éventuelle collecte déjà en cours à l'entrée
 (suivie par `gc.callbacks`). Les objets WeasyPrint (Document, pages) doivent être créés ET libérés
 dans la garde — `render_pdf()` et `_page_count()` (tests) le font. Coût : aucune collecte cyclique
-pendant un rendu, quelques centaines de ms au plus.
+pendant toute la durée d'un rendu, et les rendus attendent les uns après les autres. Un rendu de
+grilles prend plusieurs secondes, voire plusieurs dizaines (voir §I) : pendant ce temps, toute autre
+impression servie par le même processus attend.
 
 **Reproduction** (sans la suite) : démarrer une JVM (`jpype.startJVM()`), appeler
 `java.lang.System.gc()` en boucle dans un thread Python, et `weasyprint.HTML(string=...).render()`
@@ -3829,6 +4000,209 @@ en boucle dans le thread principal sur un HTML riche en texte et en tableaux : p
 sur la machine de dev (aarch64), 8 essais sur 8 (7 aborts glibc, 1 segfault) ; aucun en 40 s avec
 chaque rendu sous la garde, 5 essais sur 5. Sans collecteur concurrent : aucun, 3 essais sur 3. Pistes écartées : `-Xrs` (signaux de la JVM — sans rapport, c'est glibc qui appelle `abort()`)
 et la finalisation des proxys JPype (les objets libérés au moment du crash sont ceux de WeasyPrint).
+
+### I. Performances du rendu des grilles
+
+**Mesure** (base de démo `timetable.db`, 2026-12-18) : le rendu coûte environ **0,17 s par page de
+grille**, presque entièrement dans WeasyPrint. La lecture des données et le gabarit Jinja pèsent
+moins de 2 % du total.
+
+| Rapport | Pages | Données + HTML | Mise en page | Écriture PDF | Taille |
+|---|---|---|---|---|---|
+| `timetable_teacher` | 40 | 0,1 s | 3,6 s | 3,3 s | 5,9 Mo |
+| `timetable_division` | 8 | 0,04 s | 1,2 s | 0,7 s | 1,2 Mo |
+| `course_list` | 3 | 0,02 s | 0,1 s | 0,02 s | 11 Ko |
+
+La base de démo est presque vide (72 cours pour 40 enseignants). Dans un vrai établissement, une
+grille porte une vingtaine de cours, et chaque page coûte davantage : imprimer les grilles de tous
+les enseignants d'un lycée prend **plusieurs dizaines de secondes**.
+
+**Les pointillés coûtaient la moitié du temps.** WeasyPrint dessine une bordure `dotted` point par
+point, chaque point étant un cercle de 4 courbes de Bézier. Le séparateur de créneau
+(`.timetable-hour-divider`) en produisait environ 130 000 sur 40 pages. Variantes mesurées sur ce
+même rapport :
+
+| Séparateur | Total | PDF |
+|---|---|---|
+| `1pt dotted` (avant) | 6,9 s | 5,9 Mo |
+| **`1pt dashed` (retenu)** | **4,9 s** | **337 Ko** |
+| `0.5pt solid` clair | 4,4 s | 151 Ko |
+| `repeating-linear-gradient` | 17 s | 2,2 Mo |
+| motif SVG répété en fond | 7,7 s | 1,4 Mo |
+
+Règle : **pas de bordure `dotted` dans un gabarit répété sur de nombreuses pages**. Les tests
+(`test_divider_is_dashed_and_behind_course_boxes`) le vérifient pour le séparateur de créneau.
+
+**La structure en flexbox coûtait l'autre moitié.** Le temps restant venait de la mise en page,
+écrite en Python pur. La grille était construite en flexbox, avec une centaine d'éléments en
+position absolue par page : WeasyPrint recalcule plusieurs fois le contenu de chaque enfant flex,
+soit environ 1 000 calculs d'éléments positionnés par page (comptés au profileur). La structure
+extérieure est désormais un **tableau à largeurs fixes** (`table-layout: fixed`, une ligne
+d'en-têtes, une ligne de colonnes), qui calcule chaque case une seule fois. Le positionnement en
+pourcentage à l'intérieur de chaque colonne ne change pas : il vit dans une zone interne
+`.timetable-col-area` en `position: relative`, parce que `position: relative` sur une case de
+tableau n'est pas défini en CSS 2.1. Le gabarit ne gagne que ces deux balises ; ses blocs Jinja,
+donc les surcharges des modules, sont intacts.
+
+| Structure (40 grilles enseignants, en tirets) | Grilles de la démo (1 à 2 cours) | Grilles remplies (24 cours, simulées) |
+|---|---|---|
+| flexbox (avant) | 4,3 s | 10,6 s |
+| **tableau fixe (retenu)** | **2,7 s** | **4,3 s** |
+| éléments flottants | 2,9 s | 5,0 s |
+
+Soit environ **0,11 s par page remplie**, contre 0,27 s. Rendu comparé à l'image : seule la largeur
+des colonnes bouge d'environ un pixel. Depuis le départ (pointillés et flexbox), les 40 grilles de la
+démo passent de 6,9 s à 2,7 s, et leur PDF de 5,9 Mo à 340 Ko.
+
+Règle, qui précise le ⚠️ du §A : **pas de flexbox pour la structure d'un gabarit répété sur de
+nombreuses pages**, surtout autour d'éléments positionnés ; un tableau à largeurs fixes fait la même
+chose en une passe.
+
+**Conséquence sur l'architecture.** Même divisé par deux ou trois, un rendu de grilles reste long
+pour un gros établissement (de l'ordre de 15 à 20 s pour 150 enseignants, par extrapolation). Le verrou
+global du §H devient un vrai goulot d'étranglement : une seule impression à la fois par processus.
+Pour imprimer plusieurs documents en parallèle, il faudra faire les rendus dans des processus
+séparés (chacun avec son propre Pango et son propre ramasse-miettes), avec ou sans Timefold. Côté
+interface, une attente de cette durée appelle au moins un indicateur, voire un traitement en tâche
+de fond comme pour la résolution.
+
+### J. Moteur PDF interchangeable et pool d'impression (`core/pdf/`)
+
+**Besoin.** Un rendu de grilles prend plusieurs secondes, voire plusieurs dizaines (§I), et le
+verrou du §H n'en laisse passer qu'un à la fois par processus : une impression attend toutes celles
+lancées avant elle, quel que soit l'établissement. Un pool de processus d'impression permet de
+traiter plusieurs impressions en même temps. Il ne rend **pas** une impression isolée plus rapide :
+les pages d'un même document restent dans un seul processus.
+
+**Découpage.** Seule la conversion HTML → PDF change de place. La lecture des données (droits via
+`read()`/`browse()`, §B), les traductions et le gabarit Jinja (`render_html`) restent dans le
+processus du serveur, qui a la session de base et l'utilisateur. Le moteur reçoit une chaîne HTML et
+rend des octets PDF : il ne touche jamais à la base ni aux droits.
+
+**Interface de moteur.** `PdfEngine.convert(html, base_url) -> bytes`, une implémentation par moteur,
+choisie par `printing.engine` dans instance.yaml — même principe que `SOLVER_ENGINE` pour les
+moteurs de résolution. Les moteurs vivent dans `backend/app/core/pdf/` et non dans `reports/` :
+importer `backend.app.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules,
+alors qu'un processus d'impression ne doit importer **que** son moteur (pas de base, pas de JVM, donc
+plus aucun risque du §H dans ce processus). `weasyprint_gc_guard()` y a déménagé pour la même raison
+(`reports/base.py` le réexporte).
+
+**Pool (`core/pdf/pool.py`).** Le pool ne garde **aucun état entre deux requêtes** : la requête arrive, le
+PDF est rendu, la réponse part. Il fonctionne donc tel quel avec plusieurs processus uvicorn, chacun
+ayant son propre pool — contrairement à `SolverState` (§16.C), qui impose aujourd'hui `--workers 1`.
+Le jour où il y aurait plusieurs processus, régler (processus uvicorn × processus d'impression)
+selon les cœurs.
+
+| | WeasyPrint (bibliothèque) | Paper Muncher (ligne de commande, plus tard) |
+|---|---|---|
+| Forme du pool | processus Python gardés ouverts (`ProcessPoolExecutor`), en **`spawn` partout**, jamais `fork` (threads uvicorn, JVM) | un processus par document, simultanéité bornée |
+| Démarrage | 0,3 s (import et préchauffage), mesuré | à mesurer |
+| Mémoire | ~95 Mo après préchauffage, 150 à 170 Mo après un rendu de 40 grilles, mesuré | à mesurer |
+| Plantage | le pool passe en état « cassé » : le recréer, relancer une fois les rendus en cours, chacun seul dans un processus réservé | seul ce document échoue |
+| Délai dépassé | arrêter les processus et recréer le pool | arrêter le processus |
+| Fuites de Pango | recyclage (`max_tasks_per_child`) | sans objet |
+
+Mesure d'échelle (8 impressions de 5 grilles, 4 cœurs) : 7,2 s avec 1 processus, 3,8 s avec 2,
+2,1 s avec 4. Sur le pool réel, 4 impressions simultanées des 40 grilles enseignants de la démo :
+
+| | Durée totale | Attente de la dernière impression servie |
+|---|---|---|
+| `workers: 0` (dans le serveur, une à la fois) | 8,9 s | 8,9 s |
+| `workers: 1` | 8,1 s | 8,1 s |
+| `workers: auto` (3 sur 4 cœurs) | 4,6 s | 4,6 s |
+| `workers: 4` | 3,3 s | 3,3 s |
+
+**Relance après un plantage : chaque conversion seule dans son processus.** Quand un processus
+meurt, `ProcessPoolExecutor` fait échouer (`BrokenProcessPool`) **toutes** les conversions en cours,
+sans dire laquelle l'a tué. Une première version les relançait ensemble dans le pool recréé : le
+document fautif, qui plante à chaque fois, y replantait et cassait ce nouveau pool, emportant le
+second et dernier essai des conversions innocentes — `PrintEngineError` pour des impressions qui n'y
+étaient pour rien, selon le seul ordre dans lequel les processus neufs prenaient les tâches. Le
+défaut s'est révélé par l'échec intermittent de
+`test_a_crash_does_not_lose_the_other_conversions_in_progress` (une fois sur deux lancé seul, une
+fois sur trois ou quatre avec tout le fichier). Désormais, le second essai tourne dans un pool
+d'**un seul processus créé pour lui**, arrêté ensuite : un second échec ne peut plus venir que de la
+conversion elle-même, ce que promet `PrintEngineError`. Coût, limité aux plantages et délais
+dépassés : un démarrage de processus (0,3 s, préchauffage compris) par conversion relancée ; ces
+processus s'ajoutent un instant à ceux du pool, leur nombre restant borné par le sémaphore
+(`printing.workers` conversions au plus). Ce processus réservé n'a pas de `max_tasks_per_child` :
+Python 3.12 le remplacerait après son unique tâche, dans le thread interne de l'exécuteur, en
+concurrence avec son arrêt (`TypeError` dans ce thread).
+
+**`spawn` partout, pas `forkserver` sous Linux.** `forkserver` ferait gagner l'import de WeasyPrint
+(0,3 s) à chaque création de processus, mais ses enfants ré-importent quand même le script principal
+du parent, comme avec `spawn` : aucun avantage d'isolation, et un comportement différent de Windows,
+où seul `spawn` existe. Un seul mode, donc le même comportement testé partout.
+
+⚠️ **Contrainte qui en découle** : chaque processus d'impression ré-importe le script principal du
+parent (`__main__`). Tout point d'entrée qui démarre le serveur doit donc protéger son lancement par
+`if __name__ == "__main__":` — sinon chaque processus d'impression tenterait de démarrer un serveur
+(Python lève alors « An attempt has been made to start a new process before the current process has
+finished its bootstrapping phase »). Vérifié pour les trois points d'entrée actuels : le script
+`uvicorn` (développement, `start_services.sh`, et production, `deploy/systemd`) et
+`klepsydrix_desktop/__main__.py`.
+
+**Réglages** (`printing:` dans instance.yaml, `core/config.py::PrintingConfig`) : `workers` (0 = dans
+le serveur ; `auto` = cœurs moins un, entre 1 et 4), `timeout_seconds` (300, conversion seule, attente
+non comprise), `max_queue` (20 impressions en attente au-delà de celles en cours), `max_tasks_per_worker`
+(50 conversions avant remplacement d'un processus).
+
+**Comportements prévus.** Pool créé à la première impression (pas 100 à 200 Mo par processus sur une
+instance où personne n'imprime), arrêté à l'extinction du serveur ; file pleine → 503 « impressions
+en cours, réessayez dans un instant » plutôt qu'une attente sans limite ; endpoint `async`, le HTML
+préparé dans un thread (`run_in_threadpool`, la session est synchrone), la conversion attendue par
+`await` — plus aucun thread uvicorn bloqué pendant un rendu.
+
+**Codes d'erreur, choisis selon ce que l'utilisateur peut y faire** (`core/error_handlers.py`) :
+
+| Situation | Statut | Réessayer aide ? | Affichage (`ReportPrintMenu.vue`) |
+|---|---|---|---|
+| File pleine (`PrintQueueFullError`) | 503 | oui, dans un instant | information bleue, qui disparaît seule (`PrintBusyError`, `services/api.ts`) |
+| Délai dépassé (`PrintTimeoutError`) | 504 | non, le même document échouera de même | erreur rouge |
+| Deux échecs du moteur (`PrintEngineError`) | 500 | non | erreur rouge |
+
+Le délai dépassé renvoyait 503 dans une première version : un « réessayez » qui échouerait
+forcément. Seul l'état passager du serveur mérite 503.
+
+Version de bureau : un seul processus
+d'impression plutôt que le rendu dans le serveur, pour qu'un plantage de Pango ne fasse pas tomber
+toute l'application ; `WEASYPRINT_DLL_DIRECTORIES` est posé dans `os.environ` avant le démarrage du
+serveur, donc hérité par les processus enfants.
+
+**Interface utilisateur.** L'endpoint répond toujours directement avec le PDF : le bouton
+« Imprimer » affichait déjà un sablier et le message d'erreur du serveur, seule la présentation du
+503 change (tableau ci-dessus). Des impressions en
+tâche de fond (position dans la file, téléchargement à la fin) demanderaient de garder leur état en
+base, pour ne pas recréer la limite de `SolverState` : écarté tant que le besoin n'est pas avéré.
+
+**Avancement.**
+- Lot 1 (fait) : `PdfEngine`, moteur WeasyPrint, `printing.engine`, `render_pdf` branché sur le
+  moteur. Rendu toujours dans le processus du serveur : aucun changement de comportement.
+- Lot 2 (fait) : le pool, ses réglages, l'endpoint `async`, les erreurs 503/504/500
+  (`core/error_handlers.py`), l'arrêt du pool à l'extinction du serveur, et ses tests
+  (`test_pdf_pool.py` : vrais processus, parallélisme, file pleine, délai, plantage relancé une fois,
+  plantage répété, conversion voisine préservée — fiabilisé ensuite, voir « Relance après un plantage » —, recyclage ; aucun module de l'application ni JPype
+  chargé dans un processus d'impression ; bout en bout dans `test_api.py`).
+- Lot 3 (fait) : 503 présenté comme une information, délai dépassé passé de 503 à 504. Vérifié
+  dans le navigateur sur une instance de test (`workers: 1`, `max_queue: 0`) : deux impressions
+  simultanées des 40 grilles, la première aboutit, la seconde affiche « Trop d'impressions en
+  cours : réessayez dans un instant » en information.
+- Lot 4 (fait) : valeurs par défaut. **Serveur** : `workers: auto` (cœurs moins un, entre 1 et 4 —
+  un cœur reste au serveur). **Version de bureau** : 1 processus, écrit dans le gabarit
+  `instance.template.yaml` des nouvelles installations, et imposé par l'environnement
+  (`PRINTING__WORKERS=1`, `instance_config.environment`) aux installations antérieures qui n'ont pas
+  de section `printing:` — jamais contre un réglage explicite, une variable d'environnement
+  l'emportant sur instance.yaml. **Suite de tests** : `workers: 0` (`backend/conftest.py`), pour ne
+  pas créer de pool à chaque test qui imprime ; le pool a ses propres tests. Exploitation :
+  `user_doc/superadmin_doc.md` §3 et §10, mémoire à prévoir dans `deploy/systemd`.
+  Vérifié en mode `--reload` (celui de `start_services.sh`, où le serveur tourne lui-même dans un
+  processus enfant) sur une instance de test sans section `printing:` : « Pool d'impression
+  démarré : 3 processus », trois impressions simultanées des 40 grilles abouties.
+  ⚠️ **Non vérifié sous Windows** (aucune machine disponible) : console, DLL Pango dans le
+  processus enfant et arrêt à « Quitter » sont ajoutés à la liste de `desktop/README.md`. Au
+  ré-import du script principal par `spawn` (voir plus haut), le processus enfant charge
+  `klepsydrix_desktop.__main__` sous le nom `__mp_main__` : ses imports de premier niveau sont
+  légers, et son lancement est protégé.
 
 ## 23. Idées pour Plus Tard
 
@@ -4208,7 +4582,8 @@ graph TD
 ```
 
 ```text
-backend/app/solver/
+backend/app/modules/timetable_solver/models/     (module timetable_solver, § 28.H)
+├── config.py                       # réglages : section `timetable_solver:` d'instance.yaml
 ├── engine_protocol.py              # contrat SolverEngine, TerminationPolicy, resolve_engine, lazy_engine
 ├── solver_orchestration.py         # SolverState (état par base), file, mode exclusif, _run_job
 ├── course_placement_solver.py      # point d'entrée « Placement automatique » (+ score, heatmap)
@@ -4221,9 +4596,11 @@ backend/app/solver/
 │              klepsydrix_solver_wasm (wasm-bindgen), build_solverforge.sh
 ├── timefold_engine/                # adaptateurs Timefold, constraints.py, room_constraints.py,
 │                                   # java_heatmap_hook/
-├── compare_solver_engines.py       # outil de comparaison des deux moteurs (§26.F)
-└── teacher_assignment_solver.py    # affectation des enseignants : algorithme classique, hors moteurs (§20)
+└── compare_solver_engines.py       # outil de comparaison des deux moteurs (§26.F)
 ```
+
+L'affectation des enseignants (algorithme classique, hors moteurs, §20) vit dans le module
+`timetable_preparation` (`models/teacher_assignment_solver.py`).
 
 Deux domaines de résolution, chacun implémenté par les deux moteurs : **COURSE_PLACEMENT**
 (créneau et semaine A/B de chaque cours) et **CLASSROOM_ASSIGNMENT** (salle précise, §12). Le
@@ -4254,7 +4631,7 @@ Partagé par les trois points d'entrée, indépendant du moteur et du domaine :
 - **`SolverState`** : état par base (statut, progression, phase du pipeline, handle annulable),
   `stop_solving` (bouton « Arrêter » : la meilleure solution trouvée est écrite), `stop_all` (même
   chose pour toutes les bases, appelé à l'arrêt du process — §27.D), `active_jobs`.
-- **File d'attente** : un sémaphore global (`SOLVER_MAX_CONCURRENT_SOLVES`) borne les résolutions
+- **File d'attente** : un sémaphore global (`timetable_solver.max_concurrent_solves`) borne les résolutions
   serveur simultanées ; les suivantes attendent en statut `QUEUED` (§9.G).
 - **Mode exclusif** pendant une résolution serveur : les écritures concurrentes sont refusées, et
   le jeton d'écriture tourne à la fin.
@@ -4273,6 +4650,61 @@ vers la forme commune `{course_id: (timeslot_id, week_type)}`. Les cours d'un au
 sont épinglés d'office et jamais réécrits (§12.E). Côté SolverForge, le verrouillage passe par
 `#[planning_pin]`.
 
+**Masques de périodes : un bit par tranche de calendrier, pas par période**
+(`timetable_solver/models/period_masks.py`, depuis le 2026-12-18). Les moteurs testent la
+coexistence de deux éléments dans l'année (cours, vœu, besoin en salle) par
+`periods_overlap(mask_a, mask_b)` : un ET binaire, un masque nul valant « toute l'année ». La
+collecte construit ces masques avec `build_period_masks` : l'année est découpée aux dates de début
+et de fin de toutes les périodes, chaque tranche couverte par au moins une période reçoit un bit,
+et une période allume les bits des tranches qu'elle couvre. Le masque d'un élément rattaché à
+plusieurs périodes est l'union (`combined_period_mask`, un OU et non une somme, puisque des
+périodes qui se recouvrent partagent des bits). Deux masques se recoupent donc si et seulement si
+les dates se recoupent, quel que soit le type de période.
+
+Avant, chaque période avait son propre bit : le trimestre 1 et le semestre 1, une période
+« Année » et le semestre 2, ou les semestres 1 du collège et du lycée d'une cité scolaire (mêmes
+dates, deux périodes) ne partageaient aucun bit. Les moteurs les croyaient incompatibles dans le
+temps et pouvaient enregistrer une même ressource sur les deux au même créneau. Les moteurs
+eux-mêmes (`periods_overlap` en Python et en Rust) n'ont pas changé.
+
+Le placement manuel (`Course.validate_placement_conflicts`, règle 3) compare lui aussi les
+dates : deux cours coexistent si l'un est sans période (annuel) ou si une période de l'un
+recoupe une période de l'autre. Il comparait auparavant les types puis les identifiants, ce qui
+se trompait dans les deux sens : deux types différents étaient toujours en conflit (même T3 et
+S1, qui ne se recoupent jamais), deux périodes de même type jamais, sauf identité (les deux S1
+d'une cité scolaire passaient).
+
+Le masque traverse PyO3 vers un `i64` : au plus 63 tranches,
+`build_period_masks` lève une erreur explicite au-delà. Tests : `tests/test_period_masks.py`.
+
+**Demi-pension (BR-006) : profils d'élèves et capacité** (choix arrêtés le 2026-12-18, pas encore
+implémentés). La règle 1 s'évalue par profil d'élèves, la règle 2 sur l'ensemble des élèves d'une
+journée. Deux choix gardent ces calculs bornés :
+
+- **Profils fusionnés à la collecte.** La collecte (`course_placement_common.py`) énumère, pour
+  chaque classe, les profils maximaux (au plus une partie par partition, parties deux à deux
+  liées), puis calcule pour chacun l'ensemble des cours qui le concernent : ceux de la classe
+  entière et ceux de ses parties, directement ou par un groupe. Ces ensembles ne dépendent que des
+  données, pas du placement : ils se calculent une fois. Deux profils qui suivent exactement les
+  mêmes cours ont forcément le même emploi du temps réel : on n'en garde qu'un. Les moteurs
+  reçoivent donc des profils distincts, chacun sous la forme d'une liste d'identifiants de cours.
+  Exemple : si les demi-groupes G1 et G2 d'une partition « Demi-classe » n'ont encore aucun cours
+  propre, les profils G1+Espagnol et G2+Espagnol suivent les mêmes cours et n'en font qu'un.
+- **Garde-fou sur le nombre de profils.** L'énumération peut exploser : 5 partitions de 4 parties,
+  toutes liées, donnent 1024 combinaisons. Deux limites, en constantes nommées à calibrer sur des
+  bases réelles : un plafond de combinaisons explorées par classe, qui arrête l'énumération, et
+  un plafond de profils distincts après fusion. Au-delà, la collecte lève une erreur explicite qui
+  nomme la classe, et le calcul ne démarre pas, comme pour les 63 tranches de calendrier
+  ci-dessus. On ne retombe pas en silence sur une évaluation de la classe en bloc, qui
+  pénaliserait à tort des classes dont chaque élève peut déjeuner.
+- **Capacité regroupée par jour.** La contrainte `half_board_capacity` dépend des cours de tous
+  les élèves d'un même jour : c'est la seule contrainte de demi-pension qui n'est pas propre à une
+  ressource. Elle regroupe les cours par jour (`group_by` sur le jour du créneau, dans les deux
+  moteurs) et calcule, pour chaque groupe, le flot maximal de chaque tranche et de chaque semaine.
+  Un déplacement de cours ne recalcule ainsi que la journée quittée et la journée d'arrivée, et
+  non toute la semaine. Le flot reste petit : quelques services, quelques centaines d'unités de
+  répartition.
+
 ### E. Les deux moteurs
 
 - **SolverForge** (`solverforge_engine/`, **par défaut**) : moteur de recherche locale en Rust (crate
@@ -4287,11 +4719,11 @@ sont épinglés d'office et jamais réécrits (§12.E). Côté SolverForge, le v
 - **Timefold** (`timefold_engine/`, **optionnel**) : la version d'origine, via JPype et une JVM.
   Installé seulement avec `./install.sh --with-timefold` (`backend/requirements-with-timefold.txt`
   et un JDK). Il reste la référence des tests différentiels et de l'outil de comparaison, et peut
-  être choisi par `SOLVER_ENGINE: timefold` en mode serveur.
+  être choisi par `timetable_solver.engine: timefold` en mode serveur.
 
 ### F. Pourquoi SolverForge par défaut
 
-Mesures de l'outil `python -m backend.app.solver.compare_solver_engines` (plan §3.1), même jeu
+Mesures de l'outil `python -m backend.app.modules.timetable_solver.models.compare_solver_engines` (plan §3.1), même jeu
 de données et même budget pour les deux moteurs :
 
 | Domaine | Moteur | Temps moyen | Score final |
@@ -4326,15 +4758,15 @@ déplacement manuel comparent les trois niveaux dans cet ordre (§13).
 
 ### H. Mode d'exécution client : la résolution dans le navigateur
 
-`SOLVER_EXECUTION_MODE` (`instance.yaml`) vaut **`client` par défaut** ; `server` reste possible.
-Ce réglage est orthogonal à `SOLVER_ENGINE`, qui ne pilote que le mode serveur.
+`timetable_solver.execution_mode` (`instance.yaml`) vaut **`client` par défaut** ; `server` reste possible.
+Ce réglage est orthogonal à `timetable_solver.engine`, qui ne pilote que le mode serveur.
 
 1. L'interface lit le mode par `GET /api/solver/mode` avant chaque action, sans le coder en dur.
 2. En mode client, elle récupère le problème par `GET /api/solver/{kind}/problem`. Le JSON est
    exactement celui que consomme le module Python : la conversion vers le modèle Rust n'existe
    qu'une fois, dans `klepsydrix_solver_core`.
-3. Un **Web Worker** (`frontend/src/workers/solver.worker.js`, orchestré par
-   `composables/useClientSolve.ts`) charge le binaire WASM et résout par **paquets** de quelques
+3. Un **Web Worker** (`workers/solver.worker.js` du module frontend
+   `frontend/src/modules/timetable_solver/`, orchestré par `useClientSolve.ts`) charge le binaire WASM et résout par **paquets** de quelques
    secondes. Chaque paquet est un appel Rust synchrone : la progression et l'annulation ne
    s'appliquent qu'entre deux paquets. L'arrêt « sans amélioration » est géré de la même façon.
 4. Le résultat repart par `POST /api/solver/{kind}/result`, et passe par la même écriture en base
@@ -4355,7 +4787,7 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
   - en mode serveur avec SolverForge, `heatmap_for_course` (Rust) évalue chaque créneau candidat
     en un seul appel ;
   - en mode client, la même fonction Rust tourne dans un Worker dédié
-    (`frontend/src/workers/heatmap.worker.js`, `composables/useLocalHeatmap.ts`), en scoring
+    (`workers/heatmap.worker.js` et `useLocalHeatmap.ts`, module frontend `timetable_solver`), en scoring
     **incrémental** (`ScoreDirector`, environ 2,7 s ramenées à 1 s) et avec un cache local ;
   - le hook Java (`timefold_engine/java_heatmap_hook/`) ne sert plus qu'au moteur Timefold.
 - **Score détaillé** (`GET /api/timetable/score`, badge de la grille et alertes) : passe par
@@ -4364,11 +4796,12 @@ Le binaire WASM est servi par le backend avec un cache d'un an (nom de fichier v
 
 ### J. Compilation du moteur
 
-`backend/app/solver/solverforge_engine/rust/build_solverforge.sh` compile :
+`backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh` compile :
 - le module serveur pour la machine courante (`maturin develop`, installé dans le venv) ;
 - un wheel pour une cible explicite (`--target`, par exemple `x86_64-pc-windows-msvc` via
   cargo-xwin pour la distribution Windows) ;
-- le binaire WASM (`--wasm`, vers `frontend/src/wasm-solver/pkg/`, ignoré par git).
+- le binaire WASM (`--wasm`, vers `frontend/src/modules/timetable_solver/wasm-solver/pkg/`,
+  ignoré par git).
 
 `install.sh` l'appelle (natif puis WASM). **Toujours en release** : en debug, une vraie résolution
 peut planter (dépassement de pile), et un module serveur compilé en debug rend la heatmap
@@ -4404,12 +4837,15 @@ aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et
 
 ### D. Arrêt pendant une résolution
 
-À l'arrêt du process (SIGTERM, Ctrl+C, `systemctl stop/restart`), le `lifespan` de FastAPI appelle
-`SolverState.stop_all(server.shutdown_solver_timeout_seconds)` (60 s par défaut) : chaque
-résolution serveur en cours est interrompue comme par le bouton « Arrêter », et sa meilleure
-solution est écrite en base avant la sortie. Sans cela, les threads de résolution (daemon)
-mouraient avec le process et le travail était perdu. `start_services.sh` attend jusqu'à 90 s
-avant un `kill -9`, comme `TimeoutStopSec` de systemd. Un calcul **dans le navigateur** n'est pas
+À l'arrêt de l'exécuteur des calculs (§9.J : le site en `server_executor: in_web`, par son
+`lifespan` ; le service de calcul en `separate`, sur SIGTERM ou Ctrl+C), `SolverState.stop_all(
+timetable_solver.shutdown_timeout_seconds)` (60 s par défaut) interrompt chaque résolution serveur en
+cours comme le bouton « Arrêter », et sa meilleure solution est écrite en base avant la sortie. Sans
+cela, le travail était perdu. Les demandes encore **en file** restent demandées en base et repartent
+au démarrage suivant. En `separate`, relancer le site n'interrompt aucun calcul. `start_services.sh`
+attend jusqu'à 90 s avant un `kill -9` (backend comme exécuteur à part), comme `TimeoutStopSec` de
+systemd ; les unités systemd sont en `KillMode=mixed`, pour que SIGTERM n'atteigne que le processus
+principal, qui arrête lui-même ses processus de calcul. Un calcul **dans le navigateur** n'est pas
 concerné : il ne dépend pas du serveur.
 
 ### E. Distribution Windows autonome
@@ -4428,3 +4864,1056 @@ Quand la JVM de Timefold tourne dans le process, chaque rendu WeasyPrint passe p
 `weasyprint_gc_guard()` (rendus sérialisés, ramasse-miettes suspendu pendant le rendu), sans quoi
 une collecte Python lancée depuis un thread Java peut corrompre la mémoire de Pango. Détail :
 §22.H.
+
+## 28. Modularité (modules façon Odoo)
+
+Chantier en cours, conduit selon [plan_modularite.md](plan_modularite.md) : un socle technique
+(`core`) et des modules qui ajoutent ou modifient modèles, écrans, rapports, droits et traductions
+sans toucher au code des autres. Règle absolue : avec tous les modules installés, l'application
+reste **strictement identique** à celle d'avant le chantier — et c'est mesuré, pas supposé.
+
+### A. Référence d'isofonctionnalité (`backend/tools/iso_reference.py`)
+
+Un outil enregistre l'état observable de l'application sur une base de démonstration, puis compare
+deux enregistrements fichier par fichier. La moindre différence non acceptée fait échouer la
+comparaison (code de sortie 1).
+
+```bash
+python -m backend.tools.iso_reference record logs/iso_reference/nouveau --screens
+python -m backend.tools.iso_reference compare logs/iso_reference/lot0 logs/iso_reference/nouveau
+```
+
+| Fichier | Contenu |
+|---|---|
+| `openapi.json` | Schéma complet de l'API ; l'ordre des propriétés de chaque schéma est conservé (c'est l'ordre des champs des écrans construits à partir du modèle) |
+| `menus_{admin,consultation,noright}.json` | Menus et panneaux reçus par un administrateur, un consultant, un compte sans droit |
+| `actions.json` | Actions et assistants (étapes, champs, boutons) de chaque ressource |
+| `records/<ressource>.json` | Contenu servi par l'API générique à un administrateur, champs calculés compris |
+| `db_{fresh,demo}_{schema,data}.json` | Schéma et contenu, table par table, d'une base neuve et de la base de démonstration |
+| `reports/*.html`, `exports.json` | Rapports en HTML, audit et exports STS-web et SIECLE (fichiers décodés) |
+| `solver/*.json` | Problèmes envoyés au solveur et score de la solution actuelle |
+| `screens/*.png`, `screens/console.json` | Une capture par page du menu (assistants compris), comparée au pixel près, et les erreurs de la console |
+
+Chaque enregistrement tourne dans un dossier de travail jetable, avec sa propre configuration
+d'instance (copie d'`instance.example.yaml`) : il ne touche jamais la base de développement. Les
+captures sont prises par Playwright (`frontend/scripts/iso-screenshots/capture.mjs`) sur un serveur
+dédié qui sert l'interface compilée. Le jeu de démonstration tire des valeurs au hasard : l'outil fixe
+la graine plutôt que de modifier `init_demo.py`. Ce qui varie légitimement est normalisé : dates
+d'audit, empreintes de mots de passe, date du jour dans les documents.
+
+Les écarts acceptés (plan, § 7.1) sont décrits dans `backend/tools/iso_accepted.json` : chaque règle
+vise des fichiers et retire des deux côtés, avant comparaison, ce qu'elle autorise à différer.
+
+**Captures : comparaison inopérante jusqu'au 2026-12-19.** Les captures étaient comparées en RGBA ; or
+`getbbox()` ne regarde alors que la transparence (Pillow ≥ 10), toujours identique pour des captures
+opaques : aucune différence de pixels n'était signalée. Elles sont désormais comparées en RGB. Relues
+après coup, les captures des lots 8, 10 et 11 diffèrent de la référence sur 4, 12 et 11 pages : ces
+écarts n'ont jamais été examinés.
+
+**La référence est celle du lot 0** et se régénère à tout moment depuis son commit. Elle est gardée
+localement dans `logs/iso_reference/lot0/` (ignoré par git, 13 Mo).
+
+**Deux ordres aléatoires ont dû être fixés pour obtenir une référence stable** (deux enregistrements
+successifs, après redémarrage, sont maintenant identiques) :
+
+- `CRUDMixin._extra_fields` (champs calculés exposés) était construit par un `set` : leur ordre dans
+  le schéma, donc dans les écrans construits à partir du modèle, changeait à chaque démarrage pour dix
+  objets (cours, classes, enseignants, élèves, services…). Il suit désormais l'ordre de définition ;
+  `sqla_to_dict` fait de même pour les clés d'une réponse ;
+- `init_db._all_tablenames()` parcourait deux ensembles : la numérotation des lignes de droits
+  créées à l'initialisation changeait d'une base à l'autre. La liste est désormais triée.
+
+### B. Le mécanisme (`backend/app/core/modules/`)
+
+**Où vivent les modules.** Un module est un dossier de `backend/app/modules/` (ou d'un dossier listé
+par `modules_paths` dans `instance.yaml`) qui contient au moins `__manifest__.py` et `__init__.py`.
+Les dossiers supplémentaires sont greffés au paquet `backend.app.modules` : un module tiers s'importe
+lui aussi comme `backend.app.modules.<nom>`. La clé `modules` d'`instance.yaml` dit lesquels charger ;
+leurs dépendances suivent d'office.
+
+**Le socle et les modules métier.** Les modèles du socle (comptes, droits, filtres, paramètres
+système) sont dans `backend/app/models/`, le moteur d'impression dans `backend/app/reports/` ; tout le
+métier est dans des modules. Jusqu'au lot 7, le code non encore détaché formait un bloc provisoire,
+`timetable_base` ; depuis le lot 8, ce bloc est scindé en `base_school` (l'établissement) et
+`timetable_base` (l'emploi du temps), chacun dans son dossier (§ J).
+
+**Chargement** (`load_modules()`, idempotent). Il est déclenché à la fin de
+`backend/app/models/__init__.py` : tout code qui importe les modèles — API, solveur, scripts, tests —
+voit donc les mêmes classes, extensions comprises. Étapes : lire les manifestes (`ast.literal_eval`,
+sans exécuter le module), refuser une dépendance absente ou un cycle, vérifier les bibliothèques de
+`python_depends` (jamais installées automatiquement), trier — par profondeur dans l'arbre des
+dépendances puis par nom, comme Odoo, pour que l'ordre ne dépende jamais de la liste —, importer chaque
+module, puis contrôler les places des champs ajoutés. Une erreur (`ModuleError`) empêche le démarrage et
+nomme le module. `generic.py` et `init_db.py` ne font plus aucune découverte par `pkgutil`.
+
+```bash
+python -m backend.app.core.modules list               # modules chargés, dans l'ordre
+python -m backend.app.core.modules extensions Teacher # extensions appliquées à un modèle
+```
+
+**`ModelExtension`.** Une classe qui déclare `__extends__ = Modèle` complète ce modèle, qui reste le
+même objet Python :
+
+- ses **champs** (colonnes, relations, `related_field`, champs `@exposed`) sont ajoutés au modèle —
+  SQLAlchemy accepte qu'on ajoute un attribut mappé à une classe déjà déclarée, avant la configuration
+  des mappers. Pour un `TransientModel`, l'extension complète `_fields` et `_field_info` ;
+- ses **méthodes et attributs** passent devant ceux du modèle : une copie de l'extension est insérée en
+  tête de `__bases__`, et ce que le modèle définissait lui-même sous le même nom descend dans une couche
+  intermédiaire. Chaque `super()` passe ainsi au suivant : `Modèle → Ext2 → Ext1 → couche d'origine →
+  Base`.
+
+Deux détails de CPython sont en jeu, isolés dans `extension.py` et couverts par les tests :
+
+- Python n'accepte en tête de `__bases__` qu'une classe de même disposition mémoire que l'actuelle. La
+  copie insérée dérive donc de la première classe sans dictionnaire d'instance de la chaîne du modèle
+  (`Inspectable` pour un modèle SQLAlchemy, `object` pour un `TransientModel`) ;
+- `super()` sans argument lit la cellule `__class__` de la fonction. Les fonctions de la copie sont
+  recopiées avec une nouvelle cellule (la classe d'origine est encore en cours de création quand
+  l'extension s'applique), celles qui descendent dans la couche intermédiaire voient la leur réécrite.
+
+Règles contrôlées à la déclaration : colonne ajoutée facultative ou dotée d'un `server_default` ;
+méthode surchargée qui relaie `**kwargs` ; pas deux modules pour le même champ ; place déclarée
+(`info={"after": "<champ>"}`, ou `None` pour la fin) ; pas de redéfinition d'un champ existant.
+
+**Ordre des champs.** Un champ ajouté par un module irait en fin de table, donc en fin d'écran pour
+tous les écrans construits à partir du modèle. `generic.py::make_pydantic_model` ordonne colonnes,
+champs dérivés et relations avec `ordered_names()`, qui place chaque champ ajouté après celui qu'il
+désigne. La clé `after` n'est jamais publiée dans le schéma.
+
+**Écrans** (`core/modules/ui.py`). Le `ui.json` d'un module est une liste d'opérations — où (`menu`,
+`panel`, `path` en JSONPath RFC 9535, bibliothèque `python-jsonpath`) et quoi (`insert`, `attributes`,
+`replace`, `move`, `remove`) — appliquées dans l'ordre des dépendances, une fois, au premier appel de
+`/api/ui/menus`. Le bloc provisoire n'a qu'une opération : insérer l'arbre complet à la racine. Le
+chargeur note sur chaque menu et panneau le module qui l'a créé (clé interne `__module__`), ce qui
+traduit la forme courte `"panel": "module.id"` en un filtre JSONPath. Pour viser onglets et groupes,
+les 47 qui n'avaient pas d'`id` en ont reçu un. En interne, tous les champs de formulaire sont des
+objets `{"key": …}` (un filtre sur `key` les trouve tous). **La réponse envoyée à l'interface ne
+change pas** : clés internes et `id` des onglets et groupes en sont retirés, et un champ resté sans
+propriété reprend sa forme courte. Une rubrique devenue vide (`children: []`) est masquée par le
+filtre des droits, ce qui permettra à un module de créer une rubrique que d'autres remplissent.
+
+**Rapports.** Le registre (`reports/__init__.py::REGISTRY`) est assemblé, au premier accès, à partir
+du paquet `reports` de chaque module : `REPORTS` (ajouter), `HIDE` (masquer), `VALUE_EXTENDERS`
+(compléter les données passées au gabarit). Les gabarits sont empilés par
+`reports/base.py::LayeredTemplateLoader` : le socle en bas, puis le dossier `reports/` de chaque module.
+Dans un gabarit de module, `{% extends "timetable.html" %}` (son propre nom) désigne la version du
+dessous, comme `super()`. Un bloc inconnu de la version héritée empêche le démarrage (Jinja l'ignorerait
+en silence). Le gabarit d'emploi du temps a reçu des blocs plus fins, sans rien changer au document :
+`school_marker`, `page_title`, `hour_header`, `day_header`, `hour_column`, `course_content` — leurs
+noms font désormais contrat avec les modules.
+
+**Points d'entrée.** `hooks.py` : `on_startup(app)` et `on_shutdown(app)` (ordre inverse), appelés par
+le cycle de vie de l'application ; `pre_install`/`post_install` au lot 2. `routes.py` : un `router`
+inclus avec les mêmes dépendances que les routes applicatives, contrôlé par `route_guard`.
+
+**Traductions.** `core/i18n.py::_()` existe dès maintenant : les nouveaux messages s'écrivent
+`_("Droit {operation} refusé", operation=…)`. Tant qu'aucune langue n'est ajoutée, il renvoie le texte
+français complété.
+
+**Tests.** `backend/tests/test_modules_mechanism.py` : manifeste et ordre, `ModelExtension` sur une base
+déclarative isolée (deux extensions empilées, `super()` en méthode d'instance et de classe, les cinq
+règles), opérations sur les écrans et leurs erreurs, et un test qui vérifie que tout fichier
+définissant un modèle, une extension, un assistant ou un rapport est bien importé. Le module de
+démonstration `backend/tests/module_fixtures/demo_extension` étend un modèle (colonne, champ calculé,
+contrôle, surcharge de `update`), un écran, un rapport, ajoute une route et un point d'entrée ; il est
+chargé dans un processus séparé, la liste des modules étant figée pour un processus.
+
+### C. Faire évoluer les bases existantes (lot 2)
+
+**`ir_modules`** (`core/modules/state.py`) : une table technique par base — nom, version, état
+(`installed`, ou `removed` pour un module retiré de la liste, dont la ligne reste pour que son retour
+soit une mise à niveau et non une seconde installation). C'est une `Table` SQLAlchemy, pas un modèle :
+invisible de l'API générique et des droits.
+
+**Quand.** Au démarrage, pour chaque base de l'instance ; puis à la première requête pour une base
+créée, restaurée ou dupliquée ensuite (`database.py::resolve_database`). Le résultat est mémorisé
+par processus : une base à jour ne coûte qu'une lecture de `ir_modules`, une seule fois. Une base en
+retard est sauvegardée (`db_admin_ops.backup_database`), mise à niveau, et restaurée en cas d'échec :
+elle reste alors indisponible (503, `DATABASE_UPGRADE_FAILED`, motif dans les journaux) sans gêner les
+autres. Avec `auto_upgrade: false`, une base en retard répond `DATABASE_UPGRADE_REQUIRED` jusqu'à :
+
+```bash
+python -m backend.app.core.modules sync --db college-x   # ou --all
+```
+
+**Comment** (`core/modules/upgrade.py`). Le plan est calculé avant toute écriture (modules nouveaux,
+mis à niveau, inscrits sans installation, retirés), puis appliqué en quatre temps, chaque fois dans
+l'ordre des dépendances, dans une seule transaction :
+
+1. `hooks.pre_install(db)` des modules nouveaux, scripts `migrations/vX_Y_Z/pre_*.py` des autres ;
+2. ajouts automatiques (`schema.py`) : tables, colonnes, clés étrangères, index manquants — une
+   colonne `unique` reçoit un index unique séparé (SQLite refuse `ADD COLUMN … UNIQUE`) ;
+   `rebuild_sqlite_table()` est fourni aux scripts qui doivent recréer une table SQLite ;
+3. données `data/*.json` puis `hooks.post_install(db)` des modules nouveaux ; données suivies
+   (`"update": true`) puis scripts `post_*.py` des autres ;
+4. droits (`security.py`), puis versions dans `ir_modules`.
+
+Un script de migration expose `migrate(db, installed_version)`. Sont joués ceux des versions
+postérieures à la version installée, jusqu'à celle du manifeste incluse, comparées comme des versions
+(`packaging`) ; un dossier mal nommé ou plus récent que le manifeste est une erreur. Une base ne
+redescend jamais de version.
+
+**Base neuve.** `init_db.init_prod_data()` crée le schéma puis installe tous les modules
+(`install_new_database`). Le `post_install` du bloc provisoire est l'ancien contenu d'`init_prod_data`
+(`init_db.seed_reference_data`), joué dans le même ordre : les identifiants ne changent pas.
+
+**Bases d'avant les modules** (sans table `ir_modules`, ou table vide : schéma créé hors installation,
+comme dans les tests). Elles sont inscrites avec le bloc `timetable_base` en 1.0.0, sans rien rejouer
+d'autre que les ajouts automatiques et la reprise des droits. **Modules extraits** : si la base
+contient le module d'origine dans une version antérieure à `extracted_from.version`, le module extrait
+est inscrit en 1.0.0 sans installation, puis ses migrations suivantes s'appliquent. Chaque extraction
+fait donc monter la version de `timetable_base`.
+
+**Données initiales** (`data.py`). `{"model", "key", "update", "records"}` ; références
+`{"ref": "<table>", "key": "<valeur>"}` résolues par la clé déclarée pour cette table ; fichiers dans
+l'ordre alphabétique. Écriture directe dans la table, comme les anciennes insertions SQL : une donnée
+livrée n'a pas d'auteur, et certaines nomenclatures refusent la création par l'API.
+
+**Droits** (`security.py`, `core/security.json`). Les droits par défaut (tout pour Admin, lecture pour
+Consultation, sur chaque objet de chaque module) sont calculés en mémoire, puis complétés par le
+`security.json` du socle — objets sensibles fermés à Consultation, domaine des filtres personnels —
+et celui de chaque module : `groups` (avec `implies`), `access`, `override` (remplace toutes les
+règles déjà rassemblées pour un couple groupe-modèle ; motif obligatoire ; Admin ne se restreint pas ;
+deux modules sans lien de dépendance ne remplacent pas la même règle). Chaque ligne porte le `module`
+qui l'a livrée — celui qui possède l'objet pour une ligne par défaut —, dans une colonne technique,
+jamais publiée (`info={"private": True}`). L'écriture se fait **en place** : une ligne existante
+garde son identifiant ; celles d'un administrateur (`module` vide, `is_system_generated` faux) ne sont
+jamais touchées. La reprise d'une base d'avant les modules revient à reconnaître ses lignes générées
+(`is_system_generated`) par leur groupe et leur modèle, et à leur donner leur `module`.
+`init_db.seed_admin_access()`/`seed_readonly_access()` restent, pour les tests, comme calcul limité à
+un groupe.
+
+**La liste `modules` d'`instance.yaml`** est désormais obligatoire : sans elle, le serveur refuse de
+démarrer et affiche la ligne à ajouter. `instance.example.yaml` et le gabarit Windows listent tous les
+modules (un test le vérifie). Pour une installation existante, `install.sh` et le lanceur Windows
+appellent `ensure-config` (`instance_file.py`) : la ligne est ajoutée la première fois avec tous les
+modules ; ensuite, seul un module extrait d'un module listé est ajouté, une fois, et les vraies
+nouveautés sont signalées. `modules_acknowledged` retient ce qui a déjà été proposé, pour ne jamais
+remettre un module que l'administrateur a retiré. Le fichier est complété comme du texte : ses
+commentaires sont conservés.
+
+**Tests** (`backend/tests/test_modules_upgrade.py`, SQLite et PostgreSQL) : une base d'avant les
+modules est inscrite sans réinstallation (un réglage supprimé par l'établissement le reste, les droits
+gardent leurs identifiants, une saisie d'administrateur n'est pas touchée) ; avec le module
+`module_fixtures/demo_upgrade` : ajout à une base existante (table, colonne unique, données,
+`post_install`, groupe impliqué, `access` et `override`), migration 1.0 → 1.1, retrait puis retour sans
+réinstallation, et échec d'une migration suivi de la restauration de la base.
+
+### D. Premier module extrait : `timetable_french` (lot 3)
+
+`backend/app/modules/timetable_french/` porte la **remontée vers STS-web** : audit et export
+(`models/sts_audit.py`, `models/sts_export.py` et le schéma `models/emp_sts.xsd`, venus de `core/`),
+l'assistant « Remonter vers STS-web » (`wizards/sts_export.py`), et les attributs qu'ils lisent,
+ajoutés par extension :
+
+| Modèle | Ajouté par `timetable_french` |
+|---|---|
+| `Subject`, `Division`, `MefService`, `Service`, `Course` | `is_excluded_from_sts` (trois niveaux d'exclusion volontaire) — miroir `Service` ← `MefService`, recopié sur les cours générés |
+| `Course` | `election_method_id` et sa relation, `is_in_sts_scope`, `is_exported_to_sts` |
+| `Modality`, `RefWeightingCoefficient` | `is_sts_compliant` et sa protection (mêmes contrôles que `StsComplianceMixin`, exposés en `check_create`/`check_update`/`check_delete`) |
+
+Ses écrans (`ui.json`) remettent à leur place le filtre prédéfini des classes, la colonne et les deux
+champs du cours, et l'entrée « Remonter vers STS-web » du menu Pré-rentrée. Ses données (`data/`)
+livrent les neuf modalités de la nomenclature nationale et la conformité des pondérations ; le bloc
+ne fournit plus que la modalité par défaut « CG ».
+
+Trois points d'extension ont été ajoutés au bloc pour l'occasion, sans rien changer à son
+comportement : `WizardCourseGeneration._course_vals_from_service()` (valeurs recopiées du service sur
+chaque cours généré), `Service._MEF_SERVICE_MIRROR_FIELDS` complétable par une extension, et un filtre
+prédéfini vide dans la liste des classes, où le module insère le sien.
+
+`timetable_base` passe en 1.1.0 et `timetable_french` déclare `extracted_from` : une base créée avant
+l'extraction l'inscrit sans réinstallation. La synchronisation des droits garde l'identifiant d'une
+ligne dont l'objet change de module (ici `wizard_sts_exports`).
+
+**Tests avec et sans le module.** Les tests d'un module vivent dans son dossier `tests/` (ici
+`test_sts_export.py`, et le test d'échappement du rapport d'audit, déplacés sans changer leurs
+vérifications). `backend/app/modules/conftest.py` ignore les tests des modules que l'instance ne
+charge pas. Les fixtures communes sont remontées dans `backend/conftest.py`. `pytest.ini` (à la racine)
+fixe la racine des tests et le mode d'import `importlib`, avec les paquets d'espace de noms : sans
+cela, pytest importerait les paquets des modules une seconde fois sous un autre nom, ce qui rejouerait
+leurs extensions. La suite se lance deux fois :
+
+```bash
+backend/.venv/bin/python -m pytest                                          # tous les modules
+KLEPSYDRIX_CONFIG=<instance.yaml listant seulement timetable_base> backend/.venv/bin/python -m pytest
+```
+
+Le jeu de démonstration (`init_demo.py`) suppose tous les modules installés.
+
+La suite de tests désactive la mise à niveau automatique (`backend/conftest.py`) : les tests qui
+démarrent l'application réelle vérifient les bases du dossier configuré — en développement, celles du
+développeur —, et le passage « sans module » les aurait mises à niveau dans un sens, le passage complet
+dans l'autre (constaté). Les tests de la mise à niveau tournent dans leurs propres processus.
+
+### E. `base_school_french` : identifiants nationaux, carrière, imports (lot 4)
+
+`backend/app/modules/base_school_french/` regroupe ce dont une application de notes aurait aussi
+besoin en France :
+
+- **onze nomenclatures** (académies, modes d'élection, fonctions, supports et types de support,
+  diplômes, corps, grades, modalités d'affectation et de service, inspecteurs), leurs fichiers de
+  modèles déplacés dans `models/`, avec `StsComplianceMixin` ;
+- **les attributs français** des objets communs, ajoutés par extension (voir le plan, § 6.3) :
+  `School` (UAI, académie, codes nature et catégorie…), `Subject.code_nomenclature`, `Teacher`
+  (EPP et carrière : corps, grade, échelon, poste, dernière inspection — dix relations comprises),
+  `Student` (INE, INE BEA, ELENOET, identifiant SIECLE), `Parent`, `Mef.code_national`,
+  `election_method_id` sur `MefService`, `Service` (champ miroir) et `StudentSpecialtyChoice`,
+  `RefCity.insee_code`, `RefExternalSchool.rne_code` ;
+- **les règles de nommage de STS-web** (`models/naming.py`, `models/sts_naming.py`) : contrôles des
+  noms de groupes et des codes de classes, et assainissement des noms générés ;
+- **les imports SIECLE et STS-web, l'export SIECLE et OMOGEN** (`wizards/`), avec leurs utilitaires
+  venus de `core/` (`eleves_*`, `sts_flux`, `ref_lookup`, `zip_xml`, schéma XSD) ;
+- **les valeurs** des nomenclatures nationales (`data/*.json`) : civilités, régimes, responsables
+  légaux, dispositifs d'accompagnement, niveaux, diplômes, corps, grades, modalités, fonctions,
+  supports, modes d'élection — mêmes lignes, même ordre que l'ancien `init_db.py`.
+
+**Codes nationaux obligatoires.** `School.uai`, `Subject.code_nomenclature` et `Mef.code_national`
+deviennent facultatifs en base — le module doit pouvoir être retiré — et restent obligatoires :
+une règle `@constrains` du module les exige, et `info={"required": True}` les publie dans le schéma
+exactement comme une colonne obligatoire (même astérisque, pas de bouton d'effacement). Les bases
+existantes passent par la migration `timetable_base/migrations/v1_2_0` :
+`schema.relax_not_null()` fait un `DROP NOT NULL` sur PostgreSQL et, sur SQLite, recrée la table à
+partir de sa propre définition (`sqlite_master`) — et non des modèles chargés, pour ne perdre aucune
+colonne d'un module absent.
+
+**Points d'extension ajoutés au bloc**, sans effet sur son comportement :
+`Group._sanitize_generated_name()` (préfixe d'un nom de groupe généré),
+`WizardStsImport._programme_entry()` (valeurs tirées d'un programme du flux ; `timetable_french`
+y ajoute l'horaire hebdomadaire, arrondi au pas de la grille), et l'`info` des relations à liste
+intégrée (`Mef.mef_services`, `Student.specialty_choices`), où le module réinsère sa colonne
+« Modalité d'élection » (`models/inline_columns.py`). Écrans : les champs français de la fiche
+enseignant (dont l'onglet « Dossier administratif » entier), la colonne du détail des services, les
+quatre assistants et les onze nomenclatures du menu reprennent leur place (`ui.json`, généré à
+partir des positions d'origine). Les champs ajoutés par un module peuvent désormais se placer après
+le champ d'un module chargé plus tard (`ordered_names`).
+
+`timetable_base` passe en 1.2.0 ; `timetable_french` dépend désormais de `base_school_french`.
+
+**Renommage de `RefLevel` en `RefTeacherRank`** (version 1.1.0 du module) : table
+`ref_teacher_ranks`, `Teacher.rank_id`, `rank_entry_date` et la relation `rank`. Le script
+`migrations/v1_1_0/pre_rename_ref_levels.py` renomme la table (en retirant les anciens index, recréés
+sous leur nouveau nom par les ajouts automatiques), les colonnes, les lignes de droits et les filtres
+enregistrés ; il est joué avant les ajouts automatiques et testé sur une base à l'ancien schéma
+(SQLite, PostgreSQL). Le menu garde son identifiant, donc l'adresse de la page ; les libellés ne
+changent pas. Les lignes de droits par défaut étant créées dans l'ordre des noms techniques, celle de
+cet objet change de rang dans une base neuve. La comparaison à la référence neutralise ces écarts
+acceptés (renommage inverse, clés retriées, fichier `records/` renommé : `iso_accepted.json`).
+
+**Garde-fou.** Un module que l'instance ne charge pas ne peut plus appliquer ses extensions, même si
+son code est importé par erreur (`extension.ALLOWED_MODULES`) : constaté avec un test qui importait
+le flux STS dans le passage « sans module ».
+
+**Tests.** Les tests des imports, de l'export SIECLE et du flux STS ont rejoint le module, avec leurs
+fichiers XML d'exemple. Vingt fichiers de `backend/tests/` construisent leurs données avec des codes
+nationaux : ils portent le marqueur `requires_modules("base_school_french")` et sont ignorés sans ce
+module (238 tests passent alors, 749 sont ignorés). Scinder ces données de départ fait partie du
+lot 8.
+
+### F. `timetable_preparation` : préparation de la rentrée (lot 5)
+
+`backend/app/modules/timetable_preparation/` regroupe tout ce qui prépare la rentrée avant le
+placement des cours :
+
+- **dix-sept objets** déplacés : répartitions et alignements des services
+  (`models/service_planning.py`, avec les fonctions de synchronisation qui les entretiennent),
+  budgets et synthèse TRMD, lignes de volumes annexes des enseignants (ARA, ARE, missions, autres
+  établissements — `models/teacher.py`), préférences par niveau, pondérations par intervenant,
+  configurations des groupes de spécialité, contraintes de regroupement des élèves, et cinq
+  nomenclatures (ARA, ARE, missions Pacte et particulières, pondérations) ;
+- **les attributs** des objets communs, par extension : durées, effectif réduit, pondération,
+  alignement et verrouillage des enseignants de `Service` (et ses actions « Aligner » /
+  « Désaligner »), durées et pondération de `MefService`, plafond HSA, support temporaire,
+  incompatibilités et les neuf totaux d'heures de `Teacher`, durée de `TeacherDiscipline`, mission
+  et pondérations de `Course`, critères de répartition de `Student`, `Subject.is_etp`,
+  `Discipline.trmd_budgets`, et la création des préférences par niveau avec chaque `RefGrade` ;
+- **les assistants** de génération des cours, d'affectation des enseignants (et son solveur à flot
+  de coût minimal, venu de `solver/`), de création des groupes de spécialité et de répartition des
+  élèves ;
+- **les écrans** : les cinq tableaux des services, le TRMD, les groupes de spécialité, les
+  regroupements d'élèves, les quatre assistants, cinq nomenclatures, et les champs de la fiche
+  enseignant (dont l'onglet « Préférences d'affectation ») et du cours.
+
+**Points d'extension ajoutés au bloc**, sans effet sur son comportement :
+`MefService._mirror_vals_for_services()` (valeurs répercutées sur les services d'un gabarit), et la
+liste intégrée des matières d'une MEF, où le module réinsère ses colonnes
+(`models/inline_columns.py`).
+
+**Douze colonnes obligatoires** passées dans le module reçoivent une valeur par défaut en base,
+identique à leur défaut applicatif (plan, § 6.2) : on peut encore créer services, gabarits,
+enseignants et matières sans le module. Migration des bases existantes :
+`timetable_base/migrations/v1_3_0` (`schema.set_server_default()`, même principe que
+`relax_not_null()`). `timetable_base` passe en 1.3.0 ; `timetable_french` dépend désormais de
+`timetable_preparation` et de `base_school_french`, comme prévu au plan.
+
+**Ancres de repli.** Quand l'ordre d'origine mêle les éléments de plusieurs modules facultatifs, une
+place peut désigner une liste d'ancres, la première présente l'emportant : `info={"after": [...]}`
+pour un champ, `"after": [...]` / `"before": [...]` dans `ui.json` (à défaut, en fin ou en tête). Les
+menus insérés par les modules désignent ainsi tous leurs prédécesseurs d'origine, du plus proche au
+plus lointain : l'ordre d'origine se reconstitue quel que soit le jeu de modules. Une colonne française
+d'un écran de préparation est insérée par `timetable_french`, qui dépend des deux. Un test démarre
+chaque combinaison valide de modules (`test_every_valid_module_combination_starts`).
+
+**Compatibilité.** `backend.app.models` retrouve, à la demande, une classe déplacée dans un module
+chargé (`from backend.app.models import RefWeightingCoefficient` continue de fonctionner, PEP 562).
+
+**Tests.** Six fichiers de tests propres à la préparation ont rejoint le module. Un fichier dont le
+marqueur de niveau module `requires_modules` n'est pas satisfait n'est même pas importé (ses imports
+peuvent viser les classes de ces modules). Sans les modules extraits, 245 tests passent ; avec tous,
+1201.
+
+### G. Frontend : modules miroirs (lot 6)
+
+Un module qui a ses propres composants graphiques fournit un dossier miroir
+`frontend/src/modules/<nom>/index.ts`, du même nom que son module backend, qui déclare ses panneaux
+et ses widgets (voir `frontend/src/modules/registry.ts`). Vite découvre seul ces dossiers
+(`import.meta.glob('./*/index.ts')`) : ajouter un module revient à ajouter son dossier. Chaque module
+forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme chargé.
+
+- **Annonce par le serveur** : `GET /api/ui/modules` (route technique, hors du schéma publié) liste les
+  modules chargés et leurs `frontend_depends`. Au démarrage, `App.vue` active les modules annoncés
+  (`activateModules`) et signale par une notification tout dossier frontend attendu mais absent de
+  l'interface compilée (`missingFrontendModules`).
+- **Panneaux** : `App.vue` délègue à `components/ModulePanel.vue` tout panneau dont il ne connaît pas
+  le composant ; les panneaux existants ne changent pas. Un module ajoute donc un type de panneau
+  sans toucher `App.vue`.
+- **Widgets** : `components/widgets/registry.ts::getWidgetForContext` cherche dans le registre des
+  modules un widget qu'il ne connaît pas.
+- **Couches** (`overlays`, lot 7) : composants sans propriétés, montés en permanence à la racine
+  d'App.vue (ex. : la progression d'un calcul). Ils lisent l'état de leur module et l'hôte
+  (`getAppHost()`).
+- **Branchements** (`setup(host)`, lot 7) : appelé une fois à l'activation, avec l'hôte
+  (`AppHost` : indicateur `loading`, rechargement des données, notifications), il renvoie des
+  branchements (`AppHooks`, tous facultatifs) qu'App.vue appelle à des moments précis : démarrage,
+  remplacement d'un RPC d'assistant, traitement lancé en arrière-plan, aide au placement, score et
+  message après une modification à la main, cours déplacé, données changées ; depuis le lot 8 aussi
+  rechargement des données du module, ressource modifiée, changement de feuille, impact d'une
+  suppression (confirmé dans la boîte d'App.vue, puis appliqué) et options des champs horaires. Sans
+  module qui les fournit, l'application fait sans. App.vue active les modules **avant** le premier
+  chargement des données, dont le score dépend. L'hôte prête aussi le cache des requêtes, les
+  établissements et types de période, et la sélection en cours (ressource, lignes, enregistrement,
+  feuille).
+- **Pages** (`pages`, lot 8) : panneaux qui occupent toute leur page (la grille). Leur feuille n'est pas
+  un écran générique de liste et de formulaire ; App.vue recharge les données des modules quand on y
+  revient.
+
+Activer ou désactiver un module livré ne demande jamais de recompiler l'interface, compilée avec les
+composants de tous les modules livrés. Un module tiers avec ses propres composants graphiques
+demanderait une recompilation (hors périmètre, plan § 5.10).
+
+Tests : `frontend/src/modules/registry.test.ts` (un panneau de module, déclaré par un faux module,
+s'affiche dans l'hôte générique ; un module non annoncé n'est jamais chargé ; dossiers manquants
+signalés). La comparaison à la référence normalise désormais la console du navigateur (messages
+distincts, sans les traces de pile, dont les noms de fichiers changent à chaque compilation).
+
+### H. `timetable_solver` : le calcul automatique (lot 7)
+
+`backend/app/modules/timetable_solver/` porte tout le calcul automatique de l'emploi du temps :
+
+- **les moteurs** (`models/`, venu de `backend/app/solver/`) : orchestration, SolverForge et son
+  espace de travail Rust (`models/solverforge_engine/rust/`, dossier de compilation compris),
+  Timefold (`models/timefold_engine/`, importé seulement s'il est choisi). Aucun modèle de données :
+  rien n'y est importé au chargement du module, chaque fichier l'est à l'usage. Le déplacement
+  touche les scripts qui en connaissent le chemin (`build_solverforge.sh`, `install.sh`, paquet
+  Windows) ; le binaire WebAssembly compilé depuis le nouvel emplacement est identique, octet pour
+  octet ;
+- **les trois assistants** (placement des cours, attribution des salles, optimisation —
+  `wizards/`) et leurs entrées de menu ;
+- **les routes du calcul** — `timetable_routes.py` (`/api/timetable/status`, `score`,
+  `courses/{id}/heatmap`, `stop`) et `solver_routes.py` (`/api/solver/*`, calcul dans le
+  navigateur), mêmes adresses et mêmes noms de fonctions, donc même schéma publié ;
+- **ses points d'entrée** (`hooks.py`) : contrôle de cohérence du moteur et du mode d'exécution au
+  démarrage, arrêt propre des calculs en cours à l'arrêt (appelé dans un thread) ;
+- **ses réglages** (`models/config.py`), section `timetable_solver:` d'`instance.yaml` ;
+- **sa partie frontend**, `frontend/src/modules/timetable_solver/`.
+
+**Réglages d'instance d'un module** (`core/modules/instance_config.py`, plan § 5.12). Un module
+décrit ses réglages par un modèle pydantic et les lit avec `module_config(nom, Modèle, legacy)`.
+`Settings` garde les clés qu'il ne connaît pas (`extra="allow"`, aussi dans `server:`) : la section
+du module y est relue. Priorité, de la plus forte à la plus faible : variable d'environnement
+`TIMETABLE_SOLVER__<RÉGLAGE>`, variable d'environnement de l'ancien nom, section du module,
+ancien nom dans `instance.yaml`, valeur par défaut. Une clé inconnue dans la section est refusée
+au démarrage (`extra="forbid"`). Le socle ne connaît plus aucun réglage du calcul.
+
+| Réglage (`timetable_solver:`) | Ancien nom, toujours lu | Défaut |
+|---|---|---|
+| `engine` | `SOLVER_ENGINE` | `solverforge` |
+| `execution_mode` | `SOLVER_EXECUTION_MODE` | `client` |
+| `time_limit_seconds`, `unimproved_time_limit_seconds` | `SOLVER_TIME_LIMIT_SECONDS`, `SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS` | 300, 10 |
+| `course_placement_ceiling_seconds` | `SOLVER_COURSE_PLACEMENT_CEILING_SECONDS` | 300 |
+| `optimize_max_compute_ceiling_seconds`, `optimize_default_max_compute_seconds`, `optimize_default_max_no_progress_seconds` | `SOLVER_OPTIMIZE_…` | 43200, 3600, 900 |
+| `max_concurrent_solves` | `SOLVER_MAX_CONCURRENT_SOLVES` | nombre de cœurs |
+| `jvm_max_heap_mb` | `SOLVER_JVM_MAX_HEAP_MB` | 2048 |
+| `shutdown_timeout_seconds` | `server.shutdown_solver_timeout_seconds` | 60 |
+
+**Partie frontend.** Le module frontend contient la couche de progression
+(`SolverProgressOverlay.vue`), le suivi d'une résolution serveur (sondage de `/status`), le calcul
+dans le navigateur (`useClientSolve.ts`, `workers/`, binaire `wasm-solver/pkg/`), l'aide au
+placement (`useLocalHeatmap.ts`), le score et les alertes après une modification à la main
+(`scoreComparison.ts`), et ses appels à l'API (`api.ts`). Il se branche sur l'application par les
+deux points d'extension ajoutés au registre (§ 28.G) : une couche (`overlays`) et des
+branchements (`setup`, voir `solver.ts`). App.vue n'en connaît plus rien ; la grille non plus,
+qui reçoit seulement une fonction d'aide au placement et l'indication qu'un score existe.
+
+**Sans le module**, on place les cours à la main : aucun menu de calcul, aucune requête vers les
+routes du calcul, pas de score ni d'interrupteur « Placement assisté » sur la grille (vérifié
+dans le navigateur, avec une copie de base). Avec le module, rien ne change (comparaison à la
+référence, captures d'écran comprises).
+
+`timetable_base` est passé en 1.4.0 (extraction). Tests : `test_solver.py`,
+`test_rules_enforced_by_both_engines.py` et `test_solver_config.py` (réglages : anciens noms,
+priorités, clé inconnue ; cohérence au démarrage) sont dans le module ; les tests des routes du
+calcul restés ailleurs portent le marqueur `requires_modules("timetable_solver")` et n'importent
+le code du module qu'à l'intérieur des tests (importer son paquet chargerait ses assistants même
+sans lui). `pytest.ini` ne parcourt ni le code Rust ni les scripts manuels du hook Java
+(`norecursedirs`).
+
+### I. Paramètres système déclarés par les modules (fin du lot 4)
+
+`SystemSetting` (`models/system_setting.py`) reste un objet du socle — sa table, son écran, la lecture
+et l'écriture d'une valeur, le refus d'une clé que personne n'a déclarée (`@constrains`) — mais ne
+connaît plus aucune clé métier. Chaque module déclare les siennes :
+
+```python
+declare_setting("SIECLE_GROUP_EXPORT_SEQ", "[Export SIECLE] : numéro du dernier envoi…", read_only=True, after=["SCHOOL_YEAR"])
+```
+
+- **le bloc** (`modules/timetable_base/models/system_settings.py`) : grille horaire, nommage des
+  parties de classe et des groupes, année scolaire, avec leurs contrôles (jour de la semaine, année,
+  récréations, changement du pas horaire et ses effets sur les cours placés, suppression interdite,
+  invalidation du cache de la grille) — par extension de `SystemSetting` ;
+- **`timetable_preparation`** : la mutualisation de l'effectif réduit ;
+- **`base_school_french`** : le compteur d'envois SIECLE et ses méthodes.
+
+Ce qui est publié est calculé à partir des déclarations, dans l'ordre que fixent leurs places (même
+mécanisme que les champs, `ordered_names`) : la liste des clés et leurs libellés, `requiredExpr` et
+`readOnlyExpr`. La colonne `key` devient un simple texte en base (même longueur, `VARCHAR(49)`) ; le
+schéma la publie toujours comme l'énumération `SystemSettingKey` des clés déclarées
+(`info={"python_type": …}`, lu par `generic.py`). Une valeur d'un module retiré reste en base.
+Le type de saisie de la valeur est encore recopié dans `SystemSettingValueField.vue` : le déclarer
+aussi permettra d'ajouter un paramètre sans toucher le frontend.
+
+**Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
+jamais le serveur en clair. Aucune clé livrée ne l'utilise encore ; le premier usage prévu est la clé
+d'accès au LLM ([reflexion_integration_llm.md](reflexion_integration_llm.md) § 5).
+
+- **Lecture** : l'API générique renvoie un masque (`mask_secret_value` : vide si aucune valeur,
+  `••••` et les 4 derniers caractères à partir de 16 caractères, `••••••••` en deçà). Le
+  mécanisme est générique : `sqla_to_dict` applique le `_api_masked_values()` de tout objet qui en
+  déclare un, et `make_update_endpoint` retire d'une écriture un champ renvoyé égal à son masque
+  (le client n'a jamais eu la vraie valeur : « inchangé »), avant que le modèle et ses extensions ne
+  le voient. Une valeur vide efface le secret.
+- **Filtre** : un filtre sur `value` ne trouve jamais une ligne secrète
+  (`SystemSetting._apply_domain`), sans quoi on pourrait deviner la valeur par essais successifs.
+- **Clé** : celle d'un paramètre secret ne peut pas être changée (la valeur deviendrait lisible sous
+  une autre clé).
+- **Code serveur** : `get_system_setting_value` lit la valeur en clair.
+- **Écran** : les clés secrètes sont publiées au widget (`widgetParams.secretKeys`, calculé à partir
+  des déclarations). `SystemSettingValueField.vue` propose une saisie masquée, vide, avec le masque
+  enregistré en indication et un bouton « Effacer ».
+- **Droits** : rien de propre aux secrets. Comme tout objet du socle, `system_settings` n'est
+  modifiable que par le groupe Admin ; Consultation lit, et ne voit donc que le masque.
+
+Tests : `backend/tests/test_secret_settings.py`.
+
+### J. Lot 8 : un socle sans métier, puis `base_school` et `timetable_base`
+
+Avant de séparer `base_school` et `timetable_base`, le socle cesse de connaître le métier :
+
+- **valeurs magiques des domaines de droits** : `core/access_control.py` ne connaît plus que
+  `user.id` et `user.group_ids` ; `register_magic_value()` permet à un module d'ajouter les siennes.
+  Le bloc déclare `user.teacher.id`, `user.student.id`, `user.non_teaching_staff.id`,
+  `user.parent.id` (`modules/timetable_base/models/user_accounts.py`) ;
+- **comptes et personnes** : les relations `User.teacher` / `non_teaching_staff` / `student` /
+  `parent` sont ajoutées par extension depuis le même fichier, et `HasUserAccount` trouve les
+  modèles-personnes parmi ses propres sous-classes au lieu d'une liste écrite en dur ;
+- **exceptions métier** : `core/error_handlers.py` ne connaît plus `CompositionError` ; chaque paquet
+  de module peut déclarer `HTTP_EXCEPTIONS = [(Exception, statut), …]` ;
+- **données initiales** : le contenu de base d'une base neuve (réglages, grille, modalité « CG »,
+  pondérations) est passé de `core/init_db.py` au `post_install` du bloc
+  (`modules/timetable_base/hooks.py`) ; `init_db.py` ne fait plus que créer le schéma, installer les
+  modules et poser les droits.
+
+`backend/tests/test_architecture.py` fige les règles de dépendance, en analysant le code (imports
+placés dans des fonctions compris) : le socle n'importe aucun module ni aucun modèle métier (sauf le
+jeu de démonstration, script hors ligne, justifié par écrit) ; le code du bloc n'importe aucun module
+extrait, ni le code des moteurs (réservé à `timetable_solver`) ; un module n'importe que lui-même et
+ses dépendances.
+
+**La séparation (lot 8).** Le bloc est scindé en deux modules, et chaque fichier a rejoint le sien :
+
+| Module | Contenu | Dépend de |
+|---|---|---|
+| `base_school` (« Établissement ») | Établissements, disciplines, matières et familles, enseignants, personnels, élèves et responsables, classes, partitions, parties de classe (et leurs liens) et groupes, MEF, services, périodes, vacances, nomenclatures générales ; personnes rattachées aux comptes (`user_accounts.py`) ; année scolaire et nommage des parties de classe et des groupes (`settings.py`) | — |
+| `timetable_base` (« Emploi du temps ») | Cours, créneaux et grille horaire (et son assistant, `wizards/grid_settings.py`), salles et sites, matériels, alternances, calendrier des semaines, modalités, vœux, contraintes, composition des cours, placement à la main (`timetable_routes.py`, routes `/api/timetable/*`), rapports « emploi du temps » et « liste des cours » (`reports/`, gabarits compris) | `base_school` |
+
+`backend/app/models/` ne garde que le socle (`base.py`, comptes, droits, filtres, paramètres système) ;
+`backend/app/reports/` ne garde que le moteur et la mise en page commune (`layout.html`, `base.css`).
+`base_school_french` dépend désormais du seul `base_school`, comme prévu au plan.
+
+**Ce que `timetable_base` ajoute aux objets de `base_school`** (extensions, `timetable_base/models/`) :
+les cours de l'enseignant, de la classe, du groupe, de la matière, de la famille et du personnel ; la
+matière et la salle préférées de l'enseignant, la salle préférée de la classe ; leurs limites horaires
+(champs tirés de `ResourceConstraint`) ; le poids pédagogique de la matière et les limites de
+l'établissement ; l'action « Imprimer l'emploi du temps » ; le refus de supprimer une partie de classe
+utilisée par un cours et l'exclusion de son nettoyage automatique (`ClassPart._is_in_use`, point
+d'extension de `base_school`).
+
+**Place « avant ».** Le premier champ d'un genre (ex. : `course_ids`, première liste de l'enseignant)
+n'a aucun champ derrière lequel se placer : une extension peut désormais déclarer
+`info={"before": "<champ>"}` à la place de `after` (`core/modules/extension.py::field_place`).
+
+**Écart au plan.** `ClassPartLink` (liens entre parties de classe) reste dans `base_school` : chaque
+partie de classe le crée à sa création, et les groupes s'en servent ; le plan le plaçait dans
+`timetable_base`.
+
+**Paramètres et données initiales.** `base_school` déclare l'année scolaire et le nommage, placés
+derrière les paramètres de la grille (ancre de repli) : la liste reste dans l'ordre d'avant. Les
+valeurs d'une base neuve sont posées par `base_school/hooks.py::seed_school_settings`, appelé par le
+`post_install` de `timetable_base` à leur place d'avant (mêmes identifiants), ou par celui de
+`base_school` quand `timetable_base` n'est pas chargé.
+
+**Bases existantes.** `timetable_base` passe en 1.5.0 et `base_school` est inscrit sans installation
+(module extrait). Le script `timetable_base/migrations/v1_5_0` donne à `subjects.pedagogic_weight`,
+obligatoire, une valeur par défaut en base (même principe qu'en 1.3.0).
+
+**Menus.** `base_school` crée la rubrique « Établissement » (`school_root` : classes, groupes,
+enseignants, personnels, matières, MEF, élèves) et « Paramètres » (comptes, paramètres système,
+établissements, disciplines, périodes, référentiels généraux). `timetable_base` crée « Emploi du
+temps » et y **déplace** classes, groupes, enseignants, personnels et matières (`move`), en leur
+ajoutant les onglets « Vœux et contraintes », ainsi que la grille horaire et trois référentiels dans
+« Paramètres ». `timetable_preparation` crée « Pré-rentrée » et y déplace MEF et élèves ;
+`base_school_french` met ses imports dans « Établissement », d'où `timetable_french` les ramène dans
+« Pré-rentrée ». Avec tous les modules, « Établissement » est vide, donc masqué : le menu est identique à
+celui d'avant (comparaison à la référence). Avec `base_school` seul : « Établissement » et
+« Paramètres ».
+
+**Interface : module frontend `timetable_base`** (`frontend/src/modules/timetable_base/`). La grille
+d'emploi du temps et la saisie des vœux ont quitté `App.vue` (environ 440 lignes) : panneaux
+`TimetableGrid` et `PreferenceGrid` (mêmes noms dans `ui.json`, rendus par `ModulePanel`), Fiche T en
+couche (`overlays`), état et placement à la main dans `timetable.ts` (cours, créneaux, ressources,
+filtres, sélection, score, déplacer, retirer, verrouiller, réinitialiser), listes propres à la grille
+chargées pendant son affichage (`useTimetableLists.ts`), composants dans `components/`. `App.vue` ne
+connaît plus l'emploi du temps : il appelle les branchements du module (rechargement, ressource
+modifiée, changement de feuille, impact d'une suppression, options des champs horaires) et lui prête,
+par l'hôte, son cache de requêtes, les établissements et types de période, et la sélection en cours
+dans les écrans génériques. Sans le module (`base_school` seul), rien de l'emploi du temps n'est
+téléchargé ni appelé. La page d'accueil est la première feuille du menu ; l'assistant de grille horaire
+n'est lancé d'office que si son menu existe.
+
+**Tests.** La suite se lance avec `base_school` seul (252 tests), avec `base_school` et
+`timetable_base`, puis avec tous les modules. Les données de départ des tests qui ne dépendent pas de
+l'emploi du temps ne posent le pas horaire que si `timetable_base` est chargé
+(`db_test_utils.seed_standard_timeslot_duration`) ; les tests qui prennent les cours pour exemple sont
+marqués `requires_modules("timetable_base")`. Le test des combinaisons de modules vérifie aussi les
+rubriques du menu, `base_school` seul compris.
+
+### K. Relecture du mécanisme (17 décembre 2026)
+
+Une relecture indépendante a trouvé, et ces défauts ont été corrigés avec un test chacun :
+
+- **blocage du serveur si une mise à niveau échoue** : le verrou des états de base n'était pas
+  réentrant, or la restauration qui suit un échec reprend ce verrou (`forget`). Verrou réentrant ;
+  test par le chemin du serveur (`ensure_database_ready`) ;
+- la **sauvegarde** d'une base était supprimée même si sa restauration échouait : elle est désormais
+  conservée (et signalée dans les journaux) ;
+- avec `auto_upgrade: false`, l'état « à mettre à niveau » restait mémorisé après un `sync` lancé dans
+  un autre processus : il n'est plus mémorisé ;
+- une **base neuve dont l'installation échoue** voit son schéma retiré, au lieu de passer ensuite
+  pour une base d'avant les modules sans ses données initiales ;
+- `remove`/`move` sur plusieurs cibles (`"multiple": true`) visaient les mauvais éléments après la
+  première suppression : les cibles sont traitées de la dernière à la première ;
+- `ensure-config` corrompait une liste `modules` écrite en ligne (`[a, b]`) ou non indentée ;
+- `rebuild_sqlite_table` faisait réécrire par SQLite les clés étrangères des autres tables vers la
+  table temporaire : ordre sûr (nouvelle table, copie, suppression, renommage) ;
+- règle 5 étendue aux attributs ordinaires (une méthode ne peut pas remplacer une colonne) ; une
+  place `after` doit désigner un champ du même genre (colonne, champ calculé, liste).
+
+`core/time_utils.py` (pas horaire, jours de la semaine) a rejoint le bloc
+(`modules/timetable_base/models/time_utils.py`) : aucun fichier du socle ne s'en servait.
+
+### L. Traductions (lot 9, puis catalogues séparés)
+
+**Principe.** Le texte **français sert de clé** : tant qu'une langue n'est pas choisie, rien ne
+change. Les traductions sont dans des fichiers `.po` (format gettext, ouverts par Poedit ou Weblate),
+**un par module, là où il se trouve**, et **séparés entre serveur et interface** (chantier
+[archive/plan_traductions.md](archive/plan_traductions.md)) :
+
+| Côté | Fichiers | Relevé par | Utilisé par |
+|---|---|---|---|
+| Serveur, socle | `backend/app/core/i18n/<langue>.po` | Babel | `core/i18n` |
+| Serveur, module | `backend/app/modules/<module>/i18n/<langue>.po` | Babel + nos extracteurs | `core/i18n` |
+| Interface, commun | `frontend/src/i18n/<langue>.po` | `vue-gettext-extract` | vue3-gettext |
+| Interface, module | `frontend/src/modules/<module>/i18n/<langue>.po` | `vue-gettext-extract` | vue3-gettext, chargé à l'activation du module |
+
+Le serveur ne contient, ne relève ni ne sert aucun texte de l'interface : il ne lui fournit que la
+**langue** de l'utilisateur. Un texte présent des deux côtés (« Enregistrer ») est traduit dans chacun.
+Chaque côté utilise l'outil gettext standard de son écosystème : **Babel** (serveur) et
+**vue3-gettext** (interface). Langues proposées : `core/i18n::LANGUAGES` (français, anglais).
+
+**Langue de chaque requête.** `User.language` (colonne du socle, vide = langue de l'instance,
+`language:` d'`instance.yaml`, `fr` par défaut). Elle est `private` : l'API générique ne la lit ni ne
+l'écrit ; l'utilisateur la choisit depuis le menu de son compte (`PUT /api/ui/preferences`, limitée à
+ce champ de son propre compte, même contournement étroit du moteur de droits que le changement de
+mot de passe). `LanguageMiddleware` ouvre la langue de la requête d'après le navigateur
+(`Accept-Language`) ; `current_db_user` la remplace par celle du compte. Le code métier n'a rien à
+transmettre : `_()` la lit (objet mutable dans un `ContextVar`, que les dépendances synchrones,
+exécutées dans un fil de travail, peuvent modifier). La colonne est ajoutée aux bases existantes par
+la montée de `base_school` en 1.1.0.
+
+**Écrire un texte traduisible.**
+
+| Où | Comment | Pourquoi |
+|---|---|---|
+| Serveur, code exécuté pendant une requête | `_("Droit « {operation} » refusé sur {tablename}.", operation=…, tablename=…)` | Traduit tout de suite, dans la langue de l'utilisateur. Jamais de f-string (un texte complété ne se traduit plus) |
+| Serveur, texte évalué au chargement (libellés `info={"label": …}`, `__actions__`, `declare_setting`, constantes) | `N_("Libellé")` | Évalué une fois, au démarrage, sans utilisateur : marqué pour le relevé, traduit à l'affichage (`_lt` chez Odoo, `gettext_lazy` chez Django) |
+| Serveur, message fixe d'exception | `raise ValueError(_("Texte."))` | |
+| Serveur, pluriel | `ngettext("{count} cours", "{count} cours", n, count=n)` | Forme choisie selon la règle de la langue (en-tête du `.po`) ; sans traduction, règle du français (0 et 1 au singulier) |
+| Serveur, même texte et deux sens | `pgettext("menu", "Ouvrir")` | Le contexte distingue les traductions |
+| Gabarits de rapports | `{{ _("Aucun cours à afficher.") }}`, `{{ ngettext(…) }}` | Fonctions globales de Jinja |
+| `ui.json`, `data/*.json`, `__manifest__.py` | Rien à écrire | Nos extracteurs relèvent les valeurs des clés d'affichage |
+| Interface, gabarit | `{{ $gettext('Supprimer « %{name} » ?', { name }) }}` | Paramètres `%{nom}` ; TypeScript vérifie que chacun est fourni |
+| Interface, script | `import { $gettext } from '…/i18n'` | Mêmes fonctions, utilisables aussi hors composant |
+| Interface, pluriel et contexte | `$ngettext('%{n} élément', '%{n} éléments', n, { n })`, `$pgettext('menu', 'Ouvrir')` | |
+| Heures, durées, dates, nombres | `formatTime`, `formatDuration`, `formatDate`, `formatDateTime`, `formatNumber` (`frontend/src/utils/format.ts`) ; `format_time`… (`core/i18n`) | Jamais de format écrit à la main, voir plus bas |
+
+Le premier argument d'une fonction de traduction est **toujours un texte littéral** : ni variable, ni
+concaténation (`$gettext('a' + 'b')` serait relevé « a »).
+
+**Traduction à la sortie.** Les structures assemblées une fois restent en français et ne sont jamais
+modifiées : menus (`/api/ui/menus`), actions (`/api/generic/<ressource>/actions`) et schéma sont
+traduits pour chaque requête (`translate_tree`, une copie par langue pour le schéma). Le schéma
+traduit est servi par `GET /api/ui/schema` (authentifié) ; le schéma public `/api/openapi.json` reste
+en français. Les **valeurs livrées** par les données des modules (`data/*.json` : « Demi-pensionnaire »,
+modalités…) sont traduites à l'affichage tant que l'établissement ne les a pas modifiées
+(`translate_delivered_values`, dans `sqla_to_dict`). Les **rapports** sortent dans la langue de celui
+qui imprime (textes, jours, date d'édition). Un message d'erreur non marqué est encore traduit à la
+sortie s'il figure tel quel au catalogue (`translate_detail`).
+
+**Interface.** `main.ts` installe vue3-gettext (`createGettext`, `i18n.ts`) et attend `initI18n()`
+avant le montage : connecté, la langue effective du compte (`GET /api/ui/preferences`) ; avant la
+connexion, celle que le serveur déduit du navigateur (`GET /api/ui/language`, publique : l'écran de
+connexion en a besoin, aucune donnée de base). Les `.po` de l'interface sont **compilés avec elle**
+par un greffon Vite (`frontend/vite-plugin-po.ts`), aux règles de `vue-gettext-compile` (entrées
+`fuzzy`, obsolètes et non traduites écartées ; un test vérifie l'égalité avec la commande) : un
+fichier par langue et par module, que le navigateur ne télécharge que pour la langue de
+l'utilisateur, et pour un module seulement s'il est activé (`modules/registry.ts::activateModules`
+appelle `loadModuleCatalog`). En français, rien n'est téléchargé. Le greffon évite des fichiers JSON
+intermédiaires à produire avant chaque compilation : ni `install.sh` ni le paquet Windows n'ont
+besoin des outils gettext. Changer de langue enregistre le choix puis recharge la page.
+
+**Heures, durées, dates et nombres.** Une seule fonction par type de format et par côté, dans la
+langue de l'utilisateur. Le **français** garde exactement ses conventions (« 08h30 », « 8h30 » dans
+les en-têtes de la grille, « 1h30 », « 2h00 » sur les cartes de cours, « 17/12/2026 à 15h47 », nombres
+bruts), écrites explicitement : les formats standard du français donneraient « 08:30 ». Les **autres
+langues** prennent les formats standard (`Intl` dans le navigateur, Babel et ses données CLDR sur le
+serveur ; anglais britannique : « 08:30 », « 17/12/2026, 15:47 », « 1,234.5 »). Les **durées** n'ont
+pas de format standard compact : un modèle traduisible (`%{h}h%{m}` côté interface, `{h}h{m}` côté
+serveur ; en anglais, même forme qu'en français, « 1h30 », choix de l'utilisateur). Ne changent **jamais** de format : les échanges (dates ISO, minutes
+depuis minuit, valeur des `<input type="time">`), les fichiers administratifs (STS-web, SIECLE), les
+noms de fichiers, et les textes **enregistrés en base** (nom d'une répartition :
+`time_utils.minutes_to_hours`). Limite connue : les champs natifs du navigateur (date, nombre)
+suivent la langue du navigateur, pas celle de l'application.
+
+**Mettre à jour les catalogues.**
+
+```bash
+python -m backend.app.core.i18n extract   # serveur : relevé par Babel, fusion des .po (traductions gardées)
+python -m backend.app.core.i18n stats     # serveur : traduits / total, par fichier
+cd frontend && npm run i18n:extract       # interface : relevé par vue-gettext-extract, un catalogue par module
+```
+
+- **Serveur** (`core/i18n/extract.py`) : Babel relève le Python (`_`, `gettext`, `N_`, `ngettext`,
+  `pgettext`, `npgettext`), les gabarits (`jinja2.ext:babel_extract`) et, par nos extracteurs branchés
+  sur Babel (`core/i18n/extractors.py`, comme Odoo branche son extracteur de vues XML), `ui.json`,
+  `data/*.json` et `__manifest__.py` (dictionnaire lu par `ast.literal_eval`, donc sans `N_()`). Un
+  texte du socle n'est écrit que dans le `.po` du socle ; un texte présent dans plusieurs modules, dans
+  chacun ; un texte qui change de fichier garde sa traduction. La fusion est celle de Babel
+  (`Catalog.update`) : un texte légèrement modifié garde sa traduction, marquée `fuzzy` (« à relire »,
+  non utilisée tant qu'un traducteur ne l'a pas validée).
+- **Interface** (`frontend/scripts/i18n-extract.mjs`) : lance `vue-gettext-extract` une fois par
+  catalogue, avec sa propre configuration. Il exige **GNU gettext** (`msgmerge` ; `apt install
+  gettext`), sur les seuls postes qui relèvent les textes. Le script crée lui-même un `.po` absent
+  (laissé à `msginit`, l'outil recopierait chaque texte français comme traduction anglaise).
+- **Défaut connu du relevé de vue3-gettext** : il n'analyse pas vraiment la syntaxe et ne reconnaît une
+  chaîne qu'après `(` ou `,`. Une virgule suivie d'un guillemet dans une autre chaîne ou un commentaire
+  (`"a,"`), ou un appel placé dans un gabarit littéral juste après une virgule
+  (`` notify('error', `🚨 ${$gettext('…')}`) ``), lui fait sauter des textes **sans prévenir**. Le test
+  `frontend/src/i18n/catalogs.test.ts` le rattrape : il relève les textes avec un vrai analyseur
+  (compilateurs de Vue et de TypeScript) et exige que chacun figure dans le `.po` de son catalogue.
+- **Tests de catalogues à jour**, des deux côtés (`test_i18n.py::TestExtraction::test_catalogs_are_up_to_date`,
+  `catalogs.test.ts`) : un texte ajouté au code sans relevé fait échouer les tests ; le message dit
+  quelle commande lancer.
+
+**Isofonctionnalité.** En français, tout est identique à la référence : textes et formats inchangés,
+routes nouvelles hors du schéma publié, colonne `users.language` invisible (seul écart : le schéma de
+la base, accepté). Les pluriels convertis gardent en français les deux formes du texte d'origine
+(« séance(s) ») : choix confirmé par l'utilisateur (18 décembre 2026) ; seules les autres langues
+accordent. Un nouveau pluriel peut, lui, écrire ses deux vraies formes françaises.
+
+**Tests.** `backend/tests/test_i18n.py` : catalogues (lecture et écriture par Babel, échappements,
+`fuzzy`), fusion (texte modifié, texte qui change de catalogue), relevé (toutes les sources,
+répartition par module, catalogues à jour), choix de la langue (navigateur, compte, instance), `_()`,
+pluriels et contextes, formats dans les deux langues, traduction des arbres, messages d'erreur, valeurs
+livrées, routes, et le critère du lot 9 : deux utilisateurs d'une même base voient l'un le français,
+l'autre l'anglais, écrans et rapports compris. Interface : `i18n.test.ts` (traduction, paramètres,
+pluriels, contextes, chargement du catalogue d'un module, rien en français), `utils/format.test.ts`,
+`i18n/catalogs.test.ts`.
+
+**Pas encore fait** : les textes français *enregistrés en base* (nom d'un cours composé,
+« Composé : … ») restent dans la langue de celui qui les a créés ; les traductions anglaises, produites
+automatiquement, attendent une relecture humaine.
+
+### M. Activation des modules base par base (lot 10)
+
+Les modules restent des **modules d'instance** (choix B du plan, § 4) : mêmes classes et mêmes tables
+dans toutes les bases. Une base peut en revanche **désactiver** un module chargé ; il y est alors
+*masqué*, jamais désinstallé. Tout est dans `core/modules/activation.py`.
+
+**État.** Colonne `ir_modules.active` (vraie par défaut, ajoutée aux bases existantes par la montée de
+`base_school` en 1.2.0). `inactive_modules(db)` la lit **une fois par session** (une requête) et la
+garde dans `db.info` : le réglage vaut dès la requête suivante, sans redémarrage ni cache à vider
+entre processus. Seuls comptent les modules chargés par l'instance.
+
+**Ce que retire un module inactif, et où :**
+
+| Quoi | Où | Comment |
+|---|---|---|
+| Menus, écrans, champs ajoutés aux écrans des autres | `ui.py::assembled_ui(inactive)` | Arbre assemblé sans les opérations du module, mémorisé par ensemble de modules inactifs |
+| Champs dans les écrans construits à partir du modèle | `GET /api/ui/schema` → `filter_openapi()` | Retire ses ressources (routes et schémas), les champs qu'il ajoute (`_FIELD_OWNERS`, noms publiés), ses clés de paramètres système ; une copie par ensemble, puis une traduction par langue. `/api/openapi.json` reste celui de l'instance |
+| Droits | `security.py::compute_rights(inactive=…)`, appelé par `sync_rights` | Ni droits par défaut sur ses objets, ni règles de son `security.json` ; un `override` qu'il posait disparaît et la règle d'origine revient. Ses groupes restent, avec leurs membres |
+| API | `resource_guard` (chaque route générique), `module_guard` (chaque route de `routes.py`) | 403 « Le module … n'est pas activé dans cette base » |
+| Écritures | `generic.py`, création et modification | Un champ d'un module inactif est ignoré : il garde sa valeur (un formulaire renvoie l'enregistrement complet) |
+| Méthodes appelables (`/call/…`) | `_check_rpc_access` | Refus si la méthode n'existe que par une couche du module |
+| Actions | `GET …/actions` | `__actions__` relu dans la chaîne des classes sans les couches du module (`active_attribute`), puis sans les actions qui ouvrent l'un de ses rapports ou assistants |
+| Rapports | `reports/__init__.py::available_reports(inactive)`, `render_html` | Registre, `HIDE`, `VALUE_EXTENDERS` et couches de gabarits sans le module ; un rapport à lui répond 403 |
+| Interface | `GET /api/ui/modules` | Ne l'annonce pas : ses composants ne sont pas chargés |
+
+**Règles** (`check_change`) : un module dont dépend un module actif ne se désactive pas ; un module ne
+s'active pas tant qu'un module dont il dépend est inactif. `set_module_active()` écrit l'état puis
+resynchronise les droits, dans la transaction de l'appelant.
+
+**Console** (`api/instance_endpoints.py`, `pages/AdminConsole.vue`) :
+`GET /api/instance/admin/databases/{slug}/modules` et `PUT …/modules/{nom}` (`{"active": bool}`),
+pour un super-administrateur ou un administrateur de la base (`require_admin_of`). La base est
+d'abord mise à niveau si besoin (`ensure_database_ready`). Un refus des règles répond 409 avec le
+message. Dans la console, un interrupteur par module, appliqué aussitôt.
+
+**Limite connue** (plan, § 4) : une méthode qu'un module ajoute ou surcharge sur un modèle *partagé*
+(un contrôle à l'enregistrement d'un cours) reste active dans toutes les bases ; de même, les valeurs
+de paramètres système d'un module inactif restent listées dans l'écran des paramètres. Des règles
+incompatibles entre deux clients demandent deux instances.
+
+**Isofonctionnalité.** Avec tous les modules actifs, rien ne change : chaque filtre a un chemin direct
+quand l'ensemble des modules inactifs est vide (schéma, actions, rapports), et l'arbre des menus est
+assemblé exactement comme avant.
+
+**Tests** (`backend/tests/test_modules_activation.py`) : règles de dépendance, lecture une fois par
+session, droits retirés puis rendus à l'identique, assemblage des menus sans chaque module (et sans
+tous ceux qui en dépendent), schéma filtré sans toucher à celui de l'instance, écritures, actions,
+rapports, et un parcours complet par l'API (module désactivé, route refusée, champ masqué qui garde
+sa valeur, retour sans perte).
+
+### N. Purge d'un module retiré (`core/modules/purge.py`)
+
+Retirer un module de la liste `modules` d'`instance.yaml` ne supprime rien (§ C) : il revient sans
+perte. La **purge** efface d'une base ce qu'il y avait apporté ; elle est explicite, base par base :
+
+```bash
+python -m backend.app.core.modules purge timetable_french --db college-x         # compte rendu seulement
+python -m backend.app.core.modules purge timetable_french --db college-x --yes   # purge
+```
+
+**Conditions**, vérifiées avant toute écriture : le module n'est plus chargé par l'instance ; la base
+a constaté son retrait (`ir_modules.state = removed`, après une synchronisation) ; son code est
+toujours sur le disque ; aucun autre module encore présent dans la base (installé ou retiré) n'en
+dépend — ceux-là se purgent d'abord.
+
+**Ce qui lui appartient** est relevé dans le processus de la commande, jamais dans le serveur : les
+modules de l'instance sont chargés et le schéma qu'ils décrivent est noté ; les modules dont dépend
+le module à purger, s'ils ne sont plus chargés, sont importés ; puis le module lui-même. La
+différence est exactement ce qu'il apporte : tables (modèles et tables d'association), colonnes
+ajoutées aux tables des autres, ressources (pour les droits), clés de paramètres système. Les groupes
+sont ceux de son `security.json`.
+
+**Ce qui est supprimé**, dans une transaction, après une sauvegarde gardée (dossier `backups/` à côté
+des bases SQLite ; fichier de `pg_dump` sinon) et restaurée au moindre échec : ses lignes de droits
+(par `module` et par ressource), ses groupes et ce qui les désigne (membres, groupes impliqués), les
+valeurs de ses paramètres système, ses colonnes ajoutées, ses tables, puis sa ligne d'`ir_modules` —
+s'il revient, c'est une installation neuve. En SQLite, une colonne qui porte une clé étrangère ou un
+index ne se supprime pas en place : la table est recréée à partir de **sa propre définition**
+(`sqlite_master`), privée de ces colonnes et des contraintes qui les citent, comme `relax_not_null`
+(§ C) — les colonnes d'un module que l'instance ne charge pas sont ainsi conservées. Une contrainte
+ou un index sur plusieurs colonnes dont une seule est à supprimer arrête la purge (cas à traiter à la
+main). Aucune référence orpheline nouvelle n'est acceptée (`PRAGMA foreign_key_check`, comparé avant
+et après).
+
+**Ce qui reste** : les lignes qu'il avait livrées dans les tables d'autres modules (`data/*.json`,
+`post_install`). Elles sont devenues des données comme les autres, que d'autres enregistrements
+peuvent désigner.
+
+**Tests** (`backend/tests/test_modules_upgrade.py::TestPurge`, SQLite et PostgreSQL) : avec le module
+`demo_upgrade` (tables, colonne unique et clé étrangère ajoutées à `materials`, groupe impliqué,
+`access` et `override`, paramètre système) : refus tant qu'il est chargé puis tant que la base n'a
+pas constaté son retrait, compte rendu sans `--yes`, purge complète sans toucher au reste (mêmes
+droits, mêmes paramètres qu'avant son installation), puis retour par une installation neuve.
+
+### O. Langue du destinataire dans les rapports (lot 11)
+
+**Donnée.** `document_language` (« Langue pour les documents », facultative) sur les quatre modèles de
+personnes de `base_school` — `Teacher`, `NonTeachingStaff`, `Student`, `Parent` —, déclarée une fois
+dans `base_school/models/document_language.py` : la colonne (`document_language_column()`, liste de
+choix des langues proposées, chacune sous son propre nom) et son contrôle (`HasDocumentLanguage`,
+déclaré avant `Base` comme `HasUserAccount`). Ajoutée aux bases existantes par la montée de
+`base_school` en 1.3.0. Dans le formulaire des enseignants (décrit dans `ui.json`), elle termine le
+groupe « Données administratives » ; les autres formulaires, construits à partir du modèle, la montrent
+en dernier.
+
+**Déclaration.** `ReportDef.language_field` : un chemin d'attributs à partir de l'objet imprimé sur une
+page (`"document_language"`, ou `"responsable.document_language"`). Contrôlé au premier accès au
+registre (`reports/__init__.py::_check_language_field`) : chaque étape existe, les étapes
+intermédiaires désignent **un** enregistrement (jamais une liste), la dernière une colonne.
+`reports/base.py::recipient_language(language_field, record)` suit le chemin et rend une langue
+proposée, ou `None` (langue de celui qui imprime). Les emplois du temps d'un enseignant et d'un
+personnel déclarent `document_language`.
+
+**Rendu, page par page.** Le rapport rédige chaque page dans sa langue : `timetable.py` calcule ce qui
+en dépend (jours, heures, titre) une fois par langue, sous `use_language`, et le place dans la page ;
+il annonce les langues employées dans `page_languages`. Le gabarit appelle `page_language(page.language)`
+au début de chaque page : les textes qu'il écrit lui-même (`_("Horaire")`) suivent. `render_html`
+rend le gabarit sous sa propre langue courante (`use_language`), si bien que ce changement ne touche
+ni le nom du fichier ni le reste de la requête.
+
+**En-tête répété.** « Édité le… — Page » vit dans `@page { @top-right }` (§ 22). Quand une page au
+moins n'est pas dans la langue de celui qui imprime, il suit chaque page par le même mécanisme que
+l'établissement : chaque page dépose son libellé (`.page-printed-marker`, `string-set`), lu par
+`string(printed-label, first)`. Sinon le libellé reste écrit une fois dans la feuille de style, et le
+document est identique à celui d'avant le lot 11.
+
+**Non fait** (aucun rapport n'en a besoin aujourd'hui) : un chemin qui désigne **plusieurs**
+destinataires (deux responsables d'un élève) et produirait une page pour chacun ; il est refusé au
+démarrage.
+
+**Tests** (`backend/tests/test_reports_recipient_language.py`) : une page par destinataire dans sa
+langue (textes calculés et texte du gabarit), en-tête par page, document dans une seule langue
+inchangé, destinataire anglophone imprimé seul, rapport sans `language_field`, langue de la requête
+intacte après le rendu, valeur refusée, chemins contrôlés. Vérifié aussi sur le PDF réel : un document
+de trois pages porte « Édité le… », « Printed on… », « Édité le… ».
+
+### P. Assistant conversationnel (module `llm_base`, lots 0 à 7 de la spec LLM)
+
+Conception, choix et lots : [reflexion_integration_llm.md](reflexion_integration_llm.md). Fonctionnel :
+`spec.md`, « Assistant ». Ce qui suit décrit les mécanismes en place.
+
+**Deux modules miroirs.** `backend/app/modules/llm_base/` (paramètres, relais, état, skills,
+documentation, groupe « Assistant ») et `frontend/src/modules/llm_base/` (panneau, harnais, outils
+génériques), déclaré par `frontend_depends`. `llm_base` ne dépend que du socle.
+
+**Paramètres.** `models/settings.py` déclare `LLM_ENDPOINT`, `LLM_API_KEY` (`secret=True`, §28.I),
+`LLM_MODEL` et `LLM_DAILY_TOKEN_QUOTA`, placés en fin de liste (ancres de repli). `hooks.py::post_install` pose les valeurs
+d'Albert (clé vide), écrit tout de suite le groupe « Assistant » (`sync_rights(only_groups=…)` : les
+groupes des modules ne sont sinon écrits qu'après `post_install`) et y range tous les comptes ;
+`models/user.py` y ajoute chaque compte créé.
+
+**Relais (`routes.py`, `provider.py`).** `GET /api/llm/status` (configuration, droit, fenêtre de
+contexte lue dans `/v1/models` du fournisseur, mise en cache une heure) et `POST /api/llm/chat`. Routes
+`async` : paramètres et droits lus dans un thread (`run_in_threadpool`), session fermée **avant**
+l'appel au fournisseur, client `httpx.AsyncClient` partagé (un par boucle d'événements), une seule
+nouvelle tentative si le fournisseur a fermé la connexion gardée ouverte. Le relais impose le modèle
+configuré, ajoute la clé, limite le débit par compte (30 par minute, `core/rate_limit.py`, qui accepte
+désormais des bornes propres à chaque usage) et la taille (200 messages, 64 outils, 1,5 million de
+caractères), traduit les erreurs du fournisseur (clé refusée, modèle inconnu, quota, délai) en y
+joignant la raison qu'il donne (`provider.py::provider_reason` : `error.message`, `error.metadata.raw`
+d'OpenRouter, `detail` ; une ligne de 300 caractères au plus, jamais de HTML, clé retirée) et ne
+journalise qu'une ligne de métadonnées par échange.
+
+**Prompt imposé par le relais (`prompt.py`).** Le relais compose le prompt système (rôle, périmètre,
+règles, liens, glossaire, contexte, skills des modules actifs) et le place en tête ; le schéma de la
+requête n'admet pas le rôle `system` (422). Sans cela, `/api/llm/chat` serait un accès généraliste au
+modèle pour qui l'appelle directement, avec la clé de la base. Le navigateur envoie le champ
+`context` (`screen_title`, `record_label`, `resource` contrôlé par motif, `record_id`, `language`
+`fr`/`en`) ; chaque texte est ramené à une ligne de 120 caractères au plus et cité entre guillemets.
+
+**Quota quotidien (`models/usage.py`).** Table brute `llm_usage` (compte, jour, requêtes, jetons de la
+question et de la réponse) — pas un modèle ORM, que l'API générique exposerait. Le relais refuse
+(429) un compte qui a atteint `LLM_DAILY_TOKEN_QUOTA` avant d'appeler le fournisseur, puis ajoute
+l'`usage` renvoyé, dans une session ouverte après l'appel. En base plutôt qu'en mémoire : le quota
+survit à un redémarrage et vaut pour tous les workers. Paramètre absent ou vide : valeur par défaut,
+jamais « sans plafond ». Module en 1.1.0 : la table vient des ajouts automatiques, le paramètre d'une
+migration `post_` pour les bases où le module était installé. `GET /api/llm/status` renvoie
+`daily_token_quota` et `tokens_used_today`.
+
+**Connaissance (`knowledge.py`).** `GET /api/llm/skills`, `/skills/{nom}` : procédures Markdown des
+modules actifs (`<module>/llm/skills/*.md`, en-tête `name`/`description`). `POST /api/llm/docs/search` (la
+recherche dans le corps, jamais dans l'URL : rédigée d'après la question, elle peut citer un nom, et
+le journal d'accès d'uvicorn ou un proxy recopient les URL) :
+BM25 en Python pur sur `user_doc/*.md` et les `doc/*.md` des modules actifs, découpés par section (fil
+des titres), racinisation minimale du français, index reconstruit quand un fichier change.
+
+**Extensions du socle frontend (`modules/registry.ts`).**
+
+- `llmTools` : contrat `LlmTool` (nom, description, schéma JSON, `execute(args, context)`,
+  `summarize`) et `LlmToolContext` (`readAll`, `displayName`, `budget`), dans le socle pour qu'un module
+  métier déclare ses outils sans dépendre de `llm_base` ; fichier chargé à la demande
+  (`loadModuleLlmTools`), nom en double refusé.
+- `topbarItems` : composants ajoutés à la barre du haut (`NotebooksTree.vue`).
+- `AppHost.navigate(url)` : même chemin qu'un retour navigateur (`App.vue::restoreFromLocation`).
+- `AppHost.setSidePanelWidth(px)` : variable `--module-side-panel-width`, que `.shell` retranche de sa
+  largeur ; l'écran se resserre au lieu de passer sous le panneau.
+- `MenuIcon.vue` : icônes au trait du menu, réutilisées par le panneau (étincelles, corbeille,
+  croix, bouclier, base de données, liste, grille, envoi…) ; taille réglable par la variable CSS
+  `--menu-icon-size` (18 px par défaut).
+
+**Panneau (`AssistantPanel.vue`).** Les traces des outils d'une même question tiennent sur une ligne,
+sans répéter le verbe (`state.ts::appendTrace`). Un lien vers un écran porte l'icône de ce qu'il
+ouvre, déduite du composant du premier panneau de la feuille (`screens.ts::screenIcon` : liste,
+grille d'emploi du temps ou de préférences, tableau croisé, fiche quand le lien vise des
+enregistrements précis) ; un rapport, l'icône de téléchargement. L'état « non configuré » renvoie à
+`user_doc/choisir_un_fournisseur_llm.md` sur GitHub (`links.ts`).
+
+**Actions sur les bulles.** Chaque question ouvre un **tour** (`state.ts::newTurn`), dont l'identifiant
+est porté par sa bulle, son message « user » de l'historique et l'erreur éventuelle, et conservé dans
+le `sessionStorage` ; `relayChat` le retire avant l'envoi. `truncateFromTurn` efface la question et la
+suite, bulles et historique (en coupant au premier message d'un des tours effacés : celui du tour
+peut manquer, après un échec ou un allègement par `compactHistory`) ; `conversation.ts::restartFrom`
+s'en sert pour **réessayer** (même question, bouton sous la dernière erreur) et **modifier une
+question** (la zone de saisie reprend son texte, un bandeau prévient que la suite sera effacée).
+**Copier** (`copy.ts`) produit, depuis l'analyse du Markdown, du texte brut (liens par leur libellé,
+tableaux en colonnes séparées par des tabulations) et du HTML échappé ; l'API du presse-papiers est
+essayée d'abord, puis, si elle est refusée (navigateur intégré, permission), une sélection hors écran
+copiée par `execCommand('copy')`.
+
+**Harnais (`harness.ts`, `conversation.ts`).** Boucle d'au plus 8 appels au modèle par question ;
+paramètres vérifiés contre le schéma JSON de l'outil ; erreurs d'outil renvoyées au modèle ; résultat
+hors budget remplacé par une consigne ; historique allégé près de la fenêtre (résultats d'outils
+anciens, puis échanges anciens) ; tour inachevé retiré de l'historique en cas d'erreur. Le
+navigateur ne compose pas le prompt : `prompt.ts` ne produit que le contexte de l'écran, et le relais
+reçoit une copie de l'historique à chaque appel.
+
+**Outils.** Génériques (`tools/generic.ts`, `tools/navigation.ts`) : `list_resources`,
+`describe_resource` (schéma publié, libellés des options, aide des champs), `search_records`,
+`get_record`, `aggregate`, `list_screens`, `list_reports`, `load_skill`, `search_documentation`. Lecture
+par le cache partagé (`queryClient.fetchQuery(genericCacheKey(…))`), filtrage par `evaluateDomain`,
+relations rendues par leur nom, budget de taille (20 % de la fenêtre, 3 caractères par jeton), champs
+personnels exclus des valeurs par défaut, durées (`ui_type` « duration », stockées en minutes)
+rendues en heures dans les valeurs, les filtres (valeur donnée en heures) et les agrégats, avec la
+liste `durations_in_hours` dans chaque résultat. Métier : `timetable_base` (`get_timetable`,
+`find_free_rooms`), `timetable_solver` (`get_score`, `explain_placement` sur `fetchHeatmap`,
+`get_solver_status`). Une ressource générique n'a pas besoin d'outil propre : le TRMD
+(`trmd_syntheses`, `timetable_preparation`) est lu par les outils génériques, sans dossier frontend.
+
+**Domaines côté interface (`utils/domain.ts`).** `evaluateDomain` suit désormais la notation d'Odoo sur
+un champ multiple (`*_ids` : « = » et « in » testent l'appartenance) et pour `false` (valeur vide) :
+nécessaire aux recherches de l'assistant et aux listes ouvertes par ses liens.
+
+**Rendu (`markdown.ts`, `ChatMarkdown.ts`).** Markdown restreint analysé en blocs puis rendu en nœuds
+Vue, jamais par `innerHTML` ; un lien n'est actif que si `screens.ts::resolveInternalLink` (écran
+présent dans `/api/ui/menus` de l'utilisateur) ou le motif `klepsydrix-report:` le reconnaît.
+
+**Évaluation.** `llm_base/reference/questions.yaml` (30 questions) et `backend/tools/llm_reference.py`,
+qui les pose dans un vrai navigateur (Playwright) et vérifie les outils appelés. Les skills candidats
+attendent ce passage dans `<module>/llm/skill_drafts/` (non chargés).
+
+Tests : `llm_base/tests/` (relais, erreurs, journal, installation, skills, documentation),
+`frontend/src/modules/llm_base/*.test.ts` (harnais, outils, Markdown, conversation), `llmTools.test.ts`
+des modules métier, `registry.test.ts`, `utils/domain.test.ts`.

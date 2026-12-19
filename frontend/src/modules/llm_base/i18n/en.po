@@ -1,0 +1,109 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Klepsydrix\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "les réponses peuvent contenir des erreurs"
+msgstr "answers may contain mistakes"
+
+msgid "Vous regardez : %{where}"
+msgstr "You are viewing: %{where}"
+
+msgid "Assistant"
+msgstr "Assistant"
+
+msgid "Effacer la conversation"
+msgstr "Clear the conversation"
+
+msgid "Fermer"
+msgstr "Close"
+
+msgid "L'assistant est indisponible"
+msgstr "The assistant is unavailable"
+
+msgid "L'assistant n'est pas ouvert à votre compte"
+msgstr "The assistant is not enabled for your account"
+
+msgid "Demandez à l'administrateur de la base de vous ajouter au groupe « Assistant »."
+msgstr "Ask the database administrator to add you to the “Assistant” group."
+
+msgid "L'assistant n'est pas configuré"
+msgstr "The assistant is not set up"
+
+msgid "Renseignez les trois paramètres système de cette base : adresse du service, clé d'accès et modèle."
+msgstr "Fill in the three system settings of this database: service address, access key and model."
+
+msgid "Ouvrir les paramètres système"
+msgstr "Open the system settings"
+
+msgid "Demandez à l'administrateur de la base de renseigner l'adresse du service, la clé d'accès et le modèle dans les paramètres système."
+msgstr "Ask the database administrator to fill in the service address, access key and model in the system settings."
+
+msgid "Le modèle reçoit des données personnelles d'élèves, de leurs responsables et des personnels. Il doit être hébergé sur une infrastructure qualifiée SecNumCloud et convenir, au regard du RGPD et de la sécurité, au traitement de ces données. Albert, la plateforme de la DINUM, répond à ces exigences."
+msgstr "The model receives personal data about students, their guardians and staff. It must be hosted on SecNumCloud-qualified infrastructure and be suitable, with regard to the GDPR and security, for processing this data. Albert, the DINUM platform, meets these requirements."
+
+msgid "Posez une question sur les données de l'établissement ou sur le fonctionnement du logiciel."
+msgstr "Ask a question about the school's data or about how the software works."
+
+msgid "L'assistant réfléchit…"
+msgstr "The assistant is thinking…"
+
+msgid "Posez une question…"
+msgstr "Ask a question…"
+
+msgid "Votre question"
+msgstr "Your question"
+
+msgid "Envoyer"
+msgstr "Send"
+
+msgid "Assistant (Ctrl + .)"
+msgstr "Assistant (Ctrl + .)"
+
+msgid "L'assistant ne répond pas (erreur %{status})."
+msgstr "The assistant is not responding (error %{status})."
+
+msgid "Je n'ai pas de réponse à donner."
+msgstr "I have no answer to give."
+
+msgid "Outil inconnu : %{name}"
+msgstr "Unknown tool: %{name}"
+
+msgid "Je n'ai pas pu terminer : la question a demandé trop d'étapes. Reformulez-la plus précisément."
+msgstr "I could not finish: the question required too many steps. Rephrase it more precisely."
+
+msgid "Choisir un fournisseur conforme"
+msgstr "Choose a compliant provider"
+
+msgid "Réservé aux administrateurs de la base."
+msgstr "Reserved for database administrators."
+
+msgid "Copie impossible : le navigateur refuse l'accès au presse-papiers."
+msgstr "Copy failed: the browser denies access to the clipboard."
+
+msgid "Modifier la question"
+msgstr "Edit the question"
+
+msgid "Réessayer"
+msgstr "Try again"
+
+msgid "Copié"
+msgstr "Copied"
+
+msgid "Copier la réponse"
+msgstr "Copy the answer"
+
+msgid "Modification de la question : la suite de la conversation sera effacée."
+msgstr "Editing the question: the rest of the conversation will be cleared."
+
+msgid "Annuler"
+msgstr "Cancel"

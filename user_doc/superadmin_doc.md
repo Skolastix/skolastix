@@ -25,6 +25,7 @@ restauration, suppression — ni création, ni duplication).
 8. [Emails sortants (SMTP)](#8-emails-sortants-smtp)
 9. [Sauvegardes — bonnes pratiques](#9-sauvegardes--bonnes-pratiques)
 10. [Dépannage / logs](#10-dépannage--logs)
+11. [Assistant (module `llm_base`)](#11-assistant-module-llm_base)
 
 ## 1. Introduction
 
@@ -110,6 +111,7 @@ sauvegardes.
 | Rust (rustup) + compilateur C | toolchain stable | compiler le moteur de résolution SolverForge, pour le serveur et pour le navigateur (WASM) |
 | Bibliothèques Pango/harfbuzz | — | rendu PDF par WeasyPrint (impression des emplois du temps) |
 | JDK + paquet `timefold` | JDK 17+ — **optionnels** | uniquement pour le moteur Timefold (comparaisons entre moteurs, tests différentiels ; sans lui, ces tests sont marqués « skipped ») : `./install.sh --with-timefold`, qui installe aussi `backend/requirements-with-timefold.txt` |
+| GNU gettext (`msgmerge`) | — (optionnel) | uniquement pour les **développeurs qui relèvent les textes de l'interface** à traduire (`npm run i18n:extract`, voir architecture.md § 28.L) : `apt install gettext`, `brew install gettext`, WSL sous Windows. Ni l'installation, ni la compilation de l'interface, ni le serveur n'en ont besoin |
 | PostgreSQL | — (optionnel) | uniquement si `database.backend: postgresql` dans `instance.yaml` — SQLite (par défaut) ne demande rien de plus |
 
 Tout le reste s'installe dans le dépôt lui-même : environnement virtuel Python (`backend/.venv`),
@@ -181,8 +183,8 @@ Timefold/JVM. Construction, publication et fonctionnement : voir `desktop/README
 2. venv backend et dépendances Python ;
 3. dépendances npm (`npm ci` : versions exactes de `package-lock.json`, jamais réécrit) ;
 4. moteur SolverForge compilé : module Python du serveur et binaire WASM du navigateur
-   (`backend/app/solver/solverforge_engine/rust/build_solverforge.sh`, compilation release, plusieurs Go dans
-   `backend/app/solver/solverforge_engine/rust/target/`) ;
+   (`backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh`, compilation release, plusieurs Go dans
+   `backend/app/modules/timetable_solver/models/solverforge_engine/rust/target/`) ;
 5. IHM compilée (`npm run build` → `frontend/dist`, servie par le backend) ;
 6. `instance.yaml` créé depuis `instance.example.yaml` s'il n'existe pas.
 
@@ -255,10 +257,12 @@ Vérification :
 - `./start_services.sh logs` en cas de doute — voir aussi §10 pour les erreurs courantes.
 
 **Arrêter ou redémarrer pendant une résolution serveur** (`stop`, `restart`, Ctrl+C, SIGTERM) :
-le backend interrompt d'abord proprement les résolutions en cours, comme le bouton « Arrêter »,
-et **enregistre leur meilleure solution** avant de s'arrêter. Le journal affiche alors
-« Arrêt du serveur : interruption propre de N résolution(s) en cours ». Le délai accordé est
-`server.shutdown_solver_timeout_seconds` (60 s par défaut, voir `instance.example.yaml`) ; au-delà,
+l'exécuteur des calculs (dans le backend par défaut, à part avec `server_executor: separate`, §2.8)
+interrompt d'abord proprement les résolutions en cours, comme le bouton « Arrêter », et
+**enregistre leur meilleure solution** avant de s'arrêter. Le journal affiche alors
+« Arrêt : interruption propre de N résolution(s) en cours ». Les demandes encore **en file
+d'attente** ne sont pas perdues : elles restent demandées et repartent au démarrage suivant. Le délai accordé est
+`timetable_solver.shutdown_timeout_seconds` (60 s par défaut, voir `instance.example.yaml`) ; au-delà,
 la résolution est perdue. `start_services.sh stop` attend la fin du process jusqu'à 90 s avant
 un arrêt forcé (`kill -9`). Un `kill -9` direct, lui, perd toujours la résolution en cours.
 
@@ -276,8 +280,10 @@ Ses commentaires couvrent l'installation, la mise à jour et la rotation des jou
 importants :
 
 - écoute sur `127.0.0.1` uniquement : joignable seulement via le reverse proxy ;
-- **un seul worker**, obligatoire : l'état des résolutions en cours vit en mémoire du process ;
-- `TimeoutStopSec=90`, au-dessus de `server.shutdown_solver_timeout_seconds` : un arrêt ou un
+- **un seul worker** avec le réglage par défaut (`timetable_solver.server_executor: in_web`) : l'exécuteur
+  des calculs vit dans le site, et un deuxième worker refuse de démarrer. Pour plusieurs workers,
+  voir §2.8 ;
+- `TimeoutStopSec=90`, au-dessus de `timetable_solver.shutdown_timeout_seconds` : un arrêt ou un
   redémarrage pendant une résolution enregistre sa meilleure solution ;
 - journaux dans `/var/log/klepsydrix/backend.log`, l'emplacement attendu par les jails fail2ban
   (§4) ;
@@ -292,6 +298,70 @@ sudo systemctl enable --now klepsydrix
 
 Mise à jour : `git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix`.
 
+### 2.8 Calculs serveur : où et comment ils tournent, plusieurs workers
+
+Ne concerne que les calculs faits **sur le serveur** (`timetable_solver.execution_mode: server`,
+seul mode possible avec Timefold). En mode `client` (défaut), les calculs tournent dans le
+navigateur et rien de ce qui suit ne s'applique.
+
+Trois acteurs :
+
+- **le site** : les workers uvicorn, qui répondent aux clics, affichent les pages, impriment ;
+- **l'exécuteur des calculs** : le chef de file, toujours **unique** par instance. Il tient la file
+  d'attente de toutes les bases, démarre un calcul quand une place se libère
+  (`max_concurrent_solves`), et sait où en est chacun (score, temps écoulé) ;
+- **les calculs** eux-mêmes.
+
+Deux réglages indépendants de la section `timetable_solver:` :
+
+- `server_executor` — où vit l'exécuteur : `in_web` (défaut), dans le site, qui n'a alors qu'**un**
+  worker ; `separate`, dans son propre programme, avec son service systemd
+  ([`deploy/systemd/klepsydrix-solver.service.example`](../deploy/systemd/klepsydrix-solver.service.example)) :
+  le site peut avoir autant de workers qu'on veut, tous à égalité, et se relancer sans interrompre
+  aucun calcul ;
+- `server_calculations` — comment tourne chaque calcul : `thread` (défaut), dans le processus de
+  l'exécuteur, le moins de mémoire, mais un plantage du moteur emporte tous les calculs en cours ;
+  `process`, un processus par calcul : un plantage n'emporte que le sien.
+
+| Case | Réglages | Processus (8 calculs, 3 workers) | Un calcul plante | On relance le site | À installer | Pour qui |
+|---|---|---|---|---|---|---|
+| A | `in_web` + `thread` | 1 | Tout tombe : site et calculs | Calculs perdus | Rien de plus | Version de bureau, petit serveur (défaut) |
+| B | `in_web` + `process` | 1 web + jusqu'à 8 | Seul ce calcul est perdu | Calculs perdus | Rien de plus | Petit serveur qui veut isoler les plantages |
+| C | `separate` + `thread` | 3 web + 1 exécuteur | Tous les calculs perdus, le site reste debout | Les calculs continuent | Le service de calcul | Plusieurs workers, mémoire comptée |
+| D | `separate` + `process` | 3 web + 1 exécuteur + jusqu'à 8 | Seul ce calcul est perdu | Les calculs continuent | Le service de calcul | Plusieurs workers, le plus robuste |
+
+Dans les quatre cases, l'utilisateur voit la même chose : mêmes écrans, même progression, même
+bouton « Arrêter », arrêt immédiat. La base ne reçoit que les changements d'état d'un calcul
+(demandé, en cours, terminé), jamais sa progression.
+
+**Passer à plusieurs workers** (cases C et D) :
+
+1. `server_executor: separate` dans `instance.yaml` ;
+2. installer et démarrer le service de calcul, avec le **même** `KLEPSYDRIX_CONFIG` et le **même**
+   utilisateur que le site (ils se retrouvent par le dossier `run/` à côté d'`instance.yaml`) :
+   ```bash
+   sudo cp deploy/systemd/klepsydrix-solver.service.example /etc/systemd/system/klepsydrix-solver.service
+   sudo nano /etc/systemd/system/klepsydrix-solver.service      # chemins, utilisateur
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now klepsydrix-solver
+   ```
+3. dans `klepsydrix.service`, `--workers N` (par exemple le nombre de cœurs), puis
+   `sudo systemctl restart klepsydrix`.
+
+En développement, `./start_services.sh start` lance aussi l'exécuteur à part quand
+`server_executor` vaut `separate` (journal `logs/executor-<port>.log`), sans rechargement
+automatique : `./start_services.sh restart` après une modification du code des calculs.
+
+**Mémoire à prévoir** : chaque worker a ses processus d'impression (`printing.workers`, 100 à
+200 Mo chacun) ; avec `server_calculations: process`, chaque calcul simultané a son processus (150
+à 250 Mo de plus — environ 200 Mo mesurés avec SolverForge sur la base de démonstration), et sa
+propre JVM avec Timefold — `jvm_max_heap_mb` borne alors **chaque**
+calcul, et le total peut atteindre `max_concurrent_solves × jvm_max_heap_mb` (l'exécuteur l'écrit
+dans son journal au démarrage).
+
+**Limiteur de débit de la connexion** : son compteur est propre à chaque worker. Avec N workers, il
+est N fois plus permissif ; fail2ban (§4) reste la protection recommandée.
+
 ## 3. Configuration de l'instance (`instance.yaml`)
 
 Fichier à la racine du dépôt (gitignoré, jamais commité — il peut contenir des secrets), copié
@@ -299,6 +369,12 @@ depuis `instance.example.yaml` (le gabarit documenté et versionné). Le chemin 
 via la variable d'environnement `KLEPSYDRIX_CONFIG`.
 
 ```yaml
+modules:                     # obligatoire — modules chargés, voir « Modules » ci-dessous
+  - base_school
+  - timetable_base
+
+language: fr                 # langue par défaut des utilisateurs (fr, en) — chacun peut choisir la sienne
+
 database:
   backend: sqlite            # sqlite | postgresql
   directory: .                # obligatoire si backend=sqlite (répertoire des fichiers *.db)
@@ -346,8 +422,21 @@ smtp:                             # voir §8
 auth:
   password_reset_ttl_minutes: 60
   session_idle_timeout_minutes: 43200   # 30 jours par défaut
+
+printing:                         # impression PDF, section facultative
+  workers: auto                   # processus d'impression (0 = dans le serveur)
+  timeout_seconds: 300
+  max_queue: 20
+  max_tasks_per_worker: 50
 ```
 
+- **Impression (`printing:`)** : chaque impression PDF est convertie dans un processus séparé, ce
+  qui permet à plusieurs utilisateurs d'imprimer **en même temps** sans s'attendre les uns les autres
+  (une impression seule ne va pas plus vite). `workers: auto` (défaut) prend le nombre de cœurs moins
+  un, entre 1 et 4 ; compter **100 à 200 Mo de mémoire par processus**, créés seulement à la
+  première impression. `0` revient à l'ancien fonctionnement : une impression à la fois, dans le
+  serveur. Au-delà de `max_queue` impressions en attente, les suivantes sont refusées avec « Trop
+  d'impressions en cours : réessayez dans un instant ». Détails : `specs/architecture.md` §22.J.
 - La convention `${env:NOM_VAR}` substitue la variable d'environnement correspondante — utile
   pour tout secret (mot de passe SMTP, `secret_key`...) sans l'écrire en clair dans le fichier.
 - **Cas PostgreSQL** : renseigner `database.host` (chemin de socket local commençant par `/`, ou
@@ -355,16 +444,38 @@ auth:
   ex. `klepsydrix_timetable`). L'authentification "peer" (socket Unix, sans mot de passe) convient
   pour un PostgreSQL local. Chaque base logique Klepsydrix devient alors une base PostgreSQL
   distincte, nommée `<database_prefix><slug>`.
-- **Moteur de résolution** (deux réglages indépendants, à la racine du fichier) :
-  - `SOLVER_EXECUTION_MODE` : `client` (défaut) fait tourner les calculs **dans le navigateur**
+- **Calcul automatique** (section `timetable_solver:`, module du même nom ; les anciens noms
+  `SOLVER_*`, au premier niveau du fichier, restent lus — rien à réécrire sur une installation
+  existante). Deux réglages indépendants :
+  - `execution_mode` : `client` (défaut) fait tourner les calculs **dans le navigateur**
     de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly ; `server` les fait
     tourner dans le backend. En mode client, la charge de calcul ne pèse pas sur le serveur, mais
     le serveur ignore les calculs en cours : fermer l'onglet les interrompt, et ni la file
     d'attente ni le mode exclusif ne s'appliquent ;
-  - `SOLVER_ENGINE` : `solverforge` (défaut) ou `timefold`, pour le mode serveur seulement.
+  - `engine` : `solverforge` (défaut) ou `timefold`, pour le mode serveur seulement.
     Timefold exige `./install.sh --with-timefold` (paquet et JDK) ; le backend **refuse de
-    démarrer** avec `SOLVER_EXECUTION_MODE: client` et `SOLVER_ENGINE: timefold`, Timefold ne
-    pouvant pas tourner dans un navigateur.
+    démarrer** avec `execution_mode: client` et `engine: timefold`, Timefold ne pouvant pas
+    tourner dans un navigateur.
+
+  La même section règle les durées de calcul, le nombre de résolutions simultanées
+  (`max_concurrent_solves`), le délai d'arrêt, et, pour les calculs serveur, où vit l'exécuteur des
+  calculs et comment tourne chaque calcul (`server_executor`, `server_calculations` : voir §2.8 et
+  `instance.example.yaml`). Une variable d'environnement
+  `TIMETABLE_SOLVER__<RÉGLAGE>` (ex. `TIMETABLE_SOLVER__ENGINE`) l'emporte sur le fichier. Sans le
+  module `timetable_solver`, les cours se placent à la main : ni assistants de calcul, ni score,
+  ni aide au placement.
+- **Modules** : la liste `modules` dit quelles fonctions cette instance utilise, pour toutes ses
+  bases. Par défaut, elle contient tous les modules livrés ; on retire ceux dont on ne veut pas,
+  puis on redémarre. Sans cette ligne, le serveur refuse de démarrer et affiche la ligne à ajouter.
+  Lors d'une mise à jour, `install.sh` l'ajoute à un `instance.yaml` qui ne l'a pas encore (avec
+  tous les modules), puis signale les nouveaux modules sans les ajouter — sauf un module issu d'un
+  module déjà listé, ajouté une fois pour que la fonction ne disparaisse pas. Au démarrage, chaque
+  base est **mise à niveau automatiquement** (sauvegarde préalable ; en cas d'échec, la base est
+  restaurée et reste indisponible avec son motif dans les journaux, les autres bases continuent de
+  fonctionner). Pour choisir soi-même le moment, sur un serveur qui héberge beaucoup de bases :
+  `auto_upgrade: false`, puis `backend/.venv/bin/python -m backend.app.core.modules sync --db <base>`
+  (ou `--all`). Retirer un module ne supprime aucune donnée : ses écrans disparaissent, ses données
+  restent et reviennent avec lui.
 - Le fichier grandit au fil des chantiers (voir `instance.example.yaml` pour la version la plus à
   jour et entièrement commentée) — une seule section par domaine, jamais de fichier de config
   supplémentaire.
@@ -509,8 +620,8 @@ super-admin instance-wide).
 ## 7. Console d'administration
 
 Accessible sur `/admin` une fois authentifié. Liste les bases administrables et propose, selon le
-niveau d'accès : sauvegarder, dupliquer, restaurer, supprimer, et (super-admin uniquement) créer
-une base.
+niveau d'accès : choisir les modules actifs, sauvegarder, dupliquer, restaurer, supprimer, et
+(super-admin uniquement) créer une base.
 
 <!-- SCREENSHOT: admin-console -->
 ![Console d'administration — liste des bases](screenshots/superadmin/admin-console.png)
@@ -518,7 +629,8 @@ une base.
 Deux niveaux d'accès à cette console (bandeau en haut de page) :
 - **Super-administrateur** : voit et administre **toutes** les bases de l'instance.
 - **Admin d'une base** (membre du groupe "Admin" dans cette base précise) : ne voit que cette
-  base, et seulement les actions Sauvegarder/Restaurer/Supprimer (jamais Créer ni Dupliquer).
+  base, et seulement les actions Modules/Sauvegarder/Restaurer/Supprimer (jamais Créer ni
+  Dupliquer).
 
 ### Créer une base
 
@@ -540,6 +652,46 @@ Réservé au super-administrateur. Renseigner :
 
 Créer une base reconstruit tout le schéma depuis zéro (`init_db.py::init_prod_data`) — sensiblement
 plus lent (quelques secondes) que les autres actions.
+
+### Modules
+
+Les modules chargés par l'instance (liste `modules` d'`instance.yaml`) sont actifs dans toutes les
+bases. **Modules** ouvre, pour une base, la liste de ces modules, chacun avec un interrupteur :
+
+- **désactiver** un module le fait disparaître de **cette base seulement** — ses menus, ses écrans,
+  les champs qu'il ajoute aux écrans des autres, ses droits, ses rapports et ses routes d'API (qui
+  répondent alors par un refus). Ses tables et ses données restent ;
+- **réactiver** un module le fait revenir tel qu'il était, données comprises.
+
+Le changement vaut dès la requête suivante, sans redémarrage ; les utilisateurs connectés le voient
+en rechargeant la page. Un module dont dépend un module actif ne peut pas être désactivé (désactiver
+d'abord ceux qui en dépendent), et un module ne se réactive pas avant ceux dont il dépend : la
+console affiche alors le message du serveur et remet l'interrupteur à sa place.
+
+⚠️ Limite : une règle de contrôle qu'un module ajoute à un objet partagé (par exemple une
+vérification à l'enregistrement d'un cours) reste appliquée dans toutes les bases de l'instance.
+Pour retirer **complètement** un module, et le cas échéant ses données, voir « Retirer un module de
+l'instance » ci-dessous.
+
+### Retirer un module de l'instance, et purger ses données
+
+Pour retirer un module de **toute l'instance**, l'enlever de la liste `modules` d'`instance.yaml`
+puis redémarrer le service : ses écrans disparaissent de toutes les bases, mais **rien n'est
+supprimé** — remis dans la liste, il revient avec toutes ses données.
+
+Pour effacer aussi ses données d'une base (tables, colonnes ajoutées, droits, groupes, paramètres),
+une commande explicite, base par base, en ligne de commande sur le serveur :
+
+```bash
+python -m backend.app.core.modules purge <module> --db <base>          # affiche ce qui serait supprimé
+python -m backend.app.core.modules purge <module> --db <base> --yes    # supprime
+```
+
+La base est sauvegardée avant (le chemin de la sauvegarde est affiché), et restaurée si la purge
+échoue. La commande refuse tant que le module est dans la liste d'`instance.yaml`, tant que la base
+n'a pas été synchronisée depuis son retrait (`python -m backend.app.core.modules sync --db <base>`,
+ou un redémarrage), et tant qu'un autre module présent dans la base en dépend (le purger d'abord).
+Après une purge, remettre le module dans la liste le réinstalle comme neuf.
 
 ### Dupliquer une base
 
@@ -620,6 +772,42 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Compte bloqué à la connexion | 403 `USER_INACTIVE` | Compte désactivé (`User.active = false`) — à réactiver depuis Comptes & droits (dans la base concernée) si c'est une erreur. |
 | Redirigé vers `/password-change` de force | 403 `PASSWORD_CHANGE_REQUIRED` | `must_change_password` posé sur ce compte — comportement voulu (ex. après création par un admin), pas une anomalie. |
 | Écriture rejetée juste après une résolution automatique | 409 (jeton d'écriture périmé) | Une autre opération (résolution, import...) a changé l'état de la base entretemps — recharger la page (l'IHM le fait généralement seule) et réessayer l'action. |
-| Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `SOLVER_ENGINE: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
-| « Moteur 'timefold' indisponible dans cette installation » | — | `SOLVER_ENGINE: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
+| Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `timetable_solver.engine: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
+| « Moteur 'timefold' indisponible dans cette installation » | — | `timetable_solver.engine: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
+| Le backend refuse de démarrer : « server_executor « in_web » n'accepte qu'un seul worker web » | — | Lancé avec `--workers` > 1 (ou deux backends sur la même instance) alors que l'exécuteur des calculs vit dans le site : `--workers 1`, ou `timetable_solver.server_executor: separate` avec son service de calcul (§2.8). |
+| « Exécuteur des calculs injoignable » dans le journal ; calculs serveur bloqués « en file d'attente » | — | `server_executor: separate` sans service de calcul démarré : `systemctl status klepsydrix-solver` (§2.8). Les demandes restent en file et partent dès qu'il démarre. |
+| « Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté » | 503 | « Arrêter » pendant que le service de calcul est arrêté ou planté : le relancer (`systemctl restart klepsydrix-solver`) ; à son démarrage, un calcul resté « en cours » est marqué interrompu et la base redevient modifiable. |
 | PDF d'emploi du temps vide ou en erreur | — | Bibliothèques Pango/cairo/harfbuzz absentes du système (WeasyPrint) — voir §2.1. |
+| « Trop d'impressions en cours : réessayez dans un instant » | 503 | File d'impression pleine (`printing.max_queue`) : passager. Si c'est fréquent, augmenter `printing.workers` (mémoire : 100 à 200 Mo par processus) ou `max_queue`. |
+| « Le document a pris trop de temps à générer » | 504 | Conversion plus longue que `printing.timeout_seconds` : imprimer moins de ressources à la fois, ou augmenter ce délai. |
+| « La génération du document a échoué » | 500 | Le processus d'impression a échoué deux fois de suite sur ce document : voir `backend.log` (souvent Pango absent, §2.1). |
+| « Le fournisseur refuse la clé d'accès… » / « Le quota du fournisseur est atteint » | 502 / 429 | Assistant : clé de la base invalide, ou quota du compte Albert épuisé — voir §11. La fin du message (« Réponse du fournisseur : … ») reprend la raison donnée par le fournisseur. |
+| « Le fournisseur ne connaît pas ce modèle ou cette adresse… » | 502 | Assistant : nom du modèle ou adresse erronés ; la « Réponse du fournisseur » indique souvent le bon nom (ex. une variante gratuite retirée). |
+| « Vous avez atteint le quota quotidien de l'assistant pour votre compte » | 429 | Quota de la base (`LLM_DAILY_TOKEN_QUOTA`) atteint par ce compte : rétabli le lendemain, ou relever le paramètre — voir §11. |
+
+## 11. Assistant (module `llm_base`)
+
+Le module **Assistant** (`llm_base`) ajoute un chat qui répond aux questions sur les données et sur le
+logiciel (voir le guide du chef d'établissement, §13). Il est chargé comme les autres modules
+(`modules:` d'`instance.yaml`) et se règle **base par base**, par l'administrateur de chaque base,
+dans ses paramètres système : adresse du fournisseur, clé, modèle, quota. L'instance n'a rien à
+configurer.
+
+- **Fournisseur.** La première version prend en charge **Albert** (DINUM), compatible OpenAI, hébergé
+  sur des infrastructures qualifiées SecNumCloud, sans conservation des contenus. Chaque
+  établissement obtient sa propre clé (ProConnect) : une clé par base, ce qui répartit les quotas.
+- **Réseau.** Le serveur Klepsydrix appelle le fournisseur (sortie HTTPS vers
+  `albert.api.etalab.gouv.fr`) ; le navigateur, jamais. Ouvrir ce flux sortant si un pare-feu le
+  bloque.
+- **Charge.** Le relais est asynchrone : une conversation en attente n'occupe aucun thread du
+  serveur. Chaque compte est limité à 30 questions par minute.
+- **Usage borné.** Le serveur impose lui-même les consignes du modèle, dont le périmètre (emplois du
+  temps et organisation de l'établissement) : un appel direct à l'API ne peut pas les remplacer. Le
+  paramètre `LLM_DAILY_TOKEN_QUOTA` plafonne la consommation de chaque compte par jour (2 millions de
+  jetons par défaut, soit de l'ordre de vingt à quarante questions ; 0 = sans plafond). La
+  consommation est tenue en base (table `llm_usage`).
+- **Journal.** `backend.log` porte une ligne « Assistant : base=… utilisateur=… jetons=… durée=…
+  statut=… » par échange : des métadonnées seulement, jamais le contenu.
+- **Retirer l'assistant.** Retirer `llm_base` de `modules:` (ou le désactiver pour une base depuis la
+  console) : le bouton disparaît ; ses paramètres, le groupe « Assistant » et la table `llm_usage`
+  restent en base, sans effet.

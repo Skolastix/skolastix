@@ -1,10 +1,9 @@
-import json
-import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import get_db, current_db_user
 from backend.app.core.instance_session import InstanceSession, require_instance_session
+from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/ui")
 
@@ -22,7 +21,7 @@ def validate_menu_ids(nodes: list, parent_label: str = "racine") -> None:
     for node in nodes:
         node_id = node.get("id")
         if node_id in seen:
-            raise ValueError(f"ui.json invalide : id « {node_id} » dupliqué parmi les nœuds enfants de « {parent_label} ».")
+            raise ValueError(_("ui.json invalide : id « {node_id} » dupliqué parmi les nœuds enfants de « {parent_label} ».", node_id=node_id, parent_label=parent_label))
         seen.add(node_id)
         children = node.get("children")
         if children:
@@ -66,7 +65,10 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
         if node_groups and not (set(node_groups) & group_names):
             continue
 
-        if node.get("children"):
+        # Rubrique : affichée seulement si au moins un enfant subsiste — y compris une rubrique
+        # VIDE dès le départ (`children: []`), qu'un module peut créer pour que d'autres y
+        # déplacent leurs menus (plan_modularite.md § 6.4) : sans eux, elle n'a rien à montrer.
+        if isinstance(node.get("children"), list):
             kept_children = filter_menu_for_user(node["children"], db, user, group_names)
             if not kept_children:
                 continue
@@ -98,21 +100,20 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
 
 @router.get("/menus")
 def get_menus(db: Session = Depends(get_db), user=Depends(current_db_user)):
-    file_path = os.path.join(os.path.dirname(__file__), "ui.json")
-    if not os.path.exists(file_path):
-        return []
-
-    with open(file_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    try:
-        validate_menu_ids(data)
-    except ValueError as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
+    # Arbre des menus et écrans assemblé à partir du `ui.json` de chaque module chargé (voir
+    # core/modules/ui.py, architecture.md § 28), filtré selon les droits de l'utilisateur. L'arbre
+    # assemblé n'est jamais modifié : le filtrage en produit une copie, débarrassée ensuite des clés
+    # internes du mécanisme de modules. (Commentaire plutôt que docstring : une docstring de route
+    # devient la description publiée dans le schéma OpenAPI, qui doit rester identique.)
     from backend.app.core.access_control import resolve_effective_group_objects
+    from backend.app.core.modules.activation import inactive_modules
+    from backend.app.core.modules.ui import assembled_ui, menus_for_output
     group_names = {g.name for g in resolve_effective_group_objects(user)}
-    return filter_menu_for_user(data, db, user, group_names)
+    from backend.app.core.i18n import translate_tree
+    # Arbre assemblé une fois par ensemble de modules actifs (lot 10 : sans les modules désactivés
+    # dans cette base), en français ; traduit à la sortie dans la langue de l'utilisateur.
+    tree = assembled_ui(inactive_modules(db))
+    return translate_tree(menus_for_output(filter_menu_for_user(tree, db, user, group_names)))
 
 
 @router.get("/whoami")
@@ -157,3 +158,99 @@ def whoami(
         # l'IHM (NotebooksTree.vue) : aucun aller-retour supplémentaire.
         "max_upload_mb": settings.server.max_upload_mb,
     }
+
+
+@router.get("/modules", include_in_schema=False)
+def get_modules(db: Session = Depends(get_db), user=Depends(current_db_user)):
+    # Modules chargés par l'instance et ACTIVÉS dans cette base (lot 10, voir
+    # core/modules/activation.py), avec les dossiers frontend qu'ils attendent (voir
+    # frontend/src/modules/registry.ts) : l'interface active leurs composants et signale ceux qui
+    # manquent à sa compilation. Hors du schéma publié : route technique de l'interface.
+    from backend.app.core.modules.activation import active_manifests, inactive_modules
+    return [
+        {"name": manifest.name, "frontend_depends": list(manifest.frontend_depends)}
+        for manifest in active_manifests(inactive_modules(db))
+    ]
+
+
+# --------------------------------------------------------------------------------------------
+# Traductions (voir core/i18n, plan_modularite.md § 5.8) — routes techniques de l'interface, hors
+# du schéma publié.
+# --------------------------------------------------------------------------------------------
+
+from typing import Optional  # noqa: E402
+
+from fastapi import Request  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from backend.app.core.route_guard import system_scoped  # noqa: E402
+
+
+@router.get("/language", include_in_schema=False)
+@system_scoped("Langue de l'interface, nécessaire dès l'écran de connexion, avant toute session. Aucune donnée de base.")
+def get_interface_language():
+    """
+    Langue de l'interface avant la connexion : celle du navigateur (Accept-Language) parmi les
+    langues proposées, à défaut celle de l'instance. Les textes de l'interface ne passent pas par le
+    serveur : ils sont compilés avec elle (frontend/src/i18n, specs/architecture.md § 28.L).
+    """
+    from backend.app.core.i18n import LANGUAGES, get_language
+
+    return {"language": get_language(), "languages": LANGUAGES}
+
+
+@router.get("/preferences", include_in_schema=False)
+def get_preferences(user=Depends(current_db_user)):
+    """Langue choisie par l'utilisateur (vide : celle de l'instance) et langue effective."""
+    from backend.app.core.i18n import LANGUAGES, get_language
+
+    return {"language": user.language, "effective_language": get_language(), "languages": LANGUAGES}
+
+
+class PreferencesPayload(BaseModel):
+    language: Optional[str] = None
+
+
+@router.put("/preferences", include_in_schema=False)
+def set_preferences(payload: PreferencesPayload, db: Session = Depends(get_db), user=Depends(current_db_user)):
+    """
+    L'utilisateur change SA langue. Écriture limitée à ce champ de son propre compte : un compte
+    ordinaire n'a aucun droit d'écriture sur `users`. Bypass ÉTROIT du moteur de droits, même idiome
+    que le changement de mot de passe (auth_endpoints.py::change_password).
+    """
+    from backend.app.core.i18n import LANGUAGES, _, normalize
+
+    language = normalize(payload.language) if payload.language else None
+    if payload.language and language is None:
+        raise HTTPException(status_code=400, detail=_("Langue non proposée : {language}.", language=payload.language))
+    previous_user_id = getattr(db, "klepsydrix_user_id", None)
+    db.klepsydrix_user_id = None
+    try:
+        user.update(db, {"language": language})
+    finally:
+        db.klepsydrix_user_id = previous_user_id
+    db.commit()
+    return {"language": language, "languages": LANGUAGES}
+
+
+_FILTERED_SCHEMAS: dict = {}
+
+
+@router.get("/schema", include_in_schema=False)
+def get_schema(request: Request, db: Session = Depends(get_db), user=Depends(current_db_user)):
+    """
+    Schéma de l'API (libellés des champs, des listes et des formulaires) dans la langue de
+    l'utilisateur, sans ce qu'apportent les modules désactivés dans cette base (lot 10). Le schéma
+    public (`/api/openapi.json`) est calculé une fois, en français, pour toute l'instance ; il est
+    filtré ici (une copie par ensemble de modules actifs) puis traduit (une copie par langue).
+    """
+    from backend.app.core.i18n import translate_cached
+    from backend.app.core.modules.activation import filter_openapi, inactive_modules
+
+    inactive = inactive_modules(db)
+    if not inactive:
+        return translate_cached("openapi", request.app.openapi())
+    schema = _FILTERED_SCHEMAS.get(inactive)
+    if schema is None:
+        schema = _FILTERED_SCHEMAS[inactive] = filter_openapi(request.app.openapi(), inactive)
+    return translate_cached("openapi:" + ",".join(sorted(inactive)), schema)

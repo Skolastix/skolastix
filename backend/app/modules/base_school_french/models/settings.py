@@ -1,0 +1,39 @@
+"""Compteur des envois SIECLE (export élèves/groupes) : paramètre système du module base_school_french."""
+from backend.app.core.modules import ModelExtension
+from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.i18n import N_
+
+# Compteur géré par wizard_eleves_export.rpc_export (voir SystemSetting.increment_siecle_group_export_seq) :
+# jamais éditable à la main.
+SIECLE_GROUP_EXPORT_SEQ = declare_setting(
+    "SIECLE_GROUP_EXPORT_SEQ", N_("[Export SIECLE] : numéro du dernier envoi élèves/groupes (NUM_ENVOI)"),
+    read_only=True, after=["SCHOOL_YEAR"],
+)
+
+
+class SystemSettingSiecle(ModelExtension):
+    __extends__ = SystemSetting
+
+    @classmethod
+    def get_siecle_group_export_seq(cls, db) -> int:
+        """Valeur ACTUELLE du compteur NUM_ENVOI (dernier envoi effectué), 0 si aucun export
+        élèves/groupes vers SIECLE n'a encore été généré."""
+        setting = db.query(cls).filter(cls.key == SIECLE_GROUP_EXPORT_SEQ).first()
+        return int(setting.value) if setting and setting.value and setting.value.isdigit() else 0
+
+    @classmethod
+    def increment_siecle_group_export_seq(cls, db) -> int:
+        """
+        Incrémente et persiste le compteur, renvoie le NUM_ENVOI à écrire dans le fichier qui
+        vient d'être généré. Appelé une seule fois, au moment de l'écriture réelle du fichier
+        (wizard_eleves_export.rpc_export) — jamais à la prévisualisation, sous peine de brûler des
+        numéros pour des exports jamais réellement transmis.
+        """
+        suivant = cls.get_siecle_group_export_seq(db) + 1
+        setting = db.query(cls).filter(cls.key == SIECLE_GROUP_EXPORT_SEQ).first()
+        if setting:
+            setting.update(db, {"value": str(suivant)})
+        else:
+            cls.create(db, {"key": SIECLE_GROUP_EXPORT_SEQ, "value": str(suivant)})
+        return suivant
+

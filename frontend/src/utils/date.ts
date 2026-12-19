@@ -1,12 +1,17 @@
 // Pendant frontend de backend/app/core/date_utils.py — fonctions pures, sans dépendance Vue.
+import { $gettext } from '../i18n';
 
-export const DAY_NAMES: Record<number, string> = {
-  1: 'Lundi', 2: 'Mardi', 3: 'Mercredi', 4: 'Jeudi', 5: 'Vendredi', 6: 'Samedi', 7: 'Dimanche',
-};
+// Fonction plutôt que constante de module : une constante serait évaluée avant le chargement des
+// traductions (voir i18n.ts) et resterait toujours en français.
+export function dayNames(): Record<number, string> {
+  return {
+    1: $gettext('Lundi'), 2: $gettext('Mardi'), 3: $gettext('Mercredi'), 4: $gettext('Jeudi'), 5: $gettext('Vendredi'), 6: $gettext('Samedi'), 7: $gettext('Dimanche'),
+  };
+}
 
 // Mirroir exact de day_of_week_label (backend). Convention day_of_week: 1=lundi ... 7=dimanche.
 export function dayOfWeekLabel(dayOfWeek: number): string {
-  return DAY_NAMES[dayOfWeek] || `Jour ${dayOfWeek}`;
+  return dayNames()[dayOfWeek] || $gettext('Jour %{day}', { day: dayOfWeek });
 }
 
 // Mirroir exact de day_of_week_sort_key (backend) : position 0-based d'un jour dans une semaine
@@ -15,17 +20,8 @@ export function dayOfWeekSortKey(dayOfWeek: number, firstDayOfWeek: number): num
   return ((dayOfWeek - firstDayOfWeek) % 7 + 7) % 7;
 }
 
-// "480" -> "08h00" — même convention d'affichage que Timeslot.display_name (backend), pour les
-// listes déroulantes d'horaires (voir TimeslotPickerField.vue) et les champs "heure" natifs
-// (ClockTimeField.vue).
-export function formatClockTime(minutesFromMidnight: number | null | undefined): string {
-  if (minutesFromMidnight === null || minutesFromMidnight === undefined) return '';
-  const h = Math.floor(minutesFromMidnight / 60);
-  const m = minutesFromMidnight % 60;
-  return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
-}
-
-// "08:00" (valeur native d'un <input type="time">) <-> 480. Pendant HTML5 de formatClockTime.
+// "08:00" (valeur native d'un <input type="time">) <-> 480 : format d'échange, jamais traduit
+// (l'affichage passe par formatTime, utils/format.ts).
 export function minutesToTimeInputValue(minutesFromMidnight: number | null | undefined): string {
   if (minutesFromMidnight === null || minutesFromMidnight === undefined) return '';
   const h = Math.floor(minutesFromMidnight / 60);

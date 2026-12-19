@@ -12,6 +12,7 @@ from argon2.exceptions import VerifyMismatchError, InvalidHash
 from sqlalchemy import ForeignKey, String, JSON, DateTime, Boolean, UniqueConstraint, true as sa_true, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _, N_
 
 # Argon2id (OWASP, argon2-cffi) : mémoire-difficile, résistant GPU/ASIC, sel et paramètres de coût
 # gérés par la bibliothèque (jamais à gérer soi-même) — voir architecture.md, provider "local".
@@ -31,7 +32,7 @@ def _validate_password_strength(password: str) -> None:
 
     min_length = settings.auth.password_min_length
     if len(password) < min_length:
-        raise ValueError(f"Le mot de passe doit contenir au moins {min_length} caractères.")
+        raise ValueError(_("Le mot de passe doit contenir au moins {min_length} caractères.", min_length=min_length))
 
     classes_present = sum([
         bool(re.search(r"[a-z]", password)),
@@ -41,8 +42,8 @@ def _validate_password_strength(password: str) -> None:
     ])
     if classes_present < 3:
         raise ValueError(
-            "Le mot de passe doit combiner au moins 3 des 4 catégories suivantes : majuscules, "
-            "minuscules, chiffres, caractères spéciaux."
+            _("Le mot de passe doit combiner au moins 3 des 4 catégories suivantes : majuscules, "
+            "minuscules, chiffres, caractères spéciaux.")
         )
 
 
@@ -54,15 +55,15 @@ class User(Base):
     __exclusive_mode_exempt__ = True
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Nom"})
-    first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Prénom"})
-    email: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": "Email"})
+    last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
+    first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
+    email: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, info={"label": N_("Email")})
     # Désactivation d'un compte (local OU fédéré OIDC — voir database.py::current_db_user, seul
     # point traversé par les deux) sans le supprimer : conserve l'historique/les rattachements
     # (Teacher, cours, vœux...) tout en coupant l'accès. Jamais géré par un simple "supprimer
     # l'identité" (UserIdentityProvider) : un compte OIDC n'a pas de mot de passe à invalider, la
     # seule coupure possible est ici, au niveau du User.
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true(), info={"label": "Actif"})
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa_true(), info={"label": N_("Actif")})
     # Révocation des sessions DÉJÀ ouvertes (voir database.py::current_db_user). La session
     # instance est un cookie signé sans état serveur (core/instance_session.py) : rien ne permettait
     # de l'invalider avant son expiration — un mot de passe changé après une compromission laissait
@@ -73,8 +74,14 @@ class User(Base):
     # elle deviendrait une arme (déconnecter n'importe qui) entre les mains de tout compte ayant le
     # droit d'écriture sur `users`.
     session_epoch: Mapped[Optional[datetime]] = mapped_column(
-        DateTime, nullable=True, info={"label": "Sessions invalidées avant", "private": True},
+        DateTime, nullable=True, info={"label": N_("Sessions invalidées avant"), "private": True},
     )
+    # Langue de l'interface et des rapports (voir core/i18n) : vide = langue de l'instance. Choisie
+    # par l'utilisateur lui-même depuis le menu de son compte (PUT /api/ui/preferences, limitée à
+    # ce champ) : un compte ordinaire n'a pas le droit d'écrire dans `users`. Un compte existe par
+    # base, la langue se règle donc dans chaque base. `private` : hors de l'API générique (ni lue
+    # ni écrite par elle), seule la route dédiée y touche.
+    language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={"label": N_("Langue"), "private": True})
 
     identity_providers: Mapped[list["UserIdentityProvider"]] = relationship(
         "UserIdentityProvider", back_populates="user", cascade="all, delete-orphan",
@@ -83,19 +90,12 @@ class User(Base):
         # porte deux FK supplémentaires vers `users` (create_user_id/write_user_id). SQLAlchemy ne
         # peut donc plus déduire seul la jointure — l'ambiguïté est levée ici, jamais résolue par
         # hasard.
-        info={"label": "Fournisseurs d'identité"},
+        info={"label": N_("Fournisseurs d'identité")},
     )
-    groups: Mapped[list["ResGroup"]] = relationship("ResGroup", secondary="res_group_users", back_populates="users", info={"label": "Groupes"})
+    groups: Mapped[list["ResGroup"]] = relationship("ResGroup", secondary="res_group_users", back_populates="users", info={"label": N_("Groupes")})
 
-    # Réciproques de HasUserAccount.user (voir plus bas) — accès direct "quel Teacher/Student/...
-    # correspond à ce User", utilisé notamment par les valeurs magiques de domaine (voir
-    # core/access_control.py, ex: "user.teacher.id"). uselist=False : au plus un objet-personne par
-    # User (garanti par HasUserAccount._check_user_not_already_linked).
-    # foreign_keys explicite sur les quatre : voir identity_providers ci-dessus (champs d'audit).
-    teacher: Mapped[Optional["Teacher"]] = relationship("Teacher", back_populates="user", uselist=False, viewonly=True, foreign_keys="Teacher.user_id")
-    non_teaching_staff: Mapped[Optional["NonTeachingStaff"]] = relationship("NonTeachingStaff", back_populates="user", uselist=False, viewonly=True, foreign_keys="NonTeachingStaff.user_id")
-    student: Mapped[Optional["Student"]] = relationship("Student", back_populates="user", uselist=False, viewonly=True, foreign_keys="Student.user_id")
-    parent: Mapped[Optional["Parent"]] = relationship("Parent", back_populates="user", uselist=False, viewonly=True, foreign_keys="Parent.user_id")
+    # teacher, non_teaching_staff, student, parent (objet-personne rattaché au compte) : ajoutés par
+    # le module qui définit ces personnes (modules/timetable_base/models/user_accounts.py).
 
     @property
     def display_name(self) -> str:
@@ -111,7 +111,7 @@ class User(Base):
           access.py::_admin_group, même invariant que ResGroup.update/User.delete ci-dessous).
         """
         if 'email' in vals and not vals['email'] and self.email:
-            raise ValueError("Impossible de supprimer l'adresse email d'un utilisateur.")
+            raise ValueError(_("Impossible de supprimer l'adresse email d'un utilisateur."))
 
         # Capturé AVANT l'appel à super() : CRUDMixin.update() retire ("pop") les clés de relation
         # collection (dont group_ids) du dict `vals` PENDANT son propre traitement — vals étant
@@ -125,7 +125,7 @@ class User(Base):
             from backend.app.models.access import _admin_group
             admin_group = _admin_group(db)
             if admin_group is not None and not admin_group.users:
-                raise ValueError("Impossible de retirer le dernier utilisateur du groupe Admin.")
+                raise ValueError(_("Impossible de retirer le dernier utilisateur du groupe Admin."))
 
         return instance
 
@@ -136,7 +136,7 @@ class User(Base):
         from backend.app.models.access import _admin_group
         admin_group = _admin_group(db)
         if admin_group is not None and self in admin_group.users and len(admin_group.users) == 1:
-            raise ValueError("Impossible de supprimer le dernier utilisateur du groupe Admin.")
+            raise ValueError(_("Impossible de supprimer le dernier utilisateur du groupe Admin."))
         return super().delete(db)
 
 
@@ -151,12 +151,12 @@ class UserIdentityProvider(Base):
     __exclusive_mode_exempt__ = True
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, info={"label": "Utilisateur"})
-    provider_key: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": "Fournisseur", "placeholder": "ex: educonnect"})
-    external_subject: Mapped[str] = mapped_column(String(255), nullable=False, info={"label": "Identifiant externe"})
-    first_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, info={"label": "Première connexion"})
-    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, info={"label": "Dernière connexion"})
-    params: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": "Paramètres"})
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Utilisateur")})
+    provider_key: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Fournisseur"), "placeholder": N_("ex: educonnect")})
+    external_subject: Mapped[str] = mapped_column(String(255), nullable=False, info={"label": N_("Identifiant externe")})
+    first_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, info={"label": N_("Première connexion")})
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, info={"label": N_("Dernière connexion")})
+    params: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": N_("Paramètres")})
     # Provider "local" uniquement — jamais lu/écrit par l'API générique (voir generic.py,
     # info={"private": True}, architecture.md). Argon2id (argon2-cffi), jamais en clair.
     password_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"private": True})
@@ -168,7 +168,7 @@ class UserIdentityProvider(Base):
     # email, ou admin) : la seule chose qui compte est qu'un nouveau mot de passe ait été choisi.
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=sa_false(),
-        info={"label": "Doit changer son mot de passe à la prochaine connexion"},
+        info={"label": N_("Doit changer son mot de passe à la prochaine connexion")},
     )
 
     user: Mapped["User"] = relationship("User", back_populates="identity_providers", foreign_keys=[user_id])
@@ -236,6 +236,16 @@ class UserIdentityProvider(Base):
         return self.update(db, {"password_hash": _password_hasher.hash(password), "must_change_password": False})
 
 
+def _person_models() -> list:
+    models, stack = [], list(HasUserAccount.__subclasses__())
+    while stack:
+        cls = stack.pop(0)
+        if getattr(cls, "__tablename__", None) and cls not in models:
+            models.append(cls)
+        stack.extend(cls.__subclasses__())
+    return models
+
+
 class HasUserAccount:
     """
     Mixin pour un modèle-personne relié à un compte `User` (Teacher, NonTeachingStaff, Student,
@@ -260,19 +270,15 @@ class HasUserAccount:
         """Un `User` ne peut être pointé que par AU PLUS un objet-personne (toutes classes confondues)."""
         if not self.user_id:
             return
-        from backend.app.models.teacher import Teacher
-        from backend.app.models.non_teaching_staff import NonTeachingStaff
-        from backend.app.models.student import Student
-        from backend.app.models.parent import Parent
-
-        for model in (Teacher, NonTeachingStaff, Student, Parent):
+        # Tous les modèles-personnes, quel que soit le module qui les définit : les sous-classes de
+        # ce mixin (aucune liste écrite ici, voir architecture.md § 28).
+        for model in _person_models():
             if model is self.__class__:
                 continue
             existing = db.query(model).filter(model.user_id == self.user_id).first()
             if existing:
                 raise ValueError(
-                    f"Cet utilisateur est déjà rattaché à {model.__name__} #{existing.id} — "
-                    f"un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement."
+                    _("Cet utilisateur est déjà rattaché à {name} #{id} — un même compte utilisateur ne peut être rattaché qu'à un seul enregistrement.", name=model.__name__, id=existing.id)
                 )
 
     def _sync_user_account(self, db: Session, vals: dict, mirror_fields: list):

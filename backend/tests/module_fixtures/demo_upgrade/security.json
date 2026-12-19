@@ -1,0 +1,5 @@
+{
+  "groups": [{ "name": "Démo", "implies": ["Consultation"] }],
+  "access": [{ "group": "Démo", "model": "demo_gadgets", "perms": "rwc" }],
+  "override": [{ "group": "Consultation", "model": "demo_gadgets", "perms": "", "reason": "Réservé au groupe Démo." }]
+}

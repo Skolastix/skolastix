@@ -43,49 +43,8 @@ class TestEscHelper:
 class TestWizardReportsEscapeTheirData:
     """Bout en bout sur les constructeurs de rapports qui interpolent des données."""
 
-    def test_skipped_report_escapes_labels_codes_and_reasons(self):
-        from backend.app.models.wizard_sts_import import _skipped_html, ENTITY_LABELS
+    # test_skipped_report_… et test_missing_report_… (rapports de l'import STS-web) : déplacés avec
+    # l'import dans le module base_school_french (tests/test_sts_import_html_escaping.py).
 
-        plan = {key: {"create": [], "update": [], "skipped": []} for key, _ in ENTITY_LABELS}
-        first_key = ENTITY_LABELS[0][0]
-        plan[first_key]["skipped"] = [{
-            "label": '<img src=x onerror="alert(1)">',
-            "code": "<script>alert(2)</script>",
-            "reason": "<b>gras</b>",
-        }]
-
-        html = _skipped_html(plan)
-
-        assert "<img" not in html
-        assert "<script>" not in html
-        assert "<b>" not in html
-        assert "&lt;img" in html  # la valeur reste VISIBLE, simplement inerte
-
-    def test_missing_report_escapes_labels_and_codes(self):
-        from backend.app.models.wizard_sts_import import _missing_html, ENTITY_LABELS
-
-        missing = {key: [] for key, _ in ENTITY_LABELS}
-        missing[ENTITY_LABELS[0][0]] = [{"label": "<script>alert(1)</script>", "code": "<x>"}]
-
-        html = _missing_html(missing)
-
-        assert "<script>" not in html
-        assert "<x>" not in html
-
-    def test_teacher_assignment_warnings_are_escaped(self):
-        from backend.app.models.wizard_teacher_assignment import _render_warnings_html
-
-        html = _render_warnings_html([{"message": '<img src=x onerror="alert(1)">'}])
-
-        assert "<img" not in html
-        assert "&lt;img" in html
-
-    def test_audit_report_escapes_the_school_name(self):
-        from backend.app.models.wizard_sts_export import _audit_html
-
-        class _School:
-            name = '<img src=x onerror="alert(1)">'
-
-        html = _audit_html([], _School())
-
-        assert "<img" not in html
+    # test_teacher_assignment_warnings_are_escaped : déplacé avec l'assistant dans le module
+    # timetable_preparation (tests/test_teacher_assignment_html_escaping.py).

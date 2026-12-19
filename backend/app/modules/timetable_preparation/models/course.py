@@ -1,0 +1,65 @@
+"""Mission, pondération du cours et pondérations par intervenant (module timetable_preparation)."""
+from sqlalchemy import ForeignKey, Integer
+from sqlalchemy.orm import mapped_column, relationship
+
+from backend.app.core.modules import ModelExtension
+from backend.app.models.base import exposed
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.core.i18n import N_
+
+
+class CoursePlanning(ModelExtension):
+    __extends__ = Course
+
+    mission_id = mapped_column(Integer, ForeignKey("ref_pacte_missions.id", ondelete="SET NULL"), nullable=True, info={"after": "composition_config", "label": N_("Mission")})
+    # Pointeur vers RefWeightingCoefficient plutôt qu'un flottant libre — seule façon de savoir si
+    # la valeur appartient à la nomenclature STS-web (RefWeightingCoefficient.is_sts_compliant,
+    # voir StsComplianceMixin) plutôt qu'une simple conviction locale. Même convention que
+    # modality_id : 1.00 est seedée EN PREMIER dans init_db.py pour que ce défaut (id=1) soit stable.
+    # Copiée telle quelle depuis Service.weighting_coefficient_id à la génération (voir
+    # wizard_course_generation.py) — jamais une FK vivante vers Service, cohérent avec le reste de
+    # la génération, qui copie plutôt que référence ; ni conversion ni recherche, la FK voyage à
+    # l'identique de MefService à Service puis à Course. Sert au calcul de
+    # weighted_duration_minutes ci-dessous, consommé par Teacher.hsa_duration_minutes (voir
+    # teacher-assignment-proposal.md §6). ondelete=RESTRICT : une pondération utilisée par un
+    # cours ne doit pas pouvoir disparaître.
+    weighting_coefficient_id = mapped_column(Integer, ForeignKey("ref_weighting_coefficients.id", ondelete="RESTRICT"), nullable=False, default=1, server_default="1", info={"after": "modality_id", "label": N_("Pondération"), "resource": "ref_weighting_coefficients"})
+    mission = relationship("RefPacteMission", back_populates="courses", info={"after": None})
+    # Nommée _ref et non weighting_coefficient : la cible porte elle-même une colonne
+    # weighting_coefficient (la valeur), un nom identique aurait masqué la valeur derrière l'objet
+    # — même raison que subject_relation ci-dessus, pas de collection inverse (voir School, retirée
+    # récemment pour la même raison : elle n'a aucun rôle métier, seule la FK porte le sens).
+    weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})
+    teacher_weightings = relationship(
+        "CourseTeacherWeighting", back_populates="course", passive_deletes="all",
+        info={"after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
+    )
+
+    @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True})
+    @property
+    def weighted_duration_minutes(self) -> int:
+        coefficient = self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
+        return round(self.duration_minutes * coefficient)
+
+    def weighting_for(self, teacher_id: int) -> float:
+        """
+        Pondération applicable à un intervenant : la sienne si une exception est saisie, sinon
+        celle du cours. C'est le seul point de lecture — personne ne doit interroger
+        `teacher_weightings` directement, sous peine d'oublier le repli.
+        """
+        for ligne in self.teacher_weightings:
+            if ligne.teacher_id == teacher_id:
+                return ligne.weighting_coefficient_ref.weighting_coefficient if ligne.weighting_coefficient_ref else 1.0
+        return self.weighting_coefficient_ref.weighting_coefficient if self.weighting_coefficient_ref else 1.0
+
+    @exposed(info={"after": "composition_mode", "label": N_("Pondérations hétérogènes"), "readOnly": True})
+    @property
+    def has_heterogeneous_weighting(self) -> bool:
+        """
+        Vrai si les intervenants de ce cours n'ont pas tous la même pondération. STS-web n'en
+        accepte qu'une par service : c'est l'audit d'export qui doit le signaler, plutôt que de
+        laisser un arbitrage silencieux se produire.
+        """
+        valeurs = {self.weighting_for(t.id) for t in self.teachers}
+        return len(valeurs) > 1
+

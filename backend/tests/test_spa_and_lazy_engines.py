@@ -10,7 +10,7 @@ from starlette.routing import Mount, Route
 from starlette.testclient import TestClient
 
 from backend.app.core.spa import UI_CSP, SpaStaticFiles
-from backend.app.solver.engine_protocol import lazy_engine, resolve_engine
+from backend.app.modules.timetable_solver.models.engine_protocol import lazy_engine, resolve_engine
 
 
 @pytest.fixture
@@ -92,10 +92,10 @@ def test_the_real_application_serves_the_ui_and_keeps_api_404s_as_json():
 
 def test_lazy_engine_resolves_only_when_selected():
     registry = {
-        "solverforge": lazy_engine("backend.app.solver.engine_protocol", "TerminationPolicy"),
+        "solverforge": lazy_engine("backend.app.modules.timetable_solver.models.engine_protocol", "TerminationPolicy"),
         "absent": lazy_engine("module_qui_n_existe_pas.adapter", "ENGINE"),
     }
-    from backend.app.solver.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
     assert resolve_engine(registry, "solverforge") is TerminationPolicy
     with pytest.raises(NotImplementedError, match="indisponible dans cette installation"):
         resolve_engine(registry, "absent")
@@ -103,10 +103,11 @@ def test_lazy_engine_resolves_only_when_selected():
         resolve_engine(registry, "inconnu")
 
 
+@pytest.mark.requires_modules("timetable_solver")
 def test_entry_registries_do_not_import_timefold_eagerly():
     import importlib
     for name in ("course_placement_solver", "classroom_assignment_solver", "optimize_pipeline_solver"):
-        module = importlib.import_module(f"backend.app.solver.{name}")
+        module = importlib.import_module(f"backend.app.modules.timetable_solver.models.{name}")
         registries = [v for k, v in vars(module).items() if k.endswith("_ENGINES")]
         assert registries, name
         for registry in registries:

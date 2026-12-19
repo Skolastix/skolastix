@@ -26,6 +26,7 @@ from backend.app.core.instance_admin import (
     require_super_admin, require_admin_of, is_super_admin, administrable_databases,
     databases_for_identity,
 )
+from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -79,12 +80,12 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
     email de réinitialisation si `send_password_reset` (voir CreateDatabasePayload).
     """
     if not db_registry.SLUG_PATTERN.match(payload.slug):
-        raise HTTPException(status_code=400, detail="Nom de base invalide (lettres, chiffres, tirets, underscores uniquement).")
+        raise HTTPException(status_code=400, detail=_("Nom de base invalide (lettres, chiffres, tirets, underscores uniquement)."))
     physical_slug = db_admin_ops.physical_slug_for_new_database(payload.slug)
     if db_registry.is_known_slug(physical_slug):
-        raise HTTPException(status_code=409, detail="Cette base existe déjà.")
+        raise HTTPException(status_code=409, detail=_("Cette base existe déjà."))
     if payload.send_password_reset and not any(p.protocol == "local_password" and p.active for p in settings.identity_providers):
-        raise HTTPException(status_code=400, detail="Le fournisseur \"local\" n'est pas actif sur cette instance.")
+        raise HTTPException(status_code=400, detail=_("Le fournisseur \"local\" n'est pas actif sur cette instance."))
 
     db_admin_ops.create_database(physical_slug)
     from backend.app.core.init_db import init_prod_data
@@ -110,7 +111,7 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
         if payload.send_password_reset:
             from backend.app.models.password_reset_token import PasswordResetToken
             from backend.app.core.mailer import send_password_reset_email
-            _, raw_token = PasswordResetToken.issue(db, idp.id, settings.auth.password_reset_ttl_minutes)
+            _issued, raw_token = PasswordResetToken.issue(db, idp.id, settings.auth.password_reset_ttl_minutes)
             db.commit()
             reset_url = f"{settings.server.public_base_url}/password-reset/confirm?token={raw_token}&db={physical_slug}"
             try:
@@ -136,12 +137,12 @@ class DuplicateDatabasePayload(BaseModel):
 @router.post("/admin/databases/{slug}/duplicate")
 def duplicate_database(slug: str, payload: DuplicateDatabasePayload, session: InstanceSession = Depends(require_super_admin)):
     if not db_registry.is_known_slug(slug):
-        raise HTTPException(status_code=404, detail="Base introuvable.")
+        raise HTTPException(status_code=404, detail=_("Base introuvable."))
     if not db_registry.SLUG_PATTERN.match(payload.new_slug):
-        raise HTTPException(status_code=400, detail="Nom de base invalide (lettres, chiffres, tirets, underscores uniquement).")
+        raise HTTPException(status_code=400, detail=_("Nom de base invalide (lettres, chiffres, tirets, underscores uniquement)."))
     physical_new_slug = db_admin_ops.physical_slug_for_new_database(payload.new_slug)
     if db_registry.is_known_slug(physical_new_slug):
-        raise HTTPException(status_code=409, detail="Cette base existe déjà.")
+        raise HTTPException(status_code=409, detail=_("Cette base existe déjà."))
     db_admin_ops.duplicate_database(slug, physical_new_slug)
     return {"status": "success", "slug": physical_new_slug}
 
@@ -149,7 +150,7 @@ def duplicate_database(slug: str, payload: DuplicateDatabasePayload, session: In
 @router.get("/admin/databases/{slug}/backup")
 def backup_database(slug: str, session: InstanceSession = Depends(require_admin_of)):
     if not db_registry.is_known_slug(slug):
-        raise HTTPException(status_code=404, detail="Base introuvable.")
+        raise HTTPException(status_code=404, detail=_("Base introuvable."))
     path = db_admin_ops.backup_database(slug)
     extension = path.suffix
     return FileResponse(
@@ -198,22 +199,90 @@ def restore_database(slug: str, payload: RestoreDatabasePayload, session: Instan
     (core/upload_limits.py), qui n'est donc pas optionnel.
     """
     if not db_registry.is_known_slug(slug):
-        raise HTTPException(status_code=404, detail="Base introuvable.")
+        raise HTTPException(status_code=404, detail=_("Base introuvable."))
     if payload.confirm != slug:
-        raise HTTPException(status_code=400, detail="La confirmation ne correspond pas au nom de la base.")
+        raise HTTPException(status_code=400, detail=_("La confirmation ne correspond pas au nom de la base."))
     try:
         content = base64.b64decode(payload.file.data_base64, validate=True)
     except (binascii.Error, ValueError):
-        raise HTTPException(status_code=400, detail="Fichier illisible (encodage base64 invalide).")
+        raise HTTPException(status_code=400, detail=_("Fichier illisible (encodage base64 invalide)."))
     db_admin_ops.restore_database(slug, content)
+    # Une ancienne sauvegarde est mise à niveau dans la foulée (modules ajoutés ou mis à jour
+    # depuis) — voir core/modules/upgrade.py. En cas d'échec, elle reste restaurée telle quelle et
+    # indisponible, avec le motif.
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    try:
+        ensure_database_ready(slug)
+    except DatabaseUnavailable as unavailable:
+        return {"status": "success", "warning": unavailable.message}
     return {"status": "success"}
 
 
 @router.delete("/admin/databases/{slug}")
 def delete_database(slug: str, confirm: str, session: InstanceSession = Depends(require_admin_of)):
     if not db_registry.is_known_slug(slug):
-        raise HTTPException(status_code=404, detail="Base introuvable.")
+        raise HTTPException(status_code=404, detail=_("Base introuvable."))
     if confirm != slug:
-        raise HTTPException(status_code=400, detail="La confirmation ne correspond pas au nom de la base.")
+        raise HTTPException(status_code=400, detail=_("La confirmation ne correspond pas au nom de la base."))
     db_admin_ops.delete_database(slug)
     return {"status": "success"}
+
+
+# --------------------------------------------------------------------------------------------
+# Modules activés dans une base (lot 10, voir core/modules/activation.py, architecture.md § 28.M)
+# --------------------------------------------------------------------------------------------
+
+def _ready_session(slug: str):
+    """Session système sur une base à jour (mise à niveau d'abord, comme à la première requête)."""
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+
+    if not db_registry.is_known_slug(slug):
+        raise HTTPException(status_code=404, detail=_("Base introuvable."))
+    try:
+        ensure_database_ready(slug)
+    except DatabaseUnavailable as unavailable:
+        raise HTTPException(status_code=503, detail={"code": unavailable.code, "message": unavailable.message})
+    # MODE SYSTÈME assumé : réglage de la console d'administration, réservé à un super-admin ou à un
+    # admin de cette base (require_admin_of) ; il touche une table technique et les droits livrés.
+    return db_registry.sessionmaker_for(slug)()
+
+
+@router.get("/admin/databases/{slug}/modules")
+def list_database_modules(slug: str, session: InstanceSession = Depends(require_admin_of)):
+    """Modules de l'instance et leur état dans cette base (actif ou non), dans l'ordre de chargement."""
+    from backend.app.core.modules.activation import module_states
+
+    db = _ready_session(slug)
+    try:
+        return {"modules": module_states(db)}
+    finally:
+        db.close()
+
+
+class ModuleActivationPayload(BaseModel):
+    active: bool
+
+
+@router.put("/admin/databases/{slug}/modules/{name}")
+def set_database_module(slug: str, name: str, payload: ModuleActivationPayload, session: InstanceSession = Depends(require_admin_of)):
+    """
+    Active ou désactive un module dans cette base, sans redémarrage : ses menus, écrans, droits,
+    rapports et routes disparaissent ou reviennent à la requête suivante ; ses données restent.
+    Refusé si un module actif en dépend (désactivation) ou s'il dépend d'un module inactif
+    (activation).
+    """
+    from backend.app.core.modules import ModuleError
+    from backend.app.core.modules.activation import module_states, set_module_active
+
+    db = _ready_session(slug)
+    try:
+        try:
+            set_module_active(db, name, payload.active)
+        except ModuleError as error:
+            db.rollback()
+            raise HTTPException(status_code=409, detail=str(error))
+        db.commit()
+        logger.info("Base %s : module %s %s", slug, name, "activé" if payload.active else "désactivé")
+        return {"modules": module_states(db)}
+    finally:
+        db.close()

@@ -488,11 +488,15 @@ body {
 }
 
 /* Alerts and Notifications */
+/* Au-dessus de toute couche de l'interface (panneau de l'assistant 900, fenêtres modales 1000,
+   listes déroulantes 2000, popin de cours 5000, grilles de préférences jusqu'à 10000) : un retour
+   d'action ne doit jamais être masqué. Décalé à gauche d'un panneau latéral de module ouvert
+   (--module-side-panel-width, voir App.vue::setSidePanelWidth), pour ne pas en couvrir le contenu. */
 .notification-container {
   position: fixed;
   bottom: 24px;
-  right: 24px;
-  z-index: 100;
+  right: calc(24px + var(--module-side-panel-width, 0px));
+  z-index: 12000;
   display: flex;
   flex-direction: column;
   gap: 12px;

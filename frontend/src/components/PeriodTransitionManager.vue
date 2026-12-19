@@ -1,10 +1,10 @@
 <template>
   <div class="period-transition-manager glass-morphism">
     <div class="manager-header">
-      <h3 class="title">📅 Calendrier des Périodes</h3>
+      <h3 class="title">📅 {{ $gettext('Calendrier des Périodes') }}</h3>
       
       <div class="school-selector-container">
-        <label for="school-select" class="selector-label">Établissement :</label>
+        <label for="school-select" class="selector-label">{{ $gettext('Établissement :') }}</label>
         <select id="school-select" v-model="selectedSchoolId" class="select-custom">
           <option v-for="school in schools" :key="school.id" :value="school.id">
             {{ school.name }}
@@ -13,42 +13,42 @@
       </div>
 
       <div v-if="activeSchool && hasSchoolDates" class="school-year-badge">
-        Année scolaire : <strong>{{ formatDateNice(activeSchool.student_start_date) }}</strong> au <strong>{{ formatDateNice(activeSchool.student_end_date) }}</strong>
+        {{ $gettext('Année scolaire :') }} <strong>{{ formatDateNice(activeSchool.student_start_date) }}</strong> {{ $gettext('au') }} <strong>{{ formatDateNice(activeSchool.student_end_date) }}</strong>
       </div>
     </div>
 
     <div v-if="!periodTypeId" class="placeholder-view">
       <div class="placeholder-icon">👈</div>
-      <p class="placeholder-text">Sélectionnez un type de période à gauche pour configurer son calendrier.</p>
+      <p class="placeholder-text">{{ $gettext('Sélectionnez un type de période à gauche pour configurer son calendrier.') }}</p>
     </div>
 
     <div v-else class="manager-content">
       <div v-if="!hasSchoolDates" class="alert-warning">
-        ⚠️ Renseignez d'abord les dates de rentrée et de sortie dans la fiche établissement.
+        ⚠️ {{ $gettext('Renseignez d\'abord les dates de rentrée et de sortie dans la fiche établissement.') }}
       </div>
 
       <div v-else class="table-wrapper">
         <table class="premium-table">
           <thead>
             <tr class="header-tr">
-              <th style="width: 15%;" class="header-th">Code</th>
-              <th style="width: 40%;" class="header-th">Nom de la période</th>
-              <th style="width: 20%;" class="header-th">Date Début</th>
-              <th style="width: 20%;" class="header-th">Date Fin (Transition)</th>
+              <th style="width: 15%;" class="header-th">{{ $gettext('Code') }}</th>
+              <th style="width: 40%;" class="header-th">{{ $gettext('Nom de la période') }}</th>
+              <th style="width: 20%;" class="header-th">{{ $gettext('Date Début') }}</th>
+              <th style="width: 20%;" class="header-th">{{ $gettext('Date Fin (Transition)') }}</th>
               <th style="width: 5%;" class="header-th actions-th"></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(p, index) in localPeriods" :key="index" class="body-tr">
               <td class="body-td">
-                <input type="text" v-model="p.code" class="inline-input" placeholder="ex: S1" required />
+                <input type="text" v-model="p.code" class="inline-input" :placeholder="$gettext('ex: S1')" required />
               </td>
               <td class="body-td">
-                <input type="text" v-model="p.name" class="inline-input" placeholder="ex: Semestre 1" required />
+                <input type="text" v-model="p.name" class="inline-input" :placeholder="$gettext('ex: Semestre 1')" required />
               </td>
               <td class="body-td">
                 <span v-if="index === 0" class="date-text locked">
-                  {{ formatDateNice(p.start_date) }} (Rentrée - Verrouillée)
+                  {{ formatDateNice(p.start_date) }} {{ $gettext('(Rentrée - Verrouillée)') }}
                 </span>
                 <span v-else class="date-text">
                   {{ formatDateNice(p.start_date) }}
@@ -56,7 +56,7 @@
               </td>
               <td class="body-td">
                 <span v-if="index === localPeriods.length - 1" class="date-text locked">
-                  {{ formatDateNice(p.end_date) }} (Sortie - Verrouillée)
+                  {{ formatDateNice(p.end_date) }} {{ $gettext('(Sortie - Verrouillée)') }}
                 </span>
                 <input 
                   v-else 
@@ -74,7 +74,7 @@
                     v-if="localPeriods.length > 1" 
                     class="btn-action btn-delete" 
                     @click.stop="deletePeriod(index)"
-                    title="Supprimer (fusionne l'intervalle)"
+                    :title="$gettext('Supprimer (fusionne l\'intervalle)')"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -85,7 +85,7 @@
             </tr>
             <tr v-if="localPeriods.length === 0">
               <td colspan="5" class="empty-row text-center" style="padding: 20px;">
-                Aucune période définie. Cliquez sur "Ajouter une période" pour commencer.
+                {{ $gettext('Aucune période définie. Cliquez sur "Ajouter une période" pour commencer.') }}
               </td>
             </tr>
           </tbody>
@@ -94,14 +94,14 @@
 
       <div class="actions-footer">
         <button class="btn btn-secondary btn-sm" @click="addPeriod">
-          ➕ Ajouter une période
+          ➕ {{ $gettext('Ajouter une période') }}
         </button>
         <button 
           class="btn btn-primary btn-sm" 
           :disabled="saving" 
           @click="savePeriods"
         >
-          {{ saving ? 'Enregistrement...' : '💾 Enregistrer' }}
+          {{ saving ? $gettext('Enregistrement...') : '💾 ' + $gettext('Enregistrer') }}
         </button>
       </div>
     </div>
@@ -112,6 +112,8 @@
 import { ref, computed, watch } from 'vue';
 import * as api from '../services/api';
 import { useGenericCache } from '../composables/useGenericCache';
+import { $gettext } from '../i18n';
+import { formatDate } from '../utils/format';
 
 interface School {
   id: number;
@@ -203,7 +205,7 @@ function formatDateNice(dateStr: string): string {
   if (!dateStr) return '';
   try {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return formatDate(d);
   } catch {
     return dateStr;
   }
@@ -237,7 +239,7 @@ function addPeriod() {
       period_type_id: typeId,
       school_id: selectedSchoolId.value,
       code: 'P1',
-      name: 'Période 1',
+      name: $gettext('Période %{number}', { number: 1 }),
       start_date: activeSchool.value.student_start_date,
       end_date: activeSchool.value.student_end_date,
       isNew: true
@@ -252,7 +254,7 @@ function addPeriod() {
   const diffDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays <= 2) {
-    alert("La période est trop courte pour être divisée.");
+    alert($gettext("La période est trop courte pour être divisée."));
     return;
   }
 
@@ -267,7 +269,7 @@ function addPeriod() {
     period_type_id: typeId,
     school_id: selectedSchoolId.value,
     code: 'P' + nextNum,
-    name: 'Période ' + nextNum,
+    name: $gettext('Période %{number}', { number: nextNum }),
     start_date: addDays(midDateStr, 1),
     end_date: oldEndDate,
     isNew: true
@@ -310,14 +312,14 @@ async function savePeriods() {
         await api.updateGenericItem('periods', p.id, payload);
       }
     }
-    alert("Enregistré avec succès !");
+    alert($gettext("Enregistré avec succès !"));
     emit('change');
     // Invalide le cache partagé 'periods' (pas de rappel local à loadPeriods() : le fetch était
     // auparavant refait ici à la main faute de cache commun — désormais schoolPeriods se
     // rafraîchit lui-même, et localPeriods avec, via le watch ci-dessus).
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: 'periods' } }));
   } catch (e: any) {
-    alert("Erreur : " + (e.message || e));
+    alert($gettext('Erreur : %{message}', { message: e.message || e }));
   } finally {
     saving.value = false;
   }

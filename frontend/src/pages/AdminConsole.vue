@@ -1,42 +1,43 @@
 <template>
   <div class="admin-shell">
     <header class="admin-header">
-      <BaseLogo size="lg" label="Klepsydrix — Console d'administration" />
-      <button class="link-button" @click="logout">Se déconnecter</button>
+      <BaseLogo size="lg" :label="$gettext('Klepsydrix — Console d\'administration')" />
+      <button class="link-button" @click="logout">{{ $gettext('Se déconnecter') }}</button>
     </header>
 
     <main class="admin-main">
-      <div v-if="loading" class="state-message">Chargement…</div>
+      <div v-if="loading" class="state-message">{{ $gettext('Chargement…') }}</div>
       <div v-else-if="loadError" class="state-message error">{{ loadError }}</div>
       <template v-else>
         <div class="toolbar">
           <span class="scope-badge" :class="{ super: isSuperAdmin }">
-            {{ isSuperAdmin ? 'Super-administrateur — accès à toutes les bases' : 'Administrateur de vos bases uniquement' }}
+            {{ isSuperAdmin ? $gettext('Super-administrateur — accès à toutes les bases') : $gettext('Administrateur de vos bases uniquement') }}
           </span>
-          <BaseButton v-if="isSuperAdmin" @click="showCreateModal = true">Créer une base</BaseButton>
+          <BaseButton v-if="isSuperAdmin" @click="showCreateModal = true">{{ $gettext('Créer une base') }}</BaseButton>
         </div>
 
         <div v-if="actionError" class="state-message error">{{ actionError }}</div>
         <div v-if="actionSuccess" class="state-message success">{{ actionSuccess }}</div>
 
         <div v-if="databases.length === 0" class="state-message">
-          Aucune base administrable pour cette identité.
+          {{ $gettext('Aucune base administrable pour cette identité.') }}
         </div>
         <table v-else class="db-table">
           <thead>
             <tr>
-              <th>Base</th>
-              <th>Actions</th>
+              <th>{{ $gettext('Base') }}</th>
+              <th>{{ $gettext('Actions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="slug in databases" :key="slug">
               <td class="db-name">{{ slug }}</td>
               <td class="db-actions">
-                <button class="link-button" @click="downloadBackup(slug)">Sauvegarder</button>
-                <button v-if="isSuperAdmin" class="link-button" @click="openDuplicate(slug)">Dupliquer</button>
-                <button class="link-button" @click="openRestore(slug)">Restaurer</button>
-                <button class="link-button danger" @click="openDelete(slug)">Supprimer</button>
+                <button class="link-button" @click="openModules(slug)">{{ $gettext('Modules') }}</button>
+                <button class="link-button" @click="downloadBackup(slug)">{{ $gettext('Sauvegarder') }}</button>
+                <button v-if="isSuperAdmin" class="link-button" @click="openDuplicate(slug)">{{ $gettext('Dupliquer') }}</button>
+                <button class="link-button" @click="openRestore(slug)">{{ $gettext('Restaurer') }}</button>
+                <button class="link-button danger" @click="openDelete(slug)">{{ $gettext('Supprimer') }}</button>
               </td>
             </tr>
           </tbody>
@@ -45,79 +46,106 @@
     </main>
 
     <!-- Créer une base (super-admin) -->
-    <BaseModal v-model="showCreateModal" title="Créer une base" width="420px">
+    <BaseModal v-model="showCreateModal" :title="$gettext('Créer une base')" width="420px">
       <form class="modal-form" @submit.prevent="submitCreate">
-        <BaseInput v-model="createSlug" label="Nom de la base" placeholder="ex: college-jean-jaures" required />
-        <BaseInput v-model="createAdminEmail" type="email" label="Email de l'administrateur désigné" placeholder="ex: proviseur@ac-exemple.fr" required />
+        <BaseInput v-model="createSlug" :label="$gettext('Nom de la base')" :placeholder="$gettext('ex: college-jean-jaures')" required />
+        <BaseInput v-model="createAdminEmail" type="email" :label="$gettext('Email de l\'administrateur désigné')" :placeholder="$gettext('ex: proviseur@ac-exemple.fr')" required />
         <p class="hint">
-          L'administrateur désigné n'a pas besoin d'avoir déjà un compte : sa ligne d'identité sera
-          rapprochée automatiquement lors de sa première connexion (email correspondant).
+          {{ $gettext('L\'administrateur désigné n\'a pas besoin d\'avoir déjà un compte : sa ligne d\'identité sera rapprochée automatiquement lors de sa première connexion (email correspondant).') }}
         </p>
         <BaseToggle v-if="isLocalProviderActive" v-model="createSendPasswordReset">
-          <template #right>Envoyer un lien de réinitialisation de mot de passe</template>
+          <template #right>{{ $gettext('Envoyer un lien de réinitialisation de mot de passe') }}</template>
         </BaseToggle>
         <p v-if="isLocalProviderActive && createSendPasswordReset" class="hint">
-          Un compte local sera créé pour cet email, sans mot de passe, et un lien de
-          réinitialisation lui sera envoyé pour qu'il en définisse un.
+          {{ $gettext('Un compte local sera créé pour cet email, sans mot de passe, et un lien de réinitialisation lui sera envoyé pour qu\'il en définisse un.') }}
         </p>
         <div v-if="createError" class="state-message error">{{ createError }}</div>
         <div class="modal-actions">
-          <BaseButton type="submit" :loading="submitting">Créer</BaseButton>
+          <BaseButton type="submit" :loading="submitting">{{ $gettext('Créer') }}</BaseButton>
         </div>
       </form>
     </BaseModal>
 
     <!-- Dupliquer une base (super-admin) -->
-    <BaseModal v-model="showDuplicateModal" title="Dupliquer une base" width="420px">
+    <BaseModal v-model="showDuplicateModal" :title="$gettext('Dupliquer une base')" width="420px">
       <form class="modal-form" @submit.prevent="submitDuplicate">
-        <p class="hint">Source : <strong>{{ targetSlug }}</strong></p>
-        <BaseInput v-model="duplicateNewSlug" label="Nom de la nouvelle base" placeholder="ex: college-jean-jaures-test" required />
+        <p class="hint">{{ $gettext('Source :') }} <strong>{{ targetSlug }}</strong></p>
+        <BaseInput v-model="duplicateNewSlug" :label="$gettext('Nom de la nouvelle base')" :placeholder="$gettext('ex: college-jean-jaures-test')" required />
         <div v-if="duplicateError" class="state-message error">{{ duplicateError }}</div>
         <div class="modal-actions">
-          <BaseButton type="submit" :loading="submitting">Dupliquer</BaseButton>
+          <BaseButton type="submit" :loading="submitting">{{ $gettext('Dupliquer') }}</BaseButton>
         </div>
       </form>
     </BaseModal>
 
     <!-- Restaurer une base (destructif) -->
-    <BaseModal v-model="showRestoreModal" title="Restaurer une base" width="440px">
+    <BaseModal v-model="showRestoreModal" :title="$gettext('Restaurer une base')" width="440px">
       <form class="modal-form" @submit.prevent="submitRestore">
         <p class="hint warning">
-          ⚠️ « Annule et remplace » — le contenu actuel de <strong>{{ targetSlug }}</strong> sera
-          intégralement perdu et remplacé par le fichier importé.
+          ⚠️ {{ $gettext('« Annule et remplace » — le contenu actuel de') }} <strong>{{ targetSlug }}</strong> {{ $gettext('sera intégralement perdu et remplacé par le fichier importé.') }}
         </p>
         <label class="file-label">
-          Fichier de sauvegarde
+          {{ $gettext('Fichier de sauvegarde') }}
           <input type="file" required @change="onRestoreFileChange" />
         </label>
         <BaseInput
           v-model="restoreConfirm"
-          :label="`Tapez « ${targetSlug} » pour confirmer`"
+          :label="$gettext('Tapez « %{name} » pour confirmer', { name: targetSlug })"
           :placeholder="targetSlug || ''"
           required
         />
         <div v-if="restoreError" class="state-message error">{{ restoreError }}</div>
         <div class="modal-actions">
-          <BaseButton type="submit" :loading="submitting" :disabled="restoreConfirm !== targetSlug">Restaurer</BaseButton>
+          <BaseButton type="submit" :loading="submitting" :disabled="restoreConfirm !== targetSlug">{{ $gettext('Restaurer') }}</BaseButton>
         </div>
       </form>
     </BaseModal>
 
+    <!-- Modules activés dans une base (lot 10, voir core/modules/activation.py) -->
+    <BaseModal v-model="showModulesModal" :title="$gettext('Modules de la base « %{name} »', { name: targetSlug })" width="560px">
+      <div class="modal-form">
+        <p class="hint">
+          {{ $gettext('Un module désactivé disparaît de cette base seulement : menus, écrans, droits, rapports. Ses données sont conservées et reviennent s\'il est réactivé.') }}
+        </p>
+        <div v-if="modulesLoading" class="state-message">{{ $gettext('Chargement…') }}</div>
+        <ul v-else class="module-list">
+          <!-- Clé renouvelée à chaque réponse : un changement refusé remet l'interrupteur à sa place. -->
+          <li v-for="module in modules" :key="`${module.name}-${modulesVersion}`" class="module-item">
+            <BaseToggle
+              :model-value="module.active"
+              :disabled="modulesSaving !== ''"
+              @update:model-value="(value: boolean) => toggleModule(module, value)"
+            >
+              <template #right>
+                <span class="module-label">{{ module.label }}</span>
+                <span class="module-meta">{{ module.name }} · {{ module.version }}</span>
+              </template>
+            </BaseToggle>
+            <p v-if="module.description" class="module-description">{{ module.description }}</p>
+            <p v-if="module.depends.length" class="module-description">
+              {{ $gettext('Dépend de : %{names}', { names: module.depends.join(', ') }) }}
+            </p>
+          </li>
+        </ul>
+        <div v-if="modulesError" class="state-message error">{{ modulesError }}</div>
+      </div>
+    </BaseModal>
+
     <!-- Supprimer une base (destructif) -->
-    <BaseModal v-model="showDeleteModal" title="Supprimer une base" width="420px">
+    <BaseModal v-model="showDeleteModal" :title="$gettext('Supprimer une base')" width="420px">
       <form class="modal-form" @submit.prevent="submitDelete">
         <p class="hint warning">
-          ⚠️ Suppression définitive de <strong>{{ targetSlug }}</strong> et de toutes ses données.
+          ⚠️ {{ $gettext('Suppression définitive de') }} <strong>{{ targetSlug }}</strong> {{ $gettext('et de toutes ses données.') }}
         </p>
         <BaseInput
           v-model="deleteConfirm"
-          :label="`Tapez « ${targetSlug} » pour confirmer`"
+          :label="$gettext('Tapez « %{name} » pour confirmer', { name: targetSlug })"
           :placeholder="targetSlug || ''"
           required
         />
         <div v-if="deleteError" class="state-message error">{{ deleteError }}</div>
         <div class="modal-actions">
-          <BaseButton type="submit" :loading="submitting" :disabled="deleteConfirm !== targetSlug">Supprimer</BaseButton>
+          <BaseButton type="submit" :loading="submitting" :disabled="deleteConfirm !== targetSlug">{{ $gettext('Supprimer') }}</BaseButton>
         </div>
       </form>
     </BaseModal>
@@ -132,6 +160,7 @@ import BaseModal from '../components/BaseModal.vue';
 import BaseInput from '../components/BaseInput.vue';
 import BaseToggle from '../components/BaseToggle.vue';
 import BaseLogo from '../components/BaseLogo.vue';
+import { $gettext } from '../i18n';
 
 const databases = ref<string[]>([]);
 const isSuperAdmin = ref(false);
@@ -176,19 +205,35 @@ const deleteError = ref('');
 
 const targetSlug = ref('');
 
+interface DatabaseModule {
+  name: string;
+  label: string;
+  description: string;
+  version: string;
+  active: boolean;
+  depends: string[];
+  dependents: string[];
+}
+const showModulesModal = ref(false);
+const modules = ref<DatabaseModule[]>([]);
+const modulesLoading = ref(false);
+const modulesSaving = ref('');
+const modulesError = ref('');
+const modulesVersion = ref(0);
+
 async function loadDatabases() {
   loading.value = true;
   loadError.value = '';
   try {
     const response = await apiFetch('/api/instance/admin/databases');
     if (!response.ok) {
-      throw new Error(response.status === 403 ? "Vous n'avez accès à la console d'administration d'aucune base." : 'Erreur lors du chargement des bases.');
+      throw new Error(response.status === 403 ? $gettext("Vous n'avez accès à la console d'administration d'aucune base.") : $gettext('Erreur lors du chargement des bases.'));
     }
     const data = await response.json();
     databases.value = data.databases || [];
     isSuperAdmin.value = !!data.is_super_admin;
   } catch (e) {
-    loadError.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    loadError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     loading.value = false;
   }
@@ -215,7 +260,7 @@ async function submitCreate() {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : 'Erreur lors de la création.');
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la création.'));
     }
     const data = await response.json();
     showCreateModal.value = false;
@@ -225,12 +270,12 @@ async function submitCreate() {
     createSendPasswordReset.value = false;
     flashSuccess(
       requestedReset && !data.password_reset_email_sent
-        ? "Base créée, mais l'envoi de l'email de réinitialisation a échoué (voir les journaux du serveur)."
-        : 'Base créée avec succès.',
+        ? $gettext("Base créée, mais l'envoi de l'email de réinitialisation a échoué (voir les journaux du serveur).")
+        : $gettext('Base créée avec succès.'),
     );
     await loadDatabases();
   } catch (e) {
-    createError.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    createError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }
@@ -254,15 +299,62 @@ async function submitDuplicate() {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : 'Erreur lors de la duplication.');
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la duplication.'));
     }
     showDuplicateModal.value = false;
-    flashSuccess(`Base « ${targetSlug.value} » dupliquée avec succès.`);
+    flashSuccess($gettext('Base « %{name} » dupliquée avec succès.', { name: targetSlug.value }));
     await loadDatabases();
   } catch (e) {
-    duplicateError.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    duplicateError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
+  }
+}
+
+async function openModules(slug: string) {
+  targetSlug.value = slug;
+  modules.value = [];
+  modulesError.value = '';
+  showModulesModal.value = true;
+  modulesLoading.value = true;
+  try {
+    const response = await apiFetch(`/api/instance/admin/databases/${encodeURIComponent(slug)}/modules`);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors du chargement des modules.'));
+    }
+    modules.value = (await response.json()).modules || [];
+  } catch (e) {
+    modulesError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
+  } finally {
+    modulesLoading.value = false;
+  }
+}
+
+// Un module se (dés)active aussitôt, sans bouton d'enregistrement : le serveur refuse un changement
+// qui laisserait un module actif sans l'un de ceux dont il dépend, et renvoie l'état de tous.
+async function toggleModule(module: DatabaseModule, active: boolean) {
+  modulesSaving.value = module.name;
+  modulesError.value = '';
+  try {
+    const response = await apiFetch(
+      `/api/instance/admin/databases/${encodeURIComponent(targetSlug.value)}/modules/${encodeURIComponent(module.name)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active }),
+      },
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la modification du module.'));
+    }
+    modules.value = data.modules || [];
+  } catch (e) {
+    modulesError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
+  } finally {
+    modulesSaving.value = '';
+    modulesVersion.value += 1;
   }
 }
 
@@ -286,20 +378,20 @@ function onRestoreFileChange(event: Event) {
   restoreFile.value = input.files?.[0] || null;
 }
 
-// Même lecture que BinaryFileField.vue (readAsDataURL puis découpe du préfixe "data:...;base64,")
+// Même lecture que BinaryFileField.vue (readAsDataURL puis découpe du préfixe « data:…;base64, »)
 // — un seul et même format d'échange pour tous les fichiers envoyés à l'API.
 function toBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve((reader.result as string).split(',')[1] || '');
-    reader.onerror = () => reject(new Error('Lecture du fichier impossible.'));
+    reader.onerror = () => reject(new Error($gettext('Lecture du fichier impossible.')));
     reader.readAsDataURL(file);
   });
 }
 
 async function submitRestore() {
   if (!restoreFile.value) {
-    restoreError.value = 'Sélectionnez un fichier.';
+    restoreError.value = $gettext('Sélectionnez un fichier.');
     return;
   }
   submitting.value = true;
@@ -321,12 +413,12 @@ async function submitRestore() {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : 'Erreur lors de la restauration.');
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la restauration.'));
     }
     showRestoreModal.value = false;
-    flashSuccess(`Base « ${targetSlug.value} » restaurée avec succès.`);
+    flashSuccess($gettext('Base « %{name} » restaurée avec succès.', { name: targetSlug.value }));
   } catch (e) {
-    restoreError.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    restoreError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }
@@ -349,13 +441,13 @@ async function submitDelete() {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : 'Erreur lors de la suppression.');
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Erreur lors de la suppression.'));
     }
     showDeleteModal.value = false;
-    flashSuccess(`Base « ${targetSlug.value} » supprimée.`);
+    flashSuccess($gettext('Base « %{name} » supprimée.', { name: targetSlug.value }));
     await loadDatabases();
   } catch (e) {
-    deleteError.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    deleteError.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }
@@ -478,6 +570,38 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--spacing-md);
 }
+.module-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.module-item {
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 8px;
+}
+
+.module-label {
+  font-weight: 600;
+}
+
+.module-meta {
+  margin-left: 8px;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
+.module-description {
+  margin: 4px 0 0 0;
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
 .hint {
   font-size: 0.85rem;
   color: var(--text-muted);

@@ -21,6 +21,7 @@ from backend.app.core.route_guard import system_scoped
 from backend.app.core.mailer import send_password_reset_email
 from backend.app.models.user import UserIdentityProvider
 from backend.app.models.password_reset_token import PasswordResetToken
+from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,7 @@ def login_local(payload: LocalLoginPayload, request: Request, response: Response
     if idp is None:
         rate_limit.record("login_local", f"{ip}|{slug}|{payload.identifier}")
         logger.warning("Échec de connexion locale depuis %s (base : %s, identifiant : %s)", ip, slug, payload.identifier)
-        raise HTTPException(status_code=401, detail="Identifiant ou mot de passe incorrect.")
+        raise HTTPException(status_code=401, detail=_("Identifiant ou mot de passe incorrect."))
 
     # Rejet immédiat, avant même de poser la session — meilleure UX qu'attendre le premier appel
     # applicatif (bloqué de toute façon par database.py::current_db_user, protection faisant
@@ -84,7 +85,7 @@ def login_local(payload: LocalLoginPayload, request: Request, response: Response
     # Pas de log WARNING ici (contrairement à l'échec de mot de passe ci-dessus) : le mot de passe
     # était CORRECT, ce n'est pas un signal de brute-force à faire remonter à fail2ban.
     if not idp.user.active:
-        raise HTTPException(status_code=403, detail="Ce compte est désactivé.")
+        raise HTTPException(status_code=403, detail=_("Ce compte est désactivé."))
 
     # last_login_at n'est PAS mise à jour ici — mécanisme générique désormais commun à local ET
     # OIDC (voir database.py::current_db_user, architecture.md §9.I) : dès la prochaine requête sur
@@ -162,7 +163,7 @@ def password_reset_confirm(payload: PasswordResetConfirmPayload, db: Session = D
     ne distingue jamais la raison précise — même principe d'énumération que /password-reset/request)."""
     idp = PasswordResetToken.consume(db, payload.token)
     if idp is None:
-        raise HTTPException(status_code=400, detail="Lien invalide ou expiré.")
+        raise HTTPException(status_code=400, detail=_("Lien invalide ou expiré."))
     idp.set_local_password(db, payload.new_password)
     db.commit()
     return {"status": "success"}
@@ -201,13 +202,13 @@ def password_change(
         UserIdentityProvider.user_id == user.id,
     ).first()
     if idp is None:
-        raise HTTPException(status_code=400, detail="Aucun compte local associé à cet utilisateur.")
+        raise HTTPException(status_code=400, detail=_("Aucun compte local associé à cet utilisateur."))
 
     previous_user_id = getattr(db, "klepsydrix_user_id", None)
     db.klepsydrix_user_id = None
     try:
         if not idp.verify_password(db, payload.current_password):
-            raise HTTPException(status_code=401, detail="Mot de passe actuel incorrect.")
+            raise HTTPException(status_code=401, detail=_("Mot de passe actuel incorrect."))
         idp.set_local_password(db, payload.new_password)
     finally:
         db.klepsydrix_user_id = previous_user_id
@@ -235,7 +236,7 @@ def password_change(
 async def oidc_login(provider_key: str, request: Request, next: str = "/"):
     client = oauth.create_client(provider_key)
     if client is None:
-        raise HTTPException(status_code=404, detail="Fournisseur d'identité inconnu.")
+        raise HTTPException(status_code=404, detail=_("Fournisseur d'identité inconnu."))
     redirect_uri = str(request.url_for("oidc_callback", provider_key=provider_key)) + f"?next={next}"
     return await client.authorize_redirect(request, redirect_uri)
 
@@ -261,7 +262,7 @@ async def oidc_callback(provider_key: str, request: Request, response: Response,
     """
     client = oauth.create_client(provider_key)
     if client is None:
-        raise HTTPException(status_code=404, detail="Fournisseur d'identité inconnu.")
+        raise HTTPException(status_code=404, detail=_("Fournisseur d'identité inconnu."))
     token = await client.authorize_access_token(request)
     claims = token.get("userinfo") or {}
 
@@ -274,7 +275,7 @@ async def oidc_callback(provider_key: str, request: Request, response: Response,
     email = mapped.get("email")
 
     if not external_subject:
-        raise HTTPException(status_code=400, detail="Le fournisseur d'identité n'a pas renvoyé d'identifiant exploitable.")
+        raise HTTPException(status_code=400, detail=_("Le fournisseur d'identité n'a pas renvoyé d'identifiant exploitable."))
 
     set_session_cookie(response, provider_key=provider_key, subject=external_subject, first_name=first_name, last_name=last_name, email=email)
     from starlette.responses import RedirectResponse

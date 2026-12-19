@@ -1,0 +1,260 @@
+// Branchements du module timetable_solver sur l'application (voir modules/registry.ts, AppHooks) :
+// suivi des calculs lancés côté serveur, calcul dans le navigateur (WebAssembly), aide au
+// placement, score de l'emploi du temps. Repris d'App.vue (plan_modularite.md § 5.9, lot 7) sans
+// changement de comportement : App.vue appelle ces branchements sans rien savoir du calcul, et
+// fonctionne sans eux quand le module n'est pas chargé (placement des cours à la main).
+import { ref } from 'vue';
+import type { AppHooks, AppHost, TimetableScore } from '../registry';
+import * as api from './api';
+import { useClientSolve } from './useClientSolve';
+import { useLocalHeatmap } from './useLocalHeatmap';
+import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
+import { $gettext } from '../../i18n';
+
+// État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
+// (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
+export const solverProgress = ref<{ hard_score: number; medium_score?: number; soft_score: number } | null>(null);
+export const solverElapsedSeconds = ref<number | null>(null);
+export const solverTimeLimitSeconds = ref<number | null>(null);
+// QUEUED : une résolution est demandée mais n'a pas encore obtenu d'emplacement (voir
+// solver_orchestration.py::SolverState, "Concurrence des résolutions") — la base reste normalement
+// modifiable tant que ce statut dure, seul SOLVING bloque l'écriture (mode exclusif, côté backend).
+export const solverIsQueued = ref<boolean>(false);
+export const solverQueuePosition = ref<number | null>(null);
+export const solverQueueLength = ref<number>(0);
+// kind/pipeline_step/pipeline_total_steps (voir plan salles §4) : distinguent placement/attribution
+// des salles/optimisation, y compris les 2 phases du pipeline /optimize.
+export const solverKind = ref<string | null>(null);
+export const solverPipelineStep = ref<number>(1);
+export const solverPipelineTotalSteps = ref<number>(1);
+
+// Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
+// distingue, pour stopSolve ci-dessous, lequel des deux chemins est actuellement en cours (annuler
+// un Worker local n'a rien à voir avec POST /api/timetable/stop) ; les refs ci-dessus restent la
+// SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin.
+const clientSolveActive = ref<boolean>(false);
+
+let host: AppHost;
+let clientSolve: ReturnType<typeof useClientSolve>;
+
+// Heatmap locale (mode client, WASM, plan_migration_multi_solver.md §5.4) — voir
+// useLocalHeatmap.ts pour le détail complet du cache/invalidation.
+const localHeatmap = useLocalHeatmap();
+
+// RPC d'assistant pouvant tourner côté navigateur (plan_migration_multi_solver.md §5.x) — un RPC
+// absent d'ici suit toujours le vrai appel serveur (voir rpcOverride ci-dessous), quel que soit le
+// mode. `mutatedResources` : mêmes valeurs que ce que le VRAI RPC renvoie (voir
+// wizards/course_placement.py, wizards/classroom_assignment.py) — l'assistant générique dispatche
+// un CustomEvent `resource:mutated` par entrée, peu importe d'où vient le résultat.
+// `rpc_start_optimize` (wizards/optimize_timetable.py, pipeline à 1 ou 2 phases) n'a pas sa place
+// dans cette table : ni un domaine solveur unique, ni les mêmes kwargs — traité à part dans
+// rpcOverride ci-dessous (clientSolve.runOptimizePipeline).
+const SOLVER_RPC: Record<string, { kind: 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT'; mutatedResources: string[] }> = {
+  rpc_start_course_placement: { kind: 'COURSE_PLACEMENT', mutatedResources: ['courses'] },
+  rpc_start_classroom_assignment: { kind: 'CLASSROOM_ASSIGNMENT', mutatedResources: ['course_classroom_requirements'] },
+};
+const OPTIMIZE_PIPELINE_RPC = 'rpc_start_optimize';
+const OPTIMIZE_PIPELINE_MUTATED_RESOURCES = ['courses', 'course_classroom_requirements'];
+
+// Remplace l'appel RPC réel (voir GenericWizard.vue::rpcOverride) UNIQUEMENT si (a) ce step appelle
+// un RPC solveur connu ET (b) le mode courant est "client" — sinon renvoie `null`, et
+// GenericWizard.vue appelle le vrai RPC comme toujours. L'assistant reste ouvert tel quel dans les
+// deux cas (ex : le choix TEACHER/DIVISION d'« Attribuer les salles » continue de se faire dans le
+// MÊME formulaire, que le calcul tourne ensuite côté serveur ou côté navigateur).
+//
+// Le calcul lui-même N'EST PAS attendu ici (la modale restait sinon ouverte, avec SON PROPRE
+// spinner, pendant toute la durée du calcul — masquant SolverProgressOverlay, qui lit les MÊMES
+// refs que le chemin serveur). Même sémantique que ce chemin serveur, dont le thread Python ne
+// l'est pas non plus (fire-and-forget) : la modale se ferme tout de suite, `resource:mutated` part
+// immédiatement, et la couche de progression prend le relais ; les données sont rechargées une
+// fois le calcul RÉEL terminé (équivalent client de checkStatus() sur la transition SOLVING ->
+// fini côté serveur).
+async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<any> {
+  const isOptimizePipeline = rpc === OPTIMIZE_PIPELINE_RPC;
+  const entry = SOLVER_RPC[rpc];
+  if (!isOptimizePipeline && !entry) return null;
+  const mode = await api.fetchSolverMode();
+  if (mode.execution_mode !== 'client') return null;
+
+  clientSolveActive.value = true;
+  const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
+  const solvePromise = isOptimizePipeline
+    ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups)
+    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
+
+  solvePromise
+    .catch((err: any) => {
+      host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
+    })
+    .finally(() => {
+      clientSolveActive.value = false;
+      host.reloadData();
+    });
+
+  return { status: 'success', mutated_resources: mutatedResources };
+}
+
+let pollingInterval: number | undefined;
+
+// Sondage d'une résolution serveur : au démarrage (une résolution lancée par un autre onglet ou un
+// autre utilisateur peut être en cours), puis toutes les 3 s tant qu'elle dure.
+async function checkStatus() {
+  try {
+    const res = await api.fetchTimetableStatus();
+    if (res.status === 'SOLVING' || res.status === 'QUEUED') {
+      host.loading.value = true;
+      solverIsQueued.value = res.status === 'QUEUED';
+      solverProgress.value = res.progress;
+      solverElapsedSeconds.value = res.elapsed_seconds;
+      solverTimeLimitSeconds.value = res.time_limit_seconds;
+      solverQueuePosition.value = res.queue_position;
+      solverQueueLength.value = res.queue_length;
+      solverKind.value = res.kind;
+      solverPipelineStep.value = res.pipeline_step;
+      solverPipelineTotalSteps.value = res.pipeline_total_steps;
+      if (!pollingInterval) {
+        pollingInterval = window.setInterval(checkStatus, 3000);
+      }
+    } else {
+      if (host.loading.value) {
+        host.loading.value = false;
+        host.reloadData();
+      }
+      solverIsQueued.value = false;
+      solverProgress.value = null;
+      solverElapsedSeconds.value = null;
+      solverTimeLimitSeconds.value = null;
+      solverQueuePosition.value = null;
+      solverQueueLength.value = 0;
+      solverKind.value = null;
+      solverPipelineStep.value = 1;
+      solverPipelineTotalSteps.value = 1;
+      if (pollingInterval) {
+        window.clearInterval(pollingInterval);
+        pollingInterval = undefined;
+      }
+    }
+  } catch (err) {
+    console.error('Erreur lors de la vérification du statut', err);
+    // Erreur passagère pendant un calcul affiché (typiquement : le site redémarre — avec l'exécuteur
+    // des calculs à part, le calcul lui survit, architecture.md §9.J) : le sondage continue, et
+    // l'affichage se remet à jour dès que le statut répond. Arrêter ici figeait la progression
+    // jusqu'au rechargement de la page.
+    if (!host.loading.value && pollingInterval) {
+      window.clearInterval(pollingInterval);
+      pollingInterval = undefined;
+    }
+  }
+}
+
+// Un assistant vient de lancer une résolution asynchrone en arrière-plan (placement, attribution
+// des salles, optimisation — voir startsBackgroundJob dans GenericWizard.vue).
+//
+// `!clientSolveActive.value` : en mode client, ce flag est déjà vrai à cet instant précis (posé de
+// façon SYNCHRONE dans rpcOverride avant son retour, donc avant même que ce branchement ne soit
+// appelé) — le calcul réel se déroule dans le navigateur, jamais côté serveur. Sans cette garde,
+// checkStatus() interrogerait GET /api/timetable/status, qui ne verrait qu'un serveur inactif, et
+// couperait `loading` — donc SolverProgressOverlay — IMMÉDIATEMENT, en pleine résolution côté
+// navigateur. Le chemin client gère déjà entièrement sa propre fin (voir rpcOverride).
+function backgroundJobStarted() {
+  if (!clientSolveActive.value) {
+    host.loading.value = true;
+    checkStatus();
+  }
+}
+
+/** Bouton « Arrêter le calcul » de SolverProgressOverlay.vue. */
+export async function stopSolve() {
+  if (clientSolveActive.value) {
+    // Annuler un Worker local n'a rien à voir avec POST /api/timetable/stop (aucune résolution
+    // serveur n'est en cours) : le meilleur résultat trouvé jusqu'ici sera quand même persisté
+    // (voir useClientSolve.runSolve). Notification immédiate, même esprit que le chemin serveur
+    // ci-dessous (ack de la DEMANDE, pas du résultat final — l'annulation réelle n'est effective
+    // qu'entre deux paquets).
+    clientSolve.cancel();
+    host.notify('success', $gettext('Interruption demandée...'));
+    return;
+  }
+  try {
+    const result = await api.stopTimetable();
+    host.notify('success', result.message || $gettext('Interruption demandée...'));
+  } catch (err: any) {
+    host.notify('error', err.message || $gettext('Erreur lors de l\'interruption'));
+  }
+}
+
+// Aide au placement : calcul local (WASM) en mode client, route serveur
+// GET /api/timetable/courses/{id}/heatmap en mode serveur.
+async function fetchHeatmap(courseId: number): Promise<Record<string, any> | null> {
+  const mode = await api.fetchSolverMode();
+  if (mode.execution_mode !== 'client') return api.fetchCourseHeatmap(courseId);
+  return localHeatmap.getHeatmap(courseId);
+}
+
+// Clés = noms EXACTS des contraintes, identiques côté Timefold (`.as_constraint()`, timefold_engine/
+// constraints.py) et SolverForge (`.named()`, klepsydrix_solver_core/.../constraints.rs). Une clé
+// qui ne correspond à aucune contrainte n'est jamais lue : l'alerte retombe sur le nom brut
+// ("Règle enfreinte : …"). Une fonction, pas une constante de module : les phrases passent par
+// `$gettext()` à l'usage, une fois les traductions chargées (voir i18n.ts).
+function constraintTranslations(): Record<string, string> {
+  return {
+    "Teacher conflict": $gettext("Ce déplacement crée un conflit d'emploi du temps pour le professeur."),
+    "Leaf classroom conflict": $gettext("Ce déplacement crée une double réservation pour cette salle."),
+    "Division conflict": $gettext("Ce déplacement crée un conflit pour cette classe (ils ont déjà cours)."),
+    "Minimize timetable disruption": $gettext("Vous avez éloigné le cours de son créneau d'origine."),
+    "Student group subject variety": $gettext("Ce déplacement force les élèves à suivre deux cours de suite de la même matière."),
+    "Teacher time efficiency": $gettext("Ce déplacement crée un 'trou' dans l'emploi du temps du professeur."),
+    "Division time efficiency": $gettext("Ce déplacement crée un 'trou' dans l'emploi du temps des élèves."),
+    "Teacher max presence hours per day": $gettext("Ce déplacement allonge la journée du professeur au-delà de l'amplitude permise."),
+    "Teacher min free half days per week": $gettext("Ce déplacement prive le professeur d'une demi-journée libre garantie."),
+    "Subject Min Free Half Days Between Mandatory": $gettext("Ce déplacement rapproche trop deux matières qui doivent être espacées."),
+    "Subject Max Hours Per Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire journalier permis pour cette matière."),
+    "Subject Max Hours Per Half Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire par demi-journée permis pour cette matière."),
+  };
+}
+
+// Alerte après une modification à la main (déplacement, verrouillage, retrait de la grille) :
+// règle enfreinte si le score se dégrade, félicitations s'il s'améliore, sinon `null` (l'application
+// affiche la confirmation de l'action).
+function scoreChangeNotification(oldScore: TimetableScore, newScore: TimetableScore) {
+  const newLevels = scoreLevels(newScore);
+  const oldLevels = scoreLevels(oldScore);
+  const comparison = compareScore(newLevels, oldLevels);
+
+  if (comparison < 0) {
+    const ruleName = mostDegradedConstraint(newScore.matches, oldScore.matches);
+    const brokenRule = ruleName
+      ? (constraintTranslations()[ruleName] || $gettext('Règle enfreinte : %{name}', { name: ruleName }))
+      : $gettext('Le planning a été dégradé.');
+    if (newLevels.hard < oldLevels.hard) {
+      return { type: 'error' as const, message: `🚨 ${$gettext('Attention : %{message}', { message: brokenRule })}` };
+    }
+    return { type: 'error' as const, message: `⚠️ ${$gettext('Info : %{message}', { message: brokenRule })}` };
+  }
+  if (comparison > 0) {
+    return { type: 'success' as const, message: `✨ ${$gettext('Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S.', { hard: newLevels.hard, medium: newLevels.medium, soft: newLevels.soft })}` };
+  }
+  return null;
+}
+
+export function setupSolver(appHost: AppHost): AppHooks {
+  host = appHost;
+  clientSolve = useClientSolve({
+    loading: host.loading, solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverKind,
+    solverPipelineStep, solverPipelineTotalSteps,
+  });
+  return {
+    start: checkStatus,
+    rpcOverride,
+    backgroundJobStarted,
+    fetchHeatmap,
+    fetchScore: api.fetchTimetableScore,
+    scoreChangeNotification,
+    // Garde le cache de la heatmap locale à jour via le delta DÉJÀ renvoyé par le serveur, jamais
+    // en le reconstruisant — voir useLocalHeatmap.ts.
+    courseMoved: (courseId, timeslotId, weekType) => localHeatmap.recordOverride(courseId, timeslotId, weekType),
+    // Inconditionnel (voir useLocalHeatmap.ts) — n'importe quelle ressource mutée, ou une écriture
+    // concurrente (jeton périmé), invalide le cache local.
+    dataChanged: () => localHeatmap.invalidate(),
+  };
+}

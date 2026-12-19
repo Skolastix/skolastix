@@ -1,0 +1,120 @@
+import enum
+import math
+import random
+from typing import Optional, Any
+from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
+from backend.app.models.base import Base, constrains, exposed, related_field
+from backend.app.core.i18n import _, N_
+
+service_teachers = Table(
+    "service_teachers",
+    Base.metadata,
+    Column("service_id", Integer, ForeignKey("services.id", ondelete="CASCADE"), primary_key=True),
+    Column("teacher_id", Integer, ForeignKey("teachers.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+
+
+
+
+
+
+
+class Service(Base):
+    """
+    Service opérationnel : affectation réelle qui lie une structure (Division via MefDivision,
+    ou Groupe), un ou plusieurs professeurs et une matière. Toujours généré à partir d'un
+    MefService (gabarit réglementaire) — jamais créé ni supprimé directement, uniquement via la
+    propagation MefService/MefDivision (voir MefService.create()/.update()/.delete() et
+    MefDivision.create()) — mais librement modifiable ensuite sans impact sur son gabarit d'origine
+    (propagation à sens unique). is_synced_with_mef_service permet de détecter la dérive.
+    """
+    __tablename__ = "services"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+
+    # nullable=False + ondelete=CASCADE : un Service n'existe jamais sans son MefService d'origine
+    # (ni à la création, ni après coup) — il ne doit jamais survivre à la suppression de son gabarit.
+    mef_service_id: Mapped[int] = mapped_column(Integer, ForeignKey("mef_services.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Service MEF d'origine"), "readOnly": True})
+    mef_division_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("mef_divisions.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Lien MEF/Division")})
+    group_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Groupe")})
+    subject_id: Mapped[int] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Matière")})
+    discipline_id: Mapped[int] = mapped_column(Integer, ForeignKey("disciplines.id", ondelete="RESTRICT"), nullable=False, info={"label": N_("Discipline")})
+
+    student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Effectif"), "min": 0, "max": 50})
+
+    # is_excluded_from_sts : ajouté par le module timetable_french, qui le complète aussi dans
+    # _MEF_SERVICE_MIRROR_FIELDS ci-dessous.
+
+    # Champs mirroir du MefService d'origine : copiés à la génération, comparés par
+    # is_synced_with_mef_service. student_count est volontairement exclu (voir MefService.student_count).
+    # Un module qui ajoute un champ miroir le déclare dans son extension de Service, en reprenant
+    # la liste courante : `_MEF_SERVICE_MIRROR_FIELDS = Service._MEF_SERVICE_MIRROR_FIELDS + (…,)`.
+    # reduced_group_student_count n'en fait plus partie : c'est désormais un related_field (voir
+    # plus bas), toujours lu en direct depuis mef_service, donc il ne peut plus diverger.
+    _MEF_SERVICE_MIRROR_FIELDS = ("subject_id", "discipline_id")
+
+    # Relations de navigation
+    mef_service: Mapped[Optional["MefService"]] = relationship("MefService", back_populates="services")
+    mef_division: Mapped[Optional["MefDivision"]] = relationship("MefDivision")
+    division_id = related_field("mef_division", "division_id", info={"label": N_("Division"), "resource": "divisions", "readOnly": True})
+    mef_id = related_field("mef_division", "mef_id", info={"label": N_("MEF"), "resource": "mefs", "readOnly": True})
+    # Niveau du MEF d'origine (chaîné via mef_service.ref_grade_id, lui-même related vers Mef) —
+    # frontière de mutualisation de l'effectif réduit (voir _reduced_pool_services).
+    ref_grade_id = related_field("mef_service", "ref_grade_id", info={"label": N_("Niveau"), "resource": "ref_grades", "readOnly": True})
+    group: Mapped[Optional["Group"]] = relationship("Group")
+    subject: Mapped[Optional["Subject"]] = relationship("Subject")
+    discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
+    teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=service_teachers, info={"label": N_("Enseignants")})
+
+    @constrains()
+    def _check_structure_exclusivity(self, db: Session):
+        if self.mef_division_id and self.group_id:
+            raise ValueError(_("Un service ne peut pas être rattaché à la fois à une Division (via MEF/Division) et à un Groupe."))
+        if not self.mef_division_id and not self.group_id:
+            raise ValueError(_("Un service doit être rattaché soit à une Division (via MEF/Division), soit à un Groupe."))
+
+    @constrains()
+    def _check_mef_consistency(self, db: Session):
+        if self.mef_division_id and self.mef_service and self.mef_division:
+            if self.mef_service.mef_id != self.mef_division.mef_id:
+                raise ValueError(_("Le service MEF d'origine et le lien MEF/Division doivent concerner le même MEF."))
+
+    @constrains()
+    def _check_unique_mef_service_mef_division_pair(self, db: Session):
+        if not self.mef_service_id or not self.mef_division_id:
+            return
+        duplicate = db.query(Service).filter(
+            Service.mef_service_id == self.mef_service_id,
+            Service.mef_division_id == self.mef_division_id,
+            Service.id != self.id,
+        ).first()
+        if duplicate:
+            raise ValueError(_("Un Service existe déjà pour ce couple MefService/MefDivision (générés automatiquement à la création du MefService ou du MefDivision)."))
+
+    @exposed
+    @property
+    def is_synced_with_mef_service(self) -> bool:
+        ms = self.mef_service
+        return all(getattr(self, f) == getattr(ms, f) for f in self._MEF_SERVICE_MIRROR_FIELDS)
+
+    @classmethod
+    def generate_from_mef_service(cls, db: Session, mef_service: "MefService", mef_division: "MefDivision") -> "Service":
+        """
+        Crée un Service pour ce couple (MefService, MefDivision), en copiant les valeurs du
+        gabarit. Appelé automatiquement par MefService.create() (pour chaque MefDivision déjà
+        liée au MEF) et par MefDivision.create() (pour chaque MefService déjà existant du MEF) —
+        propagation à sens unique, en création seulement (voir is_synced_with_mef_service pour
+        détecter la dérive après coup, plutôt que de re-synchroniser de force sur update).
+        """
+        vals = {
+            "mef_service_id": mef_service.id,
+            "mef_division_id": mef_division.id,
+            "student_count": mef_service.student_count,
+        }
+        for field in cls._MEF_SERVICE_MIRROR_FIELDS:
+            vals[field] = getattr(mef_service, field)
+        return cls.create(db, vals)
+

@@ -1,0 +1,7 @@
+[
+  { "panel": "base_school.teachers_form", "after_field": "email", "insert": [{ "key": "badge_number" }] },
+  { "panel": "base_school.teachers_form", "field": "email", "attributes": { "required": true } },
+  { "menu": "timetable_base.materials_setting", "attributes": { "title": "Matériels et badges" } },
+  { "menu": "timetable_base.timetable_root", "after": "materials_setting",
+    "insert": [{ "id": "demo_setting", "title": "Démonstration", "panels": [] }] }
+]

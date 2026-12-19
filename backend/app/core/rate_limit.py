@@ -23,11 +23,13 @@ d'un process unique par déploiement. Un attaquant ne peut pas provoquer ce red�
 """
 import logging
 import time
+from typing import Optional
 from collections import defaultdict, deque
 
 from fastapi import HTTPException
 
 from backend.app.core.config import settings
+from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)
 
@@ -45,15 +47,16 @@ def _window_seconds() -> int:
     return settings.auth.rate_limit_window_minutes * 60
 
 
-def _prune(key: tuple[str, str], now: float) -> deque:
+def _prune(key: tuple[str, str], now: float, window_seconds: Optional[int] = None) -> deque:
     timestamps = _attempts[key]
-    horizon = now - _window_seconds()
+    horizon = now - (window_seconds if window_seconds is not None else _window_seconds())
     while timestamps and timestamps[0] < horizon:
         timestamps.popleft()
     return timestamps
 
 
-def enforce(bucket: str, key: str, *, ip: str = "?") -> None:
+def enforce(bucket: str, key: str, *, ip: str = "?", limit: Optional[int] = None, window_seconds: Optional[int] = None,
+            message: Optional[str] = None) -> None:
     """
     Refuse (429) si `key` a déjà épuisé son quota dans la fenêtre glissante. À appeler AVANT de
     faire le travail coûteux (vérification Argon2, envoi d'email).
@@ -62,26 +65,31 @@ def enforce(bucket: str, key: str, *, ip: str = "?") -> None:
     quota de réinitialisation de mot de passe) ; `key` identifie l'auteur — en pratique l'IP,
     éventuellement combinée à l'identifiant visé, pour qu'un attaquant qui balaie mille comptes
     depuis une IP soit arrêté aussi vite que celui qui s'acharne sur un seul.
+
+    `limit` et `window_seconds` : bornes propres à un usage autre que l'authentification (ex. les
+    requêtes de l'assistant, module llm_base) ; par défaut, celles de `auth` dans instance.yaml.
+    `message` : texte du refus, si celui des tentatives de connexion ne convient pas.
     """
-    if settings.auth.rate_limit_attempts <= 0:  # 0 = désactivé (voir instance.example.yaml)
+    limit = settings.auth.rate_limit_attempts if limit is None else limit
+    if limit <= 0:  # 0 = désactivé (voir instance.example.yaml)
         return
-    timestamps = _prune((bucket, key), time.monotonic())
-    if len(timestamps) >= settings.auth.rate_limit_attempts:
+    timestamps = _prune((bucket, key), time.monotonic(), window_seconds)
+    if len(timestamps) >= limit:
         logger.warning(
             "Limite de débit atteinte sur %s depuis %s — requête refusée (429)", bucket, ip,
         )
         raise HTTPException(
             status_code=429,
-            detail="Trop de tentatives. Réessayez dans quelques minutes.",
+            detail=message or _("Trop de tentatives. Réessayez dans quelques minutes."),
         )
 
 
-def record(bucket: str, key: str) -> None:
+def record(bucket: str, key: str, *, limit: Optional[int] = None, window_seconds: Optional[int] = None) -> None:
     """Enregistre une tentative retenue. Appelé APRÈS coup pour les connexions (seuls les ÉCHECS
     comptent — une session légitime qui se reconnecte souvent ne doit pas s'auto-bloquer), et à
     chaque appel pour ce qui n'a pas de notion d'échec (réinitialisation de mot de passe, dont la
     réponse est toujours la même par construction)."""
-    if settings.auth.rate_limit_attempts <= 0:
+    if (settings.auth.rate_limit_attempts if limit is None else limit) <= 0:
         return
     now = time.monotonic()
-    _prune((bucket, key), now).append(now)
+    _prune((bucket, key), now, window_seconds).append(now)

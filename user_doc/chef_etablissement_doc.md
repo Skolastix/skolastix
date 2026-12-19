@@ -26,6 +26,7 @@ autre personne.
 10. [Administrer les comptes et les référentiels](#10-administrer-les-comptes-et-les-référentiels)
 11. [Scénarios pas à pas](#11-scénarios-pas-à-pas)
 12. [FAQ / Dépannage](#12-faq--dépannage)
+13. [L'assistant](#13-lassistant)
 
 ## 1. Introduction
 
@@ -102,6 +103,12 @@ que le super-administrateur ait configuré un serveur SMTP sur l'instance (voir
 autre administrateur de la base peut vous aider — mais il ne peut pas non plus fixer votre mot
 de passe à votre place (voir [§10.1](#101-comptes--droits), le champ mot de passe n'est jamais
 éditable depuis l'écran Comptes).
+
+**Langue** : le menu de votre compte (en haut à droite) propose « Français » et « English ».
+Le choix vaut pour vous seul, dans cette base : écrans, messages et documents imprimés passent dans
+cette langue, la page se recharge aussitôt. Les autres utilisateurs gardent la leur. Les valeurs
+saisies par l'établissement (noms des classes, des matières…) ne sont jamais traduites. En anglais, les
+heures, dates et nombres suivent les conventions anglaises (« 08:30 », « 17/12/2026 », durées « 1h30 »).
 
 ## 3. Prise en main de l'interface
 
@@ -670,6 +677,13 @@ Parties de classe) — chaque impression produit un PDF de la grille hebdomadair
 choisie. La liste des cours (§6.7) dispose elle aussi de sa propre impression, sous forme de
 tableau plutôt que de grille.
 
+**Langue de chaque page** : la fiche d'un enseignant ou d'un personnel porte une **Langue pour les
+documents**. Si elle est renseignée, son emploi du temps imprimé est rédigé dans cette langue (jours,
+heures, titres, et l'en-tête « Édité le… — Page… »), quelle que soit la vôtre ; sinon, il l'est dans
+votre langue. Imprimer plusieurs enseignants d'un coup produit ainsi un seul PDF où chaque page est
+dans la langue de son destinataire. Les emplois du temps des salles, classes et groupes restent dans
+votre langue.
+
 ### 9.2 Remonter vers STS-web
 
 Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Klepsydrix peut renvoyer
@@ -811,3 +825,68 @@ avant d'en retirer un.
 des soucis de session/sélection de base au niveau de l'instance plutôt que de vos données — voir
 la table des erreurs courantes de
 [superadmin_doc.md §10](superadmin_doc.md#10-dépannage--logs).
+
+## 13. L'assistant
+
+L'assistant répond, en langage courant, à des questions sur les données de votre établissement et sur
+le fonctionnement du logiciel : « combien de cours de 6eB ne sont pas placés ? », « quelles salles
+sont libres lundi à 10h ? », « pourquoi ce cours ne peut-il pas aller le jeudi ? », « comment
+importer le flux STS ? ». Il fait partie du module **Assistant** ; s'il n'est pas chargé, le bouton
+n'apparaît pas.
+
+**Ouvrir l'assistant.** Bouton **✦** de la barre du haut, ou **Ctrl + .** (⌘ + . sur Mac). Le panneau
+s'ouvre à droite ; l'écran se resserre à côté et reste utilisable. Sa largeur se règle en tirant sa
+bordure gauche, comme les autres panneaux. Le panneau reste ouvert quand vous changez d'écran, et sa
+première ligne rappelle ce que vous regardez : l'assistant en tient compte (« combien d'heures
+fait-il ? » vise l'enseignant ouvert).
+
+**Ce qu'il fait.**
+
+- Il lit vos données **avec vos droits**, ni plus ni moins : ce que vous ne voyez pas, il ne le voit
+  pas. La ligne grise sous votre question indique ce qu'il a lu (« Lu : cours (28) »).
+- Il donne des **liens** vers les écrans : un clic ouvre la liste filtrée ou la fiche concernée.
+- Il cherche dans la documentation, et s'appuie sur le moteur de calcul pour expliquer un placement.
+
+**Sous les bulles**, au passage de la souris :
+
+- **Copier** une réponse, pour la coller dans un courriel ou un compte rendu. Les tableaux arrivent
+  en vrai tableau dans un traitement de texte, et en colonnes dans un tableur ; les liens deviennent
+  du texte.
+- **Modifier** une question, pour la reformuler : elle revient dans la zone de saisie, et la suite de
+  la conversation est effacée à l'envoi.
+- **Réessayer**, sous un message d'erreur (fournisseur saturé, délai dépassé…) : la même question est
+  renvoyée, sans la retaper.
+
+**Ce qu'il ne fait pas (pour l'instant).** Il ne modifie rien : pour une modification, il explique la
+démarche et donne le lien vers l'écran où la faire. Il ne répond qu'aux questions sur le logiciel et
+l'organisation de l'établissement : une demande sans rapport (rédiger un courrier quelconque,
+traduire, faire un devoir…) est refusée poliment. Il peut se tromper : vérifiez ce qui compte, en
+suivant ses liens.
+
+**Confidentialité.** La conversation reste dans votre navigateur : elle disparaît à la déconnexion,
+ou avec le bouton 🗑 du panneau. Le serveur ne garde que des informations techniques (date, nombre
+de mots échangés), jamais le contenu. Les questions et les données nécessaires aux réponses sont en
+revanche envoyées au fournisseur du modèle de langage : c'est pourquoi celui-ci doit être hébergé
+sur une infrastructure qualifiée SecNumCloud et convenir au traitement de données personnelles
+d'élèves (voir ci-dessous, et [Choisir un fournisseur conforme](choisir_un_fournisseur_llm.md)).
+
+**Mettre en service l'assistant (administrateur de la base).**
+
+1. Obtenir une clé d'accès à **Albert**, la plateforme de modèles de langage de l'État (DINUM) : sur
+   le site d'Albert, se connecter avec son compte **ProConnect** d'agent public, puis créer une clé
+   dans la rubrique des clés d'API. Notez-la : elle n'est affichée qu'une fois.
+2. Dans **Paramètres › Config globale**, renseigner les paramètres **[Assistant]** : l'adresse
+   (préremplie pour Albert), la clé, et le modèle (prérempli : `openweight-large`). La clé n'est
+   jamais réaffichée : le champ montre seulement ses derniers caractères. Le quota (jetons par compte
+   et par jour, prérempli à 2 millions, soit de l'ordre de vingt à quarante questions) peut être
+   relevé, ou mis à 0 pour le supprimer.
+3. Tous les comptes de la base ont accès à l'assistant (groupe **Assistant**). Pour le retirer à un
+   compte, retirez-le de ce groupe dans **Comptes & droits**.
+
+Si le panneau indique « L'assistant n'est pas configuré », l'adresse, la clé ou le modèle manque. Si
+un compte a atteint le quota quotidien de la base, ses questions sont refusées jusqu'au lendemain. Si une
+question échoue avec un message sur la clé ou le quota, vérifiez la clé, ou réessayez plus tard : le
+quota d'Albert est compté par compte et par jour.
+
+Pour comprendre les règles de calcul qu'il explique, voir aussi
+[Comment le logiciel calcule](comment_le_logiciel_calcule.md).

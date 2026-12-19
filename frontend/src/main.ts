@@ -11,6 +11,7 @@ import PasswordResetRequest from './pages/PasswordResetRequest.vue'
 import PasswordResetConfirm from './pages/PasswordResetConfirm.vue'
 import PasswordChange from './pages/PasswordChange.vue'
 import './assets/main.css'
+import { gettext, initI18n } from './i18n'
 
 // Routeur limité aux pages "hors application" (sélection de base, authentification, console
 // d'administration — voir architecture.md, "Architecture de routage HTTP") : App.vue garde sa
@@ -45,4 +46,8 @@ app.use(VueQueryPlugin, {
     },
   },
 })
-app.mount('#app')
+// Traductions : `$gettext` & co. dans les gabarits (vue3-gettext, voir i18n.ts).
+app.use(gettext)
+// Langue de l'interface (voir i18n.ts) : connue avant le montage, les composants rendent
+// directement dans la bonne langue.
+initI18n().finally(() => app.mount('#app'))

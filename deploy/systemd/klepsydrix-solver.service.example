@@ -1,0 +1,69 @@
+# Service systemd de l'EXÉCUTEUR DES CALCULS de Klepsydrix, à part du site — voir
+# user_doc/superadmin_doc.md §3 et architecture.md §9.J.
+# Point de départ à adapter (chemins, utilisateur), pas une configuration prête à déployer.
+#
+# Seulement avec `timetable_solver.server_executor: separate` dans instance.yaml. Avec `in_web`
+# (défaut), l'exécuteur vit dans le site (klepsydrix.service) : n'installez PAS ce service.
+#
+# Ce qu'il apporte :
+# - le site peut avoir plusieurs workers uvicorn (--workers N dans klepsydrix.service) ;
+# - relancer le site n'interrompt aucun calcul ;
+# - la JVM de Timefold ne vit plus dans le site ;
+# - les calculs peuvent passer après le site (Nice, CPUWeight ci-dessous).
+#
+# Le site et l'exécuteur se trouvent par le dossier `run/` à côté d'instance.yaml (verrou,
+# adresse et clé du canal local) : même KLEPSYDRIX_CONFIG et même User que klepsydrix.service.
+#
+# Installation :
+#   sudo cp deploy/systemd/klepsydrix-solver.service.example /etc/systemd/system/klepsydrix-solver.service
+#   sudo nano /etc/systemd/system/klepsydrix-solver.service       # chemins, User
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now klepsydrix-solver
+#   systemctl status klepsydrix-solver
+#
+# Mise à jour du code : relancer les DEUX services.
+#   git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix-solver klepsydrix
+
+[Unit]
+Description=Klepsydrix (exécuteur des calculs d'emploi du temps)
+After=network.target
+
+[Service]
+Type=exec
+User=klepsydrix
+Group=klepsydrix
+WorkingDirectory=/chemin/vers/klepsydrix
+Environment=PYTHONPATH=/chemin/vers/klepsydrix
+Environment=KLEPSYDRIX_CONFIG=/chemin/vers/klepsydrix/instance.yaml
+
+ExecStart=/chemin/vers/klepsydrix/backend/.venv/bin/python -m backend.app.modules.timetable_solver.executor
+
+# Les calculs passent après le site quand la machine est chargée : l'interface reste réactive.
+Nice=5
+CPUWeight=50
+
+# Mémoire : avec `server_calculations: process`, un processus par place de calcul
+# (max_concurrent_solves), et une JVM par processus avec Timefold (jusqu'à
+# max_concurrent_solves × jvm_max_heap_mb de tas Java). À compter si vous fixez MemoryMax.
+
+# Arrêt : SIGTERM, puis les calculs en cours s'interrompent et enregistrent leur meilleure solution
+# (timetable_solver.shutdown_timeout_seconds, 60 s par défaut) ; les demandes en file restent
+# demandées et repartent au démarrage suivant. TimeoutStopSec doit rester AU-DESSUS de ce délai.
+KillSignal=SIGTERM
+# SIGTERM au seul exécuteur : c'est lui qui arrête proprement ses processus de calcul
+# (`server_calculations: process`). SIGKILL au reste seulement au bout de TimeoutStopSec.
+KillMode=mixed
+TimeoutStopSec=90
+
+Restart=on-failure
+RestartSec=5
+
+LogsDirectory=klepsydrix
+StandardOutput=append:/var/log/klepsydrix/solver.log
+StandardError=inherit
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -8,9 +8,10 @@
 #   2. venv backend + dépendances Python ;
 #   3. dépendances npm (npm ci : versions exactes de package-lock.json) ;
 #   4. moteur SolverForge compilé : module Python du serveur (maturin develop) et binaire WASM du
-#      navigateur (backend/app/solver/solverforge_engine/rust/build_solverforge.sh) ;
+#      navigateur (backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh) ;
 #   5. IHM compilée (npm run build) — servie par le backend lui-même (server.frontend_dist) ;
-#   6. instance.yaml créé depuis instance.example.yaml s'il n'existe pas.
+#   6. instance.yaml créé depuis instance.example.yaml s'il n'existe pas (sinon, liste des modules
+#      complétée).
 #
 # Idempotent, et c'est aussi la procédure de MISE À JOUR après un `git pull` : paquets déjà
 # installés ignorés, venv et instance.yaml jamais recréés, compilations Rust incrémentales.
@@ -28,7 +29,7 @@ set -euo pipefail
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$BASE_DIR/backend"
 FRONTEND_DIR="$BASE_DIR/frontend"
-RUST_DIR="$BACKEND_DIR/app/solver/solverforge_engine/rust"
+RUST_DIR="$BACKEND_DIR/app/modules/timetable_solver/models/solverforge_engine/rust"
 
 # JDK minimum requis par Timefold/JPype (voir dist-info de timefold : "Install JDK 17 or later").
 MIN_JAVA_VERSION=17
@@ -196,7 +197,11 @@ if [ ! -f "$BASE_DIR/instance.yaml" ]; then
   log "Copie d'instance.example.yaml vers instance.yaml (à adapter — voir user_doc/superadmin_doc.md §3)."
   cp "$BASE_DIR/instance.example.yaml" "$BASE_DIR/instance.yaml"
 else
-  log "instance.yaml déjà présent, laissé tel quel."
+  log "instance.yaml déjà présent, laissé tel quel (sauf la liste des modules, complétée si besoin)."
+  # Liste des modules (voir specs/architecture.md § 28) : ajoutée la première fois avec tous les
+  # modules ; ensuite, seuls les modules extraits d'un module déjà listé sont ajoutés, les autres
+  # nouveautés sont signalées. Le reste du fichier n'est jamais modifié.
+  (cd "$BASE_DIR" && "$BACKEND_DIR/.venv/bin/python" -m backend.app.core.modules ensure-config "$BASE_DIR/instance.yaml")
 fi
 
 cat <<'EOF'

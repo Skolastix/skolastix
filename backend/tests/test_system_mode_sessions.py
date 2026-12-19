@@ -32,13 +32,13 @@ _EXEMPT_FILES = {
     "core/database.py",       # get_db : c'est LUI qui ouvre la session des requêtes HTTP
     "core/init_demo.py",      # seed : script hors ligne par nature
     # Scripts manuels de comparaison Python/Java du hook heatmap expérimental (voir
-    # solver/timefold_engine/java_heatmap_hook/README.md) : jamais exécutés par l'app ni par la
+    # modules/timetable_solver/models/timefold_engine/java_heatmap_hook/README.md) : jamais exécutés par l'app ni par la
     # suite pytest, toujours lancés à la main hors de toute requête HTTP — entrés dans le
     # périmètre de ce garde-fou suite au déplacement de experimental_java_heatmap/ sous
     # backend/app/ (plan_migration_multi_solver.md §1.B).
-    "solver/timefold_engine/java_heatmap_hook/test_compare.py",
-    "solver/timefold_engine/java_heatmap_hook/test_java_heatmap.py",
-    "solver/timefold_engine/java_heatmap_hook/test_python_incremental.py",
+    "modules/timetable_solver/models/timefold_engine/java_heatmap_hook/test_compare.py",
+    "modules/timetable_solver/models/timefold_engine/java_heatmap_hook/test_java_heatmap.py",
+    "modules/timetable_solver/models/timefold_engine/java_heatmap_hook/test_python_incremental.py",
 }
 
 
@@ -51,6 +51,10 @@ def test_every_out_of_request_session_is_justified_in_writing():
     for path in sorted(APP_DIR.rglob("*.py")):
         relative = path.relative_to(APP_DIR).as_posix()
         if relative in _EXEMPT_FILES:
+            continue
+        # Tests des modules (modules/<module>/tests/) : du code de test, rangé dans le module depuis
+        # le chantier de modularité, pas du code applicatif — même statut que backend/tests/.
+        if relative.startswith("modules/") and "/tests/" in relative:
             continue
         lines = path.read_text(encoding="utf-8").splitlines()
         for index, line in enumerate(lines):

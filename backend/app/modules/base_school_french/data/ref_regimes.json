@@ -1,0 +1,19 @@
+{
+  "model": "ref_regimes",
+  "key": "code",
+  "update": false,
+  "records": [
+    {
+      "code": "DP",
+      "name": "Demi-pensionnaire"
+    },
+    {
+      "code": "DI",
+      "name": "Interne"
+    },
+    {
+      "code": "EX",
+      "name": "Externe"
+    }
+  ]
+}

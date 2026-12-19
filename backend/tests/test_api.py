@@ -4,16 +4,16 @@ from sqlalchemy.orm import Session
 from backend.app.main import app
 from backend.app.core.database import SessionLocal, engine
 from backend.app.models.base import Base
-from backend.app.models.school import School
-from backend.app.models.discipline import Discipline
-from backend.app.models.subject import Subject
-from backend.app.models.teacher import Teacher
-from backend.app.models.classroom import Classroom
-from backend.app.models.division import Division
-from backend.app.models.timeslot import Timeslot
-from backend.app.models.course import Course
-from backend.app.models.course_classroom_requirement import CourseClassroomRequirement
-from backend.app.models.group import Partition, ClassPart, Group
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.classroom import Classroom
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+from backend.app.modules.base_school.models.group import Partition, ClassPart, Group
 
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.database import get_db, current_db_user, DEFAULT_DB_NAME
@@ -45,9 +45,9 @@ def setup_dependency_overrides():
     app.dependency_overrides.pop(get_db, None)
     app.dependency_overrides.pop(current_db_user, None)
 
-import backend.app.solver.solver_orchestration
-from backend.app.solver.engine_protocol import TerminationPolicy
-from backend.app.core.config import settings
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
 
 def mock_start_course_placement(school_id=None, slug=None):
     """Appelée DIRECTEMENT par les tests qui exercaient jadis `POST /api/timetable/course-
@@ -59,18 +59,26 @@ def mock_start_course_placement(school_id=None, slug=None):
     à sonder /status en boucle."""
     # Import paresseux : Timefold est optionnel (requirements-with-timefold.txt) — sans lui, seuls
     # les tests qui passent par ici sont marqués « skipped » (conftest.py), pas tout ce fichier.
-    import backend.app.solver.timefold_engine.course_placement_adapter
+    import backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter
+    # Le code du module timetable_solver n'est importé qu'ici, dans les tests qui le demandent :
+    # sans le module, importer son paquet chargerait quand même ses assistants.
+    import backend.app.modules.timetable_solver.models.solver_orchestration
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
     db = TestSessionLocal()
     try:
         phases = [{
             "kind": "COURSE_PLACEMENT",
-            "engine": backend.app.solver.timefold_engine.course_placement_adapter.TIMEFOLD_COURSE_PLACEMENT,
+            "engine": backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter.TIMEFOLD_COURSE_PLACEMENT,
             "policy": TerminationPolicy(
-                best_score_feasible=True, spent_limit_seconds=settings.SOLVER_COURSE_PLACEMENT_CEILING_SECONDS,
+                best_score_feasible=True, spent_limit_seconds=solver_config.course_placement_ceiling_seconds,
             ),
         }]
-        backend.app.solver.solver_orchestration.SolverState.enqueue(slug, kind="COURSE_PLACEMENT", pipeline_total_steps=1)
-        backend.app.solver.solver_orchestration._run_job_phases(db, db, school_id, slug, "COURSE_PLACEMENT", phases)
+        # Demande puis prise en charge (verrou posé), comme le feraient le site puis l'exécuteur.
+        from backend.app.core.exclusive_mode import claim_job, request_job
+        request_job(db, "COURSE_PLACEMENT", {"school_id": school_id})
+        claim_job(db)
+        backend.app.modules.timetable_solver.models.solver_orchestration._run_job_phases(db, db, school_id, slug, "COURSE_PLACEMENT", phases)
     finally:
         db.close()
 
@@ -161,6 +169,44 @@ def test_report_endpoint_returns_a_pdf_with_a_filename(db_session: Session):
     assert response.headers["content-type"] == "application/pdf"
     assert "liste-des-cours-" in response.headers["content-disposition"]
     assert response.content.startswith(b"%PDF-")
+
+
+def test_report_endpoint_through_the_print_pool(db_session: Session, monkeypatch):
+    """Même bout en bout, la conversion passant cette fois par un processus d'impression
+    (`printing.workers`, architecture.md §22.J) : même PDF, même nom de fichier."""
+    from backend.app.core.config import settings
+    from backend.app.core.pdf import pool
+
+    monkeypatch.setattr(settings.printing, "workers", 1)
+    monkeypatch.setattr(pool, "_pool", None)
+    try:
+        response = client.get("/api/report/course_list")
+        assert pool._pool is not None, "la conversion n'est pas passée par le pool"
+    finally:
+        pool.shutdown_pool()
+    assert response.status_code == 200
+    assert "liste-des-cours-" in response.headers["content-disposition"]
+    assert response.content.startswith(b"%PDF-")
+
+
+@pytest.mark.parametrize("error_name, status", [
+    ("PrintQueueFullError", 503),  # passager : l'interface propose de réessayer
+    ("PrintTimeoutError", 504),    # pas passager : réessayer échouerait de même
+    ("PrintEngineError", 500),
+])
+def test_print_errors_map_to_http_statuses(db_session: Session, monkeypatch, error_name, status):
+    """Seul l'état passager du pool est un 503 (architecture.md §22.J) : l'interface le présente
+    comme une information, tout le reste comme une erreur."""
+    from backend.app.api import report
+    from backend.app.core.pdf import pool
+
+    async def failing_conversion(html, base_url):
+        raise getattr(pool, error_name)("message traduit")
+
+    monkeypatch.setattr(report, "convert_pdf", failing_conversion)
+    response = client.get("/api/report/course_list")
+    assert response.status_code == status
+    assert response.json()["detail"] == "message traduit"
 
 
 def test_report_endpoint_html_format_is_readable(db_session: Session):
@@ -532,10 +578,10 @@ def test_preferences_split_logic(db_session: Session):
 
 
 def test_preferences_period_split_logic(db_session: Session):
-    from backend.app.models.teacher import Teacher
-    from backend.app.models.period import Period
-    from backend.app.models.period_type import PeriodType
-    from backend.app.models.timeslot import Timeslot
+    from backend.app.modules.base_school.models.teacher import Teacher
+    from backend.app.modules.base_school.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.timetable_base.models.timeslot import Timeslot
     from datetime import date
 
     school = db_session.query(School).first()
@@ -1023,8 +1069,8 @@ def test_course_parent_week_type_cascade(db_session: Session):
     Vérifie que le week_type du cours parent se synchronise automatiquement 
     en fonction de l'alternance de ses enfants.
     """
-    from backend.app.models.course import Course
-    from backend.app.models.preference import WeekType
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_base.models.preference import WeekType
     
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1076,7 +1122,7 @@ def test_course_parent_week_type_cascade_pure_q_stays_q(db_session: Session):
     suffisait à faire remonter le parent en Q, même mélangé à des enfants déjà résolus. Désormais
     seul un groupe intégralement Q remonte en Q (voir le test suivant pour le cas mixte).
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1103,7 +1149,7 @@ def test_course_parent_week_type_cascade_mixed_with_q_becomes_q(db_session: Sess
     ce choix à tous les enfants, y compris ceux déjà résolus dans l'état précédent.
     Chaque enfant garde individuellement sa vraie valeur (A et Q) tant que rien ne le résout.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1145,7 +1191,7 @@ def test_course_parent_week_type_cascade_real_ab_conflict_becomes_w(db_session: 
     A+Q ou B+Q (test précédent), il n'y a ici plus une seule lettre vers laquelle le groupe
     pourrait converger, donc aucune résolution automatique n'est possible.
     """
-    from backend.app.models.course import Course
+    from backend.app.modules.timetable_base.models.course import Course
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1261,7 +1307,7 @@ def test_course_preference_rejects_non_w_week_type(db_session: Session):
     ce test vérifie le garde-fou modèle pour toute autre voie d'écriture (voir
     attribution_week_type_auto.md, Échange 9).
     """
-    from backend.app.models.preference import ResourcePreference
+    from backend.app.modules.timetable_base.models.preference import ResourcePreference
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1296,9 +1342,9 @@ def test_course_preference_rejects_non_annual_period(db_session: Session):
     associée) — même logique que le test précédent, pour la dimension période plutôt que semaine.
     """
     import datetime
-    from backend.app.models.preference import ResourcePreference
-    from backend.app.models.period_type import PeriodType
-    from backend.app.models.period import Period
+    from backend.app.modules.timetable_base.models.preference import ResourcePreference
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.period import Period
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1392,7 +1438,7 @@ def test_course_day_overflow_conflict(db_session: Session):
     Par exemple, si le dernier créneau est à 17h30, on ne peut pas y placer un cours de 1h.
     """
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1451,7 +1497,7 @@ def test_course_forbid_break_overlap_rejects_straddling_placement(db_session: Se
     cours sans l'option activée peut se placer sur le même créneau.
     """
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1497,7 +1543,7 @@ def test_course_forbid_break_overlap_allows_boundary_touching_placement(db_sessi
     n'est pas considéré comme un chevauchement.
     """
     from backend.app.models.system_setting import SystemSetting
-    from backend.app.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -1529,8 +1575,8 @@ def test_course_forbid_break_overlap_allows_boundary_touching_placement(db_sessi
 
 
 def test_course_periods_and_type_validation(db_session: Session):
-    from backend.app.models.period_type import PeriodType
-    from backend.app.models.period import Period
+    from backend.app.modules.base_school.models.period_type import PeriodType
+    from backend.app.modules.base_school.models.period import Period
     from datetime import date
     
     school = db_session.query(School).first()
@@ -2010,23 +2056,26 @@ def test_classroom_requirement_parent_quantity_manual_reduction_does_not_cascade
 # ferait le Worker WASM, pour vérifier uniquement le câblage HTTP <-> write-back.
 # =====================================================================================
 
+@pytest.mark.requires_modules("timetable_solver")
+
 def test_solver_mode_endpoint(db_session: Session):
     """Ne doit PAS dépendre de la valeur ambiante d'instance.yaml (gitignoré, flippée librement
     en dev entre "server"/"client" pour tester le mode client en vrai) — fixe explicitement
-    settings.SOLVER_EXECUTION_MODE pour la durée du test, même convention que test_startup_
+    solver_config.execution_mode pour la durée du test, même convention que test_startup_
     checks.py."""
-    original = settings.SOLVER_EXECUTION_MODE
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    original = solver_config.execution_mode
     try:
-        settings.SOLVER_EXECUTION_MODE = "server"
+        solver_config.execution_mode = "server"
         response = client.get("/api/solver/mode")
         assert response.status_code == 200
         assert response.json() == {"execution_mode": "server"}
 
-        settings.SOLVER_EXECUTION_MODE = "client"
+        solver_config.execution_mode = "client"
         response = client.get("/api/solver/mode")
         assert response.json() == {"execution_mode": "client"}
     finally:
-        settings.SOLVER_EXECUTION_MODE = original
+        solver_config.execution_mode = original
 
 
 def test_solver_problem_endpoint_rejects_unknown_kind(db_session: Session):
@@ -2039,9 +2088,15 @@ def test_solver_result_endpoint_rejects_unknown_kind(db_session: Session):
     assert response.status_code == 404
 
 
+@pytest.mark.requires_modules("timetable_solver")
+
+
 def test_solver_result_endpoint_rejects_missing_fields(db_session: Session):
     response = client.post("/api/solver/COURSE_PLACEMENT/result", json={"schedule": {}})
     assert response.status_code == 422
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_course_placement_problem_and_result_round_trip(db_session: Session):
@@ -2083,6 +2138,9 @@ def test_solver_course_placement_problem_and_result_round_trip(db_session: Sessi
 
     db_session.refresh(course)
     assert course.timeslot_id == target_timeslot_id
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: Session):
@@ -2139,12 +2197,17 @@ def test_solver_classroom_assignment_problem_and_result_round_trip(db_session: S
 # change. Round-trips HTTP, pas de vrai solve (même convention que les tests ci-dessus).
 # -------------------------------------------------------------------------------------------
 
+@pytest.mark.requires_modules("timetable_solver")
+
 def test_solver_optimize_course_placement_problem_requires_params(db_session: Session):
     """Contrairement à COURSE_PLACEMENT seul, OPTIMIZE_COURSE_PLACEMENT n'a aucune valeur par
     défaut serveur pour la durée du budget — c'est l'utilisateur qui la choisit dans le wizard
     (wizard_optimize_timetable.py)."""
     response = client.get("/api/solver/OPTIMIZE_COURSE_PLACEMENT/problem")
     assert response.status_code == 422
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_optimize_course_placement_without_replace_rooms_has_no_next(db_session: Session):
@@ -2180,6 +2243,9 @@ def test_solver_optimize_course_placement_without_replace_rooms_has_no_next(db_s
 
     db_session.refresh(course)
     assert course.timeslot_id == target_timeslot_id
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_optimize_course_placement_with_replace_rooms_chains_to_classroom_assignment(db_session: Session):
@@ -2227,6 +2293,9 @@ def test_solver_optimize_course_placement_with_replace_rooms_chains_to_classroom
     new_reqs = db_session.query(CourseClassroomRequirement).filter_by(course_id=course.id, classroom_id=group.id).all()
     assert len(new_reqs) == 1
     assert new_reqs[0].quantity == 1
+
+
+@pytest.mark.requires_modules("timetable_solver")
 
 
 def test_solver_optimize_classroom_assignment_problem_and_result_round_trip(db_session: Session):

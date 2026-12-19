@@ -134,3 +134,19 @@ describe('domainTreeToPrefix / prefixToDomainTree — round-trip', () => {
     expect(() => prefixToDomainTree(['!', ['a', '=', 1]])).toThrow();
   });
 });
+
+describe('evaluateDomain : champs multiples et valeur vide (notation Odoo)', () => {
+  const course = { id: 1, division_ids: [12, 14], timeslot_id: null, status: 'UNPLACED' };
+  it('« = » et « in » sur un champ multiple testent l\'appartenance', () => {
+    expect(evaluateDomain(course, [['division_ids', '=', 12]])).toBe(true);
+    expect(evaluateDomain(course, [['division_ids', 'in', [13, 14]]])).toBe(true);
+    expect(evaluateDomain(course, [['division_ids', 'in', [13]]])).toBe(false);
+    expect(evaluateDomain(course, [['division_ids', 'not in', [13]]])).toBe(true);
+    expect(evaluateDomain(course, [['division_ids', '!=', 12]])).toBe(false);
+  });
+  it('« false » désigne une valeur vide', () => {
+    expect(evaluateDomain(course, [['timeslot_id', '=', false]])).toBe(true);
+    expect(evaluateDomain(course, [['timeslot_id', '!=', false]])).toBe(false);
+    expect(evaluateDomain({ division_ids: [] }, [['division_ids', '=', false]])).toBe(true);
+  });
+});

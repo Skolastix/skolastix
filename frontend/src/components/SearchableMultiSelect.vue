@@ -32,7 +32,7 @@
         ref="inputRef"
         type="text"
         class="search-input"
-        :placeholder="selectedOptions.length === 0 ? (placeholder || '-- Choisir --') : ''"
+        :placeholder="selectedOptions.length === 0 ? (placeholder || $gettext('-- Choisir --')) : ''"
         v-model="searchQuery"
         :disabled="disabled"
         @focus="handleFocus"
@@ -44,7 +44,7 @@
       />
 
       <span v-if="selectedOptions.length === 0 && disabled" class="empty-placeholder">
-        Aucun
+        {{ $gettext('Aucun') }}
       </span>
 
       <span v-if="!disabled" class="chevron-icon" @click.stop="toggleDropdown">
@@ -55,7 +55,7 @@
     <Teleport to="body">
       <div v-if="isOpen && !disabled" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
         <div v-if="filteredOptions.length === 0" class="no-options">
-          Aucun résultat trouvé
+          {{ $gettext('Aucun résultat trouvé') }}
         </div>
         <div
           v-else
@@ -86,6 +86,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
+import { $gettext } from '../i18n';
 
 interface Option {
   value: any;

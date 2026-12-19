@@ -14,6 +14,11 @@ from backend.app.models import (
 )
 from backend.tests.db_test_utils import make_test_engine
 
+# Données de départ qui utilisent des champs des modules base_school_french (codes nationaux…)
+# et timetable_preparation :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french", "timetable_preparation")
+
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 

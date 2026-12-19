@@ -39,7 +39,8 @@ class TestValidateMenuIds:
 
 class TestRealUiJson:
     def test_real_ui_json_has_no_duplicate_sibling_ids(self):
-        file_path = os.path.join(os.path.dirname(__file__), "..", "app", "api", "ui.json")
-        with open(file_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        # L'arbre réel est désormais assemblé à partir du ui.json de chaque module (voir
+        # core/modules/ui.py) : c'est lui, et non plus un fichier unique, qu'on vérifie.
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        data = menus_for_output(assembled_ui())
         validate_menu_ids(data)

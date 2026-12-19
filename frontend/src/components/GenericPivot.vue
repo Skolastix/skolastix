@@ -6,7 +6,7 @@
     <div v-else-if="error" class="pivot-error">{{ error }}</div>
     <template v-else>
       <div v-if="selectionEnabled && selectedServiceIds.length > 0" class="pivot-toolbar">
-        <span class="selection-badge">{{ selectedServiceIds.length }} service(s) sélectionné(s)</span>
+        <span class="selection-badge">{{ $ngettext('%{count} service(s) sélectionné(s)', '%{count} service(s) sélectionné(s)', selectedServiceIds.length, { count: selectedServiceIds.length }) }}</span>
         <span v-if="actionError" class="pivot-action-error">{{ actionError }}</span>
         <BaseButton
           v-for="action in availableActions"
@@ -58,7 +58,7 @@
                     <button
                       v-if="hasCellContent(row.key, colVal)"
                       class="btn-edit-cell"
-                      title="Modifier"
+                      :title="$gettext('Modifier')"
                       @click.stop="openCell(row.key, colVal)"
                     >✏️</button>
                   </template>
@@ -67,7 +67,7 @@
             </tr>
             <tr v-if="pivotRows.length === 0">
               <td :colspan="rowDims.length + fixedColumns.length + sortedColValues.length" class="pivot-empty">
-                Aucune donnée.
+                {{ $gettext('Aucune donnée.') }}
               </td>
             </tr>
           </tbody>
@@ -102,7 +102,8 @@ import * as api from '../services/api';
 import BaseButton from './BaseButton.vue';
 import GenericListModal from './GenericListModal.vue';
 import { genericCacheKey } from '../composables/useGenericCache';
-import { formatDurationMinutes } from '../utils/duration';
+import { formatDuration, formatNumber } from '../utils/format';
+import { $gettext, $ngettext } from '../i18n';
 
 const queryClient = useQueryClient();
 
@@ -276,7 +277,7 @@ function isDurationField(field: string): boolean {
 // duration — même principe que formatColumnTotal dans GenericList.vue.
 function formatAggregateValue(recordIds: number[], field: string, agg?: string): string | number {
   const total = aggregateValue(recordIds, field, agg);
-  return isDurationField(field) ? formatDurationMinutes(total) : total;
+  return isDurationField(field) ? formatDuration(total) : formatNumber(total);
 }
 
 function listCellSummary(rowKey: string, colVal: string): { label: string; childIds: number[] } {
@@ -287,7 +288,7 @@ function listCellSummary(rowKey: string, colVal: string): { label: string; child
   const childIds = Array.from(new Set(svcIds.flatMap(id => recordsById.value[id]?.[childField] || [])));
   const labels = childIds.map(cid => map[cid] ?? String(cid));
   const joined = labels.join(', ');
-  const label = joined.length > 40 ? `${labels.length} valeur(s)` : (joined || '—');
+  const label = joined.length > 40 ? $ngettext('%{count} valeur(s)', '%{count} valeur(s)', labels.length, { count: labels.length }) : (joined || '—');
   return { label, childIds };
 }
 
@@ -360,7 +361,7 @@ async function runAction(action: any) {
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: 'alignments' } }));
     await loadRecords();
   } catch (e: any) {
-    actionError.value = e.message || "Échec de l'action.";
+    actionError.value = e.message || $gettext("Échec de l'action.");
   } finally {
     actionLoading.value = false;
   }
@@ -417,7 +418,7 @@ async function loadAll() {
     await Promise.all([loadRecords(), loadOptionMaps()]);
     genericActions.value = await api.fetchGenericActions(props.resourceKey).catch(() => []);
   } catch (e: any) {
-    error.value = e.message || 'Erreur lors du chargement du pivot.';
+    error.value = e.message || $gettext('Erreur lors du chargement du pivot.');
   } finally {
     loading.value = false;
   }

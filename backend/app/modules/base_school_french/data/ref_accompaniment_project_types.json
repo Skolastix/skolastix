@@ -1,0 +1,27 @@
+{
+  "model": "ref_accompaniment_project_types",
+  "key": "code",
+  "update": false,
+  "records": [
+    {
+      "code": "PPRE",
+      "name": "Programme Personnalisé de Réussite Éducative"
+    },
+    {
+      "code": "PAP",
+      "name": "Plan d'Accompagnement Personnalisé"
+    },
+    {
+      "code": "PPS",
+      "name": "Projet Personnalisé de Scolarisation"
+    },
+    {
+      "code": "PAI",
+      "name": "Projet d'Accueil Individualisé"
+    },
+    {
+      "code": "ULIS",
+      "name": "Unité Localisée pour l'Inclusion Scolaire"
+    }
+  ]
+}

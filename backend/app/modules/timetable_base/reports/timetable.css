@@ -1,0 +1,227 @@
+/*
+Grille d'emploi du temps (reports/timetable.py) — une page par ressource imprimée. Isolé de
+base.css (voir ReportDef.extra_css) : rien ici n'est réutilisé par un autre rapport.
+
+Positionnement en POURCENTAGE plutôt qu'un <tr> par créneau (voir docstring de timetable.py) :
+chaque colonne porte une zone `position: relative` de hauteur FIXE (.timetable-col-area), dans
+laquelle créneaux gris, trait de récréation et boîtes de cours sont posés en `top`/`height` absolus —
+seule façon d'obtenir une hauteur de boîte proportionnelle à la durée réelle d'un cours tout en
+gardant plusieurs cours parallèles côte à côte (voir CourseCard.vue, même modèle
+overlapIndex/overlapCount).
+
+Hauteur de .timetable-col-area : constante délibérée, pas un calcul dynamique — voir le commentaire
+détaillé au-dessus de la règle elle-même, plus bas, pour le calcul exact du budget disponible. Avec
+un pas horaire fin (STANDARD_TIMESLOT_DURATION) et une grande amplitude, les lignes deviennent
+mécaniquement très fines : c'est le prix de tenir sur une seule page, pas un bug.
+
+Structure extérieure en TABLEAU à largeurs fixes (`table-layout: fixed`), jamais en flexbox : une
+ligne d'en-têtes, une ligne de colonnes. WeasyPrint recalcule plusieurs fois le contenu de chaque
+enfant flex, donc chaque élément positionné qu'il contient (environ 1 000 calculs par page pour une
+centaine d'éléments) ; un tableau fixe calcule chaque case une seule fois. Mesuré sur 40 grilles
+de 24 cours : 10,6 s en flexbox, 4,5 s en tableau, rendu identique (architecture.md §22.I).
+`position: relative` sur une case de tableau n'étant pas fiable (non défini en CSS 2.1), c'est la
+zone interne .timetable-col-area qui sert de repère aux éléments positionnés.
+*/
+h2.timetable-page-title {
+    font-size: 12pt;
+    /* margin-bottom : une ligne vide avant la grille, pas un simple espacement resserré. */
+    margin: 0 0 14pt 0;
+    text-align: center;
+}
+
+.timetable-page-break {
+    break-before: page;
+}
+
+.timetable-wrapper {
+    display: table;
+    table-layout: fixed;
+    width: 100%;
+    border-spacing: 0;
+}
+
+.timetable-header-row,
+.timetable-body-row {
+    display: table-row;
+}
+
+.timetable-hour-header,
+.timetable-day-header {
+    font-size: 7.5pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #475569;
+    text-align: center;
+    padding: 3pt 0;
+    display: table-cell;
+    /* Sur les cases et non sur la ligne : une bordure de ligne de tableau n'existe qu'en
+       `border-collapse: collapse`. */
+    border-bottom: 1pt solid #94a3b8;
+}
+
+/* Largeur posée sur la première ligne : c'est elle qui fixe les colonnes en `table-layout: fixed`,
+   les colonnes jour se partageant le reste à parts égales. */
+.timetable-hour-header {
+    width: 18mm;
+    border-right: 1pt solid #cbd5e1;
+}
+
+.timetable-day-header {
+    border-right: 1pt solid #e2e8f0;
+}
+
+.timetable-day-header:last-child {
+    border-right: none;
+}
+
+/* Zone de contenu utile en a4-LANDSCAPE (voir PAPERFORMATS dans reports/base.py) : la page fait
+   210mm de HAUTEUR en paysage (pas 297mm — c'est la largeur ; confusion source d'un bug constaté :
+   une valeur calculée sur 297mm débordait silencieusement sur 2-3 pages). Marges 15mm/18mm ->
+   210 - 15 - 18 = 177mm utiles — l'établissement, l'heure d'impression et la pagination sont
+   HORS de cette zone (contenu de page `@top-left`/`@top-right`, voir base.py::_page_chrome_css,
+   pas du contenu de flux). Titre fusionné (.timetable-page-title) + ligne d'en-tête de colonnes
+   (.timetable-header-row) en consomment environ 15mm — 145mm laisse une marge de sécurité mesurée
+   empiriquement (rendu PDF réel, voir TestTimetablePageBudget dans test_reports_timetable.py, qui
+   vérifie qu'une grille d'une seule ressource tient bien sur une seule page produite). */
+.timetable-col-area {
+    position: relative;
+    height: 145mm;
+}
+
+.timetable-hour-col,
+.timetable-day-col {
+    display: table-cell;
+    vertical-align: top;
+}
+
+.timetable-hour-col {
+    border-right: 1pt solid #cbd5e1;
+}
+
+.timetable-hour-start,
+.timetable-hour-end {
+    position: absolute;
+    left: 2pt;
+    right: 2pt;
+    font-size: 8pt;
+    color: #475569;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.timetable-hour-start {
+    text-align: left;
+}
+
+/* translateY(-100%) : ancre le BAS de l'étiquette sur la frontière de ligne (row.bottom_pct),
+   plutôt que son haut — c'est ce qui la place réellement "en bas à droite" du créneau qu'elle
+   referme, sans avoir à connaître la hauteur de la ligne précédente. */
+.timetable-hour-end {
+    text-align: right;
+    transform: translateY(-100%);
+}
+
+/* Posé dans la zone de CHAQUE colonne (.timetable-col-area, voir timetable.html et
+   timetable.py::_day_lines), frère direct des boîtes de cours qu'il doit pouvoir recouvrir.
+   En tirets — `border-top` (pas `background-color`, qui ne peut
+   pas produire de tirets) sur un élément `height: 0`. Jamais `dotted` : WeasyPrint dessine chaque
+   point comme un cercle (4 courbes de Bézier), soit ~130 000 cercles pour 40 grilles — mesuré :
+   3,3 s d'écriture et 5,9 Mo de PDF, contre 0,6 s et 337 Ko en tirets (architecture.md §22.I).
+   Un dégradé ou un motif SVG répété est plus lent encore. z-index STRICTEMENT sous
+   .timetable-course-box (2) : un cours à cheval sur la ligne la recouvre entièrement (fond opaque
+   de la boîte), la ligne ne doit jamais transparaître à travers un cours. */
+.timetable-hour-divider {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 1pt dashed #94a3b8;
+    z-index: 1;
+}
+
+.timetable-day-col {
+    border-right: 1pt solid #e2e8f0;
+}
+
+/* Un cours ne déborde jamais sur la colonne voisine ; la colonne horaire, elle, laisse dépasser
+   ses étiquettes (translateY). */
+.timetable-day-col .timetable-col-area {
+    overflow: hidden;
+}
+
+.timetable-day-col:last-child {
+    border-right: none;
+}
+
+/* Case grisée : aucun créneau en base pour ce couple (jour, séquence) — ex: samedi après-midi non
+   ouvert. z-index le plus bas : sous le trait de récréation et sous les cours. */
+.timetable-inactive-block {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background-color: #f1f5f9;
+    z-index: 0;
+}
+
+/* Trait de récréation : plus épais que le tireté de créneau (.timetable-hour-divider) pour
+   rester bien distinct de lui, et toujours en trait PLEIN (background-color, jamais en tirets) — "en
+   arrière-plan" signifie sous les boîtes de cours (jamais les masquer), pas sous les cases grisées
+   — d'où un z-index intermédiaire, comme à l'écran (BaseGrid.vue, .break-line en surimpression du
+   fond mais sous les cours). */
+.timetable-break-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2.5pt;
+    background-color: #94a3b8;
+    z-index: 1;
+}
+
+.timetable-course-box {
+    position: absolute;
+    z-index: 2;
+    box-sizing: border-box;
+    border: 0.5pt solid rgba(15, 23, 42, 0.15);
+    border-radius: 1.5pt;
+    padding: 1pt 2pt;
+    overflow: hidden;
+    background-color: #e2e8f0;
+    break-inside: avoid;
+}
+
+.timetable-course-line {
+    font-size: 8pt;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #0f172a;
+}
+
+.timetable-course-line:first-child {
+    font-weight: bold;
+}
+
+.timetable-week-badge {
+    position: absolute;
+    bottom: 1pt;
+    right: 1pt;
+    font-size: 7pt;
+    font-weight: bold;
+    line-height: 1.3;
+    padding: 0 2pt;
+    border-radius: 1pt;
+}
+
+/* Mêmes couleurs que la grille écran (CourseCard.vue, .week-indicator.week-A/.week-B) — semaine A
+   en bleu, semaine B en ambre (la teinte réellement utilisée à l'écran, pas un rouge littéral). */
+.timetable-week-badge--a {
+    background-color: rgba(14, 165, 233, 0.2);
+    color: rgb(2, 132, 199);
+}
+
+.timetable-week-badge--b {
+    background-color: rgba(245, 158, 11, 0.2);
+    color: rgb(180, 83, 9);
+}

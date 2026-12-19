@@ -1,0 +1,33 @@
+from datetime import date, datetime, time
+from typing import Optional, Any
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Column, Integer, String, ForeignKey, Enum
+from sqlalchemy.orm import relationship
+from backend.app.modules.base_school.models.gender import Gender, gender_field_info
+from backend.app.models.base import Base
+from backend.app.models.user import HasUserAccount
+from backend.app.core.i18n import N_
+from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
+
+class NonTeachingStaff(HasUserAccount, HasDocumentLanguage, Base):
+    __tablename__ = "non_teaching_staffs"
+
+    # Impression PDF (voir architecture.md §22, reports/timetable.py) — voir Teacher pour le
+    # commentaire complet, même patron mutualisé sur les 7 ressources liées à un cours.
+    # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom"), "placeholder": N_("ex: Jean")})
+    last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de famille"), "placeholder": N_("ex: Dupont")})
+    gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
+    role: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Rôle / Fonction"), "placeholder": N_("ex: AESH")})
+    school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
+    # Langue de ses documents (lot 11) : un rapport qui la déclare rédige sa page dans cette langue.
+    document_language: Mapped[Optional[str]] = document_language_column()
+
+    user: Mapped[Optional["User"]] = relationship("User", back_populates="non_teaching_staff", foreign_keys=[user_id])
+
+    @property
+    def display_name(self) -> str:
+        return f"{self.first_name} {self.last_name}"

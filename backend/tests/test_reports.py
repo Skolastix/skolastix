@@ -19,6 +19,10 @@ from backend.app.reports import REGISTRY, get_report
 from backend.app.reports.base import render_html, render_pdf
 from backend.tests.db_test_utils import make_test_engine
 
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
@@ -130,6 +134,27 @@ class TestCourseListReport:
         assert pdf.startswith(b"%PDF-")
         assert len(pdf) > 1000
 
+    def test_pdf_conversion_goes_through_the_configured_engine(self, db_session, monkeypatch):
+        """Seule la conversion passe par le moteur (architecture.md §22.J) : il reçoit le HTML
+        déjà préparé — le même que `?format=html` — et son résultat est rendu tel quel."""
+        from backend.app.reports import base
+
+        _make_courses(db_session)
+        received = {}
+
+        class FakeEngine:
+            name = "fake"
+
+            def convert(self, html, base_url):
+                received.update(html=html, base_url=base_url)
+                return b"%PDF-fake"
+
+        monkeypatch.setattr(base, "get_engine", lambda: FakeEngine())
+        pdf = render_pdf(get_report("course_list"), db_session, [], {})
+        assert pdf == b"%PDF-fake"
+        assert received["base_url"] == str(base.TEMPLATES_DIR)
+        assert "Mathématiques" in received["html"]
+
 
 class TestReportRights:
     """
@@ -202,11 +227,12 @@ class TestRegistry:
         Attrape à moindre frais l'erreur d'inattention typique d'un ajout de rapport : clé du
         registre désaccordée du nom, format papier inexistant, gabarit absent du dossier.
         """
-        from backend.app.reports.base import PAPERFORMATS, TEMPLATES_DIR
+        from backend.app.reports.base import PAPERFORMATS, template_layers
 
         assert REGISTRY, "Le registre ne doit pas être vide."
         for key, report in REGISTRY.items():
             assert key == report.name
             assert report.paperformat in PAPERFORMATS
-            assert (TEMPLATES_DIR / report.template).exists()
+            # Gabarit du socle ou du dossier reports/ d'un module (couches, voir reports/base.py).
+            assert any((layer / report.template).exists() for layer in template_layers())
             assert hasattr(report.model, "__tablename__")

@@ -1,14 +1,13 @@
 """
-Plafond de taille des corps de requête (core/upload_limits.py) et durcissement de l'analyse XML
-(core/sts_flux.py). Réunis ici parce qu'ils couvrent le même risque : un fichier fourni par
-l'utilisateur qui coûte au serveur bien plus que sa propre taille.
+Plafond de taille des corps de requête (core/upload_limits.py). Le durcissement de l'analyse XML du
+flux STS-web, longtemps réuni ici (même risque : un fichier fourni par l'utilisateur qui coûte au
+serveur bien plus que sa propre taille), a suivi le flux dans le module base_school_french.
 """
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.app.core.config import ServerConfig, settings
-from backend.app.core.sts_flux import parse, StsFluxError
 from backend.app.core.upload_limits import ContentLengthLimitMiddleware, assert_within_limit
 
 
@@ -70,21 +69,5 @@ class TestPerFieldMessage:
         assert assert_within_limit(data) is data
 
 
-class TestXmlHardening:
-    def test_an_entity_expansion_bomb_is_refused(self):
-        """« Billion laughs » : quelques centaines d'octets, des gigaoctets de mémoire après
-        expansion — le plafond de taille ne peut rien y voir, il mesure le fichier."""
-        bomb = b"""<?xml version="1.0"?>
-        <!DOCTYPE STS_EDT [
-          <!ENTITY a "aaaaaaaaaa">
-          <!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">
-          <!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">
-        ]>
-        <STS_EDT>&c;</STS_EDT>"""
-
-        with pytest.raises(StsFluxError):
-            parse(bomb)
-
-    def test_a_malformed_document_still_reports_clearly(self):
-        with pytest.raises(StsFluxError, match="XML valide"):
-            parse(b"<STS_EDT><PARAMETRES>")
+# TestXmlHardening (durcissement de l'analyse XML du flux STS-web) : déplacé avec le flux dans le
+# module base_school_french (modules/base_school_french/tests/test_sts_flux_hardening.py).

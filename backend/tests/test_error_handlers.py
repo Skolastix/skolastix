@@ -16,7 +16,6 @@ from sqlalchemy.exc import IntegrityError
 from backend.app.core.error_handlers import register_exception_handlers
 from backend.app.core.exclusive_mode import ExclusiveModeActiveError
 from backend.app.models.base import AccessDeniedError, UnsupportedOperationError
-from backend.app.models.composition_mode import CompositionError
 
 
 def _app_raising(exception):
@@ -34,13 +33,23 @@ def _app_raising(exception):
     (AccessDeniedError("Droit « write » refusé sur courses."), 403),
     (UnsupportedOperationError("Création interdite sur ce modèle."), 405),
     (ExclusiveModeActiveError("Une résolution est en cours."), 423),
-    (CompositionError("Composition de cours invalide."), 400),
     (ValueError("Une salle ne peut pas être son propre groupe parent."), 400),
 ])
 def test_business_exceptions_are_mapped(exception, expected_status):
     """Le message métier est renvoyé tel quel : il est écrit pour être lu par l'utilisateur."""
     response = TestClient(_app_raising(exception)).get("/boum")
     assert response.status_code == expected_status
+    assert response.json() == {"detail": str(exception)}
+
+
+@pytest.mark.requires_modules("timetable_base")
+def test_module_business_exception_is_mapped():
+    """Exception métier déclarée par un module (HTTP_EXCEPTIONS de timetable_base)."""
+    from backend.app.modules.timetable_base.models.composition_mode import CompositionError
+
+    exception = CompositionError("Composition de cours invalide.")
+    response = TestClient(_app_raising(exception)).get("/boum")
+    assert response.status_code == 400
     assert response.json() == {"detail": str(exception)}
 
 

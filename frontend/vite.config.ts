@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import poCatalogs from './vite-plugin-po'
 
 // Ports du développement : configurables (start_services.sh transmet ses propres valeurs), par
 // exemple quand un autre programme occupe déjà 8000 sur la machine.
@@ -8,7 +9,7 @@ const frontendPort = Number(process.env.KLEPSYDRIX_FRONTEND_PORT || '3000')
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), poCatalogs()],
   server: {
     port: frontendPort,
     proxy: {

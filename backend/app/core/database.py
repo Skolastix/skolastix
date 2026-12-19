@@ -5,6 +5,7 @@ from backend.app.core import db_registry
 from backend.app.core.config import settings
 from backend.app.core.db_registry import DEFAULT_DB_NAME
 from backend.app.core.instance_session import require_instance_session, InstanceSession
+from backend.app.core.i18n import _
 
 engine = db_registry.engine_for(DEFAULT_DB_NAME)
 SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME)
@@ -24,6 +25,14 @@ def resolve_database(request: Request, response: Response) -> str:
         raise HTTPException(status_code=428, detail={"code": "DATABASE_REQUIRED"})
     if not db_registry.is_known_slug(slug):
         raise HTTPException(status_code=404, detail={"code": "DATABASE_UNKNOWN"})
+    # Base à jour des modules chargés, ou mise à niveau automatiquement au premier accès (voir
+    # core/modules/upgrade.py) ; une base en retard ou dont la mise à niveau a échoué est
+    # indisponible — elle seule, les autres bases fonctionnent normalement.
+    from backend.app.core.modules.upgrade import DatabaseUnavailable, ensure_database_ready
+    try:
+        ensure_database_ready(slug)
+    except DatabaseUnavailable as unavailable:
+        raise HTTPException(status_code=503, detail={"code": unavailable.code, "message": unavailable.message})
     response.headers["X-Klepsydrix-Database"] = slug
     request.state.db_slug = slug
     return slug
@@ -64,8 +73,8 @@ def check_write_token(request: Request, response: Response, db: Session = Depend
     ):
         raise HTTPException(
             status_code=409,
-            detail="Les données ont été modifiées depuis votre dernier chargement "
-                   "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer.",
+            detail=_("Les données ont été modifiées depuis votre dernier chargement "
+                   "(ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer."),
             headers={"X-Write-Token": current_token},
         )
 
@@ -231,4 +240,9 @@ def current_db_user(
         raise HTTPException(status_code=403, detail={"code": "PASSWORD_CHANGE_REQUIRED"})
 
     db.klepsydrix_user_id = idp.user_id
+    # Langue de la requête (voir core/i18n) : celle du compte, à défaut celle de l'instance — plus
+    # celle du navigateur, posée par LanguageMiddleware pour les pages d'avant la connexion.
+    from backend.app.core.i18n import set_request_language
+    db.klepsydrix_language = idp.user.language
+    set_request_language(idp.user.language)
     return idp.user

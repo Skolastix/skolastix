@@ -3,28 +3,28 @@
     <div class="login-card">
       <BaseLogo size="lg" class="page-logo" />
 
-      <h1>Nouveau mot de passe</h1>
+      <h1>{{ $gettext('Nouveau mot de passe') }}</h1>
 
       <div v-if="!token || !dbSlug" class="state-message error">
-        Lien invalide — il manque le jeton ou la base.
+        {{ $gettext('Lien invalide — il manque le jeton ou la base.') }}
       </div>
       <template v-else-if="!submitted">
         <form class="local-form" @submit.prevent="submit">
           <label>
-            Nouveau mot de passe
+            {{ $gettext('Nouveau mot de passe') }}
             <input v-model="newPassword" type="password" autocomplete="new-password" required minlength="8" />
           </label>
           <label>
-            Confirmer le mot de passe
+            {{ $gettext('Confirmer le mot de passe') }}
             <input v-model="confirmPassword" type="password" autocomplete="new-password" required minlength="8" />
           </label>
           <div v-if="error" class="state-message error">{{ error }}</div>
-          <BaseButton type="submit" :loading="submitting">Valider</BaseButton>
+          <BaseButton type="submit" :loading="submitting">{{ $gettext('Valider') }}</BaseButton>
         </form>
       </template>
       <template v-else>
-        <p class="hint">Mot de passe mis à jour.</p>
-        <a class="back-link" :href="`/login?db=${encodeURIComponent(dbSlug)}`">Se connecter →</a>
+        <p class="hint">{{ $gettext('Mot de passe mis à jour.') }}</p>
+        <a class="back-link" :href="`/login?db=${encodeURIComponent(dbSlug)}`">{{ $gettext('Se connecter') }} →</a>
       </template>
     </div>
   </div>
@@ -34,6 +34,7 @@
 import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
+import { $gettext } from '../i18n';
 
 const token = ref('');
 const dbSlug = ref('');
@@ -46,7 +47,7 @@ const error = ref('');
 async function submit() {
   error.value = '';
   if (newPassword.value !== confirmPassword.value) {
-    error.value = 'Les deux mots de passe ne correspondent pas.';
+    error.value = $gettext('Les deux mots de passe ne correspondent pas.');
     return;
   }
   submitting.value = true;
@@ -58,11 +59,11 @@ async function submit() {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === 'string' ? data.detail : 'Lien invalide ou expiré.');
+      throw new Error(typeof data.detail === 'string' ? data.detail : $gettext('Lien invalide ou expiré.'));
     }
     submitted.value = true;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Erreur inconnue.';
+    error.value = e instanceof Error ? e.message : $gettext('Erreur inconnue.');
   } finally {
     submitting.value = false;
   }

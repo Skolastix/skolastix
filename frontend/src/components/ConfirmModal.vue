@@ -25,6 +25,7 @@
 <script setup lang="ts">
 import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
+import { $gettext } from '../i18n';
 
 withDefaults(defineProps<{
   show: boolean;
@@ -34,9 +35,11 @@ withDefaults(defineProps<{
   cancelLabel?: string;
   variant?: 'danger' | 'primary' | 'secondary';
 }>(), {
-  title: 'Confirmation',
-  confirmLabel: 'Confirmer',
-  cancelLabel: 'Annuler',
+  // Défauts en fabrique : évalués à chaque instance, donc APRÈS le chargement des traductions
+  // (une valeur littérale serait figée au chargement du module).
+  title: () => $gettext('Confirmation'),
+  confirmLabel: () => $gettext('Confirmer'),
+  cancelLabel: () => $gettext('Annuler'),
   variant: 'danger',
 });
 

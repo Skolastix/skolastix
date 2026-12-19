@@ -1,0 +1,22 @@
+{
+  "model": "ref_administrative_groups",
+  "key": "name",
+  "update": false,
+  "records": [
+    {
+      "name": "Professeurs certifiés"
+    },
+    {
+      "name": "Professeurs d’éducation physique et sportive (PEPS)"
+    },
+    {
+      "name": "Professeurs de lycée professionnel (PLP)"
+    },
+    {
+      "name": "Professeurs agrégés"
+    },
+    {
+      "name": "Professeurs de chaire supérieure"
+    }
+  ]
+}

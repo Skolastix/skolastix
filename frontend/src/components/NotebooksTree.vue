@@ -1,7 +1,7 @@
 <template>
   <div class="shell">
     <div class="sidebar" :class="{ collapsed: isSidebarCollapsed }" id="sidebar">
-      <button class="sidebar-toggle" @click="toggleSidebar" title="Ouvrir / fermer le menu">
+      <button class="sidebar-toggle" @click="toggleSidebar" :title="$gettext('Ouvrir / fermer le menu')">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M15 6l-6 6 6 6"/>
         </svg>
@@ -111,19 +111,21 @@
              volontairement compactes : seule une icône pour le thème, seul le nom pour
              l'utilisateur (déconnexion/mot de passe regroupés dans son menu déroulant). -->
         <div class="topbar-actions">
-          <button type="button" class="topbar-icon-btn" @click="toggleTheme" title="Changer le thème">
+          <!-- Éléments ajoutés par les modules (ex. le bouton de l'assistant, module llm_base). -->
+          <component v-for="(item, name) in moduleTopbarItems" :key="name" :is="item" />
+          <button type="button" class="topbar-icon-btn" @click="toggleTheme" :title="$gettext('Changer le thème')">
             {{ currentThemeIndex === 1 ? '🌙' : currentThemeIndex === 2 ? '⬛' : '☀️' }}
           </button>
           <button
             type="button"
             class="topbar-db-btn"
             @click="goToDatabaseSelection"
-            :title="`Changer de base de données (${currentDatabase})`"
+            :title="$gettext('Changer de base de données (%{name})', { name: String(currentDatabase) })"
           >
             <span class="topbar-icon">🗄️</span>
-            <span class="topbar-db-label">{{ currentDatabase || 'Base inconnue' }}</span>
+            <span class="topbar-db-label">{{ currentDatabase || $gettext('Base inconnue') }}</span>
           </button>
-          <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" title="Console d'administration">⚙️</a>
+          <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" :title="$gettext('Console d\'administration')">⚙️</a>
           <div class="topbar-user-wrapper" ref="userMenuRef">
             <button type="button" class="topbar-user-btn" @click="showUserMenu = !showUserMenu">
               <span class="topbar-user-name">{{ whoAmI?.display_name || '…' }}</span>
@@ -131,10 +133,21 @@
             </button>
             <div v-if="showUserMenu" class="topbar-user-menu">
               <a href="/password-change" class="topbar-user-menu-item">
-                <span class="topbar-icon">🔑</span> Changer mon mot de passe
+                <span class="topbar-icon">🔑</span> {{ $gettext('Changer mon mot de passe') }}
               </a>
+              <!-- Langue de l'interface et des rapports (voir i18n.ts) : enregistrée sur le compte. -->
+              <button
+                v-for="(label, code) in languages"
+                :key="code"
+                type="button"
+                class="topbar-user-menu-item"
+                :class="{ 'topbar-user-menu-item-active': code === language }"
+                @click="onChangeLanguage(code as string)"
+              >
+                <span class="topbar-icon">🌐</span> {{ label }}
+              </button>
               <button type="button" class="topbar-user-menu-item" @click="logout">
-                <span class="topbar-icon">🚪</span> Se déconnecter
+                <span class="topbar-icon">🚪</span> {{ $gettext('Se déconnecter') }}
               </button>
             </div>
           </div>
@@ -152,11 +165,11 @@
         <div v-else-if="activeLeafNode && (!activeLeafNode.panels || activeLeafNode.panels.length === 0)" class="empty-state-card">
           <div class="empty-illustration">📭</div>
           <span class="empty-title">{{ activeLeafNode.title }}</span>
-          <span class="empty-subtitle">Cet espace est vide pour le moment.</span>
+          <span class="empty-subtitle">{{ $gettext('Cet espace est vide pour le moment.') }}</span>
         </div>
         <div v-else class="empty-state">
           <div class="spinner"></div>
-          <span>Chargement de la vue...</span>
+          <span>{{ $gettext('Chargement de la vue...') }}</span>
         </div>
       </div>
     </div>
@@ -168,9 +181,13 @@ import { ref, shallowRef, onMounted, onUnmounted, watch } from 'vue';
 import SplitPanel from './SplitPanel.vue';
 import MenuIcon from './MenuIcon.vue';
 import BaseLogo from './BaseLogo.vue';
-import { fetchMenus, fetchWhoAmI, fetchGenericList } from '../services/api';
+import { fetchMenus, fetchWhoAmI, fetchGenericList, saveLanguage } from '../services/api';
+import { $gettext, changeLanguage, language, languages } from '../i18n';
 import { getSelectedDatabase, clearSelectedDatabase } from '../services/dbSession';
 import type { Panel } from '../types';
+import { getModuleTopbarItems } from '../modules/registry';
+
+const moduleTopbarItems = getModuleTopbarItems();
 
 interface NotebookNode {
   id: string;
@@ -220,10 +237,19 @@ function goToDatabaseSelection() {
   window.location.href = `/select-database?next=${encodeURIComponent(next)}`;
 }
 
+async function onChangeLanguage(code: string) {
+  showUserMenu.value = false;
+  if (code === language.value) return;
+  await changeLanguage(code, saveLanguage);
+}
+
 async function logout() {
   try {
     await fetch('/api/auth/logout', { method: 'POST' });
   } finally {
+    // Données de session de l'interface (conversation de l'assistant, module llm_base) : elles ne
+    // survivent pas à la déconnexion.
+    sessionStorage.clear();
     window.location.href = '/login';
   }
 }
@@ -478,7 +504,9 @@ onUnmounted(() => {
 <style scoped>
 *, *::before, *::after { box-sizing: border-box; }
 
-.shell { display: flex; height: 100vh; width: 100vw; background: var(--bg-primary); }
+/* --module-side-panel-width : place laissée libre à droite par le panneau latéral d'un module
+   (AppHost.setSidePanelWidth, ex. l'assistant). */
+.shell { display: flex; height: 100vh; width: calc(100vw - var(--module-side-panel-width, 0px)); background: var(--bg-primary); }
 .main { border-radius: 0; overflow: hidden; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 /* ── SIDEBAR ── */
@@ -624,6 +652,7 @@ onUnmounted(() => {
   width: 100%;
 }
 .topbar-user-menu-item:hover { background: var(--bg-surface); }
+.topbar-user-menu-item-active { font-weight: 600; }
 .breadcrumb-segment .icon { width: 16px; height: 16px; }
 .breadcrumb-last { color: var(--text-primary); font-weight: 600; }
 .breadcrumb-sep { color: var(--text-muted); font-size: 13px; opacity: 0.5; margin: 0 2px; }

@@ -1,0 +1,1143 @@
+[
+  {
+    "path": "$",
+    "before": "school_root",
+    "insert": [
+      {
+        "id": "timetable_root",
+        "icon": "calendar",
+        "title": "Emploi du temps",
+        "borderColor": "#3B82F6",
+        "children": [
+          {
+            "id": "timetable_viewer",
+            "icon": "search",
+            "title": "Visualiseur",
+            "borderColor": "#3B82F6",
+            "panels": [
+              {
+                "id": "main_grid",
+                "component": "TimetableGrid",
+                "width": "100%"
+              }
+            ]
+          },
+          {
+            "id": "classrooms_setting",
+            "icon": "building",
+            "title": "Salles",
+            "borderColor": "#06B6D4",
+            "children": [
+              {
+                "id": "classrooms_list_tab",
+                "title": "Liste",
+                "borderColor": "#06B6D4",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "classrooms_list",
+                    "component": "GenericList",
+                    "resourceKey": "classrooms",
+                    "width": "60%",
+                    "listConfig": {
+                      "treeBy": "parent_classroom_id",
+                      "autoExpandLevel": 10
+                    }
+                  },
+                  {
+                    "id": "classrooms_form",
+                    "component": "GenericForm",
+                    "resourceKey": "classrooms",
+                    "width": "40%"
+                  }
+                ]
+              },
+              {
+                "id": "classrooms_preferences_tab",
+                "title": "Vœux",
+                "borderColor": "#06B6D4",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "classrooms_pref_list",
+                    "component": "GenericList",
+                    "resourceKey": "classrooms",
+                    "width": "35%",
+                    "listConfig": {
+                      "editableInline": false,
+                      "allowMultiSelect": true,
+                      "disableAdd": true,
+                      "disableEditModal": true,
+                      "columns": {
+                        "code": {
+                          "visibleByDefault": true,
+                          "overrideLabel": "Code"
+                        },
+                        "name": {
+                          "visibleByDefault": true,
+                          "overrideLabel": "Nom de la salle"
+                        },
+                        "capacity": {
+                          "visibleByDefault": true,
+                          "overrideLabel": "Capacité"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "classrooms_pref_grid",
+                    "component": "PreferenceGrid",
+                    "width": "65%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "materials_setting",
+            "icon": "wrench",
+            "title": "Matériels",
+            "borderColor": "#3B82F6",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "materials_list",
+                "component": "GenericList",
+                "resourceKey": "materials",
+                "width": "60%"
+              },
+              {
+                "id": "materials_form",
+                "component": "GenericForm",
+                "resourceKey": "materials",
+                "width": "40%"
+              }
+            ]
+          },
+          {
+            "id": "courses_setting",
+            "icon": "book",
+            "title": "Cours",
+            "borderColor": "#F43F5E",
+            "children": [
+              {
+                "id": "courses_list_tab",
+                "title": "Liste",
+                "borderColor": "#F43F5E",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "courses_list",
+                    "component": "GenericList",
+                    "resourceKey": "courses",
+                    "width": "60%",
+                    "listConfig": {
+                      "treeBy": "parent_id",
+                      "autoExpandLevel": 2,
+                      "columns": {
+                        "subject_id": {
+                          "visibleByDefault": true
+                        },
+                        "division_ids": {
+                          "visibleByDefault": true
+                        },
+                        "teacher_ids": {
+                          "visibleByDefault": true
+                        },
+                        "timeslot_id": {
+                          "visibleByDefault": true
+                        },
+                        "duration_minutes": {
+                          "visibleByDefault": true
+                        },
+                        "classroom_requirement_ids": {
+                          "visibleByDefault": true
+                        },
+                        "group_ids": {
+                          "visibleByDefault": true
+                        },
+                        "is_pinned": {
+                          "visibleByDefault": false
+                        },
+                        "is_co_teaching": {
+                          "visibleByDefault": false
+                        },
+                        "memo": {
+                          "visibleByDefault": false
+                        },
+                        "lock_structure": {
+                          "visibleByDefault": false
+                        },
+                        "forbid_break_overlap": {
+                          "visibleByDefault": false
+                        },
+                        "family_id": {
+                          "visibleByDefault": false
+                        },
+                        "non_teaching_staff_ids": {
+                          "visibleByDefault": false
+                        },
+                        "material_ids": {
+                          "visibleByDefault": false
+                        },
+                        "class_part_ids": {
+                          "visibleByDefault": false
+                        },
+                        "status": {
+                          "visibleByDefault": false
+                        },
+                        "decomposition_status": {
+                          "visibleByDefault": false
+                        },
+                        "is_composed": {
+                          "visibleByDefault": false
+                        },
+                        "school_id": {
+                          "visibleByDefault": false
+                        },
+                        "period_ids": {
+                          "visibleByDefault": false
+                        },
+                        "period_type_id": {
+                          "visibleByDefault": false
+                        },
+                        "parent_id": {
+                          "visibleByDefault": false
+                        },
+                        "week_type": {
+                          "visibleByDefault": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "courses_form",
+                    "component": "GenericForm",
+                    "resourceKey": "courses",
+                    "width": "40%",
+                    "formConfig": {
+                      "fields": [
+                        {
+                          "id": "notebook",
+                          "type": "notebook",
+                          "children": [
+                            {
+                              "id": "page_ressources",
+                              "type": "page",
+                              "string": "Ressources",
+                              "children": [
+                                {
+                                  "id": "group",
+                                  "type": "group",
+                                  "col": 1,
+                                  "children": [
+                                    "subject_id",
+                                    "teacher_ids",
+                                    "division_ids",
+                                    "group_ids",
+                                    "class_part_ids",
+                                    "non_teaching_staff_ids",
+                                    "material_ids",
+                                    "classroom_requirement_ids"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "page_placement",
+                              "type": "page",
+                              "string": "Placement",
+                              "children": [
+                                {
+                                  "id": "group_2",
+                                  "type": "group",
+                                  "col": 2,
+                                  "children": [
+                                    "timeslot_id",
+                                    "week_type",
+                                    "period_type_id",
+                                    "period_ids",
+                                    "duration_minutes",
+                                    "is_pinned",
+                                    "is_co_teaching",
+                                    "forbid_break_overlap",
+                                    "status"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "page_decomposition",
+                              "type": "page",
+                              "string": "Décomposition",
+                              "children": [
+                                {
+                                  "id": "group_3",
+                                  "type": "group",
+                                  "col": 2,
+                                  "children": [
+                                    "parent_id",
+                                    "is_composed",
+                                    "decomposition_status",
+                                    "lock_structure"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "page_administratif",
+                              "type": "page",
+                              "string": "Administratif",
+                              "children": [
+                                {
+                                  "id": "group_4",
+                                  "type": "group",
+                                  "col": 2,
+                                  "children": [
+                                    "modality_id",
+                                    "alternation_id",
+                                    "family_id",
+                                    "school_id",
+                                    "memo"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "page_eleves",
+                              "type": "page",
+                              "string": "Élèves",
+                              "children": [
+                                "student_previews"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "courses_preferences_tab",
+                "title": "Vœux",
+                "borderColor": "#F43F5E",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "courses_pref_list",
+                    "component": "GenericList",
+                    "resourceKey": "courses",
+                    "width": "35%",
+                    "listConfig": {
+                      "editableInline": false,
+                      "allowMultiSelect": true,
+                      "disableAdd": true,
+                      "disableEditModal": true,
+                      "columns": {
+                        "label": {
+                          "visibleByDefault": true,
+                          "overrideLabel": "Libellé"
+                        },
+                        "duration_minutes": {
+                          "visibleByDefault": true,
+                          "overrideLabel": "Durée"
+                        },
+                        "week_type": {
+                          "visibleByDefault": true,
+                          "overrideLabel": "Semaine"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "courses_pref_grid",
+                    "component": "PreferenceGrid",
+                    "width": "65%",
+                    "gridConfig": {
+                      "hideWeekSelector": true,
+                      "hidePeriodSelector": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "courses_constraints_tab",
+                "title": "Contraintes",
+                "borderColor": "#F43F5E",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "courses_constraint_list",
+                    "component": "GenericList",
+                    "resourceKey": "course_to_course_constraints",
+                    "width": "40%",
+                    "listConfig": {
+                      "editableInline": false,
+                      "allowMultiSelect": false,
+                      "disableAdd": false,
+                      "disableEditModal": true,
+                      "columns": {
+                        "label": {
+                          "visibleByDefault": true
+                        },
+                        "type": {
+                          "visibleByDefault": true
+                        },
+                        "is_optional": {
+                          "visibleByDefault": true
+                        },
+                        "course_ids": {
+                          "visibleByDefault": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "courses_constraint_form",
+                    "component": "GenericForm",
+                    "resourceKey": "course_to_course_constraints",
+                    "width": "60%",
+                    "placeholderText": "Veuillez choisir une contrainte dans la liste de gauche.",
+                    "formConfig": {
+                      "editableForm": true,
+                      "fields": [
+                        {
+                          "id": "group_parametres_generaux",
+                          "children": [
+                            "label",
+                            "is_optional"
+                          ],
+                          "type": "group",
+                          "string": "Paramètres Généraux"
+                        },
+                        {
+                          "id": "group_comportement_temporel",
+                          "children": [
+                            "type",
+                            "scope",
+                            "custom_half_days"
+                          ],
+                          "type": "group",
+                          "string": "Comportement temporel"
+                        },
+                        {
+                          "id": "group_cours_impliques",
+                          "children": [
+                            {
+                              "key": "course_ids",
+                              "fullWidth": true,
+                              "widget": "many2many_ordered_list",
+                              "widgetParams": {
+                                "orderColumn": "sequence_order",
+                                "columns": [
+                                  {
+                                    "key": "subject_id",
+                                    "label": "Matière"
+                                  },
+                                  {
+                                    "key": "division_ids",
+                                    "label": "Classe"
+                                  },
+                                  {
+                                    "key": "teacher_ids",
+                                    "label": "Professeur"
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "type": "group",
+                          "string": "Cours impliqués",
+                          "col": 1
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "menu": "base_school.divisions_setting",
+    "move": {
+      "into": "timetable_base.timetable_root",
+      "after": "timetable_viewer"
+    }
+  },
+  {
+    "menu": "base_school.groups_setting",
+    "move": {
+      "into": "timetable_base.timetable_root",
+      "after": "divisions_setting"
+    }
+  },
+  {
+    "menu": "base_school.teachers_setting",
+    "move": {
+      "into": "timetable_base.timetable_root",
+      "after": "groups_setting"
+    }
+  },
+  {
+    "menu": "base_school.non_teaching_staffs_setting",
+    "move": {
+      "into": "timetable_base.timetable_root",
+      "after": "teachers_setting"
+    }
+  },
+  {
+    "menu": "base_school.subjects_setting",
+    "move": {
+      "into": "timetable_base.timetable_root",
+      "after": "classrooms_setting"
+    }
+  },
+  {
+    "menu": "base_school.divisions_setting",
+    "after": "divisions_list_tab",
+    "insert": [
+      {
+        "id": "divisions_preferences_tab",
+        "title": "Vœux et contraintes",
+        "borderColor": "#8B5CF6",
+        "layout": "VERTICAL",
+        "panels": [
+          {
+            "id": "divisions_pref_list",
+            "component": "GenericList",
+            "resourceKey": "divisions",
+            "width": "20%",
+            "listConfig": {
+              "editableInline": false,
+              "allowMultiSelect": true,
+              "disableAdd": true,
+              "columns": {
+                "code": {
+                  "visibleByDefault": true,
+                  "overrideLabel": "Code"
+                },
+                "name": {
+                  "visibleByDefault": true,
+                  "overrideLabel": "Nom de la classe"
+                }
+              }
+            }
+          },
+          {
+            "id": "divisions_pref_grid",
+            "component": "PreferenceGrid",
+            "width": "50%"
+          },
+          {
+            "id": "divisions_pref_form",
+            "component": "GenericForm",
+            "resourceKey": "resource_constraints",
+            "width": "30%",
+            "relationName": "constraint_record",
+            "placeholderText": "Veuillez choisir une classe dans la liste de gauche pour configurer ses contraintes.",
+            "formConfig": {
+              "editableForm": true,
+              "fields": [
+                {
+                  "id": "group_max_horaire_m",
+                  "children": [
+                    {
+                      "key": "max_hours_per_day",
+                      "overrideLabel": "Journée",
+                      "readOnly": false,
+                      "help": "Nombre maximum d'heures de cours d'une classe par jour.\n- **Valeur type** : 6 à 8 heures."
+                    },
+                    {
+                      "key": "max_hours_per_am",
+                      "overrideLabel": "Matin",
+                      "readOnly": false,
+                      "help": "Volume d'heures maximum autorisées en matinée (avant 12h)."
+                    },
+                    {
+                      "key": "max_hours_per_pm",
+                      "overrideLabel": "Après-midi",
+                      "readOnly": false,
+                      "help": "Volume d'heures maximum autorisées l'après-midi (à partir de 12h)."
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Max Horaire [M]",
+                  "col": 3
+                },
+                {
+                  "id": "group_horaires_amenages_a",
+                  "children": [
+                    {
+                      "key": "late_start_days_per_week",
+                      "overrideLabel": "Commencer",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "late_start_time",
+                      "overrideLabel": "jours/sem. au plus tôt à",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "early_end_days_per_week",
+                      "overrideLabel": "Terminer",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "early_end_time",
+                      "overrideLabel": "jours/sem. au plus tard à",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Horaires Aménagés [A]",
+                  "col": 2
+                },
+                {
+                  "id": "group_maximum_de_demi_journees_de_cours_j",
+                  "children": [
+                    {
+                      "key": "max_worked_am_per_week",
+                      "overrideLabel": "Matin",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "max_worked_pm_per_week",
+                      "overrideLabel": "Après-midi",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "only_one_half_day_per_day",
+                      "overrideLabel": "N'avoir cours\n qu'1/2 j. par j.",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Maximum de demi-journées de cours [J]",
+                  "col": 2
+                },
+                {
+                  "id": "group_preferences_d_optimisation",
+                  "children": [
+                    {
+                      "key": "max_gap_hours_per_week",
+                      "overrideLabel": "Nombre d'heures de trous tolérées",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Préférences d'Optimisation",
+                  "col": 2
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "menu": "base_school.groups_setting",
+    "after": "groups_list_tab",
+    "insert": [
+      {
+        "id": "groups_preferences_tab",
+        "title": "Vœux et contraintes",
+        "borderColor": "#8B5CF6",
+        "panels": []
+      }
+    ]
+  },
+  {
+    "menu": "base_school.teachers_setting",
+    "after": "teachers_list_tab",
+    "insert": [
+      {
+        "id": "teachers_preferences_tab",
+        "title": "Vœux et contraintes",
+        "borderColor": "#F59E0B",
+        "layout": "VERTICAL",
+        "panels": [
+          {
+            "id": "teachers_pref_list",
+            "component": "GenericList",
+            "resourceKey": "teachers",
+            "width": "20%",
+            "listConfig": {
+              "editableInline": false,
+              "allowMultiSelect": true,
+              "disableAdd": true,
+              "columns": {
+                "code": {
+                  "visibleByDefault": false,
+                  "overrideLabel": "Code"
+                },
+                "last_name": {
+                  "visibleByDefault": true,
+                  "overrideLabel": "Nom de famille",
+                  "required": true,
+                  "help": "Nom de famille de l'enseignant"
+                },
+                "first_name": {
+                  "visibleByDefault": true,
+                  "overrideLabel": "Prénom",
+                  "required": true,
+                  "help": "Prénom de l'enseignant"
+                }
+              }
+            }
+          },
+          {
+            "id": "teachers_pref_grid",
+            "component": "PreferenceGrid",
+            "width": "50%"
+          },
+          {
+            "id": "teachers_pref_form",
+            "component": "GenericForm",
+            "resourceKey": "resource_constraints",
+            "width": "30%",
+            "relationName": "constraint_record",
+            "placeholderText": "Veuillez choisir un enseignant dans la liste de gauche pour configurer ses contraintes.",
+            "formConfig": {
+              "editableForm": true,
+              "fields": [
+                {
+                  "id": "group_max_horaire_m",
+                  "children": [
+                    {
+                      "key": "max_hours_per_day",
+                      "overrideLabel": "Journée",
+                      "readOnly": false,
+                      "help": "Nombre maximum d'heures de cours qu'un enseignant peut effectuer par jour.\n- **Valeur type** : 6 à 8 heures.\n- **Impact** : Règle dure dans le solveur."
+                    },
+                    {
+                      "key": "max_hours_per_am",
+                      "overrideLabel": "Matin",
+                      "readOnly": false,
+                      "help": "Volume d'heures maximum autorisées en matinée (avant 12h).\n- **Impact** : Permet de préserver la fatigue matinale."
+                    },
+                    {
+                      "key": "max_hours_per_pm",
+                      "overrideLabel": "Après-midi",
+                      "readOnly": false,
+                      "help": "Volume d'heures maximum autorisées l'après-midi (à partir de 12h).\n- **Impact** : Permet d'éviter les surcharges de fin de journée."
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Max Horaire [M]",
+                  "col": 3
+                },
+                {
+                  "id": "group_maximum_presentiel_p",
+                  "children": [
+                    {
+                      "key": "max_presence_days_per_week",
+                      "overrideLabel": "Jours max / sem.",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "max_presence_hours_per_day",
+                      "overrideLabel": "Journées d'au plus (h)",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Maximum Présentiel [P]",
+                  "col": 2
+                },
+                {
+                  "id": "group_horaires_amenages_a",
+                  "children": [
+                    {
+                      "key": "late_start_days_per_week",
+                      "overrideLabel": "Commencer",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "late_start_time",
+                      "overrideLabel": "jours/sem. au plus tôt à",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "early_end_days_per_week",
+                      "overrideLabel": "Terminer",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "early_end_time",
+                      "overrideLabel": "jours/sem. au plus tard à",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Horaires Aménagés [A]",
+                  "col": 2
+                },
+                {
+                  "id": "group_plages_libres_garanties_g",
+                  "children": [
+                    {
+                      "key": "min_free_days_per_week",
+                      "overrideLabel": "Garantir (journées)",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "min_free_half_days_per_week",
+                      "overrideLabel": "Demi-journées libres",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Plages Libres Garanties [G]",
+                  "col": 2
+                },
+                {
+                  "id": "group_maximum_de_demi_journees_de_travail_j",
+                  "children": [
+                    {
+                      "key": "max_worked_am_per_week",
+                      "overrideLabel": "Matin",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "max_worked_pm_per_week",
+                      "overrideLabel": "Après-midi",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "only_one_half_day_per_day",
+                      "overrideLabel": "Ne travailler \n qu'1/2 j. par j.",
+                      "readOnly": false,
+                      "help": "Interdire strictement d'avoir des cours prévus à la fois le matin et l'après-midi sur un même jour.\n- **Impact** : Règle dure du solveur."
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Maximum de demi-journées de travail [J]",
+                  "col": 2
+                },
+                {
+                  "id": "group_preferences_d_optimisation",
+                  "children": [
+                    {
+                      "key": "max_gap_hours_per_week",
+                      "overrideLabel": "Nombre d'heures de trous tolérées",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Préférences d'Optimisation",
+                  "col": 2
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "menu": "base_school.non_teaching_staffs_setting",
+    "after": "non_teaching_staffs_list_tab",
+    "insert": [
+      {
+        "id": "non_teaching_staffs_preferences_tab",
+        "title": "Vœux",
+        "borderColor": "#F59E0B",
+        "layout": "VERTICAL",
+        "panels": [
+          {
+            "id": "non_teaching_staffs_pref_list",
+            "component": "GenericList",
+            "resourceKey": "non_teaching_staffs",
+            "width": "50%",
+            "listConfig": {
+              "editableInline": false,
+              "allowMultiSelect": true,
+              "disableAdd": true,
+              "disableEditModal": true,
+              "columns": {
+                "last_name": {
+                  "visibleByDefault": true,
+                  "overrideLabel": "Nom de famille"
+                },
+                "first_name": {
+                  "visibleByDefault": true,
+                  "overrideLabel": "Prénom"
+                },
+                "role": {
+                  "visibleByDefault": true,
+                  "overrideLabel": "Rôle"
+                }
+              }
+            }
+          },
+          {
+            "id": "non_teaching_staffs_pref_grid",
+            "component": "PreferenceGrid",
+            "width": "50%"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "menu": "base_school.subjects_setting",
+    "after": "subjects_list_tab",
+    "insert": [
+      {
+        "id": "subjects_constraints_tab",
+        "title": "Contraintes 2 à 2",
+        "borderColor": "#EC4899",
+        "layout": "VERTICAL",
+        "panels": [
+          {
+            "id": "subjects_constraint_list",
+            "component": "GenericList",
+            "resourceKey": "subject_to_subject_constraints",
+            "width": "30%",
+            "listConfig": {
+              "editableInline": false,
+              "columns": {
+                "target_subject_a_id": {
+                  "visibleByDefault": true
+                },
+                "target_subject_b_id": {
+                  "visibleByDefault": true
+                },
+                "divisions": {
+                  "visibleByDefault": true
+                },
+                "is_optional": {
+                  "visibleByDefault": true
+                }
+              }
+            }
+          },
+          {
+            "id": "subjects_constraint_form",
+            "component": "GenericForm",
+            "resourceKey": "subject_to_subject_constraints",
+            "width": "70%",
+            "placeholderText": "Sélectionnez une contrainte ou créez-en une nouvelle.",
+            "formConfig": {
+              "editableForm": true,
+              "fields": [
+                {
+                  "id": "group_cible_et_perimetre",
+                  "children": [
+                    {
+                      "key": "target_subject_a_id",
+                      "readOnly": "model.id != null"
+                    },
+                    {
+                      "key": "target_subject_b_id",
+                      "readOnly": "model.id != null"
+                    },
+                    {
+                      "key": "divisions",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "is_optional",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Cible et Périmètre",
+                  "col": 2
+                },
+                {
+                  "id": "group_incompatibilites",
+                  "children": [
+                    {
+                      "key": "incompatible_same_half_day",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "incompatible_same_day",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "incompatible_two_consecutive_days",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "min_free_half_days_between",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Incompatibilités",
+                  "col": 2
+                },
+                {
+                  "id": "group_empechement_de_consecutivite",
+                  "children": [
+                    {
+                      "key": "prevent_consecutive_a_then_b",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "prevent_consecutive_b_then_a",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Empêchement de consécutivité",
+                  "col": 2
+                },
+                {
+                  "id": "group_horaires_maximum",
+                  "children": [
+                    {
+                      "key": "max_hours_per_day",
+                      "readOnly": false
+                    },
+                    {
+                      "key": "max_hours_per_half_day",
+                      "readOnly": false
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Horaires maximum",
+                  "col": 2
+                },
+                {
+                  "id": "group_ordre",
+                  "children": [
+                    {
+                      "key": "weekly_order",
+                      "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id === model.target_subject_b_id"
+                    },
+                    {
+                      "key": "group_course_order",
+                      "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
+                    },
+                    {
+                      "key": "max_separation",
+                      "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
+                    }
+                  ],
+                  "type": "group",
+                  "string": "Ordre",
+                  "col": 2
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.teachers_form",
+    "after_field": "subject_ids",
+    "insert": [
+      {
+        "key": "preferred_subject_id",
+        "readOnly": false,
+        "readOnlyExpr": "model.subject_ids && model.subject_ids.length === 1",
+        "help": "Calculée automatiquement s'il n'y a qu'une seule matière enseignée ; librement modifiable sinon."
+      }
+    ]
+  },
+  {
+    "menu": "base_school.settings_root",
+    "before": "schools_setting",
+    "insert": [
+      {
+        "id": "grid_settings_action",
+        "icon": "wrench",
+        "title": "Grille horaire",
+        "action": {
+          "resourceKey": "wizard_grid_settings",
+          "actionId": "configure_grid"
+        }
+      }
+    ]
+  },
+  {
+    "menu": "base_school.referentiels_root",
+    "after": "holidays_setting",
+    "insert": [
+      {
+        "id": "week_calendars_setting",
+        "icon": "calendar",
+        "title": "Calendrier des semaines",
+        "borderColor": "#8B5CF6",
+        "panels": [
+          {
+            "id": "week_calendars_list",
+            "component": "GenericList",
+            "resourceKey": "week_calendars",
+            "width": "100%",
+            "listConfig": {
+              "editableInline": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "alternations_setting",
+        "icon": "calendar",
+        "title": "Alternances",
+        "borderColor": "#8B5CF6",
+        "panels": [
+          {
+            "id": "alternations_list",
+            "component": "GenericList",
+            "resourceKey": "alternations",
+            "width": "100%",
+            "listConfig": {
+              "editableInline": true,
+              "columns": {
+                "course_ids": {
+                  "hidden": true
+                },
+                "week_calendar_ids": {
+                  "hidden": true
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "menu": "base_school.referentiels_root",
+    "after": [
+      "ref_academies_setting",
+      "alternations_setting"
+    ],
+    "insert": [
+      {
+        "id": "modalities_setting",
+        "icon": "box",
+        "title": "Modalités de cours",
+        "borderColor": "#6B7280",
+        "panels": [
+          {
+            "id": "modalities_list",
+            "component": "GenericList",
+            "resourceKey": "modalities",
+            "width": "100%",
+            "listConfig": {
+              "editableInline": true,
+              "columns": {
+                "course_ids": {
+                  "hidden": true
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

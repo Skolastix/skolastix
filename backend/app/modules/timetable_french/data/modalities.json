@@ -1,0 +1,16 @@
+{
+  "model": "modalities",
+  "key": "code",
+  "update": true,
+  "records": [
+    { "code": "CG", "name": "COURS", "long_name": "COURS GENERAL", "is_sts_compliant": true },
+    { "code": "EC", "name": "ENS. COMP.", "long_name": "ENSEIGNEMENT COMPLEMENTAIRE", "is_sts_compliant": true },
+    { "code": "AT", "name": "ATELIER", "long_name": "ATELIER", "is_sts_compliant": true },
+    { "code": "TD", "name": "TD", "long_name": "TRAVAUX DIRIGES", "is_sts_compliant": true },
+    { "code": "AP", "name": "ATP", "long_name": "ATELIER DE PRATIQUE", "is_sts_compliant": true },
+    { "code": "TP", "name": "TP", "long_name": "TRAVAUX PRATIQUES", "is_sts_compliant": true },
+    { "code": "AI", "name": "AIDE IND", "long_name": "AIDE INDIVIDUALISEE - SOUTIEN", "is_sts_compliant": true },
+    { "code": "PL", "name": "PLURIDISC", "long_name": "PLURIDISCIPLINAIRE", "is_sts_compliant": true },
+    { "code": "MO", "name": "MODULE", "long_name": "MODULE MONO-DISCIPLINAIRE", "is_sts_compliant": true }
+  ]
+}

@@ -22,10 +22,10 @@
         v-if="!disabled"
         type="button"
         class="btn-webcam"
-        title="Prendre une photo avec la webcam"
+        :title="$gettext('Prendre une photo avec la webcam')"
         @click.stop="captureOpen = true"
       >
-        📷 Photo
+        📷 {{ $gettext('Photo') }}
       </button>
     </div>
 
@@ -54,6 +54,7 @@ import { computed, ref } from 'vue';
 import BinaryFileField, { type BinaryValue } from './BinaryFileField.vue';
 import WebcamCaptureModal from './WebcamCaptureModal.vue';
 import { ID_PHOTO_OUTPUT_WIDTH, ID_PHOTO_RATIO } from './photoCrop';
+import { $gettext } from '../../i18n';
 
 const props = defineProps<{
   modelValue: BinaryValue | null;

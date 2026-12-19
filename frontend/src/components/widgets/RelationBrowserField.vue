@@ -11,7 +11,7 @@
       v-if="!disabled || hasRecords"
       type="button"
       class="btn-relation-browser"
-      :title="disabled ? 'Consulter' : 'Gérer'"
+      :title="disabled ? $gettext('Consulter') : $gettext('Gérer')"
       @click.stop="showModal = true"
     >
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
@@ -55,6 +55,7 @@
 import { computed, ref, watch } from 'vue';
 import GenericListModal from '../GenericListModal.vue';
 import * as api from '../../services/api';
+import { $gettext } from '../../i18n';
 
 const props = defineProps<{
   modelValue: any[];

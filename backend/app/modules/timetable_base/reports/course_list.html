@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+
+{% block content %}
+    {% if lines %}
+        <table>
+            <thead>
+                <tr>
+                    <th>{{ _("Cours") }}</th>
+                    <th class="numeric">{{ _("Horaire") }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in lines %}
+                    <tr>
+                        <td>{{ line.name }}</td>
+                        <td class="numeric">{{ line.schedule }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="report-total">{{ ngettext("{count} cours", "{count} cours", lines|length, count=lines|length) }}</p>
+    {% else %}
+        <p class="empty">{{ _("Aucun cours à afficher.") }}</p>
+    {% endif %}
+{% endblock %}

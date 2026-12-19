@@ -1,0 +1,16 @@
+{
+  "model": "ref_service_modes",
+  "key": "name",
+  "update": false,
+  "records": [
+    {
+      "name": "Mi-temps"
+    },
+    {
+      "name": "Temps partiel"
+    },
+    {
+      "name": "Temps plein"
+    }
+  ]
+}

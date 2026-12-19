@@ -39,7 +39,7 @@ l'installation serveur classique (`install.sh`).
 | `%LOCALAPPDATA%\Programs\Klepsydrix\app-X.Y.Z\` | une version complète (CPython, dépendances, moteur Rust, IHM, Pango) | jamais modifié : une nouvelle version = un nouveau dossier |
 | `…\Programs\Klepsydrix\current.txt`, `previous.txt` | version active, version de retour arrière | oui (bascule) |
 | `…\Programs\Klepsydrix\current\` | jonction NTFS vers la version active, cible des raccourcis et de l'entrée Run | oui (bascule) |
-| `%LOCALAPPDATA%\Klepsydrix\` | `instance.yaml`, `desktop.json`, `data\*.db`, `logs\` | **jamais** |
+| `%LOCALAPPDATA%\Klepsydrix\` | `instance.yaml`, `desktop.json`, `data\*.db`, `logs\`, `run\` (verrou de l'exécuteur des calculs) | **jamais** |
 
 `instance.yaml` est généré au premier lancement, avec une `secret_key` aléatoire propre au poste,
 puis n'est plus jamais réécrit. Il n'est pas nécessaire de le modifier.
@@ -108,7 +108,7 @@ sont à publier tels quels sur une GitHub Release `v<version>`. La version vient
 produit.
 
 Outils requis sur la machine de build :
-- tout ce que demande `backend/app/solver/solverforge_engine/rust/build_solverforge.sh` (Rust, cargo-xwin pour la cible
+- tout ce que demande `backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh` (Rust, cargo-xwin pour la cible
   `x86_64-pc-windows-msvc`, wasm-bindgen) ;
 - `uv`, qui sert à deux choses : télécharger le CPython Windows (python-build-standalone, checksum
   vérifié) et installer les wheels `win_amd64` en croisé ;
@@ -120,7 +120,7 @@ Outils requis sur la machine de build :
 Ce que le script garantit :
 - **aucun `timefold`/`jpype`/`psycopg`** dans le paquet : la présence d'un de ces modules fait
   échouer le build ;
-- `backend/app/solver/timefold_engine/` et les sources Rust sont exclus ;
+- `backend/app/modules/timetable_solver/models/timefold_engine/` et les sources Rust sont exclus ;
 - les dépendances sont contraintes aux versions exactes du venv de développement, celles que la
   suite de tests a validées ;
 - tous les `.pyc` sont précompilés, ce qui laisse le dossier de version en lecture seule ;
@@ -190,13 +190,29 @@ mais **pas encore observés** sur Windows :
 2. La jonction `current` (`mklink /J`) est créée sans droits, et les raccourcis fonctionnent.
 3. `pythonw.exe -m klepsydrix_desktop` démarre sans console, et l'icône apparaît.
 4. L'assistant Tk du premier lancement s'affiche, et la connexion fonctionne avec le compte créé.
-5. L'impression d'un rapport PDF fonctionne (DLL Pango, fontconfig et polices Windows).
+5. L'impression d'un rapport PDF fonctionne (DLL Pango, fontconfig et polices Windows), **dans le
+   processus d'impression séparé** (`printing.workers: 1`, architecture.md §22.J) :
+   - aucune fenêtre de console ne s'ouvre au moment de la première impression (processus enfant
+     lancé par `pythonw.exe` en mode `spawn`) ;
+   - le processus enfant trouve bien les DLL Pango (`WEASYPRINT_DLL_DIRECTORIES`, hérité) : un
+     échec ici donne « La génération du document a échoué » et une trace dans les journaux ;
+   - un deuxième `pythonw.exe` apparaît dans le gestionnaire des tâches après la première
+     impression, et disparaît à « Quitter » (voir aussi le point 8).
 6. La bascule « Démarrer avec Windows » : fermer puis rouvrir la session, et vérifier que le
    serveur est actif sans conflit de port.
 7. La mise à jour réelle 0.x → 0.y depuis une GitHub Release, ainsi que le remplacement de la
    jonction pendant que l'explorateur a le dossier ouvert.
 8. « Quitter » : aucun `pythonw.exe` résiduel, et le port est libéré.
 9. Un passage VirusTotal du paquet.
+10. L'exécuteur des calculs serveur (architecture.md §9.J ; la version de bureau garde les réglages
+    par défaut, `server_executor: in_web` et `server_calculations: thread`) :
+    - `%LOCALAPPDATA%\Klepsydrix\run\solver_executor.lock` apparaît au démarrage (verrou
+      `msvcrt.locking`), et un deuxième lancement de l'application sur le même port est refusé
+      sans toucher au premier ;
+    - après un arrêt brutal (fin de tâche pendant un calcul serveur), le redémarrage lève le
+      verrou d'écriture de la base (calcul marqué interrompu) ;
+    - pour qui voudrait `server_calculations: process` : aucune console ne s'ouvre, et le
+      processus de calcul disparaît à « Quitter ».
 
 ## Pistes non traitées (volontairement)
 

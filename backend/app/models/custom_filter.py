@@ -14,6 +14,7 @@ from typing import Optional
 from sqlalchemy import String, Text, Boolean, ForeignKey, UniqueConstraint, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from backend.app.models.base import Base, constrains
+from backend.app.core.i18n import _, N_
 
 
 class CustomFilter(Base):
@@ -26,13 +27,13 @@ class CustomFilter(Base):
     __exclusive_mode_exempt__ = True
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(150), nullable=False, info={"label": "Nom du filtre"})
+    name: Mapped[str] = mapped_column(String(150), nullable=False, info={"label": N_("Nom du filtre")})
     # Clé de ressource = tablename (même valeur que ui.json::resourceKey et generic.py::MODEL_MAP).
-    resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": "Ressource"})
+    resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})
     # Domaine Odoo sérialisé JSON — même format que IrModelAccess.domain, voir docstring de module.
-    domain: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": "Domaine (JSON)"})
-    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Partagé"})
-    is_auto_apply: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": "Application automatique"})
+    domain: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": N_("Domaine (JSON)")})
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Partagé")})
+    is_auto_apply: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Application automatique")})
     # Propriétaire — distinct de create_user_id (audit, voir base.py, toujours nullable/SET NULL) :
     # ondelete=CASCADE, car un CustomFilter orphelin (propriétaire supprimé) ne satisferait plus
     # jamais le domaine "user_id = user.id" et deviendrait un enregistrement fantôme, non
@@ -48,7 +49,7 @@ class CustomFilter(Base):
     # pour un seul modèle, AUDIT_COLUMNS étant une liste de noms globale à toutes les tables.
     user_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True,
-        info={"label": "Propriétaire", "readOnly": True},
+        info={"label": N_("Propriétaire"), "readOnly": True},
     )
     user: Mapped["User"] = relationship("User", foreign_keys=[user_id])
 
@@ -83,13 +84,13 @@ class CustomFilter(Base):
         # colonne nullable contourne), donc une garde conditionnelle sur sa présence ne se
         # déclencherait jamais dans le cas qu'elle est censée couvrir.
         if self.user_id is None:
-            raise ValueError("Un filtre personnalisé doit avoir un propriétaire.")
+            raise ValueError(_("Un filtre personnalisé doit avoir un propriétaire."))
 
     @constrains("resource")
     def _validate_resource(self, db: Session):
         from backend.app.api.generic import MODEL_MAP  # import tardif : generic.py importe les modèles, pas l'inverse
         if self.resource not in MODEL_MAP:
-            raise ValueError(f"« {self.resource} » n'est pas une ressource connue.")
+            raise ValueError(_("« {resource} » n'est pas une ressource connue.", resource=self.resource))
 
     @constrains("domain", "resource")
     def _validate_domain(self, db: Session):
@@ -108,4 +109,4 @@ class CustomFilter(Base):
         try:
             compile_domain(target_model, self.domain, user)
         except Exception as e:
-            raise ValueError(f"Domaine de filtre invalide pour « {self.resource} » : {e}")
+            raise ValueError(_("Domaine de filtre invalide pour « {resource} » : {e}", resource=self.resource, e=e))

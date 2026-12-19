@@ -2,10 +2,11 @@ import os
 import re
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional, Union
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict, YamlConfigSettingsSource
+from backend.app.core.i18n import _
 
 # backend/app/core/config.py -> racine du dépôt (4 parents : core, app, backend, racine)
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -33,14 +34,17 @@ class DatabaseConfig(BaseModel):
     @model_validator(mode="after")
     def _check_backend_requirements(self) -> "DatabaseConfig":
         if self.backend == DatabaseBackend.SQLITE and not self.directory:
-            raise ValueError("database.directory est obligatoire quand database.backend=sqlite.")
+            raise ValueError(_("database.directory est obligatoire quand database.backend=sqlite."))
         if self.backend == DatabaseBackend.POSTGRESQL and not self.host:
-            raise ValueError("database.host est obligatoire quand database.backend=postgresql.")
+            raise ValueError(_("database.host est obligatoire quand database.backend=postgresql."))
         return self
 
 
 class ServerConfig(BaseModel):
     """Section `server:` — topologie réseau/déploiement (voir architecture.md §20.C)."""
+    # Clés inconnues conservées (sans effet) : un module peut y relire un ancien réglage qu'il a
+    # repris, comme `shutdown_solver_timeout_seconds` (voir core/modules/instance_config.py).
+    model_config = ConfigDict(extra="allow")
     # Origines autorisées à appeler l'API (CORS) — voir architecture.md.
     allowed_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
@@ -64,14 +68,13 @@ class ServerConfig(BaseModel):
         for entry in value:
             if entry.strip() == "*":
                 raise ValueError(
-                    "server.allowed_origins: '*' est refusé — combiné à allow_credentials, il "
+                    _("server.allowed_origins: '*' est refusé — combiné à allow_credentials, il "
                     "autorise n'importe quel site à appeler l'API avec le cookie de session de "
-                    "l'utilisateur. Listez explicitement les origines de l'IHM."
+                    "l'utilisateur. Listez explicitement les origines de l'IHM.")
                 )
             if not entry.startswith(("http://", "https://")):
                 raise ValueError(
-                    f"server.allowed_origins: « {entry} » doit inclure le schéma "
-                    f"(ex: https://{entry}) — le navigateur compare l'en-tête Origin tel quel."
+                    _("server.allowed_origins: « {entry} » doit inclure le schéma (ex: https://{entry}) — le navigateur compare l'en-tête Origin tel quel.", entry=entry)
                 )
         return value
     # Adresses/CIDR des reverse proxies de confiance (voir core/master_auth.py::_client_ip) — vide
@@ -88,12 +91,6 @@ class ServerConfig(BaseModel):
     # Dérogation pour la restauration d'une base (api/instance_endpoints.py) : une sauvegarde
     # d'établissement pèse légitimement des centaines de mégaoctets, contrairement à tout le reste.
     max_restore_upload_mb: int = 500
-    # Arrêt du process (SIGTERM, Ctrl+C, redémarrage) pendant une résolution serveur : délai maximal
-    # accordé aux résolutions en cours pour s'interrompre et ENREGISTRER leur meilleure solution,
-    # comme un clic sur « Arrêter » (solver_orchestration.SolverState.stop_all). Au-delà, elles sont
-    # tuées avec le process. Rester sous le délai de l'outil qui arrête le service : start_services.sh
-    # attend 90 s avant un kill -9, comme TimeoutStopSec par défaut de systemd.
-    shutdown_solver_timeout_seconds: int = 60
     # URL absolue publique de CETTE instance (frontend) — nécessaire pour construire un lien
     # cliquable dans un email (une URL relative n'a aucun sens hors du navigateur), voir
     # core/mailer.py. Dev : le frontend Vite local ; prod : le nom de domaine réel derrière le
@@ -139,6 +136,66 @@ class SmtpConfig(BaseModel):
     # STARTTLS (port 587, cas courant) si vrai ; SSL implicite (port 465) si faux. Un seul des deux
     # gérés pour l'instant — pas de besoin identifié d'un mode "aucun chiffrement".
     use_tls: bool = True
+
+
+class PrintingConfig(BaseModel):
+    """
+    Section `printing:` — impression PDF (voir architecture.md §22.J). `engine` désigne le moteur
+    qui convertit en PDF le HTML préparé par le serveur ; seuls les moteurs déclarés dans
+    `core/pdf::ENGINES` sont acceptés, et un nom inconnu empêche le démarrage plutôt que de faire
+    échouer la première impression.
+    """
+    engine: str = "weasyprint"
+    # Processus d'impression (core/pdf/pool.py). 0 = conversion dans le processus du serveur,
+    # une à la fois (comportement historique). "auto" = nombre de cœurs moins un, entre 1 et 4 :
+    # un cœur reste au serveur. Créés à la première impression seulement (100 à 200 Mo chacun). La
+    # version de bureau en impose 1 sauf réglage explicite (desktop/…/instance_config.py).
+    workers: Union[int, Literal["auto"]] = "auto"
+    # Durée maximale d'une conversion, attente dans la file non comprise. Au-delà, les processus
+    # d'impression sont arrêtés et recréés.
+    timeout_seconds: int = 300
+    # Impressions acceptées EN PLUS de celles en cours ; au-delà, refus immédiat (503) plutôt
+    # qu'une attente sans limite.
+    max_queue: int = 20
+    # Un processus d'impression est remplacé après ce nombre de conversions (fuites de mémoire
+    # des bibliothèques natives, Pango notamment).
+    max_tasks_per_worker: int = 50
+
+    @field_validator("workers")
+    @classmethod
+    def _non_negative_workers(cls, value):
+        if value != "auto" and value < 0:
+            raise ValueError(_("printing.workers : entier positif ou nul, ou « auto »."))
+        return value
+
+    @field_validator("timeout_seconds", "max_tasks_per_worker")
+    @classmethod
+    def _strictly_positive(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError(_("printing : timeout_seconds et max_tasks_per_worker doivent valoir au moins 1."))
+        return value
+
+    @field_validator("max_queue")
+    @classmethod
+    def _non_negative_queue(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError(_("printing.max_queue : entier positif ou nul."))
+        return value
+
+    def resolved_workers(self) -> int:
+        """Nombre réel de processus d'impression (« auto » résolu selon la machine)."""
+        if self.workers == "auto":
+            return max(1, min(4, (os.cpu_count() or 2) - 1))
+        return self.workers
+
+    @field_validator("engine")
+    @classmethod
+    def _known_engine(cls, value: str) -> str:
+        from backend.app.core.pdf import ENGINES
+
+        if value not in ENGINES:
+            raise ValueError(f"printing.engine : moteur PDF inconnu « {value} » (disponibles : {', '.join(sorted(ENGINES))}).")
+        return value
 
 
 class AuthConfig(BaseModel):
@@ -196,9 +253,9 @@ class SuperAdminPair(BaseModel):
     def _forbid_local_provider(cls, value: str) -> str:
         if value == "local":
             raise ValueError(
-                "super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin "
+                _("super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin "
                 "de base, voir SuperAdminPair) — utiliser un fournisseur OIDC fédéré, ou le mot de "
-                "passe maître (master_db_local_auth) si aucun OIDC n'est encore actif."
+                "passe maître (master_db_local_auth) si aucun OIDC n'est encore actif.")
             )
         return value
 
@@ -270,6 +327,8 @@ class _YamlSourceWithEnvSubstitution(YamlConfigSettingsSource):
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Klepsydrix"
+    # Langue de l'instance (voir core/i18n) : celle d'un utilisateur qui n'en a pas choisi.
+    language: str = "fr"
     API_V1_STR: str = "/api"
 
     database: DatabaseConfig = DatabaseConfig(backend=DatabaseBackend.SQLITE, directory=str(REPO_ROOT))
@@ -281,6 +340,7 @@ class Settings(BaseSettings):
     super_admins: list[SuperAdminPair] = []
     master_db_local_auth: MasterAuthConfig = MasterAuthConfig()
     smtp: SmtpConfig = SmtpConfig()
+    printing: PrintingConfig = PrintingConfig()
     auth: AuthConfig = AuthConfig()
     # Signe les cookies de session instance (itsdangerous, voir core/instance_session.py) — valeur
     # de démonstration ci-dessous, à surcharger IMPÉRATIVEMENT en production (${env:...}, voir
@@ -289,76 +349,34 @@ class Settings(BaseSettings):
     # elle est encore là alors que `server.public_base_url` n'est pas un hôte local.
     secret_key: str = DEMO_SECRET_KEY
 
-    # Limite de temps pour le solveur Timefold en secondes
-    SOLVER_TIME_LIMIT_SECONDS: int = 300
-    SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS: int = 10
+    # Modules chargés par cette instance (voir plan_modularite.md § 5.2, architecture.md § 28) —
+    # valable pour toutes les bases servies, lu une seule fois au démarrage. Les modules dont ils
+    # dépendent sont chargés d'office. `modules_paths` : dossiers supplémentaires où chercher des
+    # modules (dépôts tiers), en plus de backend/app/modules/.
+    modules: Optional[list[str]] = None
+    modules_paths: list[str] = []
+    # Mise à niveau automatique des bases en retard sur les modules (au démarrage, ou au premier
+    # accès d'une base créée ou restaurée ensuite). `false` : une base en retard répond « base à
+    # mettre à niveau » jusqu'à `python -m backend.app.core.modules sync --db <base>`.
+    auto_upgrade: bool = True
 
-    # Voir plan salles §4 — Placement automatique (endpoint /course-placement) : s'arrête dès la
-    # 1ère solution faisable (best_score_feasible), avec ce plafond de durée comme filet de
-    # sécurité si aucune solution faisable n'est jamais atteinte.
-    SOLVER_COURSE_PLACEMENT_CEILING_SECONDS: int = 300
-
-    # Wizard "Optimiser l'emploi du temps" (endpoint /optimize) : bornes/défauts des paramètres
-    # saisis par l'utilisateur (OptimizeTimetableRequest, endpoints.py).
-    SOLVER_OPTIMIZE_MAX_COMPUTE_CEILING_SECONDS: int = 43200   # 12h, borne dure
-    SOLVER_OPTIMIZE_DEFAULT_MAX_COMPUTE_SECONDS: int = 3600    # 1h
-    SOLVER_OPTIMIZE_DEFAULT_MAX_NO_PROGRESS_SECONDS: int = 900  # 15 min
-
-    # Nombre de résolutions Timefold autorisées à tourner EN MÊME TEMPS, toutes bases confondues
-    # (voir architecture.md, "Concurrence des résolutions") — au-delà, une nouvelle demande passe
-    # en file d'attente (SolverState, statut QUEUED) plutôt que de démarrer immédiatement. Chaque
-    # résolution étant mono-thread côté Timefold et CPU-intensive, aligner cette valeur sur le
-    # nombre de cœurs disponibles évite de diluer le CPU entre trop de résolutions à la fois — ce
-    # qui dégraderait leur qualité (le solveur s'arrête sur un budget de TEMPS, pas d'itérations :
-    # moins de CPU réel par résolution = moins d'itérations dans le même budget, pas une résolution
-    # plus longue). Défaut : nombre de cœurs de la machine (`os.cpu_count()`), avec un repli à 4 si
-    # indéterminable — à ajuster à la baisse si l'API doit rester réactive avec une marge de cœurs
-    # dédiés (rien ne garantit ici une priorité OS à l'API face aux résolutions, une seule limite
-    # de comptage — voir architecture.md pour la nuance).
-    SOLVER_MAX_CONCURRENT_SOLVES: int = Field(default_factory=lambda: os.cpu_count() or 4)
-
-    # Borne explicite du tas JVM (-Xmx, en Mo — voir solver/constraints.py::timefold.solver.init).
-    # Sans cette borne, la JVM (partagée par
-    # toutes les résolutions du process, voir architecture.md §9.F) utilise par défaut jusqu'à 1/4
-    # de la RAM de la machine (comportement par défaut de la JVM, indépendant du nombre de
-    # résolutions réellement en cours) — un plafond explicite protège contre l'épuisement de la RAM
-    # de l'hôte si plusieurs résolutions volumineuses tournent en même temps (le pire scénario :
-    # swap, largement plus dommageable pour la réactivité de l'API qu'une simple contention CPU,
-    # déjà observé sur ce poste de dev avec Playwright).
-    SOLVER_JVM_MAX_HEAP_MB: int = 2048
-
-    # Choix du moteur de résolution, toutes bases confondues (voir plan_migration_multi_solver.md
-    # §0) — chaîne brute (pas un import d'engine_protocol.SolverEngine ni d'un module concret de
-    # moteur) : `solver_orchestration.py` la lit une fois au chargement et reste 100% générique,
-    # chaque fichier d'entrée la résolvant dans SON PROPRE registre via resolve_engine(). Remontée
-    # ici (ÉTAIT une constante codée en dur dans solver_orchestration.py) pour que changer de
-    # moteur n'exige plus un commit + redéploiement, seulement une édition d'instance.yaml.
-    SOLVER_ENGINE: str = "solverforge"
-
-    # Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md
-    # §5.1) — "server" ou "client" (navigateur, choix retenu par défaut). Paramètre système unique
-    # pour tout le déploiement ; le navigateur le découvre via GET /api/solver/mode plutôt que de
-    # le coder en dur, pour qu'une granularité plus fine (par établissement...) n'exige plus tard
-    # qu'un changement serveur. Les 4 points d'entrée (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT/
-    # OPTIMIZE_*) ET la heatmap interactive tournent en mode client, vérifiés de bout en bout
-    # (§5.1-§5.4) — n'exige que SOLVER_ENGINE="solverforge" (le défaut ci-dessus), Timefold ne
-    # pouvant structurellement pas tourner en WASM (voir solver_orchestration.py::assert_
-    # consistent_solver_configuration).
-    SOLVER_EXECUTION_MODE: str = "client"
+    # Réglages des modules : chaque module lit sa section (`timetable_solver:`…), conservée parmi
+    # les clés inconnues (extra="allow" ci-dessous) — voir core/modules/instance_config.py. Les
+    # anciens réglages SOLVER_* du premier niveau y restent aussi, relus par timetable_solver.
 
     model_config = SettingsConfigDict(
         yaml_file=os.environ.get("KLEPSYDRIX_CONFIG", str(REPO_ROOT / "instance.yaml")),
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
         env_file_encoding="utf-8",
         env_nested_delimiter="__",
-        extra="ignore",
+        extra="allow",
     )
 
     @classmethod
     def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
         # Priorité : arguments explicites > variables d'environnement > instance.yaml > .env
-        # (le .env ne porte plus AUCUNE variable applicative — SOLVER_* l'a rejoint dans
-        # instance.yaml, voir sa section dédiée en fin de fichier ; aucun backend/.env n'existe
+        # (le .env ne porte plus AUCUNE variable applicative — les réglages du solveur ont rejoint
+        # instance.yaml, section `timetable_solver:` ; aucun backend/.env n'existe
         # plus par défaut dans ce dépôt. La source dotenv reste câblée ci-dessous, à sa priorité
         # la plus basse, pour une éventuelle surcharge locale ponctuelle — jamais nécessaire tant
         # qu'instance.yaml/une vraie variable d'environnement suffit).

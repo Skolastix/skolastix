@@ -1,0 +1,23 @@
+{
+  "model": "ref_functions",
+  "key": "code",
+  "update": false,
+  "records": [
+    {
+      "code": "ENS",
+      "name": "Enseignant"
+    },
+    {
+      "code": "DIR",
+      "name": "Direction"
+    },
+    {
+      "code": "DOC",
+      "name": "Documentaliste"
+    },
+    {
+      "code": "SURV",
+      "name": "Surveillant"
+    }
+  ]
+}

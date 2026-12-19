@@ -1,7 +1,7 @@
 <template>
-  <span v-if="disabled" class="timeslot-picker-display">{{ formatClockTime(modelValue) }}</span>
+  <span v-if="disabled" class="timeslot-picker-display">{{ formatTime(modelValue) }}</span>
   <select v-else class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
-    <option v-if="includeEmpty" value="">Aucune</option>
+    <option v-if="includeEmpty" value="">{{ $gettext('Aucune') }}</option>
     <option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
   </select>
 </template>
@@ -17,7 +17,8 @@
 // SystemSetting._validate_break_start / GridDaySettings._validate_hours).
 import { computed } from 'vue';
 import { useTimeslotGrid } from '../../composables/useTimeslotGrid';
-import { formatClockTime } from '../../utils/date';
+import { formatTime } from '../../utils/format';
+import { $gettext } from '../../i18n';
 
 const props = defineProps<{
   modelValue: number | null;
@@ -39,7 +40,7 @@ const options = computed(() => {
   const count = Math.floor((24 * 60) / step);
   return Array.from({ length: count }, (_, i) => {
     const value = i * step;
-    return { value, label: formatClockTime(value) };
+    return { value, label: formatTime(value) };
   });
 });
 

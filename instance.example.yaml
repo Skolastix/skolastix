@@ -5,6 +5,44 @@
 #
 # Ce fichier est complété au fil des chantiers (voir specs/).
 
+# Modules chargés par cette instance (voir specs/architecture.md § 28) — valable pour toutes les
+# bases servies, lu une seule fois au démarrage. Par défaut, TOUS les modules livrés : retirer ceux
+# dont on ne veut pas, puis redémarrer (les bases sont mises à niveau automatiquement). Les modules
+# dont un module listé dépend sont chargés d'office. Ligne obligatoire : sans elle, le serveur
+# refuse de démarrer. Ajoutée aux installations existantes par la mise à jour (install.sh).
+modules:
+  - base_school
+  - timetable_base
+  - base_school_french
+  - timetable_preparation
+  - timetable_solver
+  - timetable_french
+  - llm_base
+
+# Modules déjà proposés par les mises à jour (voir backend/app/core/modules/instance_file.py) : un
+# module retiré de la liste ci-dessus par l'administrateur n'y est jamais remis.
+modules_acknowledged:
+  - base_school
+  - timetable_base
+  - base_school_french
+  - timetable_preparation
+  - timetable_solver
+  - timetable_french
+  - llm_base
+
+# Langue de l'instance (voir specs/architecture.md § 28.L) : celle des utilisateurs qui n'en ont pas
+# choisi une depuis le menu de leur compte. Avant la connexion, l'interface suit le navigateur.
+# Langues proposées : fr, en.
+language: fr
+
+# Dossiers supplémentaires où chercher des modules (dépôts tiers), en plus de backend/app/modules/.
+# modules_paths: []
+
+# Mise à niveau automatique des bases en retard sur les modules (au démarrage, ou au premier accès
+# d'une base restaurée). false : une base en retard répond « base à mettre à niveau » jusqu'à
+# `python -m backend.app.core.modules sync --db <base>` (sauvegarde préalable automatique).
+# auto_upgrade: true
+
 database:
   # sqlite | postgresql
   backend: sqlite
@@ -20,34 +58,50 @@ database:
   # password: ${env:PGPASSWORD}   # jamais en clair dans ce fichier en production
   # database_prefix: klepsydrix_
 
-# Réglages du solveur (plan_migration_multi_solver.md) — EN MAJUSCULES, contrairement aux autres
-# sections de ce fichier : ce sont les noms EXACTS des champs de `Settings` (config.py), pas des
-# sous-objets imbriqués comme `database`/`server` ci-dessous. Migrés depuis backend/.env, qui ne
-# portait plus qu'eux et a donc été supprimé (plus de 3e fichier de config à vérifier en plus de
-# celui-ci et des vraies variables d'environnement).
-#
-# Limite de temps accordée à un solve, en secondes.
-SOLVER_TIME_LIMIT_SECONDS: 300
-# Limite d'inactivité/stagnation en secondes (s'arrête si aucune amélioration du score).
-SOLVER_UNIMPROVED_TIME_LIMIT_SECONDS: 10
-# Nombre de résolutions simultanées, toutes bases confondues, avant mise en file d'attente (voir
-# architecture.md, "Concurrence des résolutions"). Par défaut : nombre de cœurs de la machine.
-# SOLVER_MAX_CONCURRENT_SOLVES: 4
-# Borne explicite du tas JVM (-Xmx, Mo, Timefold uniquement) — protège contre l'épuisement de la
-# RAM de l'hôte si plusieurs résolutions tournent en même temps.
-# SOLVER_JVM_MAX_HEAP_MB: 2048
-# Moteur de résolution actif, toutes bases confondues — "timefold" ou "solverforge". ÉTAIT une
-# constante codée en dur dans solver_orchestration.py ; remontée ici pour que la changer n'exige
-# plus un commit + redéploiement.
-SOLVER_ENGINE: solverforge
-# Où le calcul s'exécute pour les actions portables en WASM (plan_migration_multi_solver.md §5.1)
-# — "client" (navigateur/WASM, défaut) ou "server" (comportement historique, surtout utile pour
-# diagnostiquer un écart entre les deux chemins). Paramètre système unique pour tout le
-# déploiement, découvert par le frontend via GET /api/solver/mode. Câblé pour les 4 points
-# d'entrée (COURSE_PLACEMENT, CLASSROOM_ASSIGNMENT, OPTIMIZE_COURSE_PLACEMENT,
-# OPTIMIZE_CLASSROOM_ASSIGNMENT) ET la heatmap interactive — voir plan_migration_multi_solver.md
-# §5.1-§5.4, tous vérifiés de bout en bout.
-SOLVER_EXECUTION_MODE: client
+# Calcul automatique de l'emploi du temps (module timetable_solver) — valable pour toutes les
+# bases servies. Les anciens noms (SOLVER_ENGINE…, au premier niveau de ce fichier, et
+# server.shutdown_solver_timeout_seconds) restent lus : une installation existante n'a rien à
+# réécrire. Une variable d'environnement TIMETABLE_SOLVER__<RÉGLAGE> l'emporte sur ce fichier.
+timetable_solver:
+  # Moteur de résolution, toutes bases confondues : solverforge (défaut) ou timefold (optionnel,
+  # ./install.sh --with-timefold).
+  engine: solverforge
+  # Où s'exécutent le placement, l'attribution des salles, l'optimisation et l'aide au placement :
+  # client (dans le navigateur, en WebAssembly — défaut) ou server (surtout utile pour diagnostiquer
+  # un écart entre les deux). Le mode client exige engine: solverforge.
+  execution_mode: client
+  # Limite de temps d'une résolution, et limite sans amélioration du score, en secondes.
+  time_limit_seconds: 300
+  unimproved_time_limit_seconds: 10
+  # Nombre de résolutions serveur simultanées, toutes bases confondues, avant mise en file d'attente
+  # (voir architecture.md, « Concurrence des résolutions »). Par défaut : nombre de cœurs.
+  # max_concurrent_solves: 4
+  # Les deux réglages suivants ne concernent que les calculs SERVEUR (execution_mode: server), et
+  # sont indépendants (architecture.md §9.J, guide super-admin §2.8) :
+  # - où vit l'exécuteur des calculs (le chef de file qui tient la file d'attente et lance les
+  #   calculs) : in_web (défaut), dans le site, qui n'a alors qu'UN worker uvicorn ; separate, dans
+  #   son propre programme (deploy/systemd/klepsydrix-solver.service.example), le site pouvant alors
+  #   avoir plusieurs workers et redémarrer sans interrompre les calculs ;
+  server_executor: in_web
+  # - comment tourne chaque calcul : thread (défaut, le moins de mémoire, mais un plantage du moteur
+  #   emporte tous les calculs en cours) ou process (un processus par calcul : un plantage n'emporte
+  #   que le sien ; compter 150 à 250 Mo de plus par calcul simultané, une JVM de plus avec Timefold).
+  server_calculations: thread
+  # Tas maximal de la JVM (-Xmx, en Mo, Timefold uniquement) : protège la RAM de l'hôte si plusieurs
+  # résolutions tournent en même temps. Avec server_calculations: thread, toutes les résolutions
+  # partagent UNE JVM : la borne vaut pour toutes ensemble. Avec process, chaque calcul a SA JVM : la
+  # borne vaut pour chacun, et le total peut atteindre max_concurrent_solves × jvm_max_heap_mb
+  # (l'exécuteur l'écrit dans son journal au démarrage).
+  # jvm_max_heap_mb: 2048
+  # Arrêt de l'exécuteur (start_services.sh stop/restart, Ctrl+C, systemctl stop) pendant une
+  # résolution : délai, en secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer
+  # leur meilleure solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Les demandes
+  # encore en file, elles, restent demandées et repartent au démarrage suivant. Doit rester sous le
+  # délai de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
+  shutdown_timeout_seconds: 60
+  # Autres réglages, rarement utiles (secondes) : course_placement_ceiling_seconds (300),
+  # optimize_max_compute_ceiling_seconds (43200), optimize_default_max_compute_seconds (3600),
+  # optimize_default_max_no_progress_seconds (900).
 
 server:
   # Origines autorisées à appeler l'API (CORS). ⚠️ "*" est REFUSÉ au démarrage (voir
@@ -89,12 +143,6 @@ server:
   # d'établissement pèse légitimement des centaines de mégaoctets, contrairement à tout le reste.
   # Compter ~33 % de plus que la taille du fichier (encodage base64).
   max_restore_upload_mb: 500
-
-  # Arrêt du serveur (start_services.sh stop/restart, Ctrl+C) pendant une résolution : délai, en
-  # secondes, laissé aux résolutions en cours pour s'interrompre et enregistrer leur meilleure
-  # solution, comme le bouton « Arrêter ». Au-delà, elles sont perdues. Doit rester sous le délai
-  # de l'outil qui arrête le service (90 s pour start_services.sh, comme systemd par défaut).
-  shutdown_solver_timeout_seconds: 60
 
   # IHM compilée (`npm run build` dans frontend/) servie par le backend lui-même, en plus de l'API
   # (voir backend/app/core/spa.py) : en production derrière Caddy, qui ne fait que le HTTPS et le
@@ -194,6 +242,22 @@ smtp:
   password: ${env:SMTP_PASSWORD}   # jamais en clair dans ce fichier
   from_address: noreply@klepsydrix.example.com
   use_tls: true
+
+# Impression PDF — voir architecture.md §22.J. Le moteur convertit en PDF le HTML préparé par le
+# serveur (données, droits, traductions) ; il ne touche jamais à la base. Seul moteur disponible
+# pour l'instance : weasyprint. Section facultative.
+printing:
+  engine: weasyprint
+  # Processus d'impression : plusieurs impressions en même temps, une par processus (100 à
+  # 200 Mo chacun, créés à la première impression). 0 = dans le serveur, une à la fois ; auto (défaut) =
+  # nombre de cœurs moins un, entre 1 et 4.
+  workers: auto
+  # Durée maximale d'une conversion (attente dans la file non comprise), en secondes.
+  timeout_seconds: 300
+  # Impressions acceptées en attente, en plus de celles en cours ; au-delà, refus immédiat (503).
+  max_queue: 20
+  # Conversions avant remplacement d'un processus (fuites de mémoire de Pango).
+  max_tasks_per_worker: 50
 
 # Règles métier d'authentification transverses (pas propres à un fournisseur précis).
 auth:

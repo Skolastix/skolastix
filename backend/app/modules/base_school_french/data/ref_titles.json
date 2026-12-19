@@ -1,0 +1,15 @@
+{
+  "model": "ref_titles",
+  "key": "code",
+  "update": false,
+  "records": [
+    {
+      "name": "Monsieur",
+      "code": "M."
+    },
+    {
+      "name": "Madame",
+      "code": "MME"
+    }
+  ]
+}

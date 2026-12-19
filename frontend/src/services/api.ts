@@ -1,3 +1,4 @@
+import { $gettext } from '../i18n';
 import { Course } from '../types';
 import { getSelectedDatabase, clearSelectedDatabase } from './dbSession';
 
@@ -161,21 +162,42 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
 export async function fetchMenus(): Promise<any> {
   const response = await apiFetch('/api/ui/menus');
   if (!response.ok) {
-    throw new Error('Erreur lors de la récupération des menus');
+    throw new Error($gettext('Erreur lors de la récupération des menus'));
   }
   return response.json();
 }
 
 // Identité de l'utilisateur connecté sur la base courante + statut admin (super-admin d'instance OU
 // membre du groupe "Admin" DANS cette base) — voir architecture.md §19, ui_endpoints.py::whoami.
+// Langue choisie par l'utilisateur (voir i18n.ts, ui_endpoints.py::set_preferences).
+export async function saveLanguage(language: string | null): Promise<void> {
+  const response = await apiFetch('/api/ui/preferences', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language }),
+  });
+  if (!response.ok) {
+    throw new Error($gettext("Impossible d'enregistrer la langue."));
+  }
+}
+
 export async function fetchWhoAmI(): Promise<{ id: number; display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean; max_upload_mb: number }> {
   const response = await apiFetch('/api/ui/whoami');
   if (!response.ok) {
-    throw new Error("Erreur lors de la récupération de l'identité connectée");
+    throw new Error($gettext("Erreur lors de la récupération de l'identité connectée"));
   }
   const data = await response.json();
   setMaxUploadMb(data.max_upload_mb);
   return data;
+}
+
+// Modules chargés par le serveur et dossiers frontend qu'ils attendent (voir modules/registry.ts).
+export async function fetchServerModules(): Promise<{ name: string; frontend_depends: string[] }[]> {
+  const response = await apiFetch('/api/ui/modules');
+  if (!response.ok) {
+    throw new Error($gettext('Erreur lors de la récupération des modules'));
+  }
+  return response.json();
 }
 
 // Wrapper partagé au niveau module : NotebooksTree.vue ET chaque GenericList.vue (icône poubelle
@@ -204,130 +226,12 @@ export function getMaxUploadMb(): number | null {
   return maxUploadMb;
 }
 
-// progress/elapsed_seconds/time_limit_seconds : null tant qu'aucune résolution n'est en cours (ou
-// pas encore de score connu pour `progress` — voir solver.py::_on_best_solution_changed, le
-// listener Timefold ne se déclenche pas de façon garantie, à traiter comme "pas encore de
-// donnée", jamais comme une erreur). status peut valoir NOT_SOLVING/QUEUED/SOLVING (voir
-// solver.py::SolverState, "Concurrence des résolutions") — queue_position/queue_length ne sont
-// significatifs que pour QUEUED (null/0 sinon).
-// kind : COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT/OPTIMIZE_COURSE_PLACEMENT/
-// OPTIMIZE_CLASSROOM_ASSIGNMENT/null (voir plan salles §4, solver.py::SolverState) — null hors
-// résolution, ou pour une résolution legacy (POST /solve, jamais taguée). pipeline_step/
-// pipeline_total_steps : 1/1 pour un solve simple, 1 ou 2 sur 2 pour le pipeline /optimize.
-export async function fetchTimetableStatus(): Promise<{
-  status: string;
-  progress: { hard_score: number; medium_score?: number; soft_score: number } | null;
-  elapsed_seconds: number | null;
-  time_limit_seconds: number | null;
-  queue_position: number | null;
-  queue_length: number;
-  kind: string | null;
-  pipeline_step: number;
-  pipeline_total_steps: number;
-}> {
-  const response = await apiFetch('/api/timetable/status');
-  if (!response.ok) {
-    throw new Error('Erreur lors de la récupération du statut');
-  }
-  return response.json();
-}
-
-export async function fetchTimetableScore(): Promise<{ hard_score: number; medium_score: number; soft_score: number; summary: string; matches: Record<string, { hard: number; medium: number; soft: number; count: number }> }> {
-  const response = await apiFetch('/api/timetable/score');
-  if (!response.ok) {
-    throw new Error('Erreur lors de la récupération du score');
-  }
-  return response.json();
-}
-
-export async function stopTimetable(): Promise<{ status: string; message: string }> {
-  const response = await apiFetch('/api/timetable/stop', {
-    method: 'POST',
-  });
-  if (!response.ok) {
-    throw new Error('Erreur lors de l\'interruption du solveur');
-  }
-  return response.json();
-}
-
-// ==========================================
-// MODE CLIENT/SERVEUR (plan_migration_multi_solver.md §5.1-§5.3) — endpoints génériques
-// /api/solver/*, consommés uniquement quand GET /mode répond "client" (voir useClientSolve.ts) ;
-// chemin serveur par défaut inchangé sinon.
-// ==========================================
-
-export async function fetchSolverMode(): Promise<{ execution_mode: 'server' | 'client' }> {
-  const response = await apiFetch('/api/solver/mode');
-  if (!response.ok) {
-    throw new Error('Erreur lors de la lecture du mode solveur');
-  }
-  return response.json();
-}
-
-// `schedule` : JSON opaque (le `Schedule` Rust, forme "brute" avant conversion WASM) — jamais
-// interprété ici, seulement transmis au Worker puis réexpédié tel quel (éventuellement muté par
-// le solve) à `postSolverResult`. `id_by_index` : à réexpédier tel quel également, voir
-// solver_endpoints.py — ni l'un ni l'autre n'a de sens à retraiter côté TypeScript.
-export type SolverProblemKind = 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT' | 'OPTIMIZE_COURSE_PLACEMENT' | 'OPTIMIZE_CLASSROOM_ASSIGNMENT';
-
-export async function fetchSolverProblem(
-  kind: SolverProblemKind,
-  schoolId?: number | null,
-  // Ignoré par COURSE_PLACEMENT/OPTIMIZE_CLASSROOM_ASSIGNMENT côté serveur (voir
-  // solver_endpoints.py) — propagé tel quel seulement pour CLASSROOM_ASSIGNMENT (choix réel de
-  // l'utilisateur dans le wizard "Attribuer les salles", voir wizard_classroom_assignment.py::
-  // optimize_target).
-  optimizeTarget?: 'TEACHER' | 'DIVISION',
-  // Requis uniquement par OPTIMIZE_COURSE_PLACEMENT (budget choisi par l'utilisateur dans le
-  // wizard "Optimiser l'emploi du temps", voir wizard_optimize_timetable.py) — la phase salles de
-  // ce pipeline n'a pas de réglage équivalent exposé, elle reste sur les valeurs par défaut
-  // serveur (voir solver_endpoints.py::_optimize_course_placement_problem).
-  maxComputeSeconds?: number,
-  maxNoProgressSeconds?: number,
-): Promise<{ schedule: Record<string, unknown>; id_by_index: number[] }> {
-  const params = new URLSearchParams();
-  if (schoolId != null) params.set('school_id', String(schoolId));
-  if (optimizeTarget) params.set('optimize_target', optimizeTarget);
-  if (maxComputeSeconds != null) params.set('max_compute_seconds', String(maxComputeSeconds));
-  if (maxNoProgressSeconds != null) params.set('max_no_progress_seconds', String(maxNoProgressSeconds));
-  const query = params.toString() ? `?${params.toString()}` : '';
-  const response = await apiFetch(`/api/solver/${kind}/problem${query}`);
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || 'Erreur lors de la récupération du problème solveur');
-  }
-  return response.json();
-}
-
-export async function postSolverResult(
-  kind: SolverProblemKind,
-  // `replace_rooms_with_groups` : lu uniquement pour OPTIMIZE_COURSE_PLACEMENT (voir
-  // solver_endpoints.py::post_solver_result) — déclenche la mutation intermédiaire et annonce la
-  // phase suivante via `next` dans la réponse.
-  body: { schedule: Record<string, unknown>; id_by_index: number[]; replace_rooms_with_groups?: boolean },
-  schoolId?: number | null,
-): Promise<{ status: string; hard_score: number; medium_score?: number; soft_score: number; next?: { kind: SolverProblemKind } }> {
-  const params = schoolId != null ? `?school_id=${schoolId}` : '';
-  const response = await apiFetch(`/api/solver/${kind}/result${params}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || 'Erreur lors de la soumission du résultat solveur');
-  }
-  return response.json();
-}
-
 export async function resetTimetable(): Promise<{ status: string }> {
   const response = await apiFetch('/api/timetable/reset', {
     method: 'POST',
   });
   if (!response.ok) {
-    throw new Error('Erreur lors de la réinitialisation de l\'emploi du temps');
+    throw new Error($gettext('Erreur lors de la réinitialisation de l\'emploi du temps'));
   }
   return response.json();
 }
@@ -351,7 +255,7 @@ export async function updateCourse(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || 'Conflit de planification détecté');
+    throw new Error(errorData.detail || $gettext('Conflit de planification détecté'));
   }
   return response.json();
 }
@@ -387,7 +291,7 @@ export async function fetchGenericList(
   }
   const response = await apiFetch(url);
   if (!response.ok) {
-    throw new Error(`Erreur lors du chargement de la ressource ${resourceName}`);
+    throw new Error($gettext('Erreur lors du chargement de la ressource %{name}', { name: resourceName }));
   }
   return response.json();
 }
@@ -428,7 +332,7 @@ export async function createGenericItem(resourceName: string, payload: any): Pro
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    let msg = `Erreur de création de la ressource ${resourceName}`;
+    let msg = $gettext('Erreur de création de la ressource %{name}', { name: resourceName });
     if (errorData.detail) {
       if (Array.isArray(errorData.detail)) {
         msg = errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n');
@@ -470,7 +374,7 @@ export async function updateGenericItem(resourceName: string, id: number, payloa
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    let msg = `Erreur de mise à jour de la ressource ${resourceName}`;
+    let msg = $gettext('Erreur de mise à jour de la ressource %{name}', { name: resourceName });
     if (errorData.detail) {
       if (Array.isArray(errorData.detail)) {
         msg = errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n');
@@ -489,7 +393,7 @@ export async function deleteGenericItem(resourceName: string, id: number): Promi
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    let msg = `Erreur de suppression de la ressource ${resourceName}`;
+    let msg = $gettext('Erreur de suppression de la ressource %{name}', { name: resourceName });
     if (errorData.detail) {
       if (Array.isArray(errorData.detail)) {
         msg = errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n');
@@ -524,7 +428,7 @@ export async function simulateChange(action: string, resourceType: string, resou
     body: JSON.stringify({ action, resource_type: resourceType, resource_id: resourceId, payload }),
   });
   if (!response.ok) {
-    throw new Error('Erreur lors de la simulation de changement de structure');
+    throw new Error($gettext('Erreur lors de la simulation de changement de structure'));
   }
   return response.json();
 }
@@ -542,7 +446,7 @@ export async function applyChange(action: string, resourceType: string, resource
     body: JSON.stringify({ action, resource_type: resourceType, resource_id: resourceId, payload }),
   });
   if (!response.ok) {
-    throw new Error('Erreur lors de l\'application de changement de structure');
+    throw new Error($gettext('Erreur lors de l\'application de changement de structure'));
   }
   return response.json();
 }
@@ -562,7 +466,7 @@ export async function callInstanceMethod(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Erreur d'appel de méthode ${methodName} sur la ressource ${resourceName}`);
+    throw new Error(errorData.detail || $gettext("Erreur d'appel de méthode %{method} sur la ressource %{name}", { method: methodName, name: resourceName }));
   }
   return response.json();
 }
@@ -581,7 +485,7 @@ export async function callClassMethod(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || `Erreur d'appel de méthode ${methodName} sur la ressource ${resourceName}`);
+    throw new Error(errorData.detail || $gettext("Erreur d'appel de méthode %{method} sur la ressource %{name}", { method: methodName, name: resourceName }));
   }
   return response.json();
 }
@@ -589,7 +493,7 @@ export async function callClassMethod(
 export async function fetchGenericActions(resourceName: string): Promise<any[]> {
   const response = await apiFetch(`/api/generic/${resourceName}/actions`);
   if (!response.ok) {
-    throw new Error(`Erreur de chargement des actions pour ${resourceName}`);
+    throw new Error($gettext('Erreur de chargement des actions pour %{name}', { name: resourceName }));
   }
   return response.json();
 }
@@ -602,6 +506,12 @@ export async function fetchGenericActions(resourceName: string): Promise<any[]> 
 // X-Klepsydrix-Database, que resolve_database exige (428 sinon — voir core/database.py). Ce
 // détour a l'avantage de garder l'impression sur le chemin unique d'apiFetch, donc de continuer à
 // bénéficier du suivi du jeton d'écriture et des redirections d'authentification.
+// Impression refusée parce que trop d'impressions sont déjà en cours (503, pool d'impression saturé
+// — voir architecture.md §22.J). Seul échec PASSAGER de l'impression : l'appelant le présente comme
+// une simple information (« réessayez dans un instant »), pas comme une erreur. Un délai dépassé
+// (504) ou un échec du moteur (500) restent des erreurs : les relancer n'y changerait rien.
+export class PrintBusyError extends Error {}
+
 export async function downloadReport(
   reportName: string,
   ids: number[] = [],
@@ -618,7 +528,8 @@ export async function downloadReport(
   const response = await apiFetch(`/api/report/${reportName}?${query}`);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || "Erreur lors de la génération du document.");
+    const message = errorData.detail || $gettext('Erreur lors de la génération du document.');
+    throw response.status === 503 ? new PrintBusyError(message) : new Error(message);
   }
 
   // Nom de fichier calculé côté serveur (équivalent de print_report_name chez Odoo), jamais

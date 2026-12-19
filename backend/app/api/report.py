@@ -14,30 +14,35 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.database import get_db
-from backend.app.reports import REGISTRY, get_report
-from backend.app.reports.base import render_html, render_pdf
+from backend.app.core.pdf.pool import convert_pdf
+from backend.app.reports import available_reports, get_report
+from backend.app.reports.base import TEMPLATES_DIR, render_html
+from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/report")
 
 
 @router.get("/registry", summary="Lister les rapports disponibles")
-def list_reports():
+def list_reports(db: Session = Depends(get_db)):
     """Sert à l'IHM (et au débogage) pour connaître les rapports sans les coder en dur côté client."""
+    from backend.app.core.modules.activation import inactive_modules
     return [
         {
             "name": report.name,
-            "label": report.label,
+            "label": _(report.label),  # dans la langue de l'utilisateur (voir core/i18n)
             "resource": report.model.__tablename__,
             "paperformat": report.paperformat,
         }
-        for report in REGISTRY.values()
+        # Rapports des modules actifs dans cette base (lot 10, voir core/modules/activation.py).
+        for report in available_reports(inactive_modules(db)).values()
     ]
 
 
 @router.get("/{report_name}", summary="Générer un rapport (PDF par défaut)")
-def generate_report(
+async def generate_report(
     report_name: str,
     ids: str = Query("", description="Identifiants séparés par des virgules. Vide = tout ce qui est accessible."),
     format: str = Query("pdf", pattern="^(pdf|html)$"),
@@ -60,31 +65,41 @@ def generate_report(
     alors `AccessDeniedError` — traduite en 403 par le gestionnaire global — plutôt que de
     produire un document amputé d'apparence complète (§18.I).
     """
-    report = get_report(report_name)
+    from backend.app.core.modules.activation import inactive_modules, refusal
+    from backend.app.reports import report_owner
+    inactive = inactive_modules(db)
+    report = get_report(report_name, inactive)
+    if report is None and report_owner(report_name) in inactive:
+        raise refusal(report_owner(report_name))
     if report is None:
-        raise HTTPException(status_code=404, detail=f"Rapport « {report_name} » inconnu.")
+        raise HTTPException(status_code=404, detail=_("Rapport « {report_name} » inconnu.", report_name=report_name))
 
     try:
         parsed_ids = [int(value) for value in ids.split(",") if value.strip()]
     except ValueError:
-        raise HTTPException(status_code=400, detail="Le paramètre « ids » doit être une liste d'entiers séparés par des virgules.")
+        raise HTTPException(status_code=400, detail=_("Le paramètre « ids » doit être une liste d'entiers séparés par des virgules."))
 
     try:
         report_params = json.loads(params) if params else {}
         if not isinstance(report_params, dict):
             raise ValueError
     except ValueError:
-        raise HTTPException(status_code=400, detail="Le paramètre « params » doit être un objet JSON valide.")
+        raise HTTPException(status_code=400, detail=_("Le paramètre « params » doit être un objet JSON valide."))
 
+    # Route `async` (architecture.md §22.J) : la préparation lit la base, dont la session est
+    # synchrone, donc dans un thread ; la conversion PDF passe ensuite par le pool d'impression
+    # (ou un thread si `printing.workers` vaut 0). Aucun thread n'est bloqué pendant un rendu.
+    html = await run_in_threadpool(render_html, report, db, parsed_ids, report_params)
     if format == "html":
-        return Response(content=render_html(report, db, parsed_ids, report_params), media_type="text/html")
+        return Response(content=html, media_type="text/html")
 
-    pdf = render_pdf(report, db, parsed_ids, report_params)
+    # Le nom de fichier est calculé côté serveur (équivalent de `print_report_name` d'Odoo) et
+    # jamais reconstruit côté client. Volontairement sans accent : évite d'avoir à recourir à
+    # l'encodage RFC 5987 (filename*=UTF-8'') pour un gain nul.
+    filename = await run_in_threadpool(report.filename, db, parsed_ids)
+    pdf = await convert_pdf(html, base_url=str(TEMPLATES_DIR))
     return Response(
         content=pdf,
         media_type="application/pdf",
-        # Le nom de fichier est calculé côté serveur (équivalent de `print_report_name` d'Odoo) et
-        # jamais reconstruit côté client. Volontairement sans accent : évite d'avoir à recourir à
-        # l'encodage RFC 5987 (filename*=UTF-8'') pour un gain nul.
-        headers={"Content-Disposition": f'attachment; filename="{report.filename(db, parsed_ids)}"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

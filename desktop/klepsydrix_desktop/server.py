@@ -75,13 +75,13 @@ class EmbeddedServer:
     def stop(self, timeout: float = None) -> None:
         """Arrêt du serveur. Le délai par défaut laisse au `lifespan` du backend le temps
         d'interrompre proprement les résolutions encore en cours et d'enregistrer leur meilleure
-        solution (`server.shutdown_solver_timeout_seconds`, voir SolverState.stop_all), plus une
+        solution (`timetable_solver.shutdown_timeout_seconds`, voir SolverState.stop_all), plus une
         marge — un `force_exit` plus tôt sauterait cette étape."""
         if not self._server:
             return
         if timeout is None:
-            from backend.app.core.config import settings
-            timeout = settings.server.shutdown_solver_timeout_seconds + 15
+            from backend.app.modules.timetable_solver.models.config import solver_config
+            timeout = solver_config.shutdown_timeout_seconds + 15
         self._server.should_exit = True
         if self._thread:
             self._thread.join(timeout)
@@ -95,7 +95,7 @@ class EmbeddedServer:
 def active_solver_jobs() -> list:
     """Résolutions SERVEUR en cours/en file, toutes bases — voir SolverState.active_jobs."""
     try:
-        from backend.app.solver.solver_orchestration import SolverState
+        from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
     except Exception:  # serveur jamais démarré (premier lancement annulé…)
         return []
     return SolverState.active_jobs()
@@ -107,7 +107,10 @@ def stop_solver_jobs(timeout: float = 120.0) -> bool:
     que le backend applique de lui-même à l'arrêt du process (`SolverState.stop_all`, appelé par
     `main.py::lifespan`), ici déclenché plus tôt pour pouvoir annuler l'action si le délai est
     dépassé plutôt que de perdre le travail."""
-    from backend.app.solver.solver_orchestration import SolverState
+    try:
+        from backend.app.modules.timetable_solver.models.solver_orchestration import SolverState
+    except ImportError:  # module timetable_solver absent : aucun calcul serveur à arrêter
+        return True
     return SolverState.stop_all(timeout)
 
 

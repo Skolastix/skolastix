@@ -1,0 +1,118 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { LlmToolContext } from '../../registry';
+
+// Schéma publié réduit : deux objets, une relation simple, une relation multiple, une énumération.
+vi.mock('../context', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    loadSchema: async () => ({
+      paths: { '/api/generic/courses': { get: {} }, '/api/generic/divisions': { get: {} }, '/api/generic/users': { get: {} }, '/api/generic/wizard_x': { get: {} } },
+      components: {
+        schemas: {
+          CourseStatus: { type: 'string', enum: ['UNPLACED', 'PLACED'] },
+          courses_ReadPayload: {
+            properties: {
+              id: { type: 'integer', title: 'ID' },
+              name: { type: 'string', title: 'Nom' },
+              duration_minutes: { type: 'integer', title: 'Durée', ui_type: 'duration' },
+              status: { $ref: '#/components/schemas/CourseStatus', title: 'Statut' },
+              subject_id: { anyOf: [{ type: 'integer' }, { type: 'null' }], title: 'Matière', resource: 'subjects' },
+              division_ids: { type: 'array', title: 'Classes', resource: 'divisions' },
+              display_name: { type: 'string' },
+            },
+          },
+          divisions_ReadPayload: { properties: { id: { type: 'integer' }, name: { type: 'string', title: 'Nom' } } },
+        },
+      },
+    }),
+  };
+});
+vi.mock('../screens', () => ({ loadScreens: async () => [], screenForResource: () => undefined }));
+
+const { genericTools, describeFields, genericResources } = await import('./generic');
+
+const data: Record<string, any[]> = {
+  courses: [
+    { id: 1, name: 'Maths 6eA', duration_minutes: 60, status: 'PLACED', subject_id: 7, division_ids: [10] },
+    { id: 2, name: 'Maths 6eB', duration_minutes: 60, status: 'UNPLACED', subject_id: 7, division_ids: [11] },
+    { id: 3, name: 'EPS 6eA-6eB', duration_minutes: 120, status: 'UNPLACED', subject_id: 8, division_ids: [10, 11] },
+  ],
+  divisions: [{ id: 10, name: '6eA' }, { id: 11, name: '6eB' }],
+  subjects: [{ id: 7, name: 'Mathématiques' }, { id: 8, name: 'EPS' }],
+};
+const context: LlmToolContext = { host: {} as any, readAll: async (resource) => data[resource] || [], displayName: async () => null, budget: 4000 };
+const tool = (name: string) => genericTools.find((t) => t.name === name)!;
+
+describe('outils génériques de l\'assistant', () => {
+  it('liste les objets lisibles, sans comptes ni assistants', async () => {
+    expect(await genericResources()).toEqual(['courses', 'divisions']);
+    await expect(describeFields('users')).rejects.toThrow('non accessible');
+  });
+
+  it('décrit les champs : type, relation, valeurs possibles', async () => {
+    const fields = await describeFields('courses');
+    expect(fields.find((f) => f.name === 'status')).toMatchObject({ type: 'enum', values: ['UNPLACED', 'PLACED'] });
+    expect(fields.find((f) => f.name === 'subject_id')).toMatchObject({ type: 'integer', resource: 'subjects' });
+    expect(fields.some((f) => f.name === 'display_name')).toBe(false);
+  });
+
+  it('cherche par domaine, y compris sur un champ multiple, et rend les relations par leur nom', async () => {
+    const result: any = await tool('search_records').execute({
+      resource: 'courses', domain: [['status', '=', 'UNPLACED'], ['division_ids', '=', 11]], fields: ['name', 'subject_id', 'division_ids'],
+    }, context);
+    expect(result.total).toBe(2);
+    expect(result.records).toEqual([
+      { id: 2, name: 'Maths 6eB', subject_id: { id: 7, name: 'Mathématiques' }, division_ids: ['6eB'] },
+      { id: 3, name: 'EPS 6eA-6eB', subject_id: { id: 8, name: 'EPS' }, division_ids: ['6eA', '6eB'] },
+    ]);
+  });
+
+  it('refuse un champ ou un opérateur inconnu au lieu de tout renvoyer', async () => {
+    await expect(tool('search_records').execute({ resource: 'courses', domain: [['teacher', '=', 1]] }, context)).rejects.toThrow('Champ inconnu');
+    await expect(tool('search_records').execute({ resource: 'courses', domain: [['status', '~', 1]] }, context)).rejects.toThrow('Opérateur inconnu');
+  });
+
+  it('tronque au budget et le signale', async () => {
+    const result: any = await tool('search_records').execute({ resource: 'courses' }, { ...context, budget: 150 });
+    expect(result.truncated).toBe(true);
+    expect(result.total).toBe(3);
+    expect(result.returned).toBeLessThan(3);
+  });
+
+  it('agrège sans renvoyer de lignes, un cours multi-classes comptant dans chacune', async () => {
+    const result: any = await tool('aggregate').execute({
+      resource: 'courses', group_by: ['division_ids'], measures: [{ op: 'count' }, { op: 'sum', field: 'duration_minutes' }],
+    }, context);
+    expect(result.records).toEqual([
+      { division_ids: '6eA', count: 2, sum_duration_minutes: 3 },
+      { division_ids: '6eB', count: 2, sum_duration_minutes: 3 },
+    ]);
+    expect(result.durations_in_hours).toEqual(['duration_minutes']);
+    const total: any = await tool('aggregate').execute({ resource: 'courses', domain: [['status', '=', 'UNPLACED']] }, context);
+    expect(total.records).toEqual([{ count: 2 }]);
+  });
+
+  it('lit un enregistrement par son identifiant', async () => {
+    const result: any = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['name', 'status'] }, context);
+    expect(result.record).toEqual({ id: 1, name: 'Maths 6eA', status: 'PLACED' });
+    await expect(tool('get_record').execute({ resource: 'courses', id: 99 }, context)).rejects.toThrow('Aucun enregistrement');
+  });
+
+  it('présente les durées en heures : description, lecture, filtre et agrégat', async () => {
+    const fields = await describeFields('courses');
+    expect(fields.find((f) => f.name === 'duration_minutes')).toMatchObject({ type: 'duration', unit: 'heures' });
+    const long: any = await tool('search_records').execute({
+      resource: 'courses', domain: [['duration_minutes', '>=', 1.5]], fields: ['name', 'duration_minutes'],
+    }, context);
+    expect(long.records).toEqual([{ id: 3, name: 'EPS 6eA-6eB', duration_minutes: 2 }]);
+    expect(long.durations_in_hours).toEqual(['duration_minutes']);
+    const record: any = await tool('get_record').execute({ resource: 'courses', id: 1, fields: ['duration_minutes'] }, context);
+    expect(record.record.duration_minutes).toBe(1);
+    const byDuration: any = await tool('aggregate').execute({ resource: 'courses', group_by: ['duration_minutes'], measures: [{ op: 'avg', field: 'duration_minutes' }] }, context);
+    expect(byDuration.records).toEqual([
+      { duration_minutes: '1', avg_duration_minutes: 1 },
+      { duration_minutes: '2', avg_duration_minutes: 2 },
+    ]);
+  });
+});

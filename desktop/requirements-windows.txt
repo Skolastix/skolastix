@@ -13,7 +13,12 @@ sqlalchemy
 pydantic
 pydantic-settings
 pyyaml
+packaging
+python-jsonpath
 jinja2
+# Traductions et formats par langue ; données CLDR réduites au français et à l'anglais par
+# build_windows_package.sh.
+babel
 weasyprint
 argon2-cffi
 authlib

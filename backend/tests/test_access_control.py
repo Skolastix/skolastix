@@ -9,9 +9,14 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.models.base import Base, AccessDeniedError
 from backend.app.models import (
     School, Discipline, Subject, Division, Mef, MefDivision, RefGrade, Student, Course,
-    User, ResGroup, IrModelAccess, SystemSetting,
+    User, ResGroup, IrModelAccess, SystemSetting, Teacher, Modality, RefWeightingCoefficient,
 )
 from backend.tests.db_test_utils import make_test_engine
+
+# Données de départ qui utilisent des champs des modules base_school_french (codes nationaux…)
+# et timetable_preparation :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french", "timetable_preparation")
 
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -47,6 +52,10 @@ def _make_student_with_course(db):
     student = Student.create(db, {"first_name": "Léa", "last_name": "Martin", "division_id": division.id, "mef_id": mef.id})
     disc = Discipline.create(db, {"code": "SCI", "name": "Sciences"})
     subject = Subject.create(db, {"code": "MATH", "code_nomenclature": "MATH1", "short_name": "Maths", "name": "Mathématiques", "discipline_id": disc.id})
+    # Référentiels vers lesquels un Course pointe par défaut (id 1, voir init_db.py) : SQLite ne
+    # vérifie pas ces clés étrangères, PostgreSQL si.
+    Modality.create(db, {"code": "CG", "name": "COURS", "long_name": "COURS GENERAL"})
+    RefWeightingCoefficient.create(db, {"weighting_coefficient": 1.0})
     course = Course.create(db, {"subject_id": subject.id, "school_id": school.id, "division_ids": [division.id]})
     other_division = Division.create(db, {"code": "5A", "name": "5ème A", "school_id": school.id})
     other_course = Course.create(db, {"subject_id": subject.id, "school_id": school.id, "division_ids": [other_division.id]})
@@ -108,13 +117,14 @@ class TestRpcGuard:
 
 class TestTimetableEndpointsGuard:
     """
-    backend/app/api/endpoints.py (/api/timetable/*) ne passe pas par le CRUD générique — voir
+    backend/app/modules/timetable_base/timetable_routes.py (/api/timetable/*) ne passe pas par le CRUD générique — voir
     architecture.md, "audit des contournements". _require_course_access() y a été ajouté
     explicitement ; ce test vérifie qu'il bloque bien plutôt que de se fier à la seule lecture du code.
     """
+    @pytest.mark.requires_modules("timetable_solver")
     def test_score_endpoint_requires_read_access(self, db_session):
         from fastapi import HTTPException
-        from backend.app.api.endpoints import get_score
+        from backend.app.modules.timetable_solver.timetable_routes import get_score
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Sans droit Cours"})
@@ -127,7 +137,7 @@ class TestTimetableEndpointsGuard:
 
     def test_reset_endpoint_requires_write_access(self, db_session):
         from fastapi import HTTPException
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Lecture seule Cours"})
@@ -140,7 +150,7 @@ class TestTimetableEndpointsGuard:
         assert exc_info.value.status_code == 403
 
     def test_reset_endpoint_allowed_with_write_access(self, db_session):
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours"})
@@ -159,7 +169,7 @@ class TestTimetableEndpointsGuard:
         l'écriture hors du domaine, exactement ce que le domaine interdit.
         """
         from fastapi import HTTPException
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Écriture Cours restreinte"})
@@ -175,13 +185,15 @@ class TestTimetableEndpointsGuard:
         assert exc_info.value.status_code == 403
         assert "ensemble des cours" in exc_info.value.detail
 
+    @pytest.mark.requires_modules("timetable_solver")
+
     def test_read_endpoint_still_allowed_when_read_right_carries_a_domain(self, db_session):
         """
         Contrepartie explicite du test précédent : en LECTURE, un domaine ne bloque pas. score et
         heatmap renvoient des agrégats calculés sur tous les cours — limite assumée et documentée
         (architecture.md §18.F), vérifiée ici pour qu'elle ne change pas par accident.
         """
-        from backend.app.api.endpoints import get_score
+        from backend.app.modules.timetable_solver.timetable_routes import get_score
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Lecture Cours restreinte"})
@@ -202,7 +214,7 @@ class TestTimetableEndpointsGuard:
         signaler qu'un câblage cassé — pas un mode système légitime, et surtout pas une raison de
         laisser passer une remise à zéro de TOUS les cours.
         """
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         # Aucun _make_user_as() : le drapeau reste absent.
         with pytest.raises(RuntimeError, match="câblage de routage"):
@@ -213,7 +225,7 @@ class TestTimetableEndpointsGuard:
         Même règle de combinaison que partout ailleurs (access_domain_clause) : une seule ligne
         SANS domaine suffit à lever la restriction, y compris venue d'un autre groupe.
         """
-        from backend.app.api.endpoints import reset
+        from backend.app.modules.timetable_base.timetable_routes import reset
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         restreint = ResGroup.create(db_session, {"name": "Écriture restreinte"})
@@ -675,3 +687,76 @@ class TestDomainRestriction:
         _make_user_as(db_session, user.id)
         visible = Course.read(db_session)
         assert {c.id for c in visible} == {own_course.id, other_course.id}
+
+
+class TestEmptyMagicValueInDomain:
+    """
+    `user.teacher.id` (et `user.student.id`, `user.parent.id`, `user.non_teaching_staff.id`) est vide
+    pour un utilisateur qui n'est pas rattaché à une telle personne. Une règle qui s'y réfère ne doit
+    alors désigner AUCUN enregistrement : traduite en `tutor_id IS NULL`, elle ouvrirait au contraire
+    l'accès à tous les élèves sans tuteur, à des utilisateurs que la règle visait à exclure.
+    """
+    @pytest.fixture
+    def setup(self, db_session):
+        db = db_session
+        untutored, _, _ = _make_student_with_course(db)
+        tutor_user = User.create(db, {"first_name": "T", "last_name": "Tuteur", "email": None})
+        other_user = User.create(db, {"first_name": "N", "last_name": "NonEnseignant", "email": None})
+        tutor = Teacher.create(db, {
+            "code": "T1", "first_name": "T", "last_name": "Tuteur",
+            "school_id": untutored.division.school_id, "user_id": tutor_user.id,
+        })
+        tutored = Student.create(db, {
+            "first_name": "Tom", "last_name": "Suivi", "tutor_id": tutor.id,
+            "division_id": untutored.division_id, "mef_id": untutored.mef_id,
+        })
+        group = ResGroup.create(db, {"name": "Tuteurs"})
+        group.update(db, {"user_ids": [tutor_user.id, other_user.id]})
+
+        def visible(domain, user):
+            """Identifiants des élèves que `user` peut lire avec cette seule règle de lecture."""
+            db.klepsydrix_user_id = None
+            for row in db.query(IrModelAccess).filter(IrModelAccess.model == "students").all():
+                row.delete(db)
+            IrModelAccess.create(db, {
+                "model": "students", "group_id": group.id, "perm_read": True, "domain": json.dumps(domain),
+            })
+            db.expire_all()
+            _make_user_as(db, user.id)
+            return {s.id for s in Student.read(db)}
+
+        return visible, tutor_user, other_user, tutored.id, untutored.id
+
+    def test_empty_value_matches_no_record(self, setup):
+        visible, tutor_user, other_user, tutored, _ = setup
+        domain = [["tutor_id", "=", "user.teacher.id"]]
+        assert visible(domain, tutor_user) == {tutored}
+        assert visible(domain, other_user) == set()
+
+    @pytest.mark.parametrize("domain", [
+        [["tutor_id", "!=", "user.teacher.id"]],
+        ["!", ["tutor_id", "=", "user.teacher.id"]],
+        [["tutor.id", "=", "user.teacher.id"]],
+        ["!", ["tutor.id", "=", "user.teacher.id"]],
+        [["tutor_id", "in", "user.teacher.id"]],
+    ])
+    def test_no_operator_nor_negation_opens_access(self, setup, domain):
+        visible, _, other_user, _, _ = setup
+        assert visible(domain, other_user) == set()
+
+    def test_other_branch_of_an_or_still_applies(self, setup):
+        """Une alternative qui ne dépend pas de la valeur vide garde tout son effet."""
+        visible, _, other_user, _, untutored = setup
+        domain = ["|", ["tutor_id", "=", "user.teacher.id"], ["first_name", "=", "Léa"]]
+        assert visible(domain, other_user) == {untutored}
+
+    def test_explicit_null_is_unaffected(self, setup):
+        """Un `null` écrit par l'auteur de la règle garde son sens : « sans tuteur »."""
+        visible, _, other_user, _, untutored = setup
+        assert visible([["tutor_id", "=", None]], other_user) == {untutored}
+
+    def test_invalid_path_is_still_reported(self, setup):
+        """CustomFilter s'appuie sur cette erreur pour valider un domaine à la saisie."""
+        visible, _, other_user, _, _ = setup
+        with pytest.raises(ValueError, match="n'existe pas"):
+            visible([["no_such_field", "=", "user.teacher.id"]], other_user)

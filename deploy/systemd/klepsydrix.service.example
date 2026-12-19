@@ -45,8 +45,13 @@ Environment=KLEPSYDRIX_CONFIG=/chemin/vers/klepsydrix/instance.yaml
 
 # - 127.0.0.1 : joignable UNIQUEMENT via le reverse proxy (HTTPS), jamais en direct depuis le
 #   réseau. Le port doit être celui du `reverse_proxy` du Caddyfile.
-# - --workers 1 : OBLIGATOIRE. L'état des résolutions en cours vit en mémoire du process
-#   (SolverState) ; plusieurs workers verraient chacun un état différent.
+# - --workers : 1 avec `timetable_solver.server_executor: in_web` (défaut), où l'exécuteur des calculs
+#   vit dans le site — un deuxième worker refuserait de démarrer. Avec `server_executor: separate`,
+#   l'exécuteur est un service à part (klepsydrix-solver.service.example) et --workers est libre (par
+#   exemple le nombre de cœurs). Mémoire : chaque worker a ses propres processus d'impression
+#   (printing.workers, par défaut cœurs moins un, 100 à 200 Mo chacun) — à compter si vous limitez la
+#   mémoire du service (MemoryMax). Le limiteur de débit de la connexion est par worker : N workers le
+#   rendent N fois plus permissif (fail2ban reste la protection recommandée, deploy/fail2ban/).
 # - Pas de --reload : c'est un outil de développement.
 # - --proxy-headers --forwarded-allow-ips 127.0.0.1 (défaut d'uvicorn, rendu explicite) : le
 #   schéma https et l'hôte public sont repris des en-têtes du proxy local, sans quoi les URL
@@ -57,9 +62,13 @@ ExecStart=/chemin/vers/klepsydrix/backend/.venv/bin/uvicorn backend.app.main:app
 
 # Arrêt (stop, restart, extinction) : SIGTERM, puis le backend interrompt proprement les
 # résolutions serveur en cours et enregistre leur meilleure solution avant de quitter
-# (server.shutdown_solver_timeout_seconds, 60 s par défaut). TimeoutStopSec doit rester AU-DESSUS
+# (timetable_solver.shutdown_timeout_seconds, 60 s par défaut ; avec `server_executor: separate`,
+# c'est le service de calcul qui le fait, et relancer le site n'interrompt aucun calcul). TimeoutStopSec doit rester AU-DESSUS
 # de ce délai, sinon systemd tue le process (SIGKILL) avant l'enregistrement.
 KillSignal=SIGTERM
+# SIGTERM au seul processus principal : c'est lui qui arrête proprement ses processus enfants
+# (calculs avec `server_calculations: process`, impressions). SIGKILL au reste au bout du délai.
+KillMode=mixed
 TimeoutStopSec=90
 
 Restart=on-failure

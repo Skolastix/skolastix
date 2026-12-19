@@ -9,7 +9,8 @@ seule partie non triviale est la traversée de chemin pointé (`class_parts.stud
 `.any(...)` (collection) ou `.has(...)` (many-to-one) imbriqué par segment.
 """
 import json
-from sqlalchemy import and_, or_, not_, inspect
+from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_
+from backend.app.core.i18n import _
 
 
 def resolve_effective_group_objects(user) -> set:
@@ -38,17 +39,32 @@ def resolve_effective_groups(user) -> set:
 _MAGIC_VALUES = {
     "user.id": lambda user: user.id,
     "user.group_ids": lambda user: list(resolve_effective_groups(user)),
-    "user.teacher.id": lambda user: user.teacher.id if getattr(user, "teacher", None) else None,
-    "user.student.id": lambda user: user.student.id if getattr(user, "student", None) else None,
-    "user.non_teaching_staff.id": lambda user: user.non_teaching_staff.id if getattr(user, "non_teaching_staff", None) else None,
-    "user.parent.id": lambda user: user.parent.id if getattr(user, "parent", None) else None,
 }
 
 
-def _resolve_value(value, user):
-    if isinstance(value, str) and value in _MAGIC_VALUES:
-        return _MAGIC_VALUES[value](user)
-    return value
+def register_magic_value(name: str, resolver) -> None:
+    """
+    Ajoute une valeur magique utilisable dans un domaine de droits — point d'extension des modules
+    (voir architecture.md § 28) : le socle ne connaît que l'utilisateur et ses groupes ; un module
+    qui relie les comptes à ses objets déclare les siennes (ex. `user.teacher.id`, voir
+    modules/timetable_base/models/user_accounts.py). `resolver(user)` renvoie la valeur, ou None.
+    """
+    _MAGIC_VALUES[name] = resolver
+
+
+def _is_magic(value) -> bool:
+    return isinstance(value, str) and value in _MAGIC_VALUES
+
+
+def _unknown_clause():
+    """
+    Condition « inconnue » (NULL SQL), pour un terme dont la valeur magique est vide — ex:
+    `user.teacher.id` pour un utilisateur qui n'est pas enseignant. Surtout pas la valeur None
+    elle-même : `tutor_id = None` serait traduit en `tutor_id IS NULL` et ouvrirait l'accès à tous
+    les élèves sans tuteur. Un NULL SQL plutôt que `false()` : sa négation reste NULL, donc ni `!` ni
+    `!=` ne rouvrent l'accès, tandis que l'autre branche d'un `|` garde tout son effet.
+    """
+    return cast(null(), Boolean)
 
 
 _OPERATORS = {
@@ -69,15 +85,13 @@ def _compile_path(model, parts: list, op: str, value):
     if len(parts) == 1:
         column = getattr(model, parts[0], None)
         if column is None:
-            raise ValueError(f"« {parts[0]} » n'existe pas sur {model.__name__} (chemin de domaine invalide).")
-        if op not in _OPERATORS:
-            raise ValueError(f"Opérateur de domaine non supporté : {op}")
+            raise ValueError(_("« {value} » n'existe pas sur {name} (chemin de domaine invalide).", value=parts[0], name=model.__name__))
         return _OPERATORS[op](column, value)
 
     head, *rest = parts
     mapper = inspect(model)
     if head not in mapper.relationships:
-        raise ValueError(f"« {head} » n'est pas une relation de {model.__name__} (chemin de domaine invalide).")
+        raise ValueError(_("« {head} » n'est pas une relation de {name} (chemin de domaine invalide).", head=head, name=model.__name__))
     rel = mapper.relationships[head]
     target_cls = rel.mapper.class_
     sub_clause = _compile_path(target_cls, rest, op, value)
@@ -99,8 +113,17 @@ def _compile_term(model, domain: list, pos: int, user):
         operand, pos = _compile_term(model, domain, pos + 1, user)
         return not_(operand), pos
     field_path, op, value = token
-    value = _resolve_value(value, user)
-    return _compile_path(model, field_path.split("."), op, value), pos + 1
+    path = field_path.split(".")
+    if op not in _OPERATORS:
+        raise ValueError(_("Opérateur de domaine non supporté : {op}", op=op))
+    if _is_magic(value):
+        value = _MAGIC_VALUES[value](user)
+        if value is None:
+            # Compilé pour rien d'autre que sa validation : un chemin invalide doit être signalé
+            # quel que soit l'utilisateur (voir CustomFilter, qui valide ainsi un domaine saisi).
+            _compile_path(model, path, "=", None)
+            return _unknown_clause(), pos + 1
+    return _compile_path(model, path, op, value), pos + 1
 
 
 def compile_domain(model, domain_json: str, user):

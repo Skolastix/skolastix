@@ -1,0 +1,12 @@
+"""
+Modèles du module `timetable_base`. Chaque fichier est importé explicitement — rien n'est découvert
+automatiquement (un test vérifie qu'aucun fichier qui définit un modèle, une extension, un
+assistant ou un rapport n'est oublié).
+"""
+from . import ref_classroom_type, classroom, material, week_calendar, alternation, modality, site  # noqa: F401
+from . import timeslot, grid_day_settings, course, course_classroom_requirement, preference, constraint  # noqa: F401
+from . import classroom_closure  # noqa: F401  (table de fermeture de l'arbre des salles, pas un modèle)
+from . import composition_mode  # noqa: F401
+from . import system_settings  # noqa: F401  (paramètres système du module : déclarations et contrôles)
+# Attributs de l'emploi du temps ajoutés aux objets de base_school (extensions)
+from . import school, subject, family, teacher, non_teaching_staff, division, group  # noqa: F401

@@ -1,5 +1,5 @@
 <template>
-  <span v-if="disabled" class="duration-display">{{ formatDurationMinutes(modelValue) }}</span>
+  <span v-if="disabled" class="duration-display">{{ formatDuration(modelValue) }}</span>
   <select
     v-else
     class="duration-select"
@@ -13,13 +13,14 @@
 <script setup lang="ts">
 // Widget générique pour le type de champ "duration" (voir architecture.md) : la valeur stockée
 // est toujours des minutes entières côté backend (voir backend/app/core/time_utils.py). En lecture
-// seule, affiche le format Xh/XhYY (formatDurationMinutes, mirroir JS de minutes_to_hours) ; sinon,
+// seule, affiche le format Xh/XhYY (formatDuration, utils/format.ts) ; sinon,
 // une liste déroulante de multiples du pas de créneau standard (getDurationOptions, mirroir JS de
 // get_duration_options) — jamais de saisie libre, une durée ne peut être qu'un multiple exact du
 // créneau (contrainte imposée côté backend, voir validate_multiple_of_standard_timeslot).
 import { computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
-import { formatDurationMinutes, getDurationOptions } from '../utils/duration';
+import { getDurationOptions } from '../utils/duration';
+import { formatDuration } from '../utils/format';
 
 const props = defineProps<{
   modelValue: number | null;

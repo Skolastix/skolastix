@@ -20,6 +20,10 @@ from backend.app.reports import REGISTRY, get_report
 from backend.app.reports.base import TEMPLATES_DIR, render_html, render_pdf, weasyprint_gc_guard
 from backend.tests.db_test_utils import make_test_engine
 
+# Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
+# ignoré quand la suite tourne sans lui (voir architecture.md § 28.D).
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
@@ -265,15 +269,16 @@ class TestTimetableBreakLine:
         assert "timetable-break-line" not in html
 
     def test_break_line_is_thick_and_always_solid(self):
-        """Plus épais que le pointillé de créneau (.timetable-hour-divider) et toujours en trait
-        PLEIN (background-color, jamais `border-style: dotted`) — pour rester bien distinct de lui
+        """Plus épais que le tireté de créneau (.timetable-hour-divider) et toujours en trait
+        PLEIN (background-color, jamais de bordure en tirets ou pointillés) — pour rester bien distinct de lui
         même quand un cours ne recouvre ni l'un ni l'autre."""
-        from backend.app.reports.base import TEMPLATES_DIR
-        css = (TEMPLATES_DIR / "timetable.css").read_text(encoding="utf-8")
+        from backend.app.reports.base import _stylesheet
+        css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         break_line_rule = css[css.index(".timetable-break-line {"):css.index("}", css.index(".timetable-break-line {"))]
         assert "height: 2.5pt;" in break_line_rule
         assert "background-color" in break_line_rule
         assert "dotted" not in break_line_rule
+        assert "dashed" not in break_line_rule
 
 
 class TestTimetableCourseHeight:
@@ -314,8 +319,8 @@ class TestTimetableTitle:
         assert f'Emploi du temps — Division {division.display_name}' in html
 
     def test_title_is_centered_with_a_blank_line_before_the_grid(self):
-        from backend.app.reports.base import TEMPLATES_DIR
-        css = (TEMPLATES_DIR / "timetable.css").read_text(encoding="utf-8")
+        from backend.app.reports.base import _stylesheet
+        css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         assert "text-align: center;" in css
         # margin-bottom bien plus grand que le resserré d'origine (6pt) — une ligne vide, pas un
         # simple espacement.
@@ -653,15 +658,18 @@ class TestTimetableHourColumn:
         assert "timetable-break-line" in monday_html
         assert "timetable-course-box" in monday_html
 
-    def test_divider_is_dotted_and_behind_course_boxes(self):
-        """En pointillés, et sous les boîtes de cours (z-index strictement inférieur) : un cours à
+    def test_divider_is_dashed_and_behind_course_boxes(self):
+        """En tirets, et sous les boîtes de cours (z-index strictement inférieur) : un cours à
         cheval sur la ligne doit la recouvrir entièrement (fond opaque de la boîte), pas laisser
-        transparaître le trait."""
-        from backend.app.reports.base import TEMPLATES_DIR
-        css = (TEMPLATES_DIR / "timetable.css").read_text(encoding="utf-8")
+        transparaître le trait. Jamais `dotted` : WeasyPrint dessine chaque point comme un cercle,
+        ce qui multipliait par ~1,4 le temps de rendu et par 17 la taille du PDF (architecture.md
+        §22.I)."""
+        from backend.app.reports.base import _stylesheet
+        css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         divider_rule = css[css.index(".timetable-hour-divider {"):css.index("}", css.index(".timetable-hour-divider {"))]
         box_rule = css[css.index(".timetable-course-box {"):css.index("}", css.index(".timetable-course-box {"))]
-        assert "dotted" in divider_rule
+        assert "dashed" in divider_rule
+        assert "dotted" not in divider_rule
         divider_z = int(divider_rule[divider_rule.index("z-index:") + len("z-index:"):divider_rule.index(";", divider_rule.index("z-index:"))].strip())
         box_z = int(box_rule[box_rule.index("z-index:") + len("z-index:"):box_rule.index(";", box_rule.index("z-index:"))].strip())
         assert divider_z < box_z

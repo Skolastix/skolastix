@@ -1,0 +1,16 @@
+{
+  "model": "ref_affectation_modes",
+  "key": "name",
+  "update": false,
+  "records": [
+    {
+      "name": "Poste définitif"
+    },
+    {
+      "name": "Réaffectation carte"
+    },
+    {
+      "name": "Remplacement"
+    }
+  ]
+}
