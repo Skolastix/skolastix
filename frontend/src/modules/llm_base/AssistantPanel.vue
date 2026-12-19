@@ -60,15 +60,43 @@
           <p v-if="!assistant.entries.length" class="assistant-empty">
             {{ $gettext("Posez une question sur les données de l'établissement ou sur le fonctionnement du logiciel.") }}
           </p>
-          <template v-for="entry in assistant.entries" :key="entry.id">
-            <div v-if="entry.kind === 'user'" class="assistant-msg-user">{{ entry.text }}</div>
+          <template v-for="(entry, index) in assistant.entries" :key="entry.id">
+            <!-- Actions sous les bulles (visibles au survol ou au focus clavier) : modifier une
+                 question, réessayer après une erreur, copier une réponse. -->
+            <div v-if="entry.kind === 'user'" class="assistant-turn assistant-turn-user" :class="{ editing: editingTurn && editingTurn === entry.turn }">
+              <div class="assistant-msg-user">{{ entry.text }}</div>
+              <div v-if="entry.turn && !assistant.busy" class="assistant-actions">
+                <button type="button" class="assistant-action" :title="$gettext('Modifier la question')" :aria-label="$gettext('Modifier la question')" @click="startEdit(entry)"><MenuIcon name="edit" /></button>
+              </div>
+            </div>
             <div v-else-if="entry.kind === 'trace'" class="assistant-trace"><MenuIcon name="database" aria-hidden="true" />{{ entry.text }}</div>
-            <div v-else-if="entry.kind === 'error'" class="assistant-error">{{ entry.text }}</div>
-            <ChatMarkdown v-else class="assistant-msg-ai" :text="entry.text" :resolve-link="resolveLink" />
+            <div v-else-if="entry.kind === 'error'" class="assistant-turn">
+              <div class="assistant-error">{{ entry.text }}</div>
+              <div v-if="entry.turn && index === assistant.entries.length - 1 && !assistant.busy" class="assistant-actions assistant-actions-visible">
+                <button type="button" class="assistant-action assistant-action-labelled" @click="retry(entry)"><MenuIcon name="refresh" aria-hidden="true" />{{ $gettext('Réessayer') }}</button>
+              </div>
+            </div>
+            <div v-else class="assistant-turn">
+              <ChatMarkdown class="assistant-msg-ai" :text="entry.text" :resolve-link="resolveLink" />
+              <div class="assistant-actions">
+                <button
+                  type="button"
+                  class="assistant-action"
+                  :title="copiedId === entry.id ? $gettext('Copié') : $gettext('Copier la réponse')"
+                  :aria-label="$gettext('Copier la réponse')"
+                  @click="copy(entry)"
+                ><MenuIcon :name="copiedId === entry.id ? 'check' : 'copy'" /></button>
+              </div>
+            </div>
           </template>
           <div v-if="assistant.busy" class="assistant-busy">{{ $gettext("L'assistant réfléchit…") }}</div>
         </div>
 
+        <div v-if="editingTurn" class="assistant-editing">
+          <MenuIcon name="edit" aria-hidden="true" />
+          <span>{{ $gettext('Modification de la question : la suite de la conversation sera effacée.') }}</span>
+          <button type="button" class="assistant-editing-cancel" @click="cancelEdit">{{ $gettext('Annuler') }}</button>
+        </div>
         <form class="assistant-input" @submit.prevent="send">
           <textarea
             ref="inputRef"
@@ -77,6 +105,7 @@
             :placeholder="$gettext('Posez une question…')"
             :aria-label="$gettext('Votre question')"
             @keydown.enter.exact.prevent="send"
+            @keydown.esc="cancelEdit"
           ></textarea>
           <button type="submit" class="assistant-send" :disabled="assistant.busy || !draft.trim()" :title="$gettext('Envoyer')" :aria-label="$gettext('Envoyer')"><MenuIcon name="send" /></button>
         </form>
@@ -98,7 +127,9 @@ import { $gettext } from '../../i18n';
 import { downloadReport } from '../../services/api';
 import ChatMarkdown, { type ResolvedLink } from './ChatMarkdown';
 import { assistant, clearConversation, MAX_PANEL_RATIO, MIN_PANEL_WIDTH } from './state';
-import { ask, currentScreenContext } from './conversation';
+import { ask, currentScreenContext, restartFrom } from './conversation';
+import { copyAnswer } from './copy';
+import type { Entry } from './state';
 import { loadScreens, resolveInternalLink, screenIcon, type Screen } from './screens';
 import { PROVIDER_GUIDE_URL } from './links';
 
@@ -164,12 +195,50 @@ async function openSettings() {
   if (settings) host.navigate('/' + settings.path.join('/'));
 }
 
+// Modification d'une question : la zone de saisie reprend son texte ; l'envoi efface ce tour et la
+// suite de la conversation, puis pose la question modifiée.
+const editingTurn = ref<string | null>(null);
+const copiedId = ref<number | null>(null);
+
+function startEdit(entry: Entry) {
+  if (!entry.turn || assistant.busy) return;
+  editingTurn.value = entry.turn;
+  draft.value = entry.text;
+  nextTick(() => inputRef.value?.focus());
+}
+
+function cancelEdit() {
+  if (!editingTurn.value) return;
+  editingTurn.value = null;
+  draft.value = '';
+}
+
+async function retry(entry: Entry) {
+  if (entry.turn) await restartFrom(entry.turn);
+}
+
+async function copy(entry: Entry) {
+  try {
+    await copyAnswer(entry.text);
+    copiedId.value = entry.id;
+    setTimeout(() => { if (copiedId.value === entry.id) copiedId.value = null; }, 1500);
+  } catch {
+    host.notify('error', $gettext('Copie impossible : le navigateur refuse l\'accès au presse-papiers.'));
+  }
+}
+
 async function send() {
   const question = draft.value;
   if (!question.trim() || assistant.busy) return;
   draft.value = '';
-  await ask(question);
+  const turn = editingTurn.value;
+  editingTurn.value = null;
+  if (turn) await restartFrom(turn, question);
+  else await ask(question);
 }
+
+// Conversation effacée pendant une modification : plus rien à modifier.
+watch(() => assistant.entries.length, (length) => { if (!length) editingTurn.value = null; });
 
 onMounted(() => {
   loadScreens().then((list) => { screens.value = list; }).catch(() => {});
@@ -252,6 +321,43 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   padding: 6px 10px;
   white-space: pre-wrap;
 }
+.assistant-turn { display: flex; flex-direction: column; }
+.assistant-turn-user { align-items: flex-end; }
+.assistant-turn-user.editing .assistant-msg-user { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+.assistant-actions { display: flex; gap: 2px; margin-top: 2px; opacity: 0; transition: opacity 0.12s; --menu-icon-size: 14px; }
+.assistant-turn:hover .assistant-actions,
+.assistant-actions:focus-within,
+.assistant-actions-visible { opacity: 1; }
+.assistant-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 3px 5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+}
+.assistant-action:hover { background: var(--bg-secondary); color: var(--text-primary); }
+.assistant-action-labelled { color: var(--accent-primary); }
+/* Écran tactile : pas de survol, les actions restent visibles. */
+@media (hover: none) { .assistant-actions { opacity: 1; } }
+.assistant-editing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px -4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  --menu-icon-size: 13px;
+}
+.assistant-editing span { flex: 1; }
+.assistant-editing-cancel { background: none; border: none; color: var(--accent-primary); cursor: pointer; font-size: 12px; }
 .assistant-trace { color: var(--text-secondary); font-size: 12px; display: flex; align-items: center; gap: 6px; --menu-icon-size: 13px; }
 .assistant-error {
   color: var(--accent-danger);

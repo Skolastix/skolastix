@@ -86,3 +86,24 @@ msgstr "Choose a compliant provider"
 
 msgid "Réservé aux administrateurs de la base."
 msgstr "Reserved for database administrators."
+
+msgid "Copie impossible : le navigateur refuse l'accès au presse-papiers."
+msgstr "Copy failed: the browser denies access to the clipboard."
+
+msgid "Modifier la question"
+msgstr "Edit the question"
+
+msgid "Réessayer"
+msgstr "Try again"
+
+msgid "Copié"
+msgstr "Copied"
+
+msgid "Copier la réponse"
+msgstr "Copy the answer"
+
+msgid "Modification de la question : la suite de la conversation sera effacée."
+msgstr "Editing the question: the rest of the conversation will be cleared."
+
+msgid "Annuler"
+msgstr "Cancel"

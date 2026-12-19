@@ -5869,6 +5869,18 @@ grille d'emploi du temps ou de préférences, tableau croisé, fiche quand le li
 enregistrements précis) ; un rapport, l'icône de téléchargement. L'état « non configuré » renvoie à
 `user_doc/choisir_un_fournisseur_llm.md` sur GitHub (`links.ts`).
 
+**Actions sur les bulles.** Chaque question ouvre un **tour** (`state.ts::newTurn`), dont l'identifiant
+est porté par sa bulle, son message « user » de l'historique et l'erreur éventuelle, et conservé dans
+le `sessionStorage` ; `relayChat` le retire avant l'envoi. `truncateFromTurn` efface la question et la
+suite, bulles et historique (en coupant au premier message d'un des tours effacés : celui du tour
+peut manquer, après un échec ou un allègement par `compactHistory`) ; `conversation.ts::restartFrom`
+s'en sert pour **réessayer** (même question, bouton sous la dernière erreur) et **modifier une
+question** (la zone de saisie reprend son texte, un bandeau prévient que la suite sera effacée).
+**Copier** (`copy.ts`) produit, depuis l'analyse du Markdown, du texte brut (liens par leur libellé,
+tableaux en colonnes séparées par des tabulations) et du HTML échappé ; l'API du presse-papiers est
+essayée d'abord, puis, si elle est refusée (navigateur intégré, permission), une sélection hors écran
+copiée par `execCommand('copy')`.
+
 **Harnais (`harness.ts`, `conversation.ts`).** Boucle d'au plus 8 appels au modèle par question ;
 paramètres vérifiés contre le schéma JSON de l'outil ; erreurs d'outil renvoyées au modèle ; résultat
 hors budget remplacé par une consigne ; historique allégé près de la fenêtre (résultats d'outils

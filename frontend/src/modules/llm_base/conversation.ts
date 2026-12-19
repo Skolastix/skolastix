@@ -1,7 +1,7 @@
 // Orchestration d'une question : état du panneau, prompt, outils, harnais. Séparé du composant pour
 // rester testable et réutilisable (ex. une question envoyée depuis un autre écran).
 import { getAppHost, loadModuleLlmTools, type LlmTool } from '../registry';
-import { appendTrace, assistant, pushEntry } from './state';
+import { appendTrace, assistant, newTurn, pushEntry, truncateFromTurn } from './state';
 import { relayChat } from './api';
 import { compactHistory, runTurn } from './harness';
 import { chatContext, type ScreenContext } from './prompt';
@@ -49,8 +49,9 @@ export async function ask(question: string): Promise<void> {
   const text = question.trim();
   if (!text || assistant.busy) return;
   assistant.busy = true;
-  pushEntry('user', text);
-  const userMessage = { role: 'user' as const, content: text };
+  const turn = newTurn();
+  pushEntry('user', text, turn);
+  const userMessage = { role: 'user' as const, content: text, turn };
   assistant.history.push(userMessage);
   try {
     const [tools, screenContext] = await Promise.all([loadTools(), currentScreenContext()]);
@@ -65,7 +66,7 @@ export async function ask(question: string): Promise<void> {
     });
     pushEntry('assistant', answer || $gettext("Je n'ai pas de réponse à donner."));
   } catch (error: any) {
-    pushEntry('error', String(error?.message || error));
+    pushEntry('error', String(error?.message || error), turn);
     // Le tour inachevé (question, appels d'outils sans réponse finale) est retiré de l'historique
     // envoyé au modèle : une nouvelle tentative repart d'une conversation cohérente.
     const start = assistant.history.indexOf(userMessage);
@@ -73,4 +74,15 @@ export async function ask(question: string): Promise<void> {
   } finally {
     assistant.busy = false;
   }
+}
+
+/**
+ * Reprend la conversation à une question : efface ce tour et tout ce qui suit, puis pose `question`
+ * (la même pour réessayer après une erreur, une autre pour modifier la question).
+ */
+export async function restartFrom(turn: string, question?: string): Promise<void> {
+  if (assistant.busy) return;
+  const previous = truncateFromTurn(turn);
+  if (previous === null) return;
+  await ask(question ?? previous);
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { nextTick } from 'vue';
-import { appendTrace, assistant, bindStorage, clearConversation, mergeTrace, pushEntry } from './state';
+import { appendTrace, assistant, bindStorage, clearConversation, mergeTrace, newTurn, pushEntry, truncateFromTurn } from './state';
 
 describe('conversation de l\'assistant (sessionStorage)', () => {
   beforeEach(() => {
@@ -41,5 +41,27 @@ describe('conversation de l\'assistant (sessionStorage)', () => {
     appendTrace('Lu : salles (3)');
     expect(assistant.entries).toHaveLength(4);
     expect(mergeTrace('emploi du temps', 'Lu : salles (3)')).toBe('emploi du temps · Lu : salles (3)');
+  });
+
+  it('efface la conversation à partir d\'une question, bulles et historique, et la conserve au rechargement', () => {
+    bindStorage('k-turns');
+    const [t1, t2, t3] = [newTurn(), newTurn(), newTurn()];
+    pushEntry('user', 'Q1', t1); pushEntry('assistant', 'R1');
+    pushEntry('user', 'Q2', t2); pushEntry('trace', 'Lu : cours (3)'); pushEntry('assistant', 'R2');
+    pushEntry('user', 'Q3', t3); pushEntry('error', 'Le fournisseur ne répond pas.', t3);
+    // Q3 a échoué : son message n'est plus dans l'historique.
+    assistant.history.push(
+      { role: 'user', content: 'Q1', turn: t1 }, { role: 'assistant', content: 'R1' },
+      { role: 'user', content: 'Q2', turn: t2 }, { role: 'assistant', content: null, tool_calls: [] }, { role: 'tool', tool_call_id: 'c', content: '{}' }, { role: 'assistant', content: 'R2' },
+    );
+    expect(truncateFromTurn(t3)).toBe('Q3');
+    expect(assistant.entries.map((e) => e.text)).toEqual(['Q1', 'R1', 'Q2', 'Lu : cours (3)', 'R2']);
+    expect(assistant.history).toHaveLength(6);
+    expect(truncateFromTurn(t2)).toBe('Q2');
+    expect(assistant.entries.map((e) => e.text)).toEqual(['Q1', 'R1']);
+    expect(assistant.history.map((m) => m.content)).toEqual(['Q1', 'R1']);
+    expect(truncateFromTurn('inconnu')).toBeNull();
+    const saved = JSON.parse(sessionStorage.getItem('k-turns')!);
+    expect(saved.entries[0]).toEqual({ kind: 'user', text: 'Q1', turn: t1 });
   });
 });

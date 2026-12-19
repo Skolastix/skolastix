@@ -847,6 +847,16 @@ fait-il ? » vise l'enseignant ouvert).
 - Il donne des **liens** vers les écrans : un clic ouvre la liste filtrée ou la fiche concernée.
 - Il cherche dans la documentation, et s'appuie sur le moteur de calcul pour expliquer un placement.
 
+**Sous les bulles**, au passage de la souris :
+
+- **Copier** une réponse, pour la coller dans un courriel ou un compte rendu. Les tableaux arrivent
+  en vrai tableau dans un traitement de texte, et en colonnes dans un tableur ; les liens deviennent
+  du texte.
+- **Modifier** une question, pour la reformuler : elle revient dans la zone de saisie, et la suite de
+  la conversation est effacée à l'envoi.
+- **Réessayer**, sous un message d'erreur (fournisseur saturé, délai dépassé…) : la même question est
+  renvoyée, sans la retaper.
+
 **Ce qu'il ne fait pas (pour l'instant).** Il ne modifie rien : pour une modification, il explique la
 démarche et donne le lien vers l'écran où la faire. Il ne répond qu'aux questions sur le logiciel et
 l'organisation de l'établissement : une demande sans rapport (rédiger un courrier quelconque,

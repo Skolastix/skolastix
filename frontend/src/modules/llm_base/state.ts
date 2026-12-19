@@ -13,6 +13,9 @@ export interface Entry {
   id: number;
   kind: EntryKind;
   text: string;
+  /** Tour de conversation (une question et ce qui en découle) : relie la question, son message dans
+   *  l'historique et l'erreur éventuelle, pour réessayer ou modifier la question. */
+  turn?: string;
 }
 
 /** Largeur par défaut du panneau ; bornes : 320 px, et 60 % de la fenêtre (spec §7). */
@@ -34,8 +37,35 @@ export const assistant = reactive({
 
 let nextId = 1;
 
-export function pushEntry(kind: EntryKind, text: string): void {
-  assistant.entries.push({ id: nextId++, kind, text });
+export function pushEntry(kind: EntryKind, text: string, turn?: string): void {
+  assistant.entries.push(turn ? { id: nextId++, kind, text, turn } : { id: nextId++, kind, text });
+}
+
+let turnCounter = 0;
+
+/** Identifiant d'un nouveau tour, unique dans la conversation (survit au rechargement). */
+export function newTurn(): string {
+  turnCounter += 1;
+  return `${Date.now().toString(36)}-${turnCounter}`;
+}
+
+/**
+ * Efface la conversation à partir de la question d'un tour : ses bulles et tout ce qui suit, et dans
+ * l'historique envoyé au modèle, le premier message de ces tours et tout ce qui suit. Renvoie le texte
+ * de la question, ou null si le tour n'existe plus. Sert à réessayer et à modifier une question.
+ */
+export function truncateFromTurn(turn: string): string | null {
+  const start = assistant.entries.findIndex((entry) => entry.kind === 'user' && entry.turn === turn);
+  if (start < 0) return null;
+  const question = assistant.entries[start].text;
+  const removedTurns = new Set(assistant.entries.slice(start).map((entry) => entry.turn).filter(Boolean));
+  assistant.entries.splice(start);
+  // Le message du tour peut déjà manquer à l'historique (tour en échec, ou échange ancien allégé par
+  // compactHistory) : on coupe au premier message d'un des tours effacés.
+  const cut = assistant.history.findIndex((message) => message.turn && removedTurns.has(message.turn));
+  if (cut >= 0) assistant.history.splice(cut);
+  saveConversation();
+  return question;
 }
 
 /**
@@ -81,7 +111,7 @@ export function bindStorage(key: string): void {
     const raw = sessionStorage.getItem(key);
     if (raw) {
       const saved = JSON.parse(raw);
-      for (const entry of saved.entries || []) pushEntry(entry.kind, entry.text);
+      for (const entry of saved.entries || []) pushEntry(entry.kind, entry.text, entry.turn);
       assistant.history.push(...(saved.history || []));
     }
   } catch {
@@ -93,7 +123,7 @@ function saveConversation(): void {
   if (!assistant.storageKey) return;
   try {
     sessionStorage.setItem(assistant.storageKey, JSON.stringify({
-      entries: assistant.entries.map(({ kind, text }) => ({ kind, text })),
+      entries: assistant.entries.map(({ kind, text, turn }) => (turn ? { kind, text, turn } : { kind, text })),
       history: assistant.history,
     }));
   } catch {

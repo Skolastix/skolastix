@@ -187,7 +187,11 @@ Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.m
 - **Liens** : seuls les liens vers un écran accessible à l'utilisateur (`klepsydrix:<écran>?id=…&domain=…`)
   et vers un rapport (`klepsydrix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
 - **Conversation** : dans le navigateur seulement (sessionStorage, par base et par compte), effacée par
-  le bouton du panneau et à la déconnexion. Le serveur ne journalise que des métadonnées.
+  le bouton du panneau et à la déconnexion. Sous les bulles, au survol : **copier une réponse** (texte
+  brut et mise en forme ; liens rendus par leur libellé, tableaux en colonnes pour un tableur),
+  **modifier une question** (la suite de la conversation est effacée, puis la question modifiée est
+  posée) et, sous une erreur, **réessayer**. Pas de conversations multiples ni d'avis sur les réponses :
+  ils demanderaient de conserver des conversations. Le serveur ne journalise que des métadonnées.
 - **Périmètre** : l'assistant ne traite que ce qui relève du logiciel et de l'organisation de
   l'établissement (emplois du temps, services, classes, salles, contraintes, calcul, TRMD, rentrée) ;
   toute autre demande est refusée en une phrase. Ces règles sont posées par le serveur : le navigateur

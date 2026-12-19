@@ -22,6 +22,8 @@ export interface ApiMessage {
   content?: string | null;
   tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
   tool_call_id?: string;
+  /** Tour de la question (message « user ») : local au navigateur, jamais envoyé au relais. */
+  turn?: string;
 }
 
 export interface ToolDefinition {
@@ -49,7 +51,7 @@ export async function relayChat(messages: ApiMessage[], tools: ToolDefinition[],
   const response = await apiFetch('/api/llm/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, tools: tools.length ? tools : undefined, context }),
+    body: JSON.stringify({ messages: messages.map(({ turn: _turn, ...message }) => message), tools: tools.length ? tools : undefined, context }),
   });
   if (!response.ok) throw new Error(await errorMessage(response));
   return response.json();
