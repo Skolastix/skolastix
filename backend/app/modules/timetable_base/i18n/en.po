@@ -65,21 +65,21 @@ msgstr "Every week"
 
 #: backend/app/modules/timetable_base/models/alternation.py:46
 #: backend/app/modules/timetable_base/models/course.py:223
-#: backend/app/modules/timetable_base/models/course.py:268
+#: backend/app/modules/timetable_base/models/course.py:269
 #: backend/app/modules/timetable_base/models/week_calendar.py:34
 msgid "Semaine A"
 msgstr "Week A"
 
 #: backend/app/modules/timetable_base/models/alternation.py:47
 #: backend/app/modules/timetable_base/models/course.py:224
-#: backend/app/modules/timetable_base/models/course.py:269
+#: backend/app/modules/timetable_base/models/course.py:270
 #: backend/app/modules/timetable_base/models/week_calendar.py:34
 msgid "Semaine B"
 msgstr "Week B"
 
 #: backend/app/modules/timetable_base/models/alternation.py:52
 #: backend/app/modules/timetable_base/models/course.py:229
-#: backend/app/modules/timetable_base/models/course.py:353
+#: backend/app/modules/timetable_base/models/course.py:355
 #: backend/app/modules/timetable_base/models/preference.py:60
 msgid "Périodes"
 msgstr "Periods"
@@ -147,7 +147,7 @@ msgid "Groupe de salle"
 msgstr "Room group"
 
 #: backend/app/modules/timetable_base/models/classroom.py:37
-#: backend/app/modules/timetable_base/models/course.py:325
+#: backend/app/modules/timetable_base/models/course.py:327
 msgid "Établissement"
 msgstr "School"
 
@@ -673,7 +673,7 @@ msgstr "Subject"
 
 #: backend/app/modules/timetable_base/models/course.py:152
 #: backend/app/modules/timetable_base/models/course.py:233
-#: backend/app/modules/timetable_base/models/course.py:354
+#: backend/app/modules/timetable_base/models/course.py:356
 msgid "Parties de classe"
 msgstr "Class parts"
 
@@ -709,7 +709,7 @@ msgid "2. Aperçu des cours enfants (brouillon)"
 msgstr "2. Preview of child lessons (draft)"
 
 #: backend/app/modules/timetable_base/models/course.py:213
-#: backend/app/modules/timetable_base/models/course.py:332
+#: backend/app/modules/timetable_base/models/course.py:334
 msgid "Cours enfants"
 msgstr "Child lessons"
 
@@ -720,12 +720,12 @@ msgid "Semaine"
 msgstr "Week"
 
 #: backend/app/modules/timetable_base/models/course.py:221
-#: backend/app/modules/timetable_base/models/course.py:266
+#: backend/app/modules/timetable_base/models/course.py:267
 msgid "Hebdomadaire"
 msgstr "Weekly"
 
 #: backend/app/modules/timetable_base/models/course.py:222
-#: backend/app/modules/timetable_base/models/course.py:267
+#: backend/app/modules/timetable_base/models/course.py:268
 msgid "Quinzaine à déterminer"
 msgstr "Fortnight to be determined"
 
@@ -738,7 +738,7 @@ msgid "Décalage"
 msgstr "Offset"
 
 #: backend/app/modules/timetable_base/models/course.py:231
-#: backend/app/modules/timetable_base/models/course.py:273
+#: backend/app/modules/timetable_base/models/course.py:274
 msgid "Co-enseignement"
 msgstr "Co-teaching"
 
@@ -768,6 +768,10 @@ msgstr "Placement time slot"
 msgid "Épinglé"
 msgstr "Pinned"
 
+#: backend/app/modules/timetable_base/models/course.py:256
+msgid "Un cours épinglé n'est jamais déplacé par un calcul automatique (placement, optimisation)."
+msgstr "A pinned course is never moved by an automatic calculation (placement, optimisation)."
+
 #: backend/app/modules/timetable_base/models/course.py:261
 msgid "Décalage par rapport au parent"
 msgstr "Offset from the parent"
@@ -776,244 +780,260 @@ msgstr "Offset from the parent"
 msgid "ex: A, B, W, Q"
 msgstr "e.g. A, B, W, Q"
 
-#: backend/app/modules/timetable_base/models/course.py:272
+#: backend/app/modules/timetable_base/models/course.py:265
+msgid "Hebdomadaire : toutes les semaines. Semaine A ou B : une semaine sur deux ; deux cours de semaines différentes peuvent partager un créneau. Quinzaine à déterminer : une semaine sur deux, A ou B choisie par le calcul."
+msgstr "Weekly: every week. Week A or B: every other week; two courses in different weeks can share a time slot. Fortnight to be decided: every other week, A or B chosen by the calculation."
+
+#: backend/app/modules/timetable_base/models/course.py:273
 msgid "Type de période"
 msgstr "Period type"
 
-#: backend/app/modules/timetable_base/models/course.py:275
+#: backend/app/modules/timetable_base/models/course.py:276
 #: backend/app/modules/timetable_base/ui.json:344
 msgid "Durée"
 msgstr "Duration"
 
-#: backend/app/modules/timetable_base/models/course.py:276
+#: backend/app/modules/timetable_base/models/course.py:277
 msgid "Nom / Libellé"
 msgstr "Name / Label"
 
-#: backend/app/modules/timetable_base/models/course.py:276
+#: backend/app/modules/timetable_base/models/course.py:277
 msgid "ex: Cours de maths avancé"
 msgstr "e.g. Advanced maths lesson"
 
-#: backend/app/modules/timetable_base/models/course.py:277
+#: backend/app/modules/timetable_base/models/course.py:278
 msgid "Mémo / Note interne"
 msgstr "Memo / Internal note"
 
-#: backend/app/modules/timetable_base/models/course.py:278
+#: backend/app/modules/timetable_base/models/course.py:279
 msgid "Cours composé"
 msgstr "Composite lesson"
 
 #: backend/app/modules/timetable_base/models/course.py:279
+msgid "Cours réunissant plusieurs parties qui ont lieu en même temps (ex. des groupes de langue) : il se place d'un bloc, ses parties avec lui."
+msgstr "A course bringing together several parts that take place at the same time (e.g. language groups): it is placed as one block, with its parts."
+
+#: backend/app/modules/timetable_base/models/course.py:280
 msgid "Structure verrouillée"
 msgstr "Locked structure"
 
-#: backend/app/modules/timetable_base/models/course.py:280
+#: backend/app/modules/timetable_base/models/course.py:281
 msgid "Ne pas chevaucher les récréations"
 msgstr "Do not overlap breaks"
 
-#: backend/app/modules/timetable_base/models/course.py:282
+#: backend/app/modules/timetable_base/models/course.py:281
+msgid "Le cours ne peut pas contenir l'heure de début d'une récréation ; commencer ou finir exactement à cette heure est permis."
+msgstr "The course cannot contain the start time of a break; starting or ending exactly at that time is allowed."
+
+#: backend/app/modules/timetable_base/models/course.py:283
 msgid "Statut de placement"
 msgstr "Placement status"
 
 #: backend/app/modules/timetable_base/models/course.py:284
+msgid "Calculé : placé dès que le cours a un créneau sur la grille."
+msgstr "Computed: placed as soon as the course has a time slot on the grid."
+
+#: backend/app/modules/timetable_base/models/course.py:286
 #: backend/app/modules/timetable_base/reports/course_list.py:65
 msgid "Non placé"
 msgstr "Not placed"
 
-#: backend/app/modules/timetable_base/models/course.py:285
+#: backend/app/modules/timetable_base/models/course.py:287
 msgid "Placé"
 msgstr "Placed"
 
-#: backend/app/modules/timetable_base/models/course.py:289
+#: backend/app/modules/timetable_base/models/course.py:291
 msgid "Statut de décomposition"
 msgstr "Breakdown status"
 
-#: backend/app/modules/timetable_base/models/course.py:291
+#: backend/app/modules/timetable_base/models/course.py:293
 msgid "Non ventilé"
 msgstr "Not distributed"
 
-#: backend/app/modules/timetable_base/models/course.py:292
+#: backend/app/modules/timetable_base/models/course.py:294
 msgid "Partiellement ventilé"
 msgstr "Partially distributed"
 
-#: backend/app/modules/timetable_base/models/course.py:293
+#: backend/app/modules/timetable_base/models/course.py:295
 msgid "Totalement ventilé"
 msgstr "Fully distributed"
 
-#: backend/app/modules/timetable_base/models/course.py:302
+#: backend/app/modules/timetable_base/models/course.py:304
 msgid "Ressources insuffisamment ventilées"
 msgstr "Resources not sufficiently distributed"
 
-#: backend/app/modules/timetable_base/models/course.py:309
+#: backend/app/modules/timetable_base/models/course.py:311
 msgid "Configuration de décomposition"
 msgstr "Breakdown configuration"
 
-#: backend/app/modules/timetable_base/models/course.py:316
+#: backend/app/modules/timetable_base/models/course.py:318
 msgid "Modalité"
 msgstr "Modality"
 
-#: backend/app/modules/timetable_base/models/course.py:321
+#: backend/app/modules/timetable_base/models/course.py:323
 msgid "Alternance"
 msgstr "Alternation"
 
-#: backend/app/modules/timetable_base/models/course.py:324
+#: backend/app/modules/timetable_base/models/course.py:326
 msgid "Famille"
 msgstr "Family"
 
-#: backend/app/modules/timetable_base/models/course.py:344
+#: backend/app/modules/timetable_base/models/course.py:346
 msgid "Enseignants"
 msgstr "Teachers"
 
-#: backend/app/modules/timetable_base/models/course.py:345
+#: backend/app/modules/timetable_base/models/course.py:347
 msgid "Personnels non-enseignants"
 msgstr "Non-teaching staff"
 
-#: backend/app/modules/timetable_base/models/course.py:349
+#: backend/app/modules/timetable_base/models/course.py:351
 msgid "Salles requises"
 msgstr "Required rooms"
 
-#: backend/app/modules/timetable_base/models/course.py:351
+#: backend/app/modules/timetable_base/models/course.py:353
 #: backend/app/modules/timetable_base/ui.json:99
 msgid "Matériels"
 msgstr "Equipment"
 
-#: backend/app/modules/timetable_base/models/course.py:352
+#: backend/app/modules/timetable_base/models/course.py:354
 msgid "Classes / Divisions"
 msgstr "Classes / Divisions"
 
-#: backend/app/modules/timetable_base/models/course.py:410
+#: backend/app/modules/timetable_base/models/course.py:412
 #: backend/app/modules/timetable_base/ui.json:309
 msgid "Élèves"
 msgstr "Students"
 
-#: backend/app/modules/timetable_base/models/course.py:416
+#: backend/app/modules/timetable_base/models/course.py:418
 #: backend/app/modules/timetable_base/reports/timetable.py:86
 msgid "Division"
 msgstr "Class"
 
-#: backend/app/modules/timetable_base/models/course.py:429
+#: backend/app/modules/timetable_base/models/course.py:431
 msgid "Répartition initiale"
 msgstr "Initial distribution"
 
-#: backend/app/modules/timetable_base/models/course.py:449
+#: backend/app/modules/timetable_base/models/course.py:451
 msgid "Mode de répartition (dernier utilisé)"
 msgstr "Distribution mode (last used)"
 
-#: backend/app/modules/timetable_base/models/course.py:579
+#: backend/app/modules/timetable_base/models/course.py:581
 msgid "Un cours annuel (sans type de période défini) ne peut pas être associé à des périodes."
 msgstr "A yearly lesson (with no period type defined) cannot be associated with periods."
 
-#: backend/app/modules/timetable_base/models/course.py:584
+#: backend/app/modules/timetable_base/models/course.py:586
 #, python-brace-format
 msgid "La période '{name}' (type {period_type_id}) ne correspond pas au type de période '{period_type_id2}' du cours."
 msgstr "The period '{name}' (type {period_type_id}) does not match the lesson's period type '{period_type_id2}'."
 
-#: backend/app/modules/timetable_base/models/course.py:679
+#: backend/app/modules/timetable_base/models/course.py:681
 msgid "Un cours ne peut pas avoir comme parent un cours qui est lui-même enfant (2 niveaux maximum)."
 msgstr "A lesson cannot have as parent a lesson that is itself a child (2 levels maximum)."
 
-#: backend/app/modules/timetable_base/models/course.py:681
+#: backend/app/modules/timetable_base/models/course.py:683
 msgid "Un cours complexe (ayant déjà des enfants) ne peut pas devenir l'enfant d'un autre cours."
 msgstr "A complex lesson (already having children) cannot become the child of another lesson."
 
-#: backend/app/modules/timetable_base/models/course.py:695
+#: backend/app/modules/timetable_base/models/course.py:697
 msgid "Le cours enfant doit être le même jour que son parent."
 msgstr "The child lesson must be on the same day as its parent."
 
-#: backend/app/modules/timetable_base/models/course.py:699
+#: backend/app/modules/timetable_base/models/course.py:701
 msgid "Le début d'un cours enfant ne peut pas être antérieur au début du cours parent."
 msgstr "The start of a child lesson cannot be earlier than the start of the parent lesson."
 
-#: backend/app/modules/timetable_base/models/course.py:705
+#: backend/app/modules/timetable_base/models/course.py:707
 msgid "La fin d'un cours enfant ne peut pas être ultérieure à la fin du cours parent."
 msgstr "The end of a child lesson cannot be later than the end of the parent lesson."
 
-#: backend/app/modules/timetable_base/models/course.py:716
+#: backend/app/modules/timetable_base/models/course.py:718
 msgid "Un cours enfant doit obligatoirement avoir une matière."
 msgstr "A child lesson must have a subject."
 
-#: backend/app/modules/timetable_base/models/course.py:729
+#: backend/app/modules/timetable_base/models/course.py:731
 msgid "Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester."
 msgstr "Unable to remove the last resource of a lesson: at least one teacher, non-teaching staff member, room, class, group, equipment item or class part must remain."
 
-#: backend/app/modules/timetable_base/models/course.py:774
+#: backend/app/modules/timetable_base/models/course.py:776
 msgid "Ce cours n'est pas composé."
 msgstr "This lesson is not composite."
 
-#: backend/app/modules/timetable_base/models/course.py:786
+#: backend/app/modules/timetable_base/models/course.py:788
 msgid "Aucun cours fourni."
 msgstr "No lesson provided."
 
-#: backend/app/modules/timetable_base/models/course.py:790
+#: backend/app/modules/timetable_base/models/course.py:792
 #, python-brace-format
 msgid "Le cours {id} est déjà un cours enfant."
 msgstr "Lesson {id} is already a child lesson."
 
-#: backend/app/modules/timetable_base/models/course.py:792
+#: backend/app/modules/timetable_base/models/course.py:794
 #, python-brace-format
 msgid "Le cours {id} est déjà placé sur la grille, veuillez le dépositionner d'abord."
 msgstr "Lesson {id} is already placed on the grid, please unplace it first."
 
-#: backend/app/modules/timetable_base/models/course.py:851
+#: backend/app/modules/timetable_base/models/course.py:853
 msgid "Impossible d'épingler un cours qui n'est pas placé sur un créneau."
 msgstr "Unable to pin a lesson that is not placed on a time slot."
 
-#: backend/app/modules/timetable_base/models/course.py:865
+#: backend/app/modules/timetable_base/models/course.py:867
 msgid "Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q)."
 msgstr "Unable to place a lesson whose week (A or B) has not yet been determined (fortnight Q)."
 
-#: backend/app/modules/timetable_base/models/course.py:876
+#: backend/app/modules/timetable_base/models/course.py:878
 msgid "Créneau invalide"
 msgstr "Invalid time slot"
 
-#: backend/app/modules/timetable_base/models/course.py:889
+#: backend/app/modules/timetable_base/models/course.py:891
 msgid "Le cours déborde de la grille horaire de la journée."
 msgstr "The lesson overflows the day's timetable grid."
 
-#: backend/app/modules/timetable_base/models/course.py:906
+#: backend/app/modules/timetable_base/models/course.py:908
 #, python-brace-format
 msgid "Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée)."
 msgstr "The lesson overlaps the {label} (“Do not overlap breaks” option enabled)."
 
-#: backend/app/modules/timetable_base/models/course.py:965
+#: backend/app/modules/timetable_base/models/course.py:967
 msgid "Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"
 msgstr "Conflict: the teacher is already busy in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:970
+#: backend/app/modules/timetable_base/models/course.py:972
 msgid "Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"
 msgstr "Conflict: the staff member is already busy in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:978
+#: backend/app/modules/timetable_base/models/course.py:980
 msgid "Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"
 msgstr "Conflict: the room is already occupied in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:983
+#: backend/app/modules/timetable_base/models/course.py:985
 msgid "Conflit : La division est déjà occupée sur ce créneau (chevauchement)"
 msgstr "Conflict: the class is already busy in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:998
+#: backend/app/modules/timetable_base/models/course.py:1000
 msgid "Impossible d'assigner un créneau directement à un cours enfant si son cours parent n'est pas encore planifié."
 msgstr "Unable to assign a time slot directly to a child lesson if its parent lesson is not yet scheduled."
 
-#: backend/app/modules/timetable_base/models/course.py:1004
+#: backend/app/modules/timetable_base/models/course.py:1006
 msgid "Le cours enfant doit être placé le même jour que son parent."
 msgstr "The child lesson must be placed on the same day as its parent."
 
-#: backend/app/modules/timetable_base/models/course.py:1006
+#: backend/app/modules/timetable_base/models/course.py:1008
 msgid "Le cours enfant ne peut pas commencer avant son parent."
 msgstr "The child lesson cannot start before its parent."
 
-#: backend/app/modules/timetable_base/models/course.py:1191
+#: backend/app/modules/timetable_base/models/course.py:1193
 msgid "Impossible de déplacer un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to move a pinned lesson: unlock it first."
 
-#: backend/app/modules/timetable_base/models/course.py:1193
+#: backend/app/modules/timetable_base/models/course.py:1195
 msgid "Impossible de changer la salle d'un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to change the room of a pinned lesson: unlock it first."
 
-#: backend/app/modules/timetable_base/models/course.py:1195
+#: backend/app/modules/timetable_base/models/course.py:1197
 msgid "Impossible de changer la semaine d'un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to change the week of a pinned lesson: unlock it first."
 
-#: backend/app/modules/timetable_base/models/course.py:1210
+#: backend/app/modules/timetable_base/models/course.py:1212
 msgid "Un cours en semaine 'Toutes les semaines' (W) ne peut pas devenir Semaine A ou B lors d'un placement."
 msgstr "A lesson in week 'Every week' (W) cannot become Week A or B when placed."
 

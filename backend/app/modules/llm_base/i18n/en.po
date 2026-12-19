@@ -1,0 +1,92 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Klepsydrix\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-19 12:45+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: backend/app/modules/llm_base/__manifest__.py:4
+msgid "Assistant"
+msgstr "Assistant"
+
+#: backend/app/modules/llm_base/__manifest__.py:7
+msgid "Assistant conversationnel branché sur un modèle de langage (Albert, de la DINUM, par défaut) : il répond aux questions sur les données de l'établissement et sur le logiciel, avec les droits de l'utilisateur, et renvoie vers les écrans pour les modifications. Réglé base par base dans les paramètres système."
+msgstr "Conversational assistant connected to a language model (Albert, from DINUM, by default): it answers questions about the school's data and about the software, with the user's permissions, and points to the screens for changes. Set up database by database in the system settings."
+
+#: backend/app/modules/llm_base/models/settings.py:13
+msgid "[Assistant] : adresse du fournisseur (jusqu'à /v1)"
+msgstr "[Assistant]: provider address (up to /v1)"
+
+#: backend/app/modules/llm_base/models/settings.py:15
+msgid "[Assistant] : clé d'accès"
+msgstr "[Assistant]: access key"
+
+#: backend/app/modules/llm_base/models/settings.py:16
+msgid "[Assistant] : modèle"
+msgstr "[Assistant]: model"
+
+#: backend/app/modules/llm_base/models/settings.py:34
+#, python-brace-format
+msgid "L'adresse du fournisseur doit être une URL complète (ex : {example})."
+msgstr "The provider address must be a full URL (e.g. {example})."
+
+#: backend/app/modules/llm_base/provider.py:109
+msgid "Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."
+msgstr "The provider rejects the access key: check the key system setting."
+
+#: backend/app/modules/llm_base/provider.py:111
+msgid "Le fournisseur ne connaît pas ce modèle ou cette adresse : vérifiez les paramètres système de l'assistant."
+msgstr "The provider does not know this model or address: check the assistant's system settings."
+
+#: backend/app/modules/llm_base/provider.py:113
+msgid "Le quota du fournisseur est atteint. Réessayez dans quelques minutes."
+msgstr "The provider's quota has been reached. Try again in a few minutes."
+
+#: backend/app/modules/llm_base/provider.py:114
+#, python-brace-format
+msgid "Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard."
+msgstr "The provider returned an error ({status}). Try again later."
+
+#: backend/app/modules/llm_base/provider.py:127
+msgid "Le fournisseur n'a pas répondu à temps. Réessayez, ou posez une question plus simple."
+msgstr "The provider did not answer in time. Try again, or ask a simpler question."
+
+#: backend/app/modules/llm_base/provider.py:129
+msgid "Le fournisseur est injoignable : vérifiez l'adresse dans les paramètres système de l'assistant."
+msgstr "The provider cannot be reached: check the address in the assistant's system settings."
+
+#: backend/app/modules/llm_base/provider.py:136
+msgid "Réponse du fournisseur illisible."
+msgstr "Unreadable response from the provider."
+
+#: backend/app/modules/llm_base/routes.py:92
+#: backend/app/modules/llm_base/routes.py:135
+msgid "L'assistant n'est pas ouvert à votre compte : demandez à l'administrateur de la base."
+msgstr "The assistant is not enabled for your account: ask the database administrator."
+
+#: backend/app/modules/llm_base/routes.py:94
+msgid "L'assistant n'est pas configuré : renseignez l'adresse, la clé et le modèle dans les paramètres système."
+msgstr "The assistant is not set up: fill in the address, key and model in the system settings."
+
+#: backend/app/modules/llm_base/routes.py:96
+#: backend/app/modules/llm_base/routes.py:99
+msgid "Conversation trop longue : effacez-la pour en commencer une nouvelle."
+msgstr "Conversation too long: clear it to start a new one."
+
+#: backend/app/modules/llm_base/routes.py:103
+msgid "Trop de questions en peu de temps. Réessayez dans une minute."
+msgstr "Too many questions in a short time. Try again in a minute."
+
+#: backend/app/modules/llm_base/routes.py:151
+#, python-brace-format
+msgid "Procédure inconnue : {name}."
+msgstr "Unknown procedure: {name}."
+

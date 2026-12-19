@@ -1,0 +1,322 @@
+<template>
+  <!-- Panneau latéral droit de l'assistant (spec §7) : pleine hauteur, largeur réglable par la
+       poignée commune (bordure gauche), l'écran se resserre au lieu de passer dessous. -->
+  <Transition name="assistant-slide">
+    <aside
+      v-if="assistant.open"
+      class="assistant-panel"
+      :style="{ width: `${assistant.width}px` }"
+      :aria-label="$gettext('Assistant')"
+    >
+      <ResizeHandle edge="left" :dragging="dragging" @start="startResize" />
+
+      <header class="assistant-header">
+        <span class="assistant-title"><span class="assistant-mark" aria-hidden="true">✦</span>{{ $gettext('Assistant') }}</span>
+        <span class="assistant-spacer"></span>
+        <button
+          v-if="assistant.entries.length"
+          type="button"
+          class="assistant-icon-btn"
+          :title="$gettext('Effacer la conversation')"
+          :aria-label="$gettext('Effacer la conversation')"
+          :disabled="assistant.busy"
+          @click="clearConversation"
+        >🗑</button>
+        <button type="button" class="assistant-icon-btn" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="assistant.open = false">✕</button>
+      </header>
+
+      <div v-if="contextLine" class="assistant-context">{{ contextLine }}</div>
+
+      <!-- Configuration absente ou compte sans accès (spec §6.G). -->
+      <div v-if="blocked" class="assistant-body">
+        <div class="assistant-setup">
+          <template v-if="assistant.statusError">
+            <p class="assistant-setup-title">{{ $gettext("L'assistant est indisponible") }}</p>
+            <p>{{ assistant.statusError }}</p>
+          </template>
+          <template v-else-if="assistant.status && !assistant.status.allowed">
+            <p class="assistant-setup-title">{{ $gettext("L'assistant n'est pas ouvert à votre compte") }}</p>
+            <p>{{ $gettext("Demandez à l'administrateur de la base de vous ajouter au groupe « Assistant ».") }}</p>
+          </template>
+          <template v-else>
+            <p class="assistant-setup-title">{{ $gettext("L'assistant n'est pas configuré") }}</p>
+            <template v-if="assistant.status?.is_admin">
+              <p>{{ $gettext("Renseignez les trois paramètres système de cette base : adresse du service, clé d'accès et modèle.") }}</p>
+              <a href="#" class="assistant-chip" @click.prevent="openSettings"><span class="assistant-chip-icon" aria-hidden="true">→</span>{{ $gettext('Ouvrir les paramètres système') }}</a>
+            </template>
+            <p v-else>{{ $gettext("Demandez à l'administrateur de la base de renseigner l'adresse du service, la clé d'accès et le modèle dans les paramètres système.") }}</p>
+            <div class="assistant-warning">
+              {{ $gettext("Le modèle reçoit des données personnelles d'élèves, de leurs responsables et des personnels. Il doit être hébergé sur une infrastructure qualifiée SecNumCloud et convenir, au regard du RGPD et de la sécurité, au traitement de ces données. Albert, la plateforme de la DINUM, répond à ces exigences.") }}
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <template v-else>
+        <div ref="bodyRef" class="assistant-body" aria-live="polite">
+          <p v-if="!assistant.entries.length" class="assistant-empty">
+            {{ $gettext("Posez une question sur les données de l'établissement ou sur le fonctionnement du logiciel.") }}
+          </p>
+          <template v-for="entry in assistant.entries" :key="entry.id">
+            <div v-if="entry.kind === 'user'" class="assistant-msg-user">{{ entry.text }}</div>
+            <div v-else-if="entry.kind === 'trace'" class="assistant-trace"><span aria-hidden="true">◦</span> {{ entry.text }}</div>
+            <div v-else-if="entry.kind === 'error'" class="assistant-error">{{ entry.text }}</div>
+            <ChatMarkdown v-else class="assistant-msg-ai" :text="entry.text" :resolve-link="resolveLink" />
+          </template>
+          <div v-if="assistant.busy" class="assistant-busy">{{ $gettext("L'assistant réfléchit…") }}</div>
+        </div>
+
+        <form class="assistant-input" @submit.prevent="send">
+          <textarea
+            ref="inputRef"
+            v-model="draft"
+            rows="2"
+            :placeholder="$gettext('Posez une question…')"
+            :aria-label="$gettext('Votre question')"
+            @keydown.enter.exact.prevent="send"
+          ></textarea>
+          <button type="submit" class="assistant-send" :disabled="assistant.busy || !draft.trim()" :title="$gettext('Envoyer')" :aria-label="$gettext('Envoyer')">➤</button>
+        </form>
+        <footer class="assistant-footer">
+          {{ footerText }}
+        </footer>
+      </template>
+    </aside>
+  </Transition>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import ResizeHandle from '../../components/ResizeHandle.vue';
+import { useResizableWidth } from '../../composables/useDragResize';
+import { getAppHost } from '../registry';
+import { $gettext } from '../../i18n';
+import { downloadReport } from '../../services/api';
+import ChatMarkdown, { type ResolvedLink } from './ChatMarkdown';
+import { assistant, clearConversation, MAX_PANEL_RATIO, MIN_PANEL_WIDTH } from './state';
+import { ask, currentScreenContext } from './conversation';
+import { loadScreens, resolveInternalLink, type Screen } from './screens';
+
+const host = getAppHost();
+const draft = ref('');
+const bodyRef = ref<HTMLElement | null>(null);
+const inputRef = ref<HTMLTextAreaElement | null>(null);
+const screens = ref<Screen[]>([]);
+const contextLine = ref('');
+
+const widthRef = computed({ get: () => assistant.width, set: (value: number) => { assistant.width = value; } });
+const { dragging, start: startResize } = useResizableWidth({
+  width: widthRef as any,
+  edge: 'left',
+  min: MIN_PANEL_WIDTH,
+  max: () => Math.max(MIN_PANEL_WIDTH, Math.floor(window.innerWidth * MAX_PANEL_RATIO)),
+});
+
+const blocked = computed(() => !!assistant.statusError || !assistant.status || !assistant.status.allowed || !assistant.status.configured);
+
+const footerText = computed(() => {
+  const status = assistant.status;
+  const model = [status?.provider, status?.model].filter(Boolean).join(' · ');
+  return [model, $gettext('Les réponses peuvent contenir des erreurs.')].filter(Boolean).join(' — ');
+});
+
+// L'écran se resserre de la largeur du panneau (AppHost.setSidePanelWidth).
+watch(() => [assistant.open, assistant.width] as const, ([open, width]) => {
+  host.setSidePanelWidth(open ? width : 0);
+  if (open) nextTick(() => inputRef.value?.focus());
+}, { immediate: true });
+
+watch(() => assistant.entries.length, () => nextTick(() => {
+  if (bodyRef.value) bodyRef.value.scrollTop = bodyRef.value.scrollHeight;
+}));
+
+async function refreshContext() {
+  if (!assistant.open) return;
+  const context = await currentScreenContext();
+  const parts = [context.screenTitle, context.recordLabel].filter(Boolean);
+  contextLine.value = parts.length ? $gettext('Vous regardez : %{where}', { where: parts.join(' › ') }) : '';
+}
+watch(() => [assistant.open, host.selection.leafId.value, host.selection.record.value?.id], refreshContext, { immediate: true });
+
+function resolveLink(href: string, label: string): ResolvedLink | null {
+  const report = /^klepsydrix-report:([A-Za-z0-9_]+)(?:\?ids=([0-9,]*))?$/.exec(href.trim());
+  if (report) {
+    const ids = (report[2] || '').split(',').filter(Boolean).map(Number);
+    return {
+      kind: 'download',
+      label,
+      open: () => { downloadReport(report[1], ids).catch((error) => host.notify('error', String(error?.message || error))); },
+    };
+  }
+  const internal = resolveInternalLink(href, screens.value);
+  if (!internal) return null;
+  return { kind: 'screen', label, open: () => host.navigate(internal.url) };
+}
+
+async function openSettings() {
+  const list = screens.value.length ? screens.value : await loadScreens().catch(() => []);
+  const settings = list.find((screen) => screen.id === 'system_settings_setting');
+  if (settings) host.navigate('/' + settings.path.join('/'));
+}
+
+async function send() {
+  const question = draft.value;
+  if (!question.trim() || assistant.busy) return;
+  draft.value = '';
+  await ask(question);
+}
+
+onMounted(() => {
+  loadScreens().then((list) => { screens.value = list; }).catch(() => {});
+});
+onBeforeUnmount(() => host.setSidePanelWidth(0));
+</script>
+
+<style scoped>
+.assistant-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.assistant-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+.assistant-title { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.assistant-mark { color: var(--accent-primary); }
+.assistant-spacer { flex: 1; }
+.assistant-icon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 4px 6px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+.assistant-icon-btn:hover:not(:disabled) { background: var(--bg-secondary); color: var(--text-primary); }
+.assistant-icon-btn:disabled { opacity: 0.4; cursor: default; }
+
+.assistant-context {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.assistant-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 1.5;
+}
+.assistant-empty { color: var(--text-secondary); margin: 0; }
+.assistant-msg-user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  white-space: pre-wrap;
+}
+.assistant-trace { color: var(--text-secondary); font-size: 12px; }
+.assistant-error {
+  color: var(--accent-danger);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.assistant-busy { color: var(--text-secondary); font-style: italic; font-size: 13px; }
+
+.assistant-setup { display: flex; flex-direction: column; gap: 10px; }
+.assistant-setup p { margin: 0; }
+.assistant-setup-title { font-weight: 600; }
+.assistant-warning {
+  background: var(--bg-secondary);
+  border-left: 3px solid var(--accent-warning);
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.assistant-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 8px 12px 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 6px 8px;
+}
+.assistant-input:focus-within { border-color: var(--accent-primary); }
+.assistant-input textarea {
+  flex: 1;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  max-height: 160px;
+}
+.assistant-send {
+  background: var(--accent-primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-md);
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+}
+.assistant-send:disabled { opacity: 0.4; cursor: default; }
+.assistant-footer { padding: 0 12px 8px; font-size: 11px; color: var(--text-secondary); }
+
+.assistant-slide-enter-active,
+.assistant-slide-leave-active { transition: transform 0.18s ease, opacity 0.18s ease; }
+.assistant-slide-enter-from,
+.assistant-slide-leave-to { transform: translateX(24px); opacity: 0; }
+</style>
+
+<style>
+/* Rendu des réponses (ChatMarkdown) : non scopé, le contenu est produit par une fonction de rendu. */
+.assistant-markdown p { margin: 0 0 6px; }
+.assistant-markdown p:last-child { margin-bottom: 0; }
+.assistant-markdown ul, .assistant-markdown ol { margin: 0 0 6px; padding-left: 20px; }
+.assistant-markdown h4, .assistant-markdown h5, .assistant-markdown h6 { margin: 6px 0 4px; font-size: 14px; }
+.assistant-markdown code { background: var(--bg-secondary); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+.assistant-markdown pre { background: var(--bg-secondary); border-radius: var(--radius-md); padding: 8px; overflow-x: auto; }
+.assistant-table-wrapper { overflow-x: auto; margin: 0 0 6px; }
+.assistant-markdown table { border-collapse: collapse; font-size: 13px; }
+.assistant-markdown th, .assistant-markdown td { border: 1px solid var(--border-color); padding: 3px 8px; text-align: left; }
+.assistant-markdown th { background: var(--bg-secondary); font-weight: 600; }
+.assistant-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1px 8px;
+  margin: 2px 2px 2px 0;
+  color: var(--accent-primary);
+  text-decoration: none;
+  font-size: 13px;
+}
+.assistant-chip:hover { border-color: var(--accent-primary); }
+.assistant-chip-icon { font-size: 12px; }
+</style>

@@ -1,0 +1,56 @@
+import { describe, it, expect } from 'vitest';
+import type { LlmToolContext } from '../registry';
+import tools, { weeksOverlap } from './llmTools';
+
+// Lundi 8h et 10h ; classe 6eA (10) avec une partie (100) réunie en groupe (500) avec une partie de 6eB.
+const data: Record<string, any[]> = {
+  timeslots: [{ id: 1, day_of_week: 1, minutes_from_midnight: 480 }, { id: 2, day_of_week: 1, minutes_from_midnight: 600 }],
+  subjects: [{ id: 7, name: 'Mathématiques' }, { id: 8, name: 'Anglais' }],
+  divisions: [{ id: 10, name: '6eA' }, { id: 11, name: '6eB' }],
+  class_parts: [{ id: 100, division_id: 10 }, { id: 101, division_id: 11 }],
+  groups: [{ id: 500, class_part_ids: [100, 101] }],
+  teachers: [{ id: 3, first_name: 'Ada', last_name: 'Martin' }],
+  classrooms: [{ id: 20, name: 'B12', capacity: 30 }, { id: 21, name: 'B14', capacity: 24 }, { id: 22, name: 'Bâtiment B', children_classroom_ids: [20, 21] }],
+  sites: [],
+  ref_classroom_types: [],
+  courses: [
+    { id: 1, subject_id: 7, timeslot_id: 1, duration_minutes: 120, week_type: 'W', division_ids: [10], teacher_ids: [3] },
+    { id: 2, subject_id: 8, timeslot_id: 2, duration_minutes: 60, week_type: 'A', group_ids: [500], teacher_ids: [] },
+    { id: 3, subject_id: 8, timeslot_id: null, duration_minutes: 60, week_type: 'W', division_ids: [10] },
+  ],
+  course_classroom_requirements: [{ course_id: 1, classroom_id: 20 }, { course_id: 2, classroom_id: 21 }],
+};
+const context: LlmToolContext = { host: {} as any, readAll: async (r) => data[r] || [], displayName: async () => null, budget: 10000 };
+const tool = (name: string) => tools.find((t) => t.name === name)!;
+
+describe('outils de l\'assistant du module timetable_base', () => {
+  it('alternances : W et Q recouvrent tout, A et B s\'excluent', () => {
+    expect(weeksOverlap('A', 'B')).toBe(false);
+    expect(weeksOverlap('A', 'W')).toBe(true);
+    expect(weeksOverlap('Q', 'B')).toBe(true);
+  });
+
+  it('emploi du temps d\'une classe : ses cours, ceux de ses parties et de ses groupes', async () => {
+    const result: any = await tool('get_timetable').execute({ kind: 'division', id: 10 }, context);
+    expect(result.placed).toBe(2);
+    expect(result.unplaced).toBe(1);
+    expect(result.sessions.map((s: any) => `${s.day} ${s.start}-${s.end} ${s.subject} ${s.week}`)).toEqual([
+      'lundi 8h00-10h00 Mathématiques W',
+      'lundi 10h00-11h00 Anglais A',
+    ]);
+    expect(result.sessions[0].teachers).toEqual(['Ada Martin']);
+    expect(result.sessions[0].rooms).toEqual(['B12']);
+    const weekB: any = await tool('get_timetable').execute({ kind: 'division', id: 10, week: 'B' }, context);
+    expect(weekB.placed).toBe(1);
+  });
+
+  it('salles libres : chevauchement horaire et alternance, groupes de salles exclus', async () => {
+    const at9: any = await tool('find_free_rooms').execute({ day_of_week: 1, start: '9h00' }, context);
+    expect(at9.rooms.map((r: any) => r.name)).toEqual(['B14']);
+    const at10B: any = await tool('find_free_rooms').execute({ day_of_week: 1, start: '10h00', week: 'B' }, context);
+    expect(at10B.rooms.map((r: any) => r.name)).toEqual(['B12', 'B14']);
+    const big: any = await tool('find_free_rooms').execute({ day_of_week: 1, start: '10:00', week: 'A', min_capacity: 25 }, context);
+    expect(big.rooms.map((r: any) => r.name)).toEqual(['B12']);
+    await expect(tool('find_free_rooms').execute({ day_of_week: 1, start: 'midi' }, context)).rejects.toThrow('Heure illisible');
+  });
+});

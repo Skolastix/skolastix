@@ -150,6 +150,7 @@ L'application est découpée en modules, que l'administrateur de l'instance choi
 | `timetable_preparation` (« Pré-rentrée ») | Horaires des services, TRMD, génération des cours, affectation des enseignants, répartition des élèves |
 | `timetable_solver` | Calcul automatique, score, aide au placement |
 | `timetable_french` | Remontée de l'emploi du temps vers STS-web |
+| `llm_base` (« Assistant ») | Assistant conversationnel : répond aux questions sur les données et sur le logiciel, avec les droits de l'utilisateur, en lecture seule (voir « Assistant » ci-dessous) |
 
 **Avec `base_school` seul**, le menu présente deux rubriques : « Établissement » (classes, groupes,
 enseignants, personnels, matières, MEF, élèves, et les imports si `base_school_french` est là) et
@@ -162,6 +163,30 @@ console d'administration permet, pour une base, d'en **désactiver** : le module
 cette base seulement (menus, écrans, champs qu'il ajoute, droits, rapports, accès par l'API), mais ses
 données restent et reviennent s'il est réactivé. Un module dont dépend un module actif ne se désactive
 pas ; un module ne se réactive pas avant ceux dont il dépend.
+
+### Assistant (module `llm_base`)
+
+Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.md) ; mécanismes :
+[architecture.md § 28.P](architecture.md).
+
+- **Accès** : bouton ✦ de la barre du haut ou Ctrl + . ; panneau latéral droit, redimensionnable comme
+  les autres panneaux, qui reste ouvert pendant la navigation. Réservé au groupe « Assistant », attribué
+  à tous les comptes de la base (à l'installation du module et à chaque création de compte) ;
+  l'administrateur peut en retirer un compte.
+- **Configuration, base par base** : trois paramètres système, `LLM_ENDPOINT` (adresse, jusqu'à `/v1`,
+  URL complète exigée), `LLM_API_KEY` (clé, paramètre secret : jamais renvoyée en clair) et `LLM_MODEL`
+  (nom ou alias du modèle). Une base neuve les reçoit préremplis pour Albert (DINUM), clé vide. Tant
+  que l'un manque, le panneau explique quoi faire (lien vers les paramètres pour un administrateur) et
+  rappelle les exigences SecNumCloud et RGPD.
+- **Lecture seule** : l'assistant lit avec les droits de l'utilisateur, jamais les comptes, les droits,
+  les filtres personnels ni les assistants (wizards). Il ne modifie rien : il donne la démarche et un
+  lien vers l'écran. Toute écriture future sera confirmée par l'utilisateur.
+- **Liens** : seuls les liens vers un écran accessible à l'utilisateur (`klepsydrix:<écran>?id=…&domain=…`)
+  et vers un rapport (`klepsydrix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
+- **Conversation** : dans le navigateur seulement (sessionStorage, par base et par compte), effacée par
+  le bouton du panneau et à la déconnexion. Le serveur ne journalise que des métadonnées.
+- **Limites** : 30 questions par minute et par compte ; 8 appels au modèle au plus par question ;
+  conversation de 200 messages au plus.
 
 ### Langue de l'interface
 

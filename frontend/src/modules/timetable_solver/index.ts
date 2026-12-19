@@ -7,4 +7,7 @@ import { setupSolver } from './solver';
 export default {
   overlays: { SolverProgressOverlay: () => import('./SolverProgressOverlay.vue') },
   setup: setupSolver,
+  // Outils de l'assistant (score, explication d'un placement, état du calcul), téléchargés seulement
+  // si le module llm_base les demande.
+  llmTools: () => import('./llmTools'),
 } satisfies FrontendModuleDefinition;

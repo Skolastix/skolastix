@@ -1,0 +1,325 @@
+// Outils génériques de l'assistant (spec §6.E), valables pour tout objet présent ou à venir : ils
+// s'appuient sur le schéma publié et sur le cache partagé des données, avec les droits de
+// l'utilisateur. Lecture seule.
+import type { LlmTool, LlmToolContext } from '../../registry';
+import { DOMAIN_OPERATORS, evaluateDomain, type DomainNode } from '../../../utils/domain';
+import { labelOf, loadSchema } from '../context';
+import { loadScreens, screenForResource } from '../screens';
+
+/** Objets jamais proposés à l'assistant : comptes, droits, filtres personnels, assistants (spec §6.E). */
+const EXCLUDED = new Set(['users', 'res_groups', 'ir_model_access', 'user_identity_providers', 'password_reset_tokens', 'custom_filters']);
+const TECHNICAL_FIELDS = new Set(['display_name', 'create_user_id', 'write_user_id', 'create_date', 'write_date']);
+const DEFAULT_FIELD_COUNT = 12;
+const MAX_RELATED_NAMES = 20;
+
+export interface FieldInfo {
+  name: string;
+  label: string;
+  type: string;
+  resource?: string;
+  values?: unknown[];
+  options?: { value: unknown; label: string }[];
+  help?: string;
+}
+
+function resolveType(prop: any): any {
+  if (prop?.anyOf) return prop.anyOf.find((branch: any) => branch.type !== 'null') || prop.anyOf[0];
+  return prop;
+}
+
+/** Ressources lisibles par l'API générique (hors exclusions). */
+export async function genericResources(): Promise<string[]> {
+  const schema = await loadSchema();
+  const resources = new Set<string>();
+  for (const path of Object.keys(schema?.paths || {})) {
+    const match = /^\/api\/generic\/([a-z0-9_]+)$/.exec(path);
+    if (match && schema.paths[path].get && !EXCLUDED.has(match[1]) && !match[1].startsWith('wizard_')) resources.add(match[1]);
+  }
+  return [...resources].sort();
+}
+
+export async function describeFields(resource: string): Promise<FieldInfo[]> {
+  if (EXCLUDED.has(resource)) throw new Error(`Ressource non accessible à l'assistant : ${resource}.`);
+  const schema = await loadSchema();
+  const schemas = schema?.components?.schemas || {};
+  const read = schemas[`${resource}_ReadPayload`];
+  if (!read?.properties) throw new Error(`Ressource inconnue : ${resource}. Utilisez list_resources.`);
+  return Object.entries<any>(read.properties)
+    .filter(([name, prop]) => !TECHNICAL_FIELDS.has(name) && prop?.hidden !== true)
+    .map(([name, prop]) => {
+      const base = resolveType(prop);
+      let values: unknown[] | undefined;
+      const ref = base?.$ref || prop?.$ref || (prop?.allOf && prop.allOf[0]?.$ref);
+      if (ref) values = schemas[ref.split('/').pop()]?.enum;
+      if (base?.enum) values = base.enum;
+      const type = values ? 'enum' : base?.type === 'array' ? 'array' : base?.type || 'string';
+      const info: FieldInfo = { name, label: prop.title || name, type };
+      if (prop.resource || base?.resource) info.resource = prop.resource || base.resource;
+      if (values) info.values = values;
+      if (prop.help) info.help = prop.help;
+      // Libellés des valeurs d'une liste (« UNPLACED » → « Non placé »), quand le modèle les publie.
+      if (Array.isArray(prop.options)) info.options = prop.options.map((option: any) => ({ value: option.value, label: option.label }));
+      return info;
+    });
+}
+
+function checkDomain(domain: unknown, fields: Map<string, FieldInfo>): DomainNode {
+  if (domain === undefined || domain === null) return [];
+  if (!Array.isArray(domain)) throw new Error('Le domaine doit être une liste (notation Odoo), par exemple [["status", "=", "UNPLACED"]].');
+  for (const token of domain) {
+    if (token === '&' || token === '|' || token === '!') continue;
+    if (!Array.isArray(token) || token.length !== 3) throw new Error(`Terme de domaine invalide : ${JSON.stringify(token)}. Attendu : [champ, opérateur, valeur].`);
+    const [field, op] = token;
+    if (field !== 'id' && !fields.has(field)) throw new Error(`Champ inconnu dans le domaine : ${field}. Champs disponibles : ${[...fields.keys()].join(', ')}.`);
+    if (!DOMAIN_OPERATORS.includes(op)) throw new Error(`Opérateur inconnu : ${op}. Opérateurs : ${DOMAIN_OPERATORS.join(', ')}.`);
+  }
+  return domain as DomainNode;
+}
+
+async function relatedNames(resource: string, ids: number[], context: LlmToolContext): Promise<Map<number, string>> {
+  const names = new Map<number, string>();
+  if (!ids.length) return names;
+  try {
+    const items = await context.readAll(resource);
+    const wanted = new Set(ids);
+    for (const item of items) if (wanted.has(item.id)) names.set(item.id, labelOf(item) || `#${item.id}`);
+  } catch {
+    // Objet lié illisible pour cet utilisateur : les identifiants restent.
+  }
+  return names;
+}
+
+/** Projette des enregistrements sur les champs demandés, relations remplacées par leurs noms. */
+async function project(records: any[], fieldNames: string[], fields: Map<string, FieldInfo>, context: LlmToolContext): Promise<any[]> {
+  const nameMaps = new Map<string, Map<number, string>>();
+  for (const name of fieldNames) {
+    const info = fields.get(name);
+    if (!info?.resource) continue;
+    const ids = new Set<number>();
+    for (const record of records) {
+      const value = record[name];
+      if (Array.isArray(value)) value.slice(0, MAX_RELATED_NAMES).forEach((id) => ids.add(id));
+      else if (typeof value === 'number') ids.add(value);
+    }
+    nameMaps.set(name, await relatedNames(info.resource, [...ids], context));
+  }
+  return records.map((record) => {
+    const out: Record<string, unknown> = { id: record.id };
+    for (const name of fieldNames) {
+      if (name === 'id') continue;
+      const value = record[name];
+      const names = nameMaps.get(name);
+      if (names && Array.isArray(value)) {
+        out[name] = value.slice(0, MAX_RELATED_NAMES).map((id) => names.get(id) || `#${id}`);
+        if (value.length > MAX_RELATED_NAMES) out[`${name}_count`] = value.length;
+      } else if (names && typeof value === 'number') {
+        out[name] = { id: value, name: names.get(value) || `#${value}` };
+      } else {
+        out[name] = value;
+      }
+    }
+    return out;
+  });
+}
+
+// Données personnelles jamais renvoyées par défaut (minimisation, spec §3) : le modèle doit les
+// demander explicitement (fields) quand la question l'exige.
+const PERSONAL_FIELD = /^(birth_|address|phone|email|photo|gender|user_id|student_|ine\b|nationality|social_)|_diffusion_authorized$/;
+
+function defaultFields(fieldInfos: FieldInfo[]): string[] {
+  return fieldInfos
+    .filter((field) => field.type !== 'object' && !PERSONAL_FIELD.test(field.name))
+    .slice(0, DEFAULT_FIELD_COUNT)
+    .map((field) => field.name);
+}
+
+function chooseFields(requested: unknown, fieldInfos: FieldInfo[], fields: Map<string, FieldInfo>): string[] {
+  if (!Array.isArray(requested) || requested.length === 0) return defaultFields(fieldInfos);
+  const unknown = requested.filter((name) => name !== 'id' && !fields.has(name));
+  if (unknown.length) throw new Error(`Champs inconnus : ${unknown.join(', ')}. Utilisez describe_resource.`);
+  return requested as string[];
+}
+
+/** Ajoute des lignes tant que le résultat tient dans le budget (spec §6.D). */
+function fitInBudget(base: Record<string, unknown>, rows: any[], budget: number): Record<string, unknown> {
+  const result = { ...base, records: [] as any[], truncated: false };
+  let size = JSON.stringify(result).length;
+  for (const row of rows) {
+    const rowSize = JSON.stringify(row).length + 1;
+    if (size + rowSize > budget) {
+      result.truncated = true;
+      (result as any).hint = 'Résultat tronqué : affinez le domaine, demandez moins de champs (fields), passez à la suite (offset) ou agrégez (aggregate).';
+      break;
+    }
+    result.records.push(row);
+    size += rowSize;
+  }
+  (result as any).returned = result.records.length;
+  return result;
+}
+
+const domainSchema = {
+  type: 'array',
+  description: 'Filtre en notation Odoo : liste de conditions [champ, opérateur, valeur] (ET implicite), avec "|" et "!" en préfixe. Opérateurs : =, !=, >, <, >=, <=, in, not in, like, ilike. false désigne une valeur vide. Sur un champ multiple (*_ids), "=" teste l\'appartenance.',
+  items: {},
+};
+
+const listResources: LlmTool = {
+  name: 'list_resources',
+  description: 'Liste les objets de la base que l\'utilisateur peut consulter (enseignants, classes, cours…), avec leur nom technique et leur libellé.',
+  parameters: { type: 'object', properties: {} },
+  async execute() {
+    const [resources, screens] = await Promise.all([genericResources(), loadScreens().catch(() => [])]);
+    return resources.map((resource) => {
+      const screen = screenForResource(screens, resource);
+      return { resource, label: screen ? screen.title.split(' › ').slice(-2).join(' › ') : resource };
+    });
+  },
+  summarize: (_args, result) => `Lu : liste des objets (${Array.isArray(result) ? result.length : 0})`,
+};
+
+const describeResource: LlmTool = {
+  name: 'describe_resource',
+  description: 'Décrit les champs d\'un objet : nom, libellé, type, objet lié (resource), valeurs possibles. À appeler avant de filtrer sur un champ que tu ne connais pas.',
+  parameters: { type: 'object', properties: { resource: { type: 'string', description: 'Nom technique (ex. "courses")' } }, required: ['resource'] },
+  async execute(args) {
+    return { resource: args.resource, fields: await describeFields(args.resource) };
+  },
+  summarize: (args) => `Lu : description de ${args.resource}`,
+};
+
+const searchRecords: LlmTool = {
+  name: 'search_records',
+  description: 'Cherche les enregistrements d\'un objet qui satisfont un domaine. Les relations sont rendues par leur nom. Demande seulement les champs utiles (fields) ; le résultat est tronqué au-delà du budget de taille (truncated, total).',
+  parameters: {
+    type: 'object',
+    properties: {
+      resource: { type: 'string' },
+      domain: domainSchema,
+      fields: { type: 'array', items: { type: 'string' }, description: 'Champs à renvoyer (par défaut : les principaux).' },
+      order_by: { type: 'string', description: 'Champ de tri' },
+      descending: { type: 'boolean' },
+      limit: { type: 'integer', description: 'Nombre maximal de lignes (100 par défaut)' },
+      offset: { type: 'integer', description: 'Lignes à sauter (pagination)' },
+    },
+    required: ['resource'],
+  },
+  async execute(args, context) {
+    const fieldInfos = await describeFields(args.resource);
+    const fields = new Map(fieldInfos.map((field) => [field.name, field]));
+    const domain = checkDomain(args.domain, fields);
+    const fieldNames = chooseFields(args.fields, fieldInfos, fields);
+    if (args.order_by && args.order_by !== 'id' && !fields.has(args.order_by)) throw new Error(`Champ de tri inconnu : ${args.order_by}.`);
+    let records = (await context.readAll(args.resource)).filter((record) => evaluateDomain(record, domain));
+    if (args.order_by) {
+      const key = args.order_by;
+      const sign = args.descending ? -1 : 1;
+      records = [...records].sort((a, b) => (a[key] === b[key] ? 0 : a[key] == null ? 1 : b[key] == null ? -1 : a[key] < b[key] ? -sign : sign));
+    }
+    const offset = Math.max(0, args.offset || 0);
+    const limit = Math.max(1, Math.min(args.limit || 100, 1000));
+    const page = records.slice(offset, offset + limit);
+    const rows = await project(page, fieldNames, fields, context);
+    return fitInBudget({ resource: args.resource, total: records.length, offset }, rows, context.budget);
+  },
+  summarize: (args, result) => `Lu : ${args.resource} (${result?.returned ?? 0}${result?.total > (result?.returned ?? 0) ? ` sur ${result.total}` : ''})`,
+};
+
+const getRecord: LlmTool = {
+  name: 'get_record',
+  description: 'Lit un enregistrement par son identifiant, relations rendues par leur nom.',
+  parameters: {
+    type: 'object',
+    properties: { resource: { type: 'string' }, id: { type: 'integer' }, fields: { type: 'array', items: { type: 'string' } } },
+    required: ['resource', 'id'],
+  },
+  async execute(args, context) {
+    const fieldInfos = await describeFields(args.resource);
+    const fields = new Map(fieldInfos.map((field) => [field.name, field]));
+    const fieldNames = Array.isArray(args.fields) && args.fields.length ? chooseFields(args.fields, fieldInfos, fields) : fieldInfos.map((field) => field.name);
+    const record = (await context.readAll(args.resource)).find((candidate) => candidate.id === args.id);
+    if (!record) throw new Error(`Aucun enregistrement ${args.id} dans ${args.resource} (ou il n'est pas visible pour cet utilisateur).`);
+    const [projected] = await project([record], fieldNames, fields, context);
+    return { resource: args.resource, record: projected };
+  },
+  summarize: (args, result) => `Lu : ${args.resource} ${result?.record ? '« ' + (labelOf(result.record) || args.id) + ' »' : args.id}`,
+};
+
+type Measure = { op: 'count' | 'sum' | 'avg' | 'min' | 'max'; field?: string };
+
+const aggregate: LlmTool = {
+  name: 'aggregate',
+  description: 'Calcule des agrégats sur un objet, sans renvoyer de lignes : nombre, somme, moyenne, minimum, maximum, éventuellement regroupés par un ou plusieurs champs (relations rendues par leur nom ; un champ multiple compte dans chacun de ses groupes). Préférer cet outil pour toute question de chiffres ou de répartition.',
+  parameters: {
+    type: 'object',
+    properties: {
+      resource: { type: 'string' },
+      domain: domainSchema,
+      group_by: { type: 'array', items: { type: 'string' } },
+      measures: {
+        type: 'array',
+        description: 'Par défaut [{"op": "count"}]. Ex. [{"op": "sum", "field": "duration_minutes"}]',
+        items: { type: 'object', properties: { op: { type: 'string', enum: ['count', 'sum', 'avg', 'min', 'max'] }, field: { type: 'string' } }, required: ['op'] },
+      },
+    },
+    required: ['resource'],
+  },
+  async execute(args, context) {
+    const fieldInfos = await describeFields(args.resource);
+    const fields = new Map(fieldInfos.map((field) => [field.name, field]));
+    const domain = checkDomain(args.domain, fields);
+    const groupBy: string[] = Array.isArray(args.group_by) ? args.group_by : [];
+    for (const name of groupBy) if (!fields.has(name)) throw new Error(`Champ de regroupement inconnu : ${name}.`);
+    const measures: Measure[] = Array.isArray(args.measures) && args.measures.length ? args.measures : [{ op: 'count' }];
+    for (const measure of measures) {
+      if (measure.op !== 'count' && (!measure.field || !fields.has(measure.field))) throw new Error(`Mesure ${measure.op} : champ inconnu ou absent (${measure.field ?? '—'}).`);
+    }
+    const records = (await context.readAll(args.resource)).filter((record) => evaluateDomain(record, domain));
+    // Noms des relations des champs de regroupement.
+    const names = new Map<string, Map<number, string>>();
+    for (const name of groupBy) {
+      const info = fields.get(name)!;
+      if (!info.resource) continue;
+      const ids = new Set<number>();
+      for (const record of records) {
+        const value = record[name];
+        (Array.isArray(value) ? value : [value]).forEach((id) => typeof id === 'number' && ids.add(id));
+      }
+      names.set(name, await relatedNames(info.resource, [...ids], context));
+    }
+    const keyValues = (record: any): string[][] => groupBy.map((name) => {
+      const value = record[name];
+      const values = Array.isArray(value) ? (value.length ? value : [null]) : [value];
+      return values.map((v) => (v === null || v === undefined ? '(vide)' : names.get(name)?.get(v) ?? String(v)));
+    });
+    const groups = new Map<string, { key: Record<string, string>; rows: any[] }>();
+    for (const record of records) {
+      // Produit cartésien des valeurs (champ multiple : le cours compte dans chacune de ses classes).
+      let combos: string[][] = [[]];
+      for (const values of keyValues(record)) combos = combos.flatMap((combo) => values.map((value) => [...combo, value]));
+      for (const combo of combos) {
+        const id = JSON.stringify(combo);
+        if (!groups.has(id)) groups.set(id, { key: Object.fromEntries(groupBy.map((name, i) => [name, combo[i]])), rows: [] });
+        groups.get(id)!.rows.push(record);
+      }
+    }
+    const compute = (rows: any[], measure: Measure): number | null => {
+      if (measure.op === 'count') return rows.length;
+      const numbers = rows.map((row) => row[measure.field!]).filter((value) => typeof value === 'number');
+      if (!numbers.length) return null;
+      switch (measure.op) {
+        case 'sum': return numbers.reduce((a, b) => a + b, 0);
+        case 'avg': return Math.round((numbers.reduce((a, b) => a + b, 0) / numbers.length) * 100) / 100;
+        case 'min': return Math.min(...numbers);
+        case 'max': return Math.max(...numbers);
+      }
+    };
+    const label = (measure: Measure) => (measure.op === 'count' ? 'count' : `${measure.op}_${measure.field}`);
+    const rows = [...groups.values()].map((group) => ({ ...group.key, ...Object.fromEntries(measures.map((m) => [label(m), compute(group.rows, m)])) }));
+    if (!groupBy.length && rows.length === 0) rows.push(Object.fromEntries(measures.map((m) => [label(m), m.op === 'count' ? 0 : null])) as any);
+    return fitInBudget({ resource: args.resource, matched: records.length, groups: rows.length }, rows, context.budget);
+  },
+  summarize: (args, result) => `Calculé : ${args.resource} (${result?.matched ?? 0} enregistrements${result?.groups > 1 ? `, ${result.groups} groupes` : ''})`,
+};
+
+export const genericTools: LlmTool[] = [listResources, describeResource, searchRecords, getRecord, aggregate];

@@ -253,7 +253,7 @@ class Course(Base):
     
     # Placements et attributs directs
     timeslot_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Créneau de placement")})
-    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Épinglé")})
+    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Épinglé"), "help": N_("Un cours épinglé n'est jamais déplacé par un calcul automatique (placement, optimisation).")})
     
     # Offset pour les enfants de cours complexes (nombre de créneaux de décalage par rapport au
     # parent) — hidden : détail interne du wizard de décomposition (rpc_save_composition), jamais
@@ -262,6 +262,7 @@ class Course(Base):
     
     week_type: Mapped[Any] = mapped_column(Enum(CourseWeekType, name="course_week_type_enum"), nullable=False, default=CourseWeekType.W, info={
         "label": N_("Semaine"), "placeholder": N_("ex: A, B, W, Q"), "type": "select",
+        "help": N_("Hebdomadaire : toutes les semaines. Semaine A ou B : une semaine sur deux ; deux cours de semaines différentes peuvent partager un créneau. Quinzaine à déterminer : une semaine sur deux, A ou B choisie par le calcul."),
         "options": [
             {"value": "W", "label": N_("Hebdomadaire")},
             {"value": "Q", "label": N_("Quinzaine à déterminer")},
@@ -275,11 +276,12 @@ class Course(Base):
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60, info={"label": N_("Durée"), "type": "duration"})
     name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Nom / Libellé"), "placeholder": N_("ex: Cours de maths avancé")})
     memo: Mapped[Optional[str]] = mapped_column(Text, nullable=True, info={"label": N_("Mémo / Note interne")})
-    is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé")})
+    is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé"), "help": N_("Cours réunissant plusieurs parties qui ont lieu en même temps (ex. des groupes de langue) : il se place d'un bloc, ses parties avec lui.")})
     lock_structure: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Structure verrouillée")})
-    forbid_break_overlap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Ne pas chevaucher les récréations")})
+    forbid_break_overlap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Ne pas chevaucher les récréations"), "help": N_("Le cours ne peut pas contenir l'heure de début d'une récréation ; commencer ou finir exactement à cette heure est permis.")})
     status: Mapped[Any] = mapped_column(Enum(CourseStatus, name="course_status_enum"), nullable=False, default=CourseStatus.UNPLACED, server_default="UNPLACED", info={
         "label": N_("Statut de placement"), "type": "select", "readOnly": True,
+        "help": N_("Calculé : placé dès que le cours a un créneau sur la grille."),
         "options": [
             {"value": "UNPLACED", "label": N_("Non placé")},
             {"value": "PLACED", "label": N_("Placé")},

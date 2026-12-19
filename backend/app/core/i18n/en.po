@@ -260,23 +260,23 @@ msgstr "The “{module}” module is required by enabled modules: {dependents}. 
 msgid "instance.yaml : la section « {module} » doit être un dictionnaire."
 msgstr "instance.yaml: the “{module}” section must be a dictionary."
 
-#: backend/app/core/pdf/pool.py:72
+#: backend/app/core/pdf/pool.py:83
 msgid "PrintPool : au moins un processus."
 msgstr "PrintPool: at least one process."
 
-#: backend/app/core/pdf/pool.py:124
+#: backend/app/core/pdf/pool.py:133
 msgid "Trop d'impressions en cours : réessayez dans un instant."
 msgstr "Too many prints in progress: please try again in a moment."
 
-#: backend/app/core/pdf/pool.py:146
+#: backend/app/core/pdf/pool.py:153 backend/app/core/pdf/pool.py:176
 msgid "Le document a pris trop de temps à générer."
 msgstr "The document took too long to generate."
 
-#: backend/app/core/pdf/pool.py:156
+#: backend/app/core/pdf/pool.py:179
 msgid "La génération du document a échoué."
 msgstr "The document could not be generated."
 
-#: backend/app/core/rate_limit.py:76
+#: backend/app/core/rate_limit.py:83
 msgid "Trop de tentatives. Réessayez dans quelques minutes."
 msgstr "Too many attempts. Try again in a few minutes."
 
@@ -505,7 +505,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/student.py:18
 #: backend/app/modules/base_school/ui.json:95
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
-#: backend/app/modules/timetable_base/models/course.py:414
+#: backend/app/modules/timetable_base/models/course.py:416
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
 #: backend/app/modules/timetable_preparation/models/service_planning.py:357
 #: backend/app/modules/timetable_preparation/models/service_planning.py:497
@@ -519,7 +519,7 @@ msgstr "Last name"
 #: backend/app/modules/base_school/models/student.py:17
 #: backend/app/modules/base_school/models/teacher.py:28
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
-#: backend/app/modules/timetable_base/models/course.py:415
+#: backend/app/modules/timetable_base/models/course.py:417
 #: backend/app/modules/timetable_base/ui.json:687
 msgid "Prénom"
 msgstr "First name"
@@ -555,7 +555,7 @@ msgstr "Identity providers"
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
 #: backend/app/modules/timetable_base/models/course.py:148
 #: backend/app/modules/timetable_base/models/course.py:234
-#: backend/app/modules/timetable_base/models/course.py:355
+#: backend/app/modules/timetable_base/models/course.py:357
 msgid "Groupes"
 msgstr "Groups"
 

@@ -1,0 +1,72 @@
+// Contexte d'exécution des outils de l'assistant (spec §6.D) : lecture des données par le cache
+// partagé de l'interface (mêmes clés que les écrans, rechargé seulement s'il est périmé), schéma
+// publié, budget de taille.
+import { getAppHost, type LlmToolContext } from '../registry';
+import { genericCacheKey } from '../../composables/useGenericCache';
+import { apiFetch, fetchAllGenericItems } from '../../services/api';
+import { assistant } from './state';
+
+/** Jetons → caractères (français, JSON) : estimation prudente. */
+const CHARS_PER_TOKEN = 3;
+/** Part de la fenêtre de contexte accordée à un résultat d'outil (spec §6.D). */
+const RESULT_SHARE = 0.2;
+const DEFAULT_WINDOW = 32_768;
+
+export function contextWindow(): number {
+  return assistant.status?.context_window || DEFAULT_WINDOW;
+}
+
+export function resultBudget(): number {
+  return Math.floor(contextWindow() * RESULT_SHARE * CHARS_PER_TOKEN);
+}
+
+/** Taille maximale de l'historique envoyé (caractères), le reste étant laissé à la réponse. */
+export function historyBudget(): number {
+  return Math.floor(contextWindow() * 0.6 * CHARS_PER_TOKEN);
+}
+
+export async function readAll(resource: string): Promise<any[]> {
+  const { queryClient } = getAppHost();
+  const data = await queryClient.fetchQuery({
+    queryKey: genericCacheKey(resource),
+    queryFn: () => fetchAllGenericItems(resource),
+  });
+  return data?.items || [];
+}
+
+/** Nom lisible d'un enregistrement, à partir des champs usuels. */
+export function labelOf(item: any): string | null {
+  if (!item) return null;
+  const full = [item.first_name, item.last_name].filter(Boolean).join(' ');
+  const candidates = [item.name, item.label, item.title, full, item.code, item.display_name];
+  const label = candidates.find((value) => typeof value === 'string' && value.trim() && !/^\d+$/.test(value.trim()));
+  return label ?? (item.id != null ? `#${item.id}` : null);
+}
+
+export async function displayName(resource: string, id: number | null | undefined): Promise<string | null> {
+  if (id === null || id === undefined) return null;
+  try {
+    const item = (await readAll(resource)).find((candidate) => candidate.id === id);
+    return item ? labelOf(item) : `#${id}`;
+  } catch {
+    return `#${id}`;
+  }
+}
+
+/** Schéma publié (traduit dans la langue de l'utilisateur), mis en cache comme les données. */
+export async function loadSchema(): Promise<any> {
+  const { queryClient } = getAppHost();
+  return queryClient.fetchQuery({
+    queryKey: ['llm_base', 'uiSchema'],
+    queryFn: async () => {
+      const response = await apiFetch('/api/ui/schema');
+      if (!response.ok) throw new Error('Schéma indisponible.');
+      return response.json();
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+export function toolContext(): LlmToolContext {
+  return { host: getAppHost(), readAll, displayName, budget: resultBudget() };
+}

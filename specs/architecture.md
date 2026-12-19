@@ -5784,3 +5784,76 @@ langue (textes calculés et texte du gabarit), en-tête par page, document dans 
 inchangé, destinataire anglophone imprimé seul, rapport sans `language_field`, langue de la requête
 intacte après le rendu, valeur refusée, chemins contrôlés. Vérifié aussi sur le PDF réel : un document
 de trois pages porte « Édité le… », « Printed on… », « Édité le… ».
+
+### P. Assistant conversationnel (module `llm_base`, lots 0 à 7 de la spec LLM)
+
+Conception, choix et lots : [reflexion_integration_llm.md](reflexion_integration_llm.md). Fonctionnel :
+`spec.md`, « Assistant ». Ce qui suit décrit les mécanismes en place.
+
+**Deux modules miroirs.** `backend/app/modules/llm_base/` (paramètres, relais, état, skills,
+documentation, groupe « Assistant ») et `frontend/src/modules/llm_base/` (panneau, harnais, outils
+génériques), déclaré par `frontend_depends`. `llm_base` ne dépend que du socle.
+
+**Paramètres.** `models/settings.py` déclare `LLM_ENDPOINT`, `LLM_API_KEY` (`secret=True`, §28.I) et
+`LLM_MODEL`, placés en fin de liste (ancres de repli). `hooks.py::post_install` pose les valeurs
+d'Albert (clé vide), écrit tout de suite le groupe « Assistant » (`sync_rights(only_groups=…)` : les
+groupes des modules ne sont sinon écrits qu'après `post_install`) et y range tous les comptes ;
+`models/user.py` y ajoute chaque compte créé.
+
+**Relais (`routes.py`, `provider.py`).** `GET /api/llm/status` (configuration, droit, fenêtre de
+contexte lue dans `/v1/models` du fournisseur, mise en cache une heure) et `POST /api/llm/chat`. Routes
+`async` : paramètres et droits lus dans un thread (`run_in_threadpool`), session fermée **avant**
+l'appel au fournisseur, client `httpx.AsyncClient` partagé (un par boucle d'événements), une seule
+nouvelle tentative si le fournisseur a fermé la connexion gardée ouverte. Le relais impose le modèle
+configuré, ajoute la clé, limite le débit par compte (30 par minute, `core/rate_limit.py`, qui accepte
+désormais des bornes propres à chaque usage) et la taille (200 messages, 64 outils, 1,5 million de
+caractères), traduit les erreurs du fournisseur (clé refusée, modèle inconnu, quota, délai) et ne
+journalise qu'une ligne de métadonnées par échange.
+
+**Connaissance (`knowledge.py`).** `GET /api/llm/skills`, `/skills/{nom}` : procédures Markdown des
+modules actifs (`<module>/llm/skills/*.md`, en-tête `name`/`description`). `GET /api/llm/docs/search` :
+BM25 en Python pur sur `user_doc/*.md` et les `doc/*.md` des modules actifs, découpés par section (fil
+des titres), racinisation minimale du français, index reconstruit quand un fichier change.
+
+**Extensions du socle frontend (`modules/registry.ts`).**
+
+- `llmTools` : contrat `LlmTool` (nom, description, schéma JSON, `execute(args, context)`,
+  `summarize`) et `LlmToolContext` (`readAll`, `displayName`, `budget`), dans le socle pour qu'un module
+  métier déclare ses outils sans dépendre de `llm_base` ; fichier chargé à la demande
+  (`loadModuleLlmTools`), nom en double refusé.
+- `topbarItems` : composants ajoutés à la barre du haut (`NotebooksTree.vue`).
+- `AppHost.navigate(url)` : même chemin qu'un retour navigateur (`App.vue::restoreFromLocation`).
+- `AppHost.setSidePanelWidth(px)` : variable `--module-side-panel-width`, que `.shell` retranche de sa
+  largeur ; l'écran se resserre au lieu de passer sous le panneau.
+
+**Harnais (`harness.ts`, `conversation.ts`).** Boucle d'au plus 8 appels au modèle par question ;
+paramètres vérifiés contre le schéma JSON de l'outil ; erreurs d'outil renvoyées au modèle ; résultat
+hors budget remplacé par une consigne ; historique allégé près de la fenêtre (résultats d'outils
+anciens, puis échanges anciens) ; tour inachevé retiré de l'historique en cas d'erreur. Prompt système
+recomposé à chaque tour (`prompt.ts` : règles, liens, glossaire, contexte de l'écran, skills).
+
+**Outils.** Génériques (`tools/generic.ts`, `tools/navigation.ts`) : `list_resources`,
+`describe_resource` (schéma publié, libellés des options, aide des champs), `search_records`,
+`get_record`, `aggregate`, `list_screens`, `list_reports`, `load_skill`, `search_documentation`. Lecture
+par le cache partagé (`queryClient.fetchQuery(genericCacheKey(…))`), filtrage par `evaluateDomain`,
+relations rendues par leur nom, budget de taille (20 % de la fenêtre, 3 caractères par jeton), champs
+personnels exclus des valeurs par défaut. Métier : `timetable_base` (`get_timetable`,
+`find_free_rooms`), `timetable_solver` (`get_score`, `explain_placement` sur `fetchHeatmap`,
+`get_solver_status`), `timetable_preparation` (`get_trmd_summary`, premier fichier de son dossier
+frontend).
+
+**Domaines côté interface (`utils/domain.ts`).** `evaluateDomain` suit désormais la notation d'Odoo sur
+un champ multiple (`*_ids` : « = » et « in » testent l'appartenance) et pour `false` (valeur vide) :
+nécessaire aux recherches de l'assistant et aux listes ouvertes par ses liens.
+
+**Rendu (`markdown.ts`, `ChatMarkdown.ts`).** Markdown restreint analysé en blocs puis rendu en nœuds
+Vue, jamais par `innerHTML` ; un lien n'est actif que si `screens.ts::resolveInternalLink` (écran
+présent dans `/api/ui/menus` de l'utilisateur) ou le motif `klepsydrix-report:` le reconnaît.
+
+**Évaluation.** `llm_base/reference/questions.yaml` (30 questions) et `backend/tools/llm_reference.py`,
+qui les pose dans un vrai navigateur (Playwright) et vérifie les outils appelés. Les skills candidats
+attendent ce passage dans `<module>/llm/skill_drafts/` (non chargés).
+
+Tests : `llm_base/tests/` (relais, erreurs, journal, installation, skills, documentation),
+`frontend/src/modules/llm_base/*.test.ts` (harnais, outils, Markdown, conversation), `llmTools.test.ts`
+des modules métier, `registry.test.ts`, `utils/domain.test.ts`.

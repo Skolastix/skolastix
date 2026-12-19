@@ -25,6 +25,7 @@ restauration, suppression — ni création, ni duplication).
 8. [Emails sortants (SMTP)](#8-emails-sortants-smtp)
 9. [Sauvegardes — bonnes pratiques](#9-sauvegardes--bonnes-pratiques)
 10. [Dépannage / logs](#10-dépannage--logs)
+11. [Assistant (module `llm_base`)](#11-assistant-module-llm_base)
 
 ## 1. Introduction
 
@@ -780,3 +781,25 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | « Trop d'impressions en cours : réessayez dans un instant » | 503 | File d'impression pleine (`printing.max_queue`) : passager. Si c'est fréquent, augmenter `printing.workers` (mémoire : 100 à 200 Mo par processus) ou `max_queue`. |
 | « Le document a pris trop de temps à générer » | 504 | Conversion plus longue que `printing.timeout_seconds` : imprimer moins de ressources à la fois, ou augmenter ce délai. |
 | « La génération du document a échoué » | 500 | Le processus d'impression a échoué deux fois de suite sur ce document : voir `backend.log` (souvent Pango absent, §2.1). |
+| « Le fournisseur refuse la clé d'accès… » / « Le quota du fournisseur est atteint » | 502 / 429 | Assistant : clé de la base invalide, ou quota du compte Albert épuisé — voir §11. |
+
+## 11. Assistant (module `llm_base`)
+
+Le module **Assistant** (`llm_base`) ajoute un chat qui répond aux questions sur les données et sur le
+logiciel (voir le guide du chef d'établissement, §13). Il est chargé comme les autres modules
+(`modules:` d'`instance.yaml`) et se règle **base par base**, par l'administrateur de chaque base,
+dans ses paramètres système : adresse du fournisseur, clé, modèle. L'instance n'a rien à configurer.
+
+- **Fournisseur.** La première version prend en charge **Albert** (DINUM), compatible OpenAI, hébergé
+  sur des infrastructures qualifiées SecNumCloud, sans conservation des contenus. Chaque
+  établissement obtient sa propre clé (ProConnect) : une clé par base, ce qui répartit les quotas.
+- **Réseau.** Le serveur Klepsydrix appelle le fournisseur (sortie HTTPS vers
+  `albert.api.etalab.gouv.fr`) ; le navigateur, jamais. Ouvrir ce flux sortant si un pare-feu le
+  bloque.
+- **Charge.** Le relais est asynchrone : une conversation en attente n'occupe aucun thread du
+  serveur. Chaque compte est limité à 30 questions par minute.
+- **Journal.** `backend.log` porte une ligne « Assistant : base=… utilisateur=… jetons=… durée=…
+  statut=… » par échange : des métadonnées seulement, jamais le contenu.
+- **Retirer l'assistant.** Retirer `llm_base` de `modules:` (ou le désactiver pour une base depuis la
+  console) : le bouton disparaît ; ses trois paramètres et le groupe « Assistant » restent en base,
+  sans effet.

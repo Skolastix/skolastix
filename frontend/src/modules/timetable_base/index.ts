@@ -16,4 +16,7 @@ export default {
     CoursePopin: () => import('./CoursePopinOverlay.vue'),
   },
   setup: setupTimetable,
+  // Outils de l'assistant (emploi du temps d'une ressource, salles libres), téléchargés seulement si
+  // le module llm_base les demande.
+  llmTools: () => import('./llmTools'),
 } satisfies FrontendModuleDefinition;

@@ -525,8 +525,14 @@ class TestSystemSettingDeclarations:
         from backend.app.core.modules import loaded_modules
         from backend.app.models.system_setting import declared_settings
 
-        keys = [d.key for d in declared_settings()]
+        all_keys = [d.key for d in declared_settings()]
         loaded = {m.name for m in loaded_modules()}
+        # Clés des modules venus après l'ancienne énumération (llm_base) : en fin de liste.
+        llm_keys = [k for k in all_keys if k.startswith("LLM_")]
+        keys = [k for k in all_keys if k not in llm_keys]
+        if "llm_base" in loaded:
+            assert llm_keys == ["LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL"]
+            assert all_keys[-3:] == llm_keys
         if {"base_school_french", "timetable_preparation"} <= loaded:
             # Même ordre que l'ancienne énumération fermée du socle.
             assert keys == [

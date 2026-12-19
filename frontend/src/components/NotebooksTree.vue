@@ -111,6 +111,8 @@
              volontairement compactes : seule une icône pour le thème, seul le nom pour
              l'utilisateur (déconnexion/mot de passe regroupés dans son menu déroulant). -->
         <div class="topbar-actions">
+          <!-- Éléments ajoutés par les modules (ex. le bouton de l'assistant, module llm_base). -->
+          <component v-for="(item, name) in moduleTopbarItems" :key="name" :is="item" />
           <button type="button" class="topbar-icon-btn" @click="toggleTheme" :title="$gettext('Changer le thème')">
             {{ currentThemeIndex === 1 ? '🌙' : currentThemeIndex === 2 ? '⬛' : '☀️' }}
           </button>
@@ -183,6 +185,9 @@ import { fetchMenus, fetchWhoAmI, fetchGenericList, saveLanguage } from '../serv
 import { $gettext, changeLanguage, language, languages } from '../i18n';
 import { getSelectedDatabase, clearSelectedDatabase } from '../services/dbSession';
 import type { Panel } from '../types';
+import { getModuleTopbarItems } from '../modules/registry';
+
+const moduleTopbarItems = getModuleTopbarItems();
 
 interface NotebookNode {
   id: string;
@@ -242,6 +247,9 @@ async function logout() {
   try {
     await fetch('/api/auth/logout', { method: 'POST' });
   } finally {
+    // Données de session de l'interface (conversation de l'assistant, module llm_base) : elles ne
+    // survivent pas à la déconnexion.
+    sessionStorage.clear();
     window.location.href = '/login';
   }
 }

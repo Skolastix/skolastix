@@ -1,0 +1,181 @@
+"""
+Client du fournisseur de modèle de langage (interface compatible OpenAI), utilisé par le relais
+/api/llm/chat (voir routes.py et specs/reflexion_integration_llm.md §6.B).
+
+Tout est asynchrone : une réponse du modèle prend de une à plusieurs dizaines de secondes, et l'attendre
+dans un thread du serveur (routes `def`) bloquerait le reste de l'API dès quelques conversations
+simultanées. Le client HTTP est partagé d'un appel à l'autre, pour garder la connexion ouverte.
+
+La clé ne quitte jamais le serveur : elle est lue dans les paramètres système de la base, ajoutée à la
+requête ici, et n'apparaît dans aucun journal.
+"""
+from __future__ import annotations
+
+import asyncio
+import time
+from dataclasses import dataclass
+from typing import Any, Optional
+from urllib.parse import urlparse
+
+import httpx
+
+from backend.app.core.i18n import _
+
+# Délais : la réponse d'un grand modèle peut prendre plus d'une minute avec des outils.
+REQUEST_TIMEOUT_SECONDS = 120.0
+MODELS_TIMEOUT_SECONDS = 5.0
+
+# Fenêtre de contexte retenue quand le fournisseur ne la publie pas (valeur prudente).
+DEFAULT_CONTEXT_WINDOW = 32_768
+_CONTEXT_CACHE_SECONDS = 3600
+
+
+@dataclass(frozen=True)
+class LlmConfig:
+    endpoint: str
+    api_key: str
+    model: str
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.endpoint and self.api_key and self.model)
+
+    @property
+    def provider(self) -> str:
+        """Nom lisible du fournisseur (« Albert » pour la plateforme de la DINUM, l'hôte sinon)."""
+        host = urlparse(self.endpoint).netloc
+        if host.endswith("etalab.gouv.fr") or host.endswith("numerique.gouv.fr"):
+            return "Albert"
+        return host
+
+
+def read_config(db) -> LlmConfig:
+    from backend.app.models.system_setting import SystemSetting
+    from backend.app.modules.llm_base.models.settings import LLM_API_KEY, LLM_ENDPOINT, LLM_MODEL
+
+    def value(key: str) -> str:
+        return (SystemSetting.get_system_setting_value(db, key) or "").strip()
+
+    return LlmConfig(endpoint=value(LLM_ENDPOINT).rstrip("/"), api_key=value(LLM_API_KEY), model=value(LLM_MODEL))
+
+
+class ProviderError(Exception):
+    """Échec du fournisseur, traduit en message pour l'utilisateur et en code HTTP du relais."""
+
+    def __init__(self, status_code: int, message: str, provider_status: Optional[int] = None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.message = message
+        self.provider_status = provider_status
+
+
+# Un client par boucle d'événements (une seule en production, celle d'uvicorn) : un client httpx ne
+# peut pas servir dans une autre boucle que celle où il a ouvert ses connexions.
+_client: Optional[httpx.AsyncClient] = None
+_client_loop: Optional[asyncio.AbstractEventLoop] = None
+_transport: Optional[httpx.AsyncBaseTransport] = None
+
+
+def set_transport_for_tests(transport: Optional[httpx.AsyncBaseTransport]) -> None:
+    """Remplace le réseau par un faux fournisseur (tests) ; `None` rétablit le réseau."""
+    global _client, _transport
+    _transport = transport
+    _client = None
+
+
+def _get_client() -> httpx.AsyncClient:
+    global _client, _client_loop
+    loop = asyncio.get_running_loop()
+    if _client is None or _client_loop is not loop:
+        _client = httpx.AsyncClient(transport=_transport, timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS, connect=10.0))
+        _client_loop = loop
+    return _client
+
+
+async def close_client() -> None:
+    global _client, _client_loop
+    if _client is not None:
+        await _client.aclose()
+        _client = None
+        _client_loop = None
+
+
+def _headers(config: LlmConfig) -> dict:
+    return {"Authorization": f"Bearer {config.api_key}", "Content-Type": "application/json"}
+
+
+def _error_for_status(status: int) -> ProviderError:
+    if status in (401, 403):
+        return ProviderError(502, _("Le fournisseur refuse la clé d'accès : vérifiez le paramètre système de la clé."), status)
+    if status == 404:
+        return ProviderError(502, _("Le fournisseur ne connaît pas ce modèle ou cette adresse : vérifiez les paramètres système de l'assistant."), status)
+    if status == 429:
+        return ProviderError(429, _("Le quota du fournisseur est atteint. Réessayez dans quelques minutes."), status)
+    return ProviderError(502, _("Le fournisseur a répondu par une erreur ({status}). Réessayez plus tard.", status=status), status)
+
+
+async def chat_completion(config: LlmConfig, messages: list[dict], tools: Optional[list[dict]] = None) -> dict:
+    """Une requête de complétion ; renvoie la réponse du fournisseur (format OpenAI)."""
+    body: dict[str, Any] = {"model": config.model, "messages": messages}
+    if tools:
+        body["tools"] = tools
+        # Explicite : certains modèles d'Albert n'appellent aucun outil sans cette valeur.
+        body["tool_choice"] = "auto"
+    try:
+        try:
+            response = await _get_client().post(f"{config.endpoint}/chat/completions", json=body, headers=_headers(config))
+        except (httpx.RemoteProtocolError, httpx.ConnectError):
+            # Connexion gardée ouverte que le fournisseur a fermée entre-temps (inactivité), ou refus
+            # passager : une seule nouvelle tentative, sur une connexion neuve.
+            response = await _get_client().post(f"{config.endpoint}/chat/completions", json=body, headers=_headers(config))
+    except httpx.TimeoutException:
+        raise ProviderError(504, _("Le fournisseur n'a pas répondu à temps. Réessayez, ou posez une question plus simple."))
+    except httpx.HTTPError:
+        raise ProviderError(502, _("Le fournisseur est injoignable : vérifiez l'adresse dans les paramètres système de l'assistant."))
+    if response.status_code >= 400:
+        raise _error_for_status(response.status_code)
+    try:
+        data = response.json()
+        data["choices"][0]["message"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise ProviderError(502, _("Réponse du fournisseur illisible."))
+    return data
+
+
+_context_cache: dict[tuple[str, str], tuple[float, int]] = {}
+
+# Noms sous lesquels les fournisseurs publient la longueur de contexte d'un modèle (/v1/models).
+_CONTEXT_KEYS = ("max_context_length", "max_model_len", "context_length", "context_window", "max_input_tokens")
+
+
+async def context_window(config: LlmConfig) -> int:
+    """
+    Fenêtre de contexte du modèle configuré, lue dans la liste des modèles du fournisseur quand il la
+    publie (mise en cache une heure), sinon une valeur prudente. Sert au budget de taille des
+    résultats d'outils (spec §6.D).
+    """
+    key = (config.endpoint, config.model)
+    cached = _context_cache.get(key)
+    now = time.monotonic()
+    if cached and now - cached[0] < _CONTEXT_CACHE_SECONDS:
+        return cached[1]
+    window = DEFAULT_CONTEXT_WINDOW
+    try:
+        response = await _get_client().get(f"{config.endpoint}/models", headers=_headers(config), timeout=MODELS_TIMEOUT_SECONDS)
+        if response.status_code < 400:
+            for model in response.json().get("data", []):
+                names = {model.get("id")} | set(model.get("aliases") or [])
+                if config.model in names:
+                    for name in _CONTEXT_KEYS:
+                        if isinstance(model.get(name), int) and model[name] > 0:
+                            window = model[name]
+                            break
+                    break
+    except (httpx.HTTPError, ValueError, AttributeError, TypeError):
+        pass
+    _context_cache[key] = (now, window)
+    return window
+
+
+def reset_caches_for_tests() -> None:
+    _context_cache.clear()

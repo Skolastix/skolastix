@@ -26,6 +26,7 @@ autre personne.
 10. [Administrer les comptes et les référentiels](#10-administrer-les-comptes-et-les-référentiels)
 11. [Scénarios pas à pas](#11-scénarios-pas-à-pas)
 12. [FAQ / Dépannage](#12-faq--dépannage)
+13. [L'assistant](#13-lassistant)
 
 ## 1. Introduction
 
@@ -824,3 +825,53 @@ avant d'en retirer un.
 des soucis de session/sélection de base au niveau de l'instance plutôt que de vos données — voir
 la table des erreurs courantes de
 [superadmin_doc.md §10](superadmin_doc.md#10-dépannage--logs).
+
+## 13. L'assistant
+
+L'assistant répond, en langage courant, à des questions sur les données de votre établissement et sur
+le fonctionnement du logiciel : « combien de cours de 6eB ne sont pas placés ? », « quelles salles
+sont libres lundi à 10h ? », « pourquoi ce cours ne peut-il pas aller le jeudi ? », « comment
+importer le flux STS ? ». Il fait partie du module **Assistant** ; s'il n'est pas chargé, le bouton
+n'apparaît pas.
+
+**Ouvrir l'assistant.** Bouton **✦** de la barre du haut, ou **Ctrl + .** (⌘ + . sur Mac). Le panneau
+s'ouvre à droite ; l'écran se resserre à côté et reste utilisable. Sa largeur se règle en tirant sa
+bordure gauche, comme les autres panneaux. Le panneau reste ouvert quand vous changez d'écran, et sa
+première ligne rappelle ce que vous regardez : l'assistant en tient compte (« combien d'heures
+fait-il ? » vise l'enseignant ouvert).
+
+**Ce qu'il fait.**
+
+- Il lit vos données **avec vos droits**, ni plus ni moins : ce que vous ne voyez pas, il ne le voit
+  pas. La ligne grise sous votre question indique ce qu'il a lu (« Lu : cours (28) »).
+- Il donne des **liens** vers les écrans : un clic ouvre la liste filtrée ou la fiche concernée.
+- Il cherche dans la documentation, et s'appuie sur le moteur de calcul pour expliquer un placement.
+
+**Ce qu'il ne fait pas (pour l'instant).** Il ne modifie rien : pour une modification, il explique la
+démarche et donne le lien vers l'écran où la faire. Il peut se tromper : vérifiez ce qui compte, en
+suivant ses liens.
+
+**Confidentialité.** La conversation reste dans votre navigateur : elle disparaît à la déconnexion,
+ou avec le bouton 🗑 du panneau. Le serveur ne garde que des informations techniques (date, nombre
+de mots échangés), jamais le contenu. Les questions et les données nécessaires aux réponses sont en
+revanche envoyées au fournisseur du modèle de langage : c'est pourquoi celui-ci doit être hébergé
+sur une infrastructure qualifiée SecNumCloud et convenir au traitement de données personnelles
+d'élèves (voir ci-dessous).
+
+**Mettre en service l'assistant (administrateur de la base).**
+
+1. Obtenir une clé d'accès à **Albert**, la plateforme de modèles de langage de l'État (DINUM) : sur
+   le site d'Albert, se connecter avec son compte **ProConnect** d'agent public, puis créer une clé
+   dans la rubrique des clés d'API. Notez-la : elle n'est affichée qu'une fois.
+2. Dans **Paramètres › Config globale**, renseigner les trois paramètres **[Assistant]** : l'adresse
+   (préremplie pour Albert), la clé, et le modèle (prérempli : `openweight-large`). La clé n'est
+   jamais réaffichée : le champ montre seulement ses derniers caractères.
+3. Tous les comptes de la base ont accès à l'assistant (groupe **Assistant**). Pour le retirer à un
+   compte, retirez-le de ce groupe dans **Comptes & droits**.
+
+Si le panneau indique « L'assistant n'est pas configuré », l'un des trois paramètres manque. Si une
+question échoue avec un message sur la clé ou le quota, vérifiez la clé, ou réessayez plus tard : le
+quota d'Albert est compté par compte et par jour.
+
+Pour comprendre les règles de calcul qu'il explique, voir aussi
+[Comment le logiciel calcule](comment_le_logiciel_calcule.md).

@@ -93,9 +93,9 @@ def test_mask_shows_last_characters_of_long_secrets_only():
 
 
 def test_secret_keys_are_published_to_the_value_widget():
-    assert secret_setting_keys() == [SECRET_KEY]
+    assert SECRET_KEY in secret_setting_keys() and PLAIN_KEY not in secret_setting_keys()
     widget_params = SystemSetting.__table__.columns["value"].info["widgetParams"]()
-    assert widget_params == {"secretKeys": [SECRET_KEY]}
+    assert widget_params == {"secretKeys": secret_setting_keys()}
 
 
 def test_read_returns_the_mask(settings):

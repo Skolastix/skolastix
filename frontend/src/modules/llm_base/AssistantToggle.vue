@@ -1,0 +1,41 @@
+<template>
+  <!-- Bouton de la barre du haut qui ouvre l'assistant (raccourci : Ctrl + . ou ⌘ + .), caché si le
+       compte n'a pas accès au chat (groupe « Assistant », spec §6.B). -->
+  <button
+    v-if="visible"
+    type="button"
+    class="topbar-icon-btn assistant-toggle"
+    :class="{ active: assistant.open }"
+    :title="$gettext('Assistant (Ctrl + .)')"
+    :aria-pressed="assistant.open"
+    @click="toggle"
+  >✦</button>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { assistant } from './state';
+
+// Bouton visible tant que l'état n'est pas connu, et quand le compte a accès (même si l'assistant
+// n'est pas encore configuré : le panneau explique alors quoi faire).
+const visible = computed(() => !assistant.status || assistant.status.allowed);
+
+function toggle() {
+  assistant.open = !assistant.open;
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === '.') {
+    event.preventDefault();
+    if (visible.value) toggle();
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+</script>
+
+<style scoped>
+.assistant-toggle { font-size: 16px; color: var(--accent-primary); }
+.assistant-toggle.active { background: var(--bg-secondary); }
+</style>

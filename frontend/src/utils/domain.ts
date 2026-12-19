@@ -48,11 +48,28 @@ export function isFieldFilterableInDomain(field: { type: string; resource?: stri
 
 function evalCondition(item: any, field: string, op: DomainOperator, value: any): boolean {
   const actual = item ? item[field] : undefined;
+  // Champ multiple (relation *_ids, liste d'identifiants) : sémantique d'Odoo — « = 12 » vaut
+  // « contient 12 », « in [..] » vaut « en contient au moins un ».
+  if (Array.isArray(actual)) {
+    const wanted = Array.isArray(value) ? value : [value];
+    switch (op) {
+      case '=':
+      case 'in':
+        return value === false || value === null ? actual.length === 0 : wanted.some((v) => actual.includes(v));
+      case '!=':
+      case 'not in':
+        return value === false || value === null ? actual.length > 0 : !wanted.some((v) => actual.includes(v));
+      default:
+        break;
+    }
+  }
+  // `false` désigne aussi une valeur vide (notation Odoo : [["timeslot_id", "=", false]]).
+  const isEmptyMatch = value === false && (actual === null || actual === undefined);
   switch (op) {
     case '=':
-      return actual === value;
+      return actual === value || isEmptyMatch;
     case '!=':
-      return actual !== value;
+      return actual !== value && !isEmptyMatch;
     case '>':
       return actual != null && actual > value;
     case '<':

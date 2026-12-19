@@ -17,6 +17,7 @@ modules:
   - timetable_preparation
   - timetable_solver
   - timetable_french
+  - llm_base
 
 # Modules déjà proposés par les mises à jour (voir backend/app/core/modules/instance_file.py) : un
 # module retiré de la liste ci-dessus par l'administrateur n'y est jamais remis.
@@ -27,6 +28,7 @@ modules_acknowledged:
   - timetable_preparation
   - timetable_solver
   - timetable_french
+  - llm_base
 
 # Langue de l'instance (voir specs/architecture.md § 28.L) : celle des utilisateurs qui n'en ont pas
 # choisi une depuis le menu de leur compte. Avant la connexion, l'interface suit le navigateur.

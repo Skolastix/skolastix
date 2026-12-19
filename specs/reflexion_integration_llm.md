@@ -1,8 +1,8 @@
 # Brancher Klepsydrix sur un LLM — synthèse de la réflexion
 
-*Statut : réflexion, non décidée. Rien n'est implémenté ni planifié. Quand le sujet sera lancé, ce
-document servira de point de départ à la spécification ; ses conclusions durables iront alors dans
-`spec.md` et `architecture.md`, et il rejoindra `archive/`.*
+*Statut : lots 0 à 7 implémentés le 2026-12-19 (§11), à valider sur Albert avec une vraie clé avant
+la mise en service. Les mécanismes sont décrits dans `architecture.md` §15.AF et §28.P, le
+fonctionnel dans `spec.md` (« Assistant »). Ce document rejoindra `archive/` après ce passage.*
 
 ## 1. Objectif
 
@@ -908,3 +908,20 @@ propose pas ses outils, et que `test_architecture.py` reste vert (aucun import d
 **Après les lots : les outils d'écriture.** Ils ouvriront les usages 1 et 3 (§8), avec une
 confirmation de chaque écriture à l'écran (§2), sous une forme encore à choisir (§9). Ils feront
 l'objet d'un découpage à part.
+
+## 11. État de l'implémentation (2026-12-19)
+
+| Lot | État | Écarts et restes |
+|---|---|---|
+| 0 | Fait | Poignée et composable en place dans les trois panneaux existants ; barre de menus non concernée (§7) |
+| 1 | Fait | Testé avec un fournisseur simulé et un faux fournisseur local ; **pas encore essayé sur Albert** (pas de clé) |
+| 2 | Fait | Bouton dans la barre du haut par un nouveau point d'extension `topbarItems` ; raccourci Ctrl + . |
+| 3 | Fait | Mécanisme des skills en place, aucun skill actif (règle du §6.K) |
+| 4 | Fait | Les rapports se téléchargent par l'API (l'en-tête de la base est exigé), pas par un lien direct |
+| 5 | Fait | Chapitre `user_doc/comment_le_logiciel_calcule.md` (sans la demi-pension, pas encore implémentée) ; aide ajoutée à cinq champs des cours seulement |
+| 6 | Fait | `timetable_preparation` reçoit son premier dossier frontend (`frontend_depends`) |
+| 7 | En partie | Jeu de 30 questions et lanceur Playwright prêts, vérifiés sur un faux fournisseur ; **le passage sur Albert reste à faire**, et avec lui le choix des skills à activer (brouillons dans `<module>/llm/skill_drafts/`) |
+
+Changements du socle faits pour l'assistant, utiles ailleurs : `evaluateDomain` suit la notation d'Odoo
+sur les champs multiples et pour `false` ; `core/rate_limit.py` accepte des bornes par usage ;
+`AppHost.navigate` et `setSidePanelWidth` ; `describe_resource` publie les libellés des options.

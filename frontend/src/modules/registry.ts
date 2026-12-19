@@ -13,6 +13,8 @@
 // - `overlays` : composants montés en permanence à la racine de l'application (une couche de
 //   progression, un bandeau…), sans propriétés : ils lisent l'état de leur module et l'hôte
 //   (`getAppHost()`).
+// - `topbarItems` : petits composants ajoutés à la barre du haut, avant le thème (ex. le bouton qui
+//   ouvre l'assistant), sans propriétés, comme les couches.
 // - `setup` : appelé une fois, à l'activation du module, avec l'hôte (`AppHost`) ; renvoie les
 //   branchements (`AppHooks`) que l'application appelle à des moments précis, sans rien savoir du
 //   module. Sans module qui les fournit, l'application fait sans (ex. : pas de score affiché).
@@ -77,6 +79,9 @@ export interface LlmToolContext {
   readAll: (resource: string) => Promise<any[]>;
   /** Nom d'affichage d'un enregistrement d'une ressource. */
   displayName: (resource: string, id: number | null | undefined) => Promise<string | null>;
+  /** Taille maximale du résultat sérialisé, en caractères (budget de taille, spec §6.D) : un outil
+   *  qui renvoie une liste la tronque lui-même et le signale (`truncated`, `total`). */
+  budget: number;
 }
 
 /** Outil offert au LLM : décrit dans le champ `tools` de la requête (format OpenAI), exécuté dans
@@ -87,6 +92,8 @@ export interface LlmTool {
   /** Schéma JSON des paramètres (`function.parameters` du format OpenAI). */
   parameters: Record<string, any>;
   execute: (args: Record<string, any>, context: LlmToolContext) => Promise<unknown>;
+  /** Trace affichée sous la question (« Lu : cours de 6eB (28) ») ; par défaut, le nom de l'outil. */
+  summarize?: (args: Record<string, any>, result: any) => string;
 }
 
 /** Impact d'une suppression, annoncé par un module avant confirmation (ex. : cours dépositionnés). */
@@ -143,6 +150,7 @@ export interface FrontendModuleDefinition {
   pages?: string[];
   widgets?: Record<string, { component: () => Promise<any>; contexts?: WidgetContext[] }>;
   overlays?: Record<string, () => Promise<any>>;
+  topbarItems?: Record<string, () => Promise<any>>;
   setup?: (host: AppHost) => AppHooks;
   /** Outils pour l'assistant, chargés à la demande (voir `LlmTool`). */
   llmTools?: () => Promise<{ default: LlmTool[] }>;
@@ -169,6 +177,7 @@ export function availableFrontendModules(loaders: Record<string, Loader> = LOADE
 const panels = shallowReactive<Record<string, Component>>({});
 const widgets: Record<string, { component: Component; contexts: WidgetContext[] }> = {};
 const overlays = shallowReactive<Record<string, Component>>({});
+const topbarItems = shallowReactive<Record<string, Component>>({});
 const pages = new Set<string>();
 const hooks = shallowReactive<AppHooks[]>([]);
 const llmToolLoaders: Record<string, () => Promise<{ default: LlmTool[] }>> = {};
@@ -210,6 +219,9 @@ export async function activateModules(names: string[], loaders: Record<string, L
     for (const [overlayName, load] of Object.entries(definition.overlays || {})) {
       overlays[overlayName] = defineAsyncComponent(load);
     }
+    for (const [itemName, load] of Object.entries(definition.topbarItems || {})) {
+      topbarItems[itemName] = defineAsyncComponent(load);
+    }
     if (definition.llmTools) {
       llmToolLoaders[name] = definition.llmTools;
     }
@@ -222,6 +234,11 @@ export async function activateModules(names: string[], loaders: Record<string, L
 /** Couches fournies par les modules activés, à monter à la racine de l'application. */
 export function getModuleOverlays(): Record<string, Component> {
   return overlays;
+}
+
+/** Éléments de la barre du haut fournis par les modules activés. */
+export function getModuleTopbarItems(): Record<string, Component> {
+  return topbarItems;
 }
 
 /** Branchements des modules activés qui fournissent `name`, dans l'ordre d'activation. */
@@ -283,6 +300,7 @@ export function resetModuleRegistry(): void {
   for (const key of Object.keys(panels)) delete panels[key];
   for (const key of Object.keys(widgets)) delete widgets[key];
   for (const key of Object.keys(overlays)) delete overlays[key];
+  for (const key of Object.keys(topbarItems)) delete topbarItems[key];
   pages.clear();
   hooks.splice(0);
   for (const key of Object.keys(llmToolLoaders)) delete llmToolLoaders[key];
