@@ -22,11 +22,22 @@ Choix de conception, chacun dicté par un mode de défaillance :
   limite. Le délai (`timeout_seconds`) ne compte que la conversion elle-même : une place n'est
   demandée au pool qu'une fois un processus libre (sémaphore de la taille du pool).
 - **Plantage d'un processus** : `ProcessPoolExecutor` passe alors en état « cassé » et toutes les
-  conversions en cours échouent. Le pool est recréé, et chaque conversion touchée est relancée UNE
-  fois (`PrintEngineError` si elle échoue encore).
+  conversions en cours échouent. Le pool est recréé pour les impressions suivantes, et chaque
+  conversion touchée est relancée UNE fois, SEULE dans un processus neuf qui lui est réservé
+  (`PrintEngineError` si elle échoue encore).
 - **Délai dépassé** : impossible d'interrompre une tâche isolée dans un `ProcessPoolExecutor`. Les
   processus sont arrêtés et le pool recréé ; la conversion trop longue échoue
-  (`PrintTimeoutError`), les autres conversions en cours sont relancées une fois.
+  (`PrintTimeoutError`), les autres conversions en cours sont relancées une fois, de la même façon.
+
+Pourquoi l'essai de rattrapage est isolé : on ne sait pas QUELLE conversion a tué le processus,
+`BrokenProcessPool` les touche toutes. Relancées ensemble dans le pool recréé, le document fautif
+y replante (il plante à chaque fois) et casse ce nouveau pool, emportant le second et dernier essai
+des conversions innocentes : elles échouaient en `PrintEngineError` sans y être pour rien, selon le
+seul ordre dans lequel les processus neufs prenaient les tâches (défaut constaté par l'échec
+intermittent de `test_a_crash_does_not_lose_the_other_conversions_in_progress`, une fois sur deux
+lancé seul). Isolé, un second échec ne peut venir que de la conversion elle-même, ce que promet
+`PrintEngineError`. Coût, rare : un processus démarré (et préchauffé) par conversion relancée ; ces
+processus s'ajoutent un instant à ceux du pool, leur nombre reste borné par le sémaphore.
 
 Tout se passe dans la boucle d'événements du serveur (un seul thread) : aucun verrou nécessaire
 autour de l'état du pool.
@@ -84,15 +95,18 @@ class PrintPool:
 
     # --- Cycle de vie ---------------------------------------------------------------------------
 
+    def _new_executor(self, workers: int, max_tasks_per_worker: int | None) -> ProcessPoolExecutor:
+        return ProcessPoolExecutor(
+            max_workers=workers,
+            mp_context=multiprocessing.get_context("spawn"),
+            initializer=worker.initialize,
+            initargs=(self.engine_spec,),
+            max_tasks_per_child=max_tasks_per_worker,
+        )
+
     def _current_executor(self) -> tuple[ProcessPoolExecutor, int]:
         if self._executor is None:
-            self._executor = ProcessPoolExecutor(
-                max_workers=self.workers,
-                mp_context=multiprocessing.get_context("spawn"),
-                initializer=worker.initialize,
-                initargs=(self.engine_spec,),
-                max_tasks_per_child=self.max_tasks_per_worker,
-            )
+            self._executor = self._new_executor(self.workers, self.max_tasks_per_worker)
             self._generation += 1
             logger.info("Pool d'impression démarré : %d processus (%s).", self.workers, self.engine_spec)
         return self._executor, self._generation
@@ -103,12 +117,7 @@ class PrintPool:
         if self._executor is None or generation != self._generation:
             return
         executor, self._executor = self._executor, None
-        if kill:
-            # Pas d'API publique avant Python 3.14 (terminate_workers) : `_processes` est le
-            # dictionnaire {pid: Process} tenu par ProcessPoolExecutor.
-            for process in list((getattr(executor, "_processes", None) or {}).values()):
-                process.terminate()
-        executor.shutdown(wait=False, cancel_futures=True)
+        _stop(executor, kill)
 
     def shutdown(self) -> None:
         """Arrêt du serveur : les conversions en cours sont abandonnées."""
@@ -134,28 +143,59 @@ class PrintPool:
     async def _convert_with_retry(self, html: str, base_url: str) -> bytes:
         from backend.app.core.i18n import _
 
-        loop = asyncio.get_running_loop()
-        for attempt in (1, 2):
-            executor, generation = self._current_executor()
-            try:
-                future = loop.run_in_executor(executor, worker.convert, self.engine_spec, html, base_url)
-                return await asyncio.wait_for(future, self.timeout_seconds)
-            except TimeoutError:
-                logger.warning("Impression abandonnée après %s s : processus d'impression recréés.", self.timeout_seconds)
-                self._discard(generation, kill=True)
-                raise PrintTimeoutError(_("Le document a pris trop de temps à générer."))
-            except RuntimeError as error:
-                # Deux cas, et seulement ceux-là : BrokenProcessPool (qui HÉRITE de RuntimeError),
-                # ou pool déjà arrêté par une autre conversion entre-temps (« cannot schedule new
-                # futures after shutdown »). Toute autre RuntimeError est un bug : elle remonte.
-                if not isinstance(error, BrokenProcessPool) and "after shutdown" not in str(error):
-                    raise
-                self._discard(generation, kill=False)
-                if attempt == 2:
-                    logger.error("Impression impossible : le processus d'impression a échoué deux fois (%s).", error)
-                    raise PrintEngineError(_("La génération du document a échoué."))
-                logger.warning("Processus d'impression interrompu (%s) : nouvel essai.", error)
-        raise AssertionError("inaccessible")
+        # Premier essai, dans le pool partagé.
+        executor, generation = self._current_executor()
+        try:
+            return await self._run(executor, html, base_url)
+        except TimeoutError:
+            logger.warning("Impression abandonnée après %s s : processus d'impression recréés.", self.timeout_seconds)
+            self._discard(generation, kill=True)
+            raise PrintTimeoutError(_("Le document a pris trop de temps à générer."))
+        except RuntimeError as error:
+            # Deux cas, et seulement ceux-là : BrokenProcessPool (qui HÉRITE de RuntimeError),
+            # ou pool déjà arrêté par une autre conversion entre-temps (« cannot schedule new
+            # futures after shutdown »). Toute autre RuntimeError est un bug : elle remonte.
+            if not isinstance(error, BrokenProcessPool) and "after shutdown" not in str(error):
+                raise
+            self._discard(generation, kill=False)
+            logger.warning("Processus d'impression interrompu (%s) : nouvel essai.", error)
+
+        # Second et dernier essai, SEUL dans un processus réservé (voir l'en-tête du module) : ni
+        # une autre conversion ne peut l'interrompre, ni lui en interrompre une autre.
+        # Pas de `max_tasks_per_child` : il ferait remplacer le processus après sa seule tâche, par
+        # le thread interne de ProcessPoolExecutor, en concurrence avec l'arrêt ci-dessous (TypeError
+        # dans ce thread, Python 3.12).
+        executor = self._new_executor(workers=1, max_tasks_per_worker=None)
+        converted = False
+        try:
+            pdf = await self._run(executor, html, base_url)
+            converted = True
+            return pdf
+        except TimeoutError:
+            logger.warning("Impression abandonnée après %s s (nouvel essai).", self.timeout_seconds)
+            raise PrintTimeoutError(_("Le document a pris trop de temps à générer."))
+        except BrokenProcessPool as error:
+            logger.error("Impression impossible : le processus d'impression a échoué deux fois (%s).", error)
+            raise PrintEngineError(_("La génération du document a échoué."))
+        finally:
+            # Processus à usage unique : il s'arrête de lui-même après une réussite, il est tué
+            # sinon (délai dépassé, requête abandonnée).
+            _stop(executor, kill=not converted)
+
+    async def _run(self, executor: ProcessPoolExecutor, html: str, base_url: str) -> bytes:
+        future = asyncio.get_running_loop().run_in_executor(executor, worker.convert, self.engine_spec, html, base_url)
+        return await asyncio.wait_for(future, self.timeout_seconds)
+
+
+def _stop(executor: ProcessPoolExecutor, kill: bool) -> None:
+    """Arrête `executor` sans attendre ; `kill` arrête aussi ses processus au lieu de les laisser
+    finir leur tâche en cours."""
+    if kill:
+        # Pas d'API publique avant Python 3.14 (terminate_workers) : `_processes` est le
+        # dictionnaire {pid: Process} tenu par ProcessPoolExecutor.
+        for process in list((getattr(executor, "_processes", None) or {}).values()):
+            process.terminate()
+    executor.shutdown(wait=False, cancel_futures=True)
 
 
 _pool: PrintPool | None = None

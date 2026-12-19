@@ -4067,7 +4067,7 @@ selon les cœurs.
 | Forme du pool | processus Python gardés ouverts (`ProcessPoolExecutor`), en **`spawn` partout**, jamais `fork` (threads uvicorn, JVM) | un processus par document, simultanéité bornée |
 | Démarrage | 0,3 s (import et préchauffage), mesuré | à mesurer |
 | Mémoire | ~95 Mo après préchauffage, 150 à 170 Mo après un rendu de 40 grilles, mesuré | à mesurer |
-| Plantage | le pool passe en état « cassé » : le recréer, relancer une fois les rendus en cours | seul ce document échoue |
+| Plantage | le pool passe en état « cassé » : le recréer, relancer une fois les rendus en cours, chacun seul dans un processus réservé | seul ce document échoue |
 | Délai dépassé | arrêter les processus et recréer le pool | arrêter le processus |
 | Fuites de Pango | recyclage (`max_tasks_per_child`) | sans objet |
 
@@ -4080,6 +4080,23 @@ Mesure d'échelle (8 impressions de 5 grilles, 4 cœurs) : 7,2 s avec 1 processu
 | `workers: 1` | 8,1 s | 8,1 s |
 | `workers: auto` (3 sur 4 cœurs) | 4,6 s | 4,6 s |
 | `workers: 4` | 3,3 s | 3,3 s |
+
+**Relance après un plantage : chaque conversion seule dans son processus.** Quand un processus
+meurt, `ProcessPoolExecutor` fait échouer (`BrokenProcessPool`) **toutes** les conversions en cours,
+sans dire laquelle l'a tué. Une première version les relançait ensemble dans le pool recréé : le
+document fautif, qui plante à chaque fois, y replantait et cassait ce nouveau pool, emportant le
+second et dernier essai des conversions innocentes — `PrintEngineError` pour des impressions qui n'y
+étaient pour rien, selon le seul ordre dans lequel les processus neufs prenaient les tâches. Le
+défaut s'est révélé par l'échec intermittent de
+`test_a_crash_does_not_lose_the_other_conversions_in_progress` (une fois sur deux lancé seul, une
+fois sur trois ou quatre avec tout le fichier). Désormais, le second essai tourne dans un pool
+d'**un seul processus créé pour lui**, arrêté ensuite : un second échec ne peut plus venir que de la
+conversion elle-même, ce que promet `PrintEngineError`. Coût, limité aux plantages et délais
+dépassés : un démarrage de processus (0,3 s, préchauffage compris) par conversion relancée ; ces
+processus s'ajoutent un instant à ceux du pool, leur nombre restant borné par le sémaphore
+(`printing.workers` conversions au plus). Ce processus réservé n'a pas de `max_tasks_per_child` :
+Python 3.12 le remplacerait après son unique tâche, dans le thread interne de l'exécuteur, en
+concurrence avec son arrêt (`TypeError` dans ce thread).
 
 **`spawn` partout, pas `forkserver` sous Linux.** `forkserver` ferait gagner l'import de WeasyPrint
 (0,3 s) à chaque création de processus, mais ses enfants ré-importent quand même le script principal
@@ -4133,7 +4150,7 @@ base, pour ne pas recréer la limite de `SolverState` : écarté tant que le bes
 - Lot 2 (fait) : le pool, ses réglages, l'endpoint `async`, les erreurs 503/504/500
   (`core/error_handlers.py`), l'arrêt du pool à l'extinction du serveur, et ses tests
   (`test_pdf_pool.py` : vrais processus, parallélisme, file pleine, délai, plantage relancé une fois,
-  plantage répété, conversion voisine préservée, recyclage ; aucun module de l'application ni JPype
+  plantage répété, conversion voisine préservée — fiabilisé ensuite, voir « Relance après un plantage » —, recyclage ; aucun module de l'application ni JPype
   chargé dans un processus d'impression ; bout en bout dans `test_api.py`).
 - Lot 3 (fait) : 503 présenté comme une information, délai dépassé passé de 503 à 504. Vérifié
   dans le navigateur sur une instance de test (`workers: 1`, `max_queue: 0`) : deux impressions
