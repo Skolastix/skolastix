@@ -46,45 +46,45 @@ msgstr "The identity provider did not return a usable identifier."
 msgid "Ressource '{resource_name}' non supportée."
 msgstr "Resource '{resource_name}' is not supported."
 
-#: backend/app/api/generic.py:332
+#: backend/app/api/generic.py:338
 msgid "Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."
 msgstr "The 'ids' parameter must be a comma-separated list of integers."
 
-#: backend/app/api/generic.py:361 backend/app/api/generic.py:370
-#: backend/app/api/generic.py:396 backend/app/api/generic.py:464
+#: backend/app/api/generic.py:367 backend/app/api/generic.py:376
+#: backend/app/api/generic.py:402 backend/app/api/generic.py:477
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: backend/app/api/generic.py:499
+#: backend/app/api/generic.py:512
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
 msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
 
-#: backend/app/api/generic.py:515
+#: backend/app/api/generic.py:528
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
 msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
 
-#: backend/app/api/generic.py:520
+#: backend/app/api/generic.py:533
 #, python-brace-format
 msgid "Droit « {required_operation} » refusé sur {tablename}."
 msgstr "“{required_operation}” permission denied on {tablename}."
 
-#: backend/app/api/generic.py:530
+#: backend/app/api/generic.py:543
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
 msgstr "Method '{method_name}' not found on model {name}."
 
-#: backend/app/api/generic.py:534 backend/app/api/generic.py:575
+#: backend/app/api/generic.py:547 backend/app/api/generic.py:588
 #, python-brace-format
 msgid "L'attribut '{method_name}' n'est pas exécutable."
 msgstr "Attribute '{method_name}' is not callable."
 
-#: backend/app/api/generic.py:568
+#: backend/app/api/generic.py:581
 msgid "Instance introuvable."
 msgstr "Instance not found."
 
-#: backend/app/api/generic.py:571
+#: backend/app/api/generic.py:584
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur l'instance."
 msgstr "Method '{method_name}' not found on the instance."
@@ -204,7 +204,7 @@ msgstr "This file is not {label}: the restore is refused before anything is writ
 msgid "Cette opération viole une contrainte d'unicité ou de référence en base."
 msgstr "This operation violates a uniqueness or reference constraint in the database."
 
-#: backend/app/core/exclusive_mode.py:149
+#: backend/app/core/exclusive_mode.py:268
 msgid "Une résolution automatique est en cours : aucune écriture n'est autorisée tant qu'elle n'est pas terminée."
 msgstr "An automatic solve is in progress: no writes are allowed until it has finished."
 
@@ -465,27 +465,31 @@ msgstr "Expires on"
 msgid "Utilisé le"
 msgstr "Used on"
 
-#: backend/app/models/system_setting.py:48
+#: backend/app/models/system_setting.py:56
 #, python-brace-format
 msgid "Paramètre système « {key} » déjà déclaré par {module}."
 msgstr "System setting “{key}” already declared by {module}."
 
-#: backend/app/models/system_setting.py:89
+#: backend/app/models/system_setting.py:116
 msgid "Paramètre système"
 msgstr "System setting"
 
-#: backend/app/models/system_setting.py:95
+#: backend/app/models/system_setting.py:122
 msgid "Valeur"
 msgstr "Value"
 
-#: backend/app/models/system_setting.py:95
+#: backend/app/models/system_setting.py:122
 msgid "ex: 30"
 msgstr "e.g. 30"
 
-#: backend/app/models/system_setting.py:110
+#: backend/app/models/system_setting.py:140
 #, python-brace-format
 msgid "Paramètre système inconnu : « {key} » (aucun module ne le déclare)."
 msgstr "Unknown system setting: “{key}” (no module declares it)."
+
+#: backend/app/models/system_setting.py:179
+msgid "La clé d'un paramètre secret ne peut pas être changée : supprimez-le puis créez l'autre."
+msgstr "The key of a secret setting cannot be changed: delete it, then create the other one."
 
 #: backend/app/models/user.py:35
 #, python-brace-format

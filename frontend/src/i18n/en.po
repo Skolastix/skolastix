@@ -1504,3 +1504,15 @@ msgstr "Unknown room"
 #: src/utils/resourceFormatters.ts:29
 msgid "Personnel inconnu"
 msgstr "Unknown staff member"
+
+#: src/components/widgets/SystemSettingValueField.vue
+msgid "Aucune valeur enregistrée"
+msgstr "No value saved"
+
+#: src/components/widgets/SystemSettingValueField.vue
+msgid "Effacer la valeur enregistrée"
+msgstr "Clear the saved value"
+
+#: src/components/widgets/SystemSettingValueField.vue
+msgid "Enregistrée (%{mask}) : saisir pour remplacer"
+msgstr "Saved (%{mask}): type to replace"

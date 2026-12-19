@@ -5328,6 +5328,29 @@ schéma la publie toujours comme l'énumération `SystemSettingKey` des clés d�
 Le type de saisie de la valeur est encore recopié dans `SystemSettingValueField.vue` : le déclarer
 aussi permettra d'ajouter un paramètre sans toucher le frontend.
 
+**Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
+jamais le serveur en clair. Aucune clé livrée ne l'utilise encore ; le premier usage prévu est la clé
+d'accès au LLM ([reflexion_integration_llm.md](reflexion_integration_llm.md) § 5).
+
+- **Lecture** : l'API générique renvoie un masque (`mask_secret_value` : vide si aucune valeur,
+  `••••` et les 4 derniers caractères à partir de 16 caractères, `••••••••` en deçà). Le
+  mécanisme est générique : `sqla_to_dict` applique le `_api_masked_values()` de tout objet qui en
+  déclare un, et `make_update_endpoint` retire d'une écriture un champ renvoyé égal à son masque
+  (le client n'a jamais eu la vraie valeur : « inchangé »), avant que le modèle et ses extensions ne
+  le voient. Une valeur vide efface le secret.
+- **Filtre** : un filtre sur `value` ne trouve jamais une ligne secrète
+  (`SystemSetting._apply_domain`), sans quoi on pourrait deviner la valeur par essais successifs.
+- **Clé** : celle d'un paramètre secret ne peut pas être changée (la valeur deviendrait lisible sous
+  une autre clé).
+- **Code serveur** : `get_system_setting_value` lit la valeur en clair.
+- **Écran** : les clés secrètes sont publiées au widget (`widgetParams.secretKeys`, calculé à partir
+  des déclarations). `SystemSettingValueField.vue` propose une saisie masquée, vide, avec le masque
+  enregistré en indication et un bouton « Effacer ».
+- **Droits** : rien de propre aux secrets. Comme tout objet du socle, `system_settings` n'est
+  modifiable que par le groupe Admin ; Consultation lit, et ne voit donc que le masque.
+
+Tests : `backend/tests/test_secret_settings.py`.
+
 ### J. Lot 8 : un socle sans métier, puis `base_school` et `timetable_base`
 
 Avant de séparer `base_school` et `timetable_base`, le socle cesse de connaître le métier :

@@ -95,7 +95,13 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
     # Valeurs livrées par les données des modules (nomenclatures : « Demi-pensionnaire »…) traduites
     # à l'affichage, tant que l'établissement ne les a pas modifiées (voir core/i18n).
     from backend.app.core.i18n import translate_delivered_values
-    return translate_delivered_values(getattr(obj, "__tablename__", None), d)
+    d = translate_delivered_values(getattr(obj, "__tablename__", None), d)
+    # Valeurs qui ne quittent jamais le serveur en clair (ex. paramètre système secret, voir
+    # SystemSetting._api_masked_values) : remplacées par leur masque.
+    masked_values = getattr(obj, "_api_masked_values", None)
+    if masked_values is not None:
+        d.update(masked_values())
+    return d
 
 # Clés de `info` jamais publiées telles quelles dans le schéma : le libellé et le type ont leur
 # propre traduction (title, ui_type) ; `after` (place d'un champ ajouté par un module, voir
@@ -400,6 +406,13 @@ def make_update_endpoint(model, payload_schema):
         cleaned_vals = strip_inactive_fields(
             model, model.clean_payload(payload.model_dump(exclude_unset=True), allow_null=True), inactive_modules(db)
         )
+        # Masque renvoyé tel quel (le client n'a jamais eu la vraie valeur, voir sqla_to_dict) :
+        # valeur inchangée, retirée avant que le modèle et ses extensions ne la voient.
+        masked_values = getattr(item, "_api_masked_values", None)
+        if masked_values is not None:
+            for field_name, mask in masked_values().items():
+                if field_name in cleaned_vals and cleaned_vals[field_name] == mask:
+                    del cleaned_vals[field_name]
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         updated_item = item.update(db, cleaned_vals)
         if updated_item is None:
