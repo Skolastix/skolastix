@@ -411,3 +411,12 @@ def test_new_database_keeps_admin_and_consultation_first_and_gives_the_assistant
         user = User.create(db, {"first_name": "Premier", "last_name": "Compte", "email": "premier@test.local"})
         assert "Assistant" in {group.name for group in user.groups}
     engine.dispose()
+
+
+def test_documentation_search_is_a_post_so_the_question_never_lands_in_a_url(db_session):
+    """La recherche reprend la question : dans l'URL, le journal d'accès la recopierait."""
+    response = client.post("/api/llm/docs/search", json={"query": "changer mon mot de passe"})
+    assert response.status_code == 200, response.text
+    assert response.json()["query"] == "changer mon mot de passe"
+    assert isinstance(response.json()["passages"], list)
+    assert client.get("/api/llm/docs/search", params={"q": "mot de passe"}).status_code in (404, 405)

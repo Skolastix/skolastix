@@ -2,6 +2,7 @@
 Routes du module llm_base sous /api/llm (voir specs/reflexion_integration_llm.md §6.B) :
 
 - `GET /api/llm/status` : configuration de la base (jamais la clé) et droit de l'utilisateur ;
+- `POST /api/llm/docs/search`, `GET /api/llm/skills` : base de connaissance (voir plus bas) ;
 - `POST /api/llm/chat` : relais vers le fournisseur. Le navigateur n'appelle jamais le fournisseur
   lui-même : il faudrait lui remettre la clé. Le relais ajoute la clé, impose le modèle configuré et
   COMPOSE LE PROMPT SYSTÈME (prompt.py : rôle, périmètre, règles) — un message `system` venu du
@@ -201,10 +202,17 @@ def get_skill(name: str, db: Session = Depends(get_db), user=Depends(current_db_
     return {"name": skill.name, "description": skill.description, "module": skill.module, "content": skill.content}
 
 
-@router.get("/docs/search")
-def search_docs(q: str, db: Session = Depends(get_db), user=Depends(current_db_user)):
+class DocsQuery(BaseModel):
+    query: str = Field(max_length=2000)
+
+
+# POST, et non GET : la recherche est rédigée par le modèle à partir de la question (elle peut citer
+# un nom) ; dans l'URL, elle serait recopiée par le journal d'accès du serveur et par tout proxy, alors
+# que rien du contenu des échanges ne doit être journalisé.
+@router.post("/docs/search")
+def search_docs(payload: DocsQuery, db: Session = Depends(get_db), user=Depends(current_db_user)):
     from backend.app.modules.llm_base.knowledge import search_documentation
     inactive = _require_assistant(db, user)
-    query = q.strip()[:500]
+    query = payload.query.strip()[:500]
     passages = search_documentation(query, inactive) if query else []
     return {"query": query, "passages": passages}

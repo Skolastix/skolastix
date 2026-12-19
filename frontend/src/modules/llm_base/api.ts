@@ -57,6 +57,17 @@ export async function relayChat(messages: ApiMessage[], tools: ToolDefinition[],
   return response.json();
 }
 
+/** POST d'un corps JSON : pour un texte qui ne doit pas finir dans une URL (journaux d'accès). */
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const response = await apiFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  return response.json();
+}
+
 export async function fetchJson<T>(url: string): Promise<T> {
   const response = await apiFetch(url);
   if (!response.ok) throw new Error(await errorMessage(response));

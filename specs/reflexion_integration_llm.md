@@ -244,7 +244,7 @@ module expose donc :
 |---|---|
 | `GET /api/llm/status` | Configuré ou non (les trois paramètres renseignés), nom du fournisseur et du modèle, droit de l'utilisateur à s'en servir. Jamais la clé |
 | `POST /api/llm/chat` | Relais : reçoit les messages et la liste des outils (format OpenAI), ajoute la clé et le modèle lus dans les paramètres système, transmet au fournisseur, renvoie sa réponse |
-| `GET /api/llm/docs/search?q=…` | Recherche dans la documentation (§6.H) |
+| `POST /api/llm/docs/search` | Recherche dans la documentation (§6.H) ; la question dans le corps, jamais dans l'URL (journaux d'accès) |
 
 Le relais reste mince, mais c'est le point de contrôle côté serveur :
 
@@ -893,7 +893,7 @@ aussi ; l'import d'une pièce jointe dans la base demande les deux (fin du lot 9
 
 ### Lot 5 — Base de connaissance
 
-- `GET /api/llm/docs/search` (§6.H) : découpage de `user_doc/` par section, index BM25 en mémoire,
+- `POST /api/llm/docs/search` (§6.H) : découpage de `user_doc/` par section, index BM25 en mémoire,
   dossiers `doc/` des modules chargés ; outil `search_documentation`.
 - Glossaire métier complet dans le prompt.
 - Aide des champs (`info={"help": …}`) complétée sur les objets principaux, à partir de `spec.md`.

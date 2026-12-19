@@ -52,5 +52,10 @@ describe('outils de l\'assistant du module timetable_base', () => {
     const big: any = await tool('find_free_rooms').execute({ day_of_week: 1, start: '10:00', week: 'A', min_capacity: 25 }, context);
     expect(big.rooms.map((r: any) => r.name)).toEqual(['B12']);
     await expect(tool('find_free_rooms').execute({ day_of_week: 1, start: 'midi' }, context)).rejects.toThrow('Heure illisible');
+    // Durée en heures : de 8h00 à 10h00, B12 est prise par le cours de 8h (2 heures).
+    const twoHours: any = await tool('find_free_rooms').execute({ day_of_week: 1, start: '8h00', duration_hours: 2 }, context);
+    expect(twoHours.to).toBe('10h00');
+    expect(twoHours.rooms.map((r: any) => r.name)).toEqual(['B14']);
+    await expect(tool('find_free_rooms').execute({ day_of_week: 1, start: '8h00', duration_hours: 90 }, context)).rejects.toThrow('Durée invalide');
   });
 });

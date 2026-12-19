@@ -5844,7 +5844,9 @@ migration `post_` pour les bases où le module était installé. `GET /api/llm/s
 `daily_token_quota` et `tokens_used_today`.
 
 **Connaissance (`knowledge.py`).** `GET /api/llm/skills`, `/skills/{nom}` : procédures Markdown des
-modules actifs (`<module>/llm/skills/*.md`, en-tête `name`/`description`). `GET /api/llm/docs/search` :
+modules actifs (`<module>/llm/skills/*.md`, en-tête `name`/`description`). `POST /api/llm/docs/search` (la
+recherche dans le corps, jamais dans l'URL : rédigée d'après la question, elle peut citer un nom, et
+le journal d'accès d'uvicorn ou un proxy recopient les URL) :
 BM25 en Python pur sur `user_doc/*.md` et les `doc/*.md` des modules actifs, découpés par section (fil
 des titres), racinisation minimale du français, index reconstruit quand un fichier change.
 

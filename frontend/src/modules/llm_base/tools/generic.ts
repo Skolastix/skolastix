@@ -288,7 +288,7 @@ const aggregate: LlmTool = {
       group_by: { type: 'array', items: { type: 'string' } },
       measures: {
         type: 'array',
-        description: 'Par défaut [{"op": "count"}]. Ex. [{"op": "sum", "field": "duration_minutes"}]',
+        description: 'Par défaut [{"op": "count"}]. Ex. [{"op": "sum", "field": "duration_minutes"}] : somme des durées, rendue en heures (comme toute durée).',
         items: { type: 'object', properties: { op: { type: 'string', enum: ['count', 'sum', 'avg', 'min', 'max'] }, field: { type: 'string' } }, required: ['op'] },
       },
     },

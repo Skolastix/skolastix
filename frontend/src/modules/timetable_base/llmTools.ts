@@ -113,7 +113,7 @@ const findFreeRooms: LlmTool = {
     properties: {
       day_of_week: { type: 'integer', description: '1 = lundi … 6 = samedi' },
       start: { type: 'string', description: 'Heure de début, ex. "10h00" ou "10:00"' },
-      duration_minutes: { type: 'integer', description: 'Durée (60 par défaut)' },
+      duration_hours: { type: 'number', description: 'Durée en heures (1 par défaut ; 1.5 pour 1h30)' },
       week: { type: 'string', enum: ['W', 'A', 'B'], description: 'W (par défaut) : toutes les semaines' },
       min_capacity: { type: 'integer' },
     },
@@ -122,7 +122,10 @@ const findFreeRooms: LlmTool = {
   async execute(args, context) {
     const start = parseTime(args.start);
     if (start === null) throw new Error(`Heure illisible : ${args.start}. Exemple : "10h00".`);
-    const end = start + (args.duration_minutes || 60);
+    // En heures, comme toutes les durées présentées au modèle (outils génériques, glossaire).
+    const hours = args.duration_hours ?? 1;
+    if (!(hours > 0 && hours <= 12)) throw new Error(`Durée invalide : ${args.duration_hours}. Une durée en heures, entre 0 et 12 (ex. 1.5 pour 1h30).`);
+    const end = start + Math.round(hours * 60);
     const week = args.week || 'W';
     const [courses, timeslots, classrooms, requirements, sites, types] = await Promise.all([
       context.readAll('courses'), byId(context, 'timeslots'), context.readAll('classrooms'),

@@ -1,7 +1,7 @@
 // Outils de navigation et de connaissance de l'assistant (spec §6.E, §6.F, §6.H, §6.K) : écrans
 // accessibles, rapports imprimables, skills, documentation.
 import type { LlmTool } from '../../registry';
-import { fetchJson } from '../api';
+import { fetchJson, postJson } from '../api';
 import { loadScreens } from '../screens';
 
 const listScreens: LlmTool = {
@@ -42,7 +42,8 @@ const searchDocumentation: LlmTool = {
   description: 'Cherche dans la documentation utilisateur de Klepsydrix (fonctionnement des écrans, règles de calcul). Renvoie les passages les plus pertinents, avec leur titre et leur page, à citer.',
   parameters: { type: 'object', properties: { query: { type: 'string', description: 'Mots-clés de la question' } }, required: ['query'] },
   async execute(args) {
-    return fetchJson<any>(`/api/llm/docs/search?q=${encodeURIComponent(args.query)}`);
+    // Corps de requête, jamais l'URL : la recherche reprend la question (journaux d'accès).
+    return postJson<any>('/api/llm/docs/search', { query: args.query });
   },
   summarize: (args, result) => `Documentation : « ${args.query} » (${Array.isArray(result?.passages) ? result.passages.length : 0})`,
 };
