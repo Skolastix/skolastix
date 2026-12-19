@@ -4646,6 +4646,34 @@ d'une cité scolaire passaient).
 Le masque traverse PyO3 vers un `i64` : au plus 63 tranches,
 `build_period_masks` lève une erreur explicite au-delà. Tests : `tests/test_period_masks.py`.
 
+**Demi-pension (BR-006) : profils d'élèves et capacité** (choix arrêtés le 2026-12-18, pas encore
+implémentés). La règle 1 s'évalue par profil d'élèves, la règle 2 sur l'ensemble des élèves d'une
+journée. Deux choix gardent ces calculs bornés :
+
+- **Profils fusionnés à la collecte.** La collecte (`course_placement_common.py`) énumère, pour
+  chaque classe, les profils maximaux (au plus une partie par partition, parties deux à deux
+  liées), puis calcule pour chacun l'ensemble des cours qui le concernent : ceux de la classe
+  entière et ceux de ses parties, directement ou par un groupe. Ces ensembles ne dépendent que des
+  données, pas du placement : ils se calculent une fois. Deux profils qui suivent exactement les
+  mêmes cours ont forcément le même emploi du temps réel : on n'en garde qu'un. Les moteurs
+  reçoivent donc des profils distincts, chacun sous la forme d'une liste d'identifiants de cours.
+  Exemple : si les demi-groupes G1 et G2 d'une partition « Demi-classe » n'ont encore aucun cours
+  propre, les profils G1+Espagnol et G2+Espagnol suivent les mêmes cours et n'en font qu'un.
+- **Garde-fou sur le nombre de profils.** L'énumération peut exploser : 5 partitions de 4 parties,
+  toutes liées, donnent 1024 combinaisons. Deux limites, en constantes nommées à calibrer sur des
+  bases réelles : un plafond de combinaisons explorées par classe, qui arrête l'énumération, et
+  un plafond de profils distincts après fusion. Au-delà, la collecte lève une erreur explicite qui
+  nomme la classe, et le calcul ne démarre pas, comme pour les 63 tranches de calendrier
+  ci-dessus. On ne retombe pas en silence sur une évaluation de la classe en bloc, qui
+  pénaliserait à tort des classes dont chaque élève peut déjeuner.
+- **Capacité regroupée par jour.** La contrainte `half_board_capacity` dépend des cours de tous
+  les élèves d'un même jour : c'est la seule contrainte de demi-pension qui n'est pas propre à une
+  ressource. Elle regroupe les cours par jour (`group_by` sur le jour du créneau, dans les deux
+  moteurs) et calcule, pour chaque groupe, le flot maximal de chaque tranche et de chaque semaine.
+  Un déplacement de cours ne recalcule ainsi que la journée quittée et la journée d'arrivée, et
+  non toute la semaine. Le flot reste petit : quelques services, quelques centaines d'unités de
+  répartition.
+
 ### E. Les deux moteurs
 
 - **SolverForge** (`solverforge_engine/`, **par défaut**) : moteur de recherche locale en Rust (crate
