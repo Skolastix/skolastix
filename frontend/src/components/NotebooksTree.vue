@@ -496,7 +496,9 @@ onUnmounted(() => {
 <style scoped>
 *, *::before, *::after { box-sizing: border-box; }
 
-.shell { display: flex; height: 100vh; width: 100vw; background: var(--bg-primary); }
+/* --module-side-panel-width : place laissée libre à droite par le panneau latéral d'un module
+   (AppHost.setSidePanelWidth, ex. l'assistant). */
+.shell { display: flex; height: 100vh; width: calc(100vw - var(--module-side-panel-width, 0px)); background: var(--bg-primary); }
 .main { border-radius: 0; overflow: hidden; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 /* ── SIDEBAR ── */

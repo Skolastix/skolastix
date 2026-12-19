@@ -44,11 +44,11 @@
     </GridFilterBar>
 
     <!-- Main Workspace (Sidebar + Grid) -->
-    <div class="workspace-layout">
+    <div class="workspace-layout" ref="workspaceRef">
       <!-- Sidebar Slot -->
       <div class="sidebar-wrapper" v-if="showSidebar" :style="{ width: `${sidebarWidth}px` }">
         <slot name="sidebar"></slot>
-        <div class="sidebar-resize-handle" @mousedown.stop.prevent="startResizeSidebar"></div>
+        <ResizeHandle edge="right" :dragging="sidebarDragging" @start="startResizeSidebar" />
       </div>
 
       <!-- Base Grid -->
@@ -131,6 +131,8 @@ import { $gettext } from '../../../i18n';
 import GridFilterBar from './GridFilterBar.vue';
 import BrushPalette from './BrushPalette.vue';
 import BaseGrid from '../../../components/BaseGrid.vue';
+import ResizeHandle from '../../../components/ResizeHandle.vue';
+import { useResizableWidth } from '../../../composables/useDragResize';
 import { useGridStore } from '../../../stores/grid';
 import { storeToRefs } from 'pinia';
 
@@ -138,32 +140,16 @@ const gridStore = useGridStore();
 const { layoutMode } = storeToRefs(gridStore);
 
 const sidebarWidth = ref(320);
-let startX = 0;
-let initialWidth = 0;
+const workspaceRef = ref<HTMLElement | null>(null);
 
-function startResizeSidebar(event: MouseEvent) {
-  startX = event.clientX;
-  initialWidth = sidebarWidth.value;
-  document.addEventListener('mousemove', onResizeSidebar);
-  document.addEventListener('mouseup', stopResizeSidebar);
-  document.body.style.cursor = 'col-resize';
-  document.body.style.userSelect = 'none';
-}
-
-function onResizeSidebar(event: MouseEvent) {
-  const diff = event.clientX - startX;
-  let newWidth = initialWidth + diff;
-  if (newWidth < 200) newWidth = 200; // largeur minimale
-  if (newWidth > 800) newWidth = 800; // largeur maximale
-  sidebarWidth.value = newWidth;
-}
-
-function stopResizeSidebar() {
-  document.removeEventListener('mousemove', onResizeSidebar);
-  document.removeEventListener('mouseup', stopResizeSidebar);
-  document.body.style.cursor = '';
-  document.body.style.userSelect = '';
-}
+// Liste des cours à placer redimensionnable (geste commun, composables/useDragResize.ts) : elle
+// reste lisible (200 px), et la grille garde au moins 300 px.
+const { dragging: sidebarDragging, start: startResizeSidebar } = useResizableWidth({
+  width: sidebarWidth,
+  edge: 'right',
+  min: 200,
+  max: () => Math.min(800, (workspaceRef.value?.getBoundingClientRect().width ?? 1100) - 300),
+});
 
 withDefaults(defineProps<{
   preferenceMode?: 'none' | 'readonly' | 'edit';
@@ -277,22 +263,6 @@ defineEmits<{
   display: flex;
   flex-direction: column;
   position: relative;
-}
-
-.sidebar-resize-handle {
-  position: absolute;
-  top: 0;
-  right: -3px;
-  bottom: 0;
-  width: 6px;
-  cursor: col-resize;
-  background-color: transparent;
-  transition: background-color var(--transition-fast);
-  z-index: 10;
-}
-
-.sidebar-resize-handle:hover, .sidebar-resize-handle:active {
-  background-color: rgba(99, 102, 241, 0.5);
 }
 
 .grid-wrapper {

@@ -8,10 +8,7 @@
         <!-- En-têtes des jours -->
         <div v-for="day in days" :key="'day-'+day.value" class="grid-header-cell" :style="{ gridColumn: `span ${(layoutMode === 'resource_columns' && activeResources && activeResources.length > 0) ? activeResources.length : 1}` }">
           {{ day.label }}
-          <div
-            class="resize-handle"
-            @mousedown.stop.prevent="startResize($event, day.value)"
-          ></div>
+          <ResizeHandle edge="right" :dragging="resizingDay === day.value" @start="startResize($event, day.value)" />
         </div>
 
         <!-- En-têtes des ressources (si activé) -->
@@ -134,6 +131,8 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { $gettext } from '../i18n';
 import { formatTime } from '../utils/format';
+import ResizeHandle from './ResizeHandle.vue';
+import { useDragResize } from '../composables/useDragResize';
 
 const props = withDefaults(defineProps<{
   timeslots: any[];
@@ -209,35 +208,34 @@ const computedGridTemplateRows = computed(() => {
   return hasResourceHeader ? `40px 30px repeat(${numHours}, minmax(0, 1fr))` : `40px repeat(${numHours}, minmax(0, 1fr))`;
 });
 
-let startX = 0;
+// Largeur d'une colonne de jour, réglée par glisser-déposer (geste commun,
+// composables/useDragResize.ts) ; au moins 100 px.
+const MIN_COLUMN_WIDTH_PX = 100;
+const resizingDay = ref<number | null>(null);
+let pendingDay: number | null = null;
 let startWidth = 0;
-let resizingDay: number | null = null;
+
+const { start: startColumnResize } = useDragResize({
+  onStart: (event) => {
+    if (pendingDay === null) return false;
+    // Largeur réelle de l'en-tête quand la colonne n'a pas encore de largeur réglée (sinon la
+    // colonne sauterait à la largeur minimale au premier glissement).
+    const headerCell = (event.target as HTMLElement).closest('.grid-header-cell') as HTMLElement | null;
+    startWidth = getColWidth(pendingDay) || headerCell?.getBoundingClientRect().width || MIN_COLUMN_WIDTH_PX;
+    resizingDay.value = pendingDay;
+  },
+  onMove: (deltaX) => {
+    if (resizingDay.value === null) return;
+    columnWidths.value[resizingDay.value] = Math.max(MIN_COLUMN_WIDTH_PX, Math.round(startWidth + deltaX));
+  },
+  onEnd: () => {
+    resizingDay.value = null;
+  },
+});
 
 function startResize(event: MouseEvent, dayVal: number) {
-  startX = event.clientX;
-  resizingDay = dayVal;
-  startWidth = getColWidth(dayVal);
-  
-  document.addEventListener('mousemove', onResize);
-  document.addEventListener('mouseup', stopResize);
-  document.body.style.cursor = 'col-resize';
-  document.body.style.userSelect = 'none';
-}
-
-function onResize(event: MouseEvent) {
-  if (resizingDay === null) return;
-  const diff = event.clientX - startX;
-  let newWidth = startWidth + diff;
-  if (newWidth < 100) newWidth = 100; // largeur minimale
-  columnWidths.value[resizingDay] = newWidth;
-}
-
-function stopResize() {
-  document.removeEventListener('mousemove', onResize);
-  document.removeEventListener('mouseup', stopResize);
-  resizingDay = null;
-  document.body.style.cursor = '';
-  document.body.style.userSelect = '';
+  pendingDay = dayVal;
+  startColumnResize(event);
 }
 // ===============================================
 
@@ -375,22 +373,6 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
 
 .layer-bg {
   z-index: 1;
-}
-
-.resize-handle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 5px;
-  cursor: col-resize;
-  background-color: transparent;
-  transition: background-color var(--transition-fast);
-  z-index: 10;
-}
-
-.resize-handle:hover {
-  background-color: rgba(99, 102, 241, 0.5);
 }
 
 .no-timeslots-error {

@@ -2314,6 +2314,28 @@ class StsComplianceMixin:
 
 **`PAGINATION_ALL` est un sentinel de POSITION dans le sélecteur, jamais une taille de page réelle.** C'est le piège corrigé à l'introduction de ce paramètre : plusieurs endroits de `GenericList.vue` qui paginent (`totalPages`, `paginatedItems`, `pagedTreeRootRows` en mode arbre, `pagedGroupTree` en mode groupé) comparaient déjà `perPage.value === 10000` en dur pour détecter "Tout" et court-circuiter vers l'ensemble COMPLET (non tronqué) — correct par construction, mais fragile : un magic number répété à plusieurs endroits, sans garantie qu'un futur point de pagination s'en souvienne. Centralisé désormais dans une constante nommée (`PAGINATION_ALL = 10000`) et un computed dédié (`isUnlimitedPerPage`), pour qu'il n'existe plus qu'UN SEUL endroit à faire confiance — et pour que la règle soit explicite : quelle que soit la taille réelle de la ressource (bien au-delà de 10000 lignes y compris), "Tout"/`enableFrontEndPagination: false` affiche l'intégralité du jeu filtré, jamais tronqué à cette valeur. La performance sur un très grand jeu plat (non groupé, non arbre) reste assurée par le rendu virtuel (voir section C ci-dessus, `isVirtualMode`), pas par une troncature.
 
+### AF. Redimensionnement unifié des panneaux (`useDragResize.ts`, `ResizeHandle.vue`)
+
+Un seul geste de redimensionnement dans toute l'application (lot 0 de
+[reflexion_integration_llm.md](reflexion_integration_llm.md), §7). Avant, il était écrit trois fois,
+avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
+
+- **`composables/useDragResize.ts`** : le geste seul. Suivi de la souris image par image
+  (`requestAnimationFrame`), curseur `col-resize` et sélection de texte suspendue pendant le
+  glissement, nettoyage garanti (fin du glissement ou démontage). L'appelant reçoit le
+  déplacement horizontal (`onMove(deltaX)`) et décide de ce qu'il change. `useResizableWidth`
+  couvre le cas d'une seule largeur bornée, avec le sens selon le côté de la poignée (`edge`) et
+  des bornes évaluées au début de chaque glissement.
+- **`components/ResizeHandle.vue`** : la poignée. Zone de saisie de 8 px posée à cheval sur une
+  bordure (`edge` : `left`, `right`, ou `center` quand le parent est lui-même un séparateur de
+  1 px), sans place dans la mise en page ; au repos, seule la bordure du panneau se voit ; ligne
+  d'accent de 3 px (`--accent-primary`) au survol après 150 ms et pendant le glissement.
+- **Utilisateurs** : `SplitPanel.vue` (séparateur de 1 px entre panneaux, qui remplace la
+  gouttière de 10 px ; chaque panneau garde 150 px), `GridContainer.vue` (liste des cours à placer,
+  de 200 px à la largeur qui laisse 300 px à la grille, 800 px au plus), `BaseGrid.vue` (colonnes
+  des jours, 100 px au moins, en partant de la largeur réelle de l'en-tête), et le panneau de
+  l'assistant (module `llm_base`).
+
 ## 16. Architecture Multi-Base et Routage HTTP
 
 Une même instance Klepsydrix peut héberger plusieurs bases indépendantes (une par établissement/

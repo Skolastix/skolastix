@@ -1715,6 +1715,17 @@ setAppHost({
     record: formModel,
     leafId: computed(() => activeLeaf.value?.id),
   },
+  // Même chemin qu'un retour navigateur : l'URL est écrite, puis l'état est restauré depuis elle
+  // (voir restoreFromLocation, plus bas).
+  navigate: (url) => {
+    if (url !== window.location.pathname + window.location.search) window.history.pushState({}, '', url);
+    restoreFromLocation();
+  },
+  // Panneau latéral d'un module (assistant) : l'écran se resserre au lieu de passer dessous
+  // (variable lue par NotebooksTree.vue, .shell).
+  setSidePanelWidth: (px) => {
+    document.documentElement.style.setProperty('--module-side-panel-width', `${Math.max(0, Math.round(px))}px`);
+  },
 });
 
 // Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont
@@ -1801,14 +1812,18 @@ onMounted(async () => {
   // urlSelectedIds suffit à rejouer la restauration — NotebooksTree (watch sur initialPath) et
   // GenericList (watch sur items + hasAppliedInitialSelection réarmé au changement de title)
   // surveillent déjà ces refs en continu, aucun code de re-déclenchement supplémentaire ici.
-  window.addEventListener('popstate', () => {
-    urlPathIds.value = parseLocationPath();
-    const restored = readInitialUrlListState();
-    urlSelectedIds.value = restored.ids;
-    urlListState.value = { domain: restored.domain, groupBy: restored.groupBy, sort: restored.sort, perPage: restored.perPage, page: restored.page };
-    awaitingSelectionRestore = urlSelectedIds.value.length > 0;
-  });
+  window.addEventListener('popstate', restoreFromLocation);
 });
+
+// Restauration de l'écran depuis l'URL courante : retour navigateur, et navigation demandée par un
+// module (AppHost.navigate, ex. un lien de l'assistant).
+function restoreFromLocation() {
+  urlPathIds.value = parseLocationPath();
+  const restored = readInitialUrlListState();
+  urlSelectedIds.value = restored.ids;
+  urlListState.value = { domain: restored.domain, groupBy: restored.groupBy, sort: restored.sort, perPage: restored.perPage, page: restored.page };
+  awaitingSelectionRestore = urlSelectedIds.value.length > 0;
+}
 </script>
 
 <style scoped>

@@ -16,6 +16,10 @@
 // - `setup` : appelé une fois, à l'activation du module, avec l'hôte (`AppHost`) ; renvoie les
 //   branchements (`AppHooks`) que l'application appelle à des moments précis, sans rien savoir du
 //   module. Sans module qui les fournit, l'application fait sans (ex. : pas de score affiché).
+// - `llmTools` : outils que le module met à disposition de l'assistant (module llm_base), dans un
+//   fichier chargé seulement quand l'assistant les demande (`loadModuleLlmTools`). Le contrat est
+//   ici, dans le socle : un module métier déclare ses outils sans dépendre de llm_base (voir
+//   specs/reflexion_integration_llm.md §6.A).
 //
 // Vite découvre seul ces dossiers à la compilation (import.meta.glob ci-dessous) : ajouter un module
 // revient à ajouter son dossier, sans fichier central à modifier. Le code d'un module forme un
@@ -57,6 +61,32 @@ export interface AppHost {
   schools: Readonly<Ref<any[]>>;
   periodTypes: Readonly<Ref<any[]>>;
   selection: AppSelection;
+  /** Ouvre une adresse de l'application (chemin de menu, `?id=`, `?domain=`…) sans recharger la
+   *  page, comme le ferait l'utilisateur (voir services/urlState.ts, « URLs profondes »). */
+  navigate: (url: string) => void;
+  /** Largeur réservée à droite par un panneau latéral de module (0 : aucun), que l'écran laisse
+   *  libre au lieu de passer dessous. */
+  setSidePanelWidth: (px: number) => void;
+}
+
+/** Ce que l'assistant met à disposition d'un outil pendant son exécution (module llm_base). */
+export interface LlmToolContext {
+  host: AppHost;
+  /** Tous les enregistrements lisibles d'une ressource, depuis le cache partagé de l'interface
+   *  (rechargés seulement s'ils sont périmés), avec les droits de l'utilisateur. */
+  readAll: (resource: string) => Promise<any[]>;
+  /** Nom d'affichage d'un enregistrement d'une ressource. */
+  displayName: (resource: string, id: number | null | undefined) => Promise<string | null>;
+}
+
+/** Outil offert au LLM : décrit dans le champ `tools` de la requête (format OpenAI), exécuté dans
+ *  le navigateur. Le résultat est sérialisé en JSON et renvoyé au LLM. */
+export interface LlmTool {
+  name: string;
+  description: string;
+  /** Schéma JSON des paramètres (`function.parameters` du format OpenAI). */
+  parameters: Record<string, any>;
+  execute: (args: Record<string, any>, context: LlmToolContext) => Promise<unknown>;
 }
 
 /** Impact d'une suppression, annoncé par un module avant confirmation (ex. : cours dépositionnés). */
@@ -114,6 +144,8 @@ export interface FrontendModuleDefinition {
   widgets?: Record<string, { component: () => Promise<any>; contexts?: WidgetContext[] }>;
   overlays?: Record<string, () => Promise<any>>;
   setup?: (host: AppHost) => AppHooks;
+  /** Outils pour l'assistant, chargés à la demande (voir `LlmTool`). */
+  llmTools?: () => Promise<{ default: LlmTool[] }>;
 }
 
 export interface ServerModule {
@@ -139,6 +171,7 @@ const widgets: Record<string, { component: Component; contexts: WidgetContext[] 
 const overlays = shallowReactive<Record<string, Component>>({});
 const pages = new Set<string>();
 const hooks = shallowReactive<AppHooks[]>([]);
+const llmToolLoaders: Record<string, () => Promise<{ default: LlmTool[] }>> = {};
 const activated = new Set<string>();
 let appHost: AppHost | null = null;
 
@@ -177,6 +210,9 @@ export async function activateModules(names: string[], loaders: Record<string, L
     for (const [overlayName, load] of Object.entries(definition.overlays || {})) {
       overlays[overlayName] = defineAsyncComponent(load);
     }
+    if (definition.llmTools) {
+      llmToolLoaders[name] = definition.llmTools;
+    }
     if (definition.setup) {
       hooks.push(definition.setup(getAppHost()));
     }
@@ -191,6 +227,26 @@ export function getModuleOverlays(): Record<string, Component> {
 /** Branchements des modules activés qui fournissent `name`, dans l'ordre d'activation. */
 export function getModuleHooks<K extends keyof AppHooks>(name: K): NonNullable<AppHooks[K]>[] {
   return hooks.map((entry) => entry[name]).filter((hook): hook is NonNullable<AppHooks[K]> => typeof hook === 'function');
+}
+
+/**
+ * Outils pour l'assistant de tous les modules activés, chargés à la demande : le fichier `llmTools`
+ * d'un module n'est téléchargé qu'ici. Un nom d'outil déjà pris est refusé (le premier module gagne,
+ * dans l'ordre d'activation) et signalé dans la console.
+ */
+export async function loadModuleLlmTools(): Promise<LlmTool[]> {
+  const loaded = await Promise.all(Object.entries(llmToolLoaders).map(async ([module, load]) => ({ module, tools: (await load()).default || [] })));
+  const byName = new Map<string, LlmTool>();
+  for (const { module, tools } of loaded) {
+    for (const tool of tools) {
+      if (byName.has(tool.name)) {
+        console.warn(`Outil d'assistant « ${tool.name} » déclaré deux fois (module ${module}) : ignoré.`);
+        continue;
+      }
+      byName.set(tool.name, tool);
+    }
+  }
+  return [...byName.values()];
 }
 
 /** Composant d'un panneau fourni par un module, ou null (App.vue n'en connaît pas le nom). */
@@ -229,6 +285,7 @@ export function resetModuleRegistry(): void {
   for (const key of Object.keys(overlays)) delete overlays[key];
   pages.clear();
   hooks.splice(0);
+  for (const key of Object.keys(llmToolLoaders)) delete llmToolLoaders[key];
   activated.clear();
   appHost = null;
 }

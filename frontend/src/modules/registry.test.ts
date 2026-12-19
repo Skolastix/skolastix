@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 import ModulePanel from '../components/ModulePanel.vue';
-import { isModulePage,
+import { isModulePage, loadModuleLlmTools,
   activateModules, availableFrontendModules, getModuleHooks, getModuleOverlays, getModulePanel, getModuleWidget,
   missingFrontendModules, resetModuleRegistry, setAppHost,
 } from './registry';
@@ -70,6 +70,7 @@ describe('registre des modules frontend', () => {
       loading: ref(false), reloadData: () => {}, notify: () => {}, queryClient: {} as any,
       invalidateResource: () => {}, schools: ref([]), periodTypes: ref([]),
       selection: { resourceKey: ref('schools'), selectedIds: ref([]), record: ref({}), leafId: ref(undefined) },
+      navigate: () => {}, setSidePanelWidth: () => {},
     };
     setAppHost(host);
     let received: AppHost | null = null;
@@ -97,5 +98,19 @@ describe('registre des modules frontend', () => {
     await activateModules([], loaders);
     expect(Object.keys(getModuleOverlays())).toEqual([]);
     expect(getModuleHooks('fetchHeatmap')).toEqual([]);
+  });
+
+  it('ne charge les outils d\'assistant d\'un module qu\'à la demande, et refuse un nom en double', async () => {
+    let downloads = 0;
+    const tool = (name: string) => ({ name, description: name, parameters: { type: 'object', properties: {} }, execute: async () => name });
+    await activateModules(['planning', 'rooms', 'silent'], {
+      './planning/index.ts': async () => ({ default: { llmTools: async () => { downloads += 1; return { default: [tool('get_timetable')] }; } } }),
+      './rooms/index.ts': async () => ({ default: { llmTools: async () => ({ default: [tool('find_free_rooms'), tool('get_timetable')] }) } }),
+      './silent/index.ts': async () => ({ default: {} }),
+    });
+    expect(downloads).toBe(0);
+    const tools = await loadModuleLlmTools();
+    expect(downloads).toBe(1);
+    expect(tools.map((t) => t.name).sort()).toEqual(['find_free_rooms', 'get_timetable']);
   });
 });
