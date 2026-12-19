@@ -605,7 +605,7 @@ documentation qui la porte.
   d'Albert se comptent en jetons par minute.
 - **Un savoir-faire relisible par des gens du métier** : un fichier Markdown qu'un personnel de
   direction peut corriger, versionné avec le module, vérifié par le jeu de questions de référence
-  (lot 7).
+  (lot 8).
 
 **Ce que ça coûte.** Un aller-retour de plus vers le LLM quand un skill est chargé ; la maintenance
 d'une procédure qui nomme des outils et des écrans ; et le risque d'en écrire trop. Une simple
@@ -826,12 +826,13 @@ document rejoint `specs/archive/`.
 | 4 | Liens vers les écrans et les rapports | 3 | Réponses avec liens cliquables qui ouvrent le bon écran |
 | 5 | Base de connaissance | 3 | Questions sur le fonctionnement, réponses tirées de la doc |
 | 6 | Outils métier des modules | 3 | Emploi du temps, salles libres, score, explication de placement |
-| 7 | Mise en service | 4, 5, 6 | Jeu de questions de référence, skills, documentation, traductions |
-| 8 | Pièces jointes dans le chat (lecture) | 7 | Une question sur un tableur, un PDF, un document Word ou une image obtient une réponse |
-| 9 | Outils d'écriture | 7 | Une modification demandée dans le chat est enregistrée après confirmation de l'utilisateur |
+| 7 | Mise en service | 4, 5, 6 | Jeu de questions de référence et lanceur prêts, documentation, traductions |
+| 8 | Évaluation sur gpt-oss-120b et skills | 7 | Les 30 questions passées sur gpt-oss-120b, un skill écrit pour chaque échec récurrent |
+| 9 | Pièces jointes dans le chat (lecture) | 8 | Une question sur un tableur, un PDF, un document Word ou une image obtient une réponse |
+| 10 | Outils d'écriture | 8 | Une modification demandée dans le chat est enregistrée après confirmation de l'utilisateur |
 
-Les lots 4, 5 et 6 sont indépendants entre eux et peuvent avancer en parallèle. Les lots 8 et 9
-aussi ; l'import d'une pièce jointe dans la base demande les deux (fin du lot 9).
+Les lots 4, 5 et 6 sont indépendants entre eux et peuvent avancer en parallèle. Les lots 9 et 10
+aussi ; l'import d'une pièce jointe dans la base demande les deux (fin du lot 10).
 
 ### Lot 0 — Prérequis du socle
 
@@ -919,24 +920,52 @@ propose pas ses outils, et que `test_architecture.py` reste vert (aucun import d
 
 - **Jeu de questions de référence** : une trentaine de questions réelles (données, pilotage,
   fonctionnement, demandes de modification, tentative d'injection dans une donnée), avec la réponse
-  attendue ; passé sur Albert avant la mise en service, puis à chaque changement de prompt, de
-  modèle ou de skill. Il comprend des questions pour chacun des quatre skills candidats (§6.K).
-- **Skills** : un skill est écrit pour chaque échec récurrent du jeu de questions sur une tâche en
-  plusieurs étapes, en commençant par les quatre candidats s'ils échouent ;
-  `verifier_service_enseignant` attend le chapitre « Comment le logiciel calcule » (lot 5). Chaque
-  skill est relu par un personnel de direction.
+  attendue (`llm_base/reference/questions.yaml`), et son lanceur dans un vrai navigateur
+  (`backend/tools/llm_reference.py`). Il comprend des questions pour chacun des quatre skills
+  candidats (§6.K). Son passage et ce qui en découle font le lot 8.
 - **Documentation utilisateur** : obtenir une clé Albert, configurer la base, ce que l'assistant
   sait et ne sait pas faire, rappel RGPD ; guide du super-administrateur pour la partie instance.
 - **Traductions** des textes de l'interface et du serveur (`architecture.md` §28.L).
-- Report des conclusions durables dans `spec.md` et `architecture.md`, puis archivage de ce
-  document.
+- Report des conclusions durables dans `spec.md` et `architecture.md` ; l'archivage de ce document
+  attend le dernier lot.
 
-### Lot 8 — Pièces jointes dans le chat (lecture)
+### Lot 8 — Évaluation sur gpt-oss-120b et skills
+
+**Objectif.** Mesurer ce que vaut l'assistant sur le modèle de la mise en service, et l'améliorer
+là où il échoue : c'est ce lot qui dit si l'assistant peut être ouvert aux établissements.
+
+- **Prérequis : un fournisseur de gpt-oss-120b.** `openweight-large` chez Albert, ou le même modèle
+  chez un autre fournisseur compatible OpenAI (OpenRouter payant, Scaleway, OVHcloud…). Les essais
+  sur d'autres modèles (modèles gratuits d'OpenRouter) ne sont qu'indicatifs : seul un passage sur
+  gpt-oss-120b fait foi.
+- **Passage des 30 questions** avec le lanceur, sur la base de démonstration, dans une conversation
+  neuve par question. Chaque réponse est classée à la lecture du rapport : juste, incomplète,
+  fausse, refus attendu (modification, sécurité). Le rapport est conservé avec la date, le
+  fournisseur et le modèle.
+- **Corriger d'abord ce qui n'est pas un skill** : un échec qui tient à la description d'un outil, à
+  l'aide d'un champ ou au prompt se corrige là. Un premier passage indicatif a déjà montré deux
+  cas : Q11 (heures des 6e par discipline) tâtonne en huit appels sans utiliser `aggregate`, et Q04
+  cherche la classe par trois appels avant `get_timetable`.
+- **Skills** : un skill est écrit pour chaque échec récurrent sur une tâche en plusieurs étapes,
+  en commençant par les quatre candidats (§6.K) s'ils échouent, à partir des brouillons de
+  `<module>/llm/skill_drafts/`. Chaque skill est relu par un personnel de direction, puis activé
+  (déplacé dans `<module>/llm/skills/`).
+- **Repasser les questions** après chaque correction ou skill, pour vérifier le gain et l'absence de
+  régression ; puis à chaque changement de prompt, de modèle ou de skill, et avant toute mise en
+  service.
+
+**Fin du lot.** Un rapport de passage sur gpt-oss-120b, les échecs restants expliqués, les skills
+utiles actifs. Le choix du modèle qui voit les images (lot 9) s'appuie sur ce même jeu de questions.
+
+**Coût.** Environ 90 requêtes au modèle par passage complet (une par aller-retour avec les outils),
+de l'ordre de 600 000 jetons envoyés.
+
+### Lot 9 — Pièces jointes dans le chat (lecture)
 
 **Objectif.** Joindre un fichier à une question : export d'un autre logiciel, tableau de répartition,
 note de service, photo d'un emploi du temps papier. L'assistant le lit, en répond, le compare aux
 données de la base. **Lecture seule** : faire entrer le contenu d'un fichier dans la base relève du
-lot 9, avec sa confirmation.
+lot 10, avec sa confirmation.
 
 **Principe : tout se lit dans le navigateur.** Le fichier n'est jamais enregistré sur le serveur et
 n'y demande aucune dépendance nouvelle : il n'atteint le fournisseur, par le relais, que sous forme
@@ -950,14 +979,17 @@ exigences RGPD et SecNumCloud (§3, §4.A).
 | Word (.docx) | Extraction du texte dans le navigateur (mammoth.js) | Le texte, avec `read_attachment` |
 | Photo, scan | Réduite dans le navigateur (environ 1 500 px sur le grand côté), encodée en `data:image/…;base64` | Une partie `image_url` du message, au format OpenAI standard |
 
-Envoyer le fichier binaire tel quel au modèle n'est pas possible : l'API de conversation n'accepte que
-du texte et des images (`image_url`), ni PDF, ni document Word. Une photo de tableur serait possible
-mais absurde : la lecture des chiffres serait approximative.
+Un modèle ne lit que du texte et des images. Dans les assistants grand public (ChatGPT, Claude…),
+c'est l'application, et non le modèle, qui convertit un fichier joint : texte extrait d'un PDF ou d'un
+document Word, pages rendues en images, tableur ouvert par du code. L'API de conversation d'Albert ne
+fait pas cette conversion : elle n'accepte que du texte et des images (`image_url`). C'est donc
+Klepsydrix qui convertit le fichier, dans le navigateur, avant de l'envoyer. Pour un tableur, on lit
+les cellules, plutôt que d'en envoyer une capture que le modèle déchiffrerait de façon approximative.
 
 **Le modèle doit voir les images.** `openweight-large` (`gpt-oss-120b`) ne lit que du texte. Chez
 Albert, `openweight-medium` (Gemma 4 31B) et `openweight-small` (Ministral 8B) acceptent des images ;
 `mistral-medium-3-5` est réservé aux administrations partenaires. Deux options, tranchées par le jeu
-de questions de référence (lot 7) :
+de questions de référence (lot 8) :
 
 - tout passer sur `openweight-medium`, s'il appelle les outils aussi bien ;
 - ajouter un paramètre `LLM_VISION_MODEL`, utilisé pour les seuls messages qui contiennent une image.
@@ -981,7 +1013,7 @@ les résultats d'outils s'étend aux pièces jointes (injection par un document 
 contenu n'est rendu en HTML.
 
 **Précision.** Un modèle qui voit lit une grille photographiée de façon approximative : assez pour
-répondre à une question, pas pour importer des données sans relecture. Pour l'import (lot 9), la
+répondre à une question, pas pour importer des données sans relecture. Pour l'import (lot 10), la
 confirmation avant écriture sert de garde-fou.
 
 **Interface.** Bouton « joindre » et glisser-déposer dans la zone de saisie, pastille du fichier
@@ -994,10 +1026,10 @@ jours ; Word : une demi-journée.
 budget, réduction des images, remplacement de l'image dans l'historique, refus au-delà des bornes,
 document contenant des instructions ; vérification dans le navigateur.
 
-### Lot 9 — Outils d'écriture
+### Lot 10 — Outils d'écriture
 
 **Objectif.** Ouvrir les usages 1 et 3 (§8) : une contrainte ou une préférence décrite en langage
-naturel, une action en masse décrite en une phrase ; avec le lot 8, l'import du contenu d'une pièce
+naturel, une action en masse décrite en une phrase ; avec le lot 9, l'import du contenu d'une pièce
 jointe. Le lot commence par un découpage détaillé, à valider avant d'écrire le code.
 
 **Principes, déjà fixés.**
@@ -1047,9 +1079,10 @@ questions d'écriture ajoutées au jeu de référence.
 | 5 | Fait | Chapitre `user_doc/comment_le_logiciel_calcule.md` (sans la demi-pension, pas encore implémentée) ; aide ajoutée à cinq champs des cours seulement |
 | 6 | Fait | Pas d'outil propre à `timetable_preparation` : le TRMD (`trmd_syntheses`) est lu par les outils génériques, qui rendent toute durée (`ui_type` « duration ») en heures |
 | Périmètre et quota | Fait | Prompt système composé par le relais (message `system` du client refusé) ; quota quotidien de jetons par compte (`LLM_DAILY_TOKEN_QUOTA`, table `llm_usage`, module en 1.1.0) |
-| 7 | En partie | Jeu de 30 questions et lanceur Playwright prêts, vérifiés sur un faux fournisseur ; **le passage sur Albert reste à faire**, et avec lui le choix des skills à activer (brouillons dans `<module>/llm/skill_drafts/`). **Le passage qui fait foi se fait sur gpt-oss-120b** (`openweight-large` chez Albert, ou le même modèle chez un autre fournisseur), sur les 30 questions : les essais sur d'autres modèles (modèles gratuits d'OpenRouter, faute de quota) ne sont qu'indicatifs, et seront tous repris dès qu'un fournisseur de gpt-oss-120b sera disponible |
-| 8 | À faire | — |
+| 7 | Fait | Jeu de 30 questions et lanceur Playwright prêts, vérifiés sur un faux fournisseur ; documentation utilisateur et traductions faites |
+| 8 | À faire | **Le passage qui fait foi se fait sur gpt-oss-120b** (`openweight-large` chez Albert, ou le même modèle chez un autre fournisseur), sur les 30 questions ; puis le choix des skills à activer (brouillons dans `<module>/llm/skill_drafts/`). Un premier passage indicatif de 10 questions sur un modèle gratuit d'OpenRouter (Nemotron) a été perdu (défaut du lanceur, corrigé depuis) ; ses appels d'outils montrent déjà Q11 et Q04 à reprendre. Tous les essais sur d'autres modèles seront repris dès qu'un fournisseur de gpt-oss-120b sera disponible |
 | 9 | À faire | — |
+| 10 | À faire | — |
 
 Changements du socle faits pour l'assistant, utiles ailleurs : `evaluateDomain` suit la notation d'Odoo
 sur les champs multiples et pour `false` ; `core/rate_limit.py` accepte des bornes par usage ;
