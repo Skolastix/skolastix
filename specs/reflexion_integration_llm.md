@@ -44,7 +44,10 @@ un. Un module qui ajoute un modèle le rend ainsi accessible au LLM sans travail
 
 **Première étape : lecture seule.** Les outils ne font d'abord que lire. Pour une modification, le
 LLM explique la marche à suivre et donne un lien vers l'écran où l'utilisateur la fera lui-même
-(§6.F). Les outils d'écriture viendront ensuite, avec une confirmation à l'écran (§9).
+(§6.F). Les outils d'écriture viendront ensuite, et **toute écriture** demandée par le LLM
+(création, modification, suppression, unitaire ou en masse) sera soumise à une confirmation de
+l'utilisateur à l'écran avant d'être enregistrée ; la forme de cette confirmation reste à choisir
+(§9).
 
 ## 3. Confidentialité (RGPD)
 
@@ -52,10 +55,14 @@ La base contient des données d'élèves mineurs et de personnels. Envoyer ces d
 en ligne relève du délégué à la protection des données de l'établissement et de la doctrine
 ministérielle, pas d'un simple choix technique. D'où trois règles :
 
-- les fournisseurs **souverains** sont recommandés : Albert, la plateforme de la DINUM, pour les
-  établissements qui y ont accès, ou un modèle local (§4) ;
-- le recours à un **service commercial** est un choix explicite de l'administrateur, signalé par un
-  avertissement dans l'interface ;
+- les fournisseurs **souverains** sont recommandés : Albert, la plateforme de la DINUM, seul
+  fournisseur pris en charge dans la première version (§4), et plus tard éventuellement un modèle
+  local ;
+- le recours à un **service commercial**, s'il est un jour pris en charge, sera un choix explicite,
+  signalé par un avertissement dans l'interface. Il reviendra à **l'administrateur de chaque
+  base**, qui renseigne les paramètres système (§5) sous la responsabilité de l'établissement ;
+  l'administrateur de l'instance n'aura pas à le valider, puisque la clé est obtenue par
+  l'établissement et ne vaut que pour sa base ;
 - les données transmises au modèle sont **minimisées** : seuls les champs utiles à la question, et
   noms d'élèves pseudonymisés quand c'est possible.
 
@@ -64,6 +71,11 @@ ministérielle, pas d'un simple choix technique. D'où trois règles :
 Klepsydrix prend en charge une **liste courte de fournisseurs**, testés et documentés, plutôt que
 « n'importe quel service compatible OpenAI ». Sinon chaque combinaison exotique devient une demande
 de support, ce qui est le vrai coût de cette fonctionnalité pour un projet open source sans revenus.
+
+**Première version : Albert seul.** C'est le seul fournisseur testé et documenté au départ, et le
+fournisseur par défaut. Les deux autres familles (§4.B, §4.C) restent possibles par la même
+interface compatible OpenAI, mais ne sont pas prises en charge tant que le besoin ne s'en fait pas
+sentir ; ce choix pourra changer.
 
 ### A. Albert (DINUM) — fournisseur mis en avant
 
@@ -91,8 +103,12 @@ question du RGPD, sans infrastructure à monter. Caractéristiques relevées dan
 Points à surveiller, qui conditionnent son usage :
 
 - **Éligibilité** : l'accès est ouvert aux agents de l'État et aux organismes sous sa tutelle, par
-  ProConnect. La documentation ne tranche pas explicitement le cas des personnels des établissements
-  scolaires, ni celui des collectivités ; les établissements privés n'y ont pas accès.
+  ProConnect ; les établissements privés n'y ont pas accès. La documentation ne cite pas
+  explicitement les personnels des établissements scolaires. **Hypothèse retenue** : les
+  personnels de l'Éducation nationale, agents de l'État, peuvent générer en autonomie une clé
+  Albert depuis le Playground, avec leur compte ProConnect. C'est ce qui fait d'Albert le
+  fournisseur par défaut ; si l'hypothèse tombait, il faudrait passer par une convention avec la
+  DINUM ou par l'académie.
 - **Accès en expérimentation gratuit, avec des quotas par compte utilisateur** (de l'ordre de
   1 000 requêtes par jour sur le grand modèle). Une clé unique pour toute l'instance épuiserait vite
   ce quota : d'où une clé par base (§5), et au besoin une demande de passage en production.
@@ -102,19 +118,30 @@ Points à surveiller, qui conditionnent son usage :
 ### B. Modèle local
 
 Ollama, ou tout serveur compatible OpenAI, hébergé par l'établissement, l'académie ou sur le
-serveur de l'instance. C'est l'option des établissements qui n'ont pas accès à Albert et refusent un
-service commercial. Elle demande une machine capable de faire tourner un modèle qui gère l'appel
-d'outils.
+serveur de l'instance. Ce serait l'option des établissements qui n'ont pas accès à Albert et
+refusent un service commercial. Elle demande une machine capable de faire tourner un modèle qui gère
+l'appel d'outils, ce qu'un établissement sans compétence technique ne peut pas assurer seul : il
+faudrait un serveur académique mutualisé, ou le serveur de l'instance s'il est assez puissant.
+**Non pris en charge dans la première version** (§4).
 
 ### C. Services commerciaux
 
-Un ou deux services en ligne testés, en option explicite, avec l'avertissement RGPD du §3.
+Un ou deux services en ligne testés, en option explicite, avec l'avertissement RGPD du §3. **Non
+pris en charge dans la première version** (§4).
+
+### D. Modèle exécuté dans le navigateur : écarté
+
+Faire tourner le modèle dans le navigateur, comme SolverForge en mode client, supprimerait l'envoi
+des données à un tiers. C'est **techniquement hors de portée** des postes des établissements : un
+modèle capable d'appel d'outils fiable pèse plusieurs gigaoctets, et demande une mémoire et un
+processeur graphique que les PC des lycées et collèges n'ont pas. La question pourra être rouverte
+si les modèles légers progressent.
 
 ## 5. Configuration
 
 **Chaque base apporte son modèle (BYOK).** L'éditeur ne paie rien. Le branchement passe par une
-interface compatible OpenAI, commune aux trois familles de fournisseurs, et se règle **base par
-base**, par trois paramètres système :
+interface compatible OpenAI, commune à toutes les familles de fournisseurs (§4), et se règle
+**base par base**, par trois paramètres système :
 
 | Clé | Contenu | Exemple (Albert) |
 |---|---|---|
@@ -132,10 +159,10 @@ Pourquoi des paramètres système plutôt que `instance.yaml` :
   système », sans intervention sur le serveur ni redémarrage ;
 - **la configuration suit la base** : sauvegardée, restaurée ou déplacée avec elle.
 
-Les trois clés sont déclarées par le module `llm_base` avec `declare_setting` (`architecture.md` §28.I) :
-elles n'existent que dans les bases où le module est chargé. Une base neuve reçoit `LLM_ENDPOINT` et
-`LLM_MODEL` préremplis pour Albert et une clé vide ; tant que la clé est vide, l'assistant est
-désactivé et l'interface explique comment l'obtenir.
+Les trois clés sont déclarées par le module `llm_base` avec `declare_setting` (`architecture.md`
+§28.I) : elles n'existent que dans les bases où le module est chargé. Une base neuve reçoit
+`LLM_ENDPOINT` et `LLM_MODEL` préremplis pour Albert et une clé vide ; tant que la clé est vide,
+l'assistant est désactivé et l'interface explique comment l'obtenir.
 
 **La clé est un secret.** `LLM_API_KEY` est déclarée avec `secret=True` (mécanisme du socle,
 `architecture.md` §28.I) : l'API ne la renvoie jamais en clair, seulement un masque (`••••` suivi des
@@ -222,7 +249,11 @@ module expose donc :
 Le relais reste mince, mais c'est le point de contrôle côté serveur :
 
 - **droit** : réservé aux membres d'un groupe « Assistant » livré par le module (`security.json`),
-  que l'administrateur attribue ;
+  **attribué par défaut à tous les utilisateurs** de la base ; l'administrateur peut en retirer
+  certains. Appartenir au groupe ne suffit pas : tant que l'administrateur de
+  la base n'a pas renseigné les trois paramètres, le relais refuse et le panneau affiche l'état « non
+  configuré » (§6.G). Renseigner ces paramètres **est** la validation du fournisseur par
+  l'établissement ;
 - **modèle imposé** : celui du paramètre `LLM_MODEL`, jamais un modèle choisi par le client ;
 - **plafonds** : longueur des messages, nombre de requêtes par utilisateur et par minute (même
   mécanisme que la limitation existante, `core/rate_limit.py`), délai d'attente ;
@@ -281,7 +312,10 @@ question mal comprise ne tourne pas sans fin. Un outil inconnu ou des paramètre
 
 **La conversation vit dans le navigateur** : en mémoire, et dans le `sessionStorage` pour survivre à
 un rechargement de page. Elle est propre à la base ouverte et disparaît à la déconnexion. Un bouton
-l'efface.
+l'efface. Rien n'est gardé d'une session à l'autre : c'est le choix le plus simple au regard du
+RGPD, puisque aucun échange contenant des données personnelles n'est conservé. Garder un historique
+serait une évolution à part, avec ses propres règles (durée de conservation, droit d'accès et
+d'effacement).
 
 **Le contexte de l'écran** est fourni par l'hôte (`AppHost.selection`) : ressource et feuille de
 menu affichées, enregistrement ouvert, sélection. Il est ajouté au prompt système, pour que
@@ -367,13 +401,14 @@ description, schéma JSON des paramètres), pas en prose dans le prompt.
 | `aggregate` | ressource, domaine, regrouper par, mesures | Nombre, somme, moyenne, minimum, maximum, éventuellement par valeur d'un ou plusieurs champs |
 | `list_screens` | ressource (facultatif) | Écrans accessibles à l'utilisateur (menus filtrés par ses droits, `/api/ui/menus`), pour construire les liens |
 | `search_documentation` | question | Passages de la documentation (§6.H) |
+| `load_skill` | nom | Procédure complète d'un skill (§6.K) |
 | `list_reports` | — | Rapports imprimables disponibles (registre du socle, `/api/report/registry`), pour proposer un lien de téléchargement |
 
 **Outils métier, déclarés par les modules** qui possèdent les données ou les calculs, par le
 point d'extension `llmTools` du socle (§6.A). **Règle : un module n'écrit un outil que si la
 question demande un calcul ou un croisement que `search_records` et `aggregate` ne savent pas
 faire.** Ainsi, les cours non placés ne demandent pas d'outil : c'est `search_records` sur `courses`
-avec le domaine `timeslot_id = false`.
+avec le domaine `status = UNPLACED`.
 
 | Module | Outil | Ce qu'il fait |
 |---|---|---|
@@ -397,7 +432,7 @@ droits.
 Le LLM désigne un écran par une **adresse interne**, que le panneau transforme en lien :
 
 ```
-[Cours non placés de 6eB](klepsydrix:courses_list?domain=[["division_ids","in",[12]],["timeslot_id","=",false]])
+[Cours non placés de 6eB](klepsydrix:courses_list?domain=[["division_ids","in",[12]],["status","=","UNPLACED"]])
 ```
 
 - le panneau ne rend un lien que si la **feuille de menu existe et que l'utilisateur y a accès**
@@ -435,6 +470,37 @@ par le backend : la documentation se trouve sur le serveur, et un module peut y 
 à terme, un dossier `doc/` par module, indexé seulement si le module est chargé dans la base. Les
 documents techniques (`specs/`) n'en font pas partie : ils parlent de code, pas d'usage.
 
+**Le cas de `spec.md`.** La spécification fonctionnelle contient ce qui manque le plus aux guides
+pour répondre à « pourquoi ? » : les règles métier et de calcul (BR-xxx : demi-pension, alternances,
+sens des contraintes) et la signification précise de chaque objet et de ses champs. Elle n'est
+pourtant **pas indexée telle quelle** :
+
+- **elle est écrite pour des développeurs** : noms de classes et de composants, renvois au code,
+  historique des clarifications, que le LLM reprendrait dans ses réponses à un chef d'établissement ;
+- **elle décrit aussi ce qui n'existe pas encore** (« choix arrêtés, pas encore implémentés ») : le
+  LLM présenterait comme disponible une fonction qui ne l'est pas, ce qui est pire que de ne rien
+  dire ;
+- **elle ignore les modules** : document unique, elle décrirait à une base sans
+  `timetable_preparation` un TRMD qu'elle n'a pas ;
+- **elle est volumineuse et mêle deux registres** : environ 34 000 mots, contre 13 600 pour les deux
+  guides réunis, avec un gabarit en partie anglais ; la recherche ramènerait souvent un passage
+  technique avant le bon paragraphe d'un guide.
+
+Son contenu utile passe plutôt par le canal qui convient à chaque type d'information :
+
+| Contenu de `spec.md` | Canal | Pourquoi |
+|---|---|---|
+| Sens des champs et des objets | Aide des champs dans le modèle (`info={"help": …}`), publiée par le schéma et renvoyée par `describe_resource` | Toujours à jour avec le code, filtrée par les modules chargés, traduite |
+| Termes métier (TRMD, MEF, partition…) | Glossaire du prompt système, tiré des « Key Entities » | Utile à chaque question, court et stable |
+| Règles de calcul (BR-xxx) | Un chapitre « Comment le logiciel calcule » dans `user_doc/`, rédigé pour l'utilisateur, puis indexé | Sert aussi aux lecteurs humains ; ne décrit que ce qui existe |
+| Détails d'implémentation, historique, choix à venir | Rien | Inutile ou trompeur pour l'utilisateur |
+
+Le chapitre de `user_doc/` est le seul vrai travail de rédaction. Il comble un manque des guides que
+l'assistant rendrait visible de toute façon : un utilisateur finira par demander « pourquoi », et le
+LLM n'aura de bonne réponse que si la documentation utilisateur la contient. Il est à écrire avant
+la mise en service de l'assistant, et à tenir à jour avec les règles de `spec.md` dans le même cycle
+d'évolution (`AGENTS.md`).
+
 **Recherche textuelle BM25** (classement par mots-clés), écrite en Python pur, en mémoire,
 reconstruite au démarrage ; elle renvoie les meilleurs passages avec leur titre et la page d'où ils
 viennent, que le LLM cite. Une recherche sémantique par embeddings est écartée tant que la
@@ -471,7 +537,8 @@ Composé par le harnais à chaque tour :
    lien vers l'écran ; ne citer de données personnelles que ce qui est utile à la réponse ;
 2. **glossaire métier** (§6.H) ;
 3. **contexte** : date, base, établissement, écran et enregistrement affichés ;
-4. **format des liens** internes (§6.F).
+4. **format des liens** internes (§6.F) ;
+5. **liste des skills** disponibles, nom et description seulement (§6.K).
 
 Chaque module peut y ajouter un court paragraphe (même point d'extension que ses outils). La
 définition des outils, elle, passe par le champ `tools`.
@@ -489,6 +556,133 @@ définition des outils, elle, passe par le champ `tools`.
 - **Clé** : jamais transmise au navigateur (§6.B).
 - **Traces** : aucun contenu d'échange conservé côté serveur (§6.B) ; côté fournisseur, Albert ne
   conserve rien (§4.A).
+
+### K. Skills : des procédures métier chargées à la demande
+
+Un **skill** est une procédure écrite pour le LLM, qui dit **comment répondre à un type de question
+avec les outils** : dans quel ordre les appeler, quoi vérifier, quels pièges éviter, comment
+présenter le résultat et vers quel écran renvoyer. Il ne décrit pas ce que fait le logiciel, rôle
+de la documentation (§6.H), et ne recopie jamais une règle métier : il renvoie à l'outil ou à la
+documentation qui la porte.
+
+**Fonctionnement.**
+
+- **Rangement** : chaque module livre ses skills avec son code, dans `llm/skills/`, un fichier
+  Markdown par skill, avec un en-tête `name` et `description` (une ligne). Une base qui n'a pas le
+  module n'a pas ses skills ; le backend sert ceux des modules chargés, comme la documentation.
+- **Ce que le LLM voit d'emblée** : le prompt système (§6.I) ne contient que le nom et la
+  description de chaque skill.
+- **Chargement** : quand une question correspond, le LLM appelle l'outil générique
+  `load_skill(nom)`, qui renvoie la procédure complète ; il la suit avec les outils habituels.
+- **Confiance** : un skill est livré avec le code et relu comme lui ; c'est une consigne, au
+  contraire des données lues par les outils (§6.J).
+
+**Ce qu'on y gagne.**
+
+- **De meilleures réponses aux tâches en plusieurs étapes**, surtout avec des modèles de taille
+  moyenne comme ceux d'Albert, qui trouvent moins bien seuls le bon enchaînement d'outils.
+- **Un prompt court** : une procédure ne coûte des jetons que quand elle sert, alors que les quotas
+  d'Albert se comptent en jetons par minute.
+- **Un savoir-faire relisible par des gens du métier** : un fichier Markdown qu'un personnel de
+  direction peut corriger, versionné avec le module, vérifié par le jeu de questions de référence
+  (lot 7).
+
+**Ce que ça coûte.** Un aller-retour de plus vers le LLM quand un skill est chargé ; la maintenance
+d'une procédure qui nomme des outils et des écrans ; et le risque d'en écrire trop. Une simple
+recherche n'a pas besoin de skill. **Règle : on écrit un skill pour un échec récurrent du jeu de
+questions de référence sur une tâche en plusieurs étapes**, pas d'avance.
+
+**Premiers candidats.** Quatre tâches dont on peut prévoir qu'elles en auront besoin :
+
+#### 1. `expliquer_cours_non_place` (module `timetable_solver`)
+
+*Description* : expliquer pourquoi un cours n'est pas placé, ou pourquoi il ne peut pas aller sur
+un créneau donné.
+
+1. Identifier le cours (`get_record` sur `courses`) : classes ou groupes, enseignants, durée,
+   alternance, salles requises, matériels. Si la question vise « les cours non placés » d'une
+   classe, les lister d'abord (`search_records`, `status = UNPLACED`) et traiter chacun.
+2. Appeler `explain_placement` : c'est la seule source de la cause. Ne jamais déduire une cause
+   sans ce résultat.
+3. Regrouper les créneaux par contrainte bloquante, et citer les trois causes les plus fréquentes
+   avec le nombre de créneaux concernés : enseignant déjà occupé, classe ou groupe déjà occupé,
+   salle requise indisponible, indisponibilité déclarée, demi-pension, récréation…
+4. Si **aucun** créneau n'est possible, chercher ce qui ferme tout : indisponibilités des
+   enseignants (`resource_constraints`), salle requise unique et saturée, durée incompatible avec
+   les ouvertures de la grille.
+5. Distinguer ce qui empêche (contrainte dure) de ce qui pénalise seulement (préférence).
+6. Terminer par un lien vers la grille de la classe, où l'aide au placement montre les mêmes
+   créneaux ; si une indisponibilité est en cause, aussi vers les vœux de l'enseignant.
+
+*Pièges* : un cours composé se place par ses parties ; un cours épinglé ne bouge pas ; une
+alternance A/B laisse libres des créneaux qui semblent occupés.
+
+#### 2. `verifier_service_enseignant` (module `timetable_preparation`)
+
+*Description* : vérifier le service d'un enseignant (heures dues, attribuées, placées, heures
+supplémentaires) ou repérer les enseignants en sous-service ou en sur-service.
+
+1. Lire l'enseignant (`get_record` sur `teachers`) : apport déclaré par discipline, plafond d'heures
+   supplémentaires (`max_hsa_duration_minutes`), heures données à un autre établissement, missions
+   particulières, ARA et ARE.
+2. Calculer les heures attribuées à partir de ses cours (`aggregate` sur `courses`, durées) : heures
+   enseignées, et heures pondérées par le coefficient de pondération de chaque cours pour cet
+   enseignant (`course_teacher_weightings`). Appliquer les règles de calcul du logiciel (cours
+   en alternance A/B, co-enseignement), telles que les décrit le chapitre « Comment le logiciel
+   calcule » (§6.H, via `search_documentation`), sans en inventer.
+3. Comparer à l'apport déclaré et au plafond d'heures supplémentaires ; distinguer heures
+   attribuées et heures placées sur la grille (`status`).
+4. Pour une question par discipline ou sur tout l'établissement, partir plutôt de la synthèse TRMD
+   (`get_trmd_summary`) : besoins, moyens, écarts et heures supplémentaires par discipline.
+5. Présenter : dû, attribué, placé, écart, en heures et minutes ; signaler un dépassement du
+   plafond. Lien vers la fiche de l'enseignant, ou vers la liste de ses cours filtrée.
+
+*Pièges* : un enseignant partagé entre collège et lycée de la cité scolaire ; un cours composé dont
+les heures sont portées par les parties ; ne pas confondre heures enseignées et heures pondérées.
+Ce skill dépend du chapitre « Comment le logiciel calcule » : sans lui, il ne doit pas être écrit.
+
+#### 3. `bilan_avant_calcul` (module `timetable_solver`)
+
+*Description* : faire le point avant de lancer un placement automatique : ce qui empêchera le
+calcul d'aboutir ou en dégradera le résultat.
+
+1. Cours sans enseignant, sans classe ni groupe, ou de durée nulle (`search_records` sur
+   `courses`).
+2. Cours composés dont les ressources ne sont pas réparties entre les parties (statut de
+   ventilation).
+3. Ressources surchargées : heures de cours d'un enseignant, d'une classe ou d'une salle
+   supérieures à ses créneaux disponibles une fois retirées ses indisponibilités (`aggregate`).
+4. Salles requises par plus de cours qu'elles n'ont de créneaux ; matériels demandés au-delà de la
+   quantité disponible au même moment.
+5. Contraintes contradictoires entre cours (`course_to_course_constraints`,
+   `subject_to_subject_constraints`) quand elles sont repérables sans calcul.
+6. État du score actuel (`get_score`) et calcul déjà en cours (`get_solver_status`).
+7. Présenter par gravité : **bloquant** (le calcul ne placera pas ces cours), **à surveiller**
+   (résultat dégradé), **information** ; chaque point avec son lien vers la liste filtrée.
+
+*Pièges* : ce bilan ne remplace pas le calcul ; il ne doit rien annoncer comme impossible sans
+preuve tirée des outils.
+
+#### 4. `trouver_salle` (module `timetable_base`)
+
+*Description* : trouver une salle pour un cours, ou une salle libre sur un créneau donné.
+
+1. Préciser le besoin : cours concerné (effectif de la classe ou du groupe, salle requise, type de
+   salle, matériels) ou critères donnés par l'utilisateur ; créneau et semaine (A, B, toutes).
+2. `find_free_rooms` sur le créneau et la semaine.
+3. Filtrer : capacité au moins égale à l'effectif, type de salle, site (et temps de trajet entre
+   sites si le cours précédent ou suivant est ailleurs, `site_travel_times`), matériels disponibles.
+4. Classer : la salle habituelle de la classe ou de l'enseignant d'abord, puis la plus proche par
+   la capacité.
+5. Présenter trois propositions au plus, avec la raison de chacune, et ce qui écarte les autres
+   salles libres si on le demande. Lien vers la grille de la salle.
+
+*Pièges* : une salle libre en semaine A peut être prise en semaine B ; un groupe de salles n'est
+pas une salle.
+
+**Plus tard, pour les outils d'écriture**, les skills deviendront probablement indispensables :
+« créer une contrainte à partir d'une phrase » demande une procédure précise sur la façon de
+construire l'objet avant de le soumettre à confirmation (§2).
 
 ## 7. Design du panneau
 
@@ -512,6 +706,56 @@ panneau reste ouvert pendant la navigation. Éléments :
 - zone de saisie ; pied de page : fournisseur et modèle, et le rappel que les réponses peuvent
   contenir des erreurs ;
 - état « non configuré » : §6.G.
+
+**Largeur réglable par glisser-déposer** sur la bordure gauche du panneau, **exactement comme les
+autres panneaux de l'application** : la liste des cours à placer à côté de la grille
+(`GridContainer.vue`) et les panneaux des écrans de gestion des données (`SplitPanel.vue`). Le
+panneau de chat n'a aucun comportement de redimensionnement qui lui soit propre : même poignée, même
+retour visuel, mêmes gestes, même logique de bornes. Ce qui n'existe pas ailleurs (mémoriser la
+largeur, revenir à la largeur par défaut d'un double-clic) n'est pas ajouté pour lui seul ; si on le
+veut, on l'ajoute pour tous les panneaux à la fois.
+
+Or ces panneaux ne se comportent pas encore tous pareil. Le glisser-déposer de largeur est écrit
+trois fois : dans les écrans de gestion des données (`SplitPanel.vue` : gouttière de 10 px dont la
+ligne s'épaissit au survol, au moins 150 px par panneau, suivi image par image), à côté de la grille
+(`GridContainer.vue` : bande invisible de 6 px colorée au survol, 200 à 800 px) et sur les colonnes
+des jours (`BaseGrid.vue`). Les deux premiers écrivent aussi leurs couleurs en dur (`#E2E8F0`,
+`rgba(99, 102, 241, 0.5)`), qui ne suivent pas le thème sombre. Le panneau de chat en serait une
+quatrième copie. La réponse est donc un **mécanisme partagé**, que le panneau de chat utilise en
+premier et vers lequel les autres migrent :
+
+- **`components/ResizeHandle.vue`** : la poignée, avec un rendu unique pour toute l'application ;
+- **`composables/useDragResize.ts`** : le glissement (sens selon le côté de la poignée : à gauche,
+  comme celle du chat, tirer vers la gauche agrandit le panneau), les bornes, le suivi image par
+  image, le curseur `col-resize` et la sélection de texte suspendue pendant le glissement ;
+  `BaseGrid.vue` s'en sert aussi pour ses colonnes, avec sa propre poignée d'en-tête ;
+- **bornes selon une seule règle** : le panneau garde une largeur minimale qui le laisse lisible, et
+  le contenu voisin aussi.
+
+**La poignée unifiée** garde le meilleur des deux variantes : la discrétion de la bande de la liste
+des cours, la ligne d'accent et le suivi fluide de `SplitPanel` :
+
+| État | Rendu | Pourquoi |
+|---|---|---|
+| Au repos | La bordure normale du panneau (1 px, `var(--border-color)`), rien de plus | Pas de gouttière vide permanente entre deux panneaux |
+| Zone de saisie | 8 px, posée en surimpression à cheval sur la bordure (4 px de chaque côté), sans prendre de place dans la mise en page | Plus facile à attraper que 6 px ; le contenu regagne les 10 px de la gouttière actuelle |
+| Survol | Après 150 ms, ligne d'accent de 3 px (`var(--accent-primary)`) centrée sur la bordure, curseur `col-resize` | Le délai évite un clignotement quand la souris ne fait que traverser la bordure |
+| Glissement | La ligne reste affichée et suit la souris image par image ; sélection de texte suspendue | Retour visuel continu, sans sélectionner de texte par accident |
+
+Uniquement des variables CSS de `main.css` : la poignée suit le thème clair ou sombre d'elle-même.
+
+Ce que voit l'utilisateur après la migration :
+
+- **écrans de gestion des données** : la gouttière disparaît, il ne reste qu'une bordure, avec la
+  même ligne d'accent qu'aujourd'hui au survol ;
+- **liste des cours à placer** : une ligne nette au survol au lieu d'une bande colorée floue, et
+  une zone à saisir un peu plus large ;
+- **panneau de chat** : il naît directement avec ce modèle.
+
+La migration des trois endroits existants vers ce mécanisme fait partie du chantier, pour que
+l'utilisateur retrouve partout le même geste. La barre de menus de gauche, aujourd'hui seulement
+repliable et à largeur fixe (220 px, `NotebooksTree.vue`), pourrait l'utiliser aussi, mais ce n'est
+pas demandé.
 
 Le panneau suit la charte existante (variables CSS de `main.css`) et s'ouvre par une transition
 native de Vue.
@@ -539,19 +783,128 @@ apportent peu : la fiche de l'enseignant répond déjà.
 
 ## 9. Questions ouvertes
 
-- Les personnels de direction et de vie scolaire des collèges et lycées publics ont-ils accès à
-  Albert par ProConnect ? Sinon, une convention avec la DINUM ou un accès par l'académie est-il
-  envisageable ? La réponse décide si Albert peut être le fournisseur par défaut.
-- Quel hébergement de modèle local pour un établissement sans compétence technique : un serveur
-  académique mutualisé, ou le serveur de l'instance ?
-- Qui décide du recours à un service commercial : l'administrateur de l'instance seul, ou chaque
-  établissement, sous la responsabilité de son chef d'établissement ?
-- Étape suivante, les outils d'écriture : quelles actions demandent une confirmation à l'écran
-  avant enregistrement (toutes, ou seulement les suppressions et les modifications en masse), et
-  sous quelle forme (carte récapitulative dans le panneau, ou ouverture du formulaire prérempli) ?
-- Le groupe « Assistant » est-il attribué par défaut aux administrateurs, ou à personne tant que
-  l'établissement n'a pas validé le fournisseur ?
-- Faut-il garder les conversations d'une session à l'autre ? Le choix actuel (rien côté serveur,
-  effacement à la déconnexion) est le plus simple au regard du RGPD.
-- Le mode client (SolverForge dans le navigateur) a-t-il un équivalent pour le LLM, avec un modèle
-  exécuté dans le navigateur ? Intéressant pour la confidentialité, mais lourd à télécharger.
+- Étape suivante, les outils d'écriture : toute écriture sera confirmée par l'utilisateur (§2), mais
+  sous quelle forme ? Une carte récapitulative dans le panneau (ce qui sera créé, modifié ou
+  supprimé, avec « Confirmer » et « Annuler »), ou l'ouverture du formulaire concerné, prérempli,
+  que l'utilisateur enregistre lui-même ?
+
+## 10. Lots d'implémentation
+
+Chaque lot se termine par quelque chose qui fonctionne et se vérifie : tests automatisés, et
+vérification dans le navigateur dès qu'il touche l'interface. Comme pour toute évolution
+(`AGENTS.md`), la documentation avance avec le code : les choix techniques passent dans
+`architecture.md`, le fonctionnel dans `spec.md`, au fil des lots. Une fois le dernier lot livré, ce
+document rejoint `specs/archive/`.
+
+| Lot | Contenu | Dépend de | Fin du lot |
+|---|---|---|---|
+| 0 | Prérequis du socle | — | Poignée unifiée en place partout, point d'extension `llmTools` déclaré |
+| 1 | `llm_base` backend : paramètres, droits, relais | 0 | Une question envoyée au relais revient d'Albert |
+| 2 | `llm_base` frontend : panneau de chat, sans outils | 1 | Conversation simple dans le panneau |
+| 3 | Harnais, outils génériques de lecture, mécanisme des skills | 2 | Questions sur les données, réponses tirées de la base |
+| 4 | Liens vers les écrans et les rapports | 3 | Réponses avec liens cliquables qui ouvrent le bon écran |
+| 5 | Base de connaissance | 3 | Questions sur le fonctionnement, réponses tirées de la doc |
+| 6 | Outils métier des modules | 3 | Emploi du temps, salles libres, score, explication de placement |
+| 7 | Mise en service | 4, 5, 6 | Jeu de questions de référence, skills, documentation, traductions |
+
+Les lots 4, 5 et 6 sont indépendants entre eux et peuvent avancer en parallèle.
+
+### Lot 0 — Prérequis du socle
+
+- **Paramètres secrets** : fait (`declare_setting(..., secret=True)`, `architecture.md` §28.I).
+- **Redimensionnement unifié** (§7) : `composables/useDragResize.ts` et `components/ResizeHandle.vue`,
+  puis migration de `SplitPanel.vue`, `GridContainer.vue` et `BaseGrid.vue` (composable seulement
+  pour ce dernier). Vérification dans le navigateur de chaque panneau migré : même geste, mêmes
+  bornes, thème sombre.
+- **Point d'extension `llmTools`** dans `modules/registry.ts` (§6.A) : type d'un outil (nom,
+  description, schéma JSON des paramètres, fonction d'exécution) et chargement à la demande. Aucun
+  outil encore ; test du registre.
+
+### Lot 1 — `llm_base` backend
+
+- Manifeste du module, `"frontend_depends": ["llm_base"]`.
+- Les trois paramètres système (§5), dont `LLM_API_KEY` secret ; valeurs d'une base neuve
+  préremplies pour Albert, clé vide.
+- Groupe « Assistant » dans `security.json`, attribué à tous les utilisateurs (§6.B).
+- `GET /api/llm/status` et `POST /api/llm/chat` (§6.B) : route `async`, client `httpx.AsyncClient`
+  partagé, session de base fermée avant l'appel, délai d'attente, limite par utilisateur, modèle
+  imposé, journal des seules métadonnées.
+- Tests avec un fournisseur simulé : droits, configuration absente, clé jamais renvoyée, modèle
+  imposé, délai dépassé, journal sans contenu. Essai réel avec une clé Albert.
+
+### Lot 2 — `llm_base` frontend : panneau de chat
+
+- `overlays.ChatPanel` (§6.C, §7) : bouton de l'en-tête, raccourci clavier, panneau latéral droit
+  redimensionnable (poignée du lot 0), ligne de contexte de l'écran, zone de saisie, pied de page
+  avec fournisseur et modèle.
+- État « non configuré » (§6.G) : lien vers les paramètres système pour un administrateur, message
+  pour les autres, avertissement SecNumCloud et RGPD.
+- Conversation sans outils, par le relais : envoi, attente, affichage en Markdown restreint (texte
+  échappé), effacement, conservation dans le `sessionStorage`, effacement à la déconnexion.
+- Vérification dans le navigateur : ouverture, fermeture, navigation panneau ouvert, thème sombre.
+
+### Lot 3 — Harnais et outils génériques de lecture
+
+- Boucle d'appel d'outils (§6.C) : exécution dans le navigateur, validation des paramètres contre
+  le schéma, plafond d'appels par question, trace affichée, erreurs renvoyées au LLM.
+- Outils `list_resources`, `describe_resource`, `search_records`, `get_record`, `aggregate`
+  (§6.E), par le cache partagé et `evaluateDomain` (§6.D), avec le budget de taille et l'indication
+  « tronqué ».
+- Prompt système (§6.I) : rôle et règles, contexte de l'écran ; glossaire en première version.
+- Mécanisme des skills (§6.K) : dossiers `llm/skills/` des modules chargés servis par le backend,
+  liste des skills dans le prompt, outil `load_skill`. Aucun skill écrit à ce stade ; un skill de
+  test vérifie le mécanisme.
+- Tests (vitest) du harnais avec un LLM simulé : enchaînement d'outils, budget, droits refusés,
+  paramètres invalides. Essai réel sur la base de démonstration.
+
+### Lot 4 — Liens vers les écrans et les rapports
+
+- Outils `list_screens` et `list_reports` (§6.E).
+- Adresses internes `klepsydrix:` (§6.F) : validation contre les menus accessibles, construction de
+  l'URL par `buildUrl`, navigation sans rechargement, pastilles cliquables ; liens de
+  téléchargement des rapports ; aucun lien externe hors liste fixe.
+- Réponse type aux demandes de modification : démarche et lien vers l'écran.
+- Tests du rendu des liens (lien valide, écran inaccessible, lien externe refusé) ; vérification
+  dans le navigateur.
+
+### Lot 5 — Base de connaissance
+
+- `GET /api/llm/docs/search` (§6.H) : découpage de `user_doc/` par section, index BM25 en mémoire,
+  dossiers `doc/` des modules chargés ; outil `search_documentation`.
+- Glossaire métier complet dans le prompt.
+- Aide des champs (`info={"help": …}`) complétée sur les objets principaux, à partir de `spec.md`.
+- Chapitre « Comment le logiciel calcule » dans `user_doc/`, à partir des règles BR-xxx de
+  `spec.md` : il peut s'écrire dès le lot 0, mais doit être prêt pour la mise en service.
+- Tests de la recherche (passages attendus pour des questions types).
+
+### Lot 6 — Outils métier des modules
+
+Déclarés par chaque module dans son fichier `llmTools`, chargé à la demande (§6.A, §6.E) :
+
+- `timetable_base` : `get_timetable`, `find_free_rooms` ;
+- `timetable_solver` : `get_score`, `explain_placement`, `get_solver_status`, sur les branchements
+  `fetchScore` et `fetchHeatmap` ;
+- `timetable_preparation` : `get_trmd_summary`.
+
+Tests de chaque outil sur la base de démonstration ; vérification qu'une base sans le module ne
+propose pas ses outils, et que `test_architecture.py` reste vert (aucun import de `llm_base`).
+
+### Lot 7 — Mise en service
+
+- **Jeu de questions de référence** : une trentaine de questions réelles (données, pilotage,
+  fonctionnement, demandes de modification, tentative d'injection dans une donnée), avec la réponse
+  attendue ; passé sur Albert avant la mise en service, puis à chaque changement de prompt, de
+  modèle ou de skill. Il comprend des questions pour chacun des quatre skills candidats (§6.K).
+- **Skills** : un skill est écrit pour chaque échec récurrent du jeu de questions sur une tâche en
+  plusieurs étapes, en commençant par les quatre candidats s'ils échouent ;
+  `verifier_service_enseignant` attend le chapitre « Comment le logiciel calcule » (lot 5). Chaque
+  skill est relu par un personnel de direction.
+- **Documentation utilisateur** : obtenir une clé Albert, configurer la base, ce que l'assistant
+  sait et ne sait pas faire, rappel RGPD ; guide du super-administrateur pour la partie instance.
+- **Traductions** des textes de l'interface et du serveur (`architecture.md` §28.L).
+- Report des conclusions durables dans `spec.md` et `architecture.md`, puis archivage de ce
+  document.
+
+**Après les lots : les outils d'écriture.** Ils ouvriront les usages 1 et 3 (§8), avec une
+confirmation de chaque écriture à l'écran (§2), sous une forme encore à choisir (§9). Ils feront
+l'objet d'un découpage à part.
