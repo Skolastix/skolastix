@@ -115,7 +115,8 @@ heures, dates et nombres suivent les conventions anglaises (« 08:30 », « 17/1
 L'application s'organise en une arborescence à gauche et un ou plusieurs panneaux à droite selon
 l'écran sélectionné.
 
-**Arborescence** (barre latérale, repliable via le bouton en haut à gauche) : trois groupes de
+**Arborescence** (barre latérale, repliable via le bouton en haut à gauche) : en tête, l'entrée
+**Tableau de bord** (voir ci-dessous), puis trois groupes de
 premier niveau — **Emploi du temps**, **Pré-rentrée**, **Paramètres** — chacun dépliable/repliable
 en cliquant sur son en-tête. À l'intérieur, certaines entrées sont elles-mêmes des sous-groupes à
 onglets (ex. « Classes » → « Liste » / « Vœux et contraintes »), d'autres sont des écrans directs
@@ -129,6 +130,37 @@ remplit le formulaire de détail en face. Certains écrans combinent trois panne
 contraintes » : liste des ressources, grille de préférences, et formulaire de contraintes
 numériques). D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et
 ne suivent pas ce schéma.
+
+### Le tableau de bord
+
+C'est la page qui s'ouvre à la connexion. Elle répond à trois questions : **où en est ma
+campagne ?**, **qu'est-ce qui reste à traiter ?** et **l'emploi du temps est-il bon ?** Tout y est
+recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
+
+- **La frise d'avancement**, en haut : Établissement, Services, Cours, Placement, Salles, Remontée
+  STS-web. Chaque étape est *à faire*, *en cours* ou *terminée*, d'après vos données (jamais cochée à
+  la main) : une étape est terminée quand elle a commencé et qu'il ne lui reste aucun point
+  *bloquant* ou *à corriger*. Cliquer sur une étape ne montre que ses points à traiter ; un second
+  clic les montre tous.
+- **Les points à traiter**, à gauche, du plus grave au moins grave : *bloquant* (le calcul ou
+  l'export ne peut pas aboutir), *à corriger* (le résultat sera incomplet), *à vérifier* (souvent
+  voulu, mais à confirmer, comme un enseignant en sous-service). **Ouvrir** affiche la liste filtrée
+  sur exactement les éléments comptés : le nombre du tableau de bord est toujours celui de la liste.
+  Un point à zéro n'est pas affiché ; « Rien à traiter » signifie qu'il ne reste rien.
+- **La dotation horaire globale**, à droite (avec la pré-rentrée) : un anneau qui répartit les
+  besoins totaux entre heures postes employées et heures supplémentaires nécessaires, les heures
+  postes non employées à part, et la comparaison des HSA nécessaires à celles allouées (en rouge si
+  elles les dépassent). **Détail** ouvre le TRMD.
+- **La qualité de l'emploi du temps** : les heures de trou hebdomadaires moyennes **par élève** et
+  **par enseignant**, calculées par le moteur de résolution avec sa propre définition du trou. La
+  moyenne compte tout le monde, y compris ceux qui n'ont aucun trou (« sur 812 »). Le lien « N
+  au-delà de la tolérance » ouvre l'écran **Emploi du temps › Qualité**, qui liste chaque enseignant
+  et chaque groupe d'élèves de même emploi du temps, du plus grand trou au plus petit.
+
+Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › Liste
+des services**, **Pré-rentrée › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
+lancer l'assistant), **Emploi du temps › Qualité** et **Emploi du temps › Règles strictes
+enfreintes** (chaque cours placé qui enfreint une règle stricte, avec les règles en cause).
 
 **Pied de l'arborescence** : icônes pour changer de thème (clair/sombre/contraste), le nom de la
 base courante (cliquer dessus ouvre le sélecteur de base — utile si votre compte a accès à

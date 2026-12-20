@@ -5917,3 +5917,241 @@ attendent ce passage dans `<module>/llm/skill_drafts/` (non chargés).
 Tests : `llm_base/tests/` (relais, erreurs, journal, installation, skills, documentation),
 `frontend/src/modules/llm_base/*.test.ts` (harnais, outils, Markdown, conversation), `llmTools.test.ts`
 des modules métier, `registry.test.ts`, `utils/domain.test.ts`.
+
+### Q. Tableau de bord : tuiles génériques déclarées dans `ui.json`
+
+*Statut : implémenté (décembre 2026), première version.* Fonctionnel : `spec.md`, « Tableau de bord ».
+
+**Vocabulaire.** Les éléments du tableau de bord s'appellent des **tuiles** (`tiles`), jamais des
+« widgets » : dans ce code, un widget est un **widget de champ** de formulaire
+(`components/widgets/registry.ts`, clé `widgets` des dossiers miroirs, § 28.G).
+
+**Principe.** Trois couches, chacune réutilisant un mécanisme qui existe déjà :
+
+| Couche | Ce qu'elle porte | Mécanisme réutilisé |
+|---|---|---|
+| Socle (frontend) | Le panneau générique `GenericDashboard` et quatre types de tuiles, sans aucun métier | panneaux génériques comme `GenericPivot` (§ 15.L), cache `genericCacheKey`, registre des modules miroirs (§ 28.G) |
+| `ui.json` des modules | L'**instanciation** des tuiles et leurs paramètres : ressource, domaine, écran à ouvrir, champs à sommer… | opérations `insert` (§ 28.B), filtrage par droits (§ 18.H), traductions (§ 28.L) |
+| Modèles des modules | La **donnée** : champs calculés, et `TransientModel` pour ce qui n'est pas une ligne d'une table | API générique (§ 5), `@exposed`, `TransientModel` (comme `TrmdLine`) |
+
+Il n'y a ni route ni registre Python propres au tableau de bord : une tuile lit une ressource de
+l'API générique, comme une liste.
+
+**Le constat qui le permet : les domaines sont évalués dans le navigateur.** Une liste charge tous les
+enregistrements que l'utilisateur a le droit de lire (`fetchAllGenericItems`, mis en cache par TanStack
+Query, § 15.B), puis les filtre avec `utils/domain.ts::evaluateDomain` ; l'assistant compte et agrège de
+la même façon (`llm_base/tools/generic.ts`). Une tuile qui compte avec la même ressource, le même domaine
+et la même fonction obtient donc **le même nombre que la liste qu'elle ouvre**, par construction : c'est
+l'invariant fonctionnel de la spec (« le nombre affiché égale le nombre de lignes de la liste ouverte »).
+`evaluateDomain` suit la sémantique d'Odoo sur une relation multiple (`*_ids`) : `["teacher_ids", "=",
+false]` trouve les services sans enseignant, sans champ calculé supplémentaire.
+
+#### Les tuiles (socle frontend)
+
+```
+App.vue
+ └─ panel.component === 'GenericDashboard'     (chargé à la demande, comme GenericPivot)
+     └─ components/GenericDashboard.vue       disposition, chargement des données, filtre par étape
+         └─ TileHost → <component :is="tileComponent(tile.type)">   pour chaque tuile de panel.tiles
+              components/tiles/StepTile.vue · CounterTile.vue · DonutTile.vue · StatsTile.vue
+```
+
+- `components/GenericDashboard.vue` — **le panneau**. App.vue le reconnaît comme `GenericPivot`
+  (`panel.component === 'GenericDashboard'`, `defineAsyncComponent`) et lui passe `panel.tiles`. Il
+  rassemble les ressources de ses tuiles (`utils/tiles.ts::tileResources` : `resourceKey`, et celle de
+  la comparaison d'un anneau), charge chacune **une seule fois** par le cache partagé avec les listes
+  (`queryClient.fetchQuery({queryKey: genericCacheKey(r), queryFn: fetchAllGenericItems})`), puis
+  passe à chaque tuile les enregistrements de sa ressource. Un `TileHost` interne isole chaque tuile :
+  type inconnu ou ressource illisible (403, erreur du moteur) affichent une ligne d'erreur nommée, sans
+  faire tomber le panneau.
+- `components/tiles/*Tile.vue` — **l'affichage seul**. Contrat commun : props `{ tile, records,
+  context? }` (`context` : ce que le panneau a calculé pour elle — état et détail d'une étape, nombre
+  d'un point à traiter, lien cliquable, enregistrements de comparaison), émissions `open(domain)` et,
+  pour une étape, `select(id)`. Une tuile n'appelle jamais le serveur. `components/tiles/format.ts`
+  formate une valeur selon son unité (`minutes`, `hours`, `count`) avec `utils/format.ts`.
+- `utils/tiles.ts` — **les calculs**, en fonctions pures sans Vue, dans l'esprit de `utils/domain.ts` :
+  `countMatching`, `stepState`/`stepDetail`, `sortCounters`, `donutData`, `statsRows` (moyenne pondérée
+  dont le dénominateur est la somme des poids de TOUTES les lignes du groupe). Testées par Vitest sans
+  monter de composant (`utils/tiles.test.ts`).
+- `components/tiles/registry.ts` — correspondance `type` → composant, sur le modèle de
+  `components/widgets/registry.ts` : les quatre types du socle, puis ceux qu'un module déclare sous la
+  clé `tiles` de son dossier miroir (`modules/registry.ts::getModuleTile`).
+
+`GenericDashboard` est un panneau comme un autre : il se place dans **n'importe quelle feuille**. L'écran
+« Qualité » en est l'exemple : un `GenericDashboard` (statistiques de trous) à gauche d'une `GenericList`.
+
+Chaque tuile porte un `id` (unique dans le panneau, pour être visée par les opérations `ui.json`), un
+`type`, un `title`, un `sequence` (ordre d'affichage, les modules s'ignorant les uns les autres) et un
+`resourceKey`.
+
+| `type` | Paramètres | Rendu |
+|---|---|---|
+| `step` | `startedDomain` (commencée si ce domaine trouve au moins une ligne ; absent : au moins une ligne) ; `detail` : `{label, domain?, totalDomain?}`, libellé à variables `%{count}`/`%{total}` | une étape de la frise ; toutes les `step` sont rassemblées en tête, sur toute la largeur |
+| `counter` | `step`, `severity` (`blocking`, `error`, `warning`), `domain`, `screen` | une ligne des points à traiter ; masquée à zéro |
+| `donut` | `segments` : `[{field, label, tone}]` sommés sur les lignes du `domain`, total au centre (`center.label`) ; `outside` : `{field, label}`, valeur montrée hors de l'anneau ; `compare` : `{field, label, resourceKey, allowedField, allowedUnit?, allowedLabel}` (« nécessaire / alloué ») ; `unit`, `screen` | anneau SVG et légende, colonne de droite |
+| `stats` | `field` (valeur numérique), `weightField` (poids d'une ligne, défaut 1), `groupBy` et `categories` (`[{value, label}]` ; pas `groups`, balise de droits lue par le filtre du menu), `overDomain` (lignes au-delà de leur seuil), `populationLabel`, `unit`, `screen` | par groupe : moyenne, maximum, effectif, nombre au-delà (cliquable), colonne de droite |
+
+Les tuiles `deferred: true` sont chargées après les autres (calcul serveur coûteux). Un point à
+traiter différé s'affiche « calcul en cours… » à sa place dans la liste, sans retenir les autres.
+
+**État d'une étape.** *À faire* si `startedDomain` ne trouve rien ; *terminée* si elle est commencée et
+qu'aucun `counter` de `severity` `blocking` ou `error` rattaché à cette étape (`step`) n'est au-dessus de
+zéro ; *en cours* sinon. Les compteurs `warning` n'empêchent pas une étape d'être terminée. Un clic sur
+une étape filtre la colonne des points à traiter sur son `id`, sans nouvelle requête.
+
+**Rendu.** La frise sur toute la largeur, puis deux colonnes : les `counter` à gauche, triés par gravité
+puis par ordre des étapes ; les autres tuiles à droite, par `sequence`. L'anneau est un SVG écrit à la
+main (arcs `stroke-dasharray`) : il ne justifie pas une bibliothèque de graphiques. Le panneau se
+recharge à son montage (activation de la feuille), sur « Actualiser » (invalidation du cache des
+ressources concernées) et sur l'événement `resource:mutated` d'une de ses ressources.
+
+**Liens.** `screen` est l'`id` d'une feuille du menu ; l'URL est construite par
+`services/screens.ts::screenUrl` (§ 15.S, `buildUrl`) avec le domaine de la tuile, puis ouverte par
+`getAppHost().navigate` — exactement le chemin des liens `klepsydrix:` de l'assistant. Le recensement
+des écrans (`loadScreens`, `screenById`, `screenUrl`, `screenForResource`) a été **remonté dans le
+socle** (`frontend/src/services/screens.ts`) ; `llm_base/screens.ts` le réexporte et ne garde que ce qui
+est propre à l'assistant (adresses `klepsydrix:`, icônes). Un écran absent du menu filtré de
+l'utilisateur rend la tuile non cliquable, sans la masquer.
+
+#### L'instanciation (`ui.json`)
+
+`base_school/ui.json` insère en tête de racine (`"before": "school_root"`) la feuille `dashboard`
+(icône `dashboard`, ajoutée à `MenuIcon.vue`), dont le panneau unique `dashboard_panel` (composant
+`GenericDashboard`) porte une liste `tiles` — avec ses propres tuiles. Étant la première feuille, elle
+est sélectionnée par le comportement historique de `NotebooksTree.vue` (§ 15.S) quand l'URL ne désigne
+rien d'autre : aucune logique de page d'accueil à écrire. Chaque autre module y insère ses tuiles par la
+collection `tiles` :
+
+```json
+{"panel": "base_school.dashboard_panel", "collection": "tiles", "insert": [
+  {"id": "placement", "type": "step", "sequence": 40, "title": "Placement", "resourceKey": "courses",
+   "startedDomain": [["status", "=", "PLACED"], ["is_composed", "=", false]],
+   "detail": {"label": "%{count} / %{total} cours placés",
+              "domain": [["status", "=", "PLACED"], ["is_composed", "=", false]],
+              "totalDomain": [["is_composed", "=", false]]}},
+  {"id": "unplaced_courses", "type": "counter", "sequence": 40, "step": "placement", "severity": "error",
+   "title": "Cours non placés", "resourceKey": "courses",
+   "domain": [["status", "=", "UNPLACED"], ["is_composed", "=", false]], "screen": "courses_list_tab"}
+]}
+```
+
+Tuiles livrées, par module (frise : `sequence` 10 à 60) :
+
+| Module | Étapes | Points à traiter | Encarts |
+|---|---|---|---|
+| `base_school` | `school` | `divisions_without_students` | |
+| `timetable_preparation` | `services`, `courses` | `services_without_teacher`, `teachers_under_service`, `teachers_over_service` (`Teacher.hsa_duration_minutes` < 0 / > 0, champ existant), `disciplines_hsa_over_budget` | `dotation` (anneau) |
+| `timetable_base` | `placement`, `rooms` | `unplaced_courses`, `unventilated_composed_courses`, `courses_waiting_for_room` | |
+| `timetable_solver` | | `placement_violations` (différé) | `quality` (statistiques, différé) |
+| `timetable_french` | `sts` | `sts_blocking`, `sts_warnings` | |
+
+Dans le mécanisme d'écrans (`core/modules/ui.py`) : `tiles` a rejoint `CONTENT_KEYS` (une opération
+`attributes` ne peut pas remplacer d'un coup la liste d'un autre module) ; `_collection_of` reconnaît la
+collection `tiles`, et `_prepare_tiles` exige un `id` et un `type` et inscrit le module dans la clé
+interne `__module__`, comme pour menus et panneaux ; `UiAssembler.validate` refuse deux tuiles de même
+`id` dans un panneau, en nommant les deux modules. Les libellés des tuiles utilisent les clés
+d'affichage existantes (`title`, `label`) : ils sont relevés par l'extracteur de traductions et traduits
+à la sortie (§ 28.L) sans rien ajouter. Un module désactivé dans une base n'applique pas ses opérations
+(§ 28.M) : ses tuiles disparaissent avec lui.
+
+**Droits, tuile par tuile.** `filter_menu_for_user` (§ 18.H) filtre **les tuiles d'un panneau** une à
+une, selon le droit de lecture sur leur `resourceKey` et leur balise `groups` : un compte qui ne lit pas
+les élèves voit le tableau de bord sans les tuiles d'élèves. Le panneau `GenericDashboard`, sans
+`resourceKey`, reste affiché même si toutes ses tuiles disparaissent. Une tuile filtrée n'est jamais
+envoyée au navigateur.
+
+#### La donnée (modèles)
+
+Un domaine ne lit que des **champs directs** de la ressource (pas de chemin `a.b.c`, pas de calcul). Ce
+qu'il ne sait pas exprimer devient un **champ calculé du modèle**, exposé par l'API générique : la règle
+métier reste en Python, à côté du modèle, et le champ sert aussi aux filtres des listes et à
+l'assistant. Ajouts de la première version :
+
+| Champ | Module | Rôle |
+|---|---|---|
+| `Course.unassigned_classroom_count` (`@exposed`) | `timetable_base` | salles encore demandées sur un GROUPE de salles (quantités des exigences non résolues par l'attribution) |
+| `TrmdLine.covered_duration_minutes`, `allocated_hsa_duration_minutes`, `hsa_over_budget` (`hidden`) | `timetable_preparation` | anneau de dotation et point à traiter « HSA au-delà de la dotation » ; `hidden` : jamais des colonnes de l'écran TRMD, qui ne décrit pas ses colonnes |
+
+Trois `TransientModel` exposent ce qui n'est pas une ligne d'une table. Comme `TrmdLine`, ils sont
+recalculés à chaque lecture ; leur `read()` applique les filtres simples et la pagination que l'API
+générique transmet (égalité, liste = `IN`, `limit`/`offset`), pour que `fetchAllGenericItems` ne relise
+jamais deux fois la même page :
+
+- `StsAuditLine` (`sts_audit_lines`, `timetable_french`) : une ligne par anomalie de
+  `sts_audit.audit()`, pour chaque établissement de la base — écran « Contrôle de la remontée STS-web »
+  et points à traiter `sts_blocking`/`sts_warnings` ;
+- `PlacementIssueLine` (`placement_issues`, `timetable_solver`) : un cours placé par ligne, avec les
+  règles strictes qu'il enfreint (`rules`, libellé français pour les plus courantes ; `constraint_names`,
+  noms de contraintes séparés par `|`, caché) ;
+- `TimetableQualityLine` (`timetable_quality_lines`, `timetable_solver`) : une ligne par enseignant qui
+  a au moins un cours et par **profil d'élèves**, avec `resource_type`, `name`, `student_count` (1 pour
+  un enseignant), `gap_minutes`, `tolerance_minutes` (`max_gap_hours_per_week` de la classe ou de
+  l'enseignant) et `over_tolerance`. **Toutes les lignes sont produites, y compris celles à zéro trou** :
+  les profils couvrent tous les élèves, et la somme des `student_count` égale leur nombre. La tuile
+  `stats` en tire, par `resource_type`, `Σ(gap_minutes × student_count) / Σ student_count` — le
+  dénominateur est toute la population — ; son `domain` ne doit jamais exclure les lignes à zéro.
+
+`timetable_solver/models/__init__.py` importe désormais `timetable_quality` (et le paquet du module
+importe `models`) : un `TransientModel` doit être connu au chargement pour entrer dans `MODEL_MAP` ; le
+fichier n'importe le moteur (`klepsydrix_solver_py`) qu'à la lecture.
+
+**Droits des nouvelles ressources.** Admin et Consultation reçoivent leurs droits par défaut
+(`core/modules/security.py`), mais `sync_rights` ne tourne qu'à la mise à niveau d'un module : les
+versions de `timetable_french` (1.0.1) et `timetable_solver` (1.1.1) ont été montées, sans script de
+migration (aucun changement de schéma), pour que les bases existantes reçoivent ces lignes.
+
+**Qualité et violations : calculées par le cœur Rust.** `klepsydrix_solver_core::course_placement::
+quality` (lecture seule, comme `heatmap.rs`), relayé par deux fonctions PyO3 de `klepsydrix_solver_py`
+(`course_placement_quality`, `course_placement_issues`), sur le problème collecté comme pour le score
+détaillé (`course_placement_adapter._build_course_placement_problem`) :
+
+- `timetable_quality(schedule, profiles)` : pour chaque enseignant et chaque profil, les cours placés
+  qu'il suit, puis `constraints::weekly_gap_minutes_of` — le corps de `weekly_gap_minutes`, extrait tel
+  quel et partagé avec les contraintes `Teacher/Division gap minimization` : jour par jour, entre le
+  premier et le dernier cours, pire des semaines A et B (et plus tard la déduction du repas de BR-006).
+  Un trou n'a donc **qu'une définition** ; un test vérifie que le trou d'un enseignant mesuré par le
+  tableau de bord égale la pénalité `Teacher gap minimization` du score.
+- `placement_issues(schedule)` : un seul `ScoreDirector` (machinerie incrémentale de `heatmap.rs`) ; pour
+  chaque cours placé, on le retire (`do_change`) et on regarde si le score hard **s'améliore** — retirer
+  un cours coûte 1 point (`penalize_unassigned_course`), toute autre règle stricte en coûte 1000 (§ 14.C) :
+  un gain signifie que le cours participait à une violation. Le détail par contrainte (recalcul complet,
+  `constraint_match_totals`) n'est fait que pour ces cours-là. Rien n'est cherché si le score hard est
+  déjà nul. L'analyse de SolverForge (`analyze`) ne donne que des totaux par contrainte, pas les cours en
+  cause : d'où cette méthode.
+
+Toujours exécutés par SolverForge, côté serveur, quel que soit `timetable_solver.engine` : ce sont des
+mesures, pas des résolutions, et Timefold n'en aurait qu'une seconde copie à maintenir.
+
+**Profils d'élèves** (`timetable_quality.py::student_profiles`). Le problème de placement ne connaît
+pas les élèves. Un profil réunit les élèves d'une même classe qui ont les mêmes parties de classe en
+cours (`Student.class_parts`, liens sans date de fin) ; il porte son effectif. Côté Rust,
+`quality::profile_attends` : un profil suit un cours qui vise sa classe entière (`division_ids`) ou l'une
+de ses parties (`class_part_ids`, qui comprend celles des groupes du cours, voir
+`course_placement_common.py`). Quelques centaines de profils au plus, là où un lycée compte des
+milliers d'élèves. Les profils restent hors du modèle résolu : ils pourront y entrer le jour où l'on
+voudra une contrainte de trous par élève, avec le même code.
+
+#### Coût et limites assumées
+
+- Le tableau de bord charge en entier les ressources qu'il compte (cours, classes, services,
+  enseignants…). C'est déjà ce que font les listes, avec le même cache : ouvrir ensuite une liste depuis
+  le tableau de bord ne recharge rien. Les deux calculs du moteur (violations, qualité) sont différés.
+- Pas de calcul arbitraire dans `ui.json` : toute règle métier devient un champ de modèle. C'est une
+  contrainte voulue, qui garde `ui.json` déclaratif et rend chaque règle filtrable ailleurs.
+- Le point « ressources dont les heures dépassent leurs créneaux disponibles » n'est pas livré : il
+  demande un champ calculé fiable (alternances, périodes, indisponibilités) qui reste à écrire.
+
+**Référence d'isofonctionnalité.** La feuille ajoutée change le menu et la page d'accueil (première
+feuille), et quatre écrans sont ajoutés (Liste des services, Contrôle de la remontée STS-web, Qualité,
+Règles strictes enfreintes) : écarts voulus, à accepter dans la référence (§ 28.A).
+
+**Tests.** Backend : `test_modules_mechanism.py::test_tiles_are_inserted_by_other_modules_and_checked`
+(insertion par un autre module, `id` en double, `id`/`type` manquants, `attributes` refusé),
+`test_ui_menu_access.py::TestDashboardTiles` (filtrage tuile par tuile, panneau conservé),
+`test_trmd_synthesis.py::TestTrmdLineDashboardFields`, `test_sts_export.py::TestLignesAuditTableauDeBord`,
+`test_classroom_closure.py::test_unassigned_classroom_count_counts_group_requirements_only`,
+`timetable_solver/tests/test_timetable_quality.py` (profils, classe dédoublée — la classe sans trou,
+chaque élève avec un trou —, alternance A/B, dénominateur, égalité avec la contrainte, violations).
+Frontend : `utils/tiles.test.ts` (calculs, dont la moyenne sur toute la population),
+`components/GenericDashboard.test.ts` (chargement unique par ressource, disposition, état des étapes,
+filtre par étape, lien vers la liste filtrée, tuile en échec isolée).

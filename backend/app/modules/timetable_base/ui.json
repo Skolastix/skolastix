@@ -1139,5 +1139,152 @@
         ]
       }
     ]
+  },
+  {
+    "panel": "base_school.dashboard_panel",
+    "collection": "tiles",
+    "insert": [
+      {
+        "id": "placement",
+        "type": "step",
+        "sequence": 40,
+        "title": "Placement",
+        "resourceKey": "courses",
+        "startedDomain": [
+          [
+            "status",
+            "=",
+            "PLACED"
+          ],
+          [
+            "is_composed",
+            "=",
+            false
+          ]
+        ],
+        "detail": {
+          "label": "%{count} / %{total} cours placés",
+          "domain": [
+            [
+              "status",
+              "=",
+              "PLACED"
+            ],
+            [
+              "is_composed",
+              "=",
+              false
+            ]
+          ],
+          "totalDomain": [
+            [
+              "is_composed",
+              "=",
+              false
+            ]
+          ]
+        }
+      },
+      {
+        "id": "rooms",
+        "type": "step",
+        "sequence": 50,
+        "title": "Salles",
+        "resourceKey": "courses",
+        "startedDomain": [
+          [
+            "status",
+            "=",
+            "PLACED"
+          ],
+          [
+            "classroom_requirement_ids",
+            "!=",
+            false
+          ]
+        ],
+        "detail": {
+          "label": "%{count} cours placés en attente de salle",
+          "domain": [
+            [
+              "status",
+              "=",
+              "PLACED"
+            ],
+            [
+              "unassigned_classroom_count",
+              ">",
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": "unplaced_courses",
+        "type": "counter",
+        "sequence": 40,
+        "step": "placement",
+        "severity": "error",
+        "title": "Cours non placés",
+        "resourceKey": "courses",
+        "domain": [
+          [
+            "status",
+            "=",
+            "UNPLACED"
+          ],
+          [
+            "is_composed",
+            "=",
+            false
+          ]
+        ],
+        "screen": "courses_list_tab"
+      },
+      {
+        "id": "unventilated_composed_courses",
+        "type": "counter",
+        "sequence": 30,
+        "step": "courses",
+        "severity": "blocking",
+        "title": "Cours composés non entièrement ventilés",
+        "resourceKey": "courses",
+        "domain": [
+          [
+            "is_composed",
+            "=",
+            true
+          ],
+          [
+            "decomposition_status",
+            "!=",
+            "FULLY_VENTILATED"
+          ]
+        ],
+        "screen": "courses_list_tab"
+      },
+      {
+        "id": "courses_waiting_for_room",
+        "type": "counter",
+        "sequence": 50,
+        "step": "rooms",
+        "severity": "error",
+        "title": "Cours placés en attente de salle",
+        "resourceKey": "courses",
+        "domain": [
+          [
+            "status",
+            "=",
+            "PLACED"
+          ],
+          [
+            "unassigned_classroom_count",
+            ">",
+            0
+          ]
+        ],
+        "screen": "courses_list_tab"
+      }
+    ]
   }
 ]

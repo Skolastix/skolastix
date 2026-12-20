@@ -99,6 +99,10 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 
 ### 10. Ergonomie / pilotage
 - Intégration d'un "cockpit" pour visualiser les indicateurs clés du quotient
+  *Première étape implémentée (décembre 2026) : le « Tableau de bord » (frise d'avancement, points
+  à traiter, dotation horaire globale, trous hebdomadaires moyens par élève et par enseignant) —
+  voir `spec.md`, « Tableau de bord », et `architecture.md` § 28.Q. Suite : les points à traiter
+  non encore livrés (catalogue de la spec) et les autres indicateurs de qualité.*
 - Intégration de tableaux de bord de suivi de la qualité des emplois du temps
 
 ### 11. Gestion des gros volumes d'établissements

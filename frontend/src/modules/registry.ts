@@ -149,6 +149,8 @@ export interface FrontendModuleDefinition {
    *  pas un écran générique de liste et de formulaire. */
   pages?: string[];
   widgets?: Record<string, { component: () => Promise<any>; contexts?: WidgetContext[] }>;
+  /** Types de tuiles propres au module, pour le tableau de bord (architecture.md § 28.Q). */
+  tiles?: Record<string, () => Promise<any>>;
   overlays?: Record<string, () => Promise<any>>;
   topbarItems?: Record<string, () => Promise<any>>;
   setup?: (host: AppHost) => AppHooks;
@@ -177,6 +179,7 @@ export function availableFrontendModules(loaders: Record<string, Loader> = LOADE
 const panels = shallowReactive<Record<string, Component>>({});
 const widgets: Record<string, { component: Component; contexts: WidgetContext[] }> = {};
 const overlays = shallowReactive<Record<string, Component>>({});
+const tiles = shallowReactive<Record<string, Component>>({});
 const topbarItems = shallowReactive<Record<string, Component>>({});
 const pages = new Set<string>();
 const hooks = shallowReactive<AppHooks[]>([]);
@@ -212,6 +215,9 @@ export async function activateModules(names: string[], loaders: Record<string, L
     }
     for (const [widgetName, entry] of Object.entries(definition.widgets || {})) {
       widgets[widgetName] = { component: defineAsyncComponent(entry.component), contexts: entry.contexts || ['form'] };
+    }
+    for (const [tileType, load] of Object.entries(definition.tiles || {})) {
+      tiles[tileType] = defineAsyncComponent(load);
     }
     for (const pageName of definition.pages || []) {
       pages.add(pageName);
@@ -276,6 +282,11 @@ export function isModulePage(name: string | undefined): boolean {
   return !!name && pages.has(name);
 }
 
+/** Type de tuile du tableau de bord fourni par un module, ou null. */
+export function getModuleTile(type: string | undefined): Component | null {
+  return (type && tiles[type]) || null;
+}
+
 /** Widget de champ fourni par un module, pour le contexte demandé, ou null. */
 export function getModuleWidget(name: string | undefined, context: WidgetContext): Component | null {
   if (!name) return null;
@@ -300,6 +311,7 @@ export function resetModuleRegistry(): void {
   for (const key of Object.keys(panels)) delete panels[key];
   for (const key of Object.keys(widgets)) delete widgets[key];
   for (const key of Object.keys(overlays)) delete overlays[key];
+  for (const key of Object.keys(tiles)) delete tiles[key];
   for (const key of Object.keys(topbarItems)) delete topbarItems[key];
   pages.clear();
   hooks.splice(0);

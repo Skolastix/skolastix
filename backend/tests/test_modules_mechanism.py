@@ -314,6 +314,32 @@ class TestUiAssembly:
         with pytest.raises(ModuleError, match=message):
             _tree(operation)
 
+    def test_tiles_are_inserted_by_other_modules_and_checked(self):
+        # Tableau de bord (architecture.md § 28.Q) : un module crée le panneau et ses tuiles, un
+        # autre y insère les siennes par la collection `tiles` ; la clé interne ne sort pas.
+        base = [{"path": "$", "insert": [{"id": "home", "title": "Accueil", "panels": [
+            {"id": "dashboard_panel", "component": "GenericDashboard", "tiles": [
+                {"id": "school", "type": "step", "title": "Établissement"}]}]}]}]
+        tree = clean_for_output(assemble([
+            ("base", base),
+            ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles", "insert": [
+                {"id": "unplaced", "type": "counter", "title": "Cours non placés"}]}]),
+        ]))
+        tiles = tree[0]["panels"][0]["tiles"]
+        assert [t["id"] for t in tiles] == ["school", "unplaced"]
+        assert "__module__" not in json.dumps(tree)
+        with pytest.raises(ModuleError, match="deux tuiles"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                 "insert": [{"id": "school", "type": "counter"}]}])])
+        with pytest.raises(ModuleError, match="« id » et un « type »"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                 "insert": [{"id": "sans_type"}]}])])
+        with pytest.raises(ModuleError, match="contenus"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "attributes": {"tiles": []}}])])
+        with pytest.raises(ModuleError, match="balise de droits"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                 "insert": [{"id": "stats", "type": "stats", "groups": [{"value": 1}]}]}])])
+
     def test_target_removed_by_another_module_is_named(self):
         with pytest.raises(ModuleError, match="supprimé par le module « mod »"):
             assemble([

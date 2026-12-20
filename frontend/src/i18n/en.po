@@ -1516,3 +1516,101 @@ msgstr "Clear the saved value"
 #: src/components/widgets/SystemSettingValueField.vue
 msgid "Enregistrée (%{mask}) : saisir pour remplacer"
 msgstr "Saved (%{mask}): type to replace"
+
+#: src/components/GenericDashboard.vue
+msgid "Calculé le %{date}"
+msgstr "Computed on %{date}"
+
+#: src/components/GenericDashboard.vue
+msgid "Actualiser"
+msgstr "Refresh"
+
+#: src/components/GenericDashboard.vue
+msgid "Points à traiter"
+msgstr "Issues to address"
+
+#: src/components/GenericDashboard.vue
+msgid "Tout afficher"
+msgstr "Show all"
+
+#: src/components/GenericDashboard.vue
+msgid "Étape : %{step}"
+msgstr "Step: %{step}"
+
+#: src/components/GenericDashboard.vue
+msgid "« %{title} » : chargement impossible."
+msgstr "“%{title}”: could not be loaded."
+
+#: src/components/GenericDashboard.vue
+msgid "« %{title} » : calcul en cours…"
+msgstr "“%{title}”: computing…"
+
+#: src/components/GenericDashboard.vue
+msgid "Rien à traiter."
+msgstr "Nothing to address."
+
+#: src/components/GenericDashboard.vue
+msgid "Type de tuile inconnu : %{type}"
+msgstr "Unknown tile type: %{type}"
+
+#: src/components/GenericDashboard.vue
+msgid "chargement impossible."
+msgstr "could not be loaded."
+
+#: src/components/tiles/StepTile.vue
+msgid "Filtrer les points à traiter sur cette étape"
+msgstr "Filter the issues on this step"
+
+#: src/components/tiles/StepTile.vue
+msgid "Terminée"
+msgstr "Done"
+
+#: src/components/tiles/StepTile.vue
+msgid "En cours"
+msgstr "In progress"
+
+#: src/components/tiles/StepTile.vue
+msgid "À faire"
+msgstr "To do"
+
+#: src/components/tiles/CounterTile.vue
+msgid "bloquant"
+msgstr "blocking"
+
+#: src/components/tiles/CounterTile.vue
+msgid "à corriger"
+msgstr "to fix"
+
+#: src/components/tiles/CounterTile.vue
+msgid "à vérifier"
+msgstr "to check"
+
+#: src/components/tiles/CounterTile.vue
+msgid "Ouvrir"
+msgstr "Open"
+
+#: src/components/tiles/DonutTile.vue src/components/tiles/StatsTile.vue
+msgid "Détail"
+msgstr "Details"
+
+#: src/components/tiles/DonutTile.vue
+msgid "aucune dotation saisie"
+msgstr "no allocation entered"
+
+#: src/components/tiles/StatsTile.vue
+msgid "max %{value}"
+msgstr "max %{value}"
+
+#: src/components/tiles/StatsTile.vue
+msgid "sur %{count}"
+msgstr "out of %{count}"
+
+#: src/components/tiles/StatsTile.vue
+msgid "%{count} au-delà de la tolérance"
+msgstr "%{count} above tolerance"
+
+#: src/components/GenericDashboard.vue
+msgid "+ %{count} point dans les autres étapes"
+msgid_plural "+ %{count} points dans les autres étapes"
+msgstr[0] "+ %{count} issue in other steps"
+msgstr[1] "+ %{count} issues in other steps"

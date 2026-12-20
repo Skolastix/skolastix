@@ -2,3 +2,8 @@
 Timefold (Java). Aucun modèle de données ici : rien n'est importé au chargement du module. Chaque
 fichier est importé à l'usage — les assistants et les routes le font à l'appel —, et le moteur
 Timefold seulement s'il est choisi (`timetable_solver.engine`, voir config.py)."""
+
+# Exception : les mesures du tableau de bord sont des ressources de l'API générique (deux
+# TransientModel), qui doivent donc être connues au chargement. Le fichier n'importe le moteur
+# (klepsydrix_solver_py) qu'à la lecture.
+from . import timetable_quality  # noqa: F401,E402

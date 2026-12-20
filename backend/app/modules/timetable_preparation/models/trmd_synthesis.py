@@ -49,6 +49,7 @@ class TrmdLine(TransientModel):
         "temp_teached_duration_minutes", "temp_given_duration_minutes",
         "total_ressource_duration_minutes", "total_gap_duration_minutes",
         "total_hsa_duration_minutes", "imp_duration_minutes",
+        "covered_duration_minutes", "allocated_hsa_duration_minutes", "hsa_over_budget",
     ]
     # "type" explicite sur CHAQUE champ, sans exception : contrairement à un modèle SQLAlchemy réel
     # (dont le type Python de chaque colonne est auto-inféré par make_pydantic_model, voir
@@ -76,6 +77,11 @@ class TrmdLine(TransientModel):
         "total_gap_duration_minutes": {"label": N_("Ressource > besoin"), "type": "duration", "readOnly": True},
         "total_hsa_duration_minutes": {"label": N_("HSA (Ressource < besoin)"), "type": "duration", "readOnly": True},
         "imp_duration_minutes": {"label": N_("IMP"), "type": "duration", "readOnly": True},
+        # Champs de support du tableau de bord (architecture.md § 28.Q, anneau de dotation et point
+        # à traiter « HSA au-delà de la dotation ») : jamais des colonnes de l'écran TRMD (hidden).
+        "covered_duration_minutes": {"label": N_("Besoins couverts par les postes"), "type": "duration", "readOnly": True, "hidden": True},
+        "allocated_hsa_duration_minutes": {"label": N_("HSA allouées"), "type": "duration", "readOnly": True, "hidden": True},
+        "hsa_over_budget": {"label": N_("HSA au-delà de la dotation"), "type": "boolean", "readOnly": True, "hidden": True},
     }
 
     def __init__(self, id, discipline_id, need_ids, def_teacher_ids, temp_teacher_ids,
@@ -84,7 +90,8 @@ class TrmdLine(TransientModel):
                  def_given_duration_minutes, def_gap_duration_minutes, temp_teacher_count,
                  temp_teached_duration_minutes, temp_given_duration_minutes,
                  total_ressource_duration_minutes, total_gap_duration_minutes,
-                 total_hsa_duration_minutes, imp_duration_minutes):
+                 total_hsa_duration_minutes, imp_duration_minutes,
+                 allocated_hsa_duration_minutes=0):
         self.id = id
         self.discipline_id = discipline_id
         self.need_ids = need_ids
@@ -105,6 +112,11 @@ class TrmdLine(TransientModel):
         self.total_gap_duration_minutes = total_gap_duration_minutes
         self.total_hsa_duration_minutes = total_hsa_duration_minutes
         self.imp_duration_minutes = imp_duration_minutes
+        # Besoins couverts par les moyens en postes : le reste du besoin relève des HSA.
+        self.covered_duration_minutes = min(total_needs, total_ressource_duration_minutes)
+        # Dotation saisie (TrmdBudget.allocated_hsa, en heures, toutes écoles de la base).
+        self.allocated_hsa_duration_minutes = allocated_hsa_duration_minutes
+        self.hsa_over_budget = total_hsa_duration_minutes > allocated_hsa_duration_minutes
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
@@ -123,6 +135,11 @@ class TrmdLine(TransientModel):
         from backend.app.modules.base_school.models.mef import MefService
         from backend.app.modules.base_school.models.service import Service
         from backend.app.modules.timetable_preparation.models.service_planning import ServiceRepartition
+        from backend.app.modules.timetable_preparation.models.trmd_budget import TrmdBudget
+
+        allocated_hsa_by_discipline: dict[int, float] = {}
+        for budget in db.query(TrmdBudget).all():
+            allocated_hsa_by_discipline[budget.discipline_id] = allocated_hsa_by_discipline.get(budget.discipline_id, 0.0) + (budget.allocated_hsa or 0.0)
 
         results = []
         counter = 1
@@ -188,6 +205,7 @@ class TrmdLine(TransientModel):
                 total_gap_duration_minutes=total_gap_duration_minutes,
                 total_hsa_duration_minutes=total_hsa_duration_minutes,
                 imp_duration_minutes=imp_duration_minutes,
+                allocated_hsa_duration_minutes=round(allocated_hsa_by_discipline.get(discipline.id, 0.0) * 60),
             ))
             counter += 1
 

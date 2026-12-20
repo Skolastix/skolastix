@@ -58,6 +58,9 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
     - Feuille `action` (ex: "Générer les cours") : affichée seulement si l'utilisateur a un droit
       d'ÉCRITURE sur son `resourceKey` — une action est par nature une opération de mutation, pas
       une simple consultation.
+    - Tuiles d'un panneau `GenericDashboard` (`tiles`) : filtrées une à une, selon le droit de
+      LECTURE sur leur `resourceKey` et leur balise `groups` ; le panneau, sans `resourceKey`,
+      reste affiché même si toutes ses tuiles disparaissent.
     """
     filtered = []
     for node in nodes:
@@ -92,6 +95,14 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
             new_panel = dict(panel)
             if "resourceKey" in panel:
                 new_panel["access"] = {"readOnly": not _has_access(db, panel["resourceKey"], user, "write")}
+            if isinstance(panel.get("tiles"), list):
+                # Tableau de bord (architecture.md § 28.Q) : le panneau reste affiché, chaque tuile
+                # l'est seulement si l'utilisateur lit sa ressource (et appartient à ses `groups`).
+                new_panel["tiles"] = [
+                    tile for tile in panel["tiles"]
+                    if not (tile.get("groups") and not (set(tile["groups"]) & group_names))
+                    and (not tile.get("resourceKey") or _has_access(db, tile["resourceKey"], user, "read"))
+                ]
             new_panels.append(new_panel)
         filtered.append({**node, "panels": new_panels})
 

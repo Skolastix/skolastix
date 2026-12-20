@@ -156,13 +156,206 @@ L'application est découpée en modules, que l'administrateur de l'instance choi
 enseignants, personnels, matières, MEF, élèves, et les imports si `base_school_french` est là) et
 « Paramètres ». Chaque module de l'emploi du temps reprend ensuite les menus qui le concernent dans les
 rubriques actuelles (« Emploi du temps », « Pré-rentrée ») ; **avec tous les modules, le menu est
-exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée.
+exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée. Le
+« Tableau de bord » (ci-dessous), ajouté après le découpage, coiffe le menu quels que soient les modules.
 
 **Modules actifs par base.** Les modules choisis pour l'instance sont actifs dans toutes ses bases. La
 console d'administration permet, pour une base, d'en **désactiver** : le module disparaît alors de
 cette base seulement (menus, écrans, champs qu'il ajoute, droits, rapports, accès par l'API), mais ses
 données restent et reviennent s'il est réactivé. Un module dont dépend un module actif ne se désactive
 pas ; un module ne se réactive pas avant ceux dont il dépend.
+
+### Tableau de bord
+
+*Statut : implémenté (décembre 2026), première version.* Mécanisme : [architecture.md § 28.Q](architecture.md).
+
+**Pourquoi.** Le planificateur ouvre Klepsydrix pour avancer sa campagne (préparation de rentrée,
+construction de l'emploi du temps, remontée STS-web). Le tableau de bord répond, dès la connexion, à
+trois questions : **où en suis-je ?**, **qu'est-ce qui reste à traiter ?** et **l'emploi du temps
+obtenu est-il bon ?** Il ne cherche pas à montrer que tout va bien : un indicateur qui n'appelle aucune
+action n'y a pas sa place.
+
+**Accès.** Entrée « Tableau de bord », **première du menu**, seule au-dessus des rubriques. C'est la page
+ouverte à la connexion quand l'URL ne désigne pas un autre écran (une URL profonde garde la priorité).
+Visible de tout compte de la base ; chacun n'y voit que ce que ses droits lui permettent de lire.
+
+**Disposition.** La frise d'avancement occupe toute la largeur en haut. Dessous, deux colonnes : à
+gauche (la plus large) les points à traiter ; à droite la dotation horaire globale puis la qualité de
+l'emploi du temps.
+
+#### 1. Avancement de la campagne
+
+Une frise d'étapes, chacune avec son état et une ligne de détail chiffrée. L'état est **calculé** à
+partir des données, jamais coché à la main :
+- *à faire* : l'étape n'est pas commencée (condition de la dernière colonne ci-dessous) ;
+- *terminée* : elle est commencée et aucun de ses points à traiter n'est *bloquant* ou *à corriger*
+  (§ 2) — les points *à vérifier* n'empêchent pas une étape d'être terminée ;
+- *en cours* : dans tous les autres cas.
+
+Une étape dont le module est absent ou désactivé disparaît de la frise. **Un clic sur une étape filtre
+les points à traiter sur cette étape** ; un second clic retire le filtre.
+
+| Étape | Module | Détail affiché | Commencée quand |
+|---|---|---|---|
+| Établissement | `base_school` | nombre de classes | au moins une classe existe |
+| Services | `timetable_preparation` | services pourvus / total | au moins un service existe |
+| Cours | `timetable_preparation` | nombre de cours (hors cours composés parents) | au moins un cours existe |
+| Placement | `timetable_base` | cours placés / total (hors cours composés parents) | au moins un cours est placé |
+| Salles | `timetable_base` | cours placés encore en attente de salle | au moins un cours placé a une exigence de salle |
+| Remontée STS-web | `timetable_french` | cours à remonter | au moins un cours est placé |
+
+L'étape « Services » appartient à `timetable_preparation`, qui porte les écrans des services : sans
+lui, aucun service n'est visible dans l'application.
+
+Une étape est donc terminée exactement quand ses points à traiter sont réglés : « Placement » l'est
+quand plus aucun cours n'est non placé ni en violation d'une règle stricte.
+
+#### 2. Points à traiter
+
+Une liste d'anomalies. Chaque ligne donne un libellé, un nombre, sa gravité et son étape, et ouvre, d'un
+clic, **la liste filtrée exactement sur les éléments comptés** : le nombre affiché et le nombre de lignes
+de la liste ouverte sont toujours égaux. Quand un écran permet de corriger directement (assistant de
+ventilation, de génération…), la ligne propose cette action en plus du lien. Une anomalie à zéro n'est
+pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ».
+
+**Gravités**, dans l'ordre de tri :
+- **bloquant** : empêche le calcul automatique ou l'export, ou rend l'emploi du temps invalide ;
+- **à corriger** : le calcul tourne, mais son résultat sera faux ou incomplet (un élève qui ne suit pas
+  un enseignement, une salle trop petite) ;
+- **à vérifier** : situation souvent voulue, mais à confirmer (un enseignant en sous-service).
+
+À gravité égale, l'ordre suit celui des étapes de la frise.
+
+**Catalogue.** La liste est ouverte : chaque module apporte ses points à traiter sans toucher aux
+autres. La colonne « V1 » marque ceux livrés dans la première version ; les autres sont retenus, à
+livrer ensuite, dans l'ordre que l'usage dictera.
+
+| Étape | Point à traiter | Module | Gravité | V1 |
+|---|---|---|---|---|
+| Établissement | Élèves absents d'une partition de leur classe (ils ne suivent aucun des cours de cette partition ; normal pour une option facultative) | `base_school` | à vérifier | |
+| Établissement | Groupes dont l'effectif déclaré diffère du nombre d'élèves inscrits dans ses parties | `base_school` | à vérifier | |
+| Établissement | Classes sans élève | `base_school` | à vérifier | ✔ |
+| Services | Services sans enseignant | `timetable_preparation` | à corriger | ✔ |
+| Services | Besoins non couverts par l'affectation automatique des enseignants | `timetable_preparation` | à corriger | |
+| Services | Enseignants en sous-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
+| Services | Enseignants en sur-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
+| Services | Disciplines dont les besoins dépassent les moyens (HSA nécessaires) au-delà des HSA allouées | `timetable_preparation` | à vérifier | ✔ |
+| Services | Groupes de spécialité sous leur seuil d'ouverture | `timetable_preparation` | à vérifier | |
+| Services | Élèves sans vœu de spécialité, ou dont un vœu n'est servi par aucun groupe | `timetable_preparation` | à corriger | |
+| Cours | Services dont les heures ne sont pas entièrement couvertes par des cours générés | `timetable_preparation` | à corriger | |
+| Cours | Cours composés non ou partiellement ventilés | `timetable_base` | bloquant | ✔ |
+| Cours | Cours sans enseignant | `timetable_base` | à vérifier | |
+| Cours | Cours sans public (ni classe, ni groupe, ni partie de classe) | `timetable_base` | à corriger | |
+| Placement | Ressources dont les heures de cours dépassent les créneaux où elles sont disponibles (placement impossible par construction) | `timetable_base` | bloquant | |
+| Placement | Services de demi-pension non conformes à la grille horaire (le calcul refuse de démarrer) | `timetable_base` | bloquant | |
+| Placement | Cours non placés (hors cours composés parents) | `timetable_base` | à corriger | ✔ |
+| Placement | Cours placés en violation d'une règle stricte (indisponibilité ajoutée après coup, cours verrouillé en conflit, salle trop petite ou inadaptée…) | `timetable_solver` | bloquant | ✔ |
+| Placement | Élèves ou enseignants sans pause déjeuner un jour donné | `timetable_solver` | bloquant | |
+| Placement | Capacité d'un service de demi-pension dépassée un jour donné | `timetable_solver` | à corriger | |
+| Salles | Cours placés en attente de salle (exigence portant encore sur un groupe de salles) | `timetable_base` | à corriger | ✔ |
+| Salles | Cours dans une salle trop petite pour leur effectif | `timetable_solver` | à corriger | (dans les règles strictes) |
+| Salles | Cours dans une salle d'un type inadapté | `timetable_solver` | à corriger | (dans les règles strictes) |
+| Remontée STS-web | Anomalies bloquantes de l'audit d'export | `timetable_french` | bloquant | ✔ |
+| Remontée STS-web | Avertissements de l'audit d'export | `timetable_french` | à vérifier | ✔ |
+
+« Élèves sans classe », d'abord envisagé, est impossible : la classe d'un élève est obligatoire. Les
+salles trop petites ou inadaptées sont des règles strictes du placement : elles apparaissent, avec leur
+libellé, dans la liste des cours en violation d'une règle stricte.
+
+**Écrans ouverts par les points à traiter.** Chaque point ouvre une liste existante filtrée (classes,
+cours, enseignants, TRMD), ou l'un des quatre écrans ajoutés pour l'occasion, tous en lecture seule :
+- **Pré-rentrée › Liste des services** : tous les services, à plat (classe, groupe, matière,
+  discipline, enseignants, effectif, durée hebdomadaire) ;
+- **Pré-rentrée › Contrôle de la remontée STS-web** : les anomalies de l'audit d'export (gravité,
+  contrôle, objet en cause, anomalie), sans avoir à lancer l'assistant d'export ;
+- **Emploi du temps › Qualité** : voir § 4 ;
+- **Emploi du temps › Règles strictes enfreintes** : un cours par ligne, avec les règles qu'il enfreint
+  (libellé français pour les plus courantes, nom de la contrainte sinon).
+
+Les points du module `timetable_solver` reprennent les contraintes du moteur (même définition, même
+nom) : ils ne sont donc affichés que si ce module est actif. Les dépassements des **objectifs**
+(trous au-delà de la tolérance, vœux orange non respectés…) ne sont pas des points à traiter : ils
+relèvent de la qualité (§ 4).
+
+#### 3. Dotation horaire globale
+
+Graphique en anneau, à partir de la synthèse TRMD (`TrmdLine`, sommée sur toutes les disciplines) et de
+la dotation saisie (`TRMDBudget`). Le centre affiche les **besoins totaux** (heures pondérées + ARE). Les
+segments les répartissent :
+
+| Segment | Calcul (somme sur les disciplines) |
+|---|---|
+| Heures postes employées | `min(total_needs, total_ressource_duration_minutes)` |
+| Heures supplémentaires nécessaires | `total_hsa_duration_minutes` |
+
+et un troisième segment, à part (anneau extérieur ou segment grisé), pour les **heures postes non
+employées** (`total_gap_duration_minutes` : moyens au-delà des besoins). La légende donne les trois
+valeurs en heures. Sous l'anneau, une ligne compare les **HSA nécessaires** aux **HSA allouées**
+(`Σ allocated_hsa`) et passe en rouge en cas de dépassement. Un clic ouvre l'écran TRMD. Sans dotation
+saisie, la ligne l'indique (« aucune dotation saisie »). Le bloc n'existe qu'avec
+`timetable_preparation`.
+
+#### 4. Qualité de l'emploi du temps
+
+Le bloc mesure l'emploi du temps **tel qu'il est en base** (placé à la main ou calculé), et non le
+dernier calcul. Il est **fourni par le moteur de résolution** (module `timetable_solver`) : un trou, un
+vœu respecté ou une amplitude y sont calculés par le même code que les contraintes, ce qui garantit que
+le tableau de bord et le solveur parlent de la même chose (règle des semaines A/B, déduction du repas
+BR-006 comprises). Sans `timetable_solver`, le bloc est absent.
+
+Première version, deux indicateurs principaux :
+
+- **Trous par élève** : somme des heures de trou hebdomadaires de tous les élèves, divisée par le
+  **nombre total d'élèves** ;
+- **Trous par enseignant** : somme des heures de trou hebdomadaires des enseignants, divisée par le
+  **nombre total d'enseignants qui ont au moins un cours** (placé ou non).
+
+**Dénominateur.** La moyenne porte sur toute la population, pas sur ceux qui ont des trous : un élève ou
+un enseignant sans aucun trou compte pour zéro et pèse dans la moyenne comme les autres. Un élève sans
+aucun cours placé compte aussi pour zéro : la moyenne n'a donc de sens qu'une fois le placement avancé,
+ce que la frise rend visible. Tous les élèves comptent (la classe d'un élève est obligatoire) ; seuls
+sont exclus les enseignants sans aucun cours (absents de l'emploi du temps de l'établissement). Le
+nombre retenu au dénominateur est affiché sous la moyenne (« sur 812 »).
+
+Le **trou hebdomadaire** a la définition de BR-003 : temps libre entre le premier et le dernier cours de
+chaque journée (jamais les bords de journée), sommé sur la semaine ; avec des cours en alternance, on
+calcule la semaine A et la semaine B et on retient la pire des deux ; la pause déjeuner est déduite
+(BR-006) dès que la demi-pension est en place. Seuls les cours placés comptent.
+
+Chaque moyenne est accompagnée du **maximum** et du **nombre d'élèves (ou d'enseignants) au-delà de
+leur tolérance** (`max_gap_hours_per_week` de la contrainte de leur classe, ou de l'enseignant). Ce
+nombre ouvre un nouvel écran **« Qualité »** (rubrique « Emploi du temps »), filtré sur ces lignes : il
+liste chaque enseignant et chaque profil d'élèves (voir ci-dessous) avec son trou hebdomadaire et sa
+tolérance, triés du plus grand trou au plus petit — y compris ceux qui n'ont aucun trou, en fin de liste.
+L'écran reprend les mêmes statistiques en tête, à gauche de la liste.
+
+**Emploi du temps d'un élève.** Le solveur raisonne sur les classes, les parties de classe et les
+groupes, jamais sur les élèves. La moyenne par élève ne peut pas se déduire des trous de la classe :
+si la moitié A a cours à 8h et la moitié B à 9h, la classe n'a aucun trou, mais chaque élève en a un.
+Un élève suit un cours placé si l'une des conditions suivantes est vraie :
+- le cours vise une de ses parties de classe (directement, ou par un groupe qui la contient) ;
+- le cours vise sa classe sans la restreindre à des parties.
+
+Les liens élève–partie de classe retenus sont ceux en cours (`student_class_part_links` sans date de
+fin, comme partout ailleurs dans l'application : `Student.class_parts`). Les élèves qui ont exactement la même classe et les mêmes parties de classe ont le même
+emploi du temps : le calcul se fait par **profil** (combinaison distincte classe + parties), pondéré
+par le nombre d'élèves du profil — quelques centaines de profils au plus, même pour un grand lycée.
+
+Indicateurs suivants, retenus pour plus tard : amplitude moyenne des journées (élèves, enseignants),
+demi-journées libérées des enseignants, part des vœux orange respectés et des vœux verts obtenus,
+nombre de jours de présence des enseignants, score `H / M / S` courant.
+
+#### Fraîcheur
+
+Les chiffres sont recalculés à chaque affichage de la page et par un bouton « Actualiser » ; pas de mise
+à jour en temps réel. L'heure du calcul est affichée. Le bloc qualité, plus coûteux, se charge après les
+autres, sans retarder l'affichage de la page.
+
+#### Hors de la première version
+
+À reconsidérer selon l'usage : personnalisation par l'utilisateur (choix et disposition des blocs) ;
+historique et évolution dans le temps ; tableau de difficulté par enseignant (indisponibilités, charge)
+avant calcul ; question à l'assistant à partir d'une anomalie.
 
 ### Assistant (module `llm_base`)
 

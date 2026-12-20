@@ -128,6 +128,36 @@ class TestFilterMenuForUser:
         assert {n["id"] for n in result} == {"root_pivot"}
 
 
+_DASHBOARD_TREE = [
+    {"id": "dashboard", "title": "Tableau de bord", "panels": [
+        {"id": "dashboard_panel", "component": "GenericDashboard", "tiles": [
+            {"id": "schools_step", "type": "step", "resourceKey": "schools"},
+            {"id": "settings_counter", "type": "counter", "resourceKey": "system_settings"},
+            {"id": "admin_only", "type": "counter", "resourceKey": "schools", "groups": ["Admin Test"]},
+            {"id": "static", "type": "counter"},
+        ]},
+    ]},
+]
+
+
+class TestDashboardTiles:
+    """Tuiles d'un tableau de bord (architecture.md § 28.Q) : filtrées une à une, le panneau reste."""
+
+    def test_tiles_filtered_one_by_one(self, db_session):
+        user = _user_with_access(db_session, [("schools", "Lecteur Écoles Tuiles", True, False)])
+        result = filter_menu_for_user(_DASHBOARD_TREE, db_session, user, set())
+        tiles = result[0]["panels"][0]["tiles"]
+        assert [t["id"] for t in tiles] == ["schools_step", "static"]
+        with_group = filter_menu_for_user(_DASHBOARD_TREE, db_session, user, {"Admin Test"})
+        assert "admin_only" in [t["id"] for t in with_group[0]["panels"][0]["tiles"]]
+
+    def test_panel_kept_without_any_readable_tile(self, db_session):
+        user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
+        result = filter_menu_for_user(_DASHBOARD_TREE, db_session, user, set())
+        assert result[0]["id"] == "dashboard"
+        assert [t["id"] for t in result[0]["panels"][0]["tiles"]] == ["static"]
+
+
 class TestRealUiJsonWithAdminGroup:
     def test_admin_group_sees_the_entire_real_menu_unfiltered(self, db_session):
         """L'utilisateur du groupe Admin (droits complets, sans domaine) doit voir exactement le

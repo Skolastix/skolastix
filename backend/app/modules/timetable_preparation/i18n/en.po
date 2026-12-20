@@ -53,6 +53,7 @@ msgstr "Mixed weightings"
 
 #: backend/app/modules/timetable_preparation/models/course_teacher.py:37
 #: backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:18
+#: backend/app/modules/timetable_preparation/ui.json:37
 msgid "Cours"
 msgstr "Lesson"
 
@@ -131,7 +132,7 @@ msgstr "Long title"
 #: backend/app/modules/timetable_preparation/models/ref_are.py:13
 #: backend/app/modules/timetable_preparation/models/teacher.py:59
 #: backend/app/modules/timetable_preparation/models/teacher.py:240
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:64
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:65
 #: backend/app/modules/timetable_preparation/ui.json:7
 msgid "ARE"
 msgstr "ARE"
@@ -478,7 +479,7 @@ msgid "Établissement"
 msgstr "School"
 
 #: backend/app/modules/timetable_preparation/models/trmd_budget.py:14
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:58
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:59
 #: backend/app/modules/timetable_preparation/ui.json:19
 msgid "Discipline"
 msgstr "Discipline"
@@ -495,81 +496,93 @@ msgstr "Annual overtime hours (HSA)"
 msgid "Postes budgétés (ETP)"
 msgstr "Budgeted posts (FTE)"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:59
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:60
 msgid "Besoins"
 msgstr "Requirements"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:60
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:61
 msgid "Moyens définitifs"
 msgstr "Permanent resources"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:61
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:62
 msgid "Moyens provisoires"
 msgstr "Provisional resources"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:62
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:63
 msgid "Heures enseignées (besoin brut)"
 msgstr "Hours taught (gross requirement)"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:63
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:64
 msgid "Heures pondérées (besoin)"
 msgstr "Weighted hours (requirement)"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:67
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:68
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Besoins totaux"
 msgstr "Total requirements"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:68
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:69
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Nb postes déf."
 msgstr "No. of perm. posts"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:69
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:70
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "H. enseignées déf."
 msgstr "Perm. hours taught"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:70
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:71
 msgid "Heures données à un autre établissement déf."
 msgstr "Perm. hours given to another school"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:71
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:72
 msgid "Écart ressources déf. - besoins déf."
 msgstr "Perm. resources - perm. requirements gap"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:72
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:73
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Nb postes temp."
 msgstr "No. of temp. posts"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:73
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:74
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "H. enseignées temp."
 msgstr "Temp. hours taught"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:74
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:75
 msgid "Heures données à un autre établissement temp."
 msgstr "Temp. hours given to another school"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:75
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:76
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Moyens totaux"
 msgstr "Total resources"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:76
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:77
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Ressource > besoin"
 msgstr "Resources > requirement"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:77
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:78
 msgid "HSA (Ressource < besoin)"
 msgstr "HSA (Resources < requirement)"
 
-#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:78
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:79
 #: backend/app/modules/timetable_preparation/ui.json:24
 msgid "IMP"
 msgstr "IMP"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:82
+msgid "Besoins couverts par les postes"
+msgstr "Needs covered by posts"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:83
+msgid "HSA allouées"
+msgstr "Allocated overtime (HSA)"
+
+#: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:84
+msgid "HSA au-delà de la dotation"
+msgstr "Overtime (HSA) above allocation"
 
 #: backend/app/modules/timetable_preparation/ui.json:2
 msgid "Pré-rentrée"
@@ -731,6 +744,64 @@ msgstr "Assignment of students to classes"
 #: backend/app/modules/timetable_preparation/ui.json:33
 msgid "Pondérations"
 msgstr "Weightings"
+
+#: backend/app/modules/timetable_preparation/ui.json:36
+msgid "Liste des services"
+msgstr "Service list"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Services"
+msgstr "Teaching assignments"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+#, python-brace-format
+msgid "%{count} / %{total} services pourvus"
+msgstr "%{count} / %{total} services staffed"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+#, python-brace-format
+msgid "%{count} cours"
+msgstr "%{count} lessons"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Services sans enseignant"
+msgstr "Services without a teacher"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Enseignants en sous-service"
+msgstr "Teachers under their service obligation"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Enseignants en sur-service"
+msgstr "Teachers over their service obligation"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Disciplines dont les HSA nécessaires dépassent la dotation"
+msgstr "Disciplines whose required overtime (HSA) exceeds the allocation"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Dotation horaire globale"
+msgstr "Overall hours allocation"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "besoins"
+msgstr "needs"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Heures postes employées"
+msgstr "Post hours used"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Heures supplémentaires nécessaires"
+msgstr "Overtime hours required"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "Heures postes non employées"
+msgstr "Post hours unused"
+
+#: backend/app/modules/timetable_preparation/ui.json:37
+msgid "HSA nécessaires"
+msgstr "Required overtime (HSA)"
 
 #: backend/app/modules/timetable_preparation/wizards/course_generation.py:110
 msgid "Un Service directement lié à un Group ne peut porter que des répartitions de type Classe entière (FULL_CLASS) : le Group représente déjà la population cible, un dédoublement/effectif réduit supplémentaire n'est pas géré."

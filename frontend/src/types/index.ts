@@ -116,4 +116,7 @@ export interface Panel {
   // Voir GenericPivot.vue pour la forme exacte attendue (row/columns/matrix/...) — non dupliquée
   // ici, ce descripteur de panneau reste volontairement peu typé (piloté par ui.json).
   pivotConfig?: any;
+  // Tuiles d'un tableau de bord (GenericDashboard.vue, architecture.md § 28.Q) — forme exacte dans
+  // utils/tiles.ts (TileConfig).
+  tiles?: any[];
 }

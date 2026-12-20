@@ -1002,11 +1002,23 @@ fn gap_minutes_for_single_week_view(rows: &[(i64, i64, i64)]) -> i64 {
 /// réelle, puis on retient la PIRE des deux. Si rien n'alterne (tout en "W", cas courant), les deux
 /// vues sont identiques — aucun changement de comportement.
 fn weekly_gap_minutes(rows: &CollectedVec<(i64, i64, i64, String)>) -> i64 {
-    let view_a: Vec<(i64, i64, i64)> = rows.iter()
+    weekly_gap_minutes_of(rows.iter())
+}
+
+/// Corps de `weekly_gap_minutes`, sur n'importe quelle suite de lignes (day_of_week,
+/// minutes_from_midnight, duration_minutes, week_type) — partagé avec `quality.rs`
+/// (`timetable_quality`, tableau de bord, architecture.md § 28.Q) pour qu'un trou n'ait qu'UNE
+/// définition : celle que les contraintes `Teacher/Division gap minimization` pénalisent.
+pub fn weekly_gap_minutes_of<'a, I>(rows: I) -> i64
+where
+    I: IntoIterator<Item = &'a (i64, i64, i64, String)>,
+{
+    let rows: Vec<&'a (i64, i64, i64, String)> = rows.into_iter().collect();
+    let view_a: Vec<(i64, i64, i64)> = rows.iter().copied()
         .filter(|(_, _, _, wt)| weeks_overlap(wt, "A"))
         .map(|(day, start, duration, _)| (*day, *start, *duration))
         .collect();
-    let view_b: Vec<(i64, i64, i64)> = rows.iter()
+    let view_b: Vec<(i64, i64, i64)> = rows.iter().copied()
         .filter(|(_, _, _, wt)| weeks_overlap(wt, "B"))
         .map(|(day, start, duration, _)| (*day, *start, *duration))
         .collect();

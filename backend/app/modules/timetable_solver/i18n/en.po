@@ -21,6 +21,92 @@ msgstr "Automatic timetable calculation"
 msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
 msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
 
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:83
+msgid "Type"
+msgstr "Type"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:84
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:89
+msgid "Élèves"
+msgstr "Students"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:84
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:87
+msgid "Enseignant"
+msgstr "Teacher"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:88
+msgid "Classe"
+msgstr "Class"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:90
+msgid "Trous hebdomadaires"
+msgstr "Weekly gaps"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:91
+msgid "Tolérance"
+msgstr "Tolerance"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:92
+msgid "Au-delà de la tolérance"
+msgstr "Above tolerance"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:145
+msgid "Conflit d'enseignant"
+msgstr "Teacher conflict"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:146
+msgid "Conflit de classe"
+msgstr "Class conflict"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:147
+msgid "Conflit entre groupes d'élèves"
+msgstr "Student group conflict"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:148
+msgid "Conflit de personnel"
+msgstr "Staff conflict"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:149
+msgid "Salle réservée deux fois"
+msgstr "Room booked twice"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:150
+msgid "Salle inadaptée"
+msgstr "Unsuitable room"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:151
+msgid "Pas assez de salles du type demandé"
+msgstr "Not enough rooms of the requested type"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:152
+msgid "Indisponibilité stricte"
+msgstr "Strict unavailability"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:153
+msgid "Chevauche une récréation"
+msgstr "Overlaps a break"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:154
+msgid "Déborde de la journée"
+msgstr "Runs past the end of the day"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:173
+msgid "Cours"
+msgstr "Lessons"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:174
+msgid "Matière, public, créneau"
+msgstr "Subject, audience, slot"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:175
+msgid "Règles enfreintes"
+msgstr "Rules broken"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:176
+msgid "Contraintes"
+msgstr "Constraints"
+
 #: backend/app/modules/timetable_solver/solver_routes.py:86
 msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
 msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
@@ -35,6 +121,10 @@ msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
 #, python-brace-format
 msgid "Champ manquant dans le corps de la requête : {error}."
 msgstr "Missing field in the request body: {error}."
+
+#: backend/app/modules/timetable_solver/timetable_routes.py:45
+msgid "Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté."
+msgstr "The calculation service is not responding: the running calculation could not be stopped."
 
 #: backend/app/modules/timetable_solver/ui.json:2
 #: backend/app/modules/timetable_solver/wizards/course_placement.py:24
@@ -51,6 +141,34 @@ msgstr "Assign rooms"
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:36
 msgid "Optimiser l'emploi du temps"
 msgstr "Optimise the timetable"
+
+#: backend/app/modules/timetable_solver/ui.json:5
+msgid "Qualité"
+msgstr "Quality"
+
+#: backend/app/modules/timetable_solver/ui.json:5
+msgid "Trous hebdomadaires moyens"
+msgstr "Average weekly gaps"
+
+#: backend/app/modules/timetable_solver/ui.json:5
+msgid "Par élève"
+msgstr "Per student"
+
+#: backend/app/modules/timetable_solver/ui.json:5
+msgid "Par enseignant"
+msgstr "Per teacher"
+
+#: backend/app/modules/timetable_solver/ui.json:5
+msgid "Règles strictes enfreintes"
+msgstr "Strict rules broken"
+
+#: backend/app/modules/timetable_solver/ui.json:6
+msgid "Cours placés en violation d'une règle stricte"
+msgstr "Scheduled lessons breaking a strict rule"
+
+#: backend/app/modules/timetable_solver/ui.json:6
+msgid "Qualité de l'emploi du temps — trous hebdomadaires moyens"
+msgstr "Timetable quality — average weekly gaps"
 
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:19
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:34
@@ -100,7 +218,3 @@ msgstr "The maximum calculation time must be between 1 and {optimize_max_compute
 msgid "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
 msgstr "The no-improvement stop must be between 1 second and the maximum calculation time."
 
-
-#: backend/app/modules/timetable_solver/timetable_routes.py:45
-msgid "Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté."
-msgstr "The calculation service is not responding: the running calculation could not be stopped."

@@ -1070,3 +1070,16 @@ msgstr "Permission groups"
 msgid "Connexions"
 msgstr "Connections"
 
+#: backend/app/modules/base_school/ui.json:768
+msgid "Tableau de bord"
+msgstr "Dashboard"
+
+#: backend/app/modules/base_school/ui.json:783
+#, python-brace-format
+msgid "%{count} classes"
+msgstr "%{count} classes"
+
+#: backend/app/modules/base_school/ui.json:792
+msgid "Classes sans élève"
+msgstr "Classes without students"
+

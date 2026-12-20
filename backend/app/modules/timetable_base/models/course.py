@@ -402,6 +402,21 @@ class Course(Base):
             conditions.append(Student.division_id.in_(division_ids))
         return list(db.execute(select(Student).where(or_(*conditions)).distinct()).scalars().all())
 
+    @exposed(info={"label": N_("Salles à attribuer"), "readOnly": True})
+    @property
+    def unassigned_classroom_count(self) -> int:
+        """
+        Salles encore demandées sur un GROUPE de salles, pas sur une salle précise : l'attribution
+        des salles (domaine CLASSROOM_ASSIGNMENT) ne les a pas encore résolues. Somme des quantités
+        de ces exigences (voir CourseClassroomRequirement.classroom_is_group). Sert au point à
+        traiter « cours placés en attente de salle » du tableau de bord (architecture.md § 28.Q).
+        """
+        return sum(
+            requirement.quantity or 0
+            for requirement in self.classroom_requirements
+            if requirement.classroom is not None and requirement.classroom.children_classrooms
+        )
+
     @exposed
     @property
     def student_ids(self) -> list[int]:

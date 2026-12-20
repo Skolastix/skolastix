@@ -12,6 +12,7 @@ use klepsydrix_solver_core::course_placement::{
     ClassPartLinkInput, CourseInput, CourseToCourseConstraintInput, DivisionInput, GroupDemandInput,
     PreferenceInput, ResourceConstraintInput, Schedule, ScheduleInput, TimeslotInput, MANAGER,
 };
+use klepsydrix_solver_core::course_placement::quality::{placement_issues, timetable_quality, QualityProfile};
 use solverforge::{analyze, SolverEvent};
 
 /// Miroirs PyO3 de `TimeslotInput`/`PreferenceInput`/`CourseInput`/... (`klepsydrix_solver_core::
@@ -423,6 +424,64 @@ fn score_course_placement(
     (analysis.score.hard(), analysis.score.medium(), analysis.score.soft(), breakdown)
 }
 
+/// Trous hebdomadaires de l'emploi du temps en base (tableau de bord, architecture.md § 28.Q) —
+/// relais direct vers `klepsydrix_solver_core::course_placement::quality::timetable_quality`.
+/// `profiles` : liste de tuples `(id, division_id, [class_part_id, ...])`. Retourne
+/// `([(teacher_id, minutes)], [(profile_id, minutes)])`.
+#[pyfunction]
+#[pyo3(signature = (timeslots, courses, profiles, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new()))]
+#[allow(clippy::too_many_arguments)]
+fn course_placement_quality(
+    timeslots: Vec<PyTimeslot>,
+    courses: Vec<PyCourse>,
+    profiles: Vec<(usize, usize, Vec<usize>)>,
+    preferences: Vec<PyPreference>,
+    class_part_links: Vec<PyClassPartLink>,
+    teacher_ids: Vec<usize>,
+    resource_constraints: Vec<PyResourceConstraint>,
+    divisions: Vec<PyDivision>,
+    course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
+    group_demands: Vec<PyGroupDemand>,
+) -> (Vec<(usize, i64)>, Vec<(usize, i64)>) {
+    let schedule = build_schedule(
+        timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
+        divisions, course_to_course_constraints, group_demands, 0, false, None,
+    );
+    let profiles: Vec<QualityProfile> = profiles
+        .into_iter()
+        .map(|(id, division_id, class_part_ids)| QualityProfile { id, division_id, class_part_ids })
+        .collect();
+    let report = timetable_quality(&schedule, &profiles);
+    (report.teachers, report.profiles)
+}
+
+/// Cours placés qui enfreignent une règle stricte, et lesquelles (tableau de bord, architecture.md
+/// § 28.Q) — relais vers `quality::placement_issues`. Retourne `[(course_id, [(contrainte,
+/// impact_hard), ...])]`.
+#[pyfunction]
+#[pyo3(signature = (timeslots, courses, preferences=Vec::new(), class_part_links=Vec::new(), teacher_ids=Vec::new(), resource_constraints=Vec::new(), divisions=Vec::new(), course_to_course_constraints=Vec::new(), group_demands=Vec::new()))]
+#[allow(clippy::too_many_arguments)]
+fn course_placement_issues(
+    timeslots: Vec<PyTimeslot>,
+    courses: Vec<PyCourse>,
+    preferences: Vec<PyPreference>,
+    class_part_links: Vec<PyClassPartLink>,
+    teacher_ids: Vec<usize>,
+    resource_constraints: Vec<PyResourceConstraint>,
+    divisions: Vec<PyDivision>,
+    course_to_course_constraints: Vec<PyCourseToCourseConstraint>,
+    group_demands: Vec<PyGroupDemand>,
+) -> Vec<(usize, Vec<(String, i64)>)> {
+    let schedule = build_schedule(
+        timeslots, courses, preferences, class_part_links, teacher_ids, resource_constraints,
+        divisions, course_to_course_constraints, group_demands, 0, false, None,
+    );
+    placement_issues(&schedule)
+        .into_iter()
+        .map(|issue| (issue.course_id, issue.constraints))
+        .collect()
+}
+
 /// Heatmap d'un cours (plan_migration_multi_solver.md §5.4) — relais direct vers
 /// `klepsydrix_solver_core::course_placement::heatmap::heatmap_for_course`, réutilisée TEL QUEL
 /// par `klepsydrix_solver_wasm` (navigateur) : zéro algorithme de scoring dupliqué entre les deux
@@ -625,6 +684,8 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(courses_overlap_in_time, m)?)?;
     m.add_function(wrap_pyfunction!(score_course_placement, m)?)?;
     m.add_function(wrap_pyfunction!(score_course_placement_heatmap, m)?)?;
+    m.add_function(wrap_pyfunction!(course_placement_quality, m)?)?;
+    m.add_function(wrap_pyfunction!(course_placement_issues, m)?)?;
     m.add_function(wrap_pyfunction!(solve_course_placement, m)?)?;
     m.add_class::<SolveHandle>()?;
     Ok(())

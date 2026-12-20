@@ -757,5 +757,53 @@
         "backgroundColor": "#1E293B"
       }
     ]
+  },
+  {
+    "path": "$",
+    "before": "school_root",
+    "insert": [
+      {
+        "id": "dashboard",
+        "icon": "dashboard",
+        "title": "Tableau de bord",
+        "borderColor": "#6366F1",
+        "panels": [
+          {
+            "id": "dashboard_panel",
+            "component": "GenericDashboard",
+            "width": "100%",
+            "tiles": [
+              {
+                "id": "school",
+                "type": "step",
+                "sequence": 10,
+                "title": "Établissement",
+                "resourceKey": "divisions",
+                "detail": {
+                  "label": "%{count} classes"
+                }
+              },
+              {
+                "id": "divisions_without_students",
+                "type": "counter",
+                "sequence": 10,
+                "step": "school",
+                "severity": "warning",
+                "title": "Classes sans élève",
+                "resourceKey": "divisions",
+                "domain": [
+                  [
+                    "student_ids",
+                    "=",
+                    false
+                  ]
+                ],
+                "screen": "divisions_list_tab"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 ]

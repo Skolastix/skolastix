@@ -73,6 +73,12 @@
           <GenericPivot :resourceKey="panel.resourceKey || ''" :pivotConfig="panel.pivotConfig" />
         </section>
 
+        <!-- 3quater. Tableau de bord générique (architecture.md § 28.Q) : des tuiles déclarées dans
+             ui.json (`tiles`), autonome comme GenericPivot. -->
+        <section v-else-if="panel.component === 'GenericDashboard'" class="admin-main-content">
+          <GenericDashboard :tiles="panel.tiles || []" />
+        </section>
+
         <!-- 4. Composant Formulaire Générique Inline -->
         <div v-else-if="panel.component === 'GenericForm'" class="panel-content-wrapper inline-form-panel">
           <div v-if="selectedParentIds.length === 0 && !isAddingInline" class="pref-placeholder">
@@ -206,6 +212,7 @@ const GenericList = defineAsyncComponent(() => import('./components/GenericList.
 const GenericForm = defineAsyncComponent(() => import('./components/GenericForm.vue'));
 const PeriodTransitionManager = defineAsyncComponent(() => import('./components/PeriodTransitionManager.vue'));
 const GenericPivot = defineAsyncComponent(() => import('./components/GenericPivot.vue'));
+const GenericDashboard = defineAsyncComponent(() => import('./components/GenericDashboard.vue'));
 const ImpactConfirmDialog = defineAsyncComponent(() => import('./components/ImpactConfirmDialog.vue'));
 const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'));
 

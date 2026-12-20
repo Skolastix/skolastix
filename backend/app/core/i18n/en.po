@@ -138,7 +138,7 @@ msgstr "The “params” parameter must be a valid JSON object."
 msgid "ui.json invalide : id « {node_id} » dupliqué parmi les nœuds enfants de « {parent_label} »."
 msgstr "Invalid ui.json: duplicate id “{node_id}” among the child nodes of “{parent_label}”."
 
-#: backend/app/api/ui_endpoints.py:225
+#: backend/app/api/ui_endpoints.py:236
 #, python-brace-format
 msgid "Langue non proposée : {language}."
 msgstr "Language not offered: {language}."
@@ -424,6 +424,7 @@ msgid "Nom du filtre"
 msgstr "Filter name"
 
 #: backend/app/models/custom_filter.py:32
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:38
 msgid "Ressource"
 msgstr "Resource"
 
@@ -505,11 +506,12 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/student.py:18
 #: backend/app/modules/base_school/ui.json:95
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
-#: backend/app/modules/timetable_base/models/course.py:416
+#: backend/app/modules/timetable_base/models/course.py:431
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
 #: backend/app/modules/timetable_preparation/models/service_planning.py:357
 #: backend/app/modules/timetable_preparation/models/service_planning.py:497
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:40
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:86
 msgid "Nom"
 msgstr "Last name"
 
@@ -519,7 +521,7 @@ msgstr "Last name"
 #: backend/app/modules/base_school/models/student.py:17
 #: backend/app/modules/base_school/models/teacher.py:28
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
-#: backend/app/modules/timetable_base/models/course.py:417
+#: backend/app/modules/timetable_base/models/course.py:432
 #: backend/app/modules/timetable_base/ui.json:687
 msgid "Prénom"
 msgstr "First name"
