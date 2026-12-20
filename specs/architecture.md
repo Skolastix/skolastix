@@ -5986,7 +5986,7 @@ Chaque tuile porte un `id` (unique dans le panneau, pour être visée par les op
 
 | `type` | Paramètres | Rendu |
 |---|---|---|
-| `step` | `startedDomain` (commencée si ce domaine trouve au moins une ligne ; absent : au moins une ligne) ; `detail` : `{label, domain?, totalDomain?}`, libellé à variables `%{count}`/`%{total}` | une étape de la frise ; toutes les `step` sont rassemblées en tête, sur toute la largeur |
+| `step` | `startedDomain` (commencée si ce domaine trouve au moins une ligne ; absent : au moins une ligne) ; `detail` : `{label, domain?, totalDomain?}`, libellé à variables `%{count}`/`%{total}` | une étape de la frise ; toutes les `step` sont rassemblées dans le serpentin, en tête de la colonne de gauche |
 | `counter` | `step`, `severity` (`blocking`, `error`, `warning`), `domain`, `screen` | une ligne des points à traiter ; masquée à zéro |
 | `donut` | `segments` : `[{field, label, tone}]` sommés sur les lignes du `domain`, total au centre (`center.label`) ; `outside` : `{field, label}`, valeur montrée hors de l'anneau ; `compare` : `{field, label, resourceKey, allowedField, allowedUnit?, allowedLabel}` (« nécessaire / alloué ») ; `unit`, `screen` | anneau SVG et légende, colonne de droite |
 | `stats` | `field` (valeur numérique), `weightField` (poids d'une ligne, défaut 1), `groupBy` et `categories` (`[{value, label}]` ; pas `groups`, balise de droits lue par le filtre du menu), `overDomain` (lignes au-delà de leur seuil), `populationLabel`, `unit`, `screen` | par groupe : moyenne, maximum, effectif, nombre au-delà (cliquable), colonne de droite |
@@ -5999,8 +5999,14 @@ qu'aucun `counter` de `severity` `blocking` ou `error` rattaché à cette étape
 zéro ; *en cours* sinon. Les compteurs `warning` n'empêchent pas une étape d'être terminée. Un clic sur
 une étape filtre la colonne des points à traiter sur son `id`, sans nouvelle requête.
 
-**Rendu.** La frise sur toute la largeur, puis deux colonnes : les `counter` à gauche, triés par gravité
-puis par ordre des étapes ; les autres tuiles à droite, par `sequence`. L'anneau est un SVG écrit à la
+**Rendu.** Deux colonnes. À gauche, les `step` en serpentin (`components/tiles/StepTrail.vue`), puis
+les `counter`, triés par gravité puis par ordre des étapes ; à droite, les autres tuiles, par
+`sequence`. Le serpentin place au plus trois étapes par ligne (deux sous 380 px de large, mesurés par un
+`ResizeObserver`), en lignes aussi égales que possible (quatre étapes : 2 + 2), les lignes impaires de
+droite à gauche ; il dessine le trait (tronçons horizontaux et virages en CSS) et laisse le panneau
+rendre chaque étape par un slot, avec le composant de son type. Un tronçon est coloré quand toutes les
+étapes jusqu'à celle d'où il part sont terminées. Le calcul est pur et testé :
+`utils/tiles.ts::trailLayout`. L'anneau est un SVG écrit à la
 main (arcs `stroke-dasharray`) : il ne justifie pas une bibliothèque de graphiques. Le panneau se
 recharge à son montage (activation de la feuille), sur « Actualiser » (invalidation du cache des
 ressources concernées) et sur l'événement `resource:mutated` d'une de ses ressources.
@@ -6140,10 +6146,6 @@ voudra une contrainte de trous par élève, avec le même code.
   contrainte voulue, qui garde `ui.json` déclaratif et rend chaque règle filtrable ailleurs.
 - Le point « ressources dont les heures dépassent leurs créneaux disponibles » n'est pas livré : il
   demande un champ calculé fiable (alternances, périodes, indisponibilités) qui reste à écrire.
-
-**Référence d'isofonctionnalité.** La feuille ajoutée change le menu et la page d'accueil (première
-feuille), et quatre écrans sont ajoutés (Liste des services, Contrôle de la remontée STS-web, Qualité,
-Règles strictes enfreintes) : écarts voulus, à accepter dans la référence (§ 28.A).
 
 **Tests.** Backend : `test_modules_mechanism.py::test_tiles_are_inserted_by_other_modules_and_checked`
 (insertion par un autre module, `id` en double, `id`/`type` manquants, `attributes` refusé),

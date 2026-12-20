@@ -194,3 +194,75 @@ export function statsRows(tile: TileConfig, records: any[]): StatsRow[] {
     return { key: String(group.value ?? 'all'), label: group.label, population, mean: population > 0 ? weighted / population : 0, max, overCount, overDomain };
   });
 }
+
+// --- Serpentin des étapes -----------------------------------------------------------------------
+
+/** Une étape placée dans le serpentin : son rang dans la frise et sa colonne dans sa ligne. */
+export interface TrailCell {
+  index: number;
+  col: number;
+}
+
+/** Un tronçon du trait, entre l'étape `index` et la suivante, dans une ligne (`line`) ou d'une ligne à l'autre (`turn`). */
+export interface TrailSegment {
+  index: number;
+  done: boolean;
+}
+
+export interface TrailRow {
+  cells: TrailCell[];
+  /** Tronçons horizontaux : de la colonne `fromCol` à la suivante (`fromCol + 1`). */
+  lines: (TrailSegment & { fromCol: number })[];
+  /** Virage vers la ligne suivante, du côté où cette ligne se termine. */
+  turn: (TrailSegment & { side: 'left' | 'right' }) | null;
+}
+
+export interface TrailLayout {
+  perRow: number;
+  rows: TrailRow[];
+}
+
+/**
+ * Nombre d'étapes par ligne : au plus `maxPerRow`, réparties en lignes aussi égales que possible
+ * (4 étapes sur 3 colonnes au plus donnent 2 + 2, pas 3 + 1).
+ */
+export function trailPerRow(count: number, maxPerRow: number): number {
+  if (count <= 0) return 1;
+  const max = Math.max(1, maxPerRow);
+  const rowCount = Math.ceil(count / max);
+  return Math.ceil(count / rowCount);
+}
+
+/**
+ * Disposition en serpentin : les lignes paires vont de gauche à droite, les impaires de droite à
+ * gauche, et un virage relie chaque ligne à la suivante du côté où elle se termine. Un tronçon est
+ * « fait » quand toutes les étapes jusqu'à celle d'où il part sont terminées : le trait est coloré
+ * jusqu'à la première étape qui ne l'est pas.
+ */
+export function trailLayout(states: StepState[], maxPerRow: number): TrailLayout {
+  const count = states.length;
+  const perRow = trailPerRow(count, maxPerRow);
+  const firstUndone = states.findIndex((state) => state !== 'done');
+  const doneUpTo = firstUndone === -1 ? count : firstUndone; // tronçons 0 … doneUpTo-1 faits
+  const colOf = (index: number) => {
+    const row = Math.floor(index / perRow);
+    const position = index % perRow;
+    return row % 2 === 0 ? position : perRow - 1 - position;
+  };
+  const rows: TrailRow[] = [];
+  for (let start = 0; start < count; start += perRow) {
+    const row = rows.length;
+    const indexes = Array.from({ length: Math.min(perRow, count - start) }, (_, i) => start + i);
+    const last = indexes[indexes.length - 1];
+    rows.push({
+      cells: indexes.map((index) => ({ index, col: colOf(index) })),
+      lines: indexes.slice(0, -1).map((index) => ({
+        index,
+        done: index < doneUpTo,
+        fromCol: Math.min(colOf(index), colOf(index + 1)),
+      })),
+      turn: last < count - 1 ? { index: last, done: last < doneUpTo, side: row % 2 === 0 ? 'right' : 'left' } : null,
+    });
+  }
+  return { perRow, rows };
+}

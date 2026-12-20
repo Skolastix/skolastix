@@ -137,8 +137,9 @@ C'est la page qui s'ouvre à la connexion. Elle répond à trois questions : **o
 campagne ?**, **qu'est-ce qui reste à traiter ?** et **l'emploi du temps est-il bon ?** Tout y est
 recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
 
-- **La frise d'avancement**, en haut : Établissement, Services, Cours, Placement, Salles, Remontée
-  STS-web. Chaque étape est *à faire*, *en cours* ou *terminée*, d'après vos données (jamais cochée à
+- **Les étapes d'avancement**, en haut à gauche, en serpentin : Établissement, Services, Cours sur la
+  première ligne, puis Placement, Salles, Remontée STS-web sur la seconde, de droite à gauche. Le trait
+  qui les relie est vert jusqu'à la première étape qui n'est pas terminée. Chaque étape est *à faire*, *en cours* ou *terminée*, d'après vos données (jamais cochée à
   la main) : une étape est terminée quand elle a commencé et qu'il ne lui reste aucun point
   *bloquant* ou *à corriger*. Cliquer sur une étape ne montre que ses points à traiter ; un second
   clic les montre tous.

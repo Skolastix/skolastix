@@ -86,7 +86,9 @@ class TimetableQualityLine(TransientModel):
         "name": {"label": N_("Nom"), "type": "text", "readOnly": True},
         "teacher_id": {"label": N_("Enseignant"), "resource": "teachers", "type": "select", "readOnly": True},
         "division_id": {"label": N_("Classe"), "resource": "divisions", "type": "select", "readOnly": True},
-        "student_count": {"label": N_("Élèves"), "type": "number", "readOnly": True},
+        # Nombre de personnes de la ligne : élèves du profil, 1 pour un enseignant. Sert aussi de
+        # poids à la moyenne de la tuile de statistiques, d'où un libellé neutre.
+        "student_count": {"label": N_("Effectif"), "type": "number", "readOnly": True},
         "gap_minutes": {"label": N_("Trous hebdomadaires"), "type": "duration", "readOnly": True},
         "tolerance_minutes": {"label": N_("Tolérance"), "type": "duration", "readOnly": True},
         "over_tolerance": {"label": N_("Au-delà de la tolérance"), "type": "boolean", "readOnly": True},

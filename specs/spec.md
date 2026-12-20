@@ -179,9 +179,11 @@ action n'y a pas sa place.
 ouverte à la connexion quand l'URL ne désigne pas un autre écran (une URL profonde garde la priorité).
 Visible de tout compte de la base ; chacun n'y voit que ce que ses droits lui permettent de lire.
 
-**Disposition.** La frise d'avancement occupe toute la largeur en haut. Dessous, deux colonnes : à
-gauche (la plus large) les points à traiter ; à droite la dotation horaire globale puis la qualité de
-l'emploi du temps.
+**Disposition.** Deux colonnes. À gauche (la plus large), les étapes d'avancement disposées en
+serpentin — trois par ligne (deux si la colonne est étroite), une ligne de gauche à droite, la suivante
+de droite à gauche, reliées par un trait coloré jusqu'à la première étape non terminée —, puis les
+points à traiter. À droite, la dotation horaire globale puis la qualité de l'emploi du temps. Les
+textes sont dimensionnés pour une lecture confortable au zoom 100 %.
 
 #### 1. Avancement de la campagne
 

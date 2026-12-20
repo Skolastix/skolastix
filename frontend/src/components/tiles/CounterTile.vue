@@ -34,16 +34,16 @@ const severityLabel = computed(() => {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  padding: var(--spacing-sm) 0;
+  padding: var(--spacing-md) 0;
   border-top: 1px solid var(--border-color);
-  font-size: 0.9rem;
+  font-size: 1rem;
 }
 .severity {
   flex-shrink: 0;
-  min-width: 78px;
-  padding: 2px 8px;
+  min-width: 88px;
+  padding: 3px 9px;
   border-radius: var(--radius-md);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   text-align: center;
   white-space: nowrap;
 }
@@ -51,13 +51,13 @@ const severityLabel = computed(() => {
 .severity-error { background: color-mix(in srgb, var(--accent-warning) 18%, transparent); color: color-mix(in srgb, var(--accent-warning) 70%, var(--text-primary)); }
 .severity-warning { background: var(--bg-surface); color: var(--text-secondary); }
 .counter-title { flex: 1; min-width: 0; color: var(--text-primary); }
-.counter-count { font-weight: 600; color: var(--text-primary); }
+.counter-count { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
 .counter-open {
   border: none;
   background: transparent;
   color: var(--accent-primary);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   cursor: pointer;
   white-space: nowrap;
 }

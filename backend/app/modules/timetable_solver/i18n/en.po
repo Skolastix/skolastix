@@ -26,7 +26,6 @@ msgid "Type"
 msgstr "Type"
 
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:84
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:89
 msgid "Élèves"
 msgstr "Students"
 
@@ -39,71 +38,75 @@ msgstr "Teacher"
 msgid "Classe"
 msgstr "Class"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:90
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:91
+msgid "Effectif"
+msgstr "Headcount"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:92
 msgid "Trous hebdomadaires"
 msgstr "Weekly gaps"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:91
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:93
 msgid "Tolérance"
 msgstr "Tolerance"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:92
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:94
 msgid "Au-delà de la tolérance"
 msgstr "Above tolerance"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:145
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:147
 msgid "Conflit d'enseignant"
 msgstr "Teacher conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:146
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:148
 msgid "Conflit de classe"
 msgstr "Class conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:147
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:149
 msgid "Conflit entre groupes d'élèves"
 msgstr "Student group conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:148
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:150
 msgid "Conflit de personnel"
 msgstr "Staff conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:149
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:151
 msgid "Salle réservée deux fois"
 msgstr "Room booked twice"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:150
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:152
 msgid "Salle inadaptée"
 msgstr "Unsuitable room"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:151
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:153
 msgid "Pas assez de salles du type demandé"
 msgstr "Not enough rooms of the requested type"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:152
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:154
 msgid "Indisponibilité stricte"
 msgstr "Strict unavailability"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:153
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:155
 msgid "Chevauche une récréation"
 msgstr "Overlaps a break"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:154
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:156
 msgid "Déborde de la journée"
 msgstr "Runs past the end of the day"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:173
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:175
 msgid "Cours"
 msgstr "Lessons"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:174
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:176
 msgid "Matière, public, créneau"
 msgstr "Subject, audience, slot"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:175
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:177
 msgid "Règles enfreintes"
 msgstr "Rules broken"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:176
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:178
 msgid "Contraintes"
 msgstr "Constraints"
 

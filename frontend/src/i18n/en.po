@@ -1614,3 +1614,7 @@ msgid "+ %{count} point dans les autres étapes"
 msgid_plural "+ %{count} points dans les autres étapes"
 msgstr[0] "+ %{count} issue in other steps"
 msgstr[1] "+ %{count} issues in other steps"
+
+#: src/components/GenericDashboard.vue
+msgid "Étapes"
+msgstr "Steps"

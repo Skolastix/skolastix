@@ -8,51 +8,55 @@
       </button>
     </header>
 
-    <!-- Frise d'avancement : toutes les tuiles `step`, sur toute la largeur -->
-    <nav v-if="steps.length" class="dashboard-steps" :style="{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }">
-      <TileHost
-        v-for="step in steps"
-        :key="step.id"
-        :tile="step"
-        :records="recordsOf(step)"
-        :context="{ state: stepStates[step.id], detail: stepDetails[step.id], active: stepFilter === step.id }"
-        :error="tileError(step)"
-        @select="toggleStep"
-      />
-    </nav>
+    <div class="dashboard-columns" :class="{ single: !side.length || (!counters.length && !steps.length) }">
+      <div v-if="steps.length || counters.length" class="dashboard-main">
+        <!-- Serpentin d'avancement : toutes les tuiles `step`, au-dessus des points à traiter -->
+        <nav v-if="steps.length" class="dashboard-card dashboard-steps" :aria-label="$gettext('Étapes')">
+          <StepTrail :states="steps.map((step) => stepStates[step.id] as StepState)">
+            <template #default="{ index }">
+              <TileHost
+                :tile="steps[index]"
+                :records="recordsOf(steps[index])"
+                :context="{ state: stepStates[steps[index].id], detail: stepDetails[steps[index].id], active: stepFilter === steps[index].id }"
+                :error="tileError(steps[index])"
+                @select="toggleStep"
+              />
+            </template>
+          </StepTrail>
+        </nav>
 
-    <div class="dashboard-columns" :class="{ single: !side.length || !counters.length }">
-      <!-- Points à traiter : les tuiles `counter`, triées par gravité puis par étape -->
-      <section v-if="counters.length" class="dashboard-card todo-card">
-        <div class="card-head">
-          <span class="card-title">{{ $gettext('Points à traiter') }}</span>
-          <button v-if="stepFilter" type="button" class="card-link" @click="stepFilter = null">
-            {{ $gettext('Tout afficher') }}
-          </button>
-        </div>
-        <p v-if="stepFilter" class="todo-filter">{{ $gettext('Étape : %{step}', { step: stepTitle(stepFilter) }) }}</p>
-        <template v-if="counters.length">
-          <TileHost
-            v-for="item in visibleCounters"
-            :key="item.tile.id"
-            :tile="item.tile"
-            :records="recordsOf(item.tile)"
-            :context="{ count: item.count, clickable: isClickable(item.tile) }"
-            :error="tileError(item.tile)"
-            @open="(domain: any[]) => open(item.tile, domain)"
-          />
-          <p v-for="tile in failedCounters" :key="tile.id" class="tile-error">
-            {{ $gettext('« %{title} » : chargement impossible.', { title: tile.title || tile.id }) }}
-          </p>
-          <p v-for="tile in pendingCounters" :key="tile.id" class="tile-pending">
-            {{ $gettext('« %{title} » : calcul en cours…', { title: tile.title || tile.id }) }}
-          </p>
-          <p v-if="!visibleCounters.length && !failedCounters.length && !pendingCounters.length" class="todo-empty">{{ $gettext('Rien à traiter.') }}</p>
-          <p v-if="hiddenByFilter > 0" class="todo-hidden">
-            {{ $ngettext('+ %{count} point dans les autres étapes', '+ %{count} points dans les autres étapes', hiddenByFilter, { count: hiddenByFilter }) }}
-          </p>
-        </template>
-      </section>
+        <!-- Points à traiter : les tuiles `counter`, triées par gravité puis par étape -->
+        <section v-if="counters.length" class="dashboard-card todo-card">
+          <div class="card-head">
+            <span class="card-title">{{ $gettext('Points à traiter') }}</span>
+            <button v-if="stepFilter" type="button" class="card-link" @click="stepFilter = null">
+              {{ $gettext('Tout afficher') }}
+            </button>
+          </div>
+          <p v-if="stepFilter" class="todo-filter">{{ $gettext('Étape : %{step}', { step: stepTitle(stepFilter) }) }}</p>
+          <template v-if="counters.length">
+            <TileHost
+              v-for="item in visibleCounters"
+              :key="item.tile.id"
+              :tile="item.tile"
+              :records="recordsOf(item.tile)"
+              :context="{ count: item.count, clickable: isClickable(item.tile) }"
+              :error="tileError(item.tile)"
+              @open="(domain: any[]) => open(item.tile, domain)"
+            />
+            <p v-for="tile in failedCounters" :key="tile.id" class="tile-error">
+              {{ $gettext('« %{title} » : chargement impossible.', { title: tile.title || tile.id }) }}
+            </p>
+            <p v-for="tile in pendingCounters" :key="tile.id" class="tile-pending">
+              {{ $gettext('« %{title} » : calcul en cours…', { title: tile.title || tile.id }) }}
+            </p>
+            <p v-if="!visibleCounters.length && !failedCounters.length && !pendingCounters.length" class="todo-empty">{{ $gettext('Rien à traiter.') }}</p>
+            <p v-if="hiddenByFilter > 0" class="todo-hidden">
+              {{ $ngettext('+ %{count} point dans les autres étapes', '+ %{count} points dans les autres étapes', hiddenByFilter, { count: hiddenByFilter }) }}
+            </p>
+          </template>
+        </section>
+      </div>
 
       <!-- Encarts : toutes les autres tuiles (anneau, statistiques, types des modules) -->
       <div v-if="side.length" class="dashboard-side">
@@ -81,7 +85,7 @@
 // remplit de ses tuiles. Ce composant ne connaît aucun métier : il charge une fois chaque ressource
 // lue par ses tuiles — par le même cache que les listes (genericCacheKey/fetchAllGenericItems, comme
 // GenericPivot) —, calcule avec utils/tiles.ts l'état des étapes et les points à traiter, et dispose
-// les tuiles : la frise en haut, les points à traiter à gauche, les encarts à droite.
+// les tuiles : à gauche le serpentin des étapes puis les points à traiter, à droite les encarts.
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, watch, type PropType } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import MenuIcon from './MenuIcon.vue';
@@ -91,8 +95,9 @@ import { loadScreens, screenById, screenUrl, type Screen } from '../services/scr
 import { genericCacheKey } from '../composables/useGenericCache';
 import { getAppHost } from '../modules/registry';
 import { formatDateTime } from '../utils/format';
-import { countMatching, sortCounters, stepDetail, stepState, tileResources, type CounterResult, type TileConfig } from '../utils/tiles';
+import { countMatching, sortCounters, stepDetail, stepState, tileResources, type CounterResult, type StepState, type TileConfig } from '../utils/tiles';
 import { tileComponent } from './tiles/registry';
+import StepTrail from './tiles/StepTrail.vue';
 
 const props = defineProps<{ tiles: TileConfig[] }>();
 
@@ -260,7 +265,7 @@ watch(allResources, (now, before) => {
   overflow: auto;
   box-sizing: border-box;
 }
-.dashboard-head { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-md); font-size: 0.8rem; color: var(--text-muted); }
+.dashboard-head { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-md); font-size: 0.85rem; color: var(--text-muted); }
 .dashboard-refresh {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px;
@@ -275,24 +280,25 @@ watch(allResources, (now, before) => {
 .refresh-icon { width: 14px; height: 14px; stroke: currentColor; }
 .refresh-icon.spinning { animation: dashboard-spin 0.9s linear infinite; }
 @keyframes dashboard-spin { to { transform: rotate(360deg); } }
-.dashboard-steps { display: grid; gap: var(--spacing-sm); }
-.dashboard-columns { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--spacing-lg); align-items: start; }
+.dashboard-steps { padding-top: var(--spacing-lg); }
+.dashboard-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--spacing-lg); align-items: start; }
+.dashboard-main { display: flex; flex-direction: column; gap: var(--spacing-lg); min-width: 0; }
 .dashboard-columns.single { grid-template-columns: minmax(0, 1fr); }
 .dashboard-side { display: flex; flex-direction: column; gap: var(--spacing-lg); }
 .dashboard-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-md) var(--spacing-lg);
+  padding: var(--spacing-lg);
 }
-.card-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--spacing-xs); }
-.card-title { font-weight: 600; color: var(--text-primary); }
-.card-link { border: none; background: transparent; color: var(--accent-primary); font: inherit; font-size: 0.8rem; cursor: pointer; }
-.todo-filter, .todo-hidden, .todo-empty { margin: var(--spacing-xs) 0; font-size: 0.8rem; color: var(--text-muted); }
-.todo-empty { padding: var(--spacing-md) 0; color: var(--accent-success); font-size: 0.9rem; }
-.tile-pending { margin: var(--spacing-xs) 0; font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
-.tile-loading { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--text-muted); }
-:deep(.tile-error) { margin: var(--spacing-xs) 0; font-size: 0.8rem; color: var(--accent-danger); }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--spacing-sm); }
+.card-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+.card-link { border: none; background: transparent; color: var(--accent-primary); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.todo-filter, .todo-hidden, .todo-empty { margin: var(--spacing-xs) 0; font-size: 0.85rem; color: var(--text-muted); }
+.todo-empty { padding: var(--spacing-md) 0; color: var(--accent-success); font-size: 1rem; }
+.tile-pending { margin: var(--spacing-xs) 0; font-size: 0.85rem; color: var(--text-muted); font-style: italic; }
+.tile-loading { display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; color: var(--text-muted); }
+:deep(.tile-error) { margin: var(--spacing-xs) 0; font-size: 0.85rem; color: var(--accent-danger); }
 @media (max-width: 900px) {
   .dashboard-columns { grid-template-columns: minmax(0, 1fr); }
 }

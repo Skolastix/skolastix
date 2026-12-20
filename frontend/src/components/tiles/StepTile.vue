@@ -7,19 +7,22 @@
     :title="$gettext('Filtrer les points à traiter sur cette étape')"
     @click="$emit('select', tile.id)"
   >
-    <span class="step-title">{{ tile.title }}</span>
-    <span class="step-state">
+    <span class="step-node" aria-hidden="true">
       <MenuIcon v-if="context?.state === 'done'" name="check" class="step-icon" />
-      <span v-else-if="context?.state === 'running'" class="step-dot" aria-hidden="true"></span>
-      {{ stateLabel }}
+      <span v-else-if="context?.state === 'running'" class="step-dot"></span>
     </span>
+    <span class="step-title">{{ tile.title }}</span>
     <span v-if="context?.detail" class="step-detail">{{ context.detail }}</span>
+    <!-- Une étape terminée se lit à sa coche ; son état reste dit aux lecteurs d'écran. -->
+    <span class="step-state" :class="{ 'sr-only': context?.state === 'done' }">{{ stateLabel }}</span>
   </button>
 </template>
 
 <script setup lang="ts">
-// Étape de la frise d'avancement (architecture.md § 28.Q). Son état et sa ligne de détail sont
-// calculés par le panneau (utils/tiles.ts::stepState/stepDetail) ; un clic filtre les points à traiter.
+// Étape du serpentin d'avancement (architecture.md § 28.Q) : une pastille sur le trait (coche si
+// terminée, point si en cours, vide si à faire), le titre et la ligne de détail dessous. L'état et le
+// détail sont calculés par le panneau (utils/tiles.ts::stepState/stepDetail) ; un clic filtre les
+// points à traiter.
 import { computed } from 'vue';
 import MenuIcon from '../MenuIcon.vue';
 import { $gettext } from '../../i18n';
@@ -41,28 +44,51 @@ const stateLabel = computed(() => {
 .step-tile {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
   min-width: 0;
-  padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-sm) 0;
+  padding: 0 0 var(--spacing-xs);
   border: none;
-  border-top: 3px solid var(--border-color-strong);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
-  transition: background-color var(--transition-fast);
 }
-.step-tile:hover { background-color: var(--bg-secondary); }
-.step-tile.active { background-color: var(--bg-surface); }
-.step-tile.state-done { border-top-color: var(--accent-success); }
-.step-tile.state-running { border-top-color: var(--accent-warning); }
-.step-title { max-width: 100%; padding-left: var(--spacing-sm); font-size: 0.9rem; font-weight: 600; color: var(--text-primary); hyphens: auto; }
-.step-icon { width: 14px; height: 14px; stroke: var(--accent-success); }
-.step-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--accent-warning); }
-.step-state, .step-detail { padding-left: var(--spacing-sm); font-size: 0.8rem; }
-.step-state { display: flex; align-items: center; gap: 5px; }
+.step-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--node-size, 36px);
+  height: var(--node-size, 36px);
+  margin-bottom: var(--spacing-xs);
+  box-sizing: border-box;
+  border: 2px solid var(--border-color-strong);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  transition: box-shadow var(--transition-fast);
+}
+.state-done .step-node { border-color: var(--accent-success); background: color-mix(in srgb, var(--accent-success) 14%, var(--bg-card)); }
+.state-running .step-node { border-color: var(--accent-warning); background: color-mix(in srgb, var(--accent-warning) 16%, var(--bg-card)); }
+.step-icon { width: 18px; height: 18px; stroke: var(--accent-success); }
+.step-dot { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--accent-warning); }
+.step-tile:hover .step-node { box-shadow: 0 0 0 4px var(--bg-secondary); }
+.step-tile.active .step-node { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 25%, transparent); }
+.step-tile.active .step-title { color: var(--accent-primary); }
+.step-title { max-width: 100%; font-size: 1rem; font-weight: 600; color: var(--text-primary); hyphens: auto; overflow-wrap: break-word; }
+.step-detail, .step-state { max-width: 100%; font-size: 0.85rem; }
+.step-detail { color: var(--text-secondary); }
 .step-state { color: var(--text-muted); }
+.state-running .step-state { color: color-mix(in srgb, var(--accent-warning) 75%, var(--text-primary)); }
 .state-todo .step-title { color: var(--text-secondary); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 </style>

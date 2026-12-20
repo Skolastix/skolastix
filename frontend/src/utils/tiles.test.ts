@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { evaluateDomain } from './domain';
 import {
   countMatching, donutData, fillTemplate, sortCounters, statsRows, stepDetail, stepState, tileResources,
+  trailLayout, trailPerRow,
   type TileConfig,
 } from './tiles';
 
@@ -85,5 +86,32 @@ describe('tuiles du tableau de bord', () => {
     expect(students.overDomain).toEqual([['resource_type', '=', 'student_profile'], ['over_tolerance', '=', true]]);
     expect(teachers.population).toBe(1);
     expect(teachers.mean).toBe(60);
+  });
+});
+
+describe('serpentin des étapes', () => {
+  it('répartit les étapes en lignes aussi égales que possible', () => {
+    expect(trailPerRow(6, 3)).toBe(3);
+    expect(trailPerRow(4, 3)).toBe(2); // 2 + 2, pas 3 + 1
+    expect(trailPerRow(5, 3)).toBe(3);
+    expect(trailPerRow(2, 3)).toBe(2);
+    expect(trailPerRow(6, 2)).toBe(2);
+  });
+
+  it('alterne le sens des lignes, place les virages et colore le trait jusqu\'à la première étape non terminée', () => {
+    const layout = trailLayout(['done', 'done', 'done', 'running', 'done', 'running'], 3);
+    expect(layout.perRow).toBe(3);
+    expect(layout.rows.map((row) => row.cells.map((cell) => `${cell.index}@${cell.col}`)))
+      .toEqual([['0@0', '1@1', '2@2'], ['3@2', '4@1', '5@0']]);
+    expect(layout.rows[0].lines).toEqual([{ index: 0, done: true, fromCol: 0 }, { index: 1, done: true, fromCol: 1 }]);
+    expect(layout.rows[0].turn).toEqual({ index: 2, done: true, side: 'right' }); // vers « Placement », en cours
+    expect(layout.rows[1].lines).toEqual([{ index: 3, done: false, fromCol: 1 }, { index: 4, done: false, fromCol: 0 }]);
+    expect(layout.rows[1].turn).toBeNull();
+  });
+
+  it('tourne à gauche au bout d\'une ligne impaire', () => {
+    const layout = trailLayout(['done', 'done', 'done', 'done', 'done'], 2);
+    expect(layout.rows.map((row) => row.turn?.side ?? null)).toEqual(['right', 'left', null]);
+    expect(layout.rows[2].cells).toEqual([{ index: 4, col: 0 }]);
   });
 });
