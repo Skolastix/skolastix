@@ -25,7 +25,7 @@ export const MASTER_PASSWORD = 'e2e-master-test-password';
 
 export async function loginAsDemo(page, db = DEMO_DB) {
   const response = await page.request.post(`${BASE_URL}/api/auth/login/local`, {
-    headers: { 'X-Klepsydrix-Database': db },
+    headers: { 'X-Skolastix-Database': db },
     data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
   });
   if (!response.ok()) {

@@ -15,7 +15,7 @@ REPO_ROOT = DESKTOP_DIR.parent
 SCRIPT = r"""
 import json, os, sys
 from pathlib import Path
-from klepsydrix_desktop import paths, instance_config, first_run
+from skolastix_desktop import paths, instance_config, first_run
 
 layout = paths.detect_layout(app_dir=Path(sys.argv[1]), data_root=Path(sys.argv[2]))
 layout.ensure_data_dirs()

@@ -150,7 +150,8 @@ temps** de la suite, c'est-à-dire les modules `timetable_*`.
 | Menus et écrans | Le nom fonctionnel (« Emploi du temps », « Pré-rentrée ») |
 | Distribution Windows : installateur (`Skolastix-<version>-setup.exe`), archive, lanceur `Skolastix.cmd`, dossiers `%LOCALAPPDATA%\Programs\Skolastix` et `%LOCALAPPDATA%\Skolastix`, entrée de démarrage automatique | Skolastix (renommés avant la première version publiée : aucune installation à migrer) |
 | Messages du serveur et de l'application de bureau, courriels, assistant IA, documentation | Skolastix ; l'assistant sait que l'application emplois du temps s'appelle Klepsydrix |
-| Noms techniques (paquets Python, `klepsydrix_desktop`, en-tête HTTP `X-Klepsydrix-Database`, cookie `klepsydrix_db`, services systemd et fail2ban, bases) | Inchangés : ils ne sont pas visibles des utilisateurs |
+| Noms techniques : paquet `skolastix_desktop`, en-tête HTTP `X-Skolastix-Database`, cookies `skolastix_db` et `skolastix_session`, services systemd (`skolastix`, `skolastix-solver`), filtres fail2ban (`skolastix-*`), journaux (`/var/log/skolastix`, `skolastix.log`), préfixe des bases PostgreSQL (`skolastix_`) | Skolastix |
+| Noms techniques encore en `klepsydrix` : variables d'environnement `KLEPSYDRIX_*`, crates Rust `klepsydrix_solver_*`, compte de démonstration `demo@klepsydrix.fr`, adresses internes `klepsydrix:` de l'assistant | Inchangés pour l'instant : les renommer touche la compilation du moteur ou les installations existantes |
 
 Les futurs grands modules pourront recevoir à leur tour un nom en « -ix », formé sur une racine latine ou
 grecque comprise dans les principales langues européennes, à côté de leur nom fonctionnel.

@@ -46,7 +46,7 @@ async function submit() {
     // aucun état d'erreur distinct à afficher, que l'identifiant existe ou non.
     await fetch('/api/auth/password-reset/request', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Klepsydrix-Database': dbSlug.value },
+      headers: { 'Content-Type': 'application/json', 'X-Skolastix-Database': dbSlug.value },
       body: JSON.stringify({ identifier: identifier.value }),
     });
   } finally {

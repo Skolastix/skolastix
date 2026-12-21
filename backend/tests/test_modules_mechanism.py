@@ -404,7 +404,7 @@ def override(db=Depends(get_db)):
 app.dependency_overrides[current_db_user] = override
 result = {}
 with TestClient(app) as client:
-    client.headers.update({"X-Klepsydrix-Database": "timetable"})
+    client.headers.update({"X-Skolastix-Database": "timetable"})
     schema = app.openapi()["components"]["schemas"]
     result["material_fields"] = list(schema["materials_ReadPayload"]["properties"])
     result["teacher_fields"] = list(schema["teachers_ReadPayload"]["properties"])

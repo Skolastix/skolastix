@@ -16,7 +16,7 @@ export const DEMO_PASSWORD = 'Demo1234!';
 // navigateur comme n'importe quelle navigation ultérieure.
 export async function loginAsDemo(page: Page, db: string = DEMO_DB) {
   const response = await page.request.post('/api/auth/login/local', {
-    headers: { 'X-Klepsydrix-Database': db },
+    headers: { 'X-Skolastix-Database': db },
     data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
   });
   if (!response.ok()) {

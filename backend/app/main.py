@@ -35,7 +35,7 @@ def _attach_file_log_handler() -> None:
     log_dir = Path(directory).expanduser()
     log_dir.mkdir(parents=True, exist_ok=True)
     handler = RotatingFileHandler(
-        log_dir / "klepsydrix.log", maxBytes=settings.logging.max_bytes,
+        log_dir / "skolastix.log", maxBytes=settings.logging.max_bytes,
         backupCount=settings.logging.backup_count, encoding="utf-8",
     )
     handler.setFormatter(logging.Formatter(LOG_FORMAT))
@@ -113,7 +113,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    # X-Write-Token/X-Klepsydrix-Database : sans expose_headers, le navigateur bloque
+    # X-Write-Token/X-Skolastix-Database : sans expose_headers, le navigateur bloque
     # silencieusement la lecture de tout en-tête de réponse "custom" par le JS appelant (fetch),
     # même si la requête elle-même passe — allow_headers ne contrôle que les en-têtes de REQUÊTE
     # autorisés, pas ceux exposés en retour.
@@ -123,11 +123,11 @@ app.add_middleware(
     # pas. Listé par précaution pour le jour où l'IHM serait servie depuis une origine distincte de
     # l'API, une forme de déploiement que `allowed_origins` prévoit explicitement : le symptôme
     # serait alors un nom de fichier générique, sans aucune erreur visible.
-    expose_headers=["X-Write-Token", "X-Klepsydrix-Database", "Content-Disposition"],
+    expose_headers=["X-Write-Token", "X-Skolastix-Database", "Content-Disposition"],
 )
 
 # Session Starlette dédiée à Authlib (state/nonce OIDC, voir core/oidc.py) — un cookie distinct de
-# klepsydrix_session (notre propre session instance, voir core/instance_session.py) : celui-ci ne
+# skolastix_session (notre propre session instance, voir core/instance_session.py) : celui-ci ne
 # sert qu'à sécuriser l'aller-retour vers le fournisseur d'identité, pas à authentifier l'usager.
 app.add_middleware(
     SessionMiddleware, secret_key=settings.secret_key, same_site="lax",
@@ -147,7 +147,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 # Refuse toute méthode d'écriture provenant d'une origine inconnue (voir core/csrf.py) : rend
 # explicite et testable une protection anti-CSRF qui ne reposait jusque-là que sur la conjonction
-# de SameSite, du préflight imposé par X-Klepsydrix-Database et du corps JSON obligatoire.
+# de SameSite, du préflight imposé par X-Skolastix-Database et du corps JSON obligatoire.
 app.add_middleware(OriginCheckMiddleware)
 
 # Pose current_db_slug tôt, au niveau ASGI — voir core/log_context.py::DbSlugContextMiddleware pour
@@ -187,7 +187,7 @@ from backend.app.api.auth_endpoints import router as auth_router
 from backend.app.api.report import router as report_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
-# crée le User de la base courante ; check_write_token exige l'en-tête X-Klepsydrix-Database (via
+# crée le User de la base courante ; check_write_token exige l'en-tête X-Skolastix-Database (via
 # get_db) et fait respecter le jeton d'écriture. Les poser en dépendances de routeur suffit à
 # imposer les deux sur TOUTES les routes applicatives, générique comme non-générique (RPC,
 # /timetable/*), sans rien écrire par endpoint — remplace l'ancien WriteTokenMiddleware (voir

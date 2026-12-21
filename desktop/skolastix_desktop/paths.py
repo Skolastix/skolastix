@@ -10,7 +10,7 @@ Distribution installée (ou archive portable) :
         app-0.2.0\\                       UNE version, jamais modifiée après extraction
             build-info.json              version, cible, URL du flux de mise à jour
             python\\                      CPython autonome (python-build-standalone) + dépendances
-            app\\backend\\  app\\klepsydrix_desktop\\
+            app\\backend\\  app\\skolastix_desktop\\
             frontend\\                    sortie de `vite build`
             gtk\\                         bibliothèques Pango de WeasyPrint (impression PDF)
         Skolastix.cmd                   lanceur de secours (archive portable)
@@ -19,8 +19,8 @@ Distribution installée (ou archive portable) :
         instance.yaml                    généré au premier lancement (secret_key aléatoire)
         desktop.json                     préférences du lanceur (port, mises à jour)
         data\\*.db                        bases SQLite
-        logs\\                            klepsydrix.log (backend), launcher.log, console.log
-        klepsydrix.lock / instance.json  instance unique
+        logs\\                            skolastix.log (backend), launcher.log, console.log
+        skolastix.lock / instance.json  instance unique
 
 Hors distribution (dépôt de développement), `app_dir` est la racine du dépôt et il n'y a pas de
 racine d'installation : la mise à jour automatique est alors désactivée d'office.
@@ -109,7 +109,7 @@ class Layout:
 
     @property
     def lock_file(self) -> Path:
-        return self.data_root / "klepsydrix.lock"
+        return self.data_root / "skolastix.lock"
 
     @property
     def instance_json(self) -> Path:
@@ -141,8 +141,8 @@ def read_build_info(app_dir: Path) -> dict:
 
 
 def detect_layout(app_dir: Optional[Path] = None, data_root: Optional[Path] = None) -> Layout:
-    """`app_dir` par défaut : deux niveaux au-dessus de ce paquet — `app-X/app/klepsydrix_desktop`
-    en distribution, `<dépôt>/desktop/klepsydrix_desktop` en développement."""
+    """`app_dir` par défaut : deux niveaux au-dessus de ce paquet — `app-X/app/skolastix_desktop`
+    en distribution, `<dépôt>/desktop/skolastix_desktop` en développement."""
     if app_dir is None:
         app_dir = Path(__file__).resolve().parents[2]
     app_dir = Path(app_dir).resolve()

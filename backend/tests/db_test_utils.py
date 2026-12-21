@@ -5,7 +5,7 @@ PostgreSQL local si la variable d'environnement KLEPSYDRIX_TEST_DB_BACKEND=postg
 backend) est la façon de vérifier que rien ne dépend implicitement des spécificités de SQLite.
 
 Prérequis PostgreSQL (une fois, en local — pas de CI pour ce chantier, voir architecture.md §16.B) :
-    createdb -h /var/run/postgresql klepsydrix_test
+    createdb -h /var/run/postgresql skolastix_test
 Le rôle "ubuntu" (superutilisateur local, authentification "peer" par socket unix) est utilisé
 tel quel, sans mot de passe.
 
@@ -20,7 +20,7 @@ from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
-POSTGRES_TEST_URL = "postgresql+psycopg://ubuntu@/klepsydrix_test?host=/var/run/postgresql"
+POSTGRES_TEST_URL = "postgresql+psycopg://ubuntu@/skolastix_test?host=/var/run/postgresql"
 
 
 def is_postgres_backend() -> bool:
@@ -40,7 +40,7 @@ def make_test_engine(**engine_kwargs):
     )
 
 
-TEST_USER_EMAIL = "tests@klepsydrix.local"
+TEST_USER_EMAIL = "tests@skolastix.local"
 
 
 def make_admin_user_override(get_db_dependency):

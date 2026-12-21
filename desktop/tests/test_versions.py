@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from klepsydrix_desktop import versions
+from skolastix_desktop import versions
 
 
 def _make_version(root, version):

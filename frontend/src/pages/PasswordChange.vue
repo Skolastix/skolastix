@@ -65,7 +65,7 @@ async function submit() {
     // apiFetch (pas un fetch() brut, contrairement aux autres pages /login*/password-reset/*) :
     // cette route est la SEULE de /api/auth/* qui exige une session applicative déjà ouverte (voir
     // auth_endpoints.py::password_change, Depends(current_db_user)) — elle a donc besoin de
-    // l'en-tête X-Klepsydrix-Database qu'apiFetch attache automatiquement depuis le cookie de base.
+    // l'en-tête X-Skolastix-Database qu'apiFetch attache automatiquement depuis le cookie de base.
     const response = await apiFetch('/api/auth/password/change', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -7,7 +7,7 @@
 ;   uniquement — jamais Program Files, jamais HKLM, jamais le pare-feu.
 ; - Démarrage automatique à l'ouverture de session : case OPTIONNELLE, DÉCOCHÉE PAR DÉFAUT
 ;   (Section /o). Cochée, elle pose la valeur HKCU\...\Run "Skolastix" — la même que la bascule
-;   « Démarrer avec Windows » du menu de l'icône (desktop/klepsydrix_desktop/autostart.py), qui
+;   « Démarrer avec Windows » du menu de l'icône (desktop/skolastix_desktop/autostart.py), qui
 ;   reste l'endroit où changer d'avis ensuite.
 ; - Aucune JVM, aucun service : le dossier app-<version> contient un CPython autonome, le moteur
 ;   SolverForge (Rust) et l'application — rien d'autre n'est installé sur le poste.
@@ -47,8 +47,8 @@ BrandingText "${APPNAME} ${VERSION}"
 !include "TextFunc.nsh"
 !include "Sections.nsh"
 
-!define MUI_ICON "klepsydrix.ico"
-!define MUI_UNICON "klepsydrix.ico"
+!define MUI_ICON "skolastix.ico"
+!define MUI_UNICON "skolastix.ico"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_FINISHPAGE_RUN
@@ -83,7 +83,7 @@ Section "Skolastix (obligatoire)" SecCore
   SetOutPath "$INSTDIR"
   File "${STAGE}\Skolastix.cmd"
 
-  ; Pointeur de version (voir desktop/klepsydrix_desktop/versions.py) : previous.txt reçoit
+  ; Pointeur de version (voir desktop/skolastix_desktop/versions.py) : previous.txt reçoit
   ; l'ancienne version active pour permettre le retour arrière depuis le menu de l'icône.
   ${If} ${FileExists} "$INSTDIR\current.txt"
     FileOpen $0 "$INSTDIR\current.txt" r
@@ -114,8 +114,8 @@ Section "Skolastix (obligatoire)" SecCore
 
   ; Menu Démarrer de l'utilisateur courant uniquement.
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "${PYTHONW}" "-m klepsydrix_desktop" \
-    "$INSTDIR\current\app\klepsydrix_desktop\resources\klepsydrix.ico" 0 SW_SHOWNORMAL "" "Ouvrir Skolastix"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "${PYTHONW}" "-m skolastix_desktop" \
+    "$INSTDIR\current\app\skolastix_desktop\resources\skolastix.ico" 0 SW_SHOWNORMAL "" "Ouvrir Skolastix"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\Désinstaller ${APPNAME}.lnk" "$INSTDIR\uninstall.exe"
 
   ; Désinstallation déclarée dans HKCU (apparaît dans « Applications installées » sans admin).
@@ -124,7 +124,7 @@ Section "Skolastix (obligatoire)" SecCore
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "Projet Skolastix"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\current\app\klepsydrix_desktop\resources\klepsydrix.ico"
+  WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\current\app\skolastix_desktop\resources\skolastix.ico"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
@@ -135,12 +135,12 @@ SectionEnd
 ; /o : DÉCOCHÉE par défaut — le démarrage automatique n'est jamais imposé.
 Section /o "Démarrer Skolastix à l'ouverture de session" SecAutostart
   ; Même commande que autostart.py::expected_command (via la jonction "current").
-  WriteRegStr HKCU "${RUN_KEY}" "${APPNAME}" '"${PYTHONW}" -m klepsydrix_desktop --background'
+  WriteRegStr HKCU "${RUN_KEY}" "${APPNAME}" '"${PYTHONW}" -m skolastix_desktop --background'
 SectionEnd
 
 Section /o "Raccourci sur le Bureau" SecDesktop
-  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "${PYTHONW}" "-m klepsydrix_desktop" \
-    "$INSTDIR\current\app\klepsydrix_desktop\resources\klepsydrix.ico" 0 SW_SHOWNORMAL "" "Ouvrir Skolastix"
+  CreateShortcut "$DESKTOP\${APPNAME}.lnk" "${PYTHONW}" "-m skolastix_desktop" \
+    "$INSTDIR\current\app\skolastix_desktop\resources\skolastix.ico" 0 SW_SHOWNORMAL "" "Ouvrir Skolastix"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -166,7 +166,7 @@ Function .onInstSuccess
 FunctionEnd
 
 Function LaunchSkolastix
-  Exec '"${PYTHONW}" -m klepsydrix_desktop'
+  Exec '"${PYTHONW}" -m skolastix_desktop'
 FunctionEnd
 
 Section "Uninstall"

@@ -3,9 +3,9 @@ import socket
 
 import yaml
 
-from klepsydrix_desktop import autostart, instance_config, paths
-from klepsydrix_desktop.settings_store import DEFAULT_PORT, DesktopSettings
-from klepsydrix_desktop.single_instance import InstanceLock, port_is_free
+from skolastix_desktop import autostart, instance_config, paths
+from skolastix_desktop.settings_store import DEFAULT_PORT, DesktopSettings
+from skolastix_desktop.single_instance import InstanceLock, port_is_free
 
 
 def _layout(tmp_path):
@@ -108,11 +108,11 @@ def test_autostart_is_disabled_by_default_and_never_enabled_by_repair(tmp_path):
 
 
 def test_autostart_command_targets_the_stable_junction(tmp_path):
-    from klepsydrix_desktop import versions
+    from skolastix_desktop import versions
     layout = _layout(tmp_path)
     versions.activate(layout.install_root, "app-0.1.0")
     command = autostart.expected_command(layout.install_root)
-    assert str(tmp_path / "current") in command and command.endswith("-m klepsydrix_desktop --background")
+    assert str(tmp_path / "current") in command and command.endswith("-m skolastix_desktop --background")
 
 
 def test_instance_lock_is_exclusive_and_released(tmp_path):

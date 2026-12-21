@@ -54,9 +54,9 @@ database:
   # --- PostgreSQL (backend: postgresql) ---
   # host: /var/run/postgresql   # chemin de socket local (commence par "/"), ou une IP/nom d'hôte
   # port: 5432
-  # user: klepsydrix
+  # user: skolastix
   # password: ${env:PGPASSWORD}   # jamais en clair dans ce fichier en production
-  # database_prefix: klepsydrix_
+  # database_prefix: skolastix_
 
 # Calcul automatique de l'emploi du temps (module timetable_solver) — valable pour toutes les
 # bases servies. Les anciens noms (SOLVER_ENGINE…, au premier niveau de ce fichier, et
@@ -80,7 +80,7 @@ timetable_solver:
   # sont indépendants (architecture.md §9.J, guide super-admin §2.8) :
   # - où vit l'exécuteur des calculs (le chef de file qui tient la file d'attente et lance les
   #   calculs) : in_web (défaut), dans le site, qui n'a alors qu'UN worker uvicorn ; separate, dans
-  #   son propre programme (deploy/systemd/klepsydrix-solver.service.example), le site pouvant alors
+  #   son propre programme (deploy/systemd/skolastix-solver.service.example), le site pouvant alors
   #   avoir plusieurs workers et redémarrer sans interrompre les calculs ;
   server_executor: in_web
   # - comment tourne chaque calcul : thread (défaut, le moins de mémoire, mais un plantage du moteur
@@ -149,14 +149,14 @@ server:
   # relais (deploy/reverse-proxy/Caddyfile.example), comme dans la distribution Windows. Par
   # défaut `frontend/dist` du dépôt — à renseigner seulement si l'IHM compilée vit ailleurs. Sans
   # build, `/` répond 503 et l'API reste disponible ; le healthcheck est sur /api/health.
-  # frontend_dist: /chemin/vers/klepsydrix/frontend/dist
+  # frontend_dist: /chemin/vers/skolastix/frontend/dist
 
 # Journaux applicatifs (voir config.py::LoggingConfig). Sans `directory` (défaut), les journaux ne
 # vont que sur la sortie standard (redirigée par start_services.sh / systemd). Avec, un fichier
-# klepsydrix.log tournant y est AJOUTÉ — la distribution Windows autonome le place dans
+# skolastix.log tournant y est AJOUTÉ — la distribution Windows autonome le place dans
 # %LOCALAPPDATA%\Skolastix\logs, hors du dossier applicatif remplacé par les mises à jour.
 # logging:
-#   directory: /var/log/klepsydrix
+#   directory: /var/log/skolastix
 #   max_bytes: 5242880   # taille max d'un fichier avant rotation
 #   backup_count: 5      # anciens fichiers conservés
 
@@ -238,9 +238,9 @@ master_db_local_auth:
 smtp:
   host: smtp.example.com
   port: 587   # 587 = STARTTLS (use_tls: true) ; 465 = SSL implicite (use_tls: false)
-  user: noreply@klepsydrix.example.com
+  user: noreply@skolastix.example.com
   password: ${env:SMTP_PASSWORD}   # jamais en clair dans ce fichier
-  from_address: noreply@klepsydrix.example.com
+  from_address: noreply@skolastix.example.com
   use_tls: true
 
 # Impression PDF — voir architecture.md §22.J. Le moteur convertit en PDF le HTML préparé par le
@@ -265,7 +265,7 @@ auth:
   password_reset_ttl_minutes: 60
 
   # Durée maximale d'INACTIVITÉ (pas depuis la connexion) avant qu'une session instance
-  # (cookie klepsydrix_session, voir core/instance_session.py) expire et impose une reconnexion.
+  # (cookie skolastix_session, voir core/instance_session.py) expire et impose une reconnexion.
   # Chaque requête authentifiée valide fait glisser cette fenêtre (le cookie est réémis avec un
   # nouvel horodatage) — seule une période d'inactivité ininterrompue supérieure à cette valeur
   # déclenche l'expiration. Défaut : 12 heures — ramené de 30 jours au lot sécurité (§24.C) : une

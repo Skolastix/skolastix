@@ -28,5 +28,5 @@ if not exist "%PYTHONW%" (
   exit /b 1
 )
 
-start "" "%PYTHONW%" -m klepsydrix_desktop %*
+start "" "%PYTHONW%" -m skolastix_desktop %*
 endlocal

@@ -48,7 +48,7 @@ Le port se règle dans `desktop.json` (`"port"`). Le démarrage automatique **n'
 là : sa seule source de vérité est la valeur `Skolastix` sous
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-## Architecture du lanceur (`klepsydrix_desktop/`)
+## Architecture du lanceur (`skolastix_desktop/`)
 
 Un seul process `pythonw.exe` (aucune fenêtre console) :
 - le thread principal fait tourner l'icône `pystray`, ce que Win32 exige ;
@@ -167,7 +167,7 @@ vrais process du lanceur et un flux local :
 Lancer le lanceur depuis le dépôt, données dans un dossier jetable :
 
 ```bash
-cd desktop && KLEPSYDRIX_HOME=/tmp/klepsydrix-home ../backend/.venv/bin/python -m klepsydrix_desktop --no-tray --init-demo
+cd desktop && KLEPSYDRIX_HOME=/tmp/klepsydrix-home ../backend/.venv/bin/python -m skolastix_desktop --no-tray --init-demo
 ```
 
 ## Dépannage
@@ -188,7 +188,7 @@ mais **pas encore observés** sur Windows :
    - aucune fenêtre UAC, du premier clic jusqu'au serveur qui répond ;
    - la case « Démarrer à l'ouverture de session » est bien **décochée** par défaut.
 2. La jonction `current` (`mklink /J`) est créée sans droits, et les raccourcis fonctionnent.
-3. `pythonw.exe -m klepsydrix_desktop` démarre sans console, et l'icône apparaît.
+3. `pythonw.exe -m skolastix_desktop` démarre sans console, et l'icône apparaît.
 4. L'assistant Tk du premier lancement s'affiche, et la connexion fonctionne avec le compte créé.
 5. L'impression d'un rapport PDF fonctionne (DLL Pango, fontconfig et polices Windows), **dans le
    processus d'impression séparé** (`printing.workers: 1`, architecture.md §22.J) :

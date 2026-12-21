@@ -72,7 +72,7 @@ class ChannelServer:
         self._authkey = secrets.token_bytes(32)
         if sys.platform == "win32":
             digest = hashlib.sha256(str(directory).encode()).hexdigest()[:16]
-            self._family, self._address = "AF_PIPE", rf"\\.\pipe\klepsydrix-solver-{digest}-{os.getpid()}"
+            self._family, self._address = "AF_PIPE", rf"\\.\pipe\skolastix-solver-{digest}-{os.getpid()}"
         else:
             socket_path = directory / SOCKET_FILE
             # L'exécuteur tient le verrou de l'instance : un socket restant est celui d'un exécuteur mort.

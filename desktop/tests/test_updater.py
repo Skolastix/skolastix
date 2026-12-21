@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from klepsydrix_desktop import updater
+from skolastix_desktop import updater
 
 SHA = "a" * 64
 
@@ -74,7 +74,7 @@ def _build_archive(path, version="0.2.0", root=None, build_version=None, with_py
         if with_python:
             archive.writestr(f"{root}/python/bin/python3", "#!/bin/sh\n")
             archive.writestr(f"{root}/python/pythonw.exe", "MZ")
-        archive.writestr(f"{root}/app/klepsydrix_desktop/__init__.py", "")
+        archive.writestr(f"{root}/app/skolastix_desktop/__init__.py", "")
         for name, data in (extra or {}).items():
             archive.writestr(name, data)
     return path

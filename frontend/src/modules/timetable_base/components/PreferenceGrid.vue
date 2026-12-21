@@ -468,7 +468,7 @@ async function loadPreferences() {
     // fetchAllGenericItems (et non un fetch() brut avec limit=1000 en dur, comme ici auparavant) :
     // deux défauts distincts corrigés d'un coup.
     // 1. Un `fetch()` brut ne passe PAS par apiFetch(), donc ne porte ni l'en-tête
-    //    X-Klepsydrix-Database (exigé par resolve_database, 428 sinon) ni le jeton d'écriture, et
+    //    X-Skolastix-Database (exigé par resolve_database, 428 sinon) ni le jeton d'écriture, et
     //    n'a aucune des redirections d'authentification — un second chemin d'accès à l'API, dont
     //    l'échec était en plus avalé par le .catch ci-dessous, donc invisible.
     // 2. `limit=1000` en dur tronquait silencieusement au-delà du seuil. fetchAllGenericItems
@@ -688,7 +688,7 @@ async function paintCell(day: number, hour: number) {
   try {
     await Promise.all(
       ids.map(id =>
-        // apiFetch, jamais fetch() brut : il porte l'en-tête de la base (X-Klepsydrix-Database,
+        // apiFetch, jamais fetch() brut : il porte l'en-tête de la base (X-Skolastix-Database,
         // sans lequel le serveur répond 428) et le jeton d'écriture (mode exclusif).
         apiFetch('/api/generic/resource_preferences', {
           method: 'POST',

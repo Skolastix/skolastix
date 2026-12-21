@@ -25,7 +25,7 @@ export function getWriteToken(): string | null {
 // BASE COURANTE (voir architecture.md, multi-base) — même wrapper apiFetch()
 // ==========================================
 // Extension directe du mécanisme ci-dessus, pas un nouveau pattern : l'en-tête
-// X-Klepsydrix-Database est posé depuis le cookie sur CHAQUE requête, et l'écho de cet en-tête en
+// X-Skolastix-Database est posé depuis le cookie sur CHAQUE requête, et l'écho de cet en-tête en
 // réponse est comparé à ce qui a été envoyé. Deux anomalies distinctes, deux réactions distinctes :
 // - Le backend rejette explicitement la base (428/404, code DATABASE_REQUIRED/DATABASE_UNKNOWN) :
 //   le cookie est invalide/périmé, on redirige vers le sélecteur de base plutôt que de laisser
@@ -76,7 +76,7 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   }
   const selectedDb = getSelectedDatabase();
   if (selectedDb) {
-    headers.set('X-Klepsydrix-Database', selectedDb);
+    headers.set('X-Skolastix-Database', selectedDb);
   }
   const response = await fetch(input, { ...init, headers });
 
@@ -134,7 +134,7 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
     }
   }
 
-  const echoedDb = response.headers.get('X-Klepsydrix-Database');
+  const echoedDb = response.headers.get('X-Skolastix-Database');
   if (selectedDb && echoedDb && echoedDb !== selectedDb) {
     window.dispatchEvent(new CustomEvent('database:mismatch', { detail: { expected: selectedDb, echoed: echoedDb } }));
     window.location.reload();
@@ -503,7 +503,7 @@ export async function fetchGenericActions(resourceName: string): Promise<any[]> 
 // ==========================================
 // Téléchargement via apiFetch() + blob, et NON par window.open()/<a href> comme le fait Odoo avec
 // sa route /report/download : une navigation directe du navigateur ne porte pas l'en-tête
-// X-Klepsydrix-Database, que resolve_database exige (428 sinon — voir core/database.py). Ce
+// X-Skolastix-Database, que resolve_database exige (428 sinon — voir core/database.py). Ce
 // détour a l'avantage de garder l'impression sur le chemin unique d'apiFetch, donc de continuer à
 // bénéficier du suivi du jeton d'écriture et des redirections d'authentification.
 // Impression refusée parce que trop d'impressions sont déjà en cours (503, pool d'impression saturé

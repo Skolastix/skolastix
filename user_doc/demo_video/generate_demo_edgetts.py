@@ -461,7 +461,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
         while time.time() < deadline:
             resp = await page.request.get(
                 f"{BASE_URL}/api/timetable/status",
-                headers={"X-Klepsydrix-Database": DEMO_DB},
+                headers={"X-Skolastix-Database": DEMO_DB},
             )
             if resp.ok:
                 data = await resp.json()
@@ -624,12 +624,12 @@ async def capture(durations):
                 # saisie simulée dans le formulaire pour un script non-interactif.
                 resp = await page.request.post(
                     f"{BASE_URL}/api/auth/login/local",
-                    headers={"X-Klepsydrix-Database": DEMO_DB},
+                    headers={"X-Skolastix-Database": DEMO_DB},
                     data={"identifier": DEMO_IDENTIFIER, "password": DEMO_PASSWORD},
                 )
                 if not resp.ok:
                     print(f"  ⚠️  Échec de connexion démo : {resp.status} {await resp.text()}")
-                await context.add_cookies([{"name": "klepsydrix_db", "value": DEMO_DB, "url": BASE_URL}])
+                await context.add_cookies([{"name": "skolastix_db", "value": DEMO_DB, "url": BASE_URL}])
 
                 await page.goto(BASE_URL, wait_until="load", timeout=30000)
                 await page.wait_for_selector(".sidebar", timeout=15000)
@@ -883,35 +883,38 @@ async def capture(durations):
 
 
 def create_logo_image(size=200):
-    """Crée le logo Skolastix (sablier blanc sur fond arrondi accent), fidèle à
-    frontend/src/components/BaseLogo.vue."""
-    img = Image.new('RGBA', (size, size), color=(0, 0, 0, 0))  # Transparent
+    """Crée le logo Skolastix, fidèle à frontend/public/favicon.svg : sur un carré accent aux coins
+    arrondis, un sablier blanc au trait vu de face, dont les deux triangles dessinent le X de
+    Skolastix (path « M6 5h12L6 19h12Z » sur un viewBox 24x24), et un petit tas de sable plein en bas
+    (« M9 18.6h6L12 15Z »). Dessiné 4 fois plus grand puis réduit, pour lisser les bords."""
+    ss = 4
+    big = size * ss
+    img = Image.new('RGBA', (big, big), color=(0, 0, 0, 0))  # Transparent
     draw = ImageDraw.Draw(img)
 
-    # Fond accent avec coins arrondis (rayon = 20% de la taille)
-    radius = int(size * 0.2)
+    # Fond accent avec coins arrondis (rx = 5 sur 24, comme le favicon)
     accent = APP_SETTINGS["accent_color"]
-    draw.rounded_rectangle(
-        [(0, 0), (size, size)],
-        radius=radius,
-        fill=(accent[0], accent[1], accent[2], 255)
-    )
+    draw.rounded_rectangle([(0, 0), (big - 1, big - 1)], radius=round(big * 5 / 24),
+                           fill=(accent[0], accent[1], accent[2], 255))
 
-    # Sablier blanc : barre haute, deux triangles se rejoignant au centre, barre basse
-    # (approximation du path SVG de BaseLogo.vue : "M5 3h14M5 21h14M7 3v3a5 5..." sur un
-    # viewBox 24x24).
-    scale = size / 24.0
-    x1, x2 = 6 * scale, 18 * scale
-    y_top, y_bottom = 5 * scale, 19 * scale
-    cx, cy = size / 2, size / 2
-    bar_h = 1.6 * scale
+    unit = big / 24.0
+    white = (255, 255, 255, 255)
 
-    draw.rounded_rectangle([(x1, y_top - bar_h / 2), (x2, y_top + bar_h / 2)], radius=bar_h / 2, fill=(255, 255, 255, 255))
-    draw.rounded_rectangle([(x1, y_bottom - bar_h / 2), (x2, y_bottom + bar_h / 2)], radius=bar_h / 2, fill=(255, 255, 255, 255))
-    draw.polygon([(x1, y_top), (x2, y_top), (cx, cy)], fill=(255, 255, 255, 255))
-    draw.polygon([(x1, y_bottom), (x2, y_bottom), (cx, cy)], fill=(255, 255, 255, 255))
+    def pt(x, y):
+        return (x * unit, y * unit)
 
-    return img
+    # Sablier au trait : barre haute, diagonale, barre basse, diagonale de retour (le X).
+    stroke = round(1.6 * unit)
+    outline = [pt(6, 5), pt(18, 5), pt(6, 19), pt(18, 19), pt(6, 5)]
+    draw.line(outline, fill=white, width=stroke, joint="curve")
+    for x, y in [(6, 5), (18, 5), (6, 19), (18, 19)]:  # angles arrondis (stroke-linejoin: round)
+        cx, cy = pt(x, y)
+        draw.ellipse([(cx - stroke / 2, cy - stroke / 2), (cx + stroke / 2, cy + stroke / 2)], fill=white)
+
+    # Tas de sable plein, au fond du sablier.
+    draw.polygon([pt(9, 18.6), pt(15, 18.6), pt(12, 15)], fill=white)
+
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def create_title_card(duration):

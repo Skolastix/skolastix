@@ -216,7 +216,7 @@ Prochaines étapes :
        - vide (production) : backend/.venv/bin/python -m backend.app.core.init_db
   3. Démarrer :
        - développement : ./start_services.sh start   (Vite + rechargement automatique)
-       - production    : service systemd, voir deploy/systemd/klepsydrix.service.example
+       - production    : service systemd, voir deploy/systemd/skolastix.service.example
                          (derrière le reverse proxy de deploy/reverse-proxy/)
 
 Mise à jour ultérieure : git pull && ./install.sh --skip-system, puis redémarrer le service.

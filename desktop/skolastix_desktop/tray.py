@@ -16,7 +16,7 @@ from pathlib import Path
 from .app import DesktopApp
 from .paths import APP_NAME
 
-logger = logging.getLogger("klepsydrix_desktop.tray")
+logger = logging.getLogger("skolastix_desktop.tray")
 
 REFRESH_SECONDS = 3.0
 
@@ -75,7 +75,7 @@ def run_tray(app: DesktopApp, show_started_notification: bool) -> None:
         MenuItem("Quitter", spawn(app.quit)),
     )
 
-    icon = pystray.Icon("klepsydrix", _load_icon_image(), f"{APP_NAME} {app.layout.version}", menu)
+    icon = pystray.Icon("skolastix", _load_icon_image(), f"{APP_NAME} {app.layout.version}", menu)
     stop_refresh = threading.Event()
 
     def notify(message: str):

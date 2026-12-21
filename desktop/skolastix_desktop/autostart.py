@@ -20,7 +20,7 @@ from typing import Optional
 from .paths import is_windows, python_executable
 from .versions import CURRENT_LINK, link_target, current_name
 
-logger = logging.getLogger("klepsydrix_desktop.autostart")
+logger = logging.getLogger("skolastix_desktop.autostart")
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALUE_NAME = "Skolastix"
@@ -39,7 +39,7 @@ def expected_command(install_root: Path) -> str:
         base = install_root / CURRENT_LINK
     else:
         base = install_root / (name or CURRENT_LINK)
-    return f'"{python_executable(base)}" -m klepsydrix_desktop --background'
+    return f'"{python_executable(base)}" -m skolastix_desktop --background'
 
 
 def _read_value() -> Optional[str]:

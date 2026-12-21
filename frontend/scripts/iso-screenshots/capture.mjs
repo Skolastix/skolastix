@@ -55,18 +55,18 @@ const context = await browser.newContext({
   timezoneId: 'Europe/Paris',
   reducedMotion: 'reduce',
 });
-await context.addCookies([{ name: 'klepsydrix_db', value: DEMO_DB, url: baseUrl }]);
+await context.addCookies([{ name: 'skolastix_db', value: DEMO_DB, url: baseUrl }]);
 const page = await context.newPage();
 
 const login = await page.request.post(`${baseUrl}/api/auth/login/local`, {
-  headers: { 'X-Klepsydrix-Database': DEMO_DB },
+  headers: { 'X-Skolastix-Database': DEMO_DB },
   data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
 });
 if (!login.ok()) {
   console.error(`Échec de connexion : ${login.status()} ${await login.text()}`);
   process.exit(1);
 }
-const menusResponse = await page.request.get(`${baseUrl}/api/ui/menus`, { headers: { 'X-Klepsydrix-Database': DEMO_DB } });
+const menusResponse = await page.request.get(`${baseUrl}/api/ui/menus`, { headers: { 'X-Skolastix-Database': DEMO_DB } });
 const menus = await menusResponse.json();
 
 fs.mkdirSync(outDir, { recursive: true });

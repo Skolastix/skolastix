@@ -23,7 +23,7 @@ from typing import Optional
 
 from .paths import VERSION_DIR_PREFIX, is_windows
 
-logger = logging.getLogger("klepsydrix_desktop.versions")
+logger = logging.getLogger("skolastix_desktop.versions")
 
 CURRENT_TXT = "current.txt"
 PREVIOUS_TXT = "previous.txt"

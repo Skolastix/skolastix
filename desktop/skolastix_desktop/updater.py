@@ -41,7 +41,7 @@ from typing import Callable, Optional
 from .paths import BUILD_INFO, is_windows, python_executable
 from .versions import parse_version, version_dir_name
 
-logger = logging.getLogger("klepsydrix_desktop.updater")
+logger = logging.getLogger("skolastix_desktop.updater")
 
 MANIFEST_MAX_BYTES = 64 * 1024
 ARCHIVE_MAX_BYTES = 1024 * 1024 * 1024

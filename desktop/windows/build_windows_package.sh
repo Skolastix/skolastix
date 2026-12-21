@@ -18,7 +18,7 @@
 #               dépendances installées dans python/Lib/site-packages (wheels win_amd64 uniquement,
 #               versions contraintes par celles du venv testé), dont klepsydrix_solver_py ;
 #               python312._pth : chemins figés (PYTHONPATH et site utilisateur ignorés).
-#   app/        backend/app (SANS timefold_engine/ ni les sources Rust) + klepsydrix_desktop/
+#   app/        backend/app (SANS timefold_engine/ ni les sources Rust) + skolastix_desktop/
 #   frontend/   sortie de `vite build` (binaire WASM du mode client compris)
 #   gtk/        Pango & co. pour WeasyPrint (impression PDF), depuis MSYS2, SHA-256 vérifiés
 #   build-info.json
@@ -189,8 +189,8 @@ tar -C "$BASE_DIR/backend" \
   --exclude='app/modules/timetable_solver/models/timefold_engine' --exclude='app/modules/timetable_solver/models/solverforge_engine/rust' \
   --exclude='app/modules/timetable_solver/models/compare_solver_engines.py' \
   -cf - app | { mkdir -p "$APP/app/backend" && tar -C "$APP/app/backend" -xf -; }
-tar -C "$BASE_DIR/desktop" --exclude='__pycache__' --exclude='*.pyc' -cf - klepsydrix_desktop | tar -C "$APP/app" -xf -
-cp "$BASE_DIR/desktop/windows/klepsydrix.ico" "$APP/app/klepsydrix_desktop/resources/klepsydrix.ico"
+tar -C "$BASE_DIR/desktop" --exclude='__pycache__' --exclude='*.pyc' -cf - skolastix_desktop | tar -C "$APP/app" -xf -
+cp "$BASE_DIR/desktop/windows/skolastix.ico" "$APP/app/skolastix_desktop/resources/skolastix.ico"
 [[ -d "$APP/app/backend/app/modules/timetable_solver/models/timefold_engine" ]] && die "timefold_engine copié par erreur."
 cp -a "$BASE_DIR/frontend/dist" "$APP/frontend"
 cp "$BASE_DIR/desktop/windows/Skolastix.cmd" "$APP/Skolastix.cmd"

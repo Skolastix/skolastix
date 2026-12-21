@@ -32,7 +32,7 @@ pytestmark = pytest.mark.skipif(os.name == "nt", reason="scénario Linux (lien s
 
 DESKTOP_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = DESKTOP_DIR.parent
-LAUNCHER_SRC = DESKTOP_DIR / "klepsydrix_desktop"
+LAUNCHER_SRC = DESKTOP_DIR / "skolastix_desktop"
 
 
 def _free_port() -> int:
@@ -61,7 +61,7 @@ def _version_files(version: str, manifest_url: str, broken: bool = False) -> dic
                 data = data.replace(
                     b"        import uvicorn\n",
                     b"        raise ServerStartError('version de test volontairement cassee')\n", 1)
-            files[f"app/klepsydrix_desktop/{path.relative_to(LAUNCHER_SRC)}"] = (data, 0o644)
+            files[f"app/skolastix_desktop/{path.relative_to(LAUNCHER_SRC)}"] = (data, 0o644)
     return files
 
 
@@ -142,7 +142,7 @@ def test_update_detected_verified_applied_and_bad_hash_refused(tmp_path, feed):
     (install / "current.txt").write_text("app-0.1.0\n")
     _publish(feed_dir, "0.2.0", base_url, manifest_url)
 
-    launcher = [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "klepsydrix_desktop",
+    launcher = [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "skolastix_desktop",
                 "--no-tray", "--background", "--port", str(port)]
     first = subprocess.Popen([*launcher, "--init-demo", "--update-now"], env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -207,7 +207,7 @@ def test_a_version_that_cannot_start_rolls_back_automatically(tmp_path, feed):
     _publish(feed_dir, "0.2.0", base_url, manifest_url, broken=True)
 
     first = subprocess.Popen(
-        [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "klepsydrix_desktop",
+        [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "skolastix_desktop",
          "--no-tray", "--background", "--port", str(port), "--init-demo", "--update-now"],
         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     back_pid = None

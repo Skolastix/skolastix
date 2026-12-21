@@ -29,7 +29,7 @@ class DatabaseConfig(BaseModel):
     port: int = 5432
     user: Optional[str] = None
     password: Optional[str] = None
-    database_prefix: str = "klepsydrix_"
+    database_prefix: str = "skolastix_"
 
     @model_validator(mode="after")
     def _check_backend_requirements(self) -> "DatabaseConfig":
@@ -59,10 +59,10 @@ class ServerConfig(BaseModel):
         allowed, then we must respond with the specific origin instead of '*'"). N'importe quel
         site pourrait alors lire l'API avec le cookie de session de la victime : cela annulerait
         d'un coup les trois protections anti-CSRF de l'application (SameSite, préflight sur
-        l'en-tête X-Klepsydrix-Database, corps JSON obligatoire — voir core/csrf.py).
+        l'en-tête X-Skolastix-Database, corps JSON obligatoire — voir core/csrf.py).
 
         Une origine sans schéma est refusée dans la foulée : le navigateur compare `Origin` octet
-        par octet, `klepsydrix.exemple.fr` ne correspondrait donc à rien et l'entrée ne ferait
+        par octet, `skolastix.exemple.fr` ne correspondrait donc à rien et l'entrée ne ferait
         qu'entretenir l'illusion d'être configurée.
         """
         for entry in value:
@@ -111,7 +111,7 @@ class LoggingConfig(BaseModel):
     """
     Section `logging:` — dossier des journaux applicatifs (plan_migration_multi_solver.md §3.3,
     point 2). Vide par défaut : logs sur la sortie standard uniquement (comportement historique,
-    redirigés par start_services.sh / systemd). Renseigné, un fichier `klepsydrix.log` tournant y
+    redirigés par start_services.sh / systemd). Renseigné, un fichier `skolastix.log` tournant y
     est AJOUTÉ (la sortie standard reste active) — la distribution Windows autonome le pointe vers
     `%LOCALAPPDATA%\\Skolastix\\logs`, hors du dossier applicatif que les mises à jour remplacent.
     """

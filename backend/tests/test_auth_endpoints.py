@@ -71,14 +71,14 @@ class TestInactiveUserLogin:
         _make_local_user(db_session, identifier="active@example.com")
         response = client.post("/api/auth/login/local", json={"identifier": "active@example.com", "password": "Correct8!"})
         assert response.status_code == 200
-        assert "klepsydrix_session" in response.cookies
+        assert "skolastix_session" in response.cookies
 
     def test_inactive_user_is_rejected_at_login(self, db_session, client):
         _make_local_user(db_session, identifier="inactive@example.com", active=False)
         response = client.post("/api/auth/login/local", json={"identifier": "inactive@example.com", "password": "Correct8!"})
         assert response.status_code == 403
         assert "désactivé" in response.json()["detail"]
-        assert "klepsydrix_session" not in response.cookies
+        assert "skolastix_session" not in response.cookies
 
     def test_wrong_password_still_reported_generically_even_for_an_inactive_account(self, db_session, client):
         """L'inactivité ne doit jamais se révéler avant que le mot de passe soit vérifié (voir
@@ -190,7 +190,7 @@ class TestCookieSecurityAttributes:
         assert headers and all("Secure" not in h for h in headers)
 
     def test_secure_flag_when_served_over_https(self, db_session, client, monkeypatch):
-        monkeypatch.setattr(settings.server, "public_base_url", "https://klepsydrix.exemple.fr")
+        monkeypatch.setattr(settings.server, "public_base_url", "https://skolastix.exemple.fr")
         response = self._login_response(client, db_session, "prod@example.com")
         headers = self._set_cookie_headers(response)
         # Les DEUX cookies posés par login_local (session instance + base courante) sont concernés.
@@ -200,11 +200,11 @@ class TestCookieSecurityAttributes:
     def test_logout_clears_the_cookie_with_matching_attributes(self, db_session, client, monkeypatch):
         """Un navigateur qui ne retrouve pas les mêmes attributs peut considérer qu'il s'agit d'un
         autre cookie et laisser l'original en place (voir clear_session_cookie)."""
-        monkeypatch.setattr(settings.server, "public_base_url", "https://klepsydrix.exemple.fr")
+        monkeypatch.setattr(settings.server, "public_base_url", "https://skolastix.exemple.fr")
         self._login_response(client, db_session, "bye@example.com")
 
         response = client.post("/api/auth/logout")
-        headers = [h for h in self._set_cookie_headers(response) if h.startswith("klepsydrix_session=")]
+        headers = [h for h in self._set_cookie_headers(response) if h.startswith("skolastix_session=")]
         assert headers and "Secure" in headers[0] and "samesite=lax" in headers[0].lower()
 
 

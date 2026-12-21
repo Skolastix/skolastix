@@ -29,7 +29,7 @@ from fastapi import HTTPException, Request, Response
 
 from backend.app.core.config import settings
 
-COOKIE_NAME = "klepsydrix_session"
+COOKIE_NAME = "skolastix_session"
 _REFRESH_THRESHOLD_SECONDS = 5 * 60
 
 _serializer = URLSafeTimedSerializer(settings.secret_key, salt="klepsydrix-instance-session")
@@ -75,7 +75,7 @@ class InstanceSession:
     #
     # ⚠️ Sans ce champ, une identité locale était une identité d'INSTANCE : le cookie ne portait
     # que (provider_key="local", subject=identifiant saisi), et `database.py::current_db_user`
-    # allait rechercher ce couple dans la base désignée par l'en-tête X-Klepsydrix-Database, choisi
+    # allait rechercher ce couple dans la base désignée par l'en-tête X-Skolastix-Database, choisi
     # librement par l'appelant. Un admin d'une base quelconque (droit `create` sur
     # `user_identity_providers`, normal pour le groupe "Admin") pouvait donc s'y créer un compte
     # local portant l'identifiant d'un utilisateur d'une AUTRE base, s'y connecter, puis changer

@@ -3,26 +3,26 @@
 # Point de départ à adapter (chemins, utilisateur), pas une configuration prête à déployer.
 #
 # Seulement avec `timetable_solver.server_executor: separate` dans instance.yaml. Avec `in_web`
-# (défaut), l'exécuteur vit dans le site (klepsydrix.service) : n'installez PAS ce service.
+# (défaut), l'exécuteur vit dans le site (skolastix.service) : n'installez PAS ce service.
 #
 # Ce qu'il apporte :
-# - le site peut avoir plusieurs workers uvicorn (--workers N dans klepsydrix.service) ;
+# - le site peut avoir plusieurs workers uvicorn (--workers N dans skolastix.service) ;
 # - relancer le site n'interrompt aucun calcul ;
 # - la JVM de Timefold ne vit plus dans le site ;
 # - les calculs peuvent passer après le site (Nice, CPUWeight ci-dessous).
 #
 # Le site et l'exécuteur se trouvent par le dossier `run/` à côté d'instance.yaml (verrou,
-# adresse et clé du canal local) : même KLEPSYDRIX_CONFIG et même User que klepsydrix.service.
+# adresse et clé du canal local) : même KLEPSYDRIX_CONFIG et même User que skolastix.service.
 #
 # Installation :
-#   sudo cp deploy/systemd/klepsydrix-solver.service.example /etc/systemd/system/klepsydrix-solver.service
-#   sudo nano /etc/systemd/system/klepsydrix-solver.service       # chemins, User
+#   sudo cp deploy/systemd/skolastix-solver.service.example /etc/systemd/system/skolastix-solver.service
+#   sudo nano /etc/systemd/system/skolastix-solver.service       # chemins, User
 #   sudo systemctl daemon-reload
-#   sudo systemctl enable --now klepsydrix-solver
-#   systemctl status klepsydrix-solver
+#   sudo systemctl enable --now skolastix-solver
+#   systemctl status skolastix-solver
 #
 # Mise à jour du code : relancer les DEUX services.
-#   git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix-solver klepsydrix
+#   git pull && ./install.sh --skip-system && sudo systemctl restart skolastix-solver skolastix
 
 [Unit]
 Description=Skolastix (exécuteur des calculs d'emploi du temps)
@@ -30,13 +30,13 @@ After=network.target
 
 [Service]
 Type=exec
-User=klepsydrix
-Group=klepsydrix
-WorkingDirectory=/chemin/vers/klepsydrix
-Environment=PYTHONPATH=/chemin/vers/klepsydrix
-Environment=KLEPSYDRIX_CONFIG=/chemin/vers/klepsydrix/instance.yaml
+User=skolastix
+Group=skolastix
+WorkingDirectory=/chemin/vers/skolastix
+Environment=PYTHONPATH=/chemin/vers/skolastix
+Environment=KLEPSYDRIX_CONFIG=/chemin/vers/skolastix/instance.yaml
 
-ExecStart=/chemin/vers/klepsydrix/backend/.venv/bin/python -m backend.app.modules.timetable_solver.executor
+ExecStart=/chemin/vers/skolastix/backend/.venv/bin/python -m backend.app.modules.timetable_solver.executor
 
 # Les calculs passent après le site quand la machine est chargée : l'interface reste réactive.
 Nice=5
@@ -58,8 +58,8 @@ TimeoutStopSec=90
 Restart=on-failure
 RestartSec=5
 
-LogsDirectory=klepsydrix
-StandardOutput=append:/var/log/klepsydrix/solver.log
+LogsDirectory=skolastix
+StandardOutput=append:/var/log/skolastix/solver.log
 StandardError=inherit
 
 NoNewPrivileges=true

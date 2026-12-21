@@ -205,7 +205,7 @@ def _make_client():
 
     app.dependency_overrides[current_db_user] = override_current_db_user
     client = TestClient(app)
-    client.headers.update({"X-Klepsydrix-Database": DEMO_DB})
+    client.headers.update({"X-Skolastix-Database": DEMO_DB})
     return client, state
 
 
@@ -217,8 +217,8 @@ def _create_profile_users() -> None:
 
     db = SessionLocal()
     try:
-        consultant = User.create(db, {"first_name": "Iso", "last_name": "Consultation", "email": "iso-consultation@klepsydrix.local"})
-        User.create(db, {"first_name": "Iso", "last_name": "Sans droit", "email": "iso-noright@klepsydrix.local"})
+        consultant = User.create(db, {"first_name": "Iso", "last_name": "Consultation", "email": "iso-consultation@skolastix.local"})
+        User.create(db, {"first_name": "Iso", "last_name": "Sans droit", "email": "iso-noright@skolastix.local"})
         group = db.query(ResGroup).filter(ResGroup.name == "Consultation").one()
         group.update(db, {"user_ids": [u.id for u in group.users] + [consultant.id]})
         db.commit()
@@ -228,8 +228,8 @@ def _create_profile_users() -> None:
 
 PROFILES = {
     "admin": "demo@klepsydrix.fr",
-    "consultation": "iso-consultation@klepsydrix.local",
-    "noright": "iso-noright@klepsydrix.local",
+    "consultation": "iso-consultation@skolastix.local",
+    "noright": "iso-noright@skolastix.local",
 }
 
 

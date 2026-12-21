@@ -57,7 +57,7 @@ def test_middleware_makes_the_contextvar_visible_to_sync_dependencies_and_the_en
         return {"from_dep_b": b, "from_endpoint": current_db_slug.get()}
 
     client = TestClient(app)
-    body = client.get("/test", headers={"X-Klepsydrix-Database": "timetable"}).json()
+    body = client.get("/test", headers={"X-Skolastix-Database": "timetable"}).json()
 
     assert body == {"from_dep_b": "timetable", "from_endpoint": "timetable"}
 
@@ -88,7 +88,7 @@ def test_malformed_header_is_rejected_not_injected_into_logs():
     client = TestClient(app)
     malformed = "timetable\nFAKE LOG LINE INJECTED"
     assert not SLUG_PATTERN.match(malformed)  # confirme l'hypothèse du test avant de s'y fier
-    body = client.get("/test", headers={"X-Klepsydrix-Database": malformed}).json()
+    body = client.get("/test", headers={"X-Skolastix-Database": malformed}).json()
 
     assert body == {"slug": "-"}
 

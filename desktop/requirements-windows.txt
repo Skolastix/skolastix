@@ -29,7 +29,7 @@ fastapi-mail
 networkx
 xmlschema
 defusedxml
-# Lanceur (desktop/klepsydrix_desktop) : icône de la zone de notification.
+# Lanceur (desktop/skolastix_desktop) : icône de la zone de notification.
 pystray
 pillow
 # Base des fuseaux horaires : Windows n'en fournit aucune au module zoneinfo.

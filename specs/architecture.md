@@ -107,9 +107,9 @@ database:
   directory: .                # obligatoire si backend=sqlite (répertoire des fichiers *.db)
   host: /var/run/postgresql   # obligatoire si backend=postgresql (socket local si commence par "/")
   port: 5432
-  user: klepsydrix
+  user: skolastix
   password: ${env:PGPASSWORD}
-  database_prefix: klepsydrix_
+  database_prefix: skolastix_
 ```
 Validation croisée (`DatabaseConfig`, `model_validator`) : `directory` exigé ssi `backend=sqlite`,
 `host` exigé ssi `backend=postgresql` — pas deux champs indépendamment requis.
@@ -135,7 +135,7 @@ PostgreSQL local si `KLEPSYDRIX_TEST_DB_BACKEND=postgres`) au lieu de coder en d
 `sqlite:///:memory:` — factorise ce qui était dupliqué à l'identique dans 8 fichiers. Prérequis
 PostgreSQL local (une fois, pas de CI pour ce chantier — voir §20.B) :
 ```bash
-createdb -h /var/run/postgresql klepsydrix_test
+createdb -h /var/run/postgresql skolastix_test
 ```
 Le rôle du système d'exploitation courant (authentification "peer" par socket unix, sans mot de
 passe) est utilisé tel quel en local. `backend/tests/conftest.py` purge les tables au début de la
@@ -788,7 +788,7 @@ elle-même** plutôt que dupliqué par provider :
 
 **Corrigé au passage, trouvé en creusant ce décalage** : `oidc_callback` déclarait `db: Session =
 Depends(get_db)` sans jamais l'utiliser dans son corps — vestige qui exigeait l'en-tête
-`X-Klepsydrix-Database` (`resolve_database`, sinon `428`) alors que ce callback est atteint par une
+`X-Skolastix-Database` (`resolve_database`, sinon `428`) alors que ce callback est atteint par une
 redirection NAVIGATEUR classique (retour du fournisseur d'identité), qui ne peut porter aucun
 en-tête personnalisé. Ce chemin était donc structurellement inatteignable tel quel. Retiré — ce
 callback n'a de toute façon besoin d'aucune base (il opère au niveau instance). Vérifié en
@@ -828,7 +828,7 @@ client (`get_client()`) : `status`, `wake`, `stop`, `active_jobs`.
 
 - `in_web` : l'exécuteur démarre avec le site (`hooks.py::on_startup`), appelé directement
   (`LocalClient`). `separate` : programme à part, `python -m backend.app.modules.timetable_solver.executor`
-  (`models/executor_service.py`, unité `deploy/systemd/klepsydrix-solver.service.example`), joint par
+  (`models/executor_service.py`, unité `deploy/systemd/skolastix-solver.service.example`), joint par
   un canal local (`RemoteClient`).
 - **Unicité** : verrou de fichier `run/solver_executor.lock` (`core/runtime_files.py`, `fcntl.flock` /
   `msvcrt.locking`), libéré par le système à la mort du processus. En `in_web`, un deuxième worker
@@ -2358,7 +2358,7 @@ supplémentaire.
 
 ### A. Résolution de la base par requête — dépendances FastAPI, pas de middleware
 
-`resolve_database` (`backend/app/core/database.py`) lit l'en-tête **`X-Klepsydrix-Database`**,
+`resolve_database` (`backend/app/core/database.py`) lit l'en-tête **`X-Skolastix-Database`**,
 valide le slug contre le registre (`db_registry.is_known_slug`, avec un chemin rapide pour un slug
 déjà résolu par ce process — évite un `glob`/une requête PostgreSQL à chaque requête), échoue en
 `428 {code: "DATABASE_REQUIRED"}` ou `404 {code: "DATABASE_UNKNOWN"}`, et échoue l'en-tête en
@@ -2422,8 +2422,8 @@ l'exécuteur (appel direct en `server_executor: in_web`, canal local en `separat
 
 ### D. Frontend — cookie, écho d'en-tête, sélecteur de base
 
-`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Klepsydrix-Database` depuis le
-cookie `klepsydrix_db` (`services/dbSession.ts`, `SameSite=Lax`, non-HttpOnly) sur chaque requête —
+`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Skolastix-Database` depuis le
+cookie `skolastix_db` (`services/dbSession.ts`, `SameSite=Lax`, non-HttpOnly) sur chaque requête —
 extension directe du mécanisme déjà en place pour `X-Write-Token` (même wrapper, même fichier), pas
 un nouveau pattern. Deux anomalies distinctes, deux réactions distinctes :
 - Le backend rejette explicitement la base (corps `{"detail": {"code": "DATABASE_REQUIRED" |
@@ -2462,12 +2462,12 @@ Console Admin", lot 6) — aucun des deux ne remplace l'autre :
 **Vitest** (`frontend/vitest.config.ts`, `npm run test:unit`) : tests unitaires purs, sans serveur ni
 navigateur (`happy-dom`). `src/services/api.test.ts` couvre `apiFetch()` — le cœur du mécanisme
 multi-base/jeton d'écriture — en isolant chaque cas par `vi.resetModules()` (l'état, jeton d'écriture
-courant, vit dans une variable de module) : écho de l'en-tête `X-Klepsydrix-Database`, redirection
+courant, vit dans une variable de module) : écho de l'en-tête `X-Skolastix-Database`, redirection
 401 `NOT_AUTHENTICATED` (mais pas un 401 quelconque), redirection 404/428 `DATABASE_UNKNOWN`/
 `DATABASE_REQUIRED` (mais pas un 404 applicatif quelconque — distinction cruciale depuis que
 `instance_endpoints.py` renvoie aussi des 404 en texte libre), rechargement forcé sur désaccord
 d'écho, `write-token:stale` uniquement quand le jeton était déjà connu. `src/services/dbSession.
-test.ts` couvre le cookie `klepsydrix_db` lui-même. ⚠️ Bug trouvé PAR ce test (pas par l'usage réel) :
+test.ts` couvre le cookie `skolastix_db` lui-même. ⚠️ Bug trouvé PAR ce test (pas par l'usage réel) :
 `getSelectedDatabase()` traitait un cookie présent mais vidé (`Max-Age=0`, non évincé immédiatement
 par tous les environnements) comme une chaîne vide plutôt que `null` — corrigé pour traiter toute
 valeur vide comme "aucune base sélectionnée", jamais un slug valide de toute façon (voir
@@ -2554,7 +2554,7 @@ par erreur plus tard.
 Second bug de contextualisation des logs, distinct du précédent (§F) — trouvé lui aussi en
 vérifiant un cas réel (voir §17.H, jamais par pytest seul) : `current_db_slug` (le `ContextVar`
 lu par `DbContextFilter`) restait à sa valeur par défaut `"-"` même quand une base était bel et bien
-résolue pour la requête (`X-Klepsydrix-Database: timetable` envoyé et accepté). **Corrigé** —
+résolue pour la requête (`X-Skolastix-Database: timetable` envoyé et accepté). **Corrigé** —
 `current_db_slug` est désormais posé par `core/log_context.py::DbSlugContextMiddleware`, un
 middleware ASGI enregistré dans `main.py`, plutôt que dans `database.py::resolve_database` (une
 dépendance FastAPI, l'endroit initialement choisi).
@@ -2583,7 +2583,7 @@ au niveau middleware : `dep_b` reçoit alors bien la valeur posée.
 middleware.base.BaseHTTPMiddleware`, délibérément — pour rester cohérent avec `SessionMiddleware`
 déjà présent et éviter tout risque d'interaction avec une réponse en flux/tâche d'arrière-plan, ex:
 `FileResponse`+`BackgroundTask` sur la sauvegarde de base, voir §19.C). Lit l'en-tête
-`X-Klepsydrix-Database` directement depuis le scope ASGI, AVANT même la résolution des dépendances
+`X-Skolastix-Database` directement depuis le scope ASGI, AVANT même la résolution des dépendances
 FastAPI. Ne fait AUCUNE validation d'EXISTENCE de la base (pas son rôle — `resolve_database`
 continue seule de porter cette responsabilité et de répondre 428/404) : seulement une validation de
 FORME (`db_registry.SLUG_PATTERN`) avant d'injecter la valeur dans les logs — sans ça, une valeur
@@ -2602,7 +2602,7 @@ d'atteindre les logs) ET en conditions réelles (`curl` contre le serveur de dev
 ```
 # Avant :
 WARNING [db=-] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
-# Après (même requête, X-Klepsydrix-Database: timetable) :
+# Après (même requête, X-Skolastix-Database: timetable) :
 WARNING [db=timetable] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
 ```
 Note : `login_local` continue d'inclure explicitement la base dans le TEXTE de son message
@@ -2673,12 +2673,12 @@ surface de sécurité disproportionnée pour un aller-retour du process vers lui
 ### D. Session instance vs. base courante — deux cookies distincts
 
 Deux notions séparées, deux cookies séparés (voir §16 pour le cookie de base) :
-- **`klepsydrix_session`** (`core/instance_session.py`) : prouve QUI l'utilisateur prétend être
+- **`skolastix_session`** (`core/instance_session.py`) : prouve QUI l'utilisateur prétend être
   (identité vérifiée par un fournisseur), indépendamment de toute base. Cookie **signé**
   (`itsdangerous.URLSafeTimedSerializer`, `settings.secret_key`), **HttpOnly** (jamais lu par le
   JS). Pas de table : une session n'a aucune raison de survivre différemment d'un cookie expiré,
   contrairement à `exclusive_mode_state` qui doit être visible par tout le process.
-- **`klepsydrix_db`** : quelle base est active (§16), non-HttpOnly (lu par `apiFetch()`).
+- **`skolastix_db`** : quelle base est active (§16), non-HttpOnly (lu par `apiFetch()`).
 
 **Expiration par INACTIVITÉ, pas par durée fixe depuis la connexion** — `auth.
 session_idle_timeout_minutes` (instance.yaml, défaut 30 jours = 43200 minutes, voir
@@ -2724,7 +2724,7 @@ joignables, voir instance.example.yaml) ne casse rien tant qu'il n'est pas réel
 
 Une `SessionMiddleware` Starlette (`itsdangerous` en interne aussi) est nécessaire UNIQUEMENT pour
 qu'Authlib sécurise l'aller-retour vers le fournisseur (`state`/`nonce`) — cookie distinct de
-`klepsydrix_session`, aucun rapport avec l'authentification de l'utilisateur elle-même.
+`skolastix_session`, aucun rapport avec l'authentification de l'utilisateur elle-même.
 
 **Non vérifié** : aucun vrai fournisseur OIDC disponible en local pour tester le round-trip complet
 (redirection → consentement → callback → échange de code). Implémentation Authlib standard, mais à
@@ -2756,10 +2756,10 @@ pas une étape séparée avant le formulaire. `apiFetch()` (`services/api.ts`) r
 {code: "NOT_AUTHENTICATED"}` est reçue (même mécanisme que la redirection 428/404 vers
 `/select-database`, voir §16.D) — le champ "base" du formulaire est donc déjà rempli dans le cas le
 plus courant (l'utilisateur a déjà une base sélectionnée, juste pas de session valide). Le frontend
-envoie l'en-tête `X-Klepsydrix-Database` pour cette requête depuis la valeur du **champ du
-formulaire**, pas depuis le cookie `klepsydrix_db` habituel (`apiFetch()` n'est délibérément pas
+envoie l'en-tête `X-Skolastix-Database` pour cette requête depuis la valeur du **champ du
+formulaire**, pas depuis le cookie `skolastix_db` habituel (`apiFetch()` n'est délibérément pas
 utilisé ici). Succès : le backend pose **les deux cookies en une seule réponse**
-(`klepsydrix_session` ET `klepsydrix_db`) — l'utilisateur a déjà choisi les deux dans le même
+(`skolastix_session` ET `skolastix_db`) — l'utilisateur a déjà choisi les deux dans le même
 formulaire, inutile de le refaire passer par `/select-database`.
 
 Conséquence : un provider OIDC fédéré n'a jamais besoin de connaître la base à l'avance (la session
@@ -2908,7 +2908,7 @@ manquait avant.
 ⚠️ **Bug de propagation trouvé en vérifiant ce mécanisme en conditions réelles, depuis corrigé**
 (pas par pytest seul, initialement) : le champ `[db=...]` en DÉBUT de ligne de log
 (`core/log_context.py::current_db_slug`) affichait **"-"** même quand une base était bel et bien
-résolue pour la requête — vérifié avec une vraie requête `X-Klepsydrix-Database: timetable` avant
+résolue pour la requête — vérifié avec une vraie requête `X-Skolastix-Database: timetable` avant
 d'écrire le filtre fail2ban définitif, sans quoi ce bug serait passé inaperçu. Cause confirmée
 empiriquement (pas juste supposée) : `current_db_slug` était initialement posé dans
 `resolve_database`, une dépendance FastAPI SYNCHRONE (`def`, pas `async def`) — FastAPI dispatche
@@ -3484,7 +3484,7 @@ voie, normale et permanente, vers le statut super-admin (voir plus haut) :
   à une adresse IPv6, ou l'inverse, renvoie simplement `False` — jamais d'exception) : `127.0.0.1`
   et `::1` peuvent coexister dans la même `ip_allowlist` sans risque.
 - **Protection anti-brute-force à deux niveaux** depuis le lot sécurité (§24) : fail2ban
-  (`deploy/fail2ban/klepsydrix-master-auth.conf`, qui lit les lignes `WARNING` ci-dessus — **pas
+  (`deploy/fail2ban/skolastix-master-auth.conf`, qui lit les lignes `WARNING` ci-dessus — **pas
   optionnel** en production, un test dédié garantit que le format reste compatible) ET un plancher
   applicatif (`core/rate_limit.py`). Ce point d'entrée le mérite plus que tout autre : un secret
   PARTAGÉ qui ouvre la console d'administration de l'instance entière. L'historique de cette
@@ -3834,7 +3834,7 @@ les tests de contenu — bien plus lisibles en cas d'échec qu'une comparaison d
 
 Odoo a besoin d'une route `/report/download` parce que le navigateur navigue directement vers
 l'URL. **Ici c'est structurellement impossible** : `resolve_database` exige l'en-tête
-`X-Klepsydrix-Database` (428 sinon, voir §16), qu'un `window.open()` ou un `<a href>` ne peut pas
+`X-Skolastix-Database` (428 sinon, voir §16), qu'un `window.open()` ou un `<a href>` ne peut pas
 porter. Le frontend télécharge donc via `apiFetch()` puis un blob
 (`services/api.ts::downloadReport`) — ce qui a l'avantage de garder l'impression sur le chemin
 unique qui gère le jeton d'écriture et les redirections d'authentification.
@@ -4140,7 +4140,7 @@ parent (`__main__`). Tout point d'entrée qui démarre le serveur doit donc prot
 (Python lève alors « An attempt has been made to start a new process before the current process has
 finished its bootstrapping phase »). Vérifié pour les trois points d'entrée actuels : le script
 `uvicorn` (développement, `start_services.sh`, et production, `deploy/systemd`) et
-`klepsydrix_desktop/__main__.py`.
+`skolastix_desktop/__main__.py`.
 
 **Réglages** (`printing:` dans instance.yaml, `core/config.py::PrintingConfig`) : `workers` (0 = dans
 le serveur ; `auto` = cœurs moins un, entre 1 et 4), `timeout_seconds` (300, conversion seule, attente
@@ -4201,7 +4201,7 @@ base, pour ne pas recréer la limite de `SolverState` : écarté tant que le bes
   ⚠️ **Non vérifié sous Windows** (aucune machine disponible) : console, DLL Pango dans le
   processus enfant et arrêt à « Quitter » sont ajoutés à la liste de `desktop/README.md`. Au
   ré-import du script principal par `spawn` (voir plus haut), le processus enfant charge
-  `klepsydrix_desktop.__main__` sous le nom `__mp_main__` : ses imports de premier niveau sont
+  `skolastix_desktop.__main__` sous le nom `__mp_main__` : ses imports de premier niveau sont
   légers, et son lancement est protégé.
 
 ## 23. Idées pour Plus Tard
@@ -4294,7 +4294,7 @@ d'effets de bord, sans aucun mécanisme dédié (ni jeton, ni contrôle d'origin
 chacune héritée d'une autre décision :
 
 1. `SameSite=Lax` sur le cookie de session ;
-2. l'en-tête `X-Klepsydrix-Database`, obligatoire sur toutes les routes applicatives — un en-tête
+2. l'en-tête `X-Skolastix-Database`, obligatoire sur toutes les routes applicatives — un en-tête
    personnalisé force un préflight CORS qu'une origine étrangère ne passe pas ;
 3. le corps JSON : FastAPI ne désérialise un corps que si `Content-Type: application/json`, type
    non « simple » qui force lui aussi un préflight — un `<form>` HTML ne peut donc rien livrer.
@@ -4828,10 +4828,10 @@ backend configuré est relancé. Journaux dans `logs/` (avec les crashs JVM, `lo
 
 ### C. Production : service systemd derrière un reverse proxy
 
-`deploy/systemd/klepsydrix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
+`deploy/systemd/skolastix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
 worker** (l'état des résolutions vit en mémoire du process), sans `--reload`, en-têtes du proxy
 acceptés depuis 127.0.0.1 (URL `https` pour OIDC), `TimeoutStopSec=90`, redémarrage automatique,
-journaux dans `/var/log/klepsydrix/backend.log` (attendus par les jails fail2ban). Le backend sert
+journaux dans `/var/log/skolastix/backend.log` (attendus par les jails fail2ban). Le backend sert
 aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et le relais (§23.C,
 `deploy/reverse-proxy/Caddyfile.example`).
 

@@ -49,8 +49,8 @@ def login_local(payload: LocalLoginPayload, request: Request, response: Response
     """
     Connexion au provider "local", propre à UNE base (voir architecture.md : contrairement à un
     provider OIDC fédéré, le mot de passe local vit dans `user_identity_providers` de la base
-    ciblée — le frontend envoie donc explicitement l'en-tête X-Klepsydrix-Database, ici depuis le
-    champ "base" du formulaire, pas depuis le cookie klepsydrix_db habituel). Succès : pose la
+    ciblée — le frontend envoie donc explicitement l'en-tête X-Skolastix-Database, ici depuis le
+    champ "base" du formulaire, pas depuis le cookie skolastix_db habituel). Succès : pose la
     session instance ET le cookie de base en une seule réponse (l'utilisateur a déjà choisi les
     deux dans le même formulaire, inutile de le refaire passer par /select-database).
 
@@ -102,7 +102,7 @@ def login_local(payload: LocalLoginPayload, request: Request, response: Response
         db_slug=slug,
     )
     response.set_cookie(
-        "klepsydrix_db", slug, httponly=False, samesite="lax", path="/", secure=cookies_secure(),
+        "skolastix_db", slug, httponly=False, samesite="lax", path="/", secure=cookies_secure(),
     )
     return {"status": "success"}
 
@@ -130,7 +130,7 @@ async def password_reset_request(payload: PasswordResetRequestPayload, request: 
     ip = client_ip(request)
     rate_limit.enforce("password_reset", f"{ip}|{payload.identifier}", ip=ip)
     rate_limit.record("password_reset", f"{ip}|{payload.identifier}")
-    # WARNING, au format lu par fail2ban (deploy/fail2ban/klepsydrix-password-reset.conf, contrat
+    # WARNING, au format lu par fail2ban (deploy/fail2ban/skolastix-password-reset.conf, contrat
     # vérifié par tests/test_fail2ban_filter_contracts.py) — même traitement que les échecs de
     # connexion : une demande isolée est banale, une rafale ne l'est pas.
     logger.warning("Demande de réinitialisation de mot de passe depuis %s (identifiant : %s)", ip, payload.identifier)
@@ -254,7 +254,7 @@ async def oidc_callback(provider_key: str, request: Request, response: Response,
     ce callback opère au niveau INSTANCE, avant tout choix de base (voir architecture.md §17.F),
     donc n'a besoin de résoudre aucune base. Une version antérieure déclarait
     `db: Session = Depends(get_db)` sans jamais l'utiliser dans son corps — vestige qui exigeait
-    l'en-tête X-Klepsydrix-Database (voir database.py::resolve_database) alors que ce callback est
+    l'en-tête X-Skolastix-Database (voir database.py::resolve_database) alors que ce callback est
     atteint par une redirection NAVIGATEUR classique (retour du fournisseur d'identité), qui ne
     peut porter aucun en-tête personnalisé. Corrigé : ce chemin est désormais réellement atteignable
     (voir architecture.md §9.I pour l'historique complet de ce correctif, trouvé en creusant le
