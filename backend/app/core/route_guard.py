@@ -1,7 +1,7 @@
 """
 Garde-fou de portée des routes, vérifié au démarrage (voir architecture.md, moteur de droits).
 
-Le moteur de droits ne s'active que si `db.klepsydrix_user_id` est posé sur la session, ce que
+Le moteur de droits ne s'active que si `db.skolastix_user_id` est posé sur la session, ce que
 seul `current_db_user` fait, à la frontière HTTP (voir core/database.py). Une route applicative
 montée sans cette dépendance ne PLANTE PAS : elle répond normalement, en mode système, avec
 l'intégralité des données de la base — `CRUDMixin.read()` considère alors être appelé par du code

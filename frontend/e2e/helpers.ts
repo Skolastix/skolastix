@@ -3,7 +3,7 @@ import { Page } from '@playwright/test';
 // Identifiants du compte de démonstration seedé par backend/app/core/init_demo.py (voir
 // architecture.md, provider "local") — le seul provider testable sans dépendance externe en local.
 export const DEMO_DB = 'timetable';
-export const DEMO_IDENTIFIER = 'demo@klepsydrix.fr';
+export const DEMO_IDENTIFIER = 'demo@skolastix.fr';
 // Conforme à la politique de robustesse (UserIdentityProvider._validate_password_strength,
 // backend/app/models/user.py — 8 car. min + 3 des 4 catégories) : nécessaire pour que
 // account-management.spec.ts puisse reposer ce même mot de passe via le flux légitime de

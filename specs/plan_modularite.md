@@ -739,7 +739,7 @@ language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True, info={
   limitée à ce champ, car un utilisateur ordinaire n'a pas le droit de modifier `users`.
 - Un compte existe par base : la langue se règle donc dans chaque base.
 - Elle accompagne la session de base de données, comme l'identité de l'utilisateur aujourd'hui
-  (`db.klepsydrix_user_id`) : le code métier n'a pas à la transmettre.
+  (`db.skolastix_user_id`) : le code métier n'a pas à la transmettre.
 - Pour la rapidité, on garde au plus une copie traduite par langue, jamais par utilisateur.
 
 **Ce qui est aujourd'hui commun à tous, et qu'il faudra changer :**

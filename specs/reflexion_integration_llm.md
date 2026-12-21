@@ -436,7 +436,7 @@ droits.
 Le LLM désigne un écran par une **adresse interne**, que le panneau transforme en lien :
 
 ```
-[Cours non placés de 6eB](klepsydrix:courses_list?domain=[["division_ids","in",[12]],["status","=","UNPLACED"]])
+[Cours non placés de 6eB](skolastix:courses_list?domain=[["division_ids","in",[12]],["status","=","UNPLACED"]])
 ```
 
 - le panneau ne rend un lien que si la **feuille de menu existe et que l'utilisateur y a accès**
@@ -885,7 +885,7 @@ aussi ; l'import d'une pièce jointe dans la base demande les deux (fin du lot 1
 ### Lot 4 — Liens vers les écrans et les rapports
 
 - Outils `list_screens` et `list_reports` (§6.E).
-- Adresses internes `klepsydrix:` (§6.F) : validation contre les menus accessibles, construction de
+- Adresses internes `skolastix:` (§6.F) : validation contre les menus accessibles, construction de
   l'URL par `buildUrl`, navigation sans rechargement, pastilles cliquables ; liens de
   téléchargement des rapports ; aucun lien externe hors liste fixe.
 - Réponse type aux demandes de modification : démarche et lien vers l'écran.

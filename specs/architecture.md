@@ -2701,7 +2701,7 @@ cette course impossible en pratique (un jeton tout juste émis à la connexion n
 
 `require_instance_session` (dépendance FastAPI) décode et valide le cookie, lève `401
 {code: "NOT_AUTHENTICATED"}` sinon. `current_db_user` (`database.py`) compose dessus : résout **ou
-crée** le `User` de la base courante pour cette identité (`db.klepsydrix_user_id` posé — drapeau
+crée** le `User` de la base courante pour cette identité (`db.skolastix_user_id` posé — drapeau
 ambiant, §15.V — lu par le futur moteur de droits, absent = mode système) — un utilisateur inconnu
 de cette base précise est créé **sans aucun droit**, `first_name`/`last_name` repris des claims OIDC
 portés dans la session (`None` → `"?"` faute de mieux pour le provider local, qui ne fournit pas ces
@@ -2963,7 +2963,7 @@ en **SQL brut** (`db.execute(text("INSERT INTO ..."))`), qui ne passe jamais par
 Python-côté-ORM ; une ligne insérée sans lister explicitement une nouvelle colonne NOT NULL retombe
 sur ce `server_default`, et SQLite stocke alors la chaîne non-vide `"false"` — relue par l'ORM,
 n'importe quelle chaîne non-vide est *truthy*. Résultat observé : `must_change_password` valait
-`True` pour TOUT compte fraîchement seedé, y compris `demo@klepsydrix.fr`, provoquant une
+`True` pour TOUT compte fraîchement seedé, y compris `demo@skolastix.fr`, provoquant une
 redirection forcée vers `/password-change` dès la première connexion. Corrigé avec
 `sqlalchemy.true()`/`false()` (`from sqlalchemy import true as sa_true, false as sa_false`), qui
 compilent vers le littéral correct par dialecte (`1`/`0` sur SQLite, `true`/`false` sur PostgreSQL).
@@ -2981,7 +2981,7 @@ purge de `must_change_password`, voir I).
 **Bypass DÉLIBÉRÉ et ÉTROIT du moteur de droits**, documenté dans le code : la plupart des
 utilisateurs (un enseignant, par ex.) n'ont structurellement aucun droit d'écriture sur
 `user_identity_providers` — ce n'est pas censé être le cas, changer SON PROPRE mot de passe doit
-rester possible quel que soit le profil de droits. `db.klepsydrix_user_id` est mis à `None`
+rester possible quel que soit le profil de droits. `db.skolastix_user_id` est mis à `None`
 temporairement (drapeau ambiant restauré dans un `finally` — même idiome que `HasUserAccount.
 _sync_user_account`/`db._syncing_user_account`, §17.A) autour de `verify_password`/
 `set_local_password` — la légitimité de cette écriture précise est déjà entièrement vérifiée par le
@@ -3032,12 +3032,12 @@ Plusieurs lignes pour un même (modèle, groupe) se combinent en **OR** ; une se
 domaine dans n'importe quel groupe de l'utilisateur suffit à lever toute restriction (elle rend le
 OR toujours vrai), même si une autre ligne, elle, porte un domaine restrictif.
 
-### B. Point d'application : `db.klepsydrix_user_id`
+### B. Point d'application : `db.skolastix_user_id`
 
 Le drapeau ambiant déjà en place (§15.G/§15.V), posé UNE SEULE FOIS à la frontière HTTP
 (`current_db_user`, voir §17.D), lu par `CRUDMixin` :
 ```python
-user_id = getattr(db, "klepsydrix_user_id", None)
+user_id = getattr(db, "skolastix_user_id", None)
 if user_id is None:
     return query   # mode système — absent = aucun filtrage, tout le code interne (cascades,
                     # @constrains, seed, solveur) continue de voir l'intégralité des données
@@ -3140,7 +3140,7 @@ données ou non :
     `ir_model_access` sans domaine (même venue d'un autre groupe) suffit à autoriser l'action,
     cohérent avec la combinaison en OR appliquée partout ailleurs.
 
-`_require_course_access` est par ailleurs **fail-closed sur le drapeau `db.klepsydrix_user_id`
+`_require_course_access` est par ailleurs **fail-closed sur le drapeau `db.skolastix_user_id`
 absent** (`RuntimeError`), contrairement au reste du moteur de droits (`base.py`,
 `generic.py::_check_rpc_access`) qui traite cette absence comme un mode système légitime. La
 différence tient au point d'appel : ces fonctions-là sont aussi traversées par du code interne
@@ -3208,7 +3208,7 @@ sont eux-mêmes mappés, donc inclus par la même boucle.
 ⚠️ **Deux pièges rencontrés en vérifiant en conditions réelles** (aucun des deux détecté par
 `pytest` seul — la raison précise pour laquelle la vérification `curl`/navigateur reste obligatoire
 en plus des tests) :
-1. Le compte de démonstration (`demo@klepsydrix.fr`, voir §17) n'était initialement rattaché à
+1. Le compte de démonstration (`demo@skolastix.fr`, voir §17) n'était initialement rattaché à
    AUCUN `ResGroup` — dès que le moteur de droits est devenu actif sur `app_router`, ce compte se
    serait retrouvé sans aucun accès. Corrigé dans `init_demo.py` : ajouté explicitement au groupe
    "Admin" au moment du seed.
@@ -3333,7 +3333,7 @@ le 400 générique réservé aux erreurs de validation métier »).
 
 ### K. Garde-fou de portée des routes, vérifié au démarrage (`core/route_guard.py`)
 
-Le moteur de droits ne s'active que si `db.klepsydrix_user_id` est posé, ce que seul
+Le moteur de droits ne s'active que si `db.skolastix_user_id` est posé, ce que seul
 `current_db_user` fait, à la frontière HTTP (§18.B). Conséquence directe : **un routeur monté sans
 cette dépendance ne plante pas — il répond normalement, en mode système, avec l'intégralité des
 données.** `read()` croit alors être appelé par du code interne (seed, cascades, solveur) et ne
@@ -4475,7 +4475,7 @@ hasard.
 `before_insert`/`before_update`, qui sont des événements de MAPPER déclenchés une fois le plan de
 flush déjà calculé, où modifier une colonne n'est pas garanti d'être repris dans l'ordre SQL émis.
 `before_flush` s'exécute avant ce calcul, et c'est aussi le seul point qui donne accès à la
-`Session`, donc à `klepsydrix_user_id` (l'utilisateur courant, posé par `database.py::
+`Session`, donc à `skolastix_user_id` (l'utilisateur courant, posé par `database.py::
 current_db_user` — le même drapeau ambiant que lit le moteur de droits, voir §18).
 
 Un événement plutôt que `CRUDMixin.create()`/`update()` : ces méthodes ne sont pas le seul chemin
@@ -5908,7 +5908,7 @@ nécessaire aux recherches de l'assistant et aux listes ouvertes par ses liens.
 
 **Rendu (`markdown.ts`, `ChatMarkdown.ts`).** Markdown restreint analysé en blocs puis rendu en nœuds
 Vue, jamais par `innerHTML` ; un lien n'est actif que si `screens.ts::resolveInternalLink` (écran
-présent dans `/api/ui/menus` de l'utilisateur) ou le motif `klepsydrix-report:` le reconnaît.
+présent dans `/api/ui/menus` de l'utilisateur) ou le motif `skolastix-report:` le reconnaît.
 
 **Évaluation.** `llm_base/reference/questions.yaml` (30 questions) et `backend/tools/llm_reference.py`,
 qui les pose dans un vrai navigateur (Playwright) et vérifie les outils appelés. Les skills candidats

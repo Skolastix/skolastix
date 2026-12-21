@@ -1,7 +1,7 @@
 // Écrans de l'application vus par l'assistant (spec §6.F) : les feuilles du menu accessibles à
 // l'utilisateur (/api/ui/menus, déjà filtré par ses droits), avec leur chemin d'URL et les ressources
 // qu'elles affichent. Sert à la ligne de contexte du panneau, à l'outil list_screens et à la
-// validation des liens `klepsydrix:` que le modèle écrit.
+// validation des liens `skolastix:` que le modèle écrit.
 import { fetchMenus } from '../../services/api';
 import { buildUrl } from '../../services/urlState';
 import type { DomainNode } from '../../utils/domain';
@@ -69,12 +69,12 @@ export function screenForResource(screens: Screen[], resource: string): Screen |
 }
 
 /**
- * Adresse interne écrite par le modèle : `klepsydrix:<feuille>?id=12&domain=[...]`. Renvoie l'écran
+ * Adresse interne écrite par le modèle : `skolastix:<feuille>?id=12&domain=[...]`. Renvoie l'écran
  * et l'URL de l'application, ou null si la feuille n'existe pas ou n'est pas accessible (le lien
  * s'affiche alors en texte simple, spec §6.F).
  */
 export function resolveInternalLink(href: string, screens: Screen[]): { screen: Screen; url: string; hasIds: boolean } | null {
-  const match = /^klepsydrix:([A-Za-z0-9_]+)(?:\?(.*))?$/.exec(href.trim());
+  const match = /^skolastix:([A-Za-z0-9_]+)(?:\?(.*))?$/.exec(href.trim());
   if (!match) return null;
   const screen = screens.find((candidate) => candidate.id === match[1]);
   if (!screen) return null;

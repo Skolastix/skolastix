@@ -327,9 +327,9 @@ class TestTwoUsersTwoLanguages:
         french = User.create(db, {"first_name": "Anne", "last_name": "Martin", "email": None})
         english = User.create(db, {"first_name": "John", "last_name": "Smith", "email": None})
         # L'utilisateur choisit sa langue lui-même, sans droit d'écriture sur `users`.
-        db.klepsydrix_user_id = english.id
+        db.skolastix_user_id = english.id
         assert set_preferences(PreferencesPayload(language="en"), db, english) == {"language": "en", "languages": i18n.LANGUAGES}
-        db.klepsydrix_user_id = None
+        db.skolastix_user_id = None
         db.refresh(english)
         return french, english
 

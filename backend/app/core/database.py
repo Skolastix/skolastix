@@ -97,7 +97,7 @@ def current_db_user(
     """
     Résout (ou crée) le `User` de la base courante pour l'identité déjà vérifiée au niveau
     instance (`require_instance_session`) — un `User` vit par base, une session instance non. Pose
-    le drapeau ambiant `db.klepsydrix_user_id` (même idiome que `db.filter_discipline_id`,
+    le drapeau ambiant `db.skolastix_user_id` (même idiome que `db.filter_discipline_id`,
     architecture.md §15.V) : lu par le moteur de droits (lot suivant), absent = mode système. Un
     utilisateur inconnu de cette base est créé à la volée SANS aucun droit (voir
     UserIdentityProvider) — visible nulle part tant qu'aucun `ResGroup` ne lui est assigné.
@@ -239,7 +239,7 @@ def current_db_user(
     ):
         raise HTTPException(status_code=403, detail={"code": "PASSWORD_CHANGE_REQUIRED"})
 
-    db.klepsydrix_user_id = idp.user_id
+    db.skolastix_user_id = idp.user_id
     # Langue de la requête (voir core/i18n) : celle du compte, à défaut celle de l'instance — plus
     # celle du navigateur, posée par LanguageMiddleware pour les pages d'avant la connexion.
     from backend.app.core.i18n import set_request_language

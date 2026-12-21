@@ -6,7 +6,7 @@ import { loadScreens } from '../screens';
 
 const listScreens: LlmTool = {
   name: 'list_screens',
-  description: 'Écrans de l\'application accessibles à l\'utilisateur, avec les objets qu\'ils affichent. Sert à construire un lien vers un écran : [libellé](klepsydrix:<id>?id=<ids>&domain=<domaine JSON>).',
+  description: 'Écrans de l\'application accessibles à l\'utilisateur, avec les objets qu\'ils affichent. Sert à construire un lien vers un écran : [libellé](skolastix:<id>?id=<ids>&domain=<domaine JSON>).',
   parameters: { type: 'object', properties: { resource: { type: 'string', description: 'Ne garder que les écrans qui affichent cet objet' } } },
   async execute(args) {
     const screens = await loadScreens();
@@ -19,7 +19,7 @@ const listScreens: LlmTool = {
 
 const listReports: LlmTool = {
   name: 'list_reports',
-  description: 'Rapports imprimables (PDF) disponibles. Lien de téléchargement : [libellé](klepsydrix-report:<name>?ids=<ids>).',
+  description: 'Rapports imprimables (PDF) disponibles. Lien de téléchargement : [libellé](skolastix-report:<name>?ids=<ids>).',
   parameters: { type: 'object', properties: {} },
   async execute() {
     return fetchJson<any[]>('/api/report/registry');

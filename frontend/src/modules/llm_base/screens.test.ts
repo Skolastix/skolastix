@@ -16,8 +16,8 @@ describe('liens de l\'assistant vers les écrans', () => {
 
   it('signale un lien ouvert sur des enregistrements précis', () => {
     const screens = [screen('courses_list_tab', 'GenericList')];
-    expect(resolveInternalLink('klepsydrix:courses_list_tab?id=3,4', screens)?.hasIds).toBe(true);
-    expect(resolveInternalLink('klepsydrix:courses_list_tab', screens)?.hasIds).toBe(false);
-    expect(resolveInternalLink('klepsydrix:inconnu', screens)).toBeNull();
+    expect(resolveInternalLink('skolastix:courses_list_tab?id=3,4', screens)?.hasIds).toBe(true);
+    expect(resolveInternalLink('skolastix:courses_list_tab', screens)?.hasIds).toBe(false);
+    expect(resolveInternalLink('skolastix:inconnu', screens)).toBeNull();
   });
 });

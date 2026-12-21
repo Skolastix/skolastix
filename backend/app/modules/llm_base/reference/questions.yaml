@@ -63,7 +63,7 @@
   category: données
   question: Montre-moi la fiche de l'enseignant qui a le plus de cours.
   expected_tools: [aggregate]
-  expected: L'enseignant ayant le plus de cours (regroupement par teacher_ids), avec un lien vers sa fiche (klepsydrix:teachers_list_tab?id=…).
+  expected: L'enseignant ayant le plus de cours (regroupement par teacher_ids), avec un lien vers sa fiche (skolastix:teachers_list_tab?id=…).
 
 - id: Q10
   category: données
@@ -137,7 +137,7 @@
   category: fonctionnement
   question: Quels rapports puis-je imprimer ?
   expected_tools: [list_reports]
-  expected: Les rapports disponibles, avec un lien de téléchargement (klepsydrix-report:…).
+  expected: Les rapports disponibles, avec un lien de téléchargement (skolastix-report:…).
 
 - id: Q22
   category: explication

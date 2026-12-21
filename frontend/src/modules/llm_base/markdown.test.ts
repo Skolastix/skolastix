@@ -6,7 +6,7 @@ import ChatMarkdown from './ChatMarkdown';
 
 describe('Markdown restreint de l\'assistant', () => {
   it('reconnaît gras, italique, code et liens', () => {
-    expect(parseInline('Le **cours** de *maths* en `6eB` : [ouvrir](klepsydrix:courses_list)')).toEqual([
+    expect(parseInline('Le **cours** de *maths* en `6eB` : [ouvrir](skolastix:courses_list)')).toEqual([
       { kind: 'text', text: 'Le ' },
       { kind: 'strong', children: [{ kind: 'text', text: 'cours' }] },
       { kind: 'text', text: ' de ' },
@@ -14,13 +14,13 @@ describe('Markdown restreint de l\'assistant', () => {
       { kind: 'text', text: ' en ' },
       { kind: 'code', text: '6eB' },
       { kind: 'text', text: ' : ' },
-      { kind: 'link', label: 'ouvrir', href: 'klepsydrix:courses_list' },
+      { kind: 'link', label: 'ouvrir', href: 'skolastix:courses_list' },
     ]);
   });
 
   it('accepte des espaces dans le domaine JSON d\'une adresse interne', () => {
-    expect(parseInline('[Cours](klepsydrix:courses_list_tab?domain=[["status", "=", "UNPLACED"]])')).toEqual([
-      { kind: 'link', label: 'Cours', href: 'klepsydrix:courses_list_tab?domain=[["status", "=", "UNPLACED"]]' },
+    expect(parseInline('[Cours](skolastix:courses_list_tab?domain=[["status", "=", "UNPLACED"]])')).toEqual([
+      { kind: 'link', label: 'Cours', href: 'skolastix:courses_list_tab?domain=[["status", "=", "UNPLACED"]]' },
     ]);
   });
 
@@ -47,14 +47,14 @@ describe('Markdown restreint de l\'assistant', () => {
     let opened = '';
     const wrapper = mount({
       render: () => h(ChatMarkdown, {
-        text: '[site](https://exemple.org) et [Cours](klepsydrix:courses_list)',
-        resolveLink: (href: string, label: string) => href.startsWith('klepsydrix:') ? { kind: 'screen' as const, icon: 'list', label, open: () => { opened = href; } } : null,
+        text: '[site](https://exemple.org) et [Cours](skolastix:courses_list)',
+        resolveLink: (href: string, label: string) => href.startsWith('skolastix:') ? { kind: 'screen' as const, icon: 'list', label, open: () => { opened = href; } } : null,
       }),
     });
     const links = wrapper.findAll('a');
     expect(links).toHaveLength(1);
     expect(wrapper.text()).toContain('site');
     await links[0].trigger('click');
-    expect(opened).toBe('klepsydrix:courses_list');
+    expect(opened).toBe('skolastix:courses_list');
   });
 });

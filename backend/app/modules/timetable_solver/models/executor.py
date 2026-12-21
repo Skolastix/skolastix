@@ -341,7 +341,7 @@ def get_client():
 
 
 def _requester(db) -> Optional[str]:
-    user_id = getattr(db, "klepsydrix_user_id", None)
+    user_id = getattr(db, "skolastix_user_id", None)
     return str(user_id) if user_id is not None else None
 
 

@@ -200,7 +200,7 @@ def _make_client():
 
     def override_current_db_user(db=Depends(get_db)):
         user = db.query(User).filter(User.email == state["email"]).one()
-        db.klepsydrix_user_id = user.id
+        db.skolastix_user_id = user.id
         return user
 
     app.dependency_overrides[current_db_user] = override_current_db_user
@@ -227,7 +227,7 @@ def _create_profile_users() -> None:
 
 
 PROFILES = {
-    "admin": "demo@klepsydrix.fr",
+    "admin": "demo@skolastix.fr",
     "consultation": "iso-consultation@skolastix.local",
     "noright": "iso-noright@skolastix.local",
 }

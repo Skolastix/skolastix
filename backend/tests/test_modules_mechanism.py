@@ -398,7 +398,7 @@ user_id = user.id
 db.close()
 
 def override(db=Depends(get_db)):
-    db.klepsydrix_user_id = user_id
+    db.skolastix_user_id = user_id
     return db.get(User, user_id)
 
 app.dependency_overrides[current_db_user] = override

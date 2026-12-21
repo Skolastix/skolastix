@@ -47,7 +47,7 @@ def make_admin_user_override(get_db_dependency):
     """
     Substitut de `current_db_user` pour les suites qui appellent l'API via TestClient : évite de
     simuler une vraie session instance (cookie signé, fournisseur d'identité) à chaque requête,
-    mais pose bien `db.klepsydrix_user_id` comme le fait la vraie dépendance à la frontière HTTP.
+    mais pose bien `db.skolastix_user_id` comme le fait la vraie dépendance à la frontière HTTP.
 
     Une version antérieure retournait simplement `None`, laissant le drapeau absent : ces suites
     s'exécutaient alors en MODE SYSTÈME, moteur de droits entièrement désactivé (voir
@@ -83,7 +83,7 @@ def make_admin_user_override(get_db_dependency):
             admin_group.update(db, {"user_ids": [user.id]})
             db.commit()
 
-        db.klepsydrix_user_id = user.id
+        db.skolastix_user_id = user.id
         return user
 
     return override_current_db_user

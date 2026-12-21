@@ -150,8 +150,8 @@ temps** de la suite, c'est-à-dire les modules `timetable_*`.
 | Menus et écrans | Le nom fonctionnel (« Emploi du temps », « Pré-rentrée ») |
 | Distribution Windows : installateur (`Skolastix-<version>-setup.exe`), archive, lanceur `Skolastix.cmd`, dossiers `%LOCALAPPDATA%\Programs\Skolastix` et `%LOCALAPPDATA%\Skolastix`, entrée de démarrage automatique | Skolastix (renommés avant la première version publiée : aucune installation à migrer) |
 | Messages du serveur et de l'application de bureau, courriels, assistant IA, documentation | Skolastix ; l'assistant sait que l'application emplois du temps s'appelle Klepsydrix |
-| Noms techniques : paquet `skolastix_desktop`, en-tête HTTP `X-Skolastix-Database`, cookies `skolastix_db` et `skolastix_session`, services systemd (`skolastix`, `skolastix-solver`), filtres fail2ban (`skolastix-*`), journaux (`/var/log/skolastix`, `skolastix.log`), préfixe des bases PostgreSQL (`skolastix_`), variables d'environnement `SKOLASTIX_*` (l'ancien `KLEPSYDRIX_CONFIG` reste lu à défaut de `SKOLASTIX_CONFIG`) | Skolastix |
-| Noms techniques encore en `klepsydrix` : crates Rust `klepsydrix_solver_*`, compte de démonstration `demo@klepsydrix.fr`, adresses internes `klepsydrix:` de l'assistant | Inchangés pour l'instant : les renommer touche la compilation du moteur ou la base de démonstration |
+| Noms techniques : paquet `skolastix_desktop`, en-tête HTTP `X-Skolastix-Database`, cookies `skolastix_db` et `skolastix_session`, services systemd (`skolastix`, `skolastix-solver`), filtres fail2ban (`skolastix-*`), journaux (`/var/log/skolastix`, `skolastix.log`), préfixe des bases PostgreSQL (`skolastix_`), compte de démonstration `demo@skolastix.fr`, adresses internes `skolastix:` et `skolastix-report:` des liens de l'assistant, variables d'environnement `SKOLASTIX_*` (l'ancien `KLEPSYDRIX_CONFIG` reste lu à défaut de `SKOLASTIX_CONFIG`) | Skolastix |
+| Noms techniques encore en `klepsydrix` : crates Rust `klepsydrix_solver_*`, paquet Java `org.klepsydrix.heatmap`, quelques noms internes (réglages et fichiers temporaires) | Inchangés pour l'instant : les renommer touche la compilation du moteur |
 
 Les futurs grands modules pourront recevoir à leur tour un nom en « -ix », formé sur une racine latine ou
 grecque comprise dans les principales langues européennes, à côté de leur nom fonctionnel.
@@ -207,8 +207,8 @@ Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.m
 - **Lecture seule** : l'assistant lit avec les droits de l'utilisateur, jamais les comptes, les droits,
   les filtres personnels ni les assistants (wizards). Il ne modifie rien : il donne la démarche et un
   lien vers l'écran. Toute écriture future sera confirmée par l'utilisateur.
-- **Liens** : seuls les liens vers un écran accessible à l'utilisateur (`klepsydrix:<écran>?id=…&domain=…`)
-  et vers un rapport (`klepsydrix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
+- **Liens** : seuls les liens vers un écran accessible à l'utilisateur (`skolastix:<écran>?id=…&domain=…`)
+  et vers un rapport (`skolastix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
 - **Conversation** : dans le navigateur seulement (sessionStorage, par base et par compte), effacée par
   le bouton du panneau et à la déconnexion. Sous les bulles, au survol : **copier une réponse** (texte
   brut et mise en forme ; liens rendus par leur libellé, tableaux en colonnes pour un tableur),

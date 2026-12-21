@@ -23,7 +23,7 @@ class UnsupportedOperationError(Exception):
 class AccessDeniedError(Exception):
     """
     Levée par le moteur de droits (core/access_control.py) quand l'utilisateur courant
-    (db.klepsydrix_user_id) n'a pas le droit demandé sur un modèle, ou que l'enregistrement visé ne
+    (db.skolastix_user_id) n'a pas le droit demandé sur un modèle, ou que l'enregistrement visé ne
     satisfait pas le domaine restrictif applicable. Le moteur générique (generic.py) l'attrape pour
     répondre 403, plutôt que le 400 générique réservé aux erreurs de validation métier (ValueError).
     """
@@ -318,9 +318,9 @@ class CRUDMixin:
         Vérifie que l'utilisateur courant a le droit `operation` sur ce modèle, SANS enregistrement
         précis à confronter à un domaine (création — voir architecture.md : contrairement à
         Odoo, un domaine restrictif n'est jamais évalué à la création, seul perm_create compte).
-        Mode système (db.klepsydrix_user_id absent) : toujours autorisé.
+        Mode système (db.skolastix_user_id absent) : toujours autorisé.
         """
-        user_id = getattr(db, "klepsydrix_user_id", None)
+        user_id = getattr(db, "skolastix_user_id", None)
         if user_id is None:
             return
         from backend.app.core.access_control import access_rows_for
@@ -332,7 +332,7 @@ class CRUDMixin:
     def _check_instance_access(self, db: Session, operation: str):
         """Pendant instance de _check_class_access, pour update()/delete() : vérifie EN PLUS que
         `self` satisfait le domaine restrictif applicable (voir access_control.access_domain_clause)."""
-        user_id = getattr(db, "klepsydrix_user_id", None)
+        user_id = getattr(db, "skolastix_user_id", None)
         if user_id is None:
             return
         from backend.app.core.access_control import access_domain_clause
@@ -482,12 +482,12 @@ class CRUDMixin:
         """
         Filtre de lecture du moteur de droits (voir core/access_control.py, architecture.md) —
         appliqué par read() ET count() pour rester cohérent (une pagination ne doit jamais annoncer
-        un total supérieur à ce que read() peut réellement renvoyer). `db.klepsydrix_user_id`
+        un total supérieur à ce que read() peut réellement renvoyer). `db.skolastix_user_id`
         absent (drapeau ambiant, posé UNIQUEMENT à la frontière HTTP par current_db_user, voir
         database.py) = mode système, aucun filtrage — tout le code interne (cascades, @constrains,
         seed, solveur) continue de voir l'intégralité des données.
         """
-        user_id = getattr(db, "klepsydrix_user_id", None)
+        user_id = getattr(db, "skolastix_user_id", None)
         if user_id is None:
             return query
         from sqlalchemy import false
@@ -1046,7 +1046,7 @@ def stamp_audit_fields(session, flush_context, instances):
     flush déjà calculé, où modifier une colonne n'est pas garanti d'être repris dans l'ordre SQL
     émis. `before_flush` s'exécute AVANT ce calcul : une valeur posée ici fait partie de l'INSERT ou
     de l'UPDATE comme n'importe quelle autre. C'est aussi le seul endroit qui donne accès à la
-    `Session`, donc à `klepsydrix_user_id` — l'utilisateur courant, posé par
+    `Session`, donc à `skolastix_user_id` — l'utilisateur courant, posé par
     `database.py::current_db_user` (même drapeau ambiant que celui lu par le moteur de droits).
 
     **Pourquoi un événement plutôt que `CRUDMixin.create()`/`update()`** : ces méthodes ne sont pas
@@ -1064,7 +1064,7 @@ def stamp_audit_fields(session, flush_context, instances):
     comparaison à un datetime « aware »).
     """
     now = datetime.now(timezone.utc)
-    user_id = getattr(session, "klepsydrix_user_id", None)
+    user_id = getattr(session, "skolastix_user_id", None)
 
     for obj in session.new:
         if not isinstance(obj, Base):

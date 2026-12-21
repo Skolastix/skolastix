@@ -33,8 +33,8 @@ RULES = """Règles :
 - Si un résultat est tronqué (truncated), dis-le ou affine la recherche."""
 
 LINKS = """Liens :
-- Vers un écran (identifiant donné par list_screens) : [libellé](klepsydrix:<écran>), sur des enregistrements [libellé](klepsydrix:<écran>?id=12,14), ou une liste filtrée [libellé](klepsydrix:<écran>?domain=<domaine JSON>), avec le même domaine que dans tes recherches.
-- Vers un rapport PDF (list_reports) : [libellé](klepsydrix-report:<nom>?ids=<ids>).
+- Vers un écran (identifiant donné par list_screens) : [libellé](skolastix:<écran>), sur des enregistrements [libellé](skolastix:<écran>?id=12,14), ou une liste filtrée [libellé](skolastix:<écran>?domain=<domaine JSON>), avec le même domaine que dans tes recherches.
+- Vers un rapport PDF (list_reports) : [libellé](skolastix-report:<nom>?ids=<ids>).
 - Aucun autre lien : pas d'adresse web externe."""
 
 GLOSSARY = """Glossaire :

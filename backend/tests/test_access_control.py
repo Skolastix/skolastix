@@ -36,7 +36,7 @@ def db_session():
 
 def _make_user_as(db, user_id):
     """Simule la frontière HTTP (voir database.py::current_db_user) pour le reste du test."""
-    db.klepsydrix_user_id = user_id
+    db.skolastix_user_id = user_id
 
 
 def _make_student_with_course(db):
@@ -396,7 +396,7 @@ class TestNoAccessByDefault:
             School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
 
     def test_system_mode_unaffected_when_no_user_set(self, db_session):
-        # db.klepsydrix_user_id jamais posé (comportement par défaut de toute la suite existante,
+        # db.skolastix_user_id jamais posé (comportement par défaut de toute la suite existante,
         # voir P1-P3) : aucun filtrage, exactement comme avant l'introduction du moteur de droits.
         School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})
         assert len(School.read(db_session)) == 1
@@ -715,7 +715,7 @@ class TestEmptyMagicValueInDomain:
 
         def visible(domain, user):
             """Identifiants des élèves que `user` peut lire avec cette seule règle de lecture."""
-            db.klepsydrix_user_id = None
+            db.skolastix_user_id = None
             for row in db.query(IrModelAccess).filter(IrModelAccess.model == "students").all():
                 row.delete(db)
             IrModelAccess.create(db, {

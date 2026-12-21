@@ -15,7 +15,7 @@ if (!baseUrl || !outDir) {
 }
 
 const DEMO_DB = 'timetable';
-const DEMO_IDENTIFIER = 'demo@klepsydrix.fr';
+const DEMO_IDENTIFIER = 'demo@skolastix.fr';
 const DEMO_PASSWORD = 'Demo1234!';
 
 // Neutralise ce qui varie d'une capture à l'autre sans rapport avec le code : animations,

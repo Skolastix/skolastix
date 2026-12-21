@@ -189,7 +189,7 @@ def password_change(
     database.py) : c'est justement la route qui permet d'en sortir, elle doit rester atteignable
     tant que le flag est posé.
 
-    Bypass DÉLIBÉRÉ et ÉTROIT du moteur de droits (db.klepsydrix_user_id, voir models/base.py) : la
+    Bypass DÉLIBÉRÉ et ÉTROIT du moteur de droits (db.skolastix_user_id, voir models/base.py) : la
     plupart des utilisateurs (un enseignant, par ex.) n'ont aucun droit d'écriture sur
     user_identity_providers — ce n'est pas censé être le cas, changer SON PROPRE mot de passe doit
     rester possible quel que soit le profil de droits. La légitimité de cette écriture précise est
@@ -204,14 +204,14 @@ def password_change(
     if idp is None:
         raise HTTPException(status_code=400, detail=_("Aucun compte local associé à cet utilisateur."))
 
-    previous_user_id = getattr(db, "klepsydrix_user_id", None)
-    db.klepsydrix_user_id = None
+    previous_user_id = getattr(db, "skolastix_user_id", None)
+    db.skolastix_user_id = None
     try:
         if not idp.verify_password(db, payload.current_password):
             raise HTTPException(status_code=401, detail=_("Mot de passe actuel incorrect."))
         idp.set_local_password(db, payload.new_password)
     finally:
-        db.klepsydrix_user_id = previous_user_id
+        db.skolastix_user_id = previous_user_id
 
     db.commit()
 
