@@ -58,7 +58,7 @@ python3 generate_demo_edgetts.py --assemble-only
 
 Note : l'état de la dernière capture (last_meta_edgetts.json : chemin de la vidéo brute dans
 temp_video/ et horodatage de chaque segment) permet le mode --assemble-only. Sorties :
-DEMO_KLEPSYDRIX_EDGETTS_*.mp4. Le suffixe "_edgetts" date de l'époque où plusieurs variantes
+DEMO_SKOLASTIX_EDGETTS_*.mp4. Le suffixe "_edgetts" date de l'époque où plusieurs variantes
 partageaient ce dossier ; il est conservé pour ne pas invalider l'état et le cache existants.
 
 
@@ -105,7 +105,7 @@ FRONTEND_DIR = ROOT_DIR / "frontend"
 # Skolastix est une app client-serveur (frontend Vite + backend FastAPI) : les deux services
 # doivent tourner avant la capture. Mêmes conventions que start_services.sh et
 # frontend/scripts/doc-screenshots/lib.mjs (BASE_URL, compte et base de démo).
-BASE_URL = os.environ.get("KLEPSYDRIX_BASE_URL", "http://localhost:3000")
+BASE_URL = os.environ.get("SKOLASTIX_BASE_URL", "http://localhost:3000")
 BACKEND_URL = "http://localhost:8000"
 DEMO_DB = "timetable"
 DEMO_IDENTIFIER = "demo@klepsydrix.fr"
@@ -1065,7 +1065,7 @@ def assemble(video_path, durations, audio_paths, timestamps):
         else:
             video = video_with_audio
 
-    out_name = f"DEMO_KLEPSYDRIX_EDGETTS_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
+    out_name = f"DEMO_SKOLASTIX_EDGETTS_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
     out = BASE_DIR / out_name
     print(f"💾 Génération de {out}...")
     video.write_videofile(str(out), codec="libx264", audio_codec="aac", fps=24)

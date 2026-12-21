@@ -12,7 +12,7 @@
 # - les calculs peuvent passer après le site (Nice, CPUWeight ci-dessous).
 #
 # Le site et l'exécuteur se trouvent par le dossier `run/` à côté d'instance.yaml (verrou,
-# adresse et clé du canal local) : même KLEPSYDRIX_CONFIG et même User que skolastix.service.
+# adresse et clé du canal local) : même SKOLASTIX_CONFIG et même User que skolastix.service.
 #
 # Installation :
 #   sudo cp deploy/systemd/skolastix-solver.service.example /etc/systemd/system/skolastix-solver.service
@@ -34,7 +34,7 @@ User=skolastix
 Group=skolastix
 WorkingDirectory=/chemin/vers/skolastix
 Environment=PYTHONPATH=/chemin/vers/skolastix
-Environment=KLEPSYDRIX_CONFIG=/chemin/vers/skolastix/instance.yaml
+Environment=SKOLASTIX_CONFIG=/chemin/vers/skolastix/instance.yaml
 
 ExecStart=/chemin/vers/skolastix/backend/.venv/bin/python -m backend.app.modules.timetable_solver.executor
 

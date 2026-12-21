@@ -167,7 +167,7 @@ vrais process du lanceur et un flux local :
 Lancer le lanceur depuis le dépôt, données dans un dossier jetable :
 
 ```bash
-cd desktop && KLEPSYDRIX_HOME=/tmp/klepsydrix-home ../backend/.venv/bin/python -m skolastix_desktop --no-tray --init-demo
+cd desktop && SKOLASTIX_HOME=/tmp/skolastix-home ../backend/.venv/bin/python -m skolastix_desktop --no-tray --init-demo
 ```
 
 ## Dépannage

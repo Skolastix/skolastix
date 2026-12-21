@@ -1,7 +1,7 @@
 # Configuration générale d'une instance Skolastix.
 #
 # Copier ce fichier en `instance.yaml` (à la racine du dépôt, gitignoré — voir .gitignore) puis
-# l'adapter. Le chemin peut être surchargé via la variable d'environnement KLEPSYDRIX_CONFIG.
+# l'adapter. Le chemin peut être surchargé via la variable d'environnement SKOLASTIX_CONFIG.
 #
 # Ce fichier est complété au fil des chantiers (voir specs/).
 
@@ -166,7 +166,7 @@ server:
 # y compris celle du mot de passe maître. Ce n'est plus un simple avertissement : l'application
 # REFUSE DE DÉMARRER si la valeur de démonstration est encore en place alors que
 # server.public_base_url désigne autre chose qu'un hôte local (voir core/startup_checks.py).
-secret_key: ${env:KLEPSYDRIX_SECRET_KEY}
+secret_key: ${env:SKOLASTIX_SECRET_KEY}
 
 # Fournisseurs d'identité de l'instance (pas par base — voir architecture.md, "Architecture Multi-
 # Base et Routage HTTP"). Le provider "local" est déjà actif par défaut dans le code même si cette
@@ -225,7 +225,7 @@ master_db_local_auth:
   enabled: false
   # Hash Argon2id du mot de passe maître — JAMAIS en clair dans ce fichier. Générer avec :
   #   python -c "from argon2 import PasswordHasher; print(PasswordHasher().hash('...'))"
-  password_hash: ${env:KLEPSYDRIX_MASTER_PASSWORD_HASH}
+  password_hash: ${env:SKOLASTIX_MASTER_PASSWORD_HASH}
   # Liste vide = aucune restriction d'IP. Sinon, adresses exactes ou blocs CIDR.
   ip_allowlist: []
   # - 10.0.0.0/8

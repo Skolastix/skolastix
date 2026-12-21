@@ -366,7 +366,7 @@ def _record_screens(workdir: Path, out: Path, port: int) -> None:
     dist = workdir / "dist"
     _build_frontend(dist)
     config_path = _prepare_workdir(workdir, frontend_dist=dist, port=port)
-    env = dict(os.environ, KLEPSYDRIX_CONFIG=str(config_path))
+    env = dict(os.environ, SKOLASTIX_CONFIG=str(config_path))
     log = open(workdir / "server.log", "w")
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", str(port)],
@@ -407,7 +407,7 @@ def record(out: Path, screens: bool, port: int, keep: bool) -> None:
     workdir = Path(tempfile.mkdtemp(prefix="iso_reference_"))
     try:
         config_path = _prepare_workdir(workdir)
-        env = dict(os.environ, KLEPSYDRIX_CONFIG=str(config_path))
+        env = dict(os.environ, SKOLASTIX_CONFIG=str(config_path))
         # Processus séparé : la configuration (dossier des bases) est lue à l'import, et chaque
         # enregistrement doit partir d'un interpréteur neuf, comme un vrai démarrage du serveur.
         result = subprocess.run(

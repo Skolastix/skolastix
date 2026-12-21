@@ -40,7 +40,7 @@ VERSION_DIR_PREFIX = "app-"
 # Variable d'environnement de surcharge de la racine des données — tests et vérifications
 # (« aucune écriture ailleurs que dans ce dossier », plan §3.3 point 2), jamais nécessaire en usage
 # normal.
-HOME_ENV = "KLEPSYDRIX_HOME"
+HOME_ENV = "SKOLASTIX_HOME"
 
 
 def is_windows() -> bool:

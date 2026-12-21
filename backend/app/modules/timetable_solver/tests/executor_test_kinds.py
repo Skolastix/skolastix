@@ -3,7 +3,7 @@ Type de calcul factice des tests de l'exécuteur (`TEST_SCRIPTED`, job_kinds.py)
 attend, plante ou échoue selon `params["script"]`, sans rien calculer ni écrire de données — pour
 éprouver la file, l'arrêt, la reprise et les processus de calcul en quelques dixièmes de seconde.
 
-Reconnu seulement quand la suite de tests l'active (KLEPSYDRIX_TEST_JOB_KINDS=1, conftest.py) ;
+Reconnu seulement quand la suite de tests l'active (SKOLASTIX_TEST_JOB_KINDS=1, conftest.py) ;
 importable par un processus de calcul démarré par `spawn`.
 
 params :

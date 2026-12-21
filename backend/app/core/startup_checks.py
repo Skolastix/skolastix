@@ -50,7 +50,7 @@ def assert_safe_configuration() -> None:
                 "secret_key est resté à la valeur de démonstration, publique (voir "
                 "instance.example.yaml) : n'importe qui peut forger une session, y compris celle "
                 "du mot de passe maître. Renseignez `secret_key` dans instance.yaml (idéalement "
-                "via ${env:KLEPSYDRIX_SECRET_KEY}) avant de servir sur "
+                "via ${env:SKOLASTIX_SECRET_KEY}) avant de servir sur "
                 f"{settings.server.public_base_url}."
             )
         logger.warning(

@@ -1,6 +1,6 @@
 """
 Moteur de test partagé par tous les fichiers de `backend/tests/` — SQLite en mémoire par défaut,
-PostgreSQL local si la variable d'environnement KLEPSYDRIX_TEST_DB_BACKEND=postgres est positionnée
+PostgreSQL local si la variable d'environnement SKOLASTIX_TEST_DB_BACKEND=postgres est positionnée
 (voir architecture.md, compatibilité multi-SGBD). Rejouer toute la suite deux fois (une par
 backend) est la façon de vérifier que rien ne dépend implicitement des spécificités de SQLite.
 
@@ -24,7 +24,7 @@ POSTGRES_TEST_URL = "postgresql+psycopg://ubuntu@/skolastix_test?host=/var/run/p
 
 
 def is_postgres_backend() -> bool:
-    return os.environ.get("KLEPSYDRIX_TEST_DB_BACKEND") == "postgres"
+    return os.environ.get("SKOLASTIX_TEST_DB_BACKEND") == "postgres"
 
 
 def make_test_engine(**engine_kwargs):

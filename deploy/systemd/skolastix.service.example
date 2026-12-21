@@ -41,7 +41,7 @@ User=skolastix
 Group=skolastix
 WorkingDirectory=/chemin/vers/skolastix
 Environment=PYTHONPATH=/chemin/vers/skolastix
-Environment=KLEPSYDRIX_CONFIG=/chemin/vers/skolastix/instance.yaml
+Environment=SKOLASTIX_CONFIG=/chemin/vers/skolastix/instance.yaml
 
 # - 127.0.0.1 : joignable UNIQUEMENT via le reverse proxy (HTTPS), jamais en direct depuis le
 #   réseau. Le port doit être celui du `reverse_proxy` du Caddyfile.

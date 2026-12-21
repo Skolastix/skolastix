@@ -4,8 +4,8 @@ import poCatalogs from './vite-plugin-po'
 
 // Ports du développement : configurables (start_services.sh transmet ses propres valeurs), par
 // exemple quand un autre programme occupe déjà 8000 sur la machine.
-const backendPort = process.env.KLEPSYDRIX_BACKEND_PORT || '8000'
-const frontendPort = Number(process.env.KLEPSYDRIX_FRONTEND_PORT || '3000')
+const backendPort = process.env.SKOLASTIX_BACKEND_PORT || '8000'
+const frontendPort = Number(process.env.SKOLASTIX_FRONTEND_PORT || '3000')
 
 // https://vitejs.dev/config/
 export default defineConfig({

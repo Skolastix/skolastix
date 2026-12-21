@@ -450,7 +450,7 @@ def demo_module_run(tmp_path_factory):
     config_path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
     process = subprocess.run(
         [sys.executable, "-c", CHECK_SCRIPT], cwd=REPO_ROOT, capture_output=True, text=True,
-        env={**os.environ, "KLEPSYDRIX_CONFIG": str(config_path)},
+        env={**os.environ, "SKOLASTIX_CONFIG": str(config_path)},
     )
     lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
     assert process.returncode == 0 and lines, process.stdout[-3000:] + process.stderr[-5000:]

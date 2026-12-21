@@ -28,7 +28,7 @@ from xml.etree import ElementTree as ET
 
 ROOT_TAG = "IMPORT_ELEVES"
 VERSION = "1.3"
-LOGICIEL = "KLEPSYDRIX"
+LOGICIEL = "SKOLASTIX"
 SCHEMA_PATH = pathlib.Path(__file__).parent / "import_eleves.xsd"
 
 

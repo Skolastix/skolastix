@@ -38,7 +38,7 @@ function leaves(nodes, prefix = []) {
 }
 
 function chromiumExecutable() {
-  if (process.env.KLEPSYDRIX_CHROMIUM) return process.env.KLEPSYDRIX_CHROMIUM;
+  if (process.env.SKOLASTIX_CHROMIUM) return process.env.SKOLASTIX_CHROMIUM;
   const bundled = chromium.executablePath();
   if (bundled && fs.existsSync(bundled)) return undefined;
   for (const candidate of ['/snap/bin/chromium', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {

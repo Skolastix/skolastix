@@ -7,12 +7,12 @@ FRONTEND_DIR="$BASE_DIR/frontend"
 
 # Ports configurables par variable d'environnement (défauts : 8000 et 3000), par exemple quand un
 # autre programme occupe déjà 8000 sur la machine :
-#   KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010 ./start_services.sh start
+#   SKOLASTIX_BACKEND_PORT=8010 SKOLASTIX_FRONTEND_PORT=3010 ./start_services.sh start
 # Les mêmes valeurs doivent être données à stop/status/restart (ou exportées une fois pour toutes,
 # par exemple dans ~/.bashrc). Elles sont transmises au serveur Vite, dont le proxy /api vise
-# KLEPSYDRIX_BACKEND_PORT (frontend/vite.config.ts).
-BACKEND_PORT=${KLEPSYDRIX_BACKEND_PORT:-8000}
-FRONTEND_PORT=${KLEPSYDRIX_FRONTEND_PORT:-3000}
+# SKOLASTIX_BACKEND_PORT (frontend/vite.config.ts).
+BACKEND_PORT=${SKOLASTIX_BACKEND_PORT:-8000}
+FRONTEND_PORT=${SKOLASTIX_FRONTEND_PORT:-3000}
 BACKEND_STOP_TIMEOUT=90  # secondes avant kill -9, voir stop_services
 
 # Marqueurs reconnaissant NOS process dans leur ligne de commande : l'interpréteur du venv de CE
@@ -40,7 +40,7 @@ show_help() {
     echo "  logs    : Affiche les derniers logs des services"
     echo "  restart : Redémarre tous les services"
     echo ""
-    echo "Ports : KLEPSYDRIX_BACKEND_PORT (défaut 8000), KLEPSYDRIX_FRONTEND_PORT (défaut 3000)."
+    echo "Ports : SKOLASTIX_BACKEND_PORT (défaut 8000), SKOLASTIX_FRONTEND_PORT (défaut 3000)."
 }
 
 get_pid_on_port() {
@@ -77,7 +77,8 @@ frontend_proxied_backend_port() {
     local pid=$1
     [ -r /proc/$pid/environ ] || return 0
     local port
-    port=$(tr '\0' '\n' < /proc/$pid/environ | sed -n 's/^KLEPSYDRIX_BACKEND_PORT=//p')
+    # KLEPSYDRIX_BACKEND_PORT : services lancés par ce script avant le changement de nom.
+    port=$(tr '\0' '\n' < /proc/$pid/environ | sed -n 's/^\(SKOLASTIX\|KLEPSYDRIX\)_BACKEND_PORT=//p' | head -n 1)
     echo "${port:-8000}"
 }
 
@@ -97,7 +98,7 @@ stop_frontend_pids() {
 start_frontend() {
     echo "🚀 Démarrage du frontend (Vite, /api relayé vers le port $BACKEND_PORT)..."
     cd "$FRONTEND_DIR" || exit 1
-    KLEPSYDRIX_BACKEND_PORT=$BACKEND_PORT KLEPSYDRIX_FRONTEND_PORT=$FRONTEND_PORT \
+    SKOLASTIX_BACKEND_PORT=$BACKEND_PORT SKOLASTIX_FRONTEND_PORT=$FRONTEND_PORT \
         npm run dev -- --host 0.0.0.0 --port $FRONTEND_PORT --strictPort > "$FRONTEND_LOG" 2>&1 &
     local frontend_pid=$!
     cd "$BASE_DIR" || exit 1
@@ -182,7 +183,7 @@ start_services() {
     elif [ -n "$foreign" ]; then
         echo "❌ Port $BACKEND_PORT occupé par un AUTRE programme — backend non démarré :"
         describe_foreign $foreign
-        echo "   Choisir un port libre : KLEPSYDRIX_BACKEND_PORT=<port> ./start_services.sh start"
+        echo "   Choisir un port libre : SKOLASTIX_BACKEND_PORT=<port> ./start_services.sh start"
         # Le frontend relaierait /api vers ce programme étranger : l'IHM s'ouvrirait, mais chaque
         # appel d'API recevrait les réponses d'une autre application. Ne rien démarrer.
         echo "❌ Frontend non démarré non plus : il relaierait /api vers ce programme."
@@ -231,7 +232,7 @@ start_services() {
     elif [ -n "$foreign" ]; then
         echo "❌ Port $FRONTEND_PORT occupé par un AUTRE programme — frontend non démarré :"
         describe_foreign $foreign
-        echo "   Choisir un port libre : KLEPSYDRIX_FRONTEND_PORT=<port> ./start_services.sh start"
+        echo "   Choisir un port libre : SKOLASTIX_FRONTEND_PORT=<port> ./start_services.sh start"
     else
         start_frontend
     fi

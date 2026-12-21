@@ -135,8 +135,8 @@ def test_update_detected_verified_applied_and_bad_hash_refused(tmp_path, feed):
     manifest_url = f"{base_url}/latest.json"
     install, data_root = tmp_path / "install", tmp_path / "data"
     port = _free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
-    env["KLEPSYDRIX_HOME"] = str(data_root)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SKOLASTIX", "KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
+    env["SKOLASTIX_HOME"] = str(data_root)
 
     _write_version_dir(install, "0.1.0", manifest_url)
     (install / "current.txt").write_text("app-0.1.0\n")
@@ -199,8 +199,8 @@ def test_a_version_that_cannot_start_rolls_back_automatically(tmp_path, feed):
     manifest_url = f"{base_url}/latest.json"
     install, data_root = tmp_path / "install", tmp_path / "data"
     port = _free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
-    env["KLEPSYDRIX_HOME"] = str(data_root)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SKOLASTIX", "KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
+    env["SKOLASTIX_HOME"] = str(data_root)
 
     _write_version_dir(install, "0.1.0", manifest_url)
     (install / "current.txt").write_text("app-0.1.0\n")

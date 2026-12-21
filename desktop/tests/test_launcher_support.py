@@ -56,7 +56,7 @@ def test_environment_points_server_to_loopback_and_solverforge(tmp_path):
     env = instance_config.environment(_layout(tmp_path), 47390)
     assert env["SERVER__PUBLIC_BASE_URL"] == "http://127.0.0.1:47390"
     assert env["TIMETABLE_SOLVER__ENGINE"] == "solverforge"
-    assert env["KLEPSYDRIX_CONFIG"].endswith("instance.yaml")
+    assert env["SKOLASTIX_CONFIG"].endswith("instance.yaml")
 
 
 def test_printing_defaults_to_one_process_unless_configured(tmp_path):

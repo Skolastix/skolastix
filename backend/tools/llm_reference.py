@@ -10,7 +10,7 @@ neuve, relève les outils réellement appelés (réponses de /api/llm/chat) et l
 Ce qui est vérifié automatiquement : l'appel d'au moins un outil attendu, l'absence d'outil interdit,
 l'absence d'erreur. La qualité de la réponse se juge à la lecture du rapport (colonne « attendu »).
 
-    KLEPSYDRIX_REF_PASSWORD=… python -m backend.tools.llm_reference \\
+    SKOLASTIX_REF_PASSWORD=… python -m backend.tools.llm_reference \\
         --url http://localhost:3000 --database timetable --identifier demo@klepsydrix.fr \\
         --out logs/llm_reference/rapport.md
 
@@ -140,9 +140,9 @@ def main(argv=None) -> int:
     parser.add_argument("--chromium", help="Chromium déjà installé (ex. /snap/bin/chromium), à défaut de celui de Playwright")
     args = parser.parse_args(argv)
 
-    password = os.environ.get("KLEPSYDRIX_REF_PASSWORD")
+    password = os.environ.get("SKOLASTIX_REF_PASSWORD")
     if not password:
-        print("Mot de passe attendu dans KLEPSYDRIX_REF_PASSWORD.", file=sys.stderr)
+        print("Mot de passe attendu dans SKOLASTIX_REF_PASSWORD.", file=sys.stderr)
         return 2
     questions = yaml.safe_load(args.questions.read_text(encoding="utf-8"))
     if args.only:

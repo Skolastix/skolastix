@@ -50,7 +50,7 @@ print(json.dumps(result))
 
 def test_first_run_creates_database_with_a_working_admin_account(tmp_path):
     data_root = tmp_path / "data-root"
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SKOLASTIX", "KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
     env["PYTHONPATH"] = os.pathsep.join([str(DESKTOP_DIR), str(REPO_ROOT)])
     completed = subprocess.run(
         [sys.executable, "-c", SCRIPT, str(REPO_ROOT), str(data_root)],

@@ -239,7 +239,7 @@ occupe déjà sur la machine, en choisir d'autres. Il faut alors utiliser les m�
 `~/.bashrc`.
 
 ```bash
-export KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010
+export SKOLASTIX_BACKEND_PORT=8010 SKOLASTIX_FRONTEND_PORT=3010
 ./start_services.sh start
 ```
 
@@ -338,7 +338,7 @@ bouton « Arrêter », arrêt immédiat. La base ne reçoit que les changements 
 **Passer à plusieurs workers** (cases C et D) :
 
 1. `server_executor: separate` dans `instance.yaml` ;
-2. installer et démarrer le service de calcul, avec le **même** `KLEPSYDRIX_CONFIG` et le **même**
+2. installer et démarrer le service de calcul, avec le **même** `SKOLASTIX_CONFIG` et le **même**
    utilisateur que le site (ils se retrouvent par le dossier `run/` à côté d'`instance.yaml`) :
    ```bash
    sudo cp deploy/systemd/skolastix-solver.service.example /etc/systemd/system/skolastix-solver.service
@@ -367,7 +367,9 @@ est N fois plus permissif ; fail2ban (§4) reste la protection recommandée.
 
 Fichier à la racine du dépôt (gitignoré, jamais commité — il peut contenir des secrets), copié
 depuis `instance.example.yaml` (le gabarit documenté et versionné). Le chemin peut être surchargé
-via la variable d'environnement `KLEPSYDRIX_CONFIG`.
+via la variable d'environnement `SKOLASTIX_CONFIG`. L'ancien nom `KLEPSYDRIX_CONFIG`, que pose
+l'unité systemd d'un serveur installé avant le changement de nom, reste lu à défaut ; les autres
+variables (`KLEPSYDRIX_BACKEND_PORT`…) sont à renommer en `SKOLASTIX_…`.
 
 ```yaml
 modules:                     # obligatoire — modules chargés, voir « Modules » ci-dessous
@@ -393,7 +395,7 @@ server:
   public_base_url: http://localhost:3000   # URL publique de CETTE instance (liens d'emails)
 
 # Signe les cookies de session — voir §4, à changer impérativement en production.
-secret_key: ${env:KLEPSYDRIX_SECRET_KEY}
+secret_key: ${env:SKOLASTIX_SECRET_KEY}
 
 identity_providers:
   - key: local
@@ -409,7 +411,7 @@ super_admins: []                  # paires OIDC nommées — voir §6
 
 master_db_local_auth:             # voie de secours super-admin sans OIDC — voir §6
   enabled: false
-  password_hash: ${env:KLEPSYDRIX_MASTER_PASSWORD_HASH}
+  password_hash: ${env:SKOLASTIX_MASTER_PASSWORD_HASH}
   ip_allowlist: []
 
 smtp:                             # voir §8
@@ -597,7 +599,7 @@ python -c "from argon2 import PasswordHasher; print(PasswordHasher().hash('mon-m
 ```
 
 Coller le résultat dans `instance.yaml` (ou, mieux, dans une variable d'environnement référencée
-via `${env:KLEPSYDRIX_MASTER_PASSWORD_HASH}`), puis passer `enabled: true`.
+via `${env:SKOLASTIX_MASTER_PASSWORD_HASH}`), puis passer `enabled: true`.
 
 ### Nommer un super-admin via un fournisseur OIDC
 

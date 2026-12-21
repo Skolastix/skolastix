@@ -87,7 +87,7 @@ Le backend utilise un environnement virtuel local pour isoler les packages Pytho
 
 La configuration de la base de données vit dans un fichier **`instance.yaml`**, à la racine du
 dépôt (non versionné — voir `instance.example.yaml`, le gabarit documenté et versionné). Le chemin
-peut être surchargé via la variable d'environnement `KLEPSYDRIX_CONFIG`. Ce fichier accueillera au
+peut être surchargé via la variable d'environnement `SKOLASTIX_CONFIG`. Ce fichier accueillera au
 fil des chantiers d'autres sections indépendantes (`server`, `smtp`, `auth`, `identity_providers`,
 `super_admins`...) — une seule imbrication par domaine, un seul fichier, pas de multiplication de
 fichiers de config.
@@ -131,7 +131,7 @@ logique de construction d'URL.
 
 **Suite de tests rejouable sur les deux backends** (`backend/tests/db_test_utils.py`) : chaque
 fichier de test construit son moteur via `make_test_engine()` (SQLite en mémoire par défaut,
-PostgreSQL local si `KLEPSYDRIX_TEST_DB_BACKEND=postgres`) au lieu de coder en dur
+PostgreSQL local si `SKOLASTIX_TEST_DB_BACKEND=postgres`) au lieu de coder en dur
 `sqlite:///:memory:` — factorise ce qui était dupliqué à l'identique dans 8 fichiers. Prérequis
 PostgreSQL local (une fois, pas de CI pour ce chantier — voir §20.B) :
 ```bash
@@ -150,7 +150,7 @@ Pour simplifier les redémarrages de l'environnement de **développement**, un s
   - `start` : Lance le backend FastAPI et le frontend Vite en tâche de fond, redirigeant les sorties dans `logs/backend.log` et `logs/frontend.log`.
   - `stop` : Arrête proprement les processus Skolastix de ces ports (jamais un autre programme), en laissant aux résolutions en cours le temps d'enregistrer leur meilleure solution (§27.D).
   - `status` : Affiche l'état des ports, les PIDs, et le port vers lequel Vite relaie `/api`.
-  - Ports : `KLEPSYDRIX_BACKEND_PORT` / `KLEPSYDRIX_FRONTEND_PORT` (8000 et 3000 par défaut), voir §27.B.
+  - Ports : `SKOLASTIX_BACKEND_PORT` / `SKOLASTIX_FRONTEND_PORT` (8000 et 3000 par défaut), voir §27.B.
   - `logs` : Affiche les 10 dernières lignes de logs pour chaque service.
   - `restart` : Enchaîne un arrêt et un démarrage propre des services.
 
@@ -835,7 +835,7 @@ client (`get_client()`) : `status`, `wake`, `stop`, `active_jobs`.
   qui ne l'obtient pas (après 15 s d'attente, le temps qu'un prédécesseur se ferme au rechargement)
   **refuse de démarrer** avec un message qui dit quoi faire : jamais de worker « plus égal que les
   autres », ni de reprise du rôle d'un worker à l'autre. Le dossier `run/` est à côté du fichier de
-  configuration (`KLEPSYDRIX_CONFIG`), ou `KLEPSYDRIX_RUNTIME_DIR` (la suite de tests s'en sert).
+  configuration (`SKOLASTIX_CONFIG`), ou `SKOLASTIX_RUNTIME_DIR` (la suite de tests s'en sert).
 
 **Ce qui va en base : les changements d'état seulement** (`core/exclusive_mode.py`, colonnes `job_*` de
 `exclusive_mode_state`, une ligne par base — §15.T). Chaque transition est un `UPDATE … WHERE`
@@ -916,7 +916,7 @@ arrêt par le tube, remplacement), `test_executor_channel.py` (exécuteur dans u
 deux « workers » qui partagent sa file, client sans clé, messages non JSON, exécuteur absent puis
 démarré, exécuteur tué puis remplacé, case D). Calcul factice `TEST_SCRIPTED`
 (`tests/executor_test_kinds.py`), reconnu seulement quand la suite l'active
-(`KLEPSYDRIX_TEST_JOB_KINDS`).
+(`SKOLASTIX_TEST_JOB_KINDS`).
 
 ---
 
@@ -4820,8 +4820,8 @@ exactes de `package-lock.json`, jamais réécrit), moteur SolverForge (natif et 
 
 ### B. Développement : `start_services.sh`
 
-Lance le backend (`uvicorn --reload`) et Vite. Ports réglables par `KLEPSYDRIX_BACKEND_PORT` et
-`KLEPSYDRIX_FRONTEND_PORT` (8000 et 3000 par défaut), transmis au proxy `/api` de Vite. Le script
+Lance le backend (`uvicorn --reload`) et Vite. Ports réglables par `SKOLASTIX_BACKEND_PORT` et
+`SKOLASTIX_FRONTEND_PORT` (8000 et 3000 par défaut), transmis au proxy `/api` de Vite. Le script
 ne reconnaît comme siens que les process de **ce** dépôt (son venv, son Vite) : un port occupé par
 un autre programme n'est jamais arrêté, et un frontend qui relaierait vers un autre port que le
 backend configuré est relancé. Journaux dans `logs/` (avec les crashs JVM, `logs/log_jvm/`).
@@ -5136,7 +5136,7 @@ leurs extensions. La suite se lance deux fois :
 
 ```bash
 backend/.venv/bin/python -m pytest                                          # tous les modules
-KLEPSYDRIX_CONFIG=<instance.yaml listant seulement timetable_base> backend/.venv/bin/python -m pytest
+SKOLASTIX_CONFIG=<instance.yaml listant seulement timetable_base> backend/.venv/bin/python -m pytest
 ```
 
 Le jeu de démonstration (`init_demo.py`) suppose tous les modules installés.

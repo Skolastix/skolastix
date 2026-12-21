@@ -12,6 +12,14 @@ from backend.app.core.i18n import _
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
+def instance_config_path() -> str:
+    """Fichier de configuration de l'instance : `SKOLASTIX_CONFIG`, sinon l'ancien nom
+    `KLEPSYDRIX_CONFIG` (serveurs installés avant le changement de nom, dont l'unité systemd le
+    pose encore), sinon `instance.yaml` à la racine du dépôt."""
+    return (os.environ.get("SKOLASTIX_CONFIG") or os.environ.get("KLEPSYDRIX_CONFIG")
+            or str(REPO_ROOT / "instance.yaml"))
+
+
 class DatabaseBackend(str, Enum):
     SQLITE = "sqlite"
     POSTGRESQL = "postgresql"
@@ -365,7 +373,7 @@ class Settings(BaseSettings):
     # anciens réglages SOLVER_* du premier niveau y restent aussi, relus par timetable_solver.
 
     model_config = SettingsConfigDict(
-        yaml_file=os.environ.get("KLEPSYDRIX_CONFIG", str(REPO_ROOT / "instance.yaml")),
+        yaml_file=instance_config_path(),
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
         env_file_encoding="utf-8",
         env_nested_delimiter="__",
