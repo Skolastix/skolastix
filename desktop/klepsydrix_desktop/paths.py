@@ -3,7 +3,7 @@ Où vit quoi — séparation stricte code / données (plan §3.3, point 2).
 
 Distribution installée (ou archive portable) :
 
-    <racine d'installation>              %LOCALAPPDATA%\\Programs\\Klepsydrix (installateur)
+    <racine d'installation>              %LOCALAPPDATA%\\Programs\\Skolastix (installateur)
         current.txt                      nom du dossier de version active ("app-0.2.0")
         previous.txt                     version précédente (retour arrière)
         current\\                         jonction NTFS -> app-<version active> (raccourcis, Run)
@@ -13,9 +13,9 @@ Distribution installée (ou archive portable) :
             app\\backend\\  app\\klepsydrix_desktop\\
             frontend\\                    sortie de `vite build`
             gtk\\                         bibliothèques Pango de WeasyPrint (impression PDF)
-        Klepsydrix.cmd                   lanceur de secours (archive portable)
+        Skolastix.cmd                   lanceur de secours (archive portable)
 
-    %LOCALAPPDATA%\\Klepsydrix            DONNÉES — jamais touchées par une mise à jour
+    %LOCALAPPDATA%\\Skolastix            DONNÉES — jamais touchées par une mise à jour
         instance.yaml                    généré au premier lancement (secret_key aléatoire)
         desktop.json                     préférences du lanceur (port, mises à jour)
         data\\*.db                        bases SQLite
@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-APP_NAME = "Klepsydrix"
+APP_NAME = "Skolastix"
 BUILD_INFO = "build-info.json"
 VERSION_DIR_PREFIX = "app-"
 
@@ -117,7 +117,7 @@ class Layout:
 
     @property
     def update_tmp(self) -> Path:
-        # %TEMP%\Klepsydrix\update — plan §3.3 point 5.
+        # %TEMP%\Skolastix\update — plan §3.3 point 5.
         return Path(tempfile.gettempdir()) / APP_NAME / "update"
 
     def ensure_data_dirs(self) -> None:

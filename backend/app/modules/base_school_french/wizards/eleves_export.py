@@ -1,6 +1,6 @@
 """
 Wizard « Exporter le rattachement élèves/groupes vers SIECLE » — génère le fichier
-`<UAJ>_ELEGROUPE_<AAAAMMJJ>.xml` (racine `IMPORT_ELEVES`), sens montant Klepsydrix -> SIECLE.
+`<UAJ>_ELEGROUPE_<AAAAMMJJ>.xml` (racine `IMPORT_ELEVES`), sens montant Skolastix -> SIECLE.
 
 Même patron que wizard_sts_export.py : aperçu d'abord (lecture seule), génération ensuite. Pas
 d'étape de correspondances — comme pour wizard_eleves_import.py, tout est soit résolu directement

@@ -1,4 +1,4 @@
-# Configuration de CETTE installation Klepsydrix autonome (Windows, plan_migration_multi_solver.md
+# Configuration de CETTE installation Skolastix autonome (Windows, plan_migration_multi_solver.md
 # §3.3) — générée au premier lancement, jamais réécrite ensuite : vos modifications sont
 # conservées d'une mise à jour à l'autre (ce fichier vit dans le dossier de données, pas dans le
 # dossier de l'application). Même format que instance.example.yaml (dépôt), dont il est un
@@ -11,7 +11,7 @@
 # règle dans desktop.json, à côté de ce fichier.
 
 # Modules chargés (voir le guide d'administration) : par défaut, tous ceux livrés avec cette
-# version. Retirer ceux dont on ne veut pas, puis relancer Klepsydrix. Les mises à jour signalent
+# version. Retirer ceux dont on ne veut pas, puis relancer Skolastix. Les mises à jour signalent
 # les nouveaux modules sans les ajouter, sauf ceux extraits d'un module déjà listé.
 {modules_block}
 database:

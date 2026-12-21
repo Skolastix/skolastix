@@ -115,12 +115,12 @@ def run_wizard() -> Optional[str]:
 
     result = {"value": None}
     root = tk.Tk()
-    root.title("Klepsydrix — première utilisation")
+    root.title("Skolastix — première utilisation")
     root.resizable(False, False)
     frame = ttk.Frame(root, padding=16)
     frame.grid()
 
-    ttk.Label(frame, text="Bienvenue dans Klepsydrix", font=("Segoe UI", 13, "bold")).grid(columnspan=2, sticky="w")
+    ttk.Label(frame, text="Bienvenue dans Skolastix", font=("Segoe UI", 13, "bold")).grid(columnspan=2, sticky="w")
     ttk.Label(frame, text="Aucune base n'existe encore sur ce poste. Que souhaitez-vous créer ?",
               wraplength=420).grid(columnspan=2, sticky="w", pady=(4, 10))
 
@@ -170,12 +170,12 @@ def run_wizard() -> Optional[str]:
                 initialize_empty(account)
         except FirstRunError as exc:
             status.config(text="")
-            messagebox.showerror("Klepsydrix", str(exc), parent=root)
+            messagebox.showerror("Skolastix", str(exc), parent=root)
             return
         except Exception as exc:  # erreur inattendue : journalisée, jamais avalée
             logger.exception("Échec de l'initialisation de la base")
             status.config(text="")
-            messagebox.showerror("Klepsydrix", f"Échec de la création de la base : {exc}", parent=root)
+            messagebox.showerror("Skolastix", f"Échec de la création de la base : {exc}", parent=root)
             return
         result["value"] = mode.get()
         root.destroy()

@@ -123,7 +123,7 @@ class DesktopApp:
         return True
 
     def quit(self, ask: bool = True) -> None:
-        if ask and not self.confirm_interrupt("quitter Klepsydrix"):
+        if ask and not self.confirm_interrupt("quitter Skolastix"):
             return
         if self._quit_callback:
             self._quit_callback()
@@ -176,7 +176,7 @@ class DesktopApp:
             return None
         self.available_update = info
         if info is None and interactive:
-            dialogs.info(f"Klepsydrix est à jour (version {self.layout.version}).")
+            dialogs.info(f"Skolastix est à jour (version {self.layout.version}).")
         return info
 
     def startup_update_check(self) -> None:
@@ -192,14 +192,14 @@ class DesktopApp:
     def offer_update(self, info: updater.UpdateInfo) -> None:
         if info.requires_manual_install:
             dialogs.info(
-                f"La version {info.version} de Klepsydrix est disponible, mais ne peut pas être "
+                f"La version {info.version} de Skolastix est disponible, mais ne peut pas être "
                 f"installée automatiquement depuis la version {self.layout.version} (version "
                 f"minimale requise : {info.min_version}). Téléchargez et lancez l'installateur "
-                f"complet depuis la page des versions de Klepsydrix."
+                f"complet depuis la page des versions de Skolastix."
             )
             return
         answer = dialogs.ask_yes_no_cancel(
-            f"La version {info.version} de Klepsydrix est disponible (installée : {self.layout.version}).\n\n"
+            f"La version {info.version} de Skolastix est disponible (installée : {self.layout.version}).\n\n"
             f"Oui : installer maintenant (le serveur redémarre, vos données sont conservées).\n"
             f"Non : plus tard (menu de l'icône > Installer la mise à jour).\n"
             f"Annuler : ignorer cette version.",

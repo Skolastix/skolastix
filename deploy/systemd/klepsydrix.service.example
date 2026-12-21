@@ -1,4 +1,4 @@
-# Service systemd de PRODUCTION pour Klepsydrix — voir user_doc/superadmin_doc.md §2 et §4.
+# Service systemd de PRODUCTION pour Skolastix — voir user_doc/superadmin_doc.md §2 et §4.
 # Point de départ à adapter (chemins, utilisateur, port), pas une configuration prête à déployer.
 #
 # Un seul process sert l'API ET l'IHM compilée (server.frontend_dist), derrière le reverse proxy de
@@ -30,7 +30,7 @@
 #   }
 
 [Unit]
-Description=Klepsydrix (API et interface)
+Description=Skolastix (API et interface)
 After=network.target
 
 [Service]

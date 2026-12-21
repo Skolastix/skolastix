@@ -15,7 +15,7 @@
 [klepsydrix-master-auth]
 enabled  = true
 filter   = klepsydrix-master-auth
-# Chemin du log applicatif Klepsydrix — EN DEV : backend.log à la racine du dépôt (voir
+# Chemin du log applicatif Skolastix — EN DEV : backend.log à la racine du dépôt (voir
 # start_services.sh). EN PROD : dépend de comment le process est réellement supervisé (unité
 # systemd avec redirection vers un fichier, ou journald — dans ce dernier cas, remplacer les 3
 # lignes logpath/backend/journalmatch par :

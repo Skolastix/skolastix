@@ -1,7 +1,7 @@
 """
 Vérifie que les lignes de log RÉELLEMENT générées par l'application correspondent aux filtres
 fail2ban DÉPLOYÉS (`deploy/fail2ban/*.conf`) — voir architecture.md §16.F/§17.H/§19.A : la
-protection anti-brute-force de Klepsydrix repose ENTIÈREMENT sur fail2ban (aucun verrouillage
+protection anti-brute-force de Skolastix repose ENTIÈREMENT sur fail2ban (aucun verrouillage
 applicatif, décision assumée et documentée). Un filtre qui cesse de matcher — parce que le message
 de log a changé sans que quelqu'un pense à mettre à jour le fichier `.conf` correspondant — ne
 produit AUCUNE erreur visible : fail2ban continue de tourner, ignore juste silencieusement les

@@ -1,11 +1,11 @@
 """
 Démarrage automatique à l'ouverture de session (plan §3.3, point 6) — OPTIONNEL et DÉSACTIVÉ PAR
 DÉFAUT : rien n'est posé tant que l'utilisateur ne l'a pas demandé explicitement, en cochant
-- la case « Démarrer Klepsydrix à l'ouverture de session » de l'installateur (décochée par
+- la case « Démarrer Skolastix à l'ouverture de session » de l'installateur (décochée par
   défaut, voir desktop/windows/installer.nsi), ou
 - l'entrée « Démarrer avec Windows » du menu de l'icône de notification (tray.py).
 
-Mécanisme : une valeur `Klepsydrix` sous `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`
+Mécanisme : une valeur `Skolastix` sous `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`
 — branche UTILISATEUR, aucun droit administrateur, aucun service Windows. La présence de cette
 valeur est l'UNIQUE source de vérité du réglage (aucune copie dans desktop.json). Décocher la
 supprime purement et simplement.
@@ -23,7 +23,7 @@ from .versions import CURRENT_LINK, link_target, current_name
 logger = logging.getLogger("klepsydrix_desktop.autostart")
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "Klepsydrix"
+VALUE_NAME = "Skolastix"
 
 
 def supported() -> bool:

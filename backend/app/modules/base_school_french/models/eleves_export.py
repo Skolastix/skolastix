@@ -2,7 +2,7 @@
 Génération du flux montant élèves/groupes vers SIECLE : `<UAJ>_ELEGROUPE_<AAAAMMJJ>.xml`,
 racine `IMPORT_ELEVES`.
 
-Sens **montant** uniquement — de Klepsydrix vers SIECLE. Format reconstitué à partir de GEPI (voir
+Sens **montant** uniquement — de Skolastix vers SIECLE. Format reconstitué à partir de GEPI (voir
 le dossier d'analyse XML_STS_SCONET/xsd_et_norme/ExportGroupesSconet.xsd), avec deux écarts
 assumés — documentés en détail dans import_eleves.xsd — plutôt qu'une copie fidèle du
 comportement de GEPI :

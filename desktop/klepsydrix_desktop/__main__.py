@@ -37,7 +37,7 @@ EXIT_OK, EXIT_ERROR, EXIT_CANCELLED = 0, 1, 2
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(prog="klepsydrix_desktop", description="Lanceur Klepsydrix autonome (Windows).")
+    parser = argparse.ArgumentParser(prog="klepsydrix_desktop", description="Lanceur Skolastix autonome (Windows).")
     parser.add_argument("--background", action="store_true",
                         help="Démarrer sans ouvrir le navigateur (ouverture de session).")
     parser.add_argument("--no-tray", action="store_true",
@@ -103,22 +103,22 @@ def _rollback_after_failed_update(layout, args, reason: str) -> int:
     _detached_popen([str(python_executable(layout.install_root / previous)), "-m", "klepsydrix_desktop",
                      "--wait-pid", str(os.getpid()), "--background", *_passthrough_args(args)])
     dialogs.error(
-        f"La version {layout.version} n'a pas pu démarrer ({reason}). Klepsydrix est revenu "
+        f"La version {layout.version} n'a pas pu démarrer ({reason}). Skolastix est revenu "
         f"automatiquement à la version précédente ({previous}). Détail dans le dossier des journaux."
     )
     return EXIT_ERROR
 
 
 def _sync_portable_launcher(layout) -> None:
-    """Klepsydrix.cmd (racine d'installation) suit la version active — une mise à jour n'extrait
+    """Skolastix.cmd (racine d'installation) suit la version active — une mise à jour n'extrait
     jamais rien hors de son propre dossier app-<version> (voir updater.ARCHIVE_ROOT_EXTRAS)."""
-    source = layout.app_dir / "Klepsydrix.cmd"
-    target = layout.install_root / "Klepsydrix.cmd"
+    source = layout.app_dir / "Skolastix.cmd"
+    target = layout.install_root / "Skolastix.cmd"
     try:
         if source.exists() and (not target.exists() or target.read_bytes() != source.read_bytes()):
             target.write_bytes(source.read_bytes())
     except OSError as exc:
-        logger.warning("Klepsydrix.cmd non mis à jour : %s", exc)
+        logger.warning("Skolastix.cmd non mis à jour : %s", exc)
 
 
 def main(argv=None) -> int:
@@ -171,7 +171,7 @@ def _run(args, layout, lock) -> int:
     if not port_is_free(port):
         raise DesktopConfigError(
             f"Le port local {port} est déjà utilisé par une autre application. Choisissez un autre "
-            f"port (clé \"port\") dans {layout.desktop_json}, puis relancez Klepsydrix."
+            f"port (clé \"port\") dans {layout.desktop_json}, puis relancez Skolastix."
         )
 
     ensure_instance_yaml(layout)
@@ -235,7 +235,7 @@ def _run_foreground(app) -> None:
     # lancement en arrière-plan) — jamais une mort brutale qui laisserait le port occupé.
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.set())
-    print(f"Klepsydrix {app.layout.version} — {app.url} (Ctrl+C pour arrêter)", flush=True)
+    print(f"Skolastix {app.layout.version} — {app.url} (Ctrl+C pour arrêter)", flush=True)
     try:
         while not stop.wait(0.5):
             if not app.server.running:

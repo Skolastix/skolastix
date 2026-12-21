@@ -1,4 +1,4 @@
-# Exemple de reverse proxy Caddy pour une instance Klepsydrix en production — voir
+# Exemple de reverse proxy Caddy pour une instance Skolastix en production — voir
 # architecture.md §23.C (HTTPS en production) et user_doc/superadmin_doc.md §4.
 # Point de départ à adapter (domaine, chemins), pas une configuration prête à déployer.
 #

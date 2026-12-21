@@ -1,11 +1,11 @@
 @echo off
-rem Lanceur de Klepsydrix (distribution autonome, plan_migration_multi_solver.md par. 3.3).
+rem Lanceur de Skolastix (distribution autonome, plan_migration_multi_solver.md par. 3.3).
 rem
 rem Utile surtout pour l'archive PORTABLE (extraite telle quelle, sans installateur) : lit la
 rem version active dans current.txt et la demarre avec pythonw.exe (aucune fenetre console ne
 rem reste ouverte). L'installateur, lui, cree des raccourcis qui visent directement
 rem current\python\pythonw.exe. Aucun droit administrateur, aucune ecriture hors de ce dossier
-rem et de %LOCALAPPDATA%\Klepsydrix.
+rem et de %LOCALAPPDATA%\Skolastix.
 setlocal
 set "ROOT=%~dp0"
 

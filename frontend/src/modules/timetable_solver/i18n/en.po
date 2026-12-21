@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Klepsydrix\n"
+"Project-Id-Version: Skolastix\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: \n"
 "PO-Revision-Date: \n"

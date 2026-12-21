@@ -8,7 +8,7 @@ architecture.md) et cache des moteurs SQLAlchemy par slug de base.
   base, le nom complet de la base est le slug.
 
 Le cache d'engines est un simple dict en mémoire process (voir constat sur SolverState/multi-
-process dans le plan — même limite ici, acceptable tant qu'un seul process Klepsydrix tourne par
+process dans le plan — même limite ici, acceptable tant qu'un seul process Skolastix tourne par
 déploiement).
 """
 import re

@@ -1,7 +1,7 @@
 """
 Premier lancement, en sous-process : `backend.app.core.config.settings` est figé au premier import,
 il faut donc un interpréteur neuf dont l'environnement pointe vers un dossier de données vierge —
-exactement la situation d'un poste qui vient d'installer Klepsydrix.
+exactement la situation d'un poste qui vient d'installer Skolastix.
 """
 import json
 import os

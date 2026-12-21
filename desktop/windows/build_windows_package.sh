@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Construit la distribution Windows autonome de Klepsydrix (plan_migration_multi_solver.md §3.3) —
+# Construit la distribution Windows autonome de Skolastix (plan_migration_multi_solver.md §3.3) —
 # depuis Linux (ou n'importe quel hôte), sans machine Windows :
 #
-#   desktop/dist/Klepsydrix-<version>-win-x64.zip     archive PORTABLE et paquet de MISE À JOUR
-#                                                      (même fichier : app-<version>/ + Klepsydrix.cmd)
-#   desktop/dist/Klepsydrix-<version>-setup.exe       installateur NSIS « utilisateur courant », sans UAC
+#   desktop/dist/Skolastix-<version>-win-x64.zip     archive PORTABLE et paquet de MISE À JOUR
+#                                                      (même fichier : app-<version>/ + Skolastix.cmd)
+#   desktop/dist/Skolastix-<version>-setup.exe       installateur NSIS « utilisateur courant », sans UAC
 #   desktop/dist/latest.json                          manifeste du flux de mise à jour
 #   desktop/dist/SHA256SUMS
 #
@@ -106,8 +106,8 @@ PTH_NAME="python${PY_MINOR/./}._pth"
 APP_NAME="app-$VERSION"
 STAGE="$WORK_DIR/stage"
 APP="$STAGE/$APP_NAME"
-ZIP_NAME="Klepsydrix-$VERSION-win-x64.zip"
-SETUP_NAME="Klepsydrix-$VERSION-setup.exe"
+ZIP_NAME="Skolastix-$VERSION-win-x64.zip"
+SETUP_NAME="Skolastix-$VERSION-setup.exe"
 
 command_exists uv || die "uv introuvable (https://docs.astral.sh/uv/) — sert à obtenir CPython Windows et à installer les wheels win_amd64."
 (( SKIP_FRONTEND )) || command_exists npm || die "npm introuvable (ou --skip-frontend)."
@@ -115,7 +115,7 @@ command_exists uv || die "uv introuvable (https://docs.astral.sh/uv/) — sert �
 MAKENSIS="${MAKENSIS:-makensis}"
 (( SKIP_INSTALLER )) || command_exists "$MAKENSIS" || die "makensis introuvable (apt install nsis, ou MAKENSIS=<chemin> NSISDIR=<share/nsis>, ou --skip-installer)."
 
-log "Klepsydrix $VERSION — Windows x86_64, CPython $PY_MINOR ($PY_TAG), sortie $OUT_DIR"
+log "Skolastix $VERSION — Windows x86_64, CPython $PY_MINOR ($PY_TAG), sortie $OUT_DIR"
 mkdir -p "$OUT_DIR" "$WORK_DIR"
 
 # --- 1. Moteur SolverForge (wheel win_amd64) ---------------------------------------------------
@@ -193,8 +193,8 @@ tar -C "$BASE_DIR/desktop" --exclude='__pycache__' --exclude='*.pyc' -cf - kleps
 cp "$BASE_DIR/desktop/windows/klepsydrix.ico" "$APP/app/klepsydrix_desktop/resources/klepsydrix.ico"
 [[ -d "$APP/app/backend/app/modules/timetable_solver/models/timefold_engine" ]] && die "timefold_engine copié par erreur."
 cp -a "$BASE_DIR/frontend/dist" "$APP/frontend"
-cp "$BASE_DIR/desktop/windows/Klepsydrix.cmd" "$APP/Klepsydrix.cmd"
-cp "$BASE_DIR/desktop/windows/Klepsydrix.cmd" "$STAGE/Klepsydrix.cmd"
+cp "$BASE_DIR/desktop/windows/Skolastix.cmd" "$APP/Skolastix.cmd"
+cp "$BASE_DIR/desktop/windows/Skolastix.cmd" "$STAGE/Skolastix.cmd"
 cp "$BASE_DIR/LICENSE" "$APP/LICENSE.txt"
 cp "$BASE_DIR/desktop/windows/LISEZMOI.txt" "$STAGE/LISEZMOI.txt"
 
@@ -250,7 +250,7 @@ import os, sys, zipfile
 stage, app_name, out = sys.argv[1:]
 # Ordre et dates FIXES : deux builds du même commit produisent la même archive (hash comparable).
 stamp = (2020, 1, 1, 0, 0, 0)
-entries = ["Klepsydrix.cmd", "LISEZMOI.txt"]
+entries = ["Skolastix.cmd", "LISEZMOI.txt"]
 for root, dirs, files in os.walk(os.path.join(stage, app_name)):
     dirs.sort()
     for f in sorted(files):

@@ -1,5 +1,5 @@
 """
-Script d'automatisation de démonstration vidéo - Projet Klepsydrix (V3 — voix edge-tts)
+Script d'automatisation de démonstration vidéo - Projet Skolastix (V3 — voix edge-tts)
 
 Seul script de démonstration conservé. Il a remplacé deux variantes antérieures, supprimées en
 décembre 2026 (consultables dans l'historique git) : V1 `generate_demo.py` (F5-TTS, clonage
@@ -29,7 +29,7 @@ générés ponctuellement) est très en dessous de tout seuil réaliste.
 
 Ce script permet de générer une vidéo de démonstration en combinant :
 1. Narration audio (edge-tts, gratuit, rapide, voix neuronale Azure — pas de clonage).
-2. Capture vidéo automatisée (Playwright), pilotant le frontend Klepsydrix (Vue + Vite)
+2. Capture vidéo automatisée (Playwright), pilotant le frontend Skolastix (Vue + Vite)
    connecté au backend FastAPI, sur la base de démonstration seedée par
    backend/app/core/init_demo.py.
 3. Montage automatique (MoviePy)
@@ -64,7 +64,7 @@ partageaient ce dossier ; il est conservé pour ne pas invalider l'état et le c
 
 STRUCTURE DU SCRIPT :
 --------------------
-- CONFIGURATION : URL locale du frontend Klepsydrix, identifiants du compte de démo
+- CONFIGURATION : URL locale du frontend Skolastix, identifiants du compte de démo
   (mêmes conventions que frontend/scripts/doc-screenshots/lib.mjs), réglages edge-tts.
 - AUDIO : Génération des segments MP3 à partir du dictionnaire 'script_segments' via edge-tts
           (appel réseau à Microsoft, moins d'1s par segment, aucun modèle local).
@@ -102,7 +102,7 @@ VIDEO_DIR.mkdir(exist_ok=True)
 BACKEND_DIR = ROOT_DIR / "backend"
 FRONTEND_DIR = ROOT_DIR / "frontend"
 
-# Klepsydrix est une app client-serveur (frontend Vite + backend FastAPI) : les deux services
+# Skolastix est une app client-serveur (frontend Vite + backend FastAPI) : les deux services
 # doivent tourner avant la capture. Mêmes conventions que start_services.sh et
 # frontend/scripts/doc-screenshots/lib.mjs (BASE_URL, compte et base de démo).
 BASE_URL = os.environ.get("KLEPSYDRIX_BASE_URL", "http://localhost:3000")
@@ -121,7 +121,7 @@ VIDEO_HEIGHT = 900
 
 # --- CONFIGURATION DE L'APPLICATION (page de garde) ---
 APP_SETTINGS = {
-    "title": "Klepsydrix",
+    "title": "Skolastix",
     "subtitle": "L'emploi du temps annuel de l'établissement,\nconstruit et tenu à jour ensemble",
     "bg_color": (255, 255, 255),     # Blanc
     "accent_color": (99, 102, 241),  # Indigo #6366f1 (--accent-primary, frontend/src/assets/main.css)
@@ -188,7 +188,7 @@ EDGE_TTS_PITCH = "+0Hz"
 script_segments = [
     {
         "id": "01_intro",
-        "text": "Klepsydrix construit l'emploi du temps annuel d'un établissement, de la pré-rentrée jusqu'à la grille finale."
+        "text": "Skolastix construit l'emploi du temps annuel d'un établissement, de la pré-rentrée jusqu'à la grille finale."
     },
     {
         "id": "02_import_siecle",
@@ -212,7 +212,7 @@ script_segments = [
     },
     {
         "id": "07_room_assignment",
-        "text": "Chaque cours peut être restreint à un groupe de salles ; Klepsydrix attribue ensuite la salle précise selon les préférences des professeurs et des classes, la disponibilité, en minimisant les déplacements."
+        "text": "Chaque cours peut être restreint à un groupe de salles ; Skolastix attribue ensuite la salle précise selon les préférences des professeurs et des classes, la disponibilité, en minimisant les déplacements."
     },
     {
         "id": "08_heatmap_dragdrop",
@@ -228,7 +228,7 @@ script_segments = [
     },
     {
         "id": "11_overview_outro",
-        "text": "L'emploi du temps complet reste visible et modifiable à tout moment : Klepsydrix, l'emploi du temps annuel, piloté de bout en bout."
+        "text": "L'emploi du temps complet reste visible et modifiable à tout moment : Skolastix, l'emploi du temps annuel, piloté de bout en bout."
     },
 ]
 
@@ -605,7 +605,7 @@ async def capture(durations):
         start_capture_time = time.time()
 
         try:
-            print("🎬 Navigation vers l'écran de connexion Klepsydrix...")
+            print("🎬 Navigation vers l'écran de connexion Skolastix...")
             await page.goto(f"{BASE_URL}/login?db={DEMO_DB}", wait_until="load", timeout=30000)
             try:
                 await page.wait_for_selector("text=Connexion", timeout=15000)
@@ -617,7 +617,7 @@ async def capture(durations):
             # ce qui se passe ici à l'écran n'apparaît jamais dans la vidéo finale. C'est donc
             # ici, silencieusement, qu'on effectue la connexion (compte de démonstration).
             await narrator.start("01_intro")
-            print("🎬 Connexion à Klepsydrix (silencieux, recouvert par la page de garde)")
+            print("🎬 Connexion à Skolastix (silencieux, recouvert par la page de garde)")
             try:
                 # Authentification réelle (API), mêmes conventions que
                 # frontend/scripts/doc-screenshots/lib.mjs::loginAsDemo — plus fiable qu'une
@@ -883,7 +883,7 @@ async def capture(durations):
 
 
 def create_logo_image(size=200):
-    """Crée le logo Klepsydrix (sablier blanc sur fond arrondi accent), fidèle à
+    """Crée le logo Skolastix (sablier blanc sur fond arrondi accent), fidèle à
     frontend/src/components/BaseLogo.vue."""
     img = Image.new('RGBA', (size, size), color=(0, 0, 0, 0))  # Transparent
     draw = ImageDraw.Draw(img)
@@ -961,7 +961,7 @@ def create_title_card(duration):
     logo_x, logo_y = round(250 * scale), round(280 * scale)
     title_img.paste(logo_img, (logo_x, logo_y), logo_img)
 
-    # 2. Titre principal "Klepsydrix"
+    # 2. Titre principal "Skolastix"
     title_text = APP_SETTINGS["title"]
     title_x, title_y = round(550 * scale), round(300 * scale)
     draw.text((title_x, title_y), title_text, fill=(24, 32, 43), font=title_font)

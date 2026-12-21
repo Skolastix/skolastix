@@ -18,7 +18,7 @@ BACKEND_STOP_TIMEOUT=90  # secondes avant kill -9, voir stop_services
 # Marqueurs reconnaissant NOS process dans leur ligne de commande : l'interpréteur du venv de CE
 # dépôt pour le backend (le parent uvicorn comme le worker --reload, lancé par multiprocessing),
 # le Vite de CE dépôt pour le frontend. Un port occupé par un autre programme n'est jamais arrêté
-# par ce script, et n'est jamais pris pour un Klepsydrix déjà démarré.
+# par ce script, et n'est jamais pris pour un Skolastix déjà démarré.
 BACKEND_MARKER="$BACKEND_DIR/.venv/"
 FRONTEND_MARKER="$FRONTEND_DIR/"
 
@@ -35,7 +35,7 @@ FRONTEND_LOG="$LOG_DIR/frontend.log"
 show_help() {
     echo "Usage: ./start_services.sh [start|stop|status|logs|restart]"
     echo "  start   : Lance le backend FastAPI et le frontend Vite en tâche de fond"
-    echo "  stop    : Arrête les services Klepsydrix des ports $BACKEND_PORT et $FRONTEND_PORT"
+    echo "  stop    : Arrête les services Skolastix des ports $BACKEND_PORT et $FRONTEND_PORT"
     echo "  status  : Vérifie si les services sont en cours d'exécution"
     echo "  logs    : Affiche les derniers logs des services"
     echo "  restart : Redémarre tous les services"
@@ -170,7 +170,7 @@ stop_executor() {
 
 start_services() {
     echo "=========================================================="
-    echo " Démarrage des services Klepsydrix..."
+    echo " Démarrage des services Skolastix..."
     echo "=========================================================="
 
     # 1. Vérification et démarrage du backend
@@ -246,7 +246,7 @@ start_services() {
 
 stop_services() {
     echo "=========================================================="
-    echo " Arrêt des services Klepsydrix..."
+    echo " Arrêt des services Skolastix..."
     echo "=========================================================="
 
     local stopped=false
@@ -255,7 +255,7 @@ stop_services() {
     pid=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" ours)
     foreign=$(pids_on_port $BACKEND_PORT "$BACKEND_MARKER" foreign)
     if [ -n "$foreign" ]; then
-        echo "ℹ️  Port $BACKEND_PORT : programme étranger à Klepsydrix, laissé tel quel :"
+        echo "ℹ️  Port $BACKEND_PORT : programme étranger à Skolastix, laissé tel quel :"
         describe_foreign $foreign
     fi
     if [ -n "$pid" ]; then
@@ -291,7 +291,7 @@ stop_services() {
     pid=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" ours)
     foreign=$(pids_on_port $FRONTEND_PORT "$FRONTEND_MARKER" foreign)
     if [ -n "$foreign" ]; then
-        echo "ℹ️  Port $FRONTEND_PORT : programme étranger à Klepsydrix, laissé tel quel :"
+        echo "ℹ️  Port $FRONTEND_PORT : programme étranger à Skolastix, laissé tel quel :"
         describe_foreign $foreign
     fi
     if [ -n "$pid" ]; then
@@ -306,7 +306,7 @@ stop_services() {
 
 status_services() {
     echo "=========================================================="
-    echo " État des services Klepsydrix :"
+    echo " État des services Skolastix :"
     echo "----------------------------------------------------------"
 
     local pid foreign

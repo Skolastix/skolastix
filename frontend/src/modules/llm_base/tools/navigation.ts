@@ -39,7 +39,7 @@ const loadSkill: LlmTool = {
 
 const searchDocumentation: LlmTool = {
   name: 'search_documentation',
-  description: 'Cherche dans la documentation utilisateur de Klepsydrix (fonctionnement des écrans, règles de calcul). Renvoie les passages les plus pertinents, avec leur titre et leur page, à citer.',
+  description: 'Cherche dans la documentation utilisateur de Skolastix (fonctionnement des écrans, règles de calcul). Renvoie les passages les plus pertinents, avec leur titre et leur page, à citer.',
   parameters: { type: 'object', properties: { query: { type: 'string', description: 'Mots-clés de la question' } }, required: ['query'] },
   async execute(args) {
     // Corps de requête, jamais l'URL : la recherche reprend la question (journaux d'accès).

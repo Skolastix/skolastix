@@ -766,7 +766,7 @@ def seed_demo_data():
         # inséré en SQL brut), mais un mot de passe de démo qu'aucun vrai formulaire ne laisserait
         # poser serait un exemple trompeur.
         print("[SEED DEMO] Ajout du compte de connexion locale de démonstration (demo@klepsydrix.fr / Demo1234!)...")
-        db.execute(text("INSERT INTO users (first_name, last_name, email, active) VALUES ('Démo', 'Klepsydrix', 'demo@klepsydrix.fr', true)"))
+        db.execute(text("INSERT INTO users (first_name, last_name, email, active) VALUES ('Démo', 'Skolastix', 'demo@klepsydrix.fr', true)"))
         db.commit()
         demo_user_id = db.execute(text("SELECT id FROM users WHERE email = 'demo@klepsydrix.fr'")).scalar()
         password_hash = PasswordHasher().hash("Demo1234!")
@@ -797,6 +797,6 @@ def seed_demo_data():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Reset complet d'une base de données de démonstration Klepsydrix V2 (appelle d'abord init_db.py, puis ajoute le jeu d'essai complet).")
+    parser = argparse.ArgumentParser(description="Reset complet d'une base de données de démonstration Skolastix V2 (appelle d'abord init_db.py, puis ajoute le jeu d'essai complet).")
     parser.parse_args()
     seed_demo_data()

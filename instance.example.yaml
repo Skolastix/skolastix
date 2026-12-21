@@ -1,4 +1,4 @@
-# Configuration générale d'une instance Klepsydrix.
+# Configuration générale d'une instance Skolastix.
 #
 # Copier ce fichier en `instance.yaml` (à la racine du dépôt, gitignoré — voir .gitignore) puis
 # l'adapter. Le chemin peut être surchargé via la variable d'environnement KLEPSYDRIX_CONFIG.
@@ -154,7 +154,7 @@ server:
 # Journaux applicatifs (voir config.py::LoggingConfig). Sans `directory` (défaut), les journaux ne
 # vont que sur la sortie standard (redirigée par start_services.sh / systemd). Avec, un fichier
 # klepsydrix.log tournant y est AJOUTÉ — la distribution Windows autonome le place dans
-# %LOCALAPPDATA%\Klepsydrix\logs, hors du dossier applicatif remplacé par les mises à jour.
+# %LOCALAPPDATA%\Skolastix\logs, hors du dossier applicatif remplacé par les mises à jour.
 # logging:
 #   directory: /var/log/klepsydrix
 #   max_bytes: 5242880   # taille max d'un fichier avant rotation

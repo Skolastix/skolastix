@@ -46,7 +46,7 @@ def test_instance_yaml_generated_once_with_random_secret(tmp_path):
 def test_instance_yaml_escapes_windows_paths(tmp_path):
     layout = _layout(tmp_path)
     tricky = paths.Layout(app_dir=layout.app_dir, install_root=layout.install_root,
-                          data_root=tmp_path / r"C:\Users\Élève\AppData\Local\Klepsydrix", build_info={})
+                          data_root=tmp_path / r"C:\Users\Élève\AppData\Local\Skolastix", build_info={})
     instance_config.ensure_instance_yaml(tricky)
     config = yaml.safe_load(tricky.instance_yaml.read_text(encoding="utf-8"))
     assert config["database"]["directory"] == str(tricky.data_dir)

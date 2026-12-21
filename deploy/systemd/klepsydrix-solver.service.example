@@ -1,4 +1,4 @@
-# Service systemd de l'EXÉCUTEUR DES CALCULS de Klepsydrix, à part du site — voir
+# Service systemd de l'EXÉCUTEUR DES CALCULS de Skolastix, à part du site — voir
 # user_doc/superadmin_doc.md §3 et architecture.md §9.J.
 # Point de départ à adapter (chemins, utilisateur), pas une configuration prête à déployer.
 #
@@ -25,7 +25,7 @@
 #   git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix-solver klepsydrix
 
 [Unit]
-Description=Klepsydrix (exécuteur des calculs d'emploi du temps)
+Description=Skolastix (exécuteur des calculs d'emploi du temps)
 After=network.target
 
 [Service]

@@ -158,7 +158,7 @@ class TestPoFiles:
         assert catalog['Il a dit « oui » et "non"'].string == 'He said “yes” and "no"'
         assert catalog["Ligne 1\nLigne 2\tfin \\ fin"].string == "Line 1\nLine 2\tend \\ end"
         assert catalog["À relire"].fuzzy
-        assert path.read_text(encoding="utf-8").splitlines()[2] == '"Project-Id-Version: Klepsydrix\\n"'
+        assert path.read_text(encoding="utf-8").splitlines()[2] == '"Project-Id-Version: Skolastix\\n"'
 
     def test_fuzzy_entries_are_not_used(self, tmp_path, monkeypatch):
         path = tmp_path / "en.po"

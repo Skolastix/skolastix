@@ -1,16 +1,16 @@
-# Dossier d'Architecture Logicielle (DAL) : Klepsydrix
+# Dossier d'Architecture Logicielle (DAL) : Skolastix
 
 **Version** : 2.0.0  
 **Statut** : Approuvé  
 **Dernière mise à jour** : 2026-12-16 (architecture multi-moteur, mode client, déploiement : §26 et §27)  
 
-Ce document décrit l'architecture globale cible du projet Klepsydrix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
+Ce document décrit l'architecture globale cible du projet Skolastix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
 ---
 
 ## 1. Vision et Objectifs Architecturaux
 
-Le logiciel Klepsydrix doit résoudre un problème d'optimisation hautement complexe (NP-complet) tout en offrant une réactivité digne d'une application de bureau. 
+Le logiciel Skolastix doit résoudre un problème d'optimisation hautement complexe (NP-complet) tout en offrant une réactivité digne d'une application de bureau. 
 
 ### Objectifs Clés
 - **Performance RAM (In-Memory)** : Le moteur de calcul doit travailler intégralement en mémoire vive pour évaluer des millions de combinaisons par seconde.
@@ -72,7 +72,7 @@ défaut, Timefold restant optionnel (voir `plan_migration_multi_solver.md`).
 
 ## 3. Isolation des Environnements et Containerisation
 
-Pour éviter de polluer le système hôte avec des dépendances globales et garantir la portabilité du projet, Klepsydrix implémente une isolation stricte des environnements de développement.
+Pour éviter de polluer le système hôte avec des dépendances globales et garantir la portabilité du projet, Skolastix implémente une isolation stricte des environnements de développement.
 
 ### A. Backend Python : Environnement Virtuel (`.venv`)
 Le backend utilise un environnement virtuel local pour isoler les packages Python :
@@ -148,7 +148,7 @@ Pour simplifier les redémarrages de l'environnement de **développement**, un s
 - **Chemin** : `./start_services.sh`
 - **Fonctionnalités** :
   - `start` : Lance le backend FastAPI et le frontend Vite en tâche de fond, redirigeant les sorties dans `logs/backend.log` et `logs/frontend.log`.
-  - `stop` : Arrête proprement les processus Klepsydrix de ces ports (jamais un autre programme), en laissant aux résolutions en cours le temps d'enregistrer leur meilleure solution (§27.D).
+  - `stop` : Arrête proprement les processus Skolastix de ces ports (jamais un autre programme), en laissant aux résolutions en cours le temps d'enregistrer leur meilleure solution (§27.D).
   - `status` : Affiche l'état des ports, les PIDs, et le port vers lequel Vite relaie `/api`.
   - Ports : `KLEPSYDRIX_BACKEND_PORT` / `KLEPSYDRIX_FRONTEND_PORT` (8000 et 3000 par défaut), voir §27.B.
   - `logs` : Affiche les 10 dernières lignes de logs pour chaque service.
@@ -210,7 +210,7 @@ sequenceDiagram
 
 ## 5. Moteur d'API Générique Dynamique et RPC
 
-Pour accélérer le développement et supprimer le code chaudière (boilerplate), Klepsydrix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/api/generic.py).
+Pour accélérer le développement et supprimer le code chaudière (boilerplate), Skolastix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/api/generic.py).
 
 ### A. Découverte et Cartographie Automatique (MODEL_MAP)
 Au démarrage du serveur, tous les modèles Python du dossier `backend/app/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
@@ -298,7 +298,7 @@ def _validate_classroom_id_immutable(self, key, value):
 - **Pas un remplaçant général de `@constrains`** : `@constrains` reste le choix par défaut de ce projet pour toute logique métier multi-étapes (requêtes, cascades, création/modification d'autres enregistrements) — un `@validates` n'a que `(key, value)`, mal adapté à ce genre de logique. `@validates` n'est le bon outil que pour ce cas précis et étroit : détecter fiablement un changement réel de valeur, immunisé contre l'ordre d'exécution d'autres méthodes ou un autoflush intermédiaire.
 
 ### E. Formulaires Réactifs et Pattern `@onchange` (Draft in-memory)
-Pour offrir une expérience utilisateur ultra-réactive sans pour autant dupliquer la logique métier entre le frontend et le backend, Klepsydrix implémente un pattern inspiré de l'ORM Odoo : l'évaluation en mémoire des brouillons (Drafts) via le décorateur `@onchange`.
+Pour offrir une expérience utilisateur ultra-réactive sans pour autant dupliquer la logique métier entre le frontend et le backend, Skolastix implémente un pattern inspiré de l'ORM Odoo : l'évaluation en mémoire des brouillons (Drafts) via le décorateur `@onchange`.
 
 **1. Logique Backend Centralisée**
 Les règles de synchronisation des champs (ex: décocher automatiquement "même journée" si l'utilisateur coche "demi-journées d'écart") sont écrites directement sur le modèle SQLAlchemy sous forme de méthodes de classe annotées avec `@onchange('champ_declencheur')`.
@@ -307,7 +307,7 @@ Les règles de synchronisation des champs (ex: décocher automatiquement "même 
 - Ce delta est renvoyé instantanément au frontend.
 
 ### F. Mécanisme des Actions Personnalisées (`__actions__`)
-Klepsydrix permet d'enrichir les interfaces génériques (`GenericForm.vue`, `GenericList.vue`) en injectant des boutons d'actions contextuels directement pilotés par le modèle backend.
+Skolastix permet d'enrichir les interfaces génériques (`GenericForm.vue`, `GenericList.vue`) en injectant des boutons d'actions contextuels directement pilotés par le modèle backend.
 
 **Déclaration sur le modèle**
 L'attribut de classe `__actions__` définit la liste des actions disponibles pour la ressource. L'API générique lit cet attribut et l'envoie au frontend en même temps que le schéma.
@@ -935,7 +935,7 @@ Avant de lancer le calcul d'optimisation, le solveur filtre les créneaux récup
 Le solveur réduit drastiquement le champ des possibles en n'autorisant les cours à démarrer qu'à des heures rondes (8h00, 8h30, 9h00...). S'il devait évaluer chaque point de départ possible toutes les 15 minutes, le temps de calcul augmenterait de manière exponentielle.
 
 ### C. Couplage Strict entre le Pas de la Grille et la Durée
-Contrairement à une approche libre, Klepsydrix impose un couplage fort entre le pas de la grille de l'établissement et la durée réelle des cours pour garantir la stabilité algorithmique, notamment lors des décompositions complexes (barrettes, chevauchements).
+Contrairement à une approche libre, Skolastix impose un couplage fort entre le pas de la grille de l'établissement et la durée réelle des cours pour garantir la stabilité algorithmique, notamment lors des décompositions complexes (barrettes, chevauchements).
 - **Pas de la grille (`STANDARD_TIMESLOT_DURATION`)** : Détermine la taille des blocs de construction de l'emploi du temps (ex: 5, 10, 15, 30 ou 60 minutes).
 - **Durée réelle du cours (`c.duration_minutes`)** : Doit obligatoirement être un **multiple exact** du pas de la grille. Par exemple, avec un pas de 60 minutes, un cours peut durer 60, 120, ou 180 minutes, mais pas 90. Cette règle assure que chaque cours occupe un nombre entier de "créneaux de base", permettant au solveur d'utiliser des matrices d'occupation binaires et garantissant l'intégrité des découpages (offsets entiers) lors des compositions mathématiques (ex: Modes 3 et 4).
 
@@ -969,7 +969,7 @@ Pour `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE` (`wizard_grid_settings.py::_render_displ
 
 ## 11. Gestion des Transactions et Cycle de Vie (Unit of Work)
 
-Klepsydrix utilise un modèle de transaction lié au cycle de vie de la requête HTTP (**Session per Request** ou **Unit of Work**). Ce mécanisme garantit l'atomicité des opérations : soit l'intégralité des modifications de la base de données effectuées durant une requête HTTP est sauvegardée, soit rien n'est conservé en cas d'erreur.
+Skolastix utilise un modèle de transaction lié au cycle de vie de la requête HTTP (**Session per Request** ou **Unit of Work**). Ce mécanisme garantit l'atomicité des opérations : soit l'intégralité des modifications de la base de données effectuées durant une requête HTTP est sauvegardée, soit rien n'est conservé en cas d'erreur.
 
 ### A. Le mécanisme d'injection de dépendance (`yield db`)
 
@@ -1039,7 +1039,7 @@ pour les deux moteurs : SolverForge les reproduit avec ses propres mécanismes (
 `#[planning_pin]`, `week_type` comme variable de décision avec sa plage `week_type_range`,
 cours des autres établissements épinglés d'office). Voir §26.*
 
-L'intégration du solveur Timefold au sein de Klepsydrix soulève des défis spécifiques concernant l'affectation des salles (qui est une variable de planification au même titre que les créneaux horaires) et la gestion des cours complexes (Pôle Sciences, Co-enseignement).
+L'intégration du solveur Timefold au sein de Skolastix soulève des défis spécifiques concernant l'affectation des salles (qui est une variable de planification au même titre que les créneaux horaires) et la gestion des cours complexes (Pôle Sciences, Co-enseignement).
 
 ### A. Phase de Construction (CH) vs Optimisation (LS)
 Timefold procède systématiquement en deux phases :
@@ -1102,7 +1102,7 @@ Dans les deux cas, la valeur ne bouge jamais (le cours est épinglé) et n'est j
 
 ## 13. Aide au Placement (Interactive Heatmap) & Explicabilité
 
-Pour faciliter l'interaction homme-machine (IHM) et le placement manuel des cours, Klepsydrix intègre une architecture d'évaluation incrémentale en mémoire (Heatmap).
+Pour faciliter l'interaction homme-machine (IHM) et le placement manuel des cours, Skolastix intègre une architecture d'évaluation incrémentale en mémoire (Heatmap).
 
 *Le principe ci-dessous (évaluation sans écriture, cours déplacé virtuellement sur chaque créneau,
 justifications par contrainte) est commun aux deux moteurs ; le schéma décrit la version Timefold
@@ -1164,7 +1164,7 @@ trois niveaux (§26.G), les objectifs sont en `Medium` et seule la stabilité re
 le raisonnement sur le niveau `Hard` est inchangé : non-placement à -1, toute autre contrainte dure
 à -1000.*
 
-Dans la réalité des établissements scolaires, il arrive fréquemment que les contraintes soient contradictoires (ex: volume d'heures d'un enseignant supérieur à ses disponibilités). Plutôt que de bloquer la résolution en renvoyant un échec ou un emploi du temps rempli de conflits durs physiques, Klepsydrix implémente le patron d'**Overconstrained Planning** (Planification surcontrainte).
+Dans la réalité des établissements scolaires, il arrive fréquemment que les contraintes soient contradictoires (ex: volume d'heures d'un enseignant supérieur à ses disponibilités). Plutôt que de bloquer la résolution en renvoyant un échec ou un emploi du temps rempli de conflits durs physiques, Skolastix implémente le patron d'**Overconstrained Planning** (Planification surcontrainte).
 
 ### A. Variables Nullables (`allows_unassigned`)
 La variable de planification `timeslot` de la classe `PlanningCourse` est configurée avec `allows_unassigned=True`. Cela autorise le solveur à laisser la variable à `None` (cours non placé), ce qui se traduit dans l'IHM par un cours dans l'état `UNPLACED` sans créneau horaire associé.
@@ -1176,7 +1176,7 @@ Une implémentation classique de l'Overconstrained Planning consiste à pénalis
 * Les scores `Hard` étant strictement prioritaires sur les `Soft` dans Timefold, le solveur considère `-1 Hard` comme infiniment pire que `0 Hard`. Il refuse donc de faire passer temporairement un cours à l'état conflictuel pour réorganiser l'emploi du temps, ce qui bloque la recherche locale dans un minimum local.
 
 ### C. Alignement des Pénalités sur le Score Hard (`ONE_HARD` pour la non-assignation, `of_hard(1000)` pour tout le reste)
-Pour surmonter cette impasse, Klepsydrix applique une pénalité de non-assignation directement dans le score **`Hard`** via la contrainte `penalize_unassigned_course` (`COURSE_PLACEMENT`) / `unassigned_room_assignment_penalty` (`CLASSROOM_ASSIGNMENT`), avec un poids de `1` (`HardSoftScore.ONE_HARD`) — ce sont les DEUX SEULES contraintes dures de tout le solveur à rester à ce poids, délibérément : ce sont les valves d'échappement de l'Overconstrained Planning, la référence par rapport à laquelle tout le reste doit être strictement plus cher.
+Pour surmonter cette impasse, Skolastix applique une pénalité de non-assignation directement dans le score **`Hard`** via la contrainte `penalize_unassigned_course` (`COURSE_PLACEMENT`) / `unassigned_room_assignment_penalty` (`CLASSROOM_ASSIGNMENT`), avec un poids de `1` (`HardSoftScore.ONE_HARD`) — ce sont les DEUX SEULES contraintes dures de tout le solveur à rester à ce poids, délibérément : ce sont les valves d'échappement de l'Overconstrained Planning, la référence par rapport à laquelle tout le reste doit être strictement plus cher.
 
 ```mermaid
 graph TD
@@ -1474,7 +1474,7 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 
 **Le besoin** : un nouveau type de vue générique — un tableau où une colonne peut être "explosée" en une colonne par valeur distincte d'un champ (un peu comme un TCD/pivot), avec un champ à la croisée ligne × colonne. Point de départ de la réflexion : le module Odoo `web_grid_view` (grille temps/employé façon feuille d'heures).
 
-**Rejet du modèle Odoo (`read_grid` + méthode d'ajustement)** : la vue grid d'Odoo est un **pivot d'agrégation serveur** — `read_grid` fait un group-by lignes × colonnes avec une mesure agrégée (somme), et l'édition d'une cellule agrégée appelle une méthode Python métier dédiée par modèle (`adjust_name`) qui "réconcilie" la valeur cible en créant/scindant les enregistrements réels. Ce mécanisme suppose du code Python spécifique à chaque modèle voulant une grille — à l'opposé du moteur générique de Klepsydrix (zéro code par modèle, piloté par le schéma OpenAPI + `ui.json`). Décision : **ne jamais éditer une cellule agrégée directement** — l'édition continue de se faire sur les enregistrements réels (`Service`/`ServiceRepartition`), ailleurs dans l'app. Ça élimine le besoin d'un équivalent à `adjust_name`.
+**Rejet du modèle Odoo (`read_grid` + méthode d'ajustement)** : la vue grid d'Odoo est un **pivot d'agrégation serveur** — `read_grid` fait un group-by lignes × colonnes avec une mesure agrégée (somme), et l'édition d'une cellule agrégée appelle une méthode Python métier dédiée par modèle (`adjust_name`) qui "réconcilie" la valeur cible en créant/scindant les enregistrements réels. Ce mécanisme suppose du code Python spécifique à chaque modèle voulant une grille — à l'opposé du moteur générique de Skolastix (zéro code par modèle, piloté par le schéma OpenAPI + `ui.json`). Décision : **ne jamais éditer une cellule agrégée directement** — l'édition continue de se faire sur les enregistrements réels (`Service`/`ServiceRepartition`), ailleurs dans l'app. Ça élimine le besoin d'un équivalent à `adjust_name`.
 
 **Principe fondateur** : le pivot se construit toujours à partir d'**une seule ressource de base** (dans tous les cas d'usage validés : `services`), jamais en filtrant directement une ressource enfant. Toutes les briques ci-dessous s'appliquent sur les enregistrements de cette ressource, chargés une fois puis regroupés côté client.
 
@@ -1539,7 +1539,7 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 
 **Le besoin** : le seul wizard du projet (« Décomposer le cours ») était un composant Vue de ~540 lignes entièrement écrit à la main — sa propre UI multi-écrans, son propre chargement de données, ses 3 appels RPC nommés en dur côté frontend ET backend (`rpc_get_available_modes`, `rpc_preview_composition`, `rpc_save_composition`), et son enregistrement dans une table `componentsMap` codée en dur dans `GenericForm.vue` (import + entrée de dict à ajouter à chaque nouveau wizard). Aucune de ces briques n'était réutilisable pour un futur wizard. `rpc_get_available_modes` a depuis été supprimée (voir point 4bis plus bas) — remplacée par une ressource virtuelle générique, pas par une nouvelle RPC dédiée.
 
-**Rejet de la persistance façon Odoo** : le mécanisme de wizard d'Odoo repose sur un `TransientModel` — une vraie ligne en base, temporaire, créée/modifiée/relue à chaque étape. Décision explicite de ne pas suivre ce modèle ici : (1) le pattern déjà en place (chaque appel RPC reçoit l'état complet en paramètres et renvoie un résultat calculé, sans rien persister) fonctionne déjà et est plus simple (pas de table à créer, pas de purge des brouillons abandonnés à gérer) ; (2) `TransientModel` chez Klepsydrix (section B) n'a de toute façon aucune table et, depuis le refactor vers le polymorphisme documenté dans cette même section B, ses `create()`/`update()`/`delete()` lèvent systématiquement — le réutiliser pour des brouillons de wizard aurait demandé une classe sœur, pas une réutilisation gratuite malgré le nom identique à celui d'Odoo.
+**Rejet de la persistance façon Odoo** : le mécanisme de wizard d'Odoo repose sur un `TransientModel` — une vraie ligne en base, temporaire, créée/modifiée/relue à chaque étape. Décision explicite de ne pas suivre ce modèle ici : (1) le pattern déjà en place (chaque appel RPC reçoit l'état complet en paramètres et renvoie un résultat calculé, sans rien persister) fonctionne déjà et est plus simple (pas de table à créer, pas de purge des brouillons abandonnés à gérer) ; (2) `TransientModel` chez Skolastix (section B) n'a de toute façon aucune table et, depuis le refactor vers le polymorphisme documenté dans cette même section B, ses `create()`/`update()`/`delete()` lèvent systématiquement — le réutiliser pour des brouillons de wizard aurait demandé une classe sœur, pas une réutilisation gratuite malgré le nom identique à celui d'Odoo.
 
 **Principe retenu** : l'état du brouillon vit uniquement dans `GenericWizard.vue` (un objet réactif), jamais en base, entre les appels RPC déclarés par étape — même philosophie que le mécanisme déjà en place, mais généralisée.
 
@@ -2200,7 +2200,7 @@ barre de pagination, à droite du badge "X sélectionné(s)" (`showGroupByWidget
 
 ### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/modules/base_school_french/models/sts_naming.py`)
 
-**Le besoin** : STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts. Côté Klepsydrix cet identifiant vit dans deux tables — `Division.code` et `Group.name` — donc dans deux modèles qui ne se connaissent pas. Poser la contrainte des deux côtés à coups de copier-coller la ferait diverger à la première évolution.
+**Le besoin** : STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts. Côté Skolastix cet identifiant vit dans deux tables — `Division.code` et `Group.name` — donc dans deux modèles qui ne se connaissent pas. Poser la contrainte des deux côtés à coups de copier-coller la ferait diverger à la première évolution.
 
 **Le pattern retenu** : un module `core/` **pur** porte la règle, et les deux `@constrains()` l'appellent, chacun en s'excluant lui-même de la recherche de doublon.
 
@@ -2347,7 +2347,7 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
-Une même instance Klepsydrix peut héberger plusieurs bases indépendantes (une par établissement/
+Une même instance Skolastix peut héberger plusieurs bases indépendantes (une par établissement/
 client). Aucun registre à maintenir : les bases sont **découvertes** (`backend/app/core/
 db_registry.py`) — SQLite : chaque fichier `*.db` du répertoire `database.directory` (voir §3.C),
 le nom de fichier est le slug ; PostgreSQL : chaque base du serveur dont le nom commence par
@@ -2412,7 +2412,7 @@ historique mono-base) si ce moteur n'a jamais été enregistré dans le registre
 moteurs de test, isolés par construction).
 
 **Limite assumée** : cet état reste en mémoire process, contrairement à `exclusive_mode_state` (une
-vraie table, voir §11) — insuffisant si Klepsydrix tournait un jour en plusieurs processus/instances
+vraie table, voir §11) — insuffisant si Skolastix tournait un jour en plusieurs processus/instances
 en parallèle (répartition de charge). Acceptable tant qu'un seul process tourne par déploiement,
 l'hypothèse implicite de toute l'architecture actuelle du solveur (thread du même process). À
 reconsidérer sur le même modèle qu'`exclusive_mode_state` si ce besoin devient réel.
@@ -3462,7 +3462,7 @@ une paire `super_admins` configurée. `login_local` (`auth_endpoints.py`) fixe l
 `subject = payload.identifier` **sans jamais retenir dans quelle base ce couple a été vérifié** : un
 admin d'une base quelconque pourrait donc usurper le statut super-admin sur **toute l'instance**, pas
 seulement sur sa propre base. Un fournisseur OIDC fédéré n'a pas ce problème : le `sub` est émis et
-contrôlé par le fournisseur externe, hors de portée d'un admin de base Klepsydrix — seul `local` est
+contrôlé par le fournisseur externe, hors de portée d'un admin de base Skolastix — seul `local` est
 concerné, pas les identity providers en général.
 
 **Le trou qui justifie un second mécanisme** : si le seul provider actif de l'instance est `local`
@@ -3675,12 +3675,12 @@ barrettes. Trois modes de génération se rencontrent :
    bin-packing/coloration de graphe.
 2. **« En réservant un créneau supplémentaire pour du tronc commun »** : réaffecte les élèves aux
    classes elles-mêmes selon leurs spécialités — touche un périmètre différent (composition des
-   `Division`), écarté de Klepsydrix pour cette raison (déjà un chantier séparé, l'écran
+   `Division`), écarté de Skolastix pour cette raison (déjà un chantier séparé, l'écran
    "Affectation élèves").
 3. **« En minimisant les liens entre les groupes »** : aucun alignement précalculé, la non-collision
    est déléguée au moteur de placement.
 
-**Klepsydrix retient le mode 3 en v1** : aucun `Alignment` n'est construit par le wizard de
+**Skolastix retient le mode 3 en v1** : aucun `Alignment` n'est construit par le wizard de
 génération — chaque `Service` de spécialité est posé directement sur un `Group` (voir C
 ci-dessous), et la non-collision entre les spécialités choisies par un même élève repose
 entièrement sur le mécanisme générique déjà en place (`ClassPartLink` auto-généré entre
@@ -3691,7 +3691,7 @@ un chantier ultérieur distinct, greffé sur le même modèle de données.
 Point notable relevé lors de ce comparatif : la génération des cours de spécialité n'est pas
 toujours reliée au TRMD prévisionnel. Certains logiciels imposent un report **manuel** du nombre de
 groupes calculé vers les besoins prévisionnels ; d'autres font transiter la génération par leur
-concept de service, connecté nativement au TRMD. Klepsydrix suit cette seconde voie — voir C,
+concept de service, connecté nativement au TRMD. Skolastix suit cette seconde voie — voir C,
 génération automatique du gabarit `MefService`.
 
 ### B. Modèle de données
@@ -3803,7 +3803,7 @@ libharfbuzz0b` sur Debian/Ubuntu) — à prévoir dans `deploy/`.
 
 ### B. `get_values` lit via `read()`/`browse()`, jamais par traversée
 
-Contrainte de **sécurité**, pas de style. Le moteur de droits de Klepsydrix s'applique à `read()`
+Contrainte de **sécurité**, pas de style. Le moteur de droits de Skolastix s'applique à `read()`
 (§18.B), pas au graphe d'objets — contrairement à Odoo, dont l'ORM applique les `ir.rules` à toute
 lecture, y compris obtenue par traversée. Un `{% for course in division.courses %}` dans un gabarit
 sortirait donc **tout**, hors domaine compris.

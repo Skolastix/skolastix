@@ -1,6 +1,6 @@
 # Guide super-administrateur
 
-Ce document s'adresse au **super-administrateur** de l'instance Klepsydrix : la personne qui
+Ce document s'adresse au **super-administrateur** de l'instance Skolastix : la personne qui
 héberge et exploite le serveur, distincte du chef d'établissement (voir
 [chef_etablissement_doc.md](chef_etablissement_doc.md)), qui n'a lui accès qu'aux données de sa
 propre base.
@@ -31,7 +31,7 @@ restauration, suppression — ni création, ni duplication).
 
 ### Architecture globale
 
-Vue d'ensemble de l'instance Klepsydrix et de ses échanges avec l'extérieur, notamment avec
+Vue d'ensemble de l'instance Skolastix et de ses échanges avec l'extérieur, notamment avec
 SIECLE / STS-web (l'échange de données d'établissement utilisé dans l'Éducation nationale) :
 
 ```mermaid
@@ -42,7 +42,7 @@ flowchart TD
         WASM["Moteur SolverForge<br/>en WebAssembly<br/>(calcul dans le navigateur, par défaut)"]
     end
 
-    subgraph Instance["Instance Klepsydrix (serveur)"]
+    subgraph Instance["Instance Skolastix (serveur)"]
         FE["Frontend SPA<br/>Vue 3 + Vite"]
         BE["Backend API<br/>FastAPI"]
         Solver["Moteur de contraintes côté serveur<br/>SolverForge (Rust)<br/>ou Timefold (JVM, optionnel)"]
@@ -71,7 +71,7 @@ flowchart TD
 - **Export montant** (`emp_sts_<RNE>_<ANNEE>.xml`) : groupes, affectations d'élèves et emploi du
   temps renvoyés vers STS-web.
 - Ces échanges sont des **fichiers XML transmis par l'utilisateur** (dépôt/téléchargement manuel
-  dans l'IHM) : Klepsydrix n'établit aucune connexion réseau directe vers SIECLE/STS-web.
+  dans l'IHM) : Skolastix n'établit aucune connexion réseau directe vers SIECLE/STS-web.
 - Une même instance peut héberger **plusieurs bases** (une par établissement), chacune isolée des
   autres (voir §7) — le schéma ne représente qu'une seule base pour rester lisible.
 
@@ -81,10 +81,11 @@ flowchart TD
 
 Pour le détail technique de chaque composant, voir `specs/architecture.md`.
 
-### Qu'est-ce que Klepsydrix
+### Qu'est-ce que Skolastix
 
-Klepsydrix est une application de gestion des emplois du temps scolaires. Elle est déployée sous
-forme d'une **instance** de serveur qui peut héberger plusieurs **bases** indépendantes, une base
+Skolastix est une suite de gestion d'établissement scolaire, dont la première application,
+**Klepsydrix**, construit les emplois du temps. Skolastix est déployé sous forme d'une
+**instance** de serveur qui peut héberger plusieurs **bases** indépendantes, une base
 par établissement, chacune avec ses propres ressources (classes, enseignants, salles, emplois du
 temps) et ses propres comptes.
 
@@ -167,7 +168,7 @@ ci-dessus (§2.2). Le code peut être cloné directement dans le système de fic
 `node_modules`).
 
 **Alternative pour un poste autonome, sans droits administrateur** : la distribution Windows
-autonome (`Klepsydrix-<version>-setup.exe`, ou l'archive portable `.zip`). Elle s'installe pour
+autonome (`Skolastix-<version>-setup.exe`, ou l'archive portable `.zip`). Elle s'installe pour
 l'utilisateur courant, sans invite UAC et sans WSL2, et se met à jour toute seule, sur accord de
 l'utilisateur. Le démarrage automatique à l'ouverture de session est optionnel et désactivé par
 défaut. Elle fait tourner un serveur local réservé à ce poste (`127.0.0.1`), et son périmètre est
@@ -244,7 +245,7 @@ export KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010
 
 Le script ne reconnaît comme siens que les process de **ce** dépôt : son venv pour le backend,
 son Vite pour le frontend. Un port occupé par un autre programme n'est jamais arrêté par `stop`.
-`start` le signale au lieu de croire Klepsydrix déjà lancé. Si c'est le port du backend, il ne
+`start` le signale au lieu de croire Skolastix déjà lancé. Si c'est le port du backend, il ne
 démarre pas non plus le frontend, qui relaierait `/api` vers cet autre programme. Un frontend
 déjà lancé qui relaie vers un autre port que le backend configuré (par exemple après un premier
 `start` sans l'`export`) est relancé automatiquement ; `status` affiche vers quel port il
@@ -442,7 +443,7 @@ printing:                         # impression PDF, section facultative
 - **Cas PostgreSQL** : renseigner `database.host` (chemin de socket local commençant par `/`, ou
   hôte/IP distant), `port`, `user`, `password`, `database_prefix` (préfixé à chaque nom de base —
   ex. `klepsydrix_timetable`). L'authentification "peer" (socket Unix, sans mot de passe) convient
-  pour un PostgreSQL local. Chaque base logique Klepsydrix devient alors une base PostgreSQL
+  pour un PostgreSQL local. Chaque base logique Skolastix devient alors une base PostgreSQL
   distincte, nommée `<database_prefix><slug>`.
 - **Calcul automatique** (section `timetable_solver:`, module du même nom ; les anciens noms
   `SOLVER_*`, au premier niveau du fichier, restent lus — rien à réécrire sur une installation
@@ -496,7 +497,7 @@ printing:                         # impression PDF, section facultative
   instance (30 jours par défaut) — chaque requête authentifiée fait glisser cette fenêtre.
 - **`deploy/fail2ban/`** : filtres et exemples de jails fail2ban pour la connexion locale
   (`klepsydrix-local-login.conf`) et le mot de passe maître (`klepsydrix-master-auth.conf`).
-  **Non optionnel en production** : Klepsydrix ne verrouille jamais un compte applicativement après
+  **Non optionnel en production** : Skolastix ne verrouille jamais un compte applicativement après
   plusieurs échecs (choix assumé, voir `architecture.md` §17.H) — fail2ban est la SEULE protection
   anti-brute-force. Les jails attendent les logs au format écrit par `main.py`
   (`WARNING [db=...] backend.app.api.auth_endpoints: Échec de connexion...`), typiquement dans
@@ -796,7 +797,7 @@ configurer.
 - **Fournisseur.** La première version prend en charge **Albert** (DINUM), compatible OpenAI, hébergé
   sur des infrastructures qualifiées SecNumCloud, sans conservation des contenus. Chaque
   établissement obtient sa propre clé (ProConnect) : une clé par base, ce qui répartit les quotas.
-- **Réseau.** Le serveur Klepsydrix appelle le fournisseur (sortie HTTPS vers
+- **Réseau.** Le serveur Skolastix appelle le fournisseur (sortie HTTPS vers
   `albert.api.etalab.gouv.fr`) ; le navigateur, jamais. Ouvrir ce flux sortant si un pare-feu le
   bloque.
 - **Charge.** Le relais est asynchrone : une conversation en attente n'occupe aucun thread du

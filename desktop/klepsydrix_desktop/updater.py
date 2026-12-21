@@ -5,7 +5,7 @@ Flux publié sur GitHub Releases, à côté de l'archive et de `SHA256SUMS` (pro
 desktop/windows/build_windows_package.sh) :
 
     latest.json = {"version": "0.2.0",
-                   "url": "https://github.com/…/releases/download/v0.2.0/Klepsydrix-0.2.0-win-x64.zip",
+                   "url": "https://github.com/…/releases/download/v0.2.0/Skolastix-0.2.0-win-x64.zip",
                    "sha256": "<64 hex>", "size": 123456789,
                    "min_version": "0.1.0"}
 
@@ -86,7 +86,7 @@ def _check_url(url: str, manifest_url: str) -> None:
 
 
 def _open(url: str):
-    request = urllib.request.Request(url, headers={"User-Agent": "Klepsydrix-Updater"})
+    request = urllib.request.Request(url, headers={"User-Agent": "Skolastix-Updater"})
     context = ssl.create_default_context()
     if urllib.parse.urlparse(url).scheme == "https":
         return urllib.request.urlopen(request, timeout=NETWORK_TIMEOUT, context=context)
@@ -152,11 +152,11 @@ def check_for_update(manifest_url: str, current_version: str) -> Optional[Update
 
 
 def download(info: UpdateInfo, dest_dir: Path, progress: Optional[Callable[[int, Optional[int]], None]] = None) -> Path:
-    """Télécharge l'archive dans `dest_dir` (%TEMP%\\Klepsydrix\\update) en calculant son SHA-256
+    """Télécharge l'archive dans `dest_dir` (%TEMP%\\Skolastix\\update) en calculant son SHA-256
     au fil de l'eau ; supprime le fichier et lève UpdateIntegrityError si le hash diffère."""
     dest_dir.mkdir(parents=True, exist_ok=True)
-    target = dest_dir / f"Klepsydrix-{info.version}.zip"
-    partial = dest_dir / f"Klepsydrix-{info.version}.zip.part"
+    target = dest_dir / f"Skolastix-{info.version}.zip"
+    partial = dest_dir / f"Skolastix-{info.version}.zip.part"
     limit = info.size if info.size else ARCHIVE_MAX_BYTES
     digest = hashlib.sha256()
     received = 0
@@ -190,10 +190,10 @@ def download(info: UpdateInfo, dest_dir: Path, progress: Optional[Callable[[int,
 
 
 # Fichiers autorisés à la RACINE de l'archive, à côté de `app-<version>/` : la même archive sert
-# aussi de distribution portable (à extraire telle quelle, puis double-clic sur Klepsydrix.cmd).
-# Jamais extraits lors d'une mise à jour — le lanceur recopie lui-même Klepsydrix.cmd depuis la
+# aussi de distribution portable (à extraire telle quelle, puis double-clic sur Skolastix.cmd).
+# Jamais extraits lors d'une mise à jour — le lanceur recopie lui-même Skolastix.cmd depuis la
 # version active (voir __main__.py).
-ARCHIVE_ROOT_EXTRAS = {"Klepsydrix.cmd", "LISEZMOI.txt"}
+ARCHIVE_ROOT_EXTRAS = {"Skolastix.cmd", "LISEZMOI.txt"}
 
 
 def _safe_members(archive: zipfile.ZipFile, root_name: str) -> list:

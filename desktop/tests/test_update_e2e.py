@@ -52,7 +52,7 @@ def _version_files(version: str, manifest_url: str, broken: bool = False) -> dic
     files = {
         "build-info.json": (json.dumps({"version": version, "update_manifest_url": manifest_url}).encode(), 0o644),
         "python/bin/python3": (wrapper.encode(), 0o755),
-        "frontend/index.html": (f"<!doctype html><title>Klepsydrix {version}</title>".encode(), 0o644),
+        "frontend/index.html": (f"<!doctype html><title>Skolastix {version}</title>".encode(), 0o644),
     }
     for path in LAUNCHER_SRC.rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts:
@@ -83,7 +83,7 @@ def _write_archive(path: Path, version: str, manifest_url: str, broken: bool = F
 
 def _publish(feed: Path, version: str, base_url: str, manifest_url: str, corrupt_hash: bool = False,
              broken: bool = False) -> None:
-    archive = feed / f"Klepsydrix-{version}-win-x64.zip"
+    archive = feed / f"Skolastix-{version}-win-x64.zip"
     _write_archive(archive, version, manifest_url, broken)
     sha = hashlib.sha256(archive.read_bytes()).hexdigest()
     if corrupt_hash:

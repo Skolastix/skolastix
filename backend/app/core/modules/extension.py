@@ -56,7 +56,7 @@ _TRANSIENT_FIELD_ATTRS = ("_fields", "_field_info")
 
 
 def module_of(cls: type) -> str:
-    """Nom du module (au sens Klepsydrix) qui définit `cls`, déduit de son paquet Python."""
+    """Nom du module (au sens Skolastix) qui définit `cls`, déduit de son paquet Python."""
     parts = cls.__module__.split(".")
     if parts[:3] == ["backend", "app", "modules"] and len(parts) > 3:
         return parts[3]

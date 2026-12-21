@@ -1,4 +1,4 @@
-# Plan : rendre Klepsydrix modulaire
+# Plan : rendre Skolastix modulaire
 
 > **Statut : plan validé le 17 décembre 2026, en cours d'implémentation** (branche
 > `004-improve-modularity`) — avancement lot par lot au § 7.3. À déplacer dans `specs/archive/` une fois le chantier terminé ; les
@@ -48,7 +48,7 @@ Les décisions prises sont regroupées au [§ 8](#8-décisions-prises).
 
 ### 2.1 Ce qui aide déjà
 
-Klepsydrix s'inspire d'Odoo depuis le début, et une bonne partie du chemin est faite :
+Skolastix s'inspire d'Odoo depuis le début, et une bonne partie du chemin est faite :
 
 - l'API, les schémas et les routes sont **générés depuis les modèles**
   ([generic.py](../backend/app/api/generic.py)) : un modèle ajouté est exposé sans écrire de route ;
@@ -108,7 +108,7 @@ panneau par une suite de `v-if`. Un module ne peut donc pas ajouter de type de p
 
 Constats vérifiés dans le code et la documentation d'Odoo 18.0 (sources en [annexe B](#annexe-b--sources)).
 
-| Mécanisme d'Odoo | Ce que ça apporte | Coût | Pour Klepsydrix |
+| Mécanisme d'Odoo | Ce que ça apporte | Coût | Pour Skolastix |
 |---|---|---|---|
 | Dossier + `__manifest__.py` avec `depends` | Ordre de chargement clair | Faible | **Repris** |
 | `_inherit` : classes empilées, `super()` | Modifier un modèle sans toucher à son code | Moyen | **Repris**, simplifié |
@@ -125,11 +125,11 @@ Constats vérifiés dans le code et la documentation d'Odoo 18.0 (sources en [an
 
 **Ordre de grandeur.** Les 13 fichiers d'Odoo qui portent ces mécanismes totalisent environ
 28 000 lignes. Ce volume sert surtout la souplesse « chaque base a ses modules, modifiables à
-chaud ». C'est précisément ce dont Klepsydrix peut se passer.
+chaud ». C'est précisément ce dont Skolastix peut se passer.
 
 ## 4. Le choix structurant : un module vaut-il pour une base ou pour l'instance ?
 
-Klepsydrix sert plusieurs bases avec un seul processus, et les classes SQLAlchemy sont communes à
+Skolastix sert plusieurs bases avec un seul processus, et les classes SQLAlchemy sont communes à
 toutes. Si un module ajoute `serial_number` à `Material`, chaque lecture de matériel demande cette
 colonne, **dans toutes les bases**. Vérifié sur prototype : une base non mise à niveau répond
 `no such column: materials.serial_number`.
@@ -838,13 +838,13 @@ export default {
   qu'elle contient, et signale clairement tout manque.
 
 **Activer un module ne demande jamais de recompiler.** L'interface est compilée une fois par version de
-Klepsydrix, avec les composants de **tous** les modules livrés. Au chargement de la page, le serveur
+Skolastix, avec les composants de **tous** les modules livrés. Au chargement de la page, le serveur
 indique les modules actifs, et l'interface n'utilise que ceux-là. Le code des autres reste sur le
 serveur, sans être téléchargé.
 
 | Situation | Recompiler ? |
 |---|---|
-| Activer ou désactiver un module livré avec Klepsydrix | **Non**, redémarrer suffit |
+| Activer ou désactiver un module livré avec Skolastix | **Non**, redémarrer suffit |
 | Ajouter un module tiers sans composant graphique | **Non** : listes, formulaires, tableaux croisés et assistants sont génériques |
 | Ajouter un module tiers **avec** ses propres composants graphiques | Oui, car son code est absent de l'interface compilée |
 

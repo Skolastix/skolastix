@@ -201,7 +201,7 @@ def _parse_individus(root, flux: StsFlux):
             "birth_date": _text(individu, "DATE_NAISSANCE"),
             "civilite": _text(individu, "CIVILITE"),
             # SEXE vaut 1 ou 2, GRADE et FONCTION sont des codes de nomenclature : la traduction
-            # en valeurs Klepsydrix appartient au wizard, pas au parseur.
+            # en valeurs Skolastix appartient au wizard, pas au parseur.
             "sexe": _text(individu, "SEXE"),
             "grade_code": _text(individu, "GRADE"),
             "fonction_code": _text(individu, "FONCTION"),

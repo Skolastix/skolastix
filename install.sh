@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation (et mise à jour) de Klepsydrix depuis un clone du dépôt — voir
+# Installation (et mise à jour) de Skolastix depuis un clone du dépôt — voir
 # user_doc/superadmin_doc.md §2.
 #
 # Produit une installation qui fonctionne dans la configuration PAR DÉFAUT (SQLite, moteur

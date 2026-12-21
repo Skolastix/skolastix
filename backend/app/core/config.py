@@ -113,7 +113,7 @@ class LoggingConfig(BaseModel):
     point 2). Vide par défaut : logs sur la sortie standard uniquement (comportement historique,
     redirigés par start_services.sh / systemd). Renseigné, un fichier `klepsydrix.log` tournant y
     est AJOUTÉ (la sortie standard reste active) — la distribution Windows autonome le pointe vers
-    `%LOCALAPPDATA%\\Klepsydrix\\logs`, hors du dossier applicatif que les mises à jour remplacent.
+    `%LOCALAPPDATA%\\Skolastix\\logs`, hors du dossier applicatif que les mises à jour remplacent.
     """
     directory: Optional[str] = None
     # Rotation : taille max d'un fichier avant bascule, et nombre d'anciens fichiers conservés.
@@ -243,7 +243,7 @@ class SuperAdminPair(BaseModel):
     retenir DANS QUELLE base il a été vérifié (voir `database.py`/`auth_endpoints.py`). Une paire
     `super_admins` en `local` serait donc usurpable par n'importe quel admin de base, sur toute
     l'instance. Un fournisseur OIDC fédéré n'a pas ce problème (le `sub` est émis par le fournisseur
-    externe, hors de portée d'un admin de base Klepsydrix) — seul `local` est concerné.
+    externe, hors de portée d'un admin de base Skolastix) — seul `local` est concerné.
     """
     provider_key: str
     subject: str
@@ -326,7 +326,7 @@ class _YamlSourceWithEnvSubstitution(YamlConfigSettingsSource):
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "Klepsydrix"
+    PROJECT_NAME: str = "Skolastix"
     # Langue de l'instance (voir core/i18n) : celle d'un utilisateur qui n'en a pas choisi.
     language: str = "fr"
     API_V1_STR: str = "/api"
