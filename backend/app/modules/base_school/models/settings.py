@@ -45,7 +45,7 @@ class SystemSettingSchool(ModelExtension):
     def get_school_year(cls, db) -> int:
         """
         Millésime de l'année scolaire de la base, sur 4 chiffres (2026 = année 2026-2027).
-        Seule source de vérité de l'année : une base Klepsydrix vaut pour une année et une
+        Seule source de vérité de l'année : une base Skolastix vaut pour une année et une
         seule. Confrontée à ANNEE_SCOLAIRE/@ANNEE à chaque import de flux STS (voir
         base_school_french, wizards/sts_import.py).
         """

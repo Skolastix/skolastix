@@ -1,16 +1,16 @@
-# Dossier d'Architecture Logicielle (DAL) : Klepsydrix
+# Dossier d'Architecture Logicielle (DAL) : Skolastix
 
 **Version** : 2.0.0  
 **Statut** : Approuvé  
 **Dernière mise à jour** : 2026-12-16 (architecture multi-moteur, mode client, déploiement : §26 et §27)  
 
-Ce document décrit l'architecture globale cible du projet Klepsydrix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
+Ce document décrit l'architecture globale cible du projet Skolastix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
 ---
 
 ## 1. Vision et Objectifs Architecturaux
 
-Le logiciel Klepsydrix doit résoudre un problème d'optimisation hautement complexe (NP-complet) tout en offrant une réactivité digne d'une application de bureau. 
+Le logiciel Skolastix doit résoudre un problème d'optimisation hautement complexe (NP-complet) tout en offrant une réactivité digne d'une application de bureau. 
 
 ### Objectifs Clés
 - **Performance RAM (In-Memory)** : Le moteur de calcul doit travailler intégralement en mémoire vive pour évaluer des millions de combinaisons par seconde.
@@ -72,7 +72,7 @@ défaut, Timefold restant optionnel (voir `plan_migration_multi_solver.md`).
 
 ## 3. Isolation des Environnements et Containerisation
 
-Pour éviter de polluer le système hôte avec des dépendances globales et garantir la portabilité du projet, Klepsydrix implémente une isolation stricte des environnements de développement.
+Pour éviter de polluer le système hôte avec des dépendances globales et garantir la portabilité du projet, Skolastix implémente une isolation stricte des environnements de développement.
 
 ### A. Backend Python : Environnement Virtuel (`.venv`)
 Le backend utilise un environnement virtuel local pour isoler les packages Python :
@@ -87,7 +87,7 @@ Le backend utilise un environnement virtuel local pour isoler les packages Pytho
 
 La configuration de la base de données vit dans un fichier **`instance.yaml`**, à la racine du
 dépôt (non versionné — voir `instance.example.yaml`, le gabarit documenté et versionné). Le chemin
-peut être surchargé via la variable d'environnement `KLEPSYDRIX_CONFIG`. Ce fichier accueillera au
+peut être surchargé via la variable d'environnement `SKOLASTIX_CONFIG`. Ce fichier accueillera au
 fil des chantiers d'autres sections indépendantes (`server`, `smtp`, `auth`, `identity_providers`,
 `super_admins`...) — une seule imbrication par domaine, un seul fichier, pas de multiplication de
 fichiers de config.
@@ -107,9 +107,9 @@ database:
   directory: .                # obligatoire si backend=sqlite (répertoire des fichiers *.db)
   host: /var/run/postgresql   # obligatoire si backend=postgresql (socket local si commence par "/")
   port: 5432
-  user: klepsydrix
+  user: skolastix
   password: ${env:PGPASSWORD}
-  database_prefix: klepsydrix_
+  database_prefix: skolastix_
 ```
 Validation croisée (`DatabaseConfig`, `model_validator`) : `directory` exigé ssi `backend=sqlite`,
 `host` exigé ssi `backend=postgresql` — pas deux champs indépendamment requis.
@@ -131,11 +131,11 @@ logique de construction d'URL.
 
 **Suite de tests rejouable sur les deux backends** (`backend/tests/db_test_utils.py`) : chaque
 fichier de test construit son moteur via `make_test_engine()` (SQLite en mémoire par défaut,
-PostgreSQL local si `KLEPSYDRIX_TEST_DB_BACKEND=postgres`) au lieu de coder en dur
+PostgreSQL local si `SKOLASTIX_TEST_DB_BACKEND=postgres`) au lieu de coder en dur
 `sqlite:///:memory:` — factorise ce qui était dupliqué à l'identique dans 8 fichiers. Prérequis
 PostgreSQL local (une fois, pas de CI pour ce chantier — voir §20.B) :
 ```bash
-createdb -h /var/run/postgresql klepsydrix_test
+createdb -h /var/run/postgresql skolastix_test
 ```
 Le rôle du système d'exploitation courant (authentification "peer" par socket unix, sans mot de
 passe) est utilisé tel quel en local. `backend/tests/conftest.py` purge les tables au début de la
@@ -148,9 +148,9 @@ Pour simplifier les redémarrages de l'environnement de **développement**, un s
 - **Chemin** : `./start_services.sh`
 - **Fonctionnalités** :
   - `start` : Lance le backend FastAPI et le frontend Vite en tâche de fond, redirigeant les sorties dans `logs/backend.log` et `logs/frontend.log`.
-  - `stop` : Arrête proprement les processus Klepsydrix de ces ports (jamais un autre programme), en laissant aux résolutions en cours le temps d'enregistrer leur meilleure solution (§27.D).
+  - `stop` : Arrête proprement les processus Skolastix de ces ports (jamais un autre programme), en laissant aux résolutions en cours le temps d'enregistrer leur meilleure solution (§27.D).
   - `status` : Affiche l'état des ports, les PIDs, et le port vers lequel Vite relaie `/api`.
-  - Ports : `KLEPSYDRIX_BACKEND_PORT` / `KLEPSYDRIX_FRONTEND_PORT` (8000 et 3000 par défaut), voir §27.B.
+  - Ports : `SKOLASTIX_BACKEND_PORT` / `SKOLASTIX_FRONTEND_PORT` (8000 et 3000 par défaut), voir §27.B.
   - `logs` : Affiche les 10 dernières lignes de logs pour chaque service.
   - `restart` : Enchaîne un arrêt et un démarrage propre des services.
 
@@ -210,7 +210,7 @@ sequenceDiagram
 
 ## 5. Moteur d'API Générique Dynamique et RPC
 
-Pour accélérer le développement et supprimer le code chaudière (boilerplate), Klepsydrix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/api/generic.py).
+Pour accélérer le développement et supprimer le code chaudière (boilerplate), Skolastix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/api/generic.py).
 
 ### A. Découverte et Cartographie Automatique (MODEL_MAP)
 Au démarrage du serveur, tous les modèles Python du dossier `backend/app/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
@@ -298,7 +298,7 @@ def _validate_classroom_id_immutable(self, key, value):
 - **Pas un remplaçant général de `@constrains`** : `@constrains` reste le choix par défaut de ce projet pour toute logique métier multi-étapes (requêtes, cascades, création/modification d'autres enregistrements) — un `@validates` n'a que `(key, value)`, mal adapté à ce genre de logique. `@validates` n'est le bon outil que pour ce cas précis et étroit : détecter fiablement un changement réel de valeur, immunisé contre l'ordre d'exécution d'autres méthodes ou un autoflush intermédiaire.
 
 ### E. Formulaires Réactifs et Pattern `@onchange` (Draft in-memory)
-Pour offrir une expérience utilisateur ultra-réactive sans pour autant dupliquer la logique métier entre le frontend et le backend, Klepsydrix implémente un pattern inspiré de l'ORM Odoo : l'évaluation en mémoire des brouillons (Drafts) via le décorateur `@onchange`.
+Pour offrir une expérience utilisateur ultra-réactive sans pour autant dupliquer la logique métier entre le frontend et le backend, Skolastix implémente un pattern inspiré de l'ORM Odoo : l'évaluation en mémoire des brouillons (Drafts) via le décorateur `@onchange`.
 
 **1. Logique Backend Centralisée**
 Les règles de synchronisation des champs (ex: décocher automatiquement "même journée" si l'utilisateur coche "demi-journées d'écart") sont écrites directement sur le modèle SQLAlchemy sous forme de méthodes de classe annotées avec `@onchange('champ_declencheur')`.
@@ -307,7 +307,7 @@ Les règles de synchronisation des champs (ex: décocher automatiquement "même 
 - Ce delta est renvoyé instantanément au frontend.
 
 ### F. Mécanisme des Actions Personnalisées (`__actions__`)
-Klepsydrix permet d'enrichir les interfaces génériques (`GenericForm.vue`, `GenericList.vue`) en injectant des boutons d'actions contextuels directement pilotés par le modèle backend.
+Skolastix permet d'enrichir les interfaces génériques (`GenericForm.vue`, `GenericList.vue`) en injectant des boutons d'actions contextuels directement pilotés par le modèle backend.
 
 **Déclaration sur le modèle**
 L'attribut de classe `__actions__` définit la liste des actions disponibles pour la ressource. L'API générique lit cet attribut et l'envoie au frontend en même temps que le schéma.
@@ -788,7 +788,7 @@ elle-même** plutôt que dupliqué par provider :
 
 **Corrigé au passage, trouvé en creusant ce décalage** : `oidc_callback` déclarait `db: Session =
 Depends(get_db)` sans jamais l'utiliser dans son corps — vestige qui exigeait l'en-tête
-`X-Klepsydrix-Database` (`resolve_database`, sinon `428`) alors que ce callback est atteint par une
+`X-Skolastix-Database` (`resolve_database`, sinon `428`) alors que ce callback est atteint par une
 redirection NAVIGATEUR classique (retour du fournisseur d'identité), qui ne peut porter aucun
 en-tête personnalisé. Ce chemin était donc structurellement inatteignable tel quel. Retiré — ce
 callback n'a de toute façon besoin d'aucune base (il opère au niveau instance). Vérifié en
@@ -828,14 +828,14 @@ client (`get_client()`) : `status`, `wake`, `stop`, `active_jobs`.
 
 - `in_web` : l'exécuteur démarre avec le site (`hooks.py::on_startup`), appelé directement
   (`LocalClient`). `separate` : programme à part, `python -m backend.app.modules.timetable_solver.executor`
-  (`models/executor_service.py`, unité `deploy/systemd/klepsydrix-solver.service.example`), joint par
+  (`models/executor_service.py`, unité `deploy/systemd/skolastix-solver.service.example`), joint par
   un canal local (`RemoteClient`).
 - **Unicité** : verrou de fichier `run/solver_executor.lock` (`core/runtime_files.py`, `fcntl.flock` /
   `msvcrt.locking`), libéré par le système à la mort du processus. En `in_web`, un deuxième worker
   qui ne l'obtient pas (après 15 s d'attente, le temps qu'un prédécesseur se ferme au rechargement)
   **refuse de démarrer** avec un message qui dit quoi faire : jamais de worker « plus égal que les
   autres », ni de reprise du rôle d'un worker à l'autre. Le dossier `run/` est à côté du fichier de
-  configuration (`KLEPSYDRIX_CONFIG`), ou `KLEPSYDRIX_RUNTIME_DIR` (la suite de tests s'en sert).
+  configuration (`SKOLASTIX_CONFIG`), ou `SKOLASTIX_RUNTIME_DIR` (la suite de tests s'en sert).
 
 **Ce qui va en base : les changements d'état seulement** (`core/exclusive_mode.py`, colonnes `job_*` de
 `exclusive_mode_state`, une ligne par base — §15.T). Chaque transition est un `UPDATE … WHERE`
@@ -916,7 +916,7 @@ arrêt par le tube, remplacement), `test_executor_channel.py` (exécuteur dans u
 deux « workers » qui partagent sa file, client sans clé, messages non JSON, exécuteur absent puis
 démarré, exécuteur tué puis remplacé, case D). Calcul factice `TEST_SCRIPTED`
 (`tests/executor_test_kinds.py`), reconnu seulement quand la suite l'active
-(`KLEPSYDRIX_TEST_JOB_KINDS`).
+(`SKOLASTIX_TEST_JOB_KINDS`).
 
 ---
 
@@ -935,7 +935,7 @@ Avant de lancer le calcul d'optimisation, le solveur filtre les créneaux récup
 Le solveur réduit drastiquement le champ des possibles en n'autorisant les cours à démarrer qu'à des heures rondes (8h00, 8h30, 9h00...). S'il devait évaluer chaque point de départ possible toutes les 15 minutes, le temps de calcul augmenterait de manière exponentielle.
 
 ### C. Couplage Strict entre le Pas de la Grille et la Durée
-Contrairement à une approche libre, Klepsydrix impose un couplage fort entre le pas de la grille de l'établissement et la durée réelle des cours pour garantir la stabilité algorithmique, notamment lors des décompositions complexes (barrettes, chevauchements).
+Contrairement à une approche libre, Skolastix impose un couplage fort entre le pas de la grille de l'établissement et la durée réelle des cours pour garantir la stabilité algorithmique, notamment lors des décompositions complexes (barrettes, chevauchements).
 - **Pas de la grille (`STANDARD_TIMESLOT_DURATION`)** : Détermine la taille des blocs de construction de l'emploi du temps (ex: 5, 10, 15, 30 ou 60 minutes).
 - **Durée réelle du cours (`c.duration_minutes`)** : Doit obligatoirement être un **multiple exact** du pas de la grille. Par exemple, avec un pas de 60 minutes, un cours peut durer 60, 120, ou 180 minutes, mais pas 90. Cette règle assure que chaque cours occupe un nombre entier de "créneaux de base", permettant au solveur d'utiliser des matrices d'occupation binaires et garantissant l'intégrité des découpages (offsets entiers) lors des compositions mathématiques (ex: Modes 3 et 4).
 
@@ -969,7 +969,7 @@ Pour `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE` (`wizard_grid_settings.py::_render_displ
 
 ## 11. Gestion des Transactions et Cycle de Vie (Unit of Work)
 
-Klepsydrix utilise un modèle de transaction lié au cycle de vie de la requête HTTP (**Session per Request** ou **Unit of Work**). Ce mécanisme garantit l'atomicité des opérations : soit l'intégralité des modifications de la base de données effectuées durant une requête HTTP est sauvegardée, soit rien n'est conservé en cas d'erreur.
+Skolastix utilise un modèle de transaction lié au cycle de vie de la requête HTTP (**Session per Request** ou **Unit of Work**). Ce mécanisme garantit l'atomicité des opérations : soit l'intégralité des modifications de la base de données effectuées durant une requête HTTP est sauvegardée, soit rien n'est conservé en cas d'erreur.
 
 ### A. Le mécanisme d'injection de dépendance (`yield db`)
 
@@ -1039,7 +1039,7 @@ pour les deux moteurs : SolverForge les reproduit avec ses propres mécanismes (
 `#[planning_pin]`, `week_type` comme variable de décision avec sa plage `week_type_range`,
 cours des autres établissements épinglés d'office). Voir §26.*
 
-L'intégration du solveur Timefold au sein de Klepsydrix soulève des défis spécifiques concernant l'affectation des salles (qui est une variable de planification au même titre que les créneaux horaires) et la gestion des cours complexes (Pôle Sciences, Co-enseignement).
+L'intégration du solveur Timefold au sein de Skolastix soulève des défis spécifiques concernant l'affectation des salles (qui est une variable de planification au même titre que les créneaux horaires) et la gestion des cours complexes (Pôle Sciences, Co-enseignement).
 
 ### A. Phase de Construction (CH) vs Optimisation (LS)
 Timefold procède systématiquement en deux phases :
@@ -1102,7 +1102,7 @@ Dans les deux cas, la valeur ne bouge jamais (le cours est épinglé) et n'est j
 
 ## 13. Aide au Placement (Interactive Heatmap) & Explicabilité
 
-Pour faciliter l'interaction homme-machine (IHM) et le placement manuel des cours, Klepsydrix intègre une architecture d'évaluation incrémentale en mémoire (Heatmap).
+Pour faciliter l'interaction homme-machine (IHM) et le placement manuel des cours, Skolastix intègre une architecture d'évaluation incrémentale en mémoire (Heatmap).
 
 *Le principe ci-dessous (évaluation sans écriture, cours déplacé virtuellement sur chaque créneau,
 justifications par contrainte) est commun aux deux moteurs ; le schéma décrit la version Timefold
@@ -1164,7 +1164,7 @@ trois niveaux (§26.G), les objectifs sont en `Medium` et seule la stabilité re
 le raisonnement sur le niveau `Hard` est inchangé : non-placement à -1, toute autre contrainte dure
 à -1000.*
 
-Dans la réalité des établissements scolaires, il arrive fréquemment que les contraintes soient contradictoires (ex: volume d'heures d'un enseignant supérieur à ses disponibilités). Plutôt que de bloquer la résolution en renvoyant un échec ou un emploi du temps rempli de conflits durs physiques, Klepsydrix implémente le patron d'**Overconstrained Planning** (Planification surcontrainte).
+Dans la réalité des établissements scolaires, il arrive fréquemment que les contraintes soient contradictoires (ex: volume d'heures d'un enseignant supérieur à ses disponibilités). Plutôt que de bloquer la résolution en renvoyant un échec ou un emploi du temps rempli de conflits durs physiques, Skolastix implémente le patron d'**Overconstrained Planning** (Planification surcontrainte).
 
 ### A. Variables Nullables (`allows_unassigned`)
 La variable de planification `timeslot` de la classe `PlanningCourse` est configurée avec `allows_unassigned=True`. Cela autorise le solveur à laisser la variable à `None` (cours non placé), ce qui se traduit dans l'IHM par un cours dans l'état `UNPLACED` sans créneau horaire associé.
@@ -1176,7 +1176,7 @@ Une implémentation classique de l'Overconstrained Planning consiste à pénalis
 * Les scores `Hard` étant strictement prioritaires sur les `Soft` dans Timefold, le solveur considère `-1 Hard` comme infiniment pire que `0 Hard`. Il refuse donc de faire passer temporairement un cours à l'état conflictuel pour réorganiser l'emploi du temps, ce qui bloque la recherche locale dans un minimum local.
 
 ### C. Alignement des Pénalités sur le Score Hard (`ONE_HARD` pour la non-assignation, `of_hard(1000)` pour tout le reste)
-Pour surmonter cette impasse, Klepsydrix applique une pénalité de non-assignation directement dans le score **`Hard`** via la contrainte `penalize_unassigned_course` (`COURSE_PLACEMENT`) / `unassigned_room_assignment_penalty` (`CLASSROOM_ASSIGNMENT`), avec un poids de `1` (`HardSoftScore.ONE_HARD`) — ce sont les DEUX SEULES contraintes dures de tout le solveur à rester à ce poids, délibérément : ce sont les valves d'échappement de l'Overconstrained Planning, la référence par rapport à laquelle tout le reste doit être strictement plus cher.
+Pour surmonter cette impasse, Skolastix applique une pénalité de non-assignation directement dans le score **`Hard`** via la contrainte `penalize_unassigned_course` (`COURSE_PLACEMENT`) / `unassigned_room_assignment_penalty` (`CLASSROOM_ASSIGNMENT`), avec un poids de `1` (`HardSoftScore.ONE_HARD`) — ce sont les DEUX SEULES contraintes dures de tout le solveur à rester à ce poids, délibérément : ce sont les valves d'échappement de l'Overconstrained Planning, la référence par rapport à laquelle tout le reste doit être strictement plus cher.
 
 ```mermaid
 graph TD
@@ -1474,7 +1474,7 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 
 **Le besoin** : un nouveau type de vue générique — un tableau où une colonne peut être "explosée" en une colonne par valeur distincte d'un champ (un peu comme un TCD/pivot), avec un champ à la croisée ligne × colonne. Point de départ de la réflexion : le module Odoo `web_grid_view` (grille temps/employé façon feuille d'heures).
 
-**Rejet du modèle Odoo (`read_grid` + méthode d'ajustement)** : la vue grid d'Odoo est un **pivot d'agrégation serveur** — `read_grid` fait un group-by lignes × colonnes avec une mesure agrégée (somme), et l'édition d'une cellule agrégée appelle une méthode Python métier dédiée par modèle (`adjust_name`) qui "réconcilie" la valeur cible en créant/scindant les enregistrements réels. Ce mécanisme suppose du code Python spécifique à chaque modèle voulant une grille — à l'opposé du moteur générique de Klepsydrix (zéro code par modèle, piloté par le schéma OpenAPI + `ui.json`). Décision : **ne jamais éditer une cellule agrégée directement** — l'édition continue de se faire sur les enregistrements réels (`Service`/`ServiceRepartition`), ailleurs dans l'app. Ça élimine le besoin d'un équivalent à `adjust_name`.
+**Rejet du modèle Odoo (`read_grid` + méthode d'ajustement)** : la vue grid d'Odoo est un **pivot d'agrégation serveur** — `read_grid` fait un group-by lignes × colonnes avec une mesure agrégée (somme), et l'édition d'une cellule agrégée appelle une méthode Python métier dédiée par modèle (`adjust_name`) qui "réconcilie" la valeur cible en créant/scindant les enregistrements réels. Ce mécanisme suppose du code Python spécifique à chaque modèle voulant une grille — à l'opposé du moteur générique de Skolastix (zéro code par modèle, piloté par le schéma OpenAPI + `ui.json`). Décision : **ne jamais éditer une cellule agrégée directement** — l'édition continue de se faire sur les enregistrements réels (`Service`/`ServiceRepartition`), ailleurs dans l'app. Ça élimine le besoin d'un équivalent à `adjust_name`.
 
 **Principe fondateur** : le pivot se construit toujours à partir d'**une seule ressource de base** (dans tous les cas d'usage validés : `services`), jamais en filtrant directement une ressource enfant. Toutes les briques ci-dessous s'appliquent sur les enregistrements de cette ressource, chargés une fois puis regroupés côté client.
 
@@ -1539,7 +1539,7 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 
 **Le besoin** : le seul wizard du projet (« Décomposer le cours ») était un composant Vue de ~540 lignes entièrement écrit à la main — sa propre UI multi-écrans, son propre chargement de données, ses 3 appels RPC nommés en dur côté frontend ET backend (`rpc_get_available_modes`, `rpc_preview_composition`, `rpc_save_composition`), et son enregistrement dans une table `componentsMap` codée en dur dans `GenericForm.vue` (import + entrée de dict à ajouter à chaque nouveau wizard). Aucune de ces briques n'était réutilisable pour un futur wizard. `rpc_get_available_modes` a depuis été supprimée (voir point 4bis plus bas) — remplacée par une ressource virtuelle générique, pas par une nouvelle RPC dédiée.
 
-**Rejet de la persistance façon Odoo** : le mécanisme de wizard d'Odoo repose sur un `TransientModel` — une vraie ligne en base, temporaire, créée/modifiée/relue à chaque étape. Décision explicite de ne pas suivre ce modèle ici : (1) le pattern déjà en place (chaque appel RPC reçoit l'état complet en paramètres et renvoie un résultat calculé, sans rien persister) fonctionne déjà et est plus simple (pas de table à créer, pas de purge des brouillons abandonnés à gérer) ; (2) `TransientModel` chez Klepsydrix (section B) n'a de toute façon aucune table et, depuis le refactor vers le polymorphisme documenté dans cette même section B, ses `create()`/`update()`/`delete()` lèvent systématiquement — le réutiliser pour des brouillons de wizard aurait demandé une classe sœur, pas une réutilisation gratuite malgré le nom identique à celui d'Odoo.
+**Rejet de la persistance façon Odoo** : le mécanisme de wizard d'Odoo repose sur un `TransientModel` — une vraie ligne en base, temporaire, créée/modifiée/relue à chaque étape. Décision explicite de ne pas suivre ce modèle ici : (1) le pattern déjà en place (chaque appel RPC reçoit l'état complet en paramètres et renvoie un résultat calculé, sans rien persister) fonctionne déjà et est plus simple (pas de table à créer, pas de purge des brouillons abandonnés à gérer) ; (2) `TransientModel` chez Skolastix (section B) n'a de toute façon aucune table et, depuis le refactor vers le polymorphisme documenté dans cette même section B, ses `create()`/`update()`/`delete()` lèvent systématiquement — le réutiliser pour des brouillons de wizard aurait demandé une classe sœur, pas une réutilisation gratuite malgré le nom identique à celui d'Odoo.
 
 **Principe retenu** : l'état du brouillon vit uniquement dans `GenericWizard.vue` (un objet réactif), jamais en base, entre les appels RPC déclarés par étape — même philosophie que le mécanisme déjà en place, mais généralisée.
 
@@ -2200,7 +2200,7 @@ barre de pagination, à droite du badge "X sélectionné(s)" (`showGroupByWidget
 
 ### AA. Contrainte Métier Partagée par Deux Modèles (`backend/app/modules/base_school_french/models/sts_naming.py`)
 
-**Le besoin** : STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts. Côté Klepsydrix cet identifiant vit dans deux tables — `Division.code` et `Group.name` — donc dans deux modèles qui ne se connaissent pas. Poser la contrainte des deux côtés à coups de copier-coller la ferait diverger à la première évolution.
+**Le besoin** : STS-web exige que classes, groupes et regroupements portent des identifiants tous distincts. Côté Skolastix cet identifiant vit dans deux tables — `Division.code` et `Group.name` — donc dans deux modèles qui ne se connaissent pas. Poser la contrainte des deux côtés à coups de copier-coller la ferait diverger à la première évolution.
 
 **Le pattern retenu** : un module `core/` **pur** porte la règle, et les deux `@constrains()` l'appellent, chacun en s'excluant lui-même de la recherche de doublon.
 
@@ -2347,7 +2347,7 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
-Une même instance Klepsydrix peut héberger plusieurs bases indépendantes (une par établissement/
+Une même instance Skolastix peut héberger plusieurs bases indépendantes (une par établissement/
 client). Aucun registre à maintenir : les bases sont **découvertes** (`backend/app/core/
 db_registry.py`) — SQLite : chaque fichier `*.db` du répertoire `database.directory` (voir §3.C),
 le nom de fichier est le slug ; PostgreSQL : chaque base du serveur dont le nom commence par
@@ -2358,7 +2358,7 @@ supplémentaire.
 
 ### A. Résolution de la base par requête — dépendances FastAPI, pas de middleware
 
-`resolve_database` (`backend/app/core/database.py`) lit l'en-tête **`X-Klepsydrix-Database`**,
+`resolve_database` (`backend/app/core/database.py`) lit l'en-tête **`X-Skolastix-Database`**,
 valide le slug contre le registre (`db_registry.is_known_slug`, avec un chemin rapide pour un slug
 déjà résolu par ce process — évite un `glob`/une requête PostgreSQL à chaque requête), échoue en
 `428 {code: "DATABASE_REQUIRED"}` ou `404 {code: "DATABASE_UNKNOWN"}`, et échoue l'en-tête en
@@ -2412,7 +2412,7 @@ historique mono-base) si ce moteur n'a jamais été enregistré dans le registre
 moteurs de test, isolés par construction).
 
 **Limite assumée** : cet état reste en mémoire process, contrairement à `exclusive_mode_state` (une
-vraie table, voir §11) — insuffisant si Klepsydrix tournait un jour en plusieurs processus/instances
+vraie table, voir §11) — insuffisant si Skolastix tournait un jour en plusieurs processus/instances
 en parallèle (répartition de charge). Acceptable tant qu'un seul process tourne par déploiement,
 l'hypothèse implicite de toute l'architecture actuelle du solveur (thread du même process). À
 reconsidérer sur le même modèle qu'`exclusive_mode_state` si ce besoin devient réel.
@@ -2422,8 +2422,8 @@ l'exécuteur (appel direct en `server_executor: in_web`, canal local en `separat
 
 ### D. Frontend — cookie, écho d'en-tête, sélecteur de base
 
-`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Klepsydrix-Database` depuis le
-cookie `klepsydrix_db` (`services/dbSession.ts`, `SameSite=Lax`, non-HttpOnly) sur chaque requête —
+`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Skolastix-Database` depuis le
+cookie `skolastix_db` (`services/dbSession.ts`, `SameSite=Lax`, non-HttpOnly) sur chaque requête —
 extension directe du mécanisme déjà en place pour `X-Write-Token` (même wrapper, même fichier), pas
 un nouveau pattern. Deux anomalies distinctes, deux réactions distinctes :
 - Le backend rejette explicitement la base (corps `{"detail": {"code": "DATABASE_REQUIRED" |
@@ -2462,12 +2462,12 @@ Console Admin", lot 6) — aucun des deux ne remplace l'autre :
 **Vitest** (`frontend/vitest.config.ts`, `npm run test:unit`) : tests unitaires purs, sans serveur ni
 navigateur (`happy-dom`). `src/services/api.test.ts` couvre `apiFetch()` — le cœur du mécanisme
 multi-base/jeton d'écriture — en isolant chaque cas par `vi.resetModules()` (l'état, jeton d'écriture
-courant, vit dans une variable de module) : écho de l'en-tête `X-Klepsydrix-Database`, redirection
+courant, vit dans une variable de module) : écho de l'en-tête `X-Skolastix-Database`, redirection
 401 `NOT_AUTHENTICATED` (mais pas un 401 quelconque), redirection 404/428 `DATABASE_UNKNOWN`/
 `DATABASE_REQUIRED` (mais pas un 404 applicatif quelconque — distinction cruciale depuis que
 `instance_endpoints.py` renvoie aussi des 404 en texte libre), rechargement forcé sur désaccord
 d'écho, `write-token:stale` uniquement quand le jeton était déjà connu. `src/services/dbSession.
-test.ts` couvre le cookie `klepsydrix_db` lui-même. ⚠️ Bug trouvé PAR ce test (pas par l'usage réel) :
+test.ts` couvre le cookie `skolastix_db` lui-même. ⚠️ Bug trouvé PAR ce test (pas par l'usage réel) :
 `getSelectedDatabase()` traitait un cookie présent mais vidé (`Max-Age=0`, non évincé immédiatement
 par tous les environnements) comme une chaîne vide plutôt que `null` — corrigé pour traiter toute
 valeur vide comme "aucune base sélectionnée", jamais un slug valide de toute façon (voir
@@ -2554,7 +2554,7 @@ par erreur plus tard.
 Second bug de contextualisation des logs, distinct du précédent (§F) — trouvé lui aussi en
 vérifiant un cas réel (voir §17.H, jamais par pytest seul) : `current_db_slug` (le `ContextVar`
 lu par `DbContextFilter`) restait à sa valeur par défaut `"-"` même quand une base était bel et bien
-résolue pour la requête (`X-Klepsydrix-Database: timetable` envoyé et accepté). **Corrigé** —
+résolue pour la requête (`X-Skolastix-Database: timetable` envoyé et accepté). **Corrigé** —
 `current_db_slug` est désormais posé par `core/log_context.py::DbSlugContextMiddleware`, un
 middleware ASGI enregistré dans `main.py`, plutôt que dans `database.py::resolve_database` (une
 dépendance FastAPI, l'endroit initialement choisi).
@@ -2583,7 +2583,7 @@ au niveau middleware : `dep_b` reçoit alors bien la valeur posée.
 middleware.base.BaseHTTPMiddleware`, délibérément — pour rester cohérent avec `SessionMiddleware`
 déjà présent et éviter tout risque d'interaction avec une réponse en flux/tâche d'arrière-plan, ex:
 `FileResponse`+`BackgroundTask` sur la sauvegarde de base, voir §19.C). Lit l'en-tête
-`X-Klepsydrix-Database` directement depuis le scope ASGI, AVANT même la résolution des dépendances
+`X-Skolastix-Database` directement depuis le scope ASGI, AVANT même la résolution des dépendances
 FastAPI. Ne fait AUCUNE validation d'EXISTENCE de la base (pas son rôle — `resolve_database`
 continue seule de porter cette responsabilité et de répondre 428/404) : seulement une validation de
 FORME (`db_registry.SLUG_PATTERN`) avant d'injecter la valeur dans les logs — sans ça, une valeur
@@ -2602,7 +2602,7 @@ d'atteindre les logs) ET en conditions réelles (`curl` contre le serveur de dev
 ```
 # Avant :
 WARNING [db=-] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
-# Après (même requête, X-Klepsydrix-Database: timetable) :
+# Après (même requête, X-Skolastix-Database: timetable) :
 WARNING [db=timetable] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
 ```
 Note : `login_local` continue d'inclure explicitement la base dans le TEXTE de son message
@@ -2673,12 +2673,12 @@ surface de sécurité disproportionnée pour un aller-retour du process vers lui
 ### D. Session instance vs. base courante — deux cookies distincts
 
 Deux notions séparées, deux cookies séparés (voir §16 pour le cookie de base) :
-- **`klepsydrix_session`** (`core/instance_session.py`) : prouve QUI l'utilisateur prétend être
+- **`skolastix_session`** (`core/instance_session.py`) : prouve QUI l'utilisateur prétend être
   (identité vérifiée par un fournisseur), indépendamment de toute base. Cookie **signé**
   (`itsdangerous.URLSafeTimedSerializer`, `settings.secret_key`), **HttpOnly** (jamais lu par le
   JS). Pas de table : une session n'a aucune raison de survivre différemment d'un cookie expiré,
   contrairement à `exclusive_mode_state` qui doit être visible par tout le process.
-- **`klepsydrix_db`** : quelle base est active (§16), non-HttpOnly (lu par `apiFetch()`).
+- **`skolastix_db`** : quelle base est active (§16), non-HttpOnly (lu par `apiFetch()`).
 
 **Expiration par INACTIVITÉ, pas par durée fixe depuis la connexion** — `auth.
 session_idle_timeout_minutes` (instance.yaml, défaut 30 jours = 43200 minutes, voir
@@ -2701,7 +2701,7 @@ cette course impossible en pratique (un jeton tout juste émis à la connexion n
 
 `require_instance_session` (dépendance FastAPI) décode et valide le cookie, lève `401
 {code: "NOT_AUTHENTICATED"}` sinon. `current_db_user` (`database.py`) compose dessus : résout **ou
-crée** le `User` de la base courante pour cette identité (`db.klepsydrix_user_id` posé — drapeau
+crée** le `User` de la base courante pour cette identité (`db.skolastix_user_id` posé — drapeau
 ambiant, §15.V — lu par le futur moteur de droits, absent = mode système) — un utilisateur inconnu
 de cette base précise est créé **sans aucun droit**, `first_name`/`last_name` repris des claims OIDC
 portés dans la session (`None` → `"?"` faute de mieux pour le provider local, qui ne fournit pas ces
@@ -2724,7 +2724,7 @@ joignables, voir instance.example.yaml) ne casse rien tant qu'il n'est pas réel
 
 Une `SessionMiddleware` Starlette (`itsdangerous` en interne aussi) est nécessaire UNIQUEMENT pour
 qu'Authlib sécurise l'aller-retour vers le fournisseur (`state`/`nonce`) — cookie distinct de
-`klepsydrix_session`, aucun rapport avec l'authentification de l'utilisateur elle-même.
+`skolastix_session`, aucun rapport avec l'authentification de l'utilisateur elle-même.
 
 **Non vérifié** : aucun vrai fournisseur OIDC disponible en local pour tester le round-trip complet
 (redirection → consentement → callback → échange de code). Implémentation Authlib standard, mais à
@@ -2756,10 +2756,10 @@ pas une étape séparée avant le formulaire. `apiFetch()` (`services/api.ts`) r
 {code: "NOT_AUTHENTICATED"}` est reçue (même mécanisme que la redirection 428/404 vers
 `/select-database`, voir §16.D) — le champ "base" du formulaire est donc déjà rempli dans le cas le
 plus courant (l'utilisateur a déjà une base sélectionnée, juste pas de session valide). Le frontend
-envoie l'en-tête `X-Klepsydrix-Database` pour cette requête depuis la valeur du **champ du
-formulaire**, pas depuis le cookie `klepsydrix_db` habituel (`apiFetch()` n'est délibérément pas
+envoie l'en-tête `X-Skolastix-Database` pour cette requête depuis la valeur du **champ du
+formulaire**, pas depuis le cookie `skolastix_db` habituel (`apiFetch()` n'est délibérément pas
 utilisé ici). Succès : le backend pose **les deux cookies en une seule réponse**
-(`klepsydrix_session` ET `klepsydrix_db`) — l'utilisateur a déjà choisi les deux dans le même
+(`skolastix_session` ET `skolastix_db`) — l'utilisateur a déjà choisi les deux dans le même
 formulaire, inutile de le refaire passer par `/select-database`.
 
 Conséquence : un provider OIDC fédéré n'a jamais besoin de connaître la base à l'avance (la session
@@ -2908,7 +2908,7 @@ manquait avant.
 ⚠️ **Bug de propagation trouvé en vérifiant ce mécanisme en conditions réelles, depuis corrigé**
 (pas par pytest seul, initialement) : le champ `[db=...]` en DÉBUT de ligne de log
 (`core/log_context.py::current_db_slug`) affichait **"-"** même quand une base était bel et bien
-résolue pour la requête — vérifié avec une vraie requête `X-Klepsydrix-Database: timetable` avant
+résolue pour la requête — vérifié avec une vraie requête `X-Skolastix-Database: timetable` avant
 d'écrire le filtre fail2ban définitif, sans quoi ce bug serait passé inaperçu. Cause confirmée
 empiriquement (pas juste supposée) : `current_db_slug` était initialement posé dans
 `resolve_database`, une dépendance FastAPI SYNCHRONE (`def`, pas `async def`) — FastAPI dispatche
@@ -2963,7 +2963,7 @@ en **SQL brut** (`db.execute(text("INSERT INTO ..."))`), qui ne passe jamais par
 Python-côté-ORM ; une ligne insérée sans lister explicitement une nouvelle colonne NOT NULL retombe
 sur ce `server_default`, et SQLite stocke alors la chaîne non-vide `"false"` — relue par l'ORM,
 n'importe quelle chaîne non-vide est *truthy*. Résultat observé : `must_change_password` valait
-`True` pour TOUT compte fraîchement seedé, y compris `demo@klepsydrix.fr`, provoquant une
+`True` pour TOUT compte fraîchement seedé, y compris `demo@skolastix.fr`, provoquant une
 redirection forcée vers `/password-change` dès la première connexion. Corrigé avec
 `sqlalchemy.true()`/`false()` (`from sqlalchemy import true as sa_true, false as sa_false`), qui
 compilent vers le littéral correct par dialecte (`1`/`0` sur SQLite, `true`/`false` sur PostgreSQL).
@@ -2981,7 +2981,7 @@ purge de `must_change_password`, voir I).
 **Bypass DÉLIBÉRÉ et ÉTROIT du moteur de droits**, documenté dans le code : la plupart des
 utilisateurs (un enseignant, par ex.) n'ont structurellement aucun droit d'écriture sur
 `user_identity_providers` — ce n'est pas censé être le cas, changer SON PROPRE mot de passe doit
-rester possible quel que soit le profil de droits. `db.klepsydrix_user_id` est mis à `None`
+rester possible quel que soit le profil de droits. `db.skolastix_user_id` est mis à `None`
 temporairement (drapeau ambiant restauré dans un `finally` — même idiome que `HasUserAccount.
 _sync_user_account`/`db._syncing_user_account`, §17.A) autour de `verify_password`/
 `set_local_password` — la légitimité de cette écriture précise est déjà entièrement vérifiée par le
@@ -3032,12 +3032,12 @@ Plusieurs lignes pour un même (modèle, groupe) se combinent en **OR** ; une se
 domaine dans n'importe quel groupe de l'utilisateur suffit à lever toute restriction (elle rend le
 OR toujours vrai), même si une autre ligne, elle, porte un domaine restrictif.
 
-### B. Point d'application : `db.klepsydrix_user_id`
+### B. Point d'application : `db.skolastix_user_id`
 
 Le drapeau ambiant déjà en place (§15.G/§15.V), posé UNE SEULE FOIS à la frontière HTTP
 (`current_db_user`, voir §17.D), lu par `CRUDMixin` :
 ```python
-user_id = getattr(db, "klepsydrix_user_id", None)
+user_id = getattr(db, "skolastix_user_id", None)
 if user_id is None:
     return query   # mode système — absent = aucun filtrage, tout le code interne (cascades,
                     # @constrains, seed, solveur) continue de voir l'intégralité des données
@@ -3140,7 +3140,7 @@ données ou non :
     `ir_model_access` sans domaine (même venue d'un autre groupe) suffit à autoriser l'action,
     cohérent avec la combinaison en OR appliquée partout ailleurs.
 
-`_require_course_access` est par ailleurs **fail-closed sur le drapeau `db.klepsydrix_user_id`
+`_require_course_access` est par ailleurs **fail-closed sur le drapeau `db.skolastix_user_id`
 absent** (`RuntimeError`), contrairement au reste du moteur de droits (`base.py`,
 `generic.py::_check_rpc_access`) qui traite cette absence comme un mode système légitime. La
 différence tient au point d'appel : ces fonctions-là sont aussi traversées par du code interne
@@ -3208,7 +3208,7 @@ sont eux-mêmes mappés, donc inclus par la même boucle.
 ⚠️ **Deux pièges rencontrés en vérifiant en conditions réelles** (aucun des deux détecté par
 `pytest` seul — la raison précise pour laquelle la vérification `curl`/navigateur reste obligatoire
 en plus des tests) :
-1. Le compte de démonstration (`demo@klepsydrix.fr`, voir §17) n'était initialement rattaché à
+1. Le compte de démonstration (`demo@skolastix.fr`, voir §17) n'était initialement rattaché à
    AUCUN `ResGroup` — dès que le moteur de droits est devenu actif sur `app_router`, ce compte se
    serait retrouvé sans aucun accès. Corrigé dans `init_demo.py` : ajouté explicitement au groupe
    "Admin" au moment du seed.
@@ -3333,7 +3333,7 @@ le 400 générique réservé aux erreurs de validation métier »).
 
 ### K. Garde-fou de portée des routes, vérifié au démarrage (`core/route_guard.py`)
 
-Le moteur de droits ne s'active que si `db.klepsydrix_user_id` est posé, ce que seul
+Le moteur de droits ne s'active que si `db.skolastix_user_id` est posé, ce que seul
 `current_db_user` fait, à la frontière HTTP (§18.B). Conséquence directe : **un routeur monté sans
 cette dépendance ne plante pas — il répond normalement, en mode système, avec l'intégralité des
 données.** `read()` croit alors être appelé par du code interne (seed, cascades, solveur) et ne
@@ -3462,7 +3462,7 @@ une paire `super_admins` configurée. `login_local` (`auth_endpoints.py`) fixe l
 `subject = payload.identifier` **sans jamais retenir dans quelle base ce couple a été vérifié** : un
 admin d'une base quelconque pourrait donc usurper le statut super-admin sur **toute l'instance**, pas
 seulement sur sa propre base. Un fournisseur OIDC fédéré n'a pas ce problème : le `sub` est émis et
-contrôlé par le fournisseur externe, hors de portée d'un admin de base Klepsydrix — seul `local` est
+contrôlé par le fournisseur externe, hors de portée d'un admin de base Skolastix — seul `local` est
 concerné, pas les identity providers en général.
 
 **Le trou qui justifie un second mécanisme** : si le seul provider actif de l'instance est `local`
@@ -3484,7 +3484,7 @@ voie, normale et permanente, vers le statut super-admin (voir plus haut) :
   à une adresse IPv6, ou l'inverse, renvoie simplement `False` — jamais d'exception) : `127.0.0.1`
   et `::1` peuvent coexister dans la même `ip_allowlist` sans risque.
 - **Protection anti-brute-force à deux niveaux** depuis le lot sécurité (§24) : fail2ban
-  (`deploy/fail2ban/klepsydrix-master-auth.conf`, qui lit les lignes `WARNING` ci-dessus — **pas
+  (`deploy/fail2ban/skolastix-master-auth.conf`, qui lit les lignes `WARNING` ci-dessus — **pas
   optionnel** en production, un test dédié garantit que le format reste compatible) ET un plancher
   applicatif (`core/rate_limit.py`). Ce point d'entrée le mérite plus que tout autre : un secret
   PARTAGÉ qui ouvre la console d'administration de l'instance entière. L'historique de cette
@@ -3675,12 +3675,12 @@ barrettes. Trois modes de génération se rencontrent :
    bin-packing/coloration de graphe.
 2. **« En réservant un créneau supplémentaire pour du tronc commun »** : réaffecte les élèves aux
    classes elles-mêmes selon leurs spécialités — touche un périmètre différent (composition des
-   `Division`), écarté de Klepsydrix pour cette raison (déjà un chantier séparé, l'écran
+   `Division`), écarté de Skolastix pour cette raison (déjà un chantier séparé, l'écran
    "Affectation élèves").
 3. **« En minimisant les liens entre les groupes »** : aucun alignement précalculé, la non-collision
    est déléguée au moteur de placement.
 
-**Klepsydrix retient le mode 3 en v1** : aucun `Alignment` n'est construit par le wizard de
+**Skolastix retient le mode 3 en v1** : aucun `Alignment` n'est construit par le wizard de
 génération — chaque `Service` de spécialité est posé directement sur un `Group` (voir C
 ci-dessous), et la non-collision entre les spécialités choisies par un même élève repose
 entièrement sur le mécanisme générique déjà en place (`ClassPartLink` auto-généré entre
@@ -3691,7 +3691,7 @@ un chantier ultérieur distinct, greffé sur le même modèle de données.
 Point notable relevé lors de ce comparatif : la génération des cours de spécialité n'est pas
 toujours reliée au TRMD prévisionnel. Certains logiciels imposent un report **manuel** du nombre de
 groupes calculé vers les besoins prévisionnels ; d'autres font transiter la génération par leur
-concept de service, connecté nativement au TRMD. Klepsydrix suit cette seconde voie — voir C,
+concept de service, connecté nativement au TRMD. Skolastix suit cette seconde voie — voir C,
 génération automatique du gabarit `MefService`.
 
 ### B. Modèle de données
@@ -3803,7 +3803,7 @@ libharfbuzz0b` sur Debian/Ubuntu) — à prévoir dans `deploy/`.
 
 ### B. `get_values` lit via `read()`/`browse()`, jamais par traversée
 
-Contrainte de **sécurité**, pas de style. Le moteur de droits de Klepsydrix s'applique à `read()`
+Contrainte de **sécurité**, pas de style. Le moteur de droits de Skolastix s'applique à `read()`
 (§18.B), pas au graphe d'objets — contrairement à Odoo, dont l'ORM applique les `ir.rules` à toute
 lecture, y compris obtenue par traversée. Un `{% for course in division.courses %}` dans un gabarit
 sortirait donc **tout**, hors domaine compris.
@@ -3834,7 +3834,7 @@ les tests de contenu — bien plus lisibles en cas d'échec qu'une comparaison d
 
 Odoo a besoin d'une route `/report/download` parce que le navigateur navigue directement vers
 l'URL. **Ici c'est structurellement impossible** : `resolve_database` exige l'en-tête
-`X-Klepsydrix-Database` (428 sinon, voir §16), qu'un `window.open()` ou un `<a href>` ne peut pas
+`X-Skolastix-Database` (428 sinon, voir §16), qu'un `window.open()` ou un `<a href>` ne peut pas
 porter. Le frontend télécharge donc via `apiFetch()` puis un blob
 (`services/api.ts::downloadReport`) — ce qui a l'avantage de garder l'impression sur le chemin
 unique qui gère le jeton d'écriture et les redirections d'authentification.
@@ -4140,7 +4140,7 @@ parent (`__main__`). Tout point d'entrée qui démarre le serveur doit donc prot
 (Python lève alors « An attempt has been made to start a new process before the current process has
 finished its bootstrapping phase »). Vérifié pour les trois points d'entrée actuels : le script
 `uvicorn` (développement, `start_services.sh`, et production, `deploy/systemd`) et
-`klepsydrix_desktop/__main__.py`.
+`skolastix_desktop/__main__.py`.
 
 **Réglages** (`printing:` dans instance.yaml, `core/config.py::PrintingConfig`) : `workers` (0 = dans
 le serveur ; `auto` = cœurs moins un, entre 1 et 4), `timeout_seconds` (300, conversion seule, attente
@@ -4201,7 +4201,7 @@ base, pour ne pas recréer la limite de `SolverState` : écarté tant que le bes
   ⚠️ **Non vérifié sous Windows** (aucune machine disponible) : console, DLL Pango dans le
   processus enfant et arrêt à « Quitter » sont ajoutés à la liste de `desktop/README.md`. Au
   ré-import du script principal par `spawn` (voir plus haut), le processus enfant charge
-  `klepsydrix_desktop.__main__` sous le nom `__mp_main__` : ses imports de premier niveau sont
+  `skolastix_desktop.__main__` sous le nom `__mp_main__` : ses imports de premier niveau sont
   légers, et son lancement est protégé.
 
 ## 23. Idées pour Plus Tard
@@ -4294,7 +4294,7 @@ d'effets de bord, sans aucun mécanisme dédié (ni jeton, ni contrôle d'origin
 chacune héritée d'une autre décision :
 
 1. `SameSite=Lax` sur le cookie de session ;
-2. l'en-tête `X-Klepsydrix-Database`, obligatoire sur toutes les routes applicatives — un en-tête
+2. l'en-tête `X-Skolastix-Database`, obligatoire sur toutes les routes applicatives — un en-tête
    personnalisé force un préflight CORS qu'une origine étrangère ne passe pas ;
 3. le corps JSON : FastAPI ne désérialise un corps que si `Content-Type: application/json`, type
    non « simple » qui force lui aussi un préflight — un `<form>` HTML ne peut donc rien livrer.
@@ -4475,7 +4475,7 @@ hasard.
 `before_insert`/`before_update`, qui sont des événements de MAPPER déclenchés une fois le plan de
 flush déjà calculé, où modifier une colonne n'est pas garanti d'être repris dans l'ordre SQL émis.
 `before_flush` s'exécute avant ce calcul, et c'est aussi le seul point qui donne accès à la
-`Session`, donc à `klepsydrix_user_id` (l'utilisateur courant, posé par `database.py::
+`Session`, donc à `skolastix_user_id` (l'utilisateur courant, posé par `database.py::
 current_db_user` — le même drapeau ambiant que lit le moteur de droits, voir §18).
 
 Un événement plutôt que `CRUDMixin.create()`/`update()` : ces méthodes ne sont pas le seul chemin
@@ -4820,18 +4820,18 @@ exactes de `package-lock.json`, jamais réécrit), moteur SolverForge (natif et 
 
 ### B. Développement : `start_services.sh`
 
-Lance le backend (`uvicorn --reload`) et Vite. Ports réglables par `KLEPSYDRIX_BACKEND_PORT` et
-`KLEPSYDRIX_FRONTEND_PORT` (8000 et 3000 par défaut), transmis au proxy `/api` de Vite. Le script
+Lance le backend (`uvicorn --reload`) et Vite. Ports réglables par `SKOLASTIX_BACKEND_PORT` et
+`SKOLASTIX_FRONTEND_PORT` (8000 et 3000 par défaut), transmis au proxy `/api` de Vite. Le script
 ne reconnaît comme siens que les process de **ce** dépôt (son venv, son Vite) : un port occupé par
 un autre programme n'est jamais arrêté, et un frontend qui relaierait vers un autre port que le
 backend configuré est relancé. Journaux dans `logs/` (avec les crashs JVM, `logs/log_jvm/`).
 
 ### C. Production : service systemd derrière un reverse proxy
 
-`deploy/systemd/klepsydrix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
+`deploy/systemd/skolastix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
 worker** (l'état des résolutions vit en mémoire du process), sans `--reload`, en-têtes du proxy
 acceptés depuis 127.0.0.1 (URL `https` pour OIDC), `TimeoutStopSec=90`, redémarrage automatique,
-journaux dans `/var/log/klepsydrix/backend.log` (attendus par les jails fail2ban). Le backend sert
+journaux dans `/var/log/skolastix/backend.log` (attendus par les jails fail2ban). Le backend sert
 aussi l'IHM compilée ; le reverse proxy ne fait que le HTTPS, la compression et le relais (§23.C,
 `deploy/reverse-proxy/Caddyfile.example`).
 
@@ -5136,7 +5136,7 @@ leurs extensions. La suite se lance deux fois :
 
 ```bash
 backend/.venv/bin/python -m pytest                                          # tous les modules
-KLEPSYDRIX_CONFIG=<instance.yaml listant seulement timetable_base> backend/.venv/bin/python -m pytest
+SKOLASTIX_CONFIG=<instance.yaml listant seulement timetable_base> backend/.venv/bin/python -m pytest
 ```
 
 Le jeu de démonstration (`init_demo.py`) suppose tous les modules installés.
@@ -5908,7 +5908,7 @@ nécessaire aux recherches de l'assistant et aux listes ouvertes par ses liens.
 
 **Rendu (`markdown.ts`, `ChatMarkdown.ts`).** Markdown restreint analysé en blocs puis rendu en nœuds
 Vue, jamais par `innerHTML` ; un lien n'est actif que si `screens.ts::resolveInternalLink` (écran
-présent dans `/api/ui/menus` de l'utilisateur) ou le motif `klepsydrix-report:` le reconnaît.
+présent dans `/api/ui/menus` de l'utilisateur) ou le motif `skolastix-report:` le reconnaît.
 
 **Évaluation.** `llm_base/reference/questions.yaml` (30 questions) et `backend/tools/llm_reference.py`,
 qui les pose dans un vrai navigateur (Playwright) et vérifie les outils appelés. Les skills candidats

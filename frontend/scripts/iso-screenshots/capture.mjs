@@ -15,7 +15,7 @@ if (!baseUrl || !outDir) {
 }
 
 const DEMO_DB = 'timetable';
-const DEMO_IDENTIFIER = 'demo@klepsydrix.fr';
+const DEMO_IDENTIFIER = 'demo@skolastix.fr';
 const DEMO_PASSWORD = 'Demo1234!';
 
 // Neutralise ce qui varie d'une capture à l'autre sans rapport avec le code : animations,
@@ -38,7 +38,7 @@ function leaves(nodes, prefix = []) {
 }
 
 function chromiumExecutable() {
-  if (process.env.KLEPSYDRIX_CHROMIUM) return process.env.KLEPSYDRIX_CHROMIUM;
+  if (process.env.SKOLASTIX_CHROMIUM) return process.env.SKOLASTIX_CHROMIUM;
   const bundled = chromium.executablePath();
   if (bundled && fs.existsSync(bundled)) return undefined;
   for (const candidate of ['/snap/bin/chromium', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {
@@ -55,18 +55,18 @@ const context = await browser.newContext({
   timezoneId: 'Europe/Paris',
   reducedMotion: 'reduce',
 });
-await context.addCookies([{ name: 'klepsydrix_db', value: DEMO_DB, url: baseUrl }]);
+await context.addCookies([{ name: 'skolastix_db', value: DEMO_DB, url: baseUrl }]);
 const page = await context.newPage();
 
 const login = await page.request.post(`${baseUrl}/api/auth/login/local`, {
-  headers: { 'X-Klepsydrix-Database': DEMO_DB },
+  headers: { 'X-Skolastix-Database': DEMO_DB },
   data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
 });
 if (!login.ok()) {
   console.error(`Échec de connexion : ${login.status()} ${await login.text()}`);
   process.exit(1);
 }
-const menusResponse = await page.request.get(`${baseUrl}/api/ui/menus`, { headers: { 'X-Klepsydrix-Database': DEMO_DB } });
+const menusResponse = await page.request.get(`${baseUrl}/api/ui/menus`, { headers: { 'X-Skolastix-Database': DEMO_DB } });
 const menus = await menusResponse.json();
 
 fs.mkdirSync(outDir, { recursive: true });

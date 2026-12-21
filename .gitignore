@@ -157,7 +157,7 @@ activemq-data/
 .envrc
 .venv
 
-# Configuration d'instance Klepsydrix (peut porter des secrets : mots de passe SMTP/BDD, clients
+# Configuration d'instance Skolastix (peut porter des secrets : mots de passe SMTP/BDD, clients
 # OIDC...) — voir instance.example.yaml pour le gabarit documenté et versionné.
 instance.yaml
 env/

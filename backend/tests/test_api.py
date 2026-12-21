@@ -20,7 +20,7 @@ from backend.app.core.database import get_db, current_db_user, DEFAULT_DB_NAME
 from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
 
 # Voir db_test_utils.py : SQLite en mémoire (StaticPool, un seul connexion partagée) par défaut,
-# PostgreSQL local si KLEPSYDRIX_TEST_DB_BACKEND=postgres.
+# PostgreSQL local si SKOLASTIX_TEST_DB_BACKEND=postgres.
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 

@@ -1,6 +1,6 @@
 # Feature Specification: Améliorations Fonctionnelles et Socle Technique pour l'Emploi du Temps Annuel
 
-**Corpus** : spécification fonctionnelle UNIQUE de Klepsydrix, mise à jour au fil des évolutions (issue de l'ancien dossier spec-kit `specs/002-yearly-timetabling-core`, voir `AGENTS.md`).
+**Corpus** : spécification fonctionnelle UNIQUE de Skolastix, mise à jour au fil des évolutions (issue de l'ancien dossier spec-kit `specs/002-yearly-timetabling-core`, voir `AGENTS.md`).
 
 **Created**: 2026-05-17
 
@@ -137,6 +137,29 @@ Charger une configuration JSON décrivant un arbre de notebooks avec au niveau 1
 
 ## Requirements *(mandatory)*
 
+### Nom du produit et des modules
+
+Le produit s'appelle **Skolastix** : c'est la suite de gestion d'établissement scolaire, avec son socle
+et tous ses modules. **Klepsydrix**, son nom historique, désigne désormais l'application **emplois du
+temps** de la suite, c'est-à-dire les modules `timetable_*`.
+
+| Où | Nom affiché |
+|---|---|
+| Logo, favicon, titre des pages, fenêtre et installateur de l'application de bureau, README, site, organisation et dépôt GitHub (`skolastix/skolastix`) | Skolastix |
+| Présentation de l'emploi du temps (documentation, site) | « Klepsydrix, l'application emplois du temps de Skolastix » — jamais seul, comme s'il s'agissait d'un autre produit |
+| Menus et écrans | Le nom fonctionnel (« Emploi du temps », « Pré-rentrée ») |
+| Distribution Windows : installateur (`Skolastix-<version>-setup.exe`), archive, lanceur `Skolastix.cmd`, dossiers `%LOCALAPPDATA%\Programs\Skolastix` et `%LOCALAPPDATA%\Skolastix`, entrée de démarrage automatique | Skolastix (renommés avant la première version publiée : aucune installation à migrer) |
+| Messages du serveur et de l'application de bureau, courriels, assistant IA, documentation | Skolastix ; l'assistant sait que l'application emplois du temps s'appelle Klepsydrix |
+| Noms techniques : paquet `skolastix_desktop`, en-tête HTTP `X-Skolastix-Database`, cookies `skolastix_db` et `skolastix_session`, services systemd (`skolastix`, `skolastix-solver`), filtres fail2ban (`skolastix-*`), journaux (`/var/log/skolastix`, `skolastix.log`), préfixe des bases PostgreSQL (`skolastix_`), compte de démonstration `demo@skolastix.fr`, adresses internes `skolastix:` et `skolastix-report:` des liens de l'assistant, variables d'environnement `SKOLASTIX_*` (l'ancien `KLEPSYDRIX_CONFIG` reste lu à défaut de `SKOLASTIX_CONFIG`) | Skolastix |
+| Noms techniques encore en `klepsydrix` : crates Rust `klepsydrix_solver_*`, paquet Java `org.klepsydrix.heatmap`, quelques noms internes (réglages et fichiers temporaires) | Inchangés pour l'instant : les renommer touche la compilation du moteur |
+
+Les futurs grands modules pourront recevoir à leur tour un nom en « -ix », formé sur une racine latine ou
+grecque comprise dans les principales langues européennes, à côté de leur nom fonctionnel.
+
+**Logo.** Un sablier vu de face, dont les deux triangles dessinent le X de Skolastix, avec un petit tas
+de sable en bas : il garde le lien avec la clepsydre de Klepsydrix. Pictogramme blanc au trait dans un
+carré indigo (`#6366f1`), comme avant.
+
 ### Modules de l'application
 
 L'application est découpée en modules, que l'administrateur de l'instance choisit (voir
@@ -184,8 +207,8 @@ Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.m
 - **Lecture seule** : l'assistant lit avec les droits de l'utilisateur, jamais les comptes, les droits,
   les filtres personnels ni les assistants (wizards). Il ne modifie rien : il donne la démarche et un
   lien vers l'écran. Toute écriture future sera confirmée par l'utilisateur.
-- **Liens** : seuls les liens vers un écran accessible à l'utilisateur (`klepsydrix:<écran>?id=…&domain=…`)
-  et vers un rapport (`klepsydrix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
+- **Liens** : seuls les liens vers un écran accessible à l'utilisateur (`skolastix:<écran>?id=…&domain=…`)
+  et vers un rapport (`skolastix-report:<rapport>?ids=…`) sont cliquables ; aucun lien externe.
 - **Conversation** : dans le navigateur seulement (sessionStorage, par base et par compte), effacée par
   le bouton du panneau et à la déconnexion. Sous les bulles, au survol : **copier une réponse** (texte
   brut et mise en forme ; liens rendus par leur libellé, tableaux en colonnes pour un tableur),
@@ -1620,8 +1643,8 @@ l'autre**, à ne jamais confondre :
 
 | Fichier | Racine | Sens | Contenu |
 |---|---|---|---|
-| `sts_emp_<RNE>_<ANNÉE>.xml` | `STS_EDT` | descendant, STS-web → Klepsydrix | établissement, année, matières, MEF, enseignants, classes, groupes |
-| `emp_sts_<RNE>_<ANNÉE>.xml` | `EDT_STS` | montant, Klepsydrix → STS-web | services, ARE, indemnités, cours et alternances |
+| `sts_emp_<RNE>_<ANNÉE>.xml` | `STS_EDT` | descendant, STS-web → Skolastix | établissement, année, matières, MEF, enseignants, classes, groupes |
+| `emp_sts_<RNE>_<ANNÉE>.xml` | `EDT_STS` | montant, Skolastix → STS-web | services, ARE, indemnités, cours et alternances |
 
 Le format n'est pas publié par le ministère. La reconstitution utilisée est déduite du code de GEPI et CDT.
 
@@ -1666,7 +1689,7 @@ l'utilisateur peut toujours corriger le libellé.
 > [!IMPORTANT]
 > **Deux garde-fous bloquants, avant toute écriture :**
 > 1. **L'année du fichier doit être celle de la base** (`SystemSettingKey.SCHOOL_YEAR`). Une base
->    Klepsydrix vaut pour une année et une seule, comme toute base d'emploi du temps.
+>    Skolastix vaut pour une année et une seule, comme toute base d'emploi du temps.
 > 2. **Le RNE du fichier doit être celui d'un établissement de la base**, et c'est cet
 >    établissement qui reçoit tous les objets créés. Un fichier par RNE : une cité scolaire
 >    s'importe en autant de passes qu'elle compte d'établissements. Le message d'erreur liste les
@@ -1710,7 +1733,7 @@ le remet pas en cause.
 
 #### Import des services — possible, décoché par défaut
 
-Le flux porte les services, mais un `Service` Klepsydrix descend obligatoirement d'un
+Le flux porte les services, mais un `Service` Skolastix descend obligatoirement d'un
 `MefService`, que le flux ne contient pas : ni volume horaire par MEF, ni répartition classe
 entière / effectif réduit / dédoublé.
 
@@ -1783,7 +1806,7 @@ code, à l'utilisateur de trancher.
 
 L'alternance attendue par STS n'est pas une fraction (un « 36/36 » n'est qu'une présentation
 dérivée) mais un **calendrier nommé** : la liste explicite des semaines pendant lesquelles ses
-cours ont lieu. Côté Klepsydrix elle correspond à la **combinatoire du `week_type`
+cours ont lieu. Côté Skolastix elle correspond à la **combinatoire du `week_type`
 d'un cours et de la liste de ses périodes**.
 
 Trois objets, dont deux créés :

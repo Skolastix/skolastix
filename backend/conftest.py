@@ -66,8 +66,8 @@ settings.printing.workers = 0
 # de calcul factices des tests de l'exécuteur (executor_test_kinds.py) ne sont reconnus qu'ici.
 import os as _os
 import tempfile as _tempfile
-_os.environ["KLEPSYDRIX_RUNTIME_DIR"] = _tempfile.mkdtemp(prefix="klepsydrix-run-")
-_os.environ["KLEPSYDRIX_TEST_JOB_KINDS"] = "1"
+_os.environ["SKOLASTIX_RUNTIME_DIR"] = _tempfile.mkdtemp(prefix="skolastix-run-")
+_os.environ["SKOLASTIX_TEST_JOB_KINDS"] = "1"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -88,7 +88,7 @@ def override_settings():
 @pytest.fixture(scope="session", autouse=True)
 def _clean_postgres_test_database():
     """
-    Filet de sécurité pour KLEPSYDRIX_TEST_DB_BACKEND=postgres uniquement : purge les tables au
+    Filet de sécurité pour SKOLASTIX_TEST_DB_BACKEND=postgres uniquement : purge les tables au
     début de la session, au cas où une exécution précédente aurait été interrompue avant son
     drop_all (chaque fichier de test isole déjà correctement ses propres tests via drop_all en
     scope="function" — voir db_test_utils.py — ceci ne couvre que l'état laissé par un crash).

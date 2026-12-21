@@ -1,6 +1,6 @@
 # Comment le logiciel calcule
 
-Ce guide explique, pour l'utilisateur, les règles que Klepsydrix applique quand il place des cours,
+Ce guide explique, pour l'utilisateur, les règles que Skolastix applique quand il place des cours,
 attribue des salles ou compte des heures. Il complète le guide du chef d'établissement : celui-ci dit
 *comment faire*, celui-là dit *pourquoi le logiciel fait ainsi*. L'assistant du logiciel s'en sert
 pour répondre aux questions « pourquoi ».

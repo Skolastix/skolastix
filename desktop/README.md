@@ -1,6 +1,6 @@
 # Distribution Windows autonome (sans droits administrateur)
 
-Mise en œuvre de `plan_migration_multi_solver.md` §3.3 : un serveur Klepsydrix **local**, installé
+Mise en œuvre de `plan_migration_multi_solver.md` §3.3 : un serveur Skolastix **local**, installé
 et mis à jour **sans élévation UAC**, pour un poste d'établissement sans infrastructure serveur.
 
 **Périmètre volontairement restreint** : SQLite + SolverForge (moteur Rust) uniquement. **Aucune
@@ -10,13 +10,13 @@ l'installation serveur classique (`install.sh`).
 
 ## Ce que voit l'utilisateur
 
-1. `Klepsydrix-<version>-setup.exe` : installation pour l'utilisateur courant, sans invite UAC,
-   dans `%LOCALAPPDATA%\Programs\Klepsydrix`. Trois cases :
-   - Klepsydrix (obligatoire) ;
-   - **« Démarrer Klepsydrix à l'ouverture de session » : décochée par défaut** ;
+1. `Skolastix-<version>-setup.exe` : installation pour l'utilisateur courant, sans invite UAC,
+   dans `%LOCALAPPDATA%\Programs\Skolastix`. Trois cases :
+   - Skolastix (obligatoire) ;
+   - **« Démarrer Skolastix à l'ouverture de session » : décochée par défaut** ;
    - raccourci sur le Bureau : décochée par défaut.
-   Variante sans installateur : extraire `Klepsydrix-<version>-win-x64.zip` n'importe où (sur un
-   disque NTFS), puis double-cliquer sur `Klepsydrix.cmd`.
+   Variante sans installateur : extraire `Skolastix-<version>-win-x64.zip` n'importe où (sur un
+   disque NTFS), puis double-cliquer sur `Skolastix.cmd`.
 2. Premier lancement : un assistant propose une **base vide**, avec la création du compte
    administrateur (email et mot de passe soumis à la politique de robustesse habituelle), ou une
    **base de démonstration**.
@@ -36,19 +36,19 @@ l'installation serveur classique (`install.sh`).
 
 | Emplacement | Contenu | Touché par une mise à jour ? |
 |---|---|---|
-| `%LOCALAPPDATA%\Programs\Klepsydrix\app-X.Y.Z\` | une version complète (CPython, dépendances, moteur Rust, IHM, Pango) | jamais modifié : une nouvelle version = un nouveau dossier |
-| `…\Programs\Klepsydrix\current.txt`, `previous.txt` | version active, version de retour arrière | oui (bascule) |
-| `…\Programs\Klepsydrix\current\` | jonction NTFS vers la version active, cible des raccourcis et de l'entrée Run | oui (bascule) |
-| `%LOCALAPPDATA%\Klepsydrix\` | `instance.yaml`, `desktop.json`, `data\*.db`, `logs\`, `run\` (verrou de l'exécuteur des calculs) | **jamais** |
+| `%LOCALAPPDATA%\Programs\Skolastix\app-X.Y.Z\` | une version complète (CPython, dépendances, moteur Rust, IHM, Pango) | jamais modifié : une nouvelle version = un nouveau dossier |
+| `…\Programs\Skolastix\current.txt`, `previous.txt` | version active, version de retour arrière | oui (bascule) |
+| `…\Programs\Skolastix\current\` | jonction NTFS vers la version active, cible des raccourcis et de l'entrée Run | oui (bascule) |
+| `%LOCALAPPDATA%\Skolastix\` | `instance.yaml`, `desktop.json`, `data\*.db`, `logs\`, `run\` (verrou de l'exécuteur des calculs) | **jamais** |
 
 `instance.yaml` est généré au premier lancement, avec une `secret_key` aléatoire propre au poste,
 puis n'est plus jamais réécrit. Il n'est pas nécessaire de le modifier.
 
 Le port se règle dans `desktop.json` (`"port"`). Le démarrage automatique **n'est pas** stocké
-là : sa seule source de vérité est la valeur `Klepsydrix` sous
+là : sa seule source de vérité est la valeur `Skolastix` sous
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-## Architecture du lanceur (`klepsydrix_desktop/`)
+## Architecture du lanceur (`skolastix_desktop/`)
 
 Un seul process `pythonw.exe` (aucune fenêtre console) :
 - le thread principal fait tourner l'icône `pystray`, ce que Win32 exige ;
@@ -167,17 +167,17 @@ vrais process du lanceur et un flux local :
 Lancer le lanceur depuis le dépôt, données dans un dossier jetable :
 
 ```bash
-cd desktop && KLEPSYDRIX_HOME=/tmp/klepsydrix-home ../backend/.venv/bin/python -m klepsydrix_desktop --no-tray --init-demo
+cd desktop && SKOLASTIX_HOME=/tmp/skolastix-home ../backend/.venv/bin/python -m skolastix_desktop --no-tray --init-demo
 ```
 
 ## Dépannage
 
 | Symptôme | Que faire |
 |---|---|
-| Rien ne se passe au clic sur le raccourci | Consulter `%LOCALAPPDATA%\Klepsydrix\logs\launcher.log` puis `console.log`. Un second clic quand Klepsydrix tourne déjà se contente d'ouvrir le navigateur. |
-| « Le port local … est déjà utilisé » | Une autre application occupe le port : changer `"port"` dans `%LOCALAPPDATA%\Klepsydrix\desktop.json`. |
-| Une nouvelle version ne démarre plus | Normalement, le retour à la version précédente est automatique (voir le journal). Si même le lanceur ne démarre plus, écrire le nom de la version précédente (`app-X.Y.Z`, voir `previous.txt`) dans `current.txt` du dossier d'installation, puis lancer `Klepsydrix.cmd` : la jonction `current` est réalignée au démarrage. |
-| Réinstallation : « impossible d'écrire le fichier » | Quitter d'abord Klepsydrix (icône > Quitter). |
+| Rien ne se passe au clic sur le raccourci | Consulter `%LOCALAPPDATA%\Skolastix\logs\launcher.log` puis `console.log`. Un second clic quand Skolastix tourne déjà se contente d'ouvrir le navigateur. |
+| « Le port local … est déjà utilisé » | Une autre application occupe le port : changer `"port"` dans `%LOCALAPPDATA%\Skolastix\desktop.json`. |
+| Une nouvelle version ne démarre plus | Normalement, le retour à la version précédente est automatique (voir le journal). Si même le lanceur ne démarre plus, écrire le nom de la version précédente (`app-X.Y.Z`, voir `previous.txt`) dans `current.txt` du dossier d'installation, puis lancer `Skolastix.cmd` : la jonction `current` est réalignée au démarrage. |
+| Réinstallation : « impossible d'écrire le fichier » | Quitter d'abord Skolastix (icône > Quitter). |
 
 ## Vérifications restant à faire sur un vrai Windows
 
@@ -188,7 +188,7 @@ mais **pas encore observés** sur Windows :
    - aucune fenêtre UAC, du premier clic jusqu'au serveur qui répond ;
    - la case « Démarrer à l'ouverture de session » est bien **décochée** par défaut.
 2. La jonction `current` (`mklink /J`) est créée sans droits, et les raccourcis fonctionnent.
-3. `pythonw.exe -m klepsydrix_desktop` démarre sans console, et l'icône apparaît.
+3. `pythonw.exe -m skolastix_desktop` démarre sans console, et l'icône apparaît.
 4. L'assistant Tk du premier lancement s'affiche, et la connexion fonctionne avec le compte créé.
 5. L'impression d'un rapport PDF fonctionne (DLL Pango, fontconfig et polices Windows), **dans le
    processus d'impression séparé** (`printing.workers: 1`, architecture.md §22.J) :
@@ -206,7 +206,7 @@ mais **pas encore observés** sur Windows :
 9. Un passage VirusTotal du paquet.
 10. L'exécuteur des calculs serveur (architecture.md §9.J ; la version de bureau garde les réglages
     par défaut, `server_executor: in_web` et `server_calculations: thread`) :
-    - `%LOCALAPPDATA%\Klepsydrix\run\solver_executor.lock` apparaît au démarrage (verrou
+    - `%LOCALAPPDATA%\Skolastix\run\solver_executor.lock` apparaît au démarrage (verrou
       `msvcrt.locking`), et un deuxième lancement de l'application sur le même port est refusé
       sans toucher au premier ;
     - après un arrêt brutal (fin de tâche pendant un calcul serveur), le redémarrage lève le

@@ -158,7 +158,7 @@ class TestPoFiles:
         assert catalog['Il a dit « oui » et "non"'].string == 'He said “yes” and "no"'
         assert catalog["Ligne 1\nLigne 2\tfin \\ fin"].string == "Line 1\nLine 2\tend \\ end"
         assert catalog["À relire"].fuzzy
-        assert path.read_text(encoding="utf-8").splitlines()[2] == '"Project-Id-Version: Klepsydrix\\n"'
+        assert path.read_text(encoding="utf-8").splitlines()[2] == '"Project-Id-Version: Skolastix\\n"'
 
     def test_fuzzy_entries_are_not_used(self, tmp_path, monkeypatch):
         path = tmp_path / "en.po"
@@ -327,9 +327,9 @@ class TestTwoUsersTwoLanguages:
         french = User.create(db, {"first_name": "Anne", "last_name": "Martin", "email": None})
         english = User.create(db, {"first_name": "John", "last_name": "Smith", "email": None})
         # L'utilisateur choisit sa langue lui-même, sans droit d'écriture sur `users`.
-        db.klepsydrix_user_id = english.id
+        db.skolastix_user_id = english.id
         assert set_preferences(PreferencesPayload(language="en"), db, english) == {"language": "en", "languages": i18n.LANGUAGES}
-        db.klepsydrix_user_id = None
+        db.skolastix_user_id = None
         db.refresh(english)
         return french, english
 

@@ -52,13 +52,13 @@ test('un utilisateur connecté peut changer son mot de passe depuis le formulair
     // L'ancien mot de passe ne fonctionne plus, le nouveau si (vérifié directement via l'API,
     // comme loginAsDemo — pas la peine de redérouler le formulaire, déjà couvert par auth.spec.ts).
     const oldAttempt = await page.request.post('/api/auth/login/local', {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
     });
     expect(oldAttempt.ok()).toBeFalsy();
 
     const newAttempt = await page.request.post('/api/auth/login/local', {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { identifier: DEMO_IDENTIFIER, password: NEW_PASSWORD },
     });
     expect(newAttempt.ok()).toBeTruthy();
@@ -67,12 +67,12 @@ test('un utilisateur connecté peut changer son mot de passe depuis le formulair
     // de passe avant d'échouer ?) : retente avec le nouveau mot de passe (cas nominal), sans effet
     // si le changement n'a en réalité jamais eu lieu (le mot de passe est alors toujours DEMO_PASSWORD).
     const reLogin = await page.request.post('/api/auth/login/local', {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { identifier: DEMO_IDENTIFIER, password: NEW_PASSWORD },
     });
     if (reLogin.ok()) {
       await page.request.post('/api/auth/password/change', {
-        headers: { 'X-Klepsydrix-Database': DEMO_DB },
+        headers: { 'X-Skolastix-Database': DEMO_DB },
         data: { current_password: NEW_PASSWORD, new_password: DEMO_PASSWORD },
       });
     }
@@ -93,7 +93,7 @@ test('un mot de passe trop faible est refusé avec un message explicite', async 
   await expect(page.locator('.state-message.error')).toBeVisible();
   // Toujours connecté avec l'ancien mot de passe : la tentative refusée n'a rien modifié.
   const stillWorks = await page.request.post('/api/auth/login/local', {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
     data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
   });
   expect(stillWorks.ok()).toBeTruthy();
@@ -107,13 +107,13 @@ test('must_change_password redirige de force et bloque le reste de l\'applicatio
   // seul l'EFFET du flag (redirection + blocage) est sous test ici, pas ce panneau lui-même (voir
   // le test dédié plus bas).
   const idpResponse = await page.request.get(`/api/generic/user_identity_providers?user_id=1&provider_key=local`, {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
   });
   const idp = (await idpResponse.json()).items[0];
 
   try {
     await page.request.patch(`/api/generic/user_identity_providers/${idp.id}`, {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { must_change_password: true },
     });
 
@@ -125,7 +125,7 @@ test('must_change_password redirige de force et bloque le reste de l\'applicatio
 
     // Défense en profondeur côté SERVEUR (voir database.py::current_db_user) : même en forçant la
     // navigation directement vers une autre route applicative, l'appel API sous-jacent reste bloqué.
-    const blocked = await page.request.get('/api/generic/users', { headers: { 'X-Klepsydrix-Database': DEMO_DB } });
+    const blocked = await page.request.get('/api/generic/users', { headers: { 'X-Skolastix-Database': DEMO_DB } });
     expect(blocked.status()).toBe(403);
 
     // Sortie légitime : le formulaire de changement (exempté du blocage) lève l'obligation.
@@ -136,17 +136,17 @@ test('must_change_password redirige de force et bloque le reste de l\'applicatio
     await page.locator('button[type="submit"]').click();
     await expect(page.getByText('Accéder à l\'application')).toBeVisible();
 
-    const unblocked = await page.request.get('/api/generic/users', { headers: { 'X-Klepsydrix-Database': DEMO_DB } });
+    const unblocked = await page.request.get('/api/generic/users', { headers: { 'X-Skolastix-Database': DEMO_DB } });
     expect(unblocked.status()).toBe(200);
   } finally {
     // Restaure le mot de passe ET le flag, résilient au point d'échec exact du test.
     const reLogin = await page.request.post('/api/auth/login/local', {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { identifier: DEMO_IDENTIFIER, password: 'PwUnlock9!' },
     });
     if (reLogin.ok()) {
       await page.request.post('/api/auth/password/change', {
-        headers: { 'X-Klepsydrix-Database': DEMO_DB },
+        headers: { 'X-Skolastix-Database': DEMO_DB },
         data: { current_password: 'PwUnlock9!', new_password: DEMO_PASSWORD },
       });
     }
@@ -154,12 +154,12 @@ test('must_change_password redirige de force et bloque le reste de l\'applicatio
     // avant d'atteindre cette étape (flag posé, mot de passe jamais changé) : le repose à false
     // explicitement, avec le mot de passe nominal retrouvé.
     await page.request.post('/api/auth/login/local', {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
     }).then(async (r) => {
       if (r.ok()) {
         await page.request.patch(`/api/generic/user_identity_providers/${idp.id}`, {
-          headers: { 'X-Klepsydrix-Database': DEMO_DB },
+          headers: { 'X-Skolastix-Database': DEMO_DB },
           data: { must_change_password: false },
         });
       }
@@ -171,7 +171,7 @@ test('le dernier utilisateur du groupe Admin ne peut pas être retiré', async (
   await loginAsDemo(page);
 
   const adminGroupResponse = await page.request.get('/api/generic/res_groups?name=Admin', {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
   });
   const adminGroup = (await adminGroupResponse.json()).items[0];
   expect(adminGroup.user_ids).toEqual([1]); // demo, seul membre au départ de ce test
@@ -179,21 +179,21 @@ test('le dernier utilisateur du groupe Admin ne peut pas être retiré', async (
   // Utilisateur temporaire (aucun mot de passe nécessaire : jamais utilisé pour se connecter,
   // seulement pour peupler/dépeupler le groupe Admin) — nettoyé en fin de test.
   const tempUser = await (await page.request.post('/api/generic/users', {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
     data: { first_name: 'E2E', last_name: 'TempAdmin', email: null },
   })).json();
 
   try {
     // 2 membres : retirer l'un d'eux (pas le dernier) doit fonctionner.
     const addRes = await page.request.patch(`/api/generic/res_groups/${adminGroup.id}`, {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { user_ids: [1, tempUser.id] },
     });
     expect(addRes.ok()).toBeTruthy();
 
     // Vider ENTIÈREMENT le groupe (les 2 membres à la fois) doit être refusé.
     const emptyRes = await page.request.patch(`/api/generic/res_groups/${adminGroup.id}`, {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { user_ids: [] },
     });
     expect(emptyRes.status()).toBe(400);
@@ -201,17 +201,17 @@ test('le dernier utilisateur du groupe Admin ne peut pas être retiré', async (
 
     // Le groupe n'a pas bougé : toujours les 2 membres (la mise à jour rejetée n'a rien persisté).
     const afterResponse = await page.request.get(`/api/generic/res_groups/${adminGroup.id}`, {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
     });
     expect((await afterResponse.json()).user_ids.sort()).toEqual([1, tempUser.id].sort());
   } finally {
     // Retire le temporaire du groupe (demo redevient seul membre, état de départ), puis le supprime.
     await page.request.patch(`/api/generic/res_groups/${adminGroup.id}`, {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
       data: { user_ids: [1] },
     });
     await page.request.delete(`/api/generic/users/${tempUser.id}`, {
-      headers: { 'X-Klepsydrix-Database': DEMO_DB },
+      headers: { 'X-Skolastix-Database': DEMO_DB },
     });
   }
 });
@@ -239,27 +239,27 @@ test('le menu "Comptes & droits" est atteignable et le groupe système Consultat
   // (voir init_db.py::seed_readonly_access, SECURITY_SENSITIVE_TABLENAMES) — et protégé contre
   // toute modification de sa propre structure (is_system_generated, voir models/access.py).
   const consultationResponse = await page.request.get('/api/generic/res_groups?name=Consultation', {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
   });
   const consultation = (await consultationResponse.json()).items[0];
   expect(consultation.is_system_generated).toBe(true);
 
   const renameAttempt = await page.request.patch(`/api/generic/res_groups/${consultation.id}`, {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
     data: { name: 'Renommé par erreur' },
   });
   expect(renameAttempt.status()).toBe(400);
   expect((await renameAttempt.json()).detail).toContain('généré par le système');
 
   const deleteAttempt = await page.request.delete(`/api/generic/res_groups/${consultation.id}`, {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
   });
   expect(deleteAttempt.status()).toBe(400);
 
   // N'a pas accès aux tables sensibles (users, res_groups, ir_model_access,
   // user_identity_providers, password_reset_tokens) : aucune ligne ir_model_access pour elles.
   const droitsResponse = await page.request.get(`/api/generic/ir_model_access?group_id=${consultation.id}`, {
-    headers: { 'X-Klepsydrix-Database': DEMO_DB },
+    headers: { 'X-Skolastix-Database': DEMO_DB },
   });
   const droits = (await droitsResponse.json()).items;
   const sensitiveModels = ['users', 'res_groups', 'ir_model_access', 'user_identity_providers', 'password_reset_tokens'];

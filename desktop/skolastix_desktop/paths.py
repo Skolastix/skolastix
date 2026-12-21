@@ -3,24 +3,24 @@ Où vit quoi — séparation stricte code / données (plan §3.3, point 2).
 
 Distribution installée (ou archive portable) :
 
-    <racine d'installation>              %LOCALAPPDATA%\\Programs\\Klepsydrix (installateur)
+    <racine d'installation>              %LOCALAPPDATA%\\Programs\\Skolastix (installateur)
         current.txt                      nom du dossier de version active ("app-0.2.0")
         previous.txt                     version précédente (retour arrière)
         current\\                         jonction NTFS -> app-<version active> (raccourcis, Run)
         app-0.2.0\\                       UNE version, jamais modifiée après extraction
             build-info.json              version, cible, URL du flux de mise à jour
             python\\                      CPython autonome (python-build-standalone) + dépendances
-            app\\backend\\  app\\klepsydrix_desktop\\
+            app\\backend\\  app\\skolastix_desktop\\
             frontend\\                    sortie de `vite build`
             gtk\\                         bibliothèques Pango de WeasyPrint (impression PDF)
-        Klepsydrix.cmd                   lanceur de secours (archive portable)
+        Skolastix.cmd                   lanceur de secours (archive portable)
 
-    %LOCALAPPDATA%\\Klepsydrix            DONNÉES — jamais touchées par une mise à jour
+    %LOCALAPPDATA%\\Skolastix            DONNÉES — jamais touchées par une mise à jour
         instance.yaml                    généré au premier lancement (secret_key aléatoire)
         desktop.json                     préférences du lanceur (port, mises à jour)
         data\\*.db                        bases SQLite
-        logs\\                            klepsydrix.log (backend), launcher.log, console.log
-        klepsydrix.lock / instance.json  instance unique
+        logs\\                            skolastix.log (backend), launcher.log, console.log
+        skolastix.lock / instance.json  instance unique
 
 Hors distribution (dépôt de développement), `app_dir` est la racine du dépôt et il n'y a pas de
 racine d'installation : la mise à jour automatique est alors désactivée d'office.
@@ -33,14 +33,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-APP_NAME = "Klepsydrix"
+APP_NAME = "Skolastix"
 BUILD_INFO = "build-info.json"
 VERSION_DIR_PREFIX = "app-"
 
 # Variable d'environnement de surcharge de la racine des données — tests et vérifications
 # (« aucune écriture ailleurs que dans ce dossier », plan §3.3 point 2), jamais nécessaire en usage
 # normal.
-HOME_ENV = "KLEPSYDRIX_HOME"
+HOME_ENV = "SKOLASTIX_HOME"
 
 
 def is_windows() -> bool:
@@ -109,7 +109,7 @@ class Layout:
 
     @property
     def lock_file(self) -> Path:
-        return self.data_root / "klepsydrix.lock"
+        return self.data_root / "skolastix.lock"
 
     @property
     def instance_json(self) -> Path:
@@ -117,7 +117,7 @@ class Layout:
 
     @property
     def update_tmp(self) -> Path:
-        # %TEMP%\Klepsydrix\update — plan §3.3 point 5.
+        # %TEMP%\Skolastix\update — plan §3.3 point 5.
         return Path(tempfile.gettempdir()) / APP_NAME / "update"
 
     def ensure_data_dirs(self) -> None:
@@ -141,8 +141,8 @@ def read_build_info(app_dir: Path) -> dict:
 
 
 def detect_layout(app_dir: Optional[Path] = None, data_root: Optional[Path] = None) -> Layout:
-    """`app_dir` par défaut : deux niveaux au-dessus de ce paquet — `app-X/app/klepsydrix_desktop`
-    en distribution, `<dépôt>/desktop/klepsydrix_desktop` en développement."""
+    """`app_dir` par défaut : deux niveaux au-dessus de ce paquet — `app-X/app/skolastix_desktop`
+    en distribution, `<dépôt>/desktop/skolastix_desktop` en développement."""
     if app_dir is None:
         app_dir = Path(__file__).resolve().parents[2]
     app_dir = Path(app_dir).resolve()

@@ -12,6 +12,14 @@ from backend.app.core.i18n import _
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
+def instance_config_path() -> str:
+    """Fichier de configuration de l'instance : `SKOLASTIX_CONFIG`, sinon l'ancien nom
+    `KLEPSYDRIX_CONFIG` (serveurs installés avant le changement de nom, dont l'unité systemd le
+    pose encore), sinon `instance.yaml` à la racine du dépôt."""
+    return (os.environ.get("SKOLASTIX_CONFIG") or os.environ.get("KLEPSYDRIX_CONFIG")
+            or str(REPO_ROOT / "instance.yaml"))
+
+
 class DatabaseBackend(str, Enum):
     SQLITE = "sqlite"
     POSTGRESQL = "postgresql"
@@ -29,7 +37,7 @@ class DatabaseConfig(BaseModel):
     port: int = 5432
     user: Optional[str] = None
     password: Optional[str] = None
-    database_prefix: str = "klepsydrix_"
+    database_prefix: str = "skolastix_"
 
     @model_validator(mode="after")
     def _check_backend_requirements(self) -> "DatabaseConfig":
@@ -59,10 +67,10 @@ class ServerConfig(BaseModel):
         allowed, then we must respond with the specific origin instead of '*'"). N'importe quel
         site pourrait alors lire l'API avec le cookie de session de la victime : cela annulerait
         d'un coup les trois protections anti-CSRF de l'application (SameSite, préflight sur
-        l'en-tête X-Klepsydrix-Database, corps JSON obligatoire — voir core/csrf.py).
+        l'en-tête X-Skolastix-Database, corps JSON obligatoire — voir core/csrf.py).
 
         Une origine sans schéma est refusée dans la foulée : le navigateur compare `Origin` octet
-        par octet, `klepsydrix.exemple.fr` ne correspondrait donc à rien et l'entrée ne ferait
+        par octet, `skolastix.exemple.fr` ne correspondrait donc à rien et l'entrée ne ferait
         qu'entretenir l'illusion d'être configurée.
         """
         for entry in value:
@@ -111,9 +119,9 @@ class LoggingConfig(BaseModel):
     """
     Section `logging:` — dossier des journaux applicatifs (plan_migration_multi_solver.md §3.3,
     point 2). Vide par défaut : logs sur la sortie standard uniquement (comportement historique,
-    redirigés par start_services.sh / systemd). Renseigné, un fichier `klepsydrix.log` tournant y
+    redirigés par start_services.sh / systemd). Renseigné, un fichier `skolastix.log` tournant y
     est AJOUTÉ (la sortie standard reste active) — la distribution Windows autonome le pointe vers
-    `%LOCALAPPDATA%\\Klepsydrix\\logs`, hors du dossier applicatif que les mises à jour remplacent.
+    `%LOCALAPPDATA%\\Skolastix\\logs`, hors du dossier applicatif que les mises à jour remplacent.
     """
     directory: Optional[str] = None
     # Rotation : taille max d'un fichier avant bascule, et nombre d'anciens fichiers conservés.
@@ -243,7 +251,7 @@ class SuperAdminPair(BaseModel):
     retenir DANS QUELLE base il a été vérifié (voir `database.py`/`auth_endpoints.py`). Une paire
     `super_admins` en `local` serait donc usurpable par n'importe quel admin de base, sur toute
     l'instance. Un fournisseur OIDC fédéré n'a pas ce problème (le `sub` est émis par le fournisseur
-    externe, hors de portée d'un admin de base Klepsydrix) — seul `local` est concerné.
+    externe, hors de portée d'un admin de base Skolastix) — seul `local` est concerné.
     """
     provider_key: str
     subject: str
@@ -326,7 +334,7 @@ class _YamlSourceWithEnvSubstitution(YamlConfigSettingsSource):
 
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "Klepsydrix"
+    PROJECT_NAME: str = "Skolastix"
     # Langue de l'instance (voir core/i18n) : celle d'un utilisateur qui n'en a pas choisi.
     language: str = "fr"
     API_V1_STR: str = "/api"
@@ -365,7 +373,7 @@ class Settings(BaseSettings):
     # anciens réglages SOLVER_* du premier niveau y restent aussi, relus par timetable_solver.
 
     model_config = SettingsConfigDict(
-        yaml_file=os.environ.get("KLEPSYDRIX_CONFIG", str(REPO_ROOT / "instance.yaml")),
+        yaml_file=instance_config_path(),
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"),
         env_file_encoding="utf-8",
         env_nested_delimiter="__",

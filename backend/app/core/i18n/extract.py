@@ -41,7 +41,7 @@ from backend.app.core.i18n import CORE_I18N_DIR, DEFAULT_LANGUAGE, LANGUAGES
 REPO_ROOT = Path(__file__).resolve().parents[4]
 APP = REPO_ROOT / "backend" / "app"
 CORE = "__core__"
-PROJECT = "Klepsydrix"
+PROJECT = "Skolastix"
 
 _EXCLUDED_PARTS = {"tests", "__pycache__", "rust", "java_heatmap_hook", "node_modules", "wasm-solver", "target"}
 _EXTRACTORS = "backend.app.core.i18n.extractors"
@@ -149,7 +149,7 @@ def read_catalog(path: Path, language: str) -> Catalog:
 
 
 def write_catalog(path: Path, catalog: Catalog) -> None:
-    catalog.project, catalog.version = PROJECT, "VERSION"  # en-tête « Project-Id-Version: Klepsydrix »
+    catalog.project, catalog.version = PROJECT, "VERSION"  # en-tête « Project-Id-Version: Skolastix »
     for message in catalog:
         # Nos textes à trous utilisent `{nom}` (str.format) : le drapeau « python-format » que Babel
         # pose sur tout texte contenant « % » serait faux.

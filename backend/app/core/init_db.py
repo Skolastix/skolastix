@@ -101,7 +101,7 @@ def seed_readonly_access(db: Session):
 def init_prod_data(slug: str = None):
     """
     Initialise le schéma et les données de référence communes à TOUTE base de production
-    Klepsydrix : réglages système globaux (system_settings) et tables de référence RH en texte
+    Skolastix : réglages système globaux (system_settings) et tables de référence RH en texte
     libre (ref_*). Aucune donnée d'établissement, de matière, d'enseignant ou de cours ici —
     c'est un socle générique, valable pour n'importe quel établissement réel. Le jeu d'essai de
     démonstration (backend/app/core/init_demo.py) appelle cette fonction en premier, avant
@@ -145,6 +145,6 @@ def init_prod_data(slug: str = None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Initialisation d'une base de données de production Klepsydrix (schéma + réglages système + tables de référence RH). Pour un jeu de démonstration complet, voir backend/app/core/init_demo.py.")
+    parser = argparse.ArgumentParser(description="Initialisation d'une base de données de production Skolastix (schéma + réglages système + tables de référence RH). Pour un jeu de démonstration complet, voir backend/app/core/init_demo.py.")
     parser.parse_args()
     init_prod_data()

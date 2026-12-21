@@ -33,7 +33,7 @@ test('le formulaire de connexion locale authentifie et redirige vers la page dem
   await expect(page.locator('.sidebar-footer .label', { hasText: 'timetable' })).toBeVisible();
 
   const cookies = await page.context().cookies();
-  expect(cookies.find(c => c.name === 'klepsydrix_session')).toBeTruthy();
+  expect(cookies.find(c => c.name === 'skolastix_session')).toBeTruthy();
 });
 
 test('mot de passe incorrect affiche une erreur sans authentifier', async ({ page }) => {
@@ -46,7 +46,7 @@ test('mot de passe incorrect affiche une erreur sans authentifier', async ({ pag
   await expect(page.locator('.local-form .state-message.error')).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
   const cookies = await page.context().cookies();
-  expect(cookies.find(c => c.name === 'klepsydrix_session')).toBeFalsy();
+  expect(cookies.find(c => c.name === 'skolastix_session')).toBeFalsy();
 });
 
 test('se déconnecter efface la session et ramène au formulaire de connexion', async ({ page }) => {
@@ -58,5 +58,5 @@ test('se déconnecter efface la session et ramène au formulaire de connexion', 
 
   await expect(page).toHaveURL(/\/login/);
   const cookies = await page.context().cookies();
-  expect(cookies.find(c => c.name === 'klepsydrix_session')).toBeFalsy();
+  expect(cookies.find(c => c.name === 'skolastix_session')).toBeFalsy();
 });

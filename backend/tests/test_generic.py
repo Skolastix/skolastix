@@ -13,7 +13,7 @@ from backend.tests.db_test_utils import make_test_engine, make_admin_user_overri
 pytestmark = pytest.mark.requires_modules("base_school_french")
 
 # Voir db_test_utils.py : SQLite en mémoire (StaticPool) par défaut, PostgreSQL local si
-# KLEPSYDRIX_TEST_DB_BACKEND=postgres.
+# SKOLASTIX_TEST_DB_BACKEND=postgres.
 test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 

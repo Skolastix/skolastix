@@ -9,7 +9,7 @@ testée en tant que protection.
 1. `SameSite=Lax` sur le cookie de session (instance_session.py) — angle mort : un attaquant
    « same-site » (autre sous-domaine du même domaine enregistrable, cas courant en hébergement
    mutualisé) n'est pas concerné par cette restriction, et un déploiement en HTTP clair non plus.
-2. L'en-tête `X-Klepsydrix-Database`, obligatoire sur toutes les routes applicatives : un en-tête
+2. L'en-tête `X-Skolastix-Database`, obligatoire sur toutes les routes applicatives : un en-tête
    personnalisé force un préflight CORS qu'une origine étrangère ne passe pas. Mais les routes
    d'instance et d'authentification ne l'exigent pas.
 3. Le corps JSON : FastAPI ne désérialise un corps que si `Content-Type: application/json`, un type

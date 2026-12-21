@@ -42,7 +42,7 @@ class CustomFilter(Base):
     # nullable=True côté SQL bien que LOGIQUEMENT requis (voir _validate_owner ci-dessous, qui
     # applique l'invariant réel) : generic.py::make_pydantic_model rend un champ non-nullable sans
     # défaut OBLIGATOIRE dans le payload JSON de création — mais ce champ n'est justement JAMAIS
-    # fourni par le client (create() ci-dessous l'injecte depuis db.klepsydrix_user_id, voir
+    # fourni par le client (create() ci-dessous l'injecte depuis db.skolastix_user_id, voir
     # anti-spoofing), un payload conforme au schéma généré échouerait donc toujours par
     # construction. Même compromis que AUDIT_COLUMNS (create_user_id etc., base.py), qui va plus
     # loin en excluant carrément ces colonnes du schéma — impossible ici sans modifier generic.py
@@ -61,9 +61,9 @@ class CustomFilter(Base):
     def create(cls, db: Session, vals: dict):
         # Anti-spoofing : info={"readOnly": True} n'est qu'un hint frontend (jamais appliqué côté
         # serveur, voir generic.py) — sans cette ligne, n'importe quel payload pourrait créer un
-        # filtre au nom d'un autre utilisateur. Mode système (db.klepsydrix_user_id absent : seed/
+        # filtre au nom d'un autre utilisateur. Mode système (db.skolastix_user_id absent : seed/
         # import) : vals["user_id"] doit alors être fourni explicitement par l'appelant.
-        user_id = getattr(db, "klepsydrix_user_id", None)
+        user_id = getattr(db, "skolastix_user_id", None)
         if user_id is not None:
             vals["user_id"] = user_id
         return super().create(db, vals)
@@ -104,7 +104,7 @@ class CustomFilter(Base):
         target_model = MODEL_MAP.get(self.resource)
         if target_model is None:
             return  # déjà signalé par _validate_resource
-        user_id = getattr(db, "klepsydrix_user_id", None)
+        user_id = getattr(db, "skolastix_user_id", None)
         user = db.get(User, user_id) if user_id is not None else None
         try:
             compile_domain(target_model, self.domain, user)

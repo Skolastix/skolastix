@@ -1,9 +1,9 @@
 """
-Préférences du lanceur (`%LOCALAPPDATA%\\Klepsydrix\\desktop.json`) — distinctes d'instance.yaml,
+Préférences du lanceur (`%LOCALAPPDATA%\\Skolastix\\desktop.json`) — distinctes d'instance.yaml,
 qui reste la configuration du SERVEUR (même fichier, même format que toute autre instance).
 
 Le démarrage automatique n'est PAS stocké ici : sa seule source de vérité est la présence de la
-valeur `Klepsydrix` sous `HKCU\\...\\Run` (voir autostart.py) — posée par la case de l'installateur
+valeur `Skolastix` sous `HKCU\\...\\Run` (voir autostart.py) — posée par la case de l'installateur
 ou par la bascule du menu de l'icône, désactivée par défaut dans les deux cas. Deux sources de
 vérité pour un même réglage finiraient par diverger.
 """

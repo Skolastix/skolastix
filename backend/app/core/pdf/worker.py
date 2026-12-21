@@ -16,7 +16,7 @@ _engine_spec: str | None = None
 
 # Document minimal converti au démarrage d'un processus : charge la bibliothèque et ses polices
 # (fontconfig) avant la première vraie impression, qui ne paie donc pas ce coût.
-_WARM_UP_HTML = "<html><body><p>Klepsydrix</p></body></html>"
+_WARM_UP_HTML = "<html><body><p>Skolastix</p></body></html>"
 
 
 def _engine_for(spec: str) -> PdfEngine:

@@ -62,7 +62,7 @@ class _Slot:
         self._events, event_writer = context.Pipe(duplex=False)
         self.process = context.Process(
             target=calculation_process_main, args=(command_reader, event_writer, owner.session_for),
-            name=f"klepsydrix-calcul-{index}", daemon=True,
+            name=f"skolastix-calcul-{index}", daemon=True,
         )
         self.process.start()
         command_reader.close()
@@ -71,7 +71,7 @@ class _Slot:
         self.busy_slug: Optional[str] = None
         self.jobs_done = 0
         self.alive = True
-        self._monitor = threading.Thread(target=self._watch, name=f"klepsydrix-calcul-{index}-suivi", daemon=True)
+        self._monitor = threading.Thread(target=self._watch, name=f"skolastix-calcul-{index}-suivi", daemon=True)
         self._monitor.start()
 
     def send(self, message: dict) -> None:

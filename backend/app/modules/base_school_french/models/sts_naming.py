@@ -13,7 +13,7 @@ Deux règles, toutes deux relevées dans la documentation des logiciels du march
   même qu'ils vivent dans deux tables distinctes — d'où ce module partagé plutôt qu'une règle
   dupliquée des deux côtés.
 
-Côté Klepsydrix, l'identifiant de structure est `Division.code` et `Group.name` : le groupe n'a
+Côté Skolastix, l'identifiant de structure est `Division.code` et `Group.name` : le groupe n'a
 pas de champ `code`, c'est son nom généré (`compute_group_name`, de la forme `6GMATHS1`) qui joue
 ce rôle et qui part dans `GROUPE/@CODE`.
 """

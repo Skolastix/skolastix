@@ -502,7 +502,7 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
     appelée via /call/{method_name} n'appelle pas systématiquement create()/update()/delete() (déjà
     protégées) — un calcul, un export, le déclenchement du solveur y échapperaient sinon totalement.
     Refus par défaut pour toute méthode non décorée @requires_access. Mode système
-    (db.klepsydrix_user_id absent) : toujours autorisé, comme le reste du moteur de droits.
+    (db.skolastix_user_id absent) : toujours autorisé, comme le reste du moteur de droits.
     """
     # Nom "privé" (préfixe _) : jamais appelable à distance, quel que soit le mode. Ces méthodes
     # sont des rouages internes, écrits en supposant un appelant qui connaît leurs invariants — les
@@ -520,7 +520,7 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
         if owner in inactive:
             raise refusal(owner)
 
-    user_id = getattr(db, "klepsydrix_user_id", None)
+    user_id = getattr(db, "skolastix_user_id", None)
     if user_id is None:
         return
     required_operation = getattr(func, "_requires_access", None)

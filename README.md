@@ -1,7 +1,10 @@
-# Klepsydrix
+# Skolastix
 
-Application open source de gestion des emplois du temps scolaires (collèges, lycées, cités
-scolaires). Elle couvre tout le cycle :
+Suite open source de gestion d'établissement scolaire (collèges, lycées, cités scolaires),
+organisée en modules autour d'un socle commun : établissement, classes, enseignants, élèves.
+
+Sa première application, **Klepsydrix**, construit les emplois du temps. Elle couvre tout le
+cycle :
 
 - **modéliser l'établissement** : classes, parties de classe et groupes, enseignants, personnels,
   salles, matières, matériels, calendrier et grille horaire — saisis ou importés depuis STS-web ;

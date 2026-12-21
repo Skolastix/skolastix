@@ -47,10 +47,10 @@ def _require_course_access(db: Session, operation: str):
     drapeau absent ici ne peut donc signaler qu'un câblage cassé — cas où laisser passer une
     résolution ou une remise à zéro sur l'intégralité des cours serait le pire des comportements.
     """
-    user_id = getattr(db, "klepsydrix_user_id", None)
+    user_id = getattr(db, "skolastix_user_id", None)
     if user_id is None:
         raise RuntimeError(
-            "_require_course_access appelée sans db.klepsydrix_user_id : cette fonction n'est "
+            "_require_course_access appelée sans db.skolastix_user_id : cette fonction n'est "
             "appelée que depuis des routes HTTP, où current_db_user pose toujours le drapeau. "
             "Son absence signale un câblage de routage cassé, pas un mode système légitime."
         )

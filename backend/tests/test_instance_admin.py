@@ -284,7 +284,7 @@ class TestPendingPairingPromotion:
         resolved_user = current_db_user(request=_FakeRequestForCurrentDbUser(), session=session, db=db_session)
 
         assert resolved_user.id == user.id  # même User, pas un doublon
-        # current_db_user pose db.klepsydrix_user_id (drapeau ambiant, voir base.py) : ce User
+        # current_db_user pose db.skolastix_user_id (drapeau ambiant, voir base.py) : ce User
         # n'a aucun ResGroup, donc User.count() (filtré par droits) verrait 0 — requête brute pour
         # vérifier l'absence de doublon, indépendamment du moteur de droits (hors périmètre ici).
         assert db_session.query(User).count() == 1

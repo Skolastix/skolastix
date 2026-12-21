@@ -9,7 +9,7 @@ l'utilisateur (voir plus bas, tout est soit résolu dynamiquement, soit bloquant
 contrôlé côté serveur dans `_load()` — un appel API qui contournerait le formulaire est refusé de
 la même façon). C'est ce qui rend fiable le rattachement des responsables aux bons élèves :
 `RESPONSABLE/ELEVE_ID` est un identifiant interne à l'export SIECLE du jour — rien ne garantit
-qu'il reste stable d'un export à l'autre, et Klepsydrix ne le conserve nulle part (voir
+qu'il reste stable d'un export à l'autre, et Skolastix ne le conserve nulle part (voir
 Student.national_id, qui porte ID_NATIONAL, une valeur différente). La correspondance
 ELEVE_ID -> élève n'est donc construite qu'en mémoire, à partir du fichier élèves déposé dans LE
 MÊME import.

@@ -32,7 +32,7 @@ pytestmark = pytest.mark.skipif(os.name == "nt", reason="scénario Linux (lien s
 
 DESKTOP_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = DESKTOP_DIR.parent
-LAUNCHER_SRC = DESKTOP_DIR / "klepsydrix_desktop"
+LAUNCHER_SRC = DESKTOP_DIR / "skolastix_desktop"
 
 
 def _free_port() -> int:
@@ -52,7 +52,7 @@ def _version_files(version: str, manifest_url: str, broken: bool = False) -> dic
     files = {
         "build-info.json": (json.dumps({"version": version, "update_manifest_url": manifest_url}).encode(), 0o644),
         "python/bin/python3": (wrapper.encode(), 0o755),
-        "frontend/index.html": (f"<!doctype html><title>Klepsydrix {version}</title>".encode(), 0o644),
+        "frontend/index.html": (f"<!doctype html><title>Skolastix {version}</title>".encode(), 0o644),
     }
     for path in LAUNCHER_SRC.rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts:
@@ -61,7 +61,7 @@ def _version_files(version: str, manifest_url: str, broken: bool = False) -> dic
                 data = data.replace(
                     b"        import uvicorn\n",
                     b"        raise ServerStartError('version de test volontairement cassee')\n", 1)
-            files[f"app/klepsydrix_desktop/{path.relative_to(LAUNCHER_SRC)}"] = (data, 0o644)
+            files[f"app/skolastix_desktop/{path.relative_to(LAUNCHER_SRC)}"] = (data, 0o644)
     return files
 
 
@@ -83,7 +83,7 @@ def _write_archive(path: Path, version: str, manifest_url: str, broken: bool = F
 
 def _publish(feed: Path, version: str, base_url: str, manifest_url: str, corrupt_hash: bool = False,
              broken: bool = False) -> None:
-    archive = feed / f"Klepsydrix-{version}-win-x64.zip"
+    archive = feed / f"Skolastix-{version}-win-x64.zip"
     _write_archive(archive, version, manifest_url, broken)
     sha = hashlib.sha256(archive.read_bytes()).hexdigest()
     if corrupt_hash:
@@ -135,14 +135,14 @@ def test_update_detected_verified_applied_and_bad_hash_refused(tmp_path, feed):
     manifest_url = f"{base_url}/latest.json"
     install, data_root = tmp_path / "install", tmp_path / "data"
     port = _free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
-    env["KLEPSYDRIX_HOME"] = str(data_root)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SKOLASTIX", "KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
+    env["SKOLASTIX_HOME"] = str(data_root)
 
     _write_version_dir(install, "0.1.0", manifest_url)
     (install / "current.txt").write_text("app-0.1.0\n")
     _publish(feed_dir, "0.2.0", base_url, manifest_url)
 
-    launcher = [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "klepsydrix_desktop",
+    launcher = [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "skolastix_desktop",
                 "--no-tray", "--background", "--port", str(port)]
     first = subprocess.Popen([*launcher, "--init-demo", "--update-now"], env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -199,15 +199,15 @@ def test_a_version_that_cannot_start_rolls_back_automatically(tmp_path, feed):
     manifest_url = f"{base_url}/latest.json"
     install, data_root = tmp_path / "install", tmp_path / "data"
     port = _free_port()
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
-    env["KLEPSYDRIX_HOME"] = str(data_root)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SKOLASTIX", "KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
+    env["SKOLASTIX_HOME"] = str(data_root)
 
     _write_version_dir(install, "0.1.0", manifest_url)
     (install / "current.txt").write_text("app-0.1.0\n")
     _publish(feed_dir, "0.2.0", base_url, manifest_url, broken=True)
 
     first = subprocess.Popen(
-        [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "klepsydrix_desktop",
+        [str(install / "app-0.1.0" / "python" / "bin" / "python3"), "-m", "skolastix_desktop",
          "--no-tray", "--background", "--port", str(port), "--init-demo", "--update-now"],
         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     back_pid = None

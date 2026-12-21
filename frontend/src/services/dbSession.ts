@@ -1,7 +1,7 @@
 // Sélection de la base courante côté navigateur (voir architecture.md, multi-base) — un simple
 // cookie, lu/écrit ici, jamais HttpOnly (apiFetch(), services/api.ts, doit pouvoir le lire pour
-// poser l'en-tête X-Klepsydrix-Database sur chaque requête).
-const COOKIE_NAME = 'klepsydrix_db';
+// poser l'en-tête X-Skolastix-Database sur chaque requête).
+const COOKIE_NAME = 'skolastix_db';
 
 export function getSelectedDatabase(): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|; )${COOKIE_NAME}=([^;]*)`));

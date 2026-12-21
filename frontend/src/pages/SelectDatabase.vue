@@ -50,7 +50,7 @@ onMounted(async () => {
   try {
     // Appel direct (pas apiFetch()) : cette page est justement celle où aucune base n'est encore
     // sélectionnée, et /api/instance/my-databases est de portée instance — il n'attend donc aucun
-    // en-tête X-Klepsydrix-Database. Il exige en revanche une SESSION, et ne renvoie que les bases
+    // en-tête X-Skolastix-Database. Il exige en revanche une SESSION, et ne renvoie que les bases
     // où l'identité connectée a réellement un compte (voir instance_admin.py::
     // databases_for_identity) : plus aucune ressource anonyme ne divulgue la liste des
     // établissements hébergés.

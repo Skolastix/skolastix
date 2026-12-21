@@ -119,7 +119,7 @@ class TestBuildImportEleves:
         assert parametres.find("ANNEE_SCOLAIRE").text == "2026"
         assert parametres.find("DATE_IMPORT").text == "01/10/2026"
         assert parametres.find("NUM_ENVOI").text == "7"
-        assert parametres.find("LOGICIEL").text == "KLEPSYDRIX"
+        assert parametres.find("LOGICIEL").text == "SKOLASTIX"
 
     def test_code_groupe_est_le_vrai_code_sts_pas_un_id_interne(self, db_session):
         """Écart assumé par rapport à GEPI, voir schemas/import_eleves.xsd : CODE_GROUPE = Group.name."""

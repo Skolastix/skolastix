@@ -2,7 +2,7 @@
 // Deux formes, posées ensemble dans le presse-papiers : du texte brut (tableaux en colonnes séparées
 // par des tabulations, qu'un tableur range en cellules) et du HTML (paragraphes, listes et vrais
 // tableaux pour un traitement de texte ou une messagerie). Les liens deviennent leur libellé : une
-// adresse klepsydrix: ne veut rien dire hors de l'application. Le HTML est produit depuis l'analyse
+// adresse skolastix: ne veut rien dire hors de l'application. Le HTML est produit depuis l'analyse
 // du Markdown (markdown.ts), tout texte échappé : jamais le texte du modèle tel quel.
 import { parseMarkdown, type Block, type Inline } from './markdown';
 

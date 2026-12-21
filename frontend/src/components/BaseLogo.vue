@@ -1,7 +1,7 @@
 <template>
   <div class="base-logo" :class="size">
     <div class="base-logo-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14M5 21h14M7 3v3a5 5 0 0 0 5 5 5 5 0 0 0 5-5V3M7 21v-3a5 5 0 0 1 5-5 5 5 0 0 1 5 5v3"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h12L6 19h12Z"/><path class="base-logo-sand" d="M9 18.6h6L12 15Z" stroke-width="1"/></svg>
     </div>
     <span v-if="showText" class="base-logo-text">{{ label }}</span>
   </div>
@@ -15,7 +15,7 @@ withDefaults(defineProps<{
 }>(), {
   size: 'sm',
   showText: true,
-  label: 'Klepsydrix',
+  label: 'Skolastix',
 });
 </script>
 
@@ -23,6 +23,7 @@ withDefaults(defineProps<{
 .base-logo { display: flex; align-items: center; gap: var(--spacing-sm); overflow: hidden; white-space: nowrap; }
 .base-logo-icon { background: var(--accent-primary); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .base-logo-icon svg { stroke: #fff; }
+.base-logo-icon .base-logo-sand { fill: #fff; }
 .base-logo-text { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
 
 .base-logo.sm .base-logo-icon { width: 26px; height: 26px; }

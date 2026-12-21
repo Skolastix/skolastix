@@ -5,7 +5,7 @@ verrouille un .exe/.dll chargé) ; la bascule se résume ensuite à changer le p
 arrière immédiat en prime : l'ancienne version reste sur le disque.
 
 Pointeur = DEUX représentations, toujours réécrites ensemble :
-- `current.txt` — la source de vérité (un nom de dossier), lisible par `Klepsydrix.cmd` ;
+- `current.txt` — la source de vérité (un nom de dossier), lisible par `Skolastix.cmd` ;
 - `current` — une JONCTION NTFS (lien symbolique hors Windows) vers ce dossier, cible stable des
   raccourcis (menu Démarrer, entrée Run) : `...\\current\\python\\pythonw.exe` désigne toujours la
   version active, sans réécrire aucun raccourci. Une jonction se crée SANS droits administrateur,
@@ -23,7 +23,7 @@ from typing import Optional
 
 from .paths import VERSION_DIR_PREFIX, is_windows
 
-logger = logging.getLogger("klepsydrix_desktop.versions")
+logger = logging.getLogger("skolastix_desktop.versions")
 
 CURRENT_TXT = "current.txt"
 PREVIOUS_TXT = "previous.txt"
@@ -157,7 +157,7 @@ def activate(install_root: Path, name: str) -> None:
 
 def ensure_pointer(install_root: Path, running: str) -> None:
     """Pointeur absent ou désignant un dossier inexistant (archive portable lancée sans
-    Klepsydrix.cmd, current.txt supprimé à la main…) : on l'aligne sur la version QUI TOURNE —
+    Skolastix.cmd, current.txt supprimé à la main…) : on l'aligne sur la version QUI TOURNE —
     jamais laissé vide, sans quoi `prune` ne saurait plus quelle version protéger."""
     name = current_name(install_root)
     if name and (install_root / name / "build-info.json").exists():

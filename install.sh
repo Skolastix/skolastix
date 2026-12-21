@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation (et mise à jour) de Klepsydrix depuis un clone du dépôt — voir
+# Installation (et mise à jour) de Skolastix depuis un clone du dépôt — voir
 # user_doc/superadmin_doc.md §2.
 #
 # Produit une installation qui fonctionne dans la configuration PAR DÉFAUT (SQLite, moteur
@@ -216,7 +216,7 @@ Prochaines étapes :
        - vide (production) : backend/.venv/bin/python -m backend.app.core.init_db
   3. Démarrer :
        - développement : ./start_services.sh start   (Vite + rechargement automatique)
-       - production    : service systemd, voir deploy/systemd/klepsydrix.service.example
+       - production    : service systemd, voir deploy/systemd/skolastix.service.example
                          (derrière le reverse proxy de deploy/reverse-proxy/)
 
 Mise à jour ultérieure : git pull && ./install.sh --skip-system, puis redémarrer le service.

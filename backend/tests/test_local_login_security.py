@@ -170,7 +170,7 @@ class TestLocalIdentityIsBoundToItsDatabase:
     (provider_key="local", subject) est choisi librement par l'admin de n'importe quelle base : sans
     liaison à la base où le mot de passe a RÉELLEMENT été vérifié, il valait comme identité
     d'instance et permettait de devenir l'homonyme d'une autre base en changeant simplement
-    l'en-tête X-Klepsydrix-Database.
+    l'en-tête X-Skolastix-Database.
     """
 
     def test_login_seals_the_database_in_the_session_cookie(self, db_session):

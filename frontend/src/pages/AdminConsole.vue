@@ -1,7 +1,7 @@
 <template>
   <div class="admin-shell">
     <header class="admin-header">
-      <BaseLogo size="lg" :label="$gettext('Klepsydrix — Console d\'administration')" />
+      <BaseLogo size="lg" :label="$gettext('Skolastix — Console d\'administration')" />
       <button class="link-button" @click="logout">{{ $gettext('Se déconnecter') }}</button>
     </header>
 

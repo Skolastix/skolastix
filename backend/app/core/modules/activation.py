@@ -224,7 +224,7 @@ def _filter_setting_keys(schemas: dict, inactive: frozenset) -> None:
 
 
 def class_module_name(python_module: str) -> str:
-    """Nom de module Klepsydrix d'un chemin Python (`backend.app.modules.<nom>.…`)."""
+    """Nom de module Skolastix d'un chemin Python (`backend.app.modules.<nom>.…`)."""
     parts = python_module.split(".")
     return parts[3] if parts[:3] == ["backend", "app", "modules"] and len(parts) > 3 else CORE
 

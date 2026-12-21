@@ -16,7 +16,7 @@ from backend.app.modules.timetable_solver.models.engine_protocol import lazy_eng
 @pytest.fixture
 def spa_client(tmp_path):
     (tmp_path / "assets").mkdir()
-    (tmp_path / "index.html").write_text("<!doctype html><title>Klepsydrix</title>")
+    (tmp_path / "index.html").write_text("<!doctype html><title>Skolastix</title>")
     (tmp_path / "assets" / "index-abc123.js").write_text("export const x = 1;")
     (tmp_path / "assets" / "solver_bg-abc123.wasm").write_bytes(b"\0asm\1\0\0\0")
     (tmp_path / "favicon.svg").write_text("<svg/>")
@@ -38,7 +38,7 @@ def test_index_is_served_with_ui_csp_and_no_cache(spa_client):
 
 def test_unknown_route_falls_back_to_index(spa_client):
     response = spa_client.get("/timetable_root/timetable_viewer")
-    assert response.status_code == 200 and "<title>Klepsydrix" in response.text
+    assert response.status_code == 200 and "<title>Skolastix" in response.text
 
 
 def test_unknown_api_route_stays_a_404(spa_client):

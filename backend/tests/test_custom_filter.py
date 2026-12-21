@@ -29,7 +29,7 @@ def db_session():
 
 
 def _make_user_as(db, user_id):
-    db.klepsydrix_user_id = user_id
+    db.skolastix_user_id = user_id
 
 
 def _make_user_with_full_custom_filter_access(db):
@@ -70,7 +70,7 @@ class TestOwnership:
 
     def test_system_mode_requires_explicit_user_id(self, db_session):
         owner = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
-        # db.klepsydrix_user_id jamais posé (mode système, ex: seed/import) : rien ne force le
+        # db.skolastix_user_id jamais posé (mode système, ex: seed/import) : rien ne force le
         # propriétaire, l'appelant doit le fournir explicitement.
         f = CustomFilter.create(db_session, {"name": "Import", "resource": "divisions", "user_id": owner.id})
         assert f.user_id == owner.id
@@ -106,7 +106,7 @@ class TestConsultationReadScope:
         consultation = db_session.query(ResGroup).filter(ResGroup.name == "Consultation").first()
         consultation.update(db_session, {"user_ids": [owner.id, other.id]})
 
-        # Données créées en mode système (db.klepsydrix_user_id non posé) : Consultation n'a pas
+        # Données créées en mode système (db.skolastix_user_id non posé) : Consultation n'a pas
         # perm_create (voir test ci-dessous), hors du périmètre de CE test qui ne porte que sur la
         # portée de LECTURE.
         CustomFilter.create(db_session, {"name": "Privé de B", "resource": "divisions", "is_shared": False, "user_id": other.id})

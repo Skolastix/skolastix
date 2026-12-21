@@ -108,7 +108,7 @@ async function loginLocal() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Klepsydrix-Database': dbSlug.value,
+        'X-Skolastix-Database': dbSlug.value,
       },
       body: JSON.stringify({ identifier: identifier.value, password: password.value }),
     });

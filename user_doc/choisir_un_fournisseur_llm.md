@@ -1,8 +1,8 @@
 # Choisir un fournisseur conforme pour l'assistant
 
-L'assistant de Klepsydrix (module `llm_base`) répond aux questions en s'appuyant sur un **modèle de
+L'assistant de Skolastix (module `llm_base`) répond aux questions en s'appuyant sur un **modèle de
 langage**, hébergé par un fournisseur extérieur. Cette page explique pourquoi ce fournisseur ne se
-choisit pas à la légère, quel fournisseur Klepsydrix recommande, et ce qu'il faut vérifier avant d'en
+choisit pas à la légère, quel fournisseur Skolastix recommande, et ce qu'il faut vérifier avant d'en
 retenir un autre. Elle s'adresse à l'administrateur de la base, qui renseigne les paramètres de
 l'assistant, et au délégué à la protection des données de l'établissement.
 
@@ -16,8 +16,8 @@ réponse**, lues avec les droits de l'utilisateur : noms d'élèves, de responsa
 classes, services, emplois du temps. Le modèle reçoit donc des **données personnelles**, dont celles
 d'élèves mineurs.
 
-Klepsydrix limite ce qui part : seuls les champs utiles à la question sont transmis, les données
-personnelles sont écartées des champs envoyés par défaut, et le serveur Klepsydrix ne conserve aucun
+Skolastix limite ce qui part : seuls les champs utiles à la question sont transmis, les données
+personnelles sont écartées des champs envoyés par défaut, et le serveur Skolastix ne conserve aucun
 contenu des échanges (seulement des informations techniques : date, nombre de jetons, durée). Mais ce
 qui est envoyé au fournisseur, lui, est traité chez lui.
 
@@ -41,7 +41,7 @@ Un fournisseur convient s'il remplit **toutes** les conditions suivantes :
 ## 3. Le fournisseur recommandé : Albert (DINUM)
 
 **Albert** est la plateforme de modèles de langage de l'État, opérée par la DINUM. C'est le
-fournisseur par défaut de Klepsydrix, et le seul pris en charge pour l'instant :
+fournisseur par défaut de Skolastix, et le seul pris en charge pour l'instant :
 
 - hébergement sur des infrastructures publiques qualifiées SecNumCloud ;
 - aucune conservation des questions ni des réponses ; la DINUM agit comme sous-traitant au sens de
@@ -81,4 +81,4 @@ DINUM remplace le modèle qu'il désigne.
   puissance nécessaire.
 
 En cas de doute, ne renseignez pas la clé : l'assistant reste simplement inactif, et le reste de
-Klepsydrix fonctionne normalement.
+Skolastix fonctionne normalement.

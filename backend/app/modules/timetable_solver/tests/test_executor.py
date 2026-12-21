@@ -350,7 +350,7 @@ def test_in_web_refuses_a_second_web_worker(monkeypatch, tmp_path):
     verrou libre et refuse de démarrer, avec un message qui dit quoi faire."""
     from backend.app.modules.timetable_solver.models import executor as executor_module
     from backend.app.modules.timetable_solver.models.solver_orchestration import SolverConfigurationError
-    monkeypatch.setenv("KLEPSYDRIX_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setenv("SKOLASTIX_RUNTIME_DIR", str(tmp_path))
     monkeypatch.setattr(executor_module, "_local", None)
     held = FileLock(tmp_path / executor_module.LOCK_FILE)
     assert held.acquire()
