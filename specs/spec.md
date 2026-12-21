@@ -1,6 +1,6 @@
 # Feature Specification: Améliorations Fonctionnelles et Socle Technique pour l'Emploi du Temps Annuel
 
-**Corpus** : spécification fonctionnelle UNIQUE de Klepsydrix, mise à jour au fil des évolutions (issue de l'ancien dossier spec-kit `specs/002-yearly-timetabling-core`, voir `AGENTS.md`).
+**Corpus** : spécification fonctionnelle UNIQUE de Skolastix, mise à jour au fil des évolutions (issue de l'ancien dossier spec-kit `specs/002-yearly-timetabling-core`, voir `AGENTS.md`).
 
 **Created**: 2026-05-17
 
@@ -136,6 +136,26 @@ Charger une configuration JSON décrivant un arbre de notebooks avec au niveau 1
 - **Modification de groupes contenant des élèves / ressources planifiées** : Si un groupe, une division ou une ressource (professeur, salle) est supprimée ou modifiée en profondeur alors que des séances y sont déjà placées sur la grille, le système présente une boîte de dialogue de confirmation listant les cours impactés. Après validation de l'utilisateur, les cours affectés sont automatiquement dépositionnés sur la grille (leur statut repasse en `UNPLACED` et leur créneau est libéré) afin de maintenir la cohérence de la base.
 
 ## Requirements *(mandatory)*
+
+### Nom du produit et des modules
+
+Le produit s'appelle **Skolastix** : c'est la suite de gestion d'établissement scolaire, avec son socle
+et tous ses modules. **Klepsydrix**, son nom historique, désigne désormais l'application **emplois du
+temps** de la suite, c'est-à-dire les modules `timetable_*`.
+
+| Où | Nom affiché |
+|---|---|
+| Logo, favicon, titre des pages, fenêtre et installateur de l'application de bureau, README, site, organisation et dépôt GitHub (`skolastix/skolastix`) | Skolastix |
+| Présentation de l'emploi du temps (documentation, site) | « Klepsydrix, l'application emplois du temps de Skolastix » — jamais seul, comme s'il s'agissait d'un autre produit |
+| Menus et écrans | Le nom fonctionnel (« Emploi du temps », « Pré-rentrée ») |
+| Noms techniques (paquets Python, `klepsydrix_desktop`, services systemd et fail2ban, bases) | Inchangés : ils ne sont pas visibles des utilisateurs |
+
+Les futurs grands modules pourront recevoir à leur tour un nom en « -ix », formé sur une racine latine ou
+grecque comprise dans les principales langues européennes, à côté de leur nom fonctionnel.
+
+**Logo.** Un sablier vu de face, dont les deux triangles dessinent le X de Skolastix, avec un petit tas
+de sable en bas : il garde le lien avec la clepsydre de Klepsydrix. Pictogramme blanc au trait dans un
+carré indigo (`#6366f1`), comme avant.
 
 ### Modules de l'application
 
