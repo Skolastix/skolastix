@@ -1,7 +1,7 @@
 """
 Génération du flux STS-web montant : `emp_sts_<RNE>_<ANNEE>.xml`, racine `EDT_STS`.
 
-Sens **montant** uniquement — de Klepsydrix vers STS-web. Le descendant est lu par `sts_flux.py`.
+Sens **montant** uniquement — de Skolastix vers STS-web. Le descendant est lu par `sts_flux.py`.
 Les deux noms sont anagrammes l'un de l'autre, et les deux racines aussi (`STS_EDT` en descendant,
 `EDT_STS` ici) : c'est la confusion la plus fréquente.
 
@@ -35,7 +35,7 @@ ROOT_TAG = "EDT_STS"
 SCHEMA_PATH = pathlib.Path(__file__).parent / "emp_sts.xsd"
 
 EN_TETE = (
-    " Fichier de remontee STS-web produit par Klepsydrix.\n\n"
+    " Fichier de remontee STS-web produit par Skolastix.\n\n"
     "  ATTENTION : le format du sens montant n'est pas publie par le ministere. Sa structure a\n"
     "  ete deduite du code de deux logiciels libres, GEPI et CDT, et elle est probablement\n"
     "  incomplete. Sur les quatre familles de donnees que STS-web attend (services, ARE,\n"

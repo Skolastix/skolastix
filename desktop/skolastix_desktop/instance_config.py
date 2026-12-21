@@ -1,7 +1,7 @@
 """
 Configuration du serveur embarqué — AUCUN nouveau mécanisme de configuration : instance.yaml (le
 même fichier, le même chargeur `backend/app/core/config.py` que toute autre instance) pointé vers
-le dossier de données via `KLEPSYDRIX_CONFIG`, plus quelques variables d'environnement qui
+le dossier de données via `SKOLASTIX_CONFIG`, plus quelques variables d'environnement qui
 dépendent de la version EN COURS (emplacement de l'IHM, port) et ne doivent donc jamais être
 figées dans un fichier qui survit aux mises à jour.
 
@@ -67,7 +67,7 @@ def environment(layout: Layout, port: int) -> dict:
     """Variables d'environnement du serveur embarqué (priorité : env > instance.yaml, voir
     config.py::settings_customise_sources). `SERVER__…` : délimiteur imbriqué `__` de Settings."""
     env = {
-        "KLEPSYDRIX_CONFIG": str(layout.instance_yaml),
+        "SKOLASTIX_CONFIG": str(layout.instance_yaml),
         "SERVER__FRONTEND_DIST": str(layout.frontend_dist),
         # Écoute ET URL publique en loopback strict (jamais 0.0.0.0 : aucune invite du pare-feu
         # Windows, aucun accès depuis le réseau).

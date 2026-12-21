@@ -23,11 +23,11 @@ async function run() {
     await capture(page, { docFile: DOC_FILE, id: 'login', caption: 'Écran de connexion', subdir: SUBDIR });
 
     // --- Authentification réelle (API, comme frontend/e2e/helpers.ts::loginAsDemo) puis sélection
-    // de la base courante (cookie klepsydrix_db, posé normalement par SelectDatabase.vue — voir
+    // de la base courante (cookie skolastix_db, posé normalement par SelectDatabase.vue — voir
     // frontend/src/services/dbSession.ts) ---
     await loginAsDemo(page);
     await page.context().addCookies([
-      { name: 'klepsydrix_db', value: DEMO_DB, url: BASE_URL },
+      { name: 'skolastix_db', value: DEMO_DB, url: BASE_URL },
     ]);
 
     await page.goto(BASE_URL);

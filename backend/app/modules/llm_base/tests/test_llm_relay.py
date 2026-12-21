@@ -300,7 +300,7 @@ def test_the_relay_imposes_its_own_system_prompt_with_the_scope(db_session, fake
     messages = fake.last_body()["messages"]
     assert [m["role"] for m in messages] == ["system", "user"]
     prompt = messages[0]["content"]
-    assert "Tu es l'assistant de Klepsydrix" in prompt
+    assert "Tu es l'assistant de Skolastix" in prompt
     assert "Périmètre :" in prompt and "refuse en une phrase" in prompt
     assert "Glossaire :" in prompt and "Tu réponds en français" in prompt
 

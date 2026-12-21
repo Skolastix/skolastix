@@ -11,13 +11,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const REPO_ROOT = path.resolve(__dirname, '../../..');
 export const USER_DOC_DIR = path.join(REPO_ROOT, 'user_doc');
-export const BASE_URL = process.env.KLEPSYDRIX_BASE_URL || 'http://localhost:3000';
+export const BASE_URL = process.env.SKOLASTIX_BASE_URL || 'http://localhost:3000';
 
 // Compte de démonstration seedé par backend/app/core/init_demo.py — voir frontend/e2e/helpers.ts,
 // mêmes identifiants (aucune raison de diverger, c'est le seul jeu de données stable disponible
 // en local pour illustrer la documentation).
 export const DEMO_DB = 'timetable';
-export const DEMO_IDENTIFIER = 'demo@klepsydrix.fr';
+export const DEMO_IDENTIFIER = 'demo@skolastix.fr';
 export const DEMO_PASSWORD = 'Demo1234!';
 
 // Mot de passe maître de dev (instance.yaml::master_db_local_auth) — voir frontend/e2e/helpers.ts.
@@ -25,7 +25,7 @@ export const MASTER_PASSWORD = 'e2e-master-test-password';
 
 export async function loginAsDemo(page, db = DEMO_DB) {
   const response = await page.request.post(`${BASE_URL}/api/auth/login/local`, {
-    headers: { 'X-Klepsydrix-Database': db },
+    headers: { 'X-Skolastix-Database': db },
     data: { identifier: DEMO_IDENTIFIER, password: DEMO_PASSWORD },
   });
   if (!response.ok()) {

@@ -1,13 +1,13 @@
 # Feuille de route fonctionnelle — lots
 
-Les lots fonctionnels envisagés pour l'implémentation complète de Klepsydrix (anciennement dans
+Les lots fonctionnels envisagés pour l'implémentation complète de Skolastix (anciennement dans
 le `README.md`). C'est une liste d'intentions, pas un état d'avancement : le comportement réel de
 l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](../user_doc/).
 
 
 ### 1. Socle de l'architecture
 *Réalisé (V1, mai 2026) : spécification supprimée depuis, son contenu encore utile est repris dans
-`architecture.md` §2.D et §8.B.3.* Ce lot définissait le périmètre d'une V1 "Tranche Verticale" pour Klepsydrix. L'objectif est de poser une première version fonctionnelle complète d'un flux d'emploi du temps, de sa persistance à son optimisation automatique via un moteur de contraintes, jusqu'à sa visualisation dans une interface utilisateur interactive de qualité professionnelle.
+`architecture.md` §2.D et §8.B.3.* Ce lot définissait le périmètre d'une V1 "Tranche Verticale" pour Skolastix. L'objectif est de poser une première version fonctionnelle complète d'un flux d'emploi du temps, de sa persistance à son optimisation automatique via un moteur de contraintes, jusqu'à sa visualisation dans une interface utilisateur interactive de qualité professionnelle.
 
 ### 2. Emploi du temps annuel
 - IHM
@@ -113,7 +113,7 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Verrouillage des données du serveur centralisé quand un planificateur travaille sur son poste en mode déconnecté.
     - Intégration dans la JVM locale ou bien capacité à faire tourner le moteur de calcul Timefold en local. Les résultats des calculs sont ensuite renvoyés au serveur centralisé à la reconnexion.
       *Réalisé autrement : le moteur SolverForge tourne dans le navigateur (WebAssembly, mode
-      client par défaut), et une distribution Windows autonome fait tourner tout Klepsydrix sur un
+      client par défaut), et une distribution Windows autonome fait tourner tout Skolastix sur un
       poste — voir `specs/archive/plan_migration_multi_solver.md` §3.3 et §5.*
     https://gemini.google.com/share/77be84df8d17
 

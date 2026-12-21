@@ -1,4 +1,4 @@
-# Service systemd de PRODUCTION pour Klepsydrix — voir user_doc/superadmin_doc.md §2 et §4.
+# Service systemd de PRODUCTION pour Skolastix — voir user_doc/superadmin_doc.md §2 et §4.
 # Point de départ à adapter (chemins, utilisateur, port), pas une configuration prête à déployer.
 #
 # Un seul process sert l'API ET l'IHM compilée (server.frontend_dist), derrière le reverse proxy de
@@ -9,19 +9,19 @@
 # (secret_key, public_base_url, trusted_proxies, allowed_origins — checklist de superadmin_doc §4).
 #
 # Installation :
-#   sudo cp deploy/systemd/klepsydrix.service.example /etc/systemd/system/klepsydrix.service
-#   sudo nano /etc/systemd/system/klepsydrix.service       # chemins, User, port
+#   sudo cp deploy/systemd/skolastix.service.example /etc/systemd/system/skolastix.service
+#   sudo nano /etc/systemd/system/skolastix.service       # chemins, User, port
 #   sudo systemctl daemon-reload
-#   sudo systemctl enable --now klepsydrix
-#   systemctl status klepsydrix
+#   sudo systemctl enable --now skolastix
+#   systemctl status skolastix
 #
 # Mise à jour du code :
-#   git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix
+#   git pull && ./install.sh --skip-system && sudo systemctl restart skolastix
 #
-# Journaux : /var/log/klepsydrix/backend.log, l'emplacement attendu par les jails de
+# Journaux : /var/log/skolastix/backend.log, l'emplacement attendu par les jails de
 # deploy/fail2ban/. Rotation à prévoir avec logrotate, en `copytruncate` (le fichier reste ouvert
 # par le process) :
-#   /var/log/klepsydrix/backend.log {
+#   /var/log/skolastix/backend.log {
 #       weekly
 #       rotate 8
 #       compress
@@ -30,24 +30,24 @@
 #   }
 
 [Unit]
-Description=Klepsydrix (API et interface)
+Description=Skolastix (API et interface)
 After=network.target
 
 [Service]
 Type=exec
 # Utilisateur propriétaire du clone du dépôt (il lit le code, écrit les bases SQLite et les
 # journaux). Jamais root.
-User=klepsydrix
-Group=klepsydrix
-WorkingDirectory=/chemin/vers/klepsydrix
-Environment=PYTHONPATH=/chemin/vers/klepsydrix
-Environment=KLEPSYDRIX_CONFIG=/chemin/vers/klepsydrix/instance.yaml
+User=skolastix
+Group=skolastix
+WorkingDirectory=/chemin/vers/skolastix
+Environment=PYTHONPATH=/chemin/vers/skolastix
+Environment=SKOLASTIX_CONFIG=/chemin/vers/skolastix/instance.yaml
 
 # - 127.0.0.1 : joignable UNIQUEMENT via le reverse proxy (HTTPS), jamais en direct depuis le
 #   réseau. Le port doit être celui du `reverse_proxy` du Caddyfile.
 # - --workers : 1 avec `timetable_solver.server_executor: in_web` (défaut), où l'exécuteur des calculs
 #   vit dans le site — un deuxième worker refuserait de démarrer. Avec `server_executor: separate`,
-#   l'exécuteur est un service à part (klepsydrix-solver.service.example) et --workers est libre (par
+#   l'exécuteur est un service à part (skolastix-solver.service.example) et --workers est libre (par
 #   exemple le nombre de cœurs). Mémoire : chaque worker a ses propres processus d'impression
 #   (printing.workers, par défaut cœurs moins un, 100 à 200 Mo chacun) — à compter si vous limitez la
 #   mémoire du service (MemoryMax). Le limiteur de débit de la connexion est par worker : N workers le
@@ -56,7 +56,7 @@ Environment=KLEPSYDRIX_CONFIG=/chemin/vers/klepsydrix/instance.yaml
 # - --proxy-headers --forwarded-allow-ips 127.0.0.1 (défaut d'uvicorn, rendu explicite) : le
 #   schéma https et l'hôte public sont repris des en-têtes du proxy local, sans quoi les URL
 #   absolues construites par l'application (retour OIDC) seraient en http://.
-ExecStart=/chemin/vers/klepsydrix/backend/.venv/bin/uvicorn backend.app.main:app \
+ExecStart=/chemin/vers/skolastix/backend/.venv/bin/uvicorn backend.app.main:app \
     --host 127.0.0.1 --port 8000 --workers 1 \
     --proxy-headers --forwarded-allow-ips 127.0.0.1
 
@@ -74,9 +74,9 @@ TimeoutStopSec=90
 Restart=on-failure
 RestartSec=5
 
-# Journaux : /var/log/klepsydrix créé par systemd, propriétaire User=.
-LogsDirectory=klepsydrix
-StandardOutput=append:/var/log/klepsydrix/backend.log
+# Journaux : /var/log/skolastix créé par systemd, propriétaire User=.
+LogsDirectory=skolastix
+StandardOutput=append:/var/log/skolastix/backend.log
 StandardError=inherit
 
 # Durcissement léger, sans effet sur le fonctionnement.

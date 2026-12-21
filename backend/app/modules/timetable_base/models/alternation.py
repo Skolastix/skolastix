@@ -23,7 +23,7 @@ class Alternation(Base):
     dérivée du nombre de semaines. Le fichier, lui, transporte la liste explicite des lundis
     concernés (`ALTERNANCE/SEMAINES/DATE_DEBUT_SEMAINE`).
 
-    Côté Klepsydrix, une alternance est exactement la **combinatoire du `week_type` d'un cours et
+    Côté Skolastix, une alternance est exactement la **combinatoire du `week_type` d'un cours et
     de la liste de ses périodes** : « semaine A, au premier trimestre » désigne un ensemble de
     semaines et un seul. D'où deux champs discriminants, `week_type` et `period_ids`, et une
     collection `week_calendar_ids` qui n'est jamais saisie mais calculée à partir des deux.

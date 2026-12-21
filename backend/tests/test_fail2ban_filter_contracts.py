@@ -1,7 +1,7 @@
 """
 Vérifie que les lignes de log RÉELLEMENT générées par l'application correspondent aux filtres
 fail2ban DÉPLOYÉS (`deploy/fail2ban/*.conf`) — voir architecture.md §16.F/§17.H/§19.A : la
-protection anti-brute-force de Klepsydrix repose ENTIÈREMENT sur fail2ban (aucun verrouillage
+protection anti-brute-force de Skolastix repose ENTIÈREMENT sur fail2ban (aucun verrouillage
 applicatif, décision assumée et documentée). Un filtre qui cesse de matcher — parce que le message
 de log a changé sans que quelqu'un pense à mettre à jour le fichier `.conf` correspondant — ne
 produit AUCUNE erreur visible : fail2ban continue de tourner, ignore juste silencieusement les
@@ -127,10 +127,10 @@ def _reset_master_settings():
 
 
 class TestMasterAuthFilterContract:
-    """deploy/fail2ban/klepsydrix-master-auth.conf — les 3 lignes d'échec + la ligne de succès."""
+    """deploy/fail2ban/skolastix-master-auth.conf — les 3 lignes d'échec + la ligne de succès."""
 
     def test_failed_password_line_matches_failregex(self):
-        failregex, _ = _parse_filter("klepsydrix-master-auth.conf")
+        failregex, _ = _parse_filter("skolastix-master-auth.conf")
         password_hash = master_auth._password_hasher.hash("correct-horse-battery-staple")
         settings.master_db_local_auth = type(settings.master_db_local_auth)(enabled=True, password_hash=password_hash)
 
@@ -143,7 +143,7 @@ class TestMasterAuthFilterContract:
         assert _matches_one_of(lines[0], failregex), f"ne matche aucune failregex : {lines[0]!r}"
 
     def test_ip_not_allowed_line_matches_failregex(self):
-        failregex, _ = _parse_filter("klepsydrix-master-auth.conf")
+        failregex, _ = _parse_filter("skolastix-master-auth.conf")
         password_hash = master_auth._password_hasher.hash("correct-horse-battery-staple")
         settings.master_db_local_auth = type(settings.master_db_local_auth)(
             enabled=True, password_hash=password_hash, ip_allowlist=["10.0.0.0/8"],
@@ -158,7 +158,7 @@ class TestMasterAuthFilterContract:
         assert _matches_one_of(lines[0], failregex), f"ne matche aucune failregex : {lines[0]!r}"
 
     def test_missing_password_hash_line_matches_failregex(self):
-        failregex, _ = _parse_filter("klepsydrix-master-auth.conf")
+        failregex, _ = _parse_filter("skolastix-master-auth.conf")
         settings.master_db_local_auth = type(settings.master_db_local_auth)(enabled=True, password_hash=None)
 
         with _capture("backend.app.core.master_auth") as capture:
@@ -172,7 +172,7 @@ class TestMasterAuthFilterContract:
     def test_success_line_matches_ignoreregex_and_never_failregex(self):
         """Le piège que ce filtre doit éviter à tout prix : bannir un super-admin légitime après
         une connexion RÉUSSIE (voir architecture.md §19.A)."""
-        failregex, ignoreregex = _parse_filter("klepsydrix-master-auth.conf")
+        failregex, ignoreregex = _parse_filter("skolastix-master-auth.conf")
         password_hash = master_auth._password_hasher.hash("correct-horse-battery-staple")
         settings.master_db_local_auth = type(settings.master_db_local_auth)(enabled=True, password_hash=password_hash)
 
@@ -186,7 +186,7 @@ class TestMasterAuthFilterContract:
 
 
 class TestLocalLoginFilterContract:
-    """deploy/fail2ban/klepsydrix-local-login.conf"""
+    """deploy/fail2ban/skolastix-local-login.conf"""
 
     def _make_local_account(self, db, identifier="a@example.fr", password="CorrectHorse8!"):
         user = User.create(db, {"first_name": "A", "last_name": "Local", "email": identifier})
@@ -194,7 +194,7 @@ class TestLocalLoginFilterContract:
         db.commit()
 
     def test_failed_login_line_matches_failregex(self, db_session):
-        failregex, _ = _parse_filter("klepsydrix-local-login.conf")
+        failregex, _ = _parse_filter("skolastix-local-login.conf")
         self._make_local_account(db_session)
 
         with _capture("backend.app.api.auth_endpoints") as capture:
@@ -224,7 +224,7 @@ class TestLocalLoginFilterContract:
 
 class TestPasswordResetFilterContract:
     """
-    deploy/fail2ban/klepsydrix-password-reset.conf — le risque couvert ici n'est pas l'intrusion
+    deploy/fail2ban/skolastix-password-reset.conf — le risque couvert ici n'est pas l'intrusion
     mais l'abus d'envoi (voir le filtre, et auth_endpoints.py::password_reset_request) : une rafale
     de demandes fait classer le domaine expéditeur en indésirable, ce qui casse ensuite TOUS les
     emails de l'instance, liens de réinitialisation légitimes compris.
@@ -236,7 +236,7 @@ class TestPasswordResetFilterContract:
         return [line for line in _lines(capture) if "Demande de réinitialisation" in line]
 
     def test_request_line_matches_failregex(self, db_session):
-        failregex, _ = _parse_filter("klepsydrix-password-reset.conf")
+        failregex, _ = _parse_filter("skolastix-password-reset.conf")
 
         with _capture("backend.app.api.auth_endpoints") as capture:
             asyncio.run(password_reset_request(

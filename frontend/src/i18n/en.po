@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Klepsydrix\n"
+"Project-Id-Version: Skolastix\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: \n"
 "PO-Revision-Date: \n"
@@ -957,8 +957,8 @@ msgid "Jour %{day}"
 msgstr "Day %{day}"
 
 #: src/pages/AdminConsole.vue:4
-msgid "Klepsydrix — Console d'administration"
-msgstr "Klepsydrix — Administration console"
+msgid "Skolastix — Console d'administration"
+msgstr "Skolastix — Administration console"
 
 #: src/pages/AdminConsole.vue:9 src/pages/AdminConsole.vue:110
 msgid "Chargement…"

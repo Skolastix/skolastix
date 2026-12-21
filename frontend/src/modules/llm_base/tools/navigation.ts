@@ -6,7 +6,7 @@ import { loadScreens } from '../screens';
 
 const listScreens: LlmTool = {
   name: 'list_screens',
-  description: 'Écrans de l\'application accessibles à l\'utilisateur, avec les objets qu\'ils affichent. Sert à construire un lien vers un écran : [libellé](klepsydrix:<id>?id=<ids>&domain=<domaine JSON>).',
+  description: 'Écrans de l\'application accessibles à l\'utilisateur, avec les objets qu\'ils affichent. Sert à construire un lien vers un écran : [libellé](skolastix:<id>?id=<ids>&domain=<domaine JSON>).',
   parameters: { type: 'object', properties: { resource: { type: 'string', description: 'Ne garder que les écrans qui affichent cet objet' } } },
   async execute(args) {
     const screens = await loadScreens();
@@ -19,7 +19,7 @@ const listScreens: LlmTool = {
 
 const listReports: LlmTool = {
   name: 'list_reports',
-  description: 'Rapports imprimables (PDF) disponibles. Lien de téléchargement : [libellé](klepsydrix-report:<name>?ids=<ids>).',
+  description: 'Rapports imprimables (PDF) disponibles. Lien de téléchargement : [libellé](skolastix-report:<name>?ids=<ids>).',
   parameters: { type: 'object', properties: {} },
   async execute() {
     return fetchJson<any[]>('/api/report/registry');
@@ -39,7 +39,7 @@ const loadSkill: LlmTool = {
 
 const searchDocumentation: LlmTool = {
   name: 'search_documentation',
-  description: 'Cherche dans la documentation utilisateur de Klepsydrix (fonctionnement des écrans, règles de calcul). Renvoie les passages les plus pertinents, avec leur titre et leur page, à citer.',
+  description: 'Cherche dans la documentation utilisateur de Skolastix (fonctionnement des écrans, règles de calcul). Renvoie les passages les plus pertinents, avec leur titre et leur page, à citer.',
   parameters: { type: 'object', properties: { query: { type: 'string', description: 'Mots-clés de la question' } }, required: ['query'] },
   async execute(args) {
     // Corps de requête, jamais l'URL : la recherche reprend la question (journaux d'accès).

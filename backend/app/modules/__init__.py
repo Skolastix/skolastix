@@ -1,5 +1,5 @@
 """
-Modules de Klepsydrix (voir specs/plan_modularite.md, architecture.md § 28).
+Modules de Skolastix (voir specs/plan_modularite.md, architecture.md § 28).
 
 Chaque sous-dossier pourvu d'un `__manifest__.py` est un module. Seuls ceux que liste
 `instance.yaml` (clé `modules`) sont chargés, par `backend.app.core.modules.load_modules()`. Les

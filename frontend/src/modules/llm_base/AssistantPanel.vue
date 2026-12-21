@@ -174,7 +174,7 @@ async function refreshContext() {
 watch(() => [assistant.open, host.selection.leafId.value, host.selection.record.value?.id], refreshContext, { immediate: true });
 
 function resolveLink(href: string, label: string): ResolvedLink | null {
-  const report = /^klepsydrix-report:([A-Za-z0-9_]+)(?:\?ids=([0-9,]*))?$/.exec(href.trim());
+  const report = /^skolastix-report:([A-Za-z0-9_]+)(?:\?ids=([0-9,]*))?$/.exec(href.trim());
   if (report) {
     const ids = (report[2] || '').split(',').filter(Boolean).map(Number);
     return {

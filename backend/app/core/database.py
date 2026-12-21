@@ -13,14 +13,14 @@ SessionLocal = db_registry.sessionmaker_for(DEFAULT_DB_NAME)
 
 def resolve_database(request: Request, response: Response) -> str:
     """
-    Dépendance FastAPI résolvant la base courante depuis l'en-tête `X-Klepsydrix-Database` — voir
+    Dépendance FastAPI résolvant la base courante depuis l'en-tête `X-Skolastix-Database` — voir
     architecture.md. `get_db` en dépend explicitement (`Depends(resolve_database)`), donc aucun
     ordre implicite à retenir à part la contextualisation des LOGS par base, posée plus tôt, au
     niveau middleware ASGI (voir core/log_context.py::DbSlugContextMiddleware, architecture.md
     §16.F) — une dépendance FastAPI synchrone comme celle-ci ne s'y prête pas (le `ContextVar` posé
     ici ne se propagerait pas aux dépendances/l'endpoint suivants).
     """
-    slug = request.headers.get("x-klepsydrix-database")
+    slug = request.headers.get("x-skolastix-database")
     if not slug:
         raise HTTPException(status_code=428, detail={"code": "DATABASE_REQUIRED"})
     if not db_registry.is_known_slug(slug):
@@ -33,7 +33,7 @@ def resolve_database(request: Request, response: Response) -> str:
         ensure_database_ready(slug)
     except DatabaseUnavailable as unavailable:
         raise HTTPException(status_code=503, detail={"code": unavailable.code, "message": unavailable.message})
-    response.headers["X-Klepsydrix-Database"] = slug
+    response.headers["X-Skolastix-Database"] = slug
     request.state.db_slug = slug
     return slug
 
@@ -97,7 +97,7 @@ def current_db_user(
     """
     Résout (ou crée) le `User` de la base courante pour l'identité déjà vérifiée au niveau
     instance (`require_instance_session`) — un `User` vit par base, une session instance non. Pose
-    le drapeau ambiant `db.klepsydrix_user_id` (même idiome que `db.filter_discipline_id`,
+    le drapeau ambiant `db.skolastix_user_id` (même idiome que `db.filter_discipline_id`,
     architecture.md §15.V) : lu par le moteur de droits (lot suivant), absent = mode système. Un
     utilisateur inconnu de cette base est créé à la volée SANS aucun droit (voir
     UserIdentityProvider) — visible nulle part tant qu'aucun `ResGroup` ne lui est assigné.
@@ -239,7 +239,7 @@ def current_db_user(
     ):
         raise HTTPException(status_code=403, detail={"code": "PASSWORD_CHANGE_REQUIRED"})
 
-    db.klepsydrix_user_id = idp.user_id
+    db.skolastix_user_id = idp.user_id
     # Langue de la requête (voir core/i18n) : celle du compte, à défaut celle de l'instance — plus
     # celle du navigateur, posée par LanguageMiddleware pour les pages d'avant la connexion.
     from backend.app.core.i18n import set_request_language

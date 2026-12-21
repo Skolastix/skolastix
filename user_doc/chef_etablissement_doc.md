@@ -1,7 +1,7 @@
 # Guide utilisateur — Chef d'établissement
 
 Ce document s'adresse au chef d'établissement (ou à toute personne disposant du profil
-**admin** sur une base Klepsydrix), utilisateur principal de l'application au quotidien : c'est
+**admin** sur une base Skolastix), utilisateur principal de l'application au quotidien : c'est
 lui qui construit, ajuste et publie l'emploi du temps de son établissement.
 
 Pour la gestion du serveur lui-même (installation, création de bases, super-administration),
@@ -30,19 +30,19 @@ autre personne.
 
 ## 1. Introduction
 
-### Qu'est-ce que Klepsydrix
+### Qu'est-ce que Skolastix
 
-Klepsydrix est une application de gestion des emplois du temps scolaires. Elle couvre
-l'ensemble du cycle : modélisation des ressources de l'établissement (classes, groupes,
-enseignants, salles, matières, matériels), préparation de la rentrée (TRMD, services,
-génération automatique des cours et des groupes), construction de l'emploi du temps annuel à
+Skolastix est une suite de gestion d'établissement scolaire. Sa première application,
+**Klepsydrix**, construit les emplois du temps. Elle couvre l'ensemble du cycle : modélisation
+des ressources de l'établissement (classes, groupes, enseignants, salles, matières, matériels),
+préparation de la rentrée (TRMD, services, génération automatique des cours et des groupes), construction de l'emploi du temps annuel à
 l'aide d'un moteur de contraintes (placement automatique des cours, attribution des salles,
 optimisation), puis son exploitation au quotidien.
 
 ### À qui s'adresse ce manuel
 
 Ce manuel s'adresse au **chef d'établissement**, ou plus largement à toute personne disposant du
-profil **admin** sur une base Klepsydrix (une base = un établissement). C'est l'utilisateur
+profil **admin** sur une base Skolastix (une base = un établissement). C'est l'utilisateur
 principal de l'application : il paramètre l'établissement, saisit ou importe ses ressources, et
 construit l'emploi du temps. Un même établissement peut avoir plusieurs comptes admin (ex. un
 adjoint en charge des emplois du temps) — voir [§10.1](#101-comptes--droits) pour en créer.
@@ -601,7 +601,7 @@ l'emploi du temps — dans cet ordre : **Placement automatique** → **Attribuer
 (au besoin) **Optimiser l'emploi du temps**.
 
 **Le calcul tourne dans votre navigateur.** Par défaut, ces trois actions s'exécutent sur votre
-ordinateur, dans l'onglet de Klepsydrix, et non sur le serveur (votre administrateur peut choisir
+ordinateur, dans l'onglet de Skolastix, et non sur le serveur (votre administrateur peut choisir
 l'inverse). Une fenêtre de progression affiche l'évolution du score :
 - **gardez l'onglet ouvert** jusqu'à la fin : le fermer interrompt le calcul ;
 - le bouton **« Arrêter le calcul »** interrompt la recherche et **enregistre la meilleure
@@ -719,7 +719,7 @@ votre langue.
 
 ### 9.2 Remonter vers STS-web
 
-Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Klepsydrix peut renvoyer
+Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Skolastix peut renvoyer
 vers STS-web les données qu'il gère (groupes, affectations des élèves, emploi du temps) sous
 forme d'un flux montant (`emp_sts_<RNE>_<ANNEE>.xml`). Fonctionnalité récente de l'application —
 ce manuel sera complété avec le détail pas à pas de cet assistant dans une prochaine mise à jour.

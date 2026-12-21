@@ -65,7 +65,7 @@ solverforge::planning_model! {
 /// new();`). Vit dans `klepsydrix_solver_core` (pas `klepsydrix_solver_py`) : `SolverManager` n'a
 /// rien de spécifique à PyO3, et le futur `klepsydrix_solver_wasm` en aura besoin de la même façon
 /// (voir le commentaire du `[dependencies]` de ce crate). 16 jobs concurrents au maximum (`MAX_JOBS`
-/// du crate) — largement suffisant, une seule école résout à la fois côté Klepsydrix (voir
+/// du crate) — largement suffisant, une seule école résout à la fois côté Skolastix (voir
 /// solver_orchestration.py, `_SOLVE_SEMAPHORE`).
 pub static MANAGER: solverforge::SolverManager<Schedule> = solverforge::SolverManager::new();
 

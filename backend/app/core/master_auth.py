@@ -11,7 +11,7 @@ journalisation systématique et bien visible, restriction IP optionnelle.
 Protection anti-brute-force à DEUX niveaux, complémentaires (la délégation exclusive à fail2ban,
 décision antérieure documentée en §19.A, laissait ce point d'entrée sans aucune limite là où
 fail2ban n'était pas déployé — voir core/rate_limit.py pour le raisonnement du changement) :
-- fail2ban (`deploy/fail2ban/klepsydrix-master-auth.conf`) lit les lignes `WARNING` journalisées
+- fail2ban (`deploy/fail2ban/skolastix-master-auth.conf`) lit les lignes `WARNING` journalisées
   ci-dessous et bannit au niveau réseau — toujours préférable, plus tôt dans la pile ;
 - `rate_limit.enforce` oppose un plancher applicatif qui suit le code partout où il tourne.
 Un test dédié (`backend/tests/test_fail2ban_filter_contracts.py`) vérifie que le format de ces

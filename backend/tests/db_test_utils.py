@@ -1,11 +1,11 @@
 """
 Moteur de test partagé par tous les fichiers de `backend/tests/` — SQLite en mémoire par défaut,
-PostgreSQL local si la variable d'environnement KLEPSYDRIX_TEST_DB_BACKEND=postgres est positionnée
+PostgreSQL local si la variable d'environnement SKOLASTIX_TEST_DB_BACKEND=postgres est positionnée
 (voir architecture.md, compatibilité multi-SGBD). Rejouer toute la suite deux fois (une par
 backend) est la façon de vérifier que rien ne dépend implicitement des spécificités de SQLite.
 
 Prérequis PostgreSQL (une fois, en local — pas de CI pour ce chantier, voir architecture.md §16.B) :
-    createdb -h /var/run/postgresql klepsydrix_test
+    createdb -h /var/run/postgresql skolastix_test
 Le rôle "ubuntu" (superutilisateur local, authentification "peer" par socket unix) est utilisé
 tel quel, sans mot de passe.
 
@@ -20,11 +20,11 @@ from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
-POSTGRES_TEST_URL = "postgresql+psycopg://ubuntu@/klepsydrix_test?host=/var/run/postgresql"
+POSTGRES_TEST_URL = "postgresql+psycopg://ubuntu@/skolastix_test?host=/var/run/postgresql"
 
 
 def is_postgres_backend() -> bool:
-    return os.environ.get("KLEPSYDRIX_TEST_DB_BACKEND") == "postgres"
+    return os.environ.get("SKOLASTIX_TEST_DB_BACKEND") == "postgres"
 
 
 def make_test_engine(**engine_kwargs):
@@ -40,14 +40,14 @@ def make_test_engine(**engine_kwargs):
     )
 
 
-TEST_USER_EMAIL = "tests@klepsydrix.local"
+TEST_USER_EMAIL = "tests@skolastix.local"
 
 
 def make_admin_user_override(get_db_dependency):
     """
     Substitut de `current_db_user` pour les suites qui appellent l'API via TestClient : évite de
     simuler une vraie session instance (cookie signé, fournisseur d'identité) à chaque requête,
-    mais pose bien `db.klepsydrix_user_id` comme le fait la vraie dépendance à la frontière HTTP.
+    mais pose bien `db.skolastix_user_id` comme le fait la vraie dépendance à la frontière HTTP.
 
     Une version antérieure retournait simplement `None`, laissant le drapeau absent : ces suites
     s'exécutaient alors en MODE SYSTÈME, moteur de droits entièrement désactivé (voir
@@ -83,7 +83,7 @@ def make_admin_user_override(get_db_dependency):
             admin_group.update(db, {"user_ids": [user.id]})
             db.commit()
 
-        db.klepsydrix_user_id = user.id
+        db.skolastix_user_id = user.id
         return user
 
     return override_current_db_user

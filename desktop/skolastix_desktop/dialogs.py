@@ -8,7 +8,7 @@ import sys
 
 from .paths import APP_NAME, is_windows
 
-logger = logging.getLogger("klepsydrix_desktop.dialogs")
+logger = logging.getLogger("skolastix_desktop.dialogs")
 
 _MB_OK, _MB_YESNO, _MB_YESNOCANCEL = 0x0, 0x4, 0x3
 _MB_ICONERROR, _MB_ICONQUESTION, _MB_ICONWARNING, _MB_ICONINFORMATION = 0x10, 0x20, 0x30, 0x40

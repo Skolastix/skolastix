@@ -1,6 +1,6 @@
 # Guide super-administrateur
 
-Ce document s'adresse au **super-administrateur** de l'instance Klepsydrix : la personne qui
+Ce document s'adresse au **super-administrateur** de l'instance Skolastix : la personne qui
 héberge et exploite le serveur, distincte du chef d'établissement (voir
 [chef_etablissement_doc.md](chef_etablissement_doc.md)), qui n'a lui accès qu'aux données de sa
 propre base.
@@ -31,7 +31,7 @@ restauration, suppression — ni création, ni duplication).
 
 ### Architecture globale
 
-Vue d'ensemble de l'instance Klepsydrix et de ses échanges avec l'extérieur, notamment avec
+Vue d'ensemble de l'instance Skolastix et de ses échanges avec l'extérieur, notamment avec
 SIECLE / STS-web (l'échange de données d'établissement utilisé dans l'Éducation nationale) :
 
 ```mermaid
@@ -42,7 +42,7 @@ flowchart TD
         WASM["Moteur SolverForge<br/>en WebAssembly<br/>(calcul dans le navigateur, par défaut)"]
     end
 
-    subgraph Instance["Instance Klepsydrix (serveur)"]
+    subgraph Instance["Instance Skolastix (serveur)"]
         FE["Frontend SPA<br/>Vue 3 + Vite"]
         BE["Backend API<br/>FastAPI"]
         Solver["Moteur de contraintes côté serveur<br/>SolverForge (Rust)<br/>ou Timefold (JVM, optionnel)"]
@@ -71,7 +71,7 @@ flowchart TD
 - **Export montant** (`emp_sts_<RNE>_<ANNEE>.xml`) : groupes, affectations d'élèves et emploi du
   temps renvoyés vers STS-web.
 - Ces échanges sont des **fichiers XML transmis par l'utilisateur** (dépôt/téléchargement manuel
-  dans l'IHM) : Klepsydrix n'établit aucune connexion réseau directe vers SIECLE/STS-web.
+  dans l'IHM) : Skolastix n'établit aucune connexion réseau directe vers SIECLE/STS-web.
 - Une même instance peut héberger **plusieurs bases** (une par établissement), chacune isolée des
   autres (voir §7) — le schéma ne représente qu'une seule base pour rester lisible.
 
@@ -81,10 +81,11 @@ flowchart TD
 
 Pour le détail technique de chaque composant, voir `specs/architecture.md`.
 
-### Qu'est-ce que Klepsydrix
+### Qu'est-ce que Skolastix
 
-Klepsydrix est une application de gestion des emplois du temps scolaires. Elle est déployée sous
-forme d'une **instance** de serveur qui peut héberger plusieurs **bases** indépendantes, une base
+Skolastix est une suite de gestion d'établissement scolaire, dont la première application,
+**Klepsydrix**, construit les emplois du temps. Skolastix est déployé sous forme d'une
+**instance** de serveur qui peut héberger plusieurs **bases** indépendantes, une base
 par établissement, chacune avec ses propres ressources (classes, enseignants, salles, emplois du
 temps) et ses propres comptes.
 
@@ -121,8 +122,8 @@ paquets ci-dessus.
 ### 2.2 Installation — Linux (Debian / Ubuntu)
 
 ```bash
-git clone <url-du-dépôt> klepsydrix
-cd klepsydrix
+git clone <url-du-dépôt> skolastix
+cd skolastix
 ./install.sh
 ```
 
@@ -144,8 +145,8 @@ compilateur C (gcc ou clang) et les bibliothèques Pango/harfbuzz, puis lancer
 Même procédure, avec Homebrew (https://brew.sh) déjà installé :
 
 ```bash
-git clone <url-du-dépôt> klepsydrix
-cd klepsydrix
+git clone <url-du-dépôt> skolastix
+cd skolastix
 ./install.sh
 ```
 
@@ -167,7 +168,7 @@ ci-dessus (§2.2). Le code peut être cloné directement dans le système de fic
 `node_modules`).
 
 **Alternative pour un poste autonome, sans droits administrateur** : la distribution Windows
-autonome (`Klepsydrix-<version>-setup.exe`, ou l'archive portable `.zip`). Elle s'installe pour
+autonome (`Skolastix-<version>-setup.exe`, ou l'archive portable `.zip`). Elle s'installe pour
 l'utilisateur courant, sans invite UAC et sans WSL2, et se met à jour toute seule, sur accord de
 l'utilisateur. Le démarrage automatique à l'ouverture de session est optionnel et désactivé par
 défaut. Elle fait tourner un serveur local réservé à ce poste (`127.0.0.1`), et son périmètre est
@@ -238,13 +239,13 @@ occupe déjà sur la machine, en choisir d'autres. Il faut alors utiliser les m�
 `~/.bashrc`.
 
 ```bash
-export KLEPSYDRIX_BACKEND_PORT=8010 KLEPSYDRIX_FRONTEND_PORT=3010
+export SKOLASTIX_BACKEND_PORT=8010 SKOLASTIX_FRONTEND_PORT=3010
 ./start_services.sh start
 ```
 
 Le script ne reconnaît comme siens que les process de **ce** dépôt : son venv pour le backend,
 son Vite pour le frontend. Un port occupé par un autre programme n'est jamais arrêté par `stop`.
-`start` le signale au lieu de croire Klepsydrix déjà lancé. Si c'est le port du backend, il ne
+`start` le signale au lieu de croire Skolastix déjà lancé. Si c'est le port du backend, il ne
 démarre pas non plus le frontend, qui relaierait `/api` vers cet autre programme. Un frontend
 déjà lancé qui relaie vers un autre port que le backend configuré (par exemple après un premier
 `start` sans l'`export`) est relancé automatiquement ; `status` affiche vers quel port il
@@ -275,7 +276,7 @@ En production sous systemd, garder `TimeoutStopSec` au-dessus de ce délai : la 
 toutes les interfaces). En production, le backend tourne seul, comme service systemd, derrière le
 reverse proxy qui fait le HTTPS. Il sert alors aussi l'IHM compilée.
 
-Exemple prêt à adapter : [`deploy/systemd/klepsydrix.service.example`](../deploy/systemd/klepsydrix.service.example).
+Exemple prêt à adapter : [`deploy/systemd/skolastix.service.example`](../deploy/systemd/skolastix.service.example).
 Ses commentaires couvrent l'installation, la mise à jour et la rotation des journaux. Les points
 importants :
 
@@ -285,18 +286,18 @@ importants :
   voir §2.8 ;
 - `TimeoutStopSec=90`, au-dessus de `timetable_solver.shutdown_timeout_seconds` : un arrêt ou un
   redémarrage pendant une résolution enregistre sa meilleure solution ;
-- journaux dans `/var/log/klepsydrix/backend.log`, l'emplacement attendu par les jails fail2ban
+- journaux dans `/var/log/skolastix/backend.log`, l'emplacement attendu par les jails fail2ban
   (§4) ;
 - redémarrage automatique en cas de plantage.
 
 ```bash
-sudo cp deploy/systemd/klepsydrix.service.example /etc/systemd/system/klepsydrix.service
-sudo nano /etc/systemd/system/klepsydrix.service       # chemins, utilisateur, port
+sudo cp deploy/systemd/skolastix.service.example /etc/systemd/system/skolastix.service
+sudo nano /etc/systemd/system/skolastix.service       # chemins, utilisateur, port
 sudo systemctl daemon-reload
-sudo systemctl enable --now klepsydrix
+sudo systemctl enable --now skolastix
 ```
 
-Mise à jour : `git pull && ./install.sh --skip-system && sudo systemctl restart klepsydrix`.
+Mise à jour : `git pull && ./install.sh --skip-system && sudo systemctl restart skolastix`.
 
 ### 2.8 Calculs serveur : où et comment ils tournent, plusieurs workers
 
@@ -316,7 +317,7 @@ Deux réglages indépendants de la section `timetable_solver:` :
 
 - `server_executor` — où vit l'exécuteur : `in_web` (défaut), dans le site, qui n'a alors qu'**un**
   worker ; `separate`, dans son propre programme, avec son service systemd
-  ([`deploy/systemd/klepsydrix-solver.service.example`](../deploy/systemd/klepsydrix-solver.service.example)) :
+  ([`deploy/systemd/skolastix-solver.service.example`](../deploy/systemd/skolastix-solver.service.example)) :
   le site peut avoir autant de workers qu'on veut, tous à égalité, et se relancer sans interrompre
   aucun calcul ;
 - `server_calculations` — comment tourne chaque calcul : `thread` (défaut), dans le processus de
@@ -337,16 +338,16 @@ bouton « Arrêter », arrêt immédiat. La base ne reçoit que les changements 
 **Passer à plusieurs workers** (cases C et D) :
 
 1. `server_executor: separate` dans `instance.yaml` ;
-2. installer et démarrer le service de calcul, avec le **même** `KLEPSYDRIX_CONFIG` et le **même**
+2. installer et démarrer le service de calcul, avec le **même** `SKOLASTIX_CONFIG` et le **même**
    utilisateur que le site (ils se retrouvent par le dossier `run/` à côté d'`instance.yaml`) :
    ```bash
-   sudo cp deploy/systemd/klepsydrix-solver.service.example /etc/systemd/system/klepsydrix-solver.service
-   sudo nano /etc/systemd/system/klepsydrix-solver.service      # chemins, utilisateur
+   sudo cp deploy/systemd/skolastix-solver.service.example /etc/systemd/system/skolastix-solver.service
+   sudo nano /etc/systemd/system/skolastix-solver.service      # chemins, utilisateur
    sudo systemctl daemon-reload
-   sudo systemctl enable --now klepsydrix-solver
+   sudo systemctl enable --now skolastix-solver
    ```
-3. dans `klepsydrix.service`, `--workers N` (par exemple le nombre de cœurs), puis
-   `sudo systemctl restart klepsydrix`.
+3. dans `skolastix.service`, `--workers N` (par exemple le nombre de cœurs), puis
+   `sudo systemctl restart skolastix`.
 
 En développement, `./start_services.sh start` lance aussi l'exécuteur à part quand
 `server_executor` vaut `separate` (journal `logs/executor-<port>.log`), sans rechargement
@@ -366,7 +367,9 @@ est N fois plus permissif ; fail2ban (§4) reste la protection recommandée.
 
 Fichier à la racine du dépôt (gitignoré, jamais commité — il peut contenir des secrets), copié
 depuis `instance.example.yaml` (le gabarit documenté et versionné). Le chemin peut être surchargé
-via la variable d'environnement `KLEPSYDRIX_CONFIG`.
+via la variable d'environnement `SKOLASTIX_CONFIG`. L'ancien nom `KLEPSYDRIX_CONFIG`, que pose
+l'unité systemd d'un serveur installé avant le changement de nom, reste lu à défaut ; les autres
+variables (`KLEPSYDRIX_BACKEND_PORT`…) sont à renommer en `SKOLASTIX_…`.
 
 ```yaml
 modules:                     # obligatoire — modules chargés, voir « Modules » ci-dessous
@@ -380,9 +383,9 @@ database:
   directory: .                # obligatoire si backend=sqlite (répertoire des fichiers *.db)
   # host: /var/run/postgresql # obligatoire si backend=postgresql (socket local si commence par "/")
   # port: 5432
-  # user: klepsydrix
+  # user: skolastix
   # password: ${env:PGPASSWORD}
-  # database_prefix: klepsydrix_
+  # database_prefix: skolastix_
 
 server:
   allowed_origins:
@@ -392,7 +395,7 @@ server:
   public_base_url: http://localhost:3000   # URL publique de CETTE instance (liens d'emails)
 
 # Signe les cookies de session — voir §4, à changer impérativement en production.
-secret_key: ${env:KLEPSYDRIX_SECRET_KEY}
+secret_key: ${env:SKOLASTIX_SECRET_KEY}
 
 identity_providers:
   - key: local
@@ -408,15 +411,15 @@ super_admins: []                  # paires OIDC nommées — voir §6
 
 master_db_local_auth:             # voie de secours super-admin sans OIDC — voir §6
   enabled: false
-  password_hash: ${env:KLEPSYDRIX_MASTER_PASSWORD_HASH}
+  password_hash: ${env:SKOLASTIX_MASTER_PASSWORD_HASH}
   ip_allowlist: []
 
 smtp:                             # voir §8
   host: smtp.example.com
   port: 587
-  user: noreply@klepsydrix.example.com
+  user: noreply@skolastix.example.com
   password: ${env:SMTP_PASSWORD}
-  from_address: noreply@klepsydrix.example.com
+  from_address: noreply@skolastix.example.com
   use_tls: true
 
 auth:
@@ -441,8 +444,10 @@ printing:                         # impression PDF, section facultative
   pour tout secret (mot de passe SMTP, `secret_key`...) sans l'écrire en clair dans le fichier.
 - **Cas PostgreSQL** : renseigner `database.host` (chemin de socket local commençant par `/`, ou
   hôte/IP distant), `port`, `user`, `password`, `database_prefix` (préfixé à chaque nom de base —
-  ex. `klepsydrix_timetable`). L'authentification "peer" (socket Unix, sans mot de passe) convient
-  pour un PostgreSQL local. Chaque base logique Klepsydrix devient alors une base PostgreSQL
+  ex. `skolastix_timetable`). **Instance antérieure au changement de nom** : le préfixe par défaut
+  était `klepsydrix_` ; pour garder les bases existantes, écrire `database_prefix: klepsydrix_`.
+  L'authentification "peer" (socket Unix, sans mot de passe) convient
+  pour un PostgreSQL local. Chaque base logique Skolastix devient alors une base PostgreSQL
   distincte, nommée `<database_prefix><slug>`.
 - **Calcul automatique** (section `timetable_solver:`, module du même nom ; les anciens noms
   `SOLVER_*`, au premier niveau du fichier, restent lus — rien à réécrire sur une installation
@@ -495,12 +500,12 @@ printing:                         # impression PDF, section facultative
 - **`auth.session_idle_timeout_minutes`** : durée d'inactivité avant expiration d'une session
   instance (30 jours par défaut) — chaque requête authentifiée fait glisser cette fenêtre.
 - **`deploy/fail2ban/`** : filtres et exemples de jails fail2ban pour la connexion locale
-  (`klepsydrix-local-login.conf`) et le mot de passe maître (`klepsydrix-master-auth.conf`).
-  **Non optionnel en production** : Klepsydrix ne verrouille jamais un compte applicativement après
+  (`skolastix-local-login.conf`) et le mot de passe maître (`skolastix-master-auth.conf`).
+  **Non optionnel en production** : Skolastix ne verrouille jamais un compte applicativement après
   plusieurs échecs (choix assumé, voir `architecture.md` §17.H) — fail2ban est la SEULE protection
   anti-brute-force. Les jails attendent les logs au format écrit par `main.py`
   (`WARNING [db=...] backend.app.api.auth_endpoints: Échec de connexion...`), typiquement dans
-  `/var/log/klepsydrix/backend.log` en production, là où écrit le service systemd fourni (§2.7).
+  `/var/log/skolastix/backend.log` en production, là où écrit le service systemd fourni (§2.7).
 - **HTTPS obligatoire en production**, terminé par un reverse proxy (Caddy ou nginx) qui relaie
   TOUT le trafic vers le backend : c'est le backend qui sert aussi l'IHM compilée, avec son cache
   et sa CSP. Exemple prêt à adapter : `deploy/reverse-proxy/Caddyfile.example`, qui documente en
@@ -594,7 +599,7 @@ python -c "from argon2 import PasswordHasher; print(PasswordHasher().hash('mon-m
 ```
 
 Coller le résultat dans `instance.yaml` (ou, mieux, dans une variable d'environnement référencée
-via `${env:KLEPSYDRIX_MASTER_PASSWORD_HASH}`), puis passer `enabled: true`.
+via `${env:SKOLASTIX_MASTER_PASSWORD_HASH}`), puis passer `enabled: true`.
 
 ### Nommer un super-admin via un fournisseur OIDC
 
@@ -725,9 +730,9 @@ Paramètres attendus :
 smtp:
   host: smtp.example.com
   port: 587          # 587 = STARTTLS (use_tls: true) ; 465 = SSL implicite (use_tls: false)
-  user: noreply@klepsydrix.example.com
+  user: noreply@skolastix.example.com
   password: ${env:SMTP_PASSWORD}
-  from_address: noreply@klepsydrix.example.com
+  from_address: noreply@skolastix.example.com
   use_tls: true
 ```
 
@@ -766,7 +771,7 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Symptôme | Code | Cause / résolution |
 |---|---|---|
 | Redirection vers `/login` en boucle | 401 `NOT_AUTHENTICATED` | Session instance absente ou expirée (voir `auth.session_idle_timeout_minutes`) — reconnexion normale, rien à corriger côté serveur. |
-| Redirection vers `/select-database` | 404 `DATABASE_UNKNOWN` | Le slug de base (cookie `klepsydrix_db`) ne correspond à aucune base connue — base supprimée, ou fichier `*.db` absent (voir §2.6, `init_demo`/`init_db`). |
+| Redirection vers `/select-database` | 404 `DATABASE_UNKNOWN` | Le slug de base (cookie `skolastix_db`) ne correspond à aucune base connue — base supprimée, ou fichier `*.db` absent (voir §2.6, `init_demo`/`init_db`). |
 | Erreur 428 sur tout appel API | `DATABASE_REQUIRED` | Aucune base sélectionnée côté client (cookie absent) — l'utilisateur doit repasser par `/select-database`. |
 | Connecté mais aucune action possible | 403 `MASTER_IDENTITY_FORBIDDEN` | Identité issue du mot de passe maître utilisée en dehors de la console `/admin` — cette identité ne correspond à aucun vrai compte dans aucune base, c'est attendu : se reconnecter avec un vrai compte pour travailler dans une base. |
 | Compte bloqué à la connexion | 403 `USER_INACTIVE` | Compte désactivé (`User.active = false`) — à réactiver depuis Comptes & droits (dans la base concernée) si c'est une erreur. |
@@ -775,8 +780,8 @@ mal configuré) écrivent un fichier `hs_err_pid*.log` dans `logs/log_jvm/`.
 | Le solveur ne démarre jamais / erreur JPype au premier appel | — | Seulement avec `timetable_solver.engine: timefold` : JDK absent, version < 17, ou `JAVA_HOME` mal positionné — voir §2.1 et `./install.sh --with-timefold`. |
 | « Moteur 'timefold' indisponible dans cette installation » | — | `timetable_solver.engine: timefold` alors que Timefold n'est pas installé : repasser à `solverforge`, ou lancer `./install.sh --with-timefold`. |
 | Le backend refuse de démarrer : « server_executor « in_web » n'accepte qu'un seul worker web » | — | Lancé avec `--workers` > 1 (ou deux backends sur la même instance) alors que l'exécuteur des calculs vit dans le site : `--workers 1`, ou `timetable_solver.server_executor: separate` avec son service de calcul (§2.8). |
-| « Exécuteur des calculs injoignable » dans le journal ; calculs serveur bloqués « en file d'attente » | — | `server_executor: separate` sans service de calcul démarré : `systemctl status klepsydrix-solver` (§2.8). Les demandes restent en file et partent dès qu'il démarre. |
-| « Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté » | 503 | « Arrêter » pendant que le service de calcul est arrêté ou planté : le relancer (`systemctl restart klepsydrix-solver`) ; à son démarrage, un calcul resté « en cours » est marqué interrompu et la base redevient modifiable. |
+| « Exécuteur des calculs injoignable » dans le journal ; calculs serveur bloqués « en file d'attente » | — | `server_executor: separate` sans service de calcul démarré : `systemctl status skolastix-solver` (§2.8). Les demandes restent en file et partent dès qu'il démarre. |
+| « Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté » | 503 | « Arrêter » pendant que le service de calcul est arrêté ou planté : le relancer (`systemctl restart skolastix-solver`) ; à son démarrage, un calcul resté « en cours » est marqué interrompu et la base redevient modifiable. |
 | PDF d'emploi du temps vide ou en erreur | — | Bibliothèques Pango/cairo/harfbuzz absentes du système (WeasyPrint) — voir §2.1. |
 | « Trop d'impressions en cours : réessayez dans un instant » | 503 | File d'impression pleine (`printing.max_queue`) : passager. Si c'est fréquent, augmenter `printing.workers` (mémoire : 100 à 200 Mo par processus) ou `max_queue`. |
 | « Le document a pris trop de temps à générer » | 504 | Conversion plus longue que `printing.timeout_seconds` : imprimer moins de ressources à la fois, ou augmenter ce délai. |
@@ -796,7 +801,7 @@ configurer.
 - **Fournisseur.** La première version prend en charge **Albert** (DINUM), compatible OpenAI, hébergé
   sur des infrastructures qualifiées SecNumCloud, sans conservation des contenus. Chaque
   établissement obtient sa propre clé (ProConnect) : une clé par base, ce qui répartit les quotas.
-- **Réseau.** Le serveur Klepsydrix appelle le fournisseur (sortie HTTPS vers
+- **Réseau.** Le serveur Skolastix appelle le fournisseur (sortie HTTPS vers
   `albert.api.etalab.gouv.fr`) ; le navigateur, jamais. Ouvrir ce flux sortant si un pare-feu le
   bloque.
 - **Charge.** Le relais est asynchrone : une conversation en attente n'occupe aucun thread du

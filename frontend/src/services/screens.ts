@@ -1,6 +1,6 @@
 // Écrans de l'application : les feuilles du menu accessibles à l'utilisateur (/api/ui/menus, déjà
 // filtré par ses droits), avec leur chemin d'URL et les ressources qu'elles affichent. Partagé par
-// l'assistant (liens `klepsydrix:`, outil list_screens) et par les tuiles du tableau de bord (lien
+// l'assistant (liens `skolastix:`, outil list_screens) et par les tuiles du tableau de bord (lien
 // d'une tuile vers la liste filtrée) — voir architecture.md § 28.Q.
 import { fetchMenus } from './api';
 import { buildUrl } from './urlState';

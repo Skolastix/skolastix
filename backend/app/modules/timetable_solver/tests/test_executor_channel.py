@@ -44,7 +44,7 @@ def instance(tmp_path, monkeypatch):
         engine.dispose()
     run = tmp_path / "run"
     run.mkdir()
-    monkeypatch.setenv("KLEPSYDRIX_RUNTIME_DIR", str(run))
+    monkeypatch.setenv("SKOLASTIX_RUNTIME_DIR", str(run))
     return bases
 
 

@@ -1,7 +1,7 @@
 """
 Premier lancement, en sous-process : `backend.app.core.config.settings` est figé au premier import,
 il faut donc un interpréteur neuf dont l'environnement pointe vers un dossier de données vierge —
-exactement la situation d'un poste qui vient d'installer Klepsydrix.
+exactement la situation d'un poste qui vient d'installer Skolastix.
 """
 import json
 import os
@@ -15,7 +15,7 @@ REPO_ROOT = DESKTOP_DIR.parent
 SCRIPT = r"""
 import json, os, sys
 from pathlib import Path
-from klepsydrix_desktop import paths, instance_config, first_run
+from skolastix_desktop import paths, instance_config, first_run
 
 layout = paths.detect_layout(app_dir=Path(sys.argv[1]), data_root=Path(sys.argv[2]))
 layout.ensure_data_dirs()
@@ -50,7 +50,7 @@ print(json.dumps(result))
 
 def test_first_run_creates_database_with_a_working_admin_account(tmp_path):
     data_root = tmp_path / "data-root"
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("SKOLASTIX", "KLEPSYDRIX", "SERVER__", "SOLVER_", "TIMETABLE_SOLVER__"))}
     env["PYTHONPATH"] = os.pathsep.join([str(DESKTOP_DIR), str(REPO_ROOT)])
     completed = subprocess.run(
         [sys.executable, "-c", SCRIPT, str(REPO_ROOT), str(data_root)],

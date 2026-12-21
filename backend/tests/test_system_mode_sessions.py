@@ -2,7 +2,7 @@
 Garde-fou sur le MODE SYSTÈME (voir models/base.py, core/access_control.py).
 
 Le moteur de droits ne s'applique qu'à une session SQLAlchemy portant le drapeau ambiant
-`db.klepsydrix_user_id`, posé par `database.py::current_db_user` — donc uniquement sur le chemin
+`db.skolastix_user_id`, posé par `database.py::current_db_user` — donc uniquement sur le chemin
 HTTP. Une session ouverte ailleurs (`SessionLocal()`, `sessionmaker_for(slug)()`) travaille en
 **mode système** : accès total, aucun domaine appliqué. C'est indispensable (démarrage, solveur,
 console d'administration, seeds) et parfaitement légitime — mais c'est aussi une ouverture qui ne

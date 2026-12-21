@@ -1,5 +1,5 @@
 """
-Script d'automatisation de démonstration vidéo - Projet Klepsydrix (V3 — voix edge-tts)
+Script d'automatisation de démonstration vidéo - Projet Skolastix (V3 — voix edge-tts)
 
 Seul script de démonstration conservé. Il a remplacé deux variantes antérieures, supprimées en
 décembre 2026 (consultables dans l'historique git) : V1 `generate_demo.py` (F5-TTS, clonage
@@ -29,7 +29,7 @@ générés ponctuellement) est très en dessous de tout seuil réaliste.
 
 Ce script permet de générer une vidéo de démonstration en combinant :
 1. Narration audio (edge-tts, gratuit, rapide, voix neuronale Azure — pas de clonage).
-2. Capture vidéo automatisée (Playwright), pilotant le frontend Klepsydrix (Vue + Vite)
+2. Capture vidéo automatisée (Playwright), pilotant le frontend Skolastix (Vue + Vite)
    connecté au backend FastAPI, sur la base de démonstration seedée par
    backend/app/core/init_demo.py.
 3. Montage automatique (MoviePy)
@@ -58,13 +58,13 @@ python3 generate_demo_edgetts.py --assemble-only
 
 Note : l'état de la dernière capture (last_meta_edgetts.json : chemin de la vidéo brute dans
 temp_video/ et horodatage de chaque segment) permet le mode --assemble-only. Sorties :
-DEMO_KLEPSYDRIX_EDGETTS_*.mp4. Le suffixe "_edgetts" date de l'époque où plusieurs variantes
+DEMO_SKOLASTIX_EDGETTS_*.mp4. Le suffixe "_edgetts" date de l'époque où plusieurs variantes
 partageaient ce dossier ; il est conservé pour ne pas invalider l'état et le cache existants.
 
 
 STRUCTURE DU SCRIPT :
 --------------------
-- CONFIGURATION : URL locale du frontend Klepsydrix, identifiants du compte de démo
+- CONFIGURATION : URL locale du frontend Skolastix, identifiants du compte de démo
   (mêmes conventions que frontend/scripts/doc-screenshots/lib.mjs), réglages edge-tts.
 - AUDIO : Génération des segments MP3 à partir du dictionnaire 'script_segments' via edge-tts
           (appel réseau à Microsoft, moins d'1s par segment, aucun modèle local).
@@ -102,13 +102,13 @@ VIDEO_DIR.mkdir(exist_ok=True)
 BACKEND_DIR = ROOT_DIR / "backend"
 FRONTEND_DIR = ROOT_DIR / "frontend"
 
-# Klepsydrix est une app client-serveur (frontend Vite + backend FastAPI) : les deux services
+# Skolastix est une app client-serveur (frontend Vite + backend FastAPI) : les deux services
 # doivent tourner avant la capture. Mêmes conventions que start_services.sh et
 # frontend/scripts/doc-screenshots/lib.mjs (BASE_URL, compte et base de démo).
-BASE_URL = os.environ.get("KLEPSYDRIX_BASE_URL", "http://localhost:3000")
+BASE_URL = os.environ.get("SKOLASTIX_BASE_URL", "http://localhost:3000")
 BACKEND_URL = "http://localhost:8000"
 DEMO_DB = "timetable"
-DEMO_IDENTIFIER = "demo@klepsydrix.fr"
+DEMO_IDENTIFIER = "demo@skolastix.fr"
 DEMO_PASSWORD = "Demo1234!"
 
 # Résolution de la capture Playwright (viewport, voir capture()) ET de la page de garde
@@ -121,7 +121,7 @@ VIDEO_HEIGHT = 900
 
 # --- CONFIGURATION DE L'APPLICATION (page de garde) ---
 APP_SETTINGS = {
-    "title": "Klepsydrix",
+    "title": "Skolastix",
     "subtitle": "L'emploi du temps annuel de l'établissement,\nconstruit et tenu à jour ensemble",
     "bg_color": (255, 255, 255),     # Blanc
     "accent_color": (99, 102, 241),  # Indigo #6366f1 (--accent-primary, frontend/src/assets/main.css)
@@ -188,7 +188,7 @@ EDGE_TTS_PITCH = "+0Hz"
 script_segments = [
     {
         "id": "01_intro",
-        "text": "Klepsydrix construit l'emploi du temps annuel d'un établissement, de la pré-rentrée jusqu'à la grille finale."
+        "text": "Skolastix construit l'emploi du temps annuel d'un établissement, de la pré-rentrée jusqu'à la grille finale."
     },
     {
         "id": "02_import_siecle",
@@ -212,7 +212,7 @@ script_segments = [
     },
     {
         "id": "07_room_assignment",
-        "text": "Chaque cours peut être restreint à un groupe de salles ; Klepsydrix attribue ensuite la salle précise selon les préférences des professeurs et des classes, la disponibilité, en minimisant les déplacements."
+        "text": "Chaque cours peut être restreint à un groupe de salles ; Skolastix attribue ensuite la salle précise selon les préférences des professeurs et des classes, la disponibilité, en minimisant les déplacements."
     },
     {
         "id": "08_heatmap_dragdrop",
@@ -228,7 +228,7 @@ script_segments = [
     },
     {
         "id": "11_overview_outro",
-        "text": "L'emploi du temps complet reste visible et modifiable à tout moment : Klepsydrix, l'emploi du temps annuel, piloté de bout en bout."
+        "text": "L'emploi du temps complet reste visible et modifiable à tout moment : Skolastix, l'emploi du temps annuel, piloté de bout en bout."
     },
 ]
 
@@ -461,7 +461,7 @@ async def stop_solver_if_running(page, timeout=2000, wait_gone_timeout=25000, wa
         while time.time() < deadline:
             resp = await page.request.get(
                 f"{BASE_URL}/api/timetable/status",
-                headers={"X-Klepsydrix-Database": DEMO_DB},
+                headers={"X-Skolastix-Database": DEMO_DB},
             )
             if resp.ok:
                 data = await resp.json()
@@ -605,7 +605,7 @@ async def capture(durations):
         start_capture_time = time.time()
 
         try:
-            print("🎬 Navigation vers l'écran de connexion Klepsydrix...")
+            print("🎬 Navigation vers l'écran de connexion Skolastix...")
             await page.goto(f"{BASE_URL}/login?db={DEMO_DB}", wait_until="load", timeout=30000)
             try:
                 await page.wait_for_selector("text=Connexion", timeout=15000)
@@ -617,19 +617,19 @@ async def capture(durations):
             # ce qui se passe ici à l'écran n'apparaît jamais dans la vidéo finale. C'est donc
             # ici, silencieusement, qu'on effectue la connexion (compte de démonstration).
             await narrator.start("01_intro")
-            print("🎬 Connexion à Klepsydrix (silencieux, recouvert par la page de garde)")
+            print("🎬 Connexion à Skolastix (silencieux, recouvert par la page de garde)")
             try:
                 # Authentification réelle (API), mêmes conventions que
                 # frontend/scripts/doc-screenshots/lib.mjs::loginAsDemo — plus fiable qu'une
                 # saisie simulée dans le formulaire pour un script non-interactif.
                 resp = await page.request.post(
                     f"{BASE_URL}/api/auth/login/local",
-                    headers={"X-Klepsydrix-Database": DEMO_DB},
+                    headers={"X-Skolastix-Database": DEMO_DB},
                     data={"identifier": DEMO_IDENTIFIER, "password": DEMO_PASSWORD},
                 )
                 if not resp.ok:
                     print(f"  ⚠️  Échec de connexion démo : {resp.status} {await resp.text()}")
-                await context.add_cookies([{"name": "klepsydrix_db", "value": DEMO_DB, "url": BASE_URL}])
+                await context.add_cookies([{"name": "skolastix_db", "value": DEMO_DB, "url": BASE_URL}])
 
                 await page.goto(BASE_URL, wait_until="load", timeout=30000)
                 await page.wait_for_selector(".sidebar", timeout=15000)
@@ -883,35 +883,38 @@ async def capture(durations):
 
 
 def create_logo_image(size=200):
-    """Crée le logo Klepsydrix (sablier blanc sur fond arrondi accent), fidèle à
-    frontend/src/components/BaseLogo.vue."""
-    img = Image.new('RGBA', (size, size), color=(0, 0, 0, 0))  # Transparent
+    """Crée le logo Skolastix, fidèle à frontend/public/favicon.svg : sur un carré accent aux coins
+    arrondis, un sablier blanc au trait vu de face, dont les deux triangles dessinent le X de
+    Skolastix (path « M6 5h12L6 19h12Z » sur un viewBox 24x24), et un petit tas de sable plein en bas
+    (« M9 18.6h6L12 15Z »). Dessiné 4 fois plus grand puis réduit, pour lisser les bords."""
+    ss = 4
+    big = size * ss
+    img = Image.new('RGBA', (big, big), color=(0, 0, 0, 0))  # Transparent
     draw = ImageDraw.Draw(img)
 
-    # Fond accent avec coins arrondis (rayon = 20% de la taille)
-    radius = int(size * 0.2)
+    # Fond accent avec coins arrondis (rx = 5 sur 24, comme le favicon)
     accent = APP_SETTINGS["accent_color"]
-    draw.rounded_rectangle(
-        [(0, 0), (size, size)],
-        radius=radius,
-        fill=(accent[0], accent[1], accent[2], 255)
-    )
+    draw.rounded_rectangle([(0, 0), (big - 1, big - 1)], radius=round(big * 5 / 24),
+                           fill=(accent[0], accent[1], accent[2], 255))
 
-    # Sablier blanc : barre haute, deux triangles se rejoignant au centre, barre basse
-    # (approximation du path SVG de BaseLogo.vue : "M5 3h14M5 21h14M7 3v3a5 5..." sur un
-    # viewBox 24x24).
-    scale = size / 24.0
-    x1, x2 = 6 * scale, 18 * scale
-    y_top, y_bottom = 5 * scale, 19 * scale
-    cx, cy = size / 2, size / 2
-    bar_h = 1.6 * scale
+    unit = big / 24.0
+    white = (255, 255, 255, 255)
 
-    draw.rounded_rectangle([(x1, y_top - bar_h / 2), (x2, y_top + bar_h / 2)], radius=bar_h / 2, fill=(255, 255, 255, 255))
-    draw.rounded_rectangle([(x1, y_bottom - bar_h / 2), (x2, y_bottom + bar_h / 2)], radius=bar_h / 2, fill=(255, 255, 255, 255))
-    draw.polygon([(x1, y_top), (x2, y_top), (cx, cy)], fill=(255, 255, 255, 255))
-    draw.polygon([(x1, y_bottom), (x2, y_bottom), (cx, cy)], fill=(255, 255, 255, 255))
+    def pt(x, y):
+        return (x * unit, y * unit)
 
-    return img
+    # Sablier au trait : barre haute, diagonale, barre basse, diagonale de retour (le X).
+    stroke = round(1.6 * unit)
+    outline = [pt(6, 5), pt(18, 5), pt(6, 19), pt(18, 19), pt(6, 5)]
+    draw.line(outline, fill=white, width=stroke, joint="curve")
+    for x, y in [(6, 5), (18, 5), (6, 19), (18, 19)]:  # angles arrondis (stroke-linejoin: round)
+        cx, cy = pt(x, y)
+        draw.ellipse([(cx - stroke / 2, cy - stroke / 2), (cx + stroke / 2, cy + stroke / 2)], fill=white)
+
+    # Tas de sable plein, au fond du sablier.
+    draw.polygon([pt(9, 18.6), pt(15, 18.6), pt(12, 15)], fill=white)
+
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def create_title_card(duration):
@@ -961,7 +964,7 @@ def create_title_card(duration):
     logo_x, logo_y = round(250 * scale), round(280 * scale)
     title_img.paste(logo_img, (logo_x, logo_y), logo_img)
 
-    # 2. Titre principal "Klepsydrix"
+    # 2. Titre principal "Skolastix"
     title_text = APP_SETTINGS["title"]
     title_x, title_y = round(550 * scale), round(300 * scale)
     draw.text((title_x, title_y), title_text, fill=(24, 32, 43), font=title_font)
@@ -1062,7 +1065,7 @@ def assemble(video_path, durations, audio_paths, timestamps):
         else:
             video = video_with_audio
 
-    out_name = f"DEMO_KLEPSYDRIX_EDGETTS_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
+    out_name = f"DEMO_SKOLASTIX_EDGETTS_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
     out = BASE_DIR / out_name
     print(f"💾 Génération de {out}...")
     video.write_videofile(str(out), codec="libx264", audio_codec="aac", fps=24)

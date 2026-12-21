@@ -37,7 +37,7 @@ class DbSlugContextMiddleware:
     middleware ASGI "brut" comme `SessionMiddleware` déjà utilisé dans `main.py`, pour rester
     cohérent et éviter tout risque d'interaction avec les réponses en flux/tâches d'arrière-plan
     d'une `BaseHTTPMiddleware`, ex: `FileResponse` + `BackgroundTask` sur la sauvegarde de base,
-    voir api/instance_endpoints.py::backup_database) : lit l'en-tête `X-Klepsydrix-Database` avant
+    voir api/instance_endpoints.py::backup_database) : lit l'en-tête `X-Skolastix-Database` avant
     même la résolution des dépendances FastAPI et pose `current_db_slug` pour toute la durée de la
     requête.
 
@@ -55,7 +55,7 @@ class DbSlugContextMiddleware:
             await self.app(scope, receive, send)
             return
         for name, value in scope.get("headers", ()):
-            if name == b"x-klepsydrix-database":
+            if name == b"x-skolastix-database":
                 from backend.app.core import db_registry
                 slug = value.decode("latin-1")
                 if db_registry.SLUG_PATTERN.match(slug):

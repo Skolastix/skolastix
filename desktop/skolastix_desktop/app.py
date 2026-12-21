@@ -17,7 +17,7 @@ from .paths import Layout, python_executable
 from .server import EmbeddedServer, active_solver_jobs, describe_jobs, stop_solver_jobs
 from .settings_store import DesktopSettings
 
-logger = logging.getLogger("klepsydrix_desktop.app")
+logger = logging.getLogger("skolastix_desktop.app")
 
 BROWSER_SOLVE_WARNING = (
     "Si un calcul est en cours DANS LE NAVIGATEUR (mode client), attendez qu'il soit terminé : "
@@ -123,7 +123,7 @@ class DesktopApp:
         return True
 
     def quit(self, ask: bool = True) -> None:
-        if ask and not self.confirm_interrupt("quitter Klepsydrix"):
+        if ask and not self.confirm_interrupt("quitter Skolastix"):
             return
         if self._quit_callback:
             self._quit_callback()
@@ -134,7 +134,7 @@ class DesktopApp:
         interpreter = python_executable(version_dir)
         if not interpreter.exists():
             interpreter = Path(sys.executable)
-        args = [str(interpreter), "-m", "klepsydrix_desktop", "--wait-pid", str(os.getpid()),
+        args = [str(interpreter), "-m", "skolastix_desktop", "--wait-pid", str(os.getpid()),
                 *self.passthrough_args, *extra_args]
         logger.info("Relance : %s", args)
         _detached_popen(args)
@@ -176,7 +176,7 @@ class DesktopApp:
             return None
         self.available_update = info
         if info is None and interactive:
-            dialogs.info(f"Klepsydrix est à jour (version {self.layout.version}).")
+            dialogs.info(f"Skolastix est à jour (version {self.layout.version}).")
         return info
 
     def startup_update_check(self) -> None:
@@ -192,14 +192,14 @@ class DesktopApp:
     def offer_update(self, info: updater.UpdateInfo) -> None:
         if info.requires_manual_install:
             dialogs.info(
-                f"La version {info.version} de Klepsydrix est disponible, mais ne peut pas être "
+                f"La version {info.version} de Skolastix est disponible, mais ne peut pas être "
                 f"installée automatiquement depuis la version {self.layout.version} (version "
                 f"minimale requise : {info.min_version}). Téléchargez et lancez l'installateur "
-                f"complet depuis la page des versions de Klepsydrix."
+                f"complet depuis la page des versions de Skolastix."
             )
             return
         answer = dialogs.ask_yes_no_cancel(
-            f"La version {info.version} de Klepsydrix est disponible (installée : {self.layout.version}).\n\n"
+            f"La version {info.version} de Skolastix est disponible (installée : {self.layout.version}).\n\n"
             f"Oui : installer maintenant (le serveur redémarre, vos données sont conservées).\n"
             f"Non : plus tard (menu de l'icône > Installer la mise à jour).\n"
             f"Annuler : ignorer cette version.",
@@ -252,6 +252,6 @@ class DesktopApp:
         return self.install_update(info)
 
     def start_update_check_thread(self) -> threading.Thread:
-        thread = threading.Thread(target=self.startup_update_check, name="klepsydrix-update-check", daemon=True)
+        thread = threading.Thread(target=self.startup_update_check, name="skolastix-update-check", daemon=True)
         thread.start()
         return thread

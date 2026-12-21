@@ -2,10 +2,10 @@
 Fichiers de fonctionnement d'une instance (verrous, adresse d'un canal local) et verrou de fichier
 portable — voir architecture.md §9.J.
 
-Le répertoire est `run/`, à côté du fichier de configuration de l'instance (`KLEPSYDRIX_CONFIG`,
+Le répertoire est `run/`, à côté du fichier de configuration de l'instance (`SKOLASTIX_CONFIG`,
 sinon `instance.yaml` à la racine du dépôt) : un par instance, inscriptible par le compte du service
 (la version de bureau garde son `instance.yaml` dans ses données utilisateur). La variable
-`KLEPSYDRIX_RUNTIME_DIR` le remplace : la suite de tests s'en sert pour ne jamais toucher aux verrous
+`SKOLASTIX_RUNTIME_DIR` le remplace : la suite de tests s'en sert pour ne jamais toucher aux verrous
 d'un serveur de développement qui tourne à côté.
 
 Un verrou de fichier plutôt qu'un verrou en base : le système le libère tout seul quand le processus
@@ -17,15 +17,15 @@ import os
 import sys
 import time
 from pathlib import Path
-from backend.app.core.config import REPO_ROOT
+from backend.app.core.config import instance_config_path
 
 
 def runtime_directory() -> Path:
-    override = os.environ.get("KLEPSYDRIX_RUNTIME_DIR")
+    override = os.environ.get("SKOLASTIX_RUNTIME_DIR")
     if override:
         directory = Path(override)
     else:
-        config_file = Path(os.environ.get("KLEPSYDRIX_CONFIG", str(REPO_ROOT / "instance.yaml")))
+        config_file = Path(instance_config_path())
         directory = config_file.expanduser().resolve().parent / "run"
     directory.mkdir(parents=True, exist_ok=True)
     return directory

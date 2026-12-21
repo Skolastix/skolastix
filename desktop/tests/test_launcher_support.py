@@ -3,9 +3,9 @@ import socket
 
 import yaml
 
-from klepsydrix_desktop import autostart, instance_config, paths
-from klepsydrix_desktop.settings_store import DEFAULT_PORT, DesktopSettings
-from klepsydrix_desktop.single_instance import InstanceLock, port_is_free
+from skolastix_desktop import autostart, instance_config, paths
+from skolastix_desktop.settings_store import DEFAULT_PORT, DesktopSettings
+from skolastix_desktop.single_instance import InstanceLock, port_is_free
 
 
 def _layout(tmp_path):
@@ -46,7 +46,7 @@ def test_instance_yaml_generated_once_with_random_secret(tmp_path):
 def test_instance_yaml_escapes_windows_paths(tmp_path):
     layout = _layout(tmp_path)
     tricky = paths.Layout(app_dir=layout.app_dir, install_root=layout.install_root,
-                          data_root=tmp_path / r"C:\Users\Élève\AppData\Local\Klepsydrix", build_info={})
+                          data_root=tmp_path / r"C:\Users\Élève\AppData\Local\Skolastix", build_info={})
     instance_config.ensure_instance_yaml(tricky)
     config = yaml.safe_load(tricky.instance_yaml.read_text(encoding="utf-8"))
     assert config["database"]["directory"] == str(tricky.data_dir)
@@ -56,7 +56,7 @@ def test_environment_points_server_to_loopback_and_solverforge(tmp_path):
     env = instance_config.environment(_layout(tmp_path), 47390)
     assert env["SERVER__PUBLIC_BASE_URL"] == "http://127.0.0.1:47390"
     assert env["TIMETABLE_SOLVER__ENGINE"] == "solverforge"
-    assert env["KLEPSYDRIX_CONFIG"].endswith("instance.yaml")
+    assert env["SKOLASTIX_CONFIG"].endswith("instance.yaml")
 
 
 def test_printing_defaults_to_one_process_unless_configured(tmp_path):
@@ -108,11 +108,11 @@ def test_autostart_is_disabled_by_default_and_never_enabled_by_repair(tmp_path):
 
 
 def test_autostart_command_targets_the_stable_junction(tmp_path):
-    from klepsydrix_desktop import versions
+    from skolastix_desktop import versions
     layout = _layout(tmp_path)
     versions.activate(layout.install_root, "app-0.1.0")
     command = autostart.expected_command(layout.install_root)
-    assert str(tmp_path / "current") in command and command.endswith("-m klepsydrix_desktop --background")
+    assert str(tmp_path / "current") in command and command.endswith("-m skolastix_desktop --background")
 
 
 def test_instance_lock_is_exclusive_and_released(tmp_path):

@@ -36,8 +36,8 @@ describe('dbSession', () => {
     expect(getSelectedDatabase()).toBeNull();
   });
 
-  it("ne confond pas un cookie klepsydrix_db avec un autre cookie au nom préfixé similaire", () => {
-    document.cookie = 'other_klepsydrix_db=intrus; path=/';
+  it("ne confond pas un cookie skolastix_db avec un autre cookie au nom préfixé similaire", () => {
+    document.cookie = 'other_skolastix_db=intrus; path=/';
     expect(getSelectedDatabase()).toBeNull();
   });
 });

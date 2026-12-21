@@ -54,7 +54,7 @@ async function submit() {
   try {
     const response = await fetch('/api/auth/password-reset/confirm', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Klepsydrix-Database': dbSlug.value },
+      headers: { 'Content-Type': 'application/json', 'X-Skolastix-Database': dbSlug.value },
       body: JSON.stringify({ token: token.value, new_password: newPassword.value }),
     });
     if (!response.ok) {

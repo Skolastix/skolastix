@@ -30,8 +30,8 @@ describe('apiFetch', () => {
   let locationAssignments: string[];
 
   beforeEach(() => {
-    document.cookie = 'klepsydrix_db=; path=/; SameSite=Lax; Max-Age=0';
-    document.cookie = 'klepsydrix_session=; path=/; SameSite=Lax; Max-Age=0';
+    document.cookie = 'skolastix_db=; path=/; SameSite=Lax; Max-Age=0';
+    document.cookie = 'skolastix_session=; path=/; SameSite=Lax; Max-Age=0';
     locationAssignments = [];
     originalLocation = window.location;
     // window.location.href = ... déclenche une vraie navigation en environnement DOM simulé — on
@@ -55,8 +55,8 @@ describe('apiFetch', () => {
     vi.unstubAllGlobals();
   });
 
-  it("attache l'en-tête X-Klepsydrix-Database depuis le cookie klepsydrix_db", async () => {
-    document.cookie = 'klepsydrix_db=timetable; path=/; SameSite=Lax';
+  it("attache l'en-tête X-Skolastix-Database depuis le cookie skolastix_db", async () => {
+    document.cookie = 'skolastix_db=timetable; path=/; SameSite=Lax';
     const fetchMock = vi.fn().mockResolvedValue(mockResponse());
     vi.stubGlobal('fetch', fetchMock);
 
@@ -64,10 +64,10 @@ describe('apiFetch', () => {
     await apiFetch('/api/ui/menus');
 
     const [, init] = fetchMock.mock.calls[0];
-    expect((init.headers as Headers).get('X-Klepsydrix-Database')).toBe('timetable');
+    expect((init.headers as Headers).get('X-Skolastix-Database')).toBe('timetable');
   });
 
-  it("n'attache aucun en-tête de base sans cookie klepsydrix_db", async () => {
+  it("n'attache aucun en-tête de base sans cookie skolastix_db", async () => {
     const fetchMock = vi.fn().mockResolvedValue(mockResponse());
     vi.stubGlobal('fetch', fetchMock);
 
@@ -75,11 +75,11 @@ describe('apiFetch', () => {
     await apiFetch('/api/ui/menus');
 
     const [, init] = fetchMock.mock.calls[0];
-    expect((init.headers as Headers).get('X-Klepsydrix-Database')).toBeNull();
+    expect((init.headers as Headers).get('X-Skolastix-Database')).toBeNull();
   });
 
   it('401 NOT_AUTHENTICATED redirige vers /login en portant la page et la base courantes', async () => {
-    document.cookie = 'klepsydrix_db=timetable; path=/; SameSite=Lax';
+    document.cookie = 'skolastix_db=timetable; path=/; SameSite=Lax';
     const fetchMock = vi.fn().mockResolvedValue(
       mockResponse({ status: 401, body: { detail: { code: 'NOT_AUTHENTICATED' } } }),
     );
@@ -133,7 +133,7 @@ describe('apiFetch', () => {
   });
 
   it('DATABASE_UNKNOWN (404) avec un cookie de base présent redirige vers /select-database', async () => {
-    document.cookie = 'klepsydrix_db=base-supprimee; path=/; SameSite=Lax';
+    document.cookie = 'skolastix_db=base-supprimee; path=/; SameSite=Lax';
     const fetchMock = vi.fn().mockResolvedValue(
       mockResponse({ status: 404, body: { detail: { code: 'DATABASE_UNKNOWN' } } }),
     );
@@ -145,13 +145,13 @@ describe('apiFetch', () => {
     expect(locationAssignments).toHaveLength(1);
     expect(new URL(locationAssignments[0], 'http://localhost').pathname).toBe('/select-database');
     // Le cookie de base périmé est effacé, pas seulement ignoré (voir dbSession.ts::clearSelectedDatabase).
-    expect(document.cookie).not.toMatch(/klepsydrix_db=base-supprimee/);
+    expect(document.cookie).not.toMatch(/skolastix_db=base-supprimee/);
   });
 
   it('un 404 QUELCONQUE (pas un code structuré) ne déclenche PAS la redirection de sélection de base', async () => {
     // Distingue un vrai 404 applicatif (ex: /api/instance/admin/databases/xyz, "Base introuvable.",
     // detail en simple chaîne) du code structuré {code: DATABASE_UNKNOWN} — voir instance_endpoints.py.
-    document.cookie = 'klepsydrix_db=timetable; path=/; SameSite=Lax';
+    document.cookie = 'skolastix_db=timetable; path=/; SameSite=Lax';
     const fetchMock = vi.fn().mockResolvedValue(
       mockResponse({ status: 404, body: { detail: 'Base introuvable.' } }),
     );
@@ -164,9 +164,9 @@ describe('apiFetch', () => {
   });
 
   it("un écho d'en-tête de base différent du cookie déclenche un rechargement forcé", async () => {
-    document.cookie = 'klepsydrix_db=timetable; path=/; SameSite=Lax';
+    document.cookie = 'skolastix_db=timetable; path=/; SameSite=Lax';
     const fetchMock = vi.fn().mockResolvedValue(
-      mockResponse({ status: 200, headers: { 'X-Klepsydrix-Database': 'autre-base' } }),
+      mockResponse({ status: 200, headers: { 'X-Skolastix-Database': 'autre-base' } }),
     );
     vi.stubGlobal('fetch', fetchMock);
     const dispatchSpy = vi.spyOn(window, 'dispatchEvent');

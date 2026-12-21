@@ -1,5 +1,5 @@
 """
-Lanceur de la distribution Windows autonome de Klepsydrix (plan_migration_multi_solver.md §3.3) :
+Lanceur de la distribution Windows autonome de Skolastix (plan_migration_multi_solver.md §3.3) :
 serveur local sans droits administrateur, données dans %LOCALAPPDATA%, icône de notification,
 mise à jour automatique opt-in, démarrage automatique à l'ouverture de session OPTIONNEL
 (désactivé par défaut).

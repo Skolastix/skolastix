@@ -35,7 +35,7 @@ class TestDemoSecretKey:
         """La valeur de démonstration est publique (elle est dans le dépôt) : la connaître suffit à
         forger une session pour n'importe quelle identité, mot de passe maître compris."""
         settings.secret_key = DEMO_SECRET_KEY
-        _serve_on("https://klepsydrix.exemple.fr")
+        _serve_on("https://skolastix.exemple.fr")
 
         with pytest.raises(ConfigurationError, match="secret_key"):
             assert_safe_configuration()
@@ -51,7 +51,7 @@ class TestDemoSecretKey:
 
     def test_a_real_secret_key_passes_anywhere(self):
         settings.secret_key = "une-vraie-cle-de-signature-tres-longue"
-        _serve_on("https://klepsydrix.exemple.fr")
+        _serve_on("https://skolastix.exemple.fr")
 
         assert_safe_configuration()  # ne lève rien
 
@@ -59,7 +59,7 @@ class TestDemoSecretKey:
 class TestMasterPasswordExposure:
     def test_warns_when_enabled_without_ip_allowlist_in_production(self, caplog):
         settings.secret_key = "une-vraie-cle-de-signature-tres-longue"
-        _serve_on("https://klepsydrix.exemple.fr")
+        _serve_on("https://skolastix.exemple.fr")
         settings.master_db_local_auth = type(settings.master_db_local_auth)(
             enabled=True, password_hash="$argon2id$peu-importe", ip_allowlist=[],
         )
@@ -79,8 +79,8 @@ class TestAllowedOriginsValidation:
 
     def test_origin_without_scheme_is_refused(self):
         with pytest.raises(ValidationError, match="schéma"):
-            ServerConfig(allowed_origins=["klepsydrix.exemple.fr"])
+            ServerConfig(allowed_origins=["skolastix.exemple.fr"])
 
     def test_explicit_origins_are_accepted(self):
-        config = ServerConfig(allowed_origins=["https://klepsydrix.exemple.fr", "http://localhost:3000"])
+        config = ServerConfig(allowed_origins=["https://skolastix.exemple.fr", "http://localhost:3000"])
         assert len(config.allowed_origins) == 2

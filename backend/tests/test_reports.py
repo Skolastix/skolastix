@@ -190,7 +190,7 @@ class TestReportRights:
             "model": "courses", "group_id": group.id, "perm_read": True,
             "domain": json.dumps([("divisions.students.user_id", "=", "user.id")]),
         })
-        db.klepsydrix_user_id = user.id
+        db.skolastix_user_id = user.id
         return own, foreign
 
     def test_report_without_ids_only_shows_accessible_courses(self, db_session):

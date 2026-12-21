@@ -16,7 +16,7 @@ from pathlib import Path
 from .app import DesktopApp
 from .paths import APP_NAME
 
-logger = logging.getLogger("klepsydrix_desktop.tray")
+logger = logging.getLogger("skolastix_desktop.tray")
 
 REFRESH_SECONDS = 3.0
 
@@ -48,7 +48,7 @@ def run_tray(app: DesktopApp, show_started_notification: bool) -> None:
         return f"Installer la version {info.version}" if info else "Installer la mise à jour"
 
     menu = Menu(
-        MenuItem("Ouvrir Klepsydrix", lambda icon, item: app.open_ui(), default=True),
+        MenuItem("Ouvrir Skolastix", lambda icon, item: app.open_ui(), default=True),
         MenuItem(lambda item: app.status_text(), None, enabled=False),
         Menu.SEPARATOR,
         MenuItem("Ouvrir le dossier des données", lambda icon, item: app.open_folder(app.layout.data_root)),
@@ -75,7 +75,7 @@ def run_tray(app: DesktopApp, show_started_notification: bool) -> None:
         MenuItem("Quitter", spawn(app.quit)),
     )
 
-    icon = pystray.Icon("klepsydrix", _load_icon_image(), f"{APP_NAME} {app.layout.version}", menu)
+    icon = pystray.Icon("skolastix", _load_icon_image(), f"{APP_NAME} {app.layout.version}", menu)
     stop_refresh = threading.Event()
 
     def notify(message: str):
@@ -106,7 +106,7 @@ def run_tray(app: DesktopApp, show_started_notification: bool) -> None:
         icon.visible = True
         threading.Thread(target=refresh_loop, daemon=True).start()
         if show_started_notification:
-            notify(f"Klepsydrix est démarré — {app.url}")
+            notify(f"Skolastix est démarré — {app.url}")
 
     icon.run(setup=setup)
 

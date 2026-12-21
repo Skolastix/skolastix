@@ -79,7 +79,7 @@ async function fetchJson(url: string): Promise<any | null> {
   try {
     const headers = new Headers();
     const database = getSelectedDatabase();
-    if (database) headers.set('X-Klepsydrix-Database', database);
+    if (database) headers.set('X-Skolastix-Database', database);
     const response = await fetch(url, { headers });
     return response.ok ? await response.json() : null;
   } catch {

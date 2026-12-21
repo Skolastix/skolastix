@@ -12,7 +12,7 @@ import threading
 import time
 from typing import Optional
 
-logger = logging.getLogger("klepsydrix_desktop.server")
+logger = logging.getLogger("skolastix_desktop.server")
 
 
 class ServerStartError(RuntimeError):
@@ -51,7 +51,7 @@ class EmbeddedServer:
             except BaseException as exc:  # SystemExit compris (uvicorn sort ainsi sur un bind raté)
                 self._error = exc
 
-        self._thread = threading.Thread(target=run, name="klepsydrix-uvicorn", daemon=True)
+        self._thread = threading.Thread(target=run, name="skolastix-uvicorn", daemon=True)
         self._thread.start()
 
         deadline = time.monotonic() + timeout
@@ -62,7 +62,7 @@ class EmbeddedServer:
             if not self._thread.is_alive():
                 raise ServerStartError(
                     f"Le serveur s'est arrêté pendant son démarrage ({self._error!r}) — détail dans "
-                    f"le journal klepsydrix.log."
+                    f"le journal skolastix.log."
                 )
             time.sleep(0.1)
         self.stop()

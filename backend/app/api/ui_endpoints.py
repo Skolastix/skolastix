@@ -234,12 +234,12 @@ def set_preferences(payload: PreferencesPayload, db: Session = Depends(get_db), 
     language = normalize(payload.language) if payload.language else None
     if payload.language and language is None:
         raise HTTPException(status_code=400, detail=_("Langue non proposée : {language}.", language=payload.language))
-    previous_user_id = getattr(db, "klepsydrix_user_id", None)
-    db.klepsydrix_user_id = None
+    previous_user_id = getattr(db, "skolastix_user_id", None)
+    db.skolastix_user_id = None
     try:
         user.update(db, {"language": language})
     finally:
-        db.klepsydrix_user_id = previous_user_id
+        db.skolastix_user_id = previous_user_id
     db.commit()
     return {"language": language, "languages": LANGUAGES}
 

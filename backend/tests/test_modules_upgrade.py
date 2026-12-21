@@ -148,7 +148,7 @@ class Instance:
         self.configure(modules)
         process = subprocess.run(
             [sys.executable, "-c", STEP_SCRIPT, json.dumps({"action": action, "slug": self.slug})],
-            cwd=REPO_ROOT, capture_output=True, text=True, env={**os.environ, "KLEPSYDRIX_CONFIG": str(self.config_path)},
+            cwd=REPO_ROOT, capture_output=True, text=True, env={**os.environ, "SKOLASTIX_CONFIG": str(self.config_path)},
             timeout=120,
         )
         lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
@@ -160,7 +160,7 @@ class Instance:
         self.configure(modules)
         return subprocess.run(
             [sys.executable, "-m", "backend.app.core.modules", *arguments],
-            cwd=REPO_ROOT, capture_output=True, text=True, env={**os.environ, "KLEPSYDRIX_CONFIG": str(self.config_path)},
+            cwd=REPO_ROOT, capture_output=True, text=True, env={**os.environ, "SKOLASTIX_CONFIG": str(self.config_path)},
             timeout=120,
         )
 
@@ -460,7 +460,7 @@ def test_every_valid_module_combination_starts(tmp_path, modules):
     config_path = tmp_path / "instance.yaml"
     config_path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
     process = subprocess.run([sys.executable, "-c", COMBINATION_SCRIPT], cwd=REPO_ROOT, capture_output=True, text=True,
-                             env={**os.environ, "KLEPSYDRIX_CONFIG": str(config_path)})
+                             env={**os.environ, "SKOLASTIX_CONFIG": str(config_path)})
     lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
     assert process.returncode == 0 and lines, process.stdout[-2000:] + process.stderr[-4000:]
     result = json.loads(lines[-1][len("RESULT="):])

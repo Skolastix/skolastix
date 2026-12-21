@@ -56,7 +56,7 @@ function ensurePo(file, language) {
   const plural = PLURAL_FORMS[language] || 'nplurals=2; plural=(n != 1);';
   fs.writeFileSync(file, [
     'msgid ""', 'msgstr ""',
-    '"Project-Id-Version: Klepsydrix\\n"',
+    '"Project-Id-Version: Skolastix\\n"',
     `"Language: ${language}\\n"`,
     '"MIME-Version: 1.0\\n"',
     '"Content-Type: text/plain; charset=UTF-8\\n"',

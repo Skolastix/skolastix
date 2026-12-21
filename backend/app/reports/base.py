@@ -10,7 +10,7 @@ document — avec deux écarts délibérés :
    séparés (`--header-html`).
 2. **`get_values` lit via `read()`/`browse()`, jamais par traversée de relations.** Contrairement
    à Odoo, dont l'ORM applique les `ir.rules` à toute lecture y compris obtenue par traversée, le
-   moteur de droits de Klepsydrix s'applique à `read()` (voir architecture.md §18.B) : un
+   moteur de droits de Skolastix s'applique à `read()` (voir architecture.md §18.B) : un
    `course.subject_relation` dans un gabarit contournerait le domaine de l'utilisateur. Séparer la
    collecte des données de leur mise en forme est donc une contrainte de sécurité ici, pas
    seulement une bonne pratique — et c'est aussi ce qui rend un rapport testable sans PDF.

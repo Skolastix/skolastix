@@ -1,5 +1,5 @@
 """
-Point d'entrée : `pythonw.exe -m klepsydrix_desktop [options]`.
+Point d'entrée : `pythonw.exe -m skolastix_desktop [options]`.
 
 Séquence de démarrage :
  1. dossiers de données, journal du lanceur, sorties standard redirigées si absentes (pythonw) ;
@@ -31,13 +31,13 @@ from .single_instance import (
     InstanceLock, clear_instance_info, port_is_free, read_instance_info, wait_for_pid_exit, write_instance_info,
 )
 
-logger = logging.getLogger("klepsydrix_desktop")
+logger = logging.getLogger("skolastix_desktop")
 
 EXIT_OK, EXIT_ERROR, EXIT_CANCELLED = 0, 1, 2
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(prog="klepsydrix_desktop", description="Lanceur Klepsydrix autonome (Windows).")
+    parser = argparse.ArgumentParser(prog="skolastix_desktop", description="Lanceur Skolastix autonome (Windows).")
     parser.add_argument("--background", action="store_true",
                         help="Démarrer sans ouvrir le navigateur (ouverture de session).")
     parser.add_argument("--no-tray", action="store_true",
@@ -100,25 +100,25 @@ def _rollback_after_failed_update(layout, args, reason: str) -> int:
     settings.save(layout.desktop_json)
     from .app import _detached_popen
     from .paths import python_executable
-    _detached_popen([str(python_executable(layout.install_root / previous)), "-m", "klepsydrix_desktop",
+    _detached_popen([str(python_executable(layout.install_root / previous)), "-m", "skolastix_desktop",
                      "--wait-pid", str(os.getpid()), "--background", *_passthrough_args(args)])
     dialogs.error(
-        f"La version {layout.version} n'a pas pu démarrer ({reason}). Klepsydrix est revenu "
+        f"La version {layout.version} n'a pas pu démarrer ({reason}). Skolastix est revenu "
         f"automatiquement à la version précédente ({previous}). Détail dans le dossier des journaux."
     )
     return EXIT_ERROR
 
 
 def _sync_portable_launcher(layout) -> None:
-    """Klepsydrix.cmd (racine d'installation) suit la version active — une mise à jour n'extrait
+    """Skolastix.cmd (racine d'installation) suit la version active — une mise à jour n'extrait
     jamais rien hors de son propre dossier app-<version> (voir updater.ARCHIVE_ROOT_EXTRAS)."""
-    source = layout.app_dir / "Klepsydrix.cmd"
-    target = layout.install_root / "Klepsydrix.cmd"
+    source = layout.app_dir / "Skolastix.cmd"
+    target = layout.install_root / "Skolastix.cmd"
     try:
         if source.exists() and (not target.exists() or target.read_bytes() != source.read_bytes()):
             target.write_bytes(source.read_bytes())
     except OSError as exc:
-        logger.warning("Klepsydrix.cmd non mis à jour : %s", exc)
+        logger.warning("Skolastix.cmd non mis à jour : %s", exc)
 
 
 def main(argv=None) -> int:
@@ -171,7 +171,7 @@ def _run(args, layout, lock) -> int:
     if not port_is_free(port):
         raise DesktopConfigError(
             f"Le port local {port} est déjà utilisé par une autre application. Choisissez un autre "
-            f"port (clé \"port\") dans {layout.desktop_json}, puis relancez Klepsydrix."
+            f"port (clé \"port\") dans {layout.desktop_json}, puis relancez Skolastix."
         )
 
     ensure_instance_yaml(layout)
@@ -211,7 +211,7 @@ def _run(args, layout, lock) -> int:
     if not args.background and settings.open_browser_on_start:
         app.open_ui()
     if args.update_now:
-        threading.Thread(target=app.update_now, name="klepsydrix-update-now", daemon=True).start()
+        threading.Thread(target=app.update_now, name="skolastix-update-now", daemon=True).start()
     else:
         app.start_update_check_thread()
 
@@ -235,7 +235,7 @@ def _run_foreground(app) -> None:
     # lancement en arrière-plan) — jamais une mort brutale qui laisserait le port occupé.
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.set())
-    print(f"Klepsydrix {app.layout.version} — {app.url} (Ctrl+C pour arrêter)", flush=True)
+    print(f"Skolastix {app.layout.version} — {app.url} (Ctrl+C pour arrêter)", flush=True)
     try:
         while not stop.wait(0.5):
             if not app.server.running:

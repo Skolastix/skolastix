@@ -33,7 +33,7 @@ def db_session():
 
 
 def _make_admin(db, first_name, last_name, email):
-    """Un utilisateur réellement autorisé à écrire : poser `klepsydrix_user_id` active le moteur de
+    """Un utilisateur réellement autorisé à écrire : poser `skolastix_user_id` active le moteur de
     droits (voir base.py::_check_class_access), un compte sans groupe se verrait tout refuser."""
     from backend.app.core.init_db import seed_admin_access
     from backend.app.models.access import ResGroup
@@ -52,7 +52,7 @@ def _make_admin(db, first_name, last_name, email):
 def author(db_session):
     """Un utilisateur courant, comme en pose `database.py::current_db_user` à la frontière HTTP."""
     user = _make_admin(db_session, "Ada", "Lovelace", "ada@example.fr")
-    db_session.klepsydrix_user_id = user.id
+    db_session.skolastix_user_id = user.id
     return user
 
 
@@ -85,9 +85,9 @@ class TestStampingOnUpdate:
         db_session.commit()
         created_at, created_by = discipline.create_date, discipline.create_user_id
 
-        db_session.klepsydrix_user_id = None  # création du second compte en mode système
+        db_session.skolastix_user_id = None  # création du second compte en mode système
         other = _make_admin(db_session, "Grace", "Hopper", "grace@example.fr")
-        db_session.klepsydrix_user_id = other.id
+        db_session.skolastix_user_id = other.id
         time.sleep(0.01)  # horloge à la microseconde : il faut un écart mesurable
 
         discipline.update(db_session, {"name": "Lettres modernes"})

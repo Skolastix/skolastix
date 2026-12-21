@@ -33,7 +33,7 @@ _TEST_BUILDERS = {
 def _builder_path(kind: str) -> str:
     if kind in _BUILDERS:
         return _BUILDERS[kind]
-    if kind in _TEST_BUILDERS and os.environ.get("KLEPSYDRIX_TEST_JOB_KINDS") == "1":
+    if kind in _TEST_BUILDERS and os.environ.get("SKOLASTIX_TEST_JOB_KINDS") == "1":
         return _TEST_BUILDERS[kind]
     raise ValueError(f"Type de calcul inconnu : {kind!r}")
 

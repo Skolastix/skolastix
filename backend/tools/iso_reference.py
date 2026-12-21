@@ -200,12 +200,12 @@ def _make_client():
 
     def override_current_db_user(db=Depends(get_db)):
         user = db.query(User).filter(User.email == state["email"]).one()
-        db.klepsydrix_user_id = user.id
+        db.skolastix_user_id = user.id
         return user
 
     app.dependency_overrides[current_db_user] = override_current_db_user
     client = TestClient(app)
-    client.headers.update({"X-Klepsydrix-Database": DEMO_DB})
+    client.headers.update({"X-Skolastix-Database": DEMO_DB})
     return client, state
 
 
@@ -217,8 +217,8 @@ def _create_profile_users() -> None:
 
     db = SessionLocal()
     try:
-        consultant = User.create(db, {"first_name": "Iso", "last_name": "Consultation", "email": "iso-consultation@klepsydrix.local"})
-        User.create(db, {"first_name": "Iso", "last_name": "Sans droit", "email": "iso-noright@klepsydrix.local"})
+        consultant = User.create(db, {"first_name": "Iso", "last_name": "Consultation", "email": "iso-consultation@skolastix.local"})
+        User.create(db, {"first_name": "Iso", "last_name": "Sans droit", "email": "iso-noright@skolastix.local"})
         group = db.query(ResGroup).filter(ResGroup.name == "Consultation").one()
         group.update(db, {"user_ids": [u.id for u in group.users] + [consultant.id]})
         db.commit()
@@ -227,9 +227,9 @@ def _create_profile_users() -> None:
 
 
 PROFILES = {
-    "admin": "demo@klepsydrix.fr",
-    "consultation": "iso-consultation@klepsydrix.local",
-    "noright": "iso-noright@klepsydrix.local",
+    "admin": "demo@skolastix.fr",
+    "consultation": "iso-consultation@skolastix.local",
+    "noright": "iso-noright@skolastix.local",
 }
 
 
@@ -366,7 +366,7 @@ def _record_screens(workdir: Path, out: Path, port: int) -> None:
     dist = workdir / "dist"
     _build_frontend(dist)
     config_path = _prepare_workdir(workdir, frontend_dist=dist, port=port)
-    env = dict(os.environ, KLEPSYDRIX_CONFIG=str(config_path))
+    env = dict(os.environ, SKOLASTIX_CONFIG=str(config_path))
     log = open(workdir / "server.log", "w")
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", str(port)],
@@ -407,7 +407,7 @@ def record(out: Path, screens: bool, port: int, keep: bool) -> None:
     workdir = Path(tempfile.mkdtemp(prefix="iso_reference_"))
     try:
         config_path = _prepare_workdir(workdir)
-        env = dict(os.environ, KLEPSYDRIX_CONFIG=str(config_path))
+        env = dict(os.environ, SKOLASTIX_CONFIG=str(config_path))
         # Processus séparé : la configuration (dossier des bases) est lue à l'import, et chaque
         # enregistrement doit partir d'un interpréteur neuf, comme un vrai démarrage du serveur.
         result = subprocess.run(

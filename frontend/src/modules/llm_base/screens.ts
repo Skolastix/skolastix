@@ -1,18 +1,18 @@
 // Écrans vus par l'assistant (spec §6.F). Le recensement des écrans et la construction de leur URL
 // sont dans le socle (services/screens.ts), partagés avec le tableau de bord ; ce fichier garde ce
-// qui est propre à l'assistant : les adresses `klepsydrix:` et l'icône d'un lien.
+// qui est propre à l'assistant : les adresses `skolastix:` et l'icône d'un lien.
 import type { DomainNode } from '../../utils/domain';
 import { screenUrl, type Screen } from '../../services/screens';
 
 export { loadScreens, resetScreensForTests, screenUrl, screenForResource, type Screen } from '../../services/screens';
 
 /**
- * Adresse interne écrite par le modèle : `klepsydrix:<feuille>?id=12&domain=[...]`. Renvoie l'écran
+ * Adresse interne écrite par le modèle : `skolastix:<feuille>?id=12&domain=[...]`. Renvoie l'écran
  * et l'URL de l'application, ou null si la feuille n'existe pas ou n'est pas accessible (le lien
  * s'affiche alors en texte simple, spec §6.F).
  */
 export function resolveInternalLink(href: string, screens: Screen[]): { screen: Screen; url: string; hasIds: boolean } | null {
-  const match = /^klepsydrix:([A-Za-z0-9_]+)(?:\?(.*))?$/.exec(href.trim());
+  const match = /^skolastix:([A-Za-z0-9_]+)(?:\?(.*))?$/.exec(href.trim());
   if (!match) return null;
   const screen = screens.find((candidate) => candidate.id === match[1]);
   if (!screen) return null;

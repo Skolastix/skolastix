@@ -30,7 +30,7 @@ def _connection_config() -> ConnectionConfig:
 
 async def send_password_reset_email(to_email: str, reset_url: str) -> None:
     message = MessageSchema(
-        subject="Klepsydrix — Réinitialisation de votre mot de passe",
+        subject="Skolastix — Réinitialisation de votre mot de passe",
         recipients=[to_email],
         body=(
             "Une réinitialisation de mot de passe a été demandée pour ce compte.\n\n"

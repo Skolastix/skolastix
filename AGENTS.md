@@ -7,7 +7,7 @@ Contexte du projet, à lire avant d'intervenir :
   - [spec.md](specs/spec.md) — spécification fonctionnelle de référence ;
   - [roadmap.md](specs/roadmap.md) — feuille de route fonctionnelle (lots) ;
   - [reflexion_integration_llm.md](specs/reflexion_integration_llm.md) — synthèse de la réflexion
-    (non décidée) sur le branchement de Klepsydrix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
+    (non décidée) sur le branchement de Skolastix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…) et

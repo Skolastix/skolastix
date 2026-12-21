@@ -27,7 +27,7 @@ test('sans session, l\'arrivée sur l\'application mène au formulaire de connex
   // Aucune base n'a pu être devinée : le cookie ne sera posé qu'à la connexion, à partir du champ
   // « base » du formulaire (voir auth_endpoints.py::login_local).
   const cookies = await page.context().cookies();
-  expect(cookies.find(c => c.name === 'klepsydrix_db')).toBeUndefined();
+  expect(cookies.find(c => c.name === 'skolastix_db')).toBeUndefined();
 });
 
 test('le sélecteur ne divulgue aucune base à un visiteur anonyme', async ({ page }) => {
@@ -58,5 +58,5 @@ test('changer de base depuis la barre latérale ramène au sélecteur puis à l\
   await expect(page).not.toHaveURL(/\/select-database/);
   await expect(page).not.toHaveURL(/\/login/);
   const cookies = await page.context().cookies();
-  expect(cookies.find(c => c.name === 'klepsydrix_db')?.value).toBe('timetable');
+  expect(cookies.find(c => c.name === 'skolastix_db')?.value).toBe('timetable');
 });

@@ -8,7 +8,7 @@ qui ne touche pas la base ; ce module ne fait que résoudre les correspondances 
 
 **Deux garde-fous avant toute écriture**, tous deux bloquants :
 - l'année du fichier doit être celle de la base (SystemSettingKey.SCHOOL_YEAR) — une base
-  Klepsydrix vaut pour une année et une seule ;
+  Skolastix vaut pour une année et une seule ;
 - le RNE du fichier doit être celui d'un établissement de la base, et c'est cet établissement
   qui reçoit tous les objets créés. Un fichier par RNE : une cité scolaire s'importe en autant
   de passes qu'elle compte d'établissements.
@@ -31,7 +31,7 @@ discipline passe par les services du flux, or « une part significative des éta
 saisit pas ses services dans STS-web » : elle échoue donc souvent, et c'est bien l'utilisateur
 qui tranche.
 
-**Import des services** : possible, mais décoché par défaut. Un `Service` Klepsydrix descend
+**Import des services** : possible, mais décoché par défaut. Un `Service` Skolastix descend
 obligatoirement d'un `MefService`, que le flux ne contient pas — ni volume horaire par MEF, ni
 répartition classe entière / effectif réduit / dédoublé. L'import crée donc le `MefService`
 manquant **à volumes nuls**, laisse sa cascade native engendrer les `Service` (voir
@@ -698,7 +698,7 @@ def _attach_group_divisions(db: Session, group, groupe: dict, divisions_par_code
     Rattache le groupe aux classes que le fichier lui donne
     (`DIVISIONS_APPARTENANCE/DIVISION_APPARTENANCE`).
 
-    Un `Group` Klepsydrix ne connaît pas les divisions directement : il est composé de
+    Un `Group` Skolastix ne connaît pas les divisions directement : il est composé de
     `ClassPart`, chacune appartenant à une `Partition` d'une division. Le flux ne décrit ni
     partition ni découpage — il dit seulement « ce groupe puise des élèves dans cette classe ».
     On matérialise donc, pour chaque classe rattachée, **une partition ne contenant que la partie
@@ -927,7 +927,7 @@ def _resolution_html(mef_rows, subject_rows) -> str:
         return "<p>Rien à compléter : tous les objets du fichier existent déjà dans la base.</p>"
     entete = (
         "<p>Le fichier STS ne porte ni le niveau d'un MEF, ni la discipline d'une matière, alors "
-        "que Klepsydrix les exige. Ce qui a pu être déduit est pré-rempli ; complétez le reste.</p>"
+        "que Skolastix les exige. Ce qui a pu être déduit est pré-rempli ; complétez le reste.</p>"
     )
     if manquants:
         entete += (

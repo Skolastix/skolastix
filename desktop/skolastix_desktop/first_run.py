@@ -8,7 +8,7 @@ autonome, sans terminal ni administrateur, le lanceur le propose lui-même :
   le même code que la console d'administration) + UN compte local membre du groupe « Admin », dont
   l'utilisateur choisit l'email et le mot de passe — sans lui, personne ne pourrait jamais se
   connecter à une base de production vide (aucun SMTP, aucun OIDC sur un poste isolé).
-- **Base de démonstration** : `init_demo.seed_demo_data` (compte demo@klepsydrix.fr / Demo1234!).
+- **Base de démonstration** : `init_demo.seed_demo_data` (compte demo@skolastix.fr / Demo1234!).
 
 Le mot de passe passe par le validateur UNIQUE de robustesse (`UserIdentityProvider.
 _validate_password_strength`, models/user.py) avant toute écriture.
@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-logger = logging.getLogger("klepsydrix_desktop.first_run")
+logger = logging.getLogger("skolastix_desktop.first_run")
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -115,12 +115,12 @@ def run_wizard() -> Optional[str]:
 
     result = {"value": None}
     root = tk.Tk()
-    root.title("Klepsydrix — première utilisation")
+    root.title("Skolastix — première utilisation")
     root.resizable(False, False)
     frame = ttk.Frame(root, padding=16)
     frame.grid()
 
-    ttk.Label(frame, text="Bienvenue dans Klepsydrix", font=("Segoe UI", 13, "bold")).grid(columnspan=2, sticky="w")
+    ttk.Label(frame, text="Bienvenue dans Skolastix", font=("Segoe UI", 13, "bold")).grid(columnspan=2, sticky="w")
     ttk.Label(frame, text="Aucune base n'existe encore sur ce poste. Que souhaitez-vous créer ?",
               wraplength=420).grid(columnspan=2, sticky="w", pady=(4, 10))
 
@@ -140,7 +140,7 @@ def run_wizard() -> Optional[str]:
         fields[key] = entry
     ttk.Label(admin_box, text="8 caractères minimum, dont 3 types parmi : minuscules, majuscules, chiffres, caractères spéciaux.",
               wraplength=380, foreground="#555").grid(row=len(labels), columnspan=2, sticky="w", pady=(4, 0))
-    demo_note = ttk.Label(frame, text="Compte de démonstration : demo@klepsydrix.fr / Demo1234!", foreground="#555")
+    demo_note = ttk.Label(frame, text="Compte de démonstration : demo@skolastix.fr / Demo1234!", foreground="#555")
 
     def on_mode(*_):
         if mode.get() == "empty":
@@ -170,12 +170,12 @@ def run_wizard() -> Optional[str]:
                 initialize_empty(account)
         except FirstRunError as exc:
             status.config(text="")
-            messagebox.showerror("Klepsydrix", str(exc), parent=root)
+            messagebox.showerror("Skolastix", str(exc), parent=root)
             return
         except Exception as exc:  # erreur inattendue : journalisée, jamais avalée
             logger.exception("Échec de l'initialisation de la base")
             status.config(text="")
-            messagebox.showerror("Klepsydrix", f"Échec de la création de la base : {exc}", parent=root)
+            messagebox.showerror("Skolastix", f"Échec de la création de la base : {exc}", parent=root)
             return
         result["value"] = mode.get()
         root.destroy()

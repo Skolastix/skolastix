@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Schéma du fichier <UAJ>_ELEGROUPE_<AAAAMMJJ>.xml produit par
-  backend/app/core/eleves_export.py — sens montant, Klepsydrix -> SIECLE, racine IMPORT_ELEVES.
+  backend/app/core/eleves_export.py — sens montant, Skolastix -> SIECLE, racine IMPORT_ELEVES.
 
   Reconstitué à partir du format que GEPI (logiciel libre) produit lui-même pour être réimporté
   dans SIECLE (voir le dossier d'analyse XML_STS_SCONET/xsd_et_norme/ExportGroupesSconet.xsd,
@@ -88,7 +88,7 @@
           <xs:documentation>SystemSetting SIECLE_GROUP_EXPORT_SEQ, incrémenté à chaque export réellement généré.</xs:documentation>
         </xs:annotation>
       </xs:element>
-      <xs:element name="LOGICIEL" type="xs:string" fixed="KLEPSYDRIX"/>
+      <xs:element name="LOGICIEL" type="xs:string" fixed="SKOLASTIX"/>
     </xs:sequence>
   </xs:complexType>
 

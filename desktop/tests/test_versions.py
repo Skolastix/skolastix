@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from klepsydrix_desktop import versions
+from skolastix_desktop import versions
 
 
 def _make_version(root, version):
@@ -49,7 +49,7 @@ def test_ensure_link_repairs_a_stale_link(tmp_path):
     _make_version(tmp_path, "0.1.0")
     _make_version(tmp_path, "0.2.0")
     versions.activate(tmp_path, "app-0.1.0")
-    # current.txt modifié à la main (ou par Klepsydrix.cmd) : le lien est réaligné.
+    # current.txt modifié à la main (ou par Skolastix.cmd) : le lien est réaligné.
     (tmp_path / "current.txt").write_text("app-0.2.0\n")
     assert versions.ensure_link(tmp_path)
     assert versions.link_target(tmp_path) == "app-0.2.0"
@@ -80,7 +80,7 @@ def test_prune_keeps_current_and_previous_and_cleans_partials(tmp_path):
 
 
 def test_prune_never_removes_the_running_version_even_without_pointer(tmp_path):
-    # Régression réelle : archive portable lancée sans Klepsydrix.cmd (aucun current.txt) — le
+    # Régression réelle : archive portable lancée sans Skolastix.cmd (aucun current.txt) — le
     # nettoyage voulait supprimer la version en cours d'exécution.
     _make_version(tmp_path, "0.1.0")
     _make_version(tmp_path, "0.2.0")

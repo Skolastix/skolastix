@@ -5,7 +5,7 @@ seulement une entrée dans `reports/REGISTRY` et un gabarit.
 
 Reprend la forme d'Odoo (`/report/pdf/<reportname>/<docids>`), à un écart près : pas d'équivalent
 de `/report/download`. Odoo en a besoin parce que le navigateur navigue directement vers l'URL ;
-ici c'est impossible — `resolve_database` exige l'en-tête `X-Klepsydrix-Database`, qu'un
+ici c'est impossible — `resolve_database` exige l'en-tête `X-Skolastix-Database`, qu'un
 `window.open()` ou un `<a href>` ne peut pas porter. Le frontend télécharge donc via `apiFetch()`
 puis un blob (voir services/api.ts::downloadReport), ce qui a l'avantage de garder TOUTES les
 requêtes sur le chemin unique qui gère le jeton d'écriture et les redirections d'authentification.

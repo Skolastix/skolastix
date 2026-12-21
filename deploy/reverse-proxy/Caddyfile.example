@@ -1,4 +1,4 @@
-# Exemple de reverse proxy Caddy pour une instance Klepsydrix en production — voir
+# Exemple de reverse proxy Caddy pour une instance Skolastix en production — voir
 # architecture.md §23.C (HTTPS en production) et user_doc/superadmin_doc.md §4.
 # Point de départ à adapter (domaine, chemins), pas une configuration prête à déployer.
 #
@@ -11,7 +11,7 @@
 # C'est le même code que pour la distribution Windows autonome (desktop/) : un seul chemin de
 # service de l'IHM à tester par release, et aucune règle applicative recopiée ici.
 
-klepsydrix.exemple.fr {
+skolastix.exemple.fr {
     # Compression. Liste de types EXPLICITE : celle de Caddy par défaut ne contient pas
     # `application/wasm` (vérifié sur Caddy 2.6), et le moteur WASM (~8 Mo) partirait alors non
     # compressé — c'est pourtant le plus gros fichier de l'IHM, et il se compresse très bien.
@@ -44,7 +44,7 @@ klepsydrix.exemple.fr {
     # 3. TYPES MIME : Caddy sert déjà .js et .wasm avec les bons types sous Linux.
     #
     # handle /assets/* {
-    #     root * /chemin/vers/klepsydrix/frontend/dist
+    #     root * /chemin/vers/skolastix/frontend/dist
     #     # Cache d'un an pour les fichiers EXISTANTS seulement : une 404 (fichier d'une autre
     #     # version) ne doit jamais être gardée en cache.
     #     @existe file
@@ -65,6 +65,6 @@ klepsydrix.exemple.fr {
 #   }
 #   # Variante optionnelle (mêmes trois points d'attention que ci-dessus) :
 #   # location /assets/ {
-#   #     root /chemin/vers/klepsydrix/frontend/dist;
+#   #     root /chemin/vers/skolastix/frontend/dist;
 #   #     add_header Cache-Control "public, max-age=31536000, immutable";
 #   # }

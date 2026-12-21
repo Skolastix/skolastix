@@ -1,5 +1,5 @@
 """
-Modes de composition des cours complexes pour Klepsydrix.
+Modes de composition des cours complexes pour Skolastix.
 
 Ces 9 modes s'appuient obligatoirement sur un "mapping" fourni par
 l'utilisateur qui précise la répartition spatiale (qui voit qui, dans quelle salle).

@@ -20,9 +20,9 @@ export type Block =
   | { kind: 'table'; header: Inline[][]; rows: Inline[][][] }
   | { kind: 'code'; text: string };
 
-// Adresse d'un lien : sans espace en général ; une adresse interne (klepsydrix:…) peut en contenir,
+// Adresse d'un lien : sans espace en général ; une adresse interne (skolastix:…) peut en contenir,
 // dans le domaine JSON qu'elle transporte (« [["status", "=", "UNPLACED"]] »).
-const LINK = /\[([^\]\n]+)\]\((klepsydrix(?:-report)?:[^)\n]+|[^)\s]+)\)/;
+const LINK = /\[([^\]\n]+)\]\((skolastix(?:-report)?:[^)\n]+|[^)\s]+)\)/;
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
