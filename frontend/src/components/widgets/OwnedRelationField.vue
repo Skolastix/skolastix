@@ -90,6 +90,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import GenericListModal from '../GenericListModal.vue';
 import * as api from '../../services/api';
 import { $gettext } from '../../i18n';
+import { formatDuration } from '../../utils/format';
 
 const props = withDefaults(defineProps<{
   modelValue: any[];
@@ -220,6 +221,8 @@ function cellValue(row: any, col: any): string {
   };
   if (Array.isArray(value)) return value.map(label).join(', ');
   if (typeof value === 'boolean') return value ? $gettext('Oui') : $gettext('Non');
+  // Colonne de durée en minutes (`"type": "duration"`) : « 3h », « 1h30 », jamais « 180 ».
+  if (col.type === 'duration' && typeof value === 'number') return formatDuration(value);
   return label(value);
 }
 

@@ -792,13 +792,147 @@
                     "id": "subjects_list",
                     "component": "GenericList",
                     "resourceKey": "subjects",
-                    "width": "60%"
+                    "width": "40%",
+                    "listConfig": {
+                      "editableInline": false,
+                      "disableAdd": false,
+                      "disableEditModal": true,
+                      "columns": {
+                        "short_name": {
+                          "visibleByDefault": true
+                        },
+                        "discipline_id": {
+                          "visibleByDefault": true
+                        },
+                        "code": {
+                          "visibleByDefault": false
+                        },
+                        "name": {
+                          "visibleByDefault": false
+                        },
+                        "color": {
+                          "visibleByDefault": false
+                        },
+                        "family_id": {
+                          "visibleByDefault": false
+                        },
+                        "is_specialty": {
+                          "visibleByDefault": false
+                        }
+                      }
+                    }
                   },
                   {
                     "id": "subjects_form",
                     "component": "GenericForm",
                     "resourceKey": "subjects",
-                    "width": "40%"
+                    "width": "60%",
+                    "formConfig": {
+                      "editableForm": true,
+                      "fields": [
+                        {
+                          "id": "notebook",
+                          "type": "notebook",
+                          "children": [
+                            {
+                              "id": "page_general",
+                              "type": "page",
+                              "string": "Général",
+                              "children": [
+                                {
+                                  "id": "group_identification",
+                                  "type": "group",
+                                  "string": "Identification",
+                                  "col": 2,
+                                  "children": [
+                                    {
+                                      "key": "code",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "short_name",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "name",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "color",
+                                      "readOnly": false
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "group_classement",
+                                  "type": "group",
+                                  "string": "Classement",
+                                  "col": 2,
+                                  "children": [
+                                    {
+                                      "key": "discipline_id",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "family_id",
+                                      "readOnly": false
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "group_caracteristiques",
+                                  "type": "group",
+                                  "string": "Caractéristiques",
+                                  "col": 2,
+                                  "children": [
+                                    {
+                                      "key": "is_specialty",
+                                      "readOnly": false
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "page_services_mef",
+                              "type": "page",
+                              "string": "Services MEF",
+                              "children": [
+                                {
+                                  "key": "mef_service_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true,
+                                  "widgetParams": {
+                                    "columns": [
+                                      {
+                                        "key": "mef_id",
+                                        "label": "MEF",
+                                        "resource": "mefs"
+                                      },
+                                      {
+                                        "key": "ref_grade_id",
+                                        "label": "Niveau",
+                                        "resource": "ref_grades"
+                                      },
+                                      {
+                                        "key": "student_count",
+                                        "label": "Effectif attendu"
+                                      },
+                                      {
+                                        "key": "total_weekly_duration_minutes",
+                                        "label": "Durée hebdomadaire",
+                                        "type": "duration"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
                   }
                 ]
               }

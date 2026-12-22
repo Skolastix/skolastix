@@ -383,11 +383,20 @@ cours qui demandent cette salle et le nombre de salles demandées).
 
 ### 5.7 Matières
 
-Champs principaux : Code de la matière, Code nomenclature (code officiel SIECLE/STS), Libellé
-court, Libellé long, Code couleur, Matière ETP, **Matière de Spécialité** (utilisée pour les
-vœux et groupes de spécialité, §6.4/§6.6), Poids pédagogique, Exclure de la remontée STS,
-**Discipline** de rattachement (obligatoire — voir §4.3 pour la distinction Discipline/Matière),
-Famille.
+La liste affiche le libellé court et la discipline (les autres colonnes s'ajoutent par le
+sélecteur de colonnes). La fiche compte quatre onglets :
+
+- **Général** — Identification (code de la matière, code nomenclature — code officiel
+  SIECLE/STS —, libellés court et long, couleur), Classement (**discipline** de rattachement,
+  obligatoire — voir §4.3 pour la distinction Discipline/Matière —, famille) et Caractéristiques
+  (**matière de spécialité**, utilisée pour les vœux et groupes de spécialité, §6.4/§6.6 ;
+  matière ETP ; poids pédagogique ; exclusion de la remontée STS) ;
+- **Services MEF** — les MEF qui enseignent la matière, avec niveau, effectif attendu et durée
+  hebdomadaire ; cliquer une ligne ouvre l'édition ;
+- **Cours** — en consultation, les cours de la matière (classes, groupes, professeurs) ;
+- **Contraintes** — en consultation, les contraintes 2 à 2 où la matière figure (en A ou en B) ;
+  cliquer une ligne, ou le lien « Ouvrir dans son écran », ouvre l'écran « Contraintes 2 à 2 »
+  pour les modifier.
 
 Un second onglet « Contraintes 2 à 2 » gère les incompatibilités entre paires de matières — voir
 [§7.5](#75-matières--contraintes-deux-à-deux).

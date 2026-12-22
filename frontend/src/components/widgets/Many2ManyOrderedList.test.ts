@@ -7,9 +7,17 @@
  * l'onglet Cours de la fiche d'un groupe).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import Many2ManyOrderedList from './Many2ManyOrderedList.vue';
+
+const navigate = vi.fn();
+vi.mock('../../modules/registry', () => ({ getAppHost: () => ({ navigate }) }));
+vi.mock('../../services/screens', () => ({
+  loadScreens: vi.fn(async () => [{ id: 'subjects_constraints_tab', path: ['timetable_root', 'subjects_setting', 'subjects_constraints_tab'] }]),
+  screenById: (screens: any[], id: string) => screens.find((s: any) => s.id === id),
+  screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}?id=${options.ids.join(',')}`,
+}));
 
 vi.mock('../../services/api', () => ({
   fetchAllGenericItems: vi.fn(async () => ({ items: [] })),
@@ -67,5 +75,55 @@ describe('Many2ManyOrderedList — flèches d\'ordre', () => {
     const w = monter({ modelValue: [], widgetParams: { columns: [{ key: 'label', label: 'X' }] } });
     // Une colonne de données + la colonne d'action, pas de colonne d'ordre.
     expect(w.find('.empty-state').attributes('colspan')).toBe('2');
+  });
+});
+
+describe('Many2ManyOrderedList — liste en consultation', () => {
+  const CONTRAINTES = {
+    resource: 'subject_to_subject_constraints',
+    options: [
+      { value: 1, label: '1', rawData: { id: 1, division_ids: [], is_optional: false } },
+      { value: 3, label: '3', rawData: { id: 3, division_ids: [], is_optional: true } },
+    ],
+  };
+  const COLONNES = [
+    { key: 'division_ids', label: 'Classes concernées', emptyText: 'Toutes' },
+    { key: 'is_optional', label: 'Optionnelle' },
+  ];
+
+  function consulter(widgetParams: any) {
+    return mount(Many2ManyOrderedList, {
+      props: { modelValue: [1, 3], field: CONTRAINTES, disabled: true, widgetParams },
+      global: { plugins: [createPinia()] },
+    });
+  }
+
+  it('affiche emptyText pour une valeur vide et Oui/Non pour un booléen', () => {
+    const w = consulter({ columns: COLONNES });
+    const cellules = w.findAll('tbody tr')[0].findAll('td').map(td => td.text());
+    expect(cellules).toEqual(['Toutes', 'Non']);
+    expect(w.findAll('tbody tr')[1].findAll('td')[1].text()).toBe('Oui');
+  });
+
+  it("ouvre l'écran de gestion sur la ligne cliquée (openScreen)", async () => {
+    navigate.mockClear();
+    const w = consulter({ columns: COLONNES, openScreen: 'subjects_constraints_tab' });
+    await w.findAll('tbody tr')[1].trigger('click');
+    await flushPromises();
+    expect(navigate).toHaveBeenCalledWith('/timetable_root/subjects_setting/subjects_constraints_tab?id=3');
+  });
+
+  it("ouvre l'écran sur toutes les lignes par le lien sous la liste", async () => {
+    navigate.mockClear();
+    const w = consulter({ columns: COLONNES, openScreen: 'subjects_constraints_tab' });
+    await w.find('.m2m-open-screen').trigger('click');
+    await flushPromises();
+    expect(navigate).toHaveBeenCalledWith('/timetable_root/subjects_setting/subjects_constraints_tab?id=1,3');
+  });
+
+  it('sans openScreen, ni lien ni ligne cliquable', () => {
+    const w = consulter({ columns: COLONNES });
+    expect(w.find('.m2m-open-screen').exists()).toBe(false);
+    expect(w.find('.m2m-row-link').exists()).toBe(false);
   });
 });

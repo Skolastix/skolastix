@@ -1765,7 +1765,7 @@ Gère les contraintes logistiques liées aux déplacements des professeurs ou é
 *   `max_travel_trips_per_day` : Nombre maximum de déplacements / trajets inter-sites autorisés par jour pour une même ressource (enseignant ou division/élèves) (Entier, optionnel). Si le nombre de déplacements réels dépasse ce seuil lors de la planification d'un jour donné, une alerte est levée ou le placement automatique échoue. *Non implémenté à ce jour : aucun écran ne permet de le saisir, il n'est pas transmis aux moteurs et sa règle reste à concevoir.*
 
 ### 15bis. SubjectToSubjectConstraint (Contrainte Matière à Matière)
-Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B) :
+Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B). N'appartenant à aucune des deux, une contrainte se gère dans son propre écran (« Contraintes 2 à 2 ») ; la fiche d'une matière liste en consultation celles où elle figure, en A ou en B (`Subject.subject_constraint_ids`, calculé), chaque ligne renvoyant à l'écran de gestion :
 
 *   `id` : Clé primaire (Entier)
 *   `target_subject_a_id` : Clé étrangère **obligatoire** vers un premier **Subject** (Entier).

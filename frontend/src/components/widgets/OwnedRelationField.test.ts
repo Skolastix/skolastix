@@ -68,3 +68,19 @@ describe('OwnedRelationField — affichage en liste', () => {
     expect(w.find('.owned-relation-tags').exists()).toBe(true);
   });
 });
+
+describe('OwnedRelationField — colonne de durée', () => {
+  it('affiche une durée en minutes au format heures', async () => {
+    const w = mount(OwnedRelationField, {
+      props: {
+        modelValue: [{ id: 1, total_weekly_duration_minutes: 270 }],
+        field: { resource: 'mef_services', parentField: 'subject_id', label: 'Services MEF' },
+        parentRecord: { id: 2 },
+        widgetParams: { columns: [{ key: 'total_weekly_duration_minutes', label: 'Durée', type: 'duration' }] },
+      },
+      global: { stubs: { GenericListModal: true } },
+    });
+    await flushPromises();
+    expect(w.find('tbody td').text()).toBe('4h30');
+  });
+});

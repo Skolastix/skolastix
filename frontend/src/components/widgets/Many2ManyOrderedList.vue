@@ -9,7 +9,13 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(id, index) in localModel" :key="id + '-' + index">
+        <tr
+          v-for="(id, index) in localModel"
+          :key="id + '-' + index"
+          :class="{ 'm2m-row-link': !!openScreenId }"
+          :title="openScreenId ? $gettext('Ouvrir dans son écran') : undefined"
+          @click="openScreenId && openRecords([id])"
+        >
           <td v-if="isOrderable" class="order-col">
             <button class="order-btn" @click.prevent="moveUp(index)" :disabled="index === 0" :title="$gettext('Monter')">▲</button>
             <button class="order-btn" @click.prevent="moveDown(index)" :disabled="index === localModel.length - 1" :title="$gettext('Descendre')">▼</button>
@@ -44,6 +50,15 @@
       </tbody>
     </table>
 
+    <!-- widgetParams.openScreen : les lignes ouvrent l'écran qui gère ces enregistrements (ex.
+         « Contraintes 2 à 2 » depuis la fiche d'une matière), ce lien l'ouvre sur toutes. -->
+    <button
+      v-if="openScreenId && localModel.length > 0"
+      type="button"
+      class="m2m-open-screen"
+      @click.prevent="openRecords(localModel)"
+    >{{ $gettext('Ouvrir dans son écran') }} →</button>
+
     <div class="add-container" v-if="!disabled">
       <select v-model="selectedToAdd" class="add-select form-select">
         <option :value="null" disabled>{{ $gettext('-- Ajouter un élément --') }}</option>
@@ -59,6 +74,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, inject } from 'vue';
 import { fetchAllGenericItems, createGenericItem, updateGenericItem, deleteGenericItem } from '../../services/api';
+import { loadScreens, screenById, screenUrl } from '../../services/screens';
+import { getAppHost } from '../../modules/registry';
 import SearchableSelect from '../SearchableSelect.vue';
 import { useNotificationStore } from '../../stores/notifications';
 import { $gettext } from '../../i18n';
@@ -95,6 +112,17 @@ const selectedToAdd = ref<any>(null);
 // colonne de la table d'association qui le porte (pendant côté modèle : `"ordered_by"` dans le
 // dict `info` de la relation, voir architecture.md). Sans elle, réordonner ne ferait que changer
 // l'ordre d'affichage local — trompeur (ex: les cours d'un groupe, les MEF d'une classe).
+// Écran (feuille de menu, ex. "subjects_constraints_tab") qui gère les enregistrements listés : une
+// ligne cliquée l'ouvre sur cet enregistrement — pour une liste en consultation dont l'édition se
+// fait ailleurs. Sans effet si l'écran n'est pas accessible à l'utilisateur.
+const openScreenId = computed<string | undefined>(() => props.widgetParams?.openScreen);
+
+async function openRecords(ids: any[]) {
+  if (!openScreenId.value) return;
+  const screen = screenById(await loadScreens(), openScreenId.value);
+  if (screen) getAppHost().navigate(screenUrl(screen, { ids }));
+}
+
 const isOrderable = computed(() => !!props.widgetParams?.orderColumn && !props.disabled);
 
 const columns = computed(() => {
@@ -173,7 +201,9 @@ function getCellValue(id: any, col: any): string {
   }
 
   const val = raw[col.key];
-  if (val === undefined || val === null) return '';
+  // `emptyText` (colonne) : ce qu'une valeur vide veut dire, quand ce n'est pas « rien » (ex. une
+  // contrainte sans classe désignée s'applique à toutes les classes : « Toutes »).
+  if (val === undefined || val === null || (Array.isArray(val) && val.length === 0)) return col.emptyText || '';
 
   // En mode association, le champ "pick" (ex: mef_id) se résout via les pickOptions déjà chargées.
   if (isAssociationMode.value && col.key === props.widgetParams.pickField) {
@@ -224,6 +254,8 @@ function getCellValue(id: any, col: any): string {
   if (Array.isArray(val)) {
     return val.join(', ');
   }
+
+  if (typeof val === 'boolean') return val ? $gettext('Oui') : $gettext('Non');
 
   return String(val);
 }
@@ -358,6 +390,30 @@ async function onFkCellEdit(id: number, col: any, value: any) {
 </script>
 
 <style scoped>
+.m2m-row-link {
+  cursor: pointer;
+}
+
+.m2m-row-link:hover {
+  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+}
+
+.m2m-open-screen {
+  align-self: flex-start;
+  margin-top: 6px;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: var(--accent-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.m2m-open-screen:hover {
+  text-decoration: underline;
+}
+
 .m2m-ordered-list-container {
   width: 100%;
   display: flex;

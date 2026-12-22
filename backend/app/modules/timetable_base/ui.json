@@ -1195,6 +1195,107 @@
     ]
   },
   {
+    "panel": "base_school.subjects_list",
+    "path": "$.listConfig.columns",
+    "insert": {
+      "pedagogic_weight": {
+        "visibleByDefault": false
+      },
+      "course_ids": {
+        "visibleByDefault": false
+      }
+    }
+  },
+  {
+    "panel": "base_school.subjects_form",
+    "into": "group_caracteristiques",
+    "insert": [
+      {
+        "key": "pedagogic_weight",
+        "readOnly": false
+      }
+    ]
+  },
+  {
+    "panel": "base_school.subjects_form",
+    "into": "notebook",
+    "after": "page_services_mef",
+    "insert": [
+      {
+        "id": "page_cours",
+        "type": "page",
+        "string": "Cours",
+        "children": [
+          {
+            "key": "course_ids",
+            "overrideLabel": null,
+            "fullWidth": true,
+            "readOnly": true,
+            "widget": "many2many_ordered_list",
+            "widgetParams": {
+              "columns": [
+                {
+                  "key": "division_ids",
+                  "label": "Classes",
+                  "resource": "divisions"
+                },
+                {
+                  "key": "group_ids",
+                  "label": "Groupes",
+                  "resource": "groups"
+                },
+                {
+                  "key": "teacher_ids",
+                  "label": "Professeurs",
+                  "resource": "teachers"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "page_contraintes",
+        "type": "page",
+        "string": "Contraintes",
+        "children": [
+          {
+            "key": "subject_constraint_ids",
+            "overrideLabel": null,
+            "fullWidth": true,
+            "readOnly": true,
+            "widget": "many2many_ordered_list",
+            "widgetParams": {
+              "openScreen": "subjects_constraints_tab",
+              "columns": [
+                {
+                  "key": "target_subject_a_id",
+                  "label": "Matière A",
+                  "resource": "subjects"
+                },
+                {
+                  "key": "target_subject_b_id",
+                  "label": "Matière B",
+                  "resource": "subjects"
+                },
+                {
+                  "key": "division_ids",
+                  "label": "Classes concernées",
+                  "resource": "divisions",
+                  "emptyText": "Toutes"
+                },
+                {
+                  "key": "is_optional",
+                  "label": "Optionnelle"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
     "menu": "base_school.settings_root",
     "before": "schools_setting",
     "insert": [

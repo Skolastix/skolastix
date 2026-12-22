@@ -259,6 +259,10 @@ msgstr "Differing (click to tick)"
 msgid "Aucun élément."
 msgstr "No items."
 
+#: src/components/widgets/Many2ManyOrderedList.vue:39
+msgid "Ouvrir dans son écran"
+msgstr "Open in its own screen"
+
 #: src/components/GenericForm.vue:1021
 #: src/components/GenericListDomainGroupEditor.vue:63
 msgid "Oui"
