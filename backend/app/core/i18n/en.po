@@ -679,7 +679,7 @@ msgid "Groupes impliqués"
 msgstr "Included groups"
 
 #: backend/app/core/models/access.py:59
-#: backend/app/modules/base_school/ui.json:785
+#: backend/app/modules/base_school/ui.json:876
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -873,6 +873,7 @@ msgid "Un modèle d'export doit contenir au moins une colonne."
 msgstr "An export template must contain at least one column."
 
 #: backend/app/core/models/password_reset_token.py:36
+#: backend/app/modules/base_school/ui.json:514
 msgid "Identité"
 msgstr "Identity"
 
@@ -926,7 +927,6 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/teacher.py:28
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:432
-#: backend/app/modules/timetable_base/ui.json:670
 msgid "Prénom"
 msgstr "First name"
 
@@ -962,7 +962,7 @@ msgstr "Identity providers"
 #: backend/app/modules/timetable_base/models/course.py:148
 #: backend/app/modules/timetable_base/models/course.py:234
 #: backend/app/modules/timetable_base/models/course.py:357
-#: backend/app/modules/timetable_base/ui.json:871
+#: backend/app/modules/timetable_base/ui.json:826
 msgid "Groupes"
 msgstr "Groups"
 
@@ -995,7 +995,7 @@ msgid "Dernière connexion"
 msgstr "Last login"
 
 #: backend/app/core/models/user.py:159
-#: backend/app/modules/base_school/ui.json:579
+#: backend/app/modules/base_school/ui.json:670
 msgid "Paramètres"
 msgstr "Settings"
 

@@ -641,51 +641,6 @@
     ]
   },
   {
-    "menu": "base_school.non_teaching_staffs_setting",
-    "after": "non_teaching_staffs_list_tab",
-    "insert": [
-      {
-        "id": "non_teaching_staffs_preferences_tab",
-        "title": "Vœux",
-        "borderColor": "#F59E0B",
-        "layout": "VERTICAL",
-        "panels": [
-          {
-            "id": "non_teaching_staffs_pref_list",
-            "component": "GenericList",
-            "resourceKey": "non_teaching_staffs",
-            "width": "50%",
-            "listConfig": {
-              "editableInline": false,
-              "allowMultiSelect": true,
-              "disableAdd": true,
-              "disableEditModal": true,
-              "columns": {
-                "last_name": {
-                  "visibleByDefault": true,
-                  "overrideLabel": "Nom de famille"
-                },
-                "first_name": {
-                  "visibleByDefault": true,
-                  "overrideLabel": "Prénom"
-                },
-                "role": {
-                  "visibleByDefault": true,
-                  "overrideLabel": "Rôle"
-                }
-              }
-            }
-          },
-          {
-            "id": "non_teaching_staffs_pref_grid",
-            "component": "PreferenceGrid",
-            "width": "50%"
-          }
-        ]
-      }
-    ]
-  },
-  {
     "menu": "base_school.subjects_setting",
     "after": "subjects_list_tab",
     "insert": [
@@ -1046,6 +1001,76 @@
             "placeholderText": "Enregistrez d'abord l'enseignant pour saisir ses vœux horaires.",
             "gridConfig": {
               "hideSelectors": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.non_teaching_staffs_list",
+    "path": "$.listConfig.columns",
+    "insert": {
+      "course_ids": {
+        "visibleByDefault": false
+      }
+    }
+  },
+  {
+    "panel": "base_school.non_teaching_staffs_form",
+    "into": "notebook",
+    "after": "page_general",
+    "insert": [
+      {
+        "id": "page_contraintes_fixes",
+        "type": "page",
+        "string": "Contraintes fixes",
+        "children": [
+          {
+            "id": "non_teaching_staffs_preference_grid",
+            "type": "panel",
+            "component": "PreferenceGrid",
+            "placeholderText": "Enregistrez d'abord le membre du personnel pour saisir ses vœux horaires.",
+            "gridConfig": {
+              "hideSelectors": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "page_cours",
+        "type": "page",
+        "string": "Cours",
+        "children": [
+          {
+            "key": "course_ids",
+            "overrideLabel": null,
+            "fullWidth": true,
+            "readOnly": true,
+            "widget": "many2many_ordered_list",
+            "widgetParams": {
+              "columns": [
+                {
+                  "key": "subject_id",
+                  "label": "Matière",
+                  "resource": "subjects"
+                },
+                {
+                  "key": "division_ids",
+                  "label": "Classes",
+                  "resource": "divisions"
+                },
+                {
+                  "key": "group_ids",
+                  "label": "Groupes",
+                  "resource": "groups"
+                },
+                {
+                  "key": "teacher_ids",
+                  "label": "Professeurs",
+                  "resource": "teachers"
+                }
+              ]
             }
           }
         ]

@@ -455,26 +455,117 @@
             "icon": "briefcase",
             "title": "Pers. non enseignant",
             "borderColor": "#F59E0B",
-            "children": [
+            "layout": "VERTICAL",
+            "panels": [
               {
-                "id": "non_teaching_staffs_list_tab",
-                "title": "Liste",
-                "borderColor": "#F59E0B",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "non_teaching_staffs_list",
-                    "component": "GenericList",
-                    "resourceKey": "non_teaching_staffs",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "non_teaching_staffs_form",
-                    "component": "GenericForm",
-                    "resourceKey": "non_teaching_staffs",
-                    "width": "40%"
+                "id": "non_teaching_staffs_list",
+                "component": "GenericList",
+                "resourceKey": "non_teaching_staffs",
+                "width": "40%",
+                "listConfig": {
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "first_name": {
+                      "visibleByDefault": true
+                    },
+                    "last_name": {
+                      "visibleByDefault": true
+                    },
+                    "role": {
+                      "visibleByDefault": true
+                    },
+                    "gender": {
+                      "visibleByDefault": false
+                    },
+                    "school_id": {
+                      "visibleByDefault": false
+                    },
+                    "user_id": {
+                      "visibleByDefault": false
+                    },
+                    "document_language": {
+                      "visibleByDefault": false
+                    }
                   }
-                ]
+                }
+              },
+              {
+                "id": "non_teaching_staffs_form",
+                "component": "GenericForm",
+                "resourceKey": "non_teaching_staffs",
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identite",
+                              "type": "group",
+                              "string": "Identité",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "first_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "last_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "gender",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_fonction",
+                              "type": "group",
+                              "string": "Fonction",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "role",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "school_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_compte_documents",
+                              "type": "group",
+                              "string": "Compte et documents",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "user_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "document_language",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },

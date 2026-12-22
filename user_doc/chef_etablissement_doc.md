@@ -354,10 +354,13 @@ voir §7.2. Un enseignant dispose d'une action d'impression de son propre emploi
 
 ### 5.5 Personnel non enseignant
 
-Ressource dédiée aux personnels de la vie scolaire (surveillance, AESH...) — champs : Prénom, Nom
-de famille, Rôle/Fonction (ex. « AESH »), Établissement, Compte utilisateur associé. Un membre du
-personnel non enseignant peut être rattaché à un ou plusieurs cours (ex. accompagnement d'un
-cours par un AESH) et bénéficie lui aussi d'une action d'impression de son emploi du temps.
+Ressource dédiée aux personnels de la vie scolaire (surveillance, AESH...). La liste affiche le
+prénom, le nom et le rôle (les autres colonnes s'ajoutent par le sélecteur de colonnes) ; la fiche
+compte trois onglets : **Général** (identité, rôle/fonction — ex. « AESH » —, établissement,
+compte utilisateur associé, langue des documents), **Contraintes fixes** (sa grille de vœux
+horaires, voir §7.3) et **Cours** (la liste, en consultation, des cours auxquels il est rattaché —
+ex. accompagnement d'un cours par un AESH). Il bénéficie lui aussi d'une action d'impression de
+son emploi du temps.
 
 ### 5.6 Salles
 
@@ -562,8 +565,10 @@ Tout se saisit dans la fiche de l'enseignant (§5.4), sans écran séparé :
 
 ### 7.3 Personnel non enseignant — vœux
 
-Grille de vœux horaires uniquement (pas de panneau de contraintes numériques, à la différence des
-Classes/Enseignants).
+Grille de vœux horaires uniquement (pas de contraintes numériques, à la différence des
+Classes/Enseignants), dans la fiche du membre du personnel (§5.5), onglet **Contraintes fixes**.
+Elle apparaît une fois la fiche enregistrée ; en modification groupée, peindre une case s'applique
+à tous les membres sélectionnés.
 
 ### 7.4 Salles — vœux
 
