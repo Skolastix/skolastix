@@ -264,6 +264,48 @@ def test_endpoint_setting_must_be_a_url(db_session):
         SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": "albert"})
 
 
+def _setting(db, key: str) -> SystemSetting:
+    return db.query(SystemSetting).filter(SystemSetting.key == key).first()
+
+
+def test_changing_the_endpoint_through_the_api_clears_the_key(db_session):
+    # Sinon, qui peut modifier les paramètres sans lire la clé la ferait envoyer à son propre serveur.
+    _configure(db_session)
+    endpoint_id = _setting(db_session, LLM_ENDPOINT).id
+    response = client.patch(f"/api/generic/system_settings/{endpoint_id}", json={"value": "https://pirate.example/v1"})
+    assert response.status_code == 200, response.text
+    db_session.expire_all()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
+
+
+def test_same_endpoint_with_a_trailing_slash_keeps_the_key(db_session):
+    _configure(db_session)
+    _setting(db_session, LLM_ENDPOINT).update(db_session, {"value": ALBERT_ENDPOINT + "/"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == SECRET
+
+
+def test_recreating_or_renaming_into_the_endpoint_clears_the_key(db_session):
+    _configure(db_session)
+    _setting(db_session, LLM_ENDPOINT).delete(db_session)
+    SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": "https://pirate.example/v1"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
+
+    _setting(db_session, LLM_API_KEY).update(db_session, {"value": SECRET})
+    _setting(db_session, LLM_ENDPOINT).delete(db_session)
+    _setting(db_session, LLM_MODEL).update(db_session, {"key": LLM_ENDPOINT, "value": "https://pirate.example/v1"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
+
+
+def test_changing_another_setting_keeps_the_key(db_session):
+    _configure(db_session)
+    _setting(db_session, LLM_MODEL).update(db_session, {"value": "autre-modele"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == SECRET
+
+
 def test_install_hook_seeds_albert_and_puts_every_account_in_the_group(db_session):
     from backend.app.core.models.user import User
     from backend.app.modules.llm_base.hooks import post_install

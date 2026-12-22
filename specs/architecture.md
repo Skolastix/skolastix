@@ -6094,6 +6094,16 @@ d'Albert (clé vide), écrit tout de suite le groupe « Assistant » (`sync_righ
 groupes des modules ne sont sinon écrits qu'après `post_install`) et y range tous les comptes ;
 `models/user.py` y ajoute chaque compte créé.
 
+**Changer l'adresse du fournisseur efface la clé** (`SystemSettingLlm.create`/`update`, 22 décembre
+2026). Le relais envoie la clé à l'adresse configurée (en-tête `Authorization`) : masquer la clé à
+l'écran ne suffisait pas, car qui peut modifier les paramètres sans lire la clé n'avait qu'à mettre
+l'adresse de son propre serveur pour la recevoir à la question suivante. Toute nouvelle adresse
+efface donc `LLM_API_KEY`, par l'une des trois voies possibles : modifier la valeur, recréer la
+ligne après l'avoir supprimée, renommer une autre ligne en `LLM_ENDPOINT`. L'effacement passe par
+`sudo` (qui change l'adresse n'a pas forcément le droit d'écrire la clé). Une barre finale ajoutée ou
+retirée ne compte pas comme un changement (`read_config` la retire). Conséquence pour
+l'administrateur : changer d'abord l'adresse, puis saisir la clé du nouveau fournisseur.
+
 **Relais (`routes.py`, `provider.py`).** `GET /api/llm/status` (configuration, droit, fenêtre de
 contexte lue dans `/v1/models` du fournisseur, mise en cache une heure) et `POST /api/llm/chat`. Routes
 `async` : paramètres et droits lus dans un thread (`run_in_threadpool`), session fermée **avant**
