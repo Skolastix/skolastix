@@ -1,0 +1,90 @@
+---
+title: Fonctionnalités
+description: Ce que fait Skolastix aujourd'hui, et ce que prévoit sa feuille de route.
+---
+
+# Fonctionnalités
+
+Skolastix est une suite de gestion d'établissement scolaire (collèges, lycées, cités scolaires),
+organisée en **modules** autour d'un **socle** commun : établissement, classes, enseignants,
+élèves, comptes et droits. Sa première application, **Klepsydrix**, construit les emplois du
+temps. Cette page décrit ce qui existe aujourd'hui ; le détail de chaque écran est dans le
+[guide du chef d'établissement](./guide/chef-etablissement).
+
+## Modéliser l'établissement {#modeliser}
+
+Tout ce dont l'emploi du temps a besoin se décrit dans l'application : classes, parties de classe
+et groupes d'élèves, enseignants et personnels, salles et groupes de salles, matières, matériels,
+calendrier de l'année (vacances, alternances A/B) et grille horaire.
+
+Plutôt que de tout saisir, on part en général d'un **export STS-web** : classes, groupes,
+enseignants et MEF arrivent en un import. En fin de parcours, l'emploi du temps et les groupes
+repartent vers STS-web par un export montant.
+
+![La liste des classes](./guide/screenshots/chef_etablissement/divisions-list.png){.screenshot}
+
+## Préparer la rentrée {#rentree}
+
+À partir des MEF et du **TRMD** (tableau de répartition des moyens par discipline), Klepsydrix
+calcule les besoins en heures, répartit les **services** des enseignants et **génère
+automatiquement les cours et les groupes** — options, spécialités et dédoublements compris.
+
+![Le TRMD](./guide/screenshots/chef_etablissement/trmd.png){.screenshot}
+
+## Placer les cours automatiquement {#calculer}
+
+Les vœux et contraintes de chaque ressource (une enseignante indisponible le mercredi après-midi,
+un nombre maximal d'heures par jour pour une classe, le temps de trajet entre deux sites, un cours
+qui ne doit pas chevaucher la récréation…) sont saisis avant le calcul. Le moteur de contraintes **SolverForge**, écrit en Rust, place alors les cours, attribue
+les salles et optimise l'ensemble, semaines A/B comprises.
+
+Par défaut, il tourne **dans le navigateur** (WebAssembly) : pas besoin d'un serveur de calcul
+puissant, et les données restent sur le poste pendant le calcul. Il peut aussi tourner sur le
+serveur. La page [Comment le logiciel calcule](./guide/comment-le-logiciel-calcule) explique,
+sans jargon, les règles strictes, les objectifs et le score.
+
+![Les vœux et contraintes d'une classe](./guide/screenshots/chef_etablissement/divisions-preferences.png){.screenshot}
+
+## Ajuster à la main {#ajuster}
+
+Après le calcul, l'emploi du temps se retouche par **glisser-déposer**, instantanément, comme dans
+une application de bureau. Une **carte de chaleur** montre, pour le cours saisi, les créneaux où
+il irait bien et ceux où il dégraderait l'emploi du temps. Un cours peut être verrouillé pour que
+les calculs suivants le laissent en place.
+
+Une règle ne souffre aucune exception : un emploi du temps ne peut **jamais** être enregistré
+avec un chevauchement sur une ressource (une classe, un enseignant ou une salle à deux endroits à
+la fois).
+
+## Exploiter au quotidien {#exploiter}
+
+- Le **visualiseur** affiche l'emploi du temps d'une classe, d'un enseignant ou d'une salle.
+- L'**impression PDF** produit la grille hebdomadaire d'une ou plusieurs ressources en un seul
+  document, dans la langue de son destinataire.
+- Les **comptes et droits** se gèrent par établissement ; la connexion peut passer par un
+  fournisseur d'identité fédéré (OpenID Connect, par exemple EduConnect).
+- Un **assistant** optionnel répond aux questions en langage naturel (« quelles salles sont libres
+  lundi à 10 h ? »), branché sur un modèle de langage choisi par l'établissement — voir
+  [Choisir un fournisseur de LLM](./guide/choisir-un-fournisseur-llm).
+
+## Libre et auto-hébergeable {#libre}
+
+Skolastix est un logiciel libre, publié sous licence **GNU AGPL v3** : chacun peut l'utiliser,
+l'étudier, le modifier et le redistribuer, et toute version modifiée mise à disposition en ligne
+doit rester libre.
+
+- **Sur un serveur** : une même instance héberge plusieurs établissements, chacun dans sa propre
+  base (SQLite ou PostgreSQL), avec ses données et ses comptes.
+- **Sur un poste Windows**, sans droits d'administrateur : une distribution autonome embarque tout
+  Skolastix.
+
+Le [guide du super-administrateur](./guide/super-administrateur) détaille l'installation, la
+configuration et la sécurisation d'une instance.
+
+## Et ensuite ?
+
+La [feuille de route](https://github.com/Skolastix/skolastix/blob/main/specs/roadmap.md) prévoit
+notamment l'emploi du temps hebdomadaire (remplacements, absences, changements de salle), les
+imports et exports génériques (CSV, tableurs), les conseils de classe, les rencontres
+parents-professeurs et la traduction de l'interface. Vos besoins orientent les priorités :
+parlez-en sur [le forum](https://skolastix.discourse.group/).

@@ -173,8 +173,8 @@ venv.bak/
 # Rope project settings
 .ropeproject
 
-# mkdocs documentation
-/site
+# mkdocs documentation : règle du modèle Python retirée, /site est le site web public (VitePress),
+# versionné ; ses dossiers générés sont ignorés par site/.gitignore.
 
 # mypy
 .mypy_cache/

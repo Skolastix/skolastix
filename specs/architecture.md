@@ -2,7 +2,7 @@
 
 **Version** : 2.0.0  
 **Statut** : Approuvé  
-**Dernière mise à jour** : 2026-12-16 (architecture multi-moteur, mode client, déploiement : §26 et §27)  
+**Dernière mise à jour** : 2026-12-22 (site web public : §27.G)  
 
 Ce document décrit l'architecture globale cible du projet Skolastix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
@@ -4873,6 +4873,41 @@ Quand la JVM de Timefold tourne dans le process, chaque rendu WeasyPrint passe p
 `weasyprint_gc_guard()` (rendus sérialisés, ramasse-miettes suspendu pendant le rendu), sans quoi
 une collecte Python lancée depuis un thread Java peut corrompre la mémoire de Pango. Détail :
 §22.H.
+
+### G. Site web public : `site/` (VitePress, GitHub Pages)
+
+Le site de présentation du projet (accueil, fonctionnalités, « Essayer », documentation,
+actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages :
+**https://skolastix.github.io/skolastix/** tant qu'aucun domaine propre n'est configuré. Il est
+indépendant de l'application : ses propres dépendances (`site/package.json`), aucun lien avec
+`frontend/`, et il n'appelle aucune API (site statique).
+
+- **Outil** : VitePress, générateur de sites statiques de l'écosystème Vue/Vite. Chaque page est un
+  fichier Markdown ; l'accueil utilise la mise en page `home` du thème par défaut. Couleur d'accent
+  et logo repris de l'application (`site/.vitepress/theme/custom.css`, `site/public/`).
+- **Guides republiés, jamais recopiés** : `site/scripts/sync-docs.mjs` copie `user_doc/*.md` et
+  `user_doc/screenshots/` dans `site/guide/` avant chaque `dev` ou `build`. Ce dossier est généré
+  (ignoré par git) : on corrige toujours le guide dans `user_doc/`. Au passage, le script donne à
+  chaque guide un nom de page lisible (`PAGE_NAMES`) et y fait suivre les liens entre guides,
+  renvoie vers GitHub les liens vers d'autres fichiers du dépôt (`../install.sh`), et ajoute un champ
+  `source` qui pointe le lien « Proposer une correction » vers le fichier d'origine.
+- **Ancres compatibles GitHub** : les guides contiennent des liens `#2-installation-et-démarrage`
+  calculés comme GitHub (accents gardés, ponctuation retirée). VitePress calcule autrement par
+  défaut ; `config.mts` lui donne donc la même règle (`githubSlugify`), pour qu'un guide fonctionne
+  à l'identique sur GitHub et sur le site.
+- **Diagrammes Mermaid** : un bloc ` ```mermaid ` devient le composant `MermaidDiagram`, qui
+  importe la bibliothèque à la demande (`import()` dynamique). Elle pèse plusieurs centaines de Ko :
+  seules les pages qui contiennent un diagramme la téléchargent (le greffon
+  `vitepress-plugin-mermaid`, essayé d'abord, la préchargeait sur toutes les pages).
+- **Actualités** : un fichier `site/actualites/AAAA-MM-JJ-titre.md` par billet, avec `title`,
+  `date` et `description` en en-tête ; la liste se construit seule (`posts.data.mts`).
+- **Publication** : `.github/workflows/site.yml` construit et publie le site à chaque poussée sur
+  `main` qui touche `site/` ou `user_doc/` (ou à la demande, `workflow_dispatch`). Le chemin de base
+  (`/skolastix/` sur github.io, `/` avec un domaine propre) vient de `actions/configure-pages` et
+  passe par la variable `SITE_BASE` : rien à changer dans le code le jour où un domaine est ajouté.
+  Réglage unique côté GitHub : *Settings → Pages → Source : GitHub Actions*.
+- **En local** : `cd site && npm ci && npm run dev` (rechargement à chaud) ; `npm run build` puis
+  `npm run preview` pour voir le site tel qu'il sera publié.
 
 ## 28. Modularité (modules façon Odoo)
 

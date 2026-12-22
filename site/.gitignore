@@ -1,0 +1,5 @@
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+# Généré par scripts/sync-docs.mjs à partir de user_doc/ : ne pas modifier à la main.
+guide/

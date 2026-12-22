@@ -20,6 +20,9 @@ Contexte du projet, à lire avant d'intervenir :
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).
+- Site web public : [site/](site/) (VitePress, GitHub Pages). Il republie `user_doc/` à chaque
+  construction : corriger un guide dans `user_doc/`, jamais dans `site/guide/` (généré) — voir
+  `specs/architecture.md` §27.G.
 
 ## Principes de développement
 
