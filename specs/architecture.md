@@ -615,6 +615,26 @@ Pour éliminer les effets de bord et garantir des temps d'exécution extrêmemen
 ### C. Timefold optionnel dans les tests
 Timefold n'est installé qu'avec `./install.sh --with-timefold`. Sans lui, les tests qui en ont besoin sont marqués « skipped » par `backend/tests/conftest.py` au lieu d'échouer, et seulement si Timefold est réellement absent : là où il est installé, aucun échec n'est masqué. Les imports de Timefold dans les tests sont donc paresseux (dans les tests qui l'utilisent, jamais en tête de fichier).
 
+### C bis. Tests de bout en bout du placement : sur SolverForge
+Les tests de règles métier du placement automatique (`test_solver.py`, utilitaire
+`_solve_course_placement` : objets ORM → `build_problem` → `run_solve` → `write_back` → assertions
+sur la base) tournent sur **SolverForge**, le moteur par défaut. Ils passaient auparavant par
+l'adaptateur Timefold, importé en dur : sans Timefold, comme dans l'Action « Publier une version »
+(`./install.sh` seul), ils étaient tous ignorés, et les règles du moteur réellement livré n'étaient
+pas vérifiées de bout en bout. Timefold reste couvert par les tests différentiels (§9.B).
+
+Le budget est celui de conftest.py (`time_limit_seconds` = 2 s, `unimproved_time_limit_seconds`),
+pas l'arrêt à la 1re solution faisable de la production : celui-ci couperait la recherche locale
+des tests qui vérifient l'optimisation des vœux (par exemple
+`test_solver_preference_overrides_stability`, dont le cours est déjà placé au départ).
+
+*Leçon du passage* : sur Timefold, ce budget de 2 s englobait la phase de construction (§12.A), que
+les contraintes Python évaluées par JPype (environ 300 coups par seconde) rendaient longue de 1 à
+2 s pour 12 cours. Sous charge, elle était interrompue (« DefaultConstructionHeuristicPhase terminated
+early ») et les derniers cours restaient non placés : `test_course_to_course_constraints` échouait
+par intermittence sans que le moteur ni la contrainte soient en cause. SolverForge construit le
+même problème en une fraction de ce budget.
+
 ### D. Comparer les deux moteurs
 `python -m backend.app.modules.timetable_solver.models.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
 
