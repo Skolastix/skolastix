@@ -46,6 +46,10 @@ from backend.app.core.modules.manifest import ModuleError
 CORE = "core"
 ADMIN = "Admin"
 CONSULTATION = "Consultation"
+# Groupes du socle donnant le droit d'exporter et d'importer des données (architecture.md § 29),
+# en plus des droits sur le modèle. Déclarés dans core/security.json ; Admin les implique.
+EXPORT_GROUP = "Export de données"
+IMPORT_GROUP = "Import de données"
 CORE_SECURITY_FILE = Path(__file__).resolve().parents[1] / "security.json"
 
 # Objets du socle (plan § 6.2) : leurs droits par défaut appartiennent au socle, toujours chargé.
@@ -198,6 +202,11 @@ def compute_rights(only_groups: Optional[set] = None, inactive: frozenset = froz
             rules = [r for i, r in enumerate(rules) if i not in positions]
             rules[first:first] = replacement
 
+    # Admin implique les groupes fonctionnels du socle (export, import) : un administrateur peut
+    # tout faire, sans qu'on doive l'ajouter à chacun.
+    for name in (EXPORT_GROUP, IMPORT_GROUP):
+        if name in groups and name not in groups[ADMIN].implies:
+            groups[ADMIN].implies.append(name)
     for group in groups.values():
         for implied in group.implies:
             if implied not in groups:
@@ -238,6 +247,8 @@ def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
             group_ids[group.name] = row.id
     for group in groups:
         for implied in group.implies:
+            if implied not in group_ids:
+                continue  # groupe impliqué hors de la synchronisation partielle (only_groups)
             present = db.execute(select(res_group_implied).where(
                 res_group_implied.c.group_id == group_ids[group.name],
                 res_group_implied.c.implied_group_id == group_ids[implied],

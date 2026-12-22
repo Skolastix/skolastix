@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from backend.app.modules.timetable_base.timetable_routes import _require_course_access
 from backend.app.core import db_registry
 from backend.app.core.database import get_db
+from backend.app.core.system_mode import sudo
 from backend.app.core.i18n import _
 from backend.app.modules.timetable_solver.models.executor import get_client
 
@@ -27,12 +28,17 @@ from backend.app.modules.timetable_solver.models.course_placement_solver import 
 @router.get("/score")
 def get_score(school_id: Optional[int] = None, db: Session = Depends(get_db)):
     _require_course_access(db, "read")
-    return explain_timetable_score(db, school_id)
+    # Mode système délibéré : le score est un agrégat sur TOUS les cours, limite assumée et
+    # documentée (architecture.md § 18.F) ; seul le résultat calculé (un dictionnaire) repart.
+    with sudo(db) as sdb:
+        return explain_timetable_score(sdb, school_id)
 
 @router.get("/courses/{course_id}/heatmap")
 def get_course_heatmap(course_id: int, school_id: Optional[int] = None, db: Session = Depends(get_db)):
     _require_course_access(db, "read")
-    return calculate_course_heatmap(db, course_id, school_id)
+    # Mode système délibéré : même limite assumée que le score (agrégat sur tous les cours).
+    with sudo(db) as sdb:
+        return calculate_course_heatmap(sdb, course_id, school_id)
 
 @router.post("/stop")
 def stop_solve(db: Session = Depends(get_db)):

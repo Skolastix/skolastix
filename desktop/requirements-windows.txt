@@ -29,6 +29,9 @@ fastapi-mail
 networkx
 xmlschema
 defusedxml
+# Import et export génériques : classeurs .xlsx et .ods (pur Python).
+openpyxl
+odfpy
 # Lanceur (desktop/skolastix_desktop) : icône de la zone de notification.
 pystray
 pillow

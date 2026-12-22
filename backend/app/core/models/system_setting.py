@@ -19,7 +19,7 @@ import enum
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from sqlalchemy import Integer, String, Text
+from sqlalchemy import select, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.models.base import Base, constrains
@@ -159,8 +159,16 @@ class SystemSetting(Base):
 
     @classmethod
     def get_system_setting_value(cls, db, key: str) -> str:
-        setting = db.query(cls).filter(cls.key == key).first()
-        return setting.value if setting else None
+        from backend.app.core.system_mode import sudo
+
+        # Seule la colonne `value` est lue, pas l'objet entier : cette lecture sert aussi au schéma
+        # de l'API, construit au chargement, AVANT la mise à niveau de la base par défaut — lire
+        # toutes les colonnes faisait échouer le démarrage dès qu'une colonne était ajoutée au
+        # socle (constaté avec `external_id`, architecture.md § 29.H).
+        # Lu en mode système, comme `ir.config_parameter.get_param` chez Odoo : un paramètre sert
+        # le calcul de l'application, quel que soit le droit de l'utilisateur sur cet écran.
+        with sudo(db) as sdb:
+            return sdb.execute(select(cls.value).where(cls.key == key).limit(1)).scalar()
 
     @classmethod
     def _validate_value_for_key(cls, db, key, value, bypass_grid_checks: bool = False, **kwargs):

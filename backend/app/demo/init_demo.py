@@ -784,6 +784,13 @@ def seed_demo_data():
         assistant_group_id = db.execute(text("SELECT id FROM res_groups WHERE name = 'Assistant'")).scalar()
         if assistant_group_id:
             db.execute(text("INSERT INTO res_group_users (group_id, user_id) VALUES (:group_id, :user_id)"), {"group_id": assistant_group_id, "user_id": demo_user_id})
+        # Droits complets (groupes du socle « Export de données » et « Import de données », qu'Admin
+        # implique — architecture.md § 29), puis identifiants externes des lignes insérées ci-dessus
+        # en SQL brut, qui contourne leur attribution à la création.
+        from backend.app.core.modules.security import sync_rights
+        from backend.app.core.data_exchange.external_ids import backfill_external_ids
+        sync_rights(db)
+        backfill_external_ids(db.connection())
         db.commit()
 
         print(f"[SEED DEMO] Succès ! Jeu d'essai V2 généré avec : 2 établissements, 9 disciplines, 9 matières, 40 profs, {len(divisions)} divisions, {len(classrooms)} salles et {course_count} cours/séances.")

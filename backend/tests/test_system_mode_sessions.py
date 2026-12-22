@@ -71,3 +71,34 @@ def test_every_out_of_request_session_is_justified_in_writing():
         "Si c'est voulu, dites-le en commentaire juste au-dessus, en écrivant « mode système » et "
         "pourquoi il est légitime ici ; sinon, passez par une dépendance FastAPI (get_db)."
     )
+
+
+# `with sudo(db)` (voir core/system_mode.py) : mode système DANS une requête — ni filtre de lecture,
+# ni contrôle de droits. Même exigence que pour une session ouverte hors requête : chaque usage dit
+# par écrit pourquoi il est légitime (« mode système » dans le commentaire qui le précède ou sur la
+# même ligne). `core/system_mode.py` lui-même, qui le définit, en est exempté.
+_SUDO_USE = re.compile(r"\bwith\s+sudo\(")
+
+
+def test_every_sudo_block_is_justified_in_writing():
+    offenders = []
+    for path in sorted(APP_DIR.rglob("*.py")):
+        relative = path.relative_to(APP_DIR).as_posix()
+        if relative == "core/system_mode.py":
+            continue
+        if relative.startswith("modules/") and "/tests/" in relative:
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for index, line in enumerate(lines):
+            if not _SUDO_USE.search(line):
+                continue
+            contexte = (_lines_before(lines, index, count=4) + line).lower()
+            if not any(terme.lower() in contexte for terme in _JUSTIFICATION_TERMS):
+                offenders.append(f"{relative}:{index + 1}")
+
+    assert not offenders, (
+        "Bloc `with sudo(...)` sans justification écrite : " + ", ".join(offenders)
+        + ". Le mode système lit sans filtre et écrit sans contrôle de droits (voir "
+        "core/system_mode.py) : dites en commentaire, juste au-dessus ou sur la même ligne, "
+        "« mode système » et pourquoi il est légitime ici."
+    )

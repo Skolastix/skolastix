@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from backend.app.core.database import get_db
 from backend.app.core.modules import field_order, load_modules, ordered_names
-from backend.app.core.models.base import AUDIT_COLUMNS, Base
+from backend.app.core.models.base import AUDIT_COLUMNS, EXTERNAL_ID_COLUMN, Base
 import backend.app.core.models  # noqa: F401
 from backend.app.core.i18n import _
 
@@ -44,6 +44,9 @@ def get_model_or_404(resource_name: str):
 
 from pydantic import create_model, Field
 
+from sqlalchemy.orm import object_session
+
+
 def sqla_to_dict(obj) -> Dict[str, Any]:
     if obj is None:
         return {}
@@ -70,9 +73,28 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
     if not fields:
         return {}
         
+    from backend.app.core.models.base import AccessDeniedError
+    from backend.app.core.system_mode import is_restricted, sudo, system_copy
+
+    session = object_session(obj) if hasattr(obj, "__mapper__") else None
+    restricted = session is not None and getattr(obj, "id", None) is not None and is_restricted(session)
+    column_names = {c.name for c in obj.__table__.columns} if hasattr(obj, "__table__") else set()
     d = {}
     for field in fields:
-        val = getattr(obj, field, None)
+        if restricted and field == "display_name":
+            # Le nom d'un enregistrement reste toujours visible (architecture.md § 18.D), même
+            # quand il se compose de champs d'une cible que l'utilisateur ne lit pas.
+            with sudo(session) as sdb:  # mode système délibéré : seul le nom sort
+                val = system_copy(sdb, obj).display_name
+        elif restricted and field not in column_names:
+            # Champ calculé qui suit une relation non lisible : valeur vide, plutôt qu'une erreur
+            # qui ferait échouer toute la liste pour une seule ligne (§ 18.M).
+            try:
+                val = getattr(obj, field, None)
+            except AccessDeniedError:
+                val = None
+        else:
+            val = getattr(obj, field, None)
         if isinstance(val, (date, datetime)):
             d[field] = val.isoformat()
         else:
@@ -177,7 +199,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         column = columns_by_name[column_name]
         if column.name == "id":
             continue
-        if column.name in AUDIT_COLUMNS and not include_id:
+        if (column.name in AUDIT_COLUMNS or column.name == EXTERNAL_ID_COLUMN) and not include_id:
             # Champs d'audit (voir models/base.py) : présents dans le schéma de LECTURE — une vue
             # peut les afficher si elle les nomme explicitement — mais absents des schémas de
             # création et de mise à jour, exactement comme `id`. Ils ne sont pas « en lecture seule
@@ -353,6 +375,8 @@ def make_list_endpoint(model):
 
         total = model.count(db, domain)
         items = model.read(db, domain=domain, limit=limit, offset=skip)
+        from backend.app.core.system_mode import prefetch_for_serialization
+        prefetch_for_serialization(db, items)
         return {
             "total": total,
             "items": [sqla_to_dict(item) for item in items]
@@ -487,6 +511,16 @@ class CallPayload(BaseModel):
 def serialize_execution_result(result):
     if result is None:
         return None
+    # Garde-fou de sortie (voir core/system_mode.py) : un objet lu par `sudo` ne repart jamais tel
+    # quel vers l'utilisateur. Renvoyer une donnée lue sans filtre doit être une décision écrite —
+    # un dictionnaire construit exprès —, jamais un objet système qui aurait fuité par accident.
+    if hasattr(result, "__table__"):
+        from backend.app.core.system_mode import is_system_object
+        if is_system_object(result):
+            raise RuntimeError(
+                f"Un objet {type(result).__name__} lu en mode système (sudo) ne peut pas être renvoyé "
+                "tel quel à l'utilisateur : renvoyer un dictionnaire construit explicitement."
+            )
     if isinstance(result, list):
         return [serialize_execution_result(item) for item in result]
     if isinstance(result, dict):
@@ -526,9 +560,8 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
     required_operation = getattr(func, "_requires_access", None)
     if required_operation is None:
         raise HTTPException(status_code=403, detail=_("Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access).", method_name=method_name))
-    from backend.app.core.access_control import access_rows_for
-    from backend.app.core.models.user import User
-    user = db.get(User, user_id)
+    from backend.app.core.access_control import access_rows_for, current_user
+    user = current_user(db)
     if not access_rows_for(db, model, user, required_operation):
         raise HTTPException(status_code=403, detail=_("Droit « {required_operation} » refusé sur {tablename}.", required_operation=required_operation, tablename=model.__tablename__))
 
@@ -625,6 +658,81 @@ def make_actions_endpoint(model):
         return translate_tree(filter_actions(active_attribute(model, "__actions__", inactive, []), inactive))
     return actions_endpoint
 
+class ExportPayload(BaseModel):
+    """Export d'une liste (voir architecture.md § 29, core/data_exchange/export.py)."""
+    fields: List[str]
+    ids: Optional[List[int]] = None            # lignes désignées (sélection, ou liste filtrée affichée)
+    domain: Optional[Dict[str, Any]] = None     # à défaut, recherche (filtrage silencieux)
+    format: str = "xlsx"
+    import_compatible: bool = False
+    labels: Optional[Dict[str, str]] = None     # libellés des colonnes tels que l'écran les affiche
+
+
+def _require_exchange_group(db: Session, group_name: str) -> None:
+    from backend.app.core.access_control import user_has_group
+
+    if not user_has_group(db, group_name):
+        raise HTTPException(status_code=403, detail=_("Droit refusé : il faut appartenir au groupe « {group} ».", group=_(group_name)))
+
+
+def make_exchange_fields_endpoint(model):
+    def exchange_fields_endpoint(db: Session = Depends(get_db)):
+        """Champs exportables et importables de la ressource (catalogue, core/data_exchange/fields.py)."""
+        from backend.app.core.data_exchange.fields import model_fields
+        model._check_class_access(db, "read")
+        return [exchange_field.as_dict() for exchange_field in model_fields(model)]
+    return exchange_fields_endpoint
+
+
+def make_import_action_endpoint(model):
+    def import_action_endpoint(db: Session = Depends(get_db)):
+        """
+        Étapes de l'assistant d'import pour cette ressource (core/data_exchange/wizard.py) : la liste
+        des champs proposés dans la correspondance dépend du modèle. Groupe « Import de données »
+        exigé ; les droits sur le modèle sont contrôlés à l'écriture.
+        """
+        from backend.app.core.data_exchange.wizard import import_action
+        from backend.app.core.i18n import translate_tree
+        from backend.app.core.modules.security import IMPORT_GROUP
+
+        _require_exchange_group(db, IMPORT_GROUP)
+        if getattr(model, "__importable__", True) is False:
+            raise HTTPException(status_code=403, detail=_("Cette liste ne peut pas être importée."))
+        return translate_tree(import_action(model))
+    return import_action_endpoint
+
+
+def make_export_endpoint(model, resource_name: str):
+    def export_endpoint(payload: ExportPayload, db: Session = Depends(get_db)):
+        """
+        Fichier d'export de la ressource. Deux conditions : appartenir au groupe « Export de
+        données » ET avoir le droit de lecture sur le modèle ; les lignes restent filtrées par les
+        domaines de l'utilisateur.
+        """
+        from fastapi.responses import Response
+        from backend.app.core.data_exchange import formats
+        from backend.app.core.data_exchange.export import export_table
+        from backend.app.core.modules.security import EXPORT_GROUP
+
+        _require_exchange_group(db, EXPORT_GROUP)
+        model._check_class_access(db, "read")
+        if payload.format not in ("csv", "xlsx", "ods"):
+            raise HTTPException(status_code=400, detail=_("Format d'export non pris en charge : {fmt}.", fmt=payload.format))
+        if not payload.fields:
+            raise HTTPException(status_code=400, detail=_("Aucune colonne à exporter."))
+        try:
+            table = export_table(db, model, paths=payload.fields, ids=payload.ids, domain=payload.domain,
+                                 import_compatible=payload.import_compatible, labels=payload.labels)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error))
+        content = formats.write(payload.format, table.header, table.rows)
+        spec = formats.FORMATS[payload.format]
+        filename = f"{resource_name}_{datetime.now().strftime('%Y-%m-%d_%H%M')}.{spec['extension']}"
+        return Response(content=content, media_type=spec["mime_type"],
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    return export_endpoint
+
+
 # Génération dynamique des routes explicites et typées au chargement pour toutes les ressources.
 # Chaque route refuse l'accès si le module de la ressource est désactivé dans la base (lot 10,
 # voir core/modules/activation.py).
@@ -663,6 +771,36 @@ for resource_name, model in MODEL_MAP.items():
         dependencies=guard,
     )
     
+    # 1.6. Import et export génériques (architecture.md § 29) — avant les routes `/{item_id}`,
+    # sinon « exchange_fields » serait pris pour un identifiant. Modèles réels seulement.
+    if not issubclass(model, TransientModel):
+        router.add_api_route(
+            path=f"/{resource_name}/exchange_fields",
+            endpoint=make_exchange_fields_endpoint(model),
+            methods=["GET"],
+            response_model=List[Dict[str, Any]],
+            summary=f"Champs exportables et importables de {resource_name}",
+            tags=[resource_name],
+            dependencies=guard,
+        )
+        router.add_api_route(
+            path=f"/{resource_name}/import_action",
+            endpoint=make_import_action_endpoint(model),
+            methods=["GET"],
+            response_model=Dict[str, Any],
+            summary=f"Étapes de l'assistant d'import de {resource_name}",
+            tags=[resource_name],
+            dependencies=guard,
+        )
+        router.add_api_route(
+            path=f"/{resource_name}/export",
+            endpoint=make_export_endpoint(model, resource_name),
+            methods=["POST"],
+            summary=f"Exporter des {resource_name} (CSV, XLSX, ODS)",
+            tags=[resource_name],
+            dependencies=guard,
+        )
+
     # 2. Obtenir une ressource spécifique (GET /api/generic/{resource_name}/{item_id})
     router.add_api_route(
         path=f"/{resource_name}/{{item_id}}",

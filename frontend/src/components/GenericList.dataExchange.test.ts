@@ -1,0 +1,166 @@
+/**
+ * Menu « Données » et Ctrl+C de la liste générique (voir architecture.md § 29).
+ *
+ * - le menu n'apparaît qu'à qui a la capacité `export` (groupe « Export de données », annoncé par
+ *   whoami) et sur une vraie ressource (pas une liste transitoire) ;
+ * - l'export envoie les colonnes visibles, leurs libellés, et les lignes dans l'ordre affiché : la
+ *   sélection, sinon toute la liste filtrée ;
+ * - Ctrl+C copie les lignes sélectionnées en texte séparé par des tabulations.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+
+const whoami = vi.fn();
+const downloadExport = vi.fn();
+const fetchImportWizard = vi.fn();
+
+vi.mock('../services/api', async (importOriginal) => {
+  const original: any = await importOriginal();
+  return {
+    ...original,
+    fetchWhoAmICached: () => whoami(),
+    fetchGenericActions: async () => [],
+    fetchAllGenericItems: async () => ({ items: [], total: 0 }),
+    downloadExport: (...args: any[]) => downloadExport(...args),
+    fetchImportWizard: (...args: any[]) => fetchImportWizard(...args),
+  };
+});
+
+import GenericList from './GenericList.vue';
+
+const FIELDS = [
+  { key: 'last_name', label: 'Nom', type: 'text' },
+  { key: 'first_name', label: 'Prénom', type: 'text' },
+];
+const COLUMNS = [
+  { key: 'last_name', label: 'Nom' },
+  { key: 'first_name', label: 'Prénom' },
+];
+const ITEMS = [
+  { id: 1, last_name: 'Martin', first_name: 'Léa' },
+  { id: 2, last_name: 'Petit', first_name: 'Jean' },
+  { id: 3, last_name: 'Durand', first_name: '=Paul' },
+];
+
+async function mountList(capabilities: { export: boolean; import: boolean }, title = 'teachers') {
+  setActivePinia(createPinia());
+  whoami.mockResolvedValue({ id: 7, capabilities });
+  const wrapper = mount(GenericList, {
+    props: { title, columns: COLUMNS, fields: FIELDS as any, items: ITEMS },
+    attachTo: document.body,
+    global: { stubs: { GenericWizard: true, DataExportDialog: true, BaseModal: { template: '<div><slot /></div>' } } },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+function dataMenu(wrapper: any) {
+  return wrapper.findAll('.dropdown-menu-button').find((menu: any) => menu.text().includes('Données'));
+}
+
+beforeEach(() => {
+  whoami.mockReset();
+  downloadExport.mockReset();
+  fetchImportWizard.mockReset();
+  document.body.innerHTML = '';
+});
+
+describe('menu « Données »', () => {
+  it("est absent sans la capacité d'export", async () => {
+    const wrapper = await mountList({ export: false, import: false });
+    expect(dataMenu(wrapper)).toBeUndefined();
+  });
+
+  it("est absent d'une liste transitoire, même avec la capacité", async () => {
+    const wrapper = await mountList({ export: true, import: false }, '');
+    expect(dataMenu(wrapper)).toBeUndefined();
+  });
+
+  it('exporte toute la liste affichée, colonnes visibles et libellés compris', async () => {
+    const wrapper = await mountList({ export: true, import: false });
+    const menu = dataMenu(wrapper);
+    expect(menu).toBeDefined();
+    await menu.find('button').trigger('click');
+    const entry = Array.from(document.querySelectorAll('.dropdown-menu-item'))
+      .find((button) => button.textContent?.includes('.xlsx')) as HTMLButtonElement;
+    entry.click();
+    await flushPromises();
+    expect(downloadExport).toHaveBeenCalledWith('teachers', {
+      format: 'xlsx',
+      fields: ['last_name', 'first_name'],
+      labels: { last_name: 'Nom', first_name: 'Prénom' },
+      ids: [1, 2, 3],
+    });
+  });
+});
+
+describe('Ctrl+C', () => {
+  it('copie les lignes sélectionnées en texte séparé par des tabulations', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const wrapper = await mountList({ export: true, import: false });
+    const rows = wrapper.findAll('tr.body-tr');
+    // Sélection des lignes 1 et 3 (Ctrl+clic), comme le ferait l'utilisateur.
+    rows[0].element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await rows[0].trigger('click');
+    await rows[2].trigger('click', { ctrlKey: true });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true }));
+    await flushPromises();
+    expect(writeText).toHaveBeenCalledWith("Nom\tPrénom\r\nMartin\tLéa\r\nDurand\t'=Paul");
+  });
+
+  it("ne fait rien sans la capacité d'export", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const wrapper = await mountList({ export: false, import: false });
+    const rows = wrapper.findAll('tr.body-tr');
+    rows[0].element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await rows[0].trigger('click');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true }));
+    await flushPromises();
+    expect(writeText).not.toHaveBeenCalled();
+  });
+});
+
+describe('lot 3 : choix des colonnes et Ctrl+V', () => {
+  it("ouvre la fenêtre de choix des colonnes avec les lignes et colonnes de l'écran", async () => {
+    const wrapper = await mountList({ export: true, import: false });
+    await dataMenu(wrapper).find('button').trigger('click');
+    const entry = Array.from(document.querySelectorAll('.dropdown-menu-item'))
+      .find((button) => button.textContent?.includes('choisissant')) as HTMLButtonElement;
+    entry.click();
+    await flushPromises();
+    const dialog = wrapper.findComponent({ name: 'DataExportDialog' });
+    expect(dialog.exists()).toBe(true);
+    expect(dialog.props('ids')).toEqual([1, 2, 3]);
+    expect(dialog.props('defaultColumns')).toEqual([
+      { path: 'last_name', label: 'Nom' }, { path: 'first_name', label: 'Prénom' },
+    ]);
+  });
+
+  it("Ctrl+V ouvre l'assistant d'import avec le collage comme fichier", async () => {
+    fetchImportWizard.mockResolvedValue({ action: { steps: [{ id: 'upload', title: '1', fields: [] }] }, model: { id: 1, target_resource: 'teachers' } });
+    const wrapper = await mountList({ export: false, import: true });
+    const rows = wrapper.findAll('tr.body-tr');
+    rows[0].element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const event = new Event('paste', { bubbles: true }) as any;
+    event.clipboardData = { getData: () => 'Martin\tLéa\r\nPetit\tJean' };
+    document.dispatchEvent(event);
+    await flushPromises();
+    expect(fetchImportWizard).toHaveBeenCalledWith('teachers');
+    const wizard = wrapper.findComponent({ name: 'GenericWizard' });
+    expect(wizard.props('model').data_file.filename).toBe('presse-papiers.txt');
+    expect(wizard.props('resourceKey')).toBe('wizard_data_imports');
+  });
+
+  it("Ctrl+V ne fait rien sans la capacité d'import", async () => {
+    const wrapper = await mountList({ export: true, import: false });
+    wrapper.findAll('tr.body-tr')[0].element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const event = new Event('paste', { bubbles: true }) as any;
+    event.clipboardData = { getData: () => 'Martin\tLéa' };
+    document.dispatchEvent(event);
+    await flushPromises();
+    expect(fetchImportWizard).not.toHaveBeenCalled();
+  });
+});

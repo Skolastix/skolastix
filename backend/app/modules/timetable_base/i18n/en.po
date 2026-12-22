@@ -1544,26 +1544,22 @@ msgstr "Timetable (group)"
 msgid "Emploi du temps (partie de classe)"
 msgstr "Timetable (class part)"
 
-#: backend/app/modules/timetable_base/timetable_routes.py:62
+#: backend/app/modules/timetable_base/timetable_routes.py:61
 #, python-brace-format
 msgid "Droit « {operation} » refusé sur courses."
 msgstr "“{operation}” permission denied on courses."
 
-#: backend/app/modules/timetable_base/timetable_routes.py:68
+#: backend/app/modules/timetable_base/timetable_routes.py:67
 msgid "Cette action porte sur l'ensemble des cours, or votre droit d'écriture est restreint à une partie d'entre eux."
 msgstr "This action concerns all the lessons, but your write permission is restricted to some of them."
 
-#: backend/app/modules/timetable_base/timetable_routes.py:122
+#: backend/app/modules/timetable_base/timetable_routes.py:121
 msgid "Cours non trouvé"
 msgstr "Lesson not found"
 
 #: backend/app/modules/timetable_base/ui.json:15
 msgid "Visualiseur"
 msgstr "Viewer"
-
-#: backend/app/modules/timetable_base/ui.json:33
-msgid "Liste"
-msgstr "List"
 
 #: backend/app/modules/timetable_base/ui.json:57
 msgid "Vœux"

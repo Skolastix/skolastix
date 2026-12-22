@@ -285,8 +285,10 @@ class TestPendingPairingPromotion:
 
         assert resolved_user.id == user.id  # même User, pas un doublon
         # current_db_user pose db.skolastix_user_id (drapeau ambiant, voir base.py) : ce User
-        # n'a aucun ResGroup, donc User.count() (filtré par droits) verrait 0 — requête brute pour
-        # vérifier l'absence de doublon, indépendamment du moteur de droits (hors périmètre ici).
+        # n'a aucun ResGroup, et les droits s'appliquent désormais à TOUTE lecture de l'ORM (voir
+        # core/system_mode.py), requêtes brutes comprises — retour au mode système pour vérifier
+        # l'absence de doublon, indépendamment du moteur de droits (hors périmètre ici).
+        db_session.skolastix_user_id = None
         assert db_session.query(User).count() == 1
         db_session.refresh(pending_idp)
         assert pending_idp.provider_key == "educonnect"
@@ -319,6 +321,7 @@ class TestPendingPairingPromotion:
             settings.auth.auto_provision_users = False
 
         assert resolved_user.email == "brand.new@example.fr"
+        db_session.skolastix_user_id = None  # retour au mode système pour vérifier la base (voir plus haut)
         assert db_session.query(User).count() == 1
         assert resolved_user.groups == []  # créé SANS aucun droit, comme avant
 
@@ -379,6 +382,9 @@ class TestWhoAmI:
             # Plafond d'envoi servi à l'IHM par cette même route plutôt que recopié en dur
             # côté frontend (voir core/upload_limits.py, widgets/BinaryFileField.vue).
             "max_upload_mb": settings.server.max_upload_mb,
+            # Import et export génériques (architecture.md § 29) : ce groupe « Admin » créé à la main
+            # n'implique pas les deux groupes fonctionnels (c'est sync_rights qui pose l'implication).
+            "capabilities": {"export": False, "import": False},
         }
 
     def test_non_admin_user_is_not_flagged_admin(self, db_session):

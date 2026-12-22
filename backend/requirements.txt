@@ -36,6 +36,11 @@ xmlschema>=4.0.0
 # defusedxml : analyse XML durcie pour les fichiers fournis par l'utilisateur (flux STS-web) —
 # refuse les déclarations d'entités internes ("billion laughs"), voir core/sts_flux.py.
 defusedxml>=0.7.1
+# Import et export génériques (voir architecture.md § 29, core/data_exchange/formats/) : lecture et
+# écriture des classeurs Excel (.xlsx) et LibreOffice (.ods). Pur Python, compatibles avec la
+# distribution Windows. Le CSV passe par la bibliothèque standard.
+openpyxl>=3.1
+odfpy>=1.4
 # maturin : build de l'extension Rust solverforge_engine/rust/klepsydrix_solver_py (voir
 # plan_migration_multi_solver.md §2.3/§3.2) — outil de BUILD, jamais importé par l'app elle-même ;
 # `maturin develop` compile et installe le module dans ce même venv.

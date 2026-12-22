@@ -27,6 +27,7 @@ autre personne.
 11. [Scénarios pas à pas](#11-scénarios-pas-à-pas)
 12. [FAQ / Dépannage](#12-faq--dépannage)
 13. [L'assistant](#13-lassistant)
+14. [Exporter et importer des données](#14-exporter-et-importer-des-données)
 
 ## 1. Introduction
 
@@ -923,3 +924,99 @@ quota d'Albert est compté par compte et par jour.
 
 Pour comprendre les règles de calcul qu'il explique, voir aussi
 [Comment le logiciel calcule](comment_le_logiciel_calcule.md).
+
+## 14. Exporter et importer des données
+
+Toute liste de l'application (enseignants, classes, salles, cours…) peut être exportée vers un
+tableur, et alimentée depuis un tableur. C'est la même fonction partout : rien à apprendre écran par
+écran.
+
+**Qui peut s'en servir.** Il faut appartenir au groupe **Export de données** pour exporter, au groupe
+**Import de données** pour importer, et avoir en plus les droits sur la liste concernée. Un
+administrateur a les deux d'office. Pour les donner à un autre compte : **Comptes & droits**, fiche
+du compte, ajouter le groupe. Un export ne montre jamais plus que ce que le compte voit à l'écran.
+
+### Exporter une liste
+
+1. Ouvrez la liste, et réglez-la comme vous voulez la retrouver dans le tableur : filtres, tri,
+   colonnes affichées (sélecteur de colonnes).
+2. Sélectionnez des lignes si vous ne voulez qu'elles. Sans sélection, c'est **toute la liste
+   affichée** qui part, toutes pages confondues.
+3. Menu **Données** › **Exporter**, puis le format : **Excel (.xlsx)**, **LibreOffice (.ods)** ou
+   **CSV**. Le fichier se télécharge.
+
+Le fichier reprend les colonnes affichées, sous leur nom à l'écran, et les valeurs telles que vous
+les lisez (le nom d'une classe plutôt que son numéro interne, « Oui » ou « Non »…). Les dates et les
+nombres restent des dates et des nombres dans Excel et LibreOffice.
+
+### Choisir les colonnes, et les retrouver la fois suivante
+
+**Données** › **Exporter en choisissant les colonnes…** ouvre une fenêtre en deux parties : à gauche
+les champs disponibles, à droite les colonnes exportées (au départ, celles de la liste). Cliquez un
+champ pour l'ajouter ; la flèche ▸ d'un champ qui désigne un autre objet (l'établissement d'un
+enseignant, par exemple) le déplie pour exporter un champ de cet objet (son code UAI). Ordonnez avec
+↑ et ↓, retirez avec ×, choisissez le format, puis **Exporter**.
+
+Pour retrouver ce choix plus tard, donnez-lui un nom dans **Enregistrer comme modèle** (cochez
+**Partagé** pour le proposer aux autres comptes), puis choisissez-le dans **Modèle d'export** la fois
+suivante. Seul son auteur peut le supprimer.
+
+### Copier des lignes vers un tableur
+
+Sélectionnez des lignes, puis **Ctrl+C** (**Cmd+C** sur Mac), et collez dans LibreOffice ou Excel :
+chaque valeur arrive dans sa cellule, avec une ligne d'en-têtes. Le raccourci copie les colonnes
+affichées. Il ne fait rien si vous avez sélectionné du texte à la souris (c'est alors la copie
+habituelle du navigateur), ni si le curseur est dans un champ de saisie.
+
+### Exporter pour réimporter
+
+Pour modifier des données existantes dans un tableur, partez de **Données** › **Exporter pour
+réimporter (Excel, .xlsx)**. Ce fichier a une colonne **id** en tête (l'identifiant de chaque ligne)
+et désigne les relations par leur identifiant (colonnes en `…/id`). Modifiez les valeurs, ajoutez des
+lignes (laissez leur **id** vide), puis réimportez le fichier : les lignes existantes sont mises à
+jour, les nouvelles créées. Ne modifiez pas la colonne **id**.
+
+### Importer un fichier
+
+1. Ouvrez la liste à alimenter, puis **Données** › **Importer…**.
+2. **Fichier** : choisissez un fichier CSV, Excel (.xlsx) ou LibreOffice (.ods). La première ligne
+   doit donner les noms des colonnes. Pour un classeur à plusieurs feuilles, indiquez la feuille.
+3. **Correspondance des colonnes** : pour chaque colonne du fichier, l'application propose le champ
+   correspondant (d'après le nom de la colonne). Corrigez si besoin ; une colonne sans champ est
+   ignorée.
+4. **Tester** : l'import est simulé en entier, contrôles compris, sans rien enregistrer. Le rapport
+   donne chaque erreur avec son numéro de ligne dans le fichier.
+5. **Importer** : l'import n'enregistre rien tant qu'il reste une seule erreur — corrigez le fichier
+   et recommencez. Sans erreur, tout est enregistré et la liste se met à jour.
+
+**Ce qu'il faut savoir.**
+
+- **Doublons** : sans colonne **id**, chaque ligne crée un nouvel enregistrement ; importer deux fois
+  le même fichier crée donc des doublons. Avec une colonne **id**, une ligne dont l'identifiant existe
+  déjà le met à jour. Un fichier venu d'un autre logiciel peut porter ses propres identifiants (par
+  exemple `logiciel.prof_1234`) : réimporté plus tard, il met à jour les mêmes enregistrements.
+- **Relations** : pour une colonne qui désigne un autre objet (établissement, classe…), écrivez son
+  nom tel qu'il apparaît dans l'application. Si deux objets portent le même nom, utilisez plutôt son
+  identifiant, dans une colonne `…/id`. Pour plusieurs objets, séparez-les par des virgules.
+- **Valeurs** : dates en `JJ/MM/AAAA` ou `AAAA-MM-JJ` ; oui/non, vrai/faux ou 1/0 pour une case à
+  cocher ; pour une liste de choix, la valeur ou son libellé. Une cellule vide efface le champ.
+- **Lignes enfants** : certaines fiches ont des lignes (par exemple les parties d'une partition).
+  Écrivez la première ligne avec le parent, et les lignes suivantes avec les seules colonnes de
+  l'enfant (colonnes du parent vides). Par défaut, l'import ajoute et modifie les lignes enfants sans
+  supprimer celles qui manquent au fichier ; cochez **Remplacer les lignes enfants** pour les
+  supprimer (le test annonce combien).
+- **Taille** : 10 000 lignes au plus par fichier (réglable par le paramètre système
+  `DATA_IMPORT_MAX_ROWS`).
+
+### Coller des lignes depuis un tableur
+
+Dans LibreOffice ou Excel, sélectionnez des lignes, **Ctrl+C**, puis, dans l'application, cliquez dans
+la liste à alimenter et **Ctrl+V** (**Cmd+V** sur Mac). L'assistant d'import s'ouvre avec ces lignes :
+les colonnes collées vont, dans l'ordre, dans les colonnes affichées de la liste. Vérifiez la
+correspondance, **Tester**, puis **Importer**. Si une colonne obligatoire n'est pas affichée dans la
+liste, le test le signale : passez alors par un fichier.
+
+**Correspondance retenue.** Après un import réussi, l'application retient quelle colonne va dans quel
+champ ; un prochain fichier aux mêmes colonnes (un export mensuel d'un autre logiciel, par exemple)
+retrouve cette correspondance d'office.
+

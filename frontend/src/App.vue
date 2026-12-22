@@ -660,7 +660,8 @@ async function invalidateFkCache(resourceName: string) {
 // automatique — et RÉINTRODUITS dès qu'une vue les nomme explicitement dans `listConfig.columns`
 // ou `formConfig.fields` (ui.json). Auparavant `id` était écarté sans recours : l'écrire dans la
 // configuration d'une vue ne produisait rien, en silence.
-const TECHNICAL_FIELD_KEYS = new Set(['id', 'create_user_id', 'write_user_id', 'create_date', 'write_date']);
+// `external_id` : identifiant externe (import et export génériques, architecture.md § 29.H).
+const TECHNICAL_FIELD_KEYS = new Set(['id', 'create_user_id', 'write_user_id', 'create_date', 'write_date', 'external_id']);
 
 // Clés réellement demandées par la configuration d'une vue. Les colonnes sont un objet
 // {clé: config} ; les champs de formulaire, un arbre (groupes, onglets, pages) dont les feuilles

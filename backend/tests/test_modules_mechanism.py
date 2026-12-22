@@ -553,9 +553,14 @@ class TestSystemSettingDeclarations:
 
         all_keys = [d.key for d in declared_settings()]
         loaded = {m.name for m in loaded_modules()}
+        # Clés du socle lui-même (ex. DATA_IMPORT_MAX_ROWS, import générique) : déclarées avant tout
+        # module, donc en tête ; l'ordre des clés des modules se vérifie sans elles.
+        core_keys = [d.key for d in declared_settings() if d.module.startswith("backend.app.core.")]
+        assert all_keys[:len(core_keys)] == core_keys
+        assert "DATA_IMPORT_MAX_ROWS" in core_keys
         # Clés des modules venus après l'ancienne énumération (llm_base) : en fin de liste.
         llm_keys = [k for k in all_keys if k.startswith("LLM_")]
-        keys = [k for k in all_keys if k not in llm_keys]
+        keys = [k for k in all_keys if k not in llm_keys and k not in core_keys]
         if "llm_base" in loaded:
             assert llm_keys == ["LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL", "LLM_DAILY_TOKEN_QUOTA"]
             assert all_keys[-len(llm_keys):] == llm_keys

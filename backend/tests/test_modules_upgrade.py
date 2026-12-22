@@ -512,3 +512,36 @@ class TestSetServerDefault:
             with admin.connect() as c:
                 c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
             admin.dispose()
+
+
+class TestCoreChanges:
+    """
+    Le socle n'a pas de numéro de version : un ajout du socle (colonne déclarée sur `Base`, groupe
+    système de core/security.json) doit quand même déclencher la mise à niveau d'une base existante
+    (upgrade.py::detect_core_changes).
+    """
+
+    def test_missing_system_group_and_column_are_detected_then_applied(self):
+        from sqlalchemy import create_engine, text
+        from sqlalchemy.pool import StaticPool
+        from backend.app.core.models.base import Base
+        from backend.app.core.modules.schema import add_missing_schema
+        from backend.app.core.modules.security import EXPORT_GROUP, sync_rights
+        from backend.app.core.modules.upgrade import detect_core_changes
+        from sqlalchemy.orm import Session
+
+        engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+        with engine.begin() as connection:
+            Base.metadata.create_all(connection)
+            connection.execute(text('ALTER TABLE "schools" DROP COLUMN "write_date"'))
+            changes = detect_core_changes(connection)
+        assert "colonne schools.write_date" in changes
+        assert f"groupe {EXPORT_GROUP}" in changes
+
+        with engine.begin() as connection:
+            add_missing_schema(connection, Base.metadata)
+        with Session(engine) as db:
+            sync_rights(db)
+            db.commit()
+        with engine.connect() as connection:
+            assert detect_core_changes(connection) == []

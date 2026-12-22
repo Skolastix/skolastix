@@ -150,18 +150,30 @@ def whoami(
     from backend.app.core.access_control import resolve_effective_group_objects
     from backend.app.core.instance_admin import is_super_admin
     from backend.app.core.models.user import UserIdentityProvider
+    from backend.app.core.system_mode import sudo
+    from backend.app.core.modules.security import EXPORT_GROUP, IMPORT_GROUP
     group_names = {g.name for g in resolve_effective_group_objects(user)}
-    local_idp = db.query(UserIdentityProvider).filter(
-        UserIdentityProvider.provider_key == "local",
-        UserIdentityProvider.user_id == user.id,
-    ).first()
+    # Mode système délibéré et étroit : l'état de la connexion locale de l'appelant lui-même
+    # (un compte ordinaire ne lit pas `user_identity_providers`) ; seul un booléen en sort.
+    with sudo(db) as sdb:
+        local_idp = sdb.query(UserIdentityProvider).filter(
+            UserIdentityProvider.provider_key == "local",
+            UserIdentityProvider.user_id == user.id,
+        ).first()
+        must_change_password = bool(local_idp and local_idp.must_change_password)
     from backend.app.core.config import settings
     return {
         "id": user.id,
         "display_name": user.display_name,
         "email": user.email,
         "is_admin": is_super_admin(session) or "Admin" in group_names,
-        "must_change_password": bool(local_idp and local_idp.must_change_password),
+        "must_change_password": must_change_password,
+        # Import et export génériques (architecture.md § 29) : l'interface n'affiche le menu
+        # « Données » qu'à qui peut s'en servir ; le serveur le revérifie à chaque appel.
+        "capabilities": {
+            "export": EXPORT_GROUP in group_names,
+            "import": IMPORT_GROUP in group_names,
+        },
         # Plafond d'envoi de fichier, servi ici plutôt que recopié en dur côté frontend : le
         # contrôle client (widgets/BinaryFileField.vue) n'est qu'un confort — il évite de charger
         # 400 Mo en mémoire pour se faire répondre 413 — et doit annoncer la MÊME valeur que celle
@@ -234,12 +246,10 @@ def set_preferences(payload: PreferencesPayload, db: Session = Depends(get_db), 
     language = normalize(payload.language) if payload.language else None
     if payload.language and language is None:
         raise HTTPException(status_code=400, detail=_("Langue non proposée : {language}.", language=payload.language))
-    previous_user_id = getattr(db, "skolastix_user_id", None)
-    db.skolastix_user_id = None
-    try:
-        user.update(db, {"language": language})
-    finally:
-        db.skolastix_user_id = previous_user_id
+    from backend.app.core.system_mode import sudo, system_copy
+
+    with sudo(db) as sdb:  # mode système délibéré et étroit : la langue de son propre compte
+        system_copy(sdb, user).update(sdb, {"language": language})
     db.commit()
     return {"language": language, "languages": LANGUAGES}
 

@@ -444,6 +444,112 @@ les documents, ou pour un document qui ne s'adresse pas à une personne (emploi 
 d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
 d'un enseignant et d'un personnel suivent cette règle.
 
+### Import et export de données
+
+Fonction du socle, disponible sur **toute liste générique** et pour **tout modèle**, sans
+développement propre à chaque écran (mécanisme : architecture.md § 29 ; chantier :
+[plan_import_export.md](plan_import_export.md)).
+
+**Qui peut exporter.** Deux conditions cumulées : appartenir au groupe **« Export de données »**, et
+avoir le droit de lecture sur le modèle. Les lignes exportées restent filtrées par les domaines de
+l'utilisateur : un export ne montre jamais plus que l'écran (FR-017). Le groupe Admin implique
+« Export de données » et « Import de données » ; les autres comptes n'en font pas partie par défaut,
+l'administrateur les y ajoute dans « Comptes & droits ».
+
+**Ce qui est exporté.** Depuis le menu **« Données »** de la barre d'actions de la liste :
+- les lignes **sélectionnées**, ou, sans sélection, **toute la liste telle qu'elle est affichée**
+  (filtres et tri appliqués, toutes pages confondues), dans l'ordre affiché ;
+- les **colonnes visibles**, sous leur libellé d'écran ;
+- les **valeurs affichées** : libellé d'une sélection, nom de l'objet lié pour une relation, noms
+  séparés par des virgules pour une relation multiple, « Oui »/« Non » pour un booléen en CSV.
+- Une désignation incomplète (une ligne sélectionnée devenue inaccessible) est refusée, plutôt que
+  de produire un fichier amputé d'apparence complète.
+
+**Formats.** Excel (`.xlsx`), LibreOffice (`.ods`), CSV (UTF-8 avec BOM, séparateur point-virgule,
+virgule décimale : ce qu'Excel ouvre correctement en français). Les classeurs gardent les types
+(dates, nombres, booléens). Le XML générique n'est pas proposé : les formats propres à un système
+tiers (STS-web, SIECLE) gardent leurs assistants dédiés.
+
+**Copier vers un tableur (Ctrl+C / Cmd+C).** Sur une liste, avec au moins une ligne sélectionnée et
+le droit d'exporter : les lignes sélectionnées (colonnes visibles, valeurs affichées, en-têtes
+compris) sont copiées en texte séparé par des tabulations, que LibreOffice ou Excel collent en
+cellules. Sans effet quand du texte est sélectionné à l'écran (copie normale du navigateur) ou quand
+le curseur est dans un champ de saisie.
+
+**Sécurité des fichiers.** Une valeur qui ressemble à une formule de tableur (`=`, `+`, `-`, `@` en
+tête) est neutralisée à l'export, pour qu'un tableur ne l'exécute jamais. XLSX et ODS sont refusés
+au-delà de 200 Mo une fois décompressés (« bombe ZIP »).
+
+**Export compatible import.** Menu « Données » › « Exporter pour réimporter » : le même export, avec
+en tête une colonne `id` (identifiant externe), les relations désignées par l'identifiant externe de
+leur cible (colonnes `champ/id`), les colonnes titrées par leur nom technique, et une relation à
+plusieurs lignes (one2many) écrite sur une ligne par enfant. C'est le point de départ recommandé pour
+modifier des données existantes dans un tableur puis les réimporter.
+
+**Qui peut importer.** Appartenir au groupe **« Import de données »**, et avoir sur le modèle le droit
+de création (lignes nouvelles) ou de modification (lignes existantes) ; un domaine de droits
+s'applique aussi (une ligne hors domaine ne peut pas être mise à jour). Toutes les listes sont
+importables, sauf un modèle qui le refuse explicitement (`__importable__ = False`) et les assistants.
+
+**Déroulé de l'import** (menu « Données » › « Importer… », assistant en quatre étapes) :
+1. **Fichier** : CSV (séparateur et encodage détectés), Excel (`.xlsx`) ou LibreOffice (`.ods`),
+   feuille au choix ; la première ligne non vide donne les noms des colonnes.
+2. **Correspondance des colonnes** : proposée d'office (nom technique du champ, puis libellé, sans
+   tenir compte des accents ni de la casse), corrigible colonne par colonne ; une colonne sans champ
+   est ignorée, et signalée.
+3. **Test** : l'import est exécuté en entier — conversions, relations, règles métier et contrôles
+   d'intégrité compris — puis annulé. Le rapport donne, par ligne du fichier, chaque erreur.
+4. **Import** : la même exécution, enregistrée **seulement s'il n'y a aucune erreur**.
+
+**Règles d'import.**
+- **Tout ou rien** : la moindre erreur annule tout l'import ; le rapport liste toutes les erreurs du
+  fichier, pas seulement la première.
+- **Identification des lignes** : une colonne `id` porte l'identifiant externe. Identifiant connu →
+  la ligne met à jour l'enregistrement ; identifiant inconnu → elle crée un enregistrement qui porte
+  cet identifiant (un fichier venu d'un autre logiciel, `logiciel_x.prof_1234`, se réimporte ensuite
+  sans doublon) ; identifiant présent deux fois dans le fichier → erreur sur les deux lignes ;
+  identifiant d'un enregistrement que l'utilisateur ne peut pas lire → refus, sans dire s'il existe.
+  **Sans colonne `id`**, chaque ligne crée un enregistrement : réimporter deux fois le même fichier
+  crée des doublons.
+- **Relations** : `champ/id` désigne la cible par son identifiant externe ; `champ` par son nom affiché
+  exact (à défaut, sans tenir compte de la casse), parmi les enregistrements lisibles. Introuvable ou
+  porté par plusieurs enregistrements → erreur, jamais un choix au hasard. Une relation multiple
+  (many2many) s'écrit comme une liste séparée par des virgules.
+- **Lignes enfants (one2many possédé)** : une ligne dont les colonnes du parent sont vides continue
+  l'enregistrement précédent ; ses colonnes `relation/champ` décrivent un enfant, `relation/id` son
+  identifiant. **Par défaut**, on ajoute et modifie : les enfants existants absents du fichier sont
+  conservés. L'option **« Remplacer les lignes enfants »** supprime les enfants absents ; le test
+  annonce combien. Une seule relation one2many par import.
+- **Valeurs** : dates `JJ/MM/AAAA` ou `AAAA-MM-JJ` ; nombres à virgule ou à point, espaces de milliers
+  tolérés ; booléens oui/non, vrai/faux, 1/0, x ; sélection par sa valeur ou son libellé ; une cellule
+  vide d'une colonne associée vide le champ. Un champ obligatoire absent d'une création est signalé
+  par son libellé.
+- **Plafond** : 10 000 lignes par fichier par défaut, réglable par le paramètre système
+  `DATA_IMPORT_MAX_ROWS`.
+- L'auteur des enregistrements créés ou modifiés (champs d'audit) est l'utilisateur qui importe.
+
+**Export avec choix des colonnes.** Menu « Données » › « Exporter en choisissant les colonnes… » :
+une fenêtre propose l'arbre des champs exportables de la liste ; une relation se déplie pour exporter
+un champ de l'objet lié (ex. « Établissement Principal / Code UAI »), sur trois niveaux au plus. Les
+colonnes choisies s'ordonnent (monter, descendre, retirer). Une cible que l'utilisateur ne peut pas
+lire donne une cellule vide, sauf son nom. Format et export compatible import au choix.
+
+**Modèles d'export.** Un choix de colonnes s'enregistre sous un nom, pour la liste concernée ; il est
+**privé** (vu de son seul auteur) ou **partagé** (vu de tous). Seul l'auteur le modifie ou le
+supprime. Une colonne qui n'existe plus (champ d'un module retiré) est écartée à l'application du
+modèle, avec un message, sans bloquer l'export.
+
+**Correspondances mémorisées.** Après un import réussi, la correspondance colonne → champ est gardée
+pour cette liste et ce même en-tête de fichier (aux accents, à la casse et aux espaces près) ; elle
+est reproposée au fichier suivant qui a les mêmes colonnes, ce que l'assistant signale. Partagée par
+toute la base. Une colonne dont le champ a disparu depuis est à réassocier.
+
+**Coller depuis un tableur (Ctrl+V / Cmd+V).** Sur une liste, avec le droit d'importer : des lignes
+copiées dans LibreOffice ou Excel ouvrent l'assistant d'import, avec le collage comme fichier. Les
+colonnes collées sont associées, dans l'ordre, aux colonnes visibles de la liste ; une première ligne
+identique aux en-têtes de la liste (copiée avec Ctrl+C) n'est pas importée. La suite est celle de
+tout import : correspondance, test, import. Sans effet quand le curseur est dans un champ de saisie.
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.
@@ -513,6 +619,8 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
   - **Option Fond Coloré** : L'en-tête de l'onglet est entièrement rempli avec une couleur de fond spécifiée. Le texte du titre de l'onglet s'affiche alors automatiquement en blanc et en gras.
   - **Option Liseré Supérieur Coloré** : L'en-tête de l'onglet conserve son fond neutre mais affiche un liseré (bordure supérieure colorée) d'une épaisseur de quelques pixels de la couleur spécifiée dans le JSON.
 - **FR-016**: **Thème Général Clair bg-gray-300** : Le thème visuel de l'application doit être unifié vers une apparence claire et premium. L'arrière-plan de l'application doit utiliser un ton gris/blanc cassé doux correspondant à la teinte standard de design `bg-gray-300` (ou son équivalent hexadécimal/HSL clair), offrant un excellent contraste avec les textes sombres et les onglets colorés.
+
+- **FR-017**: **Confidentialité de toute lecture** : Un utilisateur ne voit jamais, par quelque écran, rapport, export ou assistant que ce soit, un enregistrement que ses droits ne lui permettent pas de lire. Seules exceptions : le nom d'un objet lié, et les champs liés (`related_field`) que l'auteur d'un modèle a choisi d'y exposer. Désigner un objet lié illisible (en suivant une relation many2one) est refusé, plutôt que présenté comme une valeur vide. Les contrôles d'intégrité et les cascades, eux, voient toutes les données : un doublon ou un chevauchement avec une ligne que l'utilisateur ne voit pas est refusé quand même. Mécanisme : architecture.md § 18.M.
 
 ### Business Rules & Solver Logic
 
@@ -725,6 +833,21 @@ Ce module ne vérifie pas la faisabilité agrégée multi-professeurs d'une mêm
 
 ### Key Entities
 
+- **Groupes « Export de données » et « Import de données »** (socle, `core/security.json`) : droits
+  fonctionnels d'exporter et d'importer, en plus des droits sur chaque modèle. Groupes système (ni
+  renommables ni supprimables), impliqués par le groupe Admin.
+- **ExportTemplate (modèle d'export)** (socle) : nom, liste concernée (`resource`), colonnes (chemins,
+  liste JSON), export compatible import, partagé ou non, propriétaire (posé par le serveur, jamais
+  réassigné). Unique par (propriétaire, liste, nom).
+- **DataImportMapping (correspondance d'import mémorisée)** (socle) : liste concernée, empreinte de
+  l'en-tête du fichier, correspondance (liste JSON d'un chemin de champ ou vide par colonne). Unique
+  par (liste, empreinte). Écrite par l'assistant d'import, jamais saisie.
+- **Identifiant externe (`external_id`)** : colonne commune à tous les objets, comme les champs
+  d'audit. Texte de la forme `préfixe.nom`, unique dans la table, attribué dès la création
+  (`__auto__.<table>_<12 caractères aléatoires>` : un même identifiant ne désigne jamais deux
+  enregistrements de deux bases différentes), ou fixé par un import (`logiciel_x.prof_1234`). Un seul
+  identifiant par enregistrement. Le préfixe `__auto__` est réservé à l'application. Lisible par
+  l'API, jamais modifiable par elle, masqué d'office dans les écrans.
 
 - **Course (Cours)** : Un cours porte des attributs propres définis en amont de son placement : une durée (exprimée en nombre de créneaux élémentaires ou minutes), un libellé (généré dynamiquement à partir des ressources rattachées), un mémo (texte libre), une liste de ressources rattachables (voir ci-dessous) et une planification sur la grille horaire via des séances rattachées (0 ou 1 créneau de départ, avec extension contiguë sur la durée du cours).
   *   **Cours Simple** : Un cours qui n'est pas décomposé en cours simples enfants. Il est affiché comme un seul bloc sur la grille horaire.

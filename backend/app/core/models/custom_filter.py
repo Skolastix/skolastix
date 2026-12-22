@@ -99,13 +99,13 @@ class CustomFilter(Base):
         if not self.domain:
             return
         from backend.app.core.api.generic import MODEL_MAP
-        from backend.app.core.access_control import compile_domain
-        from backend.app.core.models.user import User
+        from backend.app.core.access_control import acting_user, compile_domain
         target_model = MODEL_MAP.get(self.resource)
         if target_model is None:
             return  # déjà signalé par _validate_resource
-        user_id = getattr(db, "skolastix_user_id", None)
-        user = db.get(User, user_id) if user_id is not None else None
+        # acting_user, pas current_user : ce contrôle tourne en mode système (voir
+        # CRUDMixin._run_constraints), mais un domaine « user.id » se compile pour l'auteur du filtre.
+        user = acting_user(db)
         try:
             compile_domain(target_model, self.domain, user)
         except Exception as e:

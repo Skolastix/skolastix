@@ -4,6 +4,12 @@ from backend.app.core.models.password_reset_token import PasswordResetToken
 from backend.app.core.models.access import ResGroup, IrModelAccess
 from backend.app.core.models.custom_filter import CustomFilter
 from backend.app.core.models.system_setting import SystemSetting
+from backend.app.core.models.export_template import ExportTemplate
+from backend.app.core.models.data_import_mapping import DataImportMapping
+# Paramètre système de l'import générique (plafond de lignes), déclaré avant la publication du schéma.
+import backend.app.core.data_exchange.settings  # noqa: E402,F401
+# Assistant d'import générique (TransientModel du socle, architecture.md § 29.J).
+import backend.app.core.data_exchange.wizard  # noqa: E402,F401
 
 # Table de verrou "mode exclusif" (voir core/exclusive_mode.py) : PAS un modèle ORM (donc jamais
 # exposé via /api/generic), mais son import doit tout de même se produire tôt et systématiquement

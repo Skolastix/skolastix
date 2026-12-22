@@ -773,14 +773,6 @@ msgstr "Left aside"
 msgid "3. Résultat"
 msgstr "3. Result"
 
-#: backend/app/modules/base_school_french/wizards/sts_import.py:117
-msgid "Aucun fichier n'a été fourni."
-msgstr "No file was provided."
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:124
-msgid "Le fichier fourni est vide ou illisible."
-msgstr "The file provided is empty or unreadable."
-
 #: backend/app/modules/base_school_french/wizards/sts_import.py:148
 #, python-brace-format
 msgid "Ce fichier porte l'année scolaire {school_year}-{value} alors que cette base est celle de {expected_year}-{value2}. Une base vaut pour une année et une seule : importez le flux de la bonne année, ou corrigez le paramètre système « Année scolaire »."
@@ -902,8 +894,4 @@ msgstr "3. Preview"
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1080
 msgid "Absents du fichier"
 msgstr "Missing from the file"
-
-#: backend/app/modules/base_school_french/wizards/sts_import.py:1097
-msgid "4. Résultat"
-msgstr "4. Result"
 

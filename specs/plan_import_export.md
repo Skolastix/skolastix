@@ -1,9 +1,9 @@
 # Plan : import et export génériques dans le socle (façon Odoo)
 
-**Statut** : conception validée le 22 décembre 2026, rien d'implémenté. Seul le lot 0 attend encore
-une validation. Document de suivi de chantier : une fois le chantier terminé, il rejoint
-`specs/archive/`, et ses conclusions durables partent dans `spec.md` (règles fonctionnelles) et
-`architecture.md` (mécanismes).
+**Statut** : lots 0 à 3 **implémentés** le 22 décembre 2026 (voir § 14, État d'avancement), non
+commités. Mécanismes : [architecture.md](architecture.md) § 18.M (lot 0) et § 29 (lots 1 à 3) ; règles
+fonctionnelles : [spec.md](spec.md), « Import et export de données » et FR-017. Une fois relu et
+commité, ce document rejoint `specs/archive/`.
 
 **Origine** : feuille de route, lot 5 « Imports et export des données » ([roadmap.md](roadmap.md)) :
 import/export génériques, copier vers un tableur (Ctrl/Cmd+C), coller depuis un tableur
@@ -773,3 +773,71 @@ modification, et vérification avec un compte restreint.
 2. **Plafond de lignes à l'import** : à fixer au lot 2, après mesure.
 3. **Savepoint sous SQLite** : à vérifier en tout début de lot 2 (§8.2).
 4. **Performances d'`odfpy`** en lecture sur un gros fichier : à mesurer au lot 1.
+
+## 14. État d'avancement (22 décembre 2026)
+
+Les quatre lots sont implémentés, testés et documentés. Écarts avec le plan, tous voulus et
+documentés dans architecture.md :
+
+**Lot 0 (§ 18.M)**
+- `sudo` et l'écouteur vivent dans `core/system_mode.py`, pas dans `core/database.py`.
+- Pour un utilisateur **sans restriction de lecture** (l'administrateur), `sudo` suspend l'utilisateur
+  sur la même session au lieu d'ouvrir une seconde session : le filtre ne faisait rien pour lui ;
+  aucun surcoût ni changement de comportement pour lui.
+- `propagate_to_loaders=False` : sans lui, un contrôle parti d'un objet chargé en mode utilisateur
+  restait filtré même dans un bloc système.
+- Le moteur de droits lit l'utilisateur, ses groupes et les lignes de droits par la seconde session
+  (`current_user`, `system_user`) : sinon un consultant, qui ne lit pas `res_groups`, perdait ses
+  droits.
+- L'erreur sur un many2one illisible ne concerne que le chargement à la demande ; un chargement groupé
+  laisse la cible vide.
+- **Écriture d'un champ lié** : restée directe (passer par `update()` provoquait une récursion entre un
+  MEF et ses services), avec en plus le contrôle du droit d'écriture sur la cible et l'écriture des
+  seules valeurs qui changent.
+- Lus en mode système en plus de ce que prévoyait le plan : paramètres système (comme Odoo), score et
+  carte de chaleur (agrégats assumés), nom affiché, et les trois contournements étroits existants
+  (changement de mot de passe, langue, connexion locale dans `whoami`).
+- `acting_user(db)` ajouté pour les contrôles qui dépendent de la personne (un seul cas :
+  `CustomFilter._validate_domain`).
+- Coût mesuré : nul pour l'administrateur ; cinq requêtes de plus par écriture pour un utilisateur
+  restreint.
+
+**Lot 1 (§ 29.A à F)**
+- `DropdownMenuButton.vue` extrait de `ReportPrintMenu.vue` (qui l'utilise désormais) au lieu d'une
+  fenêtre d'export : l'export simple se fait directement depuis le menu, par format.
+- **Ajouts du socle sur les bases existantes** : `detect_core_changes` (tables, colonnes, groupes,
+  droits) déclenche la mise à niveau habituelle ; sans lui, ces ajouts n'arrivaient qu'avec la
+  montée de version d'un module.
+- Correctif en passant : l'URL `blob:` d'un téléchargement était révoquée trop tôt (fichier vide sous
+  Chromium) ; vaut aussi pour l'impression.
+
+**Lot 2 (§ 29.H à J)**
+- Identifiants attribués **dès la création** (et non à l'export, comme Odoo) : l'export ne fait que
+  lire. Complétion des lignes insérées en SQL brut en une requête par table.
+- Deux pièges corrigés à la racine : `CRUDMixin` annulait toute la transaction sur erreur même dans
+  un savepoint (`_rollback_unless_nested`) ; le pilote SQLite validait un savepoint ouvert en première
+  instruction (`ensure_transaction_begun`).
+- Champ obligatoire absent d'une création : nommé par son libellé.
+- Démarrage : la lecture d'un paramètre système ne lit plus que la colonne `value` (sinon une colonne
+  ajoutée au socle empêchait le serveur de démarrer avant la mise à niveau de la base par défaut).
+
+**Lot 3 (§ 29.K)**
+- `DataExportDialog.vue` est le seul composant propre au chantier (téléchargement et arbre chargé à la
+  demande hors de portée de `GenericWizard.vue`).
+- Correspondances mémorisées **partagées par la base** (pas par utilisateur).
+- Ctrl+V : en-tête du fichier construit avec les noms techniques des colonnes visibles.
+
+**Limites connues** : architecture.md § 29.G.
+
+**Tests** : backend `test_orm_read_rules.py`, `test_data_exchange_formats.py`,
+`test_data_exchange_export.py`, `test_data_exchange_rights.py`, `test_external_ids.py`,
+`test_data_exchange_import.py`, `test_export_templates.py`, compléments dans
+`test_system_mode_sessions.py`, `test_modules_upgrade.py`, `test_modules_mechanism.py`,
+`test_instance_admin.py` ; frontend Vitest `clipboardTable.test.ts`, `dataExchange.test.ts`,
+`GenericList.dataExchange.test.ts` ; Playwright `data-export.spec.ts`, `data-import.spec.ts`,
+`data-paste-and-templates.spec.ts`.
+
+**Points ouverts restants** : le plafond par défaut de 10 000 lignes n'a pas été mesuré sur un gros
+fichier (ni les performances d'`odfpy` au-delà de quelques milliers de lignes) ; les savepoints sous
+PostgreSQL ont un test, non exécuté faute de serveur PostgreSQL configuré pour la suite.
+

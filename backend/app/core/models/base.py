@@ -1,7 +1,7 @@
 import logging
 from typing import Optional
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
-from sqlalchemy import DateTime, ForeignKey, select, func
+from sqlalchemy import DateTime, ForeignKey, String, select, func
 from sqlalchemy.ext.hybrid import hybrid_property
 from datetime import date, datetime, timezone
 from backend.app.core.i18n import _, N_
@@ -323,9 +323,8 @@ class CRUDMixin:
         user_id = getattr(db, "skolastix_user_id", None)
         if user_id is None:
             return
-        from backend.app.core.access_control import access_rows_for
-        from backend.app.core.models.user import User
-        user = db.get(User, user_id)
+        from backend.app.core.access_control import access_rows_for, current_user
+        user = current_user(db)
         if not access_rows_for(db, cls, user, operation):
             raise AccessDeniedError(_("Droit « {operation} » refusé sur {tablename}.", operation=operation, tablename=cls.__tablename__))
 
@@ -335,10 +334,9 @@ class CRUDMixin:
         user_id = getattr(db, "skolastix_user_id", None)
         if user_id is None:
             return
-        from backend.app.core.access_control import access_domain_clause
-        from backend.app.core.models.user import User
+        from backend.app.core.access_control import access_domain_clause, current_user
         cls = self.__class__
-        user = db.get(User, user_id)
+        user = current_user(db)
         has_access, clause = access_domain_clause(db, cls, user, operation)
         if not has_access:
             raise AccessDeniedError(_("Droit « {operation} » refusé sur {tablename}.", operation=operation, tablename=cls.__tablename__))
@@ -395,14 +393,12 @@ class CRUDMixin:
             db.add(instance)
             db.flush()  # Génère l'ID en base sans commiter (le commit est géré par l'endpoint)
 
-            # 4. Assurer l'existence et mettre à jour les enregistrements liés
+            # 4. Assurer l'existence et mettre à jour les enregistrements liés (voir
+            # _write_related_values : droit d'écriture sur la cible contrôlé).
             for relation_name, fields in related_vals.items():
                 related_obj = instance.ensure_related_record(relation_name)
                 if related_obj:
-                    related_obj._via_crud_mixin_update = True
-                    for k, v in fields.items():
-                        prop = getattr(cls, k)
-                        setattr(related_obj, prop.target_field, v)
+                    _write_related_values(db, related_obj, {getattr(cls, k).target_field: v for k, v in fields.items()})
 
             # 5. Mettre à jour les relations collection
             for rel_key, (rel, ids) in collection_updates.items():
@@ -444,19 +440,14 @@ class CRUDMixin:
             # update() ci-dessous qui pose ce flag avant sa propre boucle de contraintes.
             instance._via_crud_mixin_update = True
 
-            # 6. Exécuter les contraintes métier
-            for attr_name in dir(instance):
-                method = getattr(instance, attr_name)
-                if callable(method) and hasattr(method, "_constrains"):
-                    constrained_fields = getattr(method, "_constrains")
-                    if not constrained_fields or any(f in original_vals_keys for f in constrained_fields):
-                        method(db)
+            # 6. Exécuter les contraintes métier (en mode système, voir _run_constraints)
+            instance._run_constraints(db, original_vals_keys)
 
             db.flush()
-            db.refresh(instance)
+            instance._reload_after_write(db)
             return instance
         except Exception as e:
-            db.rollback()
+            _rollback_unless_nested(db)
             raise e
 
     @classmethod
@@ -491,9 +482,8 @@ class CRUDMixin:
         if user_id is None:
             return query
         from sqlalchemy import false
-        from backend.app.core.access_control import access_domain_clause
-        from backend.app.core.models.user import User
-        user = db.get(User, user_id)
+        from backend.app.core.access_control import access_domain_clause, current_user
+        user = current_user(db)
         has_access, clause = access_domain_clause(db, cls, user, "read")
         if not has_access:
             return query.where(false())
@@ -603,7 +593,9 @@ class CRUDMixin:
         `nullable` exposé par generic.py::make_pydantic_model).
         """
         cleaned = {}
-        valid_keys = [c.name for c in cls.__table__.columns if c.name != "id"]
+        # `external_id` : jamais accepté d'un payload générique (seuls l'import et le chargeur des
+        # données de modules le fixent, voir Base.external_id).
+        valid_keys = [c.name for c in cls.__table__.columns if c.name not in ("id", EXTERNAL_ID_COLUMN)]
         # Nom trompeur historique (ce n'est PAS cls._extra_fields, où vivent les champs @exposed
         # calculés à la demande comme Course.student_ids) — ce sont uniquement les related_field
         # (property _is_related, ex: Service.division_id). L'exclusion de cls._extra_fields d'un
@@ -704,14 +696,11 @@ class CRUDMixin:
                 if hasattr(self, key):
                     setattr(self, key, value)
 
-            # 4. Assurer l'existence et mettre à jour les enregistrements liés
+            # 4. Assurer l'existence et mettre à jour les enregistrements liés (voir create()).
             for relation_name, fields in related_vals.items():
                 related_obj = self.ensure_related_record(relation_name)
                 if related_obj:
-                    related_obj._via_crud_mixin_update = True
-                    for k, v in fields.items():
-                        prop = getattr(self.__class__, k)
-                        setattr(related_obj, prop.target_field, v)
+                    _write_related_values(db, related_obj, {getattr(self.__class__, k).target_field: v for k, v in fields.items()})
 
             # 5. Mettre à jour les relations collection
             for rel_key, (rel, ids) in collection_updates.items():
@@ -749,20 +738,57 @@ class CRUDMixin:
 
             db.flush()  # Flush sans commit : le commit est géré par l'endpoint
 
-            # 6. Exécuter les contraintes métier
-            for attr_name in dir(self):
-                method = getattr(self, attr_name)
-                if callable(method) and hasattr(method, "_constrains"):
-                    constrained_fields = getattr(method, "_constrains")
-                    if not constrained_fields or any(f in original_vals_keys for f in constrained_fields):
-                        method(db)
+            # 6. Exécuter les contraintes métier (en mode système, voir _run_constraints)
+            self._run_constraints(db, original_vals_keys)
 
             db.flush()
-            db.refresh(self)
+            self._reload_after_write(db)
             return self
         except Exception as e:
-            db.rollback()
+            _rollback_unless_nested(db)
             raise e
+
+    def _run_constraints(self, db: Session, changed_keys: set):
+        """
+        Exécute les méthodes `@constrains` concernées par `changed_keys`, dans l'ordre alphabétique
+        (celui de `dir()`, dont dépendent certaines cascades), **en mode système** (`sudo`, voir
+        core/system_mode.py) : un contrôle d'intégrité doit voir les lignes cachées à
+        l'utilisateur — sans quoi un chevauchement avec un cours qu'il ne voit pas passerait sans
+        un mot — et une cascade écrit ce que la règle métier exige, pas ce que l'utilisateur aurait
+        le droit d'écrire lui-même. Pour un utilisateur restreint, les contrôles tournent sur la
+        copie de l'enregistrement dans la seconde session ; sinon sur l'enregistrement lui-même,
+        utilisateur suspendu le temps de la boucle.
+        """
+        from backend.app.core.system_mode import sudo, system_copy
+
+        with sudo(db) as sdb:  # mode système délibéré : contrôles d'intégrité et cascades
+            target = system_copy(sdb, self)
+            target._via_crud_mixin_update = True
+            for attr_name in dir(target):
+                method = getattr(target, attr_name)
+                if callable(method) and hasattr(method, "_constrains"):
+                    constrained_fields = getattr(method, "_constrains")
+                    if not constrained_fields or any(f in changed_keys for f in constrained_fields):
+                        method(sdb)
+
+    def _reload_after_write(self, db: Session):
+        """
+        Relit l'enregistrement qu'on vient d'écrire (valeurs par défaut du serveur, champs calculés
+        par les contraintes). Pour un utilisateur restreint, la relecture est système : celui qui
+        vient d'écrire un enregistrement en connaît le contenu, même si son domaine de lecture ne
+        le couvre pas — sans quoi `refresh()` échouerait sur un enregistrement créé hors de ce
+        domaine.
+        """
+        from backend.app.core.system_mode import SYSTEM_READ, is_restricted
+
+        if not is_restricted(db):
+            db.refresh(self)
+            return
+        cls = type(self)
+        db.expire(self)
+        db.execute(
+            select(cls).where(cls.id == self.id).execution_options(populate_existing=True, **{SYSTEM_READ: True})
+        ).first()
 
     def _cascade_delete_dependents(self, db: Session):
         """
@@ -822,14 +848,45 @@ class CRUDMixin:
         """
         self._check_instance_access(db, "unlink")
         self._via_crud_mixin_delete = True
-        self._cascade_delete_dependents(db)
+        from backend.app.core.system_mode import sudo, system_copy
+
+        # Dépendants traités en mode système : la cascade suit le schéma (ondelete), pas les
+        # droits de l'utilisateur sur chaque table dépendante — ni ce qu'il peut en voir.
+        with sudo(db) as sdb:  # mode système délibéré : cascade de suppression pilotée par le schéma
+            target = system_copy(sdb, self)
+            target._via_crud_mixin_delete = True
+            target._cascade_delete_dependents(sdb)
         try:
             db.delete(self)
             db.flush()
             return True
         except Exception as e:
-            db.rollback()
+            _rollback_unless_nested(db)
             raise e
+
+def _rollback_unless_nested(db: Session) -> None:
+    """
+    Annule la transaction après une erreur d'écriture — sauf à l'intérieur d'un point de sauvegarde
+    (`db.begin_nested()`) : l'appelant qui l'a ouvert décide de ce qu'il annule. `Session.rollback()`
+    annulerait toute la transaction, savepoints compris ; l'import générique, qui isole chaque
+    enregistrement dans un savepoint pour relever toutes les erreurs d'un fichier (architecture.md
+    § 29), perdrait sinon les lignes déjà traitées à la première erreur.
+    """
+    if not db.in_nested_transaction():
+        db.rollback()
+
+
+def _new_external_id(context) -> str:
+    """
+    Identifiant externe attribué à la création (`__auto__.<table>_<12 caractères aléatoires>`) — voir
+    Base.external_id. La partie aléatoire évite qu'un même identifiant désigne deux enregistrements
+    différents dans deux bases (export d'une base réimporté dans une autre).
+    """
+    import secrets
+
+    table = context.current_column.table.name if context is not None else "record"
+    return f"{AUTO_EXTERNAL_ID_PREFIX}{table}_{secrets.token_hex(6)}"
+
 
 # Base déclarative commune pour tous les modèles SQLAlchemy
 # Champs d'audit portés par TOUS les modèles (voir Base ci-dessous) — même rôle qu'`id` du point de
@@ -837,6 +894,10 @@ class CRUDMixin:
 # configuration de la vue les nomme explicitement (voir generic.py::TECHNICAL_COLUMNS et
 # App.vue::TECHNICAL_FIELD_KEYS, qui doivent rester alignés sur cette liste).
 AUDIT_COLUMNS = ("create_user_id", "write_user_id", "create_date", "write_date")
+# Identifiant externe (voir Base.external_id) : même statut que les champs d'audit pour l'API générique
+# (lisible, jamais accepté en entrée, masqué d'office dans les écrans).
+EXTERNAL_ID_COLUMN = "external_id"
+AUTO_EXTERNAL_ID_PREFIX = "__auto__."
 
 
 class Base(DeclarativeBase, CRUDMixin):
@@ -883,6 +944,25 @@ class Base(DeclarativeBase, CRUDMixin):
     def write_date(cls) -> Mapped[Optional[datetime]]:
         return mapped_column(
             DateTime, nullable=True, info={"label": N_("Dernière modification le"), "readOnly": True},
+        )
+
+    @declared_attr
+    def external_id(cls) -> Mapped[Optional[str]]:
+        """
+        Identifiant externe, façon Odoo (architecture.md § 29.H) : stable d'une base à l'autre,
+        c'est ce qui permet de réimporter un fichier sans doublon, et de resynchroniser des données
+        venues d'un autre logiciel (`logiciel_x.prof_1234`). Une colonne par table plutôt qu'une table
+        de correspondances : la suppression est automatique, la recherche se fait sur la table du
+        modèle ; on renonce à plusieurs identifiants par enregistrement.
+
+        Attribué dès la création (`_new_external_id`) : l'export ne fait que lire. Nullable en base
+        pour pouvoir être ajouté aux tables existantes (`core/modules/schema.py`) ; les lignes créées
+        sans passer par l'ORM (insertions SQL brutes) sont complétées par
+        `data_exchange.external_ids.backfill_external_ids`. Unique dans la table.
+        """
+        return mapped_column(
+            String(255), nullable=True, unique=True, default=_new_external_id,
+            info={"label": N_("Identifiant externe"), "readOnly": True},
         )
 
 def exposed(attr=None, *, info=None):
@@ -941,6 +1021,24 @@ def _exposed_impl(attr, info):
         pass
     return attr
 
+def _write_related_values(db: Session, related_obj, values: dict) -> None:
+    """
+    Écrit sur la cible d'un champ lié (D11, architecture.md § 18.M). Écriture directe, comme
+    toujours : passer par `update()` rejouerait les contrôles et cascades de la cible, qui peuvent
+    se répercuter en retour sur l'enregistrement d'origine (un MEF propage ses champs à ses
+    services, qui le réécrivent). Ce qui manquait est ajouté : seules les valeurs qui changent sont
+    écrites, et le droit d'écriture sur la cible est contrôlé — on n'écrit pas, par un champ lié,
+    ce qu'on n'aurait pas le droit d'écrire directement.
+    """
+    changed = {key: value for key, value in values.items() if getattr(related_obj, key, None) != value}
+    if not changed:
+        return
+    related_obj._check_instance_access(db, "write")
+    related_obj._via_crud_mixin_update = True
+    for key, value in changed.items():
+        setattr(related_obj, key, value)
+
+
 class related_field(property):
     """
     Subclass de property qui simule un champ 'related' à la Odoo dans SQLAlchemy.
@@ -953,16 +1051,33 @@ class related_field(property):
         self.info = info or {}
         self._is_related = True
 
-        def getter(instance):
-            related_obj = getattr(instance, relation_name)
+        def read(obj):
+            related_obj = getattr(obj, relation_name)
             if not related_obj:
                 return default
             return getattr(related_obj, target_field, default)
 
+        def getter(instance):
+            # Lu en mode système, comme les champs liés d'Odoo (D11, architecture.md § 18.M) :
+            # déclarer un champ lié vaut décision d'exposer cette valeur à qui peut lire le modèle,
+            # même s'il ne peut pas lire la cible. Une erreur, comme pour un many2one, ferait
+            # échouer toute une liste pour une seule ligne.
+            from backend.app.core.system_mode import is_restricted, sudo, system_copy
+
+            session = object_session(instance)
+            if session is None or getattr(instance, "id", None) is None or not is_restricted(session):
+                return read(instance)
+            with sudo(session) as sdb:  # mode système délibéré : champ lié (D11)
+                return read(system_copy(sdb, instance))
+
         def setter(instance, value):
             related_obj = getattr(instance, relation_name)
             if related_obj:
-                setattr(related_obj, target_field, value)
+                session = object_session(related_obj)
+                if session is not None:
+                    _write_related_values(session, related_obj, {target_field: value})
+                else:
+                    setattr(related_obj, target_field, value)
 
         super().__init__(getter, setter)
 
@@ -1064,7 +1179,9 @@ def stamp_audit_fields(session, flush_context, instances):
     comparaison à un datetime « aware »).
     """
     now = datetime.now(timezone.utc)
-    user_id = getattr(session, "skolastix_user_id", None)
+    # En mode système pour le compte d'un utilisateur (`sudo`, core/system_mode.py), l'auteur reste
+    # cet utilisateur — comme `sudo()` chez Odoo, qui conserve `env.uid`.
+    user_id = getattr(session, "skolastix_user_id", None) or getattr(session, "skolastix_audit_user_id", None)
 
     for obj in session.new:
         if not isinstance(obj, Base):
@@ -1084,3 +1201,7 @@ def stamp_audit_fields(session, flush_context, instances):
         obj.write_date = now
         obj.write_user_id = user_id
 
+
+# Droits appliqués à toute lecture de l'ORM et mode système (voir core/system_mode.py) : ses
+# écouteurs de session s'enregistrent à l'import.
+from backend.app.core import system_mode as _system_mode  # noqa: E402,F401

@@ -194,24 +194,24 @@ def password_change(
     user_identity_providers — ce n'est pas censé être le cas, changer SON PROPRE mot de passe doit
     rester possible quel que soit le profil de droits. La légitimité de cette écriture précise est
     déjà entièrement vérifiée par le code ci-dessous (idp.user_id == user.id, mot de passe actuel
-    contrôlé) AVANT le bypass — même idiome que HasUserAccount._sync_user_account
-    (db._syncing_user_account), un drapeau ambiant restauré dans un `finally`.
+    contrôlé) AVANT toute écriture. Le contournement passe par `sudo(db)` (core/system_mode.py) :
+    la lecture de la connexion locale de l'utilisateur est elle aussi filtrée, depuis que les
+    droits s'appliquent à toute lecture.
     """
-    idp = db.query(UserIdentityProvider).filter(
-        UserIdentityProvider.provider_key == "local",
-        UserIdentityProvider.user_id == user.id,
-    ).first()
-    if idp is None:
-        raise HTTPException(status_code=400, detail=_("Aucun compte local associé à cet utilisateur."))
+    from backend.app.core.system_mode import sudo
 
-    previous_user_id = getattr(db, "skolastix_user_id", None)
-    db.skolastix_user_id = None
-    try:
-        if not idp.verify_password(db, payload.current_password):
+    # Mode système délibéré et étroit (voir la docstring) : la connexion locale de l'appelant
+    # lui-même, mot de passe actuel vérifié avant toute écriture.
+    with sudo(db) as sdb:
+        idp = sdb.query(UserIdentityProvider).filter(
+            UserIdentityProvider.provider_key == "local",
+            UserIdentityProvider.user_id == user.id,
+        ).first()
+        if idp is None:
+            raise HTTPException(status_code=400, detail=_("Aucun compte local associé à cet utilisateur."))
+        if not idp.verify_password(sdb, payload.current_password):
             raise HTTPException(status_code=401, detail=_("Mot de passe actuel incorrect."))
-        idp.set_local_password(db, payload.new_password)
-    finally:
-        db.skolastix_user_id = previous_user_id
+        idp.set_local_password(sdb, payload.new_password)
 
     db.commit()
 
