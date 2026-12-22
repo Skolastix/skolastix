@@ -44,26 +44,114 @@
             "icon": "users",
             "title": "Groupes",
             "borderColor": "#8B5CF6",
-            "children": [
+            "layout": "VERTICAL",
+            "panels": [
               {
-                "id": "groups_list_tab",
-                "title": "Liste",
-                "borderColor": "#8B5CF6",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "groups_list",
-                    "component": "GenericList",
-                    "resourceKey": "groups",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "groups_form",
-                    "component": "GenericForm",
-                    "resourceKey": "groups",
-                    "width": "40%"
+                "id": "groups_list",
+                "component": "GenericList",
+                "resourceKey": "groups",
+                "width": "30%",
+                "listConfig": {
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "name": {
+                      "visibleByDefault": true,
+                      "width": 100
+                    },
+                    "class_part_ids": {
+                      "visibleByDefault": true
+                    },
+                    "long_name": {
+                      "visibleByDefault": false
+                    },
+                    "student_count": {
+                      "visibleByDefault": false
+                    },
+                    "color": {
+                      "visibleByDefault": false
+                    },
+                    "is_variable_size": {
+                      "visibleByDefault": false
+                    },
+                    "is_system_generated": {
+                      "visibleByDefault": false
+                    }
                   }
-                ]
+                }
+              },
+              {
+                "id": "groups_form",
+                "component": "GenericForm",
+                "resourceKey": "groups",
+                "width": "70%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identification",
+                              "type": "group",
+                              "string": "Identification",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "long_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "color",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_effectif",
+                              "type": "group",
+                              "string": "Effectif",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "student_count",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "is_variable_size",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_parties_de_classe",
+                              "type": "group",
+                              "string": "Parties de classe",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "class_part_ids",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },

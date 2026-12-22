@@ -641,18 +641,6 @@
     ]
   },
   {
-    "menu": "base_school.groups_setting",
-    "after": "groups_list_tab",
-    "insert": [
-      {
-        "id": "groups_preferences_tab",
-        "title": "Vœux et contraintes",
-        "borderColor": "#8B5CF6",
-        "panels": []
-      }
-    ]
-  },
-  {
     "menu": "base_school.teachers_setting",
     "after": "teachers_list_tab",
     "insert": [
@@ -1026,6 +1014,55 @@
                   "type": "group",
                   "string": "Ordre",
                   "col": 2
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "panel": "base_school.groups_list",
+    "path": "$.listConfig.columns",
+    "insert": {
+      "course_ids": {
+        "visibleByDefault": false
+      }
+    }
+  },
+  {
+    "panel": "base_school.groups_form",
+    "into": "notebook",
+    "after": "page_general",
+    "insert": [
+      {
+        "id": "page_cours",
+        "type": "page",
+        "string": "Cours",
+        "children": [
+          {
+            "key": "course_ids",
+            "overrideLabel": null,
+            "fullWidth": true,
+            "readOnly": true,
+            "widget": "many2many_ordered_list",
+            "widgetParams": {
+              "columns": [
+                {
+                  "key": "subject_id",
+                  "label": "Matière",
+                  "resource": "subjects"
+                },
+                {
+                  "key": "group_ids",
+                  "label": "Groupes",
+                  "resource": "groups"
+                },
+                {
+                  "key": "teacher_ids",
+                  "label": "Professeurs",
+                  "resource": "teachers"
                 }
               ]
             }

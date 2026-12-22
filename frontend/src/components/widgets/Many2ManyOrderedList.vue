@@ -3,14 +3,14 @@
     <table class="m2m-table">
       <thead>
         <tr>
-          <th class="order-col"></th>
+          <th v-if="isOrderable" class="order-col"></th>
           <th v-for="col in columns" :key="col.key">{{ col.label }}</th>
-          <th class="actions-col"></th>
+          <th v-if="!disabled" class="actions-col"></th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(id, index) in localModel" :key="id + '-' + index">
-          <td class="order-col">
+          <td v-if="isOrderable" class="order-col">
             <button class="order-btn" @click.prevent="moveUp(index)" :disabled="index === 0" :title="$gettext('Monter')">▲</button>
             <button class="order-btn" @click.prevent="moveDown(index)" :disabled="index === localModel.length - 1" :title="$gettext('Descendre')">▼</button>
           </td>
@@ -34,12 +34,12 @@
             />
             <template v-else>{{ getCellValue(id, col) }}</template>
           </td>
-          <td class="actions-col">
+          <td v-if="!disabled" class="actions-col">
             <button class="delete-btn" @click.prevent="removeItem(index)" :title="$gettext('Retirer')">✕</button>
           </td>
         </tr>
         <tr v-if="localModel.length === 0">
-          <td :colspan="columns.length + 2" class="empty-state">{{ $gettext('Aucun élément sélectionné.') }}</td>
+          <td :colspan="columns.length + (isOrderable ? 1 : 0) + (disabled ? 0 : 1)" class="empty-state">{{ $gettext('Aucun élément sélectionné.') }}</td>
         </tr>
       </tbody>
     </table>
@@ -90,6 +90,12 @@ watch(() => props.modelValue, (newVal) => {
 }, { deep: true });
 
 const selectedToAdd = ref<any>(null);
+
+// Flèches ▲▼ seulement si l'ordre a un sens ET est enregistré : `widgetParams.orderColumn` nomme la
+// colonne de la table d'association qui le porte (pendant côté modèle : `"ordered_by"` dans le
+// dict `info` de la relation, voir architecture.md). Sans elle, réordonner ne ferait que changer
+// l'ordre d'affichage local — trompeur (ex: les cours d'un groupe, les MEF d'une classe).
+const isOrderable = computed(() => !!props.widgetParams?.orderColumn && !props.disabled);
 
 const columns = computed(() => {
   return props.widgetParams?.columns || [{ key: 'label', label: $gettext('Élément') }];
@@ -223,7 +229,7 @@ function getCellValue(id: any, col: any): string {
 }
 
 function moveUp(index: number) {
-  if (props.disabled || index <= 0) return;
+  if (!isOrderable.value || index <= 0) return;
   const newArr = [...localModel.value];
   const temp = newArr[index];
   newArr[index] = newArr[index - 1];
@@ -233,7 +239,7 @@ function moveUp(index: number) {
 }
 
 function moveDown(index: number) {
-  if (props.disabled || index >= localModel.value.length - 1) return;
+  if (!isOrderable.value || index >= localModel.value.length - 1) return;
   const newArr = [...localModel.value];
   const temp = newArr[index];
   newArr[index] = newArr[index + 1];

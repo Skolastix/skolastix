@@ -333,8 +333,10 @@ Un groupe peut être créé manuellement ou généré automatiquement par l'appl
 lors de la génération des groupes de spécialité, §6.6) — un groupe auto-généré qui ne contient
 plus aucune partie de classe est automatiquement supprimé.
 
-*L'onglet « Vœux et contraintes » de cet écran est présent dans le menu mais son panneau n'est pas
-encore implémenté dans cette version — voir [§7.2](#72-groupes--vœux-et-contraintes).*
+La fiche d'un groupe compte deux onglets : **Général** (les champs ci-dessus et les parties de
+classe qui le composent) et **Cours** (la liste, en consultation, des cours auxquels il
+participe). Les groupes ne portent ni vœux horaires ni contraintes :
+ceux-ci se saisissent sur les classes, les enseignants, les salles ou les cours (§7).
 
 ### 5.4 Enseignants
 
@@ -373,7 +375,7 @@ vœux et groupes de spécialité, §6.4/§6.6), Poids pédagogique, Exclure de l
 Famille.
 
 Un second onglet « Contraintes 2 à 2 » gère les incompatibilités entre paires de matières — voir
-[§7.6](#76-matières--contraintes-deux-à-deux).
+[§7.5](#75-matières--contraintes-deux-à-deux).
 
 ### 5.8 Matériels
 
@@ -542,31 +544,24 @@ ressource ci-dessous, ces deux mécanismes sont indépendants.
 Grille de vœux horaires, plus un panneau de contraintes numériques : maximum horaire par jour,
 horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine.
 
-### 7.2 Groupes — vœux et contraintes
-
-*Cet onglet est présent dans le menu mais son panneau n'est pas encore implémenté dans cette
-version de l'application — pas de vœux/contraintes possibles sur un Groupe pour l'instant (les
-vœux des classes qui le composent, §7.1, s'appliquent indirectement via leurs parties de
-classe).*
-
-### 7.3 Enseignants — vœux et contraintes
+### 7.2 Enseignants — vœux et contraintes
 
 Même grille de vœux horaires que les Classes, avec un panneau de contraintes numériques plus
 riche : maximum horaire par jour/demi-journée, **maximum présentiel** (nombre de jours de
 présence dans l'établissement), et **plages libres garanties** (demi-journées à préserver
 systématiquement libres).
 
-### 7.4 Personnel non enseignant — vœux
+### 7.3 Personnel non enseignant — vœux
 
 Grille de vœux horaires uniquement (pas de panneau de contraintes numériques, à la différence des
 Classes/Enseignants).
 
-### 7.5 Salles — vœux
+### 7.4 Salles — vœux
 
 Grille de vœux horaires uniquement (occupations à éviter/préférer par créneau, ex. salle
 réservée en priorité à certains cours).
 
-### 7.6 Matières — contraintes deux à deux
+### 7.5 Matières — contraintes deux à deux
 
 Écran différent des précédents : pas de grille horaire (une matière n'a pas d'emploi du temps
 propre), mais un formulaire de contraintes **entre deux matières précises**, éventuellement
@@ -585,7 +580,7 @@ restreint à certaines classes. Groupes de réglages :
 - Une contrainte peut être marquée « souple » (pénalité) plutôt que « dure » (interdiction stricte
   pour le solveur).
 
-### 7.7 Cours — vœux et contraintes
+### 7.6 Cours — vœux et contraintes
 
 Deux onglets séparés, pour deux mécanismes différents :
 
@@ -594,7 +589,7 @@ Deux onglets séparés, pour deux mécanismes différents :
   masqués sur cet écran, un vœu sur un cours ne peut pas être différent d'une semaine A à une
   semaine B.
 - **Contraintes** : un formulaire de contraintes **entre deux cours précis** (même principe que
-  les contraintes deux à deux entre matières, §7.6, mais appliqué à des cours individuels plutôt
+  les contraintes deux à deux entre matières, §7.5, mais appliqué à des cours individuels plutôt
   qu'à des matières entières) — ex. imposer ou interdire qu'ils partagent le même créneau,
   contraindre leur ordre dans la semaine, ou empêcher qu'ils se suivent immédiatement.
 
