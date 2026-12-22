@@ -9,9 +9,9 @@ Skolastix est une suite de gestion d'établissement scolaire (collèges, lycées
 organisée en **modules** autour d'un **socle** commun : établissement, classes, enseignants,
 élèves, comptes et droits. Sa première application, **Klepsydrix**, construit les emplois du
 temps. Cette page décrit ce qui existe aujourd'hui ; le détail de chaque écran est dans le
-[guide du chef d'établissement](./guide/latest/chef-etablissement).
+[guide du chef d'établissement](./guide/latest/school-head-guide).
 
-## Modéliser l'établissement {#modeliser}
+## Modéliser l'établissement {#model}
 
 Tout ce dont l'emploi du temps a besoin se décrit dans l'application : classes, parties de classe
 et groupes d'élèves, enseignants et personnels, salles et groupes de salles, matières, matériels,
@@ -23,7 +23,7 @@ repartent vers STS-web par un export montant.
 
 ![La liste des classes](./guide/latest/screenshots/chef_etablissement/divisions-list.png){.screenshot}
 
-## Préparer la rentrée {#rentree}
+## Préparer la rentrée {#school-year}
 
 À partir des MEF et du **TRMD** (tableau de répartition des moyens par discipline), Klepsydrix
 calcule les besoins en heures, répartit les **services** des enseignants et **génère
@@ -31,7 +31,7 @@ automatiquement les cours et les groupes** — options, spécialités et dédoub
 
 ![Le TRMD](./guide/latest/screenshots/chef_etablissement/trmd.png){.screenshot}
 
-## Placer les cours automatiquement {#calculer}
+## Placer les cours automatiquement {#scheduling}
 
 Les vœux et contraintes de chaque ressource (une enseignante indisponible le mercredi après-midi,
 un nombre maximal d'heures par jour pour une classe, le temps de trajet entre deux sites, un cours
@@ -40,12 +40,12 @@ les salles et optimise l'ensemble, semaines A/B comprises.
 
 Par défaut, il tourne **dans le navigateur** (WebAssembly) : pas besoin d'un serveur de calcul
 puissant, et les données restent sur le poste pendant le calcul. Il peut aussi tourner sur le
-serveur. La page [Comment le logiciel calcule](./guide/latest/comment-le-logiciel-calcule) explique,
+serveur. La page [Comment le logiciel calcule](./guide/latest/how-the-software-computes) explique,
 sans jargon, les règles strictes, les objectifs et le score.
 
 ![Les vœux et contraintes d'une classe](./guide/latest/screenshots/chef_etablissement/divisions-preferences.png){.screenshot}
 
-## Ajuster à la main {#ajuster}
+## Ajuster à la main {#adjusting}
 
 Après le calcul, l'emploi du temps se retouche par **glisser-déposer**, instantanément, comme dans
 une application de bureau. Une **carte de chaleur** montre, pour le cours saisi, les créneaux où
@@ -56,7 +56,7 @@ Une règle ne souffre aucune exception : un emploi du temps ne peut **jamais** �
 avec un chevauchement sur une ressource (une classe, un enseignant ou une salle à deux endroits à
 la fois).
 
-## Exploiter au quotidien {#exploiter}
+## Exploiter au quotidien {#daily-use}
 
 - Le **visualiseur** affiche l'emploi du temps d'une classe, d'un enseignant ou d'une salle.
 - L'**impression PDF** produit la grille hebdomadaire d'une ou plusieurs ressources en un seul
@@ -65,9 +65,9 @@ la fois).
   fournisseur d'identité fédéré (OpenID Connect, par exemple EduConnect).
 - Un **assistant** optionnel répond aux questions en langage naturel (« quelles salles sont libres
   lundi à 10 h ? »), branché sur un modèle de langage choisi par l'établissement — voir
-  [Choisir un fournisseur de LLM](./guide/latest/choisir-un-fournisseur-llm).
+  [Choisir un fournisseur de LLM](./guide/latest/choosing-an-llm-provider).
 
-## Libre et auto-hébergeable {#libre}
+## Libre et auto-hébergeable {#free-software}
 
 Skolastix est un logiciel libre, publié sous licence **GNU AGPL v3** : chacun peut l'utiliser,
 l'étudier, le modifier et le redistribuer, et toute version modifiée mise à disposition en ligne
@@ -78,7 +78,7 @@ doit rester libre.
 - **Sur un poste Windows**, sans droits d'administrateur : une distribution autonome embarque tout
   Skolastix.
 
-Le [guide du super-administrateur](./guide/latest/super-administrateur) détaille l'installation, la
+Le [guide du super-administrateur](./guide/latest/super-administrator-guide) détaille l'installation, la
 configuration et la sécurisation d'une instance.
 
 ## Et ensuite ?

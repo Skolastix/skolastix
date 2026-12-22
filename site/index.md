@@ -14,7 +14,7 @@ hero:
       link: /demo
     - theme: alt
       text: Découvrir les fonctionnalités
-      link: /fonctionnalites
+      link: /features
     - theme: alt
       text: Rejoindre le forum
       link: https://skolastix.discourse.group/
@@ -23,32 +23,32 @@ features:
   - icon: 🏫
     title: Modéliser l'établissement
     details: Classes, parties de classe et groupes, enseignants, salles, matières, matériels, calendrier et grille horaire — saisis à la main ou importés depuis STS-web.
-    link: /fonctionnalites#modeliser
+    link: /features#model
     linkText: En savoir plus
   - icon: 📋
     title: Préparer la rentrée
     details: MEF, TRMD et services des enseignants ; les cours et les groupes sont générés automatiquement à partir de la structure pédagogique.
-    link: /fonctionnalites#rentree
+    link: /features#school-year
     linkText: En savoir plus
   - icon: ⚙️
     title: Placer les cours automatiquement
     details: Un moteur de contraintes écrit en Rust place les cours, attribue les salles et optimise l'emploi du temps, semaines A/B comprises — directement dans le navigateur.
-    link: /fonctionnalites#calculer
+    link: /features#scheduling
     linkText: En savoir plus
   - icon: 🖱️
     title: Ajuster à la main
     details: Glisser-déposer instantané sur la grille, guidé par une carte de chaleur des créneaux ; le moteur ne laisse jamais passer un chevauchement.
-    link: /fonctionnalites#ajuster
+    link: /features#adjusting
     linkText: En savoir plus
   - icon: 🖨️
     title: Exploiter au quotidien
     details: Visualiseur par classe, enseignant ou salle, impression PDF, comptes et droits par établissement, connexion fédérée.
-    link: /fonctionnalites#exploiter
+    link: /features#daily-use
     linkText: En savoir plus
   - icon: 🔓
     title: Libre et auto-hébergeable
     details: Licence GNU AGPL v3. Un serveur pour plusieurs établissements, ou un poste Windows autonome, sans droits d'administrateur.
-    link: /fonctionnalites#libre
+    link: /features#free-software
     linkText: En savoir plus
 ---
 
@@ -68,7 +68,7 @@ Skolastix est en développement actif. Klepsydrix, l'application emplois du temp
 tout le cycle annuel ; la feuille de route prévoit ensuite l'emploi du temps hebdomadaire
 (remplacements, absences), les imports et exports génériques, les conseils de classe et les
 rencontres parents-professeurs. Les nouvelles versions sont annoncées dans les
-[actualités](./actualites/).
+[actualités](./news/).
 
 Vous êtes chef d'établissement, adjoint chargé des emplois du temps, développeur ou simplement
 curieux ? Venez en parler sur [le forum](https://skolastix.discourse.group/), ou suivez le code

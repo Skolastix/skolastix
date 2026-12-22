@@ -13,17 +13,17 @@ celle qui est installée chez vous.
 
 ## Utiliser Skolastix
 
-- **[Guide du chef d'établissement](./guide/latest/chef-etablissement)** — pour la personne qui construit
+- **[Guide du chef d'établissement](./guide/latest/school-head-guide)** — pour la personne qui construit
   l'emploi du temps : paramétrer l'établissement, importer depuis STS-web, préparer la rentrée,
   placer les cours, ajuster, imprimer.
-- **[Comment le logiciel calcule](./guide/latest/comment-le-logiciel-calcule)** — les règles strictes,
+- **[Comment le logiciel calcule](./guide/latest/how-the-software-computes)** — les règles strictes,
   les objectifs et le score, expliqués sans jargon.
 
 ## Installer et administrer une instance
 
-- **[Guide du super-administrateur](./guide/latest/super-administrateur)** — installation (Linux, macOS,
+- **[Guide du super-administrateur](./guide/latest/super-administrator-guide)** — installation (Linux, macOS,
   Windows), configuration, sécurité, fournisseurs d'identité, sauvegardes, dépannage.
-- **[Choisir un fournisseur de LLM](./guide/latest/choisir-un-fournisseur-llm)** — si vous activez
+- **[Choisir un fournisseur de LLM](./guide/latest/choosing-an-llm-provider)** — si vous activez
   l'assistant : ce que reçoit le fournisseur, les exigences, les options.
 
 ## Contribuer

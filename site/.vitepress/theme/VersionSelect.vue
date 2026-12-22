@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// "Votre version :" selector at the top of the documentation pages (/documentation and
-// /guide/<version>/…). Versions come from themeConfig.docVersions (config.mts, built from
-// guide/versions.json): latest first, then each release tag from newest to oldest, then dev.
-// Switching keeps the same guide when the chosen version has it, else opens that version's index.
+// "Votre version :" / "Your version:" selector at the top of the documentation pages
+// (documentation and guide/<version>/…, in both languages). Versions come from
+// themeConfig.docVersions (config.mts, built from guide/versions.json): latest first, then each
+// release tag from newest to oldest, then dev. Switching keeps the same guide when the chosen
+// version has it, else opens that version's index.
 import { computed } from 'vue'
 import { useData, useRouter, withBase } from 'vitepress'
 
@@ -13,25 +14,42 @@ interface DocVersion {
   slugs: string[]
 }
 
+const TEXTS = {
+  fr: {
+    label: 'Votre version :',
+    dev: 'Documentation de la version en développement : elle peut décrire des fonctions qui ne sont pas encore dans une version publiée.',
+    older: (tag: string | null) => `Vous consultez la documentation de la version ${tag}.`,
+    latest: (tag: string) => `La dernière version publiée est la ${tag}.`,
+    none: "Aucune version n'est encore publiée.",
+  },
+  en: {
+    label: 'Your version:',
+    dev: 'Documentation of the version in development: it may describe features that are not in a released version yet.',
+    older: (tag: string | null) => `You are reading the documentation of version ${tag}.`,
+    latest: (tag: string) => `The latest released version is ${tag}.`,
+    none: 'No version has been released yet.',
+  },
+}
+
 const { theme, page } = useData()
 const router = useRouter()
 
 const versions = computed<DocVersion[]>(() => theme.value.docVersions ?? [])
 const location = computed(() => {
-  const path = page.value.relativePath
-  if (path === 'documentation.md') return { versionId: 'latest', slug: null as string | null }
-  const match = /^guide\/([^/]+)\/(.+)\.md$/.exec(path)
+  const match = /^(en\/)?(?:documentation\.md|guide\/([^/]+)\/(.+)\.md)$/.exec(page.value.relativePath)
   if (!match) return null
-  return { versionId: match[1], slug: match[2] === 'index' ? null : match[2] }
+  const slug = match[3] && match[3] !== 'index' ? match[3] : null
+  return { prefix: match[1] ? '/en/' : '/', lang: match[1] ? 'en' : 'fr', versionId: match[2] ?? 'latest', slug } as const
 })
+const texts = computed(() => TEXTS[location.value?.lang ?? 'fr'])
 const current = computed(() => versions.value.find((version) => version.id === location.value?.versionId))
 const latest = computed(() => versions.value[0])
 
 function switchVersion(event: Event): void {
   const target = versions.value.find((version) => version.id === (event.target as HTMLSelectElement).value)
-  if (!target) return
-  const slug = location.value?.slug
-  const path = slug && target.slugs.includes(slug) ? `/guide/${target.id}/${slug}` : `/guide/${target.id}/`
+  if (!target || !location.value) return
+  const { prefix, slug } = location.value
+  const path = slug && target.slugs.includes(slug) ? `${prefix}guide/${target.id}/${slug}` : `${prefix}guide/${target.id}/`
   router.go(withBase(path))
 }
 </script>
@@ -39,19 +57,14 @@ function switchVersion(event: Event): void {
 <template>
   <div v-if="location && current" class="version-select">
     <label>
-      <span class="version-select-label">Votre version :</span>
+      <span class="version-select-label">{{ texts.label }}</span>
       <select :value="current.id" @change="switchVersion">
         <option v-for="version in versions" :key="version.id" :value="version.id">{{ version.label }}</option>
       </select>
     </label>
-    <p v-if="current.id === 'dev'" class="version-select-note">
-      Documentation de la version en développement : elle peut décrire des fonctions qui ne sont pas
-      encore dans une version publiée.
-    </p>
+    <p v-if="current.id === 'dev'" class="version-select-note">{{ texts.dev }}</p>
     <p v-else-if="current.id !== latest?.id" class="version-select-note">
-      Vous consultez la documentation de la version {{ current.tag }}.
-      <template v-if="latest?.tag">La dernière version publiée est la {{ latest.tag }}.</template>
-      <template v-else>Aucune version n'est encore publiée.</template>
+      {{ texts.older(current.tag) }} {{ latest?.tag ? texts.latest(latest.tag) : texts.none }}
     </p>
   </div>
 </template>

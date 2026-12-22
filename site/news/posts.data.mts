@@ -7,12 +7,12 @@ export interface Post {
   description: string
 }
 
-// Every site/actualites/*.md except the index, newest first. Each post gives `title`, `date`
+// Every site/news/*.md except the index, newest first. Each post gives `title`, `date`
 // (YYYY-MM-DD) and `description` in its frontmatter.
-export default createContentLoader('actualites/*.md', {
+export default createContentLoader('news/*.md', {
   transform(pages): Post[] {
     return pages
-      .filter((page) => !page.url.endsWith('/actualites/'))
+      .filter((page) => !page.url.endsWith('/news/'))
       .map((page) => ({
         title: page.frontmatter.title,
         url: page.url,

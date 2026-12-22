@@ -4885,13 +4885,13 @@ indépendant de l'application : ses propres dépendances (`site/package.json`), 
 - **Outil** : VitePress, générateur de sites statiques de l'écosystème Vue/Vite. Chaque page est un
   fichier Markdown ; l'accueil utilise la mise en page `home` du thème par défaut. Couleur d'accent
   et logo repris de l'application (`site/.vitepress/theme/custom.css`, `site/public/`).
-- **Guides republiés, jamais recopiés** : `site/scripts/sync-docs.mjs` reconstruit `site/guide/`
-  à partir de `user_doc/` avant chaque `dev` ou `build`. Ce dossier est généré (ignoré par git) :
-  on corrige toujours le guide dans `user_doc/`. Au passage, le script donne à chaque guide un nom
-  de page lisible (`GUIDES`) et y fait suivre les liens entre guides ; tout autre lien relatif que
-  le site ne sert pas (`../install.sh`, un guide absent d'une version) pointe vers le fichier sur
-  GitHub, à la même version. Une ancienne version ne peut donc jamais casser la construction par un
-  lien mort.
+- **Guides republiés, jamais recopiés** : `site/scripts/sync-docs.mjs` reconstruit `site/guide/` à
+  partir de `user_doc/` avant chaque `dev` ou `build`. Ce dossier est généré (ignoré par git) : on
+  corrige toujours le guide dans `user_doc/`. Au passage, le script donne à chaque guide un nom de
+  page lisible, en anglais (`GUIDES`), et y fait suivre les liens entre guides ; tout autre lien
+  relatif que le site ne sert pas (`../install.sh`, un guide absent d'une version) pointe vers le
+  fichier sur GitHub, à la même version. Une ancienne version ne peut donc jamais casser la
+  construction par un lien mort.
 - **Une documentation par version** : un dossier `site/guide/<version>/` par version, et un
   sélecteur « Votre version : » en haut de chaque page de documentation
   (`theme/VersionSelect.vue`, emplacement `doc-before` du thème). Ordre du sélecteur :
@@ -4913,11 +4913,36 @@ indépendant de l'application : ses propres dépendances (`site/package.json`), 
   calculés comme GitHub (accents gardés, ponctuation retirée). VitePress calcule autrement par
   défaut ; `config.mts` lui donne donc la même règle (`githubSlugify`), pour qu'un guide fonctionne
   à l'identique sur GitHub et sur le site.
+- **Deux langues, français et anglais** : le français à la racine, l'anglais sous `/en/` (`locales`
+  de `config.mts`, menus, barres latérales, recherche et pied de page traduits). Les deux langues ont
+  **exactement les mêmes pages, avec les mêmes noms de fichiers** (`en/features.md` traduit
+  `features.md`) : le menu de langue de VitePress, comme la détection, passe de `/page` à
+  `/en/page`. **Toutes les adresses sont en anglais, dans les deux langues** (`/features`,
+  `/news/`, `/guide/latest/school-head-guide`, ancres de `features.md` comprises) : une adresse
+  partagée se lit partout, et ne dépend pas de la langue de la page. Seules les ancres des guides
+  restent en français, calculées à partir de leurs titres. Un billet d'actualité se traduit dans
+  `en/news/` sous le même nom.
+  - **Guides** : ils n'existent qu'en français. `sync-docs.mjs` en écrit une copie dans
+    `en/guide/<version>/` (générée, ignorée par git) : même texte, dans un bloc `lang="fr"` pour que
+    le navigateur propose de le traduire, sous un bandeau « Available in French only », avec les
+    menus en anglais. `versions.json` porte les libellés dans les deux langues. La copie de `latest`
+    est indexée par la recherche anglaise : les termes techniques (TRMD, STS-web, `install.sh`) y sont
+    les mêmes.
+  - **Détection de la langue** (`theme/languageDetection.ts`) : GitHub Pages ne sert que des
+    fichiers statiques et ne peut pas lire l'en-tête `Accept-Language` ; le choix se fait donc dans
+    le navigateur, au premier chargement d'une page. Priorité au choix déjà fait par le visiteur
+    (`localStorage`), sinon la première langue du navigateur qui est le français ou l'anglais, sinon
+    l'anglais. Si la page n'est pas dans cette langue, le visiteur est redirigé vers la même page
+    dans l'autre (paramètres et ancre conservés). Chaque page vue enregistre ensuite sa langue comme
+    choix du visiteur : passer par le menu de langue est retenu. Les robots d'indexation ne sont
+    jamais redirigés.
+  - **Référencement** : chaque page déclare ses deux versions (`<link rel="alternate" hreflang>`,
+    `x-default` vers l'anglais), à partir de l'adresse du site que l'Action fournit (`SITE_URL`).
 - **Diagrammes Mermaid** : un bloc ` ```mermaid ` devient le composant `MermaidDiagram`, qui
   importe la bibliothèque à la demande (`import()` dynamique). Elle pèse plusieurs centaines de Ko :
   seules les pages qui contiennent un diagramme la téléchargent (le greffon
   `vitepress-plugin-mermaid`, essayé d'abord, la préchargeait sur toutes les pages).
-- **Actualités** : un fichier `site/actualites/AAAA-MM-JJ-titre.md` par billet, avec `title`,
+- **Actualités** : un fichier `site/news/AAAA-MM-JJ-titre-en-anglais.md` par billet, avec `title`,
   `date` et `description` en en-tête ; la liste se construit seule (`posts.data.mts`).
 - **Publication** : `.github/workflows/site.yml` construit et publie le site à chaque poussée sur
   `main` qui touche `site/` ou `user_doc/`, à la publication d'une Release (sa version devient
@@ -4928,6 +4953,26 @@ indépendant de l'application : ses propres dépendances (`site/package.json`), 
   Source : GitHub Actions*.
 - **En local** : `cd site && npm ci && npm run dev` (rechargement à chaud) ; `npm run build` puis
   `npm run preview` pour voir le site tel qu'il sera publié.
+
+### H. Versions et Releases
+
+- **Numéro de version** : une seule version pour le produit, `workspace.package.version` du
+  `Cargo.toml` du moteur (`backend/app/modules/timetable_solver/models/solverforge_engine/rust/`),
+  au format SemVer `X.Y.Z` (0.x tant que rien n'est en production). Elle est distincte des versions
+  des modules (`__manifest__.py`), qui ne servent qu'aux migrations de base.
+- **Étiquette** : `v` + la version (`v0.2.0`), posée sur le commit à publier. Elle ne bouge plus
+  jamais. Il n'y a pas d'étiquette `latest` mobile : « la dernière version » est la *Latest release*
+  de GitHub, que suivent l'adresse `releases/latest/download/latest.json` (mise à jour automatique
+  Windows, §27.E) et la documentation `latest` du site (§27.G).
+- **Release** : pousser l'étiquette déclenche `.github/workflows/release.yml`. L'Action vérifie que
+  l'étiquette correspond à la version du produit, installe Skolastix (`install.sh`) et l'outillage
+  de construction croisée, construit la distribution Windows (`build_windows_package.sh`), puis
+  crée la Release **en brouillon** avec les fichiers produits et des notes générées à partir des
+  commits. La publication reste un clic manuel : toute installation Windows suit la dernière
+  Release publiée et la propose au démarrage suivant. On vérifie donc l'installateur avant (voir
+  `desktop/README.md`). Publier déclenche aussi la reconstruction du site. Seules les étiquettes
+  `vX.Y.Z` strictes déclenchent l'Action : `build_windows_package.sh` n'accepte pas de suffixe de
+  pré-version.
 
 ## 28. Modularité (modules façon Odoo)
 
@@ -5096,26 +5141,6 @@ python -m backend.app.core.modules sync --db college-x   # ou --all
 **Comment** (`core/modules/upgrade.py`). Le plan est calculé avant toute écriture (modules nouveaux,
 mis à niveau, inscrits sans installation, retirés), puis appliqué en quatre temps, chaque fois dans
 l'ordre des dépendances, dans une seule transaction :
-### H. Versions et Releases
-
-- **Numéro de version** : une seule version pour le produit, `workspace.package.version` du
-  `Cargo.toml` du moteur (`backend/app/modules/timetable_solver/models/solverforge_engine/rust/`),
-  au format SemVer `X.Y.Z` (0.x tant que rien n'est en production). Elle est distincte des versions
-  des modules (`__manifest__.py`), qui ne servent qu'aux migrations de base.
-- **Étiquette** : `v` + la version (`v0.2.0`), posée sur le commit à publier. Elle ne bouge plus
-  jamais. Il n'y a pas d'étiquette `latest` mobile : « la dernière version » est la *Latest release*
-  de GitHub, que suivent l'adresse `releases/latest/download/latest.json` (mise à jour automatique
-  Windows, §27.E) et la documentation `latest` du site (§27.G).
-- **Release** : pousser l'étiquette déclenche `.github/workflows/release.yml`. L'Action vérifie que
-  l'étiquette correspond à la version du produit, installe Skolastix (`install.sh`) et l'outillage
-  de construction croisée, construit la distribution Windows (`build_windows_package.sh`), puis
-  crée la Release **en brouillon** avec les fichiers produits et des notes générées à partir des
-  commits. La publication reste un clic manuel : toute installation Windows suit la dernière
-  Release publiée et la propose au démarrage suivant. On vérifie donc l'installateur avant (voir
-  `desktop/README.md`). Publier déclenche aussi la reconstruction du site. Seules les étiquettes
-  `vX.Y.Z` strictes déclenchent l'Action : `build_windows_package.sh` n'accepte pas de suffixe de
-  pré-version.
-
 
 1. `hooks.pre_install(db)` des modules nouveaux, scripts `migrations/vX_Y_Z/pre_*.py` des autres ;
 2. ajouts automatiques (`schema.py`) : tables, colonnes, clés étrangères, index manquants — une

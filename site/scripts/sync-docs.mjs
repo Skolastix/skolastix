@@ -9,13 +9,19 @@
 // - dev: the working tree (main in CI), only once latest is a tag.
 // guide/versions.json describes them for config.mts (sidebars, selector).
 //
+// The guides exist in French only. The English part of the site gets a copy of every version in
+// en/guide/<id>/ (also generated, git-ignored): same French text, marked lang="fr" so browsers
+// offer to translate it, under a "French only" notice and the English menus. Both locales thus
+// have the same pages, which the language menu and the language detection rely on.
+//
 // What is adapted in each guide:
 // - each guide gets a readable page name (GUIDES), and links between guides follow;
 // - links to anything else the site does not serve (`../install.sh`, a guide missing from that
 //   version…) point to the file on GitHub at the same version, so a frozen version never breaks
 //   the build with a dead link;
 // - frontmatter: `source` (the "edit on GitHub" link) for latest and dev only; `search: false` on
-//   every version but latest, so the search does not list the same paragraph once per version.
+//   every version but latest (in both languages), so the search does not list the same paragraph
+//   once per version.
 // Anchors (`#2-installation-et-démarrage`) are left as is: config.mts computes heading ids the way
 // GitHub does.
 import { execFileSync } from 'node:child_process'
@@ -26,19 +32,44 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_URL = 'https://github.com/Skolastix/skolastix'
 
-/** Known guides: page name on the site, sidebar label and group. Others keep their file name. */
+/**
+ * Known guides: page name on the site (in English, like every URL of the site, whatever the
+ * language), sidebar label and group per language. Others keep their file name.
+ */
 const GUIDES = {
-  'chef_etablissement_doc.md': { slug: 'chef-etablissement', label: "Guide du chef d'établissement", group: 'Utiliser' },
-  'comment_le_logiciel_calcule.md': { slug: 'comment-le-logiciel-calcule', label: 'Comment le logiciel calcule', group: 'Utiliser' },
-  'superadmin_doc.md': { slug: 'super-administrateur', label: 'Guide du super-administrateur', group: 'Installer et administrer' },
-  'choisir_un_fournisseur_llm.md': { slug: 'choisir-un-fournisseur-llm', label: 'Choisir un fournisseur de LLM', group: 'Installer et administrer' },
+  'chef_etablissement_doc.md': {
+    slug: 'school-head-guide',
+    label: { fr: "Guide du chef d'établissement", en: 'School head guide' },
+    group: { fr: 'Utiliser', en: 'Use' },
+  },
+  'comment_le_logiciel_calcule.md': {
+    slug: 'how-the-software-computes',
+    label: { fr: 'Comment le logiciel calcule', en: 'How the software computes' },
+    group: { fr: 'Utiliser', en: 'Use' },
+  },
+  'superadmin_doc.md': {
+    slug: 'super-administrator-guide',
+    label: { fr: 'Guide du super-administrateur', en: 'Super-administrator guide' },
+    group: { fr: 'Installer et administrer', en: 'Install and administer' },
+  },
+  'choisir_un_fournisseur_llm.md': {
+    slug: 'choosing-an-llm-provider',
+    label: { fr: 'Choisir un fournisseur de LLM', en: 'Choosing an LLM provider' },
+    group: { fr: 'Installer et administrer', en: 'Install and administer' },
+  },
 }
-const OTHER_GROUP = 'Autres guides'
+const OTHER_GROUP = { fr: 'Autres guides', en: 'Other guides' }
 const SEMVER_TAG = /^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
+const FRENCH_ONLY_NOTICE =
+  '::: info Available in French only\n' +
+  'This guide has not been translated yet. Your browser can translate the page; questions in ' +
+  'English are welcome on [the forum](https://skolastix.discourse.group/).\n' +
+  ':::\n'
 
 const siteDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repoDir = resolve(siteDir, '..')
 const targetRoot = join(siteDir, 'guide')
+const englishRoot = join(siteDir, 'en', 'guide')
 
 function git(args, options = {}) {
   return execFileSync('git', ['-C', repoDir, ...args], { maxBuffer: 512 * 1024 * 1024, ...options })
@@ -87,39 +118,59 @@ function rewriteLink(target, { sourceDir, guideFiles, gitRef }) {
   return `${REPO_URL}/${kind}/${gitRef}/${repoPath}${anchor}`
 }
 
-/** Writes one documentation version into guide/<id>/ and returns its description. */
-function writeVersion({ id, label, tag = null, sourceDir, gitRef, editable, searchable }) {
-  const targetDir = join(targetRoot, id)
-  mkdirSync(targetDir, { recursive: true })
+/** Writes one markdown page with its frontmatter (a list of `key: value` lines). */
+function writePage(file, frontmatter, markdown) {
+  writeFileSync(file, `---\n${frontmatter.join('\n')}\n---\n\n${markdown}`)
+}
+
+/**
+ * Writes one documentation version into guide/<id>/ (French) and en/guide/<id>/ (English copy)
+ * and returns its description for versions.json.
+ */
+function writeVersion({ id, labels, tag = null, sourceDir, gitRef, editable, searchable }) {
+  const frenchDir = join(targetRoot, id)
+  const englishDir = join(englishRoot, id)
+  mkdirSync(frenchDir, { recursive: true })
+  mkdirSync(englishDir, { recursive: true })
   const guideFiles = new Set(readdirSync(sourceDir).filter((name) => name.endsWith('.md')))
+  const searchLines = searchable ? [] : ['search: false']
   const pages = []
   for (const file of guideFiles) {
     const markdown = readFileSync(join(sourceDir, file), 'utf8')
       .replace(/(\]\()([^)\s]+)(\))/g, (all, open, target, close) =>
         open + rewriteLink(target, { sourceDir, guideFiles, gitRef }) + close)
-    const frontmatter = [
-      editable ? `source: user_doc/${file}` : 'editLink: false',
-      ...(searchable ? [] : ['search: false']),
-    ]
-    writeFileSync(join(targetDir, `${pageSlug(file)}.md`), `---\n${frontmatter.join('\n')}\n---\n\n${markdown}`)
-    const title = /^#\s+(.+)$/m.exec(markdown)?.[1] ?? pageSlug(file)
-    pages.push({ slug: pageSlug(file), label: GUIDES[file]?.label ?? title, group: GUIDES[file]?.group ?? OTHER_GROUP })
+    const editLine = editable ? `source: user_doc/${file}` : 'editLink: false'
+    const slug = pageSlug(file)
+    writePage(join(frenchDir, `${slug}.md`), [editLine, ...searchLines], markdown)
+    // English copy, indexed like the French one: technical terms (TRMD, STS-web, install.sh…) are
+    // the same in both languages.
+    writePage(join(englishDir, `${slug}.md`), [editLine, ...searchLines],
+      `${FRENCH_ONLY_NOTICE}\n<div lang="fr">\n\n${markdown}\n\n</div>\n`)
+    const title = /^#\s+(.+)$/m.exec(markdown)?.[1] ?? slug
+    pages.push({
+      slug,
+      labels: GUIDES[file]?.label ?? { fr: title, en: title },
+      groups: GUIDES[file]?.group ?? OTHER_GROUP,
+    })
   }
   if (existsSync(join(sourceDir, 'screenshots'))) {
-    cpSync(join(sourceDir, 'screenshots'), join(targetDir, 'screenshots'), { recursive: true })
+    cpSync(join(sourceDir, 'screenshots'), join(frenchDir, 'screenshots'), { recursive: true })
+    cpSync(join(sourceDir, 'screenshots'), join(englishDir, 'screenshots'), { recursive: true })
   }
   const order = Object.values(GUIDES).map((guide) => guide.slug)
   const rank = (slug) => (order.includes(slug) ? order.indexOf(slug) : order.length)
-  pages.sort((a, b) => rank(a.slug) - rank(b.slug) || a.label.localeCompare(b.label, 'fr'))
+  pages.sort((a, b) => rank(a.slug) - rank(b.slug) || a.labels.fr.localeCompare(b.labels.fr, 'fr'))
 
-  const list = pages.map((page) => `- [${page.label}](./${page.slug})`).join('\n')
-  writeFileSync(join(targetDir, 'index.md'),
-    `---\ntitle: Documentation — ${label}\neditLink: false\n${searchable ? '' : 'search: false\n'}---\n\n` +
-    `# Documentation — ${label}\n\n${list}\n`)
-  return { id, label, tag, pages }
+  for (const [lang, dir] of [['fr', frenchDir], ['en', englishDir]]) {
+    const list = pages.map((page) => `- [${page.labels[lang]}](./${page.slug})`).join('\n')
+    writePage(join(dir, 'index.md'), [`title: Documentation — ${labels[lang]}`, 'editLink: false', ...searchLines],
+      `# Documentation — ${labels[lang]}\n\n${lang === 'en' ? FRENCH_ONLY_NOTICE.replace('This guide has', 'These guides have') + '\n' : ''}${list}\n`)
+  }
+  return { id, labels, tag, pages }
 }
 
 rmSync(targetRoot, { recursive: true, force: true })
+rmSync(englishRoot, { recursive: true, force: true })
 mkdirSync(targetRoot, { recursive: true })
 
 const tags = releaseTags()
@@ -130,25 +181,28 @@ const versions = []
 if (latestTag) {
   const extracted = extractUserDoc(latestTag)
   if (extracted) {
-    versions.push(writeVersion({ id: 'latest', label: `latest (${latestTag})`, tag: latestTag, sourceDir: extracted.dir,
-      gitRef: latestTag, editable: true, searchable: true }))
+    const label = `latest (${latestTag})`
+    versions.push(writeVersion({ id: 'latest', labels: { fr: label, en: label }, tag: latestTag,
+      sourceDir: extracted.dir, gitRef: latestTag, editable: true, searchable: true }))
     extracted.cleanup()
   }
 }
 if (versions.length === 0) {
-  versions.push(writeVersion({ id: 'latest', label: 'latest (en développement, aucune version publiée)',
+  versions.push(writeVersion({ id: 'latest',
+    labels: { fr: 'latest (en développement, aucune version publiée)', en: 'latest (in development, no version released yet)' },
     ...workingTree, searchable: true }))
 }
 for (const { tag, prerelease } of tags) {
   const extracted = extractUserDoc(tag)
   if (!extracted) continue
-  versions.push(writeVersion({ id: tag, label: prerelease ? `${tag} (pré-version)` : tag, tag, sourceDir: extracted.dir,
-    gitRef: tag, editable: false, searchable: false }))
+  const labels = prerelease ? { fr: `${tag} (pré-version)`, en: `${tag} (pre-release)` } : { fr: tag, en: tag }
+  versions.push(writeVersion({ id: tag, labels, tag, sourceDir: extracted.dir, gitRef: tag, editable: false, searchable: false }))
   extracted.cleanup()
 }
 if (latestTag) {
-  versions.push(writeVersion({ id: 'dev', label: 'en développement (main)', ...workingTree, searchable: false }))
+  versions.push(writeVersion({ id: 'dev', labels: { fr: 'en développement (main)', en: 'in development (main)' },
+    ...workingTree, searchable: false }))
 }
 
 writeFileSync(join(targetRoot, 'versions.json'), `${JSON.stringify(versions, null, 2)}\n`)
-console.log(`sync-docs: ${versions.map((version) => version.id).join(', ')} → site/guide/`)
+console.log(`sync-docs: ${versions.map((version) => version.id).join(', ')} → site/guide/ et site/en/guide/`)
