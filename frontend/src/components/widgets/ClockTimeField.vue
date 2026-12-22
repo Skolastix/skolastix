@@ -24,7 +24,7 @@ import { minutesToTimeInputValue, timeInputValueToMinutes } from '../../utils/da
 import { formatTime } from '../../utils/format';
 
 const props = defineProps<{
-  modelValue: number | null;
+  modelValue?: number | null;
   field?: any;
   widgetParams?: any;
   disabled?: boolean;

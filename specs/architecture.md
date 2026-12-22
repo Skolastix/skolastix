@@ -1647,6 +1647,31 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 
 **Limite assumée** : seule la page active est présente dans le DOM — les validations `requiredExpr` de champs situés dans un onglet jamais ouvert ne s'exécutent donc pas visuellement avant sa première ouverture. Accepté pour cette itération (aucun formulaire du projet ne cache un champ obligatoire dans un onglet secondaire) plutôt que de construire une validation cross-onglets non demandée.
 
+**Panneau de module dans un onglet (`type: "panel"`).** Un onglet peut afficher, à la place de
+champs, un **panneau fourni par un module frontend** (voir § 28.J), typiquement seul dans sa page —
+ex. la grille de vœux dans l'onglet « Contraintes fixes » de la fiche Enseignant
+(`timetable_base/ui.json`) :
+
+```json
+{"id": "teachers_preference_grid", "type": "panel", "component": "PreferenceGrid",
+ "placeholderText": "Enregistrez d'abord l'enseignant pour saisir ses vœux horaires.",
+ "gridConfig": {"hideSelectors": true}}
+```
+
+Même définition qu'un panneau d'écran (`component`, et les réglages du composant comme
+`gridConfig`), rendue par `ModulePanel` comme tout panneau de module. Le nœud n'est adossé à aucun
+champ : `FormLayoutGrid` ajoute à la définition un `context: {resourceKey, recordIds}` — la
+ressource du formulaire et l'enregistrement **ouvert** (tous ceux d'une édition groupée, même source
+que l'impression, `resolvePrintIds`). Contexte explicite plutôt que la sélection de l'écran, que le
+panneau lit quand il est posé à côté d'une liste : un formulaire peut être ouvert ailleurs (popin,
+assistant) que dans un écran liste + formulaire, où la ligne sélectionnée n'est pas l'enregistrement
+affiché. Un panneau qui veut servir aux deux usages lit `panel.context` en priorité
+(`PreferenceView.vue`). Sans enregistrement à suivre (création), le nœud affiche `placeholderText`
+(ou un message générique) au lieu du panneau. Un nœud sans `component` est ignoré. Testé dans
+`GenericForm.panel.test.ts`. Un onglet qui ne contient que des panneaux est rendu sans marge
+(`.form-notebook--panel-page`) : le panneau occupe tout l'espace entre la barre d'onglets et les
+boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire.
+
 ### Q. Champ Binaire Générique (`type: "binary"`) et Widget `image`
 
 **Le besoin** : porter n'importe quel fichier (photo d'un enseignant, à terme tout autre document) sans dupliquer un mécanisme de stockage par champ, tout en offrant un aperçu visuel dédié pour les images sans que ce soit le comportement par défaut de tout champ binaire.
@@ -1952,10 +1977,10 @@ même si ses valeurs sont des ids numériques (piège rencontré sur `discipline
 TRMD : un id `1, 2, 3...` est un `number` JS valide, le repli le sommait par erreur avant cette
 exclusion). Seuls `number`/`select`/`multiselect` sont traités comme des déclarations faisant
 autorité contre le repli JS — tout autre type déclaré (notamment le `'text'` par défaut que
-`App.vue` assigne à un champ sans `type`/`ui_type` dans son schéma OpenAPI, cas de tout
-`related_field` sans `info={"type": ...}` explicite, ex: `Service.reduced_group_student_count`,
-`service.py`) reste soumis au repli `typeof`, pour continuer à sommer un champ numérique réel dont
-le type n'est simplement pas déclaré côté backend.
+`App.vue` assigne à un champ sans `type`/`ui_type` dans son schéma OpenAPI, cas d'un champ dont
+le backend ne publie pas le type — un `related_field` publie désormais celui de sa colonne cible,
+voir « Type d'un champ lié » § 18.M) reste soumis au repli `typeof`, pour continuer à sommer un
+champ numérique réel dont le type n'est simplement pas déclaré côté backend.
 
 **Sur-en-têtes de colonnes imbriquées** (`listConfig.columnGroups: Record<columnKey, string[]>`) :
 regroupe visuellement des colonnes sous un ou plusieurs libellés transverses (ex: « Besoins issus
@@ -3609,6 +3634,25 @@ cible (`_write_related_values`) : la faire passer par `update()` rejouait les co
 de la cible, qui se répercutaient en retour sur l'enregistrement d'origine (récursion constatée : un
 MEF propage ses champs à ses services, qui le réécrivent). Ce qui manquait est ajouté : seules les
 valeurs qui changent sont écrites, et le droit d'écriture sur la cible est contrôlé.
+
+**Type d'un champ lié : celui de la colonne qu'il recopie, comme un `related` d'Odoo.**
+`related_field.target_model(owner)` résout à froid, sans requête, le modèle désigné par la relation :
+une vraie relation SQLAlchemy est lue dans le mapper ; une propriété Python (lien sans clé étrangère,
+ex. `Teacher.constraint_record`, qui cherche la `ResourceConstraint` par type et identifiant de
+ressource) est lue dans l'annotation de son type de retour — `-> Optional["ResourceConstraint"]`,
+une chaîne résolue parmi les modèles mappés. Sans annotation, la cible reste inconnue : on n'exécute
+jamais la propriété pour la deviner. `target_column(owner)` en déduit la colonne recopiée ;
+`make_pydantic_model` publie son type (booléen, nombre…) au lieu d'un type inconnu, que l'interface
+traitait en texte libre (un booléen s'affichait « false » dans une zone de texte, constaté sur
+l'onglet « Contraintes mobiles » de la fiche Enseignant) et que l'API acceptait sans contrôle. Le
+module d'import et d'export s'appuie sur la même résolution (`data_exchange/fields.py`).
+`_extra_field_types` reste prioritaire pour imposer un autre type.
+
+**Effacer un champ lié** : `clean_payload` (mise à jour, `allow_null=True`) transmet un `None` pour
+un champ lié modifiable (pas `readOnly`) qui recopie une colonne nullable — la règle d'une colonne
+ordinaire (`_related_accepts_null`). Il était auparavant ignoré pour tout champ lié : vider une
+contrainte dans la fiche Enseignant ne l'effaçait pas. Un champ lié en lecture seule
+(`Service.division_id`) et une relation `_ids` ignorent toujours `None`.
 
 **L'auteur, en mode système** : un `@constrains` qui dépend de la personne (et pas de ses droits) lit
 `access_control.acting_user(db)`, l'utilisateur pour le compte duquel `sudo` travaille ; voir § 29.K.

@@ -57,8 +57,8 @@ async function run() {
     await page.getByText('6A', { exact: true }).first().click().catch(() => {});
     await capture(page, { docFile: DOC_FILE, id: 'divisions-preferences', caption: 'Classes — Vœux et contraintes', subdir: SUBDIR });
 
-    // --- Enseignants > Liste ---
-    await openTreePath(page, ['Emploi du temps', 'Enseignants', 'Liste']);
+    // --- Enseignants ---
+    await openTreePath(page, ['Emploi du temps', 'Enseignants']);
     await capture(page, { docFile: DOC_FILE, id: 'teachers-list', caption: 'Enseignants — Liste', subdir: SUBDIR });
 
     // --- Cours > Liste ---

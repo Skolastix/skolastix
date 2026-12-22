@@ -82,7 +82,9 @@ try {
     }, null, 2)};\n`);
     const result = spawnSync('npx', ['vue-gettext-extract', '--config', configPath], { cwd: FRONTEND, encoding: 'utf-8' });
     const errors = `${result.stderr || ''}`.trim();
-    if (result.status !== 0) {
+    // vue-gettext-extract sort en succès même quand `msgmerge` manque (code 127) : il annonce
+    // « Merged » sans avoir rien écrit, et les .po restent figés sans le moindre avertissement.
+    if (result.status !== 0 || /msgmerge[\s\S]*code: 127|msgmerge: (command )?not found/.test(errors)) {
       failed = true;
       console.error(`✗ ${catalog.name} : échec\n${errors}`);
       if (/msgmerge|not found|ENOENT/.test(errors)) console.error('  (GNU gettext est-il installé ? apt install gettext)');

@@ -21,7 +21,7 @@ import { formatTime } from '../../utils/format';
 import { $gettext } from '../../i18n';
 
 const props = defineProps<{
-  modelValue: number | null;
+  modelValue?: number | null;
   field?: any;
   widgetParams?: any;
   disabled?: boolean;

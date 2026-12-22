@@ -1,7 +1,7 @@
 """
 Tests pour la validation d'unicité des IDs de menu dans ui.json (voir
 backend/app/core/api/ui_endpoints.py::validate_menu_ids) — condition nécessaire à la résolution d'un
-chemin d'URL de navigation (ex: /timetable_root/teachers_setting/teachers_preferences_tab).
+chemin d'URL de navigation (ex: /timetable_root/divisions_setting/divisions_preferences_tab).
 """
 import json
 import os
@@ -44,3 +44,28 @@ class TestRealUiJson:
         from backend.app.core.modules.ui import assembled_ui, menus_for_output
         data = menus_for_output(assembled_ui())
         validate_menu_ids(data)
+
+    def test_every_screen_target_exists(self):
+        # Les tuiles du tableau de bord (et tout élément qui ouvre un écran) le désignent par l'id
+        # de sa feuille de menu (`"screen": "teachers_setting"`). Aplatir un menu (retirer un
+        # sous-niveau « Liste ») change cet id : sans ce test, la tuile n'ouvrirait plus rien.
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        data = menus_for_output(assembled_ui())
+
+        screens, targets = set(), []
+
+        def walk(node):
+            if isinstance(node, dict):
+                if node.get("panels") and node.get("id"):
+                    screens.add(node["id"])
+                if isinstance(node.get("screen"), str):
+                    targets.append(node["screen"])
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(data)
+        assert targets, "aucune cible d'écran trouvée : le test ne vérifie plus rien"
+        assert not [t for t in targets if t not in screens]

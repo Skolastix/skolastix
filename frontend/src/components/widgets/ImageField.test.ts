@@ -84,3 +84,19 @@ describe('ImageField — fidélité de l\'aperçu', () => {
     expect(monter().find('.image-field-preview').exists()).toBe(false);
   });
 });
+
+describe('ImageField — valeur absente', () => {
+  it('accepte un champ sans valeur (nouvel enregistrement) sans avertissement de Vue', () => {
+    // Dans un enregistrement en cours de création, un champ sans valeur par défaut n'a pas de clé :
+    // le widget reçoit undefined, pas null (voir le contrat dans registry.ts).
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const w = mount(ImageField, {
+      // Passé explicitement à undefined, comme le fait le formulaire (localModel[key] absent).
+      props: { modelValue: undefined, field: { key: 'photo' } },
+      global: { stubs: { WebcamCaptureModal: true } },
+    });
+    expect(w.find('.image-field-preview').exists()).toBe(false);
+    expect(warn.mock.calls.filter(args => String(args[0]).includes('modelValue'))).toHaveLength(0);
+    warn.mockRestore();
+  });
+});

@@ -6,6 +6,10 @@
 //
 // Contrat commun à tout widget de ce registre (voir Many2ManyOrderedList.vue pour un exemple) :
 // props { modelValue, field, widgetParams?, disabled?, parentRecord? }, emit('update:modelValue').
+// `modelValue` peut être ABSENT (undefined), pas seulement null : dans un enregistrement en cours
+// de création, un champ sans valeur par défaut n'a tout simplement pas de clé (ex. la photo d'un
+// nouvel enseignant). Le déclarer optionnel (`modelValue?:`) et traiter undefined comme null —
+// sinon Vue avertit « Invalid prop: type check failed » à chaque ouverture du formulaire.
 //
 // `contexts` : dans quelle(s) vue(s) le widget est autorisé à se substituer au rendu par défaut.
 // `widget` est déclaré au niveau du MODÈLE (dict `info`), donc valable pour toute vue qui affiche

@@ -160,269 +160,270 @@
             "icon": "teacher",
             "title": "Enseignants",
             "borderColor": "#F59E0B",
-            "children": [
+            "layout": "VERTICAL",
+            "panels": [
               {
-                "id": "teachers_list_tab",
-                "title": "Liste",
-                "borderColor": "#F59E0B",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "teachers_list",
-                    "component": "GenericList",
-                    "resourceKey": "teachers",
-                    "width": "40%",
-                    "listConfig": {
-                      "editableInline": false,
-                      "allowMultiSelect": true,
-                      "disableAdd": false,
-                      "disableEditModal": true,
-                      "columns": {
-                        "last_name": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Nom"
-                        },
-                        "first_name": {
-                          "visibleByDefault": true
-                        },
-                        "subject_ids": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Matières"
-                        }
-                      }
+                "id": "teachers_list",
+                "component": "GenericList",
+                "resourceKey": "teachers",
+                "width": "40%",
+                "listConfig": {
+                  "editableInline": false,
+                  "allowMultiSelect": true,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "last_name": {
+                      "visibleByDefault": true,
+                      "overrideLabel": "Nom"
+                    },
+                    "first_name": {
+                      "visibleByDefault": true
+                    },
+                    "subject_ids": {
+                      "visibleByDefault": true,
+                      "overrideLabel": "Matières"
                     }
-                  },
-                  {
-                    "id": "teachers_form",
-                    "component": "GenericForm",
-                    "resourceKey": "teachers",
-                    "width": "60%",
-                    "formConfig": {
-                      "editableForm": true,
-                      "fields": [
+                  }
+                }
+              },
+              {
+                "id": "teachers_form",
+                "component": "GenericForm",
+                "resourceKey": "teachers",
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
                         {
-                          "id": "notebook",
-                          "type": "notebook",
+                          "id": "page_etat_civil_coordonnees",
+                          "type": "page",
+                          "string": "État civil & Coordonnées",
                           "children": [
                             {
-                              "id": "page_etat_civil_coordonnees",
-                              "type": "page",
-                              "string": "État civil & Coordonnées",
+                              "id": "group_etat_civil",
+                              "type": "group",
+                              "string": "État Civil",
+                              "col": 2,
                               "children": [
                                 {
-                                  "id": "group_etat_civil",
-                                  "type": "group",
-                                  "string": "État Civil",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "code",
-                                      "overrideLabel": "Code",
-                                      "required": true,
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "title_id",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "last_name",
-                                      "required": true,
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "first_name",
-                                      "required": true,
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "birth_last_name",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "birth_date",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "birth_city_id",
-                                      "readOnly": false
-                                    }
-                                  ]
+                                  "key": "code",
+                                  "overrideLabel": "Code",
+                                  "required": true,
+                                  "readOnly": false
                                 },
                                 {
-                                  "id": "group_photo",
-                                  "type": "group",
-                                  "string": "Photo",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "photo",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "photo_diffusion_authorized",
-                                      "readOnly": false
-                                    }
-                                  ]
+                                  "key": "title_id",
+                                  "readOnly": false
                                 },
                                 {
-                                  "id": "group_coordonnees",
+                                  "key": "last_name",
+                                  "required": true,
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "first_name",
+                                  "required": true,
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "birth_last_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "birth_date",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "birth_city_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_photo",
+                              "type": "group",
+                              "string": "Photo",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "photo",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "photo_diffusion_authorized",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_coordonnees",
+                              "type": "group",
+                              "string": "Coordonnées",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "id": "group",
                                   "type": "group",
-                                  "string": "Coordonnées",
                                   "col": 2,
+                                  "span": 2,
                                   "children": [
                                     {
-                                      "id": "group",
+                                      "id": "group_telephone",
                                       "type": "group",
-                                      "col": 2,
-                                      "span": 2,
-                                      "children": [
-                                        {
-                                          "id": "group_telephone",
-                                          "type": "group",
-                                          "string": "Téléphone",
-                                          "col": 1,
-                                          "span": 1,
-                                          "children": [
-                                            {
-                                              "key": "phone",
-                                              "readOnly": false
-                                            },
-                                            {
-                                              "key": "phone_diffusion_authorized",
-                                              "readOnly": false,
-                                              "overrideLabel": "Diffusion autorisée"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "id": "group_email",
-                                          "type": "group",
-                                          "string": "Email",
-                                          "col": 1,
-                                          "span": 1,
-                                          "children": [
-                                            {
-                                              "key": "email",
-                                              "readOnly": false
-                                            },
-                                            {
-                                              "key": "email_diffusion_authorized",
-                                              "readOnly": false,
-                                              "overrideLabel": "Diffusion autorisée"
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "id": "group_adresse_postale",
-                                      "type": "group",
-                                      "string": "Adresse postale",
+                                      "string": "Téléphone",
                                       "col": 1,
                                       "span": 1,
                                       "children": [
                                         {
-                                          "key": "address_line1",
+                                          "key": "phone",
                                           "readOnly": false
                                         },
                                         {
-                                          "key": "address_line2",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_line3",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_line4",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_zipcode",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_city_id",
+                                          "key": "phone_diffusion_authorized",
                                           "readOnly": false,
-                                          "dynamicOptionsFilter": {
-                                            "sourceField": "address_zipcode",
-                                            "filterQueryParam": "zip_code"
-                                          }
+                                          "overrideLabel": "Diffusion autorisée"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "group_email",
+                                      "type": "group",
+                                      "string": "Email",
+                                      "col": 1,
+                                      "span": 1,
+                                      "children": [
+                                        {
+                                          "key": "email",
+                                          "readOnly": false
                                         },
                                         {
-                                          "key": "address_country_id",
-                                          "readOnly": false
+                                          "key": "email_diffusion_authorized",
+                                          "readOnly": false,
+                                          "overrideLabel": "Diffusion autorisée"
                                         }
                                       ]
                                     }
                                   ]
+                                },
+                                {
+                                  "id": "group_adresse_postale",
+                                  "type": "group",
+                                  "string": "Adresse postale",
+                                  "col": 1,
+                                  "span": 1,
+                                  "children": [
+                                    {
+                                      "key": "address_line1",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_line2",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_line3",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_line4",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_zipcode",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_city_id",
+                                      "readOnly": false,
+                                      "dynamicOptionsFilter": {
+                                        "sourceField": "address_zipcode",
+                                        "filterQueryParam": "zip_code"
+                                      }
+                                    },
+                                    {
+                                      "key": "address_country_id",
+                                      "readOnly": false
+                                    }
+                                  ]
                                 }
                               ]
-                            },
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_enseignements",
+                          "type": "page",
+                          "string": "Enseignements",
+                          "children": [
                             {
-                              "id": "page_enseignements",
-                              "type": "page",
-                              "string": "Enseignements",
+                              "id": "group_contrat_rattachement",
+                              "type": "group",
+                              "string": "Contrat & Rattachement",
+                              "col": 2,
                               "children": [
                                 {
-                                  "id": "group_contrat_rattachement",
-                                  "type": "group",
-                                  "string": "Contrat & Rattachement",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "school_id",
-                                      "overrideLabel": "Établissement principal",
-                                      "required": true,
-                                      "readOnly": false
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_matieres",
-                                  "type": "group",
-                                  "string": "Matières",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "subject_ids",
-                                      "readOnly": false
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_donnees_administratives",
-                                  "type": "group",
-                                  "string": "Données administratives",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "gender",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "is_board_member",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "document_language"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_donnees_propres_a_l_enseignement",
-                                  "type": "group",
-                                  "string": "Données propres à l'enseignement",
-                                  "col": 2,
-                                  "children": []
+                                  "key": "school_id",
+                                  "overrideLabel": "Établissement principal",
+                                  "required": true,
+                                  "readOnly": false
                                 }
                               ]
                             },
                             {
-                              "id": "page_volumes_horaires_annexes",
-                              "type": "page",
+                              "id": "group_matieres",
+                              "type": "group",
+                              "string": "Matières",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "subject_ids",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_donnees_administratives",
+                              "type": "group",
+                              "string": "Données administratives",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "gender",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "is_board_member",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "document_language"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_donnees_propres_a_l_enseignement",
+                              "type": "group",
+                              "string": "Données propres à l'enseignement",
+                              "col": 2,
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_volumes_horaires_annexes",
+                          "type": "page",
+                          "string": "Volumes horaires annexes",
+                          "children": [
+                            {
+                              "id": "group_volumes_horaires_annexes",
+                              "type": "group",
                               "string": "Volumes horaires annexes",
+                              "col": 1,
                               "children": [
                                 {
                                   "key": "discipline_line_ids",
@@ -444,8 +445,8 @@
                         }
                       ]
                     }
-                  }
-                ]
+                  ]
+                }
               }
             ]
           },

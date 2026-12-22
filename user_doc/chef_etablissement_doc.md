@@ -343,10 +343,14 @@ ceux-ci se saisissent sur les classes, les enseignants, les salles ou les cours 
 <!-- SCREENSHOT: teachers-list -->
 ![Enseignants — Liste](screenshots/chef_etablissement/teachers-list.png)
 
-La fiche enseignant, particulièrement riche, est organisée en plusieurs onglets : état civil,
-coordonnées, dossier administratif (corps, grade, fonction, quotité de service...), en plus du
-rattachement à une ou plusieurs disciplines (utilisé notamment par la synthèse TRMD, §6.3).
-Un enseignant dispose d'une action d'impression de son propre emploi du temps (PDF).
+La fiche enseignant, particulièrement riche, est organisée en plusieurs onglets : état civil et
+coordonnées, enseignements (dont le rattachement à une ou plusieurs disciplines, utilisé
+notamment par la synthèse TRMD, §6.3), dossier administratif (corps, grade, fonction, quotité de
+service...), **horaires** (en deux blocs : les volumes horaires annexes
+— ARA, ARE, missions, service dans un autre établissement — et les préférences d'affectation —
+plafond d'HSA, incompatibilités, préférences par niveau), puis **contraintes mobiles** (les
+contraintes numériques de l'enseignant) et **contraintes fixes** (sa grille de vœux horaires) —
+voir §7.2. Un enseignant dispose d'une action d'impression de son propre emploi du temps (PDF).
 
 ### 5.5 Personnel non enseignant
 
@@ -546,10 +550,15 @@ horaires aménagés, maximum de demi-journées de présence, heures de trous tol
 
 ### 7.2 Enseignants — vœux et contraintes
 
-Même grille de vœux horaires que les Classes, avec un panneau de contraintes numériques plus
-riche : maximum horaire par jour/demi-journée, **maximum présentiel** (nombre de jours de
-présence dans l'établissement), et **plages libres garanties** (demi-journées à préserver
-systématiquement libres).
+Tout se saisit dans la fiche de l'enseignant (§5.4), sans écran séparé :
+
+- onglet **Contraintes fixes** : la grille de vœux horaires, la même que pour les classes. Elle
+  apparaît une fois l'enseignant enregistré ; si plusieurs enseignants sont sélectionnés dans la
+  liste (modification groupée), peindre une case s'applique à tous ;
+- onglet **Contraintes mobiles** : les contraintes numériques, plus riches que celles des
+  classes — elles ajoutent au maximum horaire par jour/demi-journée le **maximum présentiel**
+  (nombre de jours de présence dans l'établissement) et les **plages libres garanties**
+  (demi-journées à préserver systématiquement libres).
 
 ### 7.3 Personnel non enseignant — vœux
 

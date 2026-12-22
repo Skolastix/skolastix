@@ -66,67 +66,67 @@ msgstr "The identity provider did not return a usable identifier."
 msgid "Ressource '{resource_name}' non supportée."
 msgstr "Resource '{resource_name}' is not supported."
 
-#: backend/app/core/api/generic.py:360
+#: backend/app/core/api/generic.py:370
 msgid "Le paramètre 'ids' doit être une liste d'entiers séparés par des virgules."
 msgstr "The 'ids' parameter must be a comma-separated list of integers."
 
-#: backend/app/core/api/generic.py:391 backend/app/core/api/generic.py:400
-#: backend/app/core/api/generic.py:426 backend/app/core/api/generic.py:501
+#: backend/app/core/api/generic.py:401 backend/app/core/api/generic.py:410
+#: backend/app/core/api/generic.py:436 backend/app/core/api/generic.py:511
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: backend/app/core/api/generic.py:546
+#: backend/app/core/api/generic.py:556
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
 msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
 
-#: backend/app/core/api/generic.py:562
+#: backend/app/core/api/generic.py:572
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
 msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
 
-#: backend/app/core/api/generic.py:566
+#: backend/app/core/api/generic.py:576
 #, python-brace-format
 msgid "Droit « {required_operation} » refusé sur {tablename}."
 msgstr "“{required_operation}” permission denied on {tablename}."
 
-#: backend/app/core/api/generic.py:576
+#: backend/app/core/api/generic.py:586
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
 msgstr "Method '{method_name}' not found on model {name}."
 
-#: backend/app/core/api/generic.py:580 backend/app/core/api/generic.py:621
+#: backend/app/core/api/generic.py:590 backend/app/core/api/generic.py:631
 #, python-brace-format
 msgid "L'attribut '{method_name}' n'est pas exécutable."
 msgstr "Attribute '{method_name}' is not callable."
 
-#: backend/app/core/api/generic.py:614
+#: backend/app/core/api/generic.py:624
 msgid "Instance introuvable."
 msgstr "Instance not found."
 
-#: backend/app/core/api/generic.py:617
+#: backend/app/core/api/generic.py:627
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur l'instance."
 msgstr "Method '{method_name}' not found on the instance."
 
-#: backend/app/core/api/generic.py:675
+#: backend/app/core/api/generic.py:685
 #: backend/app/core/data_exchange/wizard.py:74
 #, python-brace-format
 msgid "Droit refusé : il faut appartenir au groupe « {group} »."
 msgstr "Access denied: you must belong to the \"{group}\" group."
 
-#: backend/app/core/api/generic.py:700
+#: backend/app/core/api/generic.py:710
 #: backend/app/core/data_exchange/importer.py:478
 #: backend/app/core/data_exchange/wizard.py:64
 msgid "Cette liste ne peut pas être importée."
 msgstr "This list cannot be imported."
 
-#: backend/app/core/api/generic.py:720
+#: backend/app/core/api/generic.py:730
 #, python-brace-format
 msgid "Format d'export non pris en charge : {fmt}."
 msgstr "Unsupported export format: {fmt}."
 
-#: backend/app/core/api/generic.py:722
+#: backend/app/core/api/generic.py:732
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
@@ -222,11 +222,11 @@ msgstr "super_admins: provider_key 'local' is refused (can be impersonated by an
 msgid "Le champ « {label} » ne peut pas être exporté."
 msgstr "The \"{label}\" field cannot be exported."
 
-#: backend/app/core/data_exchange/fields.py:161
+#: backend/app/core/data_exchange/fields.py:158
 #: backend/app/core/models/user.py:58
 #: backend/app/modules/base_school/models/parent.py:15
 #: backend/app/modules/base_school/models/student.py:18
-#: backend/app/modules/base_school/ui.json:95
+#: backend/app/modules/base_school/ui.json:178
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:431
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
@@ -237,26 +237,26 @@ msgstr "The \"{label}\" field cannot be exported."
 msgid "Nom"
 msgstr "Last name"
 
-#: backend/app/core/data_exchange/fields.py:204
+#: backend/app/core/data_exchange/fields.py:201
 msgid "Chemin de champ vide."
 msgstr "Empty field path."
 
-#: backend/app/core/data_exchange/fields.py:211
+#: backend/app/core/data_exchange/fields.py:208
 #, python-brace-format
 msgid "« id » ne peut être que le dernier segment d'un chemin : {path}"
 msgstr "\"id\" can only be the last segment of a path: {path}"
 
-#: backend/app/core/data_exchange/fields.py:215
+#: backend/app/core/data_exchange/fields.py:212
 #, python-brace-format
 msgid "Champ inconnu « {part} » dans le chemin {path}."
 msgstr "Unknown field \"{part}\" in the path {path}."
 
-#: backend/app/core/data_exchange/fields.py:220
+#: backend/app/core/data_exchange/fields.py:217
 #, python-brace-format
 msgid "« {part} » n'est pas une relation : le chemin {path} ne peut pas la traverser."
 msgstr "\"{part}\" is not a relation: the path {path} cannot go through it."
 
-#: backend/app/core/data_exchange/fields.py:223
+#: backend/app/core/data_exchange/fields.py:220
 #, python-brace-format
 msgid "Chemin de champ invalide : {path}"
 msgstr "Invalid field path: {path}"
@@ -321,7 +321,7 @@ msgstr "Unreadable Excel workbook: {error}"
 #: backend/app/core/data_exchange/importer.py:122
 #: backend/app/core/data_exchange/importer.py:126
 #: backend/app/core/data_exchange/importer.py:136
-#: backend/app/core/models/base.py:965 backend/app/core/models/user.py:156
+#: backend/app/core/models/base.py:980 backend/app/core/models/user.py:156
 msgid "Identifiant externe"
 msgstr "External identifier"
 
@@ -679,7 +679,7 @@ msgid "Groupes impliqués"
 msgstr "Included groups"
 
 #: backend/app/core/models/access.py:59
-#: backend/app/modules/base_school/ui.json:696
+#: backend/app/modules/base_school/ui.json:785
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -764,38 +764,38 @@ msgstr "“{operation}” permission denied on this {tablename} record."
 msgid "Certains enregistrements demandés de {tablename} sont inaccessibles ou n'existent plus."
 msgstr "Some of the requested {tablename} records are inaccessible or no longer exist."
 
-#: backend/app/core/models/base.py:843
+#: backend/app/core/models/base.py:858
 #, python-brace-format
 msgid "Impossible de supprimer : au moins un enregistrement dans « {name} » y fait encore référence."
 msgstr "Cannot delete: at least one record in “{name}” still references it."
 
-#: backend/app/core/models/base.py:929
+#: backend/app/core/models/base.py:944
 msgid "Créé par"
 msgstr "Created by"
 
-#: backend/app/core/models/base.py:936
+#: backend/app/core/models/base.py:951
 msgid "Dernière modification par"
 msgstr "Last modified by"
 
-#: backend/app/core/models/base.py:941
+#: backend/app/core/models/base.py:956
 msgid "Créé le"
 msgstr "Created on"
 
-#: backend/app/core/models/base.py:946
+#: backend/app/core/models/base.py:961
 msgid "Dernière modification le"
 msgstr "Last modified on"
 
-#: backend/app/core/models/base.py:1118
+#: backend/app/core/models/base.py:1173
 #, python-brace-format
 msgid "La création n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Creation is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:1121
+#: backend/app/core/models/base.py:1176
 #, python-brace-format
 msgid "La mise à jour n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Update is not supported for the transient resource {value}."
 
-#: backend/app/core/models/base.py:1124
+#: backend/app/core/models/base.py:1179
 #, python-brace-format
 msgid "La suppression n'est pas supportée pour la ressource transitoire {value}."
 msgstr "Deletion is not supported for the transient resource {value}."
@@ -926,7 +926,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/teacher.py:28
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:432
-#: backend/app/modules/timetable_base/ui.json:687
+#: backend/app/modules/timetable_base/ui.json:670
 msgid "Prénom"
 msgstr "First name"
 
@@ -934,7 +934,7 @@ msgstr "First name"
 #: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
 #: backend/app/modules/base_school/models/teacher.py:49
-#: backend/app/modules/base_school/ui.json:213
+#: backend/app/modules/base_school/ui.json:296
 msgid "Email"
 msgstr "Email"
 
@@ -962,6 +962,7 @@ msgstr "Identity providers"
 #: backend/app/modules/timetable_base/models/course.py:148
 #: backend/app/modules/timetable_base/models/course.py:234
 #: backend/app/modules/timetable_base/models/course.py:357
+#: backend/app/modules/timetable_base/ui.json:871
 msgid "Groupes"
 msgstr "Groups"
 
@@ -994,7 +995,7 @@ msgid "Dernière connexion"
 msgstr "Last login"
 
 #: backend/app/core/models/user.py:159
-#: backend/app/modules/base_school/ui.json:490
+#: backend/app/modules/base_school/ui.json:579
 msgid "Paramètres"
 msgstr "Settings"
 

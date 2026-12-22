@@ -17,7 +17,7 @@ load_modules()
 
 router = APIRouter(prefix="/api/generic")
 
-from backend.app.core.models.base import TransientModel
+from backend.app.core.models.base import TransientModel, related_field
 
 # Génération 100% automatique de la cartographie des modèles sur la base de leur table SQL
 MODEL_MAP = {
@@ -265,6 +265,16 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         field_type = getattr(model, "_extra_field_types", {}).get(field, Any)
         field_kwargs = {}
         descriptor = getattr(model, field, None)
+        if field_type is Any and isinstance(descriptor, related_field):
+            # Champ lié : il publie le type de la colonne qu'il recopie (booléen, nombre…), comme un
+            # champ `related` d'Odoo — sans quoi l'interface le traite en texte libre et l'API
+            # accepte n'importe quelle valeur. Voir related_field.target_model.
+            target_column = descriptor.target_column(model)
+            if target_column is not None:
+                try:
+                    field_type = target_column.type.python_type
+                except NotImplementedError:
+                    pass
         info = getattr(descriptor, "info", None)
         if info:
             json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}

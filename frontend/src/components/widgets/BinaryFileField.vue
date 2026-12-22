@@ -30,7 +30,7 @@ export interface BinaryValue {
 }
 
 const props = defineProps<{
-  modelValue: BinaryValue | null;
+  modelValue?: BinaryValue | null;
   disabled?: boolean;
 }>();
 

@@ -57,7 +57,7 @@ import { ID_PHOTO_OUTPUT_WIDTH, ID_PHOTO_RATIO } from './photoCrop';
 import { $gettext } from '../../i18n';
 
 const props = defineProps<{
-  modelValue: BinaryValue | null;
+  modelValue?: BinaryValue | null;
   field?: any;
   widgetParams?: any;
   disabled?: boolean;

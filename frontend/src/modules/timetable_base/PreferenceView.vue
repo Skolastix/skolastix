@@ -1,6 +1,8 @@
 <template>
-  <!-- Grille interactive de saisie des vœux (panneau « PreferenceGrid »), à côté de la liste des
-       ressources : la ressource suivie est celle sélectionnée dans l'écran générique. -->
+  <!-- Grille interactive de saisie des vœux (panneau « PreferenceGrid »). La ressource suivie est,
+       au choix : celle sélectionnée dans l'écran générique (panneau posé à côté d'une liste), ou
+       l'enregistrement ouvert dans un formulaire (panneau affiché dans un onglet, nœud « panel » de
+       GenericForm, qui fournit alors `panel.context`). -->
   <main class="main-layout">
     <PreferenceGrid
       :teachers="teachers"
@@ -10,10 +12,10 @@
       :timeslots="timeslots"
       :courses="courses"
       :schools="host.schools.value"
-      :resourceTypeProp="resourceKey === 'teachers' ? 'Teacher' : (resourceKey === 'non_teaching_staffs' ? 'NonTeachingStaff' : (resourceKey === 'classrooms' ? 'Classroom' : (resourceKey === 'divisions' ? 'Division' : (resourceKey === 'courses' ? 'Course' : 'Teacher'))))"
-      :resourceIdProp="selectedIds && selectedIds.length === 1 ? selectedIds[0] : (record && record.id ? record.id : null)"
-      :resourceIdsProp="selectedIds || []"
-      :hideSelectors="['teachers_preferences_tab', 'non_teaching_staffs_preferences_tab', 'classrooms_preferences_tab', 'divisions_preferences_tab', 'courses_preferences_tab'].includes(leafId as string)"
+      :resourceTypeProp="resourceType"
+      :resourceIdProp="resourceId"
+      :resourceIdsProp="resourceIds"
+      :hideSelectors="hideSelectors"
       :hideWeekSelectorProp="panel.gridConfig?.hideWeekSelector || false"
       :hidePeriodSelectorProp="panel.gridConfig?.hidePeriodSelector || false"
     />
@@ -21,14 +23,40 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent } from 'vue';
 import { getAppHost } from '../registry';
 import { courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms } from './timetable';
 
-defineProps<{ panel: any }>();
+const props = defineProps<{ panel: any }>();
 
 const PreferenceGrid = defineAsyncComponent(() => import('./components/PreferenceGrid.vue'));
 
 const host = getAppHost();
-const { resourceKey, selectedIds, record, leafId } = host.selection;
+const { resourceKey: selectionResourceKey, selectedIds, record, leafId } = host.selection;
+
+type ResourceType = 'Teacher' | 'NonTeachingStaff' | 'Classroom' | 'Division' | 'Course';
+const RESOURCE_TYPES: Record<string, ResourceType> = {
+  teachers: 'Teacher',
+  non_teaching_staffs: 'NonTeachingStaff',
+  classrooms: 'Classroom',
+  divisions: 'Division',
+  courses: 'Course',
+};
+
+// Contexte fourni par un formulaire (nœud « panel ») prioritaire sur la sélection de l'écran.
+const context = computed(() => props.panel?.context);
+const resourceType = computed<ResourceType>(() => RESOURCE_TYPES[context.value?.resourceKey ?? selectionResourceKey.value] || 'Teacher');
+const resourceIds = computed<any[]>(() => (context.value ? context.value.recordIds : selectedIds.value) || []);
+const resourceId = computed(() => {
+  if (context.value) return resourceIds.value.length === 1 ? resourceIds.value[0] : null;
+  if (selectedIds.value && selectedIds.value.length === 1) return selectedIds.value[0];
+  return record.value && record.value.id ? record.value.id : null;
+});
+
+// Sélecteurs de ressource de la grille inutiles quand la ressource est déjà choisie ailleurs (liste
+// à côté, ou fiche ouverte) : `gridConfig.hideSelectors` le dit dans ui.json ; à défaut, les onglets
+// « Vœux » historiques, qui ne le déclarent pas.
+const LEGACY_HIDE_SELECTORS_LEAVES = ['teachers_preferences_tab', 'non_teaching_staffs_preferences_tab', 'classrooms_preferences_tab', 'divisions_preferences_tab', 'courses_preferences_tab'];
+const hideSelectors = computed(() => props.panel?.gridConfig?.hideSelectors
+  ?? (!!context.value || LEGACY_HIDE_SELECTORS_LEAVES.includes(leafId.value as string)));
 </script>

@@ -238,6 +238,10 @@ msgstr "Save"
 msgid "Assistant"
 msgstr "Wizard"
 
+#: src/components/GenericForm.vue:798
+msgid "Enregistrez d'abord l'élément pour accéder à ce panneau."
+msgstr "Save the item first to access this panel."
+
 #: src/components/GenericForm.vue:909 src/components/GenericForm.vue:935
 #: src/components/GenericForm.vue:980
 msgid "Valeurs différentes"

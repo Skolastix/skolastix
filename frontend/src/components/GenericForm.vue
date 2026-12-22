@@ -102,6 +102,7 @@ import GenericWizard from './widgets/GenericWizard.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import BinaryFileField from './widgets/BinaryFileField.vue';
 import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
+import ModulePanel from './ModulePanel.vue';
 import { getWidgetForContext } from './widgets/registry';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
@@ -144,12 +145,14 @@ const canPrint = computed(() => {
 
 // Enregistrement(s) COURANT(s) : celui affiché, ou tous ceux de l'édition groupée — jamais une
 // portée plus large, contrairement à l'ancien bouton de portée "list" qui vivait sur GenericList.vue.
+// Sert à l'impression et aux panneaux affichés dans le formulaire (nœud 'panel').
 function resolvePrintIds(): number[] {
   if (isMultiEdit.value) {
     return (props.selectedRecords || []).map((record: any) => record.id).filter((id: any) => id != null);
   }
   return [localModel.value?.id].filter((id: any) => id != null);
 }
+const currentRecordIds = computed<number[]>(() => resolvePrintIds());
 
 function evaluateActionCondition(action: any, model: any) {
   if (!action.condition) return true;
@@ -220,7 +223,10 @@ interface FormField {
   dynamicOptionsFilter?: { sourceField: string; filterQueryParam: string; recordIdQueryParam?: string };
 }
 interface LayoutElement {
-  type: 'field' | 'group' | 'separator' | 'newline' | 'notebook' | 'page';
+  type: 'field' | 'group' | 'separator' | 'newline' | 'notebook' | 'page' | 'panel';
+  // Nœud 'panel' : définition du panneau fourni par un module (component, gridConfig…, comme un
+  // panneau d'écran de ui.json), affiché dans le formulaire — voir parseLayoutElement.
+  panel?: any;
   key?: string;
   string?: string;
   col?: number;
@@ -439,7 +445,7 @@ function fieldLabel(field: FormField | undefined): string | null | undefined {
  * champ — le tester par `!elem.type` le rejetait en silence, et le champ disparaissait du
  * formulaire sans le moindre message.
  */
-const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page']);
+const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page', 'panel']);
 
 function parseLayoutElement(elem: any): LayoutElement | null {
   if (!elem) return null;
@@ -565,6 +571,16 @@ function parseLayoutElement(elem: any): LayoutElement | null {
       notebookId: `nb-${notebookIdCounter++}`,
       children
     };
+  }
+
+  // Panneau fourni par un module (ex. la grille de vœux de timetable_base), affiché DANS le
+  // formulaire, typiquement seul dans un onglet : il n'est adossé à aucun champ, il suit
+  // l'enregistrement ouvert (voir currentRecordIds et le rendu dans FormLayoutGrid). Même
+  // définition qu'un panneau d'écran de ui.json (`component`, `gridConfig`…), plus un
+  // `placeholderText` facultatif, affiché tant qu'il n'y a pas d'enregistrement à suivre.
+  if (elem.type === 'panel') {
+    if (!elem.component) return null;
+    return { type: 'panel', panel: elem };
   }
 
   if (elem.type === 'page') {
@@ -769,6 +785,18 @@ const FormLayoutGrid: any = defineComponent({
                 })
               ])
             ];
+          }
+
+          if (elem.type === 'panel') {
+            // Contexte explicite plutôt que la sélection de l'écran : le formulaire peut être
+            // ouvert ailleurs que dans un écran liste + formulaire (popin, assistant), où la
+            // ligne sélectionnée n'est pas l'enregistrement affiché.
+            const recordIds = currentRecordIds.value;
+            const content = recordIds.length
+              ? h(ModulePanel, { panel: { ...elem.panel, context: { resourceKey: props.resourceKey, recordIds } } })
+              : h('div', { class: 'form-panel-placeholder' },
+                  elem.panel.placeholderText || $gettext("Enregistrez d'abord l'élément pour accéder à ce panneau."));
+            return [ h('div', { class: 'form-layout-panel', style: { gridColumn: '1 / -1', minWidth: '0' } }, [content]) ];
           }
 
           if (elem.type === 'notebook') {
@@ -1217,9 +1245,13 @@ const NotebookLayout: any = defineComponent({
       const pages = notebookProps.pages || [];
       if (activeIndex.value >= pages.length) activeIndex.value = 0;
       const activePage = pages[activeIndex.value];
+      // Onglet occupé uniquement par un (ou des) panneau(x) de module (nœud 'panel') : le panneau
+      // prend toute la place de l'onglet, sans marge (voir .form-notebook--panel-page).
+      const isPanelPage = !!activePage?.children?.length
+        && activePage.children.every((child: LayoutElement) => child.type === 'panel');
 
       return h('div', {
-        class: 'form-notebook',
+        class: ['form-notebook', isPanelPage ? 'form-notebook--panel-page' : ''],
         style: { gridColumn: '1 / -1', width: '100%' }
       }, [
         h('div', { class: 'form-notebook-tabs' }, pages.map((page, i) =>
@@ -1234,7 +1266,7 @@ const NotebookLayout: any = defineComponent({
         )),
         h('div', {
           class: 'form-notebook-page',
-          style: {
+          style: isPanelPage ? { display: 'flex', flexDirection: 'column', width: '100%' } : {
             display: 'grid',
             gridTemplateColumns: notebookProps.inline ? 'max-content 1fr' : 'max-content 1fr max-content 1fr',
             gap: '10px',
@@ -1756,6 +1788,15 @@ function handleDelete() {
   border-radius: var(--radius-lg);
 }
 
+/* Nœud 'panel' : panneau de module dans le formulaire (ex. grille de vœux dans un onglet). */
+.form-panel-placeholder {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
 .group-title {
   grid-column: 1 / -1;
   font-size: 13px;
@@ -1798,6 +1839,45 @@ function handleDelete() {
   gap: 2px;
   border-bottom: 1px solid var(--border-color);
   margin-bottom: 12px;
+}
+
+/* Onglet occupé par un panneau de module (nœud 'panel') : le panneau remplit tout l'espace sous la
+   barre d'onglets, sans la marge intérieure du formulaire ni l'espace sous les onglets, et jusqu'en
+   bas (c'est lui qui défile, pas le formulaire). La barre d'onglets garde sa propre marge. */
+.form-body:has(> .fields-layout-container > .form-notebook--panel-page) {
+  padding: 0;
+  gap: 0;
+}
+/* Les boutons du formulaire gardent les marges que leur donnait la marge intérieure retirée. */
+.form-body:has(> .fields-layout-container > .form-notebook--panel-page) > .form-actions {
+  padding: 16px 10px 10px;
+}
+.form-body:has(> .fields-layout-container > .form-notebook--panel-page) > .fields-layout-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.form-notebook--panel-page {
+  align-self: stretch;
+  min-height: 0;
+}
+.form-notebook--panel-page > .form-notebook-tabs {
+  margin-bottom: 0;
+  padding: 10px 10px 0;
+}
+.form-notebook--panel-page > .form-notebook-page {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.form-notebook--panel-page .form-layout-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.form-notebook--panel-page .form-layout-panel > * {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .form-notebook-tab {

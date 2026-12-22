@@ -641,194 +641,6 @@
     ]
   },
   {
-    "menu": "base_school.teachers_setting",
-    "after": "teachers_list_tab",
-    "insert": [
-      {
-        "id": "teachers_preferences_tab",
-        "title": "Vœux et contraintes",
-        "borderColor": "#F59E0B",
-        "layout": "VERTICAL",
-        "panels": [
-          {
-            "id": "teachers_pref_list",
-            "component": "GenericList",
-            "resourceKey": "teachers",
-            "width": "20%",
-            "listConfig": {
-              "editableInline": false,
-              "allowMultiSelect": true,
-              "disableAdd": true,
-              "columns": {
-                "code": {
-                  "visibleByDefault": false,
-                  "overrideLabel": "Code"
-                },
-                "last_name": {
-                  "visibleByDefault": true,
-                  "overrideLabel": "Nom de famille",
-                  "required": true,
-                  "help": "Nom de famille de l'enseignant"
-                },
-                "first_name": {
-                  "visibleByDefault": true,
-                  "overrideLabel": "Prénom",
-                  "required": true,
-                  "help": "Prénom de l'enseignant"
-                }
-              }
-            }
-          },
-          {
-            "id": "teachers_pref_grid",
-            "component": "PreferenceGrid",
-            "width": "50%"
-          },
-          {
-            "id": "teachers_pref_form",
-            "component": "GenericForm",
-            "resourceKey": "resource_constraints",
-            "width": "30%",
-            "relationName": "constraint_record",
-            "placeholderText": "Veuillez choisir un enseignant dans la liste de gauche pour configurer ses contraintes.",
-            "formConfig": {
-              "editableForm": true,
-              "fields": [
-                {
-                  "id": "group_max_horaire_m",
-                  "children": [
-                    {
-                      "key": "max_hours_per_day",
-                      "overrideLabel": "Journée",
-                      "readOnly": false,
-                      "help": "Nombre maximum d'heures de cours qu'un enseignant peut effectuer par jour.\n- **Valeur type** : 6 à 8 heures.\n- **Impact** : Règle dure dans le solveur."
-                    },
-                    {
-                      "key": "max_hours_per_am",
-                      "overrideLabel": "Matin",
-                      "readOnly": false,
-                      "help": "Volume d'heures maximum autorisées en matinée (avant 12h).\n- **Impact** : Permet de préserver la fatigue matinale."
-                    },
-                    {
-                      "key": "max_hours_per_pm",
-                      "overrideLabel": "Après-midi",
-                      "readOnly": false,
-                      "help": "Volume d'heures maximum autorisées l'après-midi (à partir de 12h).\n- **Impact** : Permet d'éviter les surcharges de fin de journée."
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Max Horaire [M]",
-                  "col": 3
-                },
-                {
-                  "id": "group_maximum_presentiel_p",
-                  "children": [
-                    {
-                      "key": "max_presence_days_per_week",
-                      "overrideLabel": "Jours max / sem.",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "max_presence_hours_per_day",
-                      "overrideLabel": "Journées d'au plus (h)",
-                      "readOnly": false
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Maximum Présentiel [P]",
-                  "col": 2
-                },
-                {
-                  "id": "group_horaires_amenages_a",
-                  "children": [
-                    {
-                      "key": "late_start_days_per_week",
-                      "overrideLabel": "Commencer",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "late_start_time",
-                      "overrideLabel": "jours/sem. au plus tôt à",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "early_end_days_per_week",
-                      "overrideLabel": "Terminer",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "early_end_time",
-                      "overrideLabel": "jours/sem. au plus tard à",
-                      "readOnly": false
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Horaires Aménagés [A]",
-                  "col": 2
-                },
-                {
-                  "id": "group_plages_libres_garanties_g",
-                  "children": [
-                    {
-                      "key": "min_free_days_per_week",
-                      "overrideLabel": "Garantir (journées)",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "min_free_half_days_per_week",
-                      "overrideLabel": "Demi-journées libres",
-                      "readOnly": false
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Plages Libres Garanties [G]",
-                  "col": 2
-                },
-                {
-                  "id": "group_maximum_de_demi_journees_de_travail_j",
-                  "children": [
-                    {
-                      "key": "max_worked_am_per_week",
-                      "overrideLabel": "Matin",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "max_worked_pm_per_week",
-                      "overrideLabel": "Après-midi",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "only_one_half_day_per_day",
-                      "overrideLabel": "Ne travailler \n qu'1/2 j. par j.",
-                      "readOnly": false,
-                      "help": "Interdire strictement d'avoir des cours prévus à la fois le matin et l'après-midi sur un même jour.\n- **Impact** : Règle dure du solveur."
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Maximum de demi-journées de travail [J]",
-                  "col": 2
-                },
-                {
-                  "id": "group_preferences_d_optimisation",
-                  "children": [
-                    {
-                      "key": "max_gap_hours_per_week",
-                      "overrideLabel": "Nombre d'heures de trous tolérées",
-                      "readOnly": false
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Préférences d'Optimisation",
-                  "col": 2
-                }
-              ]
-            }
-          }
-        ]
-      }
-    ]
-  },
-  {
     "menu": "base_school.non_teaching_staffs_setting",
     "after": "non_teaching_staffs_list_tab",
     "insert": [
@@ -1080,6 +892,163 @@
         "readOnly": false,
         "readOnlyExpr": "model.subject_ids && model.subject_ids.length === 1",
         "help": "Calculée automatiquement s'il n'y a qu'une seule matière enseignée ; librement modifiable sinon."
+      }
+    ]
+  },
+  {
+    "panel": "base_school.teachers_form",
+    "into": "notebook",
+    "after": "page_volumes_horaires_annexes",
+    "insert": [
+      {
+        "id": "page_contraintes_mobiles",
+        "type": "page",
+        "string": "Contraintes mobiles",
+        "children": [
+          {
+            "id": "group_max_horaire_m",
+            "children": [
+              {
+                "key": "max_hours_per_day",
+                "overrideLabel": "Journée",
+                "readOnly": false,
+                "help": "Nombre maximum d'heures de cours qu'un enseignant peut effectuer par jour.\n- **Valeur type** : 6 à 8 heures.\n- **Impact** : Règle dure dans le solveur."
+              },
+              {
+                "key": "max_hours_per_am",
+                "overrideLabel": "Matin",
+                "readOnly": false,
+                "help": "Volume d'heures maximum autorisées en matinée (avant 12h).\n- **Impact** : Permet de préserver la fatigue matinale."
+              },
+              {
+                "key": "max_hours_per_pm",
+                "overrideLabel": "Après-midi",
+                "readOnly": false,
+                "help": "Volume d'heures maximum autorisées l'après-midi (à partir de 12h).\n- **Impact** : Permet d'éviter les surcharges de fin de journée."
+              }
+            ],
+            "type": "group",
+            "string": "Max Horaire [M]",
+            "col": 3
+          },
+          {
+            "id": "group_maximum_presentiel_p",
+            "children": [
+              {
+                "key": "max_presence_days_per_week",
+                "overrideLabel": "Jours max / sem.",
+                "readOnly": false
+              },
+              {
+                "key": "max_presence_hours_per_day",
+                "overrideLabel": "Journées d'au plus (h)",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Maximum Présentiel [P]",
+            "col": 2
+          },
+          {
+            "id": "group_horaires_amenages_a",
+            "children": [
+              {
+                "key": "late_start_days_per_week",
+                "overrideLabel": "Commencer",
+                "readOnly": false
+              },
+              {
+                "key": "late_start_time",
+                "overrideLabel": "jours/sem. au plus tôt à",
+                "readOnly": false
+              },
+              {
+                "key": "early_end_days_per_week",
+                "overrideLabel": "Terminer",
+                "readOnly": false
+              },
+              {
+                "key": "early_end_time",
+                "overrideLabel": "jours/sem. au plus tard à",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Horaires Aménagés [A]",
+            "col": 2
+          },
+          {
+            "id": "group_plages_libres_garanties_g",
+            "children": [
+              {
+                "key": "min_free_days_per_week",
+                "overrideLabel": "Garantir (journées)",
+                "readOnly": false
+              },
+              {
+                "key": "min_free_half_days_per_week",
+                "overrideLabel": "Demi-journées libres",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Plages Libres Garanties [G]",
+            "col": 2
+          },
+          {
+            "id": "group_maximum_de_demi_journees_de_travail_j",
+            "children": [
+              {
+                "key": "max_worked_am_per_week",
+                "overrideLabel": "Matin",
+                "readOnly": false
+              },
+              {
+                "key": "max_worked_pm_per_week",
+                "overrideLabel": "Après-midi",
+                "readOnly": false
+              },
+              {
+                "key": "only_one_half_day_per_day",
+                "overrideLabel": "Ne travailler \n qu'1/2 j. par j.",
+                "readOnly": false,
+                "help": "Interdire strictement d'avoir des cours prévus à la fois le matin et l'après-midi sur un même jour.\n- **Impact** : Règle dure du solveur."
+              }
+            ],
+            "type": "group",
+            "string": "Maximum de demi-journées de travail [J]",
+            "col": 2
+          },
+          {
+            "id": "group_preferences_d_optimisation",
+            "children": [
+              {
+                "key": "max_gap_hours_per_week",
+                "overrideLabel": "Nombre d'heures de trous tolérées",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Préférences d'Optimisation",
+            "col": 2
+          }
+        ]
+      },
+      {
+        "id": "page_contraintes_fixes",
+        "type": "page",
+        "string": "Contraintes fixes",
+        "children": [
+          {
+            "id": "teachers_preference_grid",
+            "type": "panel",
+            "component": "PreferenceGrid",
+            "placeholderText": "Enregistrez d'abord l'enseignant pour saisir ses vœux horaires.",
+            "gridConfig": {
+              "hideSelectors": true
+            }
+          }
+        ]
       }
     ]
   },

@@ -31,7 +31,7 @@ msgstr "Assignment"
 #: backend/app/modules/timetable_preparation/models/mef.py:19
 #: backend/app/modules/timetable_preparation/models/ref_weighting_coefficient.py:28
 #: backend/app/modules/timetable_preparation/models/service_planning.py:551
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Pondération"
 msgstr "Weighting"
 
@@ -53,7 +53,7 @@ msgstr "Mixed weightings"
 
 #: backend/app/modules/timetable_preparation/models/course_teacher.py:37
 #: backend/app/modules/timetable_preparation/models/ref_pacte_mission.py:18
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Cours"
 msgstr "Lesson"
 
@@ -66,12 +66,12 @@ msgid "Impossible de pondérer un enseignant qui n'intervient pas sur ce cours :
 msgstr "A teacher who does not teach this lesson cannot be given a weighting: first add them to the lesson's teachers."
 
 #: backend/app/modules/timetable_preparation/models/inline_columns.py:11
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Durée classe entière"
 msgstr "Whole-class duration"
 
 #: backend/app/modules/timetable_preparation/models/inline_columns.py:12
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Durée effectif réduit"
 msgstr "Reduced-size group duration"
 
@@ -84,7 +84,7 @@ msgid "Élèves effectif réduit"
 msgstr "Students in reduced-size group"
 
 #: backend/app/modules/timetable_preparation/models/inline_columns.py:15
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Durée totale"
 msgstr "Total duration"
 
@@ -105,7 +105,7 @@ msgstr "Weekly split-class duration (min)"
 
 #: backend/app/modules/timetable_preparation/models/mef.py:23
 #: backend/app/modules/timetable_preparation/models/service_planning.py:578
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Élèves en effectif réduit"
 msgstr "Students in reduced-size group"
 
@@ -164,12 +164,12 @@ msgstr "Number of occurrences"
 #: backend/app/modules/timetable_preparation/models/teacher.py:94
 #: backend/app/modules/timetable_preparation/models/teacher.py:111
 #: backend/app/modules/timetable_preparation/models/teacher.py:301
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Durée"
 msgstr "Duration"
 
 #: backend/app/modules/timetable_preparation/models/service_planning.py:346
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Périodicité"
 msgstr "Frequency"
 
@@ -182,7 +182,7 @@ msgid "Une semaine sur deux"
 msgstr "Every other week"
 
 #: backend/app/modules/timetable_preparation/models/service_planning.py:350
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Type de regroupement"
 msgstr "Grouping type"
 
@@ -255,7 +255,7 @@ msgid "Alignement"
 msgstr "Alignment"
 
 #: backend/app/modules/timetable_preparation/models/service_planning.py:557
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Professeurs verrouillés"
 msgstr "Locked teachers"
 
@@ -417,12 +417,12 @@ msgid "Lignes Autres établissements"
 msgstr "Other school lines"
 
 #: backend/app/modules/timetable_preparation/models/teacher.py:141
-#: backend/app/modules/timetable_preparation/ui.json:11
+#: backend/app/modules/timetable_preparation/ui.json:12
 msgid "Préférences par niveau"
 msgstr "Preferences by level"
 
 #: backend/app/modules/timetable_preparation/models/teacher.py:148
-#: backend/app/modules/timetable_preparation/ui.json:11
+#: backend/app/modules/timetable_preparation/ui.json:12
 msgid "Incompatibilités (équipe pédagogique)"
 msgstr "Incompatibilities (teaching team)"
 
@@ -480,7 +480,7 @@ msgstr "School"
 
 #: backend/app/modules/timetable_preparation/models/trmd_budget.py:14
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:59
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Discipline"
 msgstr "Discipline"
 
@@ -517,17 +517,17 @@ msgid "Heures pondérées (besoin)"
 msgstr "Weighted hours (requirement)"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:68
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Besoins totaux"
 msgstr "Total requirements"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:69
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Nb postes déf."
 msgstr "No. of perm. posts"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:70
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "H. enseignées déf."
 msgstr "Perm. hours taught"
 
@@ -540,12 +540,12 @@ msgid "Écart ressources déf. - besoins déf."
 msgstr "Perm. resources - perm. requirements gap"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:73
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Nb postes temp."
 msgstr "No. of temp. posts"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:74
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "H. enseignées temp."
 msgstr "Temp. hours taught"
 
@@ -554,12 +554,12 @@ msgid "Heures données à un autre établissement temp."
 msgstr "Temp. hours given to another school"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:76
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Moyens totaux"
 msgstr "Total resources"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:77
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Ressource > besoin"
 msgstr "Resources > requirement"
 
@@ -568,7 +568,7 @@ msgid "HSA (Ressource < besoin)"
 msgstr "HSA (Resources < requirement)"
 
 #: backend/app/modules/timetable_preparation/models/trmd_synthesis.py:79
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "IMP"
 msgstr "IMP"
 
@@ -601,205 +601,209 @@ msgid "Service dans un autre établissement"
 msgstr "Teaching assignment in another school"
 
 #: backend/app/modules/timetable_preparation/ui.json:11
+msgid "Horaires"
+msgstr "Hours"
+
+#: backend/app/modules/timetable_preparation/ui.json:12
 msgid "Préférences d'affectation"
 msgstr "Assignment preferences"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Services par classe"
 msgstr "Teaching assignments by class"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Nom de la classe"
 msgstr "Class name"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "MEF"
 msgstr "MEF"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Effectif prévisionnel"
 msgstr "Expected headcount"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Effectif calculé"
 msgstr "Calculated headcount"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Veuillez choisir une classe dans la liste de gauche pour voir ses services."
 msgstr "Please choose a class from the list on the left to see its teaching assignments."
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "MEF / Division"
 msgstr "MEF / Class"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 #: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:95
 msgid "Matière"
 msgstr "Subject"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Effectif"
 msgstr "Headcount"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Durée dédoublement"
 msgstr "Split-class duration"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Professeur(s)"
 msgstr "Teacher(s)"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Répartitions"
 msgstr "Distributions"
 
-#: backend/app/modules/timetable_preparation/ui.json:19
+#: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Occurrences"
 msgstr "Occurrences"
 
-#: backend/app/modules/timetable_preparation/ui.json:20
+#: backend/app/modules/timetable_preparation/ui.json:21
 msgid "Heures par discipline / MEF"
 msgstr "Hours by discipline / MEF"
 
-#: backend/app/modules/timetable_preparation/ui.json:20
+#: backend/app/modules/timetable_preparation/ui.json:21
 msgid "Temps / élève hebdo"
 msgstr "Weekly time / student"
 
-#: backend/app/modules/timetable_preparation/ui.json:21
+#: backend/app/modules/timetable_preparation/ui.json:22
 msgid "Heures par professeur / division"
 msgstr "Hours by teacher / class"
 
-#: backend/app/modules/timetable_preparation/ui.json:21
+#: backend/app/modules/timetable_preparation/ui.json:22
 msgid "Professeur"
 msgstr "Teacher"
 
-#: backend/app/modules/timetable_preparation/ui.json:22
+#: backend/app/modules/timetable_preparation/ui.json:23
 msgid "Professeurs par discipline / division"
 msgstr "Teachers by discipline / class"
 
-#: backend/app/modules/timetable_preparation/ui.json:23
+#: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Répartitions par discipline / division"
 msgstr "Distributions by discipline / class"
 
-#: backend/app/modules/timetable_preparation/ui.json:23
+#: backend/app/modules/timetable_preparation/ui.json:24
 msgid "Total heures"
 msgstr "Total hours"
 
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "TRMD"
 msgstr "TRMD"
 
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Heures enseignées"
 msgstr "Hours taught"
 
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Heures pondérées"
 msgstr "Weighted hours"
 
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Heures données déf."
 msgstr "Perm. hours given"
 
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Écart déf."
 msgstr "Perm. gap"
 
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "Heures données temp."
 msgstr "Temp. hours given"
 
-#: backend/app/modules/timetable_preparation/ui.json:24
+#: backend/app/modules/timetable_preparation/ui.json:25
 msgid "HSA"
 msgstr "HSA"
 
-#: backend/app/modules/timetable_preparation/ui.json:25
+#: backend/app/modules/timetable_preparation/ui.json:26
 msgid "Seuils de spécialité"
 msgstr "Specialist subject thresholds"
 
-#: backend/app/modules/timetable_preparation/ui.json:26
+#: backend/app/modules/timetable_preparation/ui.json:27
 msgid "Élèves à regrouper / séparer"
 msgstr "Students to group together / separate"
 
-#: backend/app/modules/timetable_preparation/ui.json:27
+#: backend/app/modules/timetable_preparation/ui.json:28
 #: backend/app/modules/timetable_preparation/wizards/course_generation.py:230
 msgid "Générer les cours"
 msgstr "Generate lessons"
 
-#: backend/app/modules/timetable_preparation/ui.json:28
+#: backend/app/modules/timetable_preparation/ui.json:29
 #: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:69
 msgid "Affecter les professeurs"
 msgstr "Assign teachers"
 
-#: backend/app/modules/timetable_preparation/ui.json:29
+#: backend/app/modules/timetable_preparation/ui.json:30
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:241
 msgid "Générer les groupes de spécialité"
 msgstr "Generate specialist subject groups"
 
-#: backend/app/modules/timetable_preparation/ui.json:30
+#: backend/app/modules/timetable_preparation/ui.json:31
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:347
 msgid "Affectation des élèves aux classes"
 msgstr "Assignment of students to classes"
 
-#: backend/app/modules/timetable_preparation/ui.json:33
+#: backend/app/modules/timetable_preparation/ui.json:34
 msgid "Pondérations"
 msgstr "Weightings"
 
-#: backend/app/modules/timetable_preparation/ui.json:36
+#: backend/app/modules/timetable_preparation/ui.json:37
 msgid "Liste des services"
 msgstr "Service list"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Services"
 msgstr "Teaching assignments"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 #, python-brace-format
 msgid "%{count} / %{total} services pourvus"
 msgstr "%{count} / %{total} services staffed"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 #, python-brace-format
 msgid "%{count} cours"
 msgstr "%{count} lessons"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Services sans enseignant"
 msgstr "Services without a teacher"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Enseignants en sous-service"
 msgstr "Teachers under their service obligation"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Enseignants en sur-service"
 msgstr "Teachers over their service obligation"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Disciplines dont les HSA nécessaires dépassent la dotation"
 msgstr "Disciplines whose required overtime (HSA) exceeds the allocation"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Dotation horaire globale"
 msgstr "Overall hours allocation"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "besoins"
 msgstr "needs"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Heures postes employées"
 msgstr "Post hours used"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Heures supplémentaires nécessaires"
 msgstr "Overtime hours required"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Heures postes non employées"
 msgstr "Post hours unused"
 
-#: backend/app/modules/timetable_preparation/ui.json:37
+#: backend/app/modules/timetable_preparation/ui.json:38
 msgid "HSA nécessaires"
 msgstr "Required overtime (HSA)"
 
