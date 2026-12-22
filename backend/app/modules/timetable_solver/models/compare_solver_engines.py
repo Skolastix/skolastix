@@ -25,7 +25,7 @@ sont mesurés — c'est tout ce que la comparaison "temps + score à budget éga
 chaque session est explicitement `rollback()`ée avant fermeture, jamais committée.
 
 Usage :
-    PYO3_PYTHON=/home/ubuntu/klepsydrix/backend/.venv/bin/python \\
+    PYO3_PYTHON="$PWD/backend/.venv/bin/python" \\
     backend/.venv/bin/python -m backend.app.modules.timetable_solver.models.compare_solver_engines \\
         [--repetitions 3] [--course-placement-seconds 15] [--classroom-assignment-seconds 15] \\
         [--teachers 8] [--courses 25] [--classrooms 6] [--real-demo-data]
