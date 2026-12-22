@@ -636,7 +636,7 @@
                       "readOnly": "model.id != null"
                     },
                     {
-                      "key": "divisions",
+                      "key": "division_ids",
                       "readOnly": false
                     },
                     {

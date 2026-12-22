@@ -69,3 +69,43 @@ class TestRealUiJson:
         walk(data)
         assert targets, "aucune cible d'écran trouvée : le test ne vérifie plus rien"
         assert not [t for t in targets if t not in screens]
+
+    def test_every_form_field_exists_in_its_resource(self):
+        # Un champ de formulaire dont la clé n'existe pas dans le schéma de sa ressource est ignoré
+        # SANS AUCUN message par la fiche (GenericForm.vue::parseLayoutElement) : constaté sur
+        # « Classes concernées » des contraintes 2 à 2, déclaré `divisions` au lieu de
+        # `division_ids` et donc absent de l'écran — impossible de limiter une contrainte à
+        # certaines classes depuis l'interface.
+        from backend.app.core.api.generic import MODEL_MAP, make_pydantic_model
+        from backend.app.core.modules.ui import assembled_ui
+
+        forms = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                if node.get("component") == "GenericForm" and node.get("resourceKey") \
+                        and (node.get("formConfig") or {}).get("fields"):
+                    forms.append((node["id"], node["resourceKey"], node["formConfig"]["fields"]))
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        def keys(fields):
+            for field in fields:
+                if isinstance(field, str):
+                    yield field
+                elif isinstance(field, dict):
+                    if field.get("type") in ("notebook", "page", "group"):
+                        yield from keys(field.get("children", []))
+                    elif "key" in field and field.get("type") not in ("panel", "separator", "newline"):
+                        yield field["key"]
+
+        walk(assembled_ui())
+        assert forms, "aucun formulaire trouvé : le test ne vérifie plus rien"
+        missing = []
+        for panel_id, resource, fields in forms:
+            properties = make_pydantic_model(MODEL_MAP[resource], include_id=True).model_json_schema()["properties"]
+            missing += [f"{panel_id} ({resource}) : {key}" for key in keys(fields) if key not in properties]
+        assert not missing, "\n".join(missing)

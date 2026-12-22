@@ -607,6 +607,8 @@ s'applique à toutes les salles sélectionnées.
 propre), mais un formulaire de contraintes **entre deux matières précises**, éventuellement
 restreint à certaines classes. Groupes de réglages :
 
+- **Cible et périmètre** : les deux matières, les **classes concernées** (laisser vide pour que
+  la contrainte s'applique à toutes les classes) et le caractère optionnel de la contrainte.
 - **Incompatibilités** (un seul choix actif à la fois) : même demi-journée interdite, même jour
   interdit (coché par défaut), deux jours consécutifs interdits, ou un nombre minimum de
   demi-journées d'écart à respecter.
