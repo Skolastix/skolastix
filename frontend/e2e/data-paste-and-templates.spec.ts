@@ -67,7 +67,7 @@ test("un modèle d'export enregistré se réapplique et pilote les colonnes expo
   await page.goto('/timetable_root/teachers_setting/teachers_list_tab');
   await expect(page.locator('tr.body-tr').first()).toBeVisible({ timeout: 30000 });
   const openDialog = async () => {
-    await page.locator('.dropdown-menu-button', { hasText: 'Données' }).locator('button').click();
+    await page.locator('.dropdown-menu-button', { hasText: 'Importer / Exporter' }).locator('button').click();
     await page.getByRole('menuitem', { name: 'Exporter en choisissant les colonnes…' }).click();
     await expect(page.getByText('Champs disponibles')).toBeVisible();
   };

@@ -6567,7 +6567,7 @@ de données ». Lot 0 (droits sur toute lecture) : § 18.M.
 | `core/data_exchange/settings.py` | Paramètre système `DATA_IMPORT_MAX_ROWS` |
 | `core/models/export_template.py`, `core/models/data_import_mapping.py` | Modèles d'export, correspondances mémorisées (§ K) |
 | `core/api/generic.py` | Routes `GET …/{ressource}/exchange_fields`, `GET …/{ressource}/import_action`, `POST …/{ressource}/export` |
-| `frontend/src/components/DropdownMenuButton.vue` | Bouton à menu déroulant, partagé par « Imprimer » et « Données » |
+| `frontend/src/components/DropdownMenuButton.vue` | Bouton à menu déroulant, partagé par « Imprimer » et « Importer / Exporter » |
 | `frontend/src/components/DataExportDialog.vue` | Export avec choix des colonnes et modèles d'export (§ K) |
 | `frontend/src/utils/clipboardTable.ts` | Tableau ↔ texte séparé par des tabulations (presse-papiers) |
 | `frontend/src/utils/dataExchange.ts` | Arbre des champs exportables, collage → fichier d'import (§ K) |
@@ -6637,11 +6637,13 @@ l'impression. Les routes d'échange sont enregistrées avant `/{item_id}` (sinon
 serait pris pour un identifiant) et seulement pour les modèles réels (pas les `TransientModel`).
 
 **Capacités** : `whoami` renvoie `capabilities: {export, import}` ; l'interface n'affiche le menu
-« Données » qu'à qui peut s'en servir, le serveur revérifie à chaque appel.
+« Importer / Exporter » qu'à qui peut s'en servir, le serveur revérifie à chaque appel.
 
 ### E. Interface
 
-- **Menu « Données »** (`GenericList.vue`) dans la barre d'actions, à côté d'« Imprimer », par
+- **Menu « Importer / Exporter »** (`GenericList.vue`) dans la barre d'actions, à côté d'« Imprimer »
+  (libellé selon les capacités du compte : « Importer / Exporter », « Exporter » ou « Importer » ;
+  icône à deux flèches opposées), par
   `DropdownMenuButton.vue` — composant extrait de `ReportPrintMenu.vue` quand ce second menu est
   apparu (« Imprimer » l'utilise désormais). Absent d'une liste transitoire (`list_preview`,
   `title` vide). Infobulle et badge sur le modèle d'« Imprimer » (sélection, sinon toute la liste).
@@ -6762,7 +6764,7 @@ de l'API, du solveur, sans régler le cas des fichiers d'un autre logiciel).
 
 - **`WizardDataImport`** (`wizard_data_imports`), `TransientModel` du socle conduit par
   `GenericWizard.vue` — aucun composant dédié. `GenericList.vue` l'ouvre dans une `BaseModal` depuis le
-  menu « Données » ; l'enregistrement initial reçoit `target_resource`, que chaque étape repasse au
+  menu « Importer / Exporter » ; l'enregistrement initial reçoit `target_resource`, que chaque étape repasse au
   serveur (`rpcParams`), comme le fichier (patron § 15.AB : le fichier transite par le formulaire).
 - **Étapes construites pour la ressource** : `GET /api/generic/{ressource}/import_action` (groupe
   « Import de données » exigé) renvoie l'action, dont la liste des champs de la correspondance

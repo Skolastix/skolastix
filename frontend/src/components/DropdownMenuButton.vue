@@ -1,7 +1,7 @@
 <!--
   Bouton qui déroule une liste d'entrées — mécanique commune (bouton, menu flottant positionné par
   Floating UI, fermeture au clic extérieur), extraite de ReportPrintMenu.vue quand un second menu
-  du même genre est apparu (« Données » : export et import, voir architecture.md § 29). Le contenu
+  du même genre est apparu (« Importer / Exporter », voir architecture.md § 29). Le contenu
   du bouton (icône, libellé) et l'action de chaque entrée restent à l'appelant.
 -->
 <template>

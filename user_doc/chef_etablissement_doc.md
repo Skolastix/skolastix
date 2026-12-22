@@ -942,7 +942,7 @@ du compte, ajouter le groupe. Un export ne montre jamais plus que ce que le comp
    colonnes affichées (sélecteur de colonnes).
 2. Sélectionnez des lignes si vous ne voulez qu'elles. Sans sélection, c'est **toute la liste
    affichée** qui part, toutes pages confondues.
-3. Menu **Données** › **Exporter**, puis le format : **Excel (.xlsx)**, **LibreOffice (.ods)** ou
+3. Menu **Importer / Exporter** › **Exporter**, puis le format : **Excel (.xlsx)**, **LibreOffice (.ods)** ou
    **CSV**. Le fichier se télécharge.
 
 Le fichier reprend les colonnes affichées, sous leur nom à l'écran, et les valeurs telles que vous
@@ -951,7 +951,7 @@ nombres restent des dates et des nombres dans Excel et LibreOffice.
 
 ### Choisir les colonnes, et les retrouver la fois suivante
 
-**Données** › **Exporter en choisissant les colonnes…** ouvre une fenêtre en deux parties : à gauche
+**Importer / Exporter** › **Exporter en choisissant les colonnes…** ouvre une fenêtre en deux parties : à gauche
 les champs disponibles, à droite les colonnes exportées (au départ, celles de la liste). Cliquez un
 champ pour l'ajouter ; la flèche ▸ d'un champ qui désigne un autre objet (l'établissement d'un
 enseignant, par exemple) le déplie pour exporter un champ de cet objet (son code UAI). Ordonnez avec
@@ -970,7 +970,7 @@ habituelle du navigateur), ni si le curseur est dans un champ de saisie.
 
 ### Exporter pour réimporter
 
-Pour modifier des données existantes dans un tableur, partez de **Données** › **Exporter pour
+Pour modifier des données existantes dans un tableur, partez de **Importer / Exporter** › **Exporter pour
 réimporter (Excel, .xlsx)**. Ce fichier a une colonne **id** en tête (l'identifiant de chaque ligne)
 et désigne les relations par leur identifiant (colonnes en `…/id`). Modifiez les valeurs, ajoutez des
 lignes (laissez leur **id** vide), puis réimportez le fichier : les lignes existantes sont mises à
@@ -978,7 +978,7 @@ jour, les nouvelles créées. Ne modifiez pas la colonne **id**.
 
 ### Importer un fichier
 
-1. Ouvrez la liste à alimenter, puis **Données** › **Importer…**.
+1. Ouvrez la liste à alimenter, puis **Importer / Exporter** › **Importer…**.
 2. **Fichier** : choisissez un fichier CSV, Excel (.xlsx) ou LibreOffice (.ods). La première ligne
    doit donner les noms des colonnes. Pour un classeur à plusieurs feuilles, indiquez la feuille.
 3. **Correspondance des colonnes** : pour chaque colonne du fichier, l'application propose le champ

@@ -456,7 +456,8 @@ l'utilisateur : un export ne montre jamais plus que l'écran (FR-017). Le groupe
 « Export de données » et « Import de données » ; les autres comptes n'en font pas partie par défaut,
 l'administrateur les y ajoute dans « Comptes & droits ».
 
-**Ce qui est exporté.** Depuis le menu **« Données »** de la barre d'actions de la liste :
+**Ce qui est exporté.** Depuis le menu **« Importer / Exporter »** de la barre d'actions de la liste
+(intitulé « Exporter » ou « Importer » seulement pour un compte qui n'a qu'un des deux droits) :
 - les lignes **sélectionnées**, ou, sans sélection, **toute la liste telle qu'elle est affichée**
   (filtres et tri appliqués, toutes pages confondues), dans l'ordre affiché ;
 - les **colonnes visibles**, sous leur libellé d'écran ;
@@ -480,7 +481,7 @@ le curseur est dans un champ de saisie.
 tête) est neutralisée à l'export, pour qu'un tableur ne l'exécute jamais. XLSX et ODS sont refusés
 au-delà de 200 Mo une fois décompressés (« bombe ZIP »).
 
-**Export compatible import.** Menu « Données » › « Exporter pour réimporter » : le même export, avec
+**Export compatible import.** Menu « Importer / Exporter » › « Exporter pour réimporter » : le même export, avec
 en tête une colonne `id` (identifiant externe), les relations désignées par l'identifiant externe de
 leur cible (colonnes `champ/id`), les colonnes titrées par leur nom technique, et une relation à
 plusieurs lignes (one2many) écrite sur une ligne par enfant. C'est le point de départ recommandé pour
@@ -491,7 +492,7 @@ de création (lignes nouvelles) ou de modification (lignes existantes) ; un doma
 s'applique aussi (une ligne hors domaine ne peut pas être mise à jour). Toutes les listes sont
 importables, sauf un modèle qui le refuse explicitement (`__importable__ = False`) et les assistants.
 
-**Déroulé de l'import** (menu « Données » › « Importer… », assistant en quatre étapes) :
+**Déroulé de l'import** (menu « Importer / Exporter » › « Importer… », assistant en quatre étapes) :
 1. **Fichier** : CSV (séparateur et encodage détectés), Excel (`.xlsx`) ou LibreOffice (`.ods`),
    feuille au choix ; la première ligne non vide donne les noms des colonnes.
 2. **Correspondance des colonnes** : proposée d'office (nom technique du champ, puis libellé, sans
@@ -528,7 +529,7 @@ importables, sauf un modèle qui le refuse explicitement (`__importable__ = Fals
   `DATA_IMPORT_MAX_ROWS`.
 - L'auteur des enregistrements créés ou modifiés (champs d'audit) est l'utilisateur qui importe.
 
-**Export avec choix des colonnes.** Menu « Données » › « Exporter en choisissant les colonnes… » :
+**Export avec choix des colonnes.** Menu « Importer / Exporter » › « Exporter en choisissant les colonnes… » :
 une fenêtre propose l'arbre des champs exportables de la liste ; une relation se déplie pour exporter
 un champ de l'objet lié (ex. « Établissement Principal / Code UAI »), sur trois niveaux au plus. Les
 colonnes choisies s'ordonnent (monter, descendre, retirer). Une cible que l'utilisateur ne peut pas

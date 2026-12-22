@@ -1,5 +1,5 @@
 /**
- * Menu « Données » et Ctrl+C de la liste générique (voir architecture.md § 29).
+ * Menu « Importer / Exporter » et Ctrl+C de la liste générique (voir architecture.md § 29).
  *
  * - le menu n'apparaît qu'à qui a la capacité `export` (groupe « Export de données », annoncé par
  *   whoami) et sur une vraie ressource (pas une liste transitoire) ;
@@ -56,7 +56,7 @@ async function mountList(capabilities: { export: boolean; import: boolean }, tit
 }
 
 function dataMenu(wrapper: any) {
-  return wrapper.findAll('.dropdown-menu-button').find((menu: any) => menu.text().includes('Données'));
+  return wrapper.findAll('.dropdown-menu-button').find((menu: any) => /Importer|Exporter/.test(menu.text()));
 }
 
 beforeEach(() => {
@@ -66,8 +66,16 @@ beforeEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('menu « Données »', () => {
-  it("est absent sans la capacité d'export", async () => {
+describe('menu « Importer / Exporter »', () => {
+  it('porte le libellé de ce que le compte peut faire', async () => {
+    expect(dataMenu(await mountList({ export: true, import: true })).text()).toContain('Importer / Exporter');
+    document.body.innerHTML = '';
+    expect(dataMenu(await mountList({ export: true, import: false })).text()).toMatch(/^\s*Exporter/);
+    document.body.innerHTML = '';
+    expect(dataMenu(await mountList({ export: false, import: true })).text()).toMatch(/^\s*Importer/);
+  });
+
+  it("est absent sans aucun des deux droits", async () => {
     const wrapper = await mountList({ export: false, import: false });
     expect(dataMenu(wrapper)).toBeUndefined();
   });

@@ -19,7 +19,7 @@ test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) =
   await rows.nth(0).click();
   await rows.nth(1).click({ modifiers: ['Control'] });
 
-  const dataMenu = page.locator('.dropdown-menu-button', { hasText: 'Données' });
+  const dataMenu = page.locator('.dropdown-menu-button', { hasText: 'Importer / Exporter' });
   await expect(dataMenu).toContainText('(2)');
   await dataMenu.locator('button').click();
 

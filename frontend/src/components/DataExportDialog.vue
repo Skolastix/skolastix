@@ -1,5 +1,5 @@
 <!--
-  Export avec choix des colonnes (menu « Données » de GenericList.vue, voir architecture.md § 29.K) :
+  Export avec choix des colonnes (menu « Importer / Exporter » de GenericList.vue, voir architecture.md § 29.K) :
   arbre des champs exportables, relations dépliables (chemins `classe/établissement/nom`, chargés à la
   demande), colonnes choisies et ordonnées, format, export compatible import, modèles d'export
   enregistrés (ressource générique `export_templates`, privés ou partagés).

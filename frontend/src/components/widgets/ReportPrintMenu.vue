@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 // Le menu déroulant lui-même (bouton, positionnement, clic extérieur) vit dans
-// DropdownMenuButton.vue, partagé avec le menu « Données » de GenericList.vue (export, import).
+// DropdownMenuButton.vue, partagé avec le menu « Importer / Exporter » de GenericList.vue (export, import).
 import { computed, ref } from 'vue';
 import DropdownMenuButton, { type DropdownMenuItem } from '../DropdownMenuButton.vue';
 import { useNotificationStore } from '../../stores/notifications';

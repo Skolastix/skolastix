@@ -48,7 +48,7 @@
           {{ isTreeMode ? '🌳 ' + $gettext('Vue arbre') : '☰ ' + $gettext('Vue liste') }}
         </button>
       </div>
-      <!-- Menu « Données » (voir architecture.md § 29) : export de la sélection, sinon de toute la
+      <!-- Menu « Importer / Exporter » (voir architecture.md § 29) : export de la sélection, sinon de toute la
            liste filtrée telle qu'elle est affichée (colonnes visibles, ordre de tri). Visible pour
            qui appartient au groupe « Export de données » ; le serveur revérifie à chaque appel.
            Absent d'une liste transitoire (list_preview, title vide : aucune ressource). -->
@@ -56,17 +56,20 @@
         v-if="dataMenuItems.length"
         :items="dataMenuItems"
         :loading="dataExchangePending"
-        :tooltip="selectedIds.size
-          ? $gettext('Exporter uniquement les %{count} ligne(s) sélectionnée(s)', { count: selectedIds.size })
-          : $gettext('Exporter toute la liste affichée (aucune ligne sélectionnée)')"
+        :tooltip="!capabilities.export
+          ? $gettext('Importer des données dans cette liste')
+          : selectedIds.size
+            ? $gettext('Exporter uniquement les %{count} ligne(s) sélectionnée(s)', { count: selectedIds.size })
+            : $gettext('Exporter toute la liste affichée (aucune ligne sélectionnée)')"
         @select="onDataMenuSelect"
       >
         <template #icon>
+          <!-- Deux flèches opposées : l'aller-retour entre l'application et un tableur. -->
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
           </svg>
         </template>
-        {{ $gettext('Données') }}<span v-if="selectedIds.size">{{ ` (${selectedIds.size})` }}</span>
+        {{ dataMenuLabel }}<span v-if="selectedIds.size && capabilities.export">{{ ` (${selectedIds.size})` }}</span>
       </DropdownMenuButton>
       <!-- Bouton unique "Imprimer" (ReportPrintMenu) déroule la liste des rapports disponibles ;
            chacun imprime la sélection courante si elle existe, sinon toute la liste accessible. -->
@@ -352,7 +355,7 @@
       </div>
     </div>
 
-    <!-- Export avec choix des colonnes et modèles d'export (menu « Données »). -->
+    <!-- Export avec choix des colonnes et modèles d'export (menu « Importer / Exporter »). -->
     <DataExportDialog
       v-if="exportDialog"
       :resource="title"
@@ -362,7 +365,7 @@
       @close="exportDialog = null"
     />
 
-    <!-- Assistant d'import (menu « Données ») : l'assistant générique sur `wizard_data_imports`. -->
+    <!-- Assistant d'import (menu « Importer / Exporter ») : l'assistant générique sur `wizard_data_imports`. -->
     <BaseModal
       :model-value="importWizard !== null"
       :title="$gettext('Importer des données')"
@@ -1329,7 +1332,7 @@ api.fetchWhoAmICached().then(who => {
 }).catch(() => {});
 
 // ==========================================
-// IMPORT ET EXPORT (menu « Données », Ctrl+C — voir architecture.md § 29)
+// IMPORT ET EXPORT (menu « Importer / Exporter », Ctrl+C — voir architecture.md § 29)
 // ==========================================
 const notificationStore = useNotificationStore();
 const dataExchangePending = ref(false);
@@ -1347,6 +1350,14 @@ function displayedTargetItems(): any[] {
 function exportableColumns() {
   return visibleColumns.value.filter(column => !!getFieldDef(column.key));
 }
+
+// Libellé selon ce que le compte peut faire : jamais d'action annoncée qu'il ne pourrait pas lancer.
+const dataMenuLabel = computed(() => {
+  if (capabilities.value.export && capabilities.value.import && !props.listConfig?.disableAdd) {
+    return $gettext('Importer / Exporter');
+  }
+  return capabilities.value.export ? $gettext('Exporter') : $gettext('Importer');
+});
 
 const dataMenuItems = computed<DropdownMenuItem[]>(() => {
   if (!props.title) return [];
@@ -2475,7 +2486,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
    voir assets/main.css) — sans cette réduction ciblée, lui seul dicterait une hauteur de barre bien
    supérieure aux autres widgets compacts (Regrouper par/Filtrer, padding 4px 10px), empêchant
    .list-actions-bar d'atteindre la même hauteur que .list-pagination malgré un padding identique.
-   Même réduction pour le menu « Données » (export, import) : tous deux reposent sur
+   Même réduction pour le menu « Importer / Exporter » (export, import) : tous deux reposent sur
    DropdownMenuButton.vue, d'où le ciblage de sa classe racine.
    Ciblage depuis le composant appelant plutôt qu'un nouveau prop size sur ReportPrintMenu : ce
    composant n'a aujourd'hui aucune infrastructure de variantes de taille (pas de classe .btn-sm
@@ -2483,6 +2494,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .list-actions-bar .dropdown-menu-button :deep(.btn) {
   padding: 4px 12px;
   font-size: 12px;
+  /* « Importer / Exporter » ne se coupe pas sur deux lignes dans un panneau étroit. */
+  white-space: nowrap;
 }
 
 .generic-list-container {

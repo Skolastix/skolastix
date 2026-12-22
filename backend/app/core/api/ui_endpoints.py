@@ -169,7 +169,7 @@ def whoami(
         "is_admin": is_super_admin(session) or "Admin" in group_names,
         "must_change_password": must_change_password,
         # Import et export génériques (architecture.md § 29) : l'interface n'affiche le menu
-        # « Données » qu'à qui peut s'en servir ; le serveur le revérifie à chaque appel.
+        # « Importer / Exporter » qu'à qui peut s'en servir ; le serveur le revérifie à chaque appel.
         "capabilities": {
             "export": EXPORT_GROUP in group_names,
             "import": IMPORT_GROUP in group_names,

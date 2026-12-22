@@ -1659,10 +1659,6 @@ msgstr "Export only the %{count} selected row(s)"
 msgid "Exporter toute la liste affichée (aucune ligne sélectionnée)"
 msgstr "Export the whole displayed list (no row selected)"
 
-#: src/components/GenericList.vue
-msgid "Données"
-msgstr "Data"
-
 #: src/services/api.ts
 msgid "Erreur lors de la récupération des champs."
 msgstr "Could not load the fields."
@@ -1766,3 +1762,15 @@ msgstr "Export with chosen columns…"
 #: src/components/GenericList.vue
 msgid "%{count} ligne(s) collée(s) : vérifiez la correspondance, testez, puis importez."
 msgstr "%{count} row(s) pasted: check the mapping, test, then import."
+
+#: src/components/GenericList.vue
+msgid "Importer / Exporter"
+msgstr "Import / Export"
+
+#: src/components/GenericList.vue
+msgid "Importer"
+msgstr "Import"
+
+#: src/components/GenericList.vue
+msgid "Importer des données dans cette liste"
+msgstr "Import data into this list"

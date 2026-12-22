@@ -358,7 +358,7 @@ L'import construit `{"…": …, "children_ids": [{…}, {…}]}` à partir d'un
 
 Aucun nouveau composant n'est prévu, sauf nécessité constatée en codant.
 
-- **Barre d'actions de `GenericList`**, à côté de « Imprimer » : un menu « Données » avec
+- **Barre d'actions de `GenericList`**, à côté de « Imprimer » : un menu « Importer / Exporter » avec
   « Exporter… » et « Importer… ». L'export porte sur la sélection, sinon sur toute la liste
   filtrée, avec le même badge et la même infobulle que l'impression.
 - **Exporter** : une fenêtre avec le format, l'option « compatible import », puis au lot 3 le choix
@@ -530,7 +530,7 @@ rapport, assistant), documentation à jour.
 
 **Étapes frontend**
 
-1. `GenericList.vue`, barre d'actions : un menu « Données » avec « Exporter… », visible selon la
+1. `GenericList.vue`, barre d'actions : un menu « Importer / Exporter » avec « Exporter… », visible selon la
    capacité. L'export porte sur la sélection, sinon sur la liste filtrée, avec la même logique que
    `resolveListPrintIds`.
 2. Une petite fenêtre d'export : format, et colonnes visibles par défaut.
@@ -568,7 +568,7 @@ rapport, assistant), documentation à jour.
 **Tests frontend**
 - Vitest : la fonction qui construit le texte du presse-papiers (ordre des colonnes, valeurs
   affichées, échappement des tabulations et retours à la ligne).
-- Vitest : la visibilité du menu « Données » selon les capacités.
+- Vitest : la visibilité du menu « Importer / Exporter » selon les capacités.
 - Playwright, nouveau `frontend/e2e/data-export.spec.ts` : sélectionner deux lignes, exporter en
   CSV, puis vérifier le fichier téléchargé.
 
@@ -625,7 +625,7 @@ dans un tableur ; vérification avec un compte sans le groupe (pas de bouton, 40
 
 **Étapes frontend**
 
-1. « Importer… » dans le menu « Données », visible selon la capacité `import`. Il ouvre
+1. « Importer… » dans le menu « Importer / Exporter », visible selon la capacité `import`. Il ouvre
    l'assistant générique sur la ressource de la liste.
 2. Étape de correspondance : `list_preview` éditable (colonne du fichier, exemple de valeur, champ
    visé). Si le widget ne permet pas une liste déroulante par ligne, on l'étend par configuration,

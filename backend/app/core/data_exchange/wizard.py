@@ -1,7 +1,7 @@
 """
 Assistant d'import générique (architecture.md § 29.J) : un `TransientModel` du socle, conduit par
 l'assistant générique de l'interface (`GenericWizard.vue`) — aucun composant dédié. Il s'ouvre depuis
-le menu « Données » de n'importe quelle liste, qui lui passe la ressource visée (`target_resource`).
+le menu « Importer / Exporter » de n'importe quelle liste, qui lui passe la ressource visée (`target_resource`).
 
 Étapes (`import_action`, construites pour la ressource : la liste des champs proposés dans la
 correspondance dépend du modèle) :
