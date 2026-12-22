@@ -89,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed, defineComponent, h } from 'vue';
+import { ref, reactive, watch, computed, defineComponent, h, cloneVNode } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
@@ -227,6 +227,10 @@ interface LayoutElement {
   // Nœud 'panel' : définition du panneau fourni par un module (component, gridConfig…, comme un
   // panneau d'écran de ui.json), affiché dans le formulaire — voir parseLayoutElement.
   panel?: any;
+  // Groupe ou onglet : met en évidence ses champs « actifs » (valeur non neutre, voir
+  // isActiveValue) et estompe les autres ; un onglet affiche en plus leur nombre. Hérité par les
+  // groupes imbriqués.
+  highlightActive?: boolean;
   key?: string;
   string?: string;
   col?: number;
@@ -328,6 +332,10 @@ interface FormConfig {
   // TransientModel singleton) où l'écran intermédiaire du formulaire n'a pas d'intérêt propre :
   // voir autoOpenActionId ci-dessous.
   autoOpenActionId?: string;
+  // Valeurs « neutres » en plus des valeurs vides (null, '', false, liste vide) : un champ qui en
+  // porte une n'est pas « actif » pour la mise en évidence des réglages (voir highlightActive,
+  // isActiveValue), ex. ["NONE", 0] pour une liste « Aucun » ou un nombre à zéro.
+  neutralValues?: any[];
 }
 
 const props = defineProps<{
@@ -536,6 +544,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
       string: elem.string,
       col: elem.col || 2,
       span: elem.span,
+      highlightActive: elem.highlightActive === true,
       children
     };
   }
@@ -594,6 +603,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
     return {
       type: 'page',
       string: elem.string,
+      highlightActive: elem.highlightActive === true,
       children
     };
   }
@@ -640,6 +650,24 @@ const layoutTree = computed<LayoutElement[]>(() => {
 });
 
 // Déclarer localement le composant récursif de rendu avec h() pour éviter les limitations du compilateur de template
+// Mise en évidence des réglages actifs (option `highlightActive` d'un groupe ou d'un onglet) : un
+// champ est « actif » si sa valeur n'est pas neutre — vide, null, false, liste vide, ou l'une des
+// formConfig.neutralValues. Évalué sur le modèle en cours d'édition : suit la saisie en direct.
+function isActiveValue(value: any): boolean {
+  if (value === null || value === undefined || value === '' || value === false) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  return !(props.formConfig?.neutralValues || []).some((neutral: any) => neutral === value);
+}
+
+// Nombre de champs actifs dans les groupes mis en évidence d'un onglet (badge de l'onglet).
+function countActiveFields(elements: LayoutElement[], model: Record<string, any>, highlighted = false): number {
+  return elements.reduce((count, elem) => {
+    if (elem.type === 'field' && elem.key) return count + (highlighted && isActiveValue(model[elem.key]) ? 1 : 0);
+    if (elem.children) return count + countActiveFields(elem.children, model, highlighted || !!elem.highlightActive);
+    return count;
+  }, 0);
+}
+
 const FormLayoutGrid: any = defineComponent({
   name: 'FormLayoutGrid',
   props: {
@@ -670,6 +698,11 @@ const FormLayoutGrid: any = defineComponent({
     initialModelValue: {
       type: Object as () => Record<string, any>,
       default: () => ({})
+    },
+    // Hérité d'un groupe ou d'un onglet `highlightActive` (voir isActiveValue).
+    highlightActive: {
+      type: Boolean,
+      default: false
     }
   },
   setup(gridProps) {
@@ -781,7 +814,8 @@ const FormLayoutGrid: any = defineComponent({
                   inline: gridProps.inline,
                   isNested: true,
                   isMultiEdit: gridProps.isMultiEdit,
-                  initialModelValue: gridProps.initialModelValue
+                  initialModelValue: gridProps.initialModelValue,
+                  highlightActive: gridProps.highlightActive || !!elem.highlightActive
                 })
               ])
             ];
@@ -1184,6 +1218,10 @@ const FormLayoutGrid: any = defineComponent({
               isModified(key) ? h('span', { class: 'field-modified-badge', style: { marginLeft: '0px', marginTop: '4px' } }, `✏️ ${$gettext('Modifié')}`) : null
             ]);
 
+            if (gridProps.highlightActive) {
+              const stateClass = isActiveValue(gridProps.localModel[key]) ? 'form-field--active' : 'form-field--inactive';
+              return [ cloneVNode(labelElement, { class: stateClass }), cloneVNode(inputElement, { class: stateClass }) ];
+            }
             return [ labelElement, inputElement ];
           }
 
@@ -1241,6 +1279,16 @@ const NotebookLayout: any = defineComponent({
       get: () => notebookActiveIndex[notebookProps.notebookId] ?? 0,
       set: (v: number) => { notebookActiveIndex[notebookProps.notebookId] = v; }
     });
+    // Onglets à réglages mis en évidence (highlightActive) : à l'ouverture d'un autre
+    // enregistrement, afficher le premier onglet qui porte un réglage actif plutôt que de rester
+    // sur l'onglet précédent, peut-être vide pour celui-ci. Sans effet sur les autres notebooks.
+    watch(() => notebookProps.localModel?.id, () => {
+      const pages = notebookProps.pages || [];
+      if (!pages.some((page: LayoutElement) => page.highlightActive)) return;
+      const first = pages.findIndex((page: LayoutElement) =>
+        countActiveFields(page.children || [], notebookProps.localModel, !!page.highlightActive) > 0);
+      if (first >= 0) activeIndex.value = first;
+    }, { immediate: true });
     return () => {
       const pages = notebookProps.pages || [];
       if (activeIndex.value >= pages.length) activeIndex.value = 0;
@@ -1262,7 +1310,15 @@ const NotebookLayout: any = defineComponent({
               e.preventDefault();
               activeIndex.value = i;
             }
-          }, page.string || $gettext('Onglet %{number}', { number: i + 1 }))
+          }, [
+            page.string || $gettext('Onglet %{number}', { number: i + 1 }),
+            // Réglages actifs de l'onglet (groupes `highlightActive`) : on voit, sans l'ouvrir, quel
+            // onglet porte effectivement quelque chose.
+            ...(() => {
+              const count = countActiveFields(page.children || [], notebookProps.localModel, !!page.highlightActive);
+              return count > 0 ? [h('span', { class: 'form-notebook-tab-count' }, String(count))] : [];
+            })()
+          ])
         )),
         h('div', {
           class: 'form-notebook-page',
@@ -1281,7 +1337,8 @@ const NotebookLayout: any = defineComponent({
             inline: notebookProps.inline,
             isNested: true,
             isMultiEdit: notebookProps.isMultiEdit,
-            initialModelValue: notebookProps.initialModelValue
+            initialModelValue: notebookProps.initialModelValue,
+            highlightActive: !!activePage.highlightActive
           })
         ] : [])
       ]);
@@ -1894,6 +1951,38 @@ function handleDelete() {
 
 .form-notebook-tab:hover {
   color: var(--text-primary);
+}
+
+.form-notebook-tab-count {
+  display: inline-block;
+  margin-left: 6px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background-color: var(--accent-primary);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Mise en évidence des réglages actifs (groupes/onglets `highlightActive`) : le champ qui porte une
+   valeur ressort, les autres s'estompent sans être désactivés. */
+label.form-field--active {
+  color: var(--accent-primary);
+  font-weight: 700;
+  border-left: 3px solid var(--accent-primary);
+  padding-left: 6px;
+}
+
+.form-field--inactive {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.form-field--inactive:hover,
+.form-field--inactive:focus-within {
+  opacity: 1;
 }
 
 .form-notebook-tab-active {

@@ -394,9 +394,11 @@ sélecteur de colonnes). La fiche compte quatre onglets :
 - **Services MEF** — les MEF qui enseignent la matière, avec niveau, effectif attendu et durée
   hebdomadaire ; cliquer une ligne ouvre l'édition ;
 - **Cours** — en consultation, les cours de la matière (classes, groupes, professeurs) ;
-- **Contraintes** — en consultation, les contraintes 2 à 2 où la matière figure (en A ou en B) ;
-  cliquer une ligne, ou le lien « Ouvrir dans son écran », ouvre l'écran « Contraintes 2 à 2 »
-  pour les modifier.
+- **Contraintes** — en consultation, les contraintes 2 à 2 où la matière figure (en A ou en B),
+  chacune résumée en clair (ex. « Pas Maths juste après EPS », « Vœu — Phys-Chimie et SVT pas la
+  même demi-journée ») avec les classes concernées ; cliquer une ligne ouvre cette contrainte dans
+  l'écran « Contraintes 2 à 2 » pour la modifier, le lien « Ouvrir dans son écran » ouvre cet
+  écran.
 
 Un second onglet « Contraintes 2 à 2 » gère les incompatibilités entre paires de matières — voir
 [§7.5](#75-matières--contraintes-deux-à-deux).
@@ -605,7 +607,11 @@ s'applique à toutes les salles sélectionnées.
 
 Écran différent des précédents : pas de grille horaire (une matière n'a pas d'emploi du temps
 propre), mais un formulaire de contraintes **entre deux matières précises**, éventuellement
-restreint à certaines classes. Groupes de réglages :
+restreint à certaines classes. La liste et le haut de la fiche résument chaque contrainte en clair
+(**Nature**, ex. « Pas Maths juste après EPS ») ; en dessous, un onglet par type de règle
+(Incompatibilités, Succession, Horaires max., Ordre). Chaque onglet indique le nombre de réglages
+actifs qu'il porte, la fiche s'ouvre sur le premier onglet utile, et les réglages actifs ressortent
+(les autres sont estompés, mais restent modifiables). Réglages :
 
 - **Cible et périmètre** : les deux matières, les **classes concernées** (laisser vide pour que
   la contrainte s'applique à toutes les classes) et le caractère optionnel de la contrainte.

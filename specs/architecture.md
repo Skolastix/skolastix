@@ -348,7 +348,7 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
 - **Widget `many2many_ordered_list`** : Conçu spécifiquement pour les champs "Many-to-Many". Ce widget remplace le champ multi-sélection classique par une mini-vue liste. 
   - Il permet de visualiser plusieurs colonnes d'informations en interrogeant la propriété `rawData` injectée côté frontend.
   - Les colonnes FK (ex. `subject_id`, `teacher_ids`) affichent un libellé seulement si leur ressource est connue : déclarer `"resource": "subjects"` sur la colonne fait charger ses options par le widget lui-même. Sans cela, il ne trouve le libellé que si cette ressource est déjà dans le cache du formulaire actif, sinon il affiche l'identifiant brut.
-  - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement, et un lien « Ouvrir dans son écran » l'ouvre sur toutes les lignes (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
+  - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
   - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non ».
   - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"overrideLabel": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
   - Il peut inclure des contrôles pour **ordonner** les éléments de l'association : les flèches ▲▼ ne s'affichent que si `widgetParams.orderColumn` nomme la colonne qui porte l'ordre (et jamais en lecture seule). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
@@ -1691,6 +1691,19 @@ affiché. Un panneau qui veut servir aux deux usages lit `panel.context` en prio
 `GenericForm.panel.test.ts`. Un onglet qui ne contient que des panneaux est rendu sans marge
 (`.form-notebook--panel-page`) : le panneau occupe tout l'espace entre la barre d'onglets et les
 boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire.
+
+**Mise en évidence des réglages actifs (`highlightActive`).** Un groupe ou un onglet qui déclare
+`"highlightActive": true` distingue ses champs « actifs » — dont la valeur n'est pas neutre — des
+autres : libellé en couleur d'accent avec un liseré pour les premiers (`.form-field--active`), les
+seconds estompés mais modifiables (`.form-field--inactive`). Neutre : vide, `null`, `false`, liste
+vide, plus les `formConfig.neutralValues` du formulaire (ex. `["NONE", 0]` pour une liste « Aucun »
+ou un nombre à zéro) — rien n'est écrit en dur pour un écran. L'option est héritée par les groupes
+imbriqués et suit la saisie en direct (évaluée sur le modèle en cours d'édition, `isActiveValue`).
+Un onglet affiche le nombre de ses réglages actifs (`countActiveFields`, badge
+`.form-notebook-tab-count`) et, pour un notebook dont des onglets utilisent l'option, l'ouverture
+d'un autre enregistrement affiche le premier onglet qui porte un réglage actif. Usage : la fiche des
+contraintes 2 à 2, un onglet par type de règle (Incompatibilités, Succession, Horaires max., Ordre),
+sous la Nature et « Cible et périmètre ». Testé dans `GenericForm.highlight.test.ts`.
 
 ### Q. Champ Binaire Générique (`type: "binary"`) et Widget `image`
 

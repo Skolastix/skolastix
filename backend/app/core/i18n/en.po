@@ -963,7 +963,7 @@ msgstr "Identity providers"
 #: backend/app/modules/timetable_base/models/course.py:148
 #: backend/app/modules/timetable_base/models/course.py:234
 #: backend/app/modules/timetable_base/models/course.py:357
-#: backend/app/modules/timetable_base/ui.json:768
+#: backend/app/modules/timetable_base/ui.json:823
 msgid "Groupes"
 msgstr "Groups"
 

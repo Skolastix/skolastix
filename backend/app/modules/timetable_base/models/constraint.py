@@ -3,8 +3,8 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, UniqueConstraint, CheckConstraint
 import enum
-from backend.app.core.models.base import Base, constrains, onchange, CRUDMixin
-from backend.app.core.i18n import _, N_
+from backend.app.core.models.base import Base, constrains, onchange, CRUDMixin, exposed
+from backend.app.core.i18n import _, N_, format_duration, ngettext
 
 class WeeklyOrderEnum(str, enum.Enum):
     NONE = "NONE"
@@ -104,6 +104,90 @@ class SubjectToSubjectConstraint(Base):
         secondary=subject_constraint_division_associations,
         info={"label": N_("Classes concernées"), "help": N_("Si vide, la contrainte s'applique à toutes les classes. Sinon, uniquement aux classes sélectionnées.")}
     )
+
+    @property
+    def display_name(self) -> str:
+        """
+        Nom d'usage de la contrainte (sélecteurs, étiquettes, liens) : sa synthèse en clair, au lieu
+        du numéro que donnait le repli générique (Base.display_name, faute de champ `name`). Même
+        texte que `summary`, qui reste le champ affichable en colonne ou dans un formulaire —
+        l'interface écarte display_name des colonnes et des formulaires.
+        """
+        return self.summary
+
+    @exposed(info={"label": N_("Nature de la contrainte"), "readOnly": True})
+    @property
+    def summary(self) -> str:
+        """
+        Synthèse lisible de la contrainte, calculée à partir des seuls réglages actifs : la fiche en
+        compte une quinzaine, et rien n'y signale lesquels portent effectivement la contrainte.
+        Ex. « Vœu — Phys-Chimie et SVT pas la même demi-journée », « Pas Maths juste après EPS ».
+        Traduite dans la langue de l'utilisateur ; un réglage sans valeur ou à « Aucun » est omis.
+        """
+        a = self.target_subject_a.short_name if self.target_subject_a else "A"
+        b = self.target_subject_b.short_name if self.target_subject_b else "B"
+        same = self.target_subject_a_id == self.target_subject_b_id
+        hours = lambda value: format_duration(round(value * 60))
+        rules = []
+
+        # Incompatibilités (exclusives entre elles, voir _onchange_incompatibilities).
+        if self.incompatible_same_half_day:
+            rules.append(_("pas deux cours de {a} la même demi-journée", a=a) if same
+                         else _("{a} et {b} pas la même demi-journée", a=a, b=b))
+        if self.incompatible_same_day:
+            rules.append(_("pas deux cours de {a} le même jour", a=a) if same
+                         else _("{a} et {b} pas le même jour", a=a, b=b))
+        if self.incompatible_two_consecutive_days:
+            rules.append(_("pas de {a} deux jours de suite", a=a) if same
+                         else _("{a} et {b} pas deux jours de suite", a=a, b=b))
+        if self.min_free_half_days_between:
+            n = self.min_free_half_days_between
+            rules.append(ngettext("au moins {count} demi-journée libre entre deux cours de {a}",
+                                  "au moins {count} demi-journées libres entre deux cours de {a}", n, count=n, a=a) if same
+                         else ngettext("au moins {count} demi-journée libre entre {a} et {b}",
+                                       "au moins {count} demi-journées libres entre {a} et {b}", n, count=n, a=a, b=b))
+
+        # Succession immédiate (toujours synchronisée pour une matière sur elle-même).
+        if same and (self.prevent_consecutive_a_then_b or self.prevent_consecutive_b_then_a):
+            rules.append(_("pas deux cours de {a} à la suite", a=a))
+        elif self.prevent_consecutive_a_then_b and self.prevent_consecutive_b_then_a:
+            rules.append(_("pas {a} et {b} à la suite", a=a, b=b))
+        elif self.prevent_consecutive_a_then_b:
+            rules.append(_("pas {b} juste après {a}", a=a, b=b))
+        elif self.prevent_consecutive_b_then_a:
+            rules.append(_("pas {a} juste après {b}", a=a, b=b))
+
+        # Horaires maximum (durées cumulées des deux matières).
+        if self.max_hours_per_day:
+            rules.append(_("au plus {h} de {a} par jour", h=hours(self.max_hours_per_day), a=a) if same
+                         else _("au plus {h} cumulées de {a} et {b} par jour", h=hours(self.max_hours_per_day), a=a, b=b))
+        if self.max_hours_per_half_day:
+            rules.append(_("au plus {h} de {a} par demi-journée", h=hours(self.max_hours_per_half_day), a=a) if same
+                         else _("au plus {h} cumulées de {a} et {b} par demi-journée", h=hours(self.max_hours_per_half_day), a=a, b=b))
+
+        # Ordres.
+        if self.weekly_order == WeeklyOrderEnum.A_BEFORE_B:
+            rules.append(_("{a} avant {b} dans la semaine", a=a, b=b))
+        elif self.weekly_order == WeeklyOrderEnum.B_BEFORE_A:
+            rules.append(_("{b} avant {a} dans la semaine", a=a, b=b))
+        if self.group_course_order == GroupCourseOrderEnum.GROUP_BEFORE:
+            rules.append(_("cours de groupe de {a} avant la classe entière", a=a))
+        elif self.group_course_order == GroupCourseOrderEnum.GROUP_AFTER:
+            rules.append(_("cours de groupe de {a} après la classe entière", a=a))
+        elif self.group_course_order == GroupCourseOrderEnum.GROUP_BEFORE_OR_AFTER:
+            rules.append(_("cours de groupe de {a} tous avant ou tous après la classe entière", a=a))
+        elif self.group_course_order == GroupCourseOrderEnum.GROUP_BEFORE_OR_AFTER_FORTNIGHT:
+            rules.append(_("cours de groupe de {a} en miroir sur la quinzaine", a=a))
+        if self.max_separation == MaxSeparationEnum.SUCCESSIVE_DAYS:
+            rules.append(_("cours de {a} sur des jours successifs", a=a))
+        elif self.max_separation == MaxSeparationEnum.SUCCESSIVE_HALF_DAYS:
+            rules.append(_("cours de {a} sur des demi-journées successives", a=a))
+
+        if not rules:
+            return _("Aucune règle active")
+        text = " ; ".join(rules)
+        text = text[0].upper() + text[1:]
+        return _("Vœu — {rules}", rules=text) if self.is_optional else text
 
     @onchange('incompatible_same_half_day', 'incompatible_same_day', 'incompatible_two_consecutive_days', 'min_free_half_days_between')
     def _onchange_incompatibilities(self, changed_field=None):

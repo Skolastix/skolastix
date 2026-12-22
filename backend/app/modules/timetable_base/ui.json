@@ -420,7 +420,7 @@
                       "disableAdd": true,
                       "disableEditModal": true,
                       "columns": {
-                        "label": {
+                        "name": {
                           "visibleByDefault": true,
                           "overrideLabel": "Libellé"
                         },
@@ -596,21 +596,24 @@
             "id": "subjects_constraint_list",
             "component": "GenericList",
             "resourceKey": "subject_to_subject_constraints",
-            "width": "30%",
+            "width": "40%",
             "listConfig": {
               "editableInline": false,
               "columns": {
+                "summary": {
+                  "visibleByDefault": true
+                },
                 "target_subject_a_id": {
                   "visibleByDefault": true
                 },
                 "target_subject_b_id": {
                   "visibleByDefault": true
                 },
-                "divisions": {
-                  "visibleByDefault": true
+                "division_ids": {
+                  "visibleByDefault": false
                 },
                 "is_optional": {
-                  "visibleByDefault": true
+                  "visibleByDefault": false
                 }
               }
             }
@@ -619,11 +622,25 @@
             "id": "subjects_constraint_form",
             "component": "GenericForm",
             "resourceKey": "subject_to_subject_constraints",
-            "width": "70%",
+            "width": "60%",
             "placeholderText": "Sélectionnez une contrainte ou créez-en une nouvelle.",
             "formConfig": {
               "editableForm": true,
               "fields": [
+                {
+                  "id": "group_nature",
+                  "type": "group",
+                  "string": "Nature de la contrainte",
+                  "col": 1,
+                  "children": [
+                    {
+                      "key": "summary",
+                      "overrideLabel": null,
+                      "readOnly": true,
+                      "fullWidth": true
+                    }
+                  ]
+                },
                 {
                   "id": "group_cible_et_perimetre",
                   "children": [
@@ -649,81 +666,119 @@
                   "col": 2
                 },
                 {
-                  "id": "group_incompatibilites",
+                  "id": "notebook",
+                  "type": "notebook",
                   "children": [
                     {
-                      "key": "incompatible_same_half_day",
-                      "readOnly": false
+                      "id": "page_incompatibilites",
+                      "type": "page",
+                      "string": "Incompatibilités",
+                      "highlightActive": true,
+                      "children": [
+                        {
+                          "id": "group_incompatibilites",
+                          "children": [
+                            {
+                              "key": "incompatible_same_half_day",
+                              "readOnly": false
+                            },
+                            {
+                              "key": "incompatible_same_day",
+                              "readOnly": false
+                            },
+                            {
+                              "key": "incompatible_two_consecutive_days",
+                              "readOnly": false
+                            },
+                            {
+                              "key": "min_free_half_days_between",
+                              "readOnly": false
+                            }
+                          ],
+                          "type": "group",
+                          "col": 2
+                        }
+                      ]
                     },
                     {
-                      "key": "incompatible_same_day",
-                      "readOnly": false
+                      "id": "page_succession",
+                      "type": "page",
+                      "string": "Succession",
+                      "highlightActive": true,
+                      "children": [
+                        {
+                          "id": "group_empechement_de_consecutivite",
+                          "children": [
+                            {
+                              "key": "prevent_consecutive_a_then_b",
+                              "readOnly": false
+                            },
+                            {
+                              "key": "prevent_consecutive_b_then_a",
+                              "readOnly": false
+                            }
+                          ],
+                          "type": "group",
+                          "col": 2
+                        }
+                      ]
                     },
                     {
-                      "key": "incompatible_two_consecutive_days",
-                      "readOnly": false
+                      "id": "page_horaires",
+                      "type": "page",
+                      "string": "Horaires max.",
+                      "highlightActive": true,
+                      "children": [
+                        {
+                          "id": "group_horaires_maximum",
+                          "children": [
+                            {
+                              "key": "max_hours_per_day",
+                              "readOnly": false
+                            },
+                            {
+                              "key": "max_hours_per_half_day",
+                              "readOnly": false
+                            }
+                          ],
+                          "type": "group",
+                          "col": 2
+                        }
+                      ]
                     },
                     {
-                      "key": "min_free_half_days_between",
-                      "readOnly": false
+                      "id": "page_ordre",
+                      "type": "page",
+                      "string": "Ordre",
+                      "highlightActive": true,
+                      "children": [
+                        {
+                          "id": "group_ordre",
+                          "children": [
+                            {
+                              "key": "weekly_order",
+                              "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id === model.target_subject_b_id"
+                            },
+                            {
+                              "key": "group_course_order",
+                              "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
+                            },
+                            {
+                              "key": "max_separation",
+                              "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
+                            }
+                          ],
+                          "type": "group",
+                          "col": 2
+                        }
+                      ]
                     }
-                  ],
-                  "type": "group",
-                  "string": "Incompatibilités",
-                  "col": 2
-                },
-                {
-                  "id": "group_empechement_de_consecutivite",
-                  "children": [
-                    {
-                      "key": "prevent_consecutive_a_then_b",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "prevent_consecutive_b_then_a",
-                      "readOnly": false
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Empêchement de consécutivité",
-                  "col": 2
-                },
-                {
-                  "id": "group_horaires_maximum",
-                  "children": [
-                    {
-                      "key": "max_hours_per_day",
-                      "readOnly": false
-                    },
-                    {
-                      "key": "max_hours_per_half_day",
-                      "readOnly": false
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Horaires maximum",
-                  "col": 2
-                },
-                {
-                  "id": "group_ordre",
-                  "children": [
-                    {
-                      "key": "weekly_order",
-                      "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id === model.target_subject_b_id"
-                    },
-                    {
-                      "key": "group_course_order",
-                      "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
-                    },
-                    {
-                      "key": "max_separation",
-                      "readOnly": "model.target_subject_a_id && model.target_subject_b_id && model.target_subject_a_id !== model.target_subject_b_id"
-                    }
-                  ],
-                  "type": "group",
-                  "string": "Ordre",
-                  "col": 2
+                  ]
                 }
+              ],
+              "neutralValues": [
+                "NONE",
+                0
               ]
             }
           }
@@ -1269,24 +1324,14 @@
               "openScreen": "subjects_constraints_tab",
               "columns": [
                 {
-                  "key": "target_subject_a_id",
-                  "label": "Matière A",
-                  "resource": "subjects"
-                },
-                {
-                  "key": "target_subject_b_id",
-                  "label": "Matière B",
-                  "resource": "subjects"
+                  "key": "summary",
+                  "label": "Nature"
                 },
                 {
                   "key": "division_ids",
                   "label": "Classes concernées",
                   "resource": "divisions",
                   "emptyText": "Toutes"
-                },
-                {
-                  "key": "is_optional",
-                  "label": "Optionnelle"
                 }
               ]
             }

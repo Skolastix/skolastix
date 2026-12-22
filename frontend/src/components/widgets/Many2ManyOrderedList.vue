@@ -50,13 +50,14 @@
       </tbody>
     </table>
 
-    <!-- widgetParams.openScreen : les lignes ouvrent l'écran qui gère ces enregistrements (ex.
-         « Contraintes 2 à 2 » depuis la fiche d'une matière), ce lien l'ouvre sur toutes. -->
+    <!-- widgetParams.openScreen : une ligne ouvre l'écran qui gère ces enregistrements sur
+         elle-même (ex. « Contraintes 2 à 2 » depuis la fiche d'une matière) ; ce lien ouvre
+         l'écran tel quel, sans sélection. -->
     <button
-      v-if="openScreenId && localModel.length > 0"
+      v-if="openScreenId"
       type="button"
       class="m2m-open-screen"
-      @click.prevent="openRecords(localModel)"
+      @click.prevent="openRecords([])"
     >{{ $gettext('Ouvrir dans son écran') }} →</button>
 
     <div class="add-container" v-if="!disabled">

@@ -109,3 +109,32 @@ class TestRealUiJson:
             properties = make_pydantic_model(MODEL_MAP[resource], include_id=True).model_json_schema()["properties"]
             missing += [f"{panel_id} ({resource}) : {key}" for key in keys(fields) if key not in properties]
         assert not missing, "\n".join(missing)
+
+    def test_every_list_column_exists_in_its_resource(self):
+        # Même piège que pour les formulaires : une colonne de liste (listConfig.columns) dont la
+        # clé n'existe pas dans le schéma de sa ressource disparaît sans message (constaté sur la
+        # colonne « Classes concernées » de la liste des contraintes 2 à 2, déclarée `divisions`).
+        from backend.app.core.api.generic import MODEL_MAP, make_pydantic_model
+        from backend.app.core.modules.ui import assembled_ui
+
+        lists = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                columns = (node.get("listConfig") or {}).get("columns")
+                if node.get("component") == "GenericList" and node.get("resourceKey") in MODEL_MAP \
+                        and isinstance(columns, dict):
+                    lists.append((node["id"], node["resourceKey"], list(columns)))
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(assembled_ui())
+        assert lists, "aucune liste à colonnes déclarées : le test ne vérifie plus rien"
+        missing = []
+        for panel_id, resource, keys in lists:
+            properties = make_pydantic_model(MODEL_MAP[resource], include_id=True).model_json_schema()["properties"]
+            missing += [f"{panel_id} ({resource}) : {key}" for key in keys if key not in properties]
+        assert not missing, "\n".join(missing)
