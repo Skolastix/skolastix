@@ -514,6 +514,37 @@ def make_delete_endpoint(model, resource_name: str):
         return {"status": "success", "message": f"Élément {item_id} de {resource_name} supprimé avec succès."}
     return delete_endpoint
 
+class BulkDeletePayload(BaseModel):
+    """Suppression d'une sélection (voir architecture.md § 15.AJ)."""
+    ids: List[int]
+
+
+def make_bulk_delete_endpoint(model, resource_name: str):
+    def bulk_delete_endpoint(payload: BulkDeletePayload, db: Session = Depends(get_db)):
+        """
+        Supprime toute la sélection, ou rien : une seule transaction (get_db annule tout à la
+        première erreur). Boucler côté interface sur DELETE /{id} laisserait, au 7e refus, les 6
+        premières lignes déjà supprimées.
+
+        browse() et non read() : les ids sont DÉSIGNÉS — un seul inaccessible ou disparu, et rien
+        n'est supprimé (refus explicite plutôt qu'une suppression partielle silencieuse).
+
+        Une ligne peut disparaître en cascade de la suppression d'une autre de la sélection (ex. :
+        une salle et son groupe de salles) : vérifiée en base juste avant sa propre suppression,
+        elle est alors simplement comptée comme supprimée.
+        """
+        from sqlalchemy import select
+
+        records = model.browse(db, payload.ids)
+        for record in records:
+            still_there = db.execute(select(model.id).where(model.id == record.id)).first()
+            if still_there is None:
+                continue
+            record.delete(db)
+        return {"status": "success", "deleted": len(records)}
+    return bulk_delete_endpoint
+
+
 class CallPayload(BaseModel):
     args: Optional[List[Any]] = []
     kwargs: Optional[Dict[str, Any]] = {}
@@ -864,6 +895,17 @@ for resource_name, model in MODEL_MAP.items():
         methods=["DELETE"],
         response_model=Dict[str, Any],
         summary=f"Supprimer un(e) {resource_name} par ID",
+        tags=[resource_name],
+        dependencies=guard,
+    )
+
+    # 5bis. Supprimer une sélection, tout ou rien (POST /api/generic/{resource_name}/bulk_delete)
+    router.add_api_route(
+        path=f"/{resource_name}/bulk_delete",
+        endpoint=make_bulk_delete_endpoint(model, resource_name),
+        methods=["POST"],
+        response_model=Dict[str, Any],
+        summary=f"Supprimer plusieurs {resource_name} (tout ou rien)",
         tags=[resource_name],
         dependencies=guard,
     )

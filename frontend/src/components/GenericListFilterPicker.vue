@@ -1,8 +1,10 @@
 <template>
   <div class="filter-picker-wrapper" ref="wrapperRef">
     <button type="button" class="filter-trigger-btn" :class="{ 'is-active': activeCount > 0 }" @click.stop="showPopover = !showPopover" :title="$gettext('Filtrer')">
+      <!-- Entonnoir : le symbole de filtre que chacun reconnaît (les trois traits décroissants
+           d'avant se confondaient avec « Regrouper par », trois traits égaux). -->
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M6 8h12M10 12h4" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.5 4.5h17a.5.5 0 01.39.81L14 13.5v5.25a.75.75 0 01-.42.67l-2.5 1.25a.75.75 0 01-1.08-.67V13.5L3.11 5.31a.5.5 0 01.39-.81z" />
       </svg>
       <span class="toolbar-label">{{ $gettext('Filtrer') }}</span>
       <span v-if="activeCount > 0" class="filter-count-badge">{{ activeCount }}</span>

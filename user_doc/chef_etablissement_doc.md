@@ -141,14 +141,20 @@ bout de l'en-tête de la liste choisit les colonnes affichées ; la liste des co
 entier, avec un ascenseur seulement si la fenêtre est trop basse.
 
 **En-tête d'une fiche** : la fiche affiche à gauche le nom de l'élément ouvert, et à droite :
-- **Actions** : les actions propres à l'élément (assistants) et, sous « Imprimer », ses documents
-  imprimables ;
-- la **corbeille rouge** : supprimer l'élément (après confirmation) ;
+- **Actions** : les actions propres à l'élément (assistants), sous « Imprimer » ses documents
+  imprimables, et en dernier, en rouge, **Supprimer** l'élément (après confirmation) ;
 - la **croix** : annuler les modifications en cours (retour aux valeurs enregistrées) ;
 - la **coche** : enregistrer — ou **Ctrl+S** au clavier.
 
 La croix et la coche n'apparaissent que lorsque vous avez modifié quelque chose (ou lorsque vous
 créez un élément) : leur apparition signale une saisie pas encore enregistrée.
+
+**Supprimer plusieurs éléments d'un coup** : sélectionnez les lignes (cases à cocher, ou
+Ctrl+clic, Maj+clic pour une plage), puis cliquez sur **Supprimer**, en rouge dans la barre
+d'actions de la liste — ou, dans la fiche d'édition groupée qui s'affiche à droite, sur
+**Actions › Supprimer les N éléments**. Skolastix demande confirmation, en indiquant s'il y a lieu
+le nombre de séances qui seront retirées de la grille. La suppression est « tout ou rien » : si un
+seul des éléments ne peut pas être supprimé, aucun ne l'est, et le motif est affiché.
 
 **Ne pas perdre une saisie** : si vous quittez une fiche modifiée sans l'enregistrer — autre page
 du menu, autre ligne de la liste, nouvel élément, bouton Retour du navigateur —, Skolastix vous

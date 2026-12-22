@@ -1814,3 +1814,31 @@ msgstr "Stay on this page"
 #: src/components/UnsavedChangesDialog.vue
 msgid "Abandonner les modifications"
 msgstr "Discard changes"
+
+#: src/components/GenericList.vue
+msgid "Supprimer la ligne sélectionnée"
+msgid_plural "Supprimer les %{count} lignes sélectionnées"
+msgstr[0] "Delete the selected row"
+msgstr[1] "Delete the %{count} selected rows"
+
+#: src/components/GenericForm.vue
+msgid "Supprimer l'élément"
+msgid_plural "Supprimer les %{count} éléments"
+msgstr[0] "Delete the item"
+msgstr[1] "Delete the %{count} items"
+
+#: src/App.vue
+msgid "Suppression de %{count} éléments"
+msgstr "Deleting %{count} items"
+
+#: src/App.vue
+msgid "%{count} éléments supprimés et séances dépositionnées avec succès !"
+msgstr "%{count} items deleted and sessions unplaced successfully!"
+
+#: src/App.vue
+msgid "Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est irréversible."
+msgstr "Do you really want to delete these %{count} items? This cannot be undone."
+
+#: src/App.vue
+msgid "%{count} éléments supprimés avec succès !"
+msgstr "%{count} items deleted successfully!"

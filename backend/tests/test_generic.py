@@ -382,3 +382,37 @@ def test_les_methodes_internes_ne_sont_jamais_appelables_a_distance(db_session):
 
     assert response.status_code == 403
     assert "interne" in response.json()["detail"]
+
+
+def _materials(db_session: Session, count: int) -> list[int]:
+    items = []
+    for index in range(count):
+        material = Material(code=f"KIT_{index}", name=f"Kit {index}", quantity=1)
+        material._via_crud_mixin_create = True
+        items.append(material)
+    db_session.add_all(items)
+    db_session.commit()
+    return [material.id for material in items]
+
+
+def test_bulk_delete_supprime_toute_la_selection(db_session: Session):
+    ids = _materials(db_session, 3)
+    response = client.post("/api/generic/materials/bulk_delete", json={"ids": ids[:2]})
+    assert response.status_code == 200
+    assert response.json() == {"status": "success", "deleted": 2}
+    remaining = client.get("/api/generic/materials").json()
+    assert [item["id"] for item in remaining["items"]] == [ids[2]]
+
+
+def test_bulk_delete_tout_ou_rien_si_un_id_manque(db_session: Session):
+    ids = _materials(db_session, 2)
+    response = client.post("/api/generic/materials/bulk_delete", json={"ids": [ids[0], 999999]})
+    assert response.status_code == 403
+    # Rien n'a été supprimé, pas même la ligne existante.
+    assert client.get("/api/generic/materials").json()["total"] == 2
+
+
+def test_bulk_delete_liste_vide(db_session: Session):
+    response = client.post("/api/generic/materials/bulk_delete", json={"ids": []})
+    assert response.status_code == 200
+    assert response.json()["deleted"] == 0

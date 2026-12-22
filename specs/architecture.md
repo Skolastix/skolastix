@@ -2457,8 +2457,11 @@ montent dans l'en-tête et le pied disparaît.
 `display_name` de l'enregistrement (lu sur `props.modelValue`, jamais saisi), sinon `title` ; à
 droite, `DropdownMenuButton` « Actions » (actions métier, puis les rapports sous une section
 « Imprimer » — `DropdownMenuItem.section`, intitulé affiché avant la première entrée de chaque
-section), puis Supprimer (`variant="danger"`), Annuler (`secondary`) et Enregistrer (`primary`) en
-`iconOnly`. Le bouton Enregistrer est hors du `<form>` : `type="submit" form="<id>"` (id stable par
+section —, et **Supprimer en dernière entrée**, à part et en rouge — `DropdownMenuItem.separated`
+et `.danger` ; mêmes conditions que l'ancien bouton, `canDelete`, et même confirmation), puis
+Annuler (`secondary`) et Enregistrer (`primary`) en `iconOnly`. Supprimer n'est plus une icône de
+l'en-tête : posée à côté d'Enregistrer, une action destructrice se déclenchait trop facilement par
+mégarde. Le pied de page de l'assistant (`actionsPlacement="footer"`) garde son bouton. Le bouton Enregistrer est hors du `<form>` : `type="submit" form="<id>"` (id stable par
 `useId()`) l'y rattache et garde la validation native. Hauteur alignée sur la barre d'actions des
 listes (padding 4px 12px, boutons compacts).
 
@@ -2526,6 +2529,42 @@ d'être supprimé : sans quoi la sélection qui change ensuite redemanderait).
 - sortie du navigateur (rafraîchissement, fermeture, autre adresse, déconnexion) :
   `installBeforeUnloadGuard()` — `beforeunload` n'autorise que la boîte du navigateur, texte
   imposé, sans enregistrement possible.
+
+### AJ. Supprimer une sélection (`POST /api/generic/{ressource}/bulk_delete`)
+
+**Le besoin** (spec FR-021) : jusqu'ici, on ne supprimait qu'un enregistrement à la fois (corbeille
+de chaque ligne, menu « Actions » d'une fiche) ; en édition groupée, la suppression était
+simplement masquée.
+
+**Serveur** (`core/api/generic.py::make_bulk_delete_endpoint`) : `{ids}` → `model.browse(db, ids)`
+puis `record.delete(db)` pour chacun, dans la transaction de la requête (`get_db` valide à la fin,
+annule tout à la première exception) : **tout ou rien**. Une boucle côté interface sur
+`DELETE /{id}` laisserait, au premier refus, les lignes précédentes déjà supprimées. `browse()` et
+non `read()` : les ids sont désignés, un seul inaccessible ou disparu et la requête est refusée
+(403) plutôt que réduite en silence. Mêmes droits (`unlink`) et mêmes cascades que la suppression
+unitaire (`CRUDMixin.delete`). Une ligne de la sélection peut disparaître en cascade d'une autre
+(une salle et son groupe) : son existence est revérifiée en base juste avant sa propre
+suppression, et elle est alors sautée.
+
+**Interface** :
+- `api.deleteGenericItems(ressource, ids)` ;
+- `GenericList` : prop `bulkDelete` (le parent sait supprimer une sélection) → bouton
+  « Supprimer » (`variant="danger"`, `.toolbar-label`, donc compact comme le reste de la barre,
+  § AG) dès qu'une ligne est sélectionnée, sauf `listConfig.disableDelete` ; émet `delete-many`
+  avec les lignes sélectionnées. Seule la liste principale d'`App.vue` le reçoit ;
+- `GenericForm` : en édition groupée, entrée « Supprimer les N éléments » (`danger`, `separated`)
+  en fin de menu « Actions », sauf `formConfig.deletable: false` ; émet `delete-many` avec
+  `selectedRecords` ;
+- `App.vue::deleteRecords(items)` : chemin unique, un ou plusieurs enregistrements — impact des
+  modules (`deleteImpact`) simulé pour chacun et cumulé (séances dédoublonnées par id, sauf si une
+  simulation n'a pas listé toutes les siennes : on additionne alors), confirmation
+  (`ImpactConfirmDialog` ou `ConfirmModal`), application des impacts, puis `DELETE /{id}` pour un
+  seul ou `bulk_delete` pour plusieurs ; `discardUnsavedChanges()` (§ AI) avant le rechargement de
+  la liste, pour que la sélection qui se vide ne redemande rien.
+
+**Limite connue** : comme pour la suppression unitaire, l'impact (dépositionnement des séances,
+`applyChange`) est appliqué par des appels distincts, avant la suppression : si celle-ci est
+ensuite refusée, les séances restent dépositionnées.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 

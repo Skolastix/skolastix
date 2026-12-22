@@ -27,6 +27,22 @@
             <span class="toolbar-compact-only">{{ $gettext('Tout (%{count})', { count: filteredItems.length }) }}</span>
           </button>
         </span>
+        <!-- Supprimer la sélection (voir architecture.md § 15.AJ) : une seule requête, tout ou
+             rien, après confirmation (App.vue). -->
+        <BaseButton
+          v-if="canBulkDelete"
+          variant="danger"
+          class="bulk-delete-btn"
+          :title="$ngettext('Supprimer la ligne sélectionnée', 'Supprimer les %{count} lignes sélectionnées', selectedIds.size, { count: selectedIds.size })"
+          @click="emitDeleteSelection"
+        >
+          <template #icon>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+            </svg>
+          </template>
+          {{ $gettext('Supprimer') }}
+        </BaseButton>
         <GenericListGroupByPicker
           v-if="listConfig?.showGroupByWidget !== false && !isTreeMode"
           :modelValue="internalGroupBy"
@@ -440,7 +456,7 @@ import { getWidgetForContext } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, type DomainNode } from '../utils/domain';
 import * as api from '../services/api';
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { useCompactToolbar } from '../composables/useCompactToolbar';
 
@@ -676,12 +692,18 @@ const props = defineProps<{
   // qu'un clic sur une autre ligne ne fasse pas perdre la saisie en cours du formulaire. `false` :
   // la sélection revient à ce qu'elle était.
   beforeSelectionChange?: () => Promise<boolean>;
+  // Le parent sait supprimer une sélection (écoute `delete-many`) : la barre d'actions affiche
+  // alors « Supprimer » dès qu'une ligne est sélectionnée (voir architecture.md § 15.AJ).
+  bulkDelete?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'add'): void;
   (e: 'edit', item: any): void;
   (e: 'delete', item: any): void;
+  // Suppression des lignes sélectionnées (voir architecture.md § 15.AJ) — bouton « Supprimer » de
+  // la barre d'actions, présent seulement si le parent la gère (prop bulkDelete).
+  (e: 'delete-many', items: any[]): void;
   (e: 'update-item', item: any): void;
   (e: 'row-click', item: any): void;
   (e: 'selection-change', ids: any[]): void;
@@ -2473,6 +2495,18 @@ function onDeleteItem(item: any) {
   emit('delete', item);
 }
 
+// Supprimer la sélection (voir architecture.md § 15.AJ) : seulement si le parent la gère et que
+// la suppression n'est pas désactivée (droits en lecture seule, listConfig.disableDelete).
+const canBulkDelete = computed(() =>
+  !!props.bulkDelete && !props.listConfig?.disableDelete && selectedIds.value.size > 0
+);
+
+function emitDeleteSelection() {
+  const byId = new Map(props.items.map((item: any) => [item.id, item]));
+  const items = [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+  if (items.length) emit('delete-many', items);
+}
+
 function columnListConfig(key: string): any {
   return props.listConfig?.columns?.[key]?.listConfig;
 }
@@ -2574,6 +2608,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
    Ciblage depuis le composant appelant plutôt qu'un nouveau prop size sur ReportPrintMenu : ce
    composant n'a aujourd'hui aucune infrastructure de variantes de taille (pas de classe .btn-sm
    côté assets/main.css), en ajouter une juste pour ce seul appel aurait été disproportionné. */
+.list-actions-bar .bulk-delete-btn,
 .list-actions-bar .dropdown-menu-button :deep(.btn) {
   padding: 4px 12px;
   font-size: 12px;

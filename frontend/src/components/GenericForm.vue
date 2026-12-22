@@ -6,8 +6,8 @@
     <div :class="inline ? 'generic-form-inline' : 'generic-form-modal glass-morphism'">
       <!-- En-tête (voir architecture.md § 15.AH) : titre à gauche ; à droite, quand les actions
            sont en haut (cas général — l'assistant, lui, garde son pied de page), le menu
-           « Actions » (actions métier et impression), puis Supprimer, Annuler et Enregistrer en
-           icônes seules. Enregistrer et Annuler n'apparaissent, dans le panneau, que s'il y a
+           « Actions » (actions métier, impression, puis Supprimer en dernière entrée, à part),
+           puis Annuler et Enregistrer en icônes seules. Enregistrer et Annuler n'apparaissent, dans le panneau, que s'il y a
            quelque chose à enregistrer ou à abandonner (saisie en cours, ou création). Barre
            compacte (useCompactToolbar, § 15.AG) : si la place manque, « Actions » perd son libellé
            puis le titre se tronque. -->
@@ -33,21 +33,6 @@
             </template>
             {{ $gettext('Actions') }}
           </DropdownMenuButton>
-          <BaseButton
-            v-if="canDelete"
-            variant="danger"
-            iconOnly
-            class="btn-delete"
-            :title="$gettext('Supprimer')"
-            :aria-label="$gettext('Supprimer')"
-            @click="handleDelete"
-          >
-            <template #icon>
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-              </svg>
-            </template>
-          </BaseButton>
           <BaseButton
             v-if="showCancel"
             variant="secondary"
@@ -242,11 +227,36 @@ const headerMenuItems = computed<DropdownMenuItem[]>(() => {
       items.push({ id: `report:${action.id}`, label: action.label || action.name, section: $gettext('Imprimer') });
     }
   }
+  // Supprimer : dernière entrée, à part et en rouge — action destructrice, qu'on ne doit pas
+  // déclencher par mégarde depuis une icône posée à côté d'Enregistrer. Mêmes conditions que
+  // l'ancien bouton (canDelete) ; la confirmation reste celle de handleDelete.
+  if (canDelete.value) {
+    items.push({ id: 'delete', label: $gettext('Supprimer'), danger: true, separated: true });
+  }
+  // Édition groupée : supprimer tous les enregistrements sélectionnés (voir architecture.md
+  // § 15.AJ), même place et même style ; la confirmation et la requête unique sont chez le parent.
+  if (canDeleteSelection.value) {
+    const count = props.selectedRecords?.length ?? 0;
+    items.push({
+      id: 'delete-many',
+      label: $ngettext('Supprimer l\'élément', 'Supprimer les %{count} éléments', count, { count }),
+      danger: true,
+      separated: true,
+    });
+  }
   return items;
 });
 const headerMenuPending = ref(false);
 
 async function onHeaderMenuSelect(item: DropdownMenuItem) {
+  if (item.id === 'delete') {
+    handleDelete();
+    return;
+  }
+  if (item.id === 'delete-many') {
+    emit('delete-many', [...(props.selectedRecords || [])]);
+    return;
+  }
   const [kind, id] = [item.id.slice(0, item.id.indexOf(':')), item.id.slice(item.id.indexOf(':') + 1)];
   if (kind === 'action') {
     const action = formActions.value.find((candidate: any) => String(candidate.id) === id);
@@ -496,6 +506,8 @@ const emit = defineEmits<{
   (e: 'submit', value: Record<string, any>): void;
   (e: 'cancel'): void;
   (e: 'delete', value: Record<string, any>): void;
+  // Édition groupée : supprimer tous les enregistrements sélectionnés (voir architecture.md § 15.AJ).
+  (e: 'delete-many', records: Record<string, any>[]): void;
   // Relayé tel quel depuis GenericWizard.vue (voir startsBackgroundJob) — App.vue l'écoute pour
   // démarrer le polling de progression (loading + checkStatus) quand le wizard soumis vient de
   // lancer une résolution asynchrone en arrière-plan.
@@ -1750,6 +1762,7 @@ const saving = ref(false);
 // chose à enregistrer ou à abandonner ; dans la popin, ils restent toujours visibles (Annuler est
 // aussi le seul moyen de la fermer).
 const canDelete = computed(() => !!localModel.value?.id && !isMultiEdit.value && isDeletableForm.value);
+const canDeleteSelection = computed(() => !!isMultiEdit.value && isDeletableForm.value && actionsInHeader.value);
 const showCancel = computed(() => !props.inline || isCreating.value || isDirty.value);
 const showSave = computed(() => isEditableForm.value && (!props.inline || isCreating.value || isDirty.value));
 

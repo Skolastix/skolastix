@@ -46,6 +46,8 @@
             :initial-selected-ids="urlSelectedIds"
             :initial-list-state="urlListState"
             :before-selection-change="confirmLeave"
+            bulk-delete
+            @delete-many="onDeleteManyGeneric"
             @add="onAddGeneric"
             @edit="onEditGeneric"
             @delete="onDeleteGeneric"
@@ -100,6 +102,7 @@
             :resourceKey="panel.resourceKey || activeAdminModel"
             :saveHandler="onSubmitGeneric"
             @delete="onDeleteGeneric"
+            @delete-many="onDeleteManyGeneric"
             @cancel="isAddingInline = false"
           />
         </div>
@@ -143,6 +146,7 @@
       :saveHandler="onSubmitGeneric"
       @cancel="showFormModal = false"
       @delete="onDeleteGeneric"
+      @delete-many="onDeleteManyGeneric"
       @wizard-success="onWizardJobStarted"
     />
 
@@ -1154,33 +1158,73 @@ async function onUpdateGenericInline(item: any) {
 }
 
 async function onDeleteGeneric(item: any) {
+  await deleteRecords([item]);
+}
+
+// Supprimer la sélection (voir architecture.md § 15.AJ) : depuis la barre d'actions de la liste
+// (`delete-many` de GenericList) ou le menu « Actions » d'une fiche en édition groupée.
+async function onDeleteManyGeneric(items: any[]) {
+  await deleteRecords(items);
+}
+
+function recordLabel(item: any): string {
+  return item.display_name || item.name || item.code || $gettext('cet élément');
+}
+
+// Un seul chemin pour supprimer un ou plusieurs enregistrements de la ressource affichée :
+// confirmation (avec l'impact annoncé par les modules, cumulé sur tous les enregistrements), puis
+// suppression — DELETE /{id} pour un seul, une requête unique tout-ou-rien pour plusieurs.
+async function deleteRecords(items: any[]) {
+  const resource = activeAdminModel.value;
+  const ids: number[] = items.map(item => item.id).filter((id: any) => typeof id === 'number');
+  if (!ids.length) return;
+  const many = ids.length > 1;
+
   // Impact de la suppression annoncé par un module (ex. : cours dépositionnés, module
-  // timetable_base) : confirmé dans une boîte dédiée, puis appliqué juste avant la suppression.
-  let impact = null;
-  for (const deleteImpact of getModuleHooks('deleteImpact')) {
-    impact = await deleteImpact(activeAdminModel.value, item.id);
-    if (impact) break;
-  }
-  if (impact) {
-    const confirmedImpact = impact;
-    impactModalTitle.value = $gettext('Suppression de %{name}', { name: item.name || item.code || $gettext('la ressource') });
-    impactedSessionsCount.value = confirmedImpact.count;
-    impactedSessions.value = confirmedImpact.sessions;
+  // timetable_base) : simulé pour chaque enregistrement, cumulé, confirmé dans une boîte dédiée,
+  // puis appliqué juste avant la suppression.
+  const hooks = getModuleHooks('deleteImpact');
+  const impacts = (await Promise.all(ids.map(async (id) => {
+    for (const deleteImpact of hooks) {
+      const impact = await deleteImpact(resource, id);
+      if (impact) return impact;
+    }
+    return null;
+  }))).filter(Boolean) as Array<{ count: number; sessions: any[]; apply: () => Promise<void> }>;
+
+  const performDelete = async () => {
+    if (many) await api.deleteGenericItems(resource, ids);
+    else await api.deleteGenericItem(resource, ids[0]);
+    // La saisie en cours portait sur un enregistrement supprimé : plus rien à enregistrer (sans
+    // quoi la sélection qui change ensuite dans la liste demanderait confirmation).
+    discardUnsavedChanges();
+  };
+
+  if (impacts.length) {
+    impactModalTitle.value = many
+      ? $gettext('Suppression de %{count} éléments', { count: ids.length })
+      : $gettext('Suppression de %{name}', { name: items[0].name || items[0].code || $gettext('la ressource') });
+    const sessions = new Map<any, any>();
+    impacts.forEach(impact => impact.sessions.forEach((session: any) => sessions.set(session?.id ?? session, session)));
+    // Une même séance peut être touchée par deux enregistrements supprimés (un cours et sa salle) :
+    // comptée une fois — sauf si une simulation n'a pas listé toutes ses séances, où l'on additionne.
+    const fullyListed = impacts.every(impact => impact.sessions.length === impact.count);
+    impactedSessionsCount.value = fullyListed ? sessions.size : impacts.reduce((total, impact) => total + impact.count, 0);
+    impactedSessions.value = [...sessions.values()];
     showImpactModal.value = true;
 
     pendingDeleteCallback.value = async () => {
-      await confirmedImpact.apply();
-      await api.deleteGenericItem(activeAdminModel.value, item.id);
-      // La saisie en cours portait sur l'enregistrement supprimé : plus rien à enregistrer (sans
-      // quoi la sélection qui change ensuite dans la liste demanderait confirmation).
-      discardUnsavedChanges();
-      // Séquentiel, pas fire-and-forget : invalidateFkCache(activeAdminModel.value) et le
-      // rechargement des modules peuvent cibler la MÊME clé de cache (ex: activeAdminModel ===
-      // 'teachers', aussi rechargée par la grille) — lancés en parallèle, TanStack Query annule
-      // l'un des deux fetchQuery en vol (CancelledError visible à l'utilisateur, découvert en
-      // testant ce chemin — voir architecture.md §15.T sur cette même classe de course au montage).
-      await invalidateFkCache(activeAdminModel.value);
-      showNotification('success', $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
+      for (const impact of impacts) await impact.apply();
+      await performDelete();
+      // Séquentiel, pas fire-and-forget : invalidateFkCache(resource) et le rechargement des
+      // modules peuvent cibler la MÊME clé de cache (ex: resource === 'teachers', aussi rechargée
+      // par la grille) — lancés en parallèle, TanStack Query annule l'un des deux fetchQuery en
+      // vol (CancelledError visible à l'utilisateur — voir architecture.md §15.T sur cette même
+      // classe de course au montage).
+      await invalidateFkCache(resource);
+      showNotification('success', many
+        ? $gettext('%{count} éléments supprimés et séances dépositionnées avec succès !', { count: ids.length })
+        : $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
       showFormModal.value = false;
       formModel.value = {};
       await loadGenericItems();
@@ -1189,22 +1233,23 @@ async function onDeleteGeneric(item: any) {
     return;
   }
 
-  // Cas sans impact structurel (ou modèle non concerné par la simulation ci-dessus) : confirmation
-  // générique (ConfirmModal.vue) plutôt que window.confirm() — voir onConfirmPendingDelete pour
-  // l'exécution réelle, posée en pendingDeleteCallback comme pour le cas à impact ci-dessus.
-  deleteConfirmMessage.value = $gettext('Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible.', { name: item.name || item.code || $gettext('cet élément') });
+  // Cas sans impact structurel : confirmation générique (ConfirmModal.vue) plutôt que
+  // window.confirm() — voir onConfirmPendingDelete pour l'exécution réelle.
+  deleteConfirmMessage.value = many
+    ? $gettext('Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est irréversible.', { count: ids.length })
+    : $gettext('Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible.', { name: recordLabel(items[0]) });
   pendingDeleteCallback.value = async () => {
-    await api.deleteGenericItem(activeAdminModel.value, item.id);
-    discardUnsavedChanges(); // même raison que dans le cas à impact ci-dessus
-
+    await performDelete();
     // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
     // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
-    showNotification('success', $gettext('Ressource supprimée avec succès !'));
+    showNotification('success', many
+      ? $gettext('%{count} éléments supprimés avec succès !', { count: ids.length })
+      : $gettext('Ressource supprimée avec succès !'));
     showFormModal.value = false;
     formModel.value = {};
     loadGenericItems();
     window.dispatchEvent(new CustomEvent('resource:mutated', {
-      detail: { resource_name: activeAdminModel.value }
+      detail: { resource_name: resource }
     }));
   };
   showDeleteConfirmModal.value = true;

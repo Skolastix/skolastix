@@ -26,6 +26,7 @@
             type="button"
             role="menuitem"
             class="dropdown-menu-item"
+            :class="{ 'dropdown-menu-item--danger': item.danger, 'dropdown-menu-item--separated': item.separated && index > 0 }"
             :disabled="item.disabled"
             :title="item.title"
             @click="choose(item)"
@@ -50,6 +51,10 @@ export interface DropdownMenuItem {
   disabled?: boolean;
   /** Intitulé de la section à laquelle appartient l'entrée (affiché une fois, voir le gabarit). */
   section?: string;
+  /** Action destructrice (ex. « Supprimer » dans le menu « Actions » d'une fiche) : en rouge. */
+  danger?: boolean;
+  /** Trait de séparation au-dessus de l'entrée, sans intitulé de section. */
+  separated?: boolean;
 }
 
 defineProps<{
@@ -139,6 +144,20 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
   margin-top: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--border-color);
+}
+
+.dropdown-menu-item--danger {
+  color: var(--accent-danger, #dc2626);
+}
+
+.dropdown-menu-item--danger:hover:not(:disabled) {
+  background-color: rgba(220, 38, 38, 0.08);
+}
+
+.dropdown-menu-item--separated {
+  margin-top: 4px;
+  border-top: 1px solid var(--border-color);
+  border-radius: 0 0 var(--radius-sm, 4px) var(--radius-sm, 4px);
 }
 
 .dropdown-menu-item:disabled {
