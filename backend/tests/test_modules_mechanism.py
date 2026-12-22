@@ -1,5 +1,5 @@
 """
-Mécanisme de modules (voir specs/plan_modularite.md, architecture.md § 28) : manifeste et ordre de
+Mécanisme de modules (voir specs/archive/plan_modularite.md, architecture.md § 28) : manifeste et ordre de
 chargement, extension de modèle (`ModelExtension`), assemblage des écrans et des rapports.
 
 La liste des modules est figée pour un processus : le module de démonstration
@@ -544,7 +544,7 @@ class TestDemoModule:
 
 
 class TestSystemSettingDeclarations:
-    """Clés de paramètres système déclarées par les modules (plan_modularite.md § 5.12)."""
+    """Clés de paramètres système déclarées par les modules (specs/archive/plan_modularite.md § 5.12)."""
 
     def test_order_follows_declared_places_across_modules(self):
         import backend.app.models  # noqa: F401

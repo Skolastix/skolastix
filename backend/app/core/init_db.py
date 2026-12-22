@@ -40,7 +40,7 @@ def _all_tablenames() -> list:
     ]
     # Ordre alphabétique : les deux sources ci-dessus sont des ensembles, dont l'ordre change d'un
     # démarrage à l'autre — et avec lui la numérotation des lignes de droits créées à partir de
-    # cette liste (voir plan_modularite.md § 7.1, référence stable).
+    # cette liste (voir specs/archive/plan_modularite.md § 7.1, référence stable).
     return sorted(tablenames)
 
 

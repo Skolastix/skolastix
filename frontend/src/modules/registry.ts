@@ -1,4 +1,4 @@
-// Registre des modules frontend (voir specs/architecture.md § 28, plan_modularite.md § 5.10).
+// Registre des modules frontend (voir specs/architecture.md § 28, specs/archive/plan_modularite.md § 5.10).
 //
 // Un module qui a ses propres composants graphiques fournit un dossier miroir
 // `frontend/src/modules/<nom>/index.ts`, du même nom que son module backend :

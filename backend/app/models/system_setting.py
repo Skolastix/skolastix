@@ -1,6 +1,6 @@
 """
 Paramètres système (`SystemSetting`) : une table clé/valeur du SOCLE, que tous les modules utilisent
-(voir plan_modularite.md § 5.12, architecture.md § 28.I).
+(voir specs/archive/plan_modularite.md § 5.12, architecture.md § 28.I).
 
 Le socle garde la table, l'écran « Paramètres système », la lecture et l'écriture d'une valeur, et le
 refus d'une clé que personne n'a déclarée. Chaque module déclare ses clés (`declare_setting` : libellé,

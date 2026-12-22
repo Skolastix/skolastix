@@ -119,4 +119,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 
 ### 12. Traduction
 - Faire évoluer le socle pour supporter la traduction
+  *Réalisé (décembre 2026, lot 9 du chantier modularité) : langue du compte et de la requête,
+  catalogues `.po` séparés par module, rapports dans la langue du lecteur ou du destinataire — voir
+  `architecture.md` § 28.L et § 28.O. Reste : les textes français enregistrés en base par
+  l'application (par exemple le nom d'un cours composé), qui ne suivent pas encore la langue du
+  lecteur ; et la relecture humaine des catalogues anglais, traduits automatiquement.*
 - Traduire en anglais, espagnol, portugais, italien et allemand les textes de l'application

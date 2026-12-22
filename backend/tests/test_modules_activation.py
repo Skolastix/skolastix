@@ -1,5 +1,5 @@
 """
-Activation des modules base par base (lot 10 — plan_modularite.md § 4, architecture.md § 28.M,
+Activation des modules base par base (lot 10 — specs/archive/plan_modularite.md § 4, architecture.md § 28.M,
 core/modules/activation.py).
 
 Un module désactivé dans une base n'y a plus ni menus, ni champs ajoutés aux écrans, ni droits, ni

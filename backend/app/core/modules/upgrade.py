@@ -1,5 +1,5 @@
 """
-Mise à niveau des bases (voir plan_modularite.md § 5.4, architecture.md § 28.C).
+Mise à niveau des bases (voir specs/archive/plan_modularite.md § 5.4, architecture.md § 28.C).
 
 Au démarrage — et à la première requête pour une base créée ou restaurée ensuite —, chaque base est
 comparée aux modules chargés grâce à sa table `ir_modules`. Une base à jour ne coûte qu'une lecture de

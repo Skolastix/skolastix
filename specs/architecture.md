@@ -4876,54 +4876,22 @@ une collecte Python lancée depuis un thread Java peut corrompre la mémoire de 
 
 ## 28. Modularité (modules façon Odoo)
 
-Chantier en cours, conduit selon [plan_modularite.md](plan_modularite.md) : un socle technique
-(`core`) et des modules qui ajoutent ou modifient modèles, écrans, rapports, droits et traductions
-sans toucher au code des autres. Règle absolue : avec tous les modules installés, l'application
-reste **strictement identique** à celle d'avant le chantier — et c'est mesuré, pas supposé.
+Chantier terminé, conduit selon [archive/plan_modularite.md](archive/plan_modularite.md) : un socle
+technique (`core`) et des modules qui ajoutent ou modifient modèles, écrans, rapports, droits et
+traductions sans toucher au code des autres.
 
-### A. Référence d'isofonctionnalité (`backend/tools/iso_reference.py`)
+### A. Isofonctionnalité pendant le chantier (outil retiré)
 
-Un outil enregistre l'état observable de l'application sur une base de démonstration, puis compare
-deux enregistrements fichier par fichier. La moindre différence non acceptée fait échouer la
-comparaison (code de sortie 1).
+Pendant le chantier (branche 004), une règle absolue s'appliquait : avec tous les modules installés,
+l'application devait rester **strictement identique** à celle d'avant. Un outil
+(`backend/tools/iso_reference.py`, avec ses écarts acceptés dans `iso_accepted.json` et ses captures
+Playwright) enregistrait l'état observable de l'application (schéma de l'API, menus par profil,
+contenu des bases, rapports, exports, problème envoyé au solveur, captures de chaque page) et
+comparait chaque lot à la référence du lot 0. La règle a été levée à partir de la branche 005, le
+produit évoluant désormais librement ; l'outil a été retiré le 22 décembre 2026 (il reste dans
+l'historique git).
 
-```bash
-python -m backend.tools.iso_reference record logs/iso_reference/nouveau --screens
-python -m backend.tools.iso_reference compare logs/iso_reference/lot0 logs/iso_reference/nouveau
-```
-
-| Fichier | Contenu |
-|---|---|
-| `openapi.json` | Schéma complet de l'API ; l'ordre des propriétés de chaque schéma est conservé (c'est l'ordre des champs des écrans construits à partir du modèle) |
-| `menus_{admin,consultation,noright}.json` | Menus et panneaux reçus par un administrateur, un consultant, un compte sans droit |
-| `actions.json` | Actions et assistants (étapes, champs, boutons) de chaque ressource |
-| `records/<ressource>.json` | Contenu servi par l'API générique à un administrateur, champs calculés compris |
-| `db_{fresh,demo}_{schema,data}.json` | Schéma et contenu, table par table, d'une base neuve et de la base de démonstration |
-| `reports/*.html`, `exports.json` | Rapports en HTML, audit et exports STS-web et SIECLE (fichiers décodés) |
-| `solver/*.json` | Problèmes envoyés au solveur et score de la solution actuelle |
-| `screens/*.png`, `screens/console.json` | Une capture par page du menu (assistants compris), comparée au pixel près, et les erreurs de la console |
-
-Chaque enregistrement tourne dans un dossier de travail jetable, avec sa propre configuration
-d'instance (copie d'`instance.example.yaml`) : il ne touche jamais la base de développement. Les
-captures sont prises par Playwright (`frontend/scripts/iso-screenshots/capture.mjs`) sur un serveur
-dédié qui sert l'interface compilée. Le jeu de démonstration tire des valeurs au hasard : l'outil fixe
-la graine plutôt que de modifier `init_demo.py`. Ce qui varie légitimement est normalisé : dates
-d'audit, empreintes de mots de passe, date du jour dans les documents.
-
-Les écarts acceptés (plan, § 7.1) sont décrits dans `backend/tools/iso_accepted.json` : chaque règle
-vise des fichiers et retire des deux côtés, avant comparaison, ce qu'elle autorise à différer.
-
-**Captures : comparaison inopérante jusqu'au 2026-12-19.** Les captures étaient comparées en RGBA ; or
-`getbbox()` ne regarde alors que la transparence (Pillow ≥ 10), toujours identique pour des captures
-opaques : aucune différence de pixels n'était signalée. Elles sont désormais comparées en RGB. Relues
-après coup, les captures des lots 8, 10 et 11 diffèrent de la référence sur 4, 12 et 11 pages : ces
-écarts n'ont jamais été examinés.
-
-**La référence est celle du lot 0** et se régénère à tout moment depuis son commit. Elle est gardée
-localement dans `logs/iso_reference/lot0/` (ignoré par git, 13 Mo).
-
-**Deux ordres aléatoires ont dû être fixés pour obtenir une référence stable** (deux enregistrements
-successifs, après redémarrage, sont maintenant identiques) :
+Deux corrections faites pour obtenir des enregistrements stables restent valables dans le code :
 
 - `CRUDMixin._extra_fields` (champs calculés exposés) était construit par un `set` : leur ordre dans
   le schéma, donc dans les écrans construits à partir du modèle, changeait à chaque démarrage pour dix
@@ -5206,8 +5174,7 @@ sous leur nouveau nom par les ajouts automatiques), les colonnes, les lignes de 
 enregistrés ; il est joué avant les ajouts automatiques et testé sur une base à l'ancien schéma
 (SQLite, PostgreSQL). Le menu garde son identifiant, donc l'adresse de la page ; les libellés ne
 changent pas. Les lignes de droits par défaut étant créées dans l'ordre des noms techniques, celle de
-cet objet change de rang dans une base neuve. La comparaison à la référence neutralise ces écarts
-acceptés (renommage inverse, clés retriées, fichier `records/` renommé : `iso_accepted.json`).
+cet objet change de rang dans une base neuve.
 
 **Garde-fou.** Un module que l'instance ne charge pas ne peut plus appliquer ses extensions, même si
 son code est importé par erreur (`extension.ALLOWED_MODULES`) : constaté avec un test qui importait

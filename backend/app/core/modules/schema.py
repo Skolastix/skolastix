@@ -1,5 +1,5 @@
 """
-Ajouts automatiques au schéma d'une base existante (voir plan_modularite.md § 5.4) : tables,
+Ajouts automatiques au schéma d'une base existante (voir specs/archive/plan_modularite.md § 5.4) : tables,
 colonnes, clés étrangères et index que décrivent les modèles mais que la base n'a pas encore.
 
 La colonne est déjà décrite dans le modèle : la redécrire dans un script serait une seconde version

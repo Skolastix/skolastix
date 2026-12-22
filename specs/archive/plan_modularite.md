@@ -1,8 +1,11 @@
 # Plan : rendre Skolastix modulaire
 
-> **Statut : plan validé le 17 décembre 2026, en cours d'implémentation** (branche
-> `004-improve-modularity`) — avancement lot par lot au § 7.3. À déplacer dans `specs/archive/` une fois le chantier terminé ; les
-> conclusions durables iront dans [architecture.md](architecture.md) et [spec.md](spec.md).
+> **Statut : chantier terminé, archivé le 22 décembre 2026** (plan validé le 17 décembre 2026,
+> réalisé sur la branche `004-improve-modularity`) — avancement lot par lot au § 7.3. Les conclusions
+> durables sont dans [architecture.md § 28](../architecture.md) et [spec.md](../spec.md) ; le point
+> restant du lot 9 (textes français enregistrés en base) est suivi dans [roadmap.md](../roadmap.md).
+> La règle d'isofonctionnalité stricte (ci-dessous et § 7.1) a été levée à partir de la branche 005,
+> et l'outil de comparaison (`backend/tools/iso_reference.py`) retiré le 22 décembre 2026.
 
 ## 1. L'essentiel
 
@@ -51,14 +54,14 @@ Les décisions prises sont regroupées au [§ 8](#8-décisions-prises).
 Skolastix s'inspire d'Odoo depuis le début, et une bonne partie du chemin est faite :
 
 - l'API, les schémas et les routes sont **générés depuis les modèles**
-  ([generic.py](../backend/app/api/generic.py)) : un modèle ajouté est exposé sans écrire de route ;
+  ([generic.py](../../backend/app/api/generic.py)) : un modèle ajouté est exposé sans écrire de route ;
 - `create()`, `update()`, `delete()`, `@constrains`, `@onchange`, `__actions__` et les assistants
-  existent déjà ([base.py](../backend/app/models/base.py)) ;
-- les écrans sont des **données** ([ui.json](../backend/app/modules/timetable_base/ui.json)), filtrées selon les droits ;
-- les rapports passent par un registre ([reports/](../backend/app/reports/__init__.py)), et leurs
+  existent déjà ([base.py](../../backend/app/models/base.py)) ;
+- les écrans sont des **données** ([ui.json](../../backend/app/modules/timetable_base/ui.json)), filtrées selon les droits ;
+- les rapports passent par un registre ([reports/](../../backend/app/reports/__init__.py)), et leurs
   gabarits Jinja savent déjà hériter les uns des autres ;
 - le frontend a un registre de widgets
-  ([registry.ts](../frontend/src/components/widgets/registry.ts)).
+  ([registry.ts](../../frontend/src/components/widgets/registry.ts)).
 
 ### 2.2 Ce qui bloque
 
@@ -72,19 +75,19 @@ Skolastix s'inspire d'Odoo depuis le début, et une bonne partie du chemin est f
 Ce bloc ne peut donc pas être découpé en déplaçant seulement des fichiers. Il le devient si certains
 **attributs** changent de module : une fois 75 colonnes ajoutées par extension, plus aucune clé étrangère
 ni relation ne va à contresens (inventaire au § 6.2). Les futurs lots de
-la [feuille de route](roadmap.md) ont, eux, vocation à être écrits directement en modules.
+la [feuille de route](../roadmap.md) ont, eux, vocation à être écrits directement en modules.
 
 **Le socle connaît le métier.** Ces dépendances sont à l'envers et devront être retournées :
 
 | Fichier | Ce qu'il connaît à tort |
 |---|---|
-| [access_control.py](../backend/app/core/access_control.py) | `user.teacher.id`, `user.student.id`… écrits en dur |
-| [user.py](../backend/app/models/user.py) (`HasUserAccount`) | La liste des quatre modèles de personnes |
-| [error_handlers.py](../backend/app/core/error_handlers.py) | `CompositionError` |
-| [init_db.py](../backend/app/core/init_db.py) | Toutes les données initiales, les exceptions de droits |
-| [system_setting.py](../backend/app/models/system_setting.py) | L'objet est générique et **reste dans le socle**, mais son fichier contient la liste des clés métier et leurs contrôles (cours, grille, SIECLE) |
-| [reports/\_\_init\_\_.py](../backend/app/reports/__init__.py) | La liste des rapports |
-| [config.py](../backend/app/core/config.py), [time_utils.py](../backend/app/core/time_utils.py) | Les réglages `SOLVER_*` ; le pas horaire de la grille |
+| [access_control.py](../../backend/app/core/access_control.py) | `user.teacher.id`, `user.student.id`… écrits en dur |
+| [user.py](../../backend/app/models/user.py) (`HasUserAccount`) | La liste des quatre modèles de personnes |
+| [error_handlers.py](../../backend/app/core/error_handlers.py) | `CompositionError` |
+| [init_db.py](../../backend/app/core/init_db.py) | Toutes les données initiales, les exceptions de droits |
+| [system_setting.py](../../backend/app/models/system_setting.py) | L'objet est générique et **reste dans le socle**, mais son fichier contient la liste des clés métier et leurs contrôles (cours, grille, SIECLE) |
+| [reports/\_\_init\_\_.py](../../backend/app/reports/__init__.py) | La liste des rapports |
+| [config.py](../../backend/app/core/config.py), [time_utils.py](../../backend/app/core/time_utils.py) | Les réglages `SOLVER_*` ; le pas horaire de la grille |
 | `core/sts_*.py`, `core/eleves_*.py` | Du métier rangé dans le socle |
 
 **Aucun mécanisme ne fait évoluer une base existante.** Le schéma et les droits ne sont complets que
@@ -97,11 +100,11 @@ dans une base *neuve*. Si l'on ajoute un module à une instance qui contient dé
 | Les droits sur la nouvelle table | Posés pour Admin et Consultation | **Absents** : sans ligne dans `ir_model_access`, personne n'a accès, pas même Admin |
 
 Ce n'était pas gênant tant qu'on recréait les bases à chaque changement de modèle. C'est pourquoi le
-sujet a été laissé de côté ([architecture.md § 23.A](architecture.md)), avec quelques `ALTER TABLE`
+sujet a été laissé de côté ([architecture.md § 23.A](../architecture.md)), avec quelques `ALTER TABLE`
 joués à la main. Avec des modules, ajouter des tables et des colonnes à une base en service devient
 l'opération normale : il faut l'outiller (§ 5.4).
 
-**Côté frontend**, [App.vue](../frontend/src/App.vue) (2 610 lignes) choisit le composant d'un
+**Côté frontend**, [App.vue](../../frontend/src/App.vue) (2 610 lignes) choisit le composant d'un
 panneau par une suite de `v-if`. Un module ne peut donc pas ajouter de type de panneau.
 
 ## 3. Comment fait Odoo, et ce qu'on en garde
@@ -649,7 +652,7 @@ Vérifié sur prototype, avec le moteur de droits actuel, un élève suivi et un
 
 Ce prototype a révélé un défaut du moteur de droits, **corrigé depuis** : pour un utilisateur qui n'est pas
 enseignant, `user.teacher.id` est vide, et la règle lui montrait tous les élèves sans tuteur. Une valeur
-vide ne désigne plus aucun enregistrement ([architecture.md § 18.C](architecture.md)).
+vide ne désigne plus aucun enregistrement ([architecture.md § 18.C](../architecture.md)).
 
 Le calcul se fait **en mémoire, avant d'écrire en base** :
 
@@ -713,7 +716,7 @@ Rien n'existe aujourd'hui : environ 1 060 libellés dans les modèles, 270 messa
   courants (Poedit, Weblate) fonctionnent.
 - ~~Chaque `.po` couvre aussi les textes Vue de son module, et celui du socle les composants communs et
   la page de connexion. Le serveur les envoie à l'interface, qui les affiche avec une fonction `_t()`.~~
-  **Décision modifiée (18 décembre 2026, [archive/plan_traductions.md](archive/plan_traductions.md))** :
+  **Décision modifiée (18 décembre 2026, [archive/plan_traductions.md](plan_traductions.md))** :
   chaque module a son `.po`, **là où il se trouve** — un module serveur pour ses textes serveur, un
   module d'interface (`frontend/src/modules/<module>/`) pour ses textes d'interface. Le serveur ne
   contient ni ne sert plus aucun texte de l'interface, qui les affiche avec vue3-gettext (`$gettext`).
@@ -794,9 +797,9 @@ Il reste à détacher :
 
 | Où | Quoi | Solution |
 |---|---|---|
-| [main.py](../backend/app/main.py) | Contrôle de configuration au démarrage, arrêt propre des calculs | Points d'entrée `on_startup` et `on_shutdown` du module |
-| [endpoints.py](../backend/app/api/endpoints.py), [solver_endpoints.py](../backend/app/api/solver_endpoints.py) | Score, aide au placement, état et arrêt du calcul | `routes.py` du module |
-| [config.py](../backend/app/core/config.py) | Réglages `SOLVER_*` et délai d'arrêt | Section `timetable_solver` d'`instance.yaml`, en continuant de lire les anciens noms |
+| [main.py](../../backend/app/main.py) | Contrôle de configuration au démarrage, arrêt propre des calculs | Points d'entrée `on_startup` et `on_shutdown` du module |
+| [endpoints.py](../../backend/app/api/endpoints.py), [solver_endpoints.py](../../backend/app/api/solver_endpoints.py) | Score, aide au placement, état et arrêt du calcul | `routes.py` du module |
+| [config.py](../../backend/app/core/config.py) | Réglages `SOLVER_*` et délai d'arrêt | Section `timetable_solver` d'`instance.yaml`, en continuant de lire les anciens noms |
 | Frontend : `App.vue`, `TimetableGrid.vue`, workers | Progression, score, aide au placement, WebAssembly | Module frontend `timetable_solver` ; la grille doit fonctionner sans lui |
 | `install.sh`, script Windows, `build_solverforge.sh` | Chemin du code Rust écrit en dur | À adapter lors du déplacement |
 
@@ -1250,7 +1253,7 @@ Tous validés ; le point 8 reste à faire, et le point 6 est reporté.
 | 3 | Salles et sites : `base_school` ou `timetable_base` ? | **`timetable_base`**, car des notes n'en ont pas besoin. Les remonter plus tard serait facile |
 | 4 | `Modality` (cours, TP, TD) | **`timetable_base`**, car la notion est générale, même si seul STS l'utilise aujourd'hui |
 | 5 | Pondération des heures | **`timetable_preparation`**, car elle ne sert qu'au calcul des services, et à STS |
-| 6 | `Subject.is_etp` (« Matière ETP ») est saisissable dans l'écran Matières, mais aucun calcul ne le lit | **Le garder** dans `timetable_preparation`, tel quel. Son effet sur le TRMD est un point ouvert de [spec.md](spec.md), à régler plus tard, hors de ce chantier |
+| 6 | `Subject.is_etp` (« Matière ETP ») est saisissable dans l'écran Matières, mais aucun calcul ne le lit | **Le garder** dans `timetable_preparation`, tel quel. Son effet sur le TRMD est un point ouvert de [spec.md](../spec.md), à régler plus tard, hors de ce chantier |
 | 7 | Savoir **qui enseigne quoi à quelle classe** sans emploi du temps | **`Service` et `MefService` dans `base_school`** |
 | 8 | L'import STS ignore aujourd'hui les services rattachés à un **groupe** (langues, options) | À compléter avant un module de notes : sans cela, ces enseignements n'auraient pas d'enseignant |
 
@@ -1320,7 +1323,7 @@ pas modifiées. Les captures s'appuient sur Playwright, déjà utilisé pour les
 
 **À corriger d'abord, au lot 0 :** pour 10 objets (dont cours, classes, enseignants, élèves et services),
 l'ordre des champs *calculés* change au hasard à chaque démarrage du serveur, car il provient d'un ensemble
-non ordonné (`_extra_fields`, dans [base.py](../backend/app/models/base.py)). Il faut le fixer, dans l'ordre
+non ordonné (`_extra_fields`, dans [base.py](../../backend/app/models/base.py)). Il faut le fixer, dans l'ordre
 de définition, pour disposer d'une référence stable.
 
 **Écarts acceptés :**
@@ -1358,19 +1361,19 @@ une installation en français, où tous les modules sont actifs, reste identique
 
 | Lot | État | Notes |
 |---|---|---|
-| 0. Référence | Terminé | Outil `backend/tools/iso_reference.py` ([architecture.md § 28.A](architecture.md)) ; deux ordres aléatoires fixés ; référence dans `logs/iso_reference/lot0/` |
-| 1. Mécanisme | Terminé | [architecture.md § 28.B](architecture.md). Bloc provisoire `timetable_base` (porte le `ui.json` complet et les rapports). Écart au plan, pour l'isofonctionnalité : les 37 champs écrits `"name"` ne sont pas réécrits dans le fichier ; ils sont normalisés en `{ "key": … }` en interne et repris tels quels en sortie. De même, les `id` donnés aux 47 onglets et groupes ne sortent pas de l'API |
-| 2. Bases existantes | Terminé | [architecture.md § 28.C](architecture.md). `ir_modules` est une table technique (pas un modèle) : invisible de l'API et des droits. Testé en SQLite et PostgreSQL. `instance.yaml` local complété par `ensure-config` (copie de l'original dans `logs/instance.yaml.avant-lot2`) |
-| 3. Pilote `timetable_french` | Terminé | [architecture.md § 28.D](architecture.md). L'import STS (et son extension par `timetable_french` pour l'horaire hebdomadaire) attend le lot 4, avec `base_school_french`. `pytest.ini` ajouté pour les tests de modules |
-| 4. `base_school_french` | Terminé | [architecture.md § 28.E](architecture.md). Fait : nomenclatures, attributs, règles de nommage STS, imports et exports, données, codes nationaux facultatifs en base (migration testée en SQLite et PostgreSQL). Renommage de `RefLevel` en `RefTeacherRank` fait (v1.1.0, migration testée). Clés de paramètres déclarées par les modules ([§ 28.I](architecture.md)) ; le type de saisie reste recopié dans le frontend. Vingt fichiers de tests ignorés sans le module (données de départ à scinder) |
-| 5. `timetable_preparation` | Terminé | [architecture.md § 28.F](architecture.md). Douze colonnes reçoivent une valeur par défaut en base (migration testée en SQLite et PostgreSQL) ; ancres de repli pour l'ordre des champs et des menus |
-| 6. Frontend | Terminé | [architecture.md § 28.G](architecture.md). Modules annoncés par `GET /api/ui/modules` (hors schéma publié, `whoami` inchangé) ; aucun module n'a encore de dossier frontend |
-| 7. `timetable_solver` | Terminé | [architecture.md § 28.H](architecture.md). Moteurs déplacés dans le module (`models/`, code Rust compris ; scripts de compilation, d'installation et du paquet Windows adaptés ; binaire WebAssembly identique). Réglages dans la section `timetable_solver:` d'`instance.yaml`, anciens noms toujours lus (`core/modules/instance_config.py`). Module frontend `timetable_solver` : couche de progression, suivi des calculs, calcul dans le navigateur, aide au placement, score, par deux nouveaux points d'extension du registre (`overlays`, `setup`). Vérifié dans le navigateur avec et sans le module |
-| 8. `base_school` et `timetable_base` | Terminé | [architecture.md § 28.J](architecture.md). Bloc scindé en `base_school` et `timetable_base`, fichiers déplacés (modèles, assistant de grille, rapports et gabarits, routes `/api/timetable/*`) ; attributs de l'emploi du temps ajoutés par extensions (place « avant » ajoutée au mécanisme) ; rubrique « Établissement » et menus déplacés par `move` (menu identique à la référence) ; `base_school_french` ne dépend plus que de `base_school` ; suite de tests avec `base_school` seul ; interface vérifiée dans le navigateur avec `base_school` seul. Écart : `ClassPartLink` reste dans `base_school`. Grille, saisie des vœux et Fiche T sorties d'`App.vue` vers le module frontend `timetable_base` (nouveaux branchements de l'hôte, panneaux « page ») |
-| 9. Traductions | Terminé, sauf un point | [architecture.md § 28.L](architecture.md). `User.language` (privé, choisi depuis le menu du compte), langue de la requête (navigateur, compte, instance) ; catalogues `.po` séparés, serveur et interface, pour le socle et pour chaque module ; Babel côté serveur (commande `extract`), vue3-gettext côté interface (`$gettext`, `npm run i18n:extract`) ; pluriels, contextes, formats des heures, durées, dates et nombres ; traduction à la sortie des menus, du schéma, des actions, des messages d'erreur et des valeurs livrées ; rapports dans la langue de celui qui imprime ; anglais traduit automatiquement, **à relire**. **Reste** : les textes français enregistrés en base (nom d'un cours composé). Babel, vue3-gettext et catalogues séparés : mise en place du 18 décembre 2026, [archive/plan_traductions.md](archive/plan_traductions.md) |
-| 10. Activation par base | Terminé | [architecture.md § 28.M](architecture.md). Colonne `ir_modules.active` (montée de `base_school` en 1.2.0) ; menus, schéma, droits, API, écritures, actions et rapports selon les modules actifs de la base ; réglage dans la console d'administration (bouton « Modules »), sans redémarrage. Limite du § 4 : une méthode qu'un module ajoute à un modèle partagé reste active partout ; les valeurs de paramètres système d'un module inactif restent listées |
-| 11. Langue du destinataire | Terminé | [architecture.md § 28.O](architecture.md). `document_language` sur `Teacher`, `NonTeachingStaff`, `Student`, `Parent` (montée de `base_school` en 1.3.0) ; `ReportDef.language_field`, contrôlé au démarrage ; emplois du temps d'un enseignant et d'un personnel rédigés page par page dans la langue du destinataire, en-tête « Édité le… Page » compris. Non fait : un chemin vers plusieurs destinataires (une page pour chacun), refusé au démarrage — aucun rapport n'en a besoin |
-| Plus tard : `purge` | Terminé | [architecture.md § 28.N](architecture.md). `python -m backend.app.core.modules purge <module> --db <base> [--yes]` : module retiré de l'instance et constaté par la base, sauvegarde gardée, restauration en cas d'échec ; tables, colonnes ajoutées, droits, groupes, paramètres système et ligne d'`ir_modules`. Les lignes livrées dans les tables des autres modules restent. Testé en SQLite et PostgreSQL |
+| 0. Référence | Terminé | Outil `backend/tools/iso_reference.py` ([architecture.md § 28.A](../architecture.md)) ; deux ordres aléatoires fixés ; référence dans `logs/iso_reference/lot0/` |
+| 1. Mécanisme | Terminé | [architecture.md § 28.B](../architecture.md). Bloc provisoire `timetable_base` (porte le `ui.json` complet et les rapports). Écart au plan, pour l'isofonctionnalité : les 37 champs écrits `"name"` ne sont pas réécrits dans le fichier ; ils sont normalisés en `{ "key": … }` en interne et repris tels quels en sortie. De même, les `id` donnés aux 47 onglets et groupes ne sortent pas de l'API |
+| 2. Bases existantes | Terminé | [architecture.md § 28.C](../architecture.md). `ir_modules` est une table technique (pas un modèle) : invisible de l'API et des droits. Testé en SQLite et PostgreSQL. `instance.yaml` local complété par `ensure-config` (copie de l'original dans `logs/instance.yaml.avant-lot2`) |
+| 3. Pilote `timetable_french` | Terminé | [architecture.md § 28.D](../architecture.md). L'import STS (et son extension par `timetable_french` pour l'horaire hebdomadaire) attend le lot 4, avec `base_school_french`. `pytest.ini` ajouté pour les tests de modules |
+| 4. `base_school_french` | Terminé | [architecture.md § 28.E](../architecture.md). Fait : nomenclatures, attributs, règles de nommage STS, imports et exports, données, codes nationaux facultatifs en base (migration testée en SQLite et PostgreSQL). Renommage de `RefLevel` en `RefTeacherRank` fait (v1.1.0, migration testée). Clés de paramètres déclarées par les modules ([§ 28.I](../architecture.md)) ; le type de saisie reste recopié dans le frontend. Vingt fichiers de tests ignorés sans le module (données de départ à scinder) |
+| 5. `timetable_preparation` | Terminé | [architecture.md § 28.F](../architecture.md). Douze colonnes reçoivent une valeur par défaut en base (migration testée en SQLite et PostgreSQL) ; ancres de repli pour l'ordre des champs et des menus |
+| 6. Frontend | Terminé | [architecture.md § 28.G](../architecture.md). Modules annoncés par `GET /api/ui/modules` (hors schéma publié, `whoami` inchangé) ; aucun module n'a encore de dossier frontend |
+| 7. `timetable_solver` | Terminé | [architecture.md § 28.H](../architecture.md). Moteurs déplacés dans le module (`models/`, code Rust compris ; scripts de compilation, d'installation et du paquet Windows adaptés ; binaire WebAssembly identique). Réglages dans la section `timetable_solver:` d'`instance.yaml`, anciens noms toujours lus (`core/modules/instance_config.py`). Module frontend `timetable_solver` : couche de progression, suivi des calculs, calcul dans le navigateur, aide au placement, score, par deux nouveaux points d'extension du registre (`overlays`, `setup`). Vérifié dans le navigateur avec et sans le module |
+| 8. `base_school` et `timetable_base` | Terminé | [architecture.md § 28.J](../architecture.md). Bloc scindé en `base_school` et `timetable_base`, fichiers déplacés (modèles, assistant de grille, rapports et gabarits, routes `/api/timetable/*`) ; attributs de l'emploi du temps ajoutés par extensions (place « avant » ajoutée au mécanisme) ; rubrique « Établissement » et menus déplacés par `move` (menu identique à la référence) ; `base_school_french` ne dépend plus que de `base_school` ; suite de tests avec `base_school` seul ; interface vérifiée dans le navigateur avec `base_school` seul. Écart : `ClassPartLink` reste dans `base_school`. Grille, saisie des vœux et Fiche T sorties d'`App.vue` vers le module frontend `timetable_base` (nouveaux branchements de l'hôte, panneaux « page ») |
+| 9. Traductions | Terminé, sauf un point | [architecture.md § 28.L](../architecture.md). `User.language` (privé, choisi depuis le menu du compte), langue de la requête (navigateur, compte, instance) ; catalogues `.po` séparés, serveur et interface, pour le socle et pour chaque module ; Babel côté serveur (commande `extract`), vue3-gettext côté interface (`$gettext`, `npm run i18n:extract`) ; pluriels, contextes, formats des heures, durées, dates et nombres ; traduction à la sortie des menus, du schéma, des actions, des messages d'erreur et des valeurs livrées ; rapports dans la langue de celui qui imprime ; anglais traduit automatiquement, **à relire**. **Reste** : les textes français enregistrés en base (nom d'un cours composé). Babel, vue3-gettext et catalogues séparés : mise en place du 18 décembre 2026, [archive/plan_traductions.md](plan_traductions.md) |
+| 10. Activation par base | Terminé | [architecture.md § 28.M](../architecture.md). Colonne `ir_modules.active` (montée de `base_school` en 1.2.0) ; menus, schéma, droits, API, écritures, actions et rapports selon les modules actifs de la base ; réglage dans la console d'administration (bouton « Modules »), sans redémarrage. Limite du § 4 : une méthode qu'un module ajoute à un modèle partagé reste active partout ; les valeurs de paramètres système d'un module inactif restent listées |
+| 11. Langue du destinataire | Terminé | [architecture.md § 28.O](../architecture.md). `document_language` sur `Teacher`, `NonTeachingStaff`, `Student`, `Parent` (montée de `base_school` en 1.3.0) ; `ReportDef.language_field`, contrôlé au démarrage ; emplois du temps d'un enseignant et d'un personnel rédigés page par page dans la langue du destinataire, en-tête « Édité le… Page » compris. Non fait : un chemin vers plusieurs destinataires (une page pour chacun), refusé au démarrage — aucun rapport n'en a besoin |
+| Plus tard : `purge` | Terminé | [architecture.md § 28.N](../architecture.md). `python -m backend.app.core.modules purge <module> --db <base> [--yes]` : module retiré de l'instance et constaté par la base, sauvegarde gardée, restauration en cas d'échec ; tables, colonnes ajoutées, droits, groupes, paramètres système et ligne d'`ir_modules`. Les lignes livrées dans les tables des autres modules restent. Testé en SQLite et PostgreSQL |
 
 ## 8. Décisions prises
 

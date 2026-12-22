@@ -1,7 +1,7 @@
 """
 Registre des rapports — l'équivalent de l'ensemble des enregistrements `ir.actions.report` d'Odoo.
 
-Le registre est **assemblé à partir des modules** (voir plan_modularite.md § 5.7, architecture.md
+Le registre est **assemblé à partir des modules** (voir specs/archive/plan_modularite.md § 5.7, architecture.md
 § 28) : chaque module déclare, dans le `__init__.py` de son dossier `reports/` :
 
 - `REPORTS` : ses `ReportDef` (ajouter un rapport) ;

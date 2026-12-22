@@ -1,5 +1,5 @@
 """
-Activation des modules base par base (lot 10 — plan_modularite.md § 4, architecture.md § 28.M).
+Activation des modules base par base (lot 10 — specs/archive/plan_modularite.md § 4, architecture.md § 28.M).
 
 Les modules sont chargés pour toute l'instance : mêmes classes, mêmes tables dans toutes les bases.
 Une base peut cependant **désactiver** un module chargé. Il n'y a alors, dans cette base :

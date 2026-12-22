@@ -211,7 +211,7 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         # côté frontend, sans quoi le clic est un no-op silencieux).
         # Une colonne ajoutée par un module peut être facultative en base (pour que le module puisse
         # être retiré) tout en restant obligatoire pour lui : info={"required": True} (voir
-        # plan_modularite.md § 6.2). Elle est alors publiée exactement comme une colonne NOT NULL.
+        # specs/archive/plan_modularite.md § 6.2). Elle est alors publiée exactement comme une colonne NOT NULL.
         required_by_module = bool((column.info or {}).get("required"))
         nullable = column.nullable and not required_by_module
         json_schema_extra["nullable"] = nullable

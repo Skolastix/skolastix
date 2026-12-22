@@ -1,5 +1,5 @@
 """
-Langue du destinataire dans les rapports (lot 11 — plan_modularite.md § 5.8, architecture.md § 28.O).
+Langue du destinataire dans les rapports (lot 11 — specs/archive/plan_modularite.md § 5.8, architecture.md § 28.O).
 
 Un même PDF peut contenir une page en français pour M. X et une page en anglais pour Mme Y, sans
 choix à faire au moment d'imprimer : chaque personne porte une « Langue pour les documents », et le

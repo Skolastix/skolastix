@@ -70,7 +70,7 @@ class ReportDef:
     # règles réellement communes (pagination, en-tête d'établissement, table générique) restent
     # dans base.css ; tout le reste (ex: la grille d'emploi du temps) vit dans son propre fichier.
     extra_css: str = ""
-    # Langue du destinataire (lot 11, plan_modularite.md § 5.8) : chemin d'attributs, à partir de
+    # Langue du destinataire (lot 11, specs/archive/plan_modularite.md § 5.8) : chemin d'attributs, à partir de
     # l'objet imprimé sur une page, vers la langue de celui à qui la page est destinée
     # (`document_language`, ou `responsable.document_language`). Vide, ou valeur vide : langue de
     # celui qui imprime. Contrôlé au premier accès au registre (reports/__init__.py).
@@ -91,7 +91,7 @@ def recipient_language(language_field: Optional[str], record) -> Optional[str]:
 
 class LayeredTemplateLoader(BaseLoader):
     """
-    Gabarits empilés par module (voir plan_modularite.md § 5.7, architecture.md § 28) : le socle
+    Gabarits empilés par module (voir specs/archive/plan_modularite.md § 5.7, architecture.md § 28) : le socle
     (`TEMPLATES_DIR`) en bas, puis le dossier `reports/` de chaque module, dans l'ordre des
     dépendances. Un nom désigne la version la plus haute ; dans un gabarit de module,
     `{% extends "timetable.html" %}` (son propre nom) désigne la version du dessous — exactement

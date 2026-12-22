@@ -1,5 +1,5 @@
 """
-Version 1.1.0 : `RefLevel` devient `RefTeacherRank` (plan_modularite.md § 6.3). Il contient les grades
+Version 1.1.0 : `RefLevel` devient `RefTeacherRank` (specs/archive/plan_modularite.md § 6.3). Il contient les grades
 de carrière d'un enseignant (Classe normale, Hors classe…), pas les niveaux scolaires (`RefGrade`).
 
 | Avant | Après |

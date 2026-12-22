@@ -2,7 +2,7 @@
 
 Document de suivi du chantier (voir AGENTS.md), **terminé le 18 décembre 2026 et archivé** : le
 mécanisme en place est décrit dans [architecture.md § 28.L](../architecture.md) ; bilan au § 13. Point de départ : les traductions livrées au lot 9 du
-[plan de modularité](../plan_modularite.md) (§ 5.8, et [architecture.md § 28.L](../architecture.md)).
+[plan de modularité](plan_modularite.md) (§ 5.8, et [architecture.md § 28.L](../architecture.md)).
 
 ## 1. L'essentiel
 

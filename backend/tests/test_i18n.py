@@ -1,5 +1,5 @@
 """
-Traductions (core/i18n, plan_modularite.md § 5.8, lot 9). Les catalogues sont injectés par les tests
+Traductions (core/i18n, specs/archive/plan_modularite.md § 5.8, lot 9). Les catalogues sont injectés par les tests
 (`_inject`) : ces tests ne dépendent pas du contenu des fichiers `.po`, en cours de relecture.
 
 Critère du lot 9 : deux utilisateurs d'une même base voient l'un le français, l'autre l'anglais,

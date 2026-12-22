@@ -1,4 +1,4 @@
-"""Réglages d'instance d'un module : sa section dans `instance.yaml` (plan_modularite.md § 5.12).
+"""Réglages d'instance d'un module : sa section dans `instance.yaml` (specs/archive/plan_modularite.md § 5.12).
 
 Un module décrit ses réglages par un modèle pydantic, et les lit avec `module_config` :
 

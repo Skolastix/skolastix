@@ -93,7 +93,7 @@ def seed_standard_timeslot_duration(db, value: str = "30") -> None:
     """
     Pas horaire de la grille (paramètre déclaré par le module timetable_base), posé par les données
     de départ des tests qui ne dépendent pas de l'emploi du temps : sans ce module (suite
-    « base_school seul », plan_modularite.md § 5.11), la clé n'existe pas et il n'y a rien à poser.
+    « base_school seul », specs/archive/plan_modularite.md § 5.11), la clé n'existe pas et il n'y a rien à poser.
     """
     from backend.app.core.modules import module_manifest
     from backend.app.models.system_setting import SystemSetting

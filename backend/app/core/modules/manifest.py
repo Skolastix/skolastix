@@ -1,5 +1,5 @@
 """
-Manifeste d'un module (`__manifest__.py`) — voir plan_modularite.md § 5.2.
+Manifeste d'un module (`__manifest__.py`) — voir specs/archive/plan_modularite.md § 5.2.
 
 Un dictionnaire littéral, lu par `ast.literal_eval` comme chez Odoo : on connaît un module (son nom,
 sa version, ses dépendances) sans exécuter une ligne de son code.

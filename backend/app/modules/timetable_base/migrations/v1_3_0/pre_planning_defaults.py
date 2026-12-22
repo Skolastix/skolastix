@@ -1,7 +1,7 @@
 """
 Lot 5 : les colonnes obligatoires passées dans le module timetable_preparation reçoivent une valeur
 par défaut en base (la même que leur défaut applicatif), pour qu'on puisse encore créer services,
-gabarits, enseignants et matières si ce module est retiré (plan_modularite.md § 6.2).
+gabarits, enseignants et matières si ce module est retiré (specs/archive/plan_modularite.md § 6.2).
 """
 from backend.app.core.modules.schema import set_server_default
 

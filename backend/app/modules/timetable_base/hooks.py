@@ -15,7 +15,7 @@ def seed_reference_data(db: Session):
     Réglages système et tables de référence d'une base neuve — `post_install` du bloc provisoire
     `timetable_base`, joué une seule fois, à l'installation (venu de core/init_db.py).
     Ces lignes rejoindront les dossiers `data/` des modules qui les portent à mesure qu'ils seront
-    détachés (plan_modularite.md § 5.12) ; l'ordre d'insertion, donc les identifiants, ne change pas.
+    détachés (specs/archive/plan_modularite.md § 5.12) ; l'ordre d'insertion, donc les identifiants, ne change pas.
     """
     # Réglages système globaux
     db.execute(text("INSERT INTO system_settings (key, value) VALUES ('STANDARD_TIMESLOT_DURATION', '30')"))

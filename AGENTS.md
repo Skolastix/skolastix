@@ -10,7 +10,9 @@ Contexte du projet, à lire avant d'intervenir :
     (non décidée) sur le branchement de Skolastix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
-    SolverForge, distribution Windows, déploiement…) et
+    SolverForge, distribution Windows, déploiement…),
+    [plan_modularite.md](specs/archive/plan_modularite.md) (découpage en socle et modules façon
+    Odoo, lots 0 à 11) et
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
     l'affectation automatique des enseignants).
 - Principes de développement : section ci-dessous.

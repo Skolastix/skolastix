@@ -1,6 +1,6 @@
 // Emploi du temps (module frontend timetable_base, voir modules/registry.ts) : données de la grille
 // (cours, créneaux, ressources), filtres et sélection, placement à la main (déplacer, retirer,
-// verrouiller, réinitialiser) et score. Repris d'App.vue (plan_modularite.md, lot 8) sans changement
+// verrouiller, réinitialiser) et score. Repris d'App.vue (specs/archive/plan_modularite.md, lot 8) sans changement
 // de comportement : l'application ne connaît plus l'emploi du temps, elle appelle les branchements
 // renvoyés par `setupTimetable` (rechargement, ressource modifiée, impact d'une suppression…).
 import { ref, watch } from 'vue';

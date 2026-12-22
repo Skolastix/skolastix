@@ -1,5 +1,5 @@
 """
-Assemblage des menus et des écrans à partir du `ui.json` de chaque module (plan_modularite.md § 5.5).
+Assemblage des menus et des écrans à partir du `ui.json` de chaque module (specs/archive/plan_modularite.md § 5.5).
 
 Le `ui.json` d'un module est une **liste d'opérations**. Chacune dit **où** agir et **quoi** faire :
 

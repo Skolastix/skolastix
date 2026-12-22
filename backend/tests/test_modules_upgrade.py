@@ -1,5 +1,5 @@
 """
-Mise à niveau des bases existantes par les modules (voir specs/plan_modularite.md § 5.4 et 5.6,
+Mise à niveau des bases existantes par les modules (voir specs/archive/plan_modularite.md § 5.4 et 5.6,
 architecture.md § 28.C) — critère du lot 2 : une base créée avant un module est mise à niveau, en
 SQLite ET en PostgreSQL, sans rejouer son installation.
 

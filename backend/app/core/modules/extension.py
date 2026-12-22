@@ -1,5 +1,5 @@
 """
-Extension d'un modèle existant par un module : `ModelExtension` (voir plan_modularite.md § 5.3).
+Extension d'un modèle existant par un module : `ModelExtension` (voir specs/archive/plan_modularite.md § 5.3).
 
 ```python
 class MaterialSerial(ModelExtension):

@@ -1,5 +1,5 @@
 """
-Purge d'un module retiré (plan_modularite.md § 5.4, architecture.md § 28.N).
+Purge d'un module retiré (specs/archive/plan_modularite.md § 5.4, architecture.md § 28.N).
 
 Retirer un module de la liste `modules` d'`instance.yaml` ne supprime rien : ses écrans
 disparaissent, ses données restent, et il revient sans perte. La purge, elle, **efface** d'une base

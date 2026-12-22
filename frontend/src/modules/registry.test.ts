@@ -8,7 +8,7 @@ import { isModulePage, loadModuleLlmTools,
 } from './registry';
 import type { AppHost } from './registry';
 
-// Critère du lot 6 (plan_modularite.md) : un panneau de module s'affiche sans modifier App.vue.
+// Critère du lot 6 (specs/archive/plan_modularite.md) : un panneau de module s'affiche sans modifier App.vue.
 const DemoPanel = defineComponent({ props: ['panel'], setup: (props: any) => () => h('div', { class: 'demo-panel' }, `Panneau ${props.panel.id}`) });
 const DemoWidget = defineComponent({ setup: () => () => h('span', 'widget') });
 

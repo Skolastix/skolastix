@@ -1,5 +1,5 @@
 """
-Traduction des textes (voir plan_modularite.md § 5.8, lot 9 ; architecture.md § 28.L).
+Traduction des textes (voir specs/archive/plan_modularite.md § 5.8, lot 9 ; architecture.md § 28.L).
 
 Le texte **français sert de clé**. Un fichier `.po` par langue : `core/i18n/<langue>.po` pour le
 socle, `i18n/<langue>.po` dans chaque module. Rien ne change tant qu'une langue n'est pas ajoutée :

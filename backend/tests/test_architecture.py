@@ -1,5 +1,5 @@
 """
-Test d'architecture des modules (voir specs/plan_modularite.md § 5.11, architecture.md § 28) :
+Test d'architecture des modules (voir specs/archive/plan_modularite.md § 5.11, architecture.md § 28) :
 les dépendances vont toujours vers le bas.
 
 - le socle (`backend/app/core/`) n'importe aucun module, ni aucun modèle métier ;

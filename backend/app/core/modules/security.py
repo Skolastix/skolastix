@@ -1,5 +1,5 @@
 """
-Droits livrés par les modules (voir plan_modularite.md § 5.6, architecture.md § 28.C).
+Droits livrés par les modules (voir specs/archive/plan_modularite.md § 5.6, architecture.md § 28.C).
 
 Chaque module peut fournir un `security.json` :
 

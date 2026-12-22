@@ -70,7 +70,7 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
 
         # Rubrique : affichée seulement si au moins un enfant subsiste — y compris une rubrique
         # VIDE dès le départ (`children: []`), qu'un module peut créer pour que d'autres y
-        # déplacent leurs menus (plan_modularite.md § 6.4) : sans eux, elle n'a rien à montrer.
+        # déplacent leurs menus (specs/archive/plan_modularite.md § 6.4) : sans eux, elle n'a rien à montrer.
         if isinstance(node.get("children"), list):
             kept_children = filter_menu_for_user(node["children"], db, user, group_names)
             if not kept_children:
@@ -185,7 +185,7 @@ def get_modules(db: Session = Depends(get_db), user=Depends(current_db_user)):
 
 
 # --------------------------------------------------------------------------------------------
-# Traductions (voir core/i18n, plan_modularite.md § 5.8) — routes techniques de l'interface, hors
+# Traductions (voir core/i18n, specs/archive/plan_modularite.md § 5.8) — routes techniques de l'interface, hors
 # du schéma publié.
 # --------------------------------------------------------------------------------------------
 

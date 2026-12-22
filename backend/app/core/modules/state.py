@@ -1,5 +1,5 @@
 """
-Table `ir_modules` : ce qu'une base contient RÉELLEMENT (voir plan_modularite.md § 5.4).
+Table `ir_modules` : ce qu'une base contient RÉELLEMENT (voir specs/archive/plan_modularite.md § 5.4).
 
 `instance.yaml` dit quels modules chaque base *devrait* contenir ; `ir_modules` dit lesquels elle
 contient, et en quelle version — c'est ce qui permet de savoir d'où part une base pour jouer les bons

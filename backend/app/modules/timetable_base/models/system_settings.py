@@ -1,6 +1,6 @@
 """
 Paramètres système du module timetable_base (grille horaire, horaires affichés) : déclarations et
-contrôles, ajoutés au `SystemSetting` du socle (voir models/system_setting.py, plan_modularite.md
+contrôles, ajoutés au `SystemSetting` du socle (voir models/system_setting.py, specs/archive/plan_modularite.md
 § 5.12). L'énumération `SystemSettingKey` nomme aussi, pour le code de l'emploi du temps, les clés
 déclarées par base_school (nommage des parties de classe et des groupes, année scolaire).
 """

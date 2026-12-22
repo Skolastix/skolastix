@@ -1,4 +1,4 @@
-"""Attributs français ajoutés par le module base_school_french (voir plan_modularite.md § 6.3)."""
+"""Attributs français ajoutés par le module base_school_french (voir specs/archive/plan_modularite.md § 6.3)."""
 from typing import Optional
 
 from sqlalchemy import ForeignKey, Integer, String
@@ -15,7 +15,7 @@ class MefFrench(ModelExtension):
 
     code_national = mapped_column(String(11), unique=True, index=True, nullable=True, info={"required": True, "after": "school_id", "label": N_("Code National (MEF10)"), "placeholder": N_("ex: 1001001211")})
 
-    # Obligatoire pour ce module, mais facultatif en base (plan_modularite.md § 6.2) : la colonne
+    # Obligatoire pour ce module, mais facultatif en base (specs/archive/plan_modularite.md § 6.2) : la colonne
     # doit pouvoir rester vide si le module est retiré. `info["required"]` garde le champ obligatoire
     # dans le schéma publié, donc à l'écran ; cette règle le garde obligatoire à l'enregistrement.
     @constrains()

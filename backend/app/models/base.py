@@ -88,7 +88,7 @@ class CRUDMixin:
         # hérités d'abord, puis ceux de la classe dans l'ordre où ils sont écrits. Un `set` rendait
         # cet ordre aléatoire d'un démarrage à l'autre (hachage des chaînes randomisé), donc l'ordre
         # des champs calculés dans le schéma et dans les écrans construits à partir du modèle —
-        # voir plan_modularite.md § 7.1.
+        # voir specs/archive/plan_modularite.md § 7.1.
         cls._extra_fields = list(dict.fromkeys(existing + exposed_fields))
 
     @property

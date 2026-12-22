@@ -1,6 +1,6 @@
 """
 Données initiales d'un module (`data/*.json`) et jeu de démonstration (`demo/*.json`) — voir
-plan_modularite.md § 5.12.
+specs/archive/plan_modularite.md § 5.12.
 
 ```json
 {
