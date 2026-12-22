@@ -470,7 +470,7 @@ interface ListConfig {
   // dans la barre du haut, à côté du widget "Filtrer" — true par défaut.
   showGroupByWidget?: boolean;
   // Filtres prédéfinis proposés dans le widget "Filtrer" (voir GenericListFilterPicker.vue), en plus
-  // des filtres personnalisés persistés (CustomFilter, backend/app/models/custom_filter.py) — propre
+  // des filtres personnalisés persistés (CustomFilter, backend/app/core/models/custom_filter.py) — propre
   // au PANEL (pas seulement à la resource : deux panels peuvent partager un resourceKey avec des
   // predefinedFilters différents). Domaine au format arbre ET/OU (voir utils/domain.ts, même
   // notation Odoo que IrModelAccess.domain côté backend), limité aux champs directs de la ressource.

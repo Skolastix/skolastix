@@ -11,9 +11,9 @@ import time
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.api.generic import make_pydantic_model
-from backend.app.models.base import AUDIT_COLUMNS, Base
-from backend.app.models import User
+from backend.app.core.api.generic import make_pydantic_model
+from backend.app.core.models.base import AUDIT_COLUMNS, Base
+from backend.app.core.models import User
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.tests.db_test_utils import make_test_engine
 
@@ -36,7 +36,7 @@ def _make_admin(db, first_name, last_name, email):
     """Un utilisateur réellement autorisé à écrire : poser `skolastix_user_id` active le moteur de
     droits (voir base.py::_check_class_access), un compte sans groupe se verrait tout refuser."""
     from backend.app.core.init_db import seed_admin_access
-    from backend.app.models.access import ResGroup
+    from backend.app.core.models.access import ResGroup
 
     user = User.create(db, {"first_name": first_name, "last_name": last_name, "email": email})
     admin_group = db.query(ResGroup).filter(ResGroup.name == "Admin").first()

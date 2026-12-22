@@ -219,7 +219,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
         max_pedagogic_weight_per_morning=sch_limits.get("morning"),
         max_pedagogic_weight_per_afternoon=sch_limits.get("afternoon")
     ) for d in db_divisions}
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
     std_duration_min = int(val)
 

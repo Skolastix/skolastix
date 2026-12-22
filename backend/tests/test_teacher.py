@@ -7,8 +7,8 @@ Teacher — ne pas créer un nouveau fichier test_teacher_*.py pour un prochain 
 import pytest
 from datetime import date
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Teacher, RefAra, RefAre, RefCity, RefCountry, TeacherAra, TeacherAre, TeacherDiscipline,
     Discipline, SystemSetting,
 )

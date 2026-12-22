@@ -95,7 +95,7 @@ def _clean_postgres_test_database():
     """
     if not is_postgres_backend():
         return
-    from backend.app.models.base import Base
+    from backend.app.core.models.base import Base
     engine = make_test_engine()
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
@@ -128,7 +128,7 @@ def pytest_collection_modifyitems(config, items):
     utilisent des champs d'un module n'a de sens que si ce module est chargé — la suite se lance
     aussi sans les modules extraits.
     """
-    import backend.app.models  # noqa: F401
+    import backend.app.core.models  # noqa: F401
     from backend.app.core.modules import loaded_modules
 
     loaded = {m.name for m in loaded_modules()}
@@ -158,7 +158,7 @@ def pytest_ignore_collect(collection_path, config):
     if not match:
         return None
     required = {name.strip().strip("'\"") for name in match.group(1).split(",") if name.strip()}
-    import backend.app.models  # noqa: F401
+    import backend.app.core.models  # noqa: F401
     from backend.app.core.modules import loaded_modules
 
     if required - {m.name for m in loaded_modules()}:

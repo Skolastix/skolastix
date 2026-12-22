@@ -1,5 +1,5 @@
 """
-Tests du socle d'impression PDF (backend/app/reports/, api/report.py) — voir architecture.md §21.
+Tests du socle d'impression PDF (backend/app/core/reports/, api/report.py) — voir architecture.md §21.
 
 Deux niveaux, comme prévu par le socle :
 - le rendu HTML (`?format=html`) porte les assertions de CONTENU — rapides, et lisibles en cas
@@ -10,13 +10,13 @@ Deux niveaux, comme prévu par le socle :
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.models.base import Base, AccessDeniedError
-from backend.app.models import (
+from backend.app.core.models.base import Base, AccessDeniedError
+from backend.app.core.models import (
     Course, Discipline, Division, Mef, MefDivision, RefGrade, School, Student, Subject,
     SystemSetting, Timeslot, User, ResGroup, IrModelAccess,
 )
-from backend.app.reports import REGISTRY, get_report
-from backend.app.reports.base import render_html, render_pdf
+from backend.app.core.reports import REGISTRY, get_report
+from backend.app.core.reports.base import render_html, render_pdf
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -137,7 +137,7 @@ class TestCourseListReport:
     def test_pdf_conversion_goes_through_the_configured_engine(self, db_session, monkeypatch):
         """Seule la conversion passe par le moteur (architecture.md §22.J) : il reçoit le HTML
         déjà préparé — le même que `?format=html` — et son résultat est rendu tel quel."""
-        from backend.app.reports import base
+        from backend.app.core.reports import base
 
         _make_courses(db_session)
         received = {}
@@ -227,7 +227,7 @@ class TestRegistry:
         Attrape à moindre frais l'erreur d'inattention typique d'un ajout de rapport : clé du
         registre désaccordée du nom, format papier inexistant, gabarit absent du dossier.
         """
-        from backend.app.reports.base import PAPERFORMATS, template_layers
+        from backend.app.core.reports.base import PAPERFORMATS, template_layers
 
         assert REGISTRY, "Le registre ne doit pas être vide."
         for key, report in REGISTRY.items():

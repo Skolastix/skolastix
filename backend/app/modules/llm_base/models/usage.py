@@ -15,7 +15,7 @@ from sqlalchemy import Column, Date, ForeignKey, Integer, Table, UniqueConstrain
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 
 llm_usage = Table(
     "llm_usage",

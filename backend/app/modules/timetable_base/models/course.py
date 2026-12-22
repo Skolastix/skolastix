@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, Text, select, Enum, Table, event, JSON, false as sa_false
 from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
-from backend.app.models.base import Base, exposed, constrains, onchange, requires_access
+from backend.app.core.models.base import Base, exposed, constrains, onchange, requires_access
 from backend.app.core.i18n import _, N_
 
 
@@ -910,7 +910,7 @@ class Course(Base):
         # interdit est le fait de contenir strictement cet instant (bornes strictes : un cours qui
         # démarre ou finit pile sur cette minute est autorisé).
         if self.forbid_break_overlap:
-            from backend.app.models.system_setting import SystemSetting
+            from backend.app.core.models.system_setting import SystemSetting
             from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
             for key, label in (
                 (SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT, "récréation du matin"),

@@ -15,7 +15,7 @@ Ici, seules les exceptions qui SIGNIFIENT quelque chose côté client sont tradu
 remonte en 500 avec sa traceback, ce qui est le comportement correct pour un bug.
 
 `ValueError` = erreur de validation métier : convention explicite du projet (une centaine
-d'occurrences dans `backend/app/models/`, voir aussi la docstring d'`AccessDeniedError`), pas une
+d'occurrences dans `backend/app/core/models/`, voir aussi la docstring d'`AccessDeniedError`), pas une
 interception opportuniste.
 """
 import logging
@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.core.i18n import _, translate_detail
-from backend.app.models.base import AccessDeniedError, UnsupportedOperationError
+from backend.app.core.models.base import AccessDeniedError, UnsupportedOperationError
 from backend.app.core.exclusive_mode import ExclusiveModeActiveError
 from backend.app.core.pdf.pool import PrintEngineError, PrintQueueFullError, PrintTimeoutError
 

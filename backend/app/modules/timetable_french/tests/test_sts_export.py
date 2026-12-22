@@ -10,8 +10,8 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 from xml.etree import ElementTree as ET
 
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, SystemSetting, Discipline, Subject, Mef, Division, Teacher, Modality,
     Holidays, WeekCalendar, Alternation, Timeslot, Course, Group, Partition, ClassPart,
     RefWeightingCoefficient,
@@ -174,7 +174,7 @@ class TestAuditBloquant:
 
     def test_alternance_ne_couvrant_aucune_semaine(self, db_session):
         """Une alternance restreinte à une période hors année scolaire ne couvre aucune semaine."""
-        from backend.app.models import Period, PeriodType
+        from backend.app.core.models import Period, PeriodType
         ctx = _contexte(db_session)
         type_id = PeriodType.create(db_session, {"name": "Trimestre"}).id
         periode = Period.create(db_session, {

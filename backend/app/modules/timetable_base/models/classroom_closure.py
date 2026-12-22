@@ -1,6 +1,6 @@
 from sqlalchemy import Table, Column, Integer, ForeignKey, select, delete, insert
 from sqlalchemy.orm import Session
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 
 # Closure table pour l'arbre des groupes de salles (Classroom.parent_classroom_id) — une Table Core,
 # pas une classe ORM mappée : reste invisible à l'API CRUD générique (/api/generic/*), qui découvre

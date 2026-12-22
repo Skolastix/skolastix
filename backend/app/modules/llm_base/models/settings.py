@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from backend.app.core.i18n import _, N_
 from backend.app.core.modules import ModelExtension
-from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting
 
 # En fin de liste de l'écran des paramètres : après le dernier paramètre des modules présents (ancres
 # de repli, même mécanisme que les autres modules, voir core/modules/extension.py::ordered_names).

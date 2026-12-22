@@ -10,7 +10,7 @@ Un seul step, un seul champ (info_html, même convention que wizard_course_place
 de soumission n'aurait de sens ici, il n'y a rien à confirmer.
 """
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel
+from backend.app.core.models.base import TransientModel
 from backend.app.core.i18n import N_
 
 

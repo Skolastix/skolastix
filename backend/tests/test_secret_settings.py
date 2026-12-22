@@ -14,9 +14,9 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import current_db_user, get_db
 from backend.app.main import app
-from backend.app.models.base import Base
-from backend.app.models import system_setting as system_setting_module
-from backend.app.models.system_setting import SystemSetting, mask_secret_value, secret_setting_keys
+from backend.app.core.models.base import Base
+from backend.app.core.models import system_setting as system_setting_module
+from backend.app.core.models.system_setting import SystemSetting, mask_secret_value, secret_setting_keys
 from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 # Paramètres de base_school, sans contrôle de valeur.

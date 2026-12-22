@@ -5,7 +5,7 @@ from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import constrains
+from backend.app.core.models.base import constrains
 from backend.app.modules.base_school.models.mef import Mef, MefService
 from backend.app.core.i18n import _, N_
 

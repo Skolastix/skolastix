@@ -499,7 +499,7 @@ export async function fetchGenericActions(resourceName: string): Promise<any[]> 
 }
 
 // ==========================================
-// IMPRESSION PDF (voir architecture.md §22, backend/app/reports/)
+// IMPRESSION PDF (voir architecture.md §22, backend/app/core/reports/)
 // ==========================================
 // Téléchargement via apiFetch() + blob, et NON par window.open()/<a href> comme le fait Odoo avec
 // sa route /report/download : une navigation directe du navigateur ne porte pas l'en-tête

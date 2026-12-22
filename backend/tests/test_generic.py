@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker, Session
 from backend.app.main import app
 from backend.app.core.database import get_db, current_db_user
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_base.models.material import Material
 from backend.tests.db_test_utils import make_test_engine, make_admin_user_override
@@ -286,7 +286,7 @@ class TestLabelExplicitementNul:
     """
 
     def _proprietes(self, model):
-        from backend.app.api.generic import make_pydantic_model
+        from backend.app.core.api.generic import make_pydantic_model
         return make_pydantic_model(model, include_id=True).model_json_schema()["properties"]
 
     def test_un_label_normal_reste_un_title(self, db_session):
@@ -352,7 +352,7 @@ class TestChampsDesWizards:
         return cles
 
     def test_toutes_les_cles_de_wizard_existent_dans_le_schema(self, db_session):
-        from backend.app.api.generic import MODEL_MAP, make_pydantic_model
+        from backend.app.core.api.generic import MODEL_MAP, make_pydantic_model
 
         manquants = []
         for resource, model in sorted(MODEL_MAP.items()):

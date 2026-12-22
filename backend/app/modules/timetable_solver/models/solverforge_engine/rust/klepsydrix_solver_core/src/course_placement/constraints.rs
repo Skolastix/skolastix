@@ -3082,7 +3082,7 @@ pub fn subject_group_course_order_group_after_optional() -> impl IncrementalCons
 ///    plus, a un override correspondant (même jointure que `subject_incompatible_same_day_*` vers
 ///    `ResourceConstraint`), annulant exactement la pénalité de base pour ces paires-là.
 /// Mathématiquement équivalent à l'anti-join Python SEULEMENT parce que `SubjectToSubjectConstraint`
-/// porte un `UniqueConstraint('target_subject_a_id', 'target_subject_b_id')` (`backend/app/models/
+/// porte un `UniqueConstraint('target_subject_a_id', 'target_subject_b_id')` (`backend/app/core/models/
 /// constraint.py`) : pour un sujet A auto-pairé (A==B, seul cas pertinent ici puisque `c1.subject_id
 /// == c2.subject_id` est déjà imposé par le premier `.join()`), il existe AU PLUS UNE ligne
 /// d'override — `_override_cancel` ne peut donc jamais récompenser DEUX FOIS la même paire (ce qui

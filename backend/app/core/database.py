@@ -137,7 +137,7 @@ def current_db_user(
         if session.db_slug != db_registry.slug_for_session(db):
             raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
 
-    from backend.app.models.user import User, UserIdentityProvider
+    from backend.app.core.models.user import User, UserIdentityProvider
     from datetime import datetime, timezone
 
     idp = db.query(UserIdentityProvider).filter(

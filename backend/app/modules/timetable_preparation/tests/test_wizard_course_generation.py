@@ -4,8 +4,8 @@ Service/ServiceRepartition/Alignment (voir backend/app/models/wizard_course_gene
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Teacher, Classroom,
     Group, Service, ServiceRepartition, Alignment, SystemSetting, Course, Timeslot, RefGrade,
 )

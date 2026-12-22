@@ -4,7 +4,7 @@ backend/tests/test_custom_filter.py (TestStructuralValidation), vérifications i
 """
 import json
 
-from backend.app.models.custom_filter import CustomFilter
+from backend.app.core.models.custom_filter import CustomFilter
 from backend.tests.test_custom_filter import (  # noqa: F401  (db_session : fixture partagée)
     _make_user_as,
     _make_user_with_full_custom_filter_access,

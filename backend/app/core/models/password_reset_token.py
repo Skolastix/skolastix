@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from sqlalchemy import ForeignKey, String, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.core.i18n import N_
 
 

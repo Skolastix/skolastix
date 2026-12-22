@@ -54,7 +54,7 @@ def default_database_exists() -> bool:
 
 
 def validate_admin(account: AdminAccount) -> None:
-    from backend.app.models.user import _validate_password_strength
+    from backend.app.core.models.user import _validate_password_strength
 
     if not account.first_name.strip() or not account.last_name.strip():
         raise FirstRunError("Le prénom et le nom sont obligatoires.")
@@ -101,7 +101,7 @@ def initialize_empty(account: AdminAccount) -> None:
 
 
 def initialize_demo() -> None:
-    from backend.app.core.init_demo import seed_demo_data
+    from backend.app.demo.init_demo import seed_demo_data
     seed_demo_data()
     logger.info("Base de démonstration initialisée.")
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Récupère les bibliothèques natives dont WeasyPrint (impression PDF, backend/app/reports/) a besoin
+Récupère les bibliothèques natives dont WeasyPrint (impression PDF, backend/app/core/reports/) a besoin
 sous Windows — Pango et sa fermeture de dépendances (GLib, HarfBuzz, Fontconfig, FreeType…) — depuis
 le dépôt MSYS2 UCRT64, pour les embarquer dans la distribution autonome (plan §3.3, point 1) :
 un poste Windows n'a ni MSYS2 ni « GTK runtime », et l'installer demanderait des droits admin.

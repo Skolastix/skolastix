@@ -10,7 +10,7 @@ architecture.md §15.G). Consommée par backend/app/modules/timetable_preparatio
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, ForeignKey, UniqueConstraint
-from backend.app.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
 

@@ -46,7 +46,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.modules.base_school_french.models.sts_flux import parse, StsFluxError
 from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref as _find_or_create_ref
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.division import Division
@@ -61,7 +61,7 @@ from backend.app.modules.base_school_french.models.ref_teacher_rank import RefTe
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher, TeacherDiscipline
 from backend.app.core.html_text import esc
 from backend.app.core.upload_limits import assert_within_limit

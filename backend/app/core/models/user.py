@@ -11,7 +11,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHash
 from sqlalchemy import ForeignKey, String, JSON, DateTime, Boolean, UniqueConstraint, true as sa_true, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
 # Argon2id (OWASP, argon2-cffi) : mémoire-difficile, résistant GPU/ASIC, sel et paramètres de coût
@@ -122,7 +122,7 @@ class User(Base):
         instance = super().update(db, vals)
 
         if group_ids_changed:
-            from backend.app.models.access import _admin_group
+            from backend.app.core.models.access import _admin_group
             admin_group = _admin_group(db)
             if admin_group is not None and not admin_group.users:
                 raise ValueError(_("Impossible de retirer le dernier utilisateur du groupe Admin."))
@@ -133,7 +133,7 @@ class User(Base):
         """Refuse de supprimer le dernier membre du groupe "Admin" — même invariant que
         ResGroup.update/User.update ci-dessus, pour le chemin "suppression du compte" (direct ou en
         cascade via HasUserAccount.delete, voir plus bas)."""
-        from backend.app.models.access import _admin_group
+        from backend.app.core.models.access import _admin_group
         admin_group = _admin_group(db)
         if admin_group is not None and self in admin_group.users and len(admin_group.users) == 1:
             raise ValueError(_("Impossible de supprimer le dernier utilisateur du groupe Admin."))

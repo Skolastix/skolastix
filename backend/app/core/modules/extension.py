@@ -238,7 +238,7 @@ APPLIED: dict[type, list[tuple[str, type]]] = {}
 
 
 def apply_extension(target: type, extension: type) -> None:
-    from backend.app.models.base import TransientModel
+    from backend.app.core.models.base import TransientModel
 
     module = module_of(extension)
     label = f"Module « {module} », extension {extension.__name__} de {target.__name__}"

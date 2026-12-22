@@ -44,10 +44,10 @@ from backend.app.modules.timetable_base.models.material import Material
 from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.reports.base import ReportDef, recipient_language
+from backend.app.core.reports.base import ReportDef, recipient_language
 
 # Table d'association + colonne pointant vers la ressource, par modèle — Classroom est à part
 # (CourseClassroomRequirement est une vraie entité, pas une table d'association pure, voir

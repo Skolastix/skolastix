@@ -4,7 +4,7 @@ import random
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
-from backend.app.models.base import Base, constrains, exposed, related_field
+from backend.app.core.models.base import Base, constrains, exposed, related_field
 from backend.app.core.i18n import _, N_
 
 service_teachers = Table(

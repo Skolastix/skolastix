@@ -10,7 +10,7 @@ closure table incorrecte casserait silencieusement tout ce qui est construit des
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker, Session
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.ref_classroom_type import RefClassroomType
@@ -324,7 +324,7 @@ def test_unassigned_classroom_count_counts_group_requirements_only(db_session: S
     from backend.app.modules.timetable_base.models.course import Course
     from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
 
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     SystemSetting.create(db_session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
     school = db_session.query(School).first()
     group = Classroom.create(db_session, {"code": "G", "name": "Groupe", "school_id": school.id})

@@ -2,7 +2,7 @@ import enum
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Integer, String, Enum, ForeignKey, Table, Column
-from backend.app.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
 

@@ -10,7 +10,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import N_
-from backend.app.models.base import TransientModel
+from backend.app.core.models.base import TransientModel
 from backend.app.modules.timetable_french.models.sts_audit import BLOCKING, WARNING, audit
 
 

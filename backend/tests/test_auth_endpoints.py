@@ -12,8 +12,8 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.main import app
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
-from backend.app.models.base import Base
-from backend.app.models.user import User, UserIdentityProvider
+from backend.app.core.models.base import Base
+from backend.app.core.models.user import User, UserIdentityProvider
 from backend.tests.db_test_utils import make_test_engine
 
 test_engine = make_test_engine()
@@ -250,7 +250,7 @@ class TestSessionRevocationOnPasswordChange:
     def test_a_password_reset_by_email_revokes_sessions_too(self, db_session):
         """Même geste, autre chemin : celui qu'emprunte précisément quelqu'un qui n'a plus la main
         sur son compte (voir PasswordResetToken)."""
-        from backend.app.models.password_reset_token import PasswordResetToken
+        from backend.app.core.models.password_reset_token import PasswordResetToken
 
         _, idp = _make_local_user(db_session, identifier="reset@example.com")
         intrus = TestClient(app)

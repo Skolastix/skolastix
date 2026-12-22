@@ -180,11 +180,11 @@ def _health_payload():
 def read_health():
     return _health_payload()
 
-from backend.app.api.generic import router as generic_router
-from backend.app.api.ui_endpoints import router as ui_router
-from backend.app.api.instance_endpoints import router as instance_router
-from backend.app.api.auth_endpoints import router as auth_router
-from backend.app.api.report import router as report_router
+from backend.app.core.api.generic import router as generic_router
+from backend.app.core.api.ui_endpoints import router as ui_router
+from backend.app.core.api.instance_endpoints import router as instance_router
+from backend.app.core.api.auth_endpoints import router as auth_router
+from backend.app.core.api.report import router as report_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
 # crée le User de la base courante ; check_write_token exige l'en-tête X-Skolastix-Database (via

@@ -22,7 +22,7 @@ from typing import Any, Optional
 from sqlalchemy import Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from backend.app.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
 

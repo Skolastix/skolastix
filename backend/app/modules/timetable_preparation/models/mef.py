@@ -3,7 +3,7 @@ from sqlalchemy import ForeignKey, Integer
 from sqlalchemy.orm import Session, mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import constrains, exposed
+from backend.app.core.models.base import constrains, exposed
 from backend.app.modules.base_school.models.mef import MefService
 from backend.app.core.i18n import N_
 

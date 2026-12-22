@@ -1,5 +1,5 @@
 """Mutualisation de l'effectif réduit : paramètre système du module timetable_preparation."""
-from backend.app.models.system_setting import declare_setting
+from backend.app.core.models.system_setting import declare_setting
 from backend.app.core.i18n import N_
 
 MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT = declare_setting(

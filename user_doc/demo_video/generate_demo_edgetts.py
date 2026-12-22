@@ -31,7 +31,7 @@ Ce script permet de générer une vidéo de démonstration en combinant :
 1. Narration audio (edge-tts, gratuit, rapide, voix neuronale Azure — pas de clonage).
 2. Capture vidéo automatisée (Playwright), pilotant le frontend Skolastix (Vue + Vite)
    connecté au backend FastAPI, sur la base de démonstration seedée par
-   backend/app/core/init_demo.py.
+   backend/app/demo/init_demo.py.
 3. Montage automatique (MoviePy)
 
 INSTALLATION DES DEPENDANCES :

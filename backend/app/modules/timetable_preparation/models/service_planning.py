@@ -10,7 +10,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import Base, constrains, exposed, related_field
+from backend.app.core.models.base import Base, constrains, exposed, related_field
 from backend.app.modules.base_school.models.service import Service
 from backend.app.core.i18n import _, N_
 
@@ -157,7 +157,7 @@ def _reduced_pool_services(db: Session, service: "Service") -> list["Service"]:
         return []
     ref_grade_id = service.ref_grade_id
 
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     mutualize = SystemSetting.get_system_setting_value(db, "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT")
 
     if mutualize == "true":

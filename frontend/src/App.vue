@@ -652,7 +652,7 @@ async function invalidateFkCache(resourceName: string) {
 }
 
 // ==========================================
-// CHAMPS TECHNIQUES (voir backend/app/models/base.py — AUDIT_COLUMNS)
+// CHAMPS TECHNIQUES (voir backend/app/core/models/base.py — AUDIT_COLUMNS)
 // ==========================================
 // `id` et les quatre champs d'audit existent sur toutes les ressources, mais n'ont d'intérêt que
 // ponctuellement (audit, support, débogage) : les afficher d'office ajouterait cinq colonnes de
@@ -1392,7 +1392,7 @@ watch(activeLeaf, () => {
 
 // Ajout d'une ligne dans le panneau détail : crée un brouillon local (id "new_...", non
 // persisté), pré-rempli avec les valeurs par défaut OpenAPI puis serveur (voir CRUDMixin.default_get,
-// backend/app/models/base.py — pendant de default_get() côté Odoo). Le contexte transmis (ressource
+// backend/app/core/models/base.py — pendant de default_get() côté Odoo). Le contexte transmis (ressource
 // + id de la sélection maître) est un contrat libre entre le frontend et default_get() côté modèle,
 // pas une config déclarée dans ui.json. La ligne n'est réellement créée côté serveur qu'à la
 // première édition inline (voir onUpdateDetailGenericInline).

@@ -34,7 +34,7 @@ first_run.initialize_empty(first_run.AdminAccount("Ada", "Lovelace", "Ada@Exampl
 result["exists_after"] = first_run.default_database_exists()
 
 from backend.app.core.database import SessionLocal
-from backend.app.models.user import UserIdentityProvider
+from backend.app.core.models.user import UserIdentityProvider
 from sqlalchemy import text
 db = SessionLocal()
 identity = UserIdentityProvider.verify_local_password(db, "ada@example.org", "Solide-2026")

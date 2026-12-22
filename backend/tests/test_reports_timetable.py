@@ -11,13 +11,13 @@ import json
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     Course, Discipline, Division, GridDaySettings, Material, NonTeachingStaff, School, Subject,
     SystemSetting, Teacher, Timeslot,
 )
-from backend.app.reports import REGISTRY, get_report
-from backend.app.reports.base import TEMPLATES_DIR, render_html, render_pdf, weasyprint_gc_guard
+from backend.app.core.reports import REGISTRY, get_report
+from backend.app.core.reports.base import TEMPLATES_DIR, render_html, render_pdf, weasyprint_gc_guard
 from backend.tests.db_test_utils import make_test_engine
 
 # Données de départ qui utilisent des champs du module base_school_french (codes nationaux…) :
@@ -272,7 +272,7 @@ class TestTimetableBreakLine:
         """Plus épais que le tireté de créneau (.timetable-hour-divider) et toujours en trait
         PLEIN (background-color, jamais de bordure en tirets ou pointillés) — pour rester bien distinct de lui
         même quand un cours ne recouvre ni l'un ni l'autre."""
-        from backend.app.reports.base import _stylesheet
+        from backend.app.core.reports.base import _stylesheet
         css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         break_line_rule = css[css.index(".timetable-break-line {"):css.index("}", css.index(".timetable-break-line {"))]
         assert "height: 2.5pt;" in break_line_rule
@@ -319,7 +319,7 @@ class TestTimetableTitle:
         assert f'Emploi du temps — Division {division.display_name}' in html
 
     def test_title_is_centered_with_a_blank_line_before_the_grid(self):
-        from backend.app.reports.base import _stylesheet
+        from backend.app.core.reports.base import _stylesheet
         css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         assert "text-align: center;" in css
         # margin-bottom bien plus grand que le resserré d'origine (6pt) — une ligne vide, pas un
@@ -364,7 +364,7 @@ class TestTimetableCssIsolation:
     def test_timetable_selectors_are_not_in_the_shared_stylesheet(self):
         """Le CSS propre à ce rapport vit dans templates/timetable.css (voir ReportDef.extra_css),
         jamais dans base.css — qui, lui, est chargé par TOUS les rapports."""
-        from backend.app.reports.base import TEMPLATES_DIR
+        from backend.app.core.reports.base import TEMPLATES_DIR
         base_css = (TEMPLATES_DIR / "base.css").read_text(encoding="utf-8")
         assert ".timetable-" not in base_css
 
@@ -664,7 +664,7 @@ class TestTimetableHourColumn:
         transparaître le trait. Jamais `dotted` : WeasyPrint dessine chaque point comme un cercle,
         ce qui multipliait par ~1,4 le temps de rendu et par 17 la taille du PDF (architecture.md
         §22.I)."""
-        from backend.app.reports.base import _stylesheet
+        from backend.app.core.reports.base import _stylesheet
         css = _stylesheet("timetable.css")  # dans le dossier reports/ du module timetable_base
         divider_rule = css[css.index(".timetable-hour-divider {"):css.index("}", css.index(".timetable-hour-divider {"))]
         box_rule = css[css.index(".timetable-course-box {"):css.index("}", css.index(".timetable-course-box {"))]
@@ -692,7 +692,7 @@ class TestDemoSeedRecessDefaults:
     après-midi à 15h30 (930 min) — demandées explicitement pour le jeu de démonstration."""
     def test_morning_and_afternoon_break_defaults_are_seeded(self):
         import inspect
-        from backend.app.core import init_demo
+        from backend.app.demo import init_demo
         source = inspect.getsource(init_demo)
         assert "'HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT', '600'" in source
         assert "'HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT', '930'" in source

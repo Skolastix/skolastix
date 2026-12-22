@@ -1,7 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Integer, String, Boolean, false as sa_false
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.core.i18n import N_
 
 

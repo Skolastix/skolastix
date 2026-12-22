@@ -66,8 +66,8 @@ def make_admin_user_override(get_db_dependency):
     """
     def override_current_db_user(db=Depends(get_db_dependency)):
         from backend.app.core.init_db import seed_admin_access
-        from backend.app.models.access import ResGroup
-        from backend.app.models.user import User
+        from backend.app.core.models.access import ResGroup
+        from backend.app.core.models.user import User
 
         admin_group = db.query(ResGroup).filter(ResGroup.name == "Admin").first()
         if admin_group is None:
@@ -96,7 +96,7 @@ def seed_standard_timeslot_duration(db, value: str = "30") -> None:
     « base_school seul », specs/archive/plan_modularite.md § 5.11), la clé n'existe pas et il n'y a rien à poser.
     """
     from backend.app.core.modules import module_manifest
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
 
     if module_manifest("timetable_base") is not None:
         SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": value})

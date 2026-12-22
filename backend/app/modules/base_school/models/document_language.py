@@ -13,7 +13,7 @@ from sqlalchemy import String
 from sqlalchemy.orm import Session, mapped_column
 
 from backend.app.core.i18n import LANGUAGES, N_, _
-from backend.app.models.base import constrains
+from backend.app.core.models.base import constrains
 
 
 def _language_options() -> list[dict]:

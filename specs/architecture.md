@@ -210,10 +210,10 @@ sequenceDiagram
 
 ## 5. Moteur d'API Générique Dynamique et RPC
 
-Pour accélérer le développement et supprimer le code chaudière (boilerplate), Skolastix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/api/generic.py).
+Pour accélérer le développement et supprimer le code chaudière (boilerplate), Skolastix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/core/api/generic.py).
 
 ### A. Découverte et Cartographie Automatique (MODEL_MAP)
-Au démarrage du serveur, tous les modèles Python du dossier `backend/app/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
+Au démarrage du serveur, tous les modèles Python du dossier `backend/app/core/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
 1. **Les modèles physiques SQL** : En lisant le registre des mappers de `Base.registry.mappers` et leurs propriétés `__tablename__`.
 2. **Les modèles virtuels transitoires (`TransientModel`)** : En découvrant récursivement toutes les sous-classes de `TransientModel` pour les ajouter à la cartographie `MODEL_MAP`.
 
@@ -1304,7 +1304,7 @@ Conséquence concrète : dès que `passive_deletes` est utilisé (la norme ici),
 
 **Pourquoi pas un correctif par relation (`cascade="all, delete-orphan"` + surcharge de `delete()` au cas par cas)** : ça a été la première approche (voir historique), mais elle a deux défauts rédhibitoires : (1) toute relation *déclarée* comme `delete-orphan` fait toujours l'objet d'un doublon de traitement avec le `before_delete` (la cascade ORM native ne pose jamais le flag `_via_crud_mixin_delete`) — donc il aurait fallu un correctif par modèle, un par un, en espérant n'en oublier aucun ; (2) et surtout, une relation qui n'a **jamais été déclarée côté ORM** (le cas `MefDivision → Service`, qui n'a même pas de collection `services` sur `MefDivision`) reste invisible à toute solution basée sur `mapper.relationships` — aucun audit, aussi rigoureux soit-il, ne garantit qu'on ne l'oubliera pas pour un futur modèle.
 
-**La solution retenue, générique et indépendante de toute déclaration ORM** : `CRUDMixin._cascade_delete_dependents()` (`backend/app/models/base.py`) parcourt, avant chaque suppression, le **schéma** lui-même (`Base.metadata`) — pas les `relationship()` — à la recherche de toute table portant une FK vers la table de l'objet supprimé, et traite chaque ligne trouvée selon le `ondelete=` de cette FK :
+**La solution retenue, générique et indépendante de toute déclaration ORM** : `CRUDMixin._cascade_delete_dependents()` (`backend/app/core/models/base.py`) parcourt, avant chaque suppression, le **schéma** lui-même (`Base.metadata`) — pas les `relationship()` — à la recherche de toute table portant une FK vers la table de l'objet supprimé, et traite chaque ligne trouvée selon le `ondelete=` de cette FK :
 
 ```python
 def _cascade_delete_dependents(self, db):
@@ -1349,8 +1349,8 @@ def delete(self, db):
 **Solution rejetée** : une première version passait par deux clés `ui.json` dédiées au panneau détail (`masterFillField`/`masterFillSourceField`) calculant le pré-remplissage **côté frontend**. Rejetée explicitement ("c'est lourdingue") au profit d'un mécanisme générique, symétrique à `default_get()` côté Odoo, où le calcul reste entièrement en Python sur le modèle concerné — pas de config déclarative par écran.
 
 **Mécanisme retenu** :
-- `CRUDMixin.default_get(cls, db, context) -> dict` (`backend/app/models/base.py`) : point d'extension à surcharger par modèle, retourne `{}` par défaut. Reçoit une vraie session `db` et peut donc interroger la base — comme `@onchange`, désormais, pour les méthodes qui le demandent explicitement (voir §15.R).
-- `POST /api/generic/{resource}/defaults` (`backend/app/api/generic.py`, `make_defaults_endpoint`) : fusionne les défauts statiques déjà connus du schéma (même extraction que `make_pydantic_model`, `column.default.arg`) avec le résultat de `model.default_get(db, payload.context)`.
+- `CRUDMixin.default_get(cls, db, context) -> dict` (`backend/app/core/models/base.py`) : point d'extension à surcharger par modèle, retourne `{}` par défaut. Reçoit une vraie session `db` et peut donc interroger la base — comme `@onchange`, désormais, pour les méthodes qui le demandent explicitement (voir §15.R).
+- `POST /api/generic/{resource}/defaults` (`backend/app/core/api/generic.py`, `make_defaults_endpoint`) : fusionne les défauts statiques déjà connus du schéma (même extraction que `make_pydantic_model`, `column.default.arg`) avec le résultat de `model.default_get(db, payload.context)`.
 - `api.fetchDefaults(resource, context)` (`frontend/src/services/api.ts`) : appelle cet endpoint ; retourne `{}` silencieusement en cas d'échec (un défaut manquant ne doit jamais bloquer un ajout, contrairement à un vrai échec de `create`/`update`).
 - Exemple (`Service.default_get`, `backend/app/modules/base_school/models/service.py`) :
   ```python
@@ -1376,7 +1376,7 @@ def delete(self, db):
 **Solution rejetée** : un nouveau type de `widget` à déclarer par colonne dans `ui.json` (ex: `"widget": "related_list_popin"`). Rejetée explicitement (déjà assez de widgets qui font la même chose) au profit d'une distinction **automatique**, dérivée du schéma déjà généré par le moteur générique — zéro configuration `ui.json` à écrire au-delà de retirer un éventuel `readOnly: true`.
 
 **Mécanisme retenu** :
-- `make_pydantic_model` (`backend/app/api/generic.py`), dans la boucle qui génère les champs `_ids` pour chaque relation `uselist`, ajoute désormais `"parentField": <nom de la FK de retour>` **uniquement quand `rel.secondary is None`** (donc jamais pour un vrai m2m comme `teacher_ids`) — la FK est déduite de `rel.local_remote_pairs`, exactement comme pour `CRUDMixin._cascade_delete_dependents` (section H) :
+- `make_pydantic_model` (`backend/app/core/api/generic.py`), dans la boucle qui génère les champs `_ids` pour chaque relation `uselist`, ajoute désormais `"parentField": <nom de la FK de retour>` **uniquement quand `rel.secondary is None`** (donc jamais pour un vrai m2m comme `teacher_ids`) — la FK est déduite de `rel.local_remote_pairs`, exactement comme pour `CRUDMixin._cascade_delete_dependents` (section H) :
   ```python
   if rel.secondary is None:
       for local_col, remote_col in rel.local_remote_pairs:
@@ -1787,7 +1787,7 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 **Piège d'ordonnancement résolu (`awaitingSelectionRestore`)** : la restauration de sélection est asynchrone (`GenericList` l'applique après chargement de `items`), alors que `onLeafChange` remet toujours `selectedParentIds` à `[]` de façon synchrone en premier — sans garde, le tout premier déclenchement du watcher de synchronisation écrirait une URL sans `id` et effacerait ceux collés par l'utilisateur avant même qu'ils aient eu la chance d'être appliqués. Un flag armé à chaque restauration déclenchée (montage, ou après un `popstate`) absorbe exactement un déclenchement transitoire ; si la restauration échoue (ids invalides), l'URL se nettoie au déclenchement suivant plutôt que de rester bloquée dans un état incohérent.
 
-**Validation d'unicité des IDs (`backend/app/api/ui_endpoints.py::validate_menu_ids`)** : la résolution d'un chemin d'URL suppose qu'à un niveau donné de l'arbre, deux nœuds frères ne partagent jamais le même `id`. Vérifié à chaque appel de `GET /api/ui/menus` (parcours récursif niveau par niveau) — une violation lève une erreur HTTP claire plutôt que de laisser un `ui.json` cassé produire une résolution d'URL ambiguë en silence. Testé (`backend/tests/test_ui_json.py`) à la fois sur des arbres synthétiques et sur le `ui.json` réel du projet.
+**Validation d'unicité des IDs (`backend/app/core/api/ui_endpoints.py::validate_menu_ids`)** : la résolution d'un chemin d'URL suppose qu'à un niveau donné de l'arbre, deux nœuds frères ne partagent jamais le même `id`. Vérifié à chaque appel de `GET /api/ui/menus` (parcours récursif niveau par niveau) — une violation lève une erreur HTTP claire plutôt que de laisser un `ui.json` cassé produire une résolution d'URL ambiguë en silence. Testé (`backend/tests/test_ui_json.py`) à la fois sur des arbres synthétiques et sur le `ui.json` réel du projet.
 
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
@@ -2601,9 +2601,9 @@ absent laisse la valeur par défaut ; en-tête malformé (ex: contenant un saut 
 d'atteindre les logs) ET en conditions réelles (`curl` contre le serveur de dev, avant/après) :
 ```
 # Avant :
-WARNING [db=-] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
+WARNING [db=-] backend.app.core.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
 # Après (même requête, X-Skolastix-Database: timetable) :
-WARNING [db=timetable] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
+WARNING [db=timetable] backend.app.core.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
 ```
 Note : `login_local` continue d'inclure explicitement la base dans le TEXTE de son message
 ("base : `<slug>`", voir §17.H) — désormais redondant avec le `[db=...]` externe, corrigé, mais
@@ -2614,7 +2614,7 @@ sans nécessité.
 
 ### A. `User`/`UserIdentityProvider`/`Parent` et le mixin `HasUserAccount`
 
-`User` (`backend/app/models/user.py`) est le compte d'authentification — rattaché à **au plus un**
+`User` (`backend/app/core/models/user.py`) est le compte d'authentification — rattaché à **au plus un**
 objet-personne (`Teacher`/`NonTeachingStaff`/`Student`/`Parent`) et à un ou plusieurs
 `UserIdentityProvider` (une ligne par fournisseur utilisé pour se connecter, unique sur
 `(provider_key, external_subject)`). `Parent` (nom/prénom/email/téléphone) est nouveau ;
@@ -3022,7 +3022,7 @@ modèle séparé, pas de `res.groups.privilege` (organisation d'IHM chez Odoo, p
 contrôle en plus). **Aucune ligne pour un modèle = aucun accès, pour quiconque** — le garde-fou par
 défaut.
 
-### A. `ResGroup`/`IrModelAccess` (`backend/app/models/access.py`)
+### A. `ResGroup`/`IrModelAccess` (`backend/app/core/models/access.py`)
 
 ```
 ResGroup(id, name, implied_groups m2m→res_groups [héritage], users m2m→users)
@@ -3213,10 +3213,10 @@ en plus des tests) :
    serait retrouvé sans aucun accès. Corrigé dans `init_demo.py` : ajouté explicitement au groupe
    "Admin" au moment du seed.
 2. **Découverte incomplète des `TransientModel` en dehors du process applicatif normal** :
-   `backend/app/models/__init__.py` n'importe pas TOUS les fichiers du paquet (`wizard_course_
+   `backend/app/core/models/__init__.py` n'importe pas TOUS les fichiers du paquet (`wizard_course_
    generation.py`/`trmd_synthesis.py` n'y sont jamais réexportés — seul `generic.py`, via son
    parcours `pkgutil.iter_modules` au chargement du process API, les importe réellement). Résultat :
-   lancé comme script autonome (`python -m backend.app.core.init_demo`, le flux normal de reseed —
+   lancé comme script autonome (`python -m backend.app.demo.init_demo`, le flux normal de reseed —
    voir §17), `TransientModel.__subclasses__()` ne voyait PAS ces deux classes (jamais exécutées),
    donc aucune ligne `ir_model_access` générée pour elles — deux entrées de menu (génération des
    cours, TRMD) invisibles même pour Admin dès que le lot 4bis (filtrage du menu, voir H) est devenu
@@ -3772,7 +3772,7 @@ commentaire "non géré pour l'instant") a été levé en conséquence — `_cou
 (barrettes, mode 1) continue en revanche d'exclure les `Service` liés à un `Group` de son
 agrégation, inchangé.
 
-## 22. Impression PDF (`backend/app/reports/`, `api/report.py`)
+## 22. Impression PDF (`backend/app/core/reports/`, `api/report.py`)
 
 Socle repris d'Odoo — **un rapport est une DONNÉE** (métadonnées + gabarit HTML) servie par un
 endpoint générique, pas une route par document. Ajouter un PDF = un module dans `reports/` + un
@@ -4082,7 +4082,7 @@ rend des octets PDF : il ne touche jamais à la base ni aux droits.
 **Interface de moteur.** `PdfEngine.convert(html, base_url) -> bytes`, une implémentation par moteur,
 choisie par `printing.engine` dans instance.yaml — même principe que `SOLVER_ENGINE` pour les
 moteurs de résolution. Les moteurs vivent dans `backend/app/core/pdf/` et non dans `reports/` :
-importer `backend.app.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules,
+importer `backend.app.core.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules,
 alors qu'un processus d'impression ne doit importer **que** son moteur (pas de base, pas de JVM, donc
 plus aucun risque du §H dans ce processus). `weasyprint_gc_guard()` y a déménagé pour la même raison
 (`reports/base.py` le réexporte).
@@ -4423,7 +4423,7 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
   soit assumée par écrit, pour que la prochaine soit une décision et non un réflexe.
 - **`timetable.db` n'est plus versionnée** : base de démonstration, mais elle porte des empreintes de
   mots de passe et sert de modèle mental à qui déploie. Elle se régénère par
-  `backend/.venv/bin/python -m backend.app.core.init_demo`.
+  `backend/.venv/bin/python -m backend.app.demo.init_demo`.
 
 ### E. Ce qui reste ouvert, sciemment
 
@@ -4908,14 +4908,39 @@ Les dossiers supplémentaires sont greffés au paquet `backend.app.modules` : un
 lui aussi comme `backend.app.modules.<nom>`. La clé `modules` d'`instance.yaml` dit lesquels charger ;
 leurs dépendances suivent d'office.
 
-**Le socle et les modules métier.** Les modèles du socle (comptes, droits, filtres, paramètres
-système) sont dans `backend/app/models/`, le moteur d'impression dans `backend/app/reports/` ; tout le
-métier est dans des modules. Jusqu'au lot 7, le code non encore détaché formait un bloc provisoire,
-`timetable_base` ; depuis le lot 8, ce bloc est scindé en `base_school` (l'établissement) et
-`timetable_base` (l'emploi du temps), chacun dans son dossier (§ J).
+**Le socle et les modules métier.** `backend/app/` se lit à deux niveaux :
+
+1. **Socle ou métier.** `core/` est le socle : technique, sans aucun mot de métier, toujours chargé,
+   absent de la liste des modules. `modules/` contient tout le métier, un dossier par module.
+   `main.py` assemble l'application. Les dépendances vont toujours vers le bas : le socle n'importe
+   aucun module, un module n'importe que ceux dont il dépend (`backend/tests/test_architecture.py`).
+2. **Dans le socle, un dossier par rôle :**
+
+| Dossier | Contenu |
+|---|---|
+| `core/` (fichiers à la racine) | Configuration, bases de données, sessions, authentification, CSRF, droits, journaux, envoi de courriels |
+| `core/models/` | Modèles du socle (comptes, droits, filtres enregistrés, paramètres système) et `Base`/`CRUDMixin`, dont héritent tous les modèles métier |
+| `core/api/` | Routes du socle : API générique, connexion, interface (`ui.json`), rapports, administration de l'instance |
+| `core/reports/` | Moteur d'impression et mise en page commune ; chaque module y ajoute ses rapports |
+| `core/pdf/` | Rendu PDF (WeasyPrint) dans des process dédiés |
+| `core/i18n/` | Traductions et catalogue du socle |
+| `core/modules/` | La machinerie des modules (manifestes, chargement, extensions, montées de version, purge) — pas des modules |
+
+Chaque module reprend ce découpage à son échelle (`models/`, `wizards/`, `reports/`, routes,
+`ui.json`…). À côté du socle et des modules, `demo/init_demo.py` remplit une base de démonstration :
+il dépend de tous les modules, n'appartient donc ni au socle ni à aucun d'eux, et reste dans
+`backend/app/` parce qu'il est livré (`install.sh`, premier lancement de la version Windows). Les
+outils de développement, jamais livrés, sont dans `backend/tools/`.
+
+Jusqu'au 22 décembre 2026, `models/`, `api/` et `reports/` étaient à la racine de `backend/app/` (et `init_demo.py` dans `core/`),
+héritage du découpage par rôle de la V1 : pendant le chantier, ils ont porté le métier non encore
+détaché (le « bloc provisoire » `timetable_base`, scindé au lot 8 en `base_school` et
+`timetable_base`, § J), puis seulement du socle. Ils ont alors rejoint `core/`. Les journaux de
+connexion s'écrivent depuis sous le nom `backend.app.core.api.auth_endpoints` ; les filtres fail2ban
+acceptent l'ancien et le nouveau nom (§ 17.H).
 
 **Chargement** (`load_modules()`, idempotent). Il est déclenché à la fin de
-`backend/app/models/__init__.py` : tout code qui importe les modèles — API, solveur, scripts, tests —
+`backend/app/core/models/__init__.py` : tout code qui importe les modèles — API, solveur, scripts, tests —
 voit donc les mêmes classes, extensions comprises. Étapes : lire les manifestes (`ast.literal_eval`,
 sans exécuter le module), refuser une dépendance absente ou un cycle, vérifier les bibliothèques de
 `python_depends` (jamais installées automatiquement), trier — par profondeur dans l'arbre des
@@ -5230,8 +5255,8 @@ plus lointain : l'ordre d'origine se reconstitue quel que soit le jeu de modules
 d'un écran de préparation est insérée par `timetable_french`, qui dépend des deux. Un test démarre
 chaque combinaison valide de modules (`test_every_valid_module_combination_starts`).
 
-**Compatibilité.** `backend.app.models` retrouve, à la demande, une classe déplacée dans un module
-chargé (`from backend.app.models import RefWeightingCoefficient` continue de fonctionner, PEP 562).
+**Compatibilité.** `backend.app.core.models` retrouve, à la demande, une classe déplacée dans un module
+chargé (`from backend.app.core.models import RefWeightingCoefficient` continue de fonctionner, PEP 562).
 
 **Tests.** Six fichiers de tests propres à la préparation ont rejoint le module. Un fichier dont le
 marqueur de niveau module `requires_modules` n'est pas satisfait n'est même pas importé (ses imports
@@ -5423,8 +5448,8 @@ ses dépendances.
 | `base_school` (« Établissement ») | Établissements, disciplines, matières et familles, enseignants, personnels, élèves et responsables, classes, partitions, parties de classe (et leurs liens) et groupes, MEF, services, périodes, vacances, nomenclatures générales ; personnes rattachées aux comptes (`user_accounts.py`) ; année scolaire et nommage des parties de classe et des groupes (`settings.py`) | — |
 | `timetable_base` (« Emploi du temps ») | Cours, créneaux et grille horaire (et son assistant, `wizards/grid_settings.py`), salles et sites, matériels, alternances, calendrier des semaines, modalités, vœux, contraintes, composition des cours, placement à la main (`timetable_routes.py`, routes `/api/timetable/*`), rapports « emploi du temps » et « liste des cours » (`reports/`, gabarits compris) | `base_school` |
 
-`backend/app/models/` ne garde que le socle (`base.py`, comptes, droits, filtres, paramètres système) ;
-`backend/app/reports/` ne garde que le moteur et la mise en page commune (`layout.html`, `base.css`).
+`backend/app/core/models/` ne garde que le socle (`base.py`, comptes, droits, filtres, paramètres système) ;
+`backend/app/core/reports/` ne garde que le moteur et la mise en page commune (`layout.html`, `base.css`).
 `base_school_french` dépend désormais du seul `base_school`, comme prévu au plan.
 
 **Ce que `timetable_base` ajoute aux objets de `base_school`** (extensions, `timetable_base/models/`) :

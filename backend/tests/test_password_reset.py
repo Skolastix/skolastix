@@ -16,8 +16,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import sessionmaker
 from fastapi import HTTPException
 
-from backend.app.models.base import Base
-from backend.app.models import User, UserIdentityProvider, PasswordResetToken
+from backend.app.core.models.base import Base
+from backend.app.core.models import User, UserIdentityProvider, PasswordResetToken
 from backend.tests.db_test_utils import make_test_engine
 from backend.app.core.config import settings
 
@@ -113,7 +113,7 @@ class _FakeRequest:
 
 class TestPasswordResetRequestEndpoint:
     def test_existing_local_account_gets_a_token_and_an_email(self, db_session, monkeypatch):
-        from backend.app.api import auth_endpoints
+        from backend.app.core.api import auth_endpoints
 
         user = User.create(db_session, {"first_name": "A", "last_name": "Local", "email": "a@example.fr"})
         UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
@@ -134,7 +134,7 @@ class TestPasswordResetRequestEndpoint:
 
     def test_unknown_identifier_gets_the_same_generic_response_but_no_email(self, db_session, monkeypatch):
         """Pas d'énumération : la réponse HTTP est identique, que le compte existe ou non."""
-        from backend.app.api import auth_endpoints
+        from backend.app.core.api import auth_endpoints
 
         sent = []
         async def fake_send(to_email, reset_url):
@@ -152,7 +152,7 @@ class TestPasswordResetRequestEndpoint:
         """Un SMTP mal configuré (comme instance.yaml en dev, valeurs fictives) ne doit jamais faire
         échouer /password-reset/request avec une 500 — le jeton reste utilisable même si le mail
         n'est jamais arrivé (l'admin peut communiquer le lien autrement)."""
-        from backend.app.api import auth_endpoints
+        from backend.app.core.api import auth_endpoints
 
         user = User.create(db_session, {"first_name": "A", "last_name": "Local", "email": "a@example.fr"})
         UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
@@ -171,7 +171,7 @@ class TestPasswordResetRequestEndpoint:
 
 class TestPasswordResetConfirmEndpoint:
     def test_valid_token_sets_the_new_password(self, db_session):
-        from backend.app.api.auth_endpoints import PasswordResetConfirmPayload, password_reset_confirm
+        from backend.app.core.api.auth_endpoints import PasswordResetConfirmPayload, password_reset_confirm
 
         user = User.create(db_session, {"first_name": "A", "last_name": "Local", "email": "a@example.fr"})
         idp = UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
@@ -185,14 +185,14 @@ class TestPasswordResetConfirmEndpoint:
         assert UserIdentityProvider.verify_local_password(db_session, "a@example.fr", "nouveau-mdp-1234") is not None
 
     def test_invalid_token_returns_400(self, db_session):
-        from backend.app.api.auth_endpoints import PasswordResetConfirmPayload, password_reset_confirm
+        from backend.app.core.api.auth_endpoints import PasswordResetConfirmPayload, password_reset_confirm
 
         with pytest.raises(HTTPException) as exc_info:
             password_reset_confirm(PasswordResetConfirmPayload(token="jeton-invente", new_password="nouveau-mdp-1234"), db=db_session)
         assert exc_info.value.status_code == 400
 
     def test_token_cannot_be_reused(self, db_session):
-        from backend.app.api.auth_endpoints import PasswordResetConfirmPayload, password_reset_confirm
+        from backend.app.core.api.auth_endpoints import PasswordResetConfirmPayload, password_reset_confirm
 
         user = User.create(db_session, {"first_name": "A", "last_name": "Local", "email": "a@example.fr"})
         idp = UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})
@@ -210,7 +210,7 @@ class TestPasswordResetConfirmEndpoint:
 
 class TestPasswordResetTokenPrivateField:
     def test_token_hash_never_serialized(self, db_session):
-        from backend.app.api.generic import sqla_to_dict
+        from backend.app.core.api.generic import sqla_to_dict
 
         user = User.create(db_session, {"first_name": "A", "last_name": "Local", "email": "a@example.fr"})
         idp = UserIdentityProvider.create(db_session, {"user_id": user.id, "provider_key": "local", "external_subject": "a@example.fr"})

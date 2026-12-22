@@ -209,8 +209,8 @@ def all_models() -> dict:
     (TransientModel). Même inventaire que `api/generic.py::MODEL_MAP`, sans importer l'API — dont
     la construction des schémas lit la base par défaut, indisponible pendant une installation.
     """
-    import backend.app.models  # noqa: F401
-    from backend.app.models.base import Base, TransientModel
+    import backend.app.core.models  # noqa: F401
+    from backend.app.core.models.base import Base, TransientModel
 
     load_modules()
     result = {

@@ -324,7 +324,7 @@ class CRUDMixin:
         if user_id is None:
             return
         from backend.app.core.access_control import access_rows_for
-        from backend.app.models.user import User
+        from backend.app.core.models.user import User
         user = db.get(User, user_id)
         if not access_rows_for(db, cls, user, operation):
             raise AccessDeniedError(_("Droit « {operation} » refusé sur {tablename}.", operation=operation, tablename=cls.__tablename__))
@@ -336,7 +336,7 @@ class CRUDMixin:
         if user_id is None:
             return
         from backend.app.core.access_control import access_domain_clause
-        from backend.app.models.user import User
+        from backend.app.core.models.user import User
         cls = self.__class__
         user = db.get(User, user_id)
         has_access, clause = access_domain_clause(db, cls, user, operation)
@@ -492,7 +492,7 @@ class CRUDMixin:
             return query
         from sqlalchemy import false
         from backend.app.core.access_control import access_domain_clause
-        from backend.app.models.user import User
+        from backend.app.core.models.user import User
         user = db.get(User, user_id)
         has_access, clause = access_domain_clause(db, cls, user, "read")
         if not has_access:

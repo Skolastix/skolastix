@@ -12,7 +12,7 @@ from backend.app.modules.timetable_base.models.time_utils import day_of_week_sor
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
-from backend.app.reports.base import ReportDef
+from backend.app.core.reports.base import ReportDef
 
 
 def _timeslots_by_id(db: Session, ids: set) -> dict:

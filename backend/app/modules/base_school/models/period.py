@@ -3,7 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Date, ForeignKey
 from sqlalchemy.orm import relationship
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.core.i18n import N_
 
 class Period(Base):

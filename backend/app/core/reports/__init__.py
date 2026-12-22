@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 from typing import Iterator, Optional
 
-from backend.app.reports.base import ReportDef
+from backend.app.core.reports.base import ReportDef
 
 
 def _module_reports(inactive: frozenset = frozenset()):
@@ -82,7 +82,7 @@ def _check_template_blocks(inactive: frozenset = frozenset()) -> None:
     from jinja2 import nodes
 
     from backend.app.core.modules import ModuleError
-    from backend.app.reports.base import LayeredTemplateLoader, _environment, template_layers
+    from backend.app.core.reports.base import LayeredTemplateLoader, _environment, template_layers
 
     environment = _environment(inactive)
     loader: LayeredTemplateLoader = environment.loader

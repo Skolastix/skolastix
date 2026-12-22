@@ -7,8 +7,8 @@ spec.md §0bis, architecture.md §10.D.
 import json
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Discipline, Subject, SystemSetting, GridDaySettings, Timeslot, Course,
 )
 from backend.app.modules.timetable_base.wizards.grid_settings import WizardGridSettings, _display_bounds

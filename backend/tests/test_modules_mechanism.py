@@ -24,7 +24,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, rela
 from backend.app.core.modules import ModelExtension, ModuleError, ordered_names, resolve_order
 from backend.app.core.modules.manifest import read_manifest
 from backend.app.core.modules.ui import assemble, clean_for_output
-from backend.app.models.base import CRUDMixin, constrains, exposed
+from backend.app.core.models.base import CRUDMixin, constrains, exposed
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "module_fixtures"
@@ -357,10 +357,10 @@ class TestDefaultInstance:
     def test_only_loaded_modules_extend_real_models(self):
         """Sans module supplémentaire, rien ne change : seules les extensions des modules chargés
         par l'instance s'appliquent (jamais celles des modules de test)."""
-        import backend.app.models  # noqa: F401
+        import backend.app.core.models  # noqa: F401
         from backend.app.core.modules import loaded_modules
         from backend.app.core.modules.extension import APPLIED
-        from backend.app.models.base import Base
+        from backend.app.core.models.base import Base
 
         mapped = {mapper.class_ for mapper in Base.registry.mappers}
         loaded = {m.name for m in loaded_modules()}
@@ -369,11 +369,11 @@ class TestDefaultInstance:
 
     def test_every_model_wizard_or_report_file_is_imported(self):
         """Un fichier oublié dans un __init__.py serait ignoré sans erreur : on le détecte ici."""
-        import backend.app.models  # noqa: F401
+        import backend.app.core.models  # noqa: F401
         from backend.app.core.modules import loaded_modules
 
         markers = {"Base", "TransientModel", "ModelExtension", "ReportDef"}
-        roots = [REPO_ROOT / "backend" / "app" / "models", REPO_ROOT / "backend" / "app" / "reports"]
+        roots = [REPO_ROOT / "backend" / "app" / "core" / "models", REPO_ROOT / "backend" / "app" / "core" / "reports"]
         roots += [m.path for m in loaded_modules()]
         missing = []
         for root in roots:
@@ -412,8 +412,8 @@ init_prod_data()
 from backend.app.core.database import SessionLocal, current_db_user, get_db
 from backend.app.main import app
 from backend.app.modules.timetable_base.models.material import Material
-from backend.app.models.user import User
-from backend.app.models.access import ResGroup
+from backend.app.core.models.user import User
+from backend.app.core.models.access import ResGroup
 
 db = SessionLocal()
 user = User.create(db, {"first_name": "T", "last_name": "T", "email": "t@t"})
@@ -547,9 +547,9 @@ class TestSystemSettingDeclarations:
     """Clés de paramètres système déclarées par les modules (specs/archive/plan_modularite.md § 5.12)."""
 
     def test_order_follows_declared_places_across_modules(self):
-        import backend.app.models  # noqa: F401
+        import backend.app.core.models  # noqa: F401
         from backend.app.core.modules import loaded_modules
-        from backend.app.models.system_setting import declared_settings
+        from backend.app.core.models.system_setting import declared_settings
 
         all_keys = [d.key for d in declared_settings()]
         loaded = {m.name for m in loaded_modules()}
@@ -575,8 +575,8 @@ class TestSystemSettingDeclarations:
 
     def test_undeclared_key_is_refused(self):
         from sqlalchemy.orm import sessionmaker
-        from backend.app.models.base import Base
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.base import Base
+        from backend.app.core.models.system_setting import SystemSetting
         from backend.tests.db_test_utils import make_test_engine
 
         engine = make_test_engine()

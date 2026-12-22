@@ -1,7 +1,7 @@
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_session
 from sqlalchemy import Column, Integer, String, ForeignKey, Table, Enum
-from backend.app.models.base import Base, exposed
+from backend.app.core.models.base import Base, exposed
 from backend.app.modules.timetable_base.models.preference import WeekType
 from backend.app.core.i18n import _, N_
 

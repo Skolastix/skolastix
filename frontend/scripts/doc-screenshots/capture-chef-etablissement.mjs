@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Capture les copies d'écran illustrant user_doc/chef_etablissement_doc.md, à partir de la base de
-// démonstration (backend/app/core/init_demo.py). Prérequis : backend + frontend démarrés
+// démonstration (backend/app/demo/init_demo.py). Prérequis : backend + frontend démarrés
 // (./start_services.sh start, voir ../../../user_doc/superadmin_doc.md §2).
 //
 //   node frontend/scripts/doc-screenshots/capture-chef-etablissement.mjs

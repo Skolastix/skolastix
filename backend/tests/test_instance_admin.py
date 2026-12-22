@@ -12,8 +12,8 @@ des sous-processus, hors du périmètre habituel (SQLite RAM / Postgres jetable)
 import time
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import User, UserIdentityProvider, ResGroup
+from backend.app.core.models.base import Base
+from backend.app.core.models import User, UserIdentityProvider, ResGroup
 from backend.tests.db_test_utils import make_test_engine
 from backend.app.core.config import settings, SuperAdminPair
 from backend.app.core import master_auth
@@ -23,7 +23,7 @@ from backend.app.core.instance_admin import (
 )
 from backend.app.core.instance_session import InstanceSession
 from backend.app.core.database import current_db_user
-from backend.app.api.ui_endpoints import whoami
+from backend.app.core.api.ui_endpoints import whoami
 from fastapi import HTTPException
 
 test_engine = make_test_engine()

@@ -26,8 +26,8 @@ def _all_tablenames() -> list:
     un TransientModel (WizardCourseGeneration/TrmdLine), jamais une vraie table.
     """
     from backend.app.core.modules import load_modules
-    from backend.app.models.base import Base, TransientModel
-    import backend.app.models  # noqa: F401
+    from backend.app.core.models.base import Base, TransientModel
+    import backend.app.core.models  # noqa: F401
 
     # Tous les modèles, extensions et assistants des modules de l'instance (voir core/modules/) :
     # ce sont les __init__.py des modules qui disent quoi importer, comme pour l'API générique.
@@ -104,7 +104,7 @@ def init_prod_data(slug: str = None):
     Skolastix : réglages système globaux (system_settings) et tables de référence RH en texte
     libre (ref_*). Aucune donnée d'établissement, de matière, d'enseignant ou de cours ici —
     c'est un socle générique, valable pour n'importe quel établissement réel. Le jeu d'essai de
-    démonstration (backend/app/core/init_demo.py) appelle cette fonction en premier, avant
+    démonstration (backend/app/demo/init_demo.py) appelle cette fonction en premier, avant
     d'ajouter par-dessus tout son propre contenu.
 
     `slug` : cible une base précise via le registre multi-base (voir db_registry.py) — utilisé par
@@ -113,8 +113,8 @@ def init_prod_data(slug: str = None):
     "timetable") — comportement inchangé pour le script CLI (`python -m backend.app.core.init_db`).
     """
     print(f"[INIT DB] Initialisation du schéma et des données de référence de production{f' (base {slug})' if slug else ''}...")
-    from backend.app.models.base import Base
-    import backend.app.models
+    from backend.app.core.models.base import Base
+    import backend.app.core.models
 
     if slug:
         from backend.app.core import db_registry
@@ -145,6 +145,6 @@ def init_prod_data(slug: str = None):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Initialisation d'une base de données de production Skolastix (schéma + réglages système + tables de référence RH). Pour un jeu de démonstration complet, voir backend/app/core/init_demo.py.")
+    parser = argparse.ArgumentParser(description="Initialisation d'une base de données de production Skolastix (schéma + réglages système + tables de référence RH). Pour un jeu de démonstration complet, voir backend/app/demo/init_demo.py.")
     parser.parse_args()
     init_prod_data()

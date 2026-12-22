@@ -13,7 +13,7 @@ invalide avant qu'il n'atteigne le frontend.
 from typing import Optional
 from sqlalchemy import String, Text, Boolean, ForeignKey, UniqueConstraint, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
 
@@ -88,7 +88,7 @@ class CustomFilter(Base):
 
     @constrains("resource")
     def _validate_resource(self, db: Session):
-        from backend.app.api.generic import MODEL_MAP  # import tardif : generic.py importe les modèles, pas l'inverse
+        from backend.app.core.api.generic import MODEL_MAP  # import tardif : generic.py importe les modèles, pas l'inverse
         if self.resource not in MODEL_MAP:
             raise ValueError(_("« {resource} » n'est pas une ressource connue.", resource=self.resource))
 
@@ -98,9 +98,9 @@ class CustomFilter(Base):
         # modèle cible) — voir docstring de module : l'évaluation réelle appartient au frontend.
         if not self.domain:
             return
-        from backend.app.api.generic import MODEL_MAP
+        from backend.app.core.api.generic import MODEL_MAP
         from backend.app.core.access_control import compile_domain
-        from backend.app.models.user import User
+        from backend.app.core.models.user import User
         target_model = MODEL_MAP.get(self.resource)
         if target_model is None:
             return  # déjà signalé par _validate_resource

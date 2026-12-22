@@ -9,7 +9,7 @@ création/modification réelle (voir architecture.md, nouvelle sous-section « G
 import json
 import math
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label, day_of_week_sort_key
 from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
 from backend.app.core.i18n import N_
@@ -256,7 +256,7 @@ class WizardGridSettings(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         first_day = SystemSetting.get_system_setting_value(db, SystemSettingKey.FIRST_DAY_OF_THE_WEEK.value)
         duration = SystemSetting.get_system_setting_value(db, SystemSettingKey.STANDARD_TIMESLOT_DURATION.value)
@@ -294,7 +294,7 @@ class WizardGridSettings(TransientModel):
 
     @requires_access("write")
     def rpc_preview_display(self, db: Session, day_rows: list, standard_timeslot_duration: int) -> dict:
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         raw = SystemSetting.get_system_setting_value(db, SystemSettingKey.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value)
         existing_map = json.loads(raw) if raw else {}
@@ -319,7 +319,7 @@ class WizardGridSettings(TransientModel):
         morning_break_start_minutes_after_midnight, afternoon_break_start_minutes_after_midnight,
         display_rows: list,
     ) -> dict:
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
         from backend.app.modules.timetable_base.models.timeslot import Timeslot

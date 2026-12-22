@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.period import Period
 from backend.app.modules.base_school.models.period_type import PeriodType
@@ -114,7 +114,7 @@ def _teacher_with_two_courses(db: Session, first_period_code: str, second_period
     lundi à 8h00. Le placement est écrit directement, comme le fait le solveur, sans repasser par
     `validate_placement_conflicts` (qui refuserait le chevauchement T1/S1)."""
     school = School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
     discipline = Discipline.create(db, {"code": "GEN", "name": "Général"})
     subject = Subject.create(db, {"code": "MATH", "code_nomenclature": "NOM_MATH", "short_name": "Maths", "name": "Mathématiques",

@@ -53,7 +53,7 @@ class LlmConfig:
 
 
 def read_config(db) -> LlmConfig:
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.llm_base.models.settings import (
         DEFAULT_DAILY_TOKEN_QUOTA, LLM_API_KEY, LLM_DAILY_TOKEN_QUOTA, LLM_ENDPOINT, LLM_MODEL,
     )

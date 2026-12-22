@@ -7,7 +7,7 @@ step, juste un message de confirmation (info_html, même convention que
 wizard_course_generation.py) et un bouton de lancement.
 """
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.core import db_registry
 from backend.app.core.i18n import N_
 

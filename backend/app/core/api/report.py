@@ -18,8 +18,8 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.app.core.database import get_db
 from backend.app.core.pdf.pool import convert_pdf
-from backend.app.reports import available_reports, get_report
-from backend.app.reports.base import TEMPLATES_DIR, render_html
+from backend.app.core.reports import available_reports, get_report
+from backend.app.core.reports.base import TEMPLATES_DIR, render_html
 from backend.app.core.i18n import _
 
 router = APIRouter(prefix="/api/report")
@@ -66,7 +66,7 @@ async def generate_report(
     produire un document amputé d'apparence complète (§18.I).
     """
     from backend.app.core.modules.activation import inactive_modules, refusal
-    from backend.app.reports import report_owner
+    from backend.app.core.reports import report_owner
     inactive = inactive_modules(db)
     report = get_report(report_name, inactive)
     if report is None and report_owner(report_name) in inactive:

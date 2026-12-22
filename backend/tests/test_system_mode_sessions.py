@@ -30,7 +30,7 @@ _JUSTIFICATION_TERMS = ("mode système", "mode systeme", "hors requête", "hors 
 # docstring de module, pas ligne à ligne.
 _EXEMPT_FILES = {
     "core/database.py",       # get_db : c'est LUI qui ouvre la session des requêtes HTTP
-    "core/init_demo.py",      # seed : script hors ligne par nature
+    "demo/init_demo.py",      # seed : script hors ligne par nature
     # Scripts manuels de comparaison Python/Java du hook heatmap expérimental (voir
     # modules/timetable_solver/models/timefold_engine/java_heatmap_hook/README.md) : jamais exécutés par l'app ni par la
     # suite pytest, toujours lancés à la main hors de toute requête HTTP — entrés dans le

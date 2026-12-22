@@ -13,7 +13,7 @@ export const REPO_ROOT = path.resolve(__dirname, '../../..');
 export const USER_DOC_DIR = path.join(REPO_ROOT, 'user_doc');
 export const BASE_URL = process.env.SKOLASTIX_BASE_URL || 'http://localhost:3000';
 
-// Compte de démonstration seedé par backend/app/core/init_demo.py — voir frontend/e2e/helpers.ts,
+// Compte de démonstration seedé par backend/app/demo/init_demo.py — voir frontend/e2e/helpers.ts,
 // mêmes identifiants (aucune raison de diverger, c'est le seul jeu de données stable disponible
 // en local pour illustrer la documentation).
 export const DEMO_DB = 'timetable';

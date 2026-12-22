@@ -123,7 +123,7 @@ class LayeredTemplateLoader(BaseLoader):
 
 def template_layers(inactive: frozenset = frozenset()) -> list:
     """Couches de gabarits : le socle, puis chaque module actif (lot 10 : sans ceux désactivés dans la base)."""
-    from backend.app.reports import module_template_dirs
+    from backend.app.core.reports import module_template_dirs
 
     return [TEMPLATES_DIR, *module_template_dirs(inactive)]
 
@@ -203,7 +203,7 @@ def render_html(report: ReportDef, db: Session, ids: list, params: dict) -> str:
     portent les tests de contenu — bien plus lisibles en cas d'échec qu'une comparaison d'octets.
     """
     from backend.app.core.modules.activation import inactive_modules
-    from backend.app.reports import extend_values
+    from backend.app.core.reports import extend_values
 
     inactive = inactive_modules(db)
     values = extend_values(report, db, ids, params, report.get_values(db, ids, params), inactive)

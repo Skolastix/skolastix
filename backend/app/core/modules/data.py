@@ -43,7 +43,7 @@ def _files(manifest: Manifest, folder: str) -> list[Path]:
 
 
 def _table(name: str, where: str):
-    from backend.app.models.base import Base
+    from backend.app.core.models.base import Base
 
     table = Base.metadata.tables.get(name)
     if table is None:

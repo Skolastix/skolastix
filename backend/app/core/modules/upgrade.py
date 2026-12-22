@@ -170,7 +170,7 @@ def apply_plan(db: Session, plan: Plan, modules: list[Manifest]) -> None:
     from backend.app.core.modules.schema import add_missing_schema
     from backend.app.core.modules.security import sync_rights
     from backend.app.core.modules.state import ir_modules
-    from backend.app.models.base import Base
+    from backend.app.core.models.base import Base
 
     upgraded = {manifest.name: version for manifest, version in plan.upgraded}
     new = {manifest.name for manifest in plan.new}

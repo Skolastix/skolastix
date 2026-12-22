@@ -6,7 +6,7 @@ restreints, espace de noms commun) — voir sts_naming.py.
 from sqlalchemy.orm import Session
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import constrains
+from backend.app.core.models.base import constrains
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group
 

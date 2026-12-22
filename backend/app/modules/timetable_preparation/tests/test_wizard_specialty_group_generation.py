@@ -5,8 +5,8 @@ groupes (backend/app/models/wizard_specialty_group_generation.py).
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Student, SystemSetting, Course, RefGrade,
 )
 from backend.app.modules.base_school.models.mef import MefService

@@ -1,11 +1,11 @@
 import { Page } from '@playwright/test';
 
-// Identifiants du compte de démonstration seedé par backend/app/core/init_demo.py (voir
+// Identifiants du compte de démonstration seedé par backend/app/demo/init_demo.py (voir
 // architecture.md, provider "local") — le seul provider testable sans dépendance externe en local.
 export const DEMO_DB = 'timetable';
 export const DEMO_IDENTIFIER = 'demo@skolastix.fr';
 // Conforme à la politique de robustesse (UserIdentityProvider._validate_password_strength,
-// backend/app/models/user.py — 8 car. min + 3 des 4 catégories) : nécessaire pour que
+// backend/app/core/models/user.py — 8 car. min + 3 des 4 catégories) : nécessaire pour que
 // account-management.spec.ts puisse reposer ce même mot de passe via le flux légitime de
 // changement de mot de passe (qui applique cette politique), pas seulement en SQL brut au seed.
 export const DEMO_PASSWORD = 'Demo1234!';

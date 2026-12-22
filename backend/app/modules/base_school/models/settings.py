@@ -7,7 +7,7 @@ Place dans la liste : après les paramètres de la grille horaire quand le modul
 présent (ancre `PUBLIC_DISPLAY_HOURS_BY_SEQUENCE`), en tête sinon — l'ordre d'avant les modules.
 """
 from backend.app.core.modules import ModelExtension
-from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting
 from backend.app.core.i18n import _, N_
 
 DIVISION_PART_NAME_HAS_DIV_CODE = declare_setting("DIVISION_PART_NAME_HAS_DIV_CODE", N_("[Nommage parties de classe] : intégrer le code classe"), after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"])

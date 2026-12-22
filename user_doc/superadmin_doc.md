@@ -214,7 +214,7 @@ refuse toute connexion sur une base inconnue (404 `DATABASE_UNKNOWN`, voir §10)
 source backend/.venv/bin/activate
 
 # Base de démonstration (jeu de données complet, pratique pour découvrir l'application) :
-python -m backend.app.core.init_demo
+python -m backend.app.demo.init_demo
 
 # — OU — base vide de production (schéma + réglages système uniquement, sans données métier) :
 python -m backend.app.core.init_db
@@ -504,8 +504,13 @@ printing:                         # impression PDF, section facultative
   **Non optionnel en production** : Skolastix ne verrouille jamais un compte applicativement après
   plusieurs échecs (choix assumé, voir `architecture.md` §17.H) — fail2ban est la SEULE protection
   anti-brute-force. Les jails attendent les logs au format écrit par `main.py`
-  (`WARNING [db=...] backend.app.api.auth_endpoints: Échec de connexion...`), typiquement dans
+  (`WARNING [db=...] backend.app.core.api.auth_endpoints: Échec de connexion...`), typiquement dans
   `/var/log/skolastix/backend.log` en production, là où écrit le service systemd fourni (§2.7).
+  **Mise à jour d'une instance installée avant le 22 décembre 2026** : le nom écrit dans ces lignes
+  est passé de `backend.app.api.auth_endpoints` à `backend.app.core.api.auth_endpoints`. Recopier
+  les filtres `skolastix-local-login.conf` et `skolastix-password-reset.conf` dans
+  `/etc/fail2ban/filter.d/` puis `sudo systemctl reload fail2ban` : les anciens ne reconnaissent pas
+  le nouveau nom, et la protection cesserait sans bruit. Les nouveaux acceptent les deux noms.
 - **HTTPS obligatoire en production**, terminé par un reverse proxy (Caddy ou nginx) qui relaie
   TOUT le trafic vers le backend : c'est le backend qui sert aussi l'IHM compilée, avec son cache
   et sa CSP. Exemple prêt à adapter : `deploy/reverse-proxy/Caddyfile.example`, qui documente en

@@ -9,7 +9,7 @@ Les modes (1-9) appliquent ensuite la logique temporelle (alternances, décalage
 import json
 from sqlalchemy.orm import Session
 from backend.app.modules.timetable_base.models.course import Course
-from backend.app.models.base import TransientModel
+from backend.app.core.models.base import TransientModel
 from backend.app.core.i18n import _, N_
 
 
@@ -21,7 +21,7 @@ class CompositionModes:
 
     @staticmethod
     def _get_second_half_offset(db: Session, course: Course) -> int:
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
         duration = int(val)
         return (course.duration_minutes // 2) // duration
@@ -314,7 +314,7 @@ class CompositionModes:
         n = len(valid_mapping)
         periods_count = len(course.periods)
         
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
         duration = int(val)
         

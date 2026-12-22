@@ -11,7 +11,7 @@ aucun accès, pour quiconque (voir CRUDMixin, base.py).
 from typing import Optional
 from sqlalchemy import Table, Column, Integer, String, Boolean, ForeignKey, Text, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.core.i18n import _, N_
 
 res_group_implied = Table(

@@ -11,10 +11,10 @@ from fastapi import HTTPException, Response
 from sqlalchemy.orm import sessionmaker
 from starlette.requests import Request as StarletteRequest
 
-from backend.app.models.base import Base
-from backend.app.models import User, UserIdentityProvider
+from backend.app.core.models.base import Base
+from backend.app.core.models import User, UserIdentityProvider
 from backend.tests.db_test_utils import make_test_engine
-from backend.app.api.auth_endpoints import LocalLoginPayload, login_local
+from backend.app.core.api.auth_endpoints import LocalLoginPayload, login_local
 from backend.app.core.config import settings
 from backend.app.core.database import current_db_user
 from backend.app.core.instance_session import (
@@ -74,7 +74,7 @@ class TestLocalLoginLogging:
         _make_local_account(db_session)
         request = _FakeRequest("198.51.100.9")
 
-        with caplog.at_level(logging.WARNING, logger="backend.app.api.auth_endpoints"):
+        with caplog.at_level(logging.WARNING, logger="backend.app.core.api.auth_endpoints"):
             with pytest.raises(HTTPException):
                 login_local(LocalLoginPayload(identifier="a@example.fr", password="wrong"), request, Response(), db_session)
 
@@ -88,7 +88,7 @@ class TestLocalLoginLogging:
         request = _FakeRequest("198.51.100.9")
         attempts = settings.auth.rate_limit_attempts
 
-        with caplog.at_level(logging.WARNING, logger="backend.app.api.auth_endpoints"):
+        with caplog.at_level(logging.WARNING, logger="backend.app.core.api.auth_endpoints"):
             for _ in range(attempts):
                 with pytest.raises(HTTPException) as exc_info:
                     login_local(LocalLoginPayload(identifier="a@example.fr", password="wrong"), request, Response(), db_session)
@@ -136,7 +136,7 @@ class TestLocalLoginLogging:
         _make_local_account(db_session)
         request = _FakeRequest("198.51.100.9")
 
-        with caplog.at_level(logging.WARNING, logger="backend.app.api.auth_endpoints"):
+        with caplog.at_level(logging.WARNING, logger="backend.app.core.api.auth_endpoints"):
             login_local(LocalLoginPayload(identifier="a@example.fr", password="CorrectHorse8!"), request, Response(), db_session)
 
         assert len(caplog.records) == 0

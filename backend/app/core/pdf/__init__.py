@@ -7,7 +7,7 @@ des octets PDF. Il ne touche jamais à la base ni aux droits, ce qui permet de l
 que dans le processus du serveur (pool d'impression, à venir).
 
 Ce paquet vit dans `core/` et non dans `reports/` pour la même raison : importer
-`backend.app.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules, alors
+`backend.app.core.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules, alors
 qu'un processus d'impression ne doit importer QUE son moteur. Aucune importation lourde ici, ni
 dans les modules des moteurs (bibliothèque standard et moteur seulement).
 

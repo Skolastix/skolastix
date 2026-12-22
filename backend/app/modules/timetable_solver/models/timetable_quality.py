@@ -23,7 +23,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from backend.app.core.i18n import N_, _
-from backend.app.models.base import TransientModel
+from backend.app.core.models.base import TransientModel
 
 
 def _slice(rows: list, domain: Optional[dict], limit: Optional[int], offset: Optional[int]) -> list:

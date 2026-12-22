@@ -91,8 +91,8 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
     from backend.app.core.init_db import init_prod_data
     init_prod_data(slug=physical_slug)
 
-    from backend.app.models.user import User, UserIdentityProvider
-    from backend.app.models.access import ResGroup
+    from backend.app.core.models.user import User, UserIdentityProvider
+    from backend.app.core.models.access import ResGroup
     # MODE SYSTÈME assumé (aucun droit appliqué, voir models/base.py) : la base vient d'être créée,
     # elle n'a encore aucun utilisateur — personne ne peut donc y avoir de droits, et c'est
     # justement le premier compte que l'on écrit ici. Portée strictement limitée à ce bloc.
@@ -109,7 +109,7 @@ async def create_database(payload: CreateDatabasePayload, session: InstanceSessi
         db.commit()
 
         if payload.send_password_reset:
-            from backend.app.models.password_reset_token import PasswordResetToken
+            from backend.app.core.models.password_reset_token import PasswordResetToken
             from backend.app.core.mailer import send_password_reset_email
             _issued, raw_token = PasswordResetToken.issue(db, idp.id, settings.auth.password_reset_ttl_minutes)
             db.commit()

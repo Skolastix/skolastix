@@ -29,7 +29,7 @@ def validate_menu_ids(nodes: list, parent_label: str = "racine") -> None:
 
 
 def _resource_model(resource_key: str):
-    from backend.app.api.generic import MODEL_MAP
+    from backend.app.core.api.generic import MODEL_MAP
     return MODEL_MAP.get(resource_key)
 
 
@@ -149,7 +149,7 @@ def whoami(
     """
     from backend.app.core.access_control import resolve_effective_group_objects
     from backend.app.core.instance_admin import is_super_admin
-    from backend.app.models.user import UserIdentityProvider
+    from backend.app.core.models.user import UserIdentityProvider
     group_names = {g.name for g in resolve_effective_group_objects(user)}
     local_idp = db.query(UserIdentityProvider).filter(
         UserIdentityProvider.provider_key == "local",

@@ -7,8 +7,8 @@ from pydantic import BaseModel
 
 from backend.app.core.database import get_db
 from backend.app.core.modules import field_order, load_modules, ordered_names
-from backend.app.models.base import AUDIT_COLUMNS, Base
-import backend.app.models  # noqa: F401
+from backend.app.core.models.base import AUDIT_COLUMNS, Base
+import backend.app.core.models  # noqa: F401
 from backend.app.core.i18n import _
 
 # Modèles, extensions et assistants de tous les modules de l'instance (voir core/modules/) — ce
@@ -17,7 +17,7 @@ load_modules()
 
 router = APIRouter(prefix="/api/generic")
 
-from backend.app.models.base import TransientModel
+from backend.app.core.models.base import TransientModel
 
 # Génération 100% automatique de la cartographie des modèles sur la base de leur table SQL
 MODEL_MAP = {
@@ -59,7 +59,7 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
     extra_fields = list(getattr(obj, "_fields", [])) + list(getattr(obj, "_extra_fields", []))
     if extra_fields:
         # Pour un TransientModel, _fields/extra_fields est la source principale, pour les autres c'est en plus des colonnes
-        from backend.app.models.base import TransientModel
+        from backend.app.core.models.base import TransientModel
         if isinstance(obj, TransientModel):
             fields = list(extra_fields)
         else:
@@ -527,7 +527,7 @@ def _check_rpc_access(model, method_name: str, func, db: Session):
     if required_operation is None:
         raise HTTPException(status_code=403, detail=_("Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access).", method_name=method_name))
     from backend.app.core.access_control import access_rows_for
-    from backend.app.models.user import User
+    from backend.app.core.models.user import User
     user = db.get(User, user_id)
     if not access_rows_for(db, model, user, required_operation):
         raise HTTPException(status_code=403, detail=_("Droit « {required_operation} » refusé sur {tablename}.", required_operation=required_operation, tablename=model.__tablename__))

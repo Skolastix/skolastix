@@ -1,9 +1,9 @@
-from backend.app.models.base import Base
-from backend.app.models.user import User, UserIdentityProvider
-from backend.app.models.password_reset_token import PasswordResetToken
-from backend.app.models.access import ResGroup, IrModelAccess
-from backend.app.models.custom_filter import CustomFilter
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.base import Base
+from backend.app.core.models.user import User, UserIdentityProvider
+from backend.app.core.models.password_reset_token import PasswordResetToken
+from backend.app.core.models.access import ResGroup, IrModelAccess
+from backend.app.core.models.custom_filter import CustomFilter
+from backend.app.core.models.system_setting import SystemSetting
 
 # Table de verrou "mode exclusif" (voir core/exclusive_mode.py) : PAS un modèle ORM (donc jamais
 # exposé via /api/generic), mais son import doit tout de même se produire tôt et systématiquement
@@ -26,13 +26,13 @@ load_modules()
 def __getattr__(name):
     """
     Compatibilité : une classe de modèle déplacée dans un module (voir architecture.md § 28) reste
-    importable depuis ce paquet — `from backend.app.models import RefWeightingCoefficient` —
+    importable depuis ce paquet — `from backend.app.core.models import RefWeightingCoefficient` —
     pourvu que son module soit chargé par l'instance. Rien n'est importé d'avance : la recherche
     se fait parmi les classes déjà enregistrées.
     """
-    from backend.app.models.base import Base
+    from backend.app.core.models.base import Base
 
     for mapper in Base.registry.mappers:
         if mapper.class_.__name__ == name:
             return mapper.class_
-    raise AttributeError(f"module 'backend.app.models' has no attribute {name!r}")
+    raise AttributeError(f"module 'backend.app.core.models' has no attribute {name!r}")

@@ -42,7 +42,7 @@ def test_print_process_loads_nothing_from_the_application():
     configuration, ni JVM n'y sont chargées, même lancé depuis un serveur qui les a toutes."""
     pool = _pool(workers=1)
     loaded = _run(pool, pool.convert("modules:", "")).decode().split()
-    for heavy in ("sqlalchemy", "jpype", "jinja2", "fastapi", "backend.app.core.config", "backend.app.models"):
+    for heavy in ("sqlalchemy", "jpype", "jinja2", "fastapi", "backend.app.core.config", "backend.app.core.models"):
         assert heavy not in loaded, f"{heavy} chargé dans le processus d'impression"
 
 

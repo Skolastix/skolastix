@@ -217,7 +217,7 @@ def _check_target(entry: dict, groups: dict, owners: dict, where: str) -> None:
 
 def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
     """Écrit en base les groupes et droits calculés par compute_rights() (voir la documentation du module)."""
-    from backend.app.models.access import IrModelAccess, ResGroup, res_group_implied
+    from backend.app.core.models.access import IrModelAccess, ResGroup, res_group_implied
 
     from backend.app.core.modules.activation import read_inactive
 

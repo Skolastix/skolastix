@@ -2,8 +2,8 @@ from typing import Optional
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Enum, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
-from backend.app.models.base import Base
-from backend.app.models.user import HasUserAccount
+from backend.app.core.models.base import Base
+from backend.app.core.models.user import HasUserAccount
 from backend.app.core.i18n import N_
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 

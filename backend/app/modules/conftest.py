@@ -14,7 +14,7 @@ def pytest_ignore_collect(collection_path, config):
     if index + 1 >= len(parts):
         return None
     name = parts[index + 1]
-    import backend.app.models  # noqa: F401  (charge les modules de l'instance)
+    import backend.app.core.models  # noqa: F401  (charge les modules de l'instance)
     from backend.app.core.modules import loaded_modules
 
     if name not in {m.name for m in loaded_modules()}:

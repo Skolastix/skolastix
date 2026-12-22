@@ -27,11 +27,11 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.config import settings
 from backend.app.core.log_context import DbContextFilter
 from backend.app.core import master_auth
-from backend.app.api.auth_endpoints import (
+from backend.app.core.api.auth_endpoints import (
     LocalLoginPayload, PasswordResetRequestPayload, login_local, password_reset_request,
 )
-from backend.app.models.base import Base
-from backend.app.models import User, UserIdentityProvider
+from backend.app.core.models.base import Base
+from backend.app.core.models import User, UserIdentityProvider
 from backend.tests.db_test_utils import make_test_engine
 
 FAIL2BAN_DIR = Path(__file__).resolve().parents[2] / "deploy" / "fail2ban"
@@ -197,7 +197,7 @@ class TestLocalLoginFilterContract:
         failregex, _ = _parse_filter("skolastix-local-login.conf")
         self._make_local_account(db_session)
 
-        with _capture("backend.app.api.auth_endpoints") as capture:
+        with _capture("backend.app.core.api.auth_endpoints") as capture:
             with pytest.raises(HTTPException):
                 login_local(
                     LocalLoginPayload(identifier="a@example.fr", password="wrong"),
@@ -213,7 +213,7 @@ class TestLocalLoginFilterContract:
         maître) : un succès n'est simplement jamais journalisé — voir login_local."""
         self._make_local_account(db_session)
 
-        with _capture("backend.app.api.auth_endpoints") as capture:
+        with _capture("backend.app.core.api.auth_endpoints") as capture:
             login_local(
                 LocalLoginPayload(identifier="a@example.fr", password="CorrectHorse8!"),
                 _FakeRequest("203.0.113.42"), Response(), db_session,
@@ -238,7 +238,7 @@ class TestPasswordResetFilterContract:
     def test_request_line_matches_failregex(self, db_session):
         failregex, _ = _parse_filter("skolastix-password-reset.conf")
 
-        with _capture("backend.app.api.auth_endpoints") as capture:
+        with _capture("backend.app.core.api.auth_endpoints") as capture:
             asyncio.run(password_reset_request(
                 PasswordResetRequestPayload(identifier="inconnu@example.fr"),
                 _FakeRequest("203.0.113.42"),
@@ -259,9 +259,9 @@ class TestPasswordResetFilterContract:
         # une résolution DNS et ajouterait une trace sans rapport avec ce que ce test vérifie.
         async def _noop(*args, **kwargs):
             return None
-        monkeypatch.setattr("backend.app.api.auth_endpoints.send_password_reset_email", _noop)
+        monkeypatch.setattr("backend.app.core.api.auth_endpoints.send_password_reset_email", _noop)
 
-        with _capture("backend.app.api.auth_endpoints") as capture:
+        with _capture("backend.app.core.api.auth_endpoints") as capture:
             asyncio.run(password_reset_request(PasswordResetRequestPayload(identifier="connu@example.fr"), _FakeRequest("203.0.113.42"), db_session))
             asyncio.run(password_reset_request(PasswordResetRequestPayload(identifier="inconnu@example.fr"), _FakeRequest("203.0.113.42"), db_session))
 
@@ -269,3 +269,25 @@ class TestPasswordResetFilterContract:
         # Horodatages retirés : seul le CONTENU du message doit être indiscernable.
         message = lambda ligne: ligne.split("WARNING", 1)[1]
         assert message(connu).replace("connu@example.fr", "X") == message(inconnu).replace("inconnu@example.fr", "X")
+
+
+@pytest.mark.parametrize("filename, message", [
+    ("skolastix-local-login.conf",
+     "Échec de connexion locale depuis 203.0.113.42 (base : timetable, identifiant : a@example.fr)"),
+    ("skolastix-password-reset.conf",
+     "Demande de réinitialisation de mot de passe depuis 203.0.113.42 (identifiant : a@example.fr)"),
+])
+@pytest.mark.parametrize("logger_name", ["backend.app.core.api.auth_endpoints", "backend.app.api.auth_endpoints"])
+def test_filters_accept_current_and_former_logger_name(filename, message, logger_name):
+    """Les routes de connexion vivaient dans `backend/app/api/` jusqu'au 22 décembre 2026 (déplacées
+    dans `core/api/`) : le nom du logger, écrit dans chaque ligne, a changé. Les filtres acceptent les
+    deux, pour que les lignes écrites avant la mise à jour restent lues. Un filtre installé avant doit
+    être recopié : l'ancien ne reconnaît pas le nouveau nom (voir superadmin_doc.md)."""
+    failregex, _ = _parse_filter(filename)
+    line = f"2026-12-22 10:00:00,000 WARNING [db=timetable] {logger_name}: {message}"
+    assert _matches_one_of(line, failregex), line
+
+
+def test_auth_logger_name_is_the_one_tested():
+    from backend.app.core.api import auth_endpoints
+    assert auth_endpoints.logger.name == "backend.app.core.api.auth_endpoints"

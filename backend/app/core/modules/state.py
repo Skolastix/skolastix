@@ -15,7 +15,7 @@ un module désactivé reste installé, avec ses tables et ses données.
 """
 from sqlalchemy import Boolean, Column, Integer, String, Table, true
 
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 
 ir_modules = Table(
     "ir_modules",

@@ -154,7 +154,7 @@ def access_rows_for(db, model, user, operation: str) -> list:
     garde-fou par défaut : sans aucune ligne pour un modèle, personne n'y accède (voir
     architecture.md).
     """
-    from backend.app.models.access import IrModelAccess
+    from backend.app.core.models.access import IrModelAccess
 
     group_ids = resolve_effective_groups(user)
     if not group_ids:

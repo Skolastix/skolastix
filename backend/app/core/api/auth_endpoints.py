@@ -19,8 +19,8 @@ from backend.app.core.instance_session import (
 from backend.app.core.oidc import oauth, claim_mapping_for
 from backend.app.core.route_guard import system_scoped
 from backend.app.core.mailer import send_password_reset_email
-from backend.app.models.user import UserIdentityProvider
-from backend.app.models.password_reset_token import PasswordResetToken
+from backend.app.core.models.user import UserIdentityProvider
+from backend.app.core.models.password_reset_token import PasswordResetToken
 from backend.app.core.i18n import _
 
 logger = logging.getLogger(__name__)

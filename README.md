@@ -27,7 +27,7 @@ directement dans le navigateur (WebAssembly).
 
 `install.sh` installe les dépendances (paquets système, Rust, Python, npm), compile le moteur et
 l'interface, et sert aussi aux mises à jour (`git pull && ./install.sh --skip-system`). Il faut
-ensuite créer une première base : de démonstration (`python -m backend.app.core.init_demo`) ou
+ensuite créer une première base : de démonstration (`python -m backend.app.demo.init_demo`) ou
 vide (`python -m backend.app.core.init_db`). Tout est détaillé dans le
 [guide super-administrateur](user_doc/superadmin_doc.md) §2.
 
