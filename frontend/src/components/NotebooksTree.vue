@@ -270,7 +270,7 @@ const emit = defineEmits<{
   (e: 'trigger-action', action: { resourceKey: string; actionId: string }): void;
 }>();
 
-// Résout un chemin d'IDs (ex: ['timetable_root', 'divisions_setting', 'divisions_preferences_tab'])
+// Résout un chemin d'IDs (ex: ['timetable_root', 'courses_setting', 'courses_preferences_tab'])
 // en parcourant l'arbre déjà chargé — l'arbre ne dépasse jamais 3 niveaux (voir template : l1/l2
 // groupes, l3 toujours une feuille), donc pas besoin d'une résolution récursive générique.
 function findNodeByPath(path: string[]): { leaf: NotebookNode; parent: NotebookNode | null; grandParent: NotebookNode | null } | null {

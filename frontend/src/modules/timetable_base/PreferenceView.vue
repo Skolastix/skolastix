@@ -56,7 +56,7 @@ const resourceId = computed(() => {
 // Sélecteurs de ressource de la grille inutiles quand la ressource est déjà choisie ailleurs (liste
 // à côté, ou fiche ouverte) : `gridConfig.hideSelectors` le dit dans ui.json ; à défaut, les onglets
 // « Vœux » historiques, qui ne le déclarent pas.
-const LEGACY_HIDE_SELECTORS_LEAVES = ['divisions_preferences_tab', 'courses_preferences_tab'];
+const LEGACY_HIDE_SELECTORS_LEAVES = ['courses_preferences_tab'];
 const hideSelectors = computed(() => props.panel?.gridConfig?.hideSelectors
   ?? (!!context.value || LEGACY_HIDE_SELECTORS_LEAVES.includes(leafId.value as string)));
 </script>

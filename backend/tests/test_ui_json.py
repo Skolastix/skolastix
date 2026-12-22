@@ -1,7 +1,7 @@
 """
 Tests pour la validation d'unicité des IDs de menu dans ui.json (voir
 backend/app/core/api/ui_endpoints.py::validate_menu_ids) — condition nécessaire à la résolution d'un
-chemin d'URL de navigation (ex: /timetable_root/divisions_setting/divisions_preferences_tab).
+chemin d'URL de navigation (ex: /timetable_root/courses_setting/courses_preferences_tab).
 """
 import json
 import os

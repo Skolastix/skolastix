@@ -255,6 +255,10 @@ msgstr "(Multiple values - Type to modify)"
 msgid "Divergent (cliquez pour cocher)"
 msgstr "Differing (click to tick)"
 
+#: src/components/widgets/OwnedRelationField.vue:22
+msgid "Aucun élément."
+msgstr "No items."
+
 #: src/components/GenericForm.vue:1021
 #: src/components/GenericListDomainGroupEditor.vue:63
 msgid "Oui"

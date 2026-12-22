@@ -309,11 +309,14 @@ manuellement en pré-rentrée.
 ### 5.2 Classes
 
 <!-- SCREENSHOT: divisions-list -->
-![Classes — Liste](screenshots/chef_etablissement/divisions-list.png)
+![Classes](screenshots/chef_etablissement/divisions-list.png)
 
-Une **classe** (Division) regroupe un ensemble d'élèves suivant le même parcours. Colonnes
-principales de la liste : Code de la classe, Nom de la classe, Nombre d'élèves, Couleur,
-Établissement.
+Une **classe** (Division) regroupe un ensemble d'élèves suivant le même parcours. La liste
+affiche le nom de la classe (les autres colonnes s'ajoutent par le sélecteur de colonnes). La
+fiche compte six onglets : **Général** (identification, professeur principal, salle préférée),
+**Effectifs** (nombre d'élèves, effectifs par MEF, MEF et services liés), **Élèves** (partitions
+et élèves de la classe), **Contraintes mobiles** et **Contraintes fixes** (voir §7.1), et
+**Cours** (la liste, en consultation, des cours de la classe).
 
 Une classe peut être découpée en **parties de classe** — un découpage (Partition) de la classe
 en parts (ex. dédoublement en deux, LV2, spécialités), chaque part étant elle-même une
@@ -544,17 +547,24 @@ peindre alors une valeur homogène fusionne à nouveau l'affichage. Peindre un v
 précise (A ou B) alors qu'un vœu « Toutes les semaines » existait déjà le scinde automatiquement
 en A/B, sans perdre l'autre semaine.
 
-En complément de la grille, un second panneau porte des **contraintes numériques globales** par
-ressource (heures maximum par jour, demi-journée, jours de présence...) — voir le détail par
-ressource ci-dessous, ces deux mécanismes sont indépendants.
+Pour les classes, les enseignants, le personnel non enseignant et les salles, la grille se trouve
+dans la fiche de la ressource, onglet **Contraintes fixes**. Les classes et les enseignants ont en
+plus des **contraintes numériques globales** (heures maximum par jour, demi-journée, jours de
+présence...), dans l'onglet **Contraintes mobiles** de leur fiche — voir le détail par ressource
+ci-dessous, ces deux mécanismes sont indépendants.
 
 ### 7.1 Classes — vœux et contraintes
 
 <!-- SCREENSHOT: divisions-preferences -->
-![Classes — Vœux et contraintes](screenshots/chef_etablissement/divisions-preferences.png)
+![Classes — Contraintes fixes](screenshots/chef_etablissement/divisions-preferences.png)
 
-Grille de vœux horaires, plus un panneau de contraintes numériques : maximum horaire par jour,
-horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine.
+Tout se saisit dans la fiche de la classe (§5.2), sans écran séparé :
+
+- onglet **Contraintes fixes** : la grille de vœux horaires. Elle apparaît une fois la classe
+  enregistrée ; en modification groupée, peindre une case s'applique à toutes les classes
+  sélectionnées ;
+- onglet **Contraintes mobiles** : les contraintes numériques — maximum horaire par jour,
+  horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine.
 
 ### 7.2 Enseignants — vœux et contraintes
 

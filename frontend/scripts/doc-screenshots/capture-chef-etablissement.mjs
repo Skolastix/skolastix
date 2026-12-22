@@ -47,15 +47,15 @@ async function run() {
     await page.waitForSelector('text=Cours à planifier', { timeout: 20000 }).catch(() => {});
     await capture(page, { docFile: DOC_FILE, id: 'timetable-grid', caption: "Grille de l'emploi du temps", subdir: SUBDIR, waitMs: 1000 });
 
-    // --- Classes > Liste ---
-    await openTreePath(page, ['Emploi du temps', 'Classes', 'Liste']);
-    await capture(page, { docFile: DOC_FILE, id: 'divisions-list', caption: 'Classes — Liste', subdir: SUBDIR });
+    // --- Classes ---
+    await openTreePath(page, ['Emploi du temps', 'Classes']);
+    await capture(page, { docFile: DOC_FILE, id: 'divisions-list', caption: 'Classes', subdir: SUBDIR });
 
-    // --- Classes > Vœux et contraintes (sélectionne la première classe pour illustrer un vrai
-    // panneau de contraintes plutôt que l'état vide "Sélectionnez un élément") ---
-    await openTreePath(page, ['Emploi du temps', 'Classes', 'Vœux et contraintes']);
+    // --- Classes, onglet « Contraintes fixes » de la fiche (sélectionne la première classe pour
+    // illustrer une vraie grille de vœux plutôt que l'état vide "Sélectionnez un élément") ---
     await page.getByText('6A', { exact: true }).first().click().catch(() => {});
-    await capture(page, { docFile: DOC_FILE, id: 'divisions-preferences', caption: 'Classes — Vœux et contraintes', subdir: SUBDIR });
+    await page.getByRole('button', { name: 'Contraintes fixes' }).click().catch(() => {});
+    await capture(page, { docFile: DOC_FILE, id: 'divisions-preferences', caption: 'Classes — Contraintes fixes', subdir: SUBDIR });
 
     // --- Enseignants ---
     await openTreePath(page, ['Emploi du temps', 'Enseignants']);

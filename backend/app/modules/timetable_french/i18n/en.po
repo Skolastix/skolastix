@@ -144,33 +144,33 @@ msgstr "Identifier"
 msgid "Conforme STS-web"
 msgstr "STS-web compliant"
 
-#: backend/app/modules/timetable_french/ui.json:9
+#: backend/app/modules/timetable_french/ui.json:11
 #: backend/app/modules/timetable_french/wizards/sts_export.py:95
 msgid "Remonter vers STS-web"
 msgstr "Upload to STS-web"
 
-#: backend/app/modules/timetable_french/ui.json:10
+#: backend/app/modules/timetable_french/ui.json:12
 msgid "Modalité d'élection"
 msgstr "Election modality"
 
-#: backend/app/modules/timetable_french/ui.json:11
+#: backend/app/modules/timetable_french/ui.json:13
 msgid "Contrôle de la remontée STS-web"
 msgstr "STS-web upload check"
 
-#: backend/app/modules/timetable_french/ui.json:12
+#: backend/app/modules/timetable_french/ui.json:14
 msgid "Remontée STS-web"
 msgstr "STS-web upload"
 
-#: backend/app/modules/timetable_french/ui.json:12
+#: backend/app/modules/timetable_french/ui.json:14
 #, python-brace-format
 msgid "%{count} cours à remonter"
 msgstr "%{count} lessons to upload"
 
-#: backend/app/modules/timetable_french/ui.json:12
+#: backend/app/modules/timetable_french/ui.json:14
 msgid "Anomalies bloquantes de la remontée STS-web"
 msgstr "Blocking issues in the STS-web upload"
 
-#: backend/app/modules/timetable_french/ui.json:12
+#: backend/app/modules/timetable_french/ui.json:14
 msgid "Avertissements de la remontée STS-web"
 msgstr "Warnings in the STS-web upload"
 

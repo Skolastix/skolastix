@@ -660,7 +660,7 @@ msgstr "Distribution (mapping)"
 
 #: backend/app/modules/timetable_base/models/course.py:138
 #: backend/app/modules/timetable_base/models/course.py:230
-#: backend/app/modules/timetable_base/ui.json:916
+#: backend/app/modules/timetable_base/ui.json:773
 msgid "Professeurs"
 msgstr "Teachers"
 
@@ -679,7 +679,7 @@ msgstr "Class parts"
 
 #: backend/app/modules/timetable_base/models/course.py:156
 #: backend/app/modules/timetable_base/models/course.py:232
-#: backend/app/modules/timetable_base/ui.json:1145
+#: backend/app/modules/timetable_base/ui.json:1002
 msgid "Classes"
 msgstr "Classes"
 
@@ -959,86 +959,86 @@ msgstr "A child lesson must have a subject."
 msgid "Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester."
 msgstr "Unable to remove the last resource of a lesson: at least one teacher, non-teaching staff member, room, class, group, equipment item or class part must remain."
 
-#: backend/app/modules/timetable_base/models/course.py:791
+#: backend/app/modules/timetable_base/models/course.py:808
 msgid "Ce cours n'est pas composé."
 msgstr "This lesson is not composite."
 
-#: backend/app/modules/timetable_base/models/course.py:803
+#: backend/app/modules/timetable_base/models/course.py:820
 msgid "Aucun cours fourni."
 msgstr "No lesson provided."
 
-#: backend/app/modules/timetable_base/models/course.py:807
+#: backend/app/modules/timetable_base/models/course.py:824
 #, python-brace-format
 msgid "Le cours {id} est déjà un cours enfant."
 msgstr "Lesson {id} is already a child lesson."
 
-#: backend/app/modules/timetable_base/models/course.py:809
+#: backend/app/modules/timetable_base/models/course.py:826
 #, python-brace-format
 msgid "Le cours {id} est déjà placé sur la grille, veuillez le dépositionner d'abord."
 msgstr "Lesson {id} is already placed on the grid, please unplace it first."
 
-#: backend/app/modules/timetable_base/models/course.py:868
+#: backend/app/modules/timetable_base/models/course.py:885
 msgid "Impossible d'épingler un cours qui n'est pas placé sur un créneau."
 msgstr "Unable to pin a lesson that is not placed on a time slot."
 
-#: backend/app/modules/timetable_base/models/course.py:882
+#: backend/app/modules/timetable_base/models/course.py:899
 msgid "Impossible de placer un cours dont la semaine (A ou B) n'a pas encore été déterminée (quinzaine Q)."
 msgstr "Unable to place a lesson whose week (A or B) has not yet been determined (fortnight Q)."
 
-#: backend/app/modules/timetable_base/models/course.py:893
+#: backend/app/modules/timetable_base/models/course.py:910
 msgid "Créneau invalide"
 msgstr "Invalid time slot"
 
-#: backend/app/modules/timetable_base/models/course.py:906
+#: backend/app/modules/timetable_base/models/course.py:923
 msgid "Le cours déborde de la grille horaire de la journée."
 msgstr "The lesson overflows the day's timetable grid."
 
-#: backend/app/modules/timetable_base/models/course.py:923
+#: backend/app/modules/timetable_base/models/course.py:940
 #, python-brace-format
 msgid "Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée)."
 msgstr "The lesson overlaps the {label} (“Do not overlap breaks” option enabled)."
 
-#: backend/app/modules/timetable_base/models/course.py:982
+#: backend/app/modules/timetable_base/models/course.py:999
 msgid "Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"
 msgstr "Conflict: the teacher is already busy in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:987
+#: backend/app/modules/timetable_base/models/course.py:1004
 msgid "Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"
 msgstr "Conflict: the staff member is already busy in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:995
+#: backend/app/modules/timetable_base/models/course.py:1012
 msgid "Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"
 msgstr "Conflict: the room is already occupied in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:1000
+#: backend/app/modules/timetable_base/models/course.py:1017
 msgid "Conflit : La division est déjà occupée sur ce créneau (chevauchement)"
 msgstr "Conflict: the class is already busy in this time slot (overlap)"
 
-#: backend/app/modules/timetable_base/models/course.py:1015
+#: backend/app/modules/timetable_base/models/course.py:1032
 msgid "Impossible d'assigner un créneau directement à un cours enfant si son cours parent n'est pas encore planifié."
 msgstr "Unable to assign a time slot directly to a child lesson if its parent lesson is not yet scheduled."
 
-#: backend/app/modules/timetable_base/models/course.py:1021
+#: backend/app/modules/timetable_base/models/course.py:1038
 msgid "Le cours enfant doit être placé le même jour que son parent."
 msgstr "The child lesson must be placed on the same day as its parent."
 
-#: backend/app/modules/timetable_base/models/course.py:1023
+#: backend/app/modules/timetable_base/models/course.py:1040
 msgid "Le cours enfant ne peut pas commencer avant son parent."
 msgstr "The child lesson cannot start before its parent."
 
-#: backend/app/modules/timetable_base/models/course.py:1208
+#: backend/app/modules/timetable_base/models/course.py:1225
 msgid "Impossible de déplacer un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to move a pinned lesson: unlock it first."
 
-#: backend/app/modules/timetable_base/models/course.py:1210
+#: backend/app/modules/timetable_base/models/course.py:1227
 msgid "Impossible de changer la salle d'un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to change the room of a pinned lesson: unlock it first."
 
-#: backend/app/modules/timetable_base/models/course.py:1212
+#: backend/app/modules/timetable_base/models/course.py:1229
 msgid "Impossible de changer la semaine d'un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to change the week of a pinned lesson: unlock it first."
 
-#: backend/app/modules/timetable_base/models/course.py:1227
+#: backend/app/modules/timetable_base/models/course.py:1244
 msgid "Un cours en semaine 'Toutes les semaines' (W) ne peut pas devenir Semaine A ou B lors d'un placement."
 msgstr "A lesson in week 'Every week' (W) cannot become Week A or B when placed."
 
@@ -1197,7 +1197,6 @@ msgstr "Available quantity"
 
 #: backend/app/modules/timetable_base/models/modality.py:23
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:11
-#: backend/app/modules/timetable_base/ui.json:607
 msgid "Code"
 msgstr "Code"
 
@@ -1632,127 +1631,46 @@ msgid "Cours impliqués"
 msgstr "Lessons involved"
 
 #: backend/app/modules/timetable_base/ui.json:591
-msgid "Vœux et contraintes"
-msgstr "Preferences and constraints"
-
-#: backend/app/modules/timetable_base/ui.json:611
-msgid "Nom de la classe"
-msgstr "Class name"
-
-#: backend/app/modules/timetable_base/ui.json:627
-msgid "Veuillez choisir une classe dans la liste de gauche pour configurer ses contraintes."
-msgstr "Please choose a class in the list on the left to configure its constraints."
-
-#: backend/app/modules/timetable_base/ui.json:636
-msgid "Journée"
-msgstr "Day"
-
-#: backend/app/modules/timetable_base/ui.json:638
-msgid ""
-"Nombre maximum d'heures de cours d'une classe par jour.\n"
-"- **Valeur type** : 6 à 8 heures."
-msgstr ""
-"Maximum number of hours of lessons for a class per day.\n"
-"- **Typical value**: 6 to 8 hours."
-
-#: backend/app/modules/timetable_base/ui.json:642
-msgid "Matin"
-msgstr "Morning"
-
-#: backend/app/modules/timetable_base/ui.json:644
-msgid "Volume d'heures maximum autorisées en matinée (avant 12h)."
-msgstr "Maximum volume of hours allowed in the morning (before 12:00)."
-
-#: backend/app/modules/timetable_base/ui.json:648
-msgid "Après-midi"
-msgstr "Afternoon"
-
-#: backend/app/modules/timetable_base/ui.json:650
-msgid "Volume d'heures maximum autorisées l'après-midi (à partir de 12h)."
-msgstr "Maximum volume of hours allowed in the afternoon (from 12:00)."
-
-#: backend/app/modules/timetable_base/ui.json:654
-msgid "Max Horaire [M]"
-msgstr "Max hours [M]"
-
-#: backend/app/modules/timetable_base/ui.json:662
-msgid "Commencer"
-msgstr "Start"
-
-#: backend/app/modules/timetable_base/ui.json:667
-msgid "jours/sem. au plus tôt à"
-msgstr "days/wk at the earliest at"
-
-#: backend/app/modules/timetable_base/ui.json:672
-msgid "Terminer"
-msgstr "Finish"
-
-#: backend/app/modules/timetable_base/ui.json:677
-msgid "jours/sem. au plus tard à"
-msgstr "days/wk at the latest at"
-
-#: backend/app/modules/timetable_base/ui.json:682
-msgid "Horaires Aménagés [A]"
-msgstr "Adapted timetables [A]"
-
-#: backend/app/modules/timetable_base/ui.json:700
-msgid ""
-"N'avoir cours\n"
-" qu'1/2 j. par j."
-msgstr ""
-"Lessons on\n"
-" only 1 half-day\n"
-" per day"
-
-#: backend/app/modules/timetable_base/ui.json:705
-msgid "Maximum de demi-journées de cours [J]"
-msgstr "Maximum half-days of lessons [J]"
-
-#: backend/app/modules/timetable_base/ui.json:713
-msgid "Nombre d'heures de trous tolérées"
-msgstr "Number of gap hours tolerated"
-
-#: backend/app/modules/timetable_base/ui.json:718
-msgid "Préférences d'Optimisation"
-msgstr "Optimisation preferences"
-
-#: backend/app/modules/timetable_base/ui.json:734
 msgid "Contraintes 2 à 2"
 msgstr "Pairwise constraints"
 
-#: backend/app/modules/timetable_base/ui.json:766
+#: backend/app/modules/timetable_base/ui.json:623
 msgid "Sélectionnez une contrainte ou créez-en une nouvelle."
 msgstr "Select a constraint or create a new one."
 
-#: backend/app/modules/timetable_base/ui.json:791
+#: backend/app/modules/timetable_base/ui.json:648
 msgid "Cible et Périmètre"
 msgstr "Target and scope"
 
-#: backend/app/modules/timetable_base/ui.json:815
+#: backend/app/modules/timetable_base/ui.json:672
 msgid "Incompatibilités"
 msgstr "Incompatibilities"
 
-#: backend/app/modules/timetable_base/ui.json:831
+#: backend/app/modules/timetable_base/ui.json:688
 msgid "Empêchement de consécutivité"
 msgstr "Consecutiveness prevention"
 
-#: backend/app/modules/timetable_base/ui.json:847
+#: backend/app/modules/timetable_base/ui.json:704
 msgid "Horaires maximum"
 msgstr "Maximum hours"
 
-#: backend/app/modules/timetable_base/ui.json:867
+#: backend/app/modules/timetable_base/ui.json:724
 msgid "Ordre"
 msgstr "Order"
 
-#: backend/app/modules/timetable_base/ui.json:934
+#: backend/app/modules/timetable_base/ui.json:791
 msgid "Calculée automatiquement s'il n'y a qu'une seule matière enseignée ; librement modifiable sinon."
 msgstr "Calculated automatically if only one subject is taught; freely editable otherwise."
 
-#: backend/app/modules/timetable_base/ui.json:946
+#: backend/app/modules/timetable_base/ui.json:803
 msgid "Contraintes mobiles"
 msgstr "Flexible constraints"
 
-#: backend/app/modules/timetable_base/ui.json:955
+#: backend/app/modules/timetable_base/ui.json:810
+msgid "Journée"
+msgstr "Day"
+
+#: backend/app/modules/timetable_base/ui.json:812
 msgid ""
 "Nombre maximum d'heures de cours qu'un enseignant peut effectuer par jour.\n"
 "- **Valeur type** : 6 à 8 heures.\n"
@@ -1762,7 +1680,11 @@ msgstr ""
 "- **Typical value**: 6 to 8 hours.\n"
 "- **Impact**: Hard rule in the solver."
 
-#: backend/app/modules/timetable_base/ui.json:961
+#: backend/app/modules/timetable_base/ui.json:816
+msgid "Matin"
+msgstr "Morning"
+
+#: backend/app/modules/timetable_base/ui.json:818
 msgid ""
 "Volume d'heures maximum autorisées en matinée (avant 12h).\n"
 "- **Impact** : Permet de préserver la fatigue matinale."
@@ -1770,7 +1692,11 @@ msgstr ""
 "Maximum volume of hours allowed in the morning (before 12:00).\n"
 "- **Impact**: Helps limit morning fatigue."
 
-#: backend/app/modules/timetable_base/ui.json:967
+#: backend/app/modules/timetable_base/ui.json:822
+msgid "Après-midi"
+msgstr "Afternoon"
+
+#: backend/app/modules/timetable_base/ui.json:824
 msgid ""
 "Volume d'heures maximum autorisées l'après-midi (à partir de 12h).\n"
 "- **Impact** : Permet d'éviter les surcharges de fin de journée."
@@ -1778,31 +1704,55 @@ msgstr ""
 "Maximum volume of hours allowed in the afternoon (from 12:00).\n"
 "- **Impact**: Helps avoid overload at the end of the day."
 
-#: backend/app/modules/timetable_base/ui.json:979
+#: backend/app/modules/timetable_base/ui.json:828
+msgid "Max Horaire [M]"
+msgstr "Max hours [M]"
+
+#: backend/app/modules/timetable_base/ui.json:836
 msgid "Jours max / sem."
 msgstr "Max days / wk"
 
-#: backend/app/modules/timetable_base/ui.json:984
+#: backend/app/modules/timetable_base/ui.json:841
 msgid "Journées d'au plus (h)"
 msgstr "Days of at most (h)"
 
-#: backend/app/modules/timetable_base/ui.json:989
+#: backend/app/modules/timetable_base/ui.json:846
 msgid "Maximum Présentiel [P]"
 msgstr "Maximum in-person [P]"
 
-#: backend/app/modules/timetable_base/ui.json:1025
+#: backend/app/modules/timetable_base/ui.json:854
+msgid "Commencer"
+msgstr "Start"
+
+#: backend/app/modules/timetable_base/ui.json:859
+msgid "jours/sem. au plus tôt à"
+msgstr "days/wk at the earliest at"
+
+#: backend/app/modules/timetable_base/ui.json:864
+msgid "Terminer"
+msgstr "Finish"
+
+#: backend/app/modules/timetable_base/ui.json:869
+msgid "jours/sem. au plus tard à"
+msgstr "days/wk at the latest at"
+
+#: backend/app/modules/timetable_base/ui.json:874
+msgid "Horaires Aménagés [A]"
+msgstr "Adapted timetables [A]"
+
+#: backend/app/modules/timetable_base/ui.json:882
 msgid "Garantir (journées)"
 msgstr "Guarantee (days)"
 
-#: backend/app/modules/timetable_base/ui.json:1030
+#: backend/app/modules/timetable_base/ui.json:887
 msgid "Demi-journées libres"
 msgstr "Free half-days"
 
-#: backend/app/modules/timetable_base/ui.json:1035
+#: backend/app/modules/timetable_base/ui.json:892
 msgid "Plages Libres Garanties [G]"
 msgstr "Guaranteed free slots [G]"
 
-#: backend/app/modules/timetable_base/ui.json:1053
+#: backend/app/modules/timetable_base/ui.json:910
 msgid ""
 "Ne travailler \n"
 " qu'1/2 j. par j."
@@ -1811,7 +1761,7 @@ msgstr ""
 " only 1 half-day\n"
 " per day"
 
-#: backend/app/modules/timetable_base/ui.json:1055
+#: backend/app/modules/timetable_base/ui.json:912
 msgid ""
 "Interdire strictement d'avoir des cours prévus à la fois le matin et l'après-midi sur un même jour.\n"
 "- **Impact** : Règle dure du solveur."
@@ -1819,54 +1769,95 @@ msgstr ""
 "Strictly forbid having lessons scheduled in both the morning and the afternoon of the same day.\n"
 "- **Impact**: Hard solver rule."
 
-#: backend/app/modules/timetable_base/ui.json:1059
+#: backend/app/modules/timetable_base/ui.json:916
 msgid "Maximum de demi-journées de travail [J]"
 msgstr "Maximum half-days of work [J]"
 
-#: backend/app/modules/timetable_base/ui.json:1086
+#: backend/app/modules/timetable_base/ui.json:924
+msgid "Nombre d'heures de trous tolérées"
+msgstr "Number of gap hours tolerated"
+
+#: backend/app/modules/timetable_base/ui.json:929
+msgid "Préférences d'Optimisation"
+msgstr "Optimisation preferences"
+
+#: backend/app/modules/timetable_base/ui.json:943
 msgid "Enregistrez d'abord l'enseignant pour saisir ses vœux horaires."
 msgstr "Save the teacher first to enter their timetable preferences."
 
-#: backend/app/modules/timetable_base/ui.json:1118
+#: backend/app/modules/timetable_base/ui.json:975
 msgid "Enregistrez d'abord le membre du personnel pour saisir ses vœux horaires."
 msgstr "Save the staff member first to enter their timetable preferences."
 
-#: backend/app/modules/timetable_base/ui.json:1172
+#: backend/app/modules/timetable_base/ui.json:1061
+msgid ""
+"Nombre maximum d'heures de cours d'une classe par jour.\n"
+"- **Valeur type** : 6 à 8 heures."
+msgstr ""
+"Maximum number of hours of lessons for a class per day.\n"
+"- **Typical value**: 6 to 8 hours."
+
+#: backend/app/modules/timetable_base/ui.json:1067
+msgid "Volume d'heures maximum autorisées en matinée (avant 12h)."
+msgstr "Maximum volume of hours allowed in the morning (before 12:00)."
+
+#: backend/app/modules/timetable_base/ui.json:1073
+msgid "Volume d'heures maximum autorisées l'après-midi (à partir de 12h)."
+msgstr "Maximum volume of hours allowed in the afternoon (from 12:00)."
+
+#: backend/app/modules/timetable_base/ui.json:1123
+msgid ""
+"N'avoir cours\n"
+" qu'1/2 j. par j."
+msgstr ""
+"Lessons on\n"
+" only 1 half-day\n"
+" per day"
+
+#: backend/app/modules/timetable_base/ui.json:1128
+msgid "Maximum de demi-journées de cours [J]"
+msgstr "Maximum half-days of lessons [J]"
+
+#: backend/app/modules/timetable_base/ui.json:1155
+msgid "Enregistrez d'abord la classe pour saisir ses vœux horaires."
+msgstr "Save the class first to enter its timetable preferences."
+
+#: backend/app/modules/timetable_base/ui.json:1204
 #: backend/app/modules/timetable_base/wizards/grid_settings.py:172
 msgid "Grille horaire"
 msgstr "Timetable grid"
 
-#: backend/app/modules/timetable_base/ui.json:1187
+#: backend/app/modules/timetable_base/ui.json:1219
 msgid "Calendrier des semaines"
 msgstr "Week calendar"
 
-#: backend/app/modules/timetable_base/ui.json:1204
+#: backend/app/modules/timetable_base/ui.json:1236
 msgid "Alternances"
 msgstr "Alternations"
 
-#: backend/app/modules/timetable_base/ui.json:1238
+#: backend/app/modules/timetable_base/ui.json:1270
 msgid "Modalités de cours"
 msgstr "Lesson modalities"
 
-#: backend/app/modules/timetable_base/ui.json:1282
+#: backend/app/modules/timetable_base/ui.json:1314
 #, python-brace-format
 msgid "%{count} / %{total} cours placés"
 msgstr "%{count} / %{total} lessons scheduled"
 
-#: backend/app/modules/timetable_base/ui.json:1323
+#: backend/app/modules/timetable_base/ui.json:1355
 #, python-brace-format
 msgid "%{count} cours placés en attente de salle"
 msgstr "%{count} scheduled lessons waiting for a room"
 
-#: backend/app/modules/timetable_base/ui.json:1344
+#: backend/app/modules/timetable_base/ui.json:1376
 msgid "Cours non placés"
 msgstr "Unscheduled lessons"
 
-#: backend/app/modules/timetable_base/ui.json:1366
+#: backend/app/modules/timetable_base/ui.json:1398
 msgid "Cours composés non entièrement ventilés"
 msgstr "Composite lessons not fully split"
 
-#: backend/app/modules/timetable_base/ui.json:1388
+#: backend/app/modules/timetable_base/ui.json:1420
 msgid "Cours placés en attente de salle"
 msgstr "Scheduled lessons waiting for a room"
 

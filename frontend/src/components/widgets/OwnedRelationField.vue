@@ -1,6 +1,30 @@
 <template>
-  <div class="owned-relation-field">
-    <div class="owned-relation-tags">
+  <div class="owned-relation-field" :class="{ 'owned-relation-field--list': isListMode }">
+    <!-- Affichage en liste (widgetParams.columns, formulaire seulement) : une ligne par
+         enregistrement lié, au lieu des tags. Cliquer une ligne ouvre la même popin d'édition que
+         le crayon : l'ajout, la modification et la suppression passent toujours par elle. -->
+    <table v-if="isListMode" class="owned-relation-table">
+      <thead>
+        <tr>
+          <th v-for="col in listColumns" :key="col.key">{{ col.label }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="(row, idx) in draftRows"
+          :key="row.id ?? `new_${idx}`"
+          class="owned-relation-row"
+          :class="{ 'owned-relation-row-new': typeof row.id !== 'number' }"
+          @click.stop="showModal = true"
+        >
+          <td v-for="col in listColumns" :key="col.key">{{ cellValue(row, col) }}</td>
+        </tr>
+        <tr v-if="draftRows.length === 0">
+          <td :colspan="listColumns.length" class="owned-relation-empty">{{ $gettext('Aucun élément.') }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-else class="owned-relation-tags">
       <span v-for="tag in tags" :key="tag.key" class="tag-badge" :class="{ 'tag-badge-highlight': tag.highlighted }">
         <span class="tag-label">{{ tag.label }}</span>
       </span>
@@ -9,6 +33,7 @@
     <button
       type="button"
       class="btn-edit-related"
+      :class="{ 'btn-edit-related--list': isListMode }"
       :title="disabled ? $gettext('Consulter') : $gettext('Modifier')"
       @click.stop="showModal = true"
     >{{ disabled ? '👁' : '✏️' }}</button>
@@ -169,6 +194,35 @@ async function onResourceMutated(e: Event) {
 onMounted(() => { if (props.liveSync) window.addEventListener('resource:mutated', onResourceMutated); });
 onUnmounted(() => window.removeEventListener('resource:mutated', onResourceMutated));
 
+// --- Affichage en liste (widgetParams.columns, mode formulaire uniquement) ---
+// En mode formulaire, draftRows porte déjà toutes les colonnes de chaque ligne : il n'y a qu'à les
+// afficher. Une colonne clé étrangère (`resource`) charge les libellés de sa ressource, comme le
+// widget many2many_ordered_list (voir Many2ManyOrderedList.vue::loadColumnResourceOptions).
+const listColumns = computed<any[]>(() => props.widgetParams?.columns || []);
+const isListMode = computed(() => !props.liveSync && listColumns.value.length > 0);
+const columnOptions = ref<Record<string, any[]>>({});
+
+watch(listColumns, async (columns) => {
+  const resources = new Set<string>(columns.map((c: any) => c.resource).filter((r: any) => !!r));
+  await Promise.all(Array.from(resources).map(async (resource) => {
+    const res = await api.fetchAllGenericItems(resource);
+    columnOptions.value = { ...columnOptions.value, [resource]: res.items || [] };
+  }));
+}, { immediate: true });
+
+function cellValue(row: any, col: any): string {
+  const value = row[col.key];
+  if (value === null || value === undefined || value === '') return '';
+  const label = (id: any) => {
+    if (!col.resource) return String(id);
+    const item = (columnOptions.value[col.resource] || []).find((i: any) => String(i.id) === String(id));
+    return item ? (item.display_name || item.name || String(id)) : String(id);
+  };
+  if (Array.isArray(value)) return value.map(label).join(', ');
+  if (typeof value === 'boolean') return value ? $gettext('Oui') : $gettext('Non');
+  return label(value);
+}
+
 // --- Affichage (tags), commun aux deux modes ---
 
 // isHighlighted : teste obj[highlightField] contre highlightValues. En mode liveSync, `obj` est
@@ -207,6 +261,42 @@ const tags = computed(() => {
   gap: 6px;
   min-width: 0;
   width: 100%;
+}
+
+.owned-relation-field--list {
+  align-items: flex-start;
+}
+
+.owned-relation-table {
+  flex: 1;
+  min-width: 0;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.owned-relation-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.owned-relation-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.owned-relation-row {
+  cursor: pointer;
+}
+
+.owned-relation-row:hover {
+  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+}
+
+.owned-relation-row-new {
+  font-style: italic;
 }
 
 .owned-relation-tags {

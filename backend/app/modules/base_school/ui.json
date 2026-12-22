@@ -13,29 +13,236 @@
             "icon": "backpack",
             "title": "Classes",
             "borderColor": "#8B5CF6",
-            "children": [
+            "layout": "VERTICAL",
+            "panels": [
               {
-                "id": "divisions_list_tab",
-                "title": "Liste",
-                "borderColor": "#8B5CF6",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "divisions_list",
-                    "component": "GenericList",
-                    "resourceKey": "divisions",
-                    "width": "60%",
-                    "listConfig": {
-                      "predefinedFilters": []
+                "id": "divisions_list",
+                "component": "GenericList",
+                "resourceKey": "divisions",
+                "width": "30%",
+                "listConfig": {
+                  "predefinedFilters": [],
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "name": {
+                      "visibleByDefault": true
+                    },
+                    "code": {
+                      "visibleByDefault": false
+                    },
+                    "student_count": {
+                      "visibleByDefault": false
+                    },
+                    "color": {
+                      "visibleByDefault": false
+                    },
+                    "school_id": {
+                      "visibleByDefault": false
+                    },
+                    "main_teacher_id": {
+                      "visibleByDefault": false
+                    },
+                    "total_forecast_student_count": {
+                      "visibleByDefault": false
+                    },
+                    "total_computed_student_count": {
+                      "visibleByDefault": false
+                    },
+                    "mef_ids": {
+                      "visibleByDefault": false
                     }
-                  },
-                  {
-                    "id": "divisions_form",
-                    "component": "GenericForm",
-                    "resourceKey": "divisions",
-                    "width": "40%"
                   }
-                ]
+                }
+              },
+              {
+                "id": "divisions_form",
+                "component": "GenericForm",
+                "resourceKey": "divisions",
+                "width": "70%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identification",
+                              "type": "group",
+                              "string": "Identification",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "code",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "school_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "color",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_encadrement",
+                              "type": "group",
+                              "string": "Encadrement",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "main_teacher_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_effectifs",
+                          "type": "page",
+                          "string": "Effectifs",
+                          "children": [
+                            {
+                              "id": "group_effectifs",
+                              "type": "group",
+                              "string": "Effectifs",
+                              "col": 3,
+                              "children": [
+                                {
+                                  "key": "student_count",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "total_forecast_student_count",
+                                  "overrideLabel": "Total prévu (MEF)",
+                                  "readOnly": true
+                                },
+                                {
+                                  "key": "total_computed_student_count",
+                                  "overrideLabel": "Total calculé (MEF)",
+                                  "readOnly": true
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_effectifs_par_mef",
+                              "type": "group",
+                              "string": "Effectifs par MEF",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "mef_link_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_mef_services",
+                              "type": "group",
+                              "string": "MEF et services",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "mef_ids",
+                                  "readOnly": true
+                                },
+                                {
+                                  "key": "service_ids",
+                                  "readOnly": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_eleves",
+                          "type": "page",
+                          "string": "Élèves",
+                          "children": [
+                            {
+                              "id": "group_partitions",
+                              "type": "group",
+                              "string": "Partitions",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "partition_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true,
+                                  "widgetParams": {
+                                    "columns": [
+                                      {
+                                        "key": "name",
+                                        "label": "Nom"
+                                      },
+                                      {
+                                        "key": "code",
+                                        "label": "Code"
+                                      },
+                                      {
+                                        "key": "class_part_ids",
+                                        "label": "Parties de classe",
+                                        "resource": "class_parts"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_eleves",
+                              "type": "group",
+                              "string": "Élèves",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "student_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true,
+                                  "widgetParams": {
+                                    "columns": [
+                                      {
+                                        "key": "last_name",
+                                        "label": "Nom"
+                                      },
+                                      {
+                                        "key": "first_name",
+                                        "label": "Prénom"
+                                      },
+                                      {
+                                        "key": "mef_id",
+                                        "label": "MEF",
+                                        "resource": "mefs"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -978,7 +1185,7 @@
                     false
                   ]
                 ],
-                "screen": "divisions_list_tab"
+                "screen": "divisions_setting"
               }
             ]
           }

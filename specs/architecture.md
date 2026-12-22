@@ -1436,6 +1436,24 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 - **`OwnedRelationField.vue`** : porte l'état brouillon (`draftRows`), hydraté une fois depuis le serveur au premier besoin (le formulaire ne reçoit initialement qu'un tableau d'ids "à plat", sans les champs — nécessaires pour l'édition en popin), puis remonté via `update:modelValue`. Filtre `display_name` (propriété calculée en lecture seule côté serveur — la renvoyer ferait planter le `setattr` sans setter) et la FK parent (calculée côté serveur, jamais fournie par le client) avant émission. Un garde anti-boucle (`lastEmittedJson`) distingue un écho de sa propre émission d'une resynchronisation externe légitime (ex: "Annuler", qui restaure `localModel` depuis son instantané initial — recapturé automatiquement à la bonne forme grâce au cycle de synchronisation `props.modelValue` ↔ `localModel` déjà existant dans `GenericForm.vue`).
 - **Colonne de liste (`GenericList.vue`) — mode différent, `liveSync`** : une ligne de liste existe déjà indépendamment de ce widget (pas de "soumission" à différer) — comportement historique conservé via un prop `liveSync` sur `OwnedRelationField.vue` : la popin reste en mode direct/serveur (persistance immédiate de chaque action), et le widget se contente d'écouter `resource:mutated` pour rafraîchir l'affichage des tags après chaque mutation externe.
 
+**Affichage en liste (`widgetParams.columns`)** : dans un formulaire, `OwnedRelationField` peut
+afficher ses lignes sous forme de tableau (une ligne par enregistrement lié, colonnes choisies) au
+lieu des tags — ex. les partitions et les élèves dans l'onglet « Élèves » de la fiche Classe :
+
+```json
+{"key": "student_ids", "overrideLabel": null, "fullWidth": true, "readOnly": false,
+ "widgetParams": {"columns": [{"key": "last_name", "label": "Nom"},
+                              {"key": "mef_id", "label": "MEF", "resource": "mefs"}]}}
+```
+
+Le brouillon (`draftRows`) porte déjà toutes les colonnes ; une colonne clé étrangère (`resource`)
+charge les libellés de sa ressource. Seul l'affichage change : cliquer une ligne ouvre la même popin
+que le crayon, qui reste le seul chemin pour ajouter, modifier ou supprimer, et tout repart en
+commandes à l'enregistrement du formulaire. Le tableau n'a volontairement pas de bouton « retirer »
+par ligne, et `many2many_ordered_list` ne convient pas à une relation possédée : retirer une ligne
+d'une collection possédée **supprime** l'enregistrement (`_apply_owned_collection_commands`), et son
+« Ajouter » rattacherait un enregistrement d'un autre parent. Testé dans `OwnedRelationField.test.ts`.
+
 ### J.1 Widget `relation_browser` — Parcourir/Gérer une Relation Indépendante (one2many ou many2many, jamais many2one), en Popin
 
 **Différence de fond avec la section J** : `OwnedRelationField` (ci-dessus) traite des enfants **possédés** — un `ServiceRepartition` n'a aucun sens hors de son `Service`, la FK retour est obligatoire. `relation_browser` traite l'AUTRE cas déjà identifié en tête de section J : un many-to-many vers des enregistrements **indépendants** (ex: `Teacher`, `ServiceRepartition` référencés par `TrmdLine.def_teacher_ids`/`need_ids`) — ils existent et gardent un sens complet en dehors du parent qui les référence. `SearchableMultiSelect` reste le widget par défaut pour ce cas ; `relation_browser` est une présentation alternative — un bouton icône loupe ouvrant une popin en lieu et place des tags+dropdown inline — utile quand la ressource liée a assez de champs propres pour justifier une vraie vue liste plutôt que de simples tags (cas d'usage déclencheur : les colonnes "détail" de la synthèse TRMD, `trmd_synthesis.py::_field_info`).
