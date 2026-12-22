@@ -12,6 +12,15 @@ const frontendPort = Number(process.env.SKOLASTIX_FRONTEND_PORT || process.env.K
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [vue(), poCatalogs()],
+  // Pré-regroupement des dépendances (développement seulement) : au démarrage, Vite ne parcourt
+  // que les imports atteignables depuis index.html sans passer par un import() dynamique. Une
+  // bibliothèque importée uniquement depuis un écran ou un widget chargé à la demande est alors
+  // découverte en cours de route : Vite refait tout le regroupement, change son empreinte
+  // (`?v=…`) et recharge la page, ce qui fait échouer les modules en cours de téléchargement
+  // (« Échec du chargement pour le module… », NetworkError). On la déclare donc ici d'avance.
+  optimizeDeps: {
+    include: ['@floating-ui/dom'],
+  },
   server: {
     port: frontendPort,
     proxy: {

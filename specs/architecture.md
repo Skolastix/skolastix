@@ -4826,6 +4826,15 @@ ne reconnaît comme siens que les process de **ce** dépôt (son venv, son Vite)
 un autre programme n'est jamais arrêté, et un frontend qui relaierait vers un autre port que le
 backend configuré est relancé. Journaux dans `logs/` (avec les crashs JVM, `logs/log_jvm/`).
 
+**Pré-regroupement des dépendances par Vite** (`optimizeDeps.include` dans `vite.config.ts`) : au
+démarrage, Vite regroupe dans `node_modules/.vite/deps` les bibliothèques qu'il atteint depuis
+`index.html` sans passer par un `import()` dynamique. Une bibliothèque importée seulement par un
+écran ou un widget chargé à la demande est découverte plus tard. Vite refait alors tout le
+regroupement, en change l'empreinte (`?v=…`) et recharge la page : les modules en cours de
+téléchargement échouent (« Échec du chargement pour le module… », `NetworkError`). C'est sans
+conséquence durable, mais trompeur. Toute dépendance dans ce cas est donc déclarée d'avance dans
+`optimizeDeps.include` (aujourd'hui `@floating-ui/dom`, utilisé par les listes déroulantes).
+
 ### C. Production : service systemd derrière un reverse proxy
 
 `deploy/systemd/skolastix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
