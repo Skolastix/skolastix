@@ -36,7 +36,7 @@
 #                          la version unique du produit — VersionInfo de l'installateur comprise.
 #   --min-version X.Y.Z    Plus ancienne version qui peut se mettre à jour AUTOMATIQUEMENT vers
 #                          celle-ci (latest.json) — à relever en cas de rupture. Défaut : aucune.
-#   --release-url URL      Défaut : https://github.com/yuntux/klepsydrix/releases
+#   --release-url URL      Défaut : https://github.com/skolastix/skolastix/releases
 #   --skip-wheel | --skip-wasm | --skip-frontend | --skip-gtk | --skip-installer
 #   --sign-cmd CMD         Commande de signature Authenticode appliquée à chaque .exe/.dll/.pyd
 #                          produit ou embarqué puis à l'installateur ($IN/$OUT en variables). Active
@@ -53,7 +53,7 @@ VENV_PY="$BASE_DIR/backend/.venv/bin/python"
 TARGET="x86_64-pc-windows-msvc"
 OUT_DIR="$BASE_DIR/desktop/dist"
 WORK_DIR="$BASE_DIR/desktop/build"
-RELEASE_URL="https://github.com/yuntux/klepsydrix/releases"
+RELEASE_URL="https://github.com/skolastix/skolastix/releases"
 VERSION=""
 MIN_VERSION=""
 SIGN_CMD=""

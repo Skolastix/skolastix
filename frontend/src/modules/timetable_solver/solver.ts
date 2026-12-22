@@ -1,6 +1,6 @@
 // Branchements du module timetable_solver sur l'application (voir modules/registry.ts, AppHooks) :
 // suivi des calculs lancés côté serveur, calcul dans le navigateur (WebAssembly), aide au
-// placement, score de l'emploi du temps. Repris d'App.vue (plan_modularite.md § 5.9, lot 7) sans
+// placement, score de l'emploi du temps. Repris d'App.vue (specs/archive/plan_modularite.md § 5.9, lot 7) sans
 // changement de comportement : App.vue appelle ces branchements sans rien savoir du calcul, et
 // fonctionne sans eux quand le module n'est pas chargé (placement des cours à la main).
 import { ref } from 'vue';

@@ -173,8 +173,8 @@ venv.bak/
 # Rope project settings
 .ropeproject
 
-# mkdocs documentation
-/site
+# mkdocs documentation : règle du modèle Python retirée, /site est le site web public (VitePress),
+# versionné ; ses dossiers générés sont ignorés par site/.gitignore.
 
 # mypy
 .mypy_cache/
@@ -246,7 +246,7 @@ frontend/playwright/.cache/
 # timetable.db n'est PLUS versionnée (l'exception `!timetable.db` a été retirée) : c'est une base
 # de démonstration, mais elle contient des empreintes de mots de passe et sert de modèle mental à
 # qui déploie. Elle se régénère en une commande, c'est le chemin qui fait autorité :
-#   backend/.venv/bin/python -m backend.app.core.init_demo
+#   backend/.venv/bin/python -m backend.app.demo.init_demo
 
 # Agents files
 .agents/workflow_cm_diff.patch

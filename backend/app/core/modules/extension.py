@@ -1,5 +1,5 @@
 """
-Extension d'un modèle existant par un module : `ModelExtension` (voir plan_modularite.md § 5.3).
+Extension d'un modèle existant par un module : `ModelExtension` (voir specs/archive/plan_modularite.md § 5.3).
 
 ```python
 class MaterialSerial(ModelExtension):
@@ -238,7 +238,7 @@ APPLIED: dict[type, list[tuple[str, type]]] = {}
 
 
 def apply_extension(target: type, extension: type) -> None:
-    from backend.app.models.base import TransientModel
+    from backend.app.core.models.base import TransientModel
 
     module = module_of(extension)
     label = f"Module « {module} », extension {extension.__name__} de {target.__name__}"

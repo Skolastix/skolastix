@@ -1,0 +1,31 @@
+/* Couleur d'accent de l'application (frontend/src : --accent-primary #6366f1, indigo). */
+:root {
+  --vp-c-brand-1: #4f46e5;
+  --vp-c-brand-2: #6366f1;
+  --vp-c-brand-3: #6366f1;
+  --vp-c-brand-soft: rgba(99, 102, 241, 0.14);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #4f46e5 30%, #8b5cf6);
+  --vp-home-hero-image-background-image: linear-gradient(135deg, #6366f1 40%, #a78bfa 60%);
+  --vp-home-hero-image-filter: blur(56px);
+}
+
+.dark {
+  --vp-c-brand-1: #a5b4fc;
+  --vp-c-brand-2: #818cf8;
+  --vp-c-brand-3: #6366f1;
+}
+
+/* Captures d'écran : cadre léger, pour les détacher du fond. */
+.vp-doc img.screenshot,
+.vp-doc .screenshot img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+}
+
+/* Liste des actualités. */
+.vp-doc .news-list { list-style: none; padding-left: 0; }
+.vp-doc .news-list li { margin: 0 0 1.75rem; }
+.vp-doc .news-list .news-date { color: var(--vp-c-text-2); font-size: 0.9rem; }
+.vp-doc .news-list h2 { margin: 0.1rem 0 0.4rem; padding-top: 0; border-top: none; font-size: 1.25rem; }

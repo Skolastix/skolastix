@@ -3,7 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import relationship, Session
-from backend.app.models.base import Base, related_field, exposed, constrains
+from backend.app.core.models.base import Base, related_field, exposed, constrains
 from backend.app.core.i18n import N_
 
 class Division(Base):

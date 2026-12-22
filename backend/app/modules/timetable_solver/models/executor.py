@@ -27,6 +27,7 @@ from backend.app.core.exclusive_mode import (
     JOB_QUEUED, cancel_queued_job, claim_job, clear_exclusive_mode, read_job, recover_job, request_job,
 )
 from backend.app.core.runtime_files import FileLock, runtime_directory
+from backend.app.core.i18n import _
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.job_kinds import build_phases, total_steps
 from backend.app.modules.timetable_solver.models.solver_orchestration import (
@@ -348,7 +349,15 @@ def _requester(db) -> Optional[str]:
 def request_solve(slug: str, kind: str, params: dict, db=None) -> bool:
     """Côté site : enregistre la demande en base (`idle` → `queued`, la seule écriture de plus
     qu'avant), puis prévient l'exécuteur. Faux, sans rien faire, si un calcul est déjà demandé ou
-    en cours sur cette base — même dans un autre worker."""
+    en cours sur cette base — même dans un autre worker.
+
+    En `execution_mode: client`, le serveur ne calcule pas : l'interface lance le calcul dans le
+    navigateur (solver.ts::rpcOverride) et n'arrive jamais ici. Seule une requête forgée à la main
+    y arriverait, et ferait tourner le calcul sur le serveur qu'on a justement voulu épargner
+    (instance de démonstration publique, specs/architecture.md §27.I). Point de passage unique des
+    trois lancements (placement, salles, optimisation)."""
+    if solver_config.execution_mode == "client":
+        raise ValueError(_("Le calcul automatique se lance depuis le navigateur sur cette instance (mode client) : le serveur ne calcule pas."))
     slug = slug or DEFAULT_DB_NAME
     own_session = db is None
     if own_session:

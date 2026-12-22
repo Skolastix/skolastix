@@ -1,6 +1,6 @@
 """Compteur des envois SIECLE (export élèves/groupes) : paramètre système du module base_school_french."""
 from backend.app.core.modules import ModelExtension
-from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting
 from backend.app.core.i18n import N_
 
 # Compteur géré par wizard_eleves_export.rpc_export (voir SystemSetting.increment_siecle_group_export_seq) :

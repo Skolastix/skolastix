@@ -9,7 +9,7 @@ pyyaml>=6.0
 # migration — `v1_10_0` vient bien après `v1_9_0`) et assemblage des écrans par JSONPath (RFC 9535).
 packaging>=23.0
 python-jsonpath>=2.0
-# Impression PDF (voir architecture.md §22, backend/app/reports/) : rendu HTML/CSS -> PDF, avec
+# Impression PDF (voir architecture.md §22, backend/app/core/reports/) : rendu HTML/CSS -> PDF, avec
 # pagination en CSS Paged Media natif. Jinja2 est déjà tiré par Starlette, listé ici parce que les
 # gabarits de rapports en dépendent directement.
 jinja2>=3.1
@@ -36,6 +36,11 @@ xmlschema>=4.0.0
 # defusedxml : analyse XML durcie pour les fichiers fournis par l'utilisateur (flux STS-web) —
 # refuse les déclarations d'entités internes ("billion laughs"), voir core/sts_flux.py.
 defusedxml>=0.7.1
+# Import et export génériques (voir architecture.md § 29, core/data_exchange/formats/) : lecture et
+# écriture des classeurs Excel (.xlsx) et LibreOffice (.ods). Pur Python, compatibles avec la
+# distribution Windows. Le CSV passe par la bibliothèque standard.
+openpyxl>=3.1
+odfpy>=1.4
 # maturin : build de l'extension Rust solverforge_engine/rust/klepsydrix_solver_py (voir
 # plan_migration_multi_solver.md §2.3/§3.2) — outil de BUILD, jamais importé par l'app elle-même ;
 # `maturin develop` compile et installe le module dans ce même venv.

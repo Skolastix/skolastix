@@ -26,6 +26,7 @@ restauration, suppression — ni création, ni duplication).
 9. [Sauvegardes — bonnes pratiques](#9-sauvegardes--bonnes-pratiques)
 10. [Dépannage / logs](#10-dépannage--logs)
 11. [Assistant (module `llm_base`)](#11-assistant-module-llm_base)
+12. [Instance de démonstration publique](#12-instance-de-démonstration-publique)
 
 ## 1. Introduction
 
@@ -214,7 +215,7 @@ refuse toute connexion sur une base inconnue (404 `DATABASE_UNKNOWN`, voir §10)
 source backend/.venv/bin/activate
 
 # Base de démonstration (jeu de données complet, pratique pour découvrir l'application) :
-python -m backend.app.core.init_demo
+python -m backend.app.demo.init_demo
 
 # — OU — base vide de production (schéma + réglages système uniquement, sans données métier) :
 python -m backend.app.core.init_db
@@ -504,8 +505,13 @@ printing:                         # impression PDF, section facultative
   **Non optionnel en production** : Skolastix ne verrouille jamais un compte applicativement après
   plusieurs échecs (choix assumé, voir `architecture.md` §17.H) — fail2ban est la SEULE protection
   anti-brute-force. Les jails attendent les logs au format écrit par `main.py`
-  (`WARNING [db=...] backend.app.api.auth_endpoints: Échec de connexion...`), typiquement dans
+  (`WARNING [db=...] backend.app.core.api.auth_endpoints: Échec de connexion...`), typiquement dans
   `/var/log/skolastix/backend.log` en production, là où écrit le service systemd fourni (§2.7).
+  **Mise à jour d'une instance installée avant le 22 décembre 2026** : le nom écrit dans ces lignes
+  est passé de `backend.app.api.auth_endpoints` à `backend.app.core.api.auth_endpoints`. Recopier
+  les filtres `skolastix-local-login.conf` et `skolastix-password-reset.conf` dans
+  `/etc/fail2ban/filter.d/` puis `sudo systemctl reload fail2ban` : les anciens ne reconnaissent pas
+  le nouveau nom, et la protection cesserait sans bruit. Les nouveaux acceptent les deux noms.
 - **HTTPS obligatoire en production**, terminé par un reverse proxy (Caddy ou nginx) qui relaie
   TOUT le trafic vers le backend : c'est le backend qui sert aussi l'IHM compilée, avec son cache
   et sa CSP. Exemple prêt à adapter : `deploy/reverse-proxy/Caddyfile.example`, qui documente en
@@ -816,3 +822,154 @@ configurer.
 - **Retirer l'assistant.** Retirer `llm_base` de `modules:` (ou le désactiver pour une base depuis la
   console) : le bouton disparaît ; ses paramètres, le groupe « Assistant » et la table `llm_usage`
   restent en base, sans effet.
+
+## 12. Instance de démonstration publique
+
+Une instance de démonstration fait essayer Skolastix à n'importe qui, sans inscription : tous les
+visiteurs se connectent avec **un même compte public**, qui n'est pas administrateur. C'est une
+instance serveur ordinaire (§2.7), avec un réglage de plus et une préparation particulière de sa
+base. Règles fonctionnelles : `specs/spec.md`, « Instance de démonstration publique ».
+
+### 12.1 Ce que change `demo_instance: true`
+
+Dans `instance.yaml` :
+
+```yaml
+demo_instance: true
+timetable_solver:
+  execution_mode: client   # obligatoire : le serveur refuse de démarrer sinon
+```
+
+- un **bandeau** sur toutes les pages : « Instance de démonstration publique. N'intégrer aucune
+  donnée personnelle réelle ! Cette base est réinitialisée régulièrement. » ;
+- **aucun changement ni réinitialisation de mot de passe**, pour aucun compte : le premier visiteur
+  ne peut pas fermer la démo aux suivants ;
+- **aucun email envoyé**, même si la section `smtp:` est remplie (elle peut rester absente) ;
+- **calcul automatique dans le navigateur** du visiteur, jamais sur le serveur ;
+- **pages non indexées** par les moteurs de recherche (`X-Robots-Tag: noindex`).
+
+Le reste de la configuration est celui d'une instance de production (§3 et §4) : `secret_key`
+secrète, HTTPS, fail2ban. Valeurs conseillées pour limiter ce qu'un visiteur peut demander au
+serveur :
+
+```yaml
+server:
+  max_upload_mb: 5
+printing:
+  max_queue: 5
+  timeout_seconds: 60
+master_db_local_auth:
+  enabled: false           # ou une ip_allowlist stricte
+```
+
+### 12.2 Préparer la sauvegarde modèle
+
+La base de démo repart chaque nuit d'une **sauvegarde modèle**. On la construit une fois, puis à
+chaque mise à jour du logiciel (une sauvegarde plus ancienne serait mise à niveau à chaque
+réinitialisation, ce qui marche mais ralentit le redémarrage).
+
+1. **Créer la base avec le jeu de démonstration** (base `timetable`, dans `database.directory`) :
+
+   ```bash
+   SKOLASTIX_CONFIG=/chemin/vers/instance.yaml backend/.venv/bin/python -m backend.app.demo.init_demo
+   ```
+
+   Le jeu crée le compte `demo@skolastix.app` (mot de passe `Demo1234!`), administrateur.
+2. **Changer les droits du compte public.** Il passe du groupe **Admin** au groupe
+   **Gestionnaire** (tous les droits sur les données, aucun sur les comptes et les droits,
+   paramètres système en lecture seule). La base doit garder un administrateur : créez le vôtre en
+   même temps, avec un mot de passe fort jamais publié. L'interface ne permet pas de fixer le mot de
+   passe d'un compte (il passe par un lien envoyé par email, désactivé sur une démo) : d'où cette
+   commande ponctuelle, en mode système, sur le serveur :
+
+   ```bash
+   SKOLASTIX_CONFIG=/chemin/vers/instance.yaml PYTHONPATH=. backend/.venv/bin/python - <<'PY'
+   from backend.app.core.database import SessionLocal
+   from backend.app.core.models import ResGroup, User, UserIdentityProvider
+   db = SessionLocal()
+   admin = User.create(db, {"first_name": "Prénom", "last_name": "Nom", "email": "vous@exemple.fr"})
+   UserIdentityProvider.register_local_password(db, admin.id, "vous@exemple.fr", "un mot de passe fort")
+   demo = db.query(User).filter(User.email == "demo@skolastix.app").one()
+   db.query(ResGroup).filter(ResGroup.name == "Admin").one().update(db, {"user_ids": [admin.id]})
+   db.query(ResGroup).filter(ResGroup.name == "Gestionnaire").one().update(db, {"user_ids": [demo.id]})
+   db.commit()
+   PY
+   ```
+
+3. **Assistant** (facultatif) : connecté avec votre compte administrateur, dans *Paramètres › Config
+   globale*, rubrique **[Assistant]**, saisir l'adresse du fournisseur (d'abord, car la changer
+   efface la clé), puis la clé et le modèle. Pour OpenRouter : adresse
+   `https://openrouter.ai/api/v1`, un modèle bon marché qui sait appeler des outils. Ajustez au besoin
+   `LLM_DAILY_TOKEN_QUOTA` : il vaut pour le compte public, donc pour **tous** les visiteurs
+   ensemble. Dans le tableau de bord d'OpenRouter, fixez un **plafond de crédit** sur la clé (le vrai
+   garde-fou contre une facture), et n'autorisez que des fournisseurs qui n'entraînent pas leurs
+   modèles sur les requêtes.
+4. **Copier la base** : c'est la sauvegarde modèle.
+
+   ```bash
+   sudo systemctl stop skolastix
+   sudo cp /chemin/vers/donnees/timetable.db /chemin/vers/demo/modele.db
+   sudo systemctl start skolastix
+   ```
+
+Les identifiants du compte public (`demo@skolastix.app` / `Demo1234!`) se publient là où vous annoncez
+la démo, par exemple sur le site du projet.
+
+### 12.3 Réinitialiser chaque nuit
+
+Aucun code : sous SQLite, la base est un simple fichier, qu'un script remplace par la sauvegarde
+modèle. La démo est coupée quelques secondes ; le redémarrage vide aussi tout ce que le serveur
+garde en mémoire pour la base. Les visiteurs connectés le restent : le compte public a le même
+identifiant dans chaque copie.
+
+`/usr/local/sbin/skolastix-demo-reset` (exécutable, `chmod 755`) :
+
+```bash
+#!/bin/sh
+# Réinitialisation de la base de démo — chemins à adapter (database.directory d'instance.yaml).
+set -e
+systemctl stop skolastix
+rm -f /chemin/vers/donnees/timetable.db-wal /chemin/vers/donnees/timetable.db-shm
+cp /chemin/vers/demo/modele.db /chemin/vers/donnees/timetable.db
+chown skolastix: /chemin/vers/donnees/timetable.db
+systemctl start skolastix
+```
+
+`/etc/systemd/system/skolastix-demo-reset.service` :
+
+```ini
+[Unit]
+Description=Réinitialisation de la base de démonstration Skolastix
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/skolastix-demo-reset
+```
+
+`/etc/systemd/system/skolastix-demo-reset.timer` :
+
+```ini
+[Unit]
+Description=Réinitialisation nocturne de la démonstration Skolastix
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now skolastix-demo-reset.timer
+sudo systemctl start skolastix-demo-reset.service   # essai immédiat
+```
+
+### 12.4 Limites à connaître
+
+Avec un compte partagé, les visiteurs simultanés travaillent sur les mêmes données, voient ce que
+les précédents ont saisi jusqu'à la réinitialisation, partagent la langue choisie, et un seul peut
+épuiser le quota quotidien de l'assistant. Les écrans qui écrivent des paramètres système (réglages
+de la grille horaire, par exemple) refusent l'enregistrement au compte public. Si les contenus
+indésirables deviennent un problème, réinitialisez plus souvent (`OnCalendar=hourly`).

@@ -1,5 +1,5 @@
 """
-Assemblage des menus et des écrans à partir du `ui.json` de chaque module (plan_modularite.md § 5.5).
+Assemblage des menus et des écrans à partir du `ui.json` de chaque module (specs/archive/plan_modularite.md § 5.5).
 
 Le `ui.json` d'un module est une **liste d'opérations**. Chacune dit **où** agir et **quoi** faire :
 
@@ -43,7 +43,7 @@ from backend.app.core.modules.manifest import ModuleError
 MODULE_KEY = "__module__"
 SHORT_KEY = "__short__"
 LAYOUT_TYPES = {"notebook", "page", "group"}
-CONTENT_KEYS = {"children", "panels", "fields", "columns"}
+CONTENT_KEYS = {"children", "panels", "fields", "columns", "tiles"}
 _POSITION_RE = re.compile(r"\[\s*-?\d+\s*(:[^\]]*)?\]")
 
 
@@ -95,7 +95,28 @@ def _prepare_panel(panel: Any, module: str) -> Any:
     form = panel.get("formConfig")
     if isinstance(form, dict) and isinstance(form.get("fields"), list):
         form["fields"] = _normalize_fields(form["fields"])
+    if isinstance(panel.get("tiles"), list):
+        panel["tiles"] = _prepare_tiles(panel["tiles"], module)
     return panel
+
+
+def _prepare_tiles(items: list, module: str) -> list:
+    """Tuiles d'un tableau de bord (panneau `GenericDashboard`, architecture.md § 28.Q) : chacune
+    porte un `id` et un `type`, et reçoit le module qui l'a déclarée, comme menus et panneaux."""
+    prepared = []
+    for item in items:
+        if not isinstance(item, dict) or not item.get("id") or not item.get("type"):
+            raise ModuleError(f"Module « {module} » : une tuile porte un « id » et un « type » : {item!r}.")
+        groups = item.get("groups")
+        if groups is not None and not (isinstance(groups, list) and all(isinstance(g, str) for g in groups)):
+            raise ModuleError(
+                f"Module « {module} » : « groups » de la tuile « {item['id']} » est la balise de droits "
+                "(liste de noms de groupes), pas un paramètre de la tuile."
+            )
+        item = copy.deepcopy(item)
+        item.setdefault(MODULE_KEY, module)
+        prepared.append(item)
+    return prepared
 
 
 def clean_for_output(node: Any, in_fields: bool = False) -> Any:
@@ -325,6 +346,8 @@ class UiAssembler:
             return config["columns"], "columns"
         if name == "panels":
             return node.setdefault("panels", []), "panels"
+        if name == "tiles":
+            return node.setdefault("tiles", []), "tiles"
         if name == "fields" or (name is None and isinstance(node.get("formConfig"), dict)):
             return self._form_fields(node, module, op.get("panel", "?")), "fields"
         if name in (None, "children"):
@@ -349,6 +372,8 @@ class UiAssembler:
                 items = [_prepare_panel(item, module) for item in items]
             elif kind == "fields":
                 items = _normalize_fields(copy.deepcopy(items))
+            elif kind == "tiles":
+                items = _prepare_tiles(items, module)
             elif kind == "menu":
                 items = [_prepare_new(item, module) for item in items]
             else:
@@ -460,6 +485,20 @@ class UiAssembler:
                 seen[ident] = node.get(MODULE_KEY)
                 if isinstance(node.get("children"), list):
                     walk(node["children"], ident)
+                for panel in node.get("panels") or []:
+                    if isinstance(panel, dict) and isinstance(panel.get("tiles"), list):
+                        check_tiles(panel)
+
+        def check_tiles(panel: dict) -> None:
+            seen: dict[str, str] = {}
+            for tile in panel["tiles"]:
+                ident = tile.get("id")
+                if ident in seen:
+                    raise ModuleError(
+                        f"ui.json : deux tuiles du panneau « {panel.get('id')} » portent l'id « {ident} » "
+                        f"(modules « {seen[ident]} » et « {tile.get(MODULE_KEY)} »)."
+                    )
+                seen[ident] = tile.get(MODULE_KEY)
         walk(self.root, "racine")
 
 

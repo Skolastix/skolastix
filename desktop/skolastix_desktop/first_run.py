@@ -8,7 +8,7 @@ autonome, sans terminal ni administrateur, le lanceur le propose lui-même :
   le même code que la console d'administration) + UN compte local membre du groupe « Admin », dont
   l'utilisateur choisit l'email et le mot de passe — sans lui, personne ne pourrait jamais se
   connecter à une base de production vide (aucun SMTP, aucun OIDC sur un poste isolé).
-- **Base de démonstration** : `init_demo.seed_demo_data` (compte demo@skolastix.fr / Demo1234!).
+- **Base de démonstration** : `init_demo.seed_demo_data` (compte demo@skolastix.app / Demo1234!).
 
 Le mot de passe passe par le validateur UNIQUE de robustesse (`UserIdentityProvider.
 _validate_password_strength`, models/user.py) avant toute écriture.
@@ -54,7 +54,7 @@ def default_database_exists() -> bool:
 
 
 def validate_admin(account: AdminAccount) -> None:
-    from backend.app.models.user import _validate_password_strength
+    from backend.app.core.models.user import _validate_password_strength
 
     if not account.first_name.strip() or not account.last_name.strip():
         raise FirstRunError("Le prénom et le nom sont obligatoires.")
@@ -101,7 +101,7 @@ def initialize_empty(account: AdminAccount) -> None:
 
 
 def initialize_demo() -> None:
-    from backend.app.core.init_demo import seed_demo_data
+    from backend.app.demo.init_demo import seed_demo_data
     seed_demo_data()
     logger.info("Base de démonstration initialisée.")
 
@@ -140,7 +140,7 @@ def run_wizard() -> Optional[str]:
         fields[key] = entry
     ttk.Label(admin_box, text="8 caractères minimum, dont 3 types parmi : minuscules, majuscules, chiffres, caractères spéciaux.",
               wraplength=380, foreground="#555").grid(row=len(labels), columnspan=2, sticky="w", pady=(4, 0))
-    demo_note = ttk.Label(frame, text="Compte de démonstration : demo@skolastix.fr / Demo1234!", foreground="#555")
+    demo_note = ttk.Label(frame, text="Compte de démonstration : demo@skolastix.app / Demo1234!", foreground="#555")
 
     def on_mode(*_):
         if mode.get() == "empty":

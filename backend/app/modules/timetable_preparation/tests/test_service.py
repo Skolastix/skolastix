@@ -5,8 +5,8 @@ avec MefService (gabarit réglementaire).
 import pytest
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Discipline, Subject, Mef, MefDivision, Division,
     Group, Service, ServiceRepartition, Alignment, SystemSetting, RefGrade,
     RefWeightingCoefficient,

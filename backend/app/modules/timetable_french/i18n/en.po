@@ -105,6 +105,41 @@ msgstr "Election mode"
 msgid "Remonté vers STS"
 msgstr "Uploaded to STS"
 
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:31
+#: backend/app/modules/timetable_french/wizards/sts_export.py:86
+#: backend/app/modules/timetable_french/wizards/sts_export.py:103
+msgid "Établissement"
+msgstr "School"
+
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:32
+msgid "Gravité"
+msgstr "Severity"
+
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:33
+msgid "Bloquant"
+msgstr "Blocking"
+
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:33
+msgid "Avertissement"
+msgstr "Warning"
+
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:35
+msgid "Contrôle"
+msgstr "Check"
+
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:36
+#: backend/app/modules/timetable_french/wizards/sts_export.py:121
+msgid "Anomalie"
+msgstr "Anomaly"
+
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:37
+msgid "Objet en cause"
+msgstr "Item concerned"
+
+#: backend/app/modules/timetable_french/models/sts_audit_line.py:39
+msgid "Identifiant"
+msgstr "Identifier"
+
 #: backend/app/modules/timetable_french/models/sts_compliance.py:20
 msgid "Conforme STS-web"
 msgstr "STS-web compliant"
@@ -118,6 +153,27 @@ msgstr "Upload to STS-web"
 msgid "Modalité d'élection"
 msgstr "Election modality"
 
+#: backend/app/modules/timetable_french/ui.json:11
+msgid "Contrôle de la remontée STS-web"
+msgstr "STS-web upload check"
+
+#: backend/app/modules/timetable_french/ui.json:12
+msgid "Remontée STS-web"
+msgstr "STS-web upload"
+
+#: backend/app/modules/timetable_french/ui.json:12
+#, python-brace-format
+msgid "%{count} cours à remonter"
+msgstr "%{count} lessons to upload"
+
+#: backend/app/modules/timetable_french/ui.json:12
+msgid "Anomalies bloquantes de la remontée STS-web"
+msgstr "Blocking issues in the STS-web upload"
+
+#: backend/app/modules/timetable_french/ui.json:12
+msgid "Avertissements de la remontée STS-web"
+msgstr "Warnings in the STS-web upload"
+
 #: backend/app/modules/timetable_french/wizards/sts_export.py:31
 msgid "Choisissez l'établissement dont vous voulez remonter les services."
 msgstr "Choose the school whose teaching assignments you want to upload."
@@ -125,11 +181,6 @@ msgstr "Choose the school whose teaching assignments you want to upload."
 #: backend/app/modules/timetable_french/wizards/sts_export.py:34
 msgid "Établissement introuvable."
 msgstr "School not found."
-
-#: backend/app/modules/timetable_french/wizards/sts_export.py:86
-#: backend/app/modules/timetable_french/wizards/sts_export.py:103
-msgid "Établissement"
-msgstr "School"
 
 #: backend/app/modules/timetable_french/wizards/sts_export.py:88
 #: backend/app/modules/timetable_french/wizards/sts_export.py:115
@@ -156,10 +207,6 @@ msgstr "Severity"
 #: backend/app/modules/timetable_french/wizards/sts_export.py:120
 msgid "Objet"
 msgstr "Object"
-
-#: backend/app/modules/timetable_french/wizards/sts_export.py:121
-msgid "Anomalie"
-msgstr "Anomaly"
 
 #: backend/app/modules/timetable_french/wizards/sts_export.py:133
 msgid "3. Fichier"

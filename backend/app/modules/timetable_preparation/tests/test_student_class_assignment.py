@@ -5,8 +5,8 @@ classes (backend/app/models/wizard_student_class_assignment.py).
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Student, SystemSetting, RefGrade,
     Parent, RefLegalGuardian, RefCity, RefAccompanimentProjectType,
 )

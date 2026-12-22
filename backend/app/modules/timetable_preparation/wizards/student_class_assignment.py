@@ -23,7 +23,7 @@ Portée v1 :
 """
 from typing import Optional
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.mef import Mef, MefDivision
 from backend.app.modules.base_school.models.division import Division

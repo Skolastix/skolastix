@@ -1,5 +1,5 @@
 """
-Mécanisme de modules (voir specs/plan_modularite.md, architecture.md § 28) : manifeste et ordre de
+Mécanisme de modules (voir specs/archive/plan_modularite.md, architecture.md § 28) : manifeste et ordre de
 chargement, extension de modèle (`ModelExtension`), assemblage des écrans et des rapports.
 
 La liste des modules est figée pour un processus : le module de démonstration
@@ -24,7 +24,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, rela
 from backend.app.core.modules import ModelExtension, ModuleError, ordered_names, resolve_order
 from backend.app.core.modules.manifest import read_manifest
 from backend.app.core.modules.ui import assemble, clean_for_output
-from backend.app.models.base import CRUDMixin, constrains, exposed
+from backend.app.core.models.base import CRUDMixin, constrains, exposed
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "module_fixtures"
@@ -314,6 +314,32 @@ class TestUiAssembly:
         with pytest.raises(ModuleError, match=message):
             _tree(operation)
 
+    def test_tiles_are_inserted_by_other_modules_and_checked(self):
+        # Tableau de bord (architecture.md § 28.Q) : un module crée le panneau et ses tuiles, un
+        # autre y insère les siennes par la collection `tiles` ; la clé interne ne sort pas.
+        base = [{"path": "$", "insert": [{"id": "home", "title": "Accueil", "panels": [
+            {"id": "dashboard_panel", "component": "GenericDashboard", "tiles": [
+                {"id": "school", "type": "step", "title": "Établissement"}]}]}]}]
+        tree = clean_for_output(assemble([
+            ("base", base),
+            ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles", "insert": [
+                {"id": "unplaced", "type": "counter", "title": "Cours non placés"}]}]),
+        ]))
+        tiles = tree[0]["panels"][0]["tiles"]
+        assert [t["id"] for t in tiles] == ["school", "unplaced"]
+        assert "__module__" not in json.dumps(tree)
+        with pytest.raises(ModuleError, match="deux tuiles"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                 "insert": [{"id": "school", "type": "counter"}]}])])
+        with pytest.raises(ModuleError, match="« id » et un « type »"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                 "insert": [{"id": "sans_type"}]}])])
+        with pytest.raises(ModuleError, match="contenus"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "attributes": {"tiles": []}}])])
+        with pytest.raises(ModuleError, match="balise de droits"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                 "insert": [{"id": "stats", "type": "stats", "groups": [{"value": 1}]}]}])])
+
     def test_target_removed_by_another_module_is_named(self):
         with pytest.raises(ModuleError, match="supprimé par le module « mod »"):
             assemble([
@@ -331,10 +357,10 @@ class TestDefaultInstance:
     def test_only_loaded_modules_extend_real_models(self):
         """Sans module supplémentaire, rien ne change : seules les extensions des modules chargés
         par l'instance s'appliquent (jamais celles des modules de test)."""
-        import backend.app.models  # noqa: F401
+        import backend.app.core.models  # noqa: F401
         from backend.app.core.modules import loaded_modules
         from backend.app.core.modules.extension import APPLIED
-        from backend.app.models.base import Base
+        from backend.app.core.models.base import Base
 
         mapped = {mapper.class_ for mapper in Base.registry.mappers}
         loaded = {m.name for m in loaded_modules()}
@@ -343,11 +369,11 @@ class TestDefaultInstance:
 
     def test_every_model_wizard_or_report_file_is_imported(self):
         """Un fichier oublié dans un __init__.py serait ignoré sans erreur : on le détecte ici."""
-        import backend.app.models  # noqa: F401
+        import backend.app.core.models  # noqa: F401
         from backend.app.core.modules import loaded_modules
 
         markers = {"Base", "TransientModel", "ModelExtension", "ReportDef"}
-        roots = [REPO_ROOT / "backend" / "app" / "models", REPO_ROOT / "backend" / "app" / "reports"]
+        roots = [REPO_ROOT / "backend" / "app" / "core" / "models", REPO_ROOT / "backend" / "app" / "core" / "reports"]
         roots += [m.path for m in loaded_modules()]
         missing = []
         for root in roots:
@@ -386,8 +412,8 @@ init_prod_data()
 from backend.app.core.database import SessionLocal, current_db_user, get_db
 from backend.app.main import app
 from backend.app.modules.timetable_base.models.material import Material
-from backend.app.models.user import User
-from backend.app.models.access import ResGroup
+from backend.app.core.models.user import User
+from backend.app.core.models.access import ResGroup
 
 db = SessionLocal()
 user = User.create(db, {"first_name": "T", "last_name": "T", "email": "t@t"})
@@ -518,18 +544,23 @@ class TestDemoModule:
 
 
 class TestSystemSettingDeclarations:
-    """Clés de paramètres système déclarées par les modules (plan_modularite.md § 5.12)."""
+    """Clés de paramètres système déclarées par les modules (specs/archive/plan_modularite.md § 5.12)."""
 
     def test_order_follows_declared_places_across_modules(self):
-        import backend.app.models  # noqa: F401
+        import backend.app.core.models  # noqa: F401
         from backend.app.core.modules import loaded_modules
-        from backend.app.models.system_setting import declared_settings
+        from backend.app.core.models.system_setting import declared_settings
 
         all_keys = [d.key for d in declared_settings()]
         loaded = {m.name for m in loaded_modules()}
+        # Clés du socle lui-même (ex. DATA_IMPORT_MAX_ROWS, import générique) : déclarées avant tout
+        # module, donc en tête ; l'ordre des clés des modules se vérifie sans elles.
+        core_keys = [d.key for d in declared_settings() if d.module.startswith("backend.app.core.")]
+        assert all_keys[:len(core_keys)] == core_keys
+        assert "DATA_IMPORT_MAX_ROWS" in core_keys
         # Clés des modules venus après l'ancienne énumération (llm_base) : en fin de liste.
         llm_keys = [k for k in all_keys if k.startswith("LLM_")]
-        keys = [k for k in all_keys if k not in llm_keys]
+        keys = [k for k in all_keys if k not in llm_keys and k not in core_keys]
         if "llm_base" in loaded:
             assert llm_keys == ["LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL", "LLM_DAILY_TOKEN_QUOTA"]
             assert all_keys[-len(llm_keys):] == llm_keys
@@ -549,8 +580,8 @@ class TestSystemSettingDeclarations:
 
     def test_undeclared_key_is_refused(self):
         from sqlalchemy.orm import sessionmaker
-        from backend.app.models.base import Base
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.base import Base
+        from backend.app.core.models.system_setting import SystemSetting
         from backend.tests.db_test_utils import make_test_engine
 
         engine = make_test_engine()

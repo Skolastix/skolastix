@@ -13,11 +13,11 @@ export const REPO_ROOT = path.resolve(__dirname, '../../..');
 export const USER_DOC_DIR = path.join(REPO_ROOT, 'user_doc');
 export const BASE_URL = process.env.SKOLASTIX_BASE_URL || 'http://localhost:3000';
 
-// Compte de démonstration seedé par backend/app/core/init_demo.py — voir frontend/e2e/helpers.ts,
+// Compte de démonstration seedé par backend/app/demo/init_demo.py — voir frontend/e2e/helpers.ts,
 // mêmes identifiants (aucune raison de diverger, c'est le seul jeu de données stable disponible
 // en local pour illustrer la documentation).
 export const DEMO_DB = 'timetable';
-export const DEMO_IDENTIFIER = 'demo@skolastix.fr';
+export const DEMO_IDENTIFIER = 'demo@skolastix.app';
 export const DEMO_PASSWORD = 'Demo1234!';
 
 // Mot de passe maître de dev (instance.yaml::master_db_local_auth) — voir frontend/e2e/helpers.ts.
@@ -43,7 +43,9 @@ export async function loginAsMaster(page) {
 }
 
 export async function withBrowser(fn) {
-  const browser = await chromium.launch();
+  // SKOLASTIX_CHROMIUM : chemin d'un Chromium déjà installé (ex. /snap/bin/chromium), à la place de
+  // celui de Playwright (`npx playwright install chromium`), quand ce dernier n'est pas téléchargé.
+  const browser = await chromium.launch({ executablePath: process.env.SKOLASTIX_CHROMIUM || undefined });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
     await fn(page);

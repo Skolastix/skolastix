@@ -61,6 +61,11 @@ notez-la. Chaque base utilise sa propre clé, ce qui répartit les quotas d'Albe
 | Clé d'accès | la clé créée sur le site d'Albert |
 | Modèle | `openweight-large` (prérempli) |
 
+Pour changer de fournisseur, modifiez d'abord l'adresse, puis saisissez la clé : changer
+l'adresse efface la clé déjà enregistrée. C'est une protection : sans elle, quelqu'un qui peut
+modifier les paramètres pourrait faire envoyer votre clé à un autre serveur que celui du
+fournisseur.
+
 Un nom de modèle de la forme `openweight-…` est un alias stable : il continue de fonctionner quand la
 DINUM remplace le modèle qu'il désigne.
 

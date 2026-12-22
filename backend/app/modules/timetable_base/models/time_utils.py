@@ -48,7 +48,7 @@ def validate_multiple_of_standard_timeslot(db, minutes: int, field_label: str):
     `field_label` doit être un groupe nominal complet (ex: "La durée du cours"), concaténé
     ci-dessous avec la valeur et le rappel du créneau standard.
     """
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
     duration = int(val)
     if minutes % duration != 0:
@@ -70,7 +70,7 @@ def day_of_week_label(day_of_week: int) -> str:
 def get_first_day_of_week(db) -> int:
     """Valeur courante du réglage système FIRST_DAY_OF_THE_WEEK (1=lundi ... 7=dimanche),
     repli sur 1 (lundi) tant que le réglage n'a pas été saisi."""
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     val = SystemSetting.get_system_setting_value(db, "FIRST_DAY_OF_THE_WEEK")
     return int(val) if val else 1
 

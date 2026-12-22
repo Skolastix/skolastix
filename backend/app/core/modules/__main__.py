@@ -50,7 +50,7 @@ def main(argv=None) -> int:
             print(message)
         return 0
 
-    import backend.app.models  # noqa: F401  (charge aussi les modules)
+    import backend.app.core.models  # noqa: F401  (charge aussi les modules)
     from backend.app.core.modules import describe_extensions, loaded_modules
 
     if args.command == "sync":
@@ -78,7 +78,7 @@ def main(argv=None) -> int:
             print(f"{manifest.name:28} {manifest.version!s:10} dépend de : {depends}")
         return 0
 
-    from backend.app.api.generic import MODEL_MAP
+    from backend.app.core.api.generic import MODEL_MAP
     model = MODEL_MAP.get(args.model) or next((m for m in MODEL_MAP.values() if m.__name__ == args.model), None)
     if model is None:
         print(f"Modèle inconnu : {args.model}", file=sys.stderr)

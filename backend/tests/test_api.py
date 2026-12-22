@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from backend.app.main import app
 from backend.app.core.database import SessionLocal, engine
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.subject import Subject
@@ -96,7 +96,7 @@ def db_session():
         db.add(school)
         db.commit()
         
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         setting = SystemSetting(key="STANDARD_TIMESLOT_DURATION", value="30")
         setting._via_crud_mixin_create = True
         db.add(setting)
@@ -197,7 +197,7 @@ def test_report_endpoint_through_the_print_pool(db_session: Session, monkeypatch
 def test_print_errors_map_to_http_statuses(db_session: Session, monkeypatch, error_name, status):
     """Seul l'état passager du pool est un 503 (architecture.md §22.J) : l'interface le présente
     comme une information, tout le reste comme une erreur."""
-    from backend.app.api import report
+    from backend.app.core.api import report
     from backend.app.core.pdf import pool
 
     async def failing_conversion(html, base_url):
@@ -241,7 +241,7 @@ def test_generic_timeslots_active_filter(db_session: Session):
     db_session.add_all([still_active_ts, now_inactive_ts])
     db_session.commit()
 
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     setting = db_session.query(SystemSetting).filter(SystemSetting.key == "STANDARD_TIMESLOT_DURATION").first()
     setting._via_crud_mixin_update = True
     setting.value = "60"
@@ -1437,7 +1437,7 @@ def test_course_day_overflow_conflict(db_session: Session):
     Vérifie qu'un cours ne peut pas déborder au-delà du dernier créneau de la journée.
     Par exemple, si le dernier créneau est à 17h30, on ne peut pas y placer un cours de 1h.
     """
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
@@ -1496,7 +1496,7 @@ def test_course_forbid_break_overlap_rejects_straddling_placement(db_session: Se
     contient strictement la minute de récréation (matin) configurée doit être rejeté, mais un
     cours sans l'option activée peut se placer sur le même créneau.
     """
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()
@@ -1542,7 +1542,7 @@ def test_course_forbid_break_overlap_allows_boundary_touching_placement(db_sessi
     Bornes strictes : un cours qui se termine pile sur la minute de récréation (sans la dépasser)
     n'est pas considéré comme un chevauchement.
     """
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
 
     school = db_session.query(School).first()

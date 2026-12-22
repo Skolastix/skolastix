@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, Float, String, ForeignKey, Boolean, Text, select, Enum, Table, event, JSON, false as sa_false
 from sqlalchemy.orm import relationship, Session
 from sqlalchemy.ext.hybrid import hybrid_property
-from backend.app.models.base import Base, exposed, constrains, onchange, requires_access
+from backend.app.core.models.base import Base, exposed, constrains, onchange, requires_access
 from backend.app.core.i18n import _, N_
 
 
@@ -401,6 +401,21 @@ class Course(Base):
         if division_ids:
             conditions.append(Student.division_id.in_(division_ids))
         return list(db.execute(select(Student).where(or_(*conditions)).distinct()).scalars().all())
+
+    @exposed(info={"label": N_("Salles à attribuer"), "readOnly": True})
+    @property
+    def unassigned_classroom_count(self) -> int:
+        """
+        Salles encore demandées sur un GROUPE de salles, pas sur une salle précise : l'attribution
+        des salles (domaine CLASSROOM_ASSIGNMENT) ne les a pas encore résolues. Somme des quantités
+        de ces exigences (voir CourseClassroomRequirement.classroom_is_group). Sert au point à
+        traiter « cours placés en attente de salle » du tableau de bord (architecture.md § 28.Q).
+        """
+        return sum(
+            requirement.quantity or 0
+            for requirement in self.classroom_requirements
+            if requirement.classroom is not None and requirement.classroom.children_classrooms
+        )
 
     @exposed
     @property
@@ -895,7 +910,7 @@ class Course(Base):
         # interdit est le fait de contenir strictement cet instant (bornes strictes : un cours qui
         # démarre ou finit pile sur cette minute est autorisé).
         if self.forbid_break_overlap:
-            from backend.app.models.system_setting import SystemSetting
+            from backend.app.core.models.system_setting import SystemSetting
             from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
             for key, label in (
                 (SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT, "récréation du matin"),

@@ -8,7 +8,7 @@ supplémentaire ne peut être créée, aucune ne peut être supprimée.
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy import Integer, UniqueConstraint
-from backend.app.models.base import Base, constrains, exposed
+from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.i18n import _, N_
 
 

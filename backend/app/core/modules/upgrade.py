@@ -1,5 +1,5 @@
 """
-Mise à niveau des bases (voir plan_modularite.md § 5.4, architecture.md § 28.C).
+Mise à niveau des bases (voir specs/archive/plan_modularite.md § 5.4, architecture.md § 28.C).
 
 Au démarrage — et à la première requête pour une base créée ou restaurée ensuite —, chaque base est
 comparée aux modules chargés grâce à sa table `ir_modules`. Une base à jour ne coûte qu'une lecture de
@@ -60,10 +60,11 @@ class Plan:
     registered_only: list = field(default_factory=list)     # modules extraits : inscrits sans installation
     removed: list = field(default_factory=list)             # noms retirés de la liste
     installed: dict = field(default_factory=dict)           # {nom: Version} avant mise à niveau
+    core_changes: list = field(default_factory=list)        # ajouts du socle absents de la base
 
     @property
     def needed(self) -> bool:
-        return bool(self.legacy or self.new or self.upgraded or self.registered_only or self.removed)
+        return bool(self.legacy or self.new or self.upgraded or self.registered_only or self.removed or self.core_changes)
 
 
 # --------------------------------------------------------------------------------------------
@@ -83,6 +84,52 @@ def read_installed(connection) -> Optional[dict]:
     if not rows:
         return None
     return {row.name: (Version(row.version), row.state) for row in rows}
+
+
+def detect_core_changes(connection) -> list[str]:
+    """
+    Ajouts du SOCLE que la base n'a pas encore : tables et colonnes déclarées par les modèles
+    (ex. une colonne posée sur `Base`, comme `external_id`), groupes système déclarés par
+    `core/security.json` (ex. « Export de données »). Le socle n'a pas de numéro de version comme
+    un module : sans cette détection, une base existante ne les recevrait qu'à la prochaine montée
+    de version d'un module. Lecture seule ; une base sans table `ir_modules` (création, ou base
+    d'avant les modules) est traitée par ailleurs.
+    """
+    from backend.app.core.models.base import Base
+    from backend.app.core.modules.activation import read_inactive
+    from backend.app.core.modules.schema import missing_schema
+    from backend.app.core.modules.security import compute_rights
+
+    changes = missing_schema(connection, Base.metadata)
+    tables = set(inspect(connection).get_table_names())
+    if "res_groups" in tables:
+        from backend.app.core.models.access import IrModelAccess, ResGroup
+
+        group_table, access_table = ResGroup.__table__, IrModelAccess.__table__
+        present = {row.name for row in connection.execute(select(group_table.c.name))}
+        groups, rules = compute_rights(inactive=read_inactive(connection))
+        changes += [f"groupe {group.name}" for group in groups if group.name not in present]
+        # Droits voulus absents de la base (ex. un assistant du socle ajouté, qui n'a pas de table et
+        # ne se voit donc pas dans le schéma) : la synchronisation des droits doit tourner.
+        if "ir_model_access" in tables:
+            existing = {
+                (row.name, row.model) for row in connection.execute(
+                    select(group_table.c.name, access_table.c.model)
+                    .join(group_table, group_table.c.id == access_table.c.group_id)
+                )
+            }
+            missing = sorted({(rule.group, rule.model) for rule in rules if rule.perms} - existing)
+            changes += [f"droit {group}/{model}" for group, model in missing]
+    return changes
+
+
+def plan_for(connection, modules: list[Manifest]) -> Plan:
+    """Plan d'une base : modules à installer ou mettre à niveau, et ajouts du socle."""
+    installed_rows = read_installed(connection)
+    plan = compute_plan(installed_rows, modules)
+    if installed_rows is not None:
+        plan.core_changes = detect_core_changes(connection)
+    return plan
 
 
 def compute_plan(installed_rows: Optional[dict], modules: list[Manifest]) -> Plan:
@@ -170,7 +217,7 @@ def apply_plan(db: Session, plan: Plan, modules: list[Manifest]) -> None:
     from backend.app.core.modules.schema import add_missing_schema
     from backend.app.core.modules.security import sync_rights
     from backend.app.core.modules.state import ir_modules
-    from backend.app.models.base import Base
+    from backend.app.core.models.base import Base
 
     upgraded = {manifest.name: version for manifest, version in plan.upgraded}
     new = {manifest.name for manifest in plan.new}
@@ -199,8 +246,13 @@ def apply_plan(db: Session, plan: Plan, modules: list[Manifest]) -> None:
             load_data(db, manifest, only_updatable=True)
             _run_migrations(db, manifest, upgraded[manifest.name], "post")
 
-    # 4. droits, puis versions
+    # 4. droits, identifiants externes manquants (lignes insérées en SQL brut, ou tables qui
+    # viennent de recevoir la colonne — architecture.md § 29.H), puis versions
     sync_rights(db)
+    from backend.app.core.data_exchange.external_ids import backfill_external_ids
+    filled = backfill_external_ids(db.connection())
+    if filled:
+        logger.info("Identifiants externes attribués : %s ligne(s)", filled)
     present = {row.name for row in db.execute(select(ir_modules.c.name))}
     for manifest in modules:
         values = {"version": str(manifest.version), "state": "installed"}
@@ -258,14 +310,15 @@ def upgrade_database(slug: str, *, backup: bool = True) -> Plan:
     modules = loaded_modules()
     engine = db_registry.engine_for(slug)
     with engine.connect() as connection:
-        plan = compute_plan(read_installed(connection), modules)
+        plan = plan_for(connection, modules)
     if not plan.needed:
         return plan
 
     logger.info(
-        "Base %s : mise à niveau (nouveaux : %s ; mis à niveau : %s ; inscrits : %s ; retirés : %s%s)",
+        "Base %s : mise à niveau (nouveaux : %s ; mis à niveau : %s ; inscrits : %s ; retirés : %s ; socle : %s%s)",
         slug, [m.name for m in plan.new], [f"{m.name} {v}→{m.version}" for m, v in plan.upgraded],
-        [m.name for m in plan.registered_only], plan.removed, " ; base d'avant les modules" if plan.legacy else "",
+        [m.name for m in plan.registered_only], plan.removed, plan.core_changes,
+        " ; base d'avant les modules" if plan.legacy else "",
     )
     backup_path = db_admin_ops.backup_database(slug) if backup else None
     restored = True
@@ -345,7 +398,7 @@ def _check_or_upgrade(slug: str, auto_upgrade: bool) -> tuple[str, str]:
     try:
         if not auto_upgrade:
             with db_registry.engine_for(slug).connect() as connection:
-                plan = compute_plan(read_installed(connection), loaded_modules())
+                plan = plan_for(connection, loaded_modules())
             if plan.needed:
                 return ("upgrade_required", f"Base « {slug} » à mettre à niveau : python -m backend.app.core.modules sync --db {slug}")
             return ("ready", "")

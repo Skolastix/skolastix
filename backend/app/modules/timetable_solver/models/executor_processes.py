@@ -256,7 +256,7 @@ def calculation_process_main(commands, events, session_for) -> None:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    import backend.app.models  # noqa: F401  (modèles de tous les modules chargés)
+    import backend.app.core.models  # noqa: F401  (modèles de tous les modules chargés)
     from backend.app.modules.timetable_solver.models.executor import run_claimed_job
 
     relay = _Relay(events)

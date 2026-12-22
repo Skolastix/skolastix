@@ -1,12 +1,12 @@
 """
 Tests pour la validation d'unicité des IDs de menu dans ui.json (voir
-backend/app/api/ui_endpoints.py::validate_menu_ids) — condition nécessaire à la résolution d'un
+backend/app/core/api/ui_endpoints.py::validate_menu_ids) — condition nécessaire à la résolution d'un
 chemin d'URL de navigation (ex: /timetable_root/teachers_setting/teachers_preferences_tab).
 """
 import json
 import os
 import pytest
-from backend.app.api.ui_endpoints import validate_menu_ids
+from backend.app.core.api.ui_endpoints import validate_menu_ids
 
 
 class TestValidateMenuIds:

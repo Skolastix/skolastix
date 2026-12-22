@@ -5,7 +5,7 @@ from typing import Dict, Any, Optional
 
 from backend.app.core.database import get_db
 from backend.app.core import db_registry
-from backend.app.api.generic import sqla_to_dict
+from backend.app.core.api.generic import sqla_to_dict
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.base_school.models.division import Division
@@ -54,9 +54,8 @@ def _require_course_access(db: Session, operation: str):
             "appelée que depuis des routes HTTP, où current_db_user pose toujours le drapeau. "
             "Son absence signale un câblage de routage cassé, pas un mode système légitime."
         )
-    from backend.app.core.access_control import access_domain_clause
-    from backend.app.models.user import User
-    user = db.get(User, user_id)
+    from backend.app.core.access_control import access_domain_clause, current_user
+    user = current_user(db)
     has_access, clause = access_domain_clause(db, Course, user, operation)
     if not has_access:
         raise HTTPException(status_code=403, detail=_("Droit « {operation} » refusé sur courses.", operation=operation))

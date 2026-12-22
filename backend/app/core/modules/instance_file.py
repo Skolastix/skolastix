@@ -1,5 +1,5 @@
 """
-La liste `modules` d'`instance.yaml` (voir plan_modularite.md § 5.2).
+La liste `modules` d'`instance.yaml` (voir specs/archive/plan_modularite.md § 5.2).
 
 - Une installation neuve reçoit la liste de **tous** les modules existants (`instance.example.yaml`).
 - Une installation existante n'a pas encore cette ligne : la première mise à jour l'ajoute, avec tous

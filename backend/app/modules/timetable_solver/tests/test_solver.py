@@ -2,7 +2,7 @@ import types
 
 import pytest
 from sqlalchemy.orm import sessionmaker, Session
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.subject import Subject
@@ -79,7 +79,7 @@ def db_session():
     try:
         school = School.create(db, {"uai": "1234567A", "name": "Lycée Test"})
 
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         SystemSetting.create(db, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
 
         discipline = Discipline.create(db, {"code": "GEN", "name": "Général"})
@@ -376,7 +376,7 @@ def test_solver_forbid_break_overlap_stays_unplaced_when_only_slot_overlaps(db_s
     penalize_unassigned_course et lever l'ambiguïté de tie-break du hill-climbing.
     """
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
 
     school = db_session.query(School).first()
     subject = db_session.query(Subject).first()
@@ -417,7 +417,7 @@ def test_course_overlaps_break_boundary_predicate(db_session: Session):
     dépasser) ne l'est pas.
     """
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _build_course_placement_problem
     from backend.app.modules.timetable_solver.models.timefold_engine.constraints import _course_overlaps_break_boundary
 
@@ -5614,7 +5614,7 @@ def test_course_break_overlap_matches_rust_port(db_session: Session):
     strictement la minute de récréation. Même stratégie de placement virtuel (heatmap) que
     `course_day_overflow` ci-dessus — bloqué à la persistance par le même validateur BR-001."""
     from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
     from klepsydrix_solver_py import score_course_placement
 

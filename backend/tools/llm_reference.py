@@ -11,7 +11,7 @@ Ce qui est vérifié automatiquement : l'appel d'au moins un outil attendu, l'ab
 l'absence d'erreur. La qualité de la réponse se juge à la lecture du rapport (colonne « attendu »).
 
     SKOLASTIX_REF_PASSWORD=… python -m backend.tools.llm_reference \\
-        --url http://localhost:3000 --database timetable --identifier demo@skolastix.fr \\
+        --url http://localhost:3000 --database timetable --identifier demo@skolastix.app \\
         --out logs/llm_reference/rapport.md
 
 Le mot de passe se lit dans l'environnement (jamais en argument, qui resterait dans l'historique du

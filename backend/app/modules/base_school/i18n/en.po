@@ -966,10 +966,6 @@ msgstr "The last discipline of a teacher cannot be deleted: a teacher must alway
 msgid "Classes"
 msgstr "Classes"
 
-#: backend/app/modules/base_school/ui.json:19
-msgid "Liste"
-msgstr "List"
-
 #: backend/app/modules/base_school/ui.json:122
 msgid "État civil & Coordonnées"
 msgstr "Civil status & contact details"
@@ -1069,4 +1065,17 @@ msgstr "Permission groups"
 #: backend/app/modules/base_school/ui.json:736
 msgid "Connexions"
 msgstr "Connections"
+
+#: backend/app/modules/base_school/ui.json:768
+msgid "Tableau de bord"
+msgstr "Dashboard"
+
+#: backend/app/modules/base_school/ui.json:783
+#, python-brace-format
+msgid "%{count} classes"
+msgstr "%{count} classes"
+
+#: backend/app/modules/base_school/ui.json:792
+msgid "Classes sans élève"
+msgstr "Classes without students"
 

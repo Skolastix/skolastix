@@ -1379,7 +1379,7 @@ function initializeModel() {
         initialModelValue.value[field.key] = defaultVal;
       }
       // Tous les champs duration existants sont non-nullables avec une valeur par défaut réelle
-      // côté backend (voir backend/app/models/*.py) — pas de placeholder "-- Choisir --" dans
+      // côté backend (voir backend/app/core/models/*.py) — pas de placeholder "-- Choisir --" dans
       // DurationInput.vue, donc toujours seeder une valeur concrète ici (même motif que select
       // ci-dessus), pour ne jamais laisser localModel[key] undefined le temps qu'un nouvel
       // enregistrement soit soumis.

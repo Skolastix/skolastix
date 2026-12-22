@@ -1,7 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy import Integer, String
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.core.i18n import N_
 
 

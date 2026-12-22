@@ -4,12 +4,23 @@ import poCatalogs from './vite-plugin-po'
 
 // Ports du développement : configurables (start_services.sh transmet ses propres valeurs), par
 // exemple quand un autre programme occupe déjà 8000 sur la machine.
-const backendPort = process.env.SKOLASTIX_BACKEND_PORT || '8000'
-const frontendPort = Number(process.env.SKOLASTIX_FRONTEND_PORT || '3000')
+// Anciens noms KLEPSYDRIX_* encore lus à défaut : un Vite lancé avant le changement de nom les porte
+// toujours, et se relance de lui-même quand ce fichier change.
+const backendPort = process.env.SKOLASTIX_BACKEND_PORT || process.env.KLEPSYDRIX_BACKEND_PORT || '8000'
+const frontendPort = Number(process.env.SKOLASTIX_FRONTEND_PORT || process.env.KLEPSYDRIX_FRONTEND_PORT || '3000')
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [vue(), poCatalogs()],
+  // Pré-regroupement des dépendances (développement seulement) : au démarrage, Vite ne parcourt
+  // que les imports atteignables depuis index.html sans passer par un import() dynamique. Une
+  // bibliothèque importée uniquement depuis un écran ou un widget chargé à la demande est alors
+  // découverte en cours de route : Vite refait tout le regroupement, change son empreinte
+  // (`?v=…`) et recharge la page, ce qui fait échouer les modules en cours de téléchargement
+  // (« Échec du chargement pour le module… », NetworkError). On la déclare donc ici d'avance.
+  optimizeDeps: {
+    include: ['@floating-ui/dom'],
+  },
   server: {
     port: frontendPort,
     proxy: {

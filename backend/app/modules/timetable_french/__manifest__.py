@@ -1,7 +1,7 @@
 {
     "name": "timetable_french",
     "label": "Remontée vers STS-web",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": (
         "Audit et export de l'emploi du temps vers STS-web : exclusions de la remontée (matière, "
         "classe, service, cours), conformité des modalités et pondérations à la nomenclature "

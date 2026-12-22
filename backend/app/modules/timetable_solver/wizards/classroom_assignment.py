@@ -6,7 +6,7 @@ salle (professeurs ou divisions) qui reçoit un poids ×10 par rapport à l'autr
 room_constraints.py::teacher_room_continuity_penalty / division_room_continuity_penalty.
 """
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.core import db_registry
 from backend.app.core.i18n import _, N_
 

@@ -4,13 +4,13 @@ specs/reflexion_integration_llm.md §6.B) : un compte créé y entre d'office ; 
 retirer ensuite. Les comptes déjà là à l'installation du module y sont ajoutés par hooks.py.
 """
 from backend.app.core.modules import ModelExtension
-from backend.app.models.user import User
+from backend.app.core.models.user import User
 
 ASSISTANT_GROUP = "Assistant"
 
 
 def add_to_assistant_group(db, users) -> None:
-    from backend.app.models.access import ResGroup
+    from backend.app.core.models.access import ResGroup
 
     group = db.query(ResGroup).filter(ResGroup.name == ASSISTANT_GROUP).first()
     if group is None:

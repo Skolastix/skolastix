@@ -8,7 +8,7 @@ Service — un filtrage pourra être ajouté plus tard comme un champ de plus à
 changer la structure du wizard.
 """
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.service import Service
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.base_school.models.division import Division

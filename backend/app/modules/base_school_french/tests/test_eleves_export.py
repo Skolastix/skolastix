@@ -7,8 +7,8 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 from xml.etree import ElementTree as ET
 
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Division, Mef, MefDivision, RefGrade, SystemSetting, Student,
 )
 from backend.app.modules.base_school.models.group import Partition, ClassPart, Group

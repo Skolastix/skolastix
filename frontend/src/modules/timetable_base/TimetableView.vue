@@ -1,6 +1,6 @@
 <template>
   <!-- Grille interactive de l'emploi du temps (panneau « TimetableGrid », page entière). -->
-  <main class="main-layout" style="height: 100vh; overflow: hidden; display: flex; flex-direction: column;">
+  <main class="main-layout" style="height: var(--app-height); overflow: hidden; display: flex; flex-direction: column;">
     <TimetableGrid
       :courses="courses"
       :timeslots="timeslots"

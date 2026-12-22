@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_french.models.sts_audit import BLOCKING, WARNING, audit, has_blocking
 from backend.app.modules.timetable_french.models.sts_export import build_emp_sts, export_filename
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.school import School
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.html_text import esc
 from backend.app.core.i18n import _, N_, ngettext
 

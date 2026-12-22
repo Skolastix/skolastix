@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from backend.app.core.i18n import _, N_
 from backend.app.core.modules import ModelExtension
-from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting
 
 # En fin de liste de l'écran des paramètres : après le dernier paramètre des modules présents (ancres
 # de repli, même mécanisme que les autres modules, voir core/modules/extension.py::ordered_names).
@@ -42,3 +42,44 @@ class SystemSettingLlm(ModelExtension):
         if key == LLM_DAILY_TOKEN_QUOTA and str(value or "").strip() not in ("",):
             if not str(value).strip().isdigit():
                 raise ValueError(_("Le quota de l'assistant est un nombre entier de jetons (0 : sans plafond)."))
+
+    # Changer l'adresse du fournisseur EFFACE la clé d'accès. Le relais envoie la clé à l'adresse
+    # configurée (en-tête Authorization, provider.py::_headers) : sans cet effacement, qui peut modifier
+    # les paramètres sans pouvoir lire la clé (elle est masquée) n'aurait qu'à mettre l'adresse de son
+    # propre serveur pour la recevoir à la question suivante. Une clé ne vaut de toute façon que chez
+    # son fournisseur. Couvre les trois façons d'obtenir une nouvelle adresse : modifier la valeur,
+    # recréer la ligne après l'avoir supprimée, renommer une autre ligne en LLM_ENDPOINT.
+    @classmethod
+    def create(cls, db, vals: dict, **kwargs):
+        record = super().create(db, vals, **kwargs)
+        if _key_name(vals.get("key")) == LLM_ENDPOINT:
+            _clear_api_key(db)
+        return record
+
+    def update(self, db, vals: dict, **kwargs):
+        old_key, old_endpoint = self.key, _normalized_endpoint(self.value)
+        new_key = _key_name(vals.get("key", old_key))
+        new_endpoint = _normalized_endpoint(vals.get("value", self.value))
+        record = super().update(db, vals, **kwargs)
+        if new_key == LLM_ENDPOINT and (old_key != LLM_ENDPOINT or new_endpoint != old_endpoint):
+            _clear_api_key(db)
+        return record
+
+
+def _key_name(key) -> str:
+    return key.value if hasattr(key, "value") else key
+
+
+def _normalized_endpoint(value) -> str:
+    # La barre finale ne change pas l'adresse réellement appelée (provider.py::read_config).
+    return str(value or "").strip().rstrip("/")
+
+
+def _clear_api_key(db) -> None:
+    from backend.app.core.system_mode import sudo
+
+    # Mode système : qui change l'adresse n'a pas forcément le droit d'écrire la clé.
+    with sudo(db) as sdb:
+        setting = sdb.query(SystemSetting).filter(SystemSetting.key == LLM_API_KEY).first()
+        if setting is not None and setting.value:
+            setting.update(sdb, {"value": ""})

@@ -50,6 +50,23 @@ def get_db(slug: str = Depends(resolve_database)):
         db.close()
 
 
+def ensure_transaction_begun(db: Session) -> None:
+    """
+    Garantit qu'une vraie transaction est ouverte côté base avant d'utiliser des points de
+    sauvegarde (`db.begin_nested()`). Piège du pilote Python de SQLite (mode de transaction
+    historique) : il n'ouvre une transaction qu'avant une écriture. Si un `SAVEPOINT` est la première
+    instruction, SQLite le traite comme la transaction elle-même, et son `RELEASE` VALIDE tout — un
+    import « à blanc » écrivait donc pour de bon (constaté par les tests de l'import générique,
+    architecture.md § 29.I). Sans effet sur PostgreSQL, ni si une transaction est déjà ouverte.
+    """
+    connection = db.connection()
+    if connection.dialect.name != "sqlite":
+        return
+    raw = connection.connection.dbapi_connection
+    if not getattr(raw, "in_transaction", True):
+        connection.exec_driver_sql("BEGIN")
+
+
 def check_write_token(request: Request, response: Response, db: Session = Depends(get_db)) -> None:
     """
     Remplace l'ancien `WriteTokenMiddleware` (voir architecture.md, "Architecture de routage
@@ -137,7 +154,7 @@ def current_db_user(
         if session.db_slug != db_registry.slug_for_session(db):
             raise HTTPException(status_code=403, detail={"code": "WRONG_DATABASE_FOR_LOCAL_IDENTITY"})
 
-    from backend.app.models.user import User, UserIdentityProvider
+    from backend.app.core.models.user import User, UserIdentityProvider
     from datetime import datetime, timezone
 
     idp = db.query(UserIdentityProvider).filter(

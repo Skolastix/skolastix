@@ -1,9 +1,9 @@
 """
-Test d'architecture des modules (voir specs/plan_modularite.md § 5.11, architecture.md § 28) :
+Test d'architecture des modules (voir specs/archive/plan_modularite.md § 5.11, architecture.md § 28) :
 les dépendances vont toujours vers le bas.
 
-- le socle (`backend/app/core/`) n'importe aucun module, ni aucun modèle métier ;
-- le code du bloc provisoire (`models/`, `api/`, `reports/`) n'importe aucun module extrait ;
+- le socle (`backend/app/core/`, avec ses modèles, ses routes et son moteur de rapports) n'importe
+  aucun module, ni aucun modèle métier ;
 - le code des moteurs de calcul, rangé dans le module `timetable_solver` (`models/`), n'est donc
   importé que par lui et par les modules qui en dépendent ;
 - un module n'importe que lui-même et les modules dont il dépend (directement ou non).
@@ -16,17 +16,17 @@ from pathlib import Path
 from backend.app.core.modules import discover_modules
 
 APP = Path(__file__).resolve().parents[1] / "app"
-BLOCK = "timetable_base"
+CORE_MODELS = APP / "core" / "models"
 
-# Modèles du socle (plan § 6.2) : les seuls que le socle a le droit d'importer.
-CORE_MODEL_FILES = {"base", "user", "access", "custom_filter", "system_setting", "password_reset_token", "classroom_closure"}
-
-# Exceptions justifiées par écrit.
-_CORE_EXEMPT = {
-    # Jeu de démonstration : un script hors ligne qui remplit une base avec TOUS les modules.
-    "core/init_demo.py",
+# Modèles du socle (plan § 6.2) : les seuls que le socle a le droit d'importer. Tout autre nom lu
+# dans `backend.app.core.models` viendrait d'un module, par la compatibilité de son `__getattr__`.
+CORE_MODEL_FILES = {path.stem for path in CORE_MODELS.glob("*.py") if path.stem != "__init__"}
+CORE_MODEL_NAMES = {
+    alias.asname or alias.name
+    for node in ast.parse((CORE_MODELS / "__init__.py").read_text(encoding="utf-8")).body
+    if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("backend.app.core.models.")
+    for alias in node.names
 }
-
 
 def _imports(path: Path):
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -47,27 +47,13 @@ def test_core_imports_no_module_and_no_business_model():
     offenders = []
     for path in sorted((APP / "core").rglob("*.py")):
         relative = path.relative_to(APP).as_posix()
-        if relative in _CORE_EXEMPT:
-            continue
         for dotted, line, names in _imports(path):
             if _module_of(dotted):
                 offenders.append(f"{relative}:{line} importe {dotted}")
-            if dotted.startswith("backend.app.models.") and dotted.split(".")[3] not in CORE_MODEL_FILES:
+            if dotted.startswith("backend.app.core.models.") and dotted.split(".")[4] not in CORE_MODEL_FILES:
                 offenders.append(f"{relative}:{line} importe le modèle métier {dotted}")
-            if dotted == "backend.app.models" and names:
-                offenders.append(f"{relative}:{line} importe {names} depuis backend.app.models")
-    assert not offenders, "\n".join(offenders)
-
-
-def test_block_code_imports_no_extracted_module():
-    offenders = []
-    for folder in ("models", "api", "reports"):
-        for path in sorted((APP / folder).rglob("*.py")):
-            relative = path.relative_to(APP).as_posix()
-            for dotted, line, _ in _imports(path):
-                module = _module_of(dotted)
-                if module and module != BLOCK:
-                    offenders.append(f"{relative}:{line} importe le module {module} ({dotted})")
+            if dotted == "backend.app.core.models" and set(names) - CORE_MODEL_NAMES:
+                offenders.append(f"{relative}:{line} importe {sorted(set(names) - CORE_MODEL_NAMES)} depuis backend.app.core.models")
     assert not offenders, "\n".join(offenders)
 
 

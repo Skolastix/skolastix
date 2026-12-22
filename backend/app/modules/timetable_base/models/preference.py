@@ -5,7 +5,7 @@ from typing import List
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint, Table, Enum
 from sqlalchemy.orm import relationship
-from backend.app.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains
 from backend.app.core.i18n import _, N_
 
 class WeekType(str, enum.Enum):

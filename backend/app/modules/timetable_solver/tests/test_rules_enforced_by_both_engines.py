@@ -22,7 +22,7 @@ Sémantique retenue : celle que l'IHM promet à l'utilisateur (textes d'aide de
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, SubjectToSubjectConstraint
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.base_school.models.discipline import Discipline
@@ -54,7 +54,7 @@ def db():
     session = TestSessionLocal()
     try:
         School.create(session, {"uai": "1234567A", "name": "Lycée Test"})
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         SystemSetting.create(session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
         discipline = Discipline.create(session, {"code": "GEN", "name": "Général"})
         for code, name in (("MATH", "Mathématiques"), ("PHYS", "Physique")):

@@ -4,8 +4,8 @@ besoins (MefService/Service/ServiceRepartition) et des moyens (Teacher) par Disc
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Discipline, Subject, Mef, MefDivision, Division, Teacher, TeacherDiscipline,
     TeacherAra, RefAra, TeacherOtherSchool, RefExternalSchool, TeacherParticularMission,
     RefParticularMission, SystemSetting, Service, ServiceRepartition, RefGrade,
@@ -184,3 +184,32 @@ def test_every_duration_of_the_trmd_is_published_as_a_duration():
     assert minutes and all(TrmdLine._field_info[name]["type"] == "duration" for name in minutes), [
         name for name in minutes if TrmdLine._field_info[name]["type"] != "duration"
     ]
+
+
+class TestTrmdLineDashboardFields:
+    """Champs de support du tableau de bord (architecture.md § 28.Q) : anneau de dotation et point
+    à traiter « HSA nécessaires au-delà de la dotation »."""
+
+    def test_covered_hsa_and_budget_comparison(self, db_session):
+        from backend.app.modules.timetable_preparation.models.trmd_budget import TrmdBudget
+
+        school, discipline, subject, mef, division, mef_division, mef_service, service = _base_setup(db_session)
+        service.update(db_session, {"weighting_coefficient_id": _weighting_id(db_session, 1.0), "weekly_duration_full_class_minutes": 120})
+        _make_teacher(db_session, school, "T1", discipline, discipline_minutes=60)
+
+        line = next(l for l in TrmdLine.read(db_session) if l.discipline_id == discipline.id)
+        assert line.total_needs == 120
+        assert line.covered_duration_minutes == 60  # les moyens en postes couvrent 1h
+        assert line.total_hsa_duration_minutes == 60
+        assert line.allocated_hsa_duration_minutes == 0
+        assert line.hsa_over_budget is True  # aucune dotation saisie : toute HSA la dépasse
+
+        TrmdBudget.create(db_session, {"school_id": school.id, "discipline_id": discipline.id, "allocated_hsa": 0.5})
+        line = next(l for l in TrmdLine.read(db_session) if l.discipline_id == discipline.id)
+        assert line.allocated_hsa_duration_minutes == 30
+        assert line.hsa_over_budget is True
+
+        budget = db_session.query(TrmdBudget).one()
+        budget.update(db_session, {"allocated_hsa": 2.0})
+        line = next(l for l in TrmdLine.read(db_session) if l.discipline_id == discipline.id)
+        assert line.hsa_over_budget is False

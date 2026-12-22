@@ -1,5 +1,5 @@
 """
-Langue pour les documents (lot 11 — plan_modularite.md § 5.8, architecture.md § 28.O).
+Langue pour les documents (lot 11 — specs/archive/plan_modularite.md § 5.8, architecture.md § 28.O).
 
 Chaque personne (enseignant, personnel, élève, responsable) peut recevoir ses documents dans sa
 langue : un rapport qui déclare `language_field="document_language"` (voir reports/base.py) rédige la
@@ -13,7 +13,7 @@ from sqlalchemy import String
 from sqlalchemy.orm import Session, mapped_column
 
 from backend.app.core.i18n import LANGUAGES, N_, _
-from backend.app.models.base import constrains
+from backend.app.core.models.base import constrains
 
 
 def _language_options() -> list[dict]:

@@ -1,0 +1,204 @@
+# "Publier une version": the only way to release Skolastix. Launched by hand from the Actions tab
+# (Run workflow), with the version number. Nobody pushes the tag: this workflow creates it, once
+# everything is checked and the documentation screenshots are fresh, so a tag can only exist on a
+# tested commit whose screenshots match it (specs/architecture.md §27.H).
+#
+# Job "prepare", on a fresh machine, from main:
+#   1. checks the number (X.Y.Z, higher than the current version, tag still free);
+#   2. installs Skolastix (install.sh), runs the backend and frontend tests and builds the site;
+#   3. creates a fresh demo database and runs the end-to-end tests (Playwright) against it;
+#   4. recreates the demo database (the end-to-end tests create accounts and import data), places
+#      its courses (backend/tools/place_demo_courses.py) and retakes the guides' screenshots;
+#   5. sets the product version to X.Y.Z, commits "Version X.Y.Z" on main and tags it vX.Y.Z.
+# Job "windows-package", from the tag: builds the Windows distribution and creates the GitHub
+# Release as a DRAFT. Publishing it stays a manual click: every Windows installation follows the
+# latest published release (releases/latest/download/latest.json) and offers it at its next start.
+# Publishing also rebuilds the website, whose documentation then shows this version as latest.
+#
+# "Essai à blanc" (dry run) runs steps 1 to 4 and the commit, but pushes nothing and builds no
+# package: the new screenshots are attached to the run (Artifacts) for a look.
+name: Publier une version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Numéro de la version, X.Y.Z (sans le v)'
+        required: true
+        type: string
+      dry_run:
+        description: "Essai à blanc : tout vérifier et refaire les captures, sans rien pousser ni publier"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  TAG: v${{ inputs.version }}
+  CARGO_TOML: backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.toml
+  # Dev master password of the end-to-end tests and screenshot scripts (frontend/e2e/helpers.ts):
+  # only ever valid on this throwaway machine.
+  MASTER_PASSWORD: e2e-master-test-password
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Vérifier le numéro de version
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::« $VERSION » n'est pas un numéro X.Y.Z (sans v ni suffixe)."; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::L'étiquette $TAG existe déjà."; exit 1
+          fi
+          current="$(awk '/^\[workspace.package\]/{f=1;next} /^\[/{f=0} f && /^version *=/{gsub(/[" ]/,"",$0); split($0,a,"="); print a[2]; exit}' "$CARGO_TOML")"
+          # Equal is allowed (first publication of the current number, e.g. 0.1.0); lower is not.
+          if [[ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
+            echo "::error::$VERSION est inférieure à la version actuelle du produit, $current."; exit 1
+          fi
+          echo "Version actuelle : $current → $VERSION"
+
+      # The Rust builds need several GB; the runner's preinstalled SDKs that Skolastix never uses
+      # are removed to make room.
+      - name: Libérer de l'espace disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Installer Skolastix
+        run: ./install.sh
+
+      - name: Configurer l'instance de test (mot de passe maître)
+        run: |
+          hash="$(backend/.venv/bin/python -c "from argon2 import PasswordHasher; print(PasswordHasher().hash('$MASTER_PASSWORD'))")"
+          echo "SKOLASTIX_MASTER_PASSWORD_HASH=$hash" >> "$GITHUB_ENV"
+          sed -i '/^master_db_local_auth:/,/^[^ #]/ s/^  enabled: false/  enabled: true/' instance.yaml
+          grep -A1 '^master_db_local_auth:' instance.yaml
+
+      - name: Tests backend
+        run: backend/.venv/bin/python -m pytest -q
+
+      - name: Tests frontend (types et tests unitaires)
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm run test:unit
+
+      - name: Construire le site
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+
+      - name: Installer le navigateur des tests de bout en bout
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests de bout en bout, sur une base de démonstration neuve
+        run: |
+          backend/.venv/bin/python -m backend.app.demo.init_demo
+          ./start_services.sh start
+          .github/scripts/wait_for_app.sh
+          (cd frontend && npx playwright test)
+          ./start_services.sh stop
+
+      - name: Refaire les captures des guides, sur une base neuve aux cours placés
+        run: |
+          backend/.venv/bin/python -m backend.app.demo.init_demo
+          backend/.venv/bin/python -m backend.tools.place_demo_courses
+          ./start_services.sh start
+          .github/scripts/wait_for_app.sh
+          (cd frontend && npm run docs:screenshots:chef && npm run docs:screenshots:superadmin)
+          ./start_services.sh stop
+
+      - name: Journaux de l'application (en cas d'échec)
+        if: failure()
+        run: tail -n 200 logs/*.log || true
+
+      - name: Passer la version à ${{ inputs.version }}
+        run: |
+          sed -i "/^\[workspace.package\]/,/^\[/ s/^version = \".*\"/version = \"$VERSION\"/" "$CARGO_TOML"
+          source "$HOME/.cargo/env"
+          (cd "$(dirname "$CARGO_TOML")" && cargo update --workspace --offline || cargo update --workspace)
+          git diff --stat
+
+      - name: Commiter « Version ${{ inputs.version }} » et poser l'étiquette
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$CARGO_TOML" "$(dirname "$CARGO_TOML")/Cargo.lock" user_doc
+          git commit --allow-empty -m "Version $VERSION" -m "Captures des guides refaites sur une base de démonstration neuve, tests passés (Action « Publier une version »)."
+          git tag -a "$TAG" -m "Skolastix $VERSION"
+          git show --stat HEAD | head -40
+
+      - name: Pousser sur main et publier l'étiquette
+        if: ${{ !inputs.dry_run }}
+        run: |
+          # Refused if main moved during the run: relaunch the workflow, it starts again from main.
+          git push origin "HEAD:${{ github.event.repository.default_branch }}"
+          git push origin "$TAG"
+
+      - name: Captures produites (pièce jointe)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: captures-${{ inputs.version }}
+          path: user_doc/screenshots
+          if-no-files-found: ignore
+
+  windows-package:
+    needs: prepare
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ inputs.version }}
+
+      - name: Libérer de l'espace disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Same installation as a server (venv whose exact versions constrain the package, Rust,
+      # wasm-bindgen, npm), then the Windows cross-compilation tools (desktop/README.md).
+      - name: Installer Skolastix et ses dépendances
+        run: ./install.sh
+      - uses: astral-sh/setup-uv@v10
+      - name: Installer l'outillage Windows (cargo-xwin, NSIS, zstd)
+        run: |
+          sudo apt-get install -y clang nsis zstd
+          source "$HOME/.cargo/env"
+          rustup target add x86_64-pc-windows-msvc
+          backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh --install-xwin
+
+      - name: Construire la distribution Windows
+        run: |
+          source "$HOME/.cargo/env"
+          desktop/windows/build_windows_package.sh
+          ls -l desktop/dist
+
+      - name: Créer la Release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" desktop/dist/* \
+            --draft \
+            --verify-tag \
+            --title "Skolastix $VERSION" \
+            --generate-notes

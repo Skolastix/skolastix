@@ -51,7 +51,7 @@ from backend.app.core.upload_limits import assert_within_limit
 from backend.app.modules.base_school_french.models.ref_lookup import find_or_create_ref
 from backend.app.modules.base_school_french.models.sts_naming import validate_sts_group_name
 from backend.app.core.html_text import esc
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.gender import GENDER_FROM_STS
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.group import Group, Partition, ClassPart, _partition_code
@@ -70,7 +70,7 @@ from backend.app.modules.base_school.models.ref_title import RefTitle
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.student import Student, StudentParentLink, StudentSpecialtyChoice, StudentClassPartLink
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.system_setting import SystemSetting
 from backend.app.core.i18n import _, N_
 
 ENTITY_LABELS = [

@@ -1214,6 +1214,10 @@ msgstr "Password"
 msgid "Se connecter"
 msgstr "Log in"
 
+#: src/components/DemoBanner.vue:5
+msgid "Instance de démonstration publique. N'intégrer aucune donnée personnelle réelle ! Cette base est réinitialisée régulièrement."
+msgstr "Public demo instance. Do not enter any real personal data! This database is reset regularly."
+
 #: src/pages/Login.vue:53
 msgid "Mot de passe oublié ?"
 msgstr "Forgot your password?"
@@ -1516,3 +1520,257 @@ msgstr "Clear the saved value"
 #: src/components/widgets/SystemSettingValueField.vue
 msgid "Enregistrée (%{mask}) : saisir pour remplacer"
 msgstr "Saved (%{mask}): type to replace"
+
+#: src/components/GenericDashboard.vue
+msgid "Calculé le %{date}"
+msgstr "Computed on %{date}"
+
+#: src/components/GenericDashboard.vue
+msgid "Actualiser"
+msgstr "Refresh"
+
+#: src/components/GenericDashboard.vue
+msgid "Points à traiter"
+msgstr "Issues to address"
+
+#: src/components/GenericDashboard.vue
+msgid "Tout afficher"
+msgstr "Show all"
+
+#: src/components/GenericDashboard.vue
+msgid "Étape : %{step}"
+msgstr "Step: %{step}"
+
+#: src/components/GenericDashboard.vue
+msgid "« %{title} » : chargement impossible."
+msgstr "“%{title}”: could not be loaded."
+
+#: src/components/GenericDashboard.vue
+msgid "« %{title} » : calcul en cours…"
+msgstr "“%{title}”: computing…"
+
+#: src/components/GenericDashboard.vue
+msgid "Rien à traiter."
+msgstr "Nothing to address."
+
+#: src/components/GenericDashboard.vue
+msgid "Type de tuile inconnu : %{type}"
+msgstr "Unknown tile type: %{type}"
+
+#: src/components/GenericDashboard.vue
+msgid "chargement impossible."
+msgstr "could not be loaded."
+
+#: src/components/tiles/StepTile.vue
+msgid "Filtrer les points à traiter sur cette étape"
+msgstr "Filter the issues on this step"
+
+#: src/components/tiles/StepTile.vue
+msgid "Terminée"
+msgstr "Done"
+
+#: src/components/tiles/StepTile.vue
+msgid "En cours"
+msgstr "In progress"
+
+#: src/components/tiles/StepTile.vue
+msgid "À faire"
+msgstr "To do"
+
+#: src/components/tiles/CounterTile.vue
+msgid "bloquant"
+msgstr "blocking"
+
+#: src/components/tiles/CounterTile.vue
+msgid "à corriger"
+msgstr "to fix"
+
+#: src/components/tiles/CounterTile.vue
+msgid "à vérifier"
+msgstr "to check"
+
+#: src/components/tiles/CounterTile.vue
+msgid "Ouvrir"
+msgstr "Open"
+
+#: src/components/tiles/DonutTile.vue src/components/tiles/StatsTile.vue
+msgid "Détail"
+msgstr "Details"
+
+#: src/components/tiles/DonutTile.vue
+msgid "aucune dotation saisie"
+msgstr "no allocation entered"
+
+#: src/components/tiles/StatsTile.vue
+msgid "max %{value}"
+msgstr "max %{value}"
+
+#: src/components/tiles/StatsTile.vue
+msgid "sur %{count}"
+msgstr "out of %{count}"
+
+#: src/components/tiles/StatsTile.vue
+msgid "%{count} au-delà de la tolérance"
+msgstr "%{count} above tolerance"
+
+#: src/components/GenericDashboard.vue
+msgid "+ %{count} point dans les autres étapes"
+msgid_plural "+ %{count} points dans les autres étapes"
+msgstr[0] "+ %{count} issue in other steps"
+msgstr[1] "+ %{count} issues in other steps"
+
+#: src/components/GenericDashboard.vue
+msgid "Étapes"
+msgstr "Steps"
+
+#: src/components/GenericList.vue
+msgid "Exporter (Excel, .xlsx)"
+msgstr "Export (Excel, .xlsx)"
+
+#: src/components/GenericList.vue
+msgid "Exporter (LibreOffice, .ods)"
+msgstr "Export (LibreOffice, .ods)"
+
+#: src/components/GenericList.vue
+msgid "Exporter (CSV)"
+msgstr "Export (CSV)"
+
+#: src/components/GenericList.vue
+msgid "Aucune colonne à exporter."
+msgstr "No column to export."
+
+#: src/components/GenericList.vue src/services/api.ts
+msgid "Erreur lors de l'export."
+msgstr "Export failed."
+
+#: src/components/GenericList.vue
+msgid "%{count} ligne(s) copiée(s) : collez-les dans un tableur."
+msgstr "%{count} row(s) copied: paste them into a spreadsheet."
+
+#: src/components/GenericList.vue
+msgid "Le navigateur a refusé l'accès au presse-papiers."
+msgstr "The browser denied access to the clipboard."
+
+#: src/components/GenericList.vue
+msgid "Exporter uniquement les %{count} ligne(s) sélectionnée(s)"
+msgstr "Export only the %{count} selected row(s)"
+
+#: src/components/GenericList.vue
+msgid "Exporter toute la liste affichée (aucune ligne sélectionnée)"
+msgstr "Export the whole displayed list (no row selected)"
+
+#: src/services/api.ts
+msgid "Erreur lors de la récupération des champs."
+msgstr "Could not load the fields."
+
+#: src/components/GenericList.vue
+msgid "Exporter pour réimporter (Excel, .xlsx)"
+msgstr "Export for re-import (Excel, .xlsx)"
+
+#: src/components/GenericList.vue
+msgid "Avec la colonne « id » et les relations par identifiant : modifiez le fichier, puis réimportez-le pour mettre à jour ces lignes."
+msgstr "With the \"id\" column and relations by identifier: edit the file, then re-import it to update these rows."
+
+#: src/components/GenericList.vue
+msgid "Importer…"
+msgstr "Import…"
+
+#: src/components/GenericList.vue src/services/api.ts
+msgid "Impossible d'ouvrir l'import."
+msgstr "Could not open the import."
+
+#: src/components/GenericList.vue
+msgid "Importer des données"
+msgstr "Import data"
+
+#: src/components/DataExportDialog.vue
+msgid "Modèle d'export enregistré."
+msgstr "Export template saved."
+
+#: src/components/DataExportDialog.vue
+msgid "Impossible d'enregistrer le modèle d'export."
+msgstr "Could not save the export template."
+
+#: src/components/DataExportDialog.vue
+msgid "Impossible de supprimer le modèle."
+msgstr "Could not delete the template."
+
+#: src/components/DataExportDialog.vue
+msgid "Exporter : choisir les colonnes"
+msgstr "Export: choose the columns"
+
+#: src/components/DataExportDialog.vue
+msgid "Modèle d'export"
+msgstr "Export template"
+
+#: src/components/DataExportDialog.vue
+msgid "— Colonnes de la liste —"
+msgstr "— Columns of the list —"
+
+#: src/components/DataExportDialog.vue
+msgid "partagé"
+msgstr "shared"
+
+#: src/components/DataExportDialog.vue
+msgid "Supprimer ce modèle"
+msgstr "Delete this template"
+
+#: src/components/DataExportDialog.vue
+msgid "Colonnes du modèle qui n'existent plus, écartées : %{paths}"
+msgstr "Template columns that no longer exist, left out: %{paths}"
+
+#: src/components/DataExportDialog.vue
+msgid "Champs disponibles"
+msgstr "Available fields"
+
+#: src/components/DataExportDialog.vue
+msgid "Colonnes exportées (%{count})"
+msgstr "Exported columns (%{count})"
+
+#: src/components/DataExportDialog.vue
+msgid "Format"
+msgstr "Format"
+
+#: src/components/DataExportDialog.vue
+msgid "Compatible import (colonne « id », relations par identifiant)"
+msgstr "Import-compatible (\"id\" column, relations by identifier)"
+
+#: src/components/DataExportDialog.vue
+msgid "Enregistrer comme modèle"
+msgstr "Save as template"
+
+#: src/components/DataExportDialog.vue
+msgid "Nom du modèle"
+msgstr "Template name"
+
+#: src/components/DataExportDialog.vue
+msgid "%{count} ligne(s) exportée(s) : la sélection, ou toute la liste affichée."
+msgstr "%{count} row(s) exported: the selection, or the whole displayed list."
+
+#: src/components/DataExportDialog.vue
+msgid "Aucune ligne à exporter."
+msgstr "No row to export."
+
+#: src/components/DataExportDialog.vue
+msgid "Exporter"
+msgstr "Export"
+
+#: src/components/GenericList.vue
+msgid "Exporter en choisissant les colonnes…"
+msgstr "Export with chosen columns…"
+
+#: src/components/GenericList.vue
+msgid "%{count} ligne(s) collée(s) : vérifiez la correspondance, testez, puis importez."
+msgstr "%{count} row(s) pasted: check the mapping, test, then import."
+
+#: src/components/GenericList.vue
+msgid "Importer / Exporter"
+msgstr "Import / Export"
+
+#: src/components/GenericList.vue
+msgid "Importer"
+msgstr "Import"
+
+#: src/components/GenericList.vue
+msgid "Importer des données dans cette liste"
+msgstr "Import data into this list"

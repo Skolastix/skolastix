@@ -36,6 +36,12 @@
   --accent-danger: #ef4444;
   /* Rose/Red */
 
+  /* Hauteur disponible pour l'application : la fenêtre, moins le bandeau d'instance de
+     démonstration quand il est affiché (DemoBanner.vue pose la classe `demo-instance` sur <html>).
+     Les pages et la coquille utilisent --app-height plutôt que 100vh. */
+  --demo-banner-height: 0px;
+  --app-height: calc(100vh - var(--demo-banner-height));
+
   --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.1), 0 2px 4px -1px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -2px rgba(15, 23, 42, 0.05);
@@ -142,7 +148,7 @@ body {
 .app-container {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: var(--app-height);
   width: 100vw;
   background-image: radial-gradient(circle at top right, rgba(99, 102, 241, 0.08), transparent 450px),
     radial-gradient(circle at bottom left, rgba(6, 182, 212, 0.05), transparent 400px);
@@ -631,3 +637,7 @@ body {
 }
 
 /* ColorSwatchPicker — positionnement géré nativement par Teleport + getBoundingClientRect */
+
+html.demo-instance {
+  --demo-banner-height: 28px;
+}

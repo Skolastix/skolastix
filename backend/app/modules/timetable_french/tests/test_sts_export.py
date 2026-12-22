@@ -10,8 +10,8 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 from xml.etree import ElementTree as ET
 
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, SystemSetting, Discipline, Subject, Mef, Division, Teacher, Modality,
     Holidays, WeekCalendar, Alternation, Timeslot, Course, Group, Partition, ClassPart,
     RefWeightingCoefficient,
@@ -174,7 +174,7 @@ class TestAuditBloquant:
 
     def test_alternance_ne_couvrant_aucune_semaine(self, db_session):
         """Une alternance restreinte à une période hors année scolaire ne couvre aucune semaine."""
-        from backend.app.models import Period, PeriodType
+        from backend.app.core.models import Period, PeriodType
         ctx = _contexte(db_session)
         type_id = PeriodType.create(db_session, {"name": "Trimestre"}).id
         periode = Period.create(db_session, {
@@ -602,3 +602,20 @@ class TestNonConformiteNestPasUneExclusionVoulue:
         ctx["course"].update(db_session, {"weighting_coefficient_id": exotique_id})
         with pytest.raises(ValueError, match="bloquante"):
             WizardStsExport(id=1).rpc_export(db_session, school_id=ctx["school"].id)
+
+
+class TestLignesAuditTableauDeBord:
+    """Ressource `sts_audit_lines` (tableau de bord, architecture.md § 28.Q) : les anomalies de
+    l'audit, une ligne chacune, lisibles par l'API générique."""
+
+    def test_lignes_identiques_a_l_audit(self, db_session):
+        from backend.app.modules.timetable_french.models.sts_audit_line import StsAuditLine
+
+        ctx = _contexte(db_session, timeslot_id=None)
+        anomalies = sts_audit.audit(db_session, ctx["school"])
+        lines = StsAuditLine.read(db_session)
+        assert [(l.code, l.severity) for l in lines] == [(a["code"], a["severity"]) for a in anomalies]
+        assert all(l.school_id == ctx["school"].id for l in lines)
+        bloquantes = StsAuditLine.read(db_session, domain={"severity": sts_audit.BLOCKING})
+        assert bloquantes and all(l.severity == sts_audit.BLOCKING for l in bloquantes)
+        assert StsAuditLine.count(db_session) == len(anomalies)

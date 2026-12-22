@@ -104,7 +104,7 @@ def validate_against_schema(contenu: str):
 
 def build_import_eleves(db, school, date_export: _date, num_envoi: int, validate: bool = True) -> str:
     """Sérialise l'export d'un établissement et renvoie le contenu XML."""
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
 
     if not school.student_end_date:
         raise ElevesExportError(

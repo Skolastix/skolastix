@@ -1,15 +1,15 @@
 """
 Tests pour le filtrage de l'arbre ui.json par droits (voir architecture.md, moteur de droits,
-"Lot 4bis" filtrage du menu) — backend/app/api/ui_endpoints.py::filter_menu_for_user.
+"Lot 4bis" filtrage du menu) — backend/app/core/api/ui_endpoints.py::filter_menu_for_user.
 """
 import json
 import os
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import School, User, ResGroup, IrModelAccess, SystemSetting
+from backend.app.core.models.base import Base
+from backend.app.core.models import School, User, ResGroup, IrModelAccess, SystemSetting
 from backend.tests.db_test_utils import make_test_engine
-from backend.app.api.ui_endpoints import filter_menu_for_user, validate_menu_ids
+from backend.app.core.api.ui_endpoints import filter_menu_for_user, validate_menu_ids
 from backend.tests.db_test_utils import seed_standard_timeslot_duration
 
 test_engine = make_test_engine()
@@ -126,6 +126,36 @@ class TestFilterMenuForUser:
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         result = filter_menu_for_user(_TREE, db_session, user, set())
         assert {n["id"] for n in result} == {"root_pivot"}
+
+
+_DASHBOARD_TREE = [
+    {"id": "dashboard", "title": "Tableau de bord", "panels": [
+        {"id": "dashboard_panel", "component": "GenericDashboard", "tiles": [
+            {"id": "schools_step", "type": "step", "resourceKey": "schools"},
+            {"id": "settings_counter", "type": "counter", "resourceKey": "system_settings"},
+            {"id": "admin_only", "type": "counter", "resourceKey": "schools", "groups": ["Admin Test"]},
+            {"id": "static", "type": "counter"},
+        ]},
+    ]},
+]
+
+
+class TestDashboardTiles:
+    """Tuiles d'un tableau de bord (architecture.md § 28.Q) : filtrées une à une, le panneau reste."""
+
+    def test_tiles_filtered_one_by_one(self, db_session):
+        user = _user_with_access(db_session, [("schools", "Lecteur Écoles Tuiles", True, False)])
+        result = filter_menu_for_user(_DASHBOARD_TREE, db_session, user, set())
+        tiles = result[0]["panels"][0]["tiles"]
+        assert [t["id"] for t in tiles] == ["schools_step", "static"]
+        with_group = filter_menu_for_user(_DASHBOARD_TREE, db_session, user, {"Admin Test"})
+        assert "admin_only" in [t["id"] for t in with_group[0]["panels"][0]["tiles"]]
+
+    def test_panel_kept_without_any_readable_tile(self, db_session):
+        user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
+        result = filter_menu_for_user(_DASHBOARD_TREE, db_session, user, set())
+        assert result[0]["id"] == "dashboard"
+        assert [t["id"] for t in result[0]["panels"][0]["tiles"]] == ["static"]
 
 
 class TestRealUiJsonWithAdminGroup:

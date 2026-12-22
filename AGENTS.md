@@ -10,12 +10,21 @@ Contexte du projet, à lire avant d'intervenir :
     (non décidée) sur le branchement de Skolastix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
-    SolverForge, distribution Windows, déploiement…) et
+    SolverForge, distribution Windows, déploiement…),
+    [plan_modularite.md](specs/archive/plan_modularite.md) (découpage en socle et modules façon
+    Odoo, lots 0 à 11),
+    [plan_instance_demo.md](specs/archive/plan_instance_demo.md) (instance de démonstration
+    publique : un booléen d'instance, compte partagé dans le groupe « Gestionnaire »),
+    [plan_import_export.md](specs/archive/plan_import_export.md) (import et export génériques façon
+    Odoo, droits appliqués à toute lecture de l'ORM, lots 0 à 3) et
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
     l'affectation automatique des enseignants).
 - Principes de développement : section ci-dessous.
 - Installation et démarrage : `install.sh` (installation et mise à jour), `start_services.sh`
   (développement), `deploy/` (production) — voir [user_doc/superadmin_doc.md](user_doc/superadmin_doc.md).
+- Site web public : [site/](site/) (VitePress, GitHub Pages). Il republie `user_doc/` à chaque
+  construction : corriger un guide dans `user_doc/`, jamais dans `site/guide/` (généré) — voir
+  `specs/architecture.md` §27.G.
 
 ## Principes de développement
 

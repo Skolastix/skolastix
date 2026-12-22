@@ -4,7 +4,7 @@ import enum
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, UniqueConstraint, CheckConstraint, Table, Enum
 from sqlalchemy.orm import relationship, Session
-from backend.app.models.base import Base, constrains, related_field
+from backend.app.core.models.base import Base, constrains, related_field
 from backend.app.core.i18n import _, N_
 
 # Table de jointure Many-to-Many pour Group <-> ClassPart
@@ -335,7 +335,7 @@ class Group(Base):
 # ---------------------------------------------------------------------- #
 
 def next_number_suffix(db: Session, existing_count: int, setting_key: str) -> str:
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.base_school.models.settings import NUMBER_FORMAT_ALPHABETIC
     number_format = SystemSetting.get_system_setting_value(db, setting_key) or "numerique"
     n = existing_count + 1
@@ -357,7 +357,7 @@ def compute_group_name(db: Session, division_id, subject_id, class_part_ids: lis
     séparateur, du code matière (si activé), puis d'un numéro/lettre rendant le nom unique parmi
     les groupes déjà en base dont le nom commence par ce même préfixe.
     """
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.base_school.models.division import Division
     from backend.app.modules.base_school.models.subject import Subject
 
@@ -405,7 +405,7 @@ def compute_group_name(db: Session, division_id, subject_id, class_part_ids: lis
 
 def compute_class_part_name(db: Session, division_id, subject_id) -> str:
     """Miroir de compute_group_name, piloté par le paramétrage système DIVISION_PART_NAME_*."""
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     from backend.app.modules.base_school.models.division import Division
     from backend.app.modules.base_school.models.subject import Subject
 

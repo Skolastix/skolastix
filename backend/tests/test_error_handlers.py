@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 from backend.app.core.error_handlers import register_exception_handlers
 from backend.app.core.exclusive_mode import ExclusiveModeActiveError
-from backend.app.models.base import AccessDeniedError, UnsupportedOperationError
+from backend.app.core.models.base import AccessDeniedError, UnsupportedOperationError
 
 
 def _app_raising(exception):

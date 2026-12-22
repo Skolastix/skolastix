@@ -4,8 +4,8 @@ Tests pour les 9 modes de composition des cours complexes.
 import pytest
 from datetime import date
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Teacher, Subject, Division, Classroom,
     Period, PeriodType, Group, Course, SystemSetting, Timeslot
 )

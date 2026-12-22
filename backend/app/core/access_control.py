@@ -13,8 +13,62 @@ from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_
 from backend.app.core.i18n import _
 
 
+def system_user(user):
+    """
+    L'utilisateur vu SANS filtre de lecture (voir core/system_mode.py) : ses groupes et ses lignes
+    de droits ne se lisent pas avec les règles qu'ils définissent — un consultant n'a pas le droit
+    de lire `res_groups`, ce qui ne doit pas l'empêcher d'avoir des droits. Objet d'une session
+    sans utilisateur : renvoyé tel quel.
+    """
+    from sqlalchemy.orm import object_session
+    from backend.app.core.system_mode import current_user_id, system_session
+
+    session = object_session(user) if user is not None else None
+    if session is None or current_user_id(session) is None:
+        return user
+    if user.id == current_user_id(session):
+        return current_user(session)
+    return system_session(session).get(type(user), user.id)
+
+
+def current_user(db):
+    """L'utilisateur courant de la session (`db.skolastix_user_id`), vu sans filtre ; None en mode système."""
+    from backend.app.core.system_mode import current_user_id, system_session
+    from backend.app.core.models.user import User
+
+    user_id = current_user_id(db)
+    if user_id is None:
+        return None
+    sdb = system_session(db)
+    cached = sdb.info.get("skolastix_current_user")
+    if cached is None or cached.id != user_id:
+        # Référence gardée sur la seconde session (elle vit le temps de la transaction) : le cache
+        # d'identité de SQLAlchemy est faible, et sans elle l'utilisateur et ses groupes seraient
+        # relus à chaque contrôle de droits.
+        cached = sdb.get(User, user_id)
+        sdb.info["skolastix_current_user"] = cached
+    return cached
+
+
+def acting_user(db):
+    """
+    L'utilisateur pour le compte duquel on agit, même en mode système : celui de la requête, ou celui
+    pour qui `sudo` travaille (`skolastix_audit_user_id`, voir core/system_mode.py). Pour la logique
+    métier qui dépend de la personne (ex. un domaine `user.id` validé par un @constrains, qui tourne
+    en mode système) — jamais pour un contrôle de droits, qui suit `current_user`.
+    """
+    from backend.app.core.models.user import User
+
+    user = current_user(db)
+    if user is not None:
+        return user
+    user_id = getattr(db, "skolastix_audit_user_id", None)
+    return db.get(User, user_id) if user_id is not None else None
+
+
 def resolve_effective_group_objects(user) -> set:
     """Tous les ResGroup de l'utilisateur, y compris hérités via implied_groups (parcours en largeur)."""
+    user = system_user(user)
     if user is None:
         return set()
     visited = {}
@@ -154,13 +208,17 @@ def access_rows_for(db, model, user, operation: str) -> list:
     garde-fou par défaut : sans aucune ligne pour un modèle, personne n'y accède (voir
     architecture.md).
     """
-    from backend.app.models.access import IrModelAccess
+    from backend.app.core.models.access import IrModelAccess
+    from backend.app.core.system_mode import current_user_id, system_session
 
     group_ids = resolve_effective_groups(user)
     if not group_ids:
         return []
     perm_attr = getattr(IrModelAccess, _PERM_COLUMNS[operation])
-    return db.query(IrModelAccess).filter(
+    # Lignes de droits lues sans filtre (voir system_user) : par la seconde session quand la
+    # session porte un utilisateur.
+    reader = system_session(db) if current_user_id(db) is not None else db
+    return reader.query(IrModelAccess).filter(
         IrModelAccess.model == model.__tablename__,
         IrModelAccess.group_id.in_(group_ids),
         perm_attr == True,  # noqa: E712 (comparaison SQLAlchemy, pas Python)
@@ -176,8 +234,12 @@ def get_display_name_unchecked(db, model, obj_id: int):
     existe). N'ÉLARGIT RIEN d'autre — n'importe quel autre champ de l'objet reste soumis au moteur
     de droits normal. Retourne None si l'enregistrement n'existe pas, jamais une exception.
     """
-    obj = db.get(model, obj_id)
-    return obj.display_name if obj is not None else None
+    from backend.app.core.system_mode import sudo
+
+    # Mode système délibéré : seul le nom de l'enregistrement sort, jamais l'objet lui-même.
+    with sudo(db) as sdb:
+        obj = sdb.get(model, obj_id)
+        return obj.display_name if obj is not None else None
 
 
 def access_domain_clause(db, model, user, operation: str):
@@ -192,6 +254,7 @@ def access_domain_clause(db, model, user, operation: str):
     rows = access_rows_for(db, model, user, operation)
     if not rows:
         return False, None
+    user = system_user(user)
     domain_clauses = []
     for row in rows:
         clause = compile_domain(model, row.domain, user)
@@ -199,3 +262,16 @@ def access_domain_clause(db, model, user, operation: str):
             return True, None
         domain_clauses.append(clause)
     return True, or_(*domain_clauses)
+
+
+def user_has_group(db, name: str) -> bool:
+    """
+    Vrai si l'utilisateur courant appartient au groupe `name`, héritage compris (ex. Admin implique
+    « Export de données »). Mode système (aucun utilisateur) : toujours vrai, comme le reste du
+    moteur de droits.
+    """
+    from backend.app.core.system_mode import current_user_id
+
+    if current_user_id(db) is None:
+        return True
+    return any(group.name == name for group in resolve_effective_group_objects(current_user(db)))

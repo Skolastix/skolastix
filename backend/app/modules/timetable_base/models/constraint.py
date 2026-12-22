@@ -3,7 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, UniqueConstraint, CheckConstraint
 import enum
-from backend.app.models.base import Base, constrains, onchange, CRUDMixin
+from backend.app.core.models.base import Base, constrains, onchange, CRUDMixin
 from backend.app.core.i18n import _, N_
 
 class WeeklyOrderEnum(str, enum.Enum):

@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import { evaluateDomain } from './domain';
+import {
+  countMatching, donutData, fillTemplate, sortCounters, statsRows, stepDetail, stepState, tileResources,
+  trailLayout, trailPerRow,
+  type TileConfig,
+} from './tiles';
+
+const courses = [
+  { id: 1, status: 'PLACED', teacher_ids: [1] },
+  { id: 2, status: 'UNPLACED', teacher_ids: [] },
+  { id: 3, status: 'UNPLACED', teacher_ids: [2] },
+];
+
+describe('tuiles du tableau de bord', () => {
+  it('compte exactement les lignes que la liste filtrée afficherait', () => {
+    const domain: any = [['status', '=', 'UNPLACED']];
+    expect(countMatching(courses, domain)).toBe(courses.filter((c) => evaluateDomain(c, domain)).length);
+    expect(countMatching(courses, [['teacher_ids', '=', false]])).toBe(1);
+    expect(countMatching(courses, [])).toBe(3);
+  });
+
+  it('remplit un libellé à variables', () => {
+    expect(fillTemplate('%{count} / %{total} cours placés', { count: 1, total: 3 })).toBe('1 / 3 cours placés');
+    expect(fillTemplate('%{inconnu}', {})).toBe('%{inconnu}');
+  });
+
+  it("déduit l'état d'une étape de ses points à traiter", () => {
+    const step: TileConfig = { id: 'placement', type: 'step', startedDomain: [['status', '=', 'PLACED']] };
+    const unplaced: TileConfig = { id: 'unplaced', type: 'counter', step: 'placement', severity: 'error' };
+    const check: TileConfig = { id: 'check', type: 'counter', step: 'placement', severity: 'warning' };
+    expect(stepState(step, [], [])).toBe('todo');
+    expect(stepState(step, courses, [{ tile: unplaced, count: 2 }])).toBe('running');
+    expect(stepState(step, courses, [{ tile: unplaced, count: 0 }, { tile: check, count: 5 }])).toBe('done');
+    const detail: TileConfig = { ...step, detail: { label: '%{count} / %{total}', domain: [['status', '=', 'PLACED']] } };
+    expect(stepDetail(detail, courses)).toBe('1 / 3');
+  });
+
+  it('trie les points à traiter par gravité puis par étape, sans ceux à zéro', () => {
+    const tile = (id: string, severity: any, step: string): TileConfig => ({ id, type: 'counter', severity, step });
+    const sorted = sortCounters([
+      { tile: tile('a', 'warning', 'school'), count: 1 },
+      { tile: tile('b', 'error', 'placement'), count: 3 },
+      { tile: tile('c', 'error', 'school'), count: 2 },
+      { tile: tile('d', 'blocking', 'placement'), count: 1 },
+      { tile: tile('e', 'blocking', 'school'), count: 0 },
+    ], ['school', 'placement']);
+    expect(sorted.map((c) => c.tile.id)).toEqual(['d', 'c', 'b', 'a']);
+  });
+
+  it("calcule l'anneau et la comparaison aux heures allouées", () => {
+    const lines = [
+      { covered: 600, hsa: 60, idle: 0 },
+      { covered: 300, hsa: 0, idle: 90 },
+    ];
+    const tile: TileConfig = {
+      id: 'dotation', type: 'donut', resourceKey: 'trmd_syntheses',
+      segments: [{ field: 'covered', label: 'Postes' }, { field: 'hsa', label: 'HSA' }],
+      outside: { field: 'idle', label: 'Non employées' },
+      compare: { field: 'hsa', label: 'HSA', resourceKey: 'trmd_budgets', allowedField: 'allocated_hsa', allowedUnit: 'hours' },
+    };
+    const data = donutData(tile, lines, [{ allocated_hsa: 0.5 }]);
+    expect(data.center).toBe(960);
+    expect(data.segments.map((s) => s.value)).toEqual([900, 60]);
+    expect(data.outside?.value).toBe(90);
+    expect(data.compare).toMatchObject({ needed: 60, allowed: 30, exceeded: true });
+    expect(tileResources(tile)).toEqual(['trmd_syntheses', 'trmd_budgets']);
+  });
+
+  it('fait la moyenne sur toute la population, y compris les lignes sans trou', () => {
+    const lines = [
+      { resource_type: 'student_profile', gap_minutes: 120, student_count: 10, over_tolerance: true },
+      { resource_type: 'student_profile', gap_minutes: 0, student_count: 30, over_tolerance: false },
+      { resource_type: 'teacher', gap_minutes: 60, student_count: 1, over_tolerance: false },
+    ];
+    const tile: TileConfig = {
+      id: 'quality', type: 'stats', field: 'gap_minutes', weightField: 'student_count', groupBy: 'resource_type',
+      categories: [{ value: 'student_profile', label: 'Élèves' }, { value: 'teacher', label: 'Enseignants' }],
+      overDomain: [['over_tolerance', '=', true]],
+    };
+    const [students, teachers] = statsRows(tile, lines);
+    expect(students.population).toBe(40);
+    expect(students.mean).toBe(30); // 120 × 10 / 40 : les 30 élèves sans trou comptent au dénominateur
+    expect(students.max).toBe(120);
+    expect(students.overCount).toBe(10);
+    expect(students.overDomain).toEqual([['resource_type', '=', 'student_profile'], ['over_tolerance', '=', true]]);
+    expect(teachers.population).toBe(1);
+    expect(teachers.mean).toBe(60);
+  });
+});
+
+describe('serpentin des étapes', () => {
+  it('répartit les étapes en lignes aussi égales que possible', () => {
+    expect(trailPerRow(6, 3)).toBe(3);
+    expect(trailPerRow(4, 3)).toBe(2); // 2 + 2, pas 3 + 1
+    expect(trailPerRow(5, 3)).toBe(3);
+    expect(trailPerRow(2, 3)).toBe(2);
+    expect(trailPerRow(6, 2)).toBe(2);
+  });
+
+  it('alterne le sens des lignes, place les virages et colore le trait jusqu\'à la première étape non terminée', () => {
+    const layout = trailLayout(['done', 'done', 'done', 'running', 'done', 'running'], 3);
+    expect(layout.perRow).toBe(3);
+    expect(layout.rows.map((row) => row.cells.map((cell) => `${cell.index}@${cell.col}`)))
+      .toEqual([['0@0', '1@1', '2@2'], ['3@2', '4@1', '5@0']]);
+    expect(layout.rows[0].lines).toEqual([{ index: 0, done: true, fromCol: 0 }, { index: 1, done: true, fromCol: 1 }]);
+    expect(layout.rows[0].turn).toEqual({ index: 2, done: true, side: 'right' }); // vers « Placement », en cours
+    expect(layout.rows[1].lines).toEqual([{ index: 3, done: false, fromCol: 1 }, { index: 4, done: false, fromCol: 0 }]);
+    expect(layout.rows[1].turn).toBeNull();
+  });
+
+  it('tourne à gauche au bout d\'une ligne impaire', () => {
+    const layout = trailLayout(['done', 'done', 'done', 'done', 'done'], 2);
+    expect(layout.rows.map((row) => row.turn?.side ?? null)).toEqual(['right', 'left', null]);
+    expect(layout.rows[2].cells).toEqual([{ index: 4, col: 0 }]);
+  });
+});

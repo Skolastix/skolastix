@@ -6,8 +6,8 @@ destiné à accueillir tout futur test lié aux droits/habilitations.
 import json
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base, AccessDeniedError
-from backend.app.models import (
+from backend.app.core.models.base import Base, AccessDeniedError
+from backend.app.core.models import (
     School, Discipline, Subject, Division, Mef, MefDivision, RefGrade, Student, Course,
     User, ResGroup, IrModelAccess, SystemSetting, Teacher, Modality, RefWeightingCoefficient,
 )
@@ -70,7 +70,7 @@ class TestRpcGuard:
     """
     def test_undecorated_method_refused_when_user_set(self, db_session):
         from fastapi import HTTPException
-        from backend.app.api.generic import make_class_call_endpoint, CallPayload
+        from backend.app.core.api.generic import make_class_call_endpoint, CallPayload
 
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
         group = ResGroup.create(db_session, {"name": "Tout"})
@@ -84,7 +84,7 @@ class TestRpcGuard:
         assert exc_info.value.status_code == 403
 
     def test_decorated_method_allowed_with_matching_access(self, db_session):
-        from backend.app.api.generic import make_instance_call_endpoint, CallPayload
+        from backend.app.core.api.generic import make_instance_call_endpoint, CallPayload
 
         school = School.create(db_session, {"uai": "1234567A", "name": "Test"})  # mode système
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -100,7 +100,7 @@ class TestRpcGuard:
     def test_decorated_method_refused_without_matching_access(self, db_session):
         """Lecture seule accordée (l'instance est visible) mais pas écriture (exigée par la méthode) : 403, pas 404."""
         from fastapi import HTTPException
-        from backend.app.api.generic import make_instance_call_endpoint, CallPayload
+        from backend.app.core.api.generic import make_instance_call_endpoint, CallPayload
 
         school = School.create(db_session, {"uai": "1234567A", "name": "Test"})  # mode système
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -320,7 +320,7 @@ class TestDisplayNameUnchecked:
         aucun droit de lecture sur schools doit quand même pouvoir résoudre le libellé d'une école
         référencée ailleurs (ex: pour l'affichage d'un menu déroulant) — jamais ses autres champs.
         """
-        from backend.app.api.generic import make_display_name_endpoint
+        from backend.app.core.api.generic import make_display_name_endpoint
 
         school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})  # mode système
         user = User.create(db_session, {"first_name": "A", "last_name": "A", "email": None})
@@ -337,7 +337,7 @@ class TestDisplayNameUnchecked:
 
     def test_display_name_endpoint_404_for_unknown_id(self, db_session):
         from fastapi import HTTPException
-        from backend.app.api.generic import make_display_name_endpoint
+        from backend.app.core.api.generic import make_display_name_endpoint
 
         endpoint = make_display_name_endpoint(School)
         with pytest.raises(HTTPException) as exc_info:
@@ -353,7 +353,7 @@ class TestAdminSeedCoverage:
         réelle OU TransientModel — voir le piège documenté dans seed_admin_access) n'en a pas.
         """
         from backend.app.core.init_db import seed_admin_access, _all_transient_model_subclasses
-        from backend.app.models.base import TransientModel
+        from backend.app.core.models.base import TransientModel
 
         seed_admin_access(db_session)
 
@@ -558,7 +558,7 @@ class TestLastAdminGuard:
 
     def test_deleting_a_person_record_linked_to_the_last_admin_is_blocked(self, db_session):
         """HasUserAccount.delete() (Teacher/Student/...) route par User.delete() — même garde-fou."""
-        from backend.app.models import Teacher
+        from backend.app.core.models import Teacher
 
         admin_group = self._admin_group(db_session)
         school = School.create(db_session, {"uai": "1234567A", "name": "Collège Test"})

@@ -1002,11 +1002,23 @@ fn gap_minutes_for_single_week_view(rows: &[(i64, i64, i64)]) -> i64 {
 /// réelle, puis on retient la PIRE des deux. Si rien n'alterne (tout en "W", cas courant), les deux
 /// vues sont identiques — aucun changement de comportement.
 fn weekly_gap_minutes(rows: &CollectedVec<(i64, i64, i64, String)>) -> i64 {
-    let view_a: Vec<(i64, i64, i64)> = rows.iter()
+    weekly_gap_minutes_of(rows.iter())
+}
+
+/// Corps de `weekly_gap_minutes`, sur n'importe quelle suite de lignes (day_of_week,
+/// minutes_from_midnight, duration_minutes, week_type) — partagé avec `quality.rs`
+/// (`timetable_quality`, tableau de bord, architecture.md § 28.Q) pour qu'un trou n'ait qu'UNE
+/// définition : celle que les contraintes `Teacher/Division gap minimization` pénalisent.
+pub fn weekly_gap_minutes_of<'a, I>(rows: I) -> i64
+where
+    I: IntoIterator<Item = &'a (i64, i64, i64, String)>,
+{
+    let rows: Vec<&'a (i64, i64, i64, String)> = rows.into_iter().collect();
+    let view_a: Vec<(i64, i64, i64)> = rows.iter().copied()
         .filter(|(_, _, _, wt)| weeks_overlap(wt, "A"))
         .map(|(day, start, duration, _)| (*day, *start, *duration))
         .collect();
-    let view_b: Vec<(i64, i64, i64)> = rows.iter()
+    let view_b: Vec<(i64, i64, i64)> = rows.iter().copied()
         .filter(|(_, _, _, wt)| weeks_overlap(wt, "B"))
         .map(|(day, start, duration, _)| (*day, *start, *duration))
         .collect();
@@ -3070,7 +3082,7 @@ pub fn subject_group_course_order_group_after_optional() -> impl IncrementalCons
 ///    plus, a un override correspondant (même jointure que `subject_incompatible_same_day_*` vers
 ///    `ResourceConstraint`), annulant exactement la pénalité de base pour ces paires-là.
 /// Mathématiquement équivalent à l'anti-join Python SEULEMENT parce que `SubjectToSubjectConstraint`
-/// porte un `UniqueConstraint('target_subject_a_id', 'target_subject_b_id')` (`backend/app/models/
+/// porte un `UniqueConstraint('target_subject_a_id', 'target_subject_b_id')` (`backend/app/core/models/
 /// constraint.py`) : pour un sujet A auto-pairé (A==B, seul cas pertinent ici puisque `c1.subject_id
 /// == c2.subject_id` est déjà imposé par le premier `.join()`), il existe AU PLUS UNE ligne
 /// d'override — `_override_cancel` ne peut donc jamais récompenser DEUX FOIS la même paire (ce qui

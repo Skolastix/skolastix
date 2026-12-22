@@ -53,6 +53,16 @@ def assert_consistent_solver_configuration() -> None:
             f'"solverforge", ou execution_mode à "server", dans la section timetable_solver '
             f'd\'instance.yaml (anciens noms : SOLVER_ENGINE, SOLVER_EXECUTION_MODE).'
         )
+    # Instance de démonstration ouverte à tous (specs/architecture.md §27.I) : le calcul tourne dans
+    # le navigateur du visiteur. En mode serveur, chaque visiteur occuperait le processeur de la
+    # machine pendant toute la durée du calcul, et quelques-uns suffiraient à la saturer.
+    from backend.app.core.config import settings
+    if settings.demo_instance and solver_config.execution_mode != "client":
+        raise SolverConfigurationError(
+            f'demo_instance: true exige timetable_solver.execution_mode="client" (configuré : '
+            f'"{solver_config.execution_mode}") : sur une instance de démonstration publique, le calcul '
+            f'tourne dans le navigateur du visiteur, jamais sur le serveur.'
+        )
 
 
 class _PerDbSolverState:

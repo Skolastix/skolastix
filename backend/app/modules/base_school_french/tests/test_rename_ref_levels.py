@@ -1,5 +1,5 @@
 """
-Migration 1.1.0 de base_school_french : `RefLevel` devient `RefTeacherRank` (plan_modularite.md § 6.3),
+Migration 1.1.0 de base_school_french : `RefLevel` devient `RefTeacherRank` (specs/archive/plan_modularite.md § 6.3),
 sur une base à l'ancien schéma — SQLite et PostgreSQL.
 """
 import importlib

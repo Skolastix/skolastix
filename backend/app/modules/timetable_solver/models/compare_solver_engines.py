@@ -25,7 +25,7 @@ sont mesurés — c'est tout ce que la comparaison "temps + score à budget éga
 chaque session est explicitement `rollback()`ée avant fermeture, jamais committée.
 
 Usage :
-    PYO3_PYTHON=/home/ubuntu/klepsydrix/backend/.venv/bin/python \\
+    PYO3_PYTHON="$PWD/backend/.venv/bin/python" \\
     backend/.venv/bin/python -m backend.app.modules.timetable_solver.models.compare_solver_engines \\
         [--repetitions 3] [--course-placement-seconds 15] [--classroom-assignment-seconds 15] \\
         [--teachers 8] [--courses 25] [--classrooms 6] [--real-demo-data]
@@ -45,11 +45,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.database import SessionLocal
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.base_school.models.discipline import Discipline
 from backend.app.modules.base_school.models.subject import Subject
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_base.models.course import Course

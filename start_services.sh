@@ -11,8 +11,9 @@ FRONTEND_DIR="$BASE_DIR/frontend"
 # Les mêmes valeurs doivent être données à stop/status/restart (ou exportées une fois pour toutes,
 # par exemple dans ~/.bashrc). Elles sont transmises au serveur Vite, dont le proxy /api vise
 # SKOLASTIX_BACKEND_PORT (frontend/vite.config.ts).
-BACKEND_PORT=${SKOLASTIX_BACKEND_PORT:-8000}
-FRONTEND_PORT=${SKOLASTIX_FRONTEND_PORT:-3000}
+# Anciens noms KLEPSYDRIX_* acceptés à défaut (habitudes d'avant le changement de nom).
+BACKEND_PORT=${SKOLASTIX_BACKEND_PORT:-${KLEPSYDRIX_BACKEND_PORT:-8000}}
+FRONTEND_PORT=${SKOLASTIX_FRONTEND_PORT:-${KLEPSYDRIX_FRONTEND_PORT:-3000}}
 BACKEND_STOP_TIMEOUT=90  # secondes avant kill -9, voir stop_services
 
 # Marqueurs reconnaissant NOS process dans leur ligne de commande : l'interpréteur du venv de CE

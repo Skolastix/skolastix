@@ -4,8 +4,8 @@ from sqlalchemy import Integer, String, Boolean, Date, ForeignKey, Enum, false a
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm import Session
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
-from backend.app.models.base import Base, constrains, exposed
-from backend.app.models.user import HasUserAccount
+from backend.app.core.models.base import Base, constrains, exposed
+from backend.app.core.models.user import HasUserAccount
 from backend.app.core.i18n import _, N_
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
 

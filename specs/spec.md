@@ -150,7 +150,7 @@ temps** de la suite, c'est-à-dire les modules `timetable_*`.
 | Menus et écrans | Le nom fonctionnel (« Emploi du temps », « Pré-rentrée ») |
 | Distribution Windows : installateur (`Skolastix-<version>-setup.exe`), archive, lanceur `Skolastix.cmd`, dossiers `%LOCALAPPDATA%\Programs\Skolastix` et `%LOCALAPPDATA%\Skolastix`, entrée de démarrage automatique | Skolastix (renommés avant la première version publiée : aucune installation à migrer) |
 | Messages du serveur et de l'application de bureau, courriels, assistant IA, documentation | Skolastix ; l'assistant sait que l'application emplois du temps s'appelle Klepsydrix |
-| Noms techniques : paquet `skolastix_desktop`, en-tête HTTP `X-Skolastix-Database`, cookies `skolastix_db` et `skolastix_session`, services systemd (`skolastix`, `skolastix-solver`), filtres fail2ban (`skolastix-*`), journaux (`/var/log/skolastix`, `skolastix.log`), préfixe des bases PostgreSQL (`skolastix_`), compte de démonstration `demo@skolastix.fr`, adresses internes `skolastix:` et `skolastix-report:` des liens de l'assistant, variables d'environnement `SKOLASTIX_*` (l'ancien `KLEPSYDRIX_CONFIG` reste lu à défaut de `SKOLASTIX_CONFIG`) | Skolastix |
+| Noms techniques : paquet `skolastix_desktop`, en-tête HTTP `X-Skolastix-Database`, cookies `skolastix_db` et `skolastix_session`, services systemd (`skolastix`, `skolastix-solver`), filtres fail2ban (`skolastix-*`), journaux (`/var/log/skolastix`, `skolastix.log`), préfixe des bases PostgreSQL (`skolastix_`), compte de démonstration `demo@skolastix.app`, adresses internes `skolastix:` et `skolastix-report:` des liens de l'assistant, variables d'environnement `SKOLASTIX_*` (l'ancien `KLEPSYDRIX_CONFIG` reste lu à défaut de `SKOLASTIX_CONFIG`) | Skolastix |
 | Noms techniques encore en `klepsydrix` : crates Rust `klepsydrix_solver_*`, paquet Java `org.klepsydrix.heatmap`, quelques noms internes (réglages et fichiers temporaires) | Inchangés pour l'instant : les renommer touche la compilation du moteur |
 
 Les futurs grands modules pourront recevoir à leur tour un nom en « -ix », formé sur une racine latine ou
@@ -179,13 +179,208 @@ L'application est découpée en modules, que l'administrateur de l'instance choi
 enseignants, personnels, matières, MEF, élèves, et les imports si `base_school_french` est là) et
 « Paramètres ». Chaque module de l'emploi du temps reprend ensuite les menus qui le concernent dans les
 rubriques actuelles (« Emploi du temps », « Pré-rentrée ») ; **avec tous les modules, le menu est
-exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée.
+exactement celui d'avant le découpage** et « Établissement », devenue vide, n'est pas affichée. Le
+« Tableau de bord » (ci-dessous), ajouté après le découpage, coiffe le menu quels que soient les modules.
 
 **Modules actifs par base.** Les modules choisis pour l'instance sont actifs dans toutes ses bases. La
 console d'administration permet, pour une base, d'en **désactiver** : le module disparaît alors de
 cette base seulement (menus, écrans, champs qu'il ajoute, droits, rapports, accès par l'API), mais ses
 données restent et reviennent s'il est réactivé. Un module dont dépend un module actif ne se désactive
 pas ; un module ne se réactive pas avant ceux dont il dépend.
+
+### Tableau de bord
+
+*Statut : implémenté (décembre 2026), première version.* Mécanisme : [architecture.md § 28.Q](architecture.md).
+
+**Pourquoi.** Le planificateur ouvre Skolastix pour avancer sa campagne (préparation de rentrée,
+construction de l'emploi du temps, remontée STS-web). Le tableau de bord répond, dès la connexion, à
+trois questions : **où en suis-je ?**, **qu'est-ce qui reste à traiter ?** et **l'emploi du temps
+obtenu est-il bon ?** Il ne cherche pas à montrer que tout va bien : un indicateur qui n'appelle aucune
+action n'y a pas sa place.
+
+**Accès.** Entrée « Tableau de bord », **première du menu**, seule au-dessus des rubriques. C'est la page
+ouverte à la connexion quand l'URL ne désigne pas un autre écran (une URL profonde garde la priorité).
+Visible de tout compte de la base ; chacun n'y voit que ce que ses droits lui permettent de lire.
+
+**Disposition.** Deux colonnes. À gauche (la plus large), les étapes d'avancement disposées en
+serpentin — trois par ligne (deux si la colonne est étroite), une ligne de gauche à droite, la suivante
+de droite à gauche, reliées par un trait coloré jusqu'à la première étape non terminée —, puis les
+points à traiter. À droite, la dotation horaire globale puis la qualité de l'emploi du temps. Les
+textes sont dimensionnés pour une lecture confortable au zoom 100 %.
+
+#### 1. Avancement de la campagne
+
+Une frise d'étapes, chacune avec son état et une ligne de détail chiffrée. L'état est **calculé** à
+partir des données, jamais coché à la main :
+- *à faire* : l'étape n'est pas commencée (condition de la dernière colonne ci-dessous) ;
+- *terminée* : elle est commencée et aucun de ses points à traiter n'est *bloquant* ou *à corriger*
+  (§ 2) — les points *à vérifier* n'empêchent pas une étape d'être terminée ;
+- *en cours* : dans tous les autres cas.
+
+Une étape dont le module est absent ou désactivé disparaît de la frise. **Un clic sur une étape filtre
+les points à traiter sur cette étape** ; un second clic retire le filtre.
+
+| Étape | Module | Détail affiché | Commencée quand |
+|---|---|---|---|
+| Établissement | `base_school` | nombre de classes | au moins une classe existe |
+| Services | `timetable_preparation` | services pourvus / total | au moins un service existe |
+| Cours | `timetable_preparation` | nombre de cours (hors cours composés parents) | au moins un cours existe |
+| Placement | `timetable_base` | cours placés / total (hors cours composés parents) | au moins un cours est placé |
+| Salles | `timetable_base` | cours placés encore en attente de salle | au moins un cours placé a une exigence de salle |
+| Remontée STS-web | `timetable_french` | cours à remonter | au moins un cours est placé |
+
+L'étape « Services » appartient à `timetable_preparation`, qui porte les écrans des services : sans
+lui, aucun service n'est visible dans l'application.
+
+Une étape est donc terminée exactement quand ses points à traiter sont réglés : « Placement » l'est
+quand plus aucun cours n'est non placé ni en violation d'une règle stricte.
+
+#### 2. Points à traiter
+
+Une liste d'anomalies. Chaque ligne donne un libellé, un nombre, sa gravité et son étape, et ouvre, d'un
+clic, **la liste filtrée exactement sur les éléments comptés** : le nombre affiché et le nombre de lignes
+de la liste ouverte sont toujours égaux. Quand un écran permet de corriger directement (assistant de
+ventilation, de génération…), la ligne propose cette action en plus du lien. Une anomalie à zéro n'est
+pas affichée ; sans aucune anomalie, le bloc affiche « Rien à traiter ».
+
+**Gravités**, dans l'ordre de tri :
+- **bloquant** : empêche le calcul automatique ou l'export, ou rend l'emploi du temps invalide ;
+- **à corriger** : le calcul tourne, mais son résultat sera faux ou incomplet (un élève qui ne suit pas
+  un enseignement, une salle trop petite) ;
+- **à vérifier** : situation souvent voulue, mais à confirmer (un enseignant en sous-service).
+
+À gravité égale, l'ordre suit celui des étapes de la frise.
+
+**Catalogue.** La liste est ouverte : chaque module apporte ses points à traiter sans toucher aux
+autres. La colonne « V1 » marque ceux livrés dans la première version ; les autres sont retenus, à
+livrer ensuite, dans l'ordre que l'usage dictera.
+
+| Étape | Point à traiter | Module | Gravité | V1 |
+|---|---|---|---|---|
+| Établissement | Élèves absents d'une partition de leur classe (ils ne suivent aucun des cours de cette partition ; normal pour une option facultative) | `base_school` | à vérifier | |
+| Établissement | Groupes dont l'effectif déclaré diffère du nombre d'élèves inscrits dans ses parties | `base_school` | à vérifier | |
+| Établissement | Classes sans élève | `base_school` | à vérifier | ✔ |
+| Services | Services sans enseignant | `timetable_preparation` | à corriger | ✔ |
+| Services | Besoins non couverts par l'affectation automatique des enseignants | `timetable_preparation` | à corriger | |
+| Services | Enseignants en sous-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
+| Services | Enseignants en sur-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
+| Services | Disciplines dont les besoins dépassent les moyens (HSA nécessaires) au-delà des HSA allouées | `timetable_preparation` | à vérifier | ✔ |
+| Services | Groupes de spécialité sous leur seuil d'ouverture | `timetable_preparation` | à vérifier | |
+| Services | Élèves sans vœu de spécialité, ou dont un vœu n'est servi par aucun groupe | `timetable_preparation` | à corriger | |
+| Cours | Services dont les heures ne sont pas entièrement couvertes par des cours générés | `timetable_preparation` | à corriger | |
+| Cours | Cours composés non ou partiellement ventilés | `timetable_base` | bloquant | ✔ |
+| Cours | Cours sans enseignant | `timetable_base` | à vérifier | |
+| Cours | Cours sans public (ni classe, ni groupe, ni partie de classe) | `timetable_base` | à corriger | |
+| Placement | Ressources dont les heures de cours dépassent les créneaux où elles sont disponibles (placement impossible par construction) | `timetable_base` | bloquant | |
+| Placement | Services de demi-pension non conformes à la grille horaire (le calcul refuse de démarrer) | `timetable_base` | bloquant | |
+| Placement | Cours non placés (hors cours composés parents) | `timetable_base` | à corriger | ✔ |
+| Placement | Cours placés en violation d'une règle stricte (indisponibilité ajoutée après coup, cours verrouillé en conflit, salle trop petite ou inadaptée…) | `timetable_solver` | bloquant | ✔ |
+| Placement | Élèves ou enseignants sans pause déjeuner un jour donné | `timetable_solver` | bloquant | |
+| Placement | Capacité d'un service de demi-pension dépassée un jour donné | `timetable_solver` | à corriger | |
+| Salles | Cours placés en attente de salle (exigence portant encore sur un groupe de salles) | `timetable_base` | à corriger | ✔ |
+| Salles | Cours dans une salle trop petite pour leur effectif | `timetable_solver` | à corriger | (dans les règles strictes) |
+| Salles | Cours dans une salle d'un type inadapté | `timetable_solver` | à corriger | (dans les règles strictes) |
+| Remontée STS-web | Anomalies bloquantes de l'audit d'export | `timetable_french` | bloquant | ✔ |
+| Remontée STS-web | Avertissements de l'audit d'export | `timetable_french` | à vérifier | ✔ |
+
+« Élèves sans classe », d'abord envisagé, est impossible : la classe d'un élève est obligatoire. Les
+salles trop petites ou inadaptées sont des règles strictes du placement : elles apparaissent, avec leur
+libellé, dans la liste des cours en violation d'une règle stricte.
+
+**Écrans ouverts par les points à traiter.** Chaque point ouvre une liste existante filtrée (classes,
+cours, enseignants, TRMD), ou l'un des quatre écrans ajoutés pour l'occasion, tous en lecture seule :
+- **Pré-rentrée › Liste des services** : tous les services, à plat (classe, groupe, matière,
+  discipline, enseignants, effectif, durée hebdomadaire) ;
+- **Pré-rentrée › Contrôle de la remontée STS-web** : les anomalies de l'audit d'export (gravité,
+  contrôle, objet en cause, anomalie), sans avoir à lancer l'assistant d'export ;
+- **Emploi du temps › Qualité** : voir § 4 ;
+- **Emploi du temps › Règles strictes enfreintes** : un cours par ligne, avec les règles qu'il enfreint
+  (libellé français pour les plus courantes, nom de la contrainte sinon).
+
+Les points du module `timetable_solver` reprennent les contraintes du moteur (même définition, même
+nom) : ils ne sont donc affichés que si ce module est actif. Les dépassements des **objectifs**
+(trous au-delà de la tolérance, vœux orange non respectés…) ne sont pas des points à traiter : ils
+relèvent de la qualité (§ 4).
+
+#### 3. Dotation horaire globale
+
+Graphique en anneau, à partir de la synthèse TRMD (`TrmdLine`, sommée sur toutes les disciplines) et de
+la dotation saisie (`TRMDBudget`). Le centre affiche les **besoins totaux** (heures pondérées + ARE). Les
+segments les répartissent :
+
+| Segment | Calcul (somme sur les disciplines) |
+|---|---|
+| Heures postes employées | `min(total_needs, total_ressource_duration_minutes)` |
+| Heures supplémentaires nécessaires | `total_hsa_duration_minutes` |
+
+et un troisième segment, à part (anneau extérieur ou segment grisé), pour les **heures postes non
+employées** (`total_gap_duration_minutes` : moyens au-delà des besoins). La légende donne les trois
+valeurs en heures. Sous l'anneau, une ligne compare les **HSA nécessaires** aux **HSA allouées**
+(`Σ allocated_hsa`) et passe en rouge en cas de dépassement. Un clic ouvre l'écran TRMD. Sans dotation
+saisie, la ligne l'indique (« aucune dotation saisie »). Le bloc n'existe qu'avec
+`timetable_preparation`.
+
+#### 4. Qualité de l'emploi du temps
+
+Le bloc mesure l'emploi du temps **tel qu'il est en base** (placé à la main ou calculé), et non le
+dernier calcul. Il est **fourni par le moteur de résolution** (module `timetable_solver`) : un trou, un
+vœu respecté ou une amplitude y sont calculés par le même code que les contraintes, ce qui garantit que
+le tableau de bord et le solveur parlent de la même chose (règle des semaines A/B, déduction du repas
+BR-006 comprises). Sans `timetable_solver`, le bloc est absent.
+
+Première version, deux indicateurs principaux :
+
+- **Trous par élève** : somme des heures de trou hebdomadaires de tous les élèves, divisée par le
+  **nombre total d'élèves** ;
+- **Trous par enseignant** : somme des heures de trou hebdomadaires des enseignants, divisée par le
+  **nombre total d'enseignants qui ont au moins un cours** (placé ou non).
+
+**Dénominateur.** La moyenne porte sur toute la population, pas sur ceux qui ont des trous : un élève ou
+un enseignant sans aucun trou compte pour zéro et pèse dans la moyenne comme les autres. Un élève sans
+aucun cours placé compte aussi pour zéro : la moyenne n'a donc de sens qu'une fois le placement avancé,
+ce que la frise rend visible. Tous les élèves comptent (la classe d'un élève est obligatoire) ; seuls
+sont exclus les enseignants sans aucun cours (absents de l'emploi du temps de l'établissement). Le
+nombre retenu au dénominateur est affiché sous la moyenne (« sur 812 »).
+
+Le **trou hebdomadaire** a la définition de BR-003 : temps libre entre le premier et le dernier cours de
+chaque journée (jamais les bords de journée), sommé sur la semaine ; avec des cours en alternance, on
+calcule la semaine A et la semaine B et on retient la pire des deux ; la pause déjeuner est déduite
+(BR-006) dès que la demi-pension est en place. Seuls les cours placés comptent.
+
+Chaque moyenne est accompagnée du **maximum** et du **nombre d'élèves (ou d'enseignants) au-delà de
+leur tolérance** (`max_gap_hours_per_week` de la contrainte de leur classe, ou de l'enseignant). Ce
+nombre ouvre un nouvel écran **« Qualité »** (rubrique « Emploi du temps »), filtré sur ces lignes : il
+liste chaque enseignant et chaque profil d'élèves (voir ci-dessous) avec son trou hebdomadaire et sa
+tolérance, triés du plus grand trou au plus petit — y compris ceux qui n'ont aucun trou, en fin de liste.
+L'écran reprend les mêmes statistiques en tête, à gauche de la liste.
+
+**Emploi du temps d'un élève.** Le solveur raisonne sur les classes, les parties de classe et les
+groupes, jamais sur les élèves. La moyenne par élève ne peut pas se déduire des trous de la classe :
+si la moitié A a cours à 8h et la moitié B à 9h, la classe n'a aucun trou, mais chaque élève en a un.
+Un élève suit un cours placé si l'une des conditions suivantes est vraie :
+- le cours vise une de ses parties de classe (directement, ou par un groupe qui la contient) ;
+- le cours vise sa classe sans la restreindre à des parties.
+
+Les liens élève–partie de classe retenus sont ceux en cours (`student_class_part_links` sans date de
+fin, comme partout ailleurs dans l'application : `Student.class_parts`). Les élèves qui ont exactement la même classe et les mêmes parties de classe ont le même
+emploi du temps : le calcul se fait par **profil** (combinaison distincte classe + parties), pondéré
+par le nombre d'élèves du profil — quelques centaines de profils au plus, même pour un grand lycée.
+
+Indicateurs suivants, retenus pour plus tard : amplitude moyenne des journées (élèves, enseignants),
+demi-journées libérées des enseignants, part des vœux orange respectés et des vœux verts obtenus,
+nombre de jours de présence des enseignants, score `H / M / S` courant.
+
+#### Fraîcheur
+
+Les chiffres sont recalculés à chaque affichage de la page et par un bouton « Actualiser » ; pas de mise
+à jour en temps réel. L'heure du calcul est affichée. Le bloc qualité, plus coûteux, se charge après les
+autres, sans retarder l'affichage de la page.
+
+#### Hors de la première version
+
+À reconsidérer selon l'usage : personnalisation par l'utilisateur (choix et disposition des blocs) ;
+historique et évolution dans le temps ; tableau de difficulté par enseignant (indisponibilités, charge)
+avant calcul ; question à l'assistant à partir d'une anomalie.
 
 ### Assistant (module `llm_base`)
 
@@ -248,6 +443,113 @@ d'imprimer. L'en-tête répété (« Édité le… — Page… ») suit la langu
 les documents, ou pour un document qui ne s'adresse pas à une personne (emploi du temps d'une salle,
 d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
 d'un enseignant et d'un personnel suivent cette règle.
+
+### Import et export de données
+
+Fonction du socle, disponible sur **toute liste générique** et pour **tout modèle**, sans
+développement propre à chaque écran (mécanisme : architecture.md § 29 ; chantier :
+[plan_import_export.md](archive/plan_import_export.md)).
+
+**Qui peut exporter.** Deux conditions cumulées : appartenir au groupe **« Export de données »**, et
+avoir le droit de lecture sur le modèle. Les lignes exportées restent filtrées par les domaines de
+l'utilisateur : un export ne montre jamais plus que l'écran (FR-017). Le groupe Admin implique
+« Export de données » et « Import de données » ; les autres comptes n'en font pas partie par défaut,
+l'administrateur les y ajoute dans « Comptes & droits ».
+
+**Ce qui est exporté.** Depuis le menu **« Importer / Exporter »** de la barre d'actions de la liste
+(intitulé « Exporter » ou « Importer » seulement pour un compte qui n'a qu'un des deux droits) :
+- les lignes **sélectionnées**, ou, sans sélection, **toute la liste telle qu'elle est affichée**
+  (filtres et tri appliqués, toutes pages confondues), dans l'ordre affiché ;
+- les **colonnes visibles**, sous leur libellé d'écran ;
+- les **valeurs affichées** : libellé d'une sélection, nom de l'objet lié pour une relation, noms
+  séparés par des virgules pour une relation multiple, « Oui »/« Non » pour un booléen en CSV.
+- Une désignation incomplète (une ligne sélectionnée devenue inaccessible) est refusée, plutôt que
+  de produire un fichier amputé d'apparence complète.
+
+**Formats.** Excel (`.xlsx`), LibreOffice (`.ods`), CSV (UTF-8 avec BOM, séparateur point-virgule,
+virgule décimale : ce qu'Excel ouvre correctement en français). Les classeurs gardent les types
+(dates, nombres, booléens). Le XML générique n'est pas proposé : les formats propres à un système
+tiers (STS-web, SIECLE) gardent leurs assistants dédiés.
+
+**Copier vers un tableur (Ctrl+C / Cmd+C).** Sur une liste, avec au moins une ligne sélectionnée et
+le droit d'exporter : les lignes sélectionnées (colonnes visibles, valeurs affichées, en-têtes
+compris) sont copiées en texte séparé par des tabulations, que LibreOffice ou Excel collent en
+cellules. Sans effet quand du texte est sélectionné à l'écran (copie normale du navigateur) ou quand
+le curseur est dans un champ de saisie.
+
+**Sécurité des fichiers.** Une valeur qui ressemble à une formule de tableur (`=`, `+`, `-`, `@` en
+tête) est neutralisée à l'export, pour qu'un tableur ne l'exécute jamais. XLSX et ODS sont refusés
+au-delà de 200 Mo une fois décompressés (« bombe ZIP »).
+
+**Export compatible import.** Menu « Importer / Exporter » › « Exporter pour réimporter » : le même export, avec
+en tête une colonne `id` (identifiant externe), les relations désignées par l'identifiant externe de
+leur cible (colonnes `champ/id`), les colonnes titrées par leur nom technique, et une relation à
+plusieurs lignes (one2many) écrite sur une ligne par enfant. C'est le point de départ recommandé pour
+modifier des données existantes dans un tableur puis les réimporter.
+
+**Qui peut importer.** Appartenir au groupe **« Import de données »**, et avoir sur le modèle le droit
+de création (lignes nouvelles) ou de modification (lignes existantes) ; un domaine de droits
+s'applique aussi (une ligne hors domaine ne peut pas être mise à jour). Toutes les listes sont
+importables, sauf un modèle qui le refuse explicitement (`__importable__ = False`) et les assistants.
+
+**Déroulé de l'import** (menu « Importer / Exporter » › « Importer… », assistant en quatre étapes) :
+1. **Fichier** : CSV (séparateur et encodage détectés), Excel (`.xlsx`) ou LibreOffice (`.ods`),
+   feuille au choix ; la première ligne non vide donne les noms des colonnes.
+2. **Correspondance des colonnes** : proposée d'office (nom technique du champ, puis libellé, sans
+   tenir compte des accents ni de la casse), corrigible colonne par colonne ; une colonne sans champ
+   est ignorée, et signalée.
+3. **Test** : l'import est exécuté en entier — conversions, relations, règles métier et contrôles
+   d'intégrité compris — puis annulé. Le rapport donne, par ligne du fichier, chaque erreur.
+4. **Import** : la même exécution, enregistrée **seulement s'il n'y a aucune erreur**.
+
+**Règles d'import.**
+- **Tout ou rien** : la moindre erreur annule tout l'import ; le rapport liste toutes les erreurs du
+  fichier, pas seulement la première.
+- **Identification des lignes** : une colonne `id` porte l'identifiant externe. Identifiant connu →
+  la ligne met à jour l'enregistrement ; identifiant inconnu → elle crée un enregistrement qui porte
+  cet identifiant (un fichier venu d'un autre logiciel, `logiciel_x.prof_1234`, se réimporte ensuite
+  sans doublon) ; identifiant présent deux fois dans le fichier → erreur sur les deux lignes ;
+  identifiant d'un enregistrement que l'utilisateur ne peut pas lire → refus, sans dire s'il existe.
+  **Sans colonne `id`**, chaque ligne crée un enregistrement : réimporter deux fois le même fichier
+  crée des doublons.
+- **Relations** : `champ/id` désigne la cible par son identifiant externe ; `champ` par son nom affiché
+  exact (à défaut, sans tenir compte de la casse), parmi les enregistrements lisibles. Introuvable ou
+  porté par plusieurs enregistrements → erreur, jamais un choix au hasard. Une relation multiple
+  (many2many) s'écrit comme une liste séparée par des virgules.
+- **Lignes enfants (one2many possédé)** : une ligne dont les colonnes du parent sont vides continue
+  l'enregistrement précédent ; ses colonnes `relation/champ` décrivent un enfant, `relation/id` son
+  identifiant. **Par défaut**, on ajoute et modifie : les enfants existants absents du fichier sont
+  conservés. L'option **« Remplacer les lignes enfants »** supprime les enfants absents ; le test
+  annonce combien. Une seule relation one2many par import.
+- **Valeurs** : dates `JJ/MM/AAAA` ou `AAAA-MM-JJ` ; nombres à virgule ou à point, espaces de milliers
+  tolérés ; booléens oui/non, vrai/faux, 1/0, x ; sélection par sa valeur ou son libellé ; une cellule
+  vide d'une colonne associée vide le champ. Un champ obligatoire absent d'une création est signalé
+  par son libellé.
+- **Plafond** : 10 000 lignes par fichier par défaut, réglable par le paramètre système
+  `DATA_IMPORT_MAX_ROWS`.
+- L'auteur des enregistrements créés ou modifiés (champs d'audit) est l'utilisateur qui importe.
+
+**Export avec choix des colonnes.** Menu « Importer / Exporter » › « Exporter en choisissant les colonnes… » :
+une fenêtre propose l'arbre des champs exportables de la liste ; une relation se déplie pour exporter
+un champ de l'objet lié (ex. « Établissement Principal / Code UAI »), sur trois niveaux au plus. Les
+colonnes choisies s'ordonnent (monter, descendre, retirer). Une cible que l'utilisateur ne peut pas
+lire donne une cellule vide, sauf son nom. Format et export compatible import au choix.
+
+**Modèles d'export.** Un choix de colonnes s'enregistre sous un nom, pour la liste concernée ; il est
+**privé** (vu de son seul auteur) ou **partagé** (vu de tous). Seul l'auteur le modifie ou le
+supprime. Une colonne qui n'existe plus (champ d'un module retiré) est écartée à l'application du
+modèle, avec un message, sans bloquer l'export.
+
+**Correspondances mémorisées.** Après un import réussi, la correspondance colonne → champ est gardée
+pour cette liste et ce même en-tête de fichier (aux accents, à la casse et aux espaces près) ; elle
+est reproposée au fichier suivant qui a les mêmes colonnes, ce que l'assistant signale. Partagée par
+toute la base. Une colonne dont le champ a disparu depuis est à réassocier.
+
+**Coller depuis un tableur (Ctrl+V / Cmd+V).** Sur une liste, avec le droit d'importer : des lignes
+copiées dans LibreOffice ou Excel ouvrent l'assistant d'import, avec le collage comme fichier. Les
+colonnes collées sont associées, dans l'ordre, aux colonnes visibles de la liste ; une première ligne
+identique aux en-têtes de la liste (copiée avec Ctrl+C) n'est pas importée. La suite est celle de
+tout import : correspondance, test, import. Sans effet quand le curseur est dans un champ de saisie.
 
 ### Functional Requirements
 
@@ -318,6 +620,8 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
   - **Option Fond Coloré** : L'en-tête de l'onglet est entièrement rempli avec une couleur de fond spécifiée. Le texte du titre de l'onglet s'affiche alors automatiquement en blanc et en gras.
   - **Option Liseré Supérieur Coloré** : L'en-tête de l'onglet conserve son fond neutre mais affiche un liseré (bordure supérieure colorée) d'une épaisseur de quelques pixels de la couleur spécifiée dans le JSON.
 - **FR-016**: **Thème Général Clair bg-gray-300** : Le thème visuel de l'application doit être unifié vers une apparence claire et premium. L'arrière-plan de l'application doit utiliser un ton gris/blanc cassé doux correspondant à la teinte standard de design `bg-gray-300` (ou son équivalent hexadécimal/HSL clair), offrant un excellent contraste avec les textes sombres et les onglets colorés.
+
+- **FR-017**: **Confidentialité de toute lecture** : Un utilisateur ne voit jamais, par quelque écran, rapport, export ou assistant que ce soit, un enregistrement que ses droits ne lui permettent pas de lire. Seules exceptions : le nom d'un objet lié, et les champs liés (`related_field`) que l'auteur d'un modèle a choisi d'y exposer. Désigner un objet lié illisible (en suivant une relation many2one) est refusé, plutôt que présenté comme une valeur vide. Les contrôles d'intégrité et les cascades, eux, voient toutes les données : un doublon ou un chevauchement avec une ligne que l'utilisateur ne voit pas est refusé quand même. Mécanisme : architecture.md § 18.M.
 
 ### Business Rules & Solver Logic
 
@@ -417,8 +721,12 @@ deux niveaux (hard, soft).
 > **Pénalité de la règle 1** : niveau hard, graduée. Pour un emploi du temps réel et un jour, on mesure, dans chaque service concernant la ressource, le temps occupé par ses cours, et on retient le service le moins occupé : 1000 points (le poids d'une violation, voir « Hiérarchie du score ») par pas horaire occupé, arrondi au pas supérieur. Pour une ressource et un jour, on retient la pire tranche et la pire semaine de chaque profil, puis on additionne : sur les jours, et pour une classe sur ses profils en défaut. Ainsi, libérer un service pour un profil améliore toujours le score, même si d'autres profils restent en défaut. Exemple au pas de 30 minutes : un profil dont le service le moins occupé l'est 30 minutes = 1000 points, entièrement = 2000 points pour un service d'une heure. Libellé : « Demi-pension : aucun service libre » (noms techniques `division_half_board` et `teacher_half_board`, identiques dans les deux moteurs).
 >
 > **Règle 2 — capacité des services, comptée en élèves.** Les élèves qui déjeunent sur place doivent pouvoir être répartis entre les services sans dépasser la capacité de chacun (`HalfBoardService.capacity`, vide = pas de limite). Les enseignants n'occupent pas de place : la capacité ne compte que les élèves.
-> - **Qui compte** : les élèves demi-pensionnaires et internes (régime `DP` et ses régimes rattachés, comme `DI`, voir `RefRegime`). Les externes ne comptent pas. Un élève sans régime renseigné compte, par prudence.
-> - **Unités de répartition** : les élèves d'une classe qui suivent exactement les mêmes parties de classe déjeunent ensemble ; chaque combinaison réellement suivie forme une unité, dont l'effectif est le nombre de ses élèves qui comptent. Une unité ne peut être placée que dans un service pendant lequel elle est libre (ses cours : ceux de la classe entière et ceux de ses parties). Une classe dont aucun élève n'est saisi forme une seule unité, d'effectif `Division.student_count`, qui doit être libre pendant le service pour tous ses profils.
+> - **Qui compte, et quel jour** : un élève ne compte un jour donné que s'il est demi-pensionnaire et qu'il déjeune habituellement à la cantine ce jour-là. Il faut donc deux conditions :
+>   - son régime est `DP` ou l'un de ses régimes rattachés, comme `DI` (voir `RefRegime`). Les externes ne comptent jamais, et un élève sans régime renseigné non plus ;
+>   - le jour fait partie de ses jours de demi-pension (`Student.half_board_days`, §6ter). Vide = tous les jours où un service est ouvert, le cas du forfait « toutes journées ». Exemple : un élève au forfait 4 jours sans le mercredi ne compte pas le mercredi.
+>
+>   L'effectif d'un service varie donc d'un jour à l'autre. Au lancement du calcul, si au moins un service a une capacité, le logiciel signale par un avertissement non bloquant le nombre d'élèves sans régime renseigné : ils ne sont pas comptés, et une base où les régimes n'ont pas été importés rendrait la règle 2 sans effet sans que personne ne le voie.
+> - **Unités de répartition** : les élèves d'une classe qui suivent exactement les mêmes parties de classe déjeunent ensemble ; chaque combinaison réellement suivie forme une unité, dont l'effectif, pour un jour donné, est le nombre de ses élèves qui comptent ce jour-là. Une unité ne peut être placée que dans un service pendant lequel elle est libre (ses cours : ceux de la classe entière et ceux de ses parties). Une classe dont aucun élève n'est saisi forme une seule unité, d'effectif `Division.student_count` tous les jours (faute de régimes et de jours connus, tous ses élèves sont comptés), qui doit être libre pendant le service pour tous ses profils.
 > - **Répartition** : pour chaque jour, chaque tranche et chaque semaine, le logiciel cherche une répartition des unités entre les services où elles sont libres qui respecte les capacités. Ce calcul est **exact** (un problème de flot maximal, petit : quelques services, quelques centaines d'unités) : s'il existe une répartition sans dépassement, il la trouve. Il ne s'agit pas d'une nouvelle décision du solveur : la répartition se déduit des cours placés.
 > - **Pénalité** : niveau hard, 1000 points par élève qui ne trouve pas de place, en retenant la pire tranche et la pire semaine de chaque jour, puis en additionnant sur les jours. Libellé : « Demi-pension : capacité dépassée » (nom technique `half_board_capacity`).
 > - **Restitution** : la répartition retenue (quelles classes, quels groupes, combien d'élèves à chaque service, chaque jour) est consultable après le calcul, pour la vie scolaire et le service de restauration.
@@ -431,7 +739,7 @@ deux niveaux (hard, soft).
 >
 > **Pseudo-cours « Repas »** : le contournement qui crée un cours de matière filtrable (`is_excluded_from_sts`) pour représenter le repas devient inutile, et même nuisible : comme tout cours, il occupe la ressource et l'empêche d'être libre pendant un service. Un établissement qui l'utilisait doit supprimer ces cours en paramétrant ses services.
 >
-> **Mise en œuvre en deux temps** : la règle 1 d'abord (services, dispense, déduction des trous), puis la règle 2 (régimes, unités de répartition, capacité, restitution). Sans capacité renseignée sur aucun service, la règle 2 est sans effet : la première étape est donc utilisable seule.
+> **Mise en œuvre en deux temps** : la règle 1 d'abord (services, dispense, déduction des trous), puis la règle 2 (régimes et jours de demi-pension des élèves, unités de répartition, capacité, restitution). Sans capacité renseignée sur aucun service, la règle 2 est sans effet : la première étape est donc utilisable seule.
 >
 > **Limites assumées (hors périmètre)** :
 > - dans une cité scolaire, les services sont communs à tous les établissements de la base (un seul réfectoire) ;
@@ -455,6 +763,8 @@ deux niveaux (hard, soft).
 > 12. **Given** deux services de 100 places et deux classes de 60 demi-pensionnaires chacune, toutes deux libres seulement pendant le 1er service, **When** le score est calculé, **Then** 20 élèves n'ont pas de place : pénalité de 20 000 points hard. **When** l'une des classes est aussi libre pendant le 2e service, **Then** une répartition sans dépassement existe (une classe à chaque service) et la règle 2 est respectée.
 > 13. **Given** une classe de 30 élèves dont 10 externes, **When** les places sont comptées, **Then** elle occupe 20 places.
 > 14. **Given** une classe dont les demi-groupes G1 (12 demi-pensionnaires) et G2 (13) ont chacun un service libre différent, **When** la répartition est calculée, **Then** G1 et G2 sont comptés chacun dans son service (12 et 13 places), et non la classe entière dans un seul.
+> 15. **Given** une classe de 25 demi-pensionnaires dont 10 au forfait 4 jours sans le mercredi, et des services ouverts le mercredi, **When** les places sont comptées, **Then** la classe occupe 25 places du lundi au vendredi sauf le mercredi, où elle en occupe 15.
+> 16. **Given** une classe de 25 élèves dont 5 sans régime renseigné et 20 demi-pensionnaires, **When** les places sont comptées, **Then** elle occupe 20 places, et le lancement du calcul affiche un avertissement mentionnant les 5 élèves sans régime.
 
 ### Domaines de résolution du solveur : Placement des cours et Attribution des salles
 
@@ -521,9 +831,70 @@ Ce module ne vérifie pas la faisabilité agrégée multi-professeurs d'une mêm
 
 - **Serveur** (cas général) : une instance sert un ou plusieurs établissements (une base par établissement), derrière un reverse proxy HTTPS, avec SQLite ou PostgreSQL. Voir `user_doc/superadmin_doc.md`.
 - **Poste Windows autonome** : installation sur un seul poste, sans droits administrateur ni serveur, servie uniquement en local (`127.0.0.1`). Périmètre volontairement restreint : SQLite et moteur SolverForge uniquement (ni PostgreSQL, ni Timefold). Mise à jour automatique sur accord de l'utilisateur ; démarrage à l'ouverture de session optionnel, désactivé par défaut. Voir `desktop/README.md`.
+- **Instance de démonstration publique** : une instance serveur ordinaire, ouverte à tous, avec un compte public partagé. Voir ci-dessous.
+
+### Instance de démonstration publique
+
+Une instance de démonstration fait essayer le produit sans inscription : tout visiteur se connecte
+avec un même compte public, qui n'est pas administrateur. Elle se distingue d'une instance ordinaire
+par un seul réglage, `demo_instance: true` dans `instance.yaml`. Le code propre à la démo est réduit
+au minimum : le reste passe par des mécanismes qui servent aussi ailleurs (droits, sauvegarde,
+réglages existants).
+
+**Ce que déclenche le réglage :**
+- **Bandeau** sur toutes les pages, page de connexion comprise, non masquable et traduit :
+  « Instance de démonstration publique. N'intégrer aucune donnée personnelle réelle ! Cette base est
+  réinitialisée régulièrement. » ;
+- **mots de passe** : ni changement ni réinitialisation, pour aucun compte de la base. Sans cela, le
+  premier visiteur qui changerait le mot de passe du compte partagé fermerait la démo aux autres.
+  Les liens correspondants disparaissent de l'interface ;
+- **aucun envoi d'email**, quelle que soit la configuration SMTP : personne ne peut faire envoyer de
+  message à une adresse de son choix ;
+- **calcul automatique dans le navigateur uniquement** : le serveur refuse de démarrer si le calcul
+  est réglé côté serveur. Chaque visiteur calcule avec sa propre machine ;
+- **pages non indexées** par les moteurs de recherche.
+
+**Ce qui ne demande pas de code propre à la démo :**
+- **compte public** : membre du groupe « Gestionnaire » (voir « Key Entities ») : il peut tout
+  essayer sur les données, mais ne voit ni les comptes ni les droits, et ne modifie pas les
+  paramètres système. Les écrans qui écrivent des paramètres (réglages de la grille horaire, par
+  exemple) lui refusent donc l'enregistrement ;
+- **réinitialisation** : chaque nuit, la base est remplacée par une sauvegarde modèle, construite à
+  partir du jeu de démonstration ;
+- **assistant** : conservé, avec la clé du fournisseur saisie dans les paramètres de la base, que le
+  compte public ne peut ni lire ni modifier, et le quota quotidien par compte existant ;
+- **impression et envoi de fichiers** : plafonnés par les réglages existants d'`instance.yaml`.
+
+**Limites acceptées du compte partagé** : les visiteurs simultanés travaillent sur les mêmes
+données ; ce qu'un visiteur saisit est vu par les suivants jusqu'à la réinitialisation ; la langue
+choisie est commune à tous ; un visiteur peut épuiser pour la journée le quota de l'assistant.
+
+Mise en ligne : `user_doc/superadmin_doc.md` §12. Mécanismes : architecture.md §27.I.
 
 ### Key Entities
 
+- **Groupes « Export de données » et « Import de données »** (socle, `core/security.json`) : droits
+  fonctionnels d'exporter et d'importer, en plus des droits sur chaque modèle. Groupes système (ni
+  renommables ni supprimables), impliqués par les groupes Admin et Gestionnaire.
+- **Groupe « Gestionnaire »** (socle) : tous les droits métier, sans l'administration. Il ne voit ni
+  les comptes, ni les groupes, ni les droits, ni les jetons de réinitialisation, et lit les
+  paramètres système sans pouvoir les modifier. C'est le profil de la personne qui construit
+  l'emploi du temps sans gérer les comptes, et celui du compte public d'une instance de
+  démonstration. Il peut corriger le nom d'une personne rattachée à un compte (le compte suit), mais
+  pas supprimer cette personne, puisque la suppression emporte le compte. Groupe système, comme
+  Admin et Consultation.
+- **ExportTemplate (modèle d'export)** (socle) : nom, liste concernée (`resource`), colonnes (chemins,
+  liste JSON), export compatible import, partagé ou non, propriétaire (posé par le serveur, jamais
+  réassigné). Unique par (propriétaire, liste, nom).
+- **DataImportMapping (correspondance d'import mémorisée)** (socle) : liste concernée, empreinte de
+  l'en-tête du fichier, correspondance (liste JSON d'un chemin de champ ou vide par colonne). Unique
+  par (liste, empreinte). Écrite par l'assistant d'import, jamais saisie.
+- **Identifiant externe (`external_id`)** : colonne commune à tous les objets, comme les champs
+  d'audit. Texte de la forme `préfixe.nom`, unique dans la table, attribué dès la création
+  (`__auto__.<table>_<12 caractères aléatoires>` : un même identifiant ne désigne jamais deux
+  enregistrements de deux bases différentes), ou fixé par un import (`logiciel_x.prof_1234`). Un seul
+  identifiant par enregistrement. Le préfixe `__auto__` est réservé à l'application. Lisible par
+  l'API, jamais modifiable par elle, masqué d'office dans les écrans.
 
 - **Course (Cours)** : Un cours porte des attributs propres définis en amont de son placement : une durée (exprimée en nombre de créneaux élémentaires ou minutes), un libellé (généré dynamiquement à partir des ressources rattachées), un mémo (texte libre), une liste de ressources rattachables (voir ci-dessous) et une planification sur la grille horaire via des séances rattachées (0 ou 1 créneau de départ, avec extension contiguë sur la durée du cours).
   *   **Cours Simple** : Un cours qui n'est pas décomposé en cours simples enfants. Il est affiché comme un seul bloc sur la grille horaire.
@@ -626,7 +997,7 @@ Un créneau de repas de l'établissement, pendant lequel les élèves et les ens
 *   `days_of_week` : jours où le service est ouvert (liste d'entiers 1-7, 1=lundi, au moins un jour). Un jour sans aucun service n'est pas soumis à la règle (ex: le mercredi d'un collège sans repas ce jour-là).
 *   `for_divisions` : le service accueille les classes (Booléen, par défaut `True`)
 *   `for_teachers` : le service accueille les enseignants (Booléen, par défaut `True`). Au moins l'un des deux est coché. Un établissement qui ne veut gérer que la pause des enseignants ne coche que celui-ci sur tous ses services, et inversement.
-*   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte les élèves demi-pensionnaires et internes, pas les enseignants (BR-006, règle 2). L'écran propose une aide « Répartir également » qui remplit chaque capacité avec le nombre de demi-pensionnaires divisé par le nombre de services, arrondi au supérieur.
+*   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte, chaque jour, les élèves demi-pensionnaires et internes qui déjeunent ce jour-là, pas les enseignants (BR-006, règle 2). L'écran propose une aide « Répartir également » : pour chaque jour, le nombre d'élèves comptés ce jour-là divisé par le nombre de services ouverts ce jour-là, arrondi au supérieur. On retient le plus grand résultat sur la semaine, qui remplit la capacité de chaque service.
 
 **Affichage sur la grille** : les services apparaissent en surimpression légère sur la grille, avec la même prop `displayBreaks` que les récréations.
 
@@ -1154,6 +1525,8 @@ Représente un élève physique inscrit dans l'établissement, rattaché à une 
 *   `division_id` : Clé étrangère vers la **Division** (Entier)
 *   `mef_id` : Clé étrangère vers le **MEF** (formation) de l'élève (Entier). Distinct de la Division : c'est ce qui permet de distinguer, au sein d'une même classe physique, les élèves de formations différentes (ex: double-niveau, MEF Général / MEF SEGPA).
 *   `tutor_id` : Clé étrangère optionnelle vers le **Teacher** tuteur de l'élève (Entier, relation N-à-1, `SET NULL`)
+*   `regime_id` : Clé étrangère optionnelle vers le **RefRegime** de l'élève (Entier, `SET NULL`) : demi-pensionnaire (`DP`), interne (`DI`, rattaché à `DP`) ou externe (`EX`). Importé de SIECLE (`CODE_REGIME`).
+*   `half_board_days` : jours où l'élève déjeune habituellement à la cantine (liste d'entiers 1-7, 1=lundi, optionnelle). Vide = tous les jours où un service de demi-pension est ouvert. Sans effet pour un externe ou un élève sans régime. Saisi dans Skolastix : l'import SIECLE actuel ne lit que le régime. Sert au calcul de la capacité des services (BR-006, règle 2).
 
 > **Contraintes d'intégrité de Student :**
 > - **Unicité de partition :** Un élève ne peut pas appartenir à deux parties de classe différentes de la même partition (les parties d'une même partition étant disjointes par nature).

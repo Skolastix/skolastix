@@ -33,7 +33,7 @@ from typing import Optional
 
 from sqlalchemy import JSON, Table, Column, Integer, Boolean, String, DateTime, select, update, insert, event, text
 from sqlalchemy.orm import Session
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.core.i18n import _
 
 _ROW_ID = 1

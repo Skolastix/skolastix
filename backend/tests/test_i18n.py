@@ -1,5 +1,5 @@
 """
-Traductions (core/i18n, plan_modularite.md § 5.8, lot 9). Les catalogues sont injectés par les tests
+Traductions (core/i18n, specs/archive/plan_modularite.md § 5.8, lot 9). Les catalogues sont injectés par les tests
 (`_inject`) : ces tests ne dépendent pas du contenu des fichiers `.po`, en cours de relecture.
 
 Critère du lot 9 : deux utilisateurs d'une même base voient l'un le français, l'autre l'anglais,
@@ -15,8 +15,8 @@ from backend.app.core.i18n import (
     LanguageMiddleware, _, from_accept_language, get_language, gettext, normalize,
     set_request_language, translate_detail, translate_tree, use_language,
 )
-from backend.app.models.base import Base
-from backend.app.models import User
+from backend.app.core.models.base import Base
+from backend.app.core.models import User
 from backend.tests.db_test_utils import make_test_engine, seed_standard_timeslot_duration
 
 EN = {
@@ -322,7 +322,7 @@ class TestTwoUsersTwoLanguages:
     """Même base, deux comptes : l'un en français (langue de l'instance), l'autre en anglais."""
 
     def _users(self, db):
-        from backend.app.api.ui_endpoints import PreferencesPayload, set_preferences
+        from backend.app.core.api.ui_endpoints import PreferencesPayload, set_preferences
 
         french = User.create(db, {"first_name": "Anne", "last_name": "Martin", "email": None})
         english = User.create(db, {"first_name": "John", "last_name": "Smith", "email": None})
@@ -335,7 +335,7 @@ class TestTwoUsersTwoLanguages:
 
     def test_unknown_language_is_refused(self, db_session):
         from fastapi import HTTPException
-        from backend.app.api.ui_endpoints import PreferencesPayload, set_preferences
+        from backend.app.core.api.ui_endpoints import PreferencesPayload, set_preferences
 
         user = User.create(db_session, {"first_name": "A", "last_name": "B", "email": None})
         with pytest.raises(HTTPException) as refused:
@@ -343,7 +343,7 @@ class TestTwoUsersTwoLanguages:
         assert refused.value.status_code == 400
 
     def test_language_is_private_to_the_generic_api(self):
-        from backend.app.api.generic import sqla_to_dict
+        from backend.app.core.api.generic import sqla_to_dict
 
         assert "language" not in sqla_to_dict(User(first_name="A", last_name="B", language="en"))
 
@@ -363,8 +363,8 @@ class TestTwoUsersTwoLanguages:
 
     @pytest.mark.requires_modules("timetable_base")
     def test_reports_follow_each_users_language(self, db_session, english_catalog):
-        from backend.app.reports import get_report
-        from backend.app.reports.base import render_html
+        from backend.app.core.reports import get_report
+        from backend.app.core.reports.base import render_html
 
         french, english = self._users(db_session)
 
@@ -398,7 +398,7 @@ class TestRoutes:
 
         client = TestClient(app)
         english = client.get("/api/ui/language", headers={"Accept-Language": "en-US"}).json()
-        assert english == {"language": "en", "languages": {"fr": "Français", "en": "English"}}
+        assert english == {"language": "en", "languages": {"fr": "Français", "en": "English"}, "demo_instance": False}
         assert client.get("/api/ui/language", headers={"Accept-Language": "fr-FR"}).json()["language"] == "fr"
         assert client.get("/api/ui/language", headers={"Accept-Language": "de"}).json()["language"] == "fr"  # instance
         assert client.get("/api/ui/translations").status_code in (404, 405)  # plus de textes servis

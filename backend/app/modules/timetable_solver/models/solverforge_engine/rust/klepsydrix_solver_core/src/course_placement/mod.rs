@@ -74,5 +74,9 @@ pub static MANAGER: solverforge::SolverManager<Schedule> = solverforge::SolverMa
 // §5.4.
 pub mod heatmap;
 
+// Mesures de l'emploi du temps en base pour le tableau de bord (trous, violations par cours) —
+// lecture seule, comme heatmap.rs ; voir quality.rs et architecture.md § 28.Q.
+pub mod quality;
+
 #[cfg(test)]
 mod solve_tests;

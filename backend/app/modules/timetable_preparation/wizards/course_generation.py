@@ -6,7 +6,7 @@ que scindé logique/modèle.
 """
 from typing import Optional
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_base.models.course import Course
 from backend.app.modules.base_school.models.division import Division
 from backend.app.modules.base_school.models.subject import Subject

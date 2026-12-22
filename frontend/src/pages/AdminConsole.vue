@@ -466,7 +466,7 @@ onMounted(() => {
 
 <style scoped>
 .admin-shell {
-  min-height: 100vh;
+  min-height: var(--app-height);
   background: var(--bg-secondary);
   font-family: var(--font-sans);
 }

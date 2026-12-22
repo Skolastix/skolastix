@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, UniqueConstraint, Float, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.ext.hybrid import hybrid_property
-from backend.app.models.base import Base, constrains, exposed
+from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.i18n import _, N_
 
 def _get_standard_duration_minutes() -> int:
@@ -16,7 +16,7 @@ def _get_standard_duration_minutes() -> int:
     d'affichage, identique pour tout le monde, depuis un contexte qui n'a structurellement pas
     d'utilisateur courant. Aucune donnée d'établissement n'en sort."""
     from backend.app.core.database import SessionLocal
-    from backend.app.models.system_setting import SystemSetting
+    from backend.app.core.models.system_setting import SystemSetting
     db = SessionLocal()
     try:
         return int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
@@ -60,7 +60,7 @@ class Timeslot(Base):
         if self.minutes_from_midnight < 0:
             raise ValueError(_("L'heure d'un créneau ne peut pas être négative."))
             
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         val = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
         duration = int(val)
         
@@ -88,7 +88,7 @@ class Timeslot(Base):
     @hybrid_property
     def active(self) -> bool:
         from sqlalchemy.orm import object_session
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         db = object_session(self)
         duration = (
             int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
@@ -99,7 +99,7 @@ class Timeslot(Base):
     @active.expression
     def active(cls):
         from sqlalchemy import cast, Integer, select as sa_select
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         duration_subquery = (
             sa_select(cast(SystemSetting.value, Integer))
             .where(SystemSetting.key == "STANDARD_TIMESLOT_DURATION")
@@ -184,7 +184,7 @@ class Timeslot(Base):
         donc toute la composition sans avoir à parcourir les enfants séparément.
         """
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-        from backend.app.models.system_setting import SystemSetting
+        from backend.app.core.models.system_setting import SystemSetting
         from backend.app.modules.timetable_base.models.course import Course
 
         day_settings = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == day_of_week).first()
@@ -235,7 +235,7 @@ class Timeslot(Base):
         intraday_sequence_number/public_display_* (même piège que Timeslot.active, voir plus haut)."""
         if getattr(db, "_grid_context_cache", None) is None:
             from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
-            from backend.app.models.system_setting import SystemSetting
+            from backend.app.core.models.system_setting import SystemSetting
             duration = int(SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION"))
             min_start = db.query(func.min(GridDaySettings.hour_day_start_minutes_after_midnight)).filter(
                 GridDaySettings.hour_day_start_minutes_after_midnight.isnot(None)

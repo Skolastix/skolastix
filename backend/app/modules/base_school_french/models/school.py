@@ -1,11 +1,11 @@
-"""Attributs français ajoutés par le module base_school_french (voir plan_modularite.md § 6.3)."""
+"""Attributs français ajoutés par le module base_school_french (voir specs/archive/plan_modularite.md § 6.3)."""
 from typing import Optional
 
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import constrains
+from backend.app.core.models.base import constrains
 from backend.app.modules.base_school.models.school import School
 from backend.app.core.i18n import _, N_
 
@@ -23,7 +23,7 @@ class SchoolFrench(ModelExtension):
     # Relations de navigation
     academie = relationship("RefAcademie", back_populates="schools", info={"after": None})
 
-    # Obligatoire pour ce module, mais facultatif en base (plan_modularite.md § 6.2) : la colonne
+    # Obligatoire pour ce module, mais facultatif en base (specs/archive/plan_modularite.md § 6.2) : la colonne
     # doit pouvoir rester vide si le module est retiré. `info["required"]` garde le champ obligatoire
     # dans le schéma publié, donc à l'écran ; cette règle le garde obligatoire à l'enregistrement.
     @constrains()

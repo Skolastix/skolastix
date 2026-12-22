@@ -21,7 +21,7 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
     logger = logging.getLogger("backend.app.modules.timetable_solver.executor")
 
-    import backend.app.models  # noqa: F401  (charge les modèles de tous les modules chargés)
+    import backend.app.core.models  # noqa: F401  (charge les modèles de tous les modules chargés)
     from backend.app.modules.timetable_solver.models.config import solver_config
     from backend.app.modules.timetable_solver.models.executor import (
         ExecutorAlreadyRunningError, shutdown_local_executor, start_local_executor,

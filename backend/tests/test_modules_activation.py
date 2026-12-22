@@ -1,5 +1,5 @@
 """
-Activation des modules base par base (lot 10 — plan_modularite.md § 4, architecture.md § 28.M,
+Activation des modules base par base (lot 10 — specs/archive/plan_modularite.md § 4, architecture.md § 28.M,
 core/modules/activation.py).
 
 Un module désactivé dans une base n'y a plus ni menus, ni champs ajoutés aux écrans, ni droits, ni
@@ -20,7 +20,7 @@ from backend.app.core.modules.activation import (
 from backend.app.core.modules.state import ir_modules
 from backend.app.core.modules.ui import MODULE_KEY, assembled_ui
 from backend.app.main import app
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 pytestmark = pytest.mark.requires_modules("timetable_french", "timetable_solver")
@@ -103,7 +103,7 @@ class TestRules:
 
 class TestRights:
     def _rows(self, db, **where):
-        from backend.app.models.access import IrModelAccess
+        from backend.app.core.models.access import IrModelAccess
 
         table = IrModelAccess.__table__
         query = select(table)
@@ -155,7 +155,7 @@ class TestScreens:
         assert "sts_export_action" in json.dumps(assembled_ui(), ensure_ascii=False)
 
     def test_schema_hides_resources_and_fields_of_inactive_modules(self):
-        from backend.app.api.generic import MODEL_MAP
+        from backend.app.core.api.generic import MODEL_MAP
 
         schema = app.openapi()
         inactive = _closure("timetable_french")
@@ -180,21 +180,21 @@ class TestScreens:
         assert "SIECLE_GROUP_EXPORT_SEQ" in app.openapi()["components"]["schemas"]["SystemSettingKey"]["enum"]
 
     def test_writes_never_touch_fields_of_inactive_modules(self):
-        from backend.app.api.generic import MODEL_MAP
+        from backend.app.core.api.generic import MODEL_MAP
 
         payload = {"name": "Maths", "is_excluded_from_sts": True}
         assert strip_inactive_fields(MODEL_MAP["subjects"], payload, _closure("timetable_french")) == {"name": "Maths"}
         assert strip_inactive_fields(MODEL_MAP["subjects"], payload, frozenset()) == payload
 
     def test_actions_declared_by_an_inactive_module_disappear(self):
-        from backend.app.api.generic import MODEL_MAP
+        from backend.app.core.api.generic import MODEL_MAP
 
         teachers = MODEL_MAP["teachers"]
         assert active_attribute(teachers, "__actions__", frozenset()) == teachers.__actions__
         assert not active_attribute(teachers, "__actions__", _closure("timetable_base"), [])
 
     def test_reports_of_an_inactive_module_disappear(self):
-        from backend.app.reports import REGISTRY, available_reports, report_owner
+        from backend.app.core.reports import REGISTRY, available_reports, report_owner
 
         assert report_owner("timetable_teacher") == "timetable_base"
         assert "timetable_teacher" in REGISTRY
@@ -202,7 +202,7 @@ class TestScreens:
         assert "timetable_teacher" in available_reports(_closure("timetable_solver"))
 
     def test_every_resource_has_an_owner(self):
-        from backend.app.api.generic import MODEL_MAP
+        from backend.app.core.api.generic import MODEL_MAP
 
         owners = resource_owners()
         assert set(MODEL_MAP) <= set(owners)
@@ -234,7 +234,7 @@ class TestApi:
             app.dependency_overrides.pop(current_db_user, None)
 
     def test_deactivated_module_disappears_then_comes_back(self, client, db_session):
-        from backend.app.models import Discipline, Subject
+        from backend.app.core.models import Discipline, Subject
 
         client.get("/api/ui/whoami")  # amorce l'administrateur de test et ses droits
         discipline = Discipline.create(db_session, {"code": "SCI", "name": "Sciences"})

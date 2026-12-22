@@ -357,7 +357,12 @@ class Settings(BaseSettings):
     # elle est encore là alors que `server.public_base_url` n'est pas un hôte local.
     secret_key: str = DEMO_SECRET_KEY
 
-    # Modules chargés par cette instance (voir plan_modularite.md § 5.2, architecture.md § 28) —
+    # Instance de démonstration ouverte au public, avec un compte partagé (voir
+    # specs/architecture.md §27.I) : bandeau d'avertissement, aucun changement ni réinitialisation
+    # de mot de passe, aucun envoi d'email, calcul dans le navigateur imposé, pages non indexées.
+    demo_instance: bool = False
+
+    # Modules chargés par cette instance (voir specs/archive/plan_modularite.md § 5.2, architecture.md § 28) —
     # valable pour toutes les bases servies, lu une seule fois au démarrage. Les modules dont ils
     # dépendent sont chargés d'office. `modules_paths` : dossiers supplémentaires où chercher des
     # modules (dépôts tiers), en plus de backend/app/modules/.

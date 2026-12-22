@@ -10,7 +10,7 @@ closure table incorrecte casserait silencieusement tout ce qui est construit des
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker, Session
-from backend.app.models.base import Base
+from backend.app.core.models.base import Base
 from backend.app.modules.base_school.models.school import School
 from backend.app.modules.timetable_base.models.classroom import Classroom
 from backend.app.modules.timetable_base.models.ref_classroom_type import RefClassroomType
@@ -312,3 +312,32 @@ def test_is_descendant_or_equal_matrix(db_session: Session):
     assert is_descendant_or_equal(db_session, mid.id, leaf.id) is True     # descendant direct
     assert is_descendant_or_equal(db_session, leaf.id, root.id) is False   # sens inverse : faux
     assert is_descendant_or_equal(db_session, root.id, unrelated.id) is False  # aucun lien
+
+
+# =====================================================================================
+# Course.unassigned_classroom_count (tableau de bord, architecture.md § 28.Q)
+# =====================================================================================
+
+def test_unassigned_classroom_count_counts_group_requirements_only(db_session: Session):
+    from backend.app.modules.base_school.models.discipline import Discipline
+    from backend.app.modules.base_school.models.subject import Subject
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+
+    from backend.app.core.models.system_setting import SystemSetting
+    SystemSetting.create(db_session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+    school = db_session.query(School).first()
+    group = Classroom.create(db_session, {"code": "G", "name": "Groupe", "school_id": school.id})
+    leaf_a = Classroom.create(db_session, {"code": "A", "name": "Salle A", "school_id": school.id, "parent_classroom_id": group.id})
+    Classroom.create(db_session, {"code": "B", "name": "Salle B", "school_id": school.id, "parent_classroom_id": group.id})
+    discipline = Discipline.create(db_session, {"code": "GEN", "name": "Général"})
+    subject = Subject.create(db_session, {"code": "MATH", "code_nomenclature": "N_MATH", "short_name": "Ma", "name": "Maths", "discipline_id": discipline.id})
+    course = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 60})
+    assert course.unassigned_classroom_count == 0
+    CourseClassroomRequirement.create(db_session, {"course_id": course.id, "classroom_id": group.id, "quantity": 2})
+    db_session.refresh(course)
+    assert course.unassigned_classroom_count == 2  # deux salles encore à choisir dans le groupe
+    other = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 60})
+    CourseClassroomRequirement.create(db_session, {"course_id": other.id, "classroom_id": leaf_a.id, "quantity": 1})
+    db_session.refresh(other)
+    assert other.unassigned_classroom_count == 0  # salle précise : rien à attribuer

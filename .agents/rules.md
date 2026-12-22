@@ -6,7 +6,7 @@ Dernière mise à jour : 2026-05-16
 - **OS** : VM GNU/Linux.
 
 ### 📂 Gestion des Répertoires
-- **Répertoire Modules (Custom)** : `/home/ubuntu/klepsydrix`
+- **Répertoire Modules (Custom)** : la racine de ce dépôt
   - *Règle* : Lecture et modification autorisées. C'est ici que le code spécifique est écrit.
 
 ### 🚫 Interdictions et Limites

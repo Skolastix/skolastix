@@ -72,7 +72,7 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Import des fichiers SIECLE / STSWeb
 - Export des données vers STSWeb (groupe, affectation des élèves aux groupes, emploi du temps)
 - Intégration des webservices Omogen (anciennement Netsynchro)
-- Import / export génériqus (CSV et XML)
+- Import / export génériques (CSV, XLSX, ODS ; XML écarté pour l'instant) — voir [plan_import_export.md](archive/plan_import_export.md)
 - Capacité à exporter des données tabulaires via CTR/Cmd + C / CTRL/Cmd + V dans un tableur (libreoffice / excel ...)
 - Capacité à importer des données tabulaires via CTRL/Cmd + C / CTRL/Cmd + V depuis un tableur (libreoffice / excel ...)
 
@@ -99,6 +99,10 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 
 ### 10. Ergonomie / pilotage
 - Intégration d'un "cockpit" pour visualiser les indicateurs clés du quotient
+  *Première étape implémentée (décembre 2026) : le « Tableau de bord » (frise d'avancement, points
+  à traiter, dotation horaire globale, trous hebdomadaires moyens par élève et par enseignant) —
+  voir `spec.md`, « Tableau de bord », et `architecture.md` § 28.Q. Suite : les points à traiter
+  non encore livrés (catalogue de la spec) et les autres indicateurs de qualité.*
 - Intégration de tableaux de bord de suivi de la qualité des emplois du temps
 
 ### 11. Gestion des gros volumes d'établissements
@@ -115,4 +119,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 
 ### 12. Traduction
 - Faire évoluer le socle pour supporter la traduction
+  *Réalisé (décembre 2026, lot 9 du chantier modularité) : langue du compte et de la requête,
+  catalogues `.po` séparés par module, rapports dans la langue du lecteur ou du destinataire — voir
+  `architecture.md` § 28.L et § 28.O. Reste : les textes français enregistrés en base par
+  l'application (par exemple le nom d'un cours composé), qui ne suivent pas encore la langue du
+  lecteur ; et la relecture humaine des catalogues anglais, traduits automatiquement.*
 - Traduire en anglais, espagnol, portugais, italien et allemand les textes de l'application

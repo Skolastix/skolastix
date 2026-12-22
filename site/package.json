@@ -1,0 +1,16 @@
+{
+  "name": "skolastix-site",
+  "private": true,
+  "type": "module",
+  "description": "Site web public de Skolastix (VitePress), publié sur GitHub Pages",
+  "scripts": {
+    "sync-docs": "node scripts/sync-docs.mjs",
+    "dev": "npm run sync-docs && vitepress dev",
+    "build": "npm run sync-docs && vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "mermaid": "^11.17.2",
+    "vitepress": "^1.6.4"
+  }
+}

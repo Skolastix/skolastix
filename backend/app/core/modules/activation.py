@@ -1,5 +1,5 @@
 """
-Activation des modules base par base (lot 10 — plan_modularite.md § 4, architecture.md § 28.M).
+Activation des modules base par base (lot 10 — specs/archive/plan_modularite.md § 4, architecture.md § 28.M).
 
 Les modules sont chargés pour toute l'instance : mêmes classes, mêmes tables dans toutes les bases.
 Une base peut cependant **désactiver** un module chargé. Il n'y a alors, dans cette base :
@@ -135,7 +135,7 @@ def filter_actions(actions: list, inactive: frozenset) -> list:
     """Retire les actions qui ouvrent un rapport ou un assistant d'un module inactif."""
     if not inactive:
         return actions
-    from backend.app.reports import report_owner
+    from backend.app.core.reports import report_owner
 
     kept = []
     for action in actions:
@@ -159,7 +159,7 @@ def filter_openapi(schema: dict, inactive: frozenset) -> dict:
         return schema
     import copy
 
-    from backend.app.api.generic import MODEL_MAP
+    from backend.app.core.api.generic import MODEL_MAP
 
     result = copy.deepcopy(schema)
     inactive_resources = {name for name in MODEL_MAP if not is_resource_active(name, inactive)}
@@ -192,7 +192,7 @@ _SCHEMA_SUFFIXES = ("_ReadPayload", "_CreatePayload", "_UpdatePayload", "_ListRe
 
 
 def _schema_resource(schema_name: str) -> Optional[str]:
-    from backend.app.api.generic import MODEL_MAP
+    from backend.app.core.api.generic import MODEL_MAP
 
     for suffix in _SCHEMA_SUFFIXES:
         if schema_name.endswith(suffix) and schema_name[: -len(suffix)] in MODEL_MAP:
@@ -209,7 +209,7 @@ def _path_resource(path: str) -> Optional[str]:
 
 def _filter_setting_keys(schemas: dict, inactive: frozenset) -> None:
     """Clés de paramètres système déclarées par un module inactif : retirées de l'énumération publiée."""
-    from backend.app.models.system_setting import declared_settings
+    from backend.app.core.models.system_setting import declared_settings
 
     hidden = {d.key for d in declared_settings() if class_module_name(d.module) in inactive}
     if not hidden:

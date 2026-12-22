@@ -82,7 +82,7 @@ onMounted(async () => {
 
 <style scoped>
 .select-db-shell {
-  min-height: 100vh;
+  min-height: var(--app-height);
   display: flex;
   align-items: center;
   justify-content: center;

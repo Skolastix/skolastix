@@ -5,8 +5,8 @@ destiné à accueillir tout futur test lié à l'authentification/aux comptes ut
 """
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Teacher, NonTeachingStaff, Student, Parent, User, UserIdentityProvider,
     Division, Mef, MefDivision, RefGrade, SystemSetting, Course, Subject, Discipline,
     StudentParentLink,
@@ -136,7 +136,7 @@ class TestParentAndStudentLinks:
 
 class TestUserIdentityProviderPrivateField:
     def test_password_hash_never_serialized(self, db_session):
-        from backend.app.api.generic import sqla_to_dict
+        from backend.app.core.api.generic import sqla_to_dict
 
         user = User.create(db_session, {"first_name": "Jean", "last_name": "Petit", "email": None})
         idp = UserIdentityProvider.create(db_session, {
@@ -149,7 +149,7 @@ class TestUserIdentityProviderPrivateField:
         assert idp.password_hash == "argon2id$super-secret-hash"
 
     def test_password_hash_field_absent_from_generated_schemas(self, db_session):
-        from backend.app.api.generic import make_pydantic_model
+        from backend.app.core.api.generic import make_pydantic_model
 
         create_schema = make_pydantic_model(UserIdentityProvider, all_optional=False)
         assert "password_hash" not in create_schema.model_fields

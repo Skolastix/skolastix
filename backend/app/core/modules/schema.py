@@ -1,5 +1,5 @@
 """
-Ajouts automatiques au schéma d'une base existante (voir plan_modularite.md § 5.4) : tables,
+Ajouts automatiques au schéma d'une base existante (voir specs/archive/plan_modularite.md § 5.4) : tables,
 colonnes, clés étrangères et index que décrivent les modèles mais que la base n'a pas encore.
 
 La colonne est déjà décrite dans le modèle : la redécrire dans un script serait une seconde version
@@ -35,6 +35,25 @@ def _column_ddl(connection: Connection, column) -> str:
         if fk.ondelete:
             ddl += f" ON DELETE {fk.ondelete}"
     return ddl
+
+
+def missing_schema(connection: Connection, metadata) -> list[str]:
+    """
+    Ce qu'`add_missing_schema` ajouterait (tables et colonnes), sans rien écrire. Sert à détecter
+    qu'une base doit être mise à niveau parce que le SOCLE a changé (une colonne déclarée sur `Base`,
+    une nouvelle table du socle), alors qu'aucun module n'a changé de version — voir
+    upgrade.py::detect_core_changes.
+    """
+    inspector = inspect(connection)
+    existing_tables = set(inspector.get_table_names())
+    missing: list[str] = []
+    for table in metadata.sorted_tables:
+        if table.name not in existing_tables:
+            missing.append(f"table {table.name}")
+            continue
+        present = {column["name"] for column in inspector.get_columns(table.name)}
+        missing += [f"colonne {table.name}.{column.name}" for column in table.columns if column.name not in present]
+    return missing
 
 
 def add_missing_schema(connection: Connection, metadata) -> list[str]:

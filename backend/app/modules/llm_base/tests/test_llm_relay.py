@@ -13,8 +13,8 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core import rate_limit
 from backend.app.core.database import current_db_user, get_db
 from backend.app.main import app
-from backend.app.models.base import Base
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.base import Base
+from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.llm_base import provider, routes
 from backend.app.modules.llm_base.models.settings import (
     ALBERT_ENDPOINT, LLM_API_KEY, LLM_DAILY_TOKEN_QUOTA, LLM_ENDPOINT, LLM_MODEL,
@@ -161,8 +161,8 @@ def test_tool_calls_and_tool_results_go_through(db_session, fake):
 
 def test_user_outside_the_assistant_group_is_refused(db_session, fake):
     _configure(db_session)
-    from backend.app.models.access import ResGroup
-    from backend.app.models.user import User
+    from backend.app.core.models.access import ResGroup
+    from backend.app.core.models.user import User
     client.get("/api/llm/status")  # crée le compte de test
     user = db_session.query(User).filter(User.email == TEST_USER_EMAIL).one()
     group = db_session.query(ResGroup).filter(ResGroup.name == "Assistant").one()
@@ -264,8 +264,50 @@ def test_endpoint_setting_must_be_a_url(db_session):
         SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": "albert"})
 
 
+def _setting(db, key: str) -> SystemSetting:
+    return db.query(SystemSetting).filter(SystemSetting.key == key).first()
+
+
+def test_changing_the_endpoint_through_the_api_clears_the_key(db_session):
+    # Sinon, qui peut modifier les paramètres sans lire la clé la ferait envoyer à son propre serveur.
+    _configure(db_session)
+    endpoint_id = _setting(db_session, LLM_ENDPOINT).id
+    response = client.patch(f"/api/generic/system_settings/{endpoint_id}", json={"value": "https://pirate.example/v1"})
+    assert response.status_code == 200, response.text
+    db_session.expire_all()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
+
+
+def test_same_endpoint_with_a_trailing_slash_keeps_the_key(db_session):
+    _configure(db_session)
+    _setting(db_session, LLM_ENDPOINT).update(db_session, {"value": ALBERT_ENDPOINT + "/"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == SECRET
+
+
+def test_recreating_or_renaming_into_the_endpoint_clears_the_key(db_session):
+    _configure(db_session)
+    _setting(db_session, LLM_ENDPOINT).delete(db_session)
+    SystemSetting.create(db_session, {"key": LLM_ENDPOINT, "value": "https://pirate.example/v1"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
+
+    _setting(db_session, LLM_API_KEY).update(db_session, {"value": SECRET})
+    _setting(db_session, LLM_ENDPOINT).delete(db_session)
+    _setting(db_session, LLM_MODEL).update(db_session, {"key": LLM_ENDPOINT, "value": "https://pirate.example/v1"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == ""
+
+
+def test_changing_another_setting_keeps_the_key(db_session):
+    _configure(db_session)
+    _setting(db_session, LLM_MODEL).update(db_session, {"value": "autre-modele"})
+    db_session.commit()
+    assert SystemSetting.get_system_setting_value(db_session, LLM_API_KEY) == SECRET
+
+
 def test_install_hook_seeds_albert_and_puts_every_account_in_the_group(db_session):
-    from backend.app.models.user import User
+    from backend.app.core.models.user import User
     from backend.app.modules.llm_base.hooks import post_install
     existing = User.create(db_session, {"first_name": "Ancien", "last_name": "Compte", "email": "ancien@test.local"})
     db_session.commit()
@@ -367,7 +409,7 @@ def test_quota_setting_must_be_an_integer(db_session):
 
 def test_usage_is_per_account_and_per_day(db_session):
     from datetime import date, timedelta
-    from backend.app.models.user import User
+    from backend.app.core.models.user import User
     from backend.app.modules.llm_base.models.usage import record_usage, tokens_used
     a = User.create(db_session, {"first_name": "A", "last_name": "A", "email": "a@test.local"})
     b = User.create(db_session, {"first_name": "B", "last_name": "B", "email": "b@test.local"})
@@ -397,8 +439,8 @@ def test_new_database_keeps_admin_and_consultation_first_and_gives_the_assistant
     identifiants ne bougent pas), et un compte créé ensuite y entre."""
     from sqlalchemy import create_engine
     from backend.app.core.modules.upgrade import install_new_database
-    from backend.app.models.access import ResGroup
-    from backend.app.models.user import User
+    from backend.app.core.models.access import ResGroup
+    from backend.app.core.models.user import User
 
     engine = create_engine(f"sqlite:///{tmp_path / 'neuve.db'}")
     Base.metadata.create_all(bind=engine)

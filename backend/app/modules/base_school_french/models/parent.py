@@ -1,4 +1,4 @@
-"""Attributs français ajoutés par le module base_school_french (voir plan_modularite.md § 6.3)."""
+"""Attributs français ajoutés par le module base_school_french (voir specs/archive/plan_modularite.md § 6.3)."""
 from typing import Optional
 
 from sqlalchemy import String

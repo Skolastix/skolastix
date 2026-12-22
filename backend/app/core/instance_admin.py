@@ -35,7 +35,7 @@ def is_db_admin(session: InstanceSession, slug: str) -> bool:
     if session.provider_key == MASTER_PROVIDER_KEY:
         return False  # le mot de passe maître donne un accès super-admin, jamais une appartenance de groupe locale
     from backend.app.core import db_registry
-    from backend.app.models.user import UserIdentityProvider
+    from backend.app.core.models.user import UserIdentityProvider
     from backend.app.core.access_control import resolve_effective_group_objects
 
     # MODE SYSTÈME assumé : autorisation de PORTÉE INSTANCE, évaluée sur une base qui n'est pas
@@ -76,7 +76,7 @@ def identity_exists_in(session: InstanceSession, slug: str) -> bool:
     if session.provider_key == MASTER_PROVIDER_KEY:
         return False
     from backend.app.core import db_registry
-    from backend.app.models.user import UserIdentityProvider
+    from backend.app.core.models.user import UserIdentityProvider
 
     # MODE SYSTÈME assumé, même raison que is_db_admin ci-dessus : question de portée instance
     # posée à une base qui n'est pas celle de la requête. Lecture seule d'une seule ligne, dont on

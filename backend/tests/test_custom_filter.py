@@ -7,8 +7,8 @@ domaine/de la ressource, et la portée de lecture "own OR shared" seedée pour l
 import json
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base, AccessDeniedError
-from backend.app.models import CustomFilter, User, ResGroup, IrModelAccess, SystemSetting
+from backend.app.core.models.base import Base, AccessDeniedError
+from backend.app.core.models import CustomFilter, User, ResGroup, IrModelAccess, SystemSetting
 from backend.tests.db_test_utils import make_test_engine
 from backend.tests.db_test_utils import seed_standard_timeslot_duration
 

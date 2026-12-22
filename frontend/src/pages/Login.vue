@@ -50,7 +50,7 @@
           </label>
           <div v-if="localError" class="state-message error">{{ localError }}</div>
           <BaseButton type="submit" :loading="submitting">{{ $gettext('Se connecter') }}</BaseButton>
-          <a class="forgot-link" :href="`/password-reset/request${dbSlug ? `?db=${encodeURIComponent(dbSlug)}` : ''}`">{{ $gettext('Mot de passe oublié ?') }}</a>
+          <a v-if="!demoInstance" class="forgot-link" :href="`/password-reset/request${dbSlug ? `?db=${encodeURIComponent(dbSlug)}` : ''}`">{{ $gettext('Mot de passe oublié ?') }}</a>
         </form>
       </template>
 
@@ -64,6 +64,7 @@ import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+import { useDemoInstance } from '../composables/useDemoInstance';
 
 interface Provider {
   key: string;
@@ -73,6 +74,8 @@ interface Provider {
 }
 
 const providers = ref<Provider[]>([]);
+// Instance de démonstration : pas de réinitialisation de mot de passe (le compte est partagé).
+const demoInstance = useDemoInstance();
 const loading = ref(true);
 const loadError = ref('');
 const showLocalForm = ref(false);
@@ -159,7 +162,7 @@ onMounted(async () => {
 
 <style scoped>
 .login-shell {
-  min-height: 100vh;
+  min-height: var(--app-height);
   display: flex;
   align-items: center;
   justify-content: center;

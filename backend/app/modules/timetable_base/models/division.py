@@ -7,7 +7,7 @@ from sqlalchemy import Integer, ForeignKey
 from sqlalchemy.orm import mapped_column, relationship
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import related_field
+from backend.app.core.models.base import related_field
 from backend.app.modules.base_school.models.division import Division
 from backend.app.core.i18n import N_
 

@@ -1,5 +1,5 @@
 """
-Chargement des modules (voir plan_modularite.md § 5.1–5.2, architecture.md § 28).
+Chargement des modules (voir specs/archive/plan_modularite.md § 5.1–5.2, architecture.md § 28).
 
 Un module est un dossier de `backend/app/modules/` (ou d'un dossier listé dans `modules_paths`)
 qui contient un `__manifest__.py` et un `__init__.py`. Les modules chargés par l'instance sont ceux
@@ -209,8 +209,8 @@ def all_models() -> dict:
     (TransientModel). Même inventaire que `api/generic.py::MODEL_MAP`, sans importer l'API — dont
     la construction des schémas lit la base par défaut, indisponible pendant une installation.
     """
-    import backend.app.models  # noqa: F401
-    from backend.app.models.base import Base, TransientModel
+    import backend.app.core.models  # noqa: F401
+    from backend.app.core.models.base import Base, TransientModel
 
     load_modules()
     result = {

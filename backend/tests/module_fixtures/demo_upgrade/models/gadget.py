@@ -2,8 +2,8 @@ from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import Base
-from backend.app.models.system_setting import declare_setting
+from backend.app.core.models.base import Base
+from backend.app.core.models.system_setting import declare_setting
 
 # Paramètre système déclaré par le module (purgé avec lui, voir core/modules/purge.py).
 DEMO_SETTING = declare_setting("DEMO_UPGRADE_SETTING", "Réglage du module de démonstration")

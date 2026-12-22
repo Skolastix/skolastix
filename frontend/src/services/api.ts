@@ -181,7 +181,7 @@ export async function saveLanguage(language: string | null): Promise<void> {
   }
 }
 
-export async function fetchWhoAmI(): Promise<{ id: number; display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean; max_upload_mb: number }> {
+export async function fetchWhoAmI(): Promise<{ id: number; display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean; max_upload_mb: number; capabilities?: { export: boolean; import: boolean } }> {
   const response = await apiFetch('/api/ui/whoami');
   if (!response.ok) {
     throw new Error($gettext("Erreur lors de la récupération de l'identité connectée"));
@@ -499,7 +499,7 @@ export async function fetchGenericActions(resourceName: string): Promise<any[]> 
 }
 
 // ==========================================
-// IMPRESSION PDF (voir architecture.md §22, backend/app/reports/)
+// IMPRESSION PDF (voir architecture.md §22, backend/app/core/reports/)
 // ==========================================
 // Téléchargement via apiFetch() + blob, et NON par window.open()/<a href> comme le fait Odoo avec
 // sa route /report/download : une navigation directe du navigateur ne porte pas l'en-tête
@@ -532,10 +532,16 @@ export async function downloadReport(
     throw response.status === 503 ? new PrintBusyError(message) : new Error(message);
   }
 
-  // Nom de fichier calculé côté serveur (équivalent de print_report_name chez Odoo), jamais
-  // reconstruit ici — sinon deux sources de vérité pour le même nom.
+  await saveResponseAsFile(response, `${reportName}.pdf`);
+}
+
+// Enregistre le corps d'une réponse comme un fichier téléchargé. Nom de fichier calculé côté
+// serveur (en-tête Content-Disposition, équivalent de print_report_name chez Odoo), jamais
+// reconstruit ici — sinon deux sources de vérité pour le même nom. Partagé par l'impression et
+// l'export générique.
+async function saveResponseAsFile(response: Response, fallbackName: string): Promise<void> {
   const disposition = response.headers.get('Content-Disposition') || '';
-  const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] || `${reportName}.pdf`;
+  const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] || fallbackName;
 
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
@@ -544,5 +550,72 @@ export async function downloadReport(
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Révocation différée : le navigateur lit l'URL `blob:` APRÈS le clic, de façon asynchrone. La
+  // révoquer aussitôt donnait, sous Chromium, un fichier téléchargé vide (constaté sur l'export
+  // CSV par le test Playwright data-export.spec.ts) — un délai généreux ne coûte que la mémoire du
+  // fichier pendant ce temps.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// ==========================================
+// IMPORT ET EXPORT GÉNÉRIQUES (voir architecture.md § 29, core/data_exchange/)
+// ==========================================
+
+export type ExportFormat = 'xlsx' | 'ods' | 'csv';
+
+export interface ExportRequest {
+  fields: string[];
+  ids?: number[];
+  format: ExportFormat;
+  labels?: Record<string, string>;
+  import_compatible?: boolean;
+}
+
+// Fichier d'export d'une ressource : le serveur vérifie le groupe « Export de données » ET le droit
+// de lecture, et ne sort que les lignes que l'utilisateur peut lire.
+export async function downloadExport(resource: string, request: ExportRequest): Promise<void> {
+  const response = await apiFetch(`/api/generic/${resource}/export`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(typeof errorData.detail === 'string' ? errorData.detail : $gettext("Erreur lors de l'export."));
+  }
+  await saveResponseAsFile(response, `${resource}.${request.format}`);
+}
+
+export interface ExchangeField {
+  name: string;
+  label: string;
+  kind: 'column' | 'many2one' | 'related' | 'computed' | 'many2many' | 'one2many';
+  resource: string | null;
+  importable: boolean;
+  exportable: boolean;
+  required: boolean;
+}
+
+// Assistant d'import d'une ressource (core/data_exchange/wizard.py) : ses étapes, construites pour
+// la ressource (champs proposés dans la correspondance), et l'enregistrement initial de l'assistant,
+// complété de la ressource visée — que chaque étape repasse au serveur (rpcParams).
+export async function fetchImportWizard(resource: string): Promise<{ action: any; model: Record<string, any> }> {
+  const [actionResponse, modelResponse] = await Promise.all([
+    apiFetch(`/api/generic/${resource}/import_action`),
+    apiFetch('/api/generic/wizard_data_imports/1'),
+  ]);
+  if (!actionResponse.ok || !modelResponse.ok) {
+    const errorData = await (actionResponse.ok ? modelResponse : actionResponse).json().catch(() => ({}));
+    throw new Error(typeof errorData.detail === 'string' ? errorData.detail : $gettext("Impossible d'ouvrir l'import."));
+  }
+  return { action: await actionResponse.json(), model: { ...(await modelResponse.json()), target_resource: resource } };
+}
+
+// Champs exportables et importables d'une ressource (catalogue déduit du modèle côté serveur).
+export async function fetchExchangeFields(resource: string): Promise<ExchangeField[]> {
+  const response = await apiFetch(`/api/generic/${resource}/exchange_fields`);
+  if (!response.ok) {
+    throw new Error($gettext('Erreur lors de la récupération des champs.'));
+  }
+  return response.json();
 }

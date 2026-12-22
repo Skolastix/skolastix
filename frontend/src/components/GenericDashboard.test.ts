@@ -1,0 +1,99 @@
+/**
+ * Tableau de bord générique (architecture.md § 28.Q) : le panneau charge chaque ressource une fois,
+ * calcule l'état des étapes et les points à traiter, filtre par étape, et isole une tuile en échec.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
+
+const fetchAll = vi.fn();
+vi.mock('../services/api', () => ({ fetchAllGenericItems: (key: string) => fetchAll(key) }));
+vi.mock('../services/screens', () => ({
+  loadScreens: async () => [{ id: 'courses_list_tab', path: ['timetable_root', 'courses_list_tab'], title: 'Cours', resources: ['courses'] }],
+  screenById: (screens: any[], id: string) => screens.find((screen) => screen.id === id),
+  screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}?domain=${JSON.stringify(options.domain)}`,
+}));
+const navigate = vi.fn();
+vi.mock('../modules/registry', () => ({ getAppHost: () => ({ navigate }), getModuleTile: () => null }));
+
+import GenericDashboard from './GenericDashboard.vue';
+
+const DATA: Record<string, any[]> = {
+  courses: [
+    { id: 1, status: 'PLACED' },
+    { id: 2, status: 'UNPLACED' },
+    { id: 3, status: 'UNPLACED' },
+  ],
+  divisions: [{ id: 1 }],
+};
+
+const TILES: any[] = [
+  { id: 'school', type: 'step', sequence: 10, title: 'Établissement', resourceKey: 'divisions',
+    detail: { label: '%{count} classes' } },
+  { id: 'placement', type: 'step', sequence: 40, title: 'Placement', resourceKey: 'courses',
+    startedDomain: [['status', '=', 'PLACED']], detail: { label: '%{count} / %{total}', domain: [['status', '=', 'PLACED']] } },
+  { id: 'unplaced', type: 'counter', sequence: 40, step: 'placement', severity: 'error', title: 'Cours non placés',
+    resourceKey: 'courses', domain: [['status', '=', 'UNPLACED']], screen: 'courses_list_tab' },
+  { id: 'never', type: 'counter', sequence: 41, step: 'placement', severity: 'blocking', title: 'Jamais',
+    resourceKey: 'courses', domain: [['status', '=', 'NOPE']] },
+  { id: 'mystery', type: 'sparkline', sequence: 90, title: 'Mystère' },
+];
+
+async function mountDashboard(tiles = TILES) {
+  const wrapper = mount(GenericDashboard, {
+    props: { tiles },
+    global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] },
+  });
+  for (let i = 0; i < 4; i += 1) await flushPromises();
+  return wrapper;
+}
+
+describe('GenericDashboard', () => {
+  beforeEach(() => {
+    fetchAll.mockReset();
+    navigate.mockReset();
+    fetchAll.mockImplementation(async (key: string) => {
+      if (!(key in DATA)) throw new Error('403');
+      return { total: DATA[key].length, items: DATA[key] };
+    });
+  });
+
+  it('charge chaque ressource une seule fois et dispose frise, points à traiter et encarts', async () => {
+    const wrapper = await mountDashboard();
+    expect(fetchAll.mock.calls.map(([key]) => key).sort()).toEqual(['courses', 'divisions']);
+    const steps = wrapper.findAll('.step-tile');
+    expect(steps.map((step) => step.find('.step-title').text())).toEqual(['Établissement', 'Placement']);
+    expect(steps[0].classes()).toContain('state-done');
+    expect(steps[0].find('.step-detail').text()).toBe('1 classes');
+    expect(steps[1].classes()).toContain('state-running');
+    expect(steps[1].find('.step-detail').text()).toBe('1 / 3');
+    const counters = wrapper.findAll('.counter-tile');
+    expect(counters).toHaveLength(1); // le point à zéro n'est pas affiché
+    expect(counters[0].find('.counter-count').text()).toBe('2');
+    expect(wrapper.text()).toContain('Type de tuile inconnu : sparkline');
+  });
+
+  it("ouvre l'écran de la tuile filtré sur son domaine", async () => {
+    const wrapper = await mountDashboard();
+    await wrapper.find('.counter-open').trigger('click');
+    expect(navigate).toHaveBeenCalledWith('/timetable_root/courses_list_tab?domain=[["status","=","UNPLACED"]]');
+  });
+
+  it("filtre les points à traiter sur l'étape cliquée", async () => {
+    const wrapper = await mountDashboard();
+    await wrapper.findAll('.step-tile')[0].trigger('click');
+    expect(wrapper.findAll('.counter-tile')).toHaveLength(0);
+    expect(wrapper.text()).toContain('+ 1 point dans les autres étapes');
+    await wrapper.findAll('.step-tile')[0].trigger('click');
+    expect(wrapper.findAll('.counter-tile')).toHaveLength(1);
+  });
+
+  it('isole une ressource illisible sans faire tomber le panneau', async () => {
+    const wrapper = await mountDashboard([
+      ...TILES.slice(0, 3),
+      { id: 'secret', type: 'counter', step: 'placement', severity: 'error', title: 'Secret', resourceKey: 'secrets', domain: [] },
+    ]);
+    expect(wrapper.text()).toContain('« Secret » : chargement impossible.');
+    expect(wrapper.findAll('.counter-tile')).toHaveLength(1);
+  });
+});

@@ -1,6 +1,6 @@
 """
 Données initiales d'un module (`data/*.json`) et jeu de démonstration (`demo/*.json`) — voir
-plan_modularite.md § 5.12.
+specs/archive/plan_modularite.md § 5.12.
 
 ```json
 {
@@ -43,7 +43,7 @@ def _files(manifest: Manifest, folder: str) -> list[Path]:
 
 
 def _table(name: str, where: str):
-    from backend.app.models.base import Base
+    from backend.app.core.models.base import Base
 
     table = Base.metadata.tables.get(name)
     if table is None:

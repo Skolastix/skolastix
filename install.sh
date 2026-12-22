@@ -212,7 +212,7 @@ Prochaines étapes :
   1. Adapter instance.yaml (voir user_doc/superadmin_doc.md §3) — au minimum, changer secret_key
      avant toute exposition hors localhost.
   2. Créer la première base :
-       - démonstration : backend/.venv/bin/python -m backend.app.core.init_demo
+       - démonstration : backend/.venv/bin/python -m backend.app.demo.init_demo
        - vide (production) : backend/.venv/bin/python -m backend.app.core.init_db
   3. Démarrer :
        - développement : ./start_services.sh start   (Vite + rechargement automatique)

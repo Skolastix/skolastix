@@ -2,7 +2,7 @@
 
 **Version** : 2.0.0  
 **Statut** : Approuvé  
-**Dernière mise à jour** : 2026-12-16 (architecture multi-moteur, mode client, déploiement : §26 et §27)  
+**Dernière mise à jour** : 2026-12-22 (site web public, documentation par version, Releases : §27.G et §27.H)  
 
 Ce document décrit l'architecture globale cible du projet Skolastix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
@@ -210,10 +210,10 @@ sequenceDiagram
 
 ## 5. Moteur d'API Générique Dynamique et RPC
 
-Pour accélérer le développement et supprimer le code chaudière (boilerplate), Skolastix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/api/generic.py).
+Pour accélérer le développement et supprimer le code chaudière (boilerplate), Skolastix utilise un moteur d'API 100% dynamique et réfléchi dans [generic.py](../backend/app/core/api/generic.py).
 
 ### A. Découverte et Cartographie Automatique (MODEL_MAP)
-Au démarrage du serveur, tous les modèles Python du dossier `backend/app/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
+Au démarrage du serveur, tous les modèles Python du dossier `backend/app/core/models` sont importés dynamiquement via `pkgutil` et `importlib`. Le moteur introspecte ensuite :
 1. **Les modèles physiques SQL** : En lisant le registre des mappers de `Base.registry.mappers` et leurs propriétés `__tablename__`.
 2. **Les modèles virtuels transitoires (`TransientModel`)** : En découvrant récursivement toutes les sous-classes de `TransientModel` pour les ajouter à la cartographie `MODEL_MAP`.
 
@@ -375,6 +375,11 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
     ```
 
 ### G. Garde-fou de Réentrance sur Cascades ORM (drapeau ambiant sur `db`, pendant du contexte Odoo)
+
+> Ces drapeaux ambiants sont recopiés sur la seconde session de `sudo(db)` à chaque entrée dans
+> un bloc système (§ 18.M) : une garde de réentrance posée par l'appelant reste vue du code
+> système (contrôles et cascades, qui tournent en mode système depuis le lot 0 du chantier
+> import/export).
 Certains `@constrains` (section D) déclenchent, en cascade, des écritures sur d'AUTRES enregistrements du même modèle (ex: propager une modification vers des enregistrements liés). Or ces écritures repassent elles-mêmes par `create()`/`update()`/`delete()`, donc redéclenchent potentiellement le même `@constrains` — boucle infinie, ou pire, un calcul dérivé exécuté sur un état intermédiaire (incomplet) d'une cascade encore en cours plutôt que sur son état final.
 
 **1. Le mécanisme : un attribut dynamique posé sur l'objet `Session`**
@@ -1304,7 +1309,7 @@ Conséquence concrète : dès que `passive_deletes` est utilisé (la norme ici),
 
 **Pourquoi pas un correctif par relation (`cascade="all, delete-orphan"` + surcharge de `delete()` au cas par cas)** : ça a été la première approche (voir historique), mais elle a deux défauts rédhibitoires : (1) toute relation *déclarée* comme `delete-orphan` fait toujours l'objet d'un doublon de traitement avec le `before_delete` (la cascade ORM native ne pose jamais le flag `_via_crud_mixin_delete`) — donc il aurait fallu un correctif par modèle, un par un, en espérant n'en oublier aucun ; (2) et surtout, une relation qui n'a **jamais été déclarée côté ORM** (le cas `MefDivision → Service`, qui n'a même pas de collection `services` sur `MefDivision`) reste invisible à toute solution basée sur `mapper.relationships` — aucun audit, aussi rigoureux soit-il, ne garantit qu'on ne l'oubliera pas pour un futur modèle.
 
-**La solution retenue, générique et indépendante de toute déclaration ORM** : `CRUDMixin._cascade_delete_dependents()` (`backend/app/models/base.py`) parcourt, avant chaque suppression, le **schéma** lui-même (`Base.metadata`) — pas les `relationship()` — à la recherche de toute table portant une FK vers la table de l'objet supprimé, et traite chaque ligne trouvée selon le `ondelete=` de cette FK :
+**La solution retenue, générique et indépendante de toute déclaration ORM** : `CRUDMixin._cascade_delete_dependents()` (`backend/app/core/models/base.py`) parcourt, avant chaque suppression, le **schéma** lui-même (`Base.metadata`) — pas les `relationship()` — à la recherche de toute table portant une FK vers la table de l'objet supprimé, et traite chaque ligne trouvée selon le `ondelete=` de cette FK :
 
 ```python
 def _cascade_delete_dependents(self, db):
@@ -1349,8 +1354,8 @@ def delete(self, db):
 **Solution rejetée** : une première version passait par deux clés `ui.json` dédiées au panneau détail (`masterFillField`/`masterFillSourceField`) calculant le pré-remplissage **côté frontend**. Rejetée explicitement ("c'est lourdingue") au profit d'un mécanisme générique, symétrique à `default_get()` côté Odoo, où le calcul reste entièrement en Python sur le modèle concerné — pas de config déclarative par écran.
 
 **Mécanisme retenu** :
-- `CRUDMixin.default_get(cls, db, context) -> dict` (`backend/app/models/base.py`) : point d'extension à surcharger par modèle, retourne `{}` par défaut. Reçoit une vraie session `db` et peut donc interroger la base — comme `@onchange`, désormais, pour les méthodes qui le demandent explicitement (voir §15.R).
-- `POST /api/generic/{resource}/defaults` (`backend/app/api/generic.py`, `make_defaults_endpoint`) : fusionne les défauts statiques déjà connus du schéma (même extraction que `make_pydantic_model`, `column.default.arg`) avec le résultat de `model.default_get(db, payload.context)`.
+- `CRUDMixin.default_get(cls, db, context) -> dict` (`backend/app/core/models/base.py`) : point d'extension à surcharger par modèle, retourne `{}` par défaut. Reçoit une vraie session `db` et peut donc interroger la base — comme `@onchange`, désormais, pour les méthodes qui le demandent explicitement (voir §15.R).
+- `POST /api/generic/{resource}/defaults` (`backend/app/core/api/generic.py`, `make_defaults_endpoint`) : fusionne les défauts statiques déjà connus du schéma (même extraction que `make_pydantic_model`, `column.default.arg`) avec le résultat de `model.default_get(db, payload.context)`.
 - `api.fetchDefaults(resource, context)` (`frontend/src/services/api.ts`) : appelle cet endpoint ; retourne `{}` silencieusement en cas d'échec (un défaut manquant ne doit jamais bloquer un ajout, contrairement à un vrai échec de `create`/`update`).
 - Exemple (`Service.default_get`, `backend/app/modules/base_school/models/service.py`) :
   ```python
@@ -1376,7 +1381,7 @@ def delete(self, db):
 **Solution rejetée** : un nouveau type de `widget` à déclarer par colonne dans `ui.json` (ex: `"widget": "related_list_popin"`). Rejetée explicitement (déjà assez de widgets qui font la même chose) au profit d'une distinction **automatique**, dérivée du schéma déjà généré par le moteur générique — zéro configuration `ui.json` à écrire au-delà de retirer un éventuel `readOnly: true`.
 
 **Mécanisme retenu** :
-- `make_pydantic_model` (`backend/app/api/generic.py`), dans la boucle qui génère les champs `_ids` pour chaque relation `uselist`, ajoute désormais `"parentField": <nom de la FK de retour>` **uniquement quand `rel.secondary is None`** (donc jamais pour un vrai m2m comme `teacher_ids`) — la FK est déduite de `rel.local_remote_pairs`, exactement comme pour `CRUDMixin._cascade_delete_dependents` (section H) :
+- `make_pydantic_model` (`backend/app/core/api/generic.py`), dans la boucle qui génère les champs `_ids` pour chaque relation `uselist`, ajoute désormais `"parentField": <nom de la FK de retour>` **uniquement quand `rel.secondary is None`** (donc jamais pour un vrai m2m comme `teacher_ids`) — la FK est déduite de `rel.local_remote_pairs`, exactement comme pour `CRUDMixin._cascade_delete_dependents` (section H) :
   ```python
   if rel.secondary is None:
       for local_col, remote_col in rel.local_remote_pairs:
@@ -1787,7 +1792,7 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 **Piège d'ordonnancement résolu (`awaitingSelectionRestore`)** : la restauration de sélection est asynchrone (`GenericList` l'applique après chargement de `items`), alors que `onLeafChange` remet toujours `selectedParentIds` à `[]` de façon synchrone en premier — sans garde, le tout premier déclenchement du watcher de synchronisation écrirait une URL sans `id` et effacerait ceux collés par l'utilisateur avant même qu'ils aient eu la chance d'être appliqués. Un flag armé à chaque restauration déclenchée (montage, ou après un `popstate`) absorbe exactement un déclenchement transitoire ; si la restauration échoue (ids invalides), l'URL se nettoie au déclenchement suivant plutôt que de rester bloquée dans un état incohérent.
 
-**Validation d'unicité des IDs (`backend/app/api/ui_endpoints.py::validate_menu_ids`)** : la résolution d'un chemin d'URL suppose qu'à un niveau donné de l'arbre, deux nœuds frères ne partagent jamais le même `id`. Vérifié à chaque appel de `GET /api/ui/menus` (parcours récursif niveau par niveau) — une violation lève une erreur HTTP claire plutôt que de laisser un `ui.json` cassé produire une résolution d'URL ambiguë en silence. Testé (`backend/tests/test_ui_json.py`) à la fois sur des arbres synthétiques et sur le `ui.json` réel du projet.
+**Validation d'unicité des IDs (`backend/app/core/api/ui_endpoints.py::validate_menu_ids`)** : la résolution d'un chemin d'URL suppose qu'à un niveau donné de l'arbre, deux nœuds frères ne partagent jamais le même `id`. Vérifié à chaque appel de `GET /api/ui/menus` (parcours récursif niveau par niveau) — une violation lève une erreur HTTP claire plutôt que de laisser un `ui.json` cassé produire une résolution d'URL ambiguë en silence. Testé (`backend/tests/test_ui_json.py`) à la fois sur des arbres synthétiques et sur le `ui.json` réel du projet.
 
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
@@ -1880,6 +1885,11 @@ TRMD affichait « Aucun » sur toutes les lignes après un rechargement de la pa
 `activeTab` aux sources du watch (le garde reste le même).
 
 ### V. Contexte Ambiant Générique sur `db` pour des Propriétés Calculées (extension de la section G)
+
+> Ces drapeaux ambiants sont recopiés sur la seconde session de `sudo(db)` à chaque entrée dans
+> un bloc système (§ 18.M) : une garde de réentrance posée par l'appelant reste vue du code
+> système (contrôles et cascades, qui tournent en mode système depuis le lot 0 du chantier
+> import/export).
 
 Le drapeau ambiant posé sur `db` (section G — réentrance de cascades ORM) se généralise à un
 second usage : transmettre une valeur de filtre à une propriété `@exposed`, sans passer par un
@@ -2601,9 +2611,9 @@ absent laisse la valeur par défaut ; en-tête malformé (ex: contenant un saut 
 d'atteindre les logs) ET en conditions réelles (`curl` contre le serveur de dev, avant/après) :
 ```
 # Avant :
-WARNING [db=-] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
+WARNING [db=-] backend.app.core.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
 # Après (même requête, X-Skolastix-Database: timetable) :
-WARNING [db=timetable] backend.app.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
+WARNING [db=timetable] backend.app.core.api.auth_endpoints: Échec de connexion locale depuis 127.0.0.1 (base : timetable, ...)
 ```
 Note : `login_local` continue d'inclure explicitement la base dans le TEXTE de son message
 ("base : `<slug>`", voir §17.H) — désormais redondant avec le `[db=...]` externe, corrigé, mais
@@ -2614,7 +2624,7 @@ sans nécessité.
 
 ### A. `User`/`UserIdentityProvider`/`Parent` et le mixin `HasUserAccount`
 
-`User` (`backend/app/models/user.py`) est le compte d'authentification — rattaché à **au plus un**
+`User` (`backend/app/core/models/user.py`) est le compte d'authentification — rattaché à **au plus un**
 objet-personne (`Teacher`/`NonTeachingStaff`/`Student`/`Parent`) et à un ou plusieurs
 `UserIdentityProvider` (une ligne par fournisseur utilisé pour se connecter, unique sur
 `(provider_key, external_subject)`). `Parent` (nom/prénom/email/téléphone) est nouveau ;
@@ -2816,7 +2826,10 @@ moment de l'envoi — **jamais** de repli silencieux (journaliser le lien à la 
 signal dangereux si oublié actif en production). Config de dev volontairement **fictive**
 (`instance.yaml`, `smtp.example.com`) — aucun serveur réel derrière, l'échec de connexion
 (`aiosmtplib.errors.SMTPConnectError`) est attrapé et journalisé (voir plus bas) sans jamais faire
-échouer la requête HTTP appelante.
+échouer la requête HTTP appelante. Sur une instance de démonstration (`demo_instance: true`,
+§27.I), `_connection_config()` refuse tout envoi avant même de lire `smtp:`, et les trois routes de
+mot de passe (`/password-reset/request`, `/password-reset/confirm`, `/password/change`) répondent
+`403` (`auth_endpoints.py::_refuse_on_demo_instance`).
 
 **`POST /api/instance/admin/databases`** (voir §19) : nouveau champ `send_password_reset: bool`. Si
 vrai, au lieu du pré-appariement habituel (`provider_key="pending"`), crée directement un compte
@@ -2963,7 +2976,7 @@ en **SQL brut** (`db.execute(text("INSERT INTO ..."))`), qui ne passe jamais par
 Python-côté-ORM ; une ligne insérée sans lister explicitement une nouvelle colonne NOT NULL retombe
 sur ce `server_default`, et SQLite stocke alors la chaîne non-vide `"false"` — relue par l'ORM,
 n'importe quelle chaîne non-vide est *truthy*. Résultat observé : `must_change_password` valait
-`True` pour TOUT compte fraîchement seedé, y compris `demo@skolastix.fr`, provoquant une
+`True` pour TOUT compte fraîchement seedé, y compris `demo@skolastix.app`, provoquant une
 redirection forcée vers `/password-change` dès la première connexion. Corrigé avec
 `sqlalchemy.true()`/`false()` (`from sqlalchemy import true as sa_true, false as sa_false`), qui
 compilent vers le littéral correct par dialecte (`1`/`0` sur SQLite, `true`/`false` sur PostgreSQL).
@@ -3022,7 +3035,7 @@ modèle séparé, pas de `res.groups.privilege` (organisation d'IHM chez Odoo, p
 contrôle en plus). **Aucune ligne pour un modèle = aucun accès, pour quiconque** — le garde-fou par
 défaut.
 
-### A. `ResGroup`/`IrModelAccess` (`backend/app/models/access.py`)
+### A. `ResGroup`/`IrModelAccess` (`backend/app/core/models/access.py`)
 
 ```
 ResGroup(id, name, implied_groups m2m→res_groups [héritage], users m2m→users)
@@ -3042,6 +3055,11 @@ if user_id is None:
     return query   # mode système — absent = aucun filtrage, tout le code interne (cascades,
                     # @constrains, seed, solveur) continue de voir l'intégralité des données
 ```
+**Depuis le lot 0 du chantier import/export (décembre 2026), la lecture est filtrée partout**, et
+plus seulement par `read()`/`count()` : un écouteur de session applique les règles à **toute**
+lecture de l'ORM, relations et requêtes directes comprises (voir § M). Les contrôles d'écriture
+restent ceux de `CRUDMixin`, détaillés ci-dessous.
+
 Filtré/vérifié à **6 points** de `CRUDMixin` (`base.py`) :
 - `read()`/`count()` : `_apply_access_read_filter()` — filtre la requête, ou `where(false())` si
   aucun accès (jamais une exception : une liste vide/un total à zéro, pas une erreur HTTP).
@@ -3208,15 +3226,15 @@ sont eux-mêmes mappés, donc inclus par la même boucle.
 ⚠️ **Deux pièges rencontrés en vérifiant en conditions réelles** (aucun des deux détecté par
 `pytest` seul — la raison précise pour laquelle la vérification `curl`/navigateur reste obligatoire
 en plus des tests) :
-1. Le compte de démonstration (`demo@skolastix.fr`, voir §17) n'était initialement rattaché à
+1. Le compte de démonstration (`demo@skolastix.app`, voir §17) n'était initialement rattaché à
    AUCUN `ResGroup` — dès que le moteur de droits est devenu actif sur `app_router`, ce compte se
    serait retrouvé sans aucun accès. Corrigé dans `init_demo.py` : ajouté explicitement au groupe
    "Admin" au moment du seed.
 2. **Découverte incomplète des `TransientModel` en dehors du process applicatif normal** :
-   `backend/app/models/__init__.py` n'importe pas TOUS les fichiers du paquet (`wizard_course_
+   `backend/app/core/models/__init__.py` n'importe pas TOUS les fichiers du paquet (`wizard_course_
    generation.py`/`trmd_synthesis.py` n'y sont jamais réexportés — seul `generic.py`, via son
    parcours `pkgutil.iter_modules` au chargement du process API, les importe réellement). Résultat :
-   lancé comme script autonome (`python -m backend.app.core.init_demo`, le flux normal de reseed —
+   lancé comme script autonome (`python -m backend.app.demo.init_demo`, le flux normal de reseed —
    voir §17), `TransientModel.__subclasses__()` ne voyait PAS ces deux classes (jamais exécutées),
    donc aucune ligne `ir_model_access` générée pour elles — deux entrées de menu (génération des
    cours, TRMD) invisibles même pour Admin dès que le lot 4bis (filtrage du menu, voir H) est devenu
@@ -3407,6 +3425,14 @@ de la base ne doit pas pouvoir lister les comptes, leurs emails, ni la configura
 Conséquence gratuite : `filter_menu_for_user` (§18.H) masque déjà, sans code dédié, toute la section
 de menu "Comptes & droits" (voir plus bas) à un membre de Consultation.
 
+**Groupes fonctionnels du socle « Export de données » et « Import de données »** (chantier
+import/export, § 29) : déclarés par `core/security.json` (clé `groups`, comme un module déclare les
+siens), donc groupes système. `compute_rights` les fait impliquer par Admin (constantes
+`EXPORT_GROUP`, `IMPORT_GROUP` de `core/modules/security.py`). Le contrôle se fait par
+`access_control.user_has_group(db, nom)`, héritage compris, toujours **en plus** des droits sur le
+modèle. `sync_rights` ignore désormais une implication vers un groupe hors d'une synchronisation
+partielle (`only_groups`) au lieu d'échouer.
+
 **Dernier administrateur — trois chemins indépendants, trois points d'application** (`_admin_group`,
 `access.py`, cherche le `ResGroup` nommé "Admin") :
 - `ResGroup.update()` : après délégation à `super()` (donc la nouvelle collection déjà appliquée),
@@ -3435,6 +3461,178 @@ répondant à deux risques distincts (structure du groupe vs. composition de ses
 `schools_setting`). Visibilité entièrement gouvernée par le moteur de droits existant (§18.H) : un
 membre de "Consultation" ne la voit pas du tout (aucun accès sur les 3 `resourceKey`, voir plus
 haut), un membre de "Admin" y accède en écriture complète.
+
+**Groupe « Gestionnaire »** (22 décembre 2026, `core/modules/security.py::GESTIONNAIRE`) : tous les
+droits métier, sans l'administration. C'est le profil de la personne qui construit l'emploi du temps
+sans gérer les comptes, et celui du compte public d'une instance de démonstration
+(§27.I). Même patron que Consultation : des droits par défaut sur chaque
+objet de chaque module (ici, tous les droits, comme Admin), puis des surcharges dans
+`core/security.json` : aucun droit sur `users`, `user_identity_providers`, `res_groups`,
+`ir_model_access` et `password_reset_tokens`, lecture seule sur `system_settings`. La lecture seule
+des paramètres protège aussi l'assistant : un Gestionnaire ne peut ni supprimer le quota, ni changer
+l'adresse du fournisseur (ce qui effacerait la clé, §28.P). Comme Admin, il implique « Export de
+données » et « Import de données ». Les filtres personnalisés ne sont pas restreints : une surcharge
+remplace toutes les règles déjà posées pour le couple groupe/modèle, y compris une règle `access` du
+même fichier, ce qui empêche de séparer lecture (les siens et les partagés) et écriture (les siens).
+Un profil de confiance n'en a pas besoin. Le groupe apparaît dans une base à sa création, ou à sa
+prochaine mise à niveau (synchronisation des droits, §28.C) pour une base existante.
+
+Deux conséquences pour un profil sans droit sur `users` :
+- **la recopie du nom vers le compte passe en mode système** (`HasUserAccount._sync_user_account`,
+  §17.A) : corriger le nom, le prénom ou l'email d'un enseignant rattaché à un compte est une
+  écriture sur l'enseignant, déjà autorisée ; la recopie vers SON compte en est la conséquence, pas
+  de la gestion de comptes. Seuls ces champs, et seulement ce compte ;
+- **supprimer une personne rattachée à un compte reste refusé** : la suppression emporte le compte
+  (`HasUserAccount.delete`), c'est de la gestion de comptes.
+
+### M. Droits appliqués à toute lecture (`with_loader_criteria`) et `sudo` par seconde session (`core/system_mode.py`)
+
+Lot 0 du chantier import/export ([plan_import_export.md](archive/plan_import_export.md) § 3).
+
+**Le manque comblé.** Jusqu'ici, seul `CRUDMixin.read()`/`count()` appliquait les règles. Suivre une
+relation (`course.teacher.email`), un `related_field`, un champ `@exposed`, les listes `_ids` de
+`sqla_to_dict`, le corps d'un RPC ou une requête écrite à la main lisaient sans filtre. Le trou ne
+faisait pas encore de dégâts (seul le groupe Consultation était restreint), mais il en aurait fait
+dès les premiers profils restreints (enseignant, élève, parent).
+
+**Le mécanisme.** Un écouteur `do_orm_execute`, posé une fois dans `core/system_mode.py`, ajoute
+`with_loader_criteria(modèle, clause, include_aliases=True, propagate_to_loaders=False)` à chaque
+`SELECT` de l'ORM quand la session porte un utilisateur. Les clauses sont celles du compilateur de
+domaines (§ C), calculées une fois par session et par utilisateur (`read_rules`), en une requête sur
+`ir_model_access` : `false()` pour un modèle sans aucun droit de lecture, l'union (OR) des domaines
+sinon, rien du tout quand une ligne sans domaine existe. Ce calcul est oublié dès qu'une écriture
+touche `users`, `res_groups` ou `ir_model_access` (`forget_read_rules`, à appeler aussi après une
+écriture des droits en SQL brut). Pour le chargement d'une relation, seule la cible reçoit son
+critère. **Un utilisateur sans aucune restriction de lecture ne reçoit aucun critère** : rien ne
+change pour l'administrateur, et rien ne lui coûte.
+
+`propagate_to_loaders=False` est voulu : l'écouteur décide à chaque requête, y compris pour les
+relations chargées à la demande. Avec la valeur par défaut, le critère accompagne l'objet chargé et
+s'applique à ses relations même dans un bloc système (premier constat du prototype, ci-dessous).
+
+**Le moteur de droits lit sans filtre.** L'utilisateur, ses groupes et les lignes de droits se lisent
+par la seconde session (`access_control.current_user`, `system_user`) : un consultant n'a pas le droit
+de lire `res_groups`, ce qui ne doit pas l'empêcher d'avoir des droits. `current_user(db)` remplace
+les `db.get(User, user_id)` des contrôles (`base.py`, `generic.py::_check_rpc_access`,
+`custom_filter.py`, `timetable_routes.py`), et garde l'utilisateur en référence pour la transaction
+(le cache d'identité de SQLAlchemy est faible).
+
+**Many2one non lisible : une erreur, comme Odoo (D10).** Quand la clé étrangère est renseignée mais
+que la cible est filtrée, SQLAlchemy renverrait `None`, qu'on prendrait pour « pas de valeur ». Le
+même écouteur reconnaît le chargement d'un many2one (`state.is_relationship_load`,
+`loader_strategy_path.prop.direction is MANYTOONE`), exécute la requête (`invoke_statement`) et lève
+`AccessDeniedError` (403) si elle ne renvoie rien. Une clé vide reste `None`, sans requête ni erreur.
+Le projet ne charge aucune relation en avance (aucun `joinedload`, `selectinload` ni
+`lazy="joined"` dans les modèles) : ce point unique couvre tous les cas. `Session.get()` d'un
+enregistrement caché renvoie `None` (même sémantique que `read()` : une recherche filtre).
+
+**`sudo(db)` : le mode système, porté par une seconde session.** Dans Odoo, le mode sudo est porté
+par chaque enregistrement (son environnement) : la même ligne peut exister comme enregistrement
+normal et comme enregistrement sudo. Dans SQLAlchemy, une ligne correspond à **un seul objet par
+session**, et un drapeau sur la session échoue dans les deux sens (constaté sur un prototype) : le
+critère accompagne un objet chargé en mode utilisateur (un `@constrains` qui part de `self` resterait
+filtré), et une collection chargée en mode système reste ensuite visible de l'utilisateur. D'où :
+
+```python
+with sudo(db) as sdb:   # mode système délibéré : <pourquoi> (exigé par test_system_mode_sessions.py)
+    conflicts = sdb.scalars(select(Course).where(...)).all()
+```
+
+- **Session sans utilisateur** (seed, solveur, tâche de fond) : `sudo(db)` renvoie `db`.
+- **Utilisateur sans restriction de lecture** : le filtre ne faisait rien ; `sudo` suspend
+  l'utilisateur sur `db` le temps du bloc (seuls les contrôles d'écriture tombent), sans seconde
+  session ni surcoût.
+- **Utilisateur restreint** : seconde session sans utilisateur, ouverte sur la **même connexion**
+  (`Session(bind=db.connection())`), donc dans la même transaction. Elle voit les écritures pas
+  encore validées de l'utilisateur (`sudo` commence par un `flush`), et un rollback de la requête
+  annule aussi les siennes. Son cache est séparé : rien de ce qu'elle charge n'arrive dans la session
+  de l'utilisateur. Elle est créée au premier besoin, gardée jusqu'à la fin de la transaction
+  (`after_transaction_end`), et oublie son cache à chaque entrée si l'utilisateur a écrit entre-temps.
+  À la sortie, ses écritures sont envoyées en base et, s'il y en a eu, la session de l'utilisateur
+  est rafraîchie (`expire_all`).
+- Les drapeaux ambiants de `db` (§ 15.G, § 15.V : `_syncing_…`, `filter_discipline_id`…) sont recopiés
+  sur la seconde session à chaque entrée, pour qu'une garde de réentrance posée par l'appelant soit
+  vue du code système. **Piège rencontré** : `Session.info` est une propriété mémoïsée, absente de
+  `vars()` tant qu'on n'y a pas accédé ; la recopier faisait partager le même `info` aux deux
+  sessions. Tout nom défini par la classe `Session` est donc exclu de la recopie.
+- **Deux règles** : on n'échange pas d'objets entre les deux sessions, seulement des identifiants
+  (`system_copy(sdb, objet)` donne la copie système d'un objet) ; et le code s'écrit de la même façon
+  dans les trois cas, `sdb` pouvant être `db` lui-même.
+- **Auteur** : la seconde session porte `skolastix_audit_user_id`, que `stamp_audit_fields` utilise à
+  défaut d'utilisateur — une écriture système faite pour le compte de quelqu'un garde son auteur,
+  comme `sudo()` chez Odoo conserve `env.uid`.
+- **Justification écrite** : comme une session ouverte hors requête, chaque `with sudo(` est
+  précédé (ou suivi sur la même ligne) d'un commentaire qui dit « mode système » et pourquoi
+  (`test_system_mode_sessions.py::test_every_sudo_block_is_justified_in_writing`).
+- **Garde-fou de sortie** : `serialize_execution_result` refuse un objet de la seconde session. Une
+  donnée lue sans filtre ne repart vers l'utilisateur que sous forme d'un dictionnaire construit
+  exprès.
+
+**Ce qui tourne en mode système, et pourquoi.**
+- **Les `@constrains`** (`CRUDMixin._run_constraints`) : un contrôle d'intégrité doit voir les lignes
+  cachées — sans quoi un doublon ou un chevauchement avec une ligne invisible passerait sans un mot —
+  et une cascade écrit ce que la règle métier exige, pas ce que l'utilisateur aurait le droit
+  d'écrire. Pour un utilisateur restreint, les contrôles tournent sur la copie système de
+  l'enregistrement (`sdb.get(type(self), self.id)` après un `flush`) avec `sdb` comme `db`.
+  Conséquence voulue : une création ou modification en cascade faite par un contrôle n'exige plus
+  les droits de l'utilisateur sur la table visée. Les deux usages de `get_history` des modules sont
+  dans des `@validates`, exécutés au moment de l'affectation sur l'objet de l'utilisateur : la
+  copie ne les touche pas.
+- **Les cascades de suppression** (`_cascade_delete_dependents`, § 15.H) : elles suivent le schéma
+  (`ondelete`), pas les droits ni ce que l'utilisateur voit des tables dépendantes.
+- **La relecture après écriture** (`_reload_after_write`) : celui qui vient d'écrire un enregistrement
+  en connaît le contenu, même hors de son domaine de lecture (option d'exécution
+  `skolastix_system_read`, réservée au socle). Sinon, `refresh()` échouait sur un enregistrement créé
+  hors de ce domaine.
+- **Les paramètres système** (`SystemSetting.get_system_setting_value`), comme
+  `ir.config_parameter.get_param` chez Odoo : un paramètre sert le calcul de l'application, quel que
+  soit le droit de l'utilisateur sur l'écran des paramètres.
+- **Le score et la carte de chaleur** (`timetable_solver/timetable_routes.py`) : agrégats sur tous les
+  cours, limite assumée (§ F).
+- **Le nom affiché** (`get_display_name_unchecked`, et `display_name` dans `sqla_to_dict` pour un
+  utilisateur restreint) : le nom d'un enregistrement reste toujours visible (§ D), même composé de
+  champs d'une cible illisible.
+- **Les trois contournements étroits** qui existaient déjà sous forme de drapeau
+  (`change_password`, `set_preferences`, et la lecture de sa propre connexion locale dans `whoami`)
+  passent par `sudo` : la lecture de la connexion locale de l'utilisateur est elle aussi filtrée
+  désormais.
+
+**Champs liés (`related_field`) : lus en mode système, comme Odoo (D11).** Déclarer un champ lié sur
+un modèle vaut décision d'exposer cette valeur à qui peut lire le modèle, même s'il ne peut pas lire
+la cible. Le getter suit la relation sur la copie système de l'enregistrement. Pour une liste,
+`prefetch_for_serialization` (appelé par la liste générique) précharge en une requête par relation
+les copies système et les cibles : le champ lié et le nom affiché ne coûtent pas une requête par
+ligne (`test_orm_read_rules.py::TestListSerializationCost`). **L'écriture reste directe** sur la
+cible (`_write_related_values`) : la faire passer par `update()` rejouait les contrôles et cascades
+de la cible, qui se répercutaient en retour sur l'enregistrement d'origine (récursion constatée : un
+MEF propage ses champs à ses services, qui le réécrivent). Ce qui manquait est ajouté : seules les
+valeurs qui changent sont écrites, et le droit d'écriture sur la cible est contrôlé.
+
+**L'auteur, en mode système** : un `@constrains` qui dépend de la personne (et pas de ses droits) lit
+`access_control.acting_user(db)`, l'utilisateur pour le compte duquel `sudo` travaille ; voir § 29.K.
+
+**Champs calculés (`@exposed`)** : calculés en mode utilisateur. Dans `sqla_to_dict`, un champ calculé
+qui suit une relation non lisible vaut `None`, plutôt qu'une erreur qui ferait échouer toute une
+liste pour une seule ligne. Un champ calculé qui doit voir les données cachées le fait explicitement
+par `sudo`, avec sa justification.
+
+**Changements de comportement.**
+- Une requête écrite à la main dans un endpoint ou un RPC est filtrée comme le reste. Deux tests qui
+  vérifiaient l'état de la base avec la session d'un utilisateur simulé repassent en mode système
+  avant leurs assertions (`test_instance_admin.py`).
+- Un many2one non lisible lève `AccessDeniedError` ; les listes `_ids` ne contiennent plus que des
+  enregistrements lisibles.
+- La règle § 22.B (« jamais par traversée ») n'est plus une contrainte de sécurité.
+
+**Coût mesuré** (`test_orm_read_rules.py::TestCost`) : aucune requête de plus pour un utilisateur
+sans restriction. Pour un utilisateur restreint, cinq requêtes de plus par écriture (copie système,
+relecture système, et la seconde session qui oublie son cache après chaque écriture de
+l'utilisateur — un oubli plus fin laisserait une collection en cache ignorer une ligne qu'il vient de
+créer). Le nombre de critères ajoutés à une requête générale croît avec le nombre de modèles
+restreints : à surveiller le jour où un profil réel restreint beaucoup de modèles.
+
+**Tests** : `backend/tests/test_orm_read_rules.py` (chemins de lecture, many2one, champs liés,
+règles, `sudo`, intégrité, coût) et `test_system_mode_sessions.py` (justification des `sudo`).
 
 ## 19. Console d'Administration d'Instance
 
@@ -3772,7 +3970,7 @@ commentaire "non géré pour l'instant") a été levé en conséquence — `_cou
 (barrettes, mode 1) continue en revanche d'exclure les `Service` liés à un `Group` de son
 agrégation, inchangé.
 
-## 22. Impression PDF (`backend/app/reports/`, `api/report.py`)
+## 22. Impression PDF (`backend/app/core/reports/`, `api/report.py`)
 
 Socle repris d'Odoo — **un rapport est une DONNÉE** (métadonnées + gabarit HTML) servie par un
 endpoint générique, pas une route par document. Ajouter un PDF = un module dans `reports/` + un
@@ -3802,6 +4000,12 @@ libharfbuzz0b` sur Debian/Ubuntu) — à prévoir dans `deploy/`.
 `<table>`, qui pagine par ailleurs bien mieux.
 
 ### B. `get_values` lit via `read()`/`browse()`, jamais par traversée
+
+> **Mise à jour (lot 0 du chantier import/export, décembre 2026)** : les droits s'appliquent
+> désormais à toute lecture de l'ORM, relations comprises (§ 18.M). Suivre une relation dans un
+> gabarit ne contourne plus les règles : la contrainte ci-dessous n'est plus une contrainte de
+> sécurité. La séparation `get_values` / gabarit reste utile pour ses autres raisons (tests sans PDF,
+> lectures groupées). Texte d'origine conservé ci-dessous pour l'historique de la décision.
 
 Contrainte de **sécurité**, pas de style. Le moteur de droits de Skolastix s'applique à `read()`
 (§18.B), pas au graphe d'objets — contrairement à Odoo, dont l'ORM applique les `ir.rules` à toute
@@ -4082,7 +4286,7 @@ rend des octets PDF : il ne touche jamais à la base ni aux droits.
 **Interface de moteur.** `PdfEngine.convert(html, base_url) -> bytes`, une implémentation par moteur,
 choisie par `printing.engine` dans instance.yaml — même principe que `SOLVER_ENGINE` pour les
 moteurs de résolution. Les moteurs vivent dans `backend/app/core/pdf/` et non dans `reports/` :
-importer `backend.app.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules,
+importer `backend.app.core.reports` charge Jinja, SQLAlchemy, la configuration et le registre des modules,
 alors qu'un processus d'impression ne doit importer **que** son moteur (pas de base, pas de JVM, donc
 plus aucun risque du §H dans ce processus). `weasyprint_gc_guard()` y a déménagé pour la même raison
 (`reports/base.py` le réexporte).
@@ -4423,7 +4627,7 @@ donc annulé d'un coup les trois barrières de §24.A. Refusé par un validateur
   soit assumée par écrit, pour que la prochaine soit une décision et non un réflexe.
 - **`timetable.db` n'est plus versionnée** : base de démonstration, mais elle porte des empreintes de
   mots de passe et sert de modèle mental à qui déploie. Elle se régénère par
-  `backend/.venv/bin/python -m backend.app.core.init_demo`.
+  `backend/.venv/bin/python -m backend.app.demo.init_demo`.
 
 ### E. Ce qui reste ouvert, sciemment
 
@@ -4773,6 +4977,15 @@ Ce réglage est orthogonal à `timetable_solver.engine`, qui ne pilote que le mo
    que le mode serveur (§26.D). Pour « Optimiser », la réponse indique la phase suivante (`next`),
    que le navigateur enchaîne.
 
+**En mode client, le serveur ne calcule pas** (22 décembre 2026). L'interface détourne les trois RPC
+de lancement (`rpc_start_course_placement`, `rpc_start_classroom_assignment`, `rpc_start_optimize`)
+vers le navigateur (`solver.ts::rpcOverride`) ; une requête forgée qui les appellerait directement
+est refusée (`400`) par leur point de passage commun, `executor.py::request_solve`, avant toute
+écriture. Sans ce refus, une instance réglée en mode client pour épargner son serveur (instance de
+démonstration publique, §27.I) calculerait quand même pour qui le demande à
+la main. Le calcul dans le navigateur ne prend aucun verrou (le mode exclusif ne concerne que le
+serveur) : un onglet fermé en plein calcul ne bloque personne.
+
 **Limites assumées** : le serveur ne sait rien d'un calcul dans le navigateur. Pas de mode
 exclusif pendant ce calcul, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
 prévenir avant un arrêt), et fermer l'onglet interrompt le calcul. Les endpoints `/api/solver/*`
@@ -4826,6 +5039,15 @@ ne reconnaît comme siens que les process de **ce** dépôt (son venv, son Vite)
 un autre programme n'est jamais arrêté, et un frontend qui relaierait vers un autre port que le
 backend configuré est relancé. Journaux dans `logs/` (avec les crashs JVM, `logs/log_jvm/`).
 
+**Pré-regroupement des dépendances par Vite** (`optimizeDeps.include` dans `vite.config.ts`) : au
+démarrage, Vite regroupe dans `node_modules/.vite/deps` les bibliothèques qu'il atteint depuis
+`index.html` sans passer par un `import()` dynamique. Une bibliothèque importée seulement par un
+écran ou un widget chargé à la demande est découverte plus tard. Vite refait alors tout le
+regroupement, en change l'empreinte (`?v=…`) et recharge la page : les modules en cours de
+téléchargement échouent (« Échec du chargement pour le module… », `NetworkError`). C'est sans
+conséquence durable, mais trompeur. Toute dépendance dans ce cas est donc déclarée d'avance dans
+`optimizeDeps.include` (aujourd'hui `@floating-ui/dom`, utilisé par les listes déroulantes).
+
 ### C. Production : service systemd derrière un reverse proxy
 
 `deploy/systemd/skolastix.service.example` : uvicorn sur `127.0.0.1` uniquement, **un seul
@@ -4865,56 +5087,213 @@ Quand la JVM de Timefold tourne dans le process, chaque rendu WeasyPrint passe p
 une collecte Python lancée depuis un thread Java peut corrompre la mémoire de Pango. Détail :
 §22.H.
 
+### G. Site web public : `site/` (VitePress, GitHub Pages)
+
+Le site de présentation du projet (accueil, fonctionnalités, « Essayer », documentation,
+actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages à l'adresse
+**https://skolastix.app**. Il est indépendant de l'application : ses propres dépendances
+(`site/package.json`), aucun lien avec `frontend/`, et il n'appelle aucune API (site statique).
+
+- **Domaine** : `skolastix.app`, enregistré chez OVH, qui en héberge la zone DNS.
+  - Le site, à la racine du domaine : quatre enregistrements `A` vers GitHub Pages
+    (`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) et quatre `AAAA`
+    (`2606:50c0:8000::153` à `2606:50c0:8003::153`) ; `www` en `CNAME` vers `skolastix.github.io.`,
+    que GitHub redirige vers la racine.
+  - Un `TXT` `_github-pages-challenge-…` vérifie le domaine dans les paramètres de l'organisation
+    GitHub : personne d'autre ne peut alors le rattacher à un autre dépôt.
+  - Côté dépôt, *Settings → Pages → Custom domain*. Pas de fichier `CNAME` dans `site/` : avec une
+    publication par GitHub Actions, le domaine se règle dans les paramètres, et l'Action en déduit
+    le chemin de base et l'adresse du site.
+  - `.app` exige HTTPS dans tous les navigateurs (liste HSTS préchargée) : le site n'est joignable
+    qu'une fois le certificat émis par GitHub, quelques minutes après que le DNS est correct.
+  - L'instance de démonstration est prévue sur un sous-domaine, `demo.skolastix.app`, pointé vers
+    son serveur.
+
+- **Outil** : VitePress, générateur de sites statiques de l'écosystème Vue/Vite. Chaque page est un
+  fichier Markdown ; l'accueil utilise la mise en page `home` du thème par défaut. Couleur d'accent
+  et logo repris de l'application (`site/.vitepress/theme/custom.css`, `site/public/`).
+- **Guides republiés, jamais recopiés** : `site/scripts/sync-docs.mjs` reconstruit `site/guide/` à
+  partir de `user_doc/` avant chaque `dev` ou `build`. Ce dossier est généré (ignoré par git) : on
+  corrige toujours le guide dans `user_doc/`. Au passage, le script donne à chaque guide un nom de
+  page lisible, en anglais (`GUIDES`), et y fait suivre les liens entre guides ; tout autre lien
+  relatif que le site ne sert pas (`../install.sh`, un guide absent d'une version) pointe vers le
+  fichier sur GitHub, à la même version. Une ancienne version ne peut donc jamais casser la
+  construction par un lien mort.
+- **Une documentation par version** : un dossier `site/guide/<version>/` par version, et un
+  sélecteur « Votre version : » en haut de chaque page de documentation
+  (`theme/VersionSelect.vue`, emplacement `doc-before` du thème). Ordre du sélecteur :
+  - `latest` : la dernière étiquette sans suffixe de pré-version (`v1.2.0`, pas `v1.3.0-beta.1`),
+    ou `main` tant qu'aucune version n'est publiée ;
+  - une entrée par étiquette `vX.Y.Z`, de la plus récente à la plus ancienne (ordre SemVer), lue
+    dans git (`git archive <étiquette> user_doc`), donc figée ;
+  - `dev` (`main`), en dernier, une fois `latest` sur une étiquette.
+
+  Changer de version garde le même guide s'il existe dans la version choisie, sinon ouvre la liste
+  des guides de cette version. Une version ancienne ou `dev` affiche un avertissement. Seule
+  `latest` est indexée par la recherche (`search: false` sur les autres, sans quoi un même paragraphe
+  sortirait une fois par version), et seules `latest` et `dev` ont le lien « Proposer une
+  correction » (champ `source`), qui ouvre le fichier sur `main`. `guide/versions.json` décrit les
+  versions pour `config.mts` (barres latérales, données du sélecteur). Les pages écrites à la main
+  pointent vers `/guide/latest/…`. « latest » est ici calculé à partir des étiquettes : c'est la
+  même chose que la « Latest release » de GitHub tant qu'on ne la désigne pas à la main.
+- **Ancres compatibles GitHub** : les guides contiennent des liens `#2-installation-et-démarrage`
+  calculés comme GitHub (accents gardés, ponctuation retirée). VitePress calcule autrement par
+  défaut ; `config.mts` lui donne donc la même règle (`githubSlugify`), pour qu'un guide fonctionne
+  à l'identique sur GitHub et sur le site.
+- **Deux langues, français et anglais** : le français à la racine, l'anglais sous `/en/` (`locales`
+  de `config.mts`, menus, barres latérales, recherche et pied de page traduits). Les deux langues ont
+  **exactement les mêmes pages, avec les mêmes noms de fichiers** (`en/features.md` traduit
+  `features.md`) : le menu de langue de VitePress, comme la détection, passe de `/page` à
+  `/en/page`. **Toutes les adresses sont en anglais, dans les deux langues** (`/features`,
+  `/news/`, `/guide/latest/school-head-guide`, ancres de `features.md` comprises) : une adresse
+  partagée se lit partout, et ne dépend pas de la langue de la page. Seules les ancres des guides
+  restent en français, calculées à partir de leurs titres. Un billet d'actualité se traduit dans
+  `en/news/` sous le même nom.
+  - **Guides** : ils n'existent qu'en français. `sync-docs.mjs` en écrit une copie dans
+    `en/guide/<version>/` (générée, ignorée par git) : même texte, dans un bloc `lang="fr"` pour que
+    le navigateur propose de le traduire, sous un bandeau « Available in French only », avec les
+    menus en anglais. `versions.json` porte les libellés dans les deux langues. La copie de `latest`
+    est indexée par la recherche anglaise : les termes techniques (TRMD, STS-web, `install.sh`) y sont
+    les mêmes.
+  - **Détection de la langue** (`theme/languageDetection.ts`) : GitHub Pages ne sert que des
+    fichiers statiques et ne peut pas lire l'en-tête `Accept-Language` ; le choix se fait donc dans
+    le navigateur, au premier chargement d'une page. Priorité au choix déjà fait par le visiteur
+    (`localStorage`), sinon la première langue du navigateur qui est le français ou l'anglais, sinon
+    l'anglais. Si la page n'est pas dans cette langue, le visiteur est redirigé vers la même page
+    dans l'autre (paramètres et ancre conservés). Chaque page vue enregistre ensuite sa langue comme
+    choix du visiteur : passer par le menu de langue est retenu. Les robots d'indexation ne sont
+    jamais redirigés.
+  - **Référencement** : chaque page déclare ses deux versions (`<link rel="alternate" hreflang>`,
+    `x-default` vers l'anglais), à partir de l'adresse du site que l'Action fournit (`SITE_URL`).
+- **Diagrammes Mermaid** : un bloc ` ```mermaid ` devient le composant `MermaidDiagram`, qui
+  importe la bibliothèque à la demande (`import()` dynamique). Elle pèse plusieurs centaines de Ko :
+  seules les pages qui contiennent un diagramme la téléchargent (le greffon
+  `vitepress-plugin-mermaid`, essayé d'abord, la préchargeait sur toutes les pages).
+- **Actualités** : un fichier `site/news/AAAA-MM-JJ-titre-en-anglais.md` par billet, avec `title`,
+  `date` et `description` en en-tête ; la liste se construit seule (`posts.data.mts`).
+- **Publication** : `.github/workflows/site.yml` construit et publie le site à chaque poussée sur
+  `main` qui touche `site/` ou `user_doc/`, à la publication d'une Release (sa version devient
+  `latest`), ou à la demande (`workflow_dispatch`). Il part toujours de `main`, avec toutes les
+  étiquettes (`fetch-depth: 0`). Le chemin de base (`/skolastix/` sur github.io, `/` avec un domaine
+  propre) vient de `actions/configure-pages` et passe par la variable `SITE_BASE` : rien à changer
+  dans le code le jour où un domaine est ajouté. Réglage unique côté GitHub : *Settings → Pages →
+  Source : GitHub Actions*.
+- **En local** : `cd site && npm ci && npm run dev` (rechargement à chaud) ; `npm run build` puis
+  `npm run preview` pour voir le site tel qu'il sera publié.
+
+### H. Versions et Releases
+
+- **Numéro de version** : une seule version pour le produit, `workspace.package.version` du
+  `Cargo.toml` du moteur (`backend/app/modules/timetable_solver/models/solverforge_engine/rust/`),
+  au format SemVer `X.Y.Z` (0.x tant que rien n'est en production). Elle est distincte des versions
+  des modules (`__manifest__.py`), qui ne servent qu'aux migrations de base.
+- **Étiquette** : `v` + la version (`v0.2.0`). Elle ne bouge plus jamais. Il n'y a pas
+  d'étiquette `latest` mobile : « la dernière version » est la *Latest release* de GitHub, que
+  suivent l'adresse `releases/latest/download/latest.json` (mise à jour automatique Windows, §27.E)
+  et la documentation `latest` du site (§27.G).
+- **Personne ne pose l'étiquette à la main** : c'est l'Action « Publier une version »
+  (`.github/workflows/release.yml`), lancée depuis l'onglet Actions avec le numéro, qui la pose une
+  fois tout vérifié. Une étiquette ne peut ainsi exister que sur un commit testé dont les captures
+  d'écran correspondent. Une étiquette poussée à la main ne déclenche rien.
+  1. **Contrôle du numéro** : `X.Y.Z`, étiquette encore libre, pas inférieur à la version du
+     produit (égal permis : première publication du numéro courant).
+  2. **Machine neuve** : `install.sh`, tests backend (pytest), types et tests unitaires du frontend,
+     construction du site.
+  3. **Tests de bout en bout** (Playwright) sur une base de démonstration neuve (`init_demo`), avec
+     le mot de passe maître de développement activé pour l'occasion.
+  4. **Captures** : la base de démonstration est recréée (les tests de bout en bout créent des
+     comptes et importent des données), ses cours placés par `backend/tools/place_demo_courses.py`
+     (placement puis salles, moteur SolverForge, sans serveur web), puis les scripts
+     `frontend/scripts/doc-screenshots/` refont les images des guides. Elles ne dépendent donc plus
+     de la base de développement de quiconque.
+  5. **Commit et étiquette** : la version passe à `X.Y.Z` (`Cargo.toml` et `Cargo.lock`), un commit
+     « Version X.Y.Z » part sur `main` avec les captures, l'étiquette `vX.Y.Z` est posée dessus. Si
+     `main` a bougé pendant le passage, la poussée est refusée : il suffit de relancer.
+  6. **Paquet Windows** (second job, depuis l'étiquette) : `build_windows_package.sh`, puis la
+     Release **en brouillon** avec ses fichiers et des notes générées à partir des commits.
+
+  La publication de la Release reste un clic manuel : toute installation Windows suit la dernière
+  Release publiée et la propose au démarrage suivant. On vérifie donc l'installateur et les
+  captures avant (voir `desktop/README.md`) ; en cas de problème, supprimer le brouillon et
+  l'étiquette, corriger, relancer. Publier déclenche la reconstruction du site (le commit poussé par
+  l'Action ne le fait pas : une action authentifiée par `GITHUB_TOKEN` ne déclenche pas d'autre
+  Action).
+- **Essai à blanc** (option de l'Action) : étapes 1 à 5 sans rien pousser ni construire de paquet ;
+  les captures produites sont jointes au passage (*Artifacts*). À utiliser pour un premier essai ou
+  après un changement des scripts de capture.
+- **Tests instables** : l'Action bloque la version au moindre échec. Un test qui échoue par
+  intermittence (aléa du solveur, budget de temps) bloque donc des publications au hasard et doit
+  être corrigé, pas relancé jusqu'à ce qu'il passe.
+
+### I. Instance de démonstration publique (`demo_instance`)
+
+Chantier terminé le 22 décembre 2026, conduit selon
+[archive/plan_instance_demo.md](archive/plan_instance_demo.md). Règles fonctionnelles : spec.md,
+« Instance de démonstration publique ». Mise en ligne : `user_doc/superadmin_doc.md` §12.
+
+**Principe : le moins de code propre à la démo possible.** Un booléen à la racine d'`instance.yaml`,
+`demo_instance` (`config.py::Settings.demo_instance`, `false` par défaut), testé à un seul endroit
+par effet :
+
+| Effet | Où |
+|---|---|
+| Réglage publié avant la connexion | `GET /api/ui/language` renvoie `demo_instance` (route publique existante, pas de nouvelle dérogation §18.K) |
+| Bandeau | `DemoBanner.vue`, monté à la racine (`main.ts`, avant `RouterView`) ; réglage lu une fois par page (`composables/useDemoInstance.ts`) |
+| Mots de passe | `auth_endpoints.py::_refuse_on_demo_instance` (`403`) ; liens masqués dans `Login.vue` et `NotebooksTree.vue` |
+| Emails | `mailer.py::_connection_config` (§17.G) |
+| Calcul dans le navigateur | `solver_orchestration.py::assert_consistent_solver_configuration` : refus de démarrer hors `execution_mode: client`. Le test est dans le module, le socle ne connaissant pas ses réglages |
+| Pas d'indexation | `security_headers.py` : `X-Robots-Tag: noindex, nofollow` sur toutes les réponses, IHM comprise (le middleware enveloppe `spa.py`) ; pas de `robots.txt` |
+
+**Hauteur du bandeau.** Il prend 28 px en haut de page. Plutôt que de laisser déborder les pages
+réglées sur `100vh` (le `body` est en `overflow: hidden`), elles utilisent `--app-height`
+(`main.css`), qui vaut `calc(100vh - var(--demo-banner-height))`. Le bandeau pose la classe
+`demo-instance` sur `<html>`, qui fixe `--demo-banner-height` ; ailleurs elle vaut `0px`. Une
+superposition fixe (`position: fixed`) de type modale garde `100vh`.
+
+**Ce qui passe par des mécanismes génériques** :
+- **compte public** : membre du groupe « Gestionnaire » (§18.L), qui ferme comptes et droits et met
+  les paramètres en lecture seule. La lecture seule protège aussi la clé de l'assistant, que
+  changer l'adresse du fournisseur efface de toute façon (§28.P) ;
+- **calcul serveur** : en mode client, les RPC de lancement sont refusés même appelés à la main
+  (§26.H) ;
+- **réinitialisation** : sans code. La démo tourne sous SQLite ; un script lancé par un timer
+  systemd arrête le service, recopie la sauvegarde modèle par-dessus le fichier de la base, et
+  redémarre. Le redémarrage vide aussi ce que le serveur garde en mémoire pour la base. Le compte
+  public garde le même identifiant d'une restauration à l'autre : les sessions des visiteurs restent
+  valides ;
+- **assistant** : clé saisie dans les paramètres de la base (donc dans la sauvegarde modèle), quota
+  quotidien par compte existant, plafond de crédit chez le fournisseur ;
+- **impression, envois de fichiers** : réglages existants (`printing.max_queue`,
+  `printing.timeout_seconds`, `server.max_upload_mb`).
+
+**Décisions écartées** (voir le plan archivé) : une section `public_demo:` avec ses propres
+réglages, une section `llm_base:` d'`instance.yaml` prioritaire sur les paramètres de la base, des
+plafonds de l'assistant par adresse IP, la langue gardée dans le navigateur, un filigrane sur les PDF,
+le refus des champs binaires (photos), une commande `restore`. Toutes ajoutaient du code propre à la
+démo pour un gain jugé insuffisant, ou faisaient double emploi avec un mécanisme existant.
+
+**Tests** : `backend/tests/test_demo_instance.py`, `test_gestionnaire_group.py`,
+`timetable_solver/tests/test_solver_config.py` (`TestDemoInstanceRequiresClientMode`,
+`TestServerSolveRefusedInClientMode`), `frontend/src/components/DemoBanner.test.ts`.
+
 ## 28. Modularité (modules façon Odoo)
 
-Chantier en cours, conduit selon [plan_modularite.md](plan_modularite.md) : un socle technique
-(`core`) et des modules qui ajoutent ou modifient modèles, écrans, rapports, droits et traductions
-sans toucher au code des autres. Règle absolue : avec tous les modules installés, l'application
-reste **strictement identique** à celle d'avant le chantier — et c'est mesuré, pas supposé.
+Chantier terminé, conduit selon [archive/plan_modularite.md](archive/plan_modularite.md) : un socle
+technique (`core`) et des modules qui ajoutent ou modifient modèles, écrans, rapports, droits et
+traductions sans toucher au code des autres.
 
-### A. Référence d'isofonctionnalité (`backend/tools/iso_reference.py`)
+### A. Isofonctionnalité pendant le chantier (outil retiré)
 
-Un outil enregistre l'état observable de l'application sur une base de démonstration, puis compare
-deux enregistrements fichier par fichier. La moindre différence non acceptée fait échouer la
-comparaison (code de sortie 1).
+Pendant le chantier (branche 004), une règle absolue s'appliquait : avec tous les modules installés,
+l'application devait rester **strictement identique** à celle d'avant. Un outil
+(`backend/tools/iso_reference.py`, avec ses écarts acceptés dans `iso_accepted.json` et ses captures
+Playwright) enregistrait l'état observable de l'application (schéma de l'API, menus par profil,
+contenu des bases, rapports, exports, problème envoyé au solveur, captures de chaque page) et
+comparait chaque lot à la référence du lot 0. La règle a été levée à partir de la branche 005, le
+produit évoluant désormais librement ; l'outil a été retiré le 22 décembre 2026 (il reste dans
+l'historique git).
 
-```bash
-python -m backend.tools.iso_reference record logs/iso_reference/nouveau --screens
-python -m backend.tools.iso_reference compare logs/iso_reference/lot0 logs/iso_reference/nouveau
-```
-
-| Fichier | Contenu |
-|---|---|
-| `openapi.json` | Schéma complet de l'API ; l'ordre des propriétés de chaque schéma est conservé (c'est l'ordre des champs des écrans construits à partir du modèle) |
-| `menus_{admin,consultation,noright}.json` | Menus et panneaux reçus par un administrateur, un consultant, un compte sans droit |
-| `actions.json` | Actions et assistants (étapes, champs, boutons) de chaque ressource |
-| `records/<ressource>.json` | Contenu servi par l'API générique à un administrateur, champs calculés compris |
-| `db_{fresh,demo}_{schema,data}.json` | Schéma et contenu, table par table, d'une base neuve et de la base de démonstration |
-| `reports/*.html`, `exports.json` | Rapports en HTML, audit et exports STS-web et SIECLE (fichiers décodés) |
-| `solver/*.json` | Problèmes envoyés au solveur et score de la solution actuelle |
-| `screens/*.png`, `screens/console.json` | Une capture par page du menu (assistants compris), comparée au pixel près, et les erreurs de la console |
-
-Chaque enregistrement tourne dans un dossier de travail jetable, avec sa propre configuration
-d'instance (copie d'`instance.example.yaml`) : il ne touche jamais la base de développement. Les
-captures sont prises par Playwright (`frontend/scripts/iso-screenshots/capture.mjs`) sur un serveur
-dédié qui sert l'interface compilée. Le jeu de démonstration tire des valeurs au hasard : l'outil fixe
-la graine plutôt que de modifier `init_demo.py`. Ce qui varie légitimement est normalisé : dates
-d'audit, empreintes de mots de passe, date du jour dans les documents.
-
-Les écarts acceptés (plan, § 7.1) sont décrits dans `backend/tools/iso_accepted.json` : chaque règle
-vise des fichiers et retire des deux côtés, avant comparaison, ce qu'elle autorise à différer.
-
-**Captures : comparaison inopérante jusqu'au 2026-12-19.** Les captures étaient comparées en RGBA ; or
-`getbbox()` ne regarde alors que la transparence (Pillow ≥ 10), toujours identique pour des captures
-opaques : aucune différence de pixels n'était signalée. Elles sont désormais comparées en RGB. Relues
-après coup, les captures des lots 8, 10 et 11 diffèrent de la référence sur 4, 12 et 11 pages : ces
-écarts n'ont jamais été examinés.
-
-**La référence est celle du lot 0** et se régénère à tout moment depuis son commit. Elle est gardée
-localement dans `logs/iso_reference/lot0/` (ignoré par git, 13 Mo).
-
-**Deux ordres aléatoires ont dû être fixés pour obtenir une référence stable** (deux enregistrements
-successifs, après redémarrage, sont maintenant identiques) :
+Deux corrections faites pour obtenir des enregistrements stables restent valables dans le code :
 
 - `CRUDMixin._extra_fields` (champs calculés exposés) était construit par un `set` : leur ordre dans
   le schéma, donc dans les écrans construits à partir du modèle, changeait à chaque démarrage pour dix
@@ -4931,14 +5310,39 @@ Les dossiers supplémentaires sont greffés au paquet `backend.app.modules` : un
 lui aussi comme `backend.app.modules.<nom>`. La clé `modules` d'`instance.yaml` dit lesquels charger ;
 leurs dépendances suivent d'office.
 
-**Le socle et les modules métier.** Les modèles du socle (comptes, droits, filtres, paramètres
-système) sont dans `backend/app/models/`, le moteur d'impression dans `backend/app/reports/` ; tout le
-métier est dans des modules. Jusqu'au lot 7, le code non encore détaché formait un bloc provisoire,
-`timetable_base` ; depuis le lot 8, ce bloc est scindé en `base_school` (l'établissement) et
-`timetable_base` (l'emploi du temps), chacun dans son dossier (§ J).
+**Le socle et les modules métier.** `backend/app/` se lit à deux niveaux :
+
+1. **Socle ou métier.** `core/` est le socle : technique, sans aucun mot de métier, toujours chargé,
+   absent de la liste des modules. `modules/` contient tout le métier, un dossier par module.
+   `main.py` assemble l'application. Les dépendances vont toujours vers le bas : le socle n'importe
+   aucun module, un module n'importe que ceux dont il dépend (`backend/tests/test_architecture.py`).
+2. **Dans le socle, un dossier par rôle :**
+
+| Dossier | Contenu |
+|---|---|
+| `core/` (fichiers à la racine) | Configuration, bases de données, sessions, authentification, CSRF, droits, journaux, envoi de courriels |
+| `core/models/` | Modèles du socle (comptes, droits, filtres enregistrés, paramètres système) et `Base`/`CRUDMixin`, dont héritent tous les modèles métier |
+| `core/api/` | Routes du socle : API générique, connexion, interface (`ui.json`), rapports, administration de l'instance |
+| `core/reports/` | Moteur d'impression et mise en page commune ; chaque module y ajoute ses rapports |
+| `core/pdf/` | Rendu PDF (WeasyPrint) dans des process dédiés |
+| `core/i18n/` | Traductions et catalogue du socle |
+| `core/modules/` | La machinerie des modules (manifestes, chargement, extensions, montées de version, purge) — pas des modules |
+
+Chaque module reprend ce découpage à son échelle (`models/`, `wizards/`, `reports/`, routes,
+`ui.json`…). À côté du socle et des modules, `demo/init_demo.py` remplit une base de démonstration :
+il dépend de tous les modules, n'appartient donc ni au socle ni à aucun d'eux, et reste dans
+`backend/app/` parce qu'il est livré (`install.sh`, premier lancement de la version Windows). Les
+outils de développement, jamais livrés, sont dans `backend/tools/`.
+
+Jusqu'au 22 décembre 2026, `models/`, `api/` et `reports/` étaient à la racine de `backend/app/` (et `init_demo.py` dans `core/`),
+héritage du découpage par rôle de la V1 : pendant le chantier, ils ont porté le métier non encore
+détaché (le « bloc provisoire » `timetable_base`, scindé au lot 8 en `base_school` et
+`timetable_base`, § J), puis seulement du socle. Ils ont alors rejoint `core/`. Les journaux de
+connexion s'écrivent depuis sous le nom `backend.app.core.api.auth_endpoints` ; les filtres fail2ban
+acceptent l'ancien et le nouveau nom (§ 17.H).
 
 **Chargement** (`load_modules()`, idempotent). Il est déclenché à la fin de
-`backend/app/models/__init__.py` : tout code qui importe les modèles — API, solveur, scripts, tests —
+`backend/app/core/models/__init__.py` : tout code qui importe les modèles — API, solveur, scripts, tests —
 voit donc les mêmes classes, extensions comprises. Étapes : lire les manifestes (`ast.literal_eval`,
 sans exécuter le module), refuser une dépendance absente ou un cycle, vérifier les bibliothèques de
 `python_depends` (jamais installées automatiquement), trier — par profondeur dans l'arbre des
@@ -5197,8 +5601,7 @@ sous leur nouveau nom par les ajouts automatiques), les colonnes, les lignes de 
 enregistrés ; il est joué avant les ajouts automatiques et testé sur une base à l'ancien schéma
 (SQLite, PostgreSQL). Le menu garde son identifiant, donc l'adresse de la page ; les libellés ne
 changent pas. Les lignes de droits par défaut étant créées dans l'ordre des noms techniques, celle de
-cet objet change de rang dans une base neuve. La comparaison à la référence neutralise ces écarts
-acceptés (renommage inverse, clés retriées, fichier `records/` renommé : `iso_accepted.json`).
+cet objet change de rang dans une base neuve.
 
 **Garde-fou.** Un module que l'instance ne charge pas ne peut plus appliquer ses extensions, même si
 son code est importé par erreur (`extension.ALLOWED_MODULES`) : constaté avec un test qui importait
@@ -5254,8 +5657,8 @@ plus lointain : l'ordre d'origine se reconstitue quel que soit le jeu de modules
 d'un écran de préparation est insérée par `timetable_french`, qui dépend des deux. Un test démarre
 chaque combinaison valide de modules (`test_every_valid_module_combination_starts`).
 
-**Compatibilité.** `backend.app.models` retrouve, à la demande, une classe déplacée dans un module
-chargé (`from backend.app.models import RefWeightingCoefficient` continue de fonctionner, PEP 562).
+**Compatibilité.** `backend.app.core.models` retrouve, à la demande, une classe déplacée dans un module
+chargé (`from backend.app.core.models import RefWeightingCoefficient` continue de fonctionner, PEP 562).
 
 **Tests.** Six fichiers de tests propres à la préparation ont rejoint le module. Un fichier dont le
 marqueur de niveau module `requires_modules` n'est pas satisfait n'est même pas importé (ses imports
@@ -5447,8 +5850,8 @@ ses dépendances.
 | `base_school` (« Établissement ») | Établissements, disciplines, matières et familles, enseignants, personnels, élèves et responsables, classes, partitions, parties de classe (et leurs liens) et groupes, MEF, services, périodes, vacances, nomenclatures générales ; personnes rattachées aux comptes (`user_accounts.py`) ; année scolaire et nommage des parties de classe et des groupes (`settings.py`) | — |
 | `timetable_base` (« Emploi du temps ») | Cours, créneaux et grille horaire (et son assistant, `wizards/grid_settings.py`), salles et sites, matériels, alternances, calendrier des semaines, modalités, vœux, contraintes, composition des cours, placement à la main (`timetable_routes.py`, routes `/api/timetable/*`), rapports « emploi du temps » et « liste des cours » (`reports/`, gabarits compris) | `base_school` |
 
-`backend/app/models/` ne garde que le socle (`base.py`, comptes, droits, filtres, paramètres système) ;
-`backend/app/reports/` ne garde que le moteur et la mise en page commune (`layout.html`, `base.css`).
+`backend/app/core/models/` ne garde que le socle (`base.py`, comptes, droits, filtres, paramètres système) ;
+`backend/app/core/reports/` ne garde que le moteur et la mise en page commune (`layout.html`, `base.css`).
 `base_school_french` dépend désormais du seul `base_school`, comme prévu au plan.
 
 **Ce que `timetable_base` ajoute aux objets de `base_school`** (extensions, `timetable_base/models/`) :
@@ -5815,6 +6218,16 @@ d'Albert (clé vide), écrit tout de suite le groupe « Assistant » (`sync_righ
 groupes des modules ne sont sinon écrits qu'après `post_install`) et y range tous les comptes ;
 `models/user.py` y ajoute chaque compte créé.
 
+**Changer l'adresse du fournisseur efface la clé** (`SystemSettingLlm.create`/`update`, 22 décembre
+2026). Le relais envoie la clé à l'adresse configurée (en-tête `Authorization`) : masquer la clé à
+l'écran ne suffisait pas, car qui peut modifier les paramètres sans lire la clé n'avait qu'à mettre
+l'adresse de son propre serveur pour la recevoir à la question suivante. Toute nouvelle adresse
+efface donc `LLM_API_KEY`, par l'une des trois voies possibles : modifier la valeur, recréer la
+ligne après l'avoir supprimée, renommer une autre ligne en `LLM_ENDPOINT`. L'effacement passe par
+`sudo` (qui change l'adresse n'a pas forcément le droit d'écrire la clé). Une barre finale ajoutée ou
+retirée ne compte pas comme un changement (`read_config` la retire). Conséquence pour
+l'administrateur : changer d'abord l'adresse, puis saisir la clé du nouveau fournisseur.
+
 **Relais (`routes.py`, `provider.py`).** `GET /api/llm/status` (configuration, droit, fenêtre de
 contexte lue dans `/v1/models` du fournisseur, mise en cache une heure) et `POST /api/llm/chat`. Routes
 `async` : paramètres et droits lus dans un thread (`run_in_threadpool`), session fermée **avant**
@@ -5917,3 +6330,557 @@ attendent ce passage dans `<module>/llm/skill_drafts/` (non chargés).
 Tests : `llm_base/tests/` (relais, erreurs, journal, installation, skills, documentation),
 `frontend/src/modules/llm_base/*.test.ts` (harnais, outils, Markdown, conversation), `llmTools.test.ts`
 des modules métier, `registry.test.ts`, `utils/domain.test.ts`.
+
+### Q. Tableau de bord : tuiles génériques déclarées dans `ui.json`
+
+*Statut : implémenté (décembre 2026), première version.* Fonctionnel : `spec.md`, « Tableau de bord ».
+
+**Vocabulaire.** Les éléments du tableau de bord s'appellent des **tuiles** (`tiles`), jamais des
+« widgets » : dans ce code, un widget est un **widget de champ** de formulaire
+(`components/widgets/registry.ts`, clé `widgets` des dossiers miroirs, § 28.G).
+
+**Principe.** Trois couches, chacune réutilisant un mécanisme qui existe déjà :
+
+| Couche | Ce qu'elle porte | Mécanisme réutilisé |
+|---|---|---|
+| Socle (frontend) | Le panneau générique `GenericDashboard` et quatre types de tuiles, sans aucun métier | panneaux génériques comme `GenericPivot` (§ 15.L), cache `genericCacheKey`, registre des modules miroirs (§ 28.G) |
+| `ui.json` des modules | L'**instanciation** des tuiles et leurs paramètres : ressource, domaine, écran à ouvrir, champs à sommer… | opérations `insert` (§ 28.B), filtrage par droits (§ 18.H), traductions (§ 28.L) |
+| Modèles des modules | La **donnée** : champs calculés, et `TransientModel` pour ce qui n'est pas une ligne d'une table | API générique (§ 5), `@exposed`, `TransientModel` (comme `TrmdLine`) |
+
+Il n'y a ni route ni registre Python propres au tableau de bord : une tuile lit une ressource de
+l'API générique, comme une liste.
+
+**Le constat qui le permet : les domaines sont évalués dans le navigateur.** Une liste charge tous les
+enregistrements que l'utilisateur a le droit de lire (`fetchAllGenericItems`, mis en cache par TanStack
+Query, § 15.B), puis les filtre avec `utils/domain.ts::evaluateDomain` ; l'assistant compte et agrège de
+la même façon (`llm_base/tools/generic.ts`). Une tuile qui compte avec la même ressource, le même domaine
+et la même fonction obtient donc **le même nombre que la liste qu'elle ouvre**, par construction : c'est
+l'invariant fonctionnel de la spec (« le nombre affiché égale le nombre de lignes de la liste ouverte »).
+`evaluateDomain` suit la sémantique d'Odoo sur une relation multiple (`*_ids`) : `["teacher_ids", "=",
+false]` trouve les services sans enseignant, sans champ calculé supplémentaire.
+
+#### Les tuiles (socle frontend)
+
+```
+App.vue
+ └─ panel.component === 'GenericDashboard'     (chargé à la demande, comme GenericPivot)
+     └─ components/GenericDashboard.vue       disposition, chargement des données, filtre par étape
+         └─ TileHost → <component :is="tileComponent(tile.type)">   pour chaque tuile de panel.tiles
+              components/tiles/StepTile.vue · CounterTile.vue · DonutTile.vue · StatsTile.vue
+```
+
+- `components/GenericDashboard.vue` — **le panneau**. App.vue le reconnaît comme `GenericPivot`
+  (`panel.component === 'GenericDashboard'`, `defineAsyncComponent`) et lui passe `panel.tiles`. Il
+  rassemble les ressources de ses tuiles (`utils/tiles.ts::tileResources` : `resourceKey`, et celle de
+  la comparaison d'un anneau), charge chacune **une seule fois** par le cache partagé avec les listes
+  (`queryClient.fetchQuery({queryKey: genericCacheKey(r), queryFn: fetchAllGenericItems})`), puis
+  passe à chaque tuile les enregistrements de sa ressource. Un `TileHost` interne isole chaque tuile :
+  type inconnu ou ressource illisible (403, erreur du moteur) affichent une ligne d'erreur nommée, sans
+  faire tomber le panneau.
+- `components/tiles/*Tile.vue` — **l'affichage seul**. Contrat commun : props `{ tile, records,
+  context? }` (`context` : ce que le panneau a calculé pour elle — état et détail d'une étape, nombre
+  d'un point à traiter, lien cliquable, enregistrements de comparaison), émissions `open(domain)` et,
+  pour une étape, `select(id)`. Une tuile n'appelle jamais le serveur. `components/tiles/format.ts`
+  formate une valeur selon son unité (`minutes`, `hours`, `count`) avec `utils/format.ts`.
+- `utils/tiles.ts` — **les calculs**, en fonctions pures sans Vue, dans l'esprit de `utils/domain.ts` :
+  `countMatching`, `stepState`/`stepDetail`, `sortCounters`, `donutData`, `statsRows` (moyenne pondérée
+  dont le dénominateur est la somme des poids de TOUTES les lignes du groupe). Testées par Vitest sans
+  monter de composant (`utils/tiles.test.ts`).
+- `components/tiles/registry.ts` — correspondance `type` → composant, sur le modèle de
+  `components/widgets/registry.ts` : les quatre types du socle, puis ceux qu'un module déclare sous la
+  clé `tiles` de son dossier miroir (`modules/registry.ts::getModuleTile`).
+
+`GenericDashboard` est un panneau comme un autre : il se place dans **n'importe quelle feuille**. L'écran
+« Qualité » en est l'exemple : un `GenericDashboard` (statistiques de trous) à gauche d'une `GenericList`.
+
+Chaque tuile porte un `id` (unique dans le panneau, pour être visée par les opérations `ui.json`), un
+`type`, un `title`, un `sequence` (ordre d'affichage, les modules s'ignorant les uns les autres) et un
+`resourceKey`.
+
+| `type` | Paramètres | Rendu |
+|---|---|---|
+| `step` | `startedDomain` (commencée si ce domaine trouve au moins une ligne ; absent : au moins une ligne) ; `detail` : `{label, domain?, totalDomain?}`, libellé à variables `%{count}`/`%{total}` | une étape de la frise ; toutes les `step` sont rassemblées dans le serpentin, en tête de la colonne de gauche |
+| `counter` | `step`, `severity` (`blocking`, `error`, `warning`), `domain`, `screen` | une ligne des points à traiter ; masquée à zéro |
+| `donut` | `segments` : `[{field, label, tone}]` sommés sur les lignes du `domain`, total au centre (`center.label`) ; `outside` : `{field, label}`, valeur montrée hors de l'anneau ; `compare` : `{field, label, resourceKey, allowedField, allowedUnit?, allowedLabel}` (« nécessaire / alloué ») ; `unit`, `screen` | anneau SVG et légende, colonne de droite |
+| `stats` | `field` (valeur numérique), `weightField` (poids d'une ligne, défaut 1), `groupBy` et `categories` (`[{value, label}]` ; pas `groups`, balise de droits lue par le filtre du menu), `overDomain` (lignes au-delà de leur seuil), `populationLabel`, `unit`, `screen` | par groupe : moyenne, maximum, effectif, nombre au-delà (cliquable), colonne de droite |
+
+Les tuiles `deferred: true` sont chargées après les autres (calcul serveur coûteux). Un point à
+traiter différé s'affiche « calcul en cours… » à sa place dans la liste, sans retenir les autres.
+
+**État d'une étape.** *À faire* si `startedDomain` ne trouve rien ; *terminée* si elle est commencée et
+qu'aucun `counter` de `severity` `blocking` ou `error` rattaché à cette étape (`step`) n'est au-dessus de
+zéro ; *en cours* sinon. Les compteurs `warning` n'empêchent pas une étape d'être terminée. Un clic sur
+une étape filtre la colonne des points à traiter sur son `id`, sans nouvelle requête.
+
+**Rendu.** Deux colonnes. À gauche, les `step` en serpentin (`components/tiles/StepTrail.vue`), puis
+les `counter`, triés par gravité puis par ordre des étapes ; à droite, les autres tuiles, par
+`sequence`. Le serpentin place au plus trois étapes par ligne (deux sous 380 px de large, mesurés par un
+`ResizeObserver`), en lignes aussi égales que possible (quatre étapes : 2 + 2), les lignes impaires de
+droite à gauche ; il dessine le trait (tronçons horizontaux et virages en CSS) et laisse le panneau
+rendre chaque étape par un slot, avec le composant de son type. Un tronçon est coloré quand toutes les
+étapes jusqu'à celle d'où il part sont terminées. Le calcul est pur et testé :
+`utils/tiles.ts::trailLayout`. L'anneau est un SVG écrit à la
+main (arcs `stroke-dasharray`) : il ne justifie pas une bibliothèque de graphiques. Le panneau se
+recharge à son montage (activation de la feuille), sur « Actualiser » (invalidation du cache des
+ressources concernées) et sur l'événement `resource:mutated` d'une de ses ressources.
+
+**Liens.** `screen` est l'`id` d'une feuille du menu ; l'URL est construite par
+`services/screens.ts::screenUrl` (§ 15.S, `buildUrl`) avec le domaine de la tuile, puis ouverte par
+`getAppHost().navigate` — exactement le chemin des liens `skolastix:` de l'assistant. Le recensement
+des écrans (`loadScreens`, `screenById`, `screenUrl`, `screenForResource`) a été **remonté dans le
+socle** (`frontend/src/services/screens.ts`) ; `llm_base/screens.ts` le réexporte et ne garde que ce qui
+est propre à l'assistant (adresses `skolastix:`, icônes). Un écran absent du menu filtré de
+l'utilisateur rend la tuile non cliquable, sans la masquer.
+
+#### L'instanciation (`ui.json`)
+
+`base_school/ui.json` insère en tête de racine (`"before": "school_root"`) la feuille `dashboard`
+(icône `dashboard`, ajoutée à `MenuIcon.vue`), dont le panneau unique `dashboard_panel` (composant
+`GenericDashboard`) porte une liste `tiles` — avec ses propres tuiles. Étant la première feuille, elle
+est sélectionnée par le comportement historique de `NotebooksTree.vue` (§ 15.S) quand l'URL ne désigne
+rien d'autre : aucune logique de page d'accueil à écrire. Chaque autre module y insère ses tuiles par la
+collection `tiles` :
+
+```json
+{"panel": "base_school.dashboard_panel", "collection": "tiles", "insert": [
+  {"id": "placement", "type": "step", "sequence": 40, "title": "Placement", "resourceKey": "courses",
+   "startedDomain": [["status", "=", "PLACED"], ["is_composed", "=", false]],
+   "detail": {"label": "%{count} / %{total} cours placés",
+              "domain": [["status", "=", "PLACED"], ["is_composed", "=", false]],
+              "totalDomain": [["is_composed", "=", false]]}},
+  {"id": "unplaced_courses", "type": "counter", "sequence": 40, "step": "placement", "severity": "error",
+   "title": "Cours non placés", "resourceKey": "courses",
+   "domain": [["status", "=", "UNPLACED"], ["is_composed", "=", false]], "screen": "courses_list_tab"}
+]}
+```
+
+Tuiles livrées, par module (frise : `sequence` 10 à 60) :
+
+| Module | Étapes | Points à traiter | Encarts |
+|---|---|---|---|
+| `base_school` | `school` | `divisions_without_students` | |
+| `timetable_preparation` | `services`, `courses` | `services_without_teacher`, `teachers_under_service`, `teachers_over_service` (`Teacher.hsa_duration_minutes` < 0 / > 0, champ existant), `disciplines_hsa_over_budget` | `dotation` (anneau) |
+| `timetable_base` | `placement`, `rooms` | `unplaced_courses`, `unventilated_composed_courses`, `courses_waiting_for_room` | |
+| `timetable_solver` | | `placement_violations` (différé) | `quality` (statistiques, différé) |
+| `timetable_french` | `sts` | `sts_blocking`, `sts_warnings` | |
+
+Dans le mécanisme d'écrans (`core/modules/ui.py`) : `tiles` a rejoint `CONTENT_KEYS` (une opération
+`attributes` ne peut pas remplacer d'un coup la liste d'un autre module) ; `_collection_of` reconnaît la
+collection `tiles`, et `_prepare_tiles` exige un `id` et un `type` et inscrit le module dans la clé
+interne `__module__`, comme pour menus et panneaux ; `UiAssembler.validate` refuse deux tuiles de même
+`id` dans un panneau, en nommant les deux modules. Les libellés des tuiles utilisent les clés
+d'affichage existantes (`title`, `label`) : ils sont relevés par l'extracteur de traductions et traduits
+à la sortie (§ 28.L) sans rien ajouter. Un module désactivé dans une base n'applique pas ses opérations
+(§ 28.M) : ses tuiles disparaissent avec lui.
+
+**Droits, tuile par tuile.** `filter_menu_for_user` (§ 18.H) filtre **les tuiles d'un panneau** une à
+une, selon le droit de lecture sur leur `resourceKey` et leur balise `groups` : un compte qui ne lit pas
+les élèves voit le tableau de bord sans les tuiles d'élèves. Le panneau `GenericDashboard`, sans
+`resourceKey`, reste affiché même si toutes ses tuiles disparaissent. Une tuile filtrée n'est jamais
+envoyée au navigateur.
+
+#### La donnée (modèles)
+
+Un domaine ne lit que des **champs directs** de la ressource (pas de chemin `a.b.c`, pas de calcul). Ce
+qu'il ne sait pas exprimer devient un **champ calculé du modèle**, exposé par l'API générique : la règle
+métier reste en Python, à côté du modèle, et le champ sert aussi aux filtres des listes et à
+l'assistant. Ajouts de la première version :
+
+| Champ | Module | Rôle |
+|---|---|---|
+| `Course.unassigned_classroom_count` (`@exposed`) | `timetable_base` | salles encore demandées sur un GROUPE de salles (quantités des exigences non résolues par l'attribution) |
+| `TrmdLine.covered_duration_minutes`, `allocated_hsa_duration_minutes`, `hsa_over_budget` (`hidden`) | `timetable_preparation` | anneau de dotation et point à traiter « HSA au-delà de la dotation » ; `hidden` : jamais des colonnes de l'écran TRMD, qui ne décrit pas ses colonnes |
+
+Trois `TransientModel` exposent ce qui n'est pas une ligne d'une table. Comme `TrmdLine`, ils sont
+recalculés à chaque lecture ; leur `read()` applique les filtres simples et la pagination que l'API
+générique transmet (égalité, liste = `IN`, `limit`/`offset`), pour que `fetchAllGenericItems` ne relise
+jamais deux fois la même page :
+
+- `StsAuditLine` (`sts_audit_lines`, `timetable_french`) : une ligne par anomalie de
+  `sts_audit.audit()`, pour chaque établissement de la base — écran « Contrôle de la remontée STS-web »
+  et points à traiter `sts_blocking`/`sts_warnings` ;
+- `PlacementIssueLine` (`placement_issues`, `timetable_solver`) : un cours placé par ligne, avec les
+  règles strictes qu'il enfreint (`rules`, libellé français pour les plus courantes ; `constraint_names`,
+  noms de contraintes séparés par `|`, caché) ;
+- `TimetableQualityLine` (`timetable_quality_lines`, `timetable_solver`) : une ligne par enseignant qui
+  a au moins un cours et par **profil d'élèves**, avec `resource_type`, `name`, `student_count` (1 pour
+  un enseignant), `gap_minutes`, `tolerance_minutes` (`max_gap_hours_per_week` de la classe ou de
+  l'enseignant) et `over_tolerance`. **Toutes les lignes sont produites, y compris celles à zéro trou** :
+  les profils couvrent tous les élèves, et la somme des `student_count` égale leur nombre. La tuile
+  `stats` en tire, par `resource_type`, `Σ(gap_minutes × student_count) / Σ student_count` — le
+  dénominateur est toute la population — ; son `domain` ne doit jamais exclure les lignes à zéro.
+
+`timetable_solver/models/__init__.py` importe désormais `timetable_quality` (et le paquet du module
+importe `models`) : un `TransientModel` doit être connu au chargement pour entrer dans `MODEL_MAP` ; le
+fichier n'importe le moteur (`klepsydrix_solver_py`) qu'à la lecture.
+
+**Droits des nouvelles ressources.** Admin et Consultation reçoivent leurs droits par défaut
+(`core/modules/security.py`), mais `sync_rights` ne tourne qu'à la mise à niveau d'un module : les
+versions de `timetable_french` (1.0.1) et `timetable_solver` (1.1.1) ont été montées, sans script de
+migration (aucun changement de schéma), pour que les bases existantes reçoivent ces lignes.
+
+**Qualité et violations : calculées par le cœur Rust.** `klepsydrix_solver_core::course_placement::
+quality` (lecture seule, comme `heatmap.rs`), relayé par deux fonctions PyO3 de `klepsydrix_solver_py`
+(`course_placement_quality`, `course_placement_issues`), sur le problème collecté comme pour le score
+détaillé (`course_placement_adapter._build_course_placement_problem`) :
+
+- `timetable_quality(schedule, profiles)` : pour chaque enseignant et chaque profil, les cours placés
+  qu'il suit, puis `constraints::weekly_gap_minutes_of` — le corps de `weekly_gap_minutes`, extrait tel
+  quel et partagé avec les contraintes `Teacher/Division gap minimization` : jour par jour, entre le
+  premier et le dernier cours, pire des semaines A et B (et plus tard la déduction du repas de BR-006).
+  Un trou n'a donc **qu'une définition** ; un test vérifie que le trou d'un enseignant mesuré par le
+  tableau de bord égale la pénalité `Teacher gap minimization` du score.
+- `placement_issues(schedule)` : un seul `ScoreDirector` (machinerie incrémentale de `heatmap.rs`) ; pour
+  chaque cours placé, on le retire (`do_change`) et on regarde si le score hard **s'améliore** — retirer
+  un cours coûte 1 point (`penalize_unassigned_course`), toute autre règle stricte en coûte 1000 (§ 14.C) :
+  un gain signifie que le cours participait à une violation. Le détail par contrainte (recalcul complet,
+  `constraint_match_totals`) n'est fait que pour ces cours-là. Rien n'est cherché si le score hard est
+  déjà nul. L'analyse de SolverForge (`analyze`) ne donne que des totaux par contrainte, pas les cours en
+  cause : d'où cette méthode.
+
+Toujours exécutés par SolverForge, côté serveur, quel que soit `timetable_solver.engine` : ce sont des
+mesures, pas des résolutions, et Timefold n'en aurait qu'une seconde copie à maintenir.
+
+**Profils d'élèves** (`timetable_quality.py::student_profiles`). Le problème de placement ne connaît
+pas les élèves. Un profil réunit les élèves d'une même classe qui ont les mêmes parties de classe en
+cours (`Student.class_parts`, liens sans date de fin) ; il porte son effectif. Côté Rust,
+`quality::profile_attends` : un profil suit un cours qui vise sa classe entière (`division_ids`) ou l'une
+de ses parties (`class_part_ids`, qui comprend celles des groupes du cours, voir
+`course_placement_common.py`). Quelques centaines de profils au plus, là où un lycée compte des
+milliers d'élèves. Les profils restent hors du modèle résolu : ils pourront y entrer le jour où l'on
+voudra une contrainte de trous par élève, avec le même code.
+
+#### Coût et limites assumées
+
+- Le tableau de bord charge en entier les ressources qu'il compte (cours, classes, services,
+  enseignants…). C'est déjà ce que font les listes, avec le même cache : ouvrir ensuite une liste depuis
+  le tableau de bord ne recharge rien. Les deux calculs du moteur (violations, qualité) sont différés.
+- Pas de calcul arbitraire dans `ui.json` : toute règle métier devient un champ de modèle. C'est une
+  contrainte voulue, qui garde `ui.json` déclaratif et rend chaque règle filtrable ailleurs.
+- Le point « ressources dont les heures dépassent leurs créneaux disponibles » n'est pas livré : il
+  demande un champ calculé fiable (alternances, périodes, indisponibilités) qui reste à écrire.
+
+**Tests.** Backend : `test_modules_mechanism.py::test_tiles_are_inserted_by_other_modules_and_checked`
+(insertion par un autre module, `id` en double, `id`/`type` manquants, `attributes` refusé),
+`test_ui_menu_access.py::TestDashboardTiles` (filtrage tuile par tuile, panneau conservé),
+`test_trmd_synthesis.py::TestTrmdLineDashboardFields`, `test_sts_export.py::TestLignesAuditTableauDeBord`,
+`test_classroom_closure.py::test_unassigned_classroom_count_counts_group_requirements_only`,
+`timetable_solver/tests/test_timetable_quality.py` (profils, classe dédoublée — la classe sans trou,
+chaque élève avec un trou —, alternance A/B, dénominateur, égalité avec la contrainte, violations).
+Frontend : `utils/tiles.test.ts` (calculs, dont la moyenne sur toute la population),
+`components/GenericDashboard.test.ts` (chargement unique par ressource, disposition, état des étapes,
+filtre par étape, lien vers la liste filtrée, tuile en échec isolée).
+
+---
+
+## 29. Import et Export Génériques (`core/data_exchange/`)
+
+Chantier : [plan_import_export.md](archive/plan_import_export.md). Fonctionnel : spec.md, « Import et export
+de données ». Lot 0 (droits sur toute lecture) : § 18.M.
+
+### A. Découpage
+
+| Fichier | Rôle |
+|---|---|
+| `core/data_exchange/formats/` | Lecteurs et écrivains **purs** (CSV, XLSX, ODS, TSV) : contenu ↔ en-tête et lignes, sans base ni modèle |
+| `core/data_exchange/fields.py` | Catalogue des champs exportables et importables, **déduit du modèle** |
+| `core/data_exchange/export.py` | Lignes d'un export, lues avec les droits de l'utilisateur |
+| `core/data_exchange/external_ids.py` | Identifiants externes : complétion des lignes insérées en SQL brut, recherche (§ H) |
+| `core/data_exchange/importer.py` | Moteur d'import : correspondance, conversions, relations, tout ou rien (§ I) |
+| `core/data_exchange/wizard.py` | Assistant d'import (`wizard_data_imports`), conduit par `GenericWizard.vue` (§ J) |
+| `core/data_exchange/settings.py` | Paramètre système `DATA_IMPORT_MAX_ROWS` |
+| `core/models/export_template.py`, `core/models/data_import_mapping.py` | Modèles d'export, correspondances mémorisées (§ K) |
+| `core/api/generic.py` | Routes `GET …/{ressource}/exchange_fields`, `GET …/{ressource}/import_action`, `POST …/{ressource}/export` |
+| `frontend/src/components/DropdownMenuButton.vue` | Bouton à menu déroulant, partagé par « Imprimer » et « Importer / Exporter » |
+| `frontend/src/components/DataExportDialog.vue` | Export avec choix des colonnes et modèles d'export (§ K) |
+| `frontend/src/utils/clipboardTable.ts` | Tableau ↔ texte séparé par des tabulations (presse-papiers) |
+| `frontend/src/utils/dataExchange.ts` | Arbre des champs exportables, collage → fichier d'import (§ K) |
+
+### B. Formats purs (patron § 15.AB)
+
+Même séparation que les flux tiers : le lecteur ne connaît ni modèle ni règle métier, se teste sans
+base (`test_data_exchange_formats.py`, 23 tests en moins d'une seconde) et lève une exception dédiée
+(`DataExchangeFormatError`, une `ValueError`) dont le message est affichable tel quel.
+
+- **CSV** : séparateur détecté (`csv.Sniffer`, repli sur le caractère le plus fréquent de la première
+  ligne), UTF-8 avec ou sans BOM, repli Windows-1252 (fichier d'un Excel français). Écriture en UTF-8
+  avec BOM, point-virgule et virgule décimale.
+- **XLSX** : `openpyxl`, lecture `read_only` (pas de chargement complet) et `data_only` (valeur calculée,
+  jamais la formule). Les dates reviennent en `datetime` : l'import les ramène à la date.
+- **ODS** : `odfpy`. Les répétitions de cellules et de lignes (`number-columns-repeated`,
+  `number-rows-repeated`, par lesquelles LibreOffice décrit le vide jusqu'au bout de la feuille :
+  16 384 colonnes, un million de lignes) sont bornées et ne comptent que si une valeur les suit.
+- **TSV** : le texte du presse-papiers des tableurs ; même écriture côté navigateur
+  (`clipboardTable.ts`) et côté serveur (`tsv_format.py`).
+- **Archives** : XLSX et ODS sont des ZIP. `check_archive` refuse une archive de plus de 200 Mo
+  décompressée ou dont le taux de compression dépasse 200 (« bombe ZIP »), avant toute lecture.
+- **Lignes** : la première ligne non vide est l'en-tête ; les lignes vides sont retirées, les lignes
+  courtes complétées.
+
+**Injection de formules.** Une cellule de texte qui commence par `=`, `+`, `-` ou `@` serait exécutée
+par un tableur. Chaque écrivain la neutralise à sa façon : apostrophe en tête en CSV et TSV
+(convention des tableurs, invisible à l'affichage), type texte forcé en XLSX (`cell.data_type = "s"` :
+sans cela `openpyxl` enregistre toute chaîne commençant par `=` comme une formule) ; une cellule ODS
+de type texte n'est jamais une formule. À la lecture, l'apostrophe ajoutée est retirée
+(`unneutralize`) : un export se réimporte à l'identique.
+
+### C. Catalogue des champs, déduit du modèle
+
+`model_fields(model)` suit les règles du schéma publié (`make_pydantic_model`) et son ordre
+(`field_order`, `ordered_names`) : un champ ajouté par un module y figure d'office, à sa place. Exclus :
+`id`, les colonnes `private`, les binaires (type `LargeBinary` ou `info["type"]` binaire/image). Les
+champs d'audit et calculés (`@exposed`) sont exportables mais pas importables. Un many2one est
+reconnu par sa clé étrangère ; un champ lié qui recopie une clé étrangère (`ClassPart.division_id`,
+la classe de la partition) connaît sa cible (`_related_target`), pour exporter son nom. Les libellés
+sont ceux des modèles, traduits (`gettext`) ; les options `{value, label}` d'un champ de sélection
+donnent les libellés exportés.
+
+`resolve_path(model, "teacher_id/email")` résout un chemin : relations traversées puis champ final ;
+`champ/id` désigne l'identifiant externe de la cible (lot 2).
+
+### D. Export
+
+`export_table(db, model, paths=…, ids=… | domain=…)` :
+- **lignes désignées** (`ids`) : `browse()`, qui refuse un lot incomplet ; **recherche** (`domain`) :
+  `read()`, qui filtre. L'interface envoie toujours des identifiants — la sélection, ou la liste
+  filtrée telle qu'affichée : le filtrage de l'écran est évalué dans le navigateur (§ 15, filtres
+  personnalisés), le serveur ne pourrait pas le reproduire ;
+- **relations** : préchargées en une requête par niveau (`selectinload` en chaîne), avec les règles de
+  lecture de l'utilisateur (§ 18.M). L'erreur d'un many2one illisible ne concerne que le chargement à
+  la demande (`state.lazy_loaded_from`) : un chargement groupé laisse vide la cible illisible ;
+- **noms affichés** : lus par lot en mode système (`_Names`), comme partout (§ 18.D) ;
+- **valeurs** : affichées (libellé d'option, nom de la cible, noms séparés par « , ») ; un export
+  compatible import (lot 2) écrit à la place les valeurs que l'import relira.
+
+**Route** : `POST /api/generic/{ressource}/export` (`ExportPayload` : `fields`, `ids` ou `domain`,
+`format`, `labels`, `import_compatible`). Deux contrôles, dans cet ordre : groupe « Export de
+données » (`_require_exchange_group`, 403 avec le nom du groupe), puis droit de lecture sur le modèle
+(`_check_class_access`). Réponse : le fichier, nommé par le serveur (`<ressource>_<date>_<heure>.<ext>`,
+en-tête `Content-Disposition`), enregistré côté navigateur par le même `saveResponseAsFile` que
+l'impression. Les routes d'échange sont enregistrées avant `/{item_id}` (sinon `exchange_fields`
+serait pris pour un identifiant) et seulement pour les modèles réels (pas les `TransientModel`).
+
+**Capacités** : `whoami` renvoie `capabilities: {export, import}` ; l'interface n'affiche le menu
+« Importer / Exporter » qu'à qui peut s'en servir, le serveur revérifie à chaque appel.
+
+### E. Interface
+
+- **Menu « Importer / Exporter »** (`GenericList.vue`) dans la barre d'actions, à côté d'« Imprimer »
+  (libellé selon les capacités du compte : « Importer / Exporter », « Exporter » ou « Importer » ;
+  icône à deux flèches opposées), par
+  `DropdownMenuButton.vue` — composant extrait de `ReportPrintMenu.vue` quand ce second menu est
+  apparu (« Imprimer » l'utilise désormais). Absent d'une liste transitoire (`list_preview`,
+  `title` vide). Infobulle et badge sur le modèle d'« Imprimer » (sélection, sinon toute la liste).
+- **Colonnes exportées** : les colonnes visibles qui correspondent à un champ du modèle, avec leurs
+  libellés d'écran (`labels`).
+- **Ctrl+C** (`copySelectionToClipboard`) : seulement pour la liste que l'utilisateur vient de toucher
+  (`pointerdown` suivi par chaque liste : plusieurs listes sont affichées côte à côte en
+  maître/détail, et toutes écoutent le clavier de la fenêtre), avec une sélection, sans texte
+  sélectionné à l'écran, hors champ de saisie, et avec la capacité `export`.
+
+### F. Mise à niveau des bases : ajouts du socle
+
+Le socle n'a pas de numéro de version comme un module : une base existante ne recevait une colonne
+ou un groupe du socle qu'à la prochaine montée de version d'un module. `upgrade.py::detect_core_changes`
+compare désormais la base aux modèles (`schema.py::missing_schema`, lecture seule : tables et
+colonnes) et aux groupes que calcule `compute_rights` ; `plan_for` l'ajoute au plan (`Plan.core_changes`),
+qui déclenche alors la mise à niveau habituelle (sauvegarde, ajouts automatiques, droits). C'est ce
+qui crée les deux groupes du lot 1 — et la colonne `external_id` du lot 2 — sur les bases existantes.
+
+### G. Limites connues
+
+- **Ctrl+V associe par position** : les colonnes collées doivent suivre l'ordre des colonnes visibles
+  de la liste ; un champ obligatoire absent de ces colonnes (l'établissement d'un enseignant, par
+  exemple) fait échouer le test, avec son libellé — passer alors par un fichier.
+- **Une seule relation one2many par import** : un fichier ne peut remplir qu'une relation à plusieurs
+  lignes à la fois (refus explicite sinon).
+- **Lignes enfants cachées** : un import ne garde ni ne supprime un enfant one2many que
+  l'utilisateur ne peut pas lire.
+- **Un identifiant externe par enregistrement** (D2) : deux logiciels tiers ne peuvent pas désigner la
+  même ligne chacun avec son propre code.
+- **Champ lié qui recopie une clé étrangère** : exporté par le nom de sa cible, il ne passe pas en
+  `champ/id` dans un export compatible import (rarement importable : ces champs sont le plus souvent
+  en lecture seule).
+- **Chromium installé en snap** : un test Playwright ne peut pas relire le fichier téléchargé (le
+  navigateur confiné n'écrit pas dans le dossier de Playwright) ; `data-export.spec.ts` vérifie donc
+  la réponse du serveur et l'événement de téléchargement.
+
+### H. Identifiants externes : une colonne `external_id` par table
+
+**Décision** ([plan](archive/plan_import_export.md), D1 et D2) : des identifiants externes façon Odoo, mais
+dans **une colonne de chaque table**, plutôt qu'une table de correspondances (`ir_model_data`). La
+suppression est automatique, la recherche se fait sur la table du modèle, sans écouteur ni
+identifiant orphelin à nettoyer ; on renonce à plusieurs identifiants par enregistrement, un cas rare
+ici (les échanges nationaux ont leurs assistants et leurs colonnes d'identifiants). Écartés aussi :
+l'identifiant technique seul (un export de la base A réimporté dans B mettrait à jour les mauvais
+enregistrements, sans erreur) et des clés primaires en UUID (migration de toutes les clés étrangères,
+de l'API, du solveur, sans régler le cas des fichiers d'un autre logiciel).
+
+- **Déclaration unique** sur `Base` (`declared_attr`, comme les champs d'audit, § 25) :
+  `String(255)`, `unique=True`, nullable en base pour pouvoir être ajoutée à une table existante.
+- **Attribué dès la création** par une valeur par défaut calculée côté Python (`_new_external_id`,
+  qui lit le nom de la table dans `context.current_column`) : `__auto__.<table>_<12 hexadécimaux>`.
+  L'ORM comme une insertion Core (`core/modules/data.py`) l'appliquent. **L'export ne fait donc que
+  lire** — écart voulu avec Odoo, qui crée ses identifiants au moment de l'export (une écriture
+  pendant une lecture : date de modification changée, mode exclusif, utilisateur en lecture seule
+  qui écrit).
+- **Insertions SQL brutes** (jeu de démonstration, tables qui viennent de recevoir la colonne) :
+  `external_ids.backfill_external_ids` les complète, **en une requête par table**, le suffixe aléatoire
+  étant tiré par le moteur pour chaque ligne (`lower(hex(randomblob(6)))` sous SQLite,
+  `substr(md5(random()::text), 1, 12)` sous PostgreSQL ; repli ligne par ligne ailleurs). Une requête
+  par ligne prenait des minutes sur la base de démonstration. Appelé à la fin de chaque mise à niveau
+  (`upgrade.apply_plan`) et du jeu de démonstration ; filet de sécurité à l'export compatible
+  (`ensure_external_ids`). Ces écritures sont des requêtes Core : ni date de modification ni auteur
+  ne changent, et le mode exclusif (qui contrôle les objets de l'ORM au flush) ne s'en mêle pas.
+- **Jamais modifiable par l'API générique** : absent des schémas de création et de modification
+  (`EXTERNAL_ID_COLUMN`, même traitement que `AUDIT_COLUMNS`) et filtré par `clean_payload` ; masqué
+  d'office dans les écrans (`App.vue::TECHNICAL_FIELD_KEYS`). Seuls l'import et le chargeur des données
+  de modules le fixent.
+- **Piège rencontré au démarrage** : le schéma de l'API, construit au chargement, lisait un paramètre
+  système en chargeant l'objet entier, donc toutes ses colonnes, AVANT la mise à niveau de la base par
+  défaut ; ajouter une colonne au socle empêchait le serveur de démarrer.
+  `SystemSetting.get_system_setting_value` ne lit plus que la colonne `value`.
+
+### I. Moteur d'import (`core/data_exchange/importer.py`)
+
+- **Cibles** (`resolve_target`) : `id` (identifiant externe), un champ importable, `champ/id` (cible
+  désignée par son identifiant externe), `relation/champ` et `relation/id` pour l'enfant d'une
+  relation one2many possédée. Champ calculé, cible en double, plusieurs relations one2many dans un
+  même import : refusés avant toute lecture (`ImportMappingError`).
+- **Correspondance proposée** (`suggest_mapping`) : nom technique, puis libellé, après normalisation
+  (accents et casse retirés) ; une cible ne sert qu'une fois.
+- **Regroupement** : une ligne dont les colonnes du parent sont vides continue l'enregistrement
+  précédent ; ses colonnes d'enfant forment une commande one2many.
+- **Conversions** (`convert_scalar`) selon le type Python de la colonne : booléens (oui/non, vrai/faux,
+  1/0, x…), entiers et décimaux (virgule ou point, espaces de milliers), dates (`JJ/MM/AAAA`,
+  `AAAA-MM-JJ`, `datetime` d'un classeur), heures, sélections (valeur, libellé ou membre d'énumération),
+  texte (un code saisi comme nombre dans un tableur, `12.0`, redevient `12`). Le type d'un champ lié
+  est celui de la colonne cible.
+- **Relations** (`_Resolver`) : par nom affiché, parmi les identifiants **lisibles** (requête filtrée
+  par § 18.M), noms lus en mode système par lot ; nom exact, puis sans la casse ; introuvable ou ambigu
+  → erreur qui conseille la colonne `…/id`. Par identifiant externe : `find_by_external_id` lit la
+  colonne sans filtre (requête sur la table, pas sur l'entité), puis `db.get()` vérifie que
+  l'utilisateur peut lire l'enregistrement — sinon « introuvable », sans révéler qu'il existe.
+- **Écriture** : `Model.create()` ou `instance.update()`, donc droits, `@constrains`, cascades, mode
+  exclusif — aucune règle métier réécrite. Un champ obligatoire absent d'une création est signalé par
+  son libellé (`_missing_required`) plutôt que par l'erreur brute de la base.
+- **One2many** : commandes de `CRUDMixin._apply_owned_collection_commands` (dict avec `id` : mise à
+  jour, sans `id` : création, enfant absent : suppression). Par défaut, les enfants existants que le
+  fichier ne mentionne pas sont repassés en identifiants nus (« garder tel quel ») ;
+  `replace_children` les laisse de côté, donc les supprime, et le rapport les compte. Seuls les
+  enfants **lisibles** sont concernés : un enfant caché n'est ni gardé ni supprimé par l'import.
+- **Tout ou rien, toutes les erreurs** : chaque enregistrement est isolé dans un `begin_nested()` ;
+  à la fin, la moindre erreur (ou le mode Test) annule la transaction (`db.rollback()`). Deux
+  conditions, découvertes en écrivant les tests :
+  - `CRUDMixin` appelait `db.rollback()` sur toute erreur d'écriture, ce qui annule la transaction
+    ENTIÈRE, savepoints compris : il ne le fait plus à l'intérieur d'un point de sauvegarde
+    (`_rollback_unless_nested`), où l'appelant décide ;
+  - **piège du pilote Python de SQLite** : en mode de transaction historique, il n'ouvre une
+    transaction qu'avant une écriture ; un `SAVEPOINT` en première instruction devient la transaction
+    elle-même, et son `RELEASE` la VALIDE — le test « à blanc » écrivait pour de bon.
+    `database.ensure_transaction_begun(db)` ouvre une vraie transaction (`BEGIN`) avant les points de
+    sauvegarde. Sans effet sur PostgreSQL. À appeler par tout code futur qui utilise
+    `begin_nested()` sur une session fraîche.
+- **Plafond** : paramètre système du socle `DATA_IMPORT_MAX_ROWS` (`core/data_exchange/settings.py`,
+  déclaré avec les modèles du socle), 10 000 lignes par défaut, contrôlé avant toute écriture.
+
+### J. Assistant d'import (`core/data_exchange/wizard.py`) et export compatible import
+
+- **`WizardDataImport`** (`wizard_data_imports`), `TransientModel` du socle conduit par
+  `GenericWizard.vue` — aucun composant dédié. `GenericList.vue` l'ouvre dans une `BaseModal` depuis le
+  menu « Importer / Exporter » ; l'enregistrement initial reçoit `target_resource`, que chaque étape repasse au
+  serveur (`rpcParams`), comme le fichier (patron § 15.AB : le fichier transite par le formulaire).
+- **Étapes construites pour la ressource** : `GET /api/generic/{ressource}/import_action` (groupe
+  « Import de données » exigé) renvoie l'action, dont la liste des champs de la correspondance
+  (`importable_targets`) dépend du modèle ; l'option « Remplacer les lignes enfants » n'apparaît que
+  si le modèle a une relation one2many. La correspondance est un `list_preview` éditable (colonne
+  « Champ » à options statiques) : le widget existant suffit.
+- **Appels** : `rpc_analyze` (en-têtes, exemple de valeur, correspondance proposée), `rpc_test` (import
+  à blanc), `rpc_import` (import réel) — même calcul (`import_table`). Chacun exige le groupe
+  (`AccessDeniedError` → 403), et le droit d'écriture sur l'assistant, que `core/security.json` donne
+  au groupe d'import (clé `access`). Le rapport est rendu en HTML (erreurs par ligne et colonne), et
+  aussi renvoyé structuré (`test_report`, `result_report`) pour les tests.
+- **Après l'import**, la liste émet `resource:mutated` : App.vue recharge la liste et ses caches.
+- **Export compatible import** (menu « Exporter pour réimporter ») : `compatible_paths` ajoute la
+  colonne `id`, passe les relations en `champ/id`, ajoute `relation/id` devant les colonnes d'enfants ;
+  `_child_rows` écrit une ligne par enfant one2many, colonnes du parent sur la première seulement —
+  exactement ce que l'import relit (`test_data_exchange_import.py::TestOne2many::test_round_trip…`).
+- **Mise à niveau** : `detect_core_changes` compare aussi les droits voulus aux lignes
+  `ir_model_access` en base. Un assistant du socle n'a pas de table : sans cette comparaison, ses
+  droits n'arrivaient sur une base existante qu'à la prochaine mise à niveau d'un module (constaté
+  en vérifiant l'assistant dans le navigateur).
+
+### K. Lot 3 : choix des colonnes, modèles d'export, correspondances mémorisées, Ctrl+V
+
+- **Fenêtre d'export** (`frontend/src/components/DataExportDialog.vue`) : seul composant propre au
+  chantier, parce qu'un téléchargement de fichier et un arbre chargé au fil des dépliages ne rentrent
+  pas dans `GenericWizard.vue` (qui ne sait que renvoyer du JSON d'une étape à l'autre). L'arbre lit
+  `GET /api/generic/{ressource}/exchange_fields` de la liste, puis de chaque cible dépliée (droit de
+  lecture sur la cible exigé) ; profondeur bornée à trois (`utils/dataExchange.ts::MAX_PATH_DEPTH`).
+  La logique pure (chemins, libellés, colonnes d'un modèle dont un chemin a disparu, collage) est dans
+  `utils/dataExchange.ts`, testée par Vitest. Le suivi des relations côté serveur est celui du § D (une
+  requête par niveau, droits du § 18.M).
+- **Modèles d'export** (`core/models/export_template.py`, ressource générique `export_templates`) :
+  patron de `CustomFilter` — propriétaire injecté par `create()` (anti-usurpation), jamais réassigné
+  par `update()`, invariant vérifié par un `@constrains()`, chemins validés à l'enregistrement par
+  `resolve_path`. Droits dans `core/security.json` : le groupe « Export de données » lit ses modèles et
+  ceux partagés (`["|", user_id = user.id, is_shared]`) et n'écrit que les siens (`user_id = user.id`,
+  deux lignes de droits) ; Consultation lit les siens et ceux partagés (override). Exempté du mode
+  exclusif (préférence d'affichage), non importable. L'interface passe par l'API générique (lecture,
+  création, suppression) : aucune route dédiée.
+- **Correspondances mémorisées** (`core/models/data_import_mapping.py`) : clé (ressource, empreinte
+  SHA-256 de l'en-tête normalisé — accents, casse, espaces). Écrites après un import **réussi**
+  (`wizard._remember_mapping`), relues par `rpc_analyze` (`_remembered_mapping`, qui écarte un chemin
+  devenu invalide) ; mémoire technique, lue et écrite en mode système, partagée par la base.
+- **Ctrl+V** (`GenericList.vue::onPaste`, événement `paste` du document) : mêmes conditions que Ctrl+C
+  (liste que l'utilisateur vient de toucher, pas de champ de saisie) plus la capacité `import`.
+  `pasteToImportUpload` transforme le collage en fichier texte séparé par des tabulations dont
+  l'en-tête porte les **noms techniques** des colonnes visibles — que `suggest_mapping` reconnaît à
+  coup sûr, là où les libellés d'écran (`overrideLabel`) peuvent différer de ceux du modèle. Une
+  première ligne égale aux en-têtes de la liste est retirée. Le fichier est passé à l'assistant **à son
+  ouverture** (`openImportWizard({data_file})`) : `GenericWizard.vue` ne lit son état initial qu'une
+  fois, à sa création.
+- **`acting_user(db)`** (`core/access_control.py`) : depuis que les `@constrains` tournent en mode
+  système (§ 18.M), `current_user(db)` y vaut `None` ; un contrôle qui dépend de la PERSONNE (ex.
+  `CustomFilter._validate_domain`, qui compile un domaine `user.id` pour l'auteur du filtre) lit
+  `acting_user`, l'utilisateur pour le compte duquel `sudo` travaille. Jamais pour un contrôle de
+  droits. Seul cas trouvé dans le code (recherche des lectures de l'utilisateur courant).
+
+### L. Tests
+
+- `backend/tests/test_export_templates.py` : modèles privés et partagés (visibilité, modification et
+  suppression par l'auteur seul, propriétaire jamais usurpé), chemins validés, chemin disparu toléré ;
+  correspondance mémorisée après un import réussi puis reproposée pour le même en-tête (à la casse
+  près), rien de mémorisé après un échec.
+- `frontend/src/utils/dataExchange.test.ts` : chemins et libellés de l'arbre, profondeur, colonnes
+  d'un modèle dont un chemin a disparu, collage (association par position, en-tête retiré, colonnes en
+  trop, collage vide).
+- `frontend/e2e/data-paste-and-templates.spec.ts` : coller trois lignes ouvre l'assistant, test puis
+  import ; modèle d'export enregistré, réappliqué, et colonnes exportées en conséquence.
+- `backend/tests/test_external_ids.py` : colonne sur toutes les tables des modèles, attribution à la
+  création (ORM et Core), unicité entre deux bases, balayage idempotent, ajout de la colonne et de
+  l'index à une base existante, ni modifiable par l'API ni perdue à la mise à jour, export sans
+  écriture.
+- `backend/tests/test_data_exchange_import.py` : correspondance, création et mise à jour, réimport sans
+  doublon, identifiant inconnu puis resynchronisation, identifiant en double, relations (nom exact,
+  identifiant, introuvable, ambigu, many2many), conversions, tout ou rien avec erreurs des lignes
+  suivantes, mode Test (y compris le piège SQLite), plafond, modèle non importable, one2many (ajout,
+  remplacement compté, aller-retour d'un export compatible), droits, champ obligatoire nommé ;
+  savepoints sous PostgreSQL quand il est configuré.
+- `frontend/e2e/data-import.spec.ts` : import valide (test puis import, liste rafraîchie), fichier
+  fautif (erreurs, rien d'écrit), réimport par `id` qui met à jour.
+- `backend/tests/test_data_exchange_formats.py` : allers-retours des quatre formats, types, CSV
+  (séparateurs, encodages, guillemets), neutralisation des formules, feuilles, répétitions ODS,
+  fichiers abîmés, archives trop grosses et bombe ZIP.
+- `backend/tests/test_data_exchange_export.py` : catalogue (libellés, exclusions, champ ajouté par un
+  module, chemins), valeurs affichées, ordre demandé, collections, champ lié, suivi de relations, coût
+  borné (une requête par niveau), droits (lot désigné incomplet refusé, recherche filtrée, cible
+  illisible).
+- `backend/tests/test_data_exchange_rights.py` : par HTTP, avec un compte connecté — groupe et droit de
+  lecture exigés, domaine appliqué, formats, catalogue, capacités de `whoami`, Admin impliquant les
+  deux groupes.
+- `backend/tests/test_modules_upgrade.py::TestCoreChanges` : détection puis application des ajouts du
+  socle.
+- `frontend/src/utils/clipboardTable.test.ts` et `frontend/src/components/GenericList.dataExchange.test.ts`
+  (menu selon la capacité, colonnes et ordre exportés, Ctrl+C).
+

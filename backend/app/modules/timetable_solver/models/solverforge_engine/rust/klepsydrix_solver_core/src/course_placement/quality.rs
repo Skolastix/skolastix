@@ -1,0 +1,151 @@
+//! Mesures de l'emploi du temps EN BASE, pour le tableau de bord (architecture.md § 28.Q) — une
+//! lecture du `Schedule`, jamais une résolution.
+//!
+//! - `timetable_quality` : minutes de trou hebdomadaire de chaque enseignant et de chaque PROFIL
+//!   d'élèves (une classe + un ensemble de parties de classe, partagé par plusieurs élèves). Le trou
+//!   est calculé par `constraints::weekly_gap_minutes_of`, la fonction même que pénalisent les
+//!   contraintes `Teacher/Division gap minimization` : jour par jour, entre le premier et le dernier
+//!   cours, pire des semaines A et B. Le tableau de bord mesure donc exactement ce que le solveur
+//!   cherche à réduire.
+//! - `placement_issues` : les cours placés qui enfreignent une règle stricte, et lesquelles. Même
+//!   machinerie incrémentale que `heatmap.rs` (un seul `ScoreDirector`) : pour chaque cours placé, on
+//!   le retire et on regarde si le score hard S'AMÉLIORE — retirer un cours coûte 1 point
+//!   (`penalize_unassigned_course`), toute autre règle stricte en coûte 1000 : un gain signifie que
+//!   le cours participait à une violation. Le détail par contrainte (recalcul complet) n'est fait que
+//!   pour ces cours-là.
+
+use std::collections::HashMap;
+
+use solverforge::{ConstraintSet, HardMediumSoftScore, ScoreDirector};
+
+use super::constraints::{define_constraints, weekly_gap_minutes_of};
+use super::domain::{Course, Schedule, Timeslot};
+
+const COURSES_DESCRIPTOR_INDEX: usize = 0;
+
+/// Un profil d'élèves : tous les élèves d'une même classe qui suivent les mêmes parties de classe
+/// ont le même emploi du temps. `id` est libre (choisi par l'appelant).
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct QualityProfile {
+    pub id: usize,
+    pub division_id: usize,
+    pub class_part_ids: Vec<usize>,
+}
+
+#[derive(Debug, Default, serde::Serialize)]
+pub struct QualityReport {
+    /// (teacher_id, minutes de trou hebdomadaire) — tout enseignant qui a au moins un cours, placé
+    /// ou non (un enseignant sans cours placé a un trou nul).
+    pub teachers: Vec<(usize, i64)>,
+    /// (profile_id, minutes de trou hebdomadaire), dans l'ordre des profils reçus.
+    pub profiles: Vec<(usize, i64)>,
+}
+
+/// Un profil suit un cours qui vise sa classe entière (`division_ids`) ou l'une de ses parties de
+/// classe (`class_part_ids`, qui comprend celles des groupes du cours — voir
+/// `course_placement_common.py`).
+pub fn profile_attends(profile: &QualityProfile, course: &Course) -> bool {
+    course.division_ids.contains(&profile.division_id)
+        || course.class_part_ids.iter().any(|cp| profile.class_part_ids.contains(cp))
+}
+
+fn row_of(course: &Course, timeslots: &HashMap<usize, &Timeslot>) -> Option<(i64, i64, i64, String)> {
+    let ts = timeslots.get(&course.timeslot_idx?)?;
+    Some((ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string()))
+}
+
+pub fn timetable_quality(schedule: &Schedule, profiles: &[QualityProfile]) -> QualityReport {
+    let timeslots: HashMap<usize, &Timeslot> = schedule.timeslots.iter().map(|ts| (ts.index, ts)).collect();
+
+    let mut teacher_rows: HashMap<usize, Vec<(i64, i64, i64, String)>> = HashMap::new();
+    for course in &schedule.courses {
+        for teacher_id in &course.teacher_ids {
+            let rows = teacher_rows.entry(*teacher_id).or_default();
+            if let Some(row) = row_of(course, &timeslots) {
+                rows.push(row);
+            }
+        }
+    }
+    let mut teachers: Vec<(usize, i64)> = teacher_rows
+        .iter()
+        .map(|(id, rows)| (*id, weekly_gap_minutes_of(rows.iter())))
+        .collect();
+    teachers.sort();
+
+    let profiles = profiles
+        .iter()
+        .map(|profile| {
+            let rows: Vec<(i64, i64, i64, String)> = schedule
+                .courses
+                .iter()
+                .filter(|course| profile_attends(profile, course))
+                .filter_map(|course| row_of(course, &timeslots))
+                .collect();
+            (profile.id, weekly_gap_minutes_of(rows.iter()))
+        })
+        .collect();
+
+    QualityReport { teachers, profiles }
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct PlacementIssue {
+    pub course_id: usize,
+    /// (nom de la contrainte stricte, impact hard que retirer le cours ferait disparaître).
+    pub constraints: Vec<(String, i64)>,
+}
+
+fn hard_breakdown<C>(director: &ScoreDirector<Schedule, C>) -> HashMap<String, i64>
+where
+    C: ConstraintSet<Schedule, HardMediumSoftScore>,
+{
+    let mut breakdown: HashMap<String, i64> = HashMap::new();
+    for (name, _weight, score, _count) in director.constraint_match_totals() {
+        *breakdown.entry(name).or_insert(0) += score.hard();
+    }
+    breakdown
+}
+
+pub fn placement_issues(schedule: &Schedule) -> Vec<PlacementIssue> {
+    let placed: Vec<(usize, usize, usize)> = schedule
+        .courses
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, course)| course.timeslot_idx.map(|ts| (idx, course.id, ts)))
+        .collect();
+    let mut director = ScoreDirector::with_descriptor(
+        schedule.clone(),
+        define_constraints(),
+        Schedule::descriptor(),
+        Schedule::entity_count,
+    );
+    let base = director.calculate_score();
+    if base.hard() >= 0 {
+        return Vec::new(); // aucune règle stricte enfreinte (ni cours non placé) : rien à chercher
+    }
+    let mut base_breakdown: Option<HashMap<String, i64>> = None;
+    let mut issues = Vec::new();
+    for (idx, course_id, timeslot_idx) in placed {
+        let without = director.do_change(COURSES_DESCRIPTOR_INDEX, idx, |s| s.courses[idx].timeslot_idx = None);
+        if without.hard() > base.hard() {
+            let base_values = base_breakdown.get_or_insert_with(|| {
+                // État de référence (cours remis en place) : calculé une seule fois, au premier besoin.
+                director.do_change(COURSES_DESCRIPTOR_INDEX, idx, |s| s.courses[idx].timeslot_idx = Some(timeslot_idx));
+                let values = hard_breakdown(&director);
+                director.do_change(COURSES_DESCRIPTOR_INDEX, idx, |s| s.courses[idx].timeslot_idx = None);
+                values
+            }).clone();
+            let mut constraints: Vec<(String, i64)> = hard_breakdown(&director)
+                .into_iter()
+                .filter_map(|(name, hard)| {
+                    let gained = hard - base_values.get(&name).copied().unwrap_or(0);
+                    (gained > 0).then_some((name, gained))
+                })
+                .collect();
+            constraints.sort();
+            issues.push(PlacementIssue { course_id, constraints });
+        }
+        director.do_change(COURSES_DESCRIPTOR_INDEX, idx, |s| s.courses[idx].timeslot_idx = Some(timeslot_idx));
+    }
+    issues
+}

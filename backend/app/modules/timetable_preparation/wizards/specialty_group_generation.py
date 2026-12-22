@@ -17,7 +17,7 @@ construite ici.
 """
 import math
 from sqlalchemy.orm import Session
-from backend.app.models.base import TransientModel, requires_access
+from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.base_school.models.ref_grade import RefGrade
 from backend.app.modules.base_school.models.student import Student, StudentSpecialtyChoice
 from backend.app.modules.timetable_preparation.models.specialty_group_config import SpecialtyGroupConfig

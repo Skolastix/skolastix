@@ -6,8 +6,8 @@ qu'un élève puisse quitter une partie de classe puis y revenir plus tard.
 from datetime import date
 import pytest
 from sqlalchemy.orm import sessionmaker
-from backend.app.models.base import Base
-from backend.app.models import (
+from backend.app.core.models.base import Base
+from backend.app.core.models import (
     School, Division, Mef, MefDivision, RefGrade, SystemSetting, Student, Subject, Discipline,
 )
 from backend.app.modules.base_school.models.group import Partition, ClassPart, Group, ClassPartLink

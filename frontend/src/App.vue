@@ -73,6 +73,12 @@
           <GenericPivot :resourceKey="panel.resourceKey || ''" :pivotConfig="panel.pivotConfig" />
         </section>
 
+        <!-- 3quater. Tableau de bord générique (architecture.md § 28.Q) : des tuiles déclarées dans
+             ui.json (`tiles`), autonome comme GenericPivot. -->
+        <section v-else-if="panel.component === 'GenericDashboard'" class="admin-main-content">
+          <GenericDashboard :tiles="panel.tiles || []" />
+        </section>
+
         <!-- 4. Composant Formulaire Générique Inline -->
         <div v-else-if="panel.component === 'GenericForm'" class="panel-content-wrapper inline-form-panel">
           <div v-if="selectedParentIds.length === 0 && !isAddingInline" class="pref-placeholder">
@@ -206,6 +212,7 @@ const GenericList = defineAsyncComponent(() => import('./components/GenericList.
 const GenericForm = defineAsyncComponent(() => import('./components/GenericForm.vue'));
 const PeriodTransitionManager = defineAsyncComponent(() => import('./components/PeriodTransitionManager.vue'));
 const GenericPivot = defineAsyncComponent(() => import('./components/GenericPivot.vue'));
+const GenericDashboard = defineAsyncComponent(() => import('./components/GenericDashboard.vue'));
 const ImpactConfirmDialog = defineAsyncComponent(() => import('./components/ImpactConfirmDialog.vue'));
 const ConfirmModal = defineAsyncComponent(() => import('./components/ConfirmModal.vue'));
 
@@ -645,7 +652,7 @@ async function invalidateFkCache(resourceName: string) {
 }
 
 // ==========================================
-// CHAMPS TECHNIQUES (voir backend/app/models/base.py — AUDIT_COLUMNS)
+// CHAMPS TECHNIQUES (voir backend/app/core/models/base.py — AUDIT_COLUMNS)
 // ==========================================
 // `id` et les quatre champs d'audit existent sur toutes les ressources, mais n'ont d'intérêt que
 // ponctuellement (audit, support, débogage) : les afficher d'office ajouterait cinq colonnes de
@@ -653,7 +660,8 @@ async function invalidateFkCache(resourceName: string) {
 // automatique — et RÉINTRODUITS dès qu'une vue les nomme explicitement dans `listConfig.columns`
 // ou `formConfig.fields` (ui.json). Auparavant `id` était écarté sans recours : l'écrire dans la
 // configuration d'une vue ne produisait rien, en silence.
-const TECHNICAL_FIELD_KEYS = new Set(['id', 'create_user_id', 'write_user_id', 'create_date', 'write_date']);
+// `external_id` : identifiant externe (import et export génériques, architecture.md § 29.H).
+const TECHNICAL_FIELD_KEYS = new Set(['id', 'create_user_id', 'write_user_id', 'create_date', 'write_date', 'external_id']);
 
 // Clés réellement demandées par la configuration d'une vue. Les colonnes sont un objet
 // {clé: config} ; les champs de formulaire, un arbre (groupes, onglets, pages) dont les feuilles
@@ -1385,7 +1393,7 @@ watch(activeLeaf, () => {
 
 // Ajout d'une ligne dans le panneau détail : crée un brouillon local (id "new_...", non
 // persisté), pré-rempli avec les valeurs par défaut OpenAPI puis serveur (voir CRUDMixin.default_get,
-// backend/app/models/base.py — pendant de default_get() côté Odoo). Le contexte transmis (ressource
+// backend/app/core/models/base.py — pendant de default_get() côté Odoo). Le contexte transmis (ressource
 // + id de la sélection maître) est un contrat libre entre le frontend et default_get() côté modèle,
 // pas une config déclarée dans ui.json. La ligne n'est réellement créée côté serveur qu'à la
 // première édition inline (voir onUpdateDetailGenericInline).

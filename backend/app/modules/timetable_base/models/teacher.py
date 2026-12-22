@@ -7,7 +7,7 @@ from sqlalchemy import Integer, ForeignKey
 from sqlalchemy.orm import mapped_column, relationship, Session
 
 from backend.app.core.modules import ModelExtension
-from backend.app.models.base import related_field, constrains
+from backend.app.core.models.base import related_field, constrains
 from backend.app.modules.base_school.models.teacher import Teacher
 from backend.app.core.i18n import N_
 

@@ -4,7 +4,7 @@ porte un, alimente le gabarit MefService — volume total en classe entière, ar
 la grille (voir base_school_french/wizards/sts_import.py::_programme_vals).
 """
 from backend.app.core.modules import ModelExtension
-from backend.app.models.system_setting import SystemSetting
+from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.base_school_french.wizards.sts_import import WizardStsImport
 
 

@@ -17,6 +17,8 @@ cycle :
 Le moteur de résolution, SolverForge, est écrit en Rust. Il tourne sur le serveur et, par défaut,
 directement dans le navigateur (WebAssembly).
 
+**Site web** : https://skolastix.app · **Forum** : https://skolastix.discourse.group/
+
 ## Installer
 
 | Usage | Procédure |
@@ -27,7 +29,7 @@ directement dans le navigateur (WebAssembly).
 
 `install.sh` installe les dépendances (paquets système, Rust, Python, npm), compile le moteur et
 l'interface, et sert aussi aux mises à jour (`git pull && ./install.sh --skip-system`). Il faut
-ensuite créer une première base : de démonstration (`python -m backend.app.core.init_demo`) ou
+ensuite créer une première base : de démonstration (`python -m backend.app.demo.init_demo`) ou
 vide (`python -m backend.app.core.init_db`). Tout est détaillé dans le
 [guide super-administrateur](user_doc/superadmin_doc.md) §2.
 
@@ -40,6 +42,7 @@ vide (`python -m backend.app.core.init_db`). Tout est détaillé dans le
 | comprendre le fonctionnel (règles métier, modèle de données) | [specs/](specs/) — [spec.md](specs/spec.md), [roadmap.md](specs/roadmap.md) |
 | comprendre l'architecture technique | [specs/architecture.md](specs/architecture.md) |
 | contribuer (principes, consignes aux agents de code) | [AGENTS.md](AGENTS.md) |
+| modifier le site web public | [site/](site/) — VitePress, publié par GitHub Pages ; voir [architecture.md](specs/architecture.md) §27.G |
 
 Les documents de chantiers terminés ou de réflexion sont conservés dans
 [specs/archive/](specs/archive/).

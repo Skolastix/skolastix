@@ -1,5 +1,5 @@
 """
-Droits livrés par les modules (voir plan_modularite.md § 5.6, architecture.md § 28.C).
+Droits livrés par les modules (voir specs/archive/plan_modularite.md § 5.6, architecture.md § 28.C).
 
 Chaque module peut fournir un `security.json` :
 
@@ -13,8 +13,9 @@ Chaque module peut fournir un `security.json` :
 
 Le calcul se fait **en mémoire, avant d'écrire en base** :
 
-1. droits par défaut : tous les droits à Admin et la lecture à Consultation, sur chaque objet de
-   chaque module chargé (et du socle) — un module n'écrit donc que ses exceptions et ses groupes ;
+1. droits par défaut : tous les droits à Admin et à Gestionnaire, la lecture à Consultation, sur
+   chaque objet de chaque module chargé (et du socle) — un module n'écrit donc que ses exceptions et
+   ses groupes. Gestionnaire perd l'administration par les surcharges de `core/security.json` ;
 2. le `security.json` du socle (`core/security.json` : objets sensibles fermés à Consultation…), puis
    celui de chaque module, dans l'ordre des dépendances : `access` ajoute une ligne, `override`
    remplace toutes les lignes déjà rassemblées pour ce couple groupe et modèle (`"perms": ""` les
@@ -46,6 +47,15 @@ from backend.app.core.modules.manifest import ModuleError
 CORE = "core"
 ADMIN = "Admin"
 CONSULTATION = "Consultation"
+# Tous les droits métier, sans l'administration : comptes et droits fermés, paramètres système en
+# lecture seule (surcharges dans core/security.json). Le profil de la personne qui construit l'emploi
+# du temps sans gérer les comptes, et celui du compte public d'une instance de démonstration
+# (specs/architecture.md §27.I).
+GESTIONNAIRE = "Gestionnaire"
+# Groupes du socle donnant le droit d'exporter et d'importer des données (architecture.md § 29),
+# en plus des droits sur le modèle. Déclarés dans core/security.json ; Admin les implique.
+EXPORT_GROUP = "Export de données"
+IMPORT_GROUP = "Import de données"
 CORE_SECURITY_FILE = Path(__file__).resolve().parents[1] / "security.json"
 
 # Objets du socle (plan § 6.2) : leurs droits par défaut appartiennent au socle, toujours chargé.
@@ -154,11 +164,15 @@ def compute_rights(only_groups: Optional[set] = None, inactive: frozenset = froz
     """
     owners = model_owners()
     tables = sorted(table for table in owners if owners[table] not in inactive)
-    groups: dict[str, GroupDef] = {ADMIN: GroupDef(ADMIN, CORE), CONSULTATION: GroupDef(CONSULTATION, CORE)}
+    groups: dict[str, GroupDef] = {
+        ADMIN: GroupDef(ADMIN, CORE), CONSULTATION: GroupDef(CONSULTATION, CORE), GESTIONNAIRE: GroupDef(GESTIONNAIRE, CORE),
+    }
     rules: list[AccessRule] = [
         AccessRule(ADMIN, table, frozenset(PERMS), None, owners[table]) for table in tables
     ] + [
         AccessRule(CONSULTATION, table, frozenset({"read"}), None, owners[table]) for table in tables
+    ] + [
+        AccessRule(GESTIONNAIRE, table, frozenset(PERMS), None, owners[table]) for table in tables
     ]
     overridden_by: dict[tuple[str, str], str] = {}
 
@@ -198,6 +212,12 @@ def compute_rights(only_groups: Optional[set] = None, inactive: frozenset = froz
             rules = [r for i, r in enumerate(rules) if i not in positions]
             rules[first:first] = replacement
 
+    # Admin et Gestionnaire impliquent les groupes fonctionnels du socle (export, import) : ils ont
+    # tous les droits métier, sans qu'on doive les ajouter à chacun.
+    for holder in (ADMIN, GESTIONNAIRE):
+        for name in (EXPORT_GROUP, IMPORT_GROUP):
+            if name in groups and name not in groups[holder].implies:
+                groups[holder].implies.append(name)
     for group in groups.values():
         for implied in group.implies:
             if implied not in groups:
@@ -217,7 +237,7 @@ def _check_target(entry: dict, groups: dict, owners: dict, where: str) -> None:
 
 def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
     """Écrit en base les groupes et droits calculés par compute_rights() (voir la documentation du module)."""
-    from backend.app.models.access import IrModelAccess, ResGroup, res_group_implied
+    from backend.app.core.models.access import IrModelAccess, ResGroup, res_group_implied
 
     from backend.app.core.modules.activation import read_inactive
 
@@ -238,6 +258,8 @@ def sync_rights(db: Session, only_groups: Optional[set] = None) -> None:
             group_ids[group.name] = row.id
     for group in groups:
         for implied in group.implies:
+            if implied not in group_ids:
+                continue  # groupe impliqué hors de la synchronisation partielle (only_groups)
             present = db.execute(select(res_group_implied).where(
                 res_group_implied.c.group_id == group_ids[group.name],
                 res_group_implied.c.implied_group_id == group_ids[implied],

@@ -1,5 +1,5 @@
 """
-Mise à niveau des bases existantes par les modules (voir specs/plan_modularite.md § 5.4 et 5.6,
+Mise à niveau des bases existantes par les modules (voir specs/archive/plan_modularite.md § 5.4 et 5.6,
 architecture.md § 28.C) — critère du lot 2 : une base créée avant un module est mise à niveau, en
 SQLite ET en PostgreSQL, sans rejouer son installation.
 
@@ -228,8 +228,11 @@ class TestModuleLifecycle:
         demo_rights = [row for row in added["rights"] if row[2] == "demo_gadgets"]
         assert [(row[1], row[3:7], row[8]) for row in demo_rights] == [
             ("Admin", [True, True, True, True], "demo_upgrade"),
+            ("Gestionnaire", [True, True, True, True], "demo_upgrade"),
             ("Démo", [True, True, True, False], "demo_upgrade"),
-        ] or sorted((row[1], row[8]) for row in demo_rights) == [("Admin", "demo_upgrade"), ("Démo", "demo_upgrade")]
+        ] or sorted((row[1], row[8]) for row in demo_rights) == [
+            ("Admin", "demo_upgrade"), ("Démo", "demo_upgrade"), ("Gestionnaire", "demo_upgrade"),
+        ]
         assert not [row for row in demo_rights if row[1] == "Consultation"]
         assert ["Démo", "Consultation"] in added["implied"]
 
@@ -512,3 +515,36 @@ class TestSetServerDefault:
             with admin.connect() as c:
                 c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
             admin.dispose()
+
+
+class TestCoreChanges:
+    """
+    Le socle n'a pas de numéro de version : un ajout du socle (colonne déclarée sur `Base`, groupe
+    système de core/security.json) doit quand même déclencher la mise à niveau d'une base existante
+    (upgrade.py::detect_core_changes).
+    """
+
+    def test_missing_system_group_and_column_are_detected_then_applied(self):
+        from sqlalchemy import create_engine, text
+        from sqlalchemy.pool import StaticPool
+        from backend.app.core.models.base import Base
+        from backend.app.core.modules.schema import add_missing_schema
+        from backend.app.core.modules.security import EXPORT_GROUP, sync_rights
+        from backend.app.core.modules.upgrade import detect_core_changes
+        from sqlalchemy.orm import Session
+
+        engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+        with engine.begin() as connection:
+            Base.metadata.create_all(connection)
+            connection.execute(text('ALTER TABLE "schools" DROP COLUMN "write_date"'))
+            changes = detect_core_changes(connection)
+        assert "colonne schools.write_date" in changes
+        assert f"groupe {EXPORT_GROUP}" in changes
+
+        with engine.begin() as connection:
+            add_missing_schema(connection, Base.metadata)
+        with Session(engine) as db:
+            sync_rights(db)
+            db.commit()
+        with engine.connect() as connection:
+            assert detect_core_changes(connection) == []

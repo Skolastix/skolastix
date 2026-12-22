@@ -107,3 +107,53 @@ class TestSolverExecutionModeConsistency:
         solver_config.execution_mode = "server"
 
         assert_consistent_solver_configuration()  # ne lève rien : aucun mode client en jeu
+
+
+class TestDemoInstanceRequiresClientMode:
+    """Instance de démonstration publique (specs/architecture.md §27.I) : le calcul tourne dans le
+    navigateur du visiteur, jamais sur le serveur."""
+
+    def test_refuses_server_mode_on_a_demo_instance(self, monkeypatch):
+        monkeypatch.setattr(settings, "demo_instance", True)
+        solver_config.engine = "solverforge"
+        solver_config.execution_mode = "server"
+
+        with pytest.raises(SolverConfigurationError, match="demo_instance"):
+            assert_consistent_solver_configuration()
+
+    def test_client_mode_passes_on_a_demo_instance(self, monkeypatch):
+        monkeypatch.setattr(settings, "demo_instance", True)
+        solver_config.engine = "solverforge"
+        solver_config.execution_mode = "client"
+
+        assert_consistent_solver_configuration()  # ne lève rien
+
+
+class TestServerSolveRefusedInClientMode:
+    """En mode client, le serveur ne calcule pas : l'interface lance le calcul dans le navigateur.
+    Une requête forgée qui appellerait directement un des RPC de lancement est refusée au point de
+    passage commun (executor.py::request_solve), avant toute écriture."""
+
+    def test_request_solve_is_refused_in_client_mode(self):
+        from backend.app.modules.timetable_solver.models.executor import request_solve
+        solver_config.execution_mode = "client"
+
+        with pytest.raises(ValueError, match="navigateur"):
+            request_solve("base_inexistante", "COURSE_PLACEMENT", {"school_id": None})
+
+    def test_each_start_rpc_goes_through_the_refusal(self, monkeypatch):
+        from backend.app.core import db_registry
+        from backend.app.modules.timetable_solver.wizards.classroom_assignment import WizardClassroomAssignment
+        from backend.app.modules.timetable_solver.wizards.course_placement import WizardCoursePlacement
+        from backend.app.modules.timetable_solver.wizards.optimize_timetable import WizardOptimizeTimetable
+        solver_config.execution_mode = "client"
+        monkeypatch.setattr(db_registry, "slug_for_session", lambda db: "base_inexistante")
+        db = object()  # aucune base : le refus passe avant tout accès
+
+        for call in (
+            lambda: WizardCoursePlacement.rpc_start_course_placement(None, db),
+            lambda: WizardClassroomAssignment.rpc_start_classroom_assignment(None, db, optimize_target="DIVISION"),
+            lambda: WizardOptimizeTimetable.rpc_start_optimize(None, db, 10, 5, False),
+        ):
+            with pytest.raises(ValueError, match="navigateur"):
+                call()

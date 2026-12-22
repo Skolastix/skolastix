@@ -10,6 +10,11 @@ from backend.app.core.config import settings
 
 
 def _connection_config() -> ConnectionConfig:
+    # Instance de démonstration ouverte à tous (voir specs/architecture.md §27.I) : aucun envoi, quelle
+    # que soit la section smtp:, sans quoi n'importe quel visiteur ferait envoyer des emails aux
+    # adresses de son choix. Tout envoi passe par ici : un seul verrou, y compris pour les envois futurs.
+    if settings.demo_instance:
+        raise RuntimeError("Envoi d'email désactivé sur une instance de démonstration (demo_instance: true).")
     cfg = settings.smtp
     if not (cfg.host and cfg.user and cfg.password and cfg.from_address):
         raise RuntimeError(

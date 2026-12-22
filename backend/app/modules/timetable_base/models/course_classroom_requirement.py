@@ -2,7 +2,7 @@ from typing import Optional
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, validates
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import Integer, ForeignKey, UniqueConstraint
-from backend.app.models.base import Base, constrains, exposed
+from backend.app.core.models.base import Base, constrains, exposed
 from backend.app.core.i18n import _, N_
 
 

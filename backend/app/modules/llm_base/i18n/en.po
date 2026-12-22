@@ -80,29 +80,29 @@ msgstr "The provider cannot be reached: check the address in the assistant's sys
 msgid "Réponse du fournisseur illisible."
 msgstr "Unreadable response from the provider."
 
-#: backend/app/modules/llm_base/routes.py:130
-#: backend/app/modules/llm_base/routes.py:184
+#: backend/app/modules/llm_base/routes.py:131
+#: backend/app/modules/llm_base/routes.py:185
 msgid "L'assistant n'est pas ouvert à votre compte : demandez à l'administrateur de la base."
 msgstr "The assistant is not enabled for your account: ask the database administrator."
 
-#: backend/app/modules/llm_base/routes.py:132
+#: backend/app/modules/llm_base/routes.py:133
 msgid "L'assistant n'est pas configuré : renseignez l'adresse, la clé et le modèle dans les paramètres système."
 msgstr "The assistant is not set up: fill in the address, key and model in the system settings."
 
-#: backend/app/modules/llm_base/routes.py:134
-#: backend/app/modules/llm_base/routes.py:147
+#: backend/app/modules/llm_base/routes.py:135
+#: backend/app/modules/llm_base/routes.py:148
 msgid "Conversation trop longue : effacez-la pour en commencer une nouvelle."
 msgstr "Conversation too long: clear it to start a new one."
 
-#: backend/app/modules/llm_base/routes.py:137
+#: backend/app/modules/llm_base/routes.py:138
 msgid "Vous avez atteint le quota quotidien de l'assistant pour votre compte. Il sera rétabli demain ; l'administrateur de la base peut le relever dans les paramètres système."
 msgstr "You have reached the assistant's daily quota for your account. It will be restored tomorrow; the database administrator can raise it in the system settings."
 
-#: backend/app/modules/llm_base/routes.py:151
+#: backend/app/modules/llm_base/routes.py:152
 msgid "Trop de questions en peu de temps. Réessayez dans une minute."
 msgstr "Too many questions in a short time. Try again in a minute."
 
-#: backend/app/modules/llm_base/routes.py:200
+#: backend/app/modules/llm_base/routes.py:201
 #, python-brace-format
 msgid "Procédure inconnue : {name}."
 msgstr "Unknown procedure: {name}."

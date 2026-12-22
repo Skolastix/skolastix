@@ -1,6 +1,6 @@
 """
 Paramètres système du module timetable_base (grille horaire, horaires affichés) : déclarations et
-contrôles, ajoutés au `SystemSetting` du socle (voir models/system_setting.py, plan_modularite.md
+contrôles, ajoutés au `SystemSetting` du socle (voir models/system_setting.py, specs/archive/plan_modularite.md
 § 5.12). L'énumération `SystemSettingKey` nomme aussi, pour le code de l'emploi du temps, les clés
 déclarées par base_school (nommage des parties de classe et des groupes, année scolaire).
 """
@@ -10,7 +10,7 @@ from sqlalchemy import func
 
 from backend.app.core.modules import ModelExtension
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label
-from backend.app.models.system_setting import SystemSetting, declare_setting
+from backend.app.core.models.system_setting import SystemSetting, declare_setting
 from backend.app.core.i18n import _, N_
 
 

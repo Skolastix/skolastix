@@ -132,7 +132,7 @@
               <svg class="topbar-user-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div v-if="showUserMenu" class="topbar-user-menu">
-              <a href="/password-change" class="topbar-user-menu-item">
+              <a v-if="!demoInstance" href="/password-change" class="topbar-user-menu-item">
                 <span class="topbar-icon">🔑</span> {{ $gettext('Changer mon mot de passe') }}
               </a>
               <!-- Langue de l'interface et des rapports (voir i18n.ts) : enregistrée sur le compte. -->
@@ -186,6 +186,7 @@ import { $gettext, changeLanguage, language, languages } from '../i18n';
 import { getSelectedDatabase, clearSelectedDatabase } from '../services/dbSession';
 import type { Panel } from '../types';
 import { getModuleTopbarItems } from '../modules/registry';
+import { useDemoInstance } from '../composables/useDemoInstance';
 
 const moduleTopbarItems = getModuleTopbarItems();
 
@@ -229,6 +230,8 @@ const whoAmI = ref<{ display_name: string; email: string | null; is_admin: boole
 // Menu déroulant du bloc utilisateur (barre du haut) — déconnexion + changement de mot de passe,
 // voir onDocClick pour la fermeture au clic extérieur.
 const showUserMenu = ref(false);
+// Instance de démonstration : le compte est partagé, son mot de passe ne se change pas.
+const demoInstance = useDemoInstance();
 const userMenuRef = ref<HTMLElement | null>(null);
 
 function goToDatabaseSelection() {
@@ -506,7 +509,7 @@ onUnmounted(() => {
 
 /* --module-side-panel-width : place laissée libre à droite par le panneau latéral d'un module
    (AppHost.setSidePanelWidth, ex. l'assistant). */
-.shell { display: flex; height: 100vh; width: calc(100vw - var(--module-side-panel-width, 0px)); background: var(--bg-primary); }
+.shell { display: flex; height: var(--app-height); width: calc(100vw - var(--module-side-panel-width, 0px)); background: var(--bg-primary); }
 .main { border-radius: 0; overflow: hidden; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 /* ── SIDEBAR ── */
@@ -656,7 +659,7 @@ onUnmounted(() => {
 .breadcrumb-segment .icon { width: 16px; height: 16px; }
 .breadcrumb-last { color: var(--text-primary); font-weight: 600; }
 .breadcrumb-sep { color: var(--text-muted); font-size: 13px; opacity: 0.5; margin: 0 2px; }
-.content { flex: 1; height: calc(100vh - 44px); overflow: hidden; position: relative; }
+.content { flex: 1; height: calc(var(--app-height) - 44px); overflow: hidden; position: relative; }
 
 /* Empty states */
 .empty-state, .empty-state-card {
