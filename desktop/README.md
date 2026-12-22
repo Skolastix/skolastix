@@ -107,8 +107,9 @@ sont à publier tels quels sur une GitHub Release `v<version>`. La version vient
 `workspace.package.version` (`solverforge_engine/rust/Cargo.toml`) : c'est la version unique du
 produit.
 
-En pratique, on ne lance pas ce script à la main pour publier : pousser l'étiquette `v<version>`
-déclenche `.github/workflows/release.yml`, qui le lance et crée la Release en brouillon avec ses
+En pratique, on ne lance pas ce script à la main pour publier : l'Action « Publier une version »
+(`.github/workflows/release.yml`, onglet Actions, avec le numéro) teste, refait les captures des
+guides, pose l'étiquette `v<version>`, puis lance ce script et crée la Release en brouillon avec ses
 fichiers. Il reste à vérifier l'installateur, puis à publier la Release (voir
 `specs/architecture.md` §27.H).
 

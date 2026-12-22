@@ -70,9 +70,9 @@ Les comptes utilisateurs et les référentiels RH
 ([§10](#10-administrer-les-comptes-et-les-référentiels)) se gèrent à part, au besoin — pas comme
 une étape obligatoire de ce parcours.
 
-L'application n'a pas d'écran d'accueil/tableau de bord séparé : à la connexion, c'est
-directement le [Visualiseur](#91-visualiseur-grille-edt) (grille de l'emploi du temps) qui
-s'affiche.
+À la connexion, c'est le [tableau de bord](#le-tableau-de-bord) qui s'affiche : l'avancement de la
+campagne et les points à traiter. La grille de l'emploi du temps s'ouvre depuis **Emploi du temps →
+Visualiseur** ([§9.1](#91-visualiseur-grille-edt)).
 
 ## 2. Connexion et compte
 
@@ -133,6 +133,9 @@ numériques). D'autres écrans (visualiseur, tableaux croisés de la pré-rentr�
 ne suivent pas ce schéma.
 
 ### Le tableau de bord
+
+<!-- SCREENSHOT: dashboard -->
+![Tableau de bord](screenshots/chef_etablissement/dashboard.png)
 
 C'est la page qui s'ouvre à la connexion. Elle répond à trois questions : **où en est ma
 campagne ?**, **qu'est-ce qui reste à traiter ?** et **l'emploi du temps est-il bon ?** Tout y est

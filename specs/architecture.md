@@ -5187,19 +5187,43 @@ actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages 
   `Cargo.toml` du moteur (`backend/app/modules/timetable_solver/models/solverforge_engine/rust/`),
   au format SemVer `X.Y.Z` (0.x tant que rien n'est en production). Elle est distincte des versions
   des modules (`__manifest__.py`), qui ne servent qu'aux migrations de base.
-- **Étiquette** : `v` + la version (`v0.2.0`), posée sur le commit à publier. Elle ne bouge plus
-  jamais. Il n'y a pas d'étiquette `latest` mobile : « la dernière version » est la *Latest release*
-  de GitHub, que suivent l'adresse `releases/latest/download/latest.json` (mise à jour automatique
-  Windows, §27.E) et la documentation `latest` du site (§27.G).
-- **Release** : pousser l'étiquette déclenche `.github/workflows/release.yml`. L'Action vérifie que
-  l'étiquette correspond à la version du produit, installe Skolastix (`install.sh`) et l'outillage
-  de construction croisée, construit la distribution Windows (`build_windows_package.sh`), puis
-  crée la Release **en brouillon** avec les fichiers produits et des notes générées à partir des
-  commits. La publication reste un clic manuel : toute installation Windows suit la dernière
-  Release publiée et la propose au démarrage suivant. On vérifie donc l'installateur avant (voir
-  `desktop/README.md`). Publier déclenche aussi la reconstruction du site. Seules les étiquettes
-  `vX.Y.Z` strictes déclenchent l'Action : `build_windows_package.sh` n'accepte pas de suffixe de
-  pré-version.
+- **Étiquette** : `v` + la version (`v0.2.0`). Elle ne bouge plus jamais. Il n'y a pas
+  d'étiquette `latest` mobile : « la dernière version » est la *Latest release* de GitHub, que
+  suivent l'adresse `releases/latest/download/latest.json` (mise à jour automatique Windows, §27.E)
+  et la documentation `latest` du site (§27.G).
+- **Personne ne pose l'étiquette à la main** : c'est l'Action « Publier une version »
+  (`.github/workflows/release.yml`), lancée depuis l'onglet Actions avec le numéro, qui la pose une
+  fois tout vérifié. Une étiquette ne peut ainsi exister que sur un commit testé dont les captures
+  d'écran correspondent. Une étiquette poussée à la main ne déclenche rien.
+  1. **Contrôle du numéro** : `X.Y.Z`, étiquette encore libre, pas inférieur à la version du
+     produit (égal permis : première publication du numéro courant).
+  2. **Machine neuve** : `install.sh`, tests backend (pytest), types et tests unitaires du frontend,
+     construction du site.
+  3. **Tests de bout en bout** (Playwright) sur une base de démonstration neuve (`init_demo`), avec
+     le mot de passe maître de développement activé pour l'occasion.
+  4. **Captures** : la base de démonstration est recréée (les tests de bout en bout créent des
+     comptes et importent des données), ses cours placés par `backend/tools/place_demo_courses.py`
+     (placement puis salles, moteur SolverForge, sans serveur web), puis les scripts
+     `frontend/scripts/doc-screenshots/` refont les images des guides. Elles ne dépendent donc plus
+     de la base de développement de quiconque.
+  5. **Commit et étiquette** : la version passe à `X.Y.Z` (`Cargo.toml` et `Cargo.lock`), un commit
+     « Version X.Y.Z » part sur `main` avec les captures, l'étiquette `vX.Y.Z` est posée dessus. Si
+     `main` a bougé pendant le passage, la poussée est refusée : il suffit de relancer.
+  6. **Paquet Windows** (second job, depuis l'étiquette) : `build_windows_package.sh`, puis la
+     Release **en brouillon** avec ses fichiers et des notes générées à partir des commits.
+
+  La publication de la Release reste un clic manuel : toute installation Windows suit la dernière
+  Release publiée et la propose au démarrage suivant. On vérifie donc l'installateur et les
+  captures avant (voir `desktop/README.md`) ; en cas de problème, supprimer le brouillon et
+  l'étiquette, corriger, relancer. Publier déclenche la reconstruction du site (le commit poussé par
+  l'Action ne le fait pas : une action authentifiée par `GITHUB_TOKEN` ne déclenche pas d'autre
+  Action).
+- **Essai à blanc** (option de l'Action) : étapes 1 à 5 sans rien pousser ni construire de paquet ;
+  les captures produites sont jointes au passage (*Artifacts*). À utiliser pour un premier essai ou
+  après un changement des scripts de capture.
+- **Tests instables** : l'Action bloque la version au moindre échec. Un test qui échoue par
+  intermittence (aléa du solveur, budget de temps) bloque donc des publications au hasard et doit
+  être corrigé, pas relancé jusqu'à ce qu'il passe.
 
 ### I. Instance de démonstration publique (`demo_instance`)
 

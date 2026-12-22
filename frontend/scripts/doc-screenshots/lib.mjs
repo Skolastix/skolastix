@@ -43,7 +43,9 @@ export async function loginAsMaster(page) {
 }
 
 export async function withBrowser(fn) {
-  const browser = await chromium.launch();
+  // SKOLASTIX_CHROMIUM : chemin d'un Chromium déjà installé (ex. /snap/bin/chromium), à la place de
+  // celui de Playwright (`npx playwright install chromium`), quand ce dernier n'est pas téléchargé.
+  const browser = await chromium.launch({ executablePath: process.env.SKOLASTIX_CHROMIUM || undefined });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
     await fn(page);
