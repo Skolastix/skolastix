@@ -3487,7 +3487,7 @@ Deux conséquences pour un profil sans droit sur `users` :
 
 ### M. Droits appliqués à toute lecture (`with_loader_criteria`) et `sudo` par seconde session (`core/system_mode.py`)
 
-Lot 0 du chantier import/export ([plan_import_export.md](plan_import_export.md) § 3).
+Lot 0 du chantier import/export ([plan_import_export.md](archive/plan_import_export.md) § 3).
 
 **Le manque comblé.** Jusqu'ici, seul `CRUDMixin.read()`/`count()` appliquait les règles. Suivre une
 relation (`course.teacher.email`), un `related_field`, un champ `@exposed`, les listes `_ids` de
@@ -6551,7 +6551,7 @@ filtre par étape, lien vers la liste filtrée, tuile en échec isolée).
 
 ## 29. Import et Export Génériques (`core/data_exchange/`)
 
-Chantier : [plan_import_export.md](plan_import_export.md). Fonctionnel : spec.md, « Import et export
+Chantier : [plan_import_export.md](archive/plan_import_export.md). Fonctionnel : spec.md, « Import et export
 de données ». Lot 0 (droits sur toute lecture) : § 18.M.
 
 ### A. Découpage
@@ -6683,7 +6683,7 @@ qui crée les deux groupes du lot 1 — et la colonne `external_id` du lot 2 —
 
 ### H. Identifiants externes : une colonne `external_id` par table
 
-**Décision** ([plan](plan_import_export.md), D1 et D2) : des identifiants externes façon Odoo, mais
+**Décision** ([plan](archive/plan_import_export.md), D1 et D2) : des identifiants externes façon Odoo, mais
 dans **une colonne de chaque table**, plutôt qu'une table de correspondances (`ir_model_data`). La
 suppression est automatique, la recherche se fait sur la table du modèle, sans écouteur ni
 identifiant orphelin à nettoyer ; on renonce à plusieurs identifiants par enregistrement, un cas rare

@@ -1,6 +1,6 @@
 """
 Droits appliqués à TOUTE lecture de l'ORM, et mode système temporaire (`sudo`) — voir
-architecture.md § 18.M et specs/plan_import_export.md § 3 (lot 0).
+architecture.md § 18.M et specs/archive/plan_import_export.md § 3 (lot 0).
 
 **Le manque comblé.** Jusqu'ici, le moteur de droits n'était appliqué que par `CRUDMixin.read()` et
 `count()`. Suivre une relation (`course.teacher.email`), un `related_field`, un champ `@exposed`,

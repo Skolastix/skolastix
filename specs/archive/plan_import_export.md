@@ -1,11 +1,12 @@
 # Plan : import et export génériques dans le socle (façon Odoo)
 
-**Statut** : lots 0 à 3 **implémentés** le 22 décembre 2026 (voir § 14, État d'avancement), non
-commités. Mécanismes : [architecture.md](architecture.md) § 18.M (lot 0) et § 29 (lots 1 à 3) ; règles
-fonctionnelles : [spec.md](spec.md), « Import et export de données » et FR-017. Une fois relu et
-commité, ce document rejoint `specs/archive/`.
+**Statut** : chantier **terminé et archivé**. Lots 0 à 3 implémentés et commités le 22 décembre
+2026 (voir § 14, État d'avancement). Les conclusions durables vivent dans
+[architecture.md](../architecture.md) § 18.M (lot 0) et § 29 (lots 1 à 3), et dans
+[spec.md](../spec.md), « Import et export de données » et FR-017 : c'est là qu'il faut les tenir à
+jour, plus ici.
 
-**Origine** : feuille de route, lot 5 « Imports et export des données » ([roadmap.md](roadmap.md)) :
+**Origine** : feuille de route, lot 5 « Imports et export des données » ([roadmap.md](../roadmap.md)) :
 import/export génériques, copier vers un tableur (Ctrl/Cmd+C), coller depuis un tableur
 (Ctrl/Cmd+V).
 
@@ -24,7 +25,7 @@ Offrir, **sur toute liste générique et pour tout modèle**, sans code propre �
 **Hors périmètre** :
 - XML générique ;
 - les formats propres à un système tiers (STS-web, SIECLE, Omogen), qui gardent leurs parseurs et
-  assistants dédiés ([architecture.md](architecture.md) §15.AB et §15.AC) ;
+  assistants dédiés ([architecture.md](../architecture.md) §15.AB et §15.AC) ;
 - les écritures directes hors de `update()` (sujet séparé, §18.F).
 
 ## 2. Décisions prises

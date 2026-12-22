@@ -448,7 +448,7 @@ d'un enseignant et d'un personnel suivent cette règle.
 
 Fonction du socle, disponible sur **toute liste générique** et pour **tout modèle**, sans
 développement propre à chaque écran (mécanisme : architecture.md § 29 ; chantier :
-[plan_import_export.md](plan_import_export.md)).
+[plan_import_export.md](archive/plan_import_export.md)).
 
 **Qui peut exporter.** Deux conditions cumulées : appartenir au groupe **« Export de données »**, et
 avoir le droit de lecture sur le modèle. Les lignes exportées restent filtrées par les domaines de

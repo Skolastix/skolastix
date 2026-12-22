@@ -1,6 +1,6 @@
 """
 Droits appliqués à TOUTE lecture de l'ORM, et mode système `sudo` — voir core/system_mode.py,
-architecture.md § 18.M, specs/plan_import_export.md (lot 0).
+architecture.md § 18.M, specs/archive/plan_import_export.md (lot 0).
 
 Chaque test simule la frontière HTTP (`db.skolastix_user_id`, posé par current_db_user) pour un
 utilisateur dont la lecture est restreinte par un domaine, puis vérifie un chemin de lecture : requête

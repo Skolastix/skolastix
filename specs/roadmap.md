@@ -72,7 +72,7 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Import des fichiers SIECLE / STSWeb
 - Export des données vers STSWeb (groupe, affectation des élèves aux groupes, emploi du temps)
 - Intégration des webservices Omogen (anciennement Netsynchro)
-- Import / export génériques (CSV, XLSX, ODS ; XML écarté pour l'instant) — voir [plan_import_export.md](plan_import_export.md)
+- Import / export génériques (CSV, XLSX, ODS ; XML écarté pour l'instant) — voir [plan_import_export.md](archive/plan_import_export.md)
 - Capacité à exporter des données tabulaires via CTR/Cmd + C / CTRL/Cmd + V dans un tableur (libreoffice / excel ...)
 - Capacité à importer des données tabulaires via CTRL/Cmd + C / CTRL/Cmd + V depuis un tableur (libreoffice / excel ...)
 
