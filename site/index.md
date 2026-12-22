@@ -56,7 +56,7 @@ features:
 
 ## L'emploi du temps, comme une application de bureau
 
-![La grille de l'emploi du temps d'une classe dans Klepsydrix](./guide/screenshots/chef_etablissement/timetable-grid.png){.screenshot}
+![La grille de l'emploi du temps d'une classe dans Klepsydrix](./guide/latest/screenshots/chef_etablissement/timetable-grid.png){.screenshot}
 
 Klepsydrix réunit dans une même interface les données de l'établissement, le calcul et les
 retouches manuelles. Le calcul tourne dans un *Web Worker* : l'interface ne gèle jamais, même

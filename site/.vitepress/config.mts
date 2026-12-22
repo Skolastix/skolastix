@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 
 export const REPO_URL = 'https://github.com/Skolastix/skolastix'
@@ -16,26 +18,49 @@ function githubSlugify(title: string): string {
     .replace(/ /g, '-')
 }
 
-const documentationSidebar = [
-  {
-    text: 'Documentation',
-    items: [{ text: "Vue d'ensemble", link: '/documentation' }],
-  },
-  {
-    text: 'Utiliser',
-    items: [
-      { text: "Guide du chef d'établissement", link: '/guide/chef-etablissement' },
-      { text: 'Comment le logiciel calcule', link: '/guide/comment-le-logiciel-calcule' },
-    ],
-  },
-  {
-    text: 'Installer et administrer',
-    items: [
-      { text: 'Guide du super-administrateur', link: '/guide/super-administrateur' },
-      { text: 'Choisir un fournisseur de LLM', link: '/guide/choisir-un-fournisseur-llm' },
-    ],
-  },
-]
+interface DocVersion {
+  id: string
+  label: string
+  /** Release tag shown by this version (null: the working tree, main). */
+  tag: string | null
+  pages: { slug: string; label: string; group: string }[]
+}
+
+/** Documentation versions written by scripts/sync-docs.mjs (newest first, latest at the top). */
+function readDocVersions(): DocVersion[] {
+  const file = fileURLToPath(new URL('../guide/versions.json', import.meta.url))
+  if (!existsSync(file)) {
+    throw new Error('site/guide/versions.json absent : lancer « npm run dev » ou « npm run build », qui génèrent la documentation.')
+  }
+  return JSON.parse(readFileSync(file, 'utf8'))
+}
+
+const docVersions = readDocVersions()
+
+/** Sidebar of one documentation version: its guides, grouped as sync-docs.mjs says. */
+function versionSidebar(version: DocVersion) {
+  const groups = new Map<string, { text: string; link: string }[]>()
+  for (const page of version.pages) {
+    const items = groups.get(page.group) ?? []
+    items.push({ text: page.label, link: `/guide/${version.id}/${page.slug}` })
+    groups.set(page.group, items)
+  }
+  return [
+    {
+      text: 'Documentation',
+      items: [
+        { text: "Vue d'ensemble", link: '/documentation' },
+        { text: `Tous les guides — ${version.label}`, link: `/guide/${version.id}/` },
+      ],
+    },
+    ...[...groups].map(([text, items]) => ({ text, items })),
+  ]
+}
+
+const sidebar: Record<string, ReturnType<typeof versionSidebar>> = {
+  '/documentation': versionSidebar(docVersions[0]),
+}
+for (const version of docVersions) sidebar[`/guide/${version.id}/`] = versionSidebar(version)
 
 export default defineConfig({
   lang: 'fr-FR',
@@ -72,10 +97,9 @@ export default defineConfig({
       { text: 'Actualités', link: '/actualites/', activeMatch: '^/actualites/' },
       { text: 'Forum', link: FORUM_URL },
     ],
-    sidebar: {
-      '/documentation': documentationSidebar,
-      '/guide/': documentationSidebar,
-    },
+    sidebar,
+    // Read by the "Votre version" selector (theme/VersionSelect.vue).
+    docVersions: docVersions.map(({ id, label, tag, pages }) => ({ id, label, tag, slugs: pages.map((page) => page.slug) })),
     socialLinks: [{ icon: 'github', link: REPO_URL, ariaLabel: 'Dépôt GitHub' }],
 
     editLink: {

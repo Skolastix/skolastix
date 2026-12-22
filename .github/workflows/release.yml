@@ -1,0 +1,80 @@
+# Builds the Windows distribution and prepares the GitHub Release when a version tag is pushed:
+#
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# The tag must match the product version, workspace.package.version in the solver's Cargo.toml
+# (desktop/README.md, "Construire"). Only plain vX.Y.Z tags trigger it: build_windows_package.sh
+# accepts no pre-release suffix.
+#
+# The Release is created as a DRAFT, with the files build_windows_package.sh produces (portable
+# archive and update package, installer, latest.json, SHA256SUMS) and notes generated from the
+# commits. Publishing it is a manual click, on purpose: every Windows installation follows
+# releases/latest/download/latest.json, so a published release reaches all of them at their next
+# start. Check the installer first (desktop/README.md: VirusTotal, unsigned → SmartScreen warning).
+# Publishing also rebuilds the website, whose documentation then shows the new version as latest.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  windows-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Vérifier que l'étiquette correspond à la version du produit
+        run: |
+          cargo_toml=backend/app/modules/timetable_solver/models/solverforge_engine/rust/Cargo.toml
+          version="$(awk '/^\[workspace.package\]/{f=1;next} /^\[/{f=0} f && /^version *=/{gsub(/[" ]/,"",$0); split($0,a,"="); print a[2]; exit}' "$cargo_toml")"
+          if [[ "v$version" != "$TAG" ]]; then
+            echo "::error::L'étiquette $TAG ne correspond pas à la version du produit ($version, $cargo_toml). Corriger la version, commiter, puis reposer l'étiquette."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # The Rust builds (server module, WASM, Windows cross-build) need several GB; the runner's
+      # preinstalled SDKs that Skolastix never uses are removed to make room.
+      - name: Libérer de l'espace disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Same installation as a server (venv whose exact versions constrain the package, Rust,
+      # wasm-bindgen, npm), then the Windows cross-compilation tools (desktop/README.md).
+      - name: Installer Skolastix et ses dépendances
+        run: ./install.sh
+      - uses: astral-sh/setup-uv@v10
+      - name: Installer l'outillage Windows (cargo-xwin, NSIS, zstd)
+        run: |
+          sudo apt-get install -y clang nsis zstd
+          source "$HOME/.cargo/env"
+          rustup target add x86_64-pc-windows-msvc
+          backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh --install-xwin
+
+      - name: Construire la distribution Windows
+        run: |
+          source "$HOME/.cargo/env"
+          desktop/windows/build_windows_package.sh
+          ls -l desktop/dist
+
+      - name: Créer la Release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" desktop/dist/* \
+            --draft \
+            --verify-tag \
+            --title "Skolastix $VERSION" \
+            --generate-notes

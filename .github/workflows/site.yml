@@ -1,5 +1,7 @@
 # Builds the public website (site/, VitePress) and publishes it on GitHub Pages.
-# Runs on every push to main that touches the site or the guides it republishes (user_doc/).
+# Runs on every push to main that touches the site or the guides it republishes (user_doc/), and
+# when a release is published: its tag then becomes the "latest" documentation version
+# (site/scripts/sync-docs.mjs). Not on the tag push itself: release.yml only prepares a draft.
 # One-time setup on GitHub: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 name: Site web
 
@@ -10,6 +12,8 @@ on:
       - 'site/**'
       - 'user_doc/**'
       - '.github/workflows/site.yml'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -28,7 +32,12 @@ jobs:
       run:
         working-directory: site
     steps:
+      # Always main, whatever triggered the run (a release included): the site itself comes from
+      # main, and every tag is fetched so each documentation version can be read from git.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
