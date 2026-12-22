@@ -42,28 +42,34 @@ TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_eng
 def _solve_course_placement(db, school_id=None):
     """
     Résout le domaine COURSE_PLACEMENT (timeslot/week_type — jamais la salle, voir plan salles
-    §2/§4) pour ce fichier de tests. Reprend directement les briques de production réutilisées par
-    l'orchestration réelle (solver_orchestration.py::_run_solve_phase, appelé par
-    start_course_placement_async) —
-    construction du problème, solve avec les mêmes limites de temps que le legacy /solve
-    (solver_config.time_limit_seconds/unimproved_time_limit_seconds), puis write-back —
-    sans la couche SolverState/mode exclusif/pipeline (inutile pour un appel séquentiel direct en
-    test, déjà couverte par ses propres tests d'intégration, voir Task #7).
+    §2/§4) pour ce fichier de tests, avec SolverForge, le moteur par défaut (architecture.md §9.B).
+    Reprend directement les briques de production réutilisées par l'orchestration réelle
+    (solver_orchestration.py::_run_solve_phase, appelé par start_course_placement_async) —
+    construction du problème, solve, puis write-back — sans la couche SolverState/mode
+    exclusif/pipeline (inutile pour un appel séquentiel direct en test, déjà couverte par ses
+    propres tests d'intégration, voir Task #7).
+
+    Budget : `solver_config.time_limit_seconds` (2 s, conftest.py) et
+    `unimproved_time_limit_seconds`, le premier atteint — pas l'arrêt à la 1re solution faisable de
+    la production, qui couperait la recherche locale des tests d'optimisation des vœux (par exemple
+    test_solver_preference_overrides_stability, dont le cours est déjà placé au départ).
+
+    Retourne la `SolverForgeCoursePlacementSolution` : score final dans `hard_score`/
+    `medium_score`/`soft_score`.
     """
-    from timefold.solver.config import SolverConfigOverride, TerminationConfig, Duration
-    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
-        _build_course_placement_problem, _get_solver_factory, _write_back_course_placement,
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import (
+        SOLVERFORGE_COURSE_PLACEMENT,
     )
-    problem = _build_course_placement_problem(db, school_id)
-    solver_factory = _get_solver_factory()
-    solver = solver_factory.build_solver(solver_config_override=SolverConfigOverride(
-        termination_config=TerminationConfig(
-            spent_limit=Duration(seconds=solver_config.time_limit_seconds),
-            unimproved_spent_limit=Duration(seconds=solver_config.unimproved_time_limit_seconds),
-        ),
-    ))
-    solution = solver.solve(problem)
-    _write_back_course_placement(db, school_id, solution)
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id)
+    policy = TerminationPolicy(
+        spent_limit_seconds=solver_config.time_limit_seconds,
+        unimproved_spent_limit_seconds=solver_config.unimproved_time_limit_seconds,
+    )
+    solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(
+        problem, policy, on_progress=lambda hard, medium, soft: None, on_started=lambda handle: None,
+    )
+    SOLVERFORGE_COURSE_PLACEMENT.write_back(db, school_id, solution)
     db.commit()
     return solution
 
@@ -1044,8 +1050,10 @@ def test_course_to_course_constraints(db_session: Session):
     ts_c1 = db_session.get(Timeslot, course_cons_1.timeslot_id)
     ts_c2 = db_session.get(Timeslot, course_cons_2.timeslot_id)
     if ts_c1.day_of_week == ts_c2.day_of_week:
-        # La différence entre les heures de début doit être strictement supérieure à la durée d'un cours (1.0h)
-        assert abs(ts_c1.minutes_from_midnight - ts_c2.minutes_from_midnight) > 1.01
+        # Consécutifs = l'un commence exactement quand l'autre finit (même définition dans les deux moteurs) :
+        # l'écart entre les débuts, en minutes, ne doit pas valoir la durée d'un cours (60 min). Le même
+        # créneau reste permis (enseignants différents).
+        assert abs(ts_c1.minutes_from_midnight - ts_c2.minutes_from_midnight) != course_cons_1.duration_minutes
 
     # FORBID_SAME_SCOPE (HALF_DAY) : demi-journées différentes (si même jour)
     assert course_hd_1.timeslot_id is not None
@@ -1062,8 +1070,9 @@ def test_course_to_course_constraints(db_session: Session):
     assert course_cust_2.timeslot_id is not None
     ts_cust1 = db_session.get(Timeslot, course_cust_1.timeslot_id)
     ts_cust2 = db_session.get(Timeslot, course_cust_2.timeslot_id)
-    cust1_hd = (ts_cust1.day_of_week - 1) * 2 + (0 if ts_cust1.minutes_from_midnight < 12.0 else 1)
-    cust2_hd = (ts_cust2.day_of_week - 1) * 2 + (0 if ts_cust2.minutes_from_midnight < 12.0 else 1)
+    noon = Timeslot.get_noon_boundary_minutes(db_session)
+    cust1_hd = (ts_cust1.day_of_week - 1) * 2 + (0 if ts_cust1.minutes_from_midnight < noon else 1)
+    cust2_hd = (ts_cust2.day_of_week - 1) * 2 + (0 if ts_cust2.minutes_from_midnight < noon else 1)
     assert (cust1_hd // 4) == (cust2_hd // 4)
 
 
@@ -1401,7 +1410,7 @@ def test_max_separation_successive_days_orm(db_session: Session):
 
     solution = _solve_course_placement(db_session, sch.id)
     # Just asserting it runs without error and score is calculated
-    assert solution.score is not None
+    assert solution.hard_score is not None
 
 def setup_group_course_order_scenario(db_session, enum_value, pin_c1_day, pin_c2_day, pin_c3_day=None):
     from backend.app.modules.base_school.models.group import Partition, ClassPart
@@ -1458,50 +1467,50 @@ def test_group_course_order_group_before(db_session: Session):
     # FULL on Tue (2), GROUP on Mon (1) -> Valid
     sch = setup_group_course_order_scenario(db_session, "GROUP_BEFORE", pin_c1_day=2, pin_c2_day=1)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
 
     # FULL on Mon (1), GROUP on Tue (2) -> Invalid
     sch = setup_group_course_order_scenario(db_session, "GROUP_BEFORE", pin_c1_day=1, pin_c2_day=2)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score < 0
+    assert solution.hard_score < 0
 
 def test_group_course_order_group_after(db_session: Session):
     # FULL on Mon (1), GROUP on Tue (2) -> Valid
     sch = setup_group_course_order_scenario(db_session, "GROUP_AFTER", pin_c1_day=1, pin_c2_day=2)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
 
     # FULL on Tue (2), GROUP on Mon (1) -> Invalid
     sch = setup_group_course_order_scenario(db_session, "GROUP_AFTER", pin_c1_day=2, pin_c2_day=1)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score < 0
+    assert solution.hard_score < 0
 
 def test_group_course_order_before_or_after(db_session: Session):
     # FULL on Tue (2), GROUP1 on Mon (1), GROUP2 on Mon (1) -> Valid (both before)
     sch = setup_group_course_order_scenario(db_session, "GROUP_BEFORE_OR_AFTER", pin_c1_day=2, pin_c2_day=1, pin_c3_day=1)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
 
     # FULL on Tue (2), GROUP1 on Mon (1), GROUP2 on Wed (3) -> Invalid (mixed)
     sch = setup_group_course_order_scenario(db_session, "GROUP_BEFORE_OR_AFTER", pin_c1_day=2, pin_c2_day=1, pin_c3_day=3)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score < 0
+    assert solution.hard_score < 0
 
 def test_group_course_order_before_or_after_fortnight(db_session: Session):
     # FULL on Tue (2), GROUP1 on Mon (1), GROUP2 on Wed (3) -> Valid (mirrored)
     sch = setup_group_course_order_scenario(db_session, "GROUP_BEFORE_OR_AFTER_FORTNIGHT", pin_c1_day=2, pin_c2_day=1, pin_c3_day=3)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
 
     # FULL on Tue (2), GROUP1 on Wed (3), GROUP2 on Mon (1) -> Valid (mirrored)
     sch = setup_group_course_order_scenario(db_session, "GROUP_BEFORE_OR_AFTER_FORTNIGHT", pin_c1_day=2, pin_c2_day=3, pin_c3_day=1)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
 
     # FULL on Tue (2), GROUP1 on Wed (3), GROUP2 on Wed (3) -> Invalid (both after)
     sch = setup_group_course_order_scenario(db_session, "GROUP_BEFORE_OR_AFTER_FORTNIGHT", pin_c1_day=2, pin_c2_day=3, pin_c3_day=3)
     solution = _solve_course_placement(db_session, sch.id)
-    assert solution.score.hard_score < 0
+    assert solution.hard_score < 0
 
 def test_solver_pedagogic_weight_limits(db_session: Session):
     from backend.app.modules.base_school.models.school import School
@@ -1552,13 +1561,13 @@ def test_solver_pedagogic_weight_limits(db_session: Session):
 
     # Dépassement matinée: 4.0 - 1.5 = 2.5 (25 penalité)
     # Dépassement journée: 4.0 - 3.0 = 1.0 (10 penalité)
-    assert solution1.score.hard_score <= -35
+    assert solution1.hard_score <= -35
 
     # Reduit à 30 minutes. Poids = 2.0 * 0.5 = 1.0. Sous la limite (1.5)
     c1.update(db_session, {"duration_minutes": 30})
     db_session.commit()
     solution2 = _solve_course_placement(db_session, sch.id)
-    assert solution2.score.hard_score == 0
+    assert solution2.hard_score == 0
 
 
 # =====================================================================================
@@ -1804,7 +1813,7 @@ def test_solver_resolves_teacher_conflict_between_q_and_resolved_course_via_week
     db_session.refresh(course_a)
     db_session.refresh(course_q)
 
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
     assert course_a.week_type.value == "A"  # épinglé : jamais touché
     assert course_q.week_type.value in ("A", "B")  # résolu, plus jamais Q
     if course_q.timeslot_id == ts1.id:
@@ -1925,7 +1934,7 @@ def test_solver_swaps_resolved_composed_course_under_conflict_and_cascades(db_se
     db_session.refresh(child2)
     db_session.refresh(other)
 
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
     assert other.week_type.value == "A"  # épinglé : jamais touché
     if parent.timeslot_id == ts1.id:
         # Même créneau que le cours épinglé (seul créneau existant) : la seule façon d'éviter
@@ -1973,7 +1982,7 @@ def test_solver_resolves_mixed_composed_course_and_can_flip_already_resolved_chi
     db_session.refresh(child_q)
     db_session.refresh(other)
 
-    assert solution.score.hard_score == 0
+    assert solution.hard_score == 0
     assert other.week_type.value == "A"  # épinglé : jamais touché
     assert parent.week_type.value in ("A", "B")
     # Cascade : les deux enfants portent EXACTEMENT la même lettre que le parent résolu — y
@@ -2154,7 +2163,10 @@ def test_solver_time_limit_stays_dynamic_despite_cached_factory(db_session: Sess
     nouvelle limite demandée.
     """
     import time
-    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import _get_solver_factory
+    from timefold.solver.config import SolverConfigOverride, TerminationConfig, Duration
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import (
+        _build_course_placement_problem, _get_solver_factory, _write_back_course_placement,
+    )
 
     _get_solver_factory()  # garantit que le factory est déjà construit/caché avant ce test
 
@@ -2170,8 +2182,17 @@ def test_solver_time_limit_stays_dynamic_despite_cached_factory(db_session: Sess
     monkeypatch.setattr(solver_config, "time_limit_seconds", 1)
     monkeypatch.setattr(solver_config, "unimproved_time_limit_seconds", 1)
 
+    # Appel Timefold direct, pas _solve_course_placement (SolverForge) : c'est le cache du
+    # SolverFactory Timefold qui est vérifié ici.
     t0 = time.time()
-    _solve_course_placement(db_session)
+    problem = _build_course_placement_problem(db_session, None)
+    solver = _get_solver_factory().build_solver(solver_config_override=SolverConfigOverride(
+        termination_config=TerminationConfig(
+            spent_limit=Duration(seconds=solver_config.time_limit_seconds),
+            unimproved_spent_limit=Duration(seconds=solver_config.unimproved_time_limit_seconds),
+        ),
+    ))
+    _write_back_course_placement(db_session, None, solver.solve(problem))
     elapsed = time.time() - t0
 
     # Largement en dessous des 2s fixées par conftest.py pour le reste de la suite : preuve que
