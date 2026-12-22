@@ -36,6 +36,10 @@ msgstr "Incorrect username or password."
 msgid "Ce compte est désactivé."
 msgstr "This account is disabled."
 
+#: backend/app/core/api/auth_endpoints.py:117
+msgid "Les mots de passe ne peuvent pas être changés sur une instance de démonstration."
+msgstr "Passwords cannot be changed on a demo instance."
+
 #: backend/app/core/api/auth_endpoints.py:178
 msgid "Lien invalide ou expiré."
 msgstr "Invalid or expired link."

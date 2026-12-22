@@ -1,4 +1,4 @@
-import { createApp } from 'vue'
+import { createApp, h } from 'vue'
 import { createPinia } from 'pinia'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createRouter, createWebHistory, RouterView } from 'vue-router'
@@ -10,6 +10,7 @@ import AdminConsole from './pages/AdminConsole.vue'
 import PasswordResetRequest from './pages/PasswordResetRequest.vue'
 import PasswordResetConfirm from './pages/PasswordResetConfirm.vue'
 import PasswordChange from './pages/PasswordChange.vue'
+import DemoBanner from './components/DemoBanner.vue'
 import './assets/main.css'
 import { gettext, initI18n } from './i18n'
 
@@ -31,9 +32,10 @@ const router = createRouter({
   ],
 })
 
-// RouterView directement comme composant racine (pas de gabarit compilé au runtime, ce build de
-// Vue est "runtime-only" — voir vite.config.ts, alias par défaut de @vitejs/plugin-vue).
-const app = createApp(RouterView)
+// Racine : le bandeau d'instance de démonstration (vide ailleurs, voir DemoBanner.vue), puis
+// RouterView. Fonction de rendu plutôt que gabarit : ce build de Vue est "runtime-only", sans
+// compilation de gabarit à l'exécution (voir vite.config.ts, alias par défaut de @vitejs/plugin-vue).
+const app = createApp({ render: () => [h(DemoBanner), h(RouterView)] })
 app.use(router)
 app.use(createPinia())
 app.use(VueQueryPlugin, {

@@ -830,12 +830,58 @@ Ce module ne vérifie pas la faisabilité agrégée multi-professeurs d'une mêm
 
 - **Serveur** (cas général) : une instance sert un ou plusieurs établissements (une base par établissement), derrière un reverse proxy HTTPS, avec SQLite ou PostgreSQL. Voir `user_doc/superadmin_doc.md`.
 - **Poste Windows autonome** : installation sur un seul poste, sans droits administrateur ni serveur, servie uniquement en local (`127.0.0.1`). Périmètre volontairement restreint : SQLite et moteur SolverForge uniquement (ni PostgreSQL, ni Timefold). Mise à jour automatique sur accord de l'utilisateur ; démarrage à l'ouverture de session optionnel, désactivé par défaut. Voir `desktop/README.md`.
+- **Instance de démonstration publique** : une instance serveur ordinaire, ouverte à tous, avec un compte public partagé. Voir ci-dessous.
+
+### Instance de démonstration publique
+
+Une instance de démonstration fait essayer le produit sans inscription : tout visiteur se connecte
+avec un même compte public, qui n'est pas administrateur. Elle se distingue d'une instance ordinaire
+par un seul réglage, `demo_instance: true` dans `instance.yaml`. Le code propre à la démo est réduit
+au minimum : le reste passe par des mécanismes qui servent aussi ailleurs (droits, sauvegarde,
+réglages existants).
+
+**Ce que déclenche le réglage :**
+- **Bandeau** sur toutes les pages, page de connexion comprise, non masquable et traduit :
+  « Instance de démonstration publique. N'intégrer aucune donnée personnelle réelle ! Cette base est
+  réinitialisée régulièrement. » ;
+- **mots de passe** : ni changement ni réinitialisation, pour aucun compte de la base. Sans cela, le
+  premier visiteur qui changerait le mot de passe du compte partagé fermerait la démo aux autres.
+  Les liens correspondants disparaissent de l'interface ;
+- **aucun envoi d'email**, quelle que soit la configuration SMTP : personne ne peut faire envoyer de
+  message à une adresse de son choix ;
+- **calcul automatique dans le navigateur uniquement** : le serveur refuse de démarrer si le calcul
+  est réglé côté serveur. Chaque visiteur calcule avec sa propre machine ;
+- **pages non indexées** par les moteurs de recherche.
+
+**Ce qui ne demande pas de code propre à la démo :**
+- **compte public** : membre du groupe « Gestionnaire » (voir « Key Entities ») : il peut tout
+  essayer sur les données, mais ne voit ni les comptes ni les droits, et ne modifie pas les
+  paramètres système. Les écrans qui écrivent des paramètres (réglages de la grille horaire, par
+  exemple) lui refusent donc l'enregistrement ;
+- **réinitialisation** : chaque nuit, la base est remplacée par une sauvegarde modèle, construite à
+  partir du jeu de démonstration ;
+- **assistant** : conservé, avec la clé du fournisseur saisie dans les paramètres de la base, que le
+  compte public ne peut ni lire ni modifier, et le quota quotidien par compte existant ;
+- **impression et envoi de fichiers** : plafonnés par les réglages existants d'`instance.yaml`.
+
+**Limites acceptées du compte partagé** : les visiteurs simultanés travaillent sur les mêmes
+données ; ce qu'un visiteur saisit est vu par les suivants jusqu'à la réinitialisation ; la langue
+choisie est commune à tous ; un visiteur peut épuiser pour la journée le quota de l'assistant.
+
+Mise en ligne : `user_doc/superadmin_doc.md` §12. Mécanismes : architecture.md §27.I.
 
 ### Key Entities
 
 - **Groupes « Export de données » et « Import de données »** (socle, `core/security.json`) : droits
   fonctionnels d'exporter et d'importer, en plus des droits sur chaque modèle. Groupes système (ni
-  renommables ni supprimables), impliqués par le groupe Admin.
+  renommables ni supprimables), impliqués par les groupes Admin et Gestionnaire.
+- **Groupe « Gestionnaire »** (socle) : tous les droits métier, sans l'administration. Il ne voit ni
+  les comptes, ni les groupes, ni les droits, ni les jetons de réinitialisation, et lit les
+  paramètres système sans pouvoir les modifier. C'est le profil de la personne qui construit
+  l'emploi du temps sans gérer les comptes, et celui du compte public d'une instance de
+  démonstration. Il peut corriger le nom d'une personne rattachée à un compte (le compte suit), mais
+  pas supprimer cette personne, puisque la suppression emporte le compte. Groupe système, comme
+  Admin et Consultation.
 - **ExportTemplate (modèle d'export)** (socle) : nom, liste concernée (`resource`), colonnes (chemins,
   liste JSON), export compatible import, partagé ou non, propriétaire (posé par le serveur, jamais
   réassigné). Unique par (propriétaire, liste, nom).

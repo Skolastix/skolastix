@@ -168,6 +168,14 @@ server:
 # server.public_base_url désigne autre chose qu'un hôte local (voir core/startup_checks.py).
 secret_key: ${env:SKOLASTIX_SECRET_KEY}
 
+# Instance de démonstration ouverte au public, avec un compte partagé (voir
+# specs/architecture.md §27.I et user_doc/superadmin_doc.md). À true : bandeau d'avertissement sur
+# toutes les pages, aucun changement ni réinitialisation de mot de passe, aucun envoi d'email (la
+# section smtp: est ignorée), pages non indexées par les moteurs de recherche. Le calcul automatique
+# doit alors tourner dans le navigateur (timetable_solver.execution_mode: client), sinon le serveur
+# refuse de démarrer.
+demo_instance: false
+
 # Fournisseurs d'identité de l'instance (pas par base — voir architecture.md, "Architecture Multi-
 # Base et Routage HTTP"). Le provider "local" est déjà actif par défaut dans le code même si cette
 # section est absente ; le déclarer ici permet de le désactiver (active: false) ou d'en changer le

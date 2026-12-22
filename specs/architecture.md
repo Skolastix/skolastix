@@ -2826,7 +2826,10 @@ moment de l'envoi — **jamais** de repli silencieux (journaliser le lien à la 
 signal dangereux si oublié actif en production). Config de dev volontairement **fictive**
 (`instance.yaml`, `smtp.example.com`) — aucun serveur réel derrière, l'échec de connexion
 (`aiosmtplib.errors.SMTPConnectError`) est attrapé et journalisé (voir plus bas) sans jamais faire
-échouer la requête HTTP appelante.
+échouer la requête HTTP appelante. Sur une instance de démonstration (`demo_instance: true`,
+§27.I), `_connection_config()` refuse tout envoi avant même de lire `smtp:`, et les trois routes de
+mot de passe (`/password-reset/request`, `/password-reset/confirm`, `/password/change`) répondent
+`403` (`auth_endpoints.py::_refuse_on_demo_instance`).
 
 **`POST /api/instance/admin/databases`** (voir §19) : nouveau champ `send_password_reset: bool`. Si
 vrai, au lieu du pré-appariement habituel (`provider_key="pending"`), crée directement un compte
@@ -3458,6 +3461,29 @@ répondant à deux risques distincts (structure du groupe vs. composition de ses
 `schools_setting`). Visibilité entièrement gouvernée par le moteur de droits existant (§18.H) : un
 membre de "Consultation" ne la voit pas du tout (aucun accès sur les 3 `resourceKey`, voir plus
 haut), un membre de "Admin" y accède en écriture complète.
+
+**Groupe « Gestionnaire »** (22 décembre 2026, `core/modules/security.py::GESTIONNAIRE`) : tous les
+droits métier, sans l'administration. C'est le profil de la personne qui construit l'emploi du temps
+sans gérer les comptes, et celui du compte public d'une instance de démonstration
+(§27.I). Même patron que Consultation : des droits par défaut sur chaque
+objet de chaque module (ici, tous les droits, comme Admin), puis des surcharges dans
+`core/security.json` : aucun droit sur `users`, `user_identity_providers`, `res_groups`,
+`ir_model_access` et `password_reset_tokens`, lecture seule sur `system_settings`. La lecture seule
+des paramètres protège aussi l'assistant : un Gestionnaire ne peut ni supprimer le quota, ni changer
+l'adresse du fournisseur (ce qui effacerait la clé, §28.P). Comme Admin, il implique « Export de
+données » et « Import de données ». Les filtres personnalisés ne sont pas restreints : une surcharge
+remplace toutes les règles déjà posées pour le couple groupe/modèle, y compris une règle `access` du
+même fichier, ce qui empêche de séparer lecture (les siens et les partagés) et écriture (les siens).
+Un profil de confiance n'en a pas besoin. Le groupe apparaît dans une base à sa création, ou à sa
+prochaine mise à niveau (synchronisation des droits, §28.C) pour une base existante.
+
+Deux conséquences pour un profil sans droit sur `users` :
+- **la recopie du nom vers le compte passe en mode système** (`HasUserAccount._sync_user_account`,
+  §17.A) : corriger le nom, le prénom ou l'email d'un enseignant rattaché à un compte est une
+  écriture sur l'enseignant, déjà autorisée ; la recopie vers SON compte en est la conséquence, pas
+  de la gestion de comptes. Seuls ces champs, et seulement ce compte ;
+- **supprimer une personne rattachée à un compte reste refusé** : la suppression emporte le compte
+  (`HasUserAccount.delete`), c'est de la gestion de comptes.
 
 ### M. Droits appliqués à toute lecture (`with_loader_criteria`) et `sudo` par seconde session (`core/system_mode.py`)
 
@@ -4951,6 +4977,15 @@ Ce réglage est orthogonal à `timetable_solver.engine`, qui ne pilote que le mo
    que le mode serveur (§26.D). Pour « Optimiser », la réponse indique la phase suivante (`next`),
    que le navigateur enchaîne.
 
+**En mode client, le serveur ne calcule pas** (22 décembre 2026). L'interface détourne les trois RPC
+de lancement (`rpc_start_course_placement`, `rpc_start_classroom_assignment`, `rpc_start_optimize`)
+vers le navigateur (`solver.ts::rpcOverride`) ; une requête forgée qui les appellerait directement
+est refusée (`400`) par leur point de passage commun, `executor.py::request_solve`, avant toute
+écriture. Sans ce refus, une instance réglée en mode client pour épargner son serveur (instance de
+démonstration publique, §27.I) calculerait quand même pour qui le demande à
+la main. Le calcul dans le navigateur ne prend aucun verrou (le mode exclusif ne concerne que le
+serveur) : un onglet fermé en plein calcul ne bloque personne.
+
 **Limites assumées** : le serveur ne sait rien d'un calcul dans le navigateur. Pas de mode
 exclusif pendant ce calcul, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
 prévenir avant un arrêt), et fermer l'onglet interrompt le calcul. Les endpoints `/api/solver/*`
@@ -5151,6 +5186,57 @@ indépendant de l'application : ses propres dépendances (`site/package.json`), 
   `desktop/README.md`). Publier déclenche aussi la reconstruction du site. Seules les étiquettes
   `vX.Y.Z` strictes déclenchent l'Action : `build_windows_package.sh` n'accepte pas de suffixe de
   pré-version.
+
+### I. Instance de démonstration publique (`demo_instance`)
+
+Chantier terminé le 22 décembre 2026, conduit selon
+[archive/plan_instance_demo.md](archive/plan_instance_demo.md). Règles fonctionnelles : spec.md,
+« Instance de démonstration publique ». Mise en ligne : `user_doc/superadmin_doc.md` §12.
+
+**Principe : le moins de code propre à la démo possible.** Un booléen à la racine d'`instance.yaml`,
+`demo_instance` (`config.py::Settings.demo_instance`, `false` par défaut), testé à un seul endroit
+par effet :
+
+| Effet | Où |
+|---|---|
+| Réglage publié avant la connexion | `GET /api/ui/language` renvoie `demo_instance` (route publique existante, pas de nouvelle dérogation §18.K) |
+| Bandeau | `DemoBanner.vue`, monté à la racine (`main.ts`, avant `RouterView`) ; réglage lu une fois par page (`composables/useDemoInstance.ts`) |
+| Mots de passe | `auth_endpoints.py::_refuse_on_demo_instance` (`403`) ; liens masqués dans `Login.vue` et `NotebooksTree.vue` |
+| Emails | `mailer.py::_connection_config` (§17.G) |
+| Calcul dans le navigateur | `solver_orchestration.py::assert_consistent_solver_configuration` : refus de démarrer hors `execution_mode: client`. Le test est dans le module, le socle ne connaissant pas ses réglages |
+| Pas d'indexation | `security_headers.py` : `X-Robots-Tag: noindex, nofollow` sur toutes les réponses, IHM comprise (le middleware enveloppe `spa.py`) ; pas de `robots.txt` |
+
+**Hauteur du bandeau.** Il prend 28 px en haut de page. Plutôt que de laisser déborder les pages
+réglées sur `100vh` (le `body` est en `overflow: hidden`), elles utilisent `--app-height`
+(`main.css`), qui vaut `calc(100vh - var(--demo-banner-height))`. Le bandeau pose la classe
+`demo-instance` sur `<html>`, qui fixe `--demo-banner-height` ; ailleurs elle vaut `0px`. Une
+superposition fixe (`position: fixed`) de type modale garde `100vh`.
+
+**Ce qui passe par des mécanismes génériques** :
+- **compte public** : membre du groupe « Gestionnaire » (§18.L), qui ferme comptes et droits et met
+  les paramètres en lecture seule. La lecture seule protège aussi la clé de l'assistant, que
+  changer l'adresse du fournisseur efface de toute façon (§28.P) ;
+- **calcul serveur** : en mode client, les RPC de lancement sont refusés même appelés à la main
+  (§26.H) ;
+- **réinitialisation** : sans code. La démo tourne sous SQLite ; un script lancé par un timer
+  systemd arrête le service, recopie la sauvegarde modèle par-dessus le fichier de la base, et
+  redémarre. Le redémarrage vide aussi ce que le serveur garde en mémoire pour la base. Le compte
+  public garde le même identifiant d'une restauration à l'autre : les sessions des visiteurs restent
+  valides ;
+- **assistant** : clé saisie dans les paramètres de la base (donc dans la sauvegarde modèle), quota
+  quotidien par compte existant, plafond de crédit chez le fournisseur ;
+- **impression, envois de fichiers** : réglages existants (`printing.max_queue`,
+  `printing.timeout_seconds`, `server.max_upload_mb`).
+
+**Décisions écartées** (voir le plan archivé) : une section `public_demo:` avec ses propres
+réglages, une section `llm_base:` d'`instance.yaml` prioritaire sur les paramètres de la base, des
+plafonds de l'assistant par adresse IP, la langue gardée dans le navigateur, un filigrane sur les PDF,
+le refus des champs binaires (photos), une commande `restore`. Toutes ajoutaient du code propre à la
+démo pour un gain jugé insuffisant, ou faisaient double emploi avec un mécanisme existant.
+
+**Tests** : `backend/tests/test_demo_instance.py`, `test_gestionnaire_group.py`,
+`timetable_solver/tests/test_solver_config.py` (`TestDemoInstanceRequiresClientMode`,
+`TestServerSolveRefusedInClientMode`), `frontend/src/components/DemoBanner.test.ts`.
 
 ## 28. Modularité (modules façon Odoo)
 

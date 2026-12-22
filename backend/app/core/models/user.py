@@ -292,9 +292,17 @@ class HasUserAccount:
         to_sync = {f: v for f in mirror_fields if (v := getattr(self, f)) is not None}
         if not to_sync:
             return
+        from backend.app.core.system_mode import sudo
+
         db._syncing_user_account = True
         try:
-            self.user.update(db, to_sync)
+            # Recopier nom, prénom et email de la personne vers SON compte est une conséquence de
+            # l'écriture sur la personne, déjà autorisée, pas de la gestion des comptes : sans cela,
+            # un profil sans droit sur `users` (Gestionnaire, core/modules/security.py) ne pourrait
+            # plus corriger le nom d'un enseignant rattaché à un compte. D'où le mode système, étroit :
+            # seuls ces champs, et seulement ce compte (identifiant, pas l'objet).
+            with sudo(db) as sdb:
+                sdb.get(User, self.user_id).update(sdb, to_sync)
         finally:
             db._syncing_user_account = False
 

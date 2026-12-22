@@ -21,6 +21,10 @@ msgstr "Automatic timetable calculation"
 msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
 msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
 
+#: backend/app/modules/timetable_solver/models/executor.py:360
+msgid "Le calcul automatique se lance depuis le navigateur sur cette instance (mode client) : le serveur ne calcule pas."
+msgstr "On this instance, automatic calculation runs in the browser (client mode): the server does not calculate."
+
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:83
 msgid "Type"
 msgstr "Type"
@@ -125,7 +129,7 @@ msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
 msgid "Champ manquant dans le corps de la requête : {error}."
 msgstr "Missing field in the request body: {error}."
 
-#: backend/app/modules/timetable_solver/timetable_routes.py:45
+#: backend/app/modules/timetable_solver/timetable_routes.py:51
 msgid "Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté."
 msgstr "The calculation service is not responding: the running calculation could not be stopped."
 

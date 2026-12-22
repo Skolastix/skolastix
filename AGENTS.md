@@ -14,7 +14,9 @@ Contexte du projet, à lire avant d'intervenir :
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
     [plan_modularite.md](specs/archive/plan_modularite.md) (découpage en socle et modules façon
-    Odoo, lots 0 à 11) et
+    Odoo, lots 0 à 11),
+    [plan_instance_demo.md](specs/archive/plan_instance_demo.md) (instance de démonstration
+    publique : un booléen d'instance, compte partagé dans le groupe « Gestionnaire ») et
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
     l'affectation automatique des enseignants).
 - Principes de développement : section ci-dessous.

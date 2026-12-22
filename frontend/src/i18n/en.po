@@ -1214,6 +1214,10 @@ msgstr "Password"
 msgid "Se connecter"
 msgstr "Log in"
 
+#: src/components/DemoBanner.vue:5
+msgid "Instance de démonstration publique. N'intégrer aucune donnée personnelle réelle ! Cette base est réinitialisée régulièrement."
+msgstr "Public demo instance. Do not enter any real personal data! This database is reset regularly."
+
 #: src/pages/Login.vue:53
 msgid "Mot de passe oublié ?"
 msgstr "Forgot your password?"

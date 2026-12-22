@@ -398,7 +398,7 @@ class TestRoutes:
 
         client = TestClient(app)
         english = client.get("/api/ui/language", headers={"Accept-Language": "en-US"}).json()
-        assert english == {"language": "en", "languages": {"fr": "Français", "en": "English"}}
+        assert english == {"language": "en", "languages": {"fr": "Français", "en": "English"}, "demo_instance": False}
         assert client.get("/api/ui/language", headers={"Accept-Language": "fr-FR"}).json()["language"] == "fr"
         assert client.get("/api/ui/language", headers={"Accept-Language": "de"}).json()["language"] == "fr"  # instance
         assert client.get("/api/ui/translations").status_code in (404, 405)  # plus de textes servis

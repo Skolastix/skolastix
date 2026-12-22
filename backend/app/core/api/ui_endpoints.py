@@ -216,10 +216,15 @@ def get_interface_language():
     Langue de l'interface avant la connexion : celle du navigateur (Accept-Language) parmi les
     langues proposées, à défaut celle de l'instance. Les textes de l'interface ne passent pas par le
     serveur : ils sont compilés avec elle (frontend/src/i18n, specs/architecture.md § 28.L).
+
+    `demo_instance` : instance de démonstration publique (specs/architecture.md §27.I). Porté par
+    cette route parce qu'elle est publique : le bandeau d'avertissement doit s'afficher dès l'écran
+    de connexion, et le frontend en a besoin pour masquer les liens de mot de passe.
     """
+    from backend.app.core.config import settings
     from backend.app.core.i18n import LANGUAGES, get_language
 
-    return {"language": get_language(), "languages": LANGUAGES}
+    return {"language": get_language(), "languages": LANGUAGES, "demo_instance": settings.demo_instance}
 
 
 @router.get("/preferences", include_in_schema=False)

@@ -228,8 +228,11 @@ class TestModuleLifecycle:
         demo_rights = [row for row in added["rights"] if row[2] == "demo_gadgets"]
         assert [(row[1], row[3:7], row[8]) for row in demo_rights] == [
             ("Admin", [True, True, True, True], "demo_upgrade"),
+            ("Gestionnaire", [True, True, True, True], "demo_upgrade"),
             ("Démo", [True, True, True, False], "demo_upgrade"),
-        ] or sorted((row[1], row[8]) for row in demo_rights) == [("Admin", "demo_upgrade"), ("Démo", "demo_upgrade")]
+        ] or sorted((row[1], row[8]) for row in demo_rights) == [
+            ("Admin", "demo_upgrade"), ("Démo", "demo_upgrade"), ("Gestionnaire", "demo_upgrade"),
+        ]
         assert not [row for row in demo_rights if row[1] == "Consultation"]
         assert ["Démo", "Consultation"] in added["implied"]
 

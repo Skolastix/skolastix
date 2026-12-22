@@ -19,6 +19,10 @@ Ce qui est posé ici garde malgré tout un sens propre aux réponses d'API :
   `X-Frame-Options` ne dit plus que pour les navigateurs anciens.
 - `Referrer-Policy: same-origin` — une URL d'API porte des identifiants de ressources ; elle n'a
   aucune raison de fuiter vers un site tiers via l'en-tête `Referer`.
+- `X-Robots-Tag: noindex, nofollow`, sur une instance de démonstration seulement (`demo_instance`,
+  voir specs/architecture.md §27.I) : les moteurs de recherche n'indexent pas des contenus saisis
+  par n'importe quel visiteur. Posé sur TOUTES les réponses, IHM comprise (ce middleware enveloppe
+  aussi `core/spa.py`), ce qui dispense d'un `robots.txt`.
 
 **Exception `/api/docs`** : Swagger UI et ReDoc sont de VRAIES pages HTML, servies par FastAPI, qui
 chargent leurs scripts et feuilles de style depuis un CDN. `default-src 'none'` les rendrait
@@ -67,6 +71,8 @@ class SecurityHeadersMiddleware:
                         headers.append((name, value))
                 if with_csp and b"content-security-policy" not in existing:
                     headers.append((b"content-security-policy", API_CSP.encode("latin-1")))
+                if settings.demo_instance:
+                    headers.append((b"x-robots-tag", b"noindex, nofollow"))
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

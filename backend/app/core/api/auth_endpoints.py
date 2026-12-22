@@ -107,6 +107,16 @@ def login_local(payload: LocalLoginPayload, request: Request, response: Response
     return {"status": "success"}
 
 
+def _refuse_on_demo_instance() -> None:
+    """
+    Instance de démonstration (`demo_instance`, voir specs/architecture.md §27.I) : les visiteurs
+    partagent un même compte, le premier qui en changerait le mot de passe fermerait la démo à tous
+    les autres. Vaut pour les trois routes de mot de passe et pour tous les comptes de la base.
+    """
+    if settings.demo_instance:
+        raise HTTPException(status_code=403, detail=_("Les mots de passe ne peuvent pas être changés sur une instance de démonstration."))
+
+
 class PasswordResetRequestPayload(BaseModel):
     identifier: str
 
@@ -127,6 +137,7 @@ async def password_reset_request(payload: PasswordResetRequestPayload, request: 
     qui aboutissent : distinguer les deux révélerait quels identifiants existent, exactement ce que
     la réponse générique s'attache à cacher.
     """
+    _refuse_on_demo_instance()
     ip = client_ip(request)
     rate_limit.enforce("password_reset", f"{ip}|{payload.identifier}", ip=ip)
     rate_limit.record("password_reset", f"{ip}|{payload.identifier}")
@@ -161,6 +172,7 @@ class PasswordResetConfirmPayload(BaseModel):
 def password_reset_confirm(payload: PasswordResetConfirmPayload, db: Session = Depends(get_db)):
     """Jeton invalide/expiré/déjà utilisé : un seul message générique (voir PasswordResetToken.consume,
     ne distingue jamais la raison précise — même principe d'énumération que /password-reset/request)."""
+    _refuse_on_demo_instance()
     idp = PasswordResetToken.consume(db, payload.token)
     if idp is None:
         raise HTTPException(status_code=400, detail=_("Lien invalide ou expiré."))
@@ -198,6 +210,7 @@ def password_change(
     la lecture de la connexion locale de l'utilisateur est elle aussi filtrée, depuis que les
     droits s'appliquent à toute lecture.
     """
+    _refuse_on_demo_instance()
     from backend.app.core.system_mode import sudo
 
     # Mode système délibéré et étroit (voir la docstring) : la connexion locale de l'appelant
