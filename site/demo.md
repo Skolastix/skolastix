@@ -25,7 +25,7 @@ backend/.venv/bin/python -m backend.app.demo.init_demo
 ```
 
 Ouvrez ensuite <http://localhost:3000> et connectez-vous avec le compte de démonstration :
-identifiant `demo@skolastix.fr`, mot de passe `Demo1234!`.
+identifiant `demo@skolastix.app`, mot de passe `Demo1234!`.
 
 `install.sh` installe les dépendances (paquets système, Rust, Python, Node.js), compile le moteur
 de calcul et l'interface ; comptez plusieurs minutes la première fois. Le

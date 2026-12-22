@@ -17,7 +17,7 @@ export const BASE_URL = process.env.SKOLASTIX_BASE_URL || 'http://localhost:3000
 // mêmes identifiants (aucune raison de diverger, c'est le seul jeu de données stable disponible
 // en local pour illustrer la documentation).
 export const DEMO_DB = 'timetable';
-export const DEMO_IDENTIFIER = 'demo@skolastix.fr';
+export const DEMO_IDENTIFIER = 'demo@skolastix.app';
 export const DEMO_PASSWORD = 'Demo1234!';
 
 // Mot de passe maître de dev (instance.yaml::master_db_local_auth) — voir frontend/e2e/helpers.ts.

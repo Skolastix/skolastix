@@ -133,7 +133,7 @@ const englishTheme = {
 }
 
 /**
- * Site URL (e.g. https://skolastix.github.io/skolastix/), set by the GitHub Pages workflow. When
+ * Site URL (e.g. https://skolastix.app/), set by the GitHub Pages workflow. When
  * known, each page declares its two language versions (hreflang), so search engines show each
  * visitor the right one; x-default (neither French nor English) is the English page.
  */
@@ -141,7 +141,8 @@ const SITE_URL = process.env.SITE_URL?.replace(/\/?$/, '/')
 
 export default defineConfig({
   title: 'Skolastix',
-  // Set by the GitHub Pages workflow (e.g. "/skolastix/"); "/" locally and with a custom domain.
+  // Set by the GitHub Pages workflow: "/" with the custom domain (skolastix.app) and locally,
+  // "/skolastix/" on skolastix.github.io.
   base: process.env.SITE_BASE || '/',
   cleanUrls: true,
   // The install guides point to the local dev server (http://localhost:3000): expected.

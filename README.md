@@ -17,7 +17,7 @@ cycle :
 Le moteur de résolution, SolverForge, est écrit en Rust. Il tourne sur le serveur et, par défaut,
 directement dans le navigateur (WebAssembly).
 
-**Site web** : https://skolastix.github.io/skolastix/ · **Forum** : https://skolastix.discourse.group/
+**Site web** : https://skolastix.app · **Forum** : https://skolastix.discourse.group/
 
 ## Installer
 

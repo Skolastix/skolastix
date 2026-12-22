@@ -874,7 +874,7 @@ réinitialisation, ce qui marche mais ralentit le redémarrage).
    SKOLASTIX_CONFIG=/chemin/vers/instance.yaml backend/.venv/bin/python -m backend.app.demo.init_demo
    ```
 
-   Le jeu crée le compte `demo@skolastix.fr` (mot de passe `Demo1234!`), administrateur.
+   Le jeu crée le compte `demo@skolastix.app` (mot de passe `Demo1234!`), administrateur.
 2. **Changer les droits du compte public.** Il passe du groupe **Admin** au groupe
    **Gestionnaire** (tous les droits sur les données, aucun sur les comptes et les droits,
    paramètres système en lecture seule). La base doit garder un administrateur : créez le vôtre en
@@ -889,7 +889,7 @@ réinitialisation, ce qui marche mais ralentit le redémarrage).
    db = SessionLocal()
    admin = User.create(db, {"first_name": "Prénom", "last_name": "Nom", "email": "vous@exemple.fr"})
    UserIdentityProvider.register_local_password(db, admin.id, "vous@exemple.fr", "un mot de passe fort")
-   demo = db.query(User).filter(User.email == "demo@skolastix.fr").one()
+   demo = db.query(User).filter(User.email == "demo@skolastix.app").one()
    db.query(ResGroup).filter(ResGroup.name == "Admin").one().update(db, {"user_ids": [admin.id]})
    db.query(ResGroup).filter(ResGroup.name == "Gestionnaire").one().update(db, {"user_ids": [demo.id]})
    db.commit()
@@ -912,7 +912,7 @@ réinitialisation, ce qui marche mais ralentit le redémarrage).
    sudo systemctl start skolastix
    ```
 
-Les identifiants du compte public (`demo@skolastix.fr` / `Demo1234!`) se publient là où vous annoncez
+Les identifiants du compte public (`demo@skolastix.app` / `Demo1234!`) se publient là où vous annoncez
 la démo, par exemple sur le site du projet.
 
 ### 12.3 Réinitialiser chaque nuit

@@ -2976,7 +2976,7 @@ en **SQL brut** (`db.execute(text("INSERT INTO ..."))`), qui ne passe jamais par
 Python-côté-ORM ; une ligne insérée sans lister explicitement une nouvelle colonne NOT NULL retombe
 sur ce `server_default`, et SQLite stocke alors la chaîne non-vide `"false"` — relue par l'ORM,
 n'importe quelle chaîne non-vide est *truthy*. Résultat observé : `must_change_password` valait
-`True` pour TOUT compte fraîchement seedé, y compris `demo@skolastix.fr`, provoquant une
+`True` pour TOUT compte fraîchement seedé, y compris `demo@skolastix.app`, provoquant une
 redirection forcée vers `/password-change` dès la première connexion. Corrigé avec
 `sqlalchemy.true()`/`false()` (`from sqlalchemy import true as sa_true, false as sa_false`), qui
 compilent vers le littéral correct par dialecte (`1`/`0` sur SQLite, `true`/`false` sur PostgreSQL).
@@ -3226,7 +3226,7 @@ sont eux-mêmes mappés, donc inclus par la même boucle.
 ⚠️ **Deux pièges rencontrés en vérifiant en conditions réelles** (aucun des deux détecté par
 `pytest` seul — la raison précise pour laquelle la vérification `curl`/navigateur reste obligatoire
 en plus des tests) :
-1. Le compte de démonstration (`demo@skolastix.fr`, voir §17) n'était initialement rattaché à
+1. Le compte de démonstration (`demo@skolastix.app`, voir §17) n'était initialement rattaché à
    AUCUN `ResGroup` — dès que le moteur de droits est devenu actif sur `app_router`, ce compte se
    serait retrouvé sans aucun accès. Corrigé dans `init_demo.py` : ajouté explicitement au groupe
    "Admin" au moment du seed.
@@ -5090,10 +5090,24 @@ une collecte Python lancée depuis un thread Java peut corrompre la mémoire de 
 ### G. Site web public : `site/` (VitePress, GitHub Pages)
 
 Le site de présentation du projet (accueil, fonctionnalités, « Essayer », documentation,
-actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages :
-**https://skolastix.github.io/skolastix/** tant qu'aucun domaine propre n'est configuré. Il est
-indépendant de l'application : ses propres dépendances (`site/package.json`), aucun lien avec
-`frontend/`, et il n'appelle aucune API (site statique).
+actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages à l'adresse
+**https://skolastix.app**. Il est indépendant de l'application : ses propres dépendances
+(`site/package.json`), aucun lien avec `frontend/`, et il n'appelle aucune API (site statique).
+
+- **Domaine** : `skolastix.app`, enregistré chez OVH, qui en héberge la zone DNS.
+  - Le site, à la racine du domaine : quatre enregistrements `A` vers GitHub Pages
+    (`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) et quatre `AAAA`
+    (`2606:50c0:8000::153` à `2606:50c0:8003::153`) ; `www` en `CNAME` vers `skolastix.github.io.`,
+    que GitHub redirige vers la racine.
+  - Un `TXT` `_github-pages-challenge-…` vérifie le domaine dans les paramètres de l'organisation
+    GitHub : personne d'autre ne peut alors le rattacher à un autre dépôt.
+  - Côté dépôt, *Settings → Pages → Custom domain*. Pas de fichier `CNAME` dans `site/` : avec une
+    publication par GitHub Actions, le domaine se règle dans les paramètres, et l'Action en déduit
+    le chemin de base et l'adresse du site.
+  - `.app` exige HTTPS dans tous les navigateurs (liste HSTS préchargée) : le site n'est joignable
+    qu'une fois le certificat émis par GitHub, quelques minutes après que le DNS est correct.
+  - L'instance de démonstration est prévue sur un sous-domaine, `demo.skolastix.app`, pointé vers
+    son serveur.
 
 - **Outil** : VitePress, générateur de sites statiques de l'écosystème Vue/Vite. Chaque page est un
   fichier Markdown ; l'accueil utilise la mise en page `home` du thème par défaut. Couleur d'accent

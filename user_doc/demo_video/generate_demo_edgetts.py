@@ -108,7 +108,7 @@ FRONTEND_DIR = ROOT_DIR / "frontend"
 BASE_URL = os.environ.get("SKOLASTIX_BASE_URL", "http://localhost:3000")
 BACKEND_URL = "http://localhost:8000"
 DEMO_DB = "timetable"
-DEMO_IDENTIFIER = "demo@skolastix.fr"
+DEMO_IDENTIFIER = "demo@skolastix.app"
 DEMO_PASSWORD = "Demo1234!"
 
 # Résolution de la capture Playwright (viewport, voir capture()) ET de la page de garde

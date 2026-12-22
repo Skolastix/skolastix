@@ -24,7 +24,7 @@ backend/.venv/bin/python -m backend.app.demo.init_demo
 ```
 
 Then open <http://localhost:3000> and sign in with the demo account: username
-`demo@skolastix.fr`, password `Demo1234!`.
+`demo@skolastix.app`, password `Demo1234!`.
 
 `install.sh` installs the dependencies (system packages, Rust, Python, Node.js) and compiles the
 solver and the interface; allow several minutes the first time. The

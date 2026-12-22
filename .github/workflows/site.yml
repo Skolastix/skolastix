@@ -46,7 +46,7 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v6
       - run: npm ci
-      # base_path is "/skolastix" on skolastix.github.io, and "" once a custom domain is set;
+      # base_path is "" with the custom domain (skolastix.app), "/skolastix" on skolastix.github.io;
       # base_url (the full address) feeds the hreflang tags linking the French and English pages.
       - run: npm run build
         env:

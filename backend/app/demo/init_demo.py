@@ -765,14 +765,14 @@ def seed_demo_data():
         # contourne le validateur (hash calculé directement, comme tout champ calculé-et-stocké
         # inséré en SQL brut), mais un mot de passe de démo qu'aucun vrai formulaire ne laisserait
         # poser serait un exemple trompeur.
-        print("[SEED DEMO] Ajout du compte de connexion locale de démonstration (demo@skolastix.fr / Demo1234!)...")
-        db.execute(text("INSERT INTO users (first_name, last_name, email, active) VALUES ('Démo', 'Skolastix', 'demo@skolastix.fr', true)"))
+        print("[SEED DEMO] Ajout du compte de connexion locale de démonstration (demo@skolastix.app / Demo1234!)...")
+        db.execute(text("INSERT INTO users (first_name, last_name, email, active) VALUES ('Démo', 'Skolastix', 'demo@skolastix.app', true)"))
         db.commit()
-        demo_user_id = db.execute(text("SELECT id FROM users WHERE email = 'demo@skolastix.fr'")).scalar()
+        demo_user_id = db.execute(text("SELECT id FROM users WHERE email = 'demo@skolastix.app'")).scalar()
         password_hash = PasswordHasher().hash("Demo1234!")
         db.execute(text(
             "INSERT INTO user_identity_providers (user_id, provider_key, external_subject, password_hash) "
-            "VALUES (:user_id, 'local', 'demo@skolastix.fr', :password_hash)"
+            "VALUES (:user_id, 'local', 'demo@skolastix.app', :password_hash)"
         ), {"user_id": demo_user_id, "password_hash": password_hash})
         # Membre du groupe "Admin" (créé par seed_admin_access(), voir init_prod_data() appelé en
         # tout début de cette fonction) — sans ça, le compte de démo n'aurait plus aucun accès dès
