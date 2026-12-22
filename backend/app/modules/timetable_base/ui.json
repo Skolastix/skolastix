@@ -27,69 +27,154 @@
             "icon": "building",
             "title": "Salles",
             "borderColor": "#06B6D4",
-            "children": [
+            "layout": "VERTICAL",
+            "panels": [
               {
-                "id": "classrooms_list_tab",
-                "title": "Liste",
-                "borderColor": "#06B6D4",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "classrooms_list",
-                    "component": "GenericList",
-                    "resourceKey": "classrooms",
-                    "width": "60%",
-                    "listConfig": {
-                      "treeBy": "parent_classroom_id",
-                      "autoExpandLevel": 10
+                "id": "classrooms_list",
+                "component": "GenericList",
+                "resourceKey": "classrooms",
+                "width": "40%",
+                "listConfig": {
+                  "treeBy": "parent_classroom_id",
+                  "autoExpandLevel": 10,
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "name": {
+                      "visibleByDefault": true
+                    },
+                    "capacity": {
+                      "visibleByDefault": true
+                    },
+                    "ref_classroom_type_id": {
+                      "visibleByDefault": true
+                    },
+                    "code": {
+                      "visibleByDefault": false
+                    },
+                    "parent_classroom_id": {
+                      "visibleByDefault": false
+                    },
+                    "school_id": {
+                      "visibleByDefault": false
+                    },
+                    "site_id": {
+                      "visibleByDefault": false
                     }
-                  },
-                  {
-                    "id": "classrooms_form",
-                    "component": "GenericForm",
-                    "resourceKey": "classrooms",
-                    "width": "40%"
                   }
-                ]
+                }
               },
               {
-                "id": "classrooms_preferences_tab",
-                "title": "Vœux",
-                "borderColor": "#06B6D4",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "classrooms_pref_list",
-                    "component": "GenericList",
-                    "resourceKey": "classrooms",
-                    "width": "35%",
-                    "listConfig": {
-                      "editableInline": false,
-                      "allowMultiSelect": true,
-                      "disableAdd": true,
-                      "disableEditModal": true,
-                      "columns": {
-                        "code": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Code"
+                "id": "classrooms_form",
+                "component": "GenericForm",
+                "resourceKey": "classrooms",
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identification",
+                              "type": "group",
+                              "string": "Identification",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "code",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "ref_classroom_type_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "capacity",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_emplacement",
+                              "type": "group",
+                              "string": "Emplacement",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "school_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "site_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "parent_classroom_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
                         },
-                        "name": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Nom de la salle"
+                        {
+                          "id": "page_contraintes_fixes",
+                          "type": "page",
+                          "string": "Contraintes fixes",
+                          "children": [
+                            {
+                              "id": "classrooms_preference_grid",
+                              "type": "panel",
+                              "component": "PreferenceGrid",
+                              "placeholderText": "Enregistrez d'abord la salle pour saisir ses vœux horaires.",
+                              "gridConfig": {
+                                "hideSelectors": true
+                              }
+                            }
+                          ]
                         },
-                        "capacity": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Capacité"
+                        {
+                          "id": "page_cours",
+                          "type": "page",
+                          "string": "Cours",
+                          "children": [
+                            {
+                              "key": "classroom_requirement_ids",
+                              "overrideLabel": null,
+                              "fullWidth": true,
+                              "readOnly": true,
+                              "widget": "many2many_ordered_list",
+                              "widgetParams": {
+                                "columns": [
+                                  {
+                                    "key": "course_id",
+                                    "label": "Cours",
+                                    "resource": "courses"
+                                  },
+                                  {
+                                    "key": "quantity",
+                                    "label": "Nombre de salles"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
                         }
-                      }
+                      ]
                     }
-                  },
-                  {
-                    "id": "classrooms_pref_grid",
-                    "component": "PreferenceGrid",
-                    "width": "65%"
-                  }
-                ]
+                  ]
+                }
               }
             ]
           },

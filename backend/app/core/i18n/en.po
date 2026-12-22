@@ -524,7 +524,7 @@ msgstr[1] "{count} child rows missing from the file will be deleted (\"Replace\"
 
 #: backend/app/core/data_exchange/wizard.py:127
 #: backend/app/modules/base_school/ui.json:19
-#: backend/app/modules/timetable_base/ui.json:33
+#: backend/app/modules/timetable_base/ui.json:210
 msgid "Liste"
 msgstr "List"
 
@@ -962,7 +962,7 @@ msgstr "Identity providers"
 #: backend/app/modules/timetable_base/models/course.py:148
 #: backend/app/modules/timetable_base/models/course.py:234
 #: backend/app/modules/timetable_base/models/course.py:357
-#: backend/app/modules/timetable_base/ui.json:826
+#: backend/app/modules/timetable_base/ui.json:911
 msgid "Groupes"
 msgstr "Groups"
 

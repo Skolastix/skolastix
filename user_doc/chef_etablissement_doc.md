@@ -371,7 +371,12 @@ illimitée), Type de salle (référentiel dédié), Groupe de salle (rattachemen
 Points d'attention : une salle qui regroupe des salles filles (« groupe de salles ») ne peut pas
 avoir de type propre ; toutes les salles d'un même groupe doivent partager la même capacité (ou
 être toutes à capacité illimitée). La liste s'affiche sous forme d'arbre pour refléter cette
-hiérarchie.
+hiérarchie ; elle montre le nom, la capacité et le type (les autres colonnes s'ajoutent par le sélecteur
+de colonnes).
+
+La fiche d'une salle compte trois onglets : **Général** (identification et emplacement),
+**Contraintes fixes** (sa grille de vœux horaires, voir §7.4) et **Cours** (en consultation, les
+cours qui demandent cette salle et le nombre de salles demandées).
 
 ### 5.7 Matières
 
@@ -573,7 +578,9 @@ Elle apparaît une fois la fiche enregistrée ; en modification groupée, peindr
 ### 7.4 Salles — vœux
 
 Grille de vœux horaires uniquement (occupations à éviter/préférer par créneau, ex. salle
-réservée en priorité à certains cours).
+réservée en priorité à certains cours), dans la fiche de la salle (§5.6), onglet **Contraintes
+fixes**. Elle apparaît une fois la salle enregistrée ; en modification groupée, peindre une case
+s'applique à toutes les salles sélectionnées.
 
 ### 7.5 Matières — contraintes deux à deux
 

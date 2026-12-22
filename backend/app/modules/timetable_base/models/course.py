@@ -748,11 +748,29 @@ class Course(Base):
     @constrains('subject_id', 'teacher_ids', 'division_ids', 'group_ids', 'class_part_ids', 'is_composed')
     def compute_name(self, db):
         """Met à jour dynamiquement le nom du cours en fonction de ses attributs clés."""
+        self.name = self._default_name(db)
+
+    @property
+    def display_name(self) -> str:
+        """
+        Nom affiché du cours (listes, sélecteurs, colonnes « Cours ») : son nom enregistré, ou à
+        défaut le nom que compute_name lui aurait donné. Sans ce repli, un cours sans nom — un
+        cours enfant créé sans toucher à ses ressources, ou inséré directement en base comme dans
+        les données de démonstration — s'affichait par son seul numéro (repli de Base.display_name).
+        """
+        return self.name or self._default_name()
+
+    def _default_name(self, db=None) -> str:
+        """
+        Nom construit à partir des attributs clés du cours : « Matière - Classes, Groupes -
+        Professeurs » (« Composé : Matière » pour un cours composé). Calculé sans écrire : sert à
+        compute_name (qui l'enregistre) et au repli de display_name.
+        """
         # 1. Base : La matière
         parts = []
         if getattr(self, 'subject_relation', None):
             parts.append(self.subject_relation.name)
-        elif getattr(self, 'subject_id', None):
+        elif getattr(self, 'subject_id', None) and db is not None:
             from backend.app.modules.base_school.models.subject import Subject
             subj = db.get(Subject, self.subject_id)
             if subj:
@@ -762,8 +780,7 @@ class Course(Base):
             parts.append("Cours")
             
         if self.is_composed:
-            self.name = f"Composé : {' - '.join(parts)}"
-            return
+            return f"Composé : {' - '.join(parts)}"
             
         # 2. Audience : Divisions et Groupes
         audiences = []
@@ -783,7 +800,7 @@ class Course(Base):
         if profs:
             parts.append(", ".join(profs))
             
-        self.name = " - ".join(parts)
+        return " - ".join(parts)
 
     def transform_to_simple_courses(self, db):
         """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se supprimant."""
