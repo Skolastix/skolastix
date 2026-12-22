@@ -21,6 +21,7 @@
       :fields="currentStepFields"
       :modelValue="draft"
       inline
+      actionsPlacement="footer"
       :submitLabel="currentStep.submitLabel"
       :formConfig="{ deletable: false, fields: stepLayout, editableForm: currentStep.editableForm }"
       @submit="onStepSubmit"

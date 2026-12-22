@@ -5,16 +5,27 @@
          désormais aussi le badge de sélection, "Regrouper par" et "Filtrer", remontés depuis la
          barre de pagination du bas pour rester visibles sans avoir à faire défiler la table. Même
          hauteur que .list-pagination (voir CSS) — les deux barres encadrent la table symétriquement. -->
-    <div class="list-actions-bar">
+    <!-- Barre compacte (voir architecture.md § 15.AG, useCompactToolbar) : dès que son contenu
+         déborde, chaque bouton n'affiche plus que son icône (.toolbar-label masqués). -->
+    <div class="list-actions-bar" :class="{ 'is-compact': toolbarCompact }" ref="actionsBarRef">
       <div class="list-actions-left">
-        <span v-if="isMultiSelectAllowed && selectedIds.size > 0" class="toolbar-badge selection-badge">
-          {{ $gettext('%{count} sélectionné(s)', { count: selectedIds.size }) }}
+        <span
+          v-if="isMultiSelectAllowed && selectedIds.size > 0"
+          class="toolbar-badge selection-badge"
+          :title="$gettext('%{count} sélectionné(s)', { count: selectedIds.size })"
+        >
+          <span class="toolbar-label">{{ $gettext('%{count} sélectionné(s)', { count: selectedIds.size }) }}</span>
+          <span class="toolbar-compact-only">✓ {{ selectedIds.size }}</span>
           <button
             v-if="canExtendSelectionToAllFiltered"
             type="button"
             class="select-all-link"
+            :title="$gettext('Tout sélectionner %{count}', { count: filteredItems.length })"
             @click="selectAllFiltered"
-          >{{ $gettext('Tout sélectionner %{count}', { count: filteredItems.length }) }}</button>
+          >
+            <span class="toolbar-label">{{ $gettext('Tout sélectionner %{count}', { count: filteredItems.length }) }}</span>
+            <span class="toolbar-compact-only">{{ $gettext('Tout (%{count})', { count: filteredItems.length }) }}</span>
+          </button>
         </span>
         <GenericListGroupByPicker
           v-if="listConfig?.showGroupByWidget !== false && !isTreeMode"
@@ -43,9 +54,10 @@
           type="button"
           class="tree-mode-toggle-btn"
           :class="{ active: isTreeMode }"
+          :title="isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste')"
           @click="treeModeEnabled = !treeModeEnabled"
         >
-          {{ isTreeMode ? '🌳 ' + $gettext('Vue arbre') : '☰ ' + $gettext('Vue liste') }}
+          {{ isTreeMode ? '🌳' : '☰' }} <span class="toolbar-label">{{ isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste') }}</span>
         </button>
       </div>
       <!-- Menu « Importer / Exporter » (voir architecture.md § 29) : export de la sélection, sinon de toute la
@@ -194,7 +206,13 @@
                       </svg>
                     </button>
 
-                    <div v-if="showDropdown" class="column-dropdown glass-morphism">
+                    <!-- Téléporté et positionné par Floating UI (voir architecture.md § 15.K) : resté
+                         dans la table, il était coupé par la zone défilante qui l'entoure. Prend la
+                         hauteur de son contenu, l'ascenseur n'apparaît que si la fenêtre est trop
+                         basse (fitViewportHeight). Ref par fonction, comme dropdownRef : posé dans le
+                         v-for de l'en-tête, un ref par nom y deviendrait un tableau. -->
+                    <Teleport to="body">
+                    <div v-if="showDropdown" class="column-dropdown glass-morphism" :style="columnDropdownStyle" :ref="(el) => { columnDropdownRef = el as HTMLElement | null }">
                       <div class="dropdown-header">{{ $gettext('Affichage des colonnes') }}</div>
                       <div class="dropdown-list">
                         <label v-for="col in internalColumns" :key="col.key" class="dropdown-item">
@@ -207,6 +225,7 @@
                         </label>
                       </div>
                     </div>
+                    </Teleport>
                   </div>
                 </div>
               </th>
@@ -422,6 +441,8 @@ import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, type DomainNode } from '../utils/domain';
 import * as api from '../services/api';
 import { $gettext } from '../i18n';
+import { useFloatingDropdown } from '../composables/useFloatingDropdown';
+import { useCompactToolbar } from '../composables/useCompactToolbar';
 
 interface ColumnDef {
   key: string;
@@ -650,6 +671,11 @@ const props = defineProps<{
     perPage?: number | null;
     page?: number | null;
   };
+  // Demandé avant d'appliquer un changement de sélection (voir architecture.md § 15.AI) : la
+  // liste principale d'une feuille « liste + formulaire » le reçoit d'App.vue (confirmLeave), pour
+  // qu'un clic sur une autre ligne ne fasse pas perdre la saisie en cours du formulaire. `false` :
+  // la sélection revient à ce qu'elle était.
+  beforeSelectionChange?: () => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -1188,6 +1214,12 @@ function treeMetaFor(id: any): TreeMeta | null {
 // Dropdown colonnes
 const showDropdown = ref(false);
 const dropdownRef = ref<HTMLElement | null>(null);
+const columnDropdownRef = ref<HTMLElement | null>(null);
+const { dropdownStyle: columnDropdownStyle } = useFloatingDropdown(dropdownRef, columnDropdownRef, showDropdown, {
+  placement: 'bottom-end',
+  matchAnchorWidth: false,
+  fitViewportHeight: true,
+});
 
 function toggleDropdown() {
   showDropdown.value = !showDropdown.value;
@@ -1202,7 +1234,9 @@ function toggleColumnVisibility(key: string) {
 
 // Click outside pour fermer le dropdown
 function handleClickOutside(event: MouseEvent) {
-  if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
+  const target = event.target as Node;
+  // Le menu est téléporté hors de dropdownRef : un clic DANS le menu n'est pas un clic extérieur.
+  if (dropdownRef.value && !dropdownRef.value.contains(target) && !columnDropdownRef.value?.contains(target)) {
     showDropdown.value = false;
   }
 }
@@ -1212,8 +1246,35 @@ const selectedIds = ref<Set<number | string>>(new Set());
 const lastClickedItem = ref<any>(null);
 const selectAllCheckbox = ref<HTMLInputElement | null>(null);
 
-watch(selectedIds, (newVal) => {
-  emit('selection-change', Array.from(newVal));
+// Dernière sélection annoncée au parent — pour la rétablir si beforeSelectionChange refuse.
+let lastEmittedSelection: Array<number | string> = [];
+let revertingSelection = false;
+
+function sameSelection(a: Array<number | string>, b: Array<number | string>): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every(id => set.has(id));
+}
+
+watch(selectedIds, async (newVal) => {
+  if (revertingSelection) {
+    revertingSelection = false;
+    return;
+  }
+  let ids = Array.from(newVal);
+  if (props.beforeSelectionChange) {
+    // Même sélection (ex. : re-clic sur la ligne déjà ouverte) : rien à annoncer — le parent
+    // rechargerait la fiche par-dessus la saisie en cours.
+    if (sameSelection(ids, lastEmittedSelection)) return;
+    if (!(await props.beforeSelectionChange())) {
+      revertingSelection = true;
+      selectedIds.value = new Set(lastEmittedSelection);
+      return;
+    }
+    ids = Array.from(selectedIds.value);
+  }
+  lastEmittedSelection = ids;
+  emit('selection-change', ids);
 }, { deep: true });
 
 // ==========================================
@@ -1877,6 +1938,9 @@ watch(internalGroupBy, () => {
 // Pagination et Virtualisation
 const tableWrapperRef = ref<HTMLElement | null>(null);
 const rootRef = ref<HTMLElement | null>(null);
+// Barre d'actions compacte (voir architecture.md § 15.AG).
+const actionsBarRef = ref<HTMLElement | null>(null);
+const { compact: toolbarCompact } = useCompactToolbar(actionsBarRef);
 
 // En mode groupé, la pagination porte sur le nombre de groupes de premier niveau (typiquement bien
 // plus petit que le nombre de lignes brutes) — le fenêtrage virtuel, conçu pour une liste PLATE de
@@ -2470,6 +2534,25 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   gap: 8px;
 }
 
+/* Barre compacte (voir architecture.md § 15.AG, useCompactToolbar) : `nowrap` pour qu'un libellé
+   trop long fasse déborder la barre (ce que mesure useCompactToolbar) plutôt que de passer à la
+   ligne ; `overflow: hidden` pour que rien ne dépasse du panneau pendant la mesure. Sous
+   `.is-compact`, chaque bouton n'affiche plus que son icône (et ses compteurs). */
+.list-actions-bar {
+  white-space: nowrap;
+  overflow: hidden;
+}
+.list-actions-bar :deep(.toolbar-compact-only) {
+  display: none;
+}
+.list-actions-bar.is-compact :deep(.toolbar-label),
+.list-actions-bar.is-compact :deep(.btn-text) {
+  display: none;
+}
+.list-actions-bar.is-compact :deep(.toolbar-compact-only) {
+  display: inline;
+}
+
 .select-all-link {
   margin-left: 6px;
   background: none;
@@ -2589,15 +2672,15 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .column-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  /* position/top/left/max-height posés par useFloatingDropdown (voir columnDropdownStyle). */
   width: 220px;
+  box-sizing: border-box;
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
-  z-index: 100;
+  /* Même niveau que les autres menus téléportés (DropdownMenuButton.vue). */
+  z-index: 1000;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -2619,7 +2702,10 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 200px;
+  /* Plus de plafond fixe (200 px) : la liste prend la hauteur de toutes ses lignes, et défile
+     seulement quand le menu atteint la hauteur disponible dans la fenêtre (max-height posé par
+     useFloatingDropdown, fitViewportHeight). */
+  min-height: 0;
   overflow-y: auto;
 }
 

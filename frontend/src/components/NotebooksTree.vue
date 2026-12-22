@@ -177,6 +177,7 @@
 </template>
 
 <script setup lang="ts">
+import { confirmLeave } from '../composables/useUnsavedChanges';
 import { ref, shallowRef, onMounted, onUnmounted, watch } from 'vue';
 import SplitPanel from './SplitPanel.vue';
 import MenuIcon from './MenuIcon.vue';
@@ -352,9 +353,13 @@ function leafHref(leaf: NotebookNode, parent?: NotebookNode | null, grandParent?
 // clic milieu n'a besoin d'aucun traitement particulier : il déclenche `auxclick`, jamais `click`,
 // donc ce gestionnaire ne s'exécute même pas pour lui — le navigateur ouvre déjà nativement le
 // `href` dans un nouvel onglet.
-function onLeafClick(event: MouseEvent, leaf: NotebookNode, parent?: NotebookNode | null, grandParent?: NotebookNode | null) {
+async function onLeafClick(event: MouseEvent, leaf: NotebookNode, parent?: NotebookNode | null, grandParent?: NotebookNode | null) {
   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
+  // Changer de page quand une fiche porte une saisie non enregistrée se confirme (voir
+  // useUnsavedChanges.ts, architecture.md § 15.AI). Pas pour une feuille « action » : son
+  // assistant s'ouvre par-dessus l'écran, qui reste affiché tel quel.
+  if (!leaf.action && !(await confirmLeave())) return;
   selectLeaf(leaf, parent, grandParent);
 }
 

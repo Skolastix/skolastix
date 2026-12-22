@@ -1493,7 +1493,12 @@ d'une collection possédée **supprime** l'enregistrement (`_apply_owned_collect
 - `handleClickOutside` (les deux composants) étendu pour reconnaître aussi un clic dans `dropdownRef` (plus seulement `containerRef`), puisque le dropdown téléporté n'est plus un descendant DOM du conteneur.
 - Le `z-index: 9999 !important` de la variante inline (workaround qui ne réglait pas le vrai problème, voir plus haut) reste inoffensif mais n'est plus la ligne de défense : le point flottant se pose désormais toujours au-dessus de `BaseModal` (`z-index: 1000`) via un `z-index: 2000` sur `.options-dropdown` de base.
 
-**Ce que ce fix ne fait toujours pas** : le sélecteur de colonnes de `GenericList.vue`, qui avait le même symptôme dans la description originale, n'a pas été migré — resté hors du périmètre de cette itération (`SearchableSelect`/`SearchableMultiSelect` uniquement). À reprendre si le même symptôme s'y observe concrètement.
+**Le sélecteur de colonnes de `GenericList.vue` a suivi (2026-12-23)**, resté jusque-là hors périmètre : en `position: absolute` dans une cellule d'en-tête, il était coupé par `.table-wrapper` et plafonné à 200 px. Il est désormais téléporté et positionné par le même composable, qui a gagné trois options (défauts = comportement historique) :
+- `placement` (`bottom-start` par défaut ; `bottom-end` pour ce menu, ancré à une icône au bord droit — le repli de `flip` suit : `top-end`) ;
+- `matchAnchorWidth` (vrai par défaut — une liste déroulante prend la largeur de son champ ; faux ici, l'ancre est une icône de 16 px) ;
+- `fitViewportHeight` : middleware `size` de Floating UI, qui pose `max-height` = hauteur disponible dans la fenêtre (120 px au moins). Le menu prend la hauteur de son contenu, et l'ascenseur (sur sa liste, `min-height: 0; overflow-y: auto` dans une colonne flex) n'apparaît que si ce contenu ne tient pas.
+
+Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom devient un **tableau** d'éléments — Floating UI ne recevait rien et le menu restait collé en haut à gauche. Ref par fonction (`:ref="(el) => { columnDropdownRef = el }"`), comme son ancre `dropdownRef`.
 
 ### L. Vue Pivot Générique (Tableau Croisé Configurable) — IMPLÉMENTÉ
 
@@ -2414,6 +2419,113 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
   de 200 px à la largeur qui laisse 300 px à la grille, 800 px au plus), `BaseGrid.vue` (colonnes
   des jours, 100 px au moins, en partant de la largeur réelle de l'en-tête), et le panneau de
   l'assistant (module `llm_base`).
+
+### AG. Barre d'outils compacte (`useCompactToolbar.ts`)
+
+**Le besoin** : dans un panneau étroit, la barre d'actions d'une liste débordait et les derniers
+boutons (« Importer / Exporter », « Imprimer ») disparaissaient, coupés par le panneau. Choix
+retenu (spec FR-018) : plutôt qu'un menu de débordement, **tous** les boutons passent en icône
+seule dès que la barre déborde — chaque bouton reste à sa place, la mémoire du geste est préservée.
+
+**Mécanisme** (`frontend/src/composables/useCompactToolbar.ts`, `useCompactToolbar(barRef)` →
+`{ compact }`) : on réaffiche les libellés (`compact = false`), on attend le rendu (`nextTick`),
+puis `compact = scrollWidth > clientWidth + 1`. Les deux mises à jour tiennent dans la même tâche
+(microtâches de Vue) : rien n'est peint entre les deux, aucun clignotement. Mesuré plutôt qu'un
+seuil CSS (container query), car la largeur utile dépend de ce que la barre contient à cet instant
+(badge de sélection, menus présents selon les droits). Déclencheurs : `ResizeObserver` (largeur de
+la barre) et `MutationObserver` (`childList`, `characterData` : un badge apparaît, un compteur
+change). Basculer en compact ne change qu'une classe sur la barre — un attribut, non observé : pas
+de boucle.
+
+**Contrat CSS de l'appelant** : la barre a `white-space: nowrap` (un libellé doit faire déborder,
+pas passer à la ligne) et `overflow: hidden` ; sous `.is-compact`, elle masque les `.toolbar-label`
+et les `.btn-text` de `BaseButton`, et affiche les `.toolbar-compact-only` (ex. « ✓ 3 » à la place
+de « 3 sélectionné(s) »). Chaque bouton garde un `title` (infobulle) portant son libellé.
+
+**Utilisateurs** : la barre d'actions de `GenericList.vue` (les libellés de
+`GenericListGroupByPicker`/`GenericListFilterPicker` portent `.toolbar-label`), et l'en-tête de
+`GenericForm.vue` (§ AH), où le titre ne rétrécit (`flex-shrink: 0`) qu'une fois la barre compacte
+— c'est son débordement qui la fait passer en compact ; ensuite seulement il se tronque.
+
+### AH. En-tête d'actions de la fiche (`GenericForm.vue`, `actionsPlacement`)
+
+**Le besoin** : la fiche avait un en-tête qui ne portait qu'un titre (« Modifier l'élément ») et un
+pied de page de boutons — deux barres pour peu de chose. Façon Odoo (spec FR-019), les actions
+montent dans l'en-tête et le pied disparaît.
+
+**Disposition** (prop `actionsPlacement`, `'header'` par défaut) : titre à gauche — le
+`display_name` de l'enregistrement (lu sur `props.modelValue`, jamais saisi), sinon `title` ; à
+droite, `DropdownMenuButton` « Actions » (actions métier, puis les rapports sous une section
+« Imprimer » — `DropdownMenuItem.section`, intitulé affiché avant la première entrée de chaque
+section), puis Supprimer (`variant="danger"`), Annuler (`secondary`) et Enregistrer (`primary`) en
+`iconOnly`. Le bouton Enregistrer est hors du `<form>` : `type="submit" form="<id>"` (id stable par
+`useId()`) l'y rattache et garde la validation native. Hauteur alignée sur la barre d'actions des
+listes (padding 4px 12px, boutons compacts).
+
+**Visibilité** : dans le panneau, Enregistrer/Annuler n'apparaissent que si `isDirty` (§ AI) ou en
+création ; dans une popin (`inline` faux), toujours — Annuler y remplace l'ancienne croix de
+fermeture. **Ctrl+S** (`requestSubmit()`, donc validation native comprise) : seulement pour une
+fiche à `saveHandler`, et seulement si le focus est dans la fiche ou nulle part — pas dans un
+assistant ouvert par-dessus. Pas de raccourci Échap pour Annuler : Échap ferme aussi les listes
+déroulantes, un abandon de saisie sans confirmation y serait trop facile.
+
+**L'assistant** (`GenericWizard.vue`) passe `actionsPlacement="footer"` : il garde son pied de page
+(« Précédent » par le slot `actions-start`, bouton de soumission libellé par l'étape).
+
+**Impression partagée** : `services/reportPrint.ts::runReportAction` (téléchargement + message
+d'erreur, file d'impression pleine en simple information) sert à `ReportPrintMenu.vue` (listes) et
+au menu « Actions » de la fiche.
+
+### AI. Garde des modifications non enregistrées (`useUnsavedChanges.ts`)
+
+**Le besoin** (spec FR-020) : une saisie en cours ne doit jamais être perdue sans le savoir. Choix
+retenu : une **confirmation** plutôt qu'un enregistrement automatique à la Odoo — un enregistrement
+a ici des effets de bord (confirmation d'impact, contrôles de chevauchement, champs recalculés), et
+une frappe accidentelle ne doit pas partir en base ; quand l'enregistrement automatique échoue,
+Odoo finit d'ailleurs lui aussi par demander.
+
+**Détecter la saisie** (`GenericForm.vue`) : `pristineSnapshot`, instantané normalisé des champs de
+la fiche (`props.fields`) dans leur état enregistré, comparé à `localModel` (`isDirty`). Il ne
+s'appuie pas sur `initialModelValue`, qui suit la saisie : chaque frappe remonte au parent
+(`update:modelValue`) et redescend aussitôt en props — l'**écho** de notre propre saisie, reconnu
+(`JSON.stringify(props.modelValue) === oldLocalModelStr`) pour ne pas déplacer la référence. Elle
+est posée au chargement d'un autre enregistrement, et après un enregistrement réussi (après
+`nextTick`, le temps que la réponse du serveur redescende). Tous les onglets partagent `localModel` :
+une modification sur l'onglet A est vue depuis l'onglet B. Normalisation : `null`, `undefined`, `''`
+et `[]` sont équivalents (un widget peut réécrire une valeur vide au montage). **Relations
+possédées** (`OwnedRelationField`) : le serveur fournit une liste d'ids, que le widget remplace au
+montage par les lignes complètes (mêmes ids) ; un `watch` adopte ces lignes comme état enregistré
+du champ, pour que les modifications faites ensuite dans les lignes comptent (faux positif
+constaté sur la fiche MEF).
+
+**Savoir si l'enregistrement a abouti** : un `emit('submit')` ne rend aucun résultat. Prop
+`saveHandler: (payload) => Promise<boolean>` — `App.vue::onSubmitGeneric` renvoie désormais
+`true`/`false`. `submitForm()` : champs obligatoires (`validateRequiredFields`, qui bascule sur
+l'onglet en défaut), contraintes natives (`checkValidity`/`reportValidity`), puis `saveHandler`. Sans
+`saveHandler` (étape d'assistant), comportement inchangé : `emit('submit')`.
+
+**Le registre** (`composables/useUnsavedChanges.ts`, état au niveau du module) : une fiche à
+`saveHandler`, non `headless`, s'inscrit au montage comme source `{ isDirty, save, discard }`.
+`confirmLeave()` : aucune source modifiée → `true` immédiat ; sinon `UnsavedChangesDialog.vue`
+(montée une fois dans `App.vue`) — Enregistrer (`save()` de chaque source ; un refus → `false`, on
+reste), Abandonner (`discard()`, retour à l'état enregistré), Rester. Une demande arrivée pendant
+qu'une question est posée reçoit la même réponse (un clic de ligne émet à la fois `row-click` et
+`selection-change`). `discardUnsavedChanges()` abandonne sans demander (l'enregistrement vient
+d'être supprimé : sans quoi la sélection qui change ensuite redemanderait).
+
+**Points de navigation gardés** :
+- menu (`NotebooksTree.vue::onLeafClick`, hors feuille « action » dont l'assistant s'ouvre
+  par-dessus l'écran) ;
+- sélection de la liste principale (`GenericList` prop `beforeSelectionChange`, appelée dans le
+  `watch(selectedIds)` ; refus → la sélection revient à la dernière annoncée ; une sélection
+  identique n'est plus réannoncée, elle rechargerait la fiche par-dessus la saisie) ;
+  `App.vue::onRowClickGeneric` (ignore un clic sur la fiche déjà ouverte) et `onAddGeneric` ;
+- retour/avancée du navigateur (`onPopState`) : l'adresse a déjà changé quand `popstate` arrive ;
+  si l'on reste, l'adresse de l'écran affiché est réécrite (`buildUrl` depuis l'état courant) ;
+- lien d'un module (`AppHost.navigate`) ;
+- sortie du navigateur (rafraîchissement, fermeture, autre adresse, déconnexion) :
+  `installBeforeUnloadGuard()` — `beforeunload` n'autorise que la boîte du navigateur, texte
+  imposé, sans enregistrement possible.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 

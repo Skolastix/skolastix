@@ -4,12 +4,88 @@
        formConfig.autoOpenActionId) qui ne doit rien afficher tant que le wizard n'est pas ouvert. -->
   <div v-if="!headless" :class="inline ? 'inline-form-container' : 'modal-overlay'">
     <div :class="inline ? 'generic-form-inline' : 'generic-form-modal glass-morphism'">
-      <div class="form-header">
-        <h3 class="form-title">{{ isMultiEdit ? $gettext('Modification groupée') : title }}</h3>
-        <button v-if="!inline" class="btn-close" @click="handleCancel">×</button>
+      <!-- En-tête (voir architecture.md § 15.AH) : titre à gauche ; à droite, quand les actions
+           sont en haut (cas général — l'assistant, lui, garde son pied de page), le menu
+           « Actions » (actions métier et impression), puis Supprimer, Annuler et Enregistrer en
+           icônes seules. Enregistrer et Annuler n'apparaissent, dans le panneau, que s'il y a
+           quelque chose à enregistrer ou à abandonner (saisie en cours, ou création). Barre
+           compacte (useCompactToolbar, § 15.AG) : si la place manque, « Actions » perd son libellé
+           puis le titre se tronque. -->
+      <div
+        class="form-header"
+        :class="{ 'form-header--actions': actionsInHeader, 'is-compact': headerCompact }"
+        ref="headerRef"
+      >
+        <h3 class="form-title" :title="headerTitle">{{ headerTitle }}</h3>
+        <div v-if="actionsInHeader" class="form-header-actions">
+          <DropdownMenuButton
+            v-if="headerMenuItems.length"
+            :items="headerMenuItems"
+            :loading="headerMenuPending"
+            :tooltip="$gettext('Actions')"
+            @select="onHeaderMenuSelect"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.559.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.894.149c-.424.07-.764.383-.929.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.398.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.506-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </template>
+            {{ $gettext('Actions') }}
+          </DropdownMenuButton>
+          <BaseButton
+            v-if="canDelete"
+            variant="danger"
+            iconOnly
+            class="btn-delete"
+            :title="$gettext('Supprimer')"
+            :aria-label="$gettext('Supprimer')"
+            @click="handleDelete"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+            </template>
+          </BaseButton>
+          <BaseButton
+            v-if="showCancel"
+            variant="secondary"
+            iconOnly
+            class="btn-cancel"
+            :title="isDirty ? $gettext('Annuler les modifications') : $gettext('Annuler')"
+            :aria-label="$gettext('Annuler')"
+            @click="handleCancel"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </template>
+          </BaseButton>
+          <!-- Hors du <form> : `form` le rattache quand même, pour garder la validation native. -->
+          <BaseButton
+            v-if="showSave"
+            type="submit"
+            :form="formId"
+            variant="primary"
+            iconOnly
+            class="btn-save"
+            :loading="saving"
+            :title="$gettext('Enregistrer (Ctrl+S)')"
+            :aria-label="$gettext('Enregistrer')"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            </template>
+          </BaseButton>
+        </div>
+        <button v-else-if="!inline" class="btn-close" @click="handleCancel">×</button>
       </div>
 
-      <form @submit.prevent="handleSubmit" class="form-body">
+      <form :id="formId" ref="formRef" @submit.prevent="handleSubmit" class="form-body">
         <div v-if="isMultiEdit" class="multi-edit-banner">
           <span class="multi-edit-banner-icon">✏️</span>
           <div class="multi-edit-banner-content">
@@ -29,7 +105,9 @@
           :initialModelValue="initialModelValue"
         />
 
-        <div class="form-actions">
+        <!-- Pied de page d'actions : seulement quand les actions ne sont pas dans l'en-tête
+             (actionsPlacement="footer" — l'assistant, qui y met « Précédent / Suivant »). -->
+        <div v-if="!actionsInHeader" class="form-actions">
           <!-- Point d'extension générique, tout à gauche de la ligne d'actions : GenericForm ne
                sait pas ce qui s'y trouve (ex: GenericWizard.vue y place son bouton "Précédent"),
                volontairement pour ne coupler ce composant à aucun besoin spécifique. -->
@@ -89,7 +167,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed, defineComponent, h, cloneVNode } from 'vue';
+import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
@@ -102,10 +180,14 @@ import GenericWizard from './widgets/GenericWizard.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import BinaryFileField from './widgets/BinaryFileField.vue';
 import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
+import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
 import ModulePanel from './ModulePanel.vue';
 import { getWidgetForContext } from './widgets/registry';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
+import { runReportAction } from '../services/reportPrint';
+import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
+import { useCompactToolbar } from '../composables/useCompactToolbar';
 import { $gettext, $ngettext } from '../i18n';
 
 const showWizard = ref(false);
@@ -142,6 +224,44 @@ const canPrint = computed(() => {
   if (isMultiEdit.value) return !!(props.selectedRecords && props.selectedRecords.length);
   return !!(localModel.value && localModel.value.id);
 });
+
+const actionsInHeader = computed(() => props.actionsPlacement !== 'footer');
+
+// Menu « Actions » de l'en-tête : actions métier, puis les rapports sous l'intitulé « Imprimer ».
+// Mêmes conditions d'affichage qu'avant pour chacune (bouton d'action : enregistrement existant,
+// hors édition groupée ; impression : canPrint).
+const headerMenuItems = computed<DropdownMenuItem[]>(() => {
+  const items: DropdownMenuItem[] = [];
+  if (localModel.value?.id && !isMultiEdit.value) {
+    for (const action of formActions.value) {
+      items.push({ id: `action:${action.id}`, label: action.label || action.name });
+    }
+  }
+  if (canPrint.value) {
+    for (const action of reportActions.value) {
+      items.push({ id: `report:${action.id}`, label: action.label || action.name, section: $gettext('Imprimer') });
+    }
+  }
+  return items;
+});
+const headerMenuPending = ref(false);
+
+async function onHeaderMenuSelect(item: DropdownMenuItem) {
+  const [kind, id] = [item.id.slice(0, item.id.indexOf(':')), item.id.slice(item.id.indexOf(':') + 1)];
+  if (kind === 'action') {
+    const action = formActions.value.find((candidate: any) => String(candidate.id) === id);
+    if (action) handleActionClick(action);
+    return;
+  }
+  const report = reportActions.value.find((candidate: any) => String(candidate.id) === id);
+  if (!report) return;
+  headerMenuPending.value = true;
+  try {
+    await runReportAction(report, resolvePrintIds());
+  } finally {
+    headerMenuPending.value = false;
+  }
+}
 
 // Enregistrement(s) COURANT(s) : celui affiché, ou tous ceux de l'édition groupée — jamais une
 // portée plus large, contrairement à l'ancien bouton de portée "list" qui vivait sur GenericList.vue.
@@ -359,6 +479,16 @@ const props = defineProps<{
   // solver.md §5.x), sans que ce composant (générique, utilisé par bien d'autres wizards) n'ait
   // besoin de connaître ce cas particulier.
   rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any>;
+  // Où sont les boutons d'action (voir architecture.md § 15.AH) : dans l'en-tête (défaut — menu
+  // « Actions », Supprimer, Annuler, Enregistrer en icônes) ou en pied de page (GenericWizard.vue,
+  // qui y place « Précédent » et un bouton de soumission libellé selon l'étape).
+  actionsPlacement?: 'header' | 'footer';
+  // Enregistre lui-même la saisie et dit si cela a abouti — à la place de l'évènement `submit`,
+  // dont l'émetteur ne peut pas connaître l'issue. Fourni par App.vue pour les fiches
+  // d'enregistrement : le formulaire peut alors savoir quand sa saisie est réellement enregistrée,
+  // et s'inscrit à la garde des modifications non enregistrées (voir useUnsavedChanges.ts,
+  // architecture.md § 15.AI), qui a besoin de pouvoir l'enregistrer depuis sa boîte de dialogue.
+  saveHandler?: (value: Record<string, any>) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -1349,6 +1479,10 @@ const NotebookLayout: any = defineComponent({
 // Copie locale réactive pour éviter de modifier directement le modèle parent avant soumission
 const localModel = ref<Record<string, any>>({});
 const initialModelValue = ref<Record<string, any>>({});
+// État enregistré, référence de la détection de saisie non enregistrée (voir resetPristine, plus
+// bas) — déclaré ici, avant le watch immédiat sur props.modelValue qui le pose dès le montage.
+const pristineSnapshot = ref('');
+let pristineModel: Record<string, any> = {};
 
 const isMultiEdit = computed(() => {
   return props.selectedRecords && props.selectedRecords.length > 1;
@@ -1494,7 +1628,13 @@ function initializeModel() {
 
 // Watch props.modelValue et props.selectedRecords pour mettre à jour la copie locale
 watch([() => props.modelValue, () => props.selectedRecords], () => {
+  // Écho de notre propre saisie : chaque frappe remonte au parent (update:modelValue, voir le watch
+  // sur localModel ci-dessous), qui nous la renvoie aussitôt en props. Ce n'est pas un nouvel
+  // enregistrement : la référence « enregistrée » (pristine) ne doit pas bouger, sinon la saisie
+  // ne serait jamais vue comme modifiée.
+  const isEcho = !isMultiEdit.value && oldLocalModelStr !== '' && JSON.stringify(props.modelValue) === oldLocalModelStr;
   initializeModel();
+  if (!isEcho) resetPristine();
 }, { immediate: true, deep: true });
 
 // Synchroniser les saisies locales en temps réel avec le parent pour forcer la réactivité du bouton d'ajout (uniquement hors modification groupée)
@@ -1550,8 +1690,118 @@ watch(localModel, (newVal) => {
   }
 }, { deep: true });
 
-function handleSubmit() {
-  if (!validateRequiredFields()) return;
+// ==========================================
+// SAISIE NON ENREGISTRÉE (voir architecture.md § 15.AI)
+// ==========================================
+// `pristine` : l'état enregistré des champs du formulaire, posé quand un enregistrement est chargé
+// (pas sur l'écho de notre propre saisie, voir le watch sur props.modelValue) et après chaque
+// enregistrement réussi. Distinct d'initialModelValue, qui suit la saisie à chaque écho et sert aux
+// badges « Modifié » de l'édition groupée.
+//
+// Comparaison normalisée : un widget peut écrire au montage une valeur « vide » d'une autre forme
+// que celle reçue (null, '', undefined, []) — ce n'est pas une saisie de l'utilisateur.
+function normalizeForDirtyCheck(value: any): any {
+  if (value === undefined || value === null || value === '') return null;
+  if (Array.isArray(value) && value.length === 0) return null;
+  return value;
+}
+
+function trackedSnapshot(model: Record<string, any>): string {
+  const out: Record<string, any> = {};
+  for (const field of props.fields) out[field.key] = normalizeForDirtyCheck(model?.[field.key]);
+  return JSON.stringify(out);
+}
+
+function resetPristine() {
+  pristineModel = JSON.parse(JSON.stringify(localModel.value || {}));
+  pristineSnapshot.value = trackedSnapshot(localModel.value);
+}
+
+// Une relation possédée (OwnedRelationField) reçoit du serveur une liste d'ids, qu'elle remplace
+// dès son montage par les lignes complètes chargées pour l'édition (mêmes ids). Ce n'est pas une
+// saisie : on adopte ces lignes comme état enregistré du champ, pour que les modifications faites
+// ENSUITE dans ces lignes soient bien vues. Watch « pre » : passe avant le rendu, Enregistrer
+// n'apparaît pas même un instant.
+function isIdList(value: any): boolean {
+  return Array.isArray(value) && value.length > 0 && value.every(item => typeof item === 'number');
+}
+function rowIds(value: any): number[] | null {
+  if (!Array.isArray(value) || !value.every(item => item && typeof item === 'object' && item.id != null)) return null;
+  return value.map(item => item.id);
+}
+watch(localModel, (model) => {
+  let upgraded = false;
+  for (const field of props.fields) {
+    const before = pristineModel[field.key];
+    if (!isIdList(before)) continue;
+    const ids = rowIds(model?.[field.key]);
+    if (!ids || ids.length !== before.length || !before.every((id: number) => ids.includes(id))) continue;
+    pristineModel[field.key] = JSON.parse(JSON.stringify(model[field.key]));
+    upgraded = true;
+  }
+  if (upgraded) pristineSnapshot.value = trackedSnapshot(pristineModel);
+}, { deep: true });
+
+const isDirty = computed(() => isEditableForm.value && trackedSnapshot(localModel.value) !== pristineSnapshot.value);
+const isCreating = computed(() => !isMultiEdit.value && !localModel.value?.id);
+const saving = ref(false);
+
+// Boutons de l'en-tête. Dans le panneau, Enregistrer/Annuler n'apparaissent que s'il y a quelque
+// chose à enregistrer ou à abandonner ; dans la popin, ils restent toujours visibles (Annuler est
+// aussi le seul moyen de la fermer).
+const canDelete = computed(() => !!localModel.value?.id && !isMultiEdit.value && isDeletableForm.value);
+const showCancel = computed(() => !props.inline || isCreating.value || isDirty.value);
+const showSave = computed(() => isEditableForm.value && (!props.inline || isCreating.value || isDirty.value));
+
+// Titre : le nom de l'enregistrement affiché quand on en a un (ex. « Salle B12 »), plus parlant
+// que « Modifier l'élément ». Lu sur props.modelValue : display_name n'est jamais un champ saisi.
+const headerTitle = computed(() => {
+  if (isMultiEdit.value) return $gettext('Modification groupée');
+  const name = props.modelValue?.display_name;
+  // Un modèle sans nom renvoie son id comme display_name (« 1 ») : le titre générique dit mieux.
+  if (actionsInHeader.value && props.modelValue?.id && name && String(name) !== String(props.modelValue.id)) return String(name);
+  return props.title;
+});
+
+const formId = `generic-form-${useId()}`;
+const formRef = ref<HTMLFormElement | null>(null);
+const headerRef = ref<HTMLElement | null>(null);
+const { compact: headerCompact } = useCompactToolbar(headerRef);
+
+// Garde de sortie : seulement pour une fiche qui sait s'enregistrer elle-même (saveHandler) et qui
+// est réellement affichée — jamais pour une étape d'assistant ni l'instance invisible (headless).
+let unregisterUnsaved: (() => void) | null = null;
+onMounted(() => {
+  if (props.saveHandler && !props.headless) {
+    unregisterUnsaved = registerUnsavedChanges({
+      isDirty: () => isDirty.value,
+      save: submitForm,
+      discard: discardChanges,
+    });
+  }
+  window.addEventListener('keydown', onGlobalKeyDown);
+});
+onUnmounted(() => {
+  unregisterUnsaved?.();
+  window.removeEventListener('keydown', onGlobalKeyDown);
+});
+
+// Ctrl+S (Cmd+S) enregistre la fiche — seulement si le focus est dans ce formulaire ou nulle part
+// (pas dans une popin d'assistant ouverte par-dessus, ni dans un autre panneau).
+function onGlobalKeyDown(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey) || (event.key !== 's' && event.key !== 'S')) return;
+  if (!props.saveHandler || props.headless || !showSave.value || !formRef.value) return;
+  const active = document.activeElement;
+  const root = formRef.value.closest('.generic-form-inline, .generic-form-modal');
+  if (active && active !== document.body && !root?.contains(active)) return;
+  event.preventDefault();
+  // requestSubmit (et non submitForm) : passe par la validation native des champs du formulaire.
+  formRef.value.requestSubmit();
+}
+
+// Construit ce qui est envoyé (et, hors édition groupée, fait de la saisie le nouvel état local —
+// comportement historique de la soumission).
+function buildSubmitPayload(): Record<string, any> {
   if (isMultiEdit.value) {
     const submitPayload: Record<string, any> = {};
     props.fields.forEach(field => {
@@ -1564,7 +1814,7 @@ function handleSubmit() {
         submitPayload[key] = current;
       }
     });
-    emit('submit', submitPayload);
+    return submitPayload;
   } else {
     initialModelValue.value = JSON.parse(JSON.stringify(localModel.value));
     emit('update:modelValue', localModel.value);
@@ -1589,12 +1839,52 @@ function handleSubmit() {
         submitPayload[key] = localModel.value[key];
       }
     });
-    emit('submit', submitPayload);
+    return submitPayload;
   }
 }
 
+// Valide puis enregistre ; `true` si la saisie est enregistrée (ou confiée au parent par l'évènement
+// `submit`, quand il n'y a pas de saveHandler). Appelé par le bouton Enregistrer et par la boîte
+// « Modifications non enregistrées » (useUnsavedChanges.ts).
+async function submitForm(): Promise<boolean> {
+  if (!validateRequiredFields()) return false;
+  // Contraintes natives (min, max, format…) des champs affichés — le bouton Enregistrer y passe
+  // déjà (soumission du <form>), pas la boîte de dialogue.
+  if (formRef.value && !formRef.value.checkValidity()) {
+    formRef.value.reportValidity();
+    return false;
+  }
+  const payload = buildSubmitPayload();
+  if (!props.saveHandler) {
+    emit('submit', payload);
+    return true;
+  }
+  saving.value = true;
+  try {
+    const ok = await props.saveHandler(payload);
+    if (ok) {
+      // Le parent a remplacé l'enregistrement par la réponse du serveur : on attend qu'elle soit
+      // redescendue (watch sur props.modelValue) avant d'en faire la nouvelle référence.
+      await nextTick();
+      resetPristine();
+    }
+    return ok;
+  } finally {
+    saving.value = false;
+  }
+}
+
+function handleSubmit() {
+  void submitForm();
+}
+
+// Revient à l'état enregistré (la saisie redescend au parent par le watch sur localModel).
+function discardChanges() {
+  localModel.value = JSON.parse(JSON.stringify(pristineModel));
+}
+
 function handleCancel() {
-  localModel.value = JSON.parse(JSON.stringify(initialModelValue.value));
+  discardChanges();
   emit('cancel');
 }
 
@@ -1644,6 +1934,47 @@ function handleDelete() {
   font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
+}
+
+/* En-tête portant les actions (voir architecture.md § 15.AH) : même hauteur que la barre d'actions
+   des listes (padding 4px 12px, boutons compacts), pour que les deux panneaux côte à côte aient
+   des barres alignées. Barre compacte (useCompactToolbar, § 15.AG) : le titre ne rétrécit pas tant
+   que la barre n'est pas compacte — c'est son débordement qui la fait passer en compact ; ensuite
+   seulement il se tronque avec des points de suspension. */
+.form-header.form-header--actions,
+.generic-form-inline .form-header.form-header--actions {
+  gap: 8px;
+  padding: 4px 12px;
+  min-height: 36px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.form-header--actions .form-title {
+  flex-shrink: 0;
+}
+.form-header--actions.is-compact .form-title {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.form-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.form-header-actions .btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.form-header-actions .btn-icon-only {
+  padding: 5px 7px;
+}
+.form-header--actions.is-compact .btn-text {
+  display: none;
 }
 
 .btn-close {

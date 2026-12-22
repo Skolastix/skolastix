@@ -1786,3 +1786,31 @@ msgstr "Import"
 #: src/components/GenericList.vue
 msgid "Importer des données dans cette liste"
 msgstr "Import data into this list"
+
+#: src/components/GenericList.vue
+msgid "Tout (%{count})"
+msgstr "All (%{count})"
+
+#: src/components/GenericForm.vue
+msgid "Annuler les modifications"
+msgstr "Discard changes"
+
+#: src/components/GenericForm.vue
+msgid "Enregistrer (Ctrl+S)"
+msgstr "Save (Ctrl+S)"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Modifications non enregistrées"
+msgstr "Unsaved changes"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Vous avez modifié cette fiche sans l'enregistrer. Que voulez-vous faire avant de quitter cette page ?"
+msgstr "You changed this record without saving it. What do you want to do before leaving this page?"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Rester sur la page"
+msgstr "Stay on this page"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Abandonner les modifications"
+msgstr "Discard changes"

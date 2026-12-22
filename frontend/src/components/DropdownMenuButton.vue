@@ -13,18 +13,26 @@
 
     <Teleport to="body">
       <div v-if="isOpen" class="dropdown-menu-panel glass-morphism" :style="dropdownStyle" ref="dropdownRef" role="menu">
-        <button
-          v-for="item in items"
-          :key="item.id"
-          type="button"
-          role="menuitem"
-          class="dropdown-menu-item"
-          :disabled="item.disabled"
-          :title="item.title"
-          @click="choose(item)"
-        >
-          {{ item.label }}
-        </button>
+        <template v-for="(item, index) in items" :key="item.id">
+          <!-- Intitulé de section : posé avant la première entrée de chaque section (entrées
+               consécutives de même `section`), ex. « Imprimer » dans le menu « Actions » d'un
+               formulaire. -->
+          <div
+            v-if="item.section && item.section !== items[index - 1]?.section"
+            class="dropdown-menu-section"
+            :class="{ 'dropdown-menu-section--separated': index > 0 }"
+          >{{ item.section }}</div>
+          <button
+            type="button"
+            role="menuitem"
+            class="dropdown-menu-item"
+            :disabled="item.disabled"
+            :title="item.title"
+            @click="choose(item)"
+          >
+            {{ item.label }}
+          </button>
+        </template>
       </div>
     </Teleport>
   </div>
@@ -40,6 +48,8 @@ export interface DropdownMenuItem {
   label: string;
   title?: string;
   disabled?: boolean;
+  /** Intitulé de la section à laquelle appartient l'entrée (affiché une fois, voir le gabarit). */
+  section?: string;
 }
 
 defineProps<{
@@ -114,6 +124,21 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
 
 .dropdown-menu-item:hover:not(:disabled) {
   background-color: var(--bg-hover, rgba(0, 0, 0, 0.05));
+}
+
+.dropdown-menu-section {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.dropdown-menu-section--separated {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
 }
 
 .dropdown-menu-item:disabled {

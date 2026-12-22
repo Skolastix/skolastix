@@ -45,6 +45,7 @@
             :listConfig="accessAwareListConfig(panel)"
             :initial-selected-ids="urlSelectedIds"
             :initial-list-state="urlListState"
+            :before-selection-change="confirmLeave"
             @add="onAddGeneric"
             @edit="onEditGeneric"
             @delete="onDeleteGeneric"
@@ -97,7 +98,7 @@
             :formConfig="accessAwareFormConfig(panel)"
             :selectedRecords="selectedRelatedRecords"
             :resourceKey="panel.resourceKey || activeAdminModel"
-            @submit="onSubmitGeneric"
+            :saveHandler="onSubmitGeneric"
             @delete="onDeleteGeneric"
             @cancel="isAddingInline = false"
           />
@@ -139,11 +140,15 @@
       v-model="formModel"
       :selectedRecords="selectedRelatedRecords"
       :resourceKey="activeAdminModel"
-      @submit="onSubmitGeneric"
+      :saveHandler="onSubmitGeneric"
       @cancel="showFormModal = false"
       @delete="onDeleteGeneric"
       @wizard-success="onWizardJobStarted"
     />
+
+    <!-- Modifications non enregistrées : posée par confirmLeave() avant de quitter une fiche
+         modifiée (voir composables/useUnsavedChanges.ts, architecture.md § 15.AI). -->
+    <UnsavedChangesDialog />
 
     <!-- Boîte de dialogue de confirmation d'impact de dépositionnement (T018b) -->
     <ImpactConfirmDialog
@@ -245,8 +250,10 @@ async function reloadModuleData() {
   await Promise.all(getModuleHooks('reloadData').map((reload) => reload()));
 }
 
-import { parseLocationPath, parseLocationListState, syncUrl, type UrlListState } from './services/urlState';
+import { parseLocationPath, parseLocationListState, syncUrl, buildUrl, type UrlListState } from './services/urlState';
 import { $gettext } from './i18n';
+import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue';
+import { confirmLeave, discardUnsavedChanges, installBeforeUnloadGuard } from './composables/useUnsavedChanges';
 
 // Onglet actif et configuration des Notebooks (T032) : 'admin' pour un écran générique (listes,
 // formulaires), 'page' pour une page de module (ex. : la grille d'emploi du temps, voir
@@ -835,6 +842,8 @@ function onListStateChange(state: Omit<UrlListState, 'ids'>) {
 }
 
 async function onAddGeneric() {
+  // Une fiche modifiée est affichée : la quitter pour une création se confirme (§ 15.AI).
+  if (!(await confirmLeave())) return;
   formTitle.value = $gettext('Ajouter un élément');
 
   // Valeurs par défaut : OpenAPI (statiques) puis serveur (dynamiques, voir CRUDMixin.default_get,
@@ -879,10 +888,13 @@ function onEditGeneric(item: any) {
   }
 }
 
-function onRowClickGeneric(item: any) {
-  if (isInlineMode.value) {
-    onEditGeneric(item);
-  }
+async function onRowClickGeneric(item: any) {
+  if (!isInlineMode.value) return;
+  // Clic sur la ligne déjà ouverte : rien à recharger — et surtout pas la ligne de la liste par-
+  // dessus la saisie en cours, qui serait perdue sans rien demander.
+  if (isEditing.value && !isAddingInline.value && formModel.value?.id === item.id) return;
+  if (!(await confirmLeave())) return;
+  onEditGeneric(item);
 }
 
 async function onSelectionChangeGeneric(ids: any[]) {
@@ -952,7 +964,10 @@ async function onSelectionChangeGeneric(ids: any[]) {
   }
 }
 
-async function onSubmitGeneric(value: Record<string, any>) {
+// `true` si l'enregistrement a abouti : GenericForm.vue (saveHandler) en a besoin pour savoir que sa
+// saisie est enregistrée, et la garde des modifications non enregistrées pour savoir si l'on peut
+// quitter la page (voir useUnsavedChanges.ts).
+async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
   // Déterminer la ressource réelle en fonction de l'inline form panel, sinon fallback sur activeAdminModel
   const formPanel = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericForm');
   const targetResource = (isInlineMode.value && formPanel?.resourceKey) || activeAdminModel.value;
@@ -961,7 +976,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
     if (selectedParentIds.value.length > 1) {
       if (Object.keys(value).length === 0) {
         showNotification('info', $gettext('Aucun champ modifié n\'a été détecté.'));
-        return;
+        return true;
       }
       // Capture les réponses serveur (pas le payload envoyé) pour chaque ligne : même raison que
       // pour l'édition simple plus bas dans cette fonction — un champ peut être recalculé côté
@@ -1078,8 +1093,10 @@ async function onSubmitGeneric(value: Record<string, any>) {
     window.dispatchEvent(new CustomEvent('resource:mutated', { 
       detail: { resource_name: targetResource || activeAdminModel.value } 
     }));
+    return true;
   } catch (err: any) {
     showNotification('error', err.message || $gettext('Impossible d\'enregistrer la ressource.'));
+    return false;
   }
 }
 
@@ -1154,6 +1171,9 @@ async function onDeleteGeneric(item: any) {
     pendingDeleteCallback.value = async () => {
       await confirmedImpact.apply();
       await api.deleteGenericItem(activeAdminModel.value, item.id);
+      // La saisie en cours portait sur l'enregistrement supprimé : plus rien à enregistrer (sans
+      // quoi la sélection qui change ensuite dans la liste demanderait confirmation).
+      discardUnsavedChanges();
       // Séquentiel, pas fire-and-forget : invalidateFkCache(activeAdminModel.value) et le
       // rechargement des modules peuvent cibler la MÊME clé de cache (ex: activeAdminModel ===
       // 'teachers', aussi rechargée par la grille) — lancés en parallèle, TanStack Query annule
@@ -1175,6 +1195,8 @@ async function onDeleteGeneric(item: any) {
   deleteConfirmMessage.value = $gettext('Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible.', { name: item.name || item.code || $gettext('cet élément') });
   pendingDeleteCallback.value = async () => {
     await api.deleteGenericItem(activeAdminModel.value, item.id);
+    discardUnsavedChanges(); // même raison que dans le cas à impact ci-dessus
+
     // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
     // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
     showNotification('success', $gettext('Ressource supprimée avec succès !'));
@@ -1731,7 +1753,8 @@ setAppHost({
   },
   // Même chemin qu'un retour navigateur : l'URL est écrite, puis l'état est restauré depuis elle
   // (voir restoreFromLocation, plus bas).
-  navigate: (url) => {
+  navigate: async (url) => {
+    if (!(await confirmLeave())) return;
     if (url !== window.location.pathname + window.location.search) window.history.pushState({}, '', url);
     restoreFromLocation();
   },
@@ -1826,8 +1849,23 @@ onMounted(async () => {
   // urlSelectedIds suffit à rejouer la restauration — NotebooksTree (watch sur initialPath) et
   // GenericList (watch sur items + hasAppliedInitialSelection réarmé au changement de title)
   // surveillent déjà ces refs en continu, aucun code de re-déclenchement supplémentaire ici.
-  window.addEventListener('popstate', restoreFromLocation);
+  window.addEventListener('popstate', onPopState);
+  // Rafraîchissement, fermeture de l'onglet, autre adresse : boîte du navigateur (§ 15.AI).
+  installBeforeUnloadGuard();
 });
+
+// Retour/avancée navigateur alors qu'une fiche est modifiée (voir architecture.md § 15.AI) : quand
+// popstate arrive, l'adresse a DÉJÀ changé. Si l'utilisateur choisit de rester, on réécrit celle de
+// l'écran toujours affiché (recalculée depuis l'état courant, comme le fait le watch d'URL).
+async function onPopState() {
+  if (!(await confirmLeave())) {
+    if (currentPathIds.value.length) {
+      window.history.pushState({}, '', buildUrl(currentPathIds.value, { ids: selectedParentIds.value, ...liveListState.value }));
+    }
+    return;
+  }
+  restoreFromLocation();
+}
 
 // Restauration de l'écran depuis l'URL courante : retour navigateur, et navigation demandée par un
 // module (AppHost.navigate, ex. un lien de l'assistant).

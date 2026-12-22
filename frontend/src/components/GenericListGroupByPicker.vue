@@ -1,10 +1,10 @@
 <template>
   <div class="groupby-picker-wrapper" ref="wrapperRef">
-    <button type="button" class="groupby-trigger-btn" :class="{ 'is-active': modelValue.length > 0 }" @click.stop="showPopover = !showPopover">
+    <button type="button" class="groupby-trigger-btn" :class="{ 'is-active': modelValue.length > 0 }" @click.stop="showPopover = !showPopover" :title="$gettext('Regrouper par')">
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M3 12h18M3 20h18" />
       </svg>
-      <span>{{ $gettext('Regrouper par') }}</span>
+      <span class="toolbar-label">{{ $gettext('Regrouper par') }}</span>
       <span v-if="modelValue.length > 0" class="groupby-count-badge">{{ modelValue.length }}</span>
     </button>
 

@@ -1,10 +1,10 @@
 <template>
   <div class="filter-picker-wrapper" ref="wrapperRef">
-    <button type="button" class="filter-trigger-btn" :class="{ 'is-active': activeCount > 0 }" @click.stop="showPopover = !showPopover">
+    <button type="button" class="filter-trigger-btn" :class="{ 'is-active': activeCount > 0 }" @click.stop="showPopover = !showPopover" :title="$gettext('Filtrer')">
       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M6 8h12M10 12h4" />
       </svg>
-      <span>{{ $gettext('Filtrer') }}</span>
+      <span class="toolbar-label">{{ $gettext('Filtrer') }}</span>
       <span v-if="activeCount > 0" class="filter-count-badge">{{ activeCount }}</span>
     </button>
 

@@ -132,6 +132,33 @@ contraintes » : liste des ressources, grille de préférences, et formulaire de
 numériques). D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et
 ne suivent pas ce schéma.
 
+**Barre d'actions d'une liste** : au-dessus de chaque liste, la barre regroupe la sélection en
+cours, « Regrouper par », « Filtrer », « Importer / Exporter » et « Imprimer ». Quand le panneau
+est trop étroit pour tout afficher, les boutons n'affichent plus que leur icône — survolez-les
+pour lire leur nom — et le compteur de sélection devient « ✓ 3 ». Rien ne disparaît : élargissez
+le panneau (en faisant glisser la séparation) pour retrouver les libellés. Le bouton de réglage au
+bout de l'en-tête de la liste choisit les colonnes affichées ; la liste des colonnes s'affiche en
+entier, avec un ascenseur seulement si la fenêtre est trop basse.
+
+**En-tête d'une fiche** : la fiche affiche à gauche le nom de l'élément ouvert, et à droite :
+- **Actions** : les actions propres à l'élément (assistants) et, sous « Imprimer », ses documents
+  imprimables ;
+- la **corbeille rouge** : supprimer l'élément (après confirmation) ;
+- la **croix** : annuler les modifications en cours (retour aux valeurs enregistrées) ;
+- la **coche** : enregistrer — ou **Ctrl+S** au clavier.
+
+La croix et la coche n'apparaissent que lorsque vous avez modifié quelque chose (ou lorsque vous
+créez un élément) : leur apparition signale une saisie pas encore enregistrée.
+
+**Ne pas perdre une saisie** : si vous quittez une fiche modifiée sans l'enregistrer — autre page
+du menu, autre ligne de la liste, nouvel élément, bouton Retour du navigateur —, Skolastix vous
+demande quoi faire, même si la modification se trouve sur un autre onglet de la fiche :
+**Enregistrer** (si un champ obligatoire est vide, vous restez sur la fiche, l'onglet concerné
+affiché avec le message d'erreur), **Abandonner les modifications** ou **Rester sur la page**. Si
+vous rafraîchissez la page, fermez l'onglet ou tapez une autre adresse, c'est le navigateur qui
+vous avertit, avec son propre message : il ne propose que de partir ou de rester. Rien n'est
+jamais enregistré à votre place.
+
 ### Le tableau de bord
 
 <!-- SCREENSHOT: dashboard -->
