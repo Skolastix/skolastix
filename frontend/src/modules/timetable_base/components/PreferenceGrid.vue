@@ -1294,7 +1294,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .legend-modal-card {
-  width: 550px;
+  width: 825px;
   max-width: 90%;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -1336,7 +1336,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-height: 60vh;
+  max-height: 75vh;
   overflow-y: auto;
 }
 
