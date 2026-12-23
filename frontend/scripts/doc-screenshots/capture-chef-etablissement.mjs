@@ -52,9 +52,14 @@ async function run() {
     await capture(page, { docFile: DOC_FILE, id: 'divisions-list', caption: 'Classes', subdir: SUBDIR });
 
     // --- Classes, onglet « Contraintes fixes » de la fiche (sélectionne la première classe pour
-    // illustrer une vraie grille de vœux plutôt que l'état vide "Sélectionnez un élément") ---
-    await page.getByText('6A', { exact: true }).first().click().catch(() => {});
-    await page.getByRole('button', { name: 'Contraintes fixes' }).click().catch(() => {});
+    // illustrer une vraie grille de vœux plutôt que l'état vide "Sélectionnez un élément").
+    // La liste est éditable en ligne : le nom est la valeur d'un <input>, pas un texte, d'où la
+    // recherche par input[value]. Pas de .catch() ici : un échec silencieux faisait de cette
+    // capture une copie de la précédente (liste sans fiche ouverte). ---
+    const row = page.locator('tr.body-tr').filter({ has: page.locator('input[value="6A"]') }).first();
+    await row.locator('td.body-td').nth(1).click();
+    await page.getByRole('button', { name: 'Contraintes fixes', exact: true }).click();
+    await page.waitForSelector('text=Outil Vœu', { timeout: 15000 });
     await capture(page, { docFile: DOC_FILE, id: 'divisions-preferences', caption: 'Classes — Contraintes fixes', subdir: SUBDIR });
 
     // --- Enseignants ---
