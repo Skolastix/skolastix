@@ -8,6 +8,9 @@ Contexte du projet, à lire avant d'intervenir :
   - [roadmap.md](specs/roadmap.md) — feuille de route fonctionnelle (lots) ;
   - [reflexion_integration_llm.md](specs/reflexion_integration_llm.md) — synthèse de la réflexion
     (non décidée) sur le branchement de Skolastix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
+  - [plan_montee_en_charge_multi_base.md](specs/plan_montee_en_charge_multi_base.md) — chantier
+    proposé (non commencé) pour héberger des milliers de bases : une base par établissement
+    conservée, cellules, catalogue d'instance, connexions bornées, lots 0 à 8 ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
