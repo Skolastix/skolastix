@@ -2630,7 +2630,7 @@ ni capacité). Il suit le mode compact de la barre (§ AG) : icône seule, « Ac
 
 ### AL. Visualiseur d'emploi du temps : réglages mémorisés, filtres, infobulle, fiche T accrochée
 
-Revue d'ergonomie du 2026-12-23, maquettes dans [`visualiseur_ergonomie/maquettes.html`](visualiseur_ergonomie/maquettes.html)
+Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur_ergonomie/maquettes.html)
 (règles fonctionnelles : `spec.md`, « Spécifications de l'Architecture de la Grille Temporelle »,
 § 5 et § 6, et US 3). Mécanismes :
 

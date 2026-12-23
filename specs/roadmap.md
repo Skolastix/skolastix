@@ -116,7 +116,7 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - couleur par module : titre de section du module dans le menu quand un deuxième module (Notes,
     Absences…) existera ; teintes `violet` et `raspberry` déjà prévues.
 - Visualiseur d'emploi du temps : restes de la revue d'ergonomie du 2026-12-23
-  ([visualiseur_ergonomie/maquettes.html](visualiseur_ergonomie/maquettes.html), `architecture.md`
+  ([archive/visualiseur_ergonomie/maquettes.html](archive/visualiseur_ergonomie/maquettes.html), `architecture.md`
   § 15.AL ; livrés : panneau de réglages mémorisés, plein cadre, sélecteurs avec recherche, infobulle
   en français, désélection au clic extérieur, fiche T accrochée) :
   - vues enregistrées (combinaisons de filtres nommées, mémorisées dans le navigateur) ;

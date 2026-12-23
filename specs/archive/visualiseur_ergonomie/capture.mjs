@@ -1,7 +1,7 @@
 // Capture chaque <figure class="cmp"> de maquettes.html en PNG, dans ce dossier (v1-….png à v7-….png).
 // Le nom de chaque image est l'id de sa figure.
 // Usage, depuis la racine du dépôt :
-//   node specs/visualiseur_ergonomie/capture.mjs [--chromium=/chemin/vers/chromium]
+//   node specs/archive/visualiseur_ergonomie/capture.mjs [--chromium=/chemin/vers/chromium]
 // Réutilise playwright-core installé par le frontend (frontend/node_modules) ; le navigateur est
 // celui du système (par défaut /usr/bin/chromium-browser), aucun téléchargement de Playwright.
 import { createRequire } from 'node:module';
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(path.join(here, '../../frontend/package.json'));
+const require = createRequire(path.join(here, '../../../frontend/package.json'));
 const { chromium } = require('playwright-core');
 
 const args = process.argv.slice(2);

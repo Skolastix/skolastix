@@ -2113,7 +2113,7 @@ La barre de filtres du visualiseur tient sur une ligne et ne garde que **ce qui 
 instant : quelles ressources on regarde**. Tout le reste (semaines, période, présentation, aides au
 placement) passe dans un **panneau de réglages** ouvert par un engrenage en bout de barre. Les
 réglages sont **mémorisés dans le navigateur, par base** ; les filtres de ressources ne le sont pas.
-Maquettes : [`visualiseur_ergonomie/maquettes.html`](visualiseur_ergonomie/maquettes.html).
+Maquettes : [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur_ergonomie/maquettes.html).
 
 **Dans la barre :**
 *   **L'établissement** : Menu déroulant (ex: Collège Jean Jaurès, Lycée Jean Jaurès), affiché seulement si la base compte au moins deux établissements.
