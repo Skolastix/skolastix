@@ -520,4 +520,11 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 /* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
 .tree-toggle-arrow { --icon-size: 14px; color: var(--color-text-muted); }
 .inline-binary-badge { --icon-size: 13px; }
+
+/* Couleur en ligne : même hauteur que le many2one en ligne (.is-inline .form-input : 28 px). */
+.inline-color-swatch-wrapper :deep(.swatch-trigger) {
+  min-height: 28px;
+  padding: 0 6px 0 4px;
+  font-size: var(--text-sm);
+}
 </style>

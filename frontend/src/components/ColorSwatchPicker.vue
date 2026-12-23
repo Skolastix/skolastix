@@ -286,16 +286,18 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown, true));
 .swatch-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
-  min-height: var(--target-min);
-  padding: 2px 6px 2px 3px;
+  /* Même hauteur qu'un many2one fermé (champ .form-input : 36 px) ; dans une cellule de liste,
+     GenericListRow.vue la ramène à celle du many2one en ligne (28 px). */
+  min-height: 36px;
+  padding: 0 10px 0 8px;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   font-family: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   cursor: pointer;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
