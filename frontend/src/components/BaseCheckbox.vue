@@ -76,7 +76,7 @@ watch(() => props.isDivergent, syncIndeterminate);
 }
 
 .is-modified .base-checkbox-input {
-  outline: 2px solid var(--color-success);
+  outline: 2px solid var(--color-warning);
   outline-offset: 1px;
 }
 </style>

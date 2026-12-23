@@ -2489,8 +2489,8 @@ function handleDelete() {
 .multi-edit-banner {
   display: flex;
   gap: 12px;
-  background-color: var(--color-success-bg);
-  border: 1px solid var(--color-success-border);
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-container);
   padding: 12px 16px;
   margin-bottom: 15px;
@@ -2498,6 +2498,7 @@ function handleDelete() {
 .multi-edit-banner-icon {
   font-size: var(--text-xl);
   align-self: flex-start;
+  color: var(--color-warning);
 }
 .multi-edit-banner-content {
   display: flex;
@@ -2507,7 +2508,7 @@ function handleDelete() {
 .multi-edit-banner-title {
   font-size: var(--text-md);
   font-weight: 700;
-  color: var(--color-success);
+  color: var(--color-warning);
 }
 .multi-edit-banner-text {
   font-size: var(--text-xs);
@@ -2515,9 +2516,9 @@ function handleDelete() {
   line-height: 1.4;
 }
 .field-modified-badge {
-  background-color: var(--color-success-bg);
-  color: var(--color-success);
-  border: 1px solid var(--color-success-border);
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
   font-size: var(--text-xs);
   font-weight: 700;
   padding: 2px 6px;
@@ -2530,9 +2531,9 @@ function handleDelete() {
   gap: 2px;
 }
 .field-modified-badge-inline {
-  background-color: var(--color-success-bg);
-  color: var(--color-success);
-  border: 1px solid var(--color-success-border);
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
   font-size: var(--text-xs);
   font-weight: 700;
   padding: 1px 4px;
@@ -2545,14 +2546,14 @@ function handleDelete() {
   color: var(--color-text-muted) !important;
 }
 .form-input-modified, .form-select-modified {
-  border-color: var(--color-success) !important;
-  box-shadow: 0 0 0 3px var(--color-success-border) !important;
+  border-color: var(--color-warning) !important;
+  box-shadow: 0 0 0 3px var(--color-warning-border) !important;
 }
 .switch-divergent {
   opacity: 0.6;
 }
 .switch-modified {
-  box-shadow: 0 0 0 3px var(--color-success-border);
+  box-shadow: 0 0 0 3px var(--color-warning-border);
   border-radius: var(--radius-pill);
 }
 .status-divergent {

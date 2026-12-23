@@ -142,13 +142,14 @@ input:focus-visible + .slider {
 }
 
 .switch-divergent .slider {
-  border-color: var(--color-warning);
-  background-color: var(--color-warning-bg);
+  border-style: dashed;
+  border-color: var(--color-border);
+  background-color: var(--color-bg-muted);
 }
 
 .switch-modified .slider {
-  border-color: var(--color-success);
-  background-color: var(--color-success-bg);
+  border-color: var(--color-warning);
+  background-color: var(--color-warning-bg);
 }
 
 .disabled-switch {
