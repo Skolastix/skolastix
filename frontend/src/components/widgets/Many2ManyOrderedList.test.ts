@@ -14,7 +14,7 @@ import Many2ManyOrderedList from './Many2ManyOrderedList.vue';
 const navigate = vi.fn();
 vi.mock('../../modules/registry', () => ({ getAppHost: () => ({ navigate }) }));
 vi.mock('../../services/screens', () => ({
-  loadScreens: vi.fn(async () => [{ id: 'subjects_constraints_tab', path: ['timetable_root', 'subjects_setting', 'subjects_constraints_tab'] }]),
+  loadScreens: vi.fn(async () => [{ id: 'subjects_constraints_tab', path: ['ressources_root', 'subjects_setting', 'subjects_constraints_tab'] }]),
   screenById: (screens: any[], id: string) => screens.find((s: any) => s.id === id),
   screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}${options.ids.length ? `?id=${options.ids.join(',')}` : ''}`,
 }));
@@ -110,7 +110,7 @@ describe('Many2ManyOrderedList — liste en consultation', () => {
     const w = consulter({ columns: COLONNES, openScreen: 'subjects_constraints_tab' });
     await w.findAll('tbody tr')[1].trigger('click');
     await flushPromises();
-    expect(navigate).toHaveBeenCalledWith('/timetable_root/subjects_setting/subjects_constraints_tab?id=3');
+    expect(navigate).toHaveBeenCalledWith('/ressources_root/subjects_setting/subjects_constraints_tab?id=3');
   });
 
   it("ouvre l'écran tel quel, sans liste d'identifiants, par le lien sous la liste", async () => {
@@ -118,7 +118,7 @@ describe('Many2ManyOrderedList — liste en consultation', () => {
     const w = consulter({ columns: COLONNES, openScreen: 'subjects_constraints_tab' });
     await w.find('.m2m-open-screen').trigger('click');
     await flushPromises();
-    expect(navigate).toHaveBeenCalledWith('/timetable_root/subjects_setting/subjects_constraints_tab');
+    expect(navigate).toHaveBeenCalledWith('/ressources_root/subjects_setting/subjects_constraints_tab');
   });
 
   it('sans openScreen, ni lien ni ligne cliquable', () => {

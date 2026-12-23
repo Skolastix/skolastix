@@ -75,58 +75,58 @@ msgstr "The 'ids' parameter must be a comma-separated list of integers."
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: backend/app/core/api/generic.py:556
+#: backend/app/core/api/generic.py:587
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
 msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
 
-#: backend/app/core/api/generic.py:572
+#: backend/app/core/api/generic.py:603
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
 msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
 
-#: backend/app/core/api/generic.py:576
+#: backend/app/core/api/generic.py:607
 #, python-brace-format
 msgid "Droit « {required_operation} » refusé sur {tablename}."
 msgstr "“{required_operation}” permission denied on {tablename}."
 
-#: backend/app/core/api/generic.py:586
+#: backend/app/core/api/generic.py:617
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
 msgstr "Method '{method_name}' not found on model {name}."
 
-#: backend/app/core/api/generic.py:590 backend/app/core/api/generic.py:631
+#: backend/app/core/api/generic.py:621 backend/app/core/api/generic.py:662
 #, python-brace-format
 msgid "L'attribut '{method_name}' n'est pas exécutable."
 msgstr "Attribute '{method_name}' is not callable."
 
-#: backend/app/core/api/generic.py:624
+#: backend/app/core/api/generic.py:655
 msgid "Instance introuvable."
 msgstr "Instance not found."
 
-#: backend/app/core/api/generic.py:627
+#: backend/app/core/api/generic.py:658
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur l'instance."
 msgstr "Method '{method_name}' not found on the instance."
 
-#: backend/app/core/api/generic.py:685
+#: backend/app/core/api/generic.py:716
 #: backend/app/core/data_exchange/wizard.py:74
 #, python-brace-format
 msgid "Droit refusé : il faut appartenir au groupe « {group} »."
 msgstr "Access denied: you must belong to the \"{group}\" group."
 
-#: backend/app/core/api/generic.py:710
+#: backend/app/core/api/generic.py:741
 #: backend/app/core/data_exchange/importer.py:478
 #: backend/app/core/data_exchange/wizard.py:64
 msgid "Cette liste ne peut pas être importée."
 msgstr "This list cannot be imported."
 
-#: backend/app/core/api/generic.py:730
+#: backend/app/core/api/generic.py:761
 #, python-brace-format
 msgid "Format d'export non pris en charge : {fmt}."
 msgstr "Unsupported export format: {fmt}."
 
-#: backend/app/core/api/generic.py:732
+#: backend/app/core/api/generic.py:763
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
@@ -226,7 +226,7 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/core/models/user.py:58
 #: backend/app/modules/base_school/models/parent.py:15
 #: backend/app/modules/base_school/models/student.py:18
-#: backend/app/modules/base_school/ui.json:193
+#: backend/app/modules/base_school/ui.json:600
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:431
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
@@ -523,8 +523,8 @@ msgstr[0] "{count} child row missing from the file will be deleted (\"Replace\" 
 msgstr[1] "{count} child rows missing from the file will be deleted (\"Replace\" option)."
 
 #: backend/app/core/data_exchange/wizard.py:127
-#: backend/app/modules/base_school/ui.json:787
-#: backend/app/modules/timetable_base/ui.json:210
+#: backend/app/modules/base_school/ui.json:1194
+#: backend/app/modules/timetable_base/ui.json:305
 msgid "Liste"
 msgstr "List"
 
@@ -679,7 +679,7 @@ msgid "Groupes impliqués"
 msgstr "Included groups"
 
 #: backend/app/core/models/access.py:59
-#: backend/app/modules/base_school/ui.json:1217
+#: backend/app/modules/base_school/ui.json:295
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -873,7 +873,7 @@ msgid "Un modèle d'export doit contenir au moins une colonne."
 msgstr "An export template must contain at least one column."
 
 #: backend/app/core/models/password_reset_token.py:36
-#: backend/app/modules/base_school/ui.json:721
+#: backend/app/modules/base_school/ui.json:1128
 msgid "Identité"
 msgstr "Identity"
 
@@ -925,7 +925,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/parent.py:16
 #: backend/app/modules/base_school/models/student.py:17
 #: backend/app/modules/base_school/models/teacher.py:28
-#: backend/app/modules/base_school/ui.json:228
+#: backend/app/modules/base_school/ui.json:635
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:432
 msgid "Prénom"
@@ -935,7 +935,7 @@ msgstr "First name"
 #: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
 #: backend/app/modules/base_school/models/teacher.py:49
-#: backend/app/modules/base_school/ui.json:503
+#: backend/app/modules/base_school/ui.json:910
 msgid "Email"
 msgstr "Email"
 
@@ -957,13 +957,13 @@ msgstr "Identity providers"
 
 #: backend/app/core/models/user.py:95
 #: backend/app/modules/base_school/models/group.py:92
-#: backend/app/modules/base_school/ui.json:252
+#: backend/app/modules/base_school/ui.json:659
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
 #: backend/app/modules/timetable_base/models/course.py:148
 #: backend/app/modules/timetable_base/models/course.py:234
 #: backend/app/modules/timetable_base/models/course.py:357
-#: backend/app/modules/timetable_base/ui.json:823
+#: backend/app/modules/timetable_base/ui.json:277
 msgid "Groupes"
 msgstr "Groups"
 
@@ -996,7 +996,7 @@ msgid "Dernière connexion"
 msgstr "Last login"
 
 #: backend/app/core/models/user.py:159
-#: backend/app/modules/base_school/ui.json:1011
+#: backend/app/modules/base_school/ui.json:81
 msgid "Paramètres"
 msgstr "Settings"
 

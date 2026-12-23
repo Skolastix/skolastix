@@ -196,7 +196,7 @@ recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
   et chaque groupe d'élèves de même emploi du temps, du plus grand trou au plus petit.
 
 Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › Liste
-des services**, **Pré-rentrée › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
+des services**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
 lancer l'assistant), **Emploi du temps › Qualité** et **Emploi du temps › Règles strictes
 enfreintes** (chaque cours placé qui enfreint une règle stricte, avec les règles en cause).
 
@@ -212,6 +212,10 @@ Avant de saisir la moindre classe ou le moindre enseignant, quelques réglages s
 le reste : le calendrier de l'année, les horaires de la grille, la liste des disciplines
 enseignées. C'est la première chose à faire à l'ouverture d'une nouvelle base — vous pouvez aussi
 dès maintenant créer des comptes pour vos collègues (voir [§10.1](#101-comptes--droits)).
+
+Ces réglages sont dans le menu **Paramètres** : Grille horaire, Établissements, **Calendrier**
+(Vacances scolaires, Calendrier des semaines, Périodes), Config globale, **Référentiels** (dont
+les Disciplines) et Comptes & droits.
 
 ### 4.1 Grille horaire
 
@@ -297,9 +301,15 @@ semaines — les deux se combinent mais sont deux notions indépendantes.
 
 Deux façons de peupler la base avec les classes, enseignants, salles et matières de
 l'établissement : importer un flux STS-web existant (le plus rapide si l'académie le fournit),
-ou saisir manuellement chaque ressource.
+ou saisir manuellement chaque ressource. Toutes ces ressources se trouvent dans le menu
+**Ressources** : Classes, Groupes, Enseignants, Personnel non enseignant, Salles, Matières et
+Matériels.
 
 ### 5.1 Importer depuis STS-web (recommandé)
+
+Menu **Import / exports › Flux STS-Web › Importer un flux STS-web**. Les échanges avec SIECLE
+(import des élèves et responsables, export du rattachement élèves/groupes) sont dans **Import /
+exports › Flux SIECLE BEE**, et la configuration OMOGEN directement dans **Import / exports**.
 
 **Fonctionnalité expérimentale** : le format d'échange STS-web n'est pas publié officiellement
 par le Ministère : l'import est reconstitué à partir de l'analyse d'autres logiciels d'emploi du
@@ -439,8 +449,10 @@ Un second onglet « Contraintes 2 à 2 » gère les incompatibilités entre pair
 ### 5.8 Matériels
 
 Ressource simple (Code du matériel, Nom, Quantité disponible) rattachée aux cours/séances qui en
-ont besoin (vidéoprojecteur, matériel de sport...), indépendamment des salles. Une action
-d'impression de l'emploi du temps par matériel est disponible.
+ont besoin (vidéoprojecteur, matériel de sport...), indépendamment des salles. La fiche compte
+deux onglets : **Général** (code, nom, quantité disponible) et **Cours** (la liste, en
+consultation, des cours qui utilisent ce matériel). Une action d'impression de l'emploi du temps
+par matériel est disponible.
 
 ## 6. Préparer la rentrée (Étape 3)
 
@@ -799,7 +811,8 @@ votre langue.
 
 ### 9.2 Remonter vers STS-web
 
-Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Skolastix peut renvoyer
+Menu **Import / exports › Flux STS-Web › Remonter vers STS-web** (le contrôle préalable des
+anomalies est juste au-dessus, « Contrôle de la remontée STS-web »). Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Skolastix peut renvoyer
 vers STS-web les données qu'il gère (groupes, affectations des élèves, emploi du temps) sous
 forme d'un flux montant (`emp_sts_<RNE>_<ANNEE>.xml`). Fonctionnalité récente de l'application —
 ce manuel sera complété avec le détail pas à pas de cet assistant dans une prochaine mise à jour.

@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) => {
   await loginAsDemo(page);
-  await page.goto('/timetable_root/teachers_setting');
+  await page.goto('/ressources_root/teachers_setting');
 
   const rows = page.locator('tr.body-tr');
   await expect(rows.first()).toBeVisible({ timeout: 30000 });
@@ -45,7 +45,7 @@ test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) =
 test('copie la sélection dans le presse-papiers avec Ctrl+C', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await loginAsDemo(page);
-  await page.goto('/timetable_root/teachers_setting');
+  await page.goto('/ressources_root/teachers_setting');
 
   const rows = page.locator('tr.body-tr');
   await expect(rows.first()).toBeVisible({ timeout: 30000 });

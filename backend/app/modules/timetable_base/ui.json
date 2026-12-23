@@ -189,13 +189,108 @@
                 "id": "materials_list",
                 "component": "GenericList",
                 "resourceKey": "materials",
-                "width": "60%"
+                "width": "40%",
+                "listConfig": {
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "code": {
+                      "visibleByDefault": true
+                    },
+                    "name": {
+                      "visibleByDefault": true
+                    },
+                    "quantity": {
+                      "visibleByDefault": true
+                    },
+                    "course_ids": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
               },
               {
                 "id": "materials_form",
                 "component": "GenericForm",
                 "resourceKey": "materials",
-                "width": "40%"
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identification",
+                              "type": "group",
+                              "string": "Identification",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "code",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "quantity",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_cours",
+                          "type": "page",
+                          "string": "Cours",
+                          "children": [
+                            {
+                              "key": "course_ids",
+                              "overrideLabel": null,
+                              "fullWidth": true,
+                              "readOnly": true,
+                              "widget": "many2many_ordered_list",
+                              "widgetParams": {
+                                "columns": [
+                                  {
+                                    "key": "subject_id",
+                                    "label": "Matière",
+                                    "resource": "subjects"
+                                  },
+                                  {
+                                    "key": "division_ids",
+                                    "label": "Classes",
+                                    "resource": "divisions"
+                                  },
+                                  {
+                                    "key": "group_ids",
+                                    "label": "Groupes",
+                                    "resource": "groups"
+                                  },
+                                  {
+                                    "key": "teacher_ids",
+                                    "label": "Professeurs",
+                                    "resource": "teachers"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -548,38 +643,17 @@
     ]
   },
   {
-    "menu": "base_school.divisions_setting",
+    "menu": "timetable_base.classrooms_setting",
     "move": {
-      "into": "timetable_base.timetable_root",
-      "after": "timetable_viewer"
+      "into": "base_school.ressources_root",
+      "after": "non_teaching_staffs_setting"
     }
   },
   {
-    "menu": "base_school.groups_setting",
+    "menu": "timetable_base.materials_setting",
     "move": {
-      "into": "timetable_base.timetable_root",
-      "after": "divisions_setting"
-    }
-  },
-  {
-    "menu": "base_school.teachers_setting",
-    "move": {
-      "into": "timetable_base.timetable_root",
-      "after": "groups_setting"
-    }
-  },
-  {
-    "menu": "base_school.non_teaching_staffs_setting",
-    "move": {
-      "into": "timetable_base.timetable_root",
-      "after": "teachers_setting"
-    }
-  },
-  {
-    "menu": "base_school.subjects_setting",
-    "move": {
-      "into": "timetable_base.timetable_root",
-      "after": "classrooms_setting"
+      "into": "base_school.ressources_root",
+      "after": "subjects_setting"
     }
   },
   {
@@ -1356,7 +1430,7 @@
     ]
   },
   {
-    "menu": "base_school.referentiels_root",
+    "menu": "base_school.calendar_root",
     "after": "holidays_setting",
     "insert": [
       {
@@ -1375,7 +1449,13 @@
             }
           }
         ]
-      },
+      }
+    ]
+  },
+  {
+    "menu": "base_school.referentiels_root",
+    "after": "ref_external_schools_setting",
+    "insert": [
       {
         "id": "alternations_setting",
         "icon": "calendar",

@@ -55,7 +55,7 @@ export async function withBrowser(fn) {
 }
 
 // Ouvre un chemin dans l'arborescence de gauche (NotebooksTree.vue) par les libellés affichés,
-// ex. openTreePath(page, ['Emploi du temps', 'Classes', 'Liste']). Reproduit la structure du
+// ex. openTreePath(page, ['Ressources', 'Matières', 'Liste']). Reproduit la structure du
 // composant (groupe l1 > sous-groupe l2 replié/à enfants > feuille l3, ou l2 directement feuille)
 // plutôt que de dépendre d'ids CSS non exposés dans le DOM.
 export async function openTreePath(page, titles) {

@@ -48,7 +48,7 @@ async function run() {
     await capture(page, { docFile: DOC_FILE, id: 'timetable-grid', caption: "Grille de l'emploi du temps", subdir: SUBDIR, waitMs: 1000 });
 
     // --- Classes ---
-    await openTreePath(page, ['Emploi du temps', 'Classes']);
+    await openTreePath(page, ['Ressources', 'Classes']);
     await capture(page, { docFile: DOC_FILE, id: 'divisions-list', caption: 'Classes', subdir: SUBDIR });
 
     // --- Classes, onglet « Contraintes fixes » de la fiche (sélectionne la première classe pour
@@ -58,7 +58,7 @@ async function run() {
     await capture(page, { docFile: DOC_FILE, id: 'divisions-preferences', caption: 'Classes — Contraintes fixes', subdir: SUBDIR });
 
     // --- Enseignants ---
-    await openTreePath(page, ['Emploi du temps', 'Enseignants']);
+    await openTreePath(page, ['Ressources', 'Enseignants']);
     await capture(page, { docFile: DOC_FILE, id: 'teachers-list', caption: 'Enseignants — Liste', subdir: SUBDIR });
 
     // --- Cours > Liste ---

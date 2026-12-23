@@ -9,6 +9,413 @@
         "borderColor": "#10B981",
         "children": [
           {
+            "id": "mefs_setting",
+            "icon": "school",
+            "title": "MEF",
+            "borderColor": "#10B981",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "mefs_list",
+                "component": "GenericList",
+                "resourceKey": "mefs",
+                "width": "60%",
+                "listConfig": {
+                  "groupBy": [
+                    "school_id",
+                    "ref_grade_id"
+                  ],
+                  "autoExpandLevel": 2
+                }
+              },
+              {
+                "id": "mefs_form",
+                "component": "GenericForm",
+                "resourceKey": "mefs",
+                "width": "40%"
+              }
+            ]
+          },
+          {
+            "id": "students_setting",
+            "icon": "backpack",
+            "title": "Élèves",
+            "borderColor": "#10B981",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "students_list",
+                "component": "GenericList",
+                "resourceKey": "students",
+                "width": "60%",
+                "listConfig": {
+                  "columns": {
+                    "first_name": {
+                      "visibleByDefault": true
+                    },
+                    "last_name": {
+                      "visibleByDefault": true
+                    },
+                    "division_id": {
+                      "visibleByDefault": true
+                    },
+                    "mef_id": {
+                      "visibleByDefault": true
+                    }
+                  }
+                }
+              },
+              {
+                "id": "students_form",
+                "component": "GenericForm",
+                "resourceKey": "students",
+                "width": "40%"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "settings_root",
+        "icon": "cog",
+        "title": "Paramètres",
+        "children": [
+          {
+            "id": "schools_setting",
+            "icon": "school",
+            "title": "Établissements",
+            "borderColor": "#10B981",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "schools_list",
+                "component": "GenericList",
+                "resourceKey": "schools",
+                "width": "60%"
+              },
+              {
+                "id": "schools_form",
+                "component": "GenericForm",
+                "resourceKey": "schools",
+                "width": "40%"
+              }
+            ]
+          },
+          {
+            "id": "calendar_root",
+            "icon": "calendar",
+            "title": "Calendrier",
+            "borderColor": "#6B7280",
+            "children": [
+              {
+                "id": "holidays_setting",
+                "icon": "calendar",
+                "title": "Vacances scolaires",
+                "borderColor": "#8B5CF6",
+                "panels": [
+                  {
+                    "id": "holidays_list",
+                    "component": "GenericList",
+                    "resourceKey": "holidays",
+                    "width": "100%",
+                    "listConfig": {
+                      "editableInline": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "periods_setting",
+                "icon": "calendar",
+                "title": "Périodes",
+                "borderColor": "#8B5CF6",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "period_types_list",
+                    "component": "GenericList",
+                    "resourceKey": "period_types",
+                    "width": "35%"
+                  },
+                  {
+                    "id": "periods_transition_manager",
+                    "component": "PeriodTransitionManager",
+                    "width": "65%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "system_settings_setting",
+            "icon": "cog",
+            "title": "Config globale",
+            "borderColor": "#6B7280",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "system_settings_list",
+                "component": "GenericList",
+                "resourceKey": "system_settings",
+                "width": "60%",
+                "listConfig": {
+                  "allowMultiSelect": false
+                }
+              },
+              {
+                "id": "system_settings_form",
+                "component": "GenericForm",
+                "resourceKey": "system_settings",
+                "width": "40%"
+              }
+            ]
+          },
+          {
+            "id": "referentiels_root",
+            "icon": "box",
+            "title": "Référentiels",
+            "borderColor": "#0EA5E9",
+            "children": [
+              {
+                "id": "disciplines_setting",
+                "icon": "book",
+                "title": "Disciplines",
+                "borderColor": "#6366F1",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "disciplines_list",
+                    "component": "GenericList",
+                    "resourceKey": "disciplines",
+                    "width": "60%"
+                  },
+                  {
+                    "id": "disciplines_form",
+                    "component": "GenericForm",
+                    "resourceKey": "disciplines",
+                    "width": "40%"
+                  }
+                ]
+              },
+              {
+                "id": "ref_cities_setting",
+                "icon": "box",
+                "title": "Villes",
+                "borderColor": "#6B7280",
+                "panels": [
+                  {
+                    "id": "ref_cities_list",
+                    "component": "GenericList",
+                    "resourceKey": "ref_cities",
+                    "width": "100%",
+                    "listConfig": {
+                      "editableInline": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ref_countries_setting",
+                "icon": "box",
+                "title": "Pays",
+                "borderColor": "#6B7280",
+                "panels": [
+                  {
+                    "id": "ref_countries_list",
+                    "component": "GenericList",
+                    "resourceKey": "ref_countries",
+                    "width": "100%",
+                    "listConfig": {
+                      "editableInline": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ref_external_schools_setting",
+                "icon": "box",
+                "title": "Autres établissements",
+                "borderColor": "#6B7280",
+                "panels": [
+                  {
+                    "id": "ref_external_schools_list",
+                    "component": "GenericList",
+                    "resourceKey": "ref_external_schools",
+                    "width": "100%",
+                    "listConfig": {
+                      "editableInline": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ref_grades_setting",
+                "icon": "box",
+                "title": "Niveaux",
+                "borderColor": "#6B7280",
+                "panels": [
+                  {
+                    "id": "ref_grades_list",
+                    "component": "GenericList",
+                    "resourceKey": "ref_grades",
+                    "width": "100%",
+                    "listConfig": {
+                      "editableInline": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "ref_titles_setting",
+                "icon": "box",
+                "title": "Civilités",
+                "borderColor": "#6B7280",
+                "panels": [
+                  {
+                    "id": "ref_titles_list",
+                    "component": "GenericList",
+                    "resourceKey": "ref_titles",
+                    "width": "100%",
+                    "listConfig": {
+                      "editableInline": true
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "accounts_setting",
+            "icon": "users",
+            "title": "Comptes & droits",
+            "borderColor": "#EF4444",
+            "children": [
+              {
+                "id": "accounts_users_tab",
+                "title": "Utilisateurs",
+                "borderColor": "#EF4444",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "accounts_users_list",
+                    "component": "GenericList",
+                    "resourceKey": "users",
+                    "width": "60%"
+                  },
+                  {
+                    "id": "accounts_users_form",
+                    "component": "GenericForm",
+                    "resourceKey": "users",
+                    "width": "40%"
+                  }
+                ]
+              },
+              {
+                "id": "accounts_groups_tab",
+                "title": "Groupes de droits",
+                "borderColor": "#EF4444",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "accounts_groups_list",
+                    "component": "GenericList",
+                    "resourceKey": "res_groups",
+                    "width": "60%"
+                  },
+                  {
+                    "id": "accounts_groups_form",
+                    "component": "GenericForm",
+                    "resourceKey": "res_groups",
+                    "width": "40%"
+                  }
+                ]
+              },
+              {
+                "id": "accounts_identities_tab",
+                "title": "Connexions",
+                "borderColor": "#EF4444",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "accounts_identities_list",
+                    "component": "GenericList",
+                    "resourceKey": "user_identity_providers",
+                    "width": "60%"
+                  },
+                  {
+                    "id": "accounts_identities_form",
+                    "component": "GenericForm",
+                    "resourceKey": "user_identity_providers",
+                    "width": "40%"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "backgroundColor": "#1E293B"
+      }
+    ]
+  },
+  {
+    "path": "$",
+    "before": "school_root",
+    "insert": [
+      {
+        "id": "dashboard",
+        "icon": "dashboard",
+        "title": "Tableau de bord",
+        "borderColor": "#6366F1",
+        "panels": [
+          {
+            "id": "dashboard_panel",
+            "component": "GenericDashboard",
+            "width": "100%",
+            "tiles": [
+              {
+                "id": "school",
+                "type": "step",
+                "sequence": 10,
+                "title": "Établissement",
+                "resourceKey": "divisions",
+                "detail": {
+                  "label": "%{count} classes"
+                }
+              },
+              {
+                "id": "divisions_without_students",
+                "type": "counter",
+                "sequence": 10,
+                "step": "school",
+                "severity": "warning",
+                "title": "Classes sans élève",
+                "resourceKey": "divisions",
+                "domain": [
+                  [
+                    "student_ids",
+                    "=",
+                    false
+                  ]
+                ],
+                "screen": "divisions_setting"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "path": "$",
+    "after": "dashboard",
+    "insert": [
+      {
+        "id": "ressources_root",
+        "icon": "box",
+        "title": "Ressources",
+        "borderColor": "#10B981",
+        "children": [
+          {
             "id": "divisions_setting",
             "icon": "backpack",
             "title": "Classes",
@@ -935,391 +1342,6 @@
                     }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "id": "mefs_setting",
-            "icon": "school",
-            "title": "MEF",
-            "borderColor": "#10B981",
-            "layout": "VERTICAL",
-            "panels": [
-              {
-                "id": "mefs_list",
-                "component": "GenericList",
-                "resourceKey": "mefs",
-                "width": "60%",
-                "listConfig": {
-                  "groupBy": [
-                    "school_id",
-                    "ref_grade_id"
-                  ],
-                  "autoExpandLevel": 2
-                }
-              },
-              {
-                "id": "mefs_form",
-                "component": "GenericForm",
-                "resourceKey": "mefs",
-                "width": "40%"
-              }
-            ]
-          },
-          {
-            "id": "students_setting",
-            "icon": "backpack",
-            "title": "Élèves",
-            "borderColor": "#10B981",
-            "layout": "VERTICAL",
-            "panels": [
-              {
-                "id": "students_list",
-                "component": "GenericList",
-                "resourceKey": "students",
-                "width": "60%",
-                "listConfig": {
-                  "columns": {
-                    "first_name": {
-                      "visibleByDefault": true
-                    },
-                    "last_name": {
-                      "visibleByDefault": true
-                    },
-                    "division_id": {
-                      "visibleByDefault": true
-                    },
-                    "mef_id": {
-                      "visibleByDefault": true
-                    }
-                  }
-                }
-              },
-              {
-                "id": "students_form",
-                "component": "GenericForm",
-                "resourceKey": "students",
-                "width": "40%"
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "settings_root",
-        "icon": "cog",
-        "title": "Paramètres",
-        "children": [
-          {
-            "id": "schools_setting",
-            "icon": "school",
-            "title": "Établissements",
-            "borderColor": "#10B981",
-            "layout": "VERTICAL",
-            "panels": [
-              {
-                "id": "schools_list",
-                "component": "GenericList",
-                "resourceKey": "schools",
-                "width": "60%"
-              },
-              {
-                "id": "schools_form",
-                "component": "GenericForm",
-                "resourceKey": "schools",
-                "width": "40%"
-              }
-            ]
-          },
-          {
-            "id": "disciplines_setting",
-            "icon": "book",
-            "title": "Disciplines",
-            "borderColor": "#6366F1",
-            "layout": "VERTICAL",
-            "panels": [
-              {
-                "id": "disciplines_list",
-                "component": "GenericList",
-                "resourceKey": "disciplines",
-                "width": "60%"
-              },
-              {
-                "id": "disciplines_form",
-                "component": "GenericForm",
-                "resourceKey": "disciplines",
-                "width": "40%"
-              }
-            ]
-          },
-          {
-            "id": "periods_setting",
-            "icon": "calendar",
-            "title": "Périodes",
-            "borderColor": "#8B5CF6",
-            "layout": "VERTICAL",
-            "panels": [
-              {
-                "id": "period_types_list",
-                "component": "GenericList",
-                "resourceKey": "period_types",
-                "width": "35%"
-              },
-              {
-                "id": "periods_transition_manager",
-                "component": "PeriodTransitionManager",
-                "width": "65%"
-              }
-            ]
-          },
-          {
-            "id": "system_settings_setting",
-            "icon": "cog",
-            "title": "Config globale",
-            "borderColor": "#6B7280",
-            "layout": "VERTICAL",
-            "panels": [
-              {
-                "id": "system_settings_list",
-                "component": "GenericList",
-                "resourceKey": "system_settings",
-                "width": "60%",
-                "listConfig": {
-                  "allowMultiSelect": false
-                }
-              },
-              {
-                "id": "system_settings_form",
-                "component": "GenericForm",
-                "resourceKey": "system_settings",
-                "width": "40%"
-              }
-            ]
-          },
-          {
-            "id": "referentiels_root",
-            "icon": "box",
-            "title": "Référentiels",
-            "borderColor": "#0EA5E9",
-            "children": [
-              {
-                "id": "ref_cities_setting",
-                "icon": "box",
-                "title": "Villes",
-                "borderColor": "#6B7280",
-                "panels": [
-                  {
-                    "id": "ref_cities_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_cities",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_countries_setting",
-                "icon": "box",
-                "title": "Pays",
-                "borderColor": "#6B7280",
-                "panels": [
-                  {
-                    "id": "ref_countries_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_countries",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_external_schools_setting",
-                "icon": "box",
-                "title": "Autres établissements",
-                "borderColor": "#6B7280",
-                "panels": [
-                  {
-                    "id": "ref_external_schools_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_external_schools",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "holidays_setting",
-                "icon": "calendar",
-                "title": "Vacances scolaires",
-                "borderColor": "#8B5CF6",
-                "panels": [
-                  {
-                    "id": "holidays_list",
-                    "component": "GenericList",
-                    "resourceKey": "holidays",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_grades_setting",
-                "icon": "box",
-                "title": "Niveaux",
-                "borderColor": "#6B7280",
-                "panels": [
-                  {
-                    "id": "ref_grades_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_grades",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_titles_setting",
-                "icon": "box",
-                "title": "Civilités",
-                "borderColor": "#6B7280",
-                "panels": [
-                  {
-                    "id": "ref_titles_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_titles",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "accounts_setting",
-            "icon": "users",
-            "title": "Comptes & droits",
-            "borderColor": "#EF4444",
-            "children": [
-              {
-                "id": "accounts_users_tab",
-                "title": "Utilisateurs",
-                "borderColor": "#EF4444",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "accounts_users_list",
-                    "component": "GenericList",
-                    "resourceKey": "users",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "accounts_users_form",
-                    "component": "GenericForm",
-                    "resourceKey": "users",
-                    "width": "40%"
-                  }
-                ]
-              },
-              {
-                "id": "accounts_groups_tab",
-                "title": "Groupes de droits",
-                "borderColor": "#EF4444",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "accounts_groups_list",
-                    "component": "GenericList",
-                    "resourceKey": "res_groups",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "accounts_groups_form",
-                    "component": "GenericForm",
-                    "resourceKey": "res_groups",
-                    "width": "40%"
-                  }
-                ]
-              },
-              {
-                "id": "accounts_identities_tab",
-                "title": "Connexions",
-                "borderColor": "#EF4444",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "accounts_identities_list",
-                    "component": "GenericList",
-                    "resourceKey": "user_identity_providers",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "accounts_identities_form",
-                    "component": "GenericForm",
-                    "resourceKey": "user_identity_providers",
-                    "width": "40%"
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "backgroundColor": "#1E293B"
-      }
-    ]
-  },
-  {
-    "path": "$",
-    "before": "school_root",
-    "insert": [
-      {
-        "id": "dashboard",
-        "icon": "dashboard",
-        "title": "Tableau de bord",
-        "borderColor": "#6366F1",
-        "panels": [
-          {
-            "id": "dashboard_panel",
-            "component": "GenericDashboard",
-            "width": "100%",
-            "tiles": [
-              {
-                "id": "school",
-                "type": "step",
-                "sequence": 10,
-                "title": "Établissement",
-                "resourceKey": "divisions",
-                "detail": {
-                  "label": "%{count} classes"
-                }
-              },
-              {
-                "id": "divisions_without_students",
-                "type": "counter",
-                "sequence": 10,
-                "step": "school",
-                "severity": "warning",
-                "title": "Classes sans élève",
-                "resourceKey": "divisions",
-                "domain": [
-                  [
-                    "student_ids",
-                    "=",
-                    false
-                  ]
-                ],
-                "screen": "divisions_setting"
               }
             ]
           }

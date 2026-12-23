@@ -23,7 +23,7 @@ async function cleanUp(page: Page) {
 }
 
 async function openImport(page: Page, csv: string) {
-  await page.goto('/timetable_root/teachers_setting');
+  await page.goto('/ressources_root/teachers_setting');
   await expect(page.locator('tr.body-tr').first()).toBeVisible({ timeout: 30000 });
   await page.locator('.dropdown-menu-button', { hasText: 'Importer / Exporter' }).locator('button').click();
   await page.getByRole('menuitem', { name: 'Importer…' }).click();

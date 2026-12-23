@@ -325,7 +325,7 @@ msgstr "Schools"
 
 #: backend/app/modules/base_school_french/models/ref_administrative_group.py:12
 #: backend/app/modules/base_school_french/models/teacher.py:35
-#: backend/app/modules/base_school_french/ui.json:11
+#: backend/app/modules/base_school_french/ui.json:12
 msgid "Corps"
 msgstr "Corps"
 
@@ -583,63 +583,75 @@ msgid "Dernière inspection"
 msgstr "Last inspection"
 
 #: backend/app/modules/base_school_french/ui.json:7
+msgid "Import / exports"
+msgstr "Import / export"
+
+#: backend/app/modules/base_school_french/ui.json:7
+msgid "Flux STS-Web"
+msgstr "STS-Web exchanges"
+
+#: backend/app/modules/base_school_french/ui.json:7
+msgid "Flux SIECLE BEE"
+msgstr "SIECLE BEE exchanges"
+
+#: backend/app/modules/base_school_french/ui.json:8
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1001
 msgid "Importer un flux STS-web"
 msgstr "Import an STS-web feed"
 
-#: backend/app/modules/base_school_french/ui.json:8
+#: backend/app/modules/base_school_french/ui.json:9
 #: backend/app/modules/base_school_french/wizards/eleves_import.py:741
 msgid "Importer les élèves et responsables"
 msgstr "Import students and guardians"
 
-#: backend/app/modules/base_school_french/ui.json:9
+#: backend/app/modules/base_school_french/ui.json:10
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:108
 msgid "Exporter le rattachement élèves/groupes vers SIECLE"
 msgstr "Export student/group assignments to SIECLE"
 
-#: backend/app/modules/base_school_french/ui.json:10
+#: backend/app/modules/base_school_french/ui.json:11
 #: backend/app/modules/base_school_french/wizards/omogen_settings.py:26
 #: backend/app/modules/base_school_french/wizards/omogen_settings.py:31
 msgid "Configurer OMOGEN"
 msgstr "Configure OMOGEN"
 
-#: backend/app/modules/base_school_french/ui.json:12
+#: backend/app/modules/base_school_french/ui.json:13
 msgid "Modalités d'affectation"
 msgstr "Assignment methods"
 
-#: backend/app/modules/base_school_french/ui.json:13
+#: backend/app/modules/base_school_french/ui.json:14
 msgid "Diplômes"
 msgstr "Degrees"
 
-#: backend/app/modules/base_school_french/ui.json:14
+#: backend/app/modules/base_school_french/ui.json:15
 msgid "Modes d'élection"
 msgstr "Election methods"
 
-#: backend/app/modules/base_school_french/ui.json:15
+#: backend/app/modules/base_school_french/ui.json:16
 msgid "Fonctions"
 msgstr "Positions"
 
-#: backend/app/modules/base_school_french/ui.json:16
+#: backend/app/modules/base_school_french/ui.json:17
 msgid "Académies"
 msgstr "Académies"
 
-#: backend/app/modules/base_school_french/ui.json:17
+#: backend/app/modules/base_school_french/ui.json:18
 msgid "Inspecteurs"
 msgstr "Inspectors"
 
-#: backend/app/modules/base_school_french/ui.json:18
+#: backend/app/modules/base_school_french/ui.json:19
 msgid "Grades"
 msgstr "Grades"
 
-#: backend/app/modules/base_school_french/ui.json:19
+#: backend/app/modules/base_school_french/ui.json:20
 msgid "Modalités de service"
 msgstr "Service methods"
 
-#: backend/app/modules/base_school_french/ui.json:20
+#: backend/app/modules/base_school_french/ui.json:21
 msgid "Supports"
 msgstr "Posts"
 
-#: backend/app/modules/base_school_french/ui.json:21
+#: backend/app/modules/base_school_french/ui.json:22
 msgid "Types de support"
 msgstr "Post types"
 
