@@ -1,0 +1,726 @@
+# Audit design et accessibilité (RGAA) de l'interface Skolastix
+
+*Audit du 2026-12-23, branche `005-improve-ui`. Document de chantier : à archiver dans
+`specs/archive/` une fois les lots traités, après avoir reporté les règles durables dans
+`specs/architecture.md`.*
+
+## 0. Périmètre et méthode
+
+**Ce qui est couvert.** Tout le frontend Vue, hors panneaux du visualiseur d'emploi du temps,
+réservés à un chantier d'UX séparé :
+
+- la coquille : menu latéral, barre supérieure, fil d'Ariane, notifications ;
+- le tableau de bord ;
+- la liste générique et le formulaire générique, qui portent à eux deux l'essentiel des écrans ;
+- tous les widgets de champ ;
+- les fenêtres modales et menus déroulants ;
+- les pages de connexion ;
+- les thèmes clair, sombre et strict.
+
+**Comment.**
+
+1. **Lecture du code.** Les fichiers lus sont `assets/main.css`, `App.vue`, `GenericForm.vue`,
+   `GenericList*.vue`, et `components/widgets/*` avec tous les widgets.
+2. **Parcours réel dans le navigateur**, sur la base de démo, aux tailles 1440×900 et 720×900, en
+   thème clair et sombre. Écrans parcourus : Classes, Groupes, tableau de bord, connexion.
+3. **Mesures par script** dans la page :
+   - contraste de chaque texte visible, calculé avec la formule WCAG ;
+   - noms accessibles des boutons et des champs ;
+   - titres et régions de la page ;
+   - ordre de tabulation et visibilité du focus.
+
+**Ce n'est pas un audit RGAA de conformité au sens strict.** Un tel audit exige :
+
+- un échantillon de pages fixé à l'avance ;
+- les 106 critères évalués un par un ;
+- des tests avec lecteurs d'écran (NVDA, JAWS, VoiceOver).
+
+Ce document est un **pré-audit** : il repère les non-conformités systémiques, c'est-à-dire celles
+qui touchent tous les écrans parce qu'elles vivent dans un composant partagé. Il ne calcule pas de
+taux de conformité. On peut toutefois l'affirmer sans risque : le taux actuel est **faible**. Des
+critères bloquants échouent sur 100 % des écrans : libellés de champs, titre de page, régions,
+messages de statut, fenêtres modales.
+
+**Pourquoi s'en soucier.** Skolastix vise des établissements publics et des collectivités. Leurs
+applications métier entrent dans le champ de l'obligation d'accessibilité de l'article 47 de la
+loi du 11 février 2005 (RGAA 4.1.2, niveau AA). Les acheteurs publics demandent de plus en plus
+une déclaration d'accessibilité. Bonne nouvelle : l'architecture générique est ici un atout. Une
+trentaine de composants corrigés rendent accessibles des centaines d'écrans.
+
+---
+
+## 1. Audit design
+
+### 1.1 Le diagnostic en une phrase
+
+L'impression de « dégradés de gris et de mauve partout » a une cause précise. L'interface repose
+sur la palette **par défaut de Tailwind** (gris *slate* bleutés + indigo-500 `#6366F1`), appliquée
+**sans hiérarchie** : le gris sert à la fois de fond, de carte et de champ, et l'indigo à tout ce
+qui doit ressortir. Résultat : rien ne ressort vraiment, et l'ensemble a un air de « modèle SaaS
+2021 ».
+
+### 1.2 Constats détaillés
+
+#### a) Une couleur d'accent banale, et surexploitée
+
+- `#6366F1` est la couleur indigo par défaut de Tailwind, des gabarits shadcn et de milliers de
+  tableaux de bord. Elle ne crée **aucune identité**.
+- Elle sert en même temps, sur un même écran (fiche Classe) :
+  - à l'élément de menu actif et à son groupe parent ;
+  - aux titres de section (en MAJUSCULES, avec barre verticale) ;
+  - à l'onglet actif ;
+  - aux boutons « Actions », « Trier » et « Imprimer » (contour indigo) ;
+  - au badge « 8 éléments sur 8 » et au badge de sélection ;
+  - au lien « Ajouter une ligne… » et au bouton « Assistant » ;
+  - au fond des étiquettes many2many ;
+  - au focus des champs.
+
+  Une couleur d'accent qui sert à tout ne signale plus rien. L'œil ne sait pas où est l'action
+  principale.
+- `rgba(99, 102, 241, …)` est **codé en dur 51 fois**, en dehors des variables. On compte en tout
+  126 couleurs hexadécimales en dur dans les composants. Changer la charte demanderait aujourd'hui
+  de modifier des dizaines de fichiers.
+- Plusieurs variables utilisées **n'existent pas** : `--color-primary`, `--bg-hover`,
+  `--bg-subtle`, `--color-danger` (par exemple `ImageField.vue`, `WebcamCaptureModal.vue`). Ces
+  composants retombent sur des valeurs par défaut imprévisibles.
+
+#### b) Du gris sur du gris : une hiérarchie des surfaces écrasée
+
+| Surface | Couleur actuelle |
+|---|---|
+| Menu latéral | `--bg-surface` `#F1F5F9` |
+| Carte de groupe du formulaire (« Identification ») | gris très clair |
+| **Champ de saisie** | `--bg-surface` `#F1F5F9` (fond gris plein) |
+| Bordure « discrète » | `#E2E8F0` : contraste **1,13:1** avec le fond des champs |
+
+Un champ gris posé sur une carte gris clair, avec une bordure presque invisible, ne se repère pas
+comme une zone de saisie. Le formulaire devient une suite de bandes grises. C'est aussi une
+non-conformité RGAA 3.3 : la limite d'un champ doit contraster à 3:1 au moins.
+
+Les gris *slate* tirent sur le bleu. `--border-color-strong` vaut `#97B0D4`, un gris franchement
+bleu (le commentaire du code le donne à tort pour slate-500). Mêlés à l'indigo, ils produisent la
+teinte « mauve délavé » ressentie.
+
+#### c) Des effets datés, en partie morts
+
+- **Effet de verre dépoli** : 17 `backdrop-filter: blur`, et une classe `.glass-morphism`
+  redéfinie dans 11 composants. C'était une tendance de 2021 ; l'effet est coûteux au rendu et
+  quasi invisible sur fond blanc.
+- **Dégradés** :
+  - bouton principal en dégradé indigo vers `#4F46E5`, avec halo coloré et soulèvement au survol ;
+  - halos radiaux indigo et cyan en fond de `.app-container`.
+- **Code mort dans `main.css`** : `.app-header`, avec un fond sombre `rgba(17,20,26,.85)`, ainsi
+  que `.brand-name` (texte en dégradé blanc vers indigo) et `.brand-tagline` ne sont plus utilisés
+  nulle part. Ce sont les restes d'une ancienne version à en-tête sombre.
+
+#### d) Typographie
+
+- **Police Outfit**, une géométrique « de titrage » aux formes rondes, employée à 11–13,5 px pour
+  des données denses. Ses chiffres sont proportionnels, sans chasse fixe, et les colonnes de
+  nombres ne s'alignent pas.
+- **Incohérence de marque** : le site public et les logos (`branding/make_logos.py`) utilisent
+  **Inter**, l'application Outfit.
+- **Chargement depuis Google Fonts** (`@import` en tête de `main.css`). Cela pose deux problèmes :
+  - **RGPD** : l'adresse IP de chaque utilisateur est envoyée à Google, ce que la CNIL et la
+    jurisprudence européenne déconseillent, a fortiori pour un public scolaire ;
+  - **version de bureau hors ligne** : la police ne se charge pas sans réseau, et l'interface
+    retombe sur une police système.
+- **Pas d'échelle typographique.** On relève une trentaine de tailles distinctes :
+  - 13px ×93, 12px ×44, 11px ×28, 14px ×26 ;
+  - 0,85rem ×21, 0,9rem ×14, 12,5px ×10, 10px ×10 ;
+  - 9px ×3, 11,5px, 13,5px, 0,95rem…
+
+  **44 déclarations sont sous 12 px** : étiquettes many2many (11 px), chevrons (9 px), badges
+  d'onglet, menus.
+
+#### e) Une iconographie hétéroclite
+
+Trois systèmes cohabitent sur un même écran :
+
+- des **icônes SVG au trait** soignées (`MenuIcon.vue`, menu latéral) ;
+- des **emoji** : ☀️ (thème), 🗄️ (base de données), ⚙️ (réglages) dans la barre supérieure, 👉
+  pour l'état vide, ✏️ 👁 📷 📥 🗑 🌳 dans les widgets. Les emoji s'affichent différemment selon le
+  système (Windows, macOS, Linux), ignorent la couleur du thème et sont lus à voix haute par les
+  lecteurs d'écran (« armoire à dossiers »…) ;
+- des **glyphes Unicode** en guise d'icônes : ▼ ▲ ▶ × ✕ ✓ ⋮ Ø « ‹ › ».
+
+#### f) Formes et finitions
+
+- **Rayons incohérents.** Les variables prévoient 2, 4, 6 et 10 px, mais le code impose aussi 12 px
+  (modale), 14 px, 20 px, 34 px et 9999 px. Le thème strict met tout à 0.
+- **Défauts visibles** :
+  - pied de liste où « par page » passe sur deux lignes ;
+  - barre d'outils de liste aux icônes minuscules, entre boutons contourés indigo et corbeille
+    rouge ;
+  - bouton de suppression d'étiquette de **7×16 px** ;
+  - interrupteur au rond gris foncé sur fond blanc.
+- **Thème sombre** : l'indigo n'y est pas réajusté. Les textes d'accent tombent à **2,3:1** sur
+  fond sombre (13 occurrences sur la fiche Groupe). Le sélecteur de couleur, lui, a été dessiné
+  pour fond sombre : son champ hexadécimal est quasi noir `rgba(10,12,16,.6)` même en thème clair.
+
+### 1.3 Ce qui est bien et qu'il faut garder
+
+- L'**ossature** est saine :
+  - variables CSS déjà en place (1 313 `var(--…)`) ;
+  - trois thèmes ;
+  - menu latéral repliable ;
+  - fil d'Ariane ;
+  - disposition liste + fiche à la Odoo, efficace pour un utilisateur aguerri.
+- Les **icônes du menu** et la **frise d'avancement** du tableau de bord sont réussies : c'est le
+  bon niveau de sobriété.
+- Les **listes déroulantes** sont positionnées par Floating UI, la **page de connexion** est
+  propre et sobre, et le titre « Connexion » y est un vrai `<h1>`.
+
+### 1.4 Recommandations design
+
+**À propos des maquettes.** Chaque recommandation est illustrée par une maquette avant/après.
+
+- **« Avant »** reprend les valeurs réelles relevées le 2026-12-23 dans `main.css`, dans les
+  composants et dans le navigateur : couleurs, tailles, rayons, police Outfit.
+- **« Après »** applique la proposition. Les maquettes « après » sont **cumulatives** : R3 inclut
+  la palette de R2, R4 la typographie, etc. R1 fait exception, puisque c'est un changement
+  invisible.
+- Les pastilles numérotées renvoient aux notes sous chaque panneau.
+
+Les sources sont versionnées dans [`audit_design_rgaa/`](audit_design_rgaa/). Pour retoucher une
+maquette, on modifie `maquettes.html`, puis on régénère les images depuis la racine du dépôt :
+
+```bash
+node specs/audit_design_rgaa/capture.mjs
+```
+
+#### R1 — Des jetons de couleur à deux niveaux (prérequis à tout le reste)
+
+Il s'agit de séparer :
+
+- des **primitives**, la palette brute (`--gray-50 … --gray-950`, `--brand-50 … --brand-900`) ;
+- des **jetons sémantiques**, les seuls autorisés dans les composants.
+
+```css
+--color-bg-canvas        /* fond de page */
+--color-bg-subtle        /* menu latéral, en-têtes de tableau */
+--color-surface          /* cartes, champs */
+--color-surface-raised   /* menus, modales (avec ombre) */
+--color-border-subtle    /* séparateurs décoratifs */
+--color-border-control   /* bordure de champ : ≥ 3:1 (RGAA 3.3) */
+--color-text / -secondary / -muted   /* tous ≥ 4.5:1 sur canvas ET subtle */
+--color-accent / -hover / -subtle-bg / -on-accent
+--color-focus-ring       /* ≥ 3:1, utilisé par :focus-visible partout */
+--color-{success,warning,danger,info}-{fg,bg,border}
+```
+
+Pour verrouiller ces règles, une règle stylelint (`color-no-hex` et
+`declaration-property-value-disallowed-list` sur `rgba(`) **interdira toute couleur en dur hors
+du fichier de jetons**. On corrige aussi les quatre variables inexistantes.
+
+![R1, avant/après : sept recettes d'« indigo pâle » codées en dur (12 opacités relevées dans le code, dont un bleu étranger et une variable inexistante), remplacées par trois jetons sémantiques définis dans un seul fichier](audit_design_rgaa/r1.png)
+
+#### R2 — Une nouvelle palette : des neutres vrais et une couleur de marque distinctive
+
+1. **Neutres** : passer des *slate* bleutés à des gris neutres (gamme *zinc* ou *neutral*). C'est
+   ce qui fera disparaître l'effet mauve.
+2. **Accent** : quatre pistes, toutes mesurées pour du texte de 14 px sur blanc et sur `#F4F4F5`.
+
+   | Piste | Accent | Sur blanc | Sur `#F4F4F5` | Écart avec le rouge d'erreur | Ton |
+   |---|---|---|---|---|---|
+   | **A. Sarcelle** (retenue) | `#0F766E` (survol `#115E59`) | 5,5:1 | 5,0:1 | 175° | Calme, « éducation », hors de la famille des bleus |
+   | B. Bleu encre | `#1D4ED8` | 6,7:1 | 6,1:1 | 136° | Institutionnel, classique |
+   | C. Indigo assumé, plus profond | `#4F46E5` | 6,3:1 | 5,7:1 | 117° | Continuité avec l'existant |
+   | D. Framboise (rouge SIECLE) | `#B13660` (survol `#9D3055`) | 5,9:1 | 5,4:1 | **20°** | Couleur de l'interface SIECLE, familière des personnels |
+
+   En thème sombre, l'accent s'éclaircit : `#2DD4BF` (A), `#93C5FD` (B), `#A5B4FC` (C) ou `#F48FB1`
+   (D), tous au-dessus de 7,9:1 sur `#18181B`.
+
+   L'« écart avec le rouge d'erreur » est la distance de teinte, sur le cercle des couleurs, avec
+   le rouge des actions destructrices (`#B91C1C`). Plus elle est faible, plus l'action principale
+   risque d'être lue comme une suppression.
+3. **Usage de l'accent, réservé** à :
+   - l'action principale (un seul bouton plein par zone) ;
+   - la sélection (ligne, menu, onglet) ;
+   - les liens ;
+   - le focus.
+
+   Les **titres de section passent en gris foncé**, sans majuscules ni barre colorée : une
+   hiérarchie par la graisse et la taille, pas par la couleur.
+4. **Couleurs d'état** : vert `#15803D`, ambre `#B45309`, rouge `#B91C1C`, toutes au-dessus de 5:1
+   en texte. Chaque état se décline en trois tons (texte, fond pâle, bordure).
+
+Une fois R1 fait, la palette n'est plus qu'un fichier : on pourra comparer les quatre pistes sur de
+vraies captures avant de choisir.
+
+**Pourquoi écarter les bleus : le cas du DSFR.** Deux voies sont fermées.
+
+- **Se caler sur le DSFR n'est pas possible.** Le Système de design de l'État, avec le bleu France
+  `#000091`, la police Marianne et le bloc-marque, est réservé aux services et opérateurs de l'État,
+  sur des sites en `.gouv.fr`. Le dépôt officiel l'écrit en toutes lettres : il « ne doit pas être
+  utilisé par des entités extérieures à l'administration ». Sources :
+  [README du dépôt](https://github.com/GouvernementFR/dsfr) et
+  [modalités d'utilisation](https://github.com/GouvernementFR/dsfr/blob/main/doc/legal/cgu.md),
+  art. 4, 7, 14 et 20.
+  - Skolastix, projet indépendant installé dans des collectivités et des EPLE, n'entre pas dans
+    ce périmètre. Pour les collectivités et les EPLE, c'est une déduction des textes, pas une
+    mention explicite.
+  - Marianne est exclue de la licence Etalab et relève de conditions propres à la marque de
+    l'État.
+- **S'en approcher est risqué.** Les textes ne protègent pas une couleur prise isolément. Mais ils
+  visent toute utilisation qui créerait une confusion avec un service public (art. 8 et 18, renvoi
+  à l'article 433-13 du code pénal). Un bleu institutionnel, qu'il s'agisse de la piste B ou d'un
+  bleu proche du bleu France, rapprocherait Skolastix de l'apparence d'un service de l'État, sans
+  le droit d'en adopter la charte.
+
+**Recommandation, retenue : piste A, sarcelle.** Elle sort franchement de la famille des bleus, donc de
+toute ambiguïté avec l'État. Elle reste sérieuse et calme pour un outil d'établissement, passe les
+seuils RGAA en clair comme en sombre, et se distingue des couleurs par défaut des cartes de cours
+(bleues). La piste C, l'indigo, reste proche de l'indigo par défaut de Tailwind qu'on cherche à
+quitter.
+
+**Le cas de la piste D, framboise.** Cette couleur est relevée dans le *Guide utilisateur SIECLE
+Vie de l'établissement* (version 24.4.0, octobre 2024). Ce n'est pas seulement celle de ses
+titres : c'est surtout `#B13660` qui domine les captures d'écran de l'application elle-même
+(onglets, barres de section, boutons « Téléverser », encadrés d'information), avec une variante
+foncée `#9D3055`. Elle passe les seuils RGAA, mais elle a deux défauts :
+
+- **Elle se confond avec le rouge d'erreur.** Elle n'en est qu'à 20° de teinte, contre 117° à 175°
+  pour les autres pistes. Un bouton « Enregistrer » framboise ressemble à un bouton « Supprimer » :
+  il faudrait déplacer le rouge d'erreur, ou le doubler systématiquement d'une icône et d'un
+  libellé explicite.
+- **Elle renvoie à une application du ministère.** Ce n'est pas un élément du DSFR, mais on
+  retrouve, en plus faible, le risque de confusion évoqué plus haut. La familiarité recherchée
+  peut être lue comme une affiliation à SIECLE.
+
+![Planche de choix : les pistes A (sarcelle), B (bleu encre), C (indigo) et D (framboise SIECLE) appliquées aux mêmes écrans, en thème clair et en thème sombre, avec leurs contrastes mesurés, l'écart de teinte avec le rouge d'erreur et un bouton « Enregistrer » à côté d'un bouton « Supprimer »](audit_design_rgaa/pistes.png)
+
+**Décision (2026-12-23) : piste A, sarcelle, retenue.** Accent `#0F766E` (survol `#115E59`, fond de
+sélection `#E3F1EF`), accent sombre `#2DD4BF`. Les pistes B, C et D sont écartées. Les maquettes
+« après » de R2 à R6 sont déjà dessinées avec cette piste.
+
+![R2, avant/après sur la fiche Classe : menu, onglet, titres, boutons et liens tous en indigo sur des gris bleutés, puis des gris neutres où l'accent sarcelle ne marque que l'élément actif, l'onglet courant, le lien et le bouton « Enregistrer » ; en bas, les quatre pistes d'accent A, B, C et D avec leur contraste](audit_design_rgaa/r2.png)
+
+#### R3 — Des surfaces lisibles
+
+- **Fond de page blanc**, menu latéral en gris très pâle (`#FAFAFA`) séparé par une bordure.
+- **Champs blancs avec une vraie bordure**, d'environ `#8A8A93` (3,4:1). Les groupes du formulaire
+  ne sont plus des cartes grises, mais de simples sections séparées par un titre et un espacement.
+- **Une ombre réservée** aux éléments flottants (menus, modales, notifications).
+- On **supprime** le verre dépoli, les dégradés, les halos et le soulèvement au survol, ainsi que
+  le code mort de `main.css` (§1.2 c). Le bouton principal devient un aplat d'accent.
+
+![R3, avant/après sur le corps de la fiche Classe : des champs gris dans des cartes du même gris, avec un focus à peine visible, puis des champs blancs bien bordés, des sections séparées par un filet et un anneau de focus net](audit_design_rgaa/r3.png)
+
+#### R4 — La typographie
+
+- **Inter**, alignée sur le site et les logos, **hébergée localement** : un fichier woff2 variable
+  dans `frontend/public/fonts/`, sans aucun appel à Google.
+- **Chiffres à chasse fixe** dans les listes, compteurs et colonnes d'heures :
+  `font-variant-numeric: tabular-nums`.
+- **Une échelle de six jetons** : `--text-xs: 12px`, `--text-sm: 13px`, `--text-md: 14px`,
+  `--text-lg: 16px`, `--text-xl: 20px`, `--text-2xl: 24px`. On interdit toute taille sous 12 px.
+
+![R4, avant/après sur une liste d'enseignants : en Outfit, les nombres ne s'alignent pas, et l'on compte une trentaine de tailles de police ; en Inter, les chiffres à chasse fixe s'alignent à droite, sur une échelle de six tailles](audit_design_rgaa/r4.png)
+
+#### R5 — Une seule bibliothèque d'icônes
+
+[Lucide](https://lucide.dev) (licence ISC) est la candidate naturelle : son style au trait de
+24 px est celui de `MenuIcon.vue`, et `lucide-vue-next` charge uniquement les icônes importées. On
+remplace **tous les emoji et glyphes** utilisés comme icônes : ☀️ 🗄️ ⚙️ 👉 ✏️ 👁 📷 📥 🗑 🌳 ▼ ▲ ▶ × ✕
+✓ ⋮ Ø « ‹ ›. Chaque icône décorative reçoit `aria-hidden="true"` ; chaque bouton qui n'affiche
+qu'une icône reçoit un `aria-label`.
+
+![R5, avant/après sur la barre supérieure et les widgets : emoji et glyphes, lus « armoire à dossiers » ou « triangle noir » par les lecteurs d'écran, remplacés par des icônes au trait de la même famille que le menu, aux noms accessibles explicites](audit_design_rgaa/r5.png)
+
+#### R6 — Les formes et la densité
+
+- **Trois rayons seulement** : 4 px pour les champs et boutons, 8 px pour les cartes et menus,
+  9999 px pour les pastilles. Le thème strict garde 0.
+- **Une grille d'espacement de 4 px**, déjà présente dans les variables : il faut l'appliquer
+  partout.
+- **Des cibles cliquables de 24×24 px au moins** : croix d'étiquette, chevrons, icônes de barre
+  d'outils. C'est une bonne pratique WCAG 2.2.
+
+![R6, avant/après : des étiquettes many2many de 11 px dont la croix mesure 7×16 px, puis de 13 px avec un bouton de retrait de 24×24 px ; un pied de liste qui passe sur deux lignes, puis tient sur une seule ; une dizaine de rayons d'angle, puis trois](audit_design_rgaa/r6.png)
+
+---
+
+## 2. Audit RGAA, thématique par thématique
+
+Légende : 🔴 non conforme sur tous les écrans (composant partagé) · 🟠 non conforme localement ou
+fragile · 🟢 conforme d'après les tests · ⚪ non applicable ou non testé.
+
+| # | Thématique | État | Constats principaux |
+|---|---|---|---|
+| 1 | Images | 🟠 | Emoji décoratifs restitués (🗄️ « armoire à dossiers ») ; SVG des boutons sans `aria-hidden` ; photo d'élève avec `alt=""` (`ImageField.vue:11`) alors que c'est une information. 🟢 Le graphique en anneau du tableau de bord a `role="img"` et `aria-label`. |
+| 2 | Cadres | ⚪ | — |
+| 3 | Couleurs | 🔴 | Voir §2.1. Contrastes de texte insuffisants (indigo, gris secondaire, astérisque d'obligation, champs inactifs à `opacity:.55`, thème sombre) ; limites des champs à 1,13:1 ; onglet actif signalé par la seule couleur. |
+| 4 | Multimédia | ⚪ | Capture par webcam : sans objet. |
+| 5 | Tableaux | 🟠 | `<table>` avec `<th>` : 🟢. Mais en-têtes vides (colonnes de cases et d'actions), pas de `scope`, tri sans `aria-sort`. |
+| 6 | Liens | 🟠 | Liens « Ouvrir » répétés au tableau de bord, peu explicites hors contexte (rattacher l'intitulé de la ligne par `aria-describedby`). |
+| 7 | Scripts | 🔴 | Voir §2.2. Composants maison sans rôle ni état ARIA ; actions à la souris seulement ; aucun message de statut restitué. |
+| 8 | Éléments obligatoires | 🔴 | 🟢 `lang="fr"` et doctype. 🔴 Le titre de page vaut toujours « Skolastix » (critère 8.6) : il devrait suivre l'écran, par exemple « 6A — Classes — Skolastix ». |
+| 9 | Structuration | 🔴 | **Aucune région** (`header`, `nav`, `main`) dans l'application. **Pas de `<h1>`** : la fiche commence à `<h3>` (nom de l'enregistrement), les groupes sont en `<h4>`. Le menu n'est pas une liste. |
+| 10 | Présentation | 🔴 | Voir §2.3. Focus invisible ou très faible sur plusieurs composants ; pas d'adaptation à 200 % (720 px de large) ; aide qui ne s'ouvre qu'au survol. |
+| 11 | Formulaires | 🔴 | Voir §2.4. **Aucun libellé associé à son champ** ; obligation signalée par un « * » rouge seul ; erreurs par notification éphémère, sans lien avec le champ. |
+| 12 | Navigation | 🔴 | 🟢 Menu + fil d'Ariane (deux systèmes de navigation). 🔴 Pas de lien d'évitement ; pas de régions ; ordre de tabulation perturbé (listes déroulantes restées ouvertes, menus téléportés inatteignables). |
+| 13 | Consultation | 🟠 | Animations sans `prefers-reduced-motion` ; accessibilité des exports PDF et des impressions non vérifiée ; expiration de session à vérifier (critère 13.1). |
+
+### 2.1 Contrastes mesurés (thème clair, fiche Classe)
+
+| Élément | Couleurs | Ratio | Exigé |
+|---|---|---|---|
+| Sous-menu (« Liste », « Vœux », « Périodes »…) | `#64748B` sur `#E9EBED` | **3,99** | 4,5 |
+| Menu actif « Classes » | `#6366F1` sur `#E9EFF6` | **3,87** | 4,5 |
+| « Ressources », « Actions », titres de groupe | `#6366F1` sur `#F1F5F9` | **4,08** | 4,5 |
+| « Ajouter une ligne… », « Assistant », onglet actif | `#6366F1` sur blanc ou presque | 4,27–4,47 | 4,5 |
+| Badge « 8 éléments sur 8 » | `#6366F1` sur `#DBDFF7` | **3,40** | 4,5 |
+| Badge de sélection « ✓ 1 » | `#6366F1` sur `#CDD1F7` | **3,00** | 4,5 |
+| Astérisque d'obligation | `#EF4444` sur `#F1F5F9` | **3,44** | 4,5 |
+| Chevrons ▼ des listes déroulantes (9 px) | `#64748B` sur `#F1F5F9`, avec opacité | **1,35** | 3 (composant) |
+| Séparateur du fil d'Ariane | — | 1,94 | décoratif, toléré |
+| Limite d'un champ | `#E2E8F0` sur `#F1F5F9` | **1,13** | 3 (composant) |
+| **Thème sombre** : textes d'accent | `#6366F1` sur `#1E293B` | **2,32** | 4,5 |
+
+Tout se corrige d'un coup par les jetons de la recommandation R2, sans retoucher les composants un
+par un.
+
+### 2.2 Scripts et composants interactifs (thématique 7)
+
+**Messages de statut (critère 7.5).** Toutes les notifications (`App.vue:181`) apparaissent sans
+`aria-live` : succès d'enregistrement, erreurs de validation, échecs serveur. Un utilisateur de
+lecteur d'écran n'est **jamais informé** du résultat de ses actions. Le seul `aria-live` de
+l'application est dans le panneau de l'assistant.
+
+**Fenêtres modales** (`BaseModal.vue`, `ConfirmModal.vue`) :
+
+- pas de `role="dialog"` ni d'`aria-modal`, et pas d'`aria-labelledby` vers le titre ;
+- **pas de touche Échap**, pas de focus placé à l'ouverture, pas de piège à focus, pas de retour
+  du focus au bouton d'origine à la fermeture ;
+- un bouton de fermeture `×` sans nom accessible.
+
+Comme toutes les popins passent par ce composant (assistants, filtres, exports, confirmations),
+**une correction au même endroit les règle toutes**.
+
+**Menus déroulants** (`DropdownMenuButton.vue`, utilisé notamment par le menu « Actions ») :
+
+- `role="menu"` est déclaré, mais sans le comportement attendu : pas d'`aria-expanded`, pas de
+  flèches, pas d'Échap, pas de déplacement du focus ;
+- le panneau est téléporté en fin de `<body>`, donc Tab ne l'atteint jamais après l'ouverture.
+
+**Actions à la souris seulement (critère 7.3) :**
+
+| Action | Composant | Effet |
+|---|---|---|
+| **Choisir une couleur** | `ColorSwatchPicker.vue` : déclencheur en `<div @click>` | **Impossible au clavier** (vérifié dans le navigateur : l'élément est absent de l'ordre de tabulation) |
+| Ouvrir ou sélectionner une ligne de liste | `GenericListRow.vue` : `<tr @click>` sans `tabindex` | Bloquant : la fiche est inaccessible au clavier depuis une liste |
+| Cocher une ligne | la case a `pointer-events:none` et aucun `@change` | Au clavier, Espace coche la case mais la sélection ne suit pas : état incohérent |
+| Trier une colonne | `<div @click>` | Impossible |
+| Retirer une étiquette many2many | `<span @mousedown>×` | Impossible, sauf Retour arrière sur la dernière |
+| Vider un many2one | `<span @mousedown>×` | Impossible |
+| Libellés « Oui » / « Non » de l'interrupteur | `<span @click>` | Contourné : la case cachée reste atteignable |
+| Ouvrir l'aide « ? » | `<span>` au survol | Impossible |
+| « Ajouter une ligne… », redimensionner ou déplacer une colonne | `<tr @click>`, `mousedown` | Impossible |
+
+**Rôles et états absents (critère 7.1)** :
+
+- **listes de choix** : `role="combobox"`, `listbox`, `option`, `aria-expanded`,
+  `aria-activedescendant`, `aria-selected` ;
+- **onglets** : `tablist`, `tab`, `tabpanel`, `aria-selected` ;
+- **interrupteur** : `role="switch"` ;
+- **groupes du formulaire** : ni `fieldset`/`legend` ni `role="group"`.
+
+### 2.3 Présentation (thématique 10)
+
+**Focus visible (critère 10.7).**
+
+- 🟢 Les boutons gardent l'anneau natif du navigateur.
+- 🔴 L'interrupteur cache sa case (`width:0; height:0; opacity:0`) sans styliser le curseur au
+  focus : **le focus devient invisible** (vérifié : il y passe entre « Établissement » et
+  « Professeur principal » sans rien montrer).
+- 🟠 19 `outline: none` remplacent l'anneau par une ombre indigo à 15–20 % d'opacité, de 1,3:1
+  environ, parfois accompagnée d'un changement de couleur de bordure de 1 px. C'est trop faible.
+
+Le correctif est une règle globale :
+
+```css
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+```
+
+On retire ensuite tous les `outline: none`.
+
+**Adaptation au zoom (critères 10.4 et 10.11).** À 720 px de large, soit un zoom de 200 % sur un
+écran de 1440 px :
+
+- la barre supérieure coupe le menu utilisateur ;
+- les champs se tronquent (« 6A » devient « 6A( »), et le contenu déborde hors de l'écran sans
+  barre de défilement, car `body { overflow: hidden; height: 100vh }` ;
+- le menu latéral reste déplié et mange un tiers de la largeur.
+
+Il faut au moins :
+
+- replier le menu automatiquement sous 1024 px ;
+- passer le formulaire sur une colonne (paires libellé/champ empilées) ;
+- autoriser le défilement vertical du panneau de fiche.
+
+**Contenus au survol (critère 10.13).** L'infobulle « ? » ne s'ouvre qu'au survol et ne
+s'atteint pas au clavier. Les nombreux `title` (90 occurrences) n'apparaissent ni au clavier ni
+sur écran tactile.
+
+### 2.4 Formulaires (thématique 11) : le point le plus grave
+
+**Libellés (critère 11.1).**
+
+- `FormLayoutGrid` émet `<label for="code">`, mais **aucun champ ne porte l'`id` correspondant**
+  (`GenericForm.vue:1338`). Mesure faite sur la fiche Classe : **0 champ nommé sur 23**.
+- Un lecteur d'écran annonce donc « zone d'édition » sans dire laquelle, et cliquer sur le
+  libellé ne place pas le curseur.
+
+La correction est simple et centrale :
+
+- générer un `id` unique par champ (`field-${formUid}-${key}`) ;
+- le transmettre aux champs natifs ;
+- le transmettre aussi à chaque widget, par une prop `inputId` du contrat de widget
+  (`widgets/registry.ts`).
+
+**Ce qui reste hors libellé.** Le badge « ✏️ Modifié » et l'infobulle vivent aujourd'hui dans le
+`<label>` : ils en sortent, ou deviennent un `aria-describedby`.
+
+**Champs obligatoires (critère 11.10).**
+
+- Le « * » rouge seul ne suffit pas : il faut une mention « * champ obligatoire » en tête de
+  formulaire, et `aria-required` sur les widgets maison.
+- `SearchableSelect` et `SearchableMultiSelect` **reçoivent la prop `required` mais l'ignorent**.
+
+**Erreurs (critères 11.10 et 11.11).**
+
+- L'erreur s'affiche par une notification qui disparaît, loin du champ.
+- Il faudrait un message sous le champ, relié par `aria-describedby`, plus
+  `aria-invalid="true"` et le focus envoyé sur le premier champ fautif.
+
+**Champs des listes.** Les cases à cocher des lignes, la case « tout sélectionner », les cellules
+éditées en ligne et le `<select>` d'ajout de `Many2ManyOrderedList` n'ont **aucun nom
+accessible**.
+
+---
+
+## 3. Revue des widgets génériques, un par un
+
+Pour chaque widget : ce qu'il fait, ce qui manque par rapport à Odoo (référence naturelle, puisque
+l'architecture s'en inspire), puis le clavier, l'ARIA et le visuel.
+
+### 3.1 Many2many : `SearchableMultiSelect.vue` (priorité n° 1)
+
+**Ce qu'il fait aujourd'hui** (observé sur le champ « Parties de classe » d'un groupe) :
+
+- les valeurs sont des étiquettes indigo pâle de 11 px, avec une croix de 7×16 px ;
+- un clic ouvre une liste **pleine largeur** de **toutes** les options, les options déjà choisies
+  restant visibles avec une coche ✓ ;
+- la saisie filtre la liste côté navigateur ;
+- un clic sur une option **coche ou décoche** sans fermer la liste ;
+- Retour arrière retire la dernière étiquette.
+
+**Écarts avec le `many2many_tags` d'Odoo.**
+
+| Fonction | Odoo | Skolastix |
+|---|---|---|
+| Liste proposée | ~8 résultats, **déjà choisis exclus**, recherche serveur | Toutes les options préchargées (ou 50 au plus en source dynamique), filtre côté client |
+| « Rechercher plus… » | Ouvre une fenêtre de liste avec recherche, filtres, regroupement et sélection multiple | **Absent** : avec 800 élèves ou 60 enseignants, on fait défiler |
+| Création à la volée | « Créer « xxx » » et « Créer et modifier… » | **Absent** |
+| Étiquettes | Couleur propre (champ `color`), clic pour ouvrir la fiche liée (option) | Toutes identiques, sans lien |
+| Recherche | Insensible à la casse et aux accents (`ilike` + `unaccent`) | Casse ignorée, **accents non** : « eleve » ne trouve pas « Élève » |
+| Valeur absente des options | Toujours affichée (le `display_name` vient du serveur) | **Masquée silencieusement** (`selectedOptions` filtre ce qui n'est pas dans `options`) : risque de croire un champ vide |
+| Modes par élément | — | 🟢 `itemModeOptions`, un vrai plus métier |
+
+**Clavier et ARIA.**
+
+- 🟢 Flèches, Entrée et Échap fonctionnent dans la saisie.
+- 🔴 La flèche ▼ est un `<span @click>` et la croix d'étiquette un `<span @mousedown>`.
+- 🔴 Aucun rôle `combobox` / `listbox` / `option`, pas d'`aria-expanded`,
+  d'`aria-activedescendant` ni d'`aria-selected`.
+- 🔴 Pas de libellé associé (§2.4).
+- 🔴 Après Tab, la liste reste ouverte, comme pour le many2one.
+
+**Proposition de refonte.**
+
+1. **Composant d'autocomplétion commun au many2one et au many2many**, construit sur le motif ARIA
+   *combobox* : saisie, liste, option active annoncée.
+2. **Recherche serveur** systématique, avec délai de frappe, sur `display_name`, insensible aux
+   accents. On ajoute un paramètre `exclude_ids` pour ne pas reproposer les valeurs déjà choisies.
+3. **Liste limitée à 8 résultats**, suivie de trois entrées :
+   - « Rechercher plus… » ouvre `GenericListModal` en mode sélection multiple. Ce mode existe déjà
+     pour `OwnedRelationField`, avec la recherche, les filtres et le regroupement de la liste
+     générique ;
+   - « Créer « xxx » » crée l'enregistrement par `display_name` quand le modèle le permet (droit de
+     création et un seul champ obligatoire) ;
+   - « Créer et modifier… » ouvre le formulaire en modale, prérempli.
+4. **Sélection fermante** : choisir une option ferme la liste et vide la saisie, comme dans Odoo.
+   La sélection multiple passe par « Rechercher plus… ».
+5. **Étiquettes**, de 12–13 px :
+   - couleur de l'enregistrement si le modèle a un champ `color`, gris neutre sinon ;
+   - **vrai `<button>` de retrait** de 24 px, avec `aria-label="Retirer 6A – Groupe 1"` ;
+   - option `open_on_click` pour ouvrir la fiche liée.
+6. **Valeurs absentes des options** : les afficher à partir du `display_name` renvoyé par l'API,
+   jamais les masquer.
+
+### 3.2 Many2one : `SearchableSelect.vue`
+
+- **Mêmes manques que le many2many** : pas de « Rechercher plus… », pas de création, pas de bouton
+  d'ouverture de la fiche liée (le lien interne d'Odoo). En lecture seule, la valeur est un simple
+  texte.
+- **Au focus, la valeur affichée disparaît** (`handleFocus` vide la saisie), alors que le
+  commentaire du code annonce « sélectionner tout le texte ». On croit le champ vidé, comme je
+  l'ai constaté en tabulant sur « Établissement ».
+- **Après Tab**, la liste reste ouverte, et on se retrouve avec deux listes ouvertes à l'écran.
+  Tab ne valide pas l'option active.
+- **La croix d'effacement** répond à `mousedown` seulement : on ne peut pas vider le champ au
+  clavier.
+- **La prop `required` est ignorée**. Un sélecteur CSS invalide (`:contains('Aucun')`,
+  l. 402) fait ignorer toute sa règle.
+
+→ À traiter avec le composant commun de la §3.1. On y ajoute un bouton « Ouvrir » (flèche
+interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
+
+### 3.3 Many2many ordonné : `Many2ManyOrderedList.vue`
+
+- **Fonctions.** Tableau, ▲▼ pour réordonner, ✕ pour retirer, et un `<select>` natif suivi d'un
+  bouton « Ajouter », **un élément à la fois et sans recherche**.
+- **Manques.**
+  - Pas de glisser-déposer pour réordonner (le widget `handle` d'Odoo) ; à garder au clavier avec
+    les boutons existants.
+  - Pas d'ajout multiple ni de recherche : il faut l'autocomplétion de la §3.1.
+  - En mode association, le retrait est immédiat, sans confirmation ni annulation.
+- **Bogue.** Les boutons ▲▼✕ font `@click.prevent` et non `.stop` : avec `openScreen`, le clic
+  remonte à la ligne et déclenche aussi la navigation.
+- **Accessibilité.**
+  - Ligne cliquable à la souris seulement.
+  - Boutons ▲▼✕ nommés par `title` seul ; un lecteur d'écran lit « triangle noir pointant vers le
+    haut ».
+  - En-têtes `<th>` vides ; `<select>` et cellules numériques sans libellé.
+- **Visuel.** Rouges en dur `#fef2f2`, `#fecaca`, `#fee2e2` ; une boîte bordée dans une boîte.
+
+### 3.4 One2many possédé : `OwnedRelationField.vue`
+
+- **Fonctions.** Étiquettes ou petit tableau en lecture, plus un crayon ✏️ qui ouvre une fenêtre
+  de liste.
+- **Manque majeur face à Odoo** : la **liste éditable directement dans le formulaire**, avec
+  « Ajouter une ligne » et des cellules modifiables sur place. Ici, tout passe par une popin, et
+  une ligne nouvelle s'affiche « Nouveau ».
+- **Proposition** : réutiliser `ListPreviewField` / la liste générique en mode intégré éditable
+  dans la fiche, la popin restant une option.
+- **Accessibilité.** Bouton emoji ✏️ / 👁 nommé par `title` seul ; ligne cliquable à la souris
+  seulement.
+
+### 3.5 `RelationBrowserField.vue` et `ListPreviewField.vue`
+
+- **`RelationBrowserField`** affiche une loupe seule, **sans résumé** de ce qui est lié (ni
+  nombre, ni étiquettes). Vide en lecture seule, il n'affiche rien, pas même « — ». Proposition :
+  afficher « 12 élèves » suivi de l'icône, sur le modèle du bouton intelligent d'Odoo.
+- **`ListPreviewField`** hérite de tous les défauts de la liste générique (§2.2). Point
+  d'attention : `disabled` ne coupe que la sélection multiple. Ajout, suppression et édition
+  restent possibles si `listConfig` les autorise. **À vérifier côté droits.**
+
+### 3.6 Booléen : `BaseToggle.vue`
+
+- **Interrupteur partout.** Odoo réserve l'interrupteur (`boolean_toggle`) aux réglages à effet
+  immédiat et utilise une **case à cocher** dans les formulaires enregistrés en bloc. Proposition :
+  une case par défaut, l'interrupteur en option par `widget`.
+- **Focus invisible** (§2.3). **Pas de nom accessible** : le `<label>` n'enveloppe que le curseur,
+  et le libellé du formulaire n'est pas associé. Pas de `role="switch"`.
+- **Libellés « Oui » / « Non »** en `<span @click>`. Rond gris foncé peu élégant ; couleurs d'état
+  en dur.
+- **Incohérence** : `SystemSettingValueField` affiche le booléen par une case native brute.
+
+### 3.7 Durée, heure, créneau : `DurationInput`, `ClockTimeField`, `TimeslotPickerField`
+
+- 🟢 Ces widgets reposent sur des `<select>` ou `<input type="time">` natifs, utilisables au
+  clavier.
+- 🔴 **Bordure transparente au repos** : le champ ne ressemble pas à un champ. Focus en ombre à
+  15 % d'opacité : invisible ou presque. Pas de nom accessible.
+- 🟠 **`ClockTimeField`** ramène la valeur dans les bornes **sans prévenir**. Il faudrait un
+  message.
+- 🟠 **`TimeslotPickerField`** propose les créneaux sur 24 h, soit 96 options au pas de
+  15 minutes. Il devrait se limiter à la plage horaire de l'établissement.
+
+### 3.8 Couleur : `ColorSwatchPicker.vue`
+
+- 🔴 **Inutilisable au clavier** : le déclencheur est une `<div>` (§2.2) et le panneau ne reçoit
+  pas le focus.
+- **Pastilles** de 22 px, nommées par leur seul code hexadécimal (`title="#3498DB"`), sans
+  `aria-pressed` pour l'état actif. Saisie hexadécimale sans libellé ni validation.
+- **Visuel pensé pour fond sombre** : blancs translucides invisibles sur fond clair, champ
+  hexadécimal quasi noir, `Ø` pour « aucune couleur ». Positionnement manuel, alors que tout le
+  reste utilise Floating UI.
+- **Couleur par défaut incohérente** : `#3B82F6` en liste, `#3498DB` en formulaire.
+- **Proposition** : un bouton déclencheur (pastille plus nom de la couleur), un panneau en grille
+  navigable aux flèches, des pastilles nommées (« Bleu », « Vert »…), une palette de 12 couleurs
+  harmonisée avec la nouvelle charte et contrastée avec un texte blanc ou noir. C'est utile aussi
+  pour les cartes de cours de l'emploi du temps.
+
+### 3.9 Image et webcam : `ImageField.vue`, `WebcamCaptureModal.vue`
+
+- **Photo d'élève avec `alt=""`** : il faudrait `alt="Photo de {nom}"`. Pas d'agrandissement au
+  clic (Odoo propose un aperçu). Emoji 📷. Variable `--color-primary` inexistante.
+- **Webcam** :
+  - message d'erreur sans `role="alert"` ;
+  - SVG non masqué aux lecteurs d'écran ;
+  - identifiant de masque SVG fixe (`face-hole`), qui entrerait en collision si deux instances
+    coexistaient ;
+  - hérite des défauts de `BaseModal`.
+
+### 3.10 Fichier : `BinaryFileField.vue`
+
+- **Boutons emoji** 📥 (« boîte de réception », un sens faux pour « télécharger ») et 🗑, nommés
+  par `title` seul.
+- **Taille dépassée** signalée par un `window.alert`, incohérent avec les notifications.
+- **Effacement sans confirmation** ni annulation. Pas de zone de glisser-déposer.
+
+### 3.11 `SystemSettingValueField.vue`
+
+- 🟢 **Secret** bien traité (`autocomplete="new-password"`), mais sans bouton afficher/masquer.
+- **Case native brute** pour le booléen (§3.6) ; champs sans `id`, donc sans libellé.
+
+### 3.12 Champs natifs du formulaire (texte, nombre, date, liste)
+
+- **Bons choix techniques** : les champs natifs sont accessibles par nature. Il ne leur manque que
+  l'`id` du libellé (§2.4).
+- **Fond gris, bordure invisible** (§1.2 b). Champs inactifs à `opacity:.55`, qui rend le texte
+  illisible : utiliser plutôt une couleur de texte secondaire.
+
+### 3.13 Coquille et composants transverses
+
+- **Onglets du formulaire** : boutons simples, sans motif `tablist` ; l'onglet actif est signalé
+  par la seule couleur. Badge de compteur de 11 px en blanc.
+- **Infobulle « ? »** (`BaseTooltip`) : `<span>` non focusable, ouverte au survol seulement.
+  Couleur sarcelle `rgba(1,128,165)` étrangère à la charte.
+- **Pagination** `« ‹ › »` : boutons qui n'affichent qu'une icône, **sans aucun nom**, pas même un
+  `title`.
+
+---
+
+## 4. Plan d'action proposé
+
+Les lots sont ordonnés pour que chacun rende le suivant moins coûteux. Chaque lot se vérifie
+ainsi :
+
+- **tests Vitest** ajoutés aux tests de composants existants (rôle, nom accessible, clavier) ;
+- **contrôle automatique** avec `@axe-core/playwright` dans les tests e2e déjà en place
+  (`frontend/e2e/`), sur un échantillon d'écrans fixé ;
+- **passage au lecteur d'écran** (NVDA sous Windows, Orca sous Linux).
+
+| Lot | Contenu | Effet | Ampleur |
+|---|---|---|---|
+| **1. Fondations accessibles** | `id` et libellés associés (§2.4) ; `:focus-visible` global et retrait des `outline:none` ; `aria-live` sur les notifications ; titre de page par écran ; régions `header`/`nav`/`main` et `<h1>` ; lien d'évitement ; `aria-label` sur tous les boutons à icône seule | Lève les non-conformités qui touchent 100 % des écrans | Moyen, très centralisé |
+| **2. Jetons et charte** | R1 (jetons sémantiques, stylelint, variables manquantes, code mort) puis R2–R4 (palette, surfaces, Inter locale, échelle typographique) | Change le visage de l'application ; corrige d'un coup tous les contrastes | Moyen ; le passage aux jetons est mécanique |
+| **3. Icônes** | R5 : Lucide, suppression des emoji et glyphes | Cohérence visuelle, restitution vocale propre | Petit à moyen |
+| **4. Modales et menus** | `BaseModal` / `ConfirmModal` en `dialog` (Échap, piège et retour du focus) ; `DropdownMenuButton` au motif `menu` complet | Toutes les popins d'un coup | Petit |
+| **5. Autocomplétion many2one / many2many** | §3.1 et §3.2 : composant combobox commun, recherche serveur insensible aux accents, « Rechercher plus… », création à la volée, étiquettes refaites | Le plus gros gain d'ergonomie au quotidien | Moyen à gros, avec une petite partie backend (`exclude_ids`, recherche insensible aux accents) |
+| **6. Liste générique au clavier** | Lignes focusables (flèches et Entrée), sélection réelle par case, tri en `<button>` avec `aria-sort`, pagination nommée | Rend les listes utilisables sans souris | Moyen |
+| **7. Autres widgets** | Couleur (§3.8), booléen (§3.6), one2many éditable dans la fiche (§3.4), fichier, image, durée, heure | Finitions | Moyen, à étaler |
+| **8. Zoom à 200 %** | Menu replié automatiquement, formulaire sur une colonne, défilement de la fiche | Critères 10.4 et 10.11 | Moyen |
+
+**Avant d'écrire du code**, conformément au cycle d'évolution du projet :
+
+- reporter dans `specs/architecture.md` les règles qui deviennent durables : jetons de couleur,
+  contrat d'accessibilité des widgets (`inputId`, `aria-*`), bibliothèque d'icônes ;
+- décrire dans `specs/spec.md` les comportements fonctionnels nouveaux du many2many (« Rechercher
+  plus… », création à la volée).

@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes avant/après — audit design Skolastix (R1 à R6)</title>
+<!--
+  Source des images insérées dans specs/audit_design_rgaa.md (§1.4, R1 à R6).
+  Chaque <figure class="cmp"> est capturée en PNG par capture.mjs (même dossier).
+  « Avant » reprend les valeurs réelles de frontend/src/assets/main.css et des composants (relevées
+  le 2026-12-23 dans le navigateur) ; « Après » applique la proposition. Les maquettes « après »
+  sont cumulatives : R3 inclut la palette de R2, R4 la typographie… sauf R1, changement invisible
+  par nature (mêmes couleurs, rangées dans des jetons).
+  Outfit est chargée comme le fait l'application aujourd'hui (Google Fonts) ; Inter vient du
+  fichier local livré avec VitePress (site/node_modules).
+-->
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap');
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', sans-serif; color: #18181B; }
+
+/* ---------- Cadre des comparaisons ---------- */
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', sans-serif; color: #18181B; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.4 'InterLocal', sans-serif; color: #52525B; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.col-label { font: 600 12px/1 'InterLocal', sans-serif; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.col-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+.col-label.b { color: #9F1239; } .col-label.b .dot { background: #E11D48; }
+.col-label.a { color: #0F766E; } .col-label.a .dot { background: #0F766E; }
+.panel { border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; }
+.notes { margin-top: 10px; font: 400 12.5px/1.5 'InterLocal', sans-serif; color: #3F3F46; padding-left: 16px; }
+.notes li { margin-bottom: 2px; }
+.notes b { font-weight: 600; }
+.pin { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; font: 700 10.5px/1 'InterLocal', sans-serif; color: #fff; background: #E11D48; vertical-align: 1px; flex: none; }
+.after-wrap .pin { background: #0F766E; }
+.pinned { position: relative; }
+.pinned > .pin { position: absolute; top: -7px; right: -7px; z-index: 3; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* =======================================================================
+   AVANT : valeurs actuelles (main.css + composants)
+   ======================================================================= */
+.before {
+  --bg: #FFFFFF; --bg2: #F8FAFC; --surf: #F1F5F9; --border: #E2E8F0; --border-strong: #97B0D4;
+  --text: #0F172A; --text2: #334155; --muted: #64748B;
+  --accent: #6366F1; --danger: #EF4444;
+  font-family: 'Outfit', sans-serif; color: var(--text); background: var(--bg);
+}
+/* =======================================================================
+   APRÈS : jetons proposés (piste A, sarcelle, neutres « zinc »)
+   ======================================================================= */
+.after {
+  --bg: #FFFFFF; --bg2: #FAFAFA; --surf: #F4F4F5; --border: #E4E4E7; --border-control: #8A8A93;
+  --text: #18181B; --text2: #3F3F46; --muted: #71717A;
+  --accent: #0F766E; --accent-hover: #115E59; --accent-subtle: #E3F1EF; --on-accent-subtle: #115E59;
+  --focus: #0F766E; --danger: #B91C1C;
+  font-family: 'InterLocal', sans-serif; color: var(--text); background: var(--bg);
+  font-feature-settings: 'cv11' 1;
+}
+
+/* ---------- Mini-application (R2) ---------- */
+.mini { display: grid; grid-template-columns: 172px 1fr; height: 372px; }
+.side { border-right: 1px solid var(--border); padding: 10px 0; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 2px 14px 12px; font-weight: 700; font-size: 15px; }
+.brand .logo { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; color: #fff; font-size: 12px; }
+.mi { display: flex; align-items: center; gap: 9px; padding: 8px 14px; font-size: 13.5px; }
+.smi { padding: 6px 14px 6px 40px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.main { display: flex; flex-direction: column; min-width: 0; }
+.topbar { height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.crumb { display: flex; align-items: center; gap: 6px; }
+.formhead { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.formhead .rec { font-weight: 700; font-size: 14px; }
+.tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.tab { padding: 9px 10px; font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.formbody { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text); white-space: nowrap; }
+.row-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); margin-top: auto; }
+
+/* R2 avant */
+.before .side { background: var(--surf); }
+.before .brand .logo { background: var(--accent); }
+.before .mi { color: var(--text2); }
+.before .mi.open { color: var(--accent); }
+.before .smi { color: var(--muted); }
+.before .smi::before { content: '•'; color: #94A3B8; margin-left: -12px; margin-right: 4px; }
+.before .smi.active { color: var(--accent); background: rgba(59,130,246,.05); font-weight: 500; }
+.before .topbar { background: var(--bg2); }
+.before .assist { color: var(--accent); font-weight: 600; display: flex; gap: 5px; align-items: center; }
+.before .formhead { background: var(--bg2); }
+.before .btn-outline { color: var(--accent); border-color: var(--accent); }
+.before .tab { color: var(--text2); }
+.before .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.before .sec-title { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .7px; text-transform: uppercase; border-left: 3px solid var(--accent); padding-left: 8px; }
+.before .badge { background: rgba(99,102,241,.25); color: var(--accent); border: 1px solid var(--accent); border-radius: 9999px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; }
+.before .link { color: var(--accent); font-size: 13px; font-weight: 500; }
+.before .btn-primary { background: linear-gradient(135deg, #6366F1, #4F46E5); color: #fff; border: none; box-shadow: 0 4px 10px rgba(99,102,241,.25); }
+
+/* R2 après */
+.after .side { background: var(--bg2); }
+.after .brand .logo { background: var(--accent); }
+.after .mi { color: var(--text2); }
+.after .mi.open { color: var(--text); font-weight: 600; }
+.after .smi { color: var(--text2); }
+.after .smi.active { color: var(--on-accent-subtle); background: var(--accent-subtle); font-weight: 600; border-radius: 6px; margin: 0 8px; padding-left: 32px; box-shadow: inset 3px 0 0 var(--accent); }
+.after .topbar { background: var(--bg); }
+.after .assist { color: var(--text2); font-weight: 500; display: flex; gap: 5px; align-items: center; }
+.after .formhead { background: var(--bg); }
+.after .btn-outline { color: var(--text); border-color: #D4D4D8; }
+.after .tab { color: var(--muted); font-weight: 500; }
+.after .tab.active { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.after .sec-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.after .badge { background: var(--surf); color: var(--text2); border-radius: 9999px; padding: 1px 8px; font-size: 12px; font-weight: 500; }
+.after .link { color: var(--accent); font-size: 13px; font-weight: 600; }
+.after .btn-primary { background: var(--accent); color: #fff; border: 1px solid var(--accent); }
+
+/* ---------- Champs (R2, R3) ---------- */
+.grid2 { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; align-items: center; }
+.lab { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.req { margin-left: 3px; }
+.ctrl { height: 34px; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 13px; border-radius: 4px; min-width: 0; }
+.ctrl .ph { color: var(--muted); }
+.before .lab { color: var(--text2); }
+.before .req { color: var(--danger); }
+.before .ctrl { background: var(--surf); border: 1px solid var(--border); }
+.before .chev { font-size: 9px; color: var(--muted); opacity: .7; }
+.before .ctrl.focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(99,102,241,.2); background: var(--surf); }
+.after .lab { color: var(--text2); font-weight: 500; }
+.after .req { color: var(--danger); }
+.after .ctrl { background: #fff; border: 1px solid var(--border-control); }
+.after .chev { color: var(--text2); display: flex; }
+.after .ctrl.focus { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.sw { width: 20px; height: 20px; border-radius: 50%; background: #3498DB; }
+.tg { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.before .tg .track { width: 40px; height: 22px; border-radius: 11px; background: #F8FAFC; border: 1px solid var(--border); position: relative; }
+.before .tg .track::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #334155; }
+.after .tg .box { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--border-control); background: #fff; }
+
+/* Groupe de formulaire (R3) */
+.before .group { background: var(--surf); border: 1px dashed var(--border); border-radius: 6px; padding: 10px 12px 12px; }
+.before .group .sec-title { margin-bottom: 10px; }
+.after .group { padding: 4px 0 6px; }
+.after .group + .group { border-top: 1px solid var(--border); padding-top: 14px; }
+.after .group .sec-title { margin-bottom: 10px; }
+.after .group .sec-desc { font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
+
+/* ---------- R1 : jetons ---------- */
+.tok { padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; font-family: 'InterLocal', sans-serif; }
+.tok-h { font-size: 12.5px; font-weight: 600; color: #3F3F46; margin-bottom: 2px; }
+.trow { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 12px; min-height: 30px; }
+.trow code { font: 11.5px/1.35 ui-monospace, 'DejaVu Sans Mono', monospace; color: #3F3F46; }
+.trow code .f { color: #71717A; }
+.trow code .bad { color: #BE123C; font-weight: 600; }
+.trow code .good { color: #0F766E; font-weight: 600; }
+.sample { font-family: 'Outfit', sans-serif; font-size: 12.5px; color: #0F172A; padding: 5px 10px; border-radius: 4px; justify-self: start; white-space: nowrap; }
+.swatches { display: flex; gap: 0; margin-top: 4px; border-radius: 6px; overflow: hidden; border: 1px solid #E4E4E7; }
+.swatches div { flex: 1; height: 26px; display: flex; align-items: center; justify-content: center; font: 600 10px/1 'InterLocal', sans-serif; color: #3F3F46; }
+.tok-tree { font: 12px/1.6 ui-monospace, 'DejaVu Sans Mono', monospace; color: #27272A; background: #FAFAFA; border: 1px solid #E4E4E7; border-radius: 6px; padding: 10px 12px; }
+.tok-tree .c { color: #71717A; }
+.tok-tree .k { color: #0F766E; font-weight: 600; }
+
+/* ---------- R4 : typographie ---------- */
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { text-align: left; font-weight: 600; }
+.tbl td.n, .tbl th.n { text-align: right; }
+.before .tbl th { font-size: 13px; color: var(--text2); background: var(--surf); padding: 7px 10px; }
+.before .tbl td { font-size: 13px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.before .tbl td.n { text-align: left; }
+.before .tbl th.n { text-align: left; }
+.before .chip { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: rgba(99,102,241,.08); border: 1px solid rgba(99,102,241,.25); }
+.before .neg { color: var(--danger); font-size: 12px; }
+.before .pos { color: #10B981; font-size: 12px; }
+.before .mini-note { font-size: 10px; color: var(--muted); }
+.after .tbl { font-variant-numeric: tabular-nums; }
+.after .tbl th { font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--border); text-transform: none; }
+.after .tbl td { font-size: 13px; padding: 7px 12px; border-bottom: 1px solid var(--border); }
+.after .chip { font-size: 12px; padding: 1px 8px; border-radius: 9999px; background: var(--surf); color: var(--text2); }
+.after .neg { color: var(--danger); font-weight: 500; }
+.after .pos { color: #15803D; font-weight: 500; }
+.after .mini-note { font-size: 12px; color: var(--muted); }
+.scale { padding: 12px 14px 14px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.scale .lbl { width: 100%; font: 600 11.5px/1.2 'InterLocal', sans-serif; color: #52525B; margin-bottom: 4px; }
+.before .scale span { color: var(--text2); }
+.after .scale span { color: var(--text); }
+
+/* ---------- R5 : icônes ---------- */
+.bar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 14px; height: 44px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.bar .usr { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 9999px; padding: 4px 10px; font-weight: 600; }
+.icrow { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.icrow:last-child { border-bottom: none; }
+.icrow .what { color: var(--muted); font-size: 12px; font-family: 'InterLocal', sans-serif; }
+.icrow .demo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ibtn { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text2); font-size: 14px; }
+.before .ibtn.accent { color: var(--accent); border-color: var(--accent); }
+.after .ibtn { border-color: #D4D4D8; }
+.emoji { font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
+.glyph { font-family: 'Outfit', sans-serif; }
+.empty { display: flex; align-items: center; gap: 8px; }
+.sr { font: 11px/1.3 'InterLocal', sans-serif; color: #9F1239; background: #FFF1F2; border: 1px solid #FECDD3; border-radius: 4px; padding: 2px 6px; }
+.after .sr { color: #115E59; background: #F0FDFA; border-color: #99F6E4; }
+
+/* ---------- R6 : formes et cibles ---------- */
+.m2m { min-height: 38px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 8px; border-radius: 4px; }
+.before .m2m { background: var(--surf); border: 1px solid var(--accent); box-shadow: 0 0 0 2px rgba(99,102,241,.2); }
+.after .m2m { background: #fff; border: 1px solid var(--border-control); }
+.ttag { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.before .ttag { font-size: 11px; padding: 1px 5px; border-radius: 4px; background: rgba(99,102,241,.08); border: 1px solid rgba(99,102,241,.25); }
+.before .ttag .x { font-size: 13px; width: 7px; height: 16px; line-height: 16px; color: var(--muted); position: relative; }
+.after .ttag { font-size: 13px; padding: 0 2px 0 10px; height: 26px; border-radius: 9999px; background: var(--surf); color: var(--text); border: 1px solid #E4E4E7; }
+.after .ttag .x { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--text2); position: relative; }
+.after .ttag .x .ic { width: 14px; height: 14px; }
+.hit-bad::after { content: ''; position: absolute; inset: 0; outline: 1.5px dashed #E11D48; outline-offset: 0; }
+.hit-good::after { content: ''; position: absolute; inset: 0; outline: 1.5px dashed #0F766E; border-radius: 50%; }
+.dim { font: 600 10.5px/1 'InterLocal', sans-serif; padding: 2px 5px; border-radius: 3px; white-space: nowrap; }
+.before .dim { color: #9F1239; background: #FFF1F2; }
+.after .dim { color: #115E59; background: #F0FDFA; }
+.foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border); font-size: 12px; width: 300px; }
+.before .foot .cnt { background: rgba(99,102,241,.25); color: var(--accent); border-radius: 9999px; padding: 2px 7px; font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+.before .foot select, .after .foot select { font: inherit; font-size: 12px; padding: 2px 4px; }
+.before .foot .pp { width: 26px; line-height: 1.05; font-size: 11px; color: var(--text2); }
+.before .pg { display: flex; gap: 2px; }
+.before .pg span { font-size: 11px; color: var(--muted); padding: 0 3px; white-space: nowrap; }
+.after .foot { justify-content: space-between; }
+.after .foot .cnt { color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.after .pg { display: flex; gap: 2px; }
+.after .pg span { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--text2); }
+.radii { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.rbox { display: flex; flex-direction: column; align-items: center; gap: 5px; font: 500 10.5px/1.2 'InterLocal', sans-serif; color: #52525B; }
+.rbox .shape { width: 38px; height: 28px; border: 1.5px solid #71717A; background: #FAFAFA; }
+.r6sec { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.r6sec:last-child { border-bottom: none; }
+.r6h { font: 600 11.5px/1.2 'InterLocal', sans-serif; color: #52525B; margin-bottom: 9px; display: flex; align-items: center; gap: 6px; }
+.row { display: flex; align-items: center; gap: 10px; }
+</style>
+</head>
+<body>
+
+<!-- Sprite d'icônes : mêmes tracés que frontend/src/components/MenuIcon.vue (style Feather/Lucide) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+  <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+  <symbol id="i-chevrons-left" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+</svg>
+
+<!-- =====================================================================
+     R1 — Jetons de couleur
+     ===================================================================== -->
+<figure class="cmp" id="r1">
+  <h2 class="fig-title">R1 — Des jetons de couleur à deux niveaux</h2>
+  <p class="fig-sub">Changement invisible à l'écran : les couleurs restent les mêmes, mais chacune vient d'un jeton nommé. C'est ce qui rend possibles R2 à R6.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant · couleurs codées en dur</div>
+      <div class="panel before"><div class="tok">
+        <div class="tok-h">L'« indigo pâle » d'un même écran : sept recettes différentes</div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.25)">6A – Groupe 1 ×</span><code>rgba(99,102,241,<span class="bad">0.08</span>) <span class="f">SearchableMultiSelect</span></code></div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.12)">6B (survol)</span><code>rgba(99,102,241,<span class="bad">0.12</span>) <span class="f">GenericListRow</span></code></div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.18)">6A (sélectionnée)</span><code>rgba(99,102,241,<span class="bad">0.18</span>) <span class="f">GenericListRow</span></code></div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.25);border:1px solid #6366F1;color:#6366F1;border-radius:9999px">8 éléments sur 8</span><code>rgba(99,102,241,<span class="bad">0.25</span>) <span class="f">badge de liste</span></code></div>
+        <div class="trow"><span class="sample" style="background:rgba(59,130,246,.05);color:#6366F1">Classes (menu actif)</span><code>rgba(<span class="bad">59,130,246</span>,0.05) <span class="f">NotebooksTree</span> — un bleu, pas l'indigo</code></div>
+        <div class="trow"><span class="sample" style="background:#F1F5F9;border:1px solid #6366F1;box-shadow:0 0 0 2px rgba(99,102,241,.15)">Champ au focus</span><code>rgba(99,102,241,<span class="bad">0.15</span>) ×18, <span class="bad">0.2</span> ×10 <span class="f">partout</span></code></div>
+        <div class="trow"><span class="sample" style="border:2px dashed #CBD5E1;color:#64748B">Photo (survol)</span><code>var(<span class="bad">--color-primary</span>) <span class="f">ImageField</span> — n'existe pas</code></div>
+        <div class="swatches">
+          <div style="background:rgba(99,102,241,.08)">.08</div><div style="background:rgba(99,102,241,.1)">.10</div><div style="background:rgba(99,102,241,.12)">.12</div><div style="background:rgba(99,102,241,.15)">.15</div><div style="background:rgba(99,102,241,.18)">.18</div><div style="background:rgba(99,102,241,.2)">.20</div><div style="background:rgba(99,102,241,.25)">.25</div><div style="background:rgba(99,102,241,.3)">.30</div><div style="background:rgba(99,102,241,.35)">.35</div><div style="background:rgba(99,102,241,.4)">.40</div><div style="background:rgba(99,102,241,.5)">.50</div><div style="background:rgba(99,102,241,.6);color:#fff">.60</div>
+        </div>
+        <div class="tok-h" style="font-weight:400;font-size:11.5px;color:#71717A">Les 12 opacités du même indigo trouvées dans le code (51 occurrences en dur).</div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après · un jeton par usage</div>
+      <div class="panel after"><div class="tok">
+        <div class="tok-h">Les mêmes éléments, branchés sur trois jetons sémantiques</div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.10)">6A – Groupe 1 ×</span><code>var(<span class="good">--color-accent-subtle</span>)</code></div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.06)">6B (survol)</span><code>var(<span class="good">--color-hover</span>)</code></div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.10)">6A (sélectionnée)</span><code>var(<span class="good">--color-accent-subtle</span>)</code></div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.10);color:#4F46E5;border-radius:9999px">8 éléments sur 8</span><code>var(<span class="good">--color-accent-subtle</span>)</code></div>
+        <div class="trow"><span class="sample" style="background:rgba(99,102,241,.10);color:#4F46E5">Classes (menu actif)</span><code>var(<span class="good">--color-accent-subtle</span>)</code></div>
+        <div class="trow"><span class="sample" style="background:#fff;border:1px solid #6366F1;outline:2px solid #6366F1;outline-offset:2px">Champ au focus</span><code>var(<span class="good">--color-focus-ring</span>)</code></div>
+        <div class="trow"><span class="sample" style="border:2px dashed #6366F1;color:#4F46E5">Photo (survol)</span><code>var(<span class="good">--color-focus-ring</span>)</code></div>
+        <div class="tok-tree">
+<span class="c">/* tokens.css : le seul fichier qui contient des couleurs */</span><br>
+<span class="k">--indigo-50</span>: #EEF0FE; <span class="k">--indigo-500</span>: #6366F1; <span class="c">… primitives</span><br>
+<span class="k">--color-accent-subtle</span>: var(--indigo-50);<br>
+<span class="k">--color-focus-ring</span>: var(--indigo-500);<br>
+<span class="c">/* stylelint refuse tout #hex et rgba( ailleurs */</span>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     R2 — Palette
+     ===================================================================== -->
+<figure class="cmp" id="r2">
+  <h2 class="fig-title">R2 — Des neutres vrais et une couleur de marque réservée</h2>
+  <p class="fig-sub">Fiche Classe. Gris bleutés et indigo partout, puis gris neutres et accent sarcelle limité à la sélection, à l'action principale et aux liens.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel before"><div class="mini">
+        <div class="side">
+          <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+          <div class="mi"><svg class="ic"><use href="#i-dashboard"/></svg>Tableau de bord</div>
+          <div class="mi open pinned"><svg class="ic"><use href="#i-box"/></svg>Ressources<span class="pin" style="top:4px;right:6px">1</span></div>
+          <div class="smi active">Classes</div>
+          <div class="smi">Groupes</div>
+          <div class="smi">Enseignants</div>
+          <div class="mi"><svg class="ic"><use href="#i-calendar"/></svg>Emploi du temps</div>
+          <div class="mi"><svg class="ic"><use href="#i-briefcase"/></svg>Pré-rentrée</div>
+          <div class="mi"><svg class="ic"><use href="#i-cog"/></svg>Paramètres</div>
+        </div>
+        <div class="main">
+          <div class="topbar"><span class="crumb" style="color:#64748B">Ressources <span style="color:#CBD5E1">/</span> <b style="color:#0F172A">Classes</b></span><span class="assist"><svg class="ic" style="width:14px;height:14px"><use href="#i-sparkles"/></svg>Assistant</span></div>
+          <div class="formhead"><span class="rec">6A</span><span style="display:flex;gap:8px;align-items:center"><span class="badge">8 éléments sur 8</span><span class="btn btn-outline pinned"><svg class="ic" style="width:13px;height:13px"><use href="#i-cog"/></svg>Actions<span class="pin">2</span></span></span></div>
+          <div class="tabs"><span class="tab active">Général</span><span class="tab">Effectifs</span><span class="tab">Élèves</span><span class="tab">Cours</span></div>
+          <div class="formbody">
+            <div class="pinned" style="align-self:flex-start"><span class="sec-title">Identification</span><span class="pin" style="right:-22px;top:-2px">3</span></div>
+            <div class="grid2"><span class="lab">Code<span class="req">*</span></span><span class="ctrl">6A</span><span class="lab">Établissement<span class="req">*</span></span><span class="ctrl">Jean Jaurès <span class="chev">▼</span></span></div>
+            <span class="link">+ Ajouter une ligne…</span>
+          </div>
+          <div class="row-actions"><span class="btn">Annuler</span><span class="btn btn-primary pinned">Enregistrer<span class="pin">4</span></span></div>
+        </div>
+      </div></div>
+      <ol class="notes">
+        <li>Menu ouvert, sous-menu actif, onglet, titres et liens : tout est indigo.</li>
+        <li>Les boutons secondaires sont contourés d'indigo, comme une action principale.</li>
+        <li>Titres en MAJUSCULES indigo avec barre : 4,08:1, sous le seuil RGAA.</li>
+        <li>Bouton principal en dégradé et halo : l'effet date.</li>
+      </ol>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après · piste A</div>
+      <div class="panel after"><div class="mini">
+        <div class="side">
+          <div class="brand"><span class="logo">⧗</span>Skolastix</div>
+          <div class="mi"><svg class="ic"><use href="#i-dashboard"/></svg>Tableau de bord</div>
+          <div class="mi open pinned"><svg class="ic"><use href="#i-box"/></svg>Ressources<span class="pin" style="top:4px;right:6px">1</span></div>
+          <div class="smi active">Classes</div>
+          <div class="smi">Groupes</div>
+          <div class="smi">Enseignants</div>
+          <div class="mi"><svg class="ic"><use href="#i-calendar"/></svg>Emploi du temps</div>
+          <div class="mi"><svg class="ic"><use href="#i-briefcase"/></svg>Pré-rentrée</div>
+          <div class="mi"><svg class="ic"><use href="#i-cog"/></svg>Paramètres</div>
+        </div>
+        <div class="main">
+          <div class="topbar"><span class="crumb" style="color:#71717A">Ressources <span style="color:#A1A1AA">/</span> <b style="color:#18181B;font-weight:600">Classes</b></span><span class="assist"><svg class="ic" style="width:14px;height:14px"><use href="#i-sparkles"/></svg>Assistant</span></div>
+          <div class="formhead"><span class="rec">6A</span><span style="display:flex;gap:8px;align-items:center"><span class="badge">8 sur 8</span><span class="btn btn-outline pinned"><svg class="ic" style="width:13px;height:13px"><use href="#i-cog"/></svg>Actions<svg class="ic" style="width:13px;height:13px"><use href="#i-chevron-down"/></svg><span class="pin">2</span></span></span></div>
+          <div class="tabs"><span class="tab active">Général</span><span class="tab">Effectifs</span><span class="tab">Élèves</span><span class="tab">Cours</span></div>
+          <div class="formbody">
+            <div class="pinned" style="align-self:flex-start"><span class="sec-title">Identification</span><span class="pin" style="right:-22px;top:-2px">3</span></div>
+            <div class="grid2"><span class="lab">Code<span class="req">*</span></span><span class="ctrl" style="background:var(--surf);border-color:var(--border)">6A</span><span class="lab">Établissement<span class="req">*</span></span><span class="ctrl" style="background:var(--surf);border-color:var(--border)">Jean Jaurès <span class="chev"><svg class="ic" style="width:14px;height:14px"><use href="#i-chevron-down"/></svg></span></span></div>
+            <span class="link">+ Ajouter une ligne</span>
+          </div>
+          <div class="row-actions"><span class="btn" style="border-color:#D4D4D8">Annuler</span><span class="btn btn-primary pinned">Enregistrer<span class="pin">4</span></span></div>
+        </div>
+      </div></div>
+      <ol class="notes">
+        <li>Le groupe ouvert est en gras neutre, l'élément actif sur fond teinté avec un liseré.</li>
+        <li>Les boutons secondaires sont neutres : l'œil va droit à « Enregistrer ».</li>
+        <li>Titre en gris foncé, casse normale : la hiérarchie vient de la graisse.</li>
+        <li>Un aplat de sarcelle <code>#0F766E</code>, à 5,5:1 sur blanc.</li>
+      </ol>
+    </div>
+  </div>
+  <div style="margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+    <div class="panel after" style="padding:12px 14px;height:auto"><div style="font-size:12px;font-weight:600;margin-bottom:8px">A · Sarcelle <span style="color:#71717A;font-weight:400">(retenue)</span></div><div class="row"><span class="btn" style="background:#0F766E;color:#fff;border-color:#0F766E">Enregistrer</span><span style="color:#0F766E;font-weight:600;font-size:13px">Lien</span><span style="font-size:13px;padding:5px 9px;border-radius:6px;background:#E3F1EF;color:#115E59;font-weight:600">Classes</span><span style="font-size:11px;color:#71717A">5,5:1</span></div></div>
+    <div class="panel after" style="padding:12px 14px;height:auto"><div style="font-size:12px;font-weight:600;margin-bottom:8px">B · Bleu encre</div><div class="row"><span class="btn" style="background:#1D4ED8;color:#fff;border-color:#1D4ED8">Enregistrer</span><span style="color:#1D4ED8;font-weight:600;font-size:13px">Lien</span><span style="font-size:13px;padding:5px 9px;border-radius:6px;background:#E6EDFC;color:#1E40AF;font-weight:600">Classes</span><span style="font-size:11px;color:#71717A">6,7:1</span></div></div>
+    <div class="panel after" style="padding:12px 14px;height:auto"><div style="font-size:12px;font-weight:600;margin-bottom:8px">C · Indigo assumé, plus profond</div><div class="row"><span class="btn" style="background:#4F46E5;color:#fff;border-color:#4F46E5">Enregistrer</span><span style="color:#4F46E5;font-weight:600;font-size:13px">Lien</span><span style="font-size:13px;padding:5px 9px;border-radius:6px;background:#EEF0FE;color:#4338CA;font-weight:600">Classes</span><span style="font-size:11px;color:#71717A">6,3:1</span></div></div>
+    <div class="panel after" style="padding:12px 14px;height:auto"><div style="font-size:12px;font-weight:600;margin-bottom:8px">D · Framboise (rouge SIECLE)</div><div class="row"><span class="btn" style="background:#B13660;color:#fff;border-color:#B13660">Enregistrer</span><span style="color:#B13660;font-weight:600;font-size:13px">Lien</span><span style="font-size:13px;padding:5px 9px;border-radius:6px;background:#F8E8EE;color:#9D3055;font-weight:600">Classes</span><span style="font-size:11px;color:#71717A">5,9:1</span></div></div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     R3 — Surfaces
+     ===================================================================== -->
+<figure class="cmp" id="r3">
+  <h2 class="fig-title">R3 — Des surfaces lisibles : des champs qui ressemblent à des champs</h2>
+  <p class="fig-sub">Corps de la fiche Classe, champ « Nom de la classe » au focus clavier.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel before" style="padding:14px;display:flex;flex-direction:column;gap:12px">
+        <div class="group pinned"><span class="pin">1</span>
+          <div class="sec-title">Identification</div>
+          <div class="grid2">
+            <span class="lab">Code de la classe<span class="req">*</span></span><span class="ctrl pinned">6A<span class="pin" style="top:-8px;right:-6px">2</span></span>
+            <span class="lab">Nom<span class="req">*</span></span><span class="ctrl focus pinned">6A<span class="pin" style="top:-8px;right:-6px">3</span></span>
+            <span class="lab">Établissement<span class="req">*</span></span><span class="ctrl">Collège Jean Jaurès <span class="chev">▼</span></span>
+            <span class="lab">Couleur</span><span><span class="sw" style="display:block"></span></span>
+            <span class="lab">Exclure de STS</span><span class="tg"><span class="track"></span>Non</span><span></span><span></span>
+          </div>
+        </div>
+        <div class="group">
+          <div class="sec-title">Encadrement</div>
+          <div class="grid2">
+            <span class="lab">Prof. principal</span><span class="ctrl"><span class="ph">-- Choisir --</span><span class="chev">▼</span></span>
+            <span class="lab">Salle</span><span class="ctrl"><span class="ph">-- Choisir --</span><span class="chev">▼</span></span>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Carte grise <code>#F1F5F9</code> à bord pointillé.</li>
+        <li>Champ du <b>même gris</b> <code>#F1F5F9</code>, bordure à 1,13:1 : on ne voit pas où taper.</li>
+        <li>Focus : ombre indigo à 20 %, à peine perceptible.</li>
+      </ol>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel after" style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+        <div class="group pinned"><span class="pin" style="right:-9px">1</span>
+          <div class="sec-title">Identification</div>
+          <div class="grid2">
+            <span class="lab">Code de la classe<span class="req">*</span></span><span class="ctrl pinned">6A<span class="pin" style="top:-8px;right:-6px">2</span></span>
+            <span class="lab">Nom<span class="req">*</span></span><span class="ctrl focus pinned">6A<span class="pin" style="top:-11px;right:-9px">3</span></span>
+            <span class="lab">Établissement<span class="req">*</span></span><span class="ctrl">Collège Jean Jaurès <span class="chev"><svg class="ic" style="width:15px;height:15px"><use href="#i-chevron-down"/></svg></span></span>
+            <span class="lab">Couleur</span><span class="row" style="gap:8px;font-size:13px"><span class="sw"></span>Bleu</span>
+            <span class="lab">Exclure de STS</span><span class="tg"><span class="box"></span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="group">
+          <div class="sec-title">Encadrement</div>
+          <div class="grid2">
+            <span class="lab">Prof. principal</span><span class="ctrl"><span class="ph">Choisir…</span><span class="chev"><svg class="ic" style="width:15px;height:15px"><use href="#i-chevron-down"/></svg></span></span>
+            <span class="lab">Salle</span><span class="ctrl"><span class="ph">Choisir…</span><span class="chev"><svg class="ic" style="width:15px;height:15px"><use href="#i-chevron-down"/></svg></span></span>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Plus de cartes : un titre et un filet séparent les sections, sur fond blanc.</li>
+        <li>Champ blanc, bordure <code>#8A8A93</code> à 3,4:1 (RGAA 3.3) ; case à cocher au lieu de l'interrupteur.</li>
+        <li>Focus : anneau plein de 2 px décalé, impossible à manquer (RGAA 10.7).</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     R4 — Typographie
+     ===================================================================== -->
+<figure class="cmp" id="r4">
+  <h2 class="fig-title">R4 — Typographie : Inter locale, chiffres alignés, six tailles</h2>
+  <p class="fig-sub">Extrait d'une liste d'enseignants avec des colonnes de nombres.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant · Outfit (Google Fonts)</div>
+      <div class="panel before">
+        <table class="tbl">
+          <tr><th>Enseignant</th><th>Discipline</th><th class="n">ORS</th><th class="n">Service</th><th class="n">Écart</th></tr>
+          <tr><td>M. Bernard</td><td><span class="chip">Mathématiques</span></td><td class="n">18</td><td class="n">19,5</td><td class="n"><span class="pos">+1,5</span></td></tr>
+          <tr><td>Mme Lefèvre</td><td><span class="chip">Lettres modernes</span></td><td class="n">18</td><td class="n">17,25</td><td class="n"><span class="neg">-0,75</span></td></tr>
+          <tr><td>M. Ait Ali</td><td><span class="chip">Histoire-géo.</span></td><td class="n">18</td><td class="n">11</td><td class="n"><span class="neg">-7</span></td></tr>
+          <tr><td>Mme Nguyen</td><td><span class="chip">EPS</span></td><td class="n">20</td><td class="n">21,00</td><td class="n"><span class="pos">+1</span></td></tr>
+          <tr><td colspan="5"><span class="mini-note">Calculé le 23/12/2026 à 01h39 · 4 éléments</span></td></tr>
+        </table>
+        <div class="scale">
+          <div class="lbl">Tailles de police trouvées dans le code (extrait) : une trentaine</div>
+          <span style="font-size:9px">9</span><span style="font-size:10px">10</span><span style="font-size:11px">11</span><span style="font-size:11.5px">11,5</span><span style="font-size:12px">12</span><span style="font-size:12.5px">12,5</span><span style="font-size:13px">13</span><span style="font-size:13.5px">13,5</span><span style="font-size:13.6px">.85rem</span><span style="font-size:14px">14</span><span style="font-size:14.4px">.9rem</span><span style="font-size:15px">15</span><span style="font-size:15.2px">.95rem</span><span style="font-size:16px">16</span><span style="font-size:17.6px">1.1rem</span><span style="font-size:18px">18</span><span style="font-size:20px">20</span><span style="font-size:22px">22</span>…
+        </div>
+      </div>
+      <ul class="notes">
+        <li>Les chiffres n'ont pas la même largeur : « 11 », « 19,5 » et « 17,25 » ne s'alignent ni à la virgule ni à droite.</li>
+        <li>Étiquettes à 11 px, note à 10 px : trop petit pour un usage quotidien.</li>
+        <li>Police chargée chez Google : RGPD, et rien en mode hors ligne.</li>
+      </ul>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après · Inter hébergée localement</div>
+      <div class="panel after">
+        <table class="tbl">
+          <tr><th>Enseignant</th><th>Discipline</th><th class="n">ORS</th><th class="n">Service</th><th class="n">Écart</th></tr>
+          <tr><td>M. Bernard</td><td><span class="chip">Mathématiques</span></td><td class="n">18,00</td><td class="n">19,50</td><td class="n"><span class="pos">+1,50</span></td></tr>
+          <tr><td>Mme Lefèvre</td><td><span class="chip">Lettres modernes</span></td><td class="n">18,00</td><td class="n">17,25</td><td class="n"><span class="neg">−0,75</span></td></tr>
+          <tr><td>M. Ait Ali</td><td><span class="chip">Histoire-géo.</span></td><td class="n">18,00</td><td class="n">11,00</td><td class="n"><span class="neg">−7,00</span></td></tr>
+          <tr><td>Mme Nguyen</td><td><span class="chip">EPS</span></td><td class="n">20,00</td><td class="n">21,00</td><td class="n"><span class="pos">+1,00</span></td></tr>
+          <tr><td colspan="5"><span class="mini-note">Calculé le 23/12/2026 à 01h39 · 4 éléments</span></td></tr>
+        </table>
+        <div class="scale">
+          <div class="lbl">Échelle typographique : 6 jetons, rien sous 12 px</div>
+          <span style="font-size:12px">xs 12</span><span style="font-size:13px">sm 13</span><span style="font-size:14px">md 14</span><span style="font-size:16px">lg 16</span><span style="font-size:20px">xl 20</span><span style="font-size:24px;font-weight:600">2xl 24</span>
+        </div>
+      </div>
+      <ul class="notes">
+        <li><code>tabular-nums</code> et alignement à droite : les colonnes se lisent d'un coup d'œil.</li>
+        <li>Même police que le site et les logos : une seule identité.</li>
+        <li>Fichier woff2 servi par l'application : aucun appel extérieur.</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     R5 — Icônes
+     ===================================================================== -->
+<figure class="cmp" id="r5">
+  <h2 class="fig-title">R5 — Une seule famille d'icônes</h2>
+  <p class="fig-sub">Barre supérieure et widgets. Le cartouche indique ce qu'un lecteur d'écran prononce.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant · emoji + glyphes + SVG</div>
+      <div class="panel before">
+        <div class="bar" style="background:#F8FAFC"><span style="color:#6366F1;font-weight:600;display:flex;gap:5px;align-items:center"><svg class="ic" style="width:14px;height:14px"><use href="#i-sparkles"/></svg>Assistant</span><span class="emoji">☀️</span><span><span class="emoji">🗄️</span> timetable</span><span class="emoji">⚙️</span><span class="usr">Démo Skolastix <span class="glyph" style="font-size:10px">⌄</span></span></div>
+        <div class="icrow"><span class="what">Barre supérieure</span><span class="demo"><span class="sr">« armoire à dossiers timetable »</span><span class="sr">« soleil »</span></span></div>
+        <div class="icrow"><span class="what">Liste déroulante, étiquette</span><span class="demo"><span class="ctrl" style="width:120px;height:28px">Choisir <span class="glyph chev">▼</span></span><span class="ttag" style="font-size:11px;padding:1px 5px;border-radius:4px;background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.25)">6A <span class="glyph">×</span></span><span class="sr">« triangle noir pointant vers le bas »</span></span></div>
+        <div class="icrow"><span class="what">Relation, fichier, photo</span><span class="demo"><span class="ibtn emoji">✏️</span><span class="ibtn emoji">📥</span><span class="ibtn emoji">🗑</span><span class="ibtn emoji">📷</span><span class="sr">« boîte de réception »</span></span></div>
+        <div class="icrow"><span class="what">Réordonner, pagination</span><span class="demo"><span class="ibtn glyph">▲</span><span class="ibtn glyph">▼</span><span class="ibtn glyph">✕</span><span class="ibtn glyph">«</span><span class="ibtn glyph">‹</span></span></div>
+        <div class="icrow"><span class="what">État vide</span><span class="demo empty"><span class="emoji" style="font-size:22px">👉</span><span style="font-weight:600">Sélectionnez un élément</span></span></div>
+      </div>
+      <ul class="notes">
+        <li>Rendu différent sur Windows, macOS et Linux ; les emoji ignorent la couleur du thème (sombre, strict).</li>
+        <li>Le sens est parfois faux : 📥 « boîte de réception » pour télécharger.</li>
+      </ul>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après · Lucide, même trait que le menu</div>
+      <div class="panel after">
+        <div class="bar"><span style="color:#3F3F46;font-weight:500;display:flex;gap:5px;align-items:center"><svg class="ic"><use href="#i-sparkles"/></svg>Assistant</span><span style="color:#3F3F46;display:flex"><svg class="ic"><use href="#i-sun"/></svg></span><span style="color:#3F3F46;display:flex;gap:6px;align-items:center"><svg class="ic"><use href="#i-database"/></svg>timetable</span><span style="color:#3F3F46;display:flex"><svg class="ic"><use href="#i-cog"/></svg></span><span class="usr" style="border-color:#E4E4E7">Démo Skolastix <svg class="ic" style="width:14px;height:14px"><use href="#i-chevron-down"/></svg></span></div>
+        <div class="icrow"><span class="what">Barre supérieure</span><span class="demo"><span class="sr">« Base de données : timetable, bouton »</span><span class="sr">« Thème clair »</span></span></div>
+        <div class="icrow"><span class="what">Liste déroulante, étiquette</span><span class="demo"><span class="ctrl" style="width:120px;height:28px">Choisir <span class="chev"><svg class="ic" style="width:14px;height:14px"><use href="#i-chevron-down"/></svg></span></span><span class="ttag">6A<span class="x"><svg class="ic"><use href="#i-x"/></svg></span></span><span class="sr">« Retirer 6A, bouton »</span></span></div>
+        <div class="icrow"><span class="what">Relation, fichier, photo</span><span class="demo"><span class="ibtn"><svg class="ic"><use href="#i-edit"/></svg></span><span class="ibtn"><svg class="ic"><use href="#i-download"/></svg></span><span class="ibtn"><svg class="ic"><use href="#i-trash"/></svg></span><span class="ibtn"><svg class="ic"><use href="#i-camera"/></svg></span><span class="sr">« Télécharger le fichier »</span></span></div>
+        <div class="icrow"><span class="what">Réordonner, pagination</span><span class="demo"><span class="ibtn" style="transform:rotate(180deg)"><svg class="ic"><use href="#i-chevron-down"/></svg></span><span class="ibtn"><svg class="ic"><use href="#i-chevron-down"/></svg></span><span class="ibtn"><svg class="ic"><use href="#i-x"/></svg></span><span class="ibtn"><svg class="ic"><use href="#i-chevrons-left"/></svg></span><span class="ibtn"><svg class="ic"><use href="#i-chevron-left"/></svg></span></span></div>
+        <div class="icrow"><span class="what">État vide</span><span class="demo empty"><span style="color:#A1A1AA;display:flex"><svg class="ic" style="width:22px;height:22px;stroke-width:1.5"><use href="#i-list"/></svg></span><span style="font-weight:600">Sélectionnez un élément</span></span></div>
+      </div>
+      <ul class="notes">
+        <li>Un seul trait de 2 px sur une grille de 24, couleur <code>currentColor</code> : suit tous les thèmes.</li>
+        <li>Icône décorative en <code>aria-hidden</code>, bouton à icône seule avec un <code>aria-label</code>.</li>
+      </ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     R6 — Formes et densité
+     ===================================================================== -->
+<figure class="cmp" id="r6">
+  <h2 class="fig-title">R6 — Formes et densité : trois rayons, des cibles de 24 px</h2>
+  <p class="fig-sub">Champ many2many, pied de liste et rayons d'angle. Les pointillés montrent la zone cliquable réelle.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel before">
+        <div class="r6sec">
+          <div class="r6h"><span class="pin">1</span>Étiquettes many2many</div>
+          <div class="row"><div class="m2m" style="flex:1"><span class="ttag">6A – Groupe 1 <span class="x hit-bad">×</span></span><span class="ttag">6B – Groupe 2 <span class="x">×</span></span><span class="ttag">5A – Groupe 1 <span class="x">×</span></span><span style="margin-left:auto;font-size:9px;color:#64748B;opacity:.7">▼</span></div><span class="dim">croix 7×16 px</span></div>
+        </div>
+        <div class="r6sec">
+          <div class="r6h"><span class="pin">2</span>Pied de liste (panneau de 300 px)</div>
+          <div class="foot" style="width:330px"><span class="cnt">24 éléments sur 24</span><span>Afficher</span><select><option>30</option></select><span class="pp">par page</span><span class="pg"><span>Page 1 sur 1</span></span></div>
+        </div>
+        <div class="r6sec">
+          <div class="r6h"><span class="pin">3</span>Rayons d'angle relevés dans le code</div>
+          <div class="radii">
+            <div class="rbox"><div class="shape" style="border-radius:2px"></div>2</div><div class="rbox"><div class="shape" style="border-radius:3px"></div>3</div><div class="rbox"><div class="shape" style="border-radius:4px"></div>4</div><div class="rbox"><div class="shape" style="border-radius:6px"></div>6</div><div class="rbox"><div class="shape" style="border-radius:9px"></div>9</div><div class="rbox"><div class="shape" style="border-radius:10px"></div>10</div><div class="rbox"><div class="shape" style="border-radius:12px"></div>12 (modale)</div><div class="rbox"><div class="shape" style="border-radius:14px"></div>14</div><div class="rbox"><div class="shape" style="border-radius:20px"></div>20</div><div class="rbox"><div class="shape" style="border-radius:999px"></div>999</div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Texte à 11 px, croix de 7 px de large : on la rate à la souris et elle est impossible à viser au doigt.</li>
+        <li>« par page » passe sur deux lignes, compteur indigo, et les boutons « ‹ › » débordent du panneau, rognés.</li>
+        <li>Une dizaine de rayons différents : rien ne semble appartenir au même ensemble.</li>
+      </ol>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel after">
+        <div class="r6sec">
+          <div class="r6h"><span class="pin">1</span>Étiquettes many2many</div>
+          <div class="row"><div class="m2m" style="flex:1"><span class="ttag">6A – Groupe 1<span class="x hit-good"><svg class="ic"><use href="#i-x"/></svg></span></span><span class="ttag">6B – Groupe 2<span class="x"><svg class="ic"><use href="#i-x"/></svg></span></span><span class="ttag">5A – Groupe 1<span class="x"><svg class="ic"><use href="#i-x"/></svg></span></span><span style="margin-left:auto;color:#3F3F46;display:flex"><svg class="ic"><use href="#i-chevron-down"/></svg></span></div><span class="dim">bouton 24×24 px</span></div>
+        </div>
+        <div class="r6sec">
+          <div class="r6h"><span class="pin">2</span>Pied de liste (panneau de 300 px)</div>
+          <div class="foot"><span class="cnt">1–24 sur 24</span><span class="row" style="gap:6px"><select><option>30</option></select><span class="pg"><span><svg class="ic" style="width:14px;height:14px"><use href="#i-chevron-left"/></svg></span><span><svg class="ic" style="width:14px;height:14px"><use href="#i-chevron-right"/></svg></span></span></span></div>
+        </div>
+        <div class="r6sec">
+          <div class="r6h"><span class="pin">3</span>Trois rayons</div>
+          <div class="radii">
+            <div class="rbox"><div class="shape" style="border-radius:4px;width:70px"></div>4 · champs, boutons</div><div class="rbox"><div class="shape" style="border-radius:8px;width:70px"></div>8 · cartes, menus, modales</div><div class="rbox"><div class="shape" style="border-radius:999px;width:70px"></div>pastille · étiquettes</div>
+          </div>
+        </div>
+      </div>
+      <ol class="notes">
+        <li>Étiquettes de 13 px, bouton de retrait de 24×24 px (WCAG 2.2, critère 2.5.8) nommé « Retirer 6A – Groupe 1 ».</li>
+        <li>Une seule ligne, sur le modèle d'Odoo (« 1–24 sur 24 ») avec précédent/suivant.</li>
+        <li>4, 8 et pastille : le thème strict les remet tous à 0.</li>
+      </ol>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     Planche de choix : pistes A, B, C sur les mêmes écrans, clair et sombre
+     ===================================================================== -->
+<style>
+.pst { width: 1720px; }
+.pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.pdanger { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font: 500 11.5px/1 'InterLocal', sans-serif; color: #52525B; }
+.pdanger .bx { font: 600 11.5px/1 'InterLocal', sans-serif; padding: 6px 10px; border-radius: 4px; color: #fff; }
+.pa { --acc:#0F766E; --hov:#115E59; --sub:#E3F1EF; --onsub:#115E59; --dk:#2DD4BF; --dksub:#134E4A; }
+.pb { --acc:#1D4ED8; --hov:#1E40AF; --sub:#E6EDFC; --onsub:#1E40AF; --dk:#93C5FD; --dksub:#1E3A5F; }
+.pd { --acc:#B13660; --hov:#9D3055; --sub:#F8E8EE; --onsub:#9D3055; --dk:#F48FB1; --dksub:#4A1D2E; }
+.pc { --acc:#4F46E5; --hov:#4338CA; --sub:#EEF0FE; --onsub:#4338CA; --dk:#A5B4FC; --dksub:#312E81; }
+.ptitle { font: 600 15px/1.2 'InterLocal', sans-serif; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.ptitle .sw2 { width: 14px; height: 14px; border-radius: 4px; background: var(--acc); }
+.ptitle .rec { font: 600 10.5px/1 'InterLocal', sans-serif; color: #0F766E; background: #F0FDFA; border: 1px solid #99F6E4; border-radius: 9999px; padding: 3px 7px; }
+.pdesc { font: 400 12px/1.45 'InterLocal', sans-serif; color: #52525B; margin-bottom: 10px; min-height: 35px; }
+.pv { font-family: 'InterLocal', sans-serif; border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden; display: grid; grid-template-columns: 146px 1fr; height: 300px; margin-bottom: 10px; }
+.pv .ps { padding: 8px 0; font-size: 12px; }
+.pv .pb2 { display: flex; align-items: center; gap: 6px; padding: 2px 10px 10px; font-weight: 700; font-size: 13px; }
+.pv .lg { width: 18px; height: 18px; border-radius: 4px; background: var(--acc); color: #fff; display: grid; place-items: center; font-size: 10px; }
+.pv .pm { display: flex; align-items: center; gap: 7px; padding: 6px 10px; white-space: nowrap; }
+.pv .pm .ic { width: 14px; height: 14px; }
+.pv .psm { padding: 5px 10px 5px 31px; }
+.pv .psm.on { margin: 0 6px; padding-left: 25px; border-radius: 6px; font-weight: 600; box-shadow: inset 3px 0 0 var(--acc); }
+.pv .pmain { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+.pv .ptop { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+.pv .phead { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; }
+.pv .phead b { font-size: 13px; }
+.pv .pbtn { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
+.pv .ptabs { display: flex; gap: 2px; padding: 0 10px; }
+.pv .ptab { padding: 6px 7px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.pv .ptab.on { font-weight: 600; border-bottom-color: var(--acc); }
+.pv .pbody { padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; }
+.pv .pfr { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; }
+.pv .pfield { height: 28px; border-radius: 4px; display: flex; align-items: center; padding: 0 8px; outline: 2px solid var(--focus); outline-offset: 2px; }
+.pv .prow { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 4px; }
+.pv .pcb { width: 13px; height: 13px; border-radius: 3px; display: grid; place-items: center; flex: none; }
+.pv .pcb .ic { width: 10px; height: 10px; stroke-width: 3; color: #fff; }
+.pv .plink { font-weight: 600; }
+.pv .pact { margin-top: auto; display: flex; justify-content: flex-end; gap: 6px; padding: 8px 10px; }
+/* clair */
+.pv.l { background: #fff; color: #18181B; --focus: var(--acc); }
+.pv.l .ps { background: #FAFAFA; border-right: 1px solid #E4E4E7; color: #3F3F46; }
+.pv.l .psm.on { background: var(--sub); color: var(--onsub); }
+.pv.l .pm.open { color: #18181B; font-weight: 600; }
+.pv.l .ptop, .pv.l .phead, .pv.l .ptabs { border-bottom: 1px solid #E4E4E7; }
+.pv.l .ptop { color: #71717A; }
+.pv.l .pbtn.o { border: 1px solid #D4D4D8; color: #18181B; background: #fff; }
+.pv.l .pbtn.p { background: var(--acc); color: #fff; border: 1px solid var(--acc); }
+.pv.l .ptab { color: #71717A; } .pv.l .ptab.on { color: #18181B; }
+.pv.l .pfield { border: 1px solid var(--acc); background: #fff; }
+.pv.l .plab { color: #3F3F46; font-weight: 500; }
+.pv.l .prow { border-bottom: 1px solid #F4F4F5; }
+.pv.l .prow.sel { background: var(--sub); }
+.pv.l .pcb { border: 1.5px solid #8A8A93; background: #fff; }
+.pv.l .prow.sel .pcb { background: var(--acc); border-color: var(--acc); }
+.pv.l .plink { color: var(--acc); }
+.pv.l .pact { border-top: 1px solid #E4E4E7; }
+/* sombre */
+.pv.d { background: #18181B; color: #F4F4F5; --focus: var(--dk); height: 170px; grid-template-columns: 146px 1fr; }
+.pv.d .ps { background: #1F1F23; border-right: 1px solid #3F3F46; color: #D4D4D8; }
+.pv.d .psm.on { background: var(--dksub); color: #F4F4F5; box-shadow: inset 3px 0 0 var(--dk); }
+.pv.d .pm.open { color: #FAFAFA; font-weight: 600; }
+.pv.d .ptabs { border-bottom: 1px solid #3F3F46; }
+.pv.d .ptab { color: #A1A1AA; } .pv.d .ptab.on { color: #FAFAFA; border-bottom-color: var(--dk); }
+.pv.d .prow { border-bottom: 1px solid #27272A; }
+.pv.d .prow.sel { background: var(--dksub); }
+.pv.d .pcb { border: 1.5px solid #71717A; }
+.pv.d .prow.sel .pcb { background: var(--dk); border-color: var(--dk); }
+.pv.d .prow.sel .pcb .ic { color: #18181B; }
+.pv.d .plink { color: var(--dk); }
+.pv.d .pbtn.p { background: var(--dk); color: #18181B; border: 1px solid var(--dk); }
+.pv.d .pbtn.o { border: 1px solid #52525B; color: #F4F4F5; }
+.pmeta { font: 400 11.5px/1.55 'InterLocal', sans-serif; color: #3F3F46; }
+.pmeta table { border-collapse: collapse; width: 100%; }
+.pmeta td { padding: 2px 0; border-bottom: 1px solid #F4F4F5; }
+.pmeta td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.pmeta .chip3 { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.dlabel { font: 600 10.5px/1 'InterLocal', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #71717A; margin: 0 0 5px; }
+</style>
+<figure class="cmp pst" id="pistes">
+  <h2 class="fig-title">Choix de l'accent : les quatre pistes sur les mêmes écrans</h2>
+  <p class="fig-sub">Neutres « zinc », surfaces de R3 et typographie de R4 identiques partout : seule la couleur d'accent change. Champ « Nom » au focus clavier, ligne « 6B » sélectionnée.</p>
+  <div class="pgrid">
+<div class="pa"><div class="ptitle"><span class="sw2"></span>A · Sarcelle<span class="rec">retenue</span></div><p class="pdesc">Hors de la famille des bleus : aucune ambiguïté avec le bleu France du DSFR. Calme, singulier, distinct des cartes de cours.</p>
+<div class="dlabel">Thème clair</div><div class="pv l"><div class="ps"><div class="pb2"><span class="lg">⧗</span>Skolastix</div><div class="pm"><svg class="ic"><use href="#i-dashboard"/></svg>Tableau de bord</div><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div><div class="psm">Enseignants</div><div class="pm"><svg class="ic"><use href="#i-calendar"/></svg>Emploi du temps</div></div><div class="pmain">
+<div class="ptop"><span>Ressources / <b style="color:#18181B">Classes</b></span></div>
+<div class="phead"><b>6A</b><span class="pbtn o"><svg class="ic" style="width:12px;height:12px"><use href="#i-cog"/></svg>Actions</span></div>
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span><span class="ptab">Élèves</span></div>
+<div class="pbody"><div class="pfr"><span class="plab">Nom *</span><span class="pfield">6A</span></div><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><div class="prow"><span class="pcb"></span>5A</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="dlabel">Thème sombre</div><div class="pv d"><div class="ps"><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div></div><div class="pmain">
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span></div>
+<div class="pbody"><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="pmeta"><table>
+<tr><td><span class="chip3" style="background:#0F766E"></span>Accent <code>#0F766E</code> sur blanc</td><td>5,47:1</td></tr>
+<tr><td><span class="chip3" style="background:#E3F1EF;outline:1px solid #E4E4E7"></span>Accent sur fond de sélection <code>#E3F1EF</code></td><td>4,72:1</td></tr>
+<tr><td><span class="chip3" style="background:#2DD4BF"></span>Accent sombre <code>#2DD4BF</code> sur <code>#18181B</code></td><td>9,52:1</td></tr>
+<tr><td>Écart de teinte avec le rouge d'erreur <code>#B91C1C</code></td><td>175°</td></tr></table><div class="pdanger"><span class="bx" style="background:#0F766E">Enregistrer</span><span class="bx" style="background:#B91C1C">Supprimer</span>côte à côte</div></div></div>
+<div class="pb"><div class="ptitle"><span class="sw2"></span>B · Bleu encre</div><p class="pdesc">Le plus contrasté. Revers : rapproche l'application de l'apparence d'un service de l'État, sans droit au DSFR.</p>
+<div class="dlabel">Thème clair</div><div class="pv l"><div class="ps"><div class="pb2"><span class="lg">⧗</span>Skolastix</div><div class="pm"><svg class="ic"><use href="#i-dashboard"/></svg>Tableau de bord</div><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div><div class="psm">Enseignants</div><div class="pm"><svg class="ic"><use href="#i-calendar"/></svg>Emploi du temps</div></div><div class="pmain">
+<div class="ptop"><span>Ressources / <b style="color:#18181B">Classes</b></span></div>
+<div class="phead"><b>6A</b><span class="pbtn o"><svg class="ic" style="width:12px;height:12px"><use href="#i-cog"/></svg>Actions</span></div>
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span><span class="ptab">Élèves</span></div>
+<div class="pbody"><div class="pfr"><span class="plab">Nom *</span><span class="pfield">6A</span></div><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><div class="prow"><span class="pcb"></span>5A</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="dlabel">Thème sombre</div><div class="pv d"><div class="ps"><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div></div><div class="pmain">
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span></div>
+<div class="pbody"><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="pmeta"><table>
+<tr><td><span class="chip3" style="background:#1D4ED8"></span>Accent <code>#1D4ED8</code> sur blanc</td><td>6,70:1</td></tr>
+<tr><td><span class="chip3" style="background:#E6EDFC;outline:1px solid #E4E4E7"></span>Accent sur fond de sélection <code>#E6EDFC</code></td><td>5,71:1</td></tr>
+<tr><td><span class="chip3" style="background:#93C5FD"></span>Accent sombre <code>#93C5FD</code> sur <code>#18181B</code></td><td>9,82:1</td></tr>
+<tr><td>Écart de teinte avec le rouge d'erreur <code>#B91C1C</code></td><td>136°</td></tr></table><div class="pdanger"><span class="bx" style="background:#1D4ED8">Enregistrer</span><span class="bx" style="background:#B91C1C">Supprimer</span>côte à côte</div></div></div>
+<div class="pc"><div class="ptitle"><span class="sw2"></span>C · Indigo assumé, plus profond</div><p class="pdesc">Continuité avec l'existant, migration la plus douce. Revers : reste proche de l'indigo par défaut de Tailwind, qu'on cherche à quitter.</p>
+<div class="dlabel">Thème clair</div><div class="pv l"><div class="ps"><div class="pb2"><span class="lg">⧗</span>Skolastix</div><div class="pm"><svg class="ic"><use href="#i-dashboard"/></svg>Tableau de bord</div><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div><div class="psm">Enseignants</div><div class="pm"><svg class="ic"><use href="#i-calendar"/></svg>Emploi du temps</div></div><div class="pmain">
+<div class="ptop"><span>Ressources / <b style="color:#18181B">Classes</b></span></div>
+<div class="phead"><b>6A</b><span class="pbtn o"><svg class="ic" style="width:12px;height:12px"><use href="#i-cog"/></svg>Actions</span></div>
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span><span class="ptab">Élèves</span></div>
+<div class="pbody"><div class="pfr"><span class="plab">Nom *</span><span class="pfield">6A</span></div><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><div class="prow"><span class="pcb"></span>5A</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="dlabel">Thème sombre</div><div class="pv d"><div class="ps"><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div></div><div class="pmain">
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span></div>
+<div class="pbody"><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="pmeta"><table>
+<tr><td><span class="chip3" style="background:#4F46E5"></span>Accent <code>#4F46E5</code> sur blanc</td><td>6,29:1</td></tr>
+<tr><td><span class="chip3" style="background:#EEF0FE;outline:1px solid #E4E4E7"></span>Accent sur fond de sélection <code>#EEF0FE</code></td><td>5,55:1</td></tr>
+<tr><td><span class="chip3" style="background:#A5B4FC"></span>Accent sombre <code>#A5B4FC</code> sur <code>#18181B</code></td><td>8,89:1</td></tr>
+<tr><td>Écart de teinte avec le rouge d'erreur <code>#B91C1C</code></td><td>117°</td></tr></table><div class="pdanger"><span class="bx" style="background:#4F46E5">Enregistrer</span><span class="bx" style="background:#B91C1C">Supprimer</span>côte à côte</div></div></div>
+<div class="pd"><div class="ptitle"><span class="sw2"></span>D · Framboise (rouge SIECLE)</div><p class="pdesc">Le rouge de l'interface SIECLE, familier des personnels. Revers : à 20° du rouge d'erreur, « Enregistrer » ressemble à « Supprimer ».</p>
+<div class="dlabel">Thème clair</div><div class="pv l"><div class="ps"><div class="pb2"><span class="lg">⧗</span>Skolastix</div><div class="pm"><svg class="ic"><use href="#i-dashboard"/></svg>Tableau de bord</div><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div><div class="psm">Enseignants</div><div class="pm"><svg class="ic"><use href="#i-calendar"/></svg>Emploi du temps</div></div><div class="pmain">
+<div class="ptop"><span>Ressources / <b style="color:#18181B">Classes</b></span></div>
+<div class="phead"><b>6A</b><span class="pbtn o"><svg class="ic" style="width:12px;height:12px"><use href="#i-cog"/></svg>Actions</span></div>
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span><span class="ptab">Élèves</span></div>
+<div class="pbody"><div class="pfr"><span class="plab">Nom *</span><span class="pfield">6A</span></div><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><div class="prow"><span class="pcb"></span>5A</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="dlabel">Thème sombre</div><div class="pv d"><div class="ps"><div class="pm open"><svg class="ic"><use href="#i-box"/></svg>Ressources</div><div class="psm on">Classes</div><div class="psm">Groupes</div></div><div class="pmain">
+<div class="ptabs"><span class="ptab on">Général</span><span class="ptab">Effectifs</span></div>
+<div class="pbody"><div class="prow"><span class="pcb"></span>6A</div><div class="prow sel"><span class="pcb"><svg class="ic"><use href="#i-check"/></svg></span>6B</div><span class="plink">+ Ajouter une ligne</span></div>
+<div class="pact"><span class="pbtn o">Annuler</span><span class="pbtn p">Enregistrer</span></div></div></div><div class="pmeta"><table>
+<tr><td><span class="chip3" style="background:#B13660"></span>Accent <code>#B13660</code> sur blanc</td><td>5,89:1</td></tr>
+<tr><td><span class="chip3" style="background:#F8E8EE;outline:1px solid #E4E4E7"></span>Accent sur fond de sélection <code>#F8E8EE</code></td><td>4,98:1</td></tr>
+<tr><td><span class="chip3" style="background:#F48FB1"></span>Accent sombre <code>#F48FB1</code> sur <code>#18181B</code></td><td>7,94:1</td></tr>
+<tr><td>Écart de teinte avec le rouge d'erreur <code>#B91C1C</code></td><td>20°</td></tr></table><div class="pdanger"><span class="bx" style="background:#B13660">Enregistrer</span><span class="bx" style="background:#B91C1C">Supprimer</span>côte à côte</div></div></div>
+  </div>
+</figure>
+
+</body>
+</html>
