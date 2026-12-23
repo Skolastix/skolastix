@@ -580,6 +580,13 @@ Les constats de structure du tableau ci-dessus se corrigent ensemble, dans la co
 mêmes conventions qu'au chapitre 2 : « avant » montre le widget tel qu'il est aujourd'hui, avec la
 charte de la refonte.
 
+> **Consigne d'implémentation : le texte prime sur la maquette.** Les maquettes illustrent une
+> intention ; elles simplifient et ne sont pas un rendu à reproduire au pixel près. Quand une
+> recommandation désigne un composant existant (`GenericListModal`, `GenericList`,
+> `ListPreviewField`, `BaseModal`, `SearchableSelect`…), on **réutilise ce composant**, au besoin
+> étendu par une option, et l'écran obtenu est celui de ce composant, même s'il diffère de la
+> maquette. On ne réimplémente jamais un composant parallèle pour coller à une maquette.
+
 Pour chaque widget : ce qu'il fait, ce qui manque par rapport à Odoo (référence naturelle, puisque
 l'architecture s'en inspire), puis le clavier, l'ARIA et le visuel.
 
@@ -615,31 +622,72 @@ l'architecture s'en inspire), puis le clavier, l'ARIA et le visuel.
 - 🔴 Pas de libellé associé (§2.4).
 - 🔴 Après Tab, la liste reste ouverte, comme pour le many2one.
 
-**Proposition de refonte.**
+**Proposition de refonte** (arbitrée le 2026-12-23).
 
 1. **Composant d'autocomplétion commun au many2one et au many2many**, construit sur le motif ARIA
-   *combobox* : saisie, liste, option active annoncée.
-2. **Recherche serveur** systématique, avec délai de frappe, sur `display_name`, insensible aux
-   accents. On ajoute un paramètre `exclude_ids` pour ne pas reproposer les valeurs déjà choisies.
+   *combobox* : saisie, liste, option active annoncée. *Fait pour l'ARIA le 2026-12-23 (lot 1) ;
+   le reste de ce paragraphe reste à faire.*
+2. **Recherche dans le cache du navigateur**, et non sur le serveur. Les options d'une relation
+   sont déjà toutes chargées d'avance et gardées en cache (`fetchAllGenericItems`, TanStack
+   Query) : la recherche filtre ce cache sur le libellé, **sans tenir compte des accents ni de la
+   casse** (comparaison sur le texte normalisé, `normalize('NFD')` sans diacritiques), et exclut
+   les valeurs déjà choisies. Seul un champ à source filtrée (`dynamicOptionsFilter`, §15.R)
+   interroge le serveur, comme aujourd'hui.
 3. **Liste limitée à 8 résultats**, suivie de trois entrées :
-   - « Rechercher plus… » ouvre `GenericListModal` en mode sélection multiple. Ce mode existe déjà
-     pour `OwnedRelationField`, avec la recherche, les filtres et le regroupement de la liste
-     générique ;
-   - « Créer « xxx » » crée l'enregistrement par `display_name` quand le modèle le permet (droit de
+   - « Rechercher plus… » ouvre la **vue liste générique complète** du modèle cible, dans une
+     fenêtre : c'est la même que celle du crayon du one2many possédé (`GenericListModal` →
+     `GenericList`). **À l'implémentation, on réutilise `GenericListModal` tel quel**, étendu au
+     besoin d'un mode « sélection » (cases, pied « Ajouter (n) »), et non une fenêtre écrite pour
+     ressembler à la maquette ; cette vue arrive avec toutes ses fonctions (recherche, filtres et
+     filtres enregistrés, regroupement, tri, choix des colonnes, pagination, sélection multiple au
+     clavier). Elle s'ouvre
+     en lecture seule et en mode sélection, préfiltrée par la saisie. **En pied de fenêtre, un
+     bouton « Créer… »** ouvre le formulaire de création, à côté de « Annuler » et « Ajouter (n) » ;
+   - « Créer « xxx » » crée l'enregistrement par son libellé quand le modèle le permet (droit de
      création et un seul champ obligatoire) ;
-   - « Créer et modifier… » ouvre le formulaire en modale, prérempli.
-4. **Sélection fermante** : choisir une option ferme la liste et vide la saisie, comme dans Odoo.
+   - « Créer et modifier… » ouvre le formulaire en modale, prérempli avec la saisie.
+4. **Options du widget** (`widgetParams` dans `ui.json`), sur le modèle de celles d'Odoo, pour les
+   champs où l'on ne doit que choisir dans une liste fermée (niveaux, civilités…) :
+
+   | Option | Masque | Équivalent Odoo |
+   |---|---|---|
+   | `noQuickCreate` | « Créer « xxx » » | `no_quick_create` |
+   | `noCreateEdit` | « Créer et modifier… » | `no_create_edit` |
+   | `noCreate` | les deux, **et** le bouton « Créer… » de « Rechercher plus… » | `no_create` |
+   | `noOpen` | le bouton d'ouverture de la fiche liée (§ 3.2) | `no_open` |
+
+   Sans droit de création sur le modèle cible, les entrées de création sont masquées d'office.
+5. **Sélection fermante** : choisir une option ferme la liste et vide la saisie, comme dans Odoo.
    La sélection multiple passe par « Rechercher plus… ».
-5. **Étiquettes**, de 12–13 px :
+6. **Étiquettes**, de 12–13 px :
    - couleur de l'enregistrement si le modèle a un champ `color`, gris neutre sinon ;
-   - **vrai `<button>` de retrait** de 24 px, avec `aria-label="Retirer 6A – Groupe 1"` ;
-   - option `open_on_click` pour ouvrir la fiche liée.
-6. **Valeurs absentes des options** : les afficher à partir du `display_name` renvoyé par l'API,
-   jamais les masquer.
+   - **vrai `<button>` de retrait** de 24 px, avec `aria-label="Retirer 6A – Groupe 1"` (*fait le
+     2026-12-23*) ;
+   - option `openOnClick` pour ouvrir la fiche liée.
+7. **Deux affichages** pour un même widget : **étiquettes** (par défaut, compact) ou **liste**
+   (une ligne par valeur, avec des colonnes facultatives). Le many2many ordonné (§ 3.3) n'est que
+   l'affichage « liste » avec des poignées de réordonnancement.
+8. **Ne jamais faire disparaître une valeur enregistrée.** Le widget affiche le libellé d'une
+   valeur en le cherchant dans sa liste d'options. Si la valeur enregistrée n'y figure pas, il ne
+   l'affiche pas du tout aujourd'hui : l'étiquette disparaît (many2many) ou le champ paraît vide
+   (« -- Choisir -- », many2one). Pourtant la valeur est toujours en base, et elle est renvoyée
+   telle quelle à l'enregistrement. Cela arrive quand :
+   - le champ a une source filtrée (`dynamicOptionsFilter`) et que la valeur ne passe plus le
+     filtre, par exemple une salle liée à un cours puis exclue par un critère ;
+   - la valeur pointe vers un enregistrement que l'utilisateur n'a pas le droit de lire, ou qui
+     n'est plus proposé (archivé) ;
+   - la liste d'options n'est pas encore chargée.
+
+   L'utilisateur croit alors le champ vide alors qu'il ne l'est pas. Correction (validée le
+   2026-12-23) : afficher ces
+   valeurs avec leur libellé, que l'API devra renvoyer avec les identifiants (à défaut,
+   « Élément n° 12 »), sous une forme
+   qui signale qu'elles sont hors liste (étiquette en pointillés, infobulle « Valeur hors de la
+   liste proposée »).
 
 ![Many2many, avant/après : la saisie « edu » ne trouve rien faute d'ignorer les accents, puis deux propositions Éducation…, « Rechercher plus… », « Créer » et « Créer et modifier… »](audit_design_rgaa/w-31-many2many.png)
 
-![Rechercher plus…, avant/après : une liste de 800 noms à faire défiler, puis une fenêtre de recherche avec filtre par classe et sélection multiple](audit_design_rgaa/w-31-rechercher-plus.png)
+![Rechercher plus…, avant/après : une liste de 800 noms à faire défiler, puis la vue liste générique complète dans une fenêtre (recherche, filtres, regroupement, tri, colonnes, pagination, sélection multiple) avec en pied « Créer… », « Annuler » et « Ajouter (2) »](audit_design_rgaa/w-31-rechercher-plus.png)
 
 ### 3.2 Many2one : `SearchableSelect.vue`
 
@@ -679,7 +727,19 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   - En-têtes `<th>` vides ; `<select>` et cellules numériques sans libellé.
 - **Visuel.** Rouges en dur `#fef2f2`, `#fecaca`, `#fee2e2` ; une boîte bordée dans une boîte.
 
-![Many2many ordonné, avant/après : flèches et liste d'ajout sans recherche, puis poignée de glisser, ajout par recherche et retrait annulable](audit_design_rgaa/w-33-ordonne.png)
+**Décision (2026-12-23)** : ce widget devient l'**affichage « liste » du many2many** du § 3.1,
+avec des **poignées** de réordonnancement. Il en reprend tout : ajout par l'autocomplétion,
+« Rechercher plus… », création et ses options de masquage ; il garde ce qui lui est propre, les
+colonnes éditables du mode association.
+
+- Les boutons ▲▼ disparaissent : ils feraient doublon avec la poignée.
+- Pour que le réordonnancement reste possible **au clavier** (RGAA 7.3), la poignée est un bouton
+  focusable, nommé « Déplacer « Salle 101 » » : <kbd>Espace</kbd> saisit la ligne, les flèches la
+  déplacent, <kbd>Espace</kbd> la pose, <kbd>Échap</kbd> annule ; la nouvelle position est
+  annoncée (« Salle 101, position 1 sur 3 »).
+- Le retrait reste un bouton par ligne, annulable (« Salle 102 retirée. Annuler »).
+
+![Many2many ordonné, avant/après : flèches et liste d'ajout sans recherche, puis l'affichage « liste » du many2many avec une poignée par ligne, utilisable aussi au clavier, ajout par recherche et retrait annulable](audit_design_rgaa/w-33-ordonne.png)
 
 ### 3.4 One2many possédé : `OwnedRelationField.vue`
 
@@ -690,10 +750,17 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   une ligne nouvelle s'affiche « Nouveau ».
 - **Proposition** : réutiliser `ListPreviewField` / la liste générique en mode intégré éditable
   dans la fiche, la popin restant une option.
+- **Décision (2026-12-23)** : l'affichage en **étiquettes reste disponible**, c'est un choix du
+  widget (`widgetParams.display`) :
+  - `tags` : étiquettes, plus le bouton qui ouvre la fenêtre de liste. Compact, adapté quand on
+    consulte surtout le contenu, ou quand les lignes n'ont qu'un libellé ;
+  - `list` : liste éditable dans la fiche, quand on saisit plusieurs colonnes par ligne.
+
+  Le défaut reste `tags`, pour ne rien changer aux écrans existants.
 - **Accessibilité.** Bouton emoji ✏️ / 👁 nommé par `title` seul ; ligne cliquable à la souris
   seulement.
 
-![One2many possédé, avant/après : des étiquettes et un crayon qui ouvre une fenêtre, puis une liste éditable directement dans la fiche](audit_design_rgaa/w-34-one2many.png)
+![One2many possédé, avant/après : des étiquettes et un crayon qui ouvre une fenêtre, puis deux affichages au choix du widget, étiquettes (par défaut) ou liste éditable dans la fiche](audit_design_rgaa/w-34-one2many.png)
 
 ### 3.5 `RelationBrowserField.vue` et `ListPreviewField.vue`
 
@@ -725,12 +792,15 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   clavier.
 - 🔴 **Bordure transparente au repos** : le champ ne ressemble pas à un champ. Focus en ombre à
   15 % d'opacité : invisible ou presque. Pas de nom accessible.
-- 🟠 **`ClockTimeField`** ramène la valeur dans les bornes **sans prévenir**. Il faudrait un
-  message.
+- 🟠 **`ClockTimeField`** ramène la valeur dans les bornes **sans prévenir**. **Décision
+  (2026-12-23)** : ne plus corriger la saisie. Une heure hors bornes reste affichée telle quelle et
+  le champ passe en erreur (« 19:00 dépasse la fin de la journée (18:00) »), avec le mécanisme
+  d'erreur commun (`invalid`, message relié, § 2.4) ; l'enregistrement est refusé tant que
+  l'erreur demeure.
 - 🟠 **`TimeslotPickerField`** propose les créneaux sur 24 h, soit 96 options au pas de
-  15 minutes. Il devrait se limiter à la plage horaire de l'établissement.
+  15 minutes. **Décision (2026-12-23)** : il se limite à la plage horaire de l'établissement.
 
-![Durée, heure et créneau, avant/après : champs sans bordure, 96 créneaux et correction silencieuse, puis champs bordés, créneaux bornés à la journée et message de correction](audit_design_rgaa/w-37-duree-heure.png)
+![Durée, heure et créneau, avant/après : champs sans bordure, 96 créneaux et correction silencieuse, puis champs bordés, créneaux bornés à la journée et heure hors bornes signalée en erreur sans être corrigée](audit_design_rgaa/w-37-duree-heure.png)
 
 ### 3.8 Couleur : `ColorSwatchPicker.vue`
 
@@ -774,7 +844,15 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
 ### 3.11 `SystemSettingValueField.vue`
 
 - 🟢 **Secret** bien traité (`autocomplete="new-password"`), mais sans bouton afficher/masquer.
+- **Précision (2026-12-23)** : une valeur secrète **déjà enregistrée** ne peut jamais être
+  affichée, car le serveur ne la renvoie jamais en clair (c'est le cas de la clé d'API du
+  fournisseur de l'assistant). C'est déjà le cas : le champ, **unique sur sa ligne**, reste vide
+  avec l'indication « Enregistrée (sk-…a1b2) : saisir pour remplacer », et un bouton « Effacer »
+  l'accompagne. Seul ajout proposé : un œil **dans ce même champ**, qui n'apparaît que pendant la
+  saisie d'une nouvelle clé et permet de la relire avant d'enregistrer.
 - **Case native brute** pour le booléen (§3.6) ; champs sans `id`, donc sans libellé.
+
+![Réglage secret, avant/après : un seul champ, montré dans ses deux états — clé enregistrée indiquée par un masque avec « Effacer », puis saisie d'une nouvelle clé, impossible à relire avant, vérifiable grâce à un œil dans le champ après](audit_design_rgaa/w-311-secret.png)
 
 ### 3.12 Champs natifs du formulaire (texte, nombre, date, liste)
 
@@ -783,7 +861,7 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
 - **Fond gris, bordure invisible** (§1.2 b). Champs inactifs à `opacity:.55`, qui rend le texte
   illisible : utiliser plutôt une couleur de texte secondaire.
 
-![Réglages et champs natifs, avant/après : une clé secrète impossible à relire et un champ inactif illisible, puis un bouton pour afficher la clé et un champ en lecture seule lisible](audit_design_rgaa/w-311-reglages.png)
+![Champs natifs, avant/après : un champ en lecture seule rendu illisible par une opacité de 55 %, puis un champ en lecture seule au fond atténué et au texte bien contrasté](audit_design_rgaa/w-312-natifs.png)
 
 ### 3.13 Coquille et composants transverses
 
@@ -817,9 +895,9 @@ ainsi :
 | **2 bis. Charte hors frontend** | ✅ | Site public (`site/.vitepress/theme/custom.css`, sans dégradé ; en sombre, accent `#2DD4BF` et texte de bouton sombre comme l'application), logos Discourse, favicons et icônes de la version de bureau régénérés par `branding/build.sh`, couleurs de la page de garde de la vidéo de démo, captures de `user_doc/` refaites. Voir `architecture.md` § 30.D | La vidéo de démo elle-même n'est pas re-tournée | Cohérence de marque | — |
 | **3. Icônes** | ✅ | R5 : jeu unique `BaseIcon.vue` / `icons.ts` (tracés Feather, extension de l'ancien `MenuIcon` plutôt que la dépendance Lucide), emoji et glyphes retirés des composants génériques, icônes décoratives masquées aux lecteurs d'écran | Les panneaux du visualiseur d'emploi du temps gardent leurs emoji (hors périmètre) | Cohérence visuelle, restitution vocale propre | — |
 | **4. Modales et menus** | ✅ | `useDialogFocus` (BaseModal, ConfirmModal en `alertdialog`, formulaire en modale) : rôle, nom, focus initial, piégé et rendu, Échap ; `DropdownMenuButton` au motif « menu button » complet | — | Toutes les popins d'un coup | — |
-| **5. Autocomplétion many2one / many2many** | 🟡 | Étiquettes refaites (pastilles de 13 px) ; motif ARIA « combobox » sur les deux widgets ; retrait d'étiquette et effacement en vrais boutons nommés ; Tab ferme la liste | Composant commun, recherche serveur insensible aux accents, « Rechercher plus… », création à la volée, sélection fermante, valeur gardée au focus, bouton d'ouverture de la fiche liée, valeurs absentes des options affichées (§ 3.1, § 3.2) | Le plus gros gain d'ergonomie au quotidien | Moyen à gros, avec une petite partie backend (`exclude_ids`, recherche insensible aux accents) |
+| **5. Autocomplétion many2one / many2many** | 🟡 | Étiquettes refaites (pastilles de 13 px) ; motif ARIA « combobox » sur les deux widgets ; retrait d'étiquette et effacement en vrais boutons nommés ; Tab ferme la liste | Composant commun, recherche dans le cache du navigateur insensible aux accents, « Rechercher plus… » (avec « Créer… »), création à la volée, options `noQuickCreate` / `noCreateEdit` / `noCreate` / `noOpen`, sélection fermante, valeur gardée au focus, bouton d'ouverture de la fiche liée, affichage « liste » à poignées (many2many ordonné), valeurs hors liste affichées (§ 3.1 à 3.3) | Le plus gros gain d'ergonomie au quotidien | Moyen à gros ; côté serveur, seulement les libellés des valeurs hors liste |
 | **6. Liste générique au clavier** | ✅ | Lignes focusables (tabindex itinérant, flèches, Début/Fin), Entrée ouvre, Espace sélectionne ; case de sélection synchronisée et nommée ; tri en bouton avec `aria-sort` ; arbres et groupes dépliables par boutons ; « Ajouter une ligne » en bouton ; champs en ligne nommés | Redimensionner et déplacer une colonne au clavier ; en mode virtuel, une ligne qui sort de l'affichage perd le focus | Rend les listes utilisables sans souris | Petit |
-| **7. Autres widgets** | 🟡 | Couleur utilisable au clavier, pastilles nommées, code hexadécimal contrôlé (§ 3.8) ; interrupteur en `role="switch"` ; photo avec texte alternatif ; widgets composites nommés par le libellé du champ | Booléen en case à cocher par défaut (§ 3.6) ; one2many éditable dans la fiche (§ 3.4) ; fichier (dépôt, annulation), durée et créneaux bornés, réglage secret consultable, champs inactifs lisibles (§ 3.7 à § 3.12) | Finitions | Moyen, à étaler |
+| **7. Autres widgets** | 🟡 | Couleur utilisable au clavier, pastilles nommées, code hexadécimal contrôlé (§ 3.8) ; interrupteur en `role="switch"` ; photo avec texte alternatif ; widgets composites nommés par le libellé du champ | Booléen en case à cocher par défaut (§ 3.6) ; one2many : affichage `list` éditable dans la fiche en plus de `tags` (§ 3.4) ; fichier (dépôt, annulation) ; heure hors bornes signalée en erreur au lieu d'être corrigée, créneaux limités à la plage de l'établissement (§ 3.7) ; afficher/masquer la seule saisie d'un secret (§ 3.11) ; champs inactifs lisibles (§ 3.12) | Finitions | Moyen, à étaler |
 | **8. Zoom à 200 %** | ✅ | Sous 1 024 px, menu replié en icônes et barre du haut compacte ; sous 560 px de large, formulaire sur une colonne qui défile | La liste en panneau étroit reste dense (colonnes tronquées) | Critères 10.4 et 10.11 | — |
 
 **Prochaine étape conseillée : le lot 5** (autocomplétion many2one / many2many), le plus gros

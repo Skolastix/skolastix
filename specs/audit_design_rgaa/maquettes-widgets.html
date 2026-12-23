@@ -34,6 +34,10 @@
   <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></symbol>
   <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
   <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></symbol>
+  <symbol id="i-columns" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
 </svg>
 
@@ -67,9 +71,9 @@
           <div class="mi act"><svg class="ic s14"><use href="#i-plus"/></svg>Créer « edu »</div>
           <div class="mi act"><svg class="ic s14"><use href="#i-edit"/></svg>Créer et modifier…</div>
         </div>
-        <div class="sr good" style="position:absolute;left:14px;right:14px;bottom:14px"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Matières, liste déroulante modifiable, développée. Éducation musicale, 1 sur 2.</b> » Recherche serveur, insensible aux accents, déjà choisis exclus, 8 résultats au plus.</span></div>
+        <div class="sr good" style="position:absolute;left:14px;right:14px;bottom:14px"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Matières, liste déroulante modifiable, développée. Éducation musicale, 1 sur 2.</b> » Recherche dans le cache du navigateur, insensible aux accents, déjà choisis exclus, 8 résultats au plus.</span></div>
       </div></div>
-      <ul class="notes"><li>Choisir une proposition ferme la liste et vide la saisie ; la sélection multiple passe par « Rechercher plus… ».</li><li>Étiquette à la couleur de l'enregistrement s'il en a une ; bouton de retrait nommé « Retirer Mathématiques ».</li></ul>
+      <ul class="notes"><li>Choisir une proposition ferme la liste et vide la saisie ; la sélection multiple passe par « Rechercher plus… ».</li><li>Étiquette à la couleur de l'enregistrement s'il en a une ; bouton de retrait nommé « Retirer Mathématiques ».</li><li>Options du widget : <code>noQuickCreate</code> masque « Créer « edu » », <code>noCreateEdit</code> « Créer et modifier… », <code>noCreate</code> les deux.</li></ul>
     </div>
   </div>
 </figure>
@@ -92,21 +96,31 @@
       </div></div>
     </div>
     <div class="after-wrap">
-      <div class="col-label a"><span class="dot"></span>Après · fenêtre de recherche (liste générique en mode sélection)</div>
-      <div class="panel"><div class="app" style="height:310px;padding:0;background:#E4E4E7">
-        <div class="dialog" style="width:auto;margin:12px">
+      <div class="col-label a"><span class="dot"></span>Après · la vue liste générique complète, en mode sélection</div>
+      <div class="panel"><div class="app" style="padding:0;background:#E4E4E7">
+        <div class="dialog" style="width:auto;margin:10px">
           <div class="dh">Ajouter des élèves<span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
-          <div class="db" style="padding:10px 12px;gap:6px">
-            <div class="row"><span class="fld" style="flex:1"><svg class="ic s14" style="color:#68686F"><use href="#i-search"/></svg>mar</span><span class="btn sm"><svg class="ic s14"><use href="#i-filter"/></svg>Classe : 6A</span></div>
-            <table class="tbl"><tr><th style="width:30px"><span class="cb"></span></th><th>Nom</th><th>Classe</th></tr>
-              <tr class="sel"><td><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span></td><td>MARTIN Léa</td><td>6A</td></tr>
-              <tr class="sel"><td><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span></td><td>MARCHAND Tom</td><td>6A</td></tr>
-              <tr><td><span class="cb"></span></td><td>MARIE Lou</td><td>6A</td></tr></table>
+          <div style="padding:8px 10px 0" class="stack">
+            <!-- Barre d'outils de la liste générique, telle quelle -->
+            <div class="row" style="gap:6px">
+              <span class="chip" style="background:#E3F1EF;color:#115E59;border:1px solid #A7D8D1"><svg class="ic s12"><use href="#i-check"/></svg>2</span>
+              <span class="ibtn t24" style="border-radius:9999px"><svg class="ic s14"><use href="#i-menu"/></svg></span>
+              <span class="ibtn t24" style="border-radius:9999px"><svg class="ic s14"><use href="#i-filter"/></svg></span>
+              <span class="fld" style="flex:1;min-height:26px;font-size:12px"><svg class="ic s12" style="color:#68686F"><use href="#i-search"/></svg>mar</span>
+              <span class="ibtn t24"><svg class="ic s14"><use href="#i-sort"/></svg></span>
+            </div>
+            <div class="row" style="gap:6px;font-size:12px"><span class="chip" style="border:1px solid #E4E4E7">Classe : 6A <svg class="ic s12"><use href="#i-x"/></svg></span><span class="chip" style="border:1px solid #E4E4E7">Regroupé par : Classe</span></div>
+            <table class="tbl" style="font-size:12.5px"><tr><th style="width:28px"><span class="cb"></span></th><th>Nom <svg class="ic s12" style="color:#0F766E"><use href="#i-sort"/></svg></th><th>Prénom</th><th>Classe</th><th style="width:28px"><svg class="ic s12"><use href="#i-columns"/></svg></th></tr>
+              <tr><td colspan="5" style="background:#FAFAFA;font-weight:600"><span class="row" style="gap:4px"><svg class="ic s12"><use href="#i-chevron-down"/></svg>6A (3)</span></td></tr>
+              <tr class="sel"><td><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span></td><td>MARTIN</td><td>Léa</td><td>6A</td><td></td></tr>
+              <tr class="sel"><td><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span></td><td>MARCHAND</td><td>Tom</td><td>6A</td><td></td></tr>
+              <tr><td><span class="cb"></span></td><td>MARIE</td><td>Lou</td><td>6A</td><td></td></tr></table>
+            <div class="row small muted" style="justify-content:space-between;padding:2px 2px 6px"><span>1–3 sur 3</span><span class="row" style="gap:2px"><span class="ibtn ghost t24"><svg class="ic s12"><use href="#i-chevron-left"/></svg></span><span class="ibtn ghost t24"><svg class="ic s12"><use href="#i-chevron-right"/></svg></span></span></div>
           </div>
-          <div class="df" style="padding:8px 12px"><span class="btn sm">Annuler</span><span class="btn sm p">Ajouter (2)</span></div>
+          <div class="df" style="padding:8px 12px"><span class="btn sm" style="margin-right:auto"><svg class="ic s14"><use href="#i-plus"/></svg>Créer…</span><span class="btn sm">Annuler</span><span class="btn sm p">Ajouter (2)</span></div>
         </div>
       </div></div>
-      <ul class="notes"><li>Réutilise <code>GenericListModal</code> (déjà employé par le one2many) : recherche, filtres, regroupement, sélection multiple.</li></ul>
+      <ul class="notes"><li>C'est la <b>même vue liste</b> que la fenêtre du crayon du one2many (<code>GenericListModal</code> → <code>GenericList</code>) : recherche, filtres et filtres enregistrés, regroupement, tri, choix des colonnes, pagination, sélection multiple au clavier.</li><li>Seules différences : la liste est en lecture seule et en mode sélection, et le pied porte « Créer… » (masquable par <code>noCreate</code>), « Annuler » et « Ajouter (n) ».</li></ul>
     </div>
   </div>
 </figure>
@@ -159,13 +173,14 @@
     <div class="after-wrap">
       <div class="col-label a"><span class="dot"></span>Après</div>
       <div class="panel"><div class="app stack">
-        <table class="tbl"><tr><th style="width:86px"></th><th>Salle</th><th style="width:34px"></th></tr>
-          <tr><td><span class="row" style="gap:2px"><svg class="ic s14" style="color:#68686F;cursor:grab"><use href="#i-grip"/></svg><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-up"/></svg></span><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></td><td>Salle 104</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr>
-          <tr><td><span class="row" style="gap:2px"><svg class="ic s14" style="color:#68686F"><use href="#i-grip"/></svg><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-up"/></svg></span><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></td><td>Salle 101</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr></table>
+        <table class="tbl"><tr><th style="width:40px"></th><th>Salle</th><th style="width:34px"></th></tr>
+          <tr class="sel"><td><span class="ibtn ghost t24 focus" style="cursor:grab"><svg class="ic s14"><use href="#i-grip"/></svg></span></td><td>Salle 104</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr>
+          <tr><td><span class="ibtn ghost t24" style="color:#68686F"><svg class="ic s14"><use href="#i-grip"/></svg></span></td><td>Salle 101</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr></table>
+        <div class="row wrap"><span class="ok"><span class="kbd">Espace</span> saisir</span><span class="ok"><span class="kbd">↑</span><span class="kbd">↓</span> déplacer</span><span class="ok"><span class="kbd">Espace</span> poser · <span class="kbd">Échap</span> annuler</span></div>
         <div class="fld"><svg class="ic s14" style="color:#68686F"><use href="#i-plus"/></svg><span class="ph">Ajouter une salle… (recherche)</span></div>
         <div class="row" style="background:#18181B;color:#fff;border-radius:8px;padding:7px 10px;font-size:12.5px;gap:10px">Salle 102 retirée.<span class="spacer"></span><span style="color:#5EEAD4;font-weight:600;display:inline-flex;gap:4px;align-items:center"><svg class="ic s14"><use href="#i-undo"/></svg>Annuler</span></div>
       </div></div>
-      <ul class="notes"><li>Poignée pour glisser ; les flèches restent pour le clavier. Ajout par le composant d'autocomplétion du § 3.1.</li><li>Corrige aussi un bogue : un clic sur ▲▼✕ remontait à la ligne et ouvrait son écran.</li></ul>
+      <ul class="notes"><li>Affichage « liste » du many2many du § 3.1 : même ajout, mêmes options de création. Plus de boutons ▲▼ : la poignée suffit, au doigt comme au clavier (« Déplacer « Salle 104 » », position annoncée).</li><li>Corrige aussi un bogue : un clic sur ▲▼✕ remontait à la ligne et ouvrait son écran.</li></ul>
     </div>
   </div>
 </figure>
@@ -174,7 +189,7 @@
      3.4 One2many possédé
      ===================================================================== -->
 <figure class="cmp" id="w-34-one2many">
-  <h2 class="fig-title">3.4 — One2many possédé : éditer les lignes dans la fiche</h2>
+  <h2 class="fig-title">3.4 — One2many possédé : des étiquettes, ou une liste éditable dans la fiche</h2>
   <p class="fig-sub">Parties de classe d'une classe (lignes qui n'existent pas sans la classe).</p>
   <div class="cols">
     <div>
@@ -186,16 +201,17 @@
       </div></div>
     </div>
     <div class="after-wrap">
-      <div class="col-label a"><span class="dot"></span>Après · liste éditable dans la fiche</div>
+      <div class="col-label a"><span class="dot"></span>Après · deux affichages au choix (<code style="text-transform:none">display</code>)</div>
       <div class="panel"><div class="app stack" style="min-height:220px">
-        <div class="h">Parties de classe</div>
+        <div class="small muted"><code>display: tags</code> (par défaut) : consulter d'un coup d'œil</div>
+        <div class="grid2"><span class="lab">Parties de classe</span><span class="row"><span class="row wrap" style="gap:6px;flex:1"><span class="tag plain">Groupe 1</span><span class="tag plain">Groupe 2</span></span><span class="ibtn"><svg class="ic s14"><use href="#i-edit"/></svg></span></span></div>
+        <div class="small muted" style="border-top:1px solid #E4E4E7;padding-top:8px"><code>display: list</code> : saisir plusieurs colonnes dans la fiche</div>
         <table class="tbl"><tr><th>Nom</th><th>Effectif</th><th style="width:34px"></th></tr>
           <tr><td>Groupe 1</td><td>14</td><td><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-trash"/></svg></span></td></tr>
-          <tr><td>Groupe 2</td><td>14</td><td><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-trash"/></svg></span></td></tr>
           <tr><td><span class="fld focus" style="min-height:28px">Groupe 3</span></td><td><span class="fld" style="min-height:28px;width:60px"></span></td><td></td></tr></table>
         <span class="link row" style="gap:6px"><svg class="ic s14"><use href="#i-plus"/></svg>Ajouter une ligne</span>
       </div></div>
-      <ul class="notes"><li>Réutilise <code>ListPreviewField</code> / la liste générique en mode intégré ; la popin reste possible par option.</li></ul>
+      <ul class="notes"><li>Les étiquettes restent l'affichage par défaut ; la liste éditable réutilise <code>ListPreviewField</code> / la liste générique en mode intégré.</li><li>Crayon nommé « Modifier les parties de classe ».</li></ul>
     </div>
   </div>
 </figure>
@@ -262,7 +278,7 @@
      3.7 Durée, heure, créneau
      ===================================================================== -->
 <figure class="cmp" id="w-37-duree-heure">
-  <h2 class="fig-title">3.7 — Durée, heure, créneau : des champs bordés, des choix bornés, une correction annoncée</h2>
+  <h2 class="fig-title">3.7 — Durée, heure, créneau : des champs bordés, des choix bornés, une erreur plutôt qu'une correction</h2>
   <p class="fig-sub">Créneau de début d'un cours, dans un établissement ouvert de 8 h à 18 h ; l'utilisateur saisit 19:00.</p>
   <div class="cols">
     <div>
@@ -276,8 +292,8 @@
     <div class="after-wrap">
       <div class="col-label a"><span class="dot"></span>Après</div>
       <div class="panel"><div class="app" style="height:290px">
-        <div class="grid2" style="align-items:start"><span class="lab" style="padding-top:9px">Durée</span><span class="fld">1 h 30<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span><span class="lab" style="padding-top:9px">Début</span><span class="stack" style="gap:4px"><span class="fld focus"><svg class="ic s14" style="color:#68686F"><use href="#i-clock"/></svg>18:00</span><span class="row small" style="color:#B45309;gap:5px"><svg class="ic s14"><use href="#i-info"/></svg>19:00 ramené à 18:00, fin de la journée.</span></span><span class="lab" style="padding-top:9px">Créneau</span><span class="fld">08:00<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
-        <div class="row wrap" style="position:absolute;left:14px;bottom:14px;right:14px"><span class="ok">bordure de champ ≥ 3:1</span><span class="ok">créneaux de 08:00 à 18:00 seulement</span><span class="ok">message relié (<code>aria-describedby</code>)</span></div>
+        <div class="grid2" style="align-items:start"><span class="lab" style="padding-top:9px">Durée</span><span class="fld">1 h 30<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span><span class="lab" style="padding-top:9px">Début</span><span class="stack" style="gap:4px"><span class="fld focus err"><svg class="ic s14" style="color:#68686F"><use href="#i-clock"/></svg>19:00</span><span class="row small" style="color:#B91C1C;gap:5px"><svg class="ic s14"><use href="#i-alert"/></svg>19:00 dépasse la fin de la journée (18:00).</span></span><span class="lab" style="padding-top:9px">Créneau</span><span class="fld">08:00<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="row wrap" style="position:absolute;left:14px;bottom:14px;right:14px"><span class="ok">bordure de champ ≥ 3:1</span><span class="ok">créneaux de 08:00 à 18:00 seulement</span><span class="ok">saisie gardée, champ en erreur (<code>aria-invalid</code>), enregistrement refusé</span></div>
       </div></div>
     </div>
   </div>
@@ -373,28 +389,56 @@
 </figure>
 
 <!-- =====================================================================
-     3.11 / 3.12 Réglages système et champs natifs
+     3.11 Réglage secret (une seule ligne de saisie)
      ===================================================================== -->
-<figure class="cmp" id="w-311-reglages">
-  <h2 class="fig-title">3.11 et 3.12 — Réglage secret consultable, champs inactifs lisibles</h2>
-  <p class="fig-sub">Clé d'API d'un fournisseur (réglage système), puis un champ en lecture seule d'une fiche.</p>
+<figure class="cmp" id="w-311-secret">
+  <h2 class="fig-title">3.11 — Réglage secret : pouvoir relire ce que l'on tape, sans jamais afficher la clé enregistrée</h2>
+  <p class="fig-sub">Paramètres système, ligne « Clé d'API » du fournisseur de l'assistant. C'est <b>un seul champ</b>, montré dans ses deux états : clé déjà enregistrée, puis saisie d'une nouvelle clé.</p>
   <div class="cols">
     <div>
       <div class="col-label b"><span class="dot"></span>Avant</div>
       <div class="panel"><div class="app stack">
-        <div class="grid2"><span class="lab">Clé d'API</span><span class="fld">••••••••••••••••</span><span class="lab">Activer l'envoi</span><span><input type="checkbox" style="width:13px;height:13px"></span></div>
-        <div class="row wrap"><span class="ko">impossible de relire une clé saisie</span><span class="ko">case native brute, sans libellé associé</span></div>
-        <div class="grid2" style="margin-top:6px"><span class="lab" style="opacity:.55">Établissement</span><span class="fld ro" style="opacity:.55">Collège Jean Jaurès</span></div>
+        <div class="small muted">État 1 · une clé est enregistrée, rien n'est saisi</div>
+        <div class="grid2"><span class="lab">Clé d'API</span><span class="row"><span class="fld" style="flex:1"><span class="ph">Enregistrée (sk-…a1b2) : saisir pour remplacer</span></span><span class="btn sm">Effacer</span></span></div>
+        <div class="small muted" style="border-top:1px solid #E4E4E7;padding-top:8px">État 2 · l'utilisateur tape une nouvelle clé</div>
+        <div class="grid2"><span class="lab">Clé d'API</span><span class="fld focus" style="letter-spacing:2px">••••••••••••••</span></div>
+        <div class="row wrap"><span class="ko">impossible de vérifier une faute de frappe avant d'enregistrer</span></div>
+      </div></div>
+      <ul class="notes"><li>L'état 1 est déjà bon : la clé enregistrée n'est jamais renvoyée en clair, seul un masque l'indique.</li></ul>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app stack">
+        <div class="small muted">État 1 · inchangé</div>
+        <div class="grid2"><span class="lab">Clé d'API</span><span class="row"><span class="fld" style="flex:1"><span class="ph">Enregistrée (sk-…a1b2) : saisir pour remplacer</span></span><span class="btn sm">Effacer</span></span></div>
+        <div class="small muted" style="border-top:1px solid #E4E4E7;padding-top:8px">État 2 · l'œil apparaît dans le champ dès qu'on tape</div>
+        <div class="grid2"><span class="lab">Clé d'API</span><span class="fld focus">sk-12ab34cd56ef<span class="end"><span class="ibtn ghost t24 focus" style="color:#0F766E"><svg class="ic s14"><use href="#i-eye"/></svg></span></span></span></div>
+        <div class="row wrap"><span class="ok">« Afficher la saisie, bouton, enfoncé » (<code>aria-pressed</code>)</span><span class="ok">la clé enregistrée, elle, reste invisible</span></div>
+      </div></div>
+      <ul class="notes"><li>Toujours un seul champ par ligne : l'œil est dans le champ et n'existe que pendant la saisie ; « Effacer » n'apparaît que lorsqu'une clé est enregistrée et que rien n'est saisi.</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.12 Champs natifs : lecture seule lisible
+     ===================================================================== -->
+<figure class="cmp" id="w-312-natifs">
+  <h2 class="fig-title">3.12 — Champs natifs : un champ en lecture seule reste lisible</h2>
+  <p class="fig-sub">Champ « Établissement » d'une fiche ouverte en consultation (droits en lecture seule).</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app stack">
+        <div class="grid2"><span class="lab" style="opacity:.55">Établissement</span><span class="fld ro" style="opacity:.55">Collège Jean Jaurès</span></div>
         <div class="row wrap"><span class="ko">champ inactif à <code>opacity: .55</code> : texte sous 4,5:1</span></div>
       </div></div>
     </div>
     <div class="after-wrap">
       <div class="col-label a"><span class="dot"></span>Après</div>
       <div class="panel"><div class="app stack">
-        <div class="grid2"><span class="lab">Clé d'API</span><span class="fld">••••••••••••••••<span class="end"><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-eye"/></svg></span></span></span><span class="lab">Activer l'envoi</span><span><span style="width:18px;height:18px;border:1.5px solid #8A8A93;border-radius:4px;display:inline-block;vertical-align:middle"></span></span></div>
-        <div class="row wrap"><span class="ok">« Afficher la clé, bouton » (<code>aria-pressed</code>)</span><span class="ok">même case que les autres booléens</span></div>
-        <div class="grid2" style="margin-top:6px"><span class="lab">Établissement</span><span class="fld ro" style="color:#3F3F46">Collège Jean Jaurès</span></div>
-        <div class="row wrap"><span class="ok">lecture seule : fond atténué, texte secondaire à 10:1</span></div>
+        <div class="grid2"><span class="lab">Établissement</span><span class="fld ro" style="color:#3F3F46">Collège Jean Jaurès</span></div>
+        <div class="row wrap"><span class="ok">fond atténué, texte secondaire à 10:1, libellé inchangé</span></div>
       </div></div>
     </div>
   </div>
