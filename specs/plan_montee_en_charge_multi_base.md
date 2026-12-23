@@ -5,7 +5,9 @@
 > `specs/archive/` et ses conclusions durables passent dans `spec.md` et `architecture.md`
 > (lot 9). Révisé le même jour après la réflexion sur les années, les versions et l'emploi du
 > temps quotidien ([reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md)) :
-> bases par année, catalogue sans index d'identités, stockage à froid (lot 8), profil de charge.
+> bases par année, catalogue sans index d'identités, stockage à froid (lot 8), profil de charge ;
+> puis pour une future application des familles (§3.6) : origine unique, routage par en-tête en
+> cellules, notifications sans index central.
 
 ## 1. L'essentiel
 
@@ -120,8 +122,9 @@ collision n'est possible. Les UUID avaient déjà été écartés pour l'import/
 L'idée de cellule reste bonne, pour la raison même du coût fixe : plutôt que 10 000 bases sur un
 seul serveur, quelques milliers de bases par serveur PostgreSQL. Une cellule = une machine pour le
 site et l'exécuteur des calculs + un serveur PostgreSQL (éventuellement partagé entre deux
-cellules). Le routage par sous-domaine dans le proxy coûte quasiment rien (une table en mémoire de
-Caddy ou nginx).
+cellules). Le routage vers la bonne cellule dans le proxy coûte quasiment rien (une table en
+mémoire de Caddy ou nginx) ; il se fait sur l'en-tête qui désigne la base plutôt que sur le
+sous-domaine, pour permettre une origine unique (§3.6, lot 4).
 
 C'est l'**option 1** de l'ancien document (N instances complètes, un établissement toujours servi
 par la même), **combinée à son option 2** à l'intérieur de chaque cellule : plusieurs workers web
@@ -139,6 +142,68 @@ toute la base, conservation réglée par année). Pour l'hébergement, cela veut
 - **des années archivées** qui ne doivent pas encombrer le serveur : lecture seule, puis stockage à
   froid (lot 8) ;
 - **un catalogue qui connaît l'année** de chaque base et son état (lot 3).
+
+### 3.6 Une application pour les familles : origine unique et notifications
+
+Un jour, une application web installable (PWA) pourrait envoyer aux familles les notifications de
+l'emploi du temps quotidien (séance annulée, salle changée). Un parent dont les enfants sont dans
+deux établissements doit les recevoir **dans une seule application**. Ce besoin pèse sur le
+routage dès maintenant (lot 4).
+
+**Une origine unique.** Dans un navigateur, une PWA, son *service worker* et ses abonnements aux
+notifications sont liés à une **origine** (`https://college-a.skolastix.app`). Avec une adresse
+par gestionnaire, ce parent devrait installer deux PWA, accepter les notifications deux fois et
+consulter deux fils séparés ; sur iPhone, où chaque PWA installée a son propre stockage, il se
+connecterait aussi deux fois. La PWA vit donc sur une origine indépendante des bases (par exemple
+`app.skolastix.app`), et chaque requête indique la base visée.
+
+**Ce qui existe déjà le permet** :
+
+- la session est une **session d'instance** : pour une identité fédérée (EduConnect, ENT), le
+  cookie ne porte que le fournisseur et l'identifiant de la personne, sans base
+  (`instance_session.py`) ;
+- la base est **choisie à chaque requête** (en-tête `X-Skolastix-Database`), et `current_db_user`
+  y retrouve l'utilisateur et relit ses droits. Avec le même cookie, la PWA interroge la base du
+  collège puis celle du lycée ;
+- seul un **compte local** est scellé sur sa base (`db_slug`) ; les familles passeront par
+  EduConnect.
+
+**Les notifications, sans index central** :
+
+1. à la connexion, la PWA obtient la liste des établissements de la personne (attributs de
+   l'identité nationale croisés avec la table **établissements** du catalogue, lot 3) ;
+2. le navigateur fournit **un seul abonnement** (une adresse chez le service de notification et
+   des clés de chiffrement) ;
+3. la PWA envoie ce même abonnement **à chacune de ses bases**, qui le range auprès de son
+   utilisateur ;
+4. chaque base **envoie elle-même** ses notifications, avec le nom de l'établissement et la base
+   pour qu'un clic ouvre le bon contexte.
+
+Conséquences techniques :
+
+- **une seule paire de clés d'envoi (VAPID) pour toute l'instance**, partagée par toutes les
+  cellules : un abonnement est lié à la clé publique donnée au moment de s'abonner ;
+- **cycle de vie** : une réponse 404 ou 410 du service de notification fait supprimer l'abonnement
+  par la base ; un renouvellement par le navigateur (`pushsubscriptionchange`) est renvoyé par le
+  *service worker* à toutes les bases qu'il garde en mémoire locale ;
+- **envoi hors des requêtes** : une file d'envoi dans chaque base, vidée par un processus de la
+  cellule, sur le modèle de l'exécuteur des calculs ; le pic du matin ne doit pas ralentir le site ;
+- **confidentialité** : contenu chiffré de bout en bout (le service de notification ne voit que
+  l'adresse et la taille), message minimal, jamais le motif d'une absence ;
+- **point d'attention** : une identité inconnue d'une base y est aujourd'hui **créée à la volée,
+  sans droits** (`current_db_user`). La PWA ne doit interroger que les bases tirées de l'identité,
+  sinon chaque essai laisse un utilisateur vide dans une base.
+
+**L'adresse est celle du gestionnaire, jamais celle d'une base.** Avec une base par année, une
+adresse liée à la base obligerait à reconfigurer l'application à chaque rentrée. C'est ce que
+PRONOTE impose aux familles : son application mobile gère bien plusieurs comptes, y compris dans
+plusieurs établissements (menu « Gestion des comptes », ajout par QR code), mais les guides
+académiques conseillent, à chaque nouvelle année, de supprimer l'accès de l'année précédente
+avant d'ajouter le nouveau. Chez nous, le catalogue fait correspondre l'adresse (ou l'UAI) à la
+base de l'année en service : rien à refaire à la rentrée.
+
+Ces notifications viennent après l'emploi du temps quotidien et sa diffusion (étapes 4 et 5 de la
+réflexion citée en tête) ; seul le routage du lot 4 doit en tenir compte dès maintenant.
 
 ## 4. Le coût fixe d'une base, chiffré
 
@@ -246,14 +311,15 @@ source de vérité.
 - **Pas d'index « identité → bases » pour tous les utilisateurs.** Avec les élèves et les familles,
   il compterait 20 à 30 millions de lignes de données personnelles, à tenir à jour depuis chaque
   base. On n'en a pas besoin :
-  - en mode sous-domaine (lot 4), la base est connue par l'adresse ; la reconnexion d'un
-    gestionnaire à l'autre est silencieuse par EduConnect ou l'ENT ;
-  - un futur menu « Mes établissements » se construit **à la connexion**, à partir des
+  - si l'on garde les sous-domaines (lot 4), la base est connue par l'adresse ; la reconnexion
+    d'un gestionnaire à l'autre est silencieuse par EduConnect ou l'ENT ;
+  - un menu « Mes établissements », et la future application des familles (§3.6), se construisent
+    **à la connexion**, à partir des
     établissements que transmet l'identité nationale (établissement de l'élève ou des enfants pour
     EduConnect, établissements d'exercice pour la fédération des agents ; à vérifier sur les
     documents d'interface), croisés avec la table **établissements**. La base reste la référence
     pour les droits ;
-  - en mode en-tête (petites instances, version Windows), `databases_for_identity` garde son
+  - sur une petite instance sans catalogue (version Windows), `databases_for_identity` garde son
     parcours des bases, acceptable pour quelques bases.
 - Tenu à jour par la console (créer, dupliquer, préparer l'année suivante, archiver, supprimer une
   base), à la modification de l'UAI d'un établissement et à chaque changement d'appartenance au
@@ -267,20 +333,31 @@ source de vérité.
 
 ### Lot 4 : cellules et routage
 
-- Réglage `routing: header | subdomain` : `header` (défaut, l'existant : en-tête
-  `X-Skolastix-Database` et cookie `skolastix_db`) pour une instance simple et la version Windows ;
-  `subdomain` pour l'hébergement en cellules (`<slug>.skolastix.app`, DNS wildcard, certificat
-  wildcard par défi DNS).
+- **Le routage par en-tête reste le mécanisme de base, y compris en cellules** : en-tête
+  `X-Skolastix-Database` (et cookie `skolastix_db`), l'existant. Il sert l'instance simple, la
+  version Windows, et surtout l'**origine unique** dont a besoin une application pour les familles
+  (§3.6). Le proxy d'entrée route donc **sur l'en-tête** vers la bonne cellule, et pas seulement
+  sur le nom d'hôte.
+- **Le sous-domaine est un complément facultatif** (`routing: header | header+subdomain`) : une
+  adresse par **gestionnaire**, jamais par base (`<gestionnaire>.skolastix.app`, DNS wildcard,
+  certificat wildcard par défi DNS), pour les personnels qui préfèrent une adresse à eux. Le
+  catalogue la fait correspondre à la base de l'année en service. Son intérêt est à confirmer : il
+  n'est plus nécessaire au routage.
 - Le catalogue (lot 3) devient **central**, seul composant commun à toutes les cellules ; il génère
-  la table de routage du proxy (`map` nginx ou équivalent Caddy), rechargée à chaud.
-- Connexion par sous-domaine : la base est connue par l'adresse, le champ « base » du formulaire de
-  connexion locale disparaît (§17.F) ; décision à prendre pour le cookie de session et OIDC (§8).
+  les tables de routage du proxy (`map` nginx ou équivalent Caddy : base → cellule, et gestionnaire
+  → base en service), rechargées à chaud.
+- **Session** : le cookie d'instance actuel, posé sur l'origine unique, vaut pour toutes les bases
+  et toutes les cellules ; les cellules partagent donc la clé de signature des sessions (§8,
+  décision 3). En mode sous-domaine, la base est connue par l'adresse et le champ « base » du
+  formulaire de connexion locale disparaît (§17.F).
 - **Déplacement d'une base entre cellules** (`move_database`) : état `migrating` (écritures refusées,
   lecture possible), `pg_dump -Fc | pg_restore` vers le serveur cible, vérification, bascule dans le
   catalogue et le proxy, suppression différée de l'ancienne copie. Coupure en écriture de quelques
   secondes à quelques dizaines de secondes, sans aucune réécriture d'identifiant.
-- **Tests** : routage par sous-domaine (Playwright avec un hôte de test), déplacement d'une base de
-  démonstration entre deux serveurs PostgreSQL locaux, refus d'écriture pendant `migrating`.
+- **Tests** : routage par en-tête vers deux cellules depuis une même origine, avec le même cookie ;
+  routage par sous-domaine (Playwright avec un hôte de test) ; changement d'année sans changement
+  d'adresse ; déplacement d'une base de démonstration entre deux serveurs PostgreSQL locaux, refus
+  d'écriture pendant `migrating`.
 
 ### Lot 5 : exécuteur des calculs et machines multiples
 
@@ -339,17 +416,18 @@ source de vérité.
 ### Lot 9 : mise à jour du corpus et clôture
 
 - **`spec.md`** : section « Hébergement » (aujourd'hui « une instance sert un ou plusieurs
-  établissements (une base par établissement) ») — cellules, adresse par établissement en mode
-  sous-domaine, règle fonctionnelle du déplacement d'une base (écritures suspendues quelques
+  établissements (une base par établissement) ») — cellules, adresse par gestionnaire stable d'une
+  année sur l'autre, application unique pour qui relève de plusieurs établissements, règle fonctionnelle du déplacement d'une base (écritures suspendues quelques
   secondes), décision « une base par gestionnaire et par année » et ce qu'elle garantit
   (étanchéité, effacement), cycle de vie d'une année (en service, préparation, archivée, à froid,
   effacée).
 - **`architecture.md`** :
   - §16 (et §16.A, §16.B) : catalogue d'instance à la place de la découverte seule, cache LRU des
-    moteurs, routage par en-tête ou par sous-domaine ;
+    moteurs, routage par en-tête vers les cellules, sous-domaines facultatifs ;
   - §3.C : nouvelles clés de la section `database` (pool, `pooler`) ;
   - §9.J : verrou de mise à niveau par base, une cellule = une machine pour l'exécuteur ;
-  - §17.D et §17.F : cookie de session et connexion en mode sous-domaine ;
+  - §17.D et §17.F : cookie d'instance sur l'origine unique, clé de signature partagée entre
+    cellules, connexion en mode sous-domaine si on le garde ;
   - §27.C : corriger « un seul worker (l'état des résolutions vit en mémoire du process) », devenu
     faux depuis §9.J ; PgBouncer, réglages PostgreSQL ; nouvelle sous-section sur les cellules et le
     déplacement d'une base ;
@@ -379,6 +457,13 @@ source de vérité.
   quotidien et sa diffusion, où les lectures domineront : le routage décrit par l'ancien document
   (lectures vers les réplicas, écritures vers le primaire, comme Odoo 19) serait alors à comparer à
   un cache des emplois du temps par classe et par semaine.
+- **Une PWA par établissement** : plus simple à router (sous-domaine seul), mais elle reporte la
+  complexité sur les familles. Un parent avec un enfant au collège et un au lycée installerait deux
+  applications, se connecterait deux fois (sur iPhone, chaque PWA a son propre stockage), sans vue
+  d'ensemble ni fil unique ; chaque changement d'établissement imposerait une nouvelle
+  installation. Les familles connaissent au contraire une application unique à plusieurs comptes
+  (PRONOTE). L'origine unique coûte peu : la session d'instance et le choix de la base par requête
+  existent déjà (§3.6).
 - **Un index de toutes les identités** dans le catalogue : volume et données personnelles hors de
   proportion ; l'adresse et les attributs de l'identité nationale suffisent (lot 3).
 - **Une paire de VM par établissement** : coût et maintenance démesurés ; d'où les cellules.
@@ -388,14 +473,25 @@ source de vérité.
 1. **Taille d'une cellule** : après le lot 0.
 2. **Catalogue central ou par cellule** : central proposé (simple, petit), à doubler par une copie
    de secours ; par cellule si l'on veut qu'aucune panne ne touche toutes les cellules à la fois.
-3. **Cookie de session en mode sous-domaine** : un cookie par sous-domaine (sessions étanches, mais
-   une connexion par base pour qui en a plusieurs, rendue silencieuse par OIDC) ou un cookie sur
-   le domaine parent (une seule connexion, mais une session valable sur toutes les cellules).
-4. **Catalogue en SQLite** : nécessaire pour garder un seul code, ou mode `header` sans catalogue
+3. **Cookie de session** : tranché de fait par l'origine unique (§3.6) — le cookie d'instance,
+   valable pour toutes les bases et toutes les cellules, qui partagent sa clé de signature. Reste à
+   décider, si le sous-domaine est gardé pour les personnels, s'il y a un cookie par sous-domaine
+   (reconnexion silencieuse par OIDC) ou un cookie sur le domaine parent.
+4. **Garder ou non les sous-domaines** (lot 4) : ils ne sont plus nécessaires au routage.
+5. **Catalogue en SQLite** : nécessaire pour garder un seul code, ou mode `header` sans catalogue
    pour les petites instances et la version Windows.
-5. **Limiteur de débit de la connexion** : en base, ou fail2ban seul (lot 5).
-6. **Durées de conservation** : combien d'années restent en ligne en lecture seule, après combien de
+6. **Limiteur de débit de la connexion** : en base, ou fail2ban seul (lot 5).
+7. **Durées de conservation** : combien d'années restent en ligne en lecture seule, après combien de
    temps une année passe au stockage à froid, et quand elle est effacée (RGPD) (lot 8).
+
+### Sources (application PRONOTE, §3.6 et §7)
+
+- [Guide PRONOTE pour les parents, collège Marie-Curie, académie de Bordeaux](https://webetab.ac-bordeaux.fr/college-marie-curie/fileadmin/0400033U/fichiers_publics/-IMAGES/DIVERS/Marie_des_Landes/Guide_Pronote_pour_les_parents_compressed__1_.pdf) : gestion des comptes, ajout par QR code.
+- [Aide-mémoire Espace Parents PRONOTE, académie de Versailles](https://clg-petitsponts-clamart.ac-versailles.fr/IMG/pdf/aide-memoire-espace-parents-pronote-fr-2023.pdf) : QR code généré depuis l'espace web.
+- [Installer PRONOTE sur mobile 2026, académie de La Réunion](https://etab.ac-reunion.fr/clg-les-aigrettes/wp-content/uploads/sites/96/2026/06/Installer-Pronote-sur-Mobile-2026.pdf) : supprimer l'accès de l'année précédente avant d'ajouter le nouveau.
+
+Non vérifié : si l'application PRONOTE réunit plusieurs comptes dans une même vue, ou ne propose
+qu'un sélecteur.
 
 ## 9. Avancement
 

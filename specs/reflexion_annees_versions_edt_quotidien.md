@@ -210,7 +210,9 @@ Un réglage du quotidien, pas des versions :
 
 - **par public** (enseignants, élèves, familles) ;
 - avec un **nombre de semaines visibles à l'avance** (comme EDT) ;
-- le **motif d'absence d'un enseignant n'est jamais diffusé** : c'est une donnée personnelle.
+- le **motif d'absence d'un enseignant n'est jamais diffusé** : c'est une donnée personnelle ;
+- plus tard, des **notifications** (séance annulée, salle changée) envoyées par chaque base aux
+  abonnés concernés ; le mécanisme est décrit dans le plan de montée en charge (§3.6).
 
 ## 6. Conséquence transverse : archiver plutôt que supprimer
 
@@ -243,10 +245,15 @@ Un enseignant partagé entre deux collèges, un parent dont les enfants sont dan
   documents d'interface lors du raccordement ;
 - **la base reste la référence pour les droits** : un établissement présent dans l'identité
   n'implique pas un compte dans la base ;
-- les **comptes locaux**, sans identité nationale, n'ont pas de liste : ils gardent l'adresse.
+- les **comptes locaux**, sans identité nationale, n'ont pas de liste : ils gardent l'adresse ;
+- une future **application des familles** (PWA) réunit tous les établissements d'une personne,
+  avec un seul fil de notifications, sur une adresse unique qui ne change pas à la rentrée. Une
+  application par établissement est écartée : deux installations et deux connexions pour un
+  parent qui a un enfant au collège et un au lycée, et une réinstallation à chaque changement
+  d'établissement.
 
-Le mécanisme (catalogue d'instance, correspondance UAI → base, absence d'index des identités) est
-décrit dans le plan de montée en charge, lot 3.
+Le mécanisme (catalogue d'instance, correspondance UAI → base, absence d'index des identités,
+origine unique et notifications) est décrit dans le plan de montée en charge, §3.6 et lot 3.
 
 ## 8. Impact sur l'hébergement
 
