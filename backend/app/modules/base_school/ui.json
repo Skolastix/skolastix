@@ -21,6 +21,7 @@
                 "resourceKey": "mefs",
                 "width": "60%",
                 "listConfig": {
+                  "editableInline": false,
                   "groupBy": [
                     "school_id",
                     "ref_grade_id"
