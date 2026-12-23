@@ -57,31 +57,31 @@ function onChange(event: Event) {
   width: 100%;
   padding: 6px 10px;
   font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
 .timeslot-picker-select {
   width: 100%;
   background-color: transparent;
   border: 1px solid transparent;
-  color: var(--text-primary);
+  color: var(--color-text);
   padding: 6px 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   outline: none;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-sm);
   transition: all var(--transition-fast);
 }
 
 .timeslot-picker-select:hover {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
 }
 
 .timeslot-picker-select:focus {
-  background-color: var(--bg-card);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 </style>

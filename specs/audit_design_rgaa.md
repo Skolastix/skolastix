@@ -173,6 +173,18 @@ Trois systèmes cohabitent sur un même écran :
 
 ### 1.4 Recommandations design
 
+> **Mis en œuvre le 2026-12-23** : les règles durables sont fixées dans
+> [architecture.md § 30](architecture.md). Trois écarts assumés par rapport au texte ci-dessous :
+> - pour les icônes (R5), le jeu existant de `MenuIcon.vue` a été étendu et généralisé en
+>   `BaseIcon.vue`, plutôt que d'ajouter la dépendance `lucide-vue-next` ;
+> - pour la règle stylelint (R1), un test Vitest (`designTokens.test.ts`) la remplace, sans nouvel
+>   outil ;
+> - l'interrupteur des booléens est conservé (restylé, focus visible), alors que la maquette R3
+>   montrait une case à cocher : ce choix relève du widget (§ 3.6, lot 7).
+>
+> Hors du frontend, le site public (`site/`), les logos (`branding/`) et les captures de
+> `user_doc/` sont encore aux anciennes couleurs.
+
 **À propos des maquettes.** Chaque recommandation est illustrée par une maquette avant/après.
 
 - **« Avant »** reprend les valeurs réelles relevées le 2026-12-23 dans `main.css`, dans les
@@ -697,7 +709,9 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
 
 ---
 
-## 4. Plan d'action proposé
+## 4. Plan d'action
+
+*État au 2026-12-23, après la mise en œuvre de R1 à R6. Légende : ✅ fait · 🟡 entamé · ⬜ à faire.*
 
 Les lots sont ordonnés pour que chacun rende le suivant moins coûteux. Chaque lot se vérifie
 ainsi :
@@ -707,20 +721,26 @@ ainsi :
   (`frontend/e2e/`), sur un échantillon d'écrans fixé ;
 - **passage au lecteur d'écran** (NVDA sous Windows, Orca sous Linux).
 
-| Lot | Contenu | Effet | Ampleur |
-|---|---|---|---|
-| **1. Fondations accessibles** | `id` et libellés associés (§2.4) ; `:focus-visible` global et retrait des `outline:none` ; `aria-live` sur les notifications ; titre de page par écran ; régions `header`/`nav`/`main` et `<h1>` ; lien d'évitement ; `aria-label` sur tous les boutons à icône seule | Lève les non-conformités qui touchent 100 % des écrans | Moyen, très centralisé |
-| **2. Jetons et charte** | R1 (jetons sémantiques, stylelint, variables manquantes, code mort) puis R2–R4 (palette, surfaces, Inter locale, échelle typographique) | Change le visage de l'application ; corrige d'un coup tous les contrastes | Moyen ; le passage aux jetons est mécanique |
-| **3. Icônes** | R5 : Lucide, suppression des emoji et glyphes | Cohérence visuelle, restitution vocale propre | Petit à moyen |
-| **4. Modales et menus** | `BaseModal` / `ConfirmModal` en `dialog` (Échap, piège et retour du focus) ; `DropdownMenuButton` au motif `menu` complet | Toutes les popins d'un coup | Petit |
-| **5. Autocomplétion many2one / many2many** | §3.1 et §3.2 : composant combobox commun, recherche serveur insensible aux accents, « Rechercher plus… », création à la volée, étiquettes refaites | Le plus gros gain d'ergonomie au quotidien | Moyen à gros, avec une petite partie backend (`exclude_ids`, recherche insensible aux accents) |
-| **6. Liste générique au clavier** | Lignes focusables (flèches et Entrée), sélection réelle par case, tri en `<button>` avec `aria-sort`, pagination nommée | Rend les listes utilisables sans souris | Moyen |
-| **7. Autres widgets** | Couleur (§3.8), booléen (§3.6), one2many éditable dans la fiche (§3.4), fichier, image, durée, heure | Finitions | Moyen, à étaler |
-| **8. Zoom à 200 %** | Menu replié automatiquement, formulaire sur une colonne, défilement de la fiche | Critères 10.4 et 10.11 | Moyen |
+| Lot | État | Déjà fait | Reste à faire | Effet | Ampleur |
+|---|---|---|---|---|---|
+| **1. Fondations accessibles** | 🟡 | Anneau `:focus-visible` global ; `prefers-reduced-motion` ; `aria-label` sur les boutons à icône seule touchés par R5 (pagination, barre supérieure, fermeture des modales et notifications, réordonnancement, retrait de condition…) | `id` et libellés associés (§2.4) ; retrait des 18 `outline:none` restants (16 fichiers) ou remplacement par l'anneau ; `aria-live` sur les notifications ; titre de page par écran ; régions `header`/`nav`/`main` et `<h1>` ; lien d'évitement ; une quinzaine de boutons à icône seule encore nommés par leur seul `title` (corbeille de ligne, gestion des colonnes, barre d'outils de liste, pastilles de couleur) | Lève les non-conformités qui touchent 100 % des écrans | Moyen, très centralisé |
+| **2. Jetons et charte** | ✅ | R1 à R4, R6 : jetons sémantiques dans `tokens.css` (accent sarcelle), test de garde `designTokens.test.ts` à la place de stylelint, variables manquantes et code mort supprimés, surfaces et champs revus, Inter locale, six tailles, trois rayons, cibles de 24 px. Voir `architecture.md` § 30 | — | Visage de l'application ; contrastes corrigés d'un coup | — |
+| **2 bis. Charte hors frontend** | ⬜ | — | Site public (`site/`), logos (`branding/`), icônes de la version de bureau, vidéo de démo et captures de `user_doc/` encore en indigo (tâche proposée à part) | Cohérence de marque | Petit |
+| **3. Icônes** | ✅ | R5 : jeu unique `BaseIcon.vue` / `icons.ts` (tracés Feather, extension de l'ancien `MenuIcon` plutôt que la dépendance Lucide), emoji et glyphes retirés des composants génériques, icônes décoratives masquées aux lecteurs d'écran | Les panneaux du visualiseur d'emploi du temps gardent leurs emoji (hors périmètre) | Cohérence visuelle, restitution vocale propre | — |
+| **4. Modales et menus** | 🟡 | `BaseModal` restylé, bouton de fermeture nommé | `BaseModal` / `ConfirmModal` en `dialog` (Échap, piège et retour du focus) ; `DropdownMenuButton` au motif `menu` complet (Échap ne ferme toujours pas le menu « Actions ») | Toutes les popins d'un coup | Petit |
+| **5. Autocomplétion many2one / many2many** | 🟡 | Étiquettes refaites (§3.1, point 5) : pastilles de 13 px, retrait de 24×24 px | Composant combobox commun, recherche serveur insensible aux accents, « Rechercher plus… », création à la volée, sélection fermante ; retrait d'étiquette en vrai `<button>` nommé (c'est encore un `<span>` à la souris) ; valeurs absentes des options affichées | Le plus gros gain d'ergonomie au quotidien | Moyen à gros, avec une petite partie backend (`exclude_ids`, recherche insensible aux accents) |
+| **6. Liste générique au clavier** | 🟡 | Pagination nommée, boutons de 24 px, pied de liste sur une ligne | Lignes focusables (flèches et Entrée), sélection réelle par case, tri en `<button>` avec `aria-sort` | Rend les listes utilisables sans souris | Moyen |
+| **7. Autres widgets** | 🟡 | Sélecteur de couleur restylé pour les deux thèmes (palette dans `utils/recordColors.ts`) ; interrupteur restylé avec focus visible | Couleur utilisable au clavier (§3.8) ; booléen en case à cocher par défaut (§3.6) ; one2many éditable dans la fiche (§3.4) ; fichier, image, durée, heure | Finitions | Moyen, à étaler |
+| **8. Zoom à 200 %** | ⬜ | — | Menu replié automatiquement, formulaire sur une colonne, défilement de la fiche | Critères 10.4 et 10.11 | Moyen |
+
+**Prochaine étape conseillée : le lot 1.** Il reste le plus rentable, puisqu'il lève les
+non-conformités présentes sur tous les écrans à partir de quelques composants (`GenericForm`,
+`App.vue`, `NotebooksTree`).
 
 **Avant d'écrire du code**, conformément au cycle d'évolution du projet :
 
-- reporter dans `specs/architecture.md` les règles qui deviennent durables : jetons de couleur,
-  contrat d'accessibilité des widgets (`inputId`, `aria-*`), bibliothèque d'icônes ;
+- reporter dans `specs/architecture.md` les règles qui deviennent durables. C'est fait pour les
+  jetons de couleur et la bibliothèque d'icônes (§ 30) ; reste le contrat d'accessibilité des
+  widgets (`inputId`, `aria-*`) ;
 - décrire dans `specs/spec.md` les comportements fonctionnels nouveaux du many2many (« Rechercher
   plus… », création à la volée).

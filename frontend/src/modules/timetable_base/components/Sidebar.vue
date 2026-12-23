@@ -24,7 +24,7 @@
         @click="(id, ev) => $emit('selectCourse', id, ev)"
       />
 
-      <div v-if="unassignedCourses.length === 0" style="text-align: center; color: var(--text-muted); margin-top: 40px; font-size: 14px;">
+      <div v-if="unassignedCourses.length === 0" style="text-align: center; color: var(--color-text-muted); margin-top: 40px; font-size: 14px;">
         {{ $gettext('Tous les cours ont été planifiés !') }} 🎉
       </div>
     </div>

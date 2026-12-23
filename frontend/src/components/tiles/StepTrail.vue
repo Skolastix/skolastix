@@ -79,7 +79,7 @@ onBeforeUnmount(() => observer?.disconnect());
   position: absolute;
   top: calc(var(--node-size) / 2 - var(--trail-width) / 2);
   height: var(--trail-width);
-  background: var(--border-color-strong);
+  background: var(--color-border-strong);
 }
 .trail-turn {
   position: absolute;
@@ -87,10 +87,10 @@ onBeforeUnmount(() => observer?.disconnect());
   height: calc(100% + var(--row-gap));
   width: calc(50% / var(--per-row));
   box-sizing: border-box;
-  border: var(--trail-width) solid var(--border-color-strong);
+  border: var(--trail-width) solid var(--color-border-strong);
 }
 .trail-turn.side-right { right: 0; border-left: none; border-radius: 0 999px 999px 0; }
 .trail-turn.side-left { left: 0; border-right: none; border-radius: 999px 0 0 999px; }
-.trail-line.done { background: var(--accent-success); }
-.trail-turn.done { border-color: var(--accent-success); }
+.trail-line.done { background: var(--color-success); }
+.trail-turn.done { border-color: var(--color-success); }
 </style>

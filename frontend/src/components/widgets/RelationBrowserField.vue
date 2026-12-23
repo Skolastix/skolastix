@@ -126,12 +126,12 @@ function onDraftChange(rows: any[]) {
   border: none;
   cursor: pointer;
   padding: 4px 6px;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
 }
 
 .btn-relation-browser:hover {
-  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.06));
-  color: var(--text-primary);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text);
 }
 </style>

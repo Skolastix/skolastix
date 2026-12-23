@@ -67,16 +67,16 @@
             </template>
           </BaseButton>
         </div>
-        <button v-else-if="!inline" class="btn-close" @click="handleCancel">×</button>
+        <button v-else-if="!inline" type="button" class="btn-close" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="handleCancel"><BaseIcon name="x" /></button>
       </div>
 
       <form :id="formId" ref="formRef" @submit.prevent="handleSubmit" class="form-body">
         <div v-if="isMultiEdit" class="multi-edit-banner">
-          <span class="multi-edit-banner-icon">✏️</span>
+          <BaseIcon name="edit" class="multi-edit-banner-icon" />
           <div class="multi-edit-banner-content">
             <div class="multi-edit-banner-title">{{ $ngettext('Modification groupée (%{count} éléments)', 'Modification groupée (%{count} éléments)', selectedRecords?.length ?? 0, { count: selectedRecords?.length ?? '' }) }}</div>
             <div class="multi-edit-banner-text">
-              {{ $gettext('Seuls les champs marqués du badge') }} <span class="field-modified-badge-inline">✏️ {{ $gettext('Modifié') }}</span> {{ $gettext('seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés.') }}
+              {{ $gettext('Seuls les champs marqués du badge') }} <span class="field-modified-badge-inline"><BaseIcon name="edit" /> {{ $gettext('Modifié') }}</span> {{ $gettext('seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés.') }}
             </div>
           </div>
         </div>
@@ -154,6 +154,8 @@
 <script setup lang="ts">
 import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
+import BaseIcon from './BaseIcon.vue';
+import { DEFAULT_RECORD_COLOR } from '../utils/recordColors';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
@@ -928,27 +930,10 @@ const FormLayoutGrid: any = defineComponent({
                   gap: '10px',
                   gridColumn: gridCol,
                   alignItems: 'center',
-                  margin: '0',
-                  padding: '8px 12px',
-                  backgroundColor: 'var(--bg-surface)',
-                  border: '1px dashed var(--border-color)',
-                  borderRadius: '6px'
+                  margin: '0'
                 }
               }, [
-                elem.string ? h('h4', {
-                  class: 'group-title',
-                  style: {
-                    gridColumn: '1 / -1',
-                    fontSize: '13px',
-                    fontWeight: '700',
-                    color: 'var(--accent-primary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.7px',
-                    margin: '0',
-                    paddingLeft: '8px',
-                    borderLeft: '3px solid var(--accent-primary)'
-                  }
-                }, elem.string) : null,
+                elem.string ? h('h4', { class: 'group-title' }, elem.string) : null,
                 h(FormLayoutGrid, {
                   elements: elem.children || [],
                   localModel: gridProps.localModel,
@@ -1357,7 +1342,7 @@ const FormLayoutGrid: any = defineComponent({
                 required ? h('span', { class: 'required-indicator' }, ' *') : null,
                 elem.help ? h(BaseTooltip, { htmlContent: renderMarkdown(elem.help) }) : null
               ]),
-              isModified(key) ? h('span', { class: 'field-modified-badge', style: { marginLeft: '0px', marginTop: '4px' } }, `✏️ ${$gettext('Modifié')}`) : null
+              isModified(key) ? h('span', { class: 'field-modified-badge', style: { marginLeft: '0px', marginTop: '4px' } }, [h(BaseIcon, { name: 'edit' }), ` ${$gettext('Modifié')}`]) : null
             ]);
 
             if (gridProps.highlightActive) {
@@ -1604,7 +1589,7 @@ function initializeModel() {
         initialModelValue.value[field.key] = defaultVal;
       }
       if (field.type === 'color' && !localModel.value[field.key]) {
-        const defaultVal = (field as any).default || '#3498DB';
+        const defaultVal = (field as any).default || DEFAULT_RECORD_COLOR;
         localModel.value[field.key] = defaultVal;
         initialModelValue.value[field.key] = defaultVal;
       }
@@ -1913,8 +1898,7 @@ function handleDelete() {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(10, 12, 16, 0.8);
-  backdrop-filter: blur(8px);
+  background-color: var(--color-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1925,11 +1909,11 @@ function handleDelete() {
 .generic-form-modal {
   width: 580px;
   max-width: 95%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   overflow: visible;
-  box-shadow: var(--shadow-lg), 0 0 30px rgba(99, 102, 241, 0.15);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
 }
@@ -1938,15 +1922,15 @@ function handleDelete() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg-subtle);
 }
 
 .form-title {
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 /* En-tête portant les actions (voir architecture.md § 15.AH) : même hauteur que la barre d'actions
@@ -1981,7 +1965,7 @@ function handleDelete() {
 }
 .form-header-actions .btn {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .form-header-actions .btn-icon-only {
   padding: 5px 7px;
@@ -1993,15 +1977,20 @@ function handleDelete() {
 .btn-close {
   background: transparent;
   border: none;
-  color: var(--text-muted);
-  font-size: 24px;
+  color: var(--color-text-muted);
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: color var(--transition-fast);
-  line-height: 1;
+  --icon-size: 18px;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .btn-close:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
+  background-color: var(--color-hover);
 }
 
 .form-body {
@@ -2016,16 +2005,16 @@ function handleDelete() {
 
 
 .form-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
 .required-indicator {
-  color: var(--accent-danger);
+  color: var(--color-danger);
   margin-left: 2px;
 }
 
@@ -2046,8 +2035,8 @@ function handleDelete() {
 
 
 .toggle-status {
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
 /* Actions */
@@ -2059,7 +2048,7 @@ function handleDelete() {
      du panneau inline, flex:1) — sans effet quand le conteneur (ex: la modale) épouse déjà la
      hauteur du contenu, margin-top:auto n'ayant alors aucun espace où pousser. */
   margin-top: auto;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
   padding-top: 16px;
 }
 
@@ -2068,8 +2057,7 @@ function handleDelete() {
 }
 
 .glass-morphism {
-  background: var(--bg-card);
-  backdrop-filter: blur(12px);
+  background: var(--color-surface);
 }
 
 /* Sélecteur de couleur formulaire — identique à la vue liste */
@@ -2080,7 +2068,7 @@ function handleDelete() {
 .form-html-content {
   width: 100%;
   line-height: 1.5;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .form-html-content :deep(p) {
@@ -2095,8 +2083,8 @@ function handleDelete() {
   width: 100%;
   padding: 10px 14px;
   box-sizing: border-box;
-  color: var(--text-secondary);
-  font-size: 14px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
   font-style: italic;
   cursor: help;
 }
@@ -2110,8 +2098,8 @@ function handleDelete() {
 .inline-form-container {
   width: 100%;
   height: 100%;
-  background-color: var(--bg-card);
-  border-left: 1px solid var(--border-color);
+  background-color: var(--color-surface);
+  border-left: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
 }
@@ -2124,19 +2112,19 @@ function handleDelete() {
 }
 
 .generic-form-inline .form-header {
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-bottom: 1px solid var(--color-border);
   padding: 14px 20px;
 }
 
 .generic-form-inline .form-title {
-  color: var(--text-primary);
-  font-size: 14px;
+  color: var(--color-text);
+  font-size: var(--text-md);
 }
 
 .generic-form-inline .form-body {
   padding: 10px;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
   overflow-y: auto;
   flex: 1;
   /* La règle de base .form-body fixe max-height: 80vh pour la modale (dimensionnée par rapport à
@@ -2147,27 +2135,14 @@ function handleDelete() {
   max-height: none;
 }
 
-.generic-form-inline .form-input,
-.generic-form-inline .form-select {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-}
-
-.generic-form-inline .form-input:focus,
-.generic-form-inline .form-select:focus {
-  border-color: var(--accent-primary);
-  background-color: var(--bg-card);
-}
-
 .generic-form-inline .form-label {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .form-input:disabled, .form-select:disabled, .select-custom:disabled {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-bg-muted) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
   cursor: not-allowed;
   pointer-events: none;
   opacity: 0.75;
@@ -2180,34 +2155,32 @@ function handleDelete() {
   pointer-events: none;
 }
 
-/* Odoo-style layout structural styles */
+/* Groupe du formulaire (R3) : plus de carte grise, une simple section — un titre, et un filet qui
+   la sépare de la précédente. */
 .form-layout-group {
   margin: 0;
-  padding: 8px 12px;
-  background-color: var(--bg-surface);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-lg);
+  padding: 4px 6px 8px;
+}
+.form-layout-group + .form-layout-group {
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
 }
 
 /* Nœud 'panel' : panneau de module dans le formulaire (ex. grille de vœux dans un onglet). */
 .form-panel-placeholder {
   padding: 24px;
   text-align: center;
-  color: var(--text-secondary);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-lg);
+  color: var(--color-text-secondary);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-container);
 }
 
 .group-title {
   grid-column: 1 / -1;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  margin: 0;
-  padding-left: 8px;
-  border-left: 3px solid var(--accent-primary);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0 0 2px;
 }
 
 .form-layout-separator {
@@ -2220,12 +2193,10 @@ function handleDelete() {
 }
 
 .separator-title {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
   white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
 }
 
 .form-notebook {
@@ -2238,7 +2209,7 @@ function handleDelete() {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   margin-bottom: 12px;
 }
 
@@ -2285,16 +2256,17 @@ function handleDelete() {
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   padding: 8px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-muted);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .form-notebook-tab:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .form-notebook-tab-count {
@@ -2302,10 +2274,11 @@ function handleDelete() {
   margin-left: 6px;
   min-width: 18px;
   padding: 0 5px;
-  border-radius: 9px;
-  background-color: var(--accent-primary);
-  color: #fff;
-  font-size: 11px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
   text-align: center;
 }
@@ -2313,9 +2286,9 @@ function handleDelete() {
 /* Mise en évidence des réglages actifs (groupes/onglets `highlightActive`) : le champ qui porte une
    valeur ressort, les autres s'estompent sans être désactivés. */
 label.form-field--active {
-  color: var(--accent-primary);
+  color: var(--color-accent);
   font-weight: 700;
-  border-left: 3px solid var(--accent-primary);
+  border-left: 3px solid var(--color-accent);
   padding-left: 6px;
 }
 
@@ -2330,14 +2303,15 @@ label.form-field--active {
 }
 
 .form-notebook-tab-active {
-  color: var(--accent-primary);
-  border-bottom-color: var(--accent-primary);
+  color: var(--color-text);
+  font-weight: 600;
+  border-bottom-color: var(--color-accent);
 }
 
 .separator-hr {
   flex: 1;
   border: none;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
   margin: 0;
 }
 
@@ -2360,8 +2334,8 @@ label.form-field--active {
 }
 
 .help-icon {
-  color: rgba(1, 128, 165, 1);
-  background: rgba(1, 128, 165, 0.1);
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
   border-radius: 50%;
   width: 14px;
   height: 14px;
@@ -2369,13 +2343,13 @@ label.form-field--active {
   align-items: center;
   justify-content: center;
   font-style: normal;
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-weight: bold;
   transition: all var(--transition-fast);
 }
 
 .help-icon:hover {
-  background: rgba(1, 128, 165, 0.2);
+  background: var(--color-accent-subtle-hover);
   transform: scale(1.1);
 }
 
@@ -2383,16 +2357,16 @@ label.form-field--active {
   visibility: hidden;
   opacity: 0;
   width: 250px;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text);
   text-align: left;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   padding: 10px 12px;
   position: fixed;
   z-index: 9999;
   box-shadow: var(--shadow-lg);
-  border: 1px solid var(--border-color);
-  font-size: 12px;
+  border: 1px solid var(--color-border);
+  font-size: var(--text-xs);
   font-weight: normal;
   line-height: 1.5;
   pointer-events: none;
@@ -2409,7 +2383,7 @@ label.form-field--active {
   margin-left: 0;
   border-width: 5px;
   border-style: solid;
-  border-color: var(--bg-secondary) transparent transparent transparent;
+  border-color: var(--color-bg-subtle) transparent transparent transparent;
 }
 
 .help-tooltip-wrapper:hover .help-tooltip {
@@ -2420,7 +2394,7 @@ label.form-field--active {
 /* Basic styling inside the parsed markdown tooltip */
 .help-tooltip strong {
   font-weight: bold;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .help-tooltip em {
@@ -2428,12 +2402,12 @@ label.form-field--active {
 }
 
 .help-tooltip code {
-  background-color: var(--bg-surface);
-  color: var(--accent-primary);
+  background-color: var(--color-bg-muted);
+  color: var(--color-accent);
   padding: 2px 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-family: monospace;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .help-tooltip ul {
@@ -2450,14 +2424,14 @@ label.form-field--active {
 .multi-edit-banner {
   display: flex;
   gap: 12px;
-  background-color: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-container);
   padding: 12px 16px;
   margin-bottom: 15px;
 }
 .multi-edit-banner-icon {
-  font-size: 20px;
+  font-size: var(--text-xl);
   align-self: flex-start;
 }
 .multi-edit-banner-content {
@@ -2466,23 +2440,23 @@ label.form-field--active {
   gap: 2px;
 }
 .multi-edit-banner-title {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 700;
-  color: var(--accent-success);
+  color: var(--color-success);
 }
 .multi-edit-banner-text {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
   line-height: 1.4;
 }
 .field-modified-badge {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: var(--accent-success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  font-size: 10px;
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
+  font-size: var(--text-xs);
   font-weight: 700;
   padding: 2px 6px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   margin-left: 8px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -2491,46 +2465,50 @@ label.form-field--active {
   gap: 2px;
 }
 .field-modified-badge-inline {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: var(--accent-success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  font-size: 10px;
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
+  font-size: var(--text-xs);
   font-weight: 700;
   padding: 1px 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
 }
 .form-input-divergent, .form-select-divergent {
-  background-color: rgba(156, 163, 175, 0.1) !important;
+  background-color: var(--color-bg-muted) !important;
   border-style: dashed !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-muted) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-muted) !important;
 }
 .form-input-modified, .form-select-modified {
-  border-color: var(--accent-success) !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15) !important;
+  border-color: var(--color-success) !important;
+  box-shadow: 0 0 0 3px var(--color-success-border) !important;
 }
 .switch-divergent {
   opacity: 0.6;
 }
 .switch-modified {
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
-  border-radius: 34px;
+  box-shadow: 0 0 0 3px var(--color-success-border);
+  border-radius: var(--radius-pill);
 }
 .status-divergent {
-  color: var(--text-muted) !important;
+  color: var(--color-text-muted) !important;
   font-style: italic;
 }
 .color-swatch-divergent {
   opacity: 0.6;
-  border: 1px dashed var(--text-muted);
+  border: 1px dashed var(--color-text-muted);
 }
 .color-swatch-modified {
-  border: 2px solid var(--accent-success);
+  border: 2px solid var(--color-success);
 }
 .color-divergent-text {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
   font-style: italic;
   margin-left: 8px;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.field-modified-badge, .field-modified-badge-inline { --icon-size: 12px; gap: 4px; }
+.multi-edit-banner-icon { --icon-size: 18px; }
 </style>

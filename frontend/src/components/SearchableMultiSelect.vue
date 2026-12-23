@@ -24,7 +24,7 @@
         </select>
         <!-- mousedown.prevent (pas click) : voir SearchableSelect.vue, même piège avec le
              focusout de ligne de GenericList.vue qui flush avant que le clic ne s'exécute. -->
-        <span v-if="!disabled" class="tag-remove" @mousedown.prevent.stop="removeOption(val.value)">×</span>
+        <span v-if="!disabled" class="tag-remove" @mousedown.prevent.stop="removeOption(val.value)"><BaseIcon name="x" /></span>
       </div>
 
       <input
@@ -48,7 +48,7 @@
       </span>
 
       <span v-if="!disabled" class="chevron-icon" @click.stop="toggleDropdown">
-        ▼
+        <BaseIcon name="chevron-down" />
       </span>
     </div>
 
@@ -73,7 +73,7 @@
             }"
             @mousedown.prevent="toggleOption(option)"
           >
-            <span class="checkbox-indicator">{{ isSelected(option.value) ? '✓' : '' }}</span>
+            <span class="checkbox-indicator"><BaseIcon v-if="isSelected(option.value)" name="check" /></span>
             <span class="option-label">{{ option.label }}</span>
           </div>
         </div>
@@ -83,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
@@ -378,21 +379,21 @@ onUnmounted(() => {
   gap: 6px;
   min-height: 38px;
   padding: 5px 35px 5px 12px;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   cursor: text;
   transition: all var(--transition-fast);
   position: relative;
 }
 
 .input-tags-wrapper:hover {
-  border-color: var(--text-muted);
+  border-color: var(--color-text-muted);
 }
 
 .searchable-multiselect-container.is-open .input-tags-wrapper {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .search-input {
@@ -402,62 +403,68 @@ onUnmounted(() => {
   background: transparent;
   outline: none;
   font-family: var(--font-sans);
-  font-size: 14px;
-  color: var(--text-primary);
+  font-size: var(--text-md);
+  color: var(--color-text);
   padding: 2px 0;
 }
 
 .search-input::placeholder {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 
 .tag-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background-color: rgba(99, 102, 241, 0.12);
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  color: var(--accent-primary);
-  padding: 2px 8px;
-  border-radius: var(--radius-md);
-  font-size: 13px;
+  gap: 2px;
+  background-color: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  min-height: 26px;
+  padding: 0 2px 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
   font-weight: 500;
   user-select: none;
 }
 
+/* Bouton de retrait : cible de 24 px (R6), et non plus une croix de 7 px de large */
 .tag-remove {
+  --icon-size: 14px;
+  display: inline-grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  border-radius: 50%;
   cursor: pointer;
-  color: var(--accent-primary);
-  opacity: 0.7;
-  font-weight: bold;
-  transition: opacity 0.15s;
+  color: var(--color-text-secondary);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .tag-mode-select {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-family: var(--font-sans);
-  color: var(--accent-primary);
-  background-color: rgba(99, 102, 241, 0.08);
-  border: 1px solid rgba(99, 102, 241, 0.25);
-  border-radius: var(--radius-sm);
+  color: var(--color-accent);
+  background-color: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-control);
   padding: 0 2px;
   max-width: 120px;
   cursor: pointer;
 }
 
 .tag-badge-highlight {
-  background-color: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: var(--accent-danger, #dc2626);
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
 }
 
 .tag-badge-highlight .tag-remove {
-  color: var(--accent-danger, #dc2626);
+  color: var(--color-danger);
 }
 
 .tag-remove:hover {
-  opacity: 1;
-  color: var(--accent-danger);
+  background-color: var(--color-hover);
+  color: var(--color-danger);
 }
 
 .chevron-icon {
@@ -466,8 +473,8 @@ onUnmounted(() => {
   top: 50%;
   transform: translateY(-50%);
   cursor: pointer;
-  color: var(--text-muted);
-  font-size: 9px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
   user-select: none;
 }
 
@@ -475,9 +482,9 @@ onUnmounted(() => {
   /* position/top/left/width : voir SearchableSelect.vue (même composant de positionnement) */
   max-height: 220px;
   overflow-y: auto;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   z-index: 2000;
   box-shadow: var(--shadow-lg);
   animation: slideDown 0.15s ease-out;
@@ -500,8 +507,8 @@ onUnmounted(() => {
   gap: 8px;
   padding: 0 12px;
   line-height: 32px;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
   white-space: nowrap;
@@ -515,25 +522,25 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: bold;
-  color: var(--accent-primary);
+  color: var(--color-accent);
 }
 
 .option-item:hover, .option-item.is-highlighted {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
 }
 
 .option-item.is-selected {
-  background-color: rgba(99, 102, 241, 0.08);
+  background-color: var(--color-accent-subtle);
   font-weight: 500;
 }
 
 .no-options {
   padding: 12px;
-  font-size: 13px;
-  color: var(--text-muted);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   text-align: center;
   font-style: italic;
 }
@@ -547,15 +554,13 @@ onUnmounted(() => {
 }
 
 .searchable-multiselect-container.is-disabled .tag-badge {
-  background-color: rgba(99, 102, 241, 0.08);
-  border-color: rgba(99, 102, 241, 0.2);
-  color: var(--text-primary);
+  padding-right: 10px;
 }
 
 .empty-placeholder {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 @keyframes slideDown {
@@ -575,32 +580,37 @@ onUnmounted(() => {
   border-color: transparent;
   padding: 2px 24px 2px 4px;
   min-height: 28px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   gap: 4px;
 }
 
 .is-inline .input-tags-wrapper:hover {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
 }
 
 .is-inline.is-open .input-tags-wrapper,
 .is-inline .search-input:focus ~ .input-tags-wrapper {
-  background-color: var(--bg-card);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .is-inline .search-input {
   height: 22px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .is-inline .tag-badge {
-  font-size: 11px;
-  padding: 1px 4px;
-  border-radius: var(--radius-sm);
-  gap: 2px;
+  font-size: var(--text-xs);
+  min-height: 22px;
+  padding: 0 2px 0 8px;
+  gap: 0;
+}
+.is-inline .tag-remove {
+  --icon-size: 12px;
+  width: 20px;
+  height: 20px;
 }
 
 .is-inline .chevron-icon {
@@ -610,16 +620,16 @@ onUnmounted(() => {
 .is-inline .options-dropdown {
   /* position/top/left/width : voir .options-dropdown ci-dessus */
   max-height: 200px;
-  background-color: var(--bg-card);
-  border: 1.5px solid var(--accent-primary);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-container);
   z-index: 9999 !important;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-lg);
   padding: 4px;
 }
 
 .is-inline .option-item {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   margin-bottom: 0;
   padding: 0 10px;
 }
@@ -627,4 +637,8 @@ onUnmounted(() => {
 .is-inline .option-item:last-child {
   margin-bottom: 0;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.chevron-icon { --icon-size: 15px; display: inline-flex; color: var(--color-text-secondary); opacity: 1; }
+.checkbox-indicator { --icon-size: 14px; color: var(--color-accent); }
 </style>

@@ -99,8 +99,8 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
   z-index: 1000;
   min-width: 220px;
   max-width: 360px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-md);
   padding: 4px;
   display: flex;
@@ -109,7 +109,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
   /* Fond explicite : la classe utilitaire "glass-morphism" est déclarée en CSS non scopé dans
      GenericForm.vue ; ce menu ne doit pas dépendre d'un fichier tiers pour son seul fond (voir
      l'historique de ReportPrintMenu.vue). */
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
 }
 
 .dropdown-menu-item {
@@ -119,49 +119,49 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
   padding: 8px 10px;
   border: none;
   background: transparent;
-  border-radius: var(--radius-sm, 4px);
-  color: var(--text-primary);
+  border-radius: var(--radius-control, 4px);
+  color: var(--color-text);
   /* Un <button> n'hérite pas de la police de la page (feuille de style du navigateur). */
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
 .dropdown-menu-item:hover:not(:disabled) {
-  background-color: var(--bg-hover, rgba(0, 0, 0, 0.05));
+  background-color: var(--color-hover);
 }
 
 .dropdown-menu-section {
   padding: 6px 10px 2px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 
 .dropdown-menu-section--separated {
   margin-top: 4px;
   padding-top: 8px;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
 }
 
 .dropdown-menu-item--danger {
-  color: var(--accent-danger, #dc2626);
+  color: var(--color-danger);
 }
 
 .dropdown-menu-item--danger:hover:not(:disabled) {
-  background-color: rgba(220, 38, 38, 0.08);
+  background-color: var(--color-danger-bg);
 }
 
 .dropdown-menu-item--separated {
   margin-top: 4px;
-  border-top: 1px solid var(--border-color);
-  border-radius: 0 0 var(--radius-sm, 4px) var(--radius-sm, 4px);
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius-control, 4px) var(--radius-control, 4px);
 }
 
 .dropdown-menu-item:disabled {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   cursor: default;
 }
 </style>

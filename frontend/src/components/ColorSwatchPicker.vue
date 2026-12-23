@@ -8,7 +8,7 @@
     :title="localValue || $gettext('Aucune couleur')"
     @click="togglePicker"
   >
-    <span v-if="!localValue" class="swatch-empty-icon">Ø</span>
+    <BaseIcon v-if="!localValue" name="ban" class="swatch-empty-icon" />
   </div>
 
   <!-- Palette téléportée au niveau <body> pour éviter tout problème d'overflow -->
@@ -50,7 +50,7 @@
         </div>
         <!-- Bouton Effacer -->
         <button type="button" class="swatch-clear-btn" @click="clearColor">
-          Ø {{ $gettext('Effacer la couleur') }}
+          <BaseIcon name="ban" /> {{ $gettext('Effacer la couleur') }}
         </button>
       </div>
     </div>
@@ -60,6 +60,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { $gettext } from '../i18n';
+import { RECORD_COLOR_PALETTE } from '../utils/recordColors';
+import BaseIcon from './BaseIcon.vue';
 
 const props = defineProps<{
   modelValue: string;
@@ -130,24 +132,17 @@ function onKeydown(e: KeyboardEvent) {
 onMounted(() => document.addEventListener('keydown', onKeydown));
 onUnmounted(() => document.removeEventListener('keydown', onKeydown));
 
-const colorPalette = [
-  '#F87171', '#F97316', '#F59E0B', '#EAB308', '#84CC16', '#22C55E',
-  '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#6366F1',
-  '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#F43F5E', '#6B7280',
-  '#4F46E5', '#059669', '#DC2626', '#D97706', '#0891B2', '#2563EB',
-  '#7C3AED', '#DB2777', '#0284C7', '#4B5563', '#9CA3AF', '#374151',
-];
+const colorPalette = RECORD_COLOR_PALETTE;
 </script>
 
 <style scoped>
 .swatch-trigger {
-  width: 24px;
-  height: 24px;
+  width: var(--target-min);
+  height: var(--target-min);
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  transition: transform var(--transition-fast);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -155,19 +150,17 @@ const colorPalette = [
 }
 
 .swatch-trigger:hover {
-  transform: scale(1.15);
-  border-color: rgba(255, 255, 255, 0.7);
+  transform: scale(1.1);
 }
 
 .swatch-trigger--empty {
-  background-color: rgba(255,255,255,0.06) !important;
-  border-style: dashed;
+  background-color: var(--color-surface) !important;
+  border: 1px dashed var(--color-border-control);
+  color: var(--color-text-muted);
 }
 
 .swatch-empty-icon {
-  font-size: 11px;
-  color: rgba(255,255,255,0.4);
-  line-height: 1;
+  --icon-size: 14px;
   user-select: none;
 }
 
@@ -181,15 +174,15 @@ const colorPalette = [
 /* Panneau de la palette */
 .swatch-panel {
   z-index: 9999;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  padding: 10px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  padding: 12px;
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 196px;
+  width: 220px;
   animation: fadeIn 0.1s ease;
 }
 
@@ -205,84 +198,88 @@ const colorPalette = [
 }
 
 .swatch-btn {
-  width: 22px;
-  height: 22px;
+  width: var(--target-min);
+  height: var(--target-min);
   border-radius: 50%;
-  border: 1px solid rgba(255,255,255,0.15);
+  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
   cursor: pointer;
   padding: 0;
-  transition: transform 0.1s ease, border-color 0.1s ease;
-  box-shadow: inset 0 0 3px rgba(0,0,0,0.3);
+  transition: transform var(--transition-fast);
 }
 
 .swatch-btn:hover {
-  transform: scale(1.2);
-  border-color: var(--bg-card);
+  transform: scale(1.12);
 }
 
 .swatch-btn.active {
-  border-color: var(--bg-card);
-  box-shadow: 0 0 0 2px var(--accent-primary);
-  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--color-surface-raised), 0 0 0 4px var(--color-text);
 }
 
 .swatch-hex-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  border-top: 1px solid var(--border-color);
-  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
 }
 
 .hex-hash {
-  color: var(--text-secondary);
-  font-family: monospace;
-  font-weight: 700;
-  font-size: 13px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: var(--text-sm);
 }
 
 .hex-input {
   flex: 1;
-  background: rgba(10,12,16,0.6);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 2px 6px;
-  color: var(--text-primary);
-  font-family: monospace;
-  font-size: 12px;
-  outline: none;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  padding: 4px 8px;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
   text-transform: uppercase;
 }
 
 .hex-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--color-focus-ring);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
 }
 
 .hex-preview {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  border: 1px solid rgba(255,255,255,0.15);
+  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
   flex-shrink: 0;
 }
 
 .swatch-clear-btn {
   width: 100%;
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  border-radius: var(--radius-lg);
-  color: #f87171;
-  font-size: 12px;
-  font-family: var(--font-sans, sans-serif);
-  padding: 5px 8px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  font-family: var(--font-sans);
+  padding: 4px 8px;
   cursor: pointer;
-  text-align: center;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  letter-spacing: 0.02em;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  --icon-size: 14px;
 }
 
 .swatch-clear-btn:hover {
-  background: rgba(239, 68, 68, 0.18);
-  border-color: rgba(239, 68, 68, 0.5);
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
 }
 </style>

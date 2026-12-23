@@ -28,17 +28,18 @@
           <div v-if="error" class="state-message error">{{ error }}</div>
           <BaseButton type="submit" :loading="submitting">{{ $gettext('Valider') }}</BaseButton>
         </form>
-        <a v-if="!forced" class="back-link" href="/">← {{ $gettext('Retour à l\'application') }}</a>
+        <a v-if="!forced" class="back-link" href="/"><BaseIcon name="arrow-left" /> {{ $gettext('Retour à l\'application') }}</a>
       </template>
       <template v-else>
         <p class="hint">{{ $gettext('Mot de passe mis à jour.') }}</p>
-        <a class="back-link" :href="next">{{ forced ? $gettext("Accéder à l'application") : $gettext("Retour à l'application") }} →</a>
+        <a class="back-link" :href="next">{{ forced ? $gettext("Accéder à l'application") : $gettext("Retour à l'application") }} <BaseIcon name="arrow-right" /></a>
       </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import BaseIcon from '../components/BaseIcon.vue';
 import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
@@ -96,16 +97,16 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-secondary);
+  background: var(--color-bg-subtle);
   font-family: var(--font-sans);
 }
 
 .login-card {
   width: 420px;
   max-width: calc(100vw - 2 * var(--spacing-xl));
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   box-shadow: var(--shadow-lg);
   padding: var(--spacing-xl);
 }
@@ -115,21 +116,21 @@ onMounted(() => {
 }
 
 h1 {
-  font-size: 1rem;
+  font-size: var(--text-lg);
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   margin: 0 0 var(--spacing-sm) 0;
 }
 
 .hint {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   margin: 0 0 var(--spacing-md) 0;
 }
 
 .state-message.error {
-  color: var(--accent-danger);
-  font-size: 0.9rem;
+  color: var(--color-danger);
+  font-size: var(--text-md);
 }
 
 .local-form {
@@ -141,28 +142,28 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
-  font-size: 0.85rem;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 .local-form input {
   padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-canvas);
+  color: var(--color-text);
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
 }
 .local-form input:focus {
   outline: none;
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 .back-link {
   display: block;
   margin-top: var(--spacing-lg);
-  font-size: 0.9rem;
-  color: var(--accent-primary);
+  font-size: var(--text-md);
+  color: var(--color-accent);
   text-decoration: none;
 }
 .back-link:hover {

@@ -244,7 +244,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
           )
         );
         if (unsuitedPref) {
-          host().notify('error', '🚨 ' + $gettext('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !'));
+          host().notify('error', $gettext('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !'));
         }
       } catch (e) {
         console.warn("Could not check preferences", e);
@@ -407,7 +407,7 @@ function formTimeOptions() {
   if (timeOptions.length === 0) {
     timeOptions.push({
       value: '',
-      label: `⚠️ ${$gettext('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')}`
+      label: $gettext('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')
     });
   }
   return timeOptions;

@@ -533,10 +533,10 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
 .unassign-btn {
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   cursor: pointer;
   padding: 2px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -544,7 +544,7 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
   opacity: 0.6;
 }
 .unassign-btn:hover {
-  color: var(--accent-danger);
+  color: var(--color-danger);
   background-color: rgba(239, 68, 68, 0.15);
   opacity: 1;
 }
@@ -555,10 +555,10 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
 .pin-btn {
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   cursor: pointer;
   padding: 2px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -566,7 +566,7 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
   opacity: 0.6;
 }
 .pin-btn:hover, .pin-btn.is-pinned {
-  color: var(--accent-warning, var(--accent-warning));
+  color: var(--color-warning, var(--color-warning));
   opacity: 1;
 }
 .pin-btn.is-pinned {
@@ -577,7 +577,7 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
   height: 12px;
 }
 .placed-course.is-pinned-card {
-  border-left: 3px solid var(--accent-warning, var(--accent-warning)) !important;
+  border-left: 3px solid var(--color-warning, var(--color-warning)) !important;
 }
 
 .heatmap-overlay {

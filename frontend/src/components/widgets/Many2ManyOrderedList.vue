@@ -17,8 +17,8 @@
           @click="openScreenId && openRecords([id])"
         >
           <td v-if="isOrderable" class="order-col">
-            <button class="order-btn" @click.prevent="moveUp(index)" :disabled="index === 0" :title="$gettext('Monter')">▲</button>
-            <button class="order-btn" @click.prevent="moveDown(index)" :disabled="index === localModel.length - 1" :title="$gettext('Descendre')">▼</button>
+            <button class="order-btn" @click.prevent="moveUp(index)" :disabled="index === 0" :title="$gettext('Monter')" :aria-label="$gettext('Monter')"><BaseIcon name="chevron-up" /></button>
+            <button class="order-btn" @click.prevent="moveDown(index)" :disabled="index === localModel.length - 1" :title="$gettext('Descendre')" :aria-label="$gettext('Descendre')"><BaseIcon name="chevron-down" /></button>
           </td>
           <td v-for="col in columns" :key="col.key">
             <SearchableSelect
@@ -41,7 +41,7 @@
             <template v-else>{{ getCellValue(id, col) }}</template>
           </td>
           <td v-if="!disabled" class="actions-col">
-            <button class="delete-btn" @click.prevent="removeItem(index)" :title="$gettext('Retirer')">✕</button>
+            <button class="delete-btn" @click.prevent="removeItem(index)" :title="$gettext('Retirer')" :aria-label="$gettext('Retirer')"><BaseIcon name="x" /></button>
           </td>
         </tr>
         <tr v-if="localModel.length === 0">
@@ -58,7 +58,7 @@
       type="button"
       class="m2m-open-screen"
       @click.prevent="openRecords([])"
-    >{{ $gettext('Ouvrir dans son écran') }} →</button>
+    >{{ $gettext('Ouvrir dans son écran') }} <BaseIcon name="arrow-right" /></button>
 
     <div class="add-container" v-if="!disabled">
       <select v-model="selectedToAdd" class="add-select form-select">
@@ -73,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from '../BaseIcon.vue';
 import { ref, computed, watch, inject } from 'vue';
 import { fetchAllGenericItems, createGenericItem, updateGenericItem, deleteGenericItem } from '../../services/api';
 import { loadScreens, screenById, screenUrl } from '../../services/screens';
@@ -396,7 +397,7 @@ async function onFkCellEdit(id: number, col: any, value: any) {
 }
 
 .m2m-row-link:hover {
-  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+  background-color: var(--color-bg-subtle);
 }
 
 .m2m-open-screen {
@@ -405,8 +406,8 @@ async function onFkCellEdit(id: number, col: any, value: any) {
   background: none;
   border: none;
   padding: 2px 0;
-  color: var(--accent-primary);
-  font-size: 13px;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
@@ -420,29 +421,29 @@ async function onFkCellEdit(id: number, col: any, value: any) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   padding: 12px;
 }
 
 .m2m-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .m2m-table th {
   text-align: left;
   padding: 8px;
-  border-bottom: 2px solid var(--border-color);
-  color: var(--text-secondary);
+  border-bottom: 2px solid var(--color-border);
+  color: var(--color-text-secondary);
   font-weight: 600;
 }
 
 .m2m-table td {
   padding: 6px 8px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   vertical-align: middle;
 }
 
@@ -463,7 +464,7 @@ async function onFkCellEdit(id: number, col: any, value: any) {
 .cell-input {
   width: 90px;
   padding: 2px 6px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .cell-select {
@@ -473,14 +474,14 @@ async function onFkCellEdit(id: number, col: any, value: any) {
 .order-btn {
   background: none;
   border: none;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
   padding: 2px 4px;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .order-btn:hover:not(:disabled) {
-  color: var(--accent-primary);
+  color: var(--color-accent);
 }
 
 .order-btn:disabled {
@@ -489,23 +490,23 @@ async function onFkCellEdit(id: number, col: any, value: any) {
 }
 
 .delete-btn {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: var(--accent-danger);
-  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger);
+  border-radius: var(--radius-control);
   cursor: pointer;
   padding: 2px 6px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: bold;
 }
 
 .delete-btn:hover {
-  background: #fee2e2;
+  background: var(--color-danger-bg);
 }
 
 .empty-state {
   text-align: center;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
   padding: 16px !important;
 }
@@ -522,17 +523,20 @@ async function onFkCellEdit(id: number, col: any, value: any) {
 
 .add-btn {
   padding: 0 16px;
-  background-color: var(--accent-primary);
-  color: white;
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   cursor: pointer;
   font-weight: 500;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .add-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.order-btn, .delete-btn { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; }
 </style>

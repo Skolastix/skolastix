@@ -18,7 +18,7 @@
       <div class="domain-group-actions">
         <button type="button" class="domain-add-btn" @click="addCondition">+ {{ $gettext('Condition') }}</button>
         <button type="button" class="domain-add-btn" @click="addGroup">+ {{ $gettext('Groupe') }}</button>
-        <button v-if="depth > 0" type="button" class="domain-remove-group-btn" :title="$gettext('Supprimer ce groupe')" @click="$emit('remove')">✕</button>
+        <button v-if="depth > 0" type="button" class="domain-remove-group-btn" :title="$gettext('Supprimer ce groupe')" :aria-label="$gettext('Supprimer ce groupe')" @click="$emit('remove')"><BaseIcon name="x" /></button>
       </div>
     </div>
 
@@ -78,13 +78,14 @@
           :value="child.value ?? ''"
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
         />
-        <button type="button" class="domain-remove-condition-btn" :title="$gettext('Supprimer cette condition')" @click="removeChild(index)">✕</button>
+        <button type="button" class="domain-remove-condition-btn" :title="$gettext('Supprimer cette condition')" :aria-label="$gettext('Supprimer cette condition')" @click="removeChild(index)"><BaseIcon name="x" /></button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 // Éditeur récursif d'arbre de domaine ET/OU (voir utils/domain.ts, DomainGroupNode) — un groupe =
 // connecteur + enfants (condition ou sous-groupe imbriqué), édité en place via v-model (update:node)
 // façon composant de formulaire standard. Monté depuis GenericListCustomFilterModal.vue.
@@ -214,8 +215,8 @@ function updateConditionValueFromEvent(index: number, event: Event, fieldKey: st
 
 <style scoped>
 .domain-group {
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-sm);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
   padding: 8px;
   margin: 4px 0;
 }
@@ -233,50 +234,50 @@ function updateConditionValueFromEvent(index: number, event: Event, fieldKey: st
 }
 .domain-connector-toggle {
   display: flex;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   overflow: hidden;
 }
 .domain-connector-btn {
   padding: 2px 10px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   background: transparent;
   border: none;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 .domain-connector-btn.is-active {
-  background-color: var(--accent-primary);
-  color: white;
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
 }
 .domain-group-actions {
   display: flex;
   gap: 4px;
 }
 .domain-add-btn {
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 .domain-add-btn:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 .domain-remove-group-btn, .domain-remove-condition-btn {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--accent-danger, #e74c3c);
-  font-size: 12px;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
   padding: 2px 6px;
 }
 .domain-empty {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
   font-style: italic;
   padding: 4px 0;
 }
@@ -289,12 +290,12 @@ function updateConditionValueFromEvent(index: number, event: Event, fieldKey: st
   gap: 6px;
 }
 .domain-select, .domain-value-input {
-  font-size: 12px;
+  font-size: var(--text-xs);
   padding: 3px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-card);
-  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
 }
 .domain-field-select {
   flex: 1.2;
@@ -308,4 +309,7 @@ function updateConditionValueFromEvent(index: number, event: Event, fieldKey: st
   flex: 1.2;
   min-width: 0;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.domain-remove-group-btn, .domain-remove-condition-btn { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; }
 </style>

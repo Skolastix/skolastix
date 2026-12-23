@@ -36,7 +36,7 @@
       :class="{ 'btn-edit-related--list': isListMode }"
       :title="disabled ? $gettext('Consulter') : $gettext('Modifier')"
       @click.stop="showModal = true"
-    >{{ disabled ? '👁' : '✏️' }}</button>
+    ><BaseIcon :name="disabled ? 'eye' : 'edit'" /></button>
 
     <!-- Imbriqué ici plutôt qu'en racine soeur : une racine UNIQUE pour ce composant (au lieu
          d'un Fragment à deux racines) permet à Vue d'attribuer automatiquement les attributs de
@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from '../BaseIcon.vue';
 // Widget "relation possédée" (voir generic.py::parentField, architecture.md) : un champ _ids dont
 // les enregistrements ciblés n'existent pas indépendamment du parent (ex: ServiceRepartition d'un
 // Service) ne doit jamais afficher un picker de sélection classique — ce serait choisir parmi TOUS
@@ -274,20 +275,20 @@ const tags = computed(() => {
   flex: 1;
   min-width: 0;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .owned-relation-table th {
   text-align: left;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   padding: 4px 8px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .owned-relation-table td {
   padding: 4px 8px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .owned-relation-row {
@@ -295,7 +296,7 @@ const tags = computed(() => {
 }
 
 .owned-relation-row:hover {
-  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+  background-color: var(--color-bg-subtle);
 }
 
 .owned-relation-row-new {
@@ -314,12 +315,12 @@ const tags = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background-color: rgba(99, 102, 241, 0.12);
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  color: var(--accent-primary);
+  background-color: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent);
   padding: 2px 8px;
-  border-radius: var(--radius-md);
-  font-size: 13px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
   font-weight: 500;
   user-select: none;
 }
@@ -327,15 +328,15 @@ const tags = computed(() => {
 /* Même habillage que SearchableMultiSelect.vue::.tag-badge-highlight, pour rester cohérent avec
    le surlignage des ressources insuffisamment ventilées ailleurs dans la Fiche T. */
 .tag-badge-highlight {
-  background-color: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: var(--accent-danger, #dc2626);
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
 }
 
 .owned-relation-empty {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .btn-edit-related {
@@ -343,13 +344,13 @@ const tags = computed(() => {
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--text-sm);
   padding: 2px 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   line-height: 1;
 }
 
 .btn-edit-related:hover {
-  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.06));
+  background-color: var(--color-bg-subtle);
 }
 </style>

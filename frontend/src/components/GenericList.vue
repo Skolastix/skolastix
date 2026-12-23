@@ -15,7 +15,7 @@
           :title="$gettext('%{count} sélectionné(s)', { count: selectedIds.size })"
         >
           <span class="toolbar-label">{{ $gettext('%{count} sélectionné(s)', { count: selectedIds.size }) }}</span>
-          <span class="toolbar-compact-only">✓ {{ selectedIds.size }}</span>
+          <span class="toolbar-compact-only"><BaseIcon name="check" /> {{ selectedIds.size }}</span>
           <button
             v-if="canExtendSelectionToAllFiltered"
             type="button"
@@ -73,7 +73,7 @@
           :title="isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste')"
           @click="treeModeEnabled = !treeModeEnabled"
         >
-          {{ isTreeMode ? '🌳' : '☰' }} <span class="toolbar-label">{{ isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste') }}</span>
+          <BaseIcon :name="isTreeMode ? 'git-branch' : 'list'" /> <span class="toolbar-label">{{ isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste') }}</span>
         </button>
       </div>
       <!-- Menu « Importer / Exporter » (voir architecture.md § 29) : export de la sélection, sinon de toute la
@@ -198,7 +198,7 @@
                        colonne, elle, reste calculée comme avant — voir App.vue::buildColumnsConfig,
                        qui prévoit déjà une marge pour cet indicateur qu'il soit affiché ou non). -->
                   <span class="sort-indicator" v-if="sortBy === cell.column.key">
-                    {{ sortDesc ? '▼' : '▲' }}
+                    <BaseIcon :name="sortDesc ? 'arrow-down' : 'arrow-up'" />
                   </span>
                 </div>
 
@@ -316,7 +316,7 @@
               v-if="isMultiSelectAllowed"
               class="footer-total-td checkbox-td"
               :class="{ 'column-frozen': frozenColumnCount > 0 }"
-              :style="{ width: '40px', borderRight: '1px solid var(--border-color)', ...(frozenColumnCount > 0 ? { position: 'sticky', left: '0px' } : {}) }"
+              :style="{ width: '40px', borderRight: '1px solid var(--color-border)', ...(frozenColumnCount > 0 ? { position: 'sticky', left: '0px' } : {}) }"
             ></td>
             <td
               v-for="(col, index) in visibleColumns"
@@ -341,7 +341,7 @@
       <div class="pagination-left">
         <span class="toolbar-badge">{{ displayedCount > 1 ? $gettext('%{count} éléments sur %{total}', { count: displayedCount, total: filteredItems.length }) : $gettext('%{count} élément sur %{total}', { count: displayedCount, total: filteredItems.length }) }}</span>
         <label class="per-page-selector">
-          {{ $gettext('Afficher') }}
+          <span class="per-page-text">{{ $gettext('Afficher') }}</span>
           <select v-model="perPage" class="select-custom">
             <option :value="10">10</option>
             <option :value="20">20</option>
@@ -350,7 +350,7 @@
             <option :value="100">100</option>
             <option :value="PAGINATION_ALL">{{ $gettext('Tout') }}</option>
           </select>
-          {{ $gettext('par page') }}
+          <span class="per-page-text">{{ $gettext('par page') }}</span>
         </label>
       </div>
       <div class="pagination-right" v-if="!isUnlimitedPerPage">
@@ -361,30 +361,34 @@
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === 1"
+            :title="$gettext('Première page')" :aria-label="$gettext('Première page')"
             @click="currentPage = 1"
           >
-            <template #icon>«</template>
+            <template #icon><BaseIcon name="chevrons-left" /></template>
           </BaseButton>
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === 1"
+            :title="$gettext('Page précédente')" :aria-label="$gettext('Page précédente')"
             @click="currentPage--"
           >
-            <template #icon>‹</template>
+            <template #icon><BaseIcon name="chevron-left" /></template>
           </BaseButton>
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === totalPages || totalPages === 0"
+            :title="$gettext('Page suivante')" :aria-label="$gettext('Page suivante')"
             @click="currentPage++"
           >
-            <template #icon>›</template>
+            <template #icon><BaseIcon name="chevron-right" /></template>
           </BaseButton>
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === totalPages || totalPages === 0"
+            :title="$gettext('Dernière page')" :aria-label="$gettext('Dernière page')"
             @click="currentPage = totalPages"
           >
-            <template #icon>»</template>
+            <template #icon><BaseIcon name="chevrons-right" /></template>
           </BaseButton>
         </div>
       </div>
@@ -430,6 +434,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
@@ -1042,23 +1047,6 @@ function onRowFocusOut(item: any, event: FocusEvent) {
   }
 
   flushPendingUpdate(item.id);
-}
-
-// Palette unifiée de 30 couleurs premium
-const colorPalette = [
-  '#F87171', '#F97316', '#F59E0B', '#EAB308', '#84CC16', '#22C55E', '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9',
-  '#3B82F6', '#6366F1', '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#F43F5E', '#6B7280', '#4F46E5', '#059669',
-  '#DC2626', '#D97706', '#0891B2', '#2563EB', '#7C3AED', '#DB2777', '#0284C7', '#4B5563', '#9CA3AF', '#374151'
-];
-
-function getContrastYIQ(hexcolor: string) {
-  if (!hexcolor || hexcolor.length < 6) return '#ffffff';
-  const hex = hexcolor.replace('#', '');
-  const r = parseInt(hex.substring(0, 2), 16);
-  const g = parseInt(hex.substring(2, 4), 16);
-  const b = parseInt(hex.substring(4, 6), 16);
-  const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-  return (yiq >= 128) ? '#000000' : '#ffffff';
 }
 
 // Largeur par défaut pour un type de colonne intrinsèquement étroit (voir totalTableWidth/
@@ -2558,8 +2546,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   flex-shrink: 0;
   gap: 8px;
   padding: 4px 12px;
-  border-bottom: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg-muted);
 }
 
 .list-actions-left {
@@ -2594,7 +2582,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   padding: 0;
   font-size: inherit;
   font-weight: 700;
-  color: var(--accent-primary);
+  color: var(--color-accent);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -2611,7 +2599,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .list-actions-bar .bulk-delete-btn,
 .list-actions-bar .dropdown-menu-button :deep(.btn) {
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   /* « Importer / Exporter » ne se coupe pas sur deux lignes dans un panneau étroit. */
   white-space: nowrap;
 }
@@ -2621,9 +2609,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   flex-direction: column;
   height: 100%;
   width: 100%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   overflow: hidden;
   box-shadow: var(--shadow-md);
   backdrop-filter: blur(12px);
@@ -2634,8 +2622,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg-muted);
 }
 
 .toolbar-left {
@@ -2645,18 +2633,19 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .toolbar-title {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .toolbar-badge {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
-  border: 1px solid rgba(99, 102, 241, 0.25);
+  background-color: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
   padding: 2px 8px;
-  border-radius: var(--radius-full);
-  font-size: 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
   font-weight: 600;
   /* "X élément(s) sur Y" (voir filteredItems.length) est plus long que l'ancien "X éléments" — sans
      ceci, un flex item textuel se voit "blockifié" (voir spec CSS Display) dans .pagination-left
@@ -2666,28 +2655,28 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .selection-badge {
-  background-color: rgba(99, 102, 241, 0.25) !important;
-  color: var(--accent-primary) !important;
-  border: 1px solid var(--accent-primary) !important;
+  background-color: var(--color-accent-subtle-hover) !important;
+  color: var(--color-accent) !important;
+  border: 1px solid var(--color-accent) !important;
   font-weight: bold;
 }
 
 .tree-mode-toggle-btn {
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-color);
+  background: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
   padding: 4px 10px;
-  border-radius: var(--radius-full);
-  font-size: 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .tree-mode-toggle-btn.active {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
-  border-color: rgba(99, 102, 241, 0.25);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
+  border-color: var(--color-accent-border);
 }
 
 .toolbar-right {
@@ -2710,9 +2699,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   /* position/top/left/max-height posés par useFloatingDropdown (voir columnDropdownStyle). */
   width: 220px;
   box-sizing: border-box;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-lg);
   /* Même niveau que les autres menus téléportés (DropdownMenuButton.vue). */
   z-index: 1000;
@@ -2724,12 +2713,12 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .dropdown-header {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   letter-spacing: 0.5px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   padding-bottom: 6px;
 }
 
@@ -2748,20 +2737,20 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   cursor: pointer;
   padding: 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   transition: background-color var(--transition-fast);
 }
 
 .dropdown-item:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .dropdown-item input[type="checkbox"] {
-  accent-color: var(--accent-primary);
+  accent-color: var(--color-accent);
   width: 15px;
   height: 15px;
 }
@@ -2781,7 +2770,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .header-tr {
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 
 .header-th {
@@ -2793,11 +2782,11 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
      d'où l'icône de gestion des colonnes qui semblait "détachée" du reste de l'en-tête au scroll. */
   position: sticky;
   top: 0;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
   backdrop-filter: blur(8px);
   z-index: 10;
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
   font-weight: 600;
   padding: 8px 5px;
   user-select: none;
@@ -2808,11 +2797,11 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
      alors se peindre avec un gris légèrement différent selon la cellule "gagnante" du conflit à
      chaque jonction (bug constaté, pas une différence de configuration : voir git blame). Un
      box-shadow inset est peint par chaque cellule indépendamment, sans fusion ni conflit avec ses
-     voisines — un même --border-color-strong partout, garanti pixel pour pixel. Bénéfice
+     voisines — un même --color-border-strong partout, garanti pixel pour pixel. Bénéfice
      secondaire : plus besoin de distinguer "dernière ligne d'en-tête" (ex-.header-tr-last) pour la
      séparation avec le corps du tableau — une cellule à rowspan porte déjà son propre bord bas
      exactement là où elle se termine, qu'elle couvre une ou plusieurs lignes d'en-tête. */
-  box-shadow: inset -1px -1px 0 0 var(--border-color-strong);
+  box-shadow: inset -1px -1px 0 0 var(--color-border-strong);
 }
 
 .header-th:hover {
@@ -2820,7 +2809,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 /* Cellule de sur-en-tête (voir listConfig.columnGroups) : non interactive, pas de hover/cursor.
-   Bordures héritées de .header-th (--border-color-strong), pas de traitement visuel distinct —
+   Bordures héritées de .header-th (--color-border-strong), pas de traitement visuel distinct —
    un fond plus soutenu a été essayé puis abandonné (n'aidait pas à distinguer les groupes). */
 .header-group-th {
   text-align: center;
@@ -2838,7 +2827,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .th-content:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 /* Colonne non triable (voir isColumnSortable) : le clic ne fait rien, l'en-tête ne doit donc pas se
@@ -2858,8 +2847,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .sort-indicator {
-  color: var(--accent-primary);
-  font-size: 10px;
+  color: var(--color-accent);
+  font-size: var(--text-xs);
 }
 
 .resize-handle {
@@ -2874,35 +2863,35 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .resize-handle:hover {
-  background-color: rgba(99, 102, 241, 0.5);
+  background-color: var(--color-accent);
 }
 
 /* Filtres */
 .filter-tr {
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 
 .filter-td {
   padding: 3px 6px;
-  border-bottom: 1px solid var(--border-color);
-  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
 }
 
 .filter-input {
   width: 100%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 5px 10px;
-  color: var(--text-primary);
-  font-size: 12px;
+  color: var(--color-text);
+  font-size: var(--text-xs);
   outline: none;
   font-family: var(--font-sans);
   transition: border-color var(--transition-fast);
 }
 
 .filter-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 /* .body-tr/.body-td (base + hover/selected/has-select) : déplacées dans GenericListRow.vue /
@@ -2912,19 +2901,19 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
    composant, jamais à ceux rendus par un composant enfant). */
 
 .footer-total-tr {
-  background-color: var(--bg-surface);
-  border-top: 2px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border-top: 2px solid var(--color-border);
 }
 
 .footer-total-td {
   padding: 8px 16px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-right: 1px solid var(--border-color);
+  border-right: 1px solid var(--color-border);
   /* Convention comptable, même choix que .inline-number : les colonnes non numériques restent
      vides sur cette ligne (voir columnTotals), l'alignement n'y change donc rien de visible. */
   text-align: right;
@@ -2933,8 +2922,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .empty-td {
   text-align: center;
   padding: 40px;
-  color: var(--text-muted);
-  font-size: 14px;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
 }
 
 .actions-th {
@@ -2945,9 +2934,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   text-align: center;
   position: sticky;
   right: 0;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
   z-index: 11;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 .actions-td {
@@ -2958,10 +2947,10 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   text-align: center;
   position: sticky;
   right: 0;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
   backdrop-filter: blur(8px);
   z-index: 9;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 /* .actions-group/.btn-action et les variantes .body-td.column-frozen (base + hover/selected) sont
@@ -2982,12 +2971,12 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 
 .filter-td.column-frozen {
   z-index: 9;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 
 .footer-total-td.column-frozen {
   z-index: 9;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 
 /* Ligne de démarcation sur la dernière colonne figée (comme le "mur" entre volets figés/non figés
@@ -2996,32 +2985,32 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
    déjà sa bordure via box-shadow (voir plus haut) — un box-shadow déclaré ici écraserait l'autre au
    lieu de s'y ajouter si on ne les combinait pas dans une seule et même déclaration. */
 .header-th.column-frozen-last {
-  box-shadow: inset -1px -1px 0 0 var(--border-color-strong), 2px 0 4px -2px rgba(0, 0, 0, 0.25);
+  box-shadow: inset -1px -1px 0 0 var(--color-border-strong);
 }
 
 .filter-td.column-frozen-last,
 .footer-total-td.column-frozen-last {
-  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.25);
+  box-shadow: 1px 0 0 var(--color-border-strong);
 }
 
 /* Badges */
 .badge-boolean {
   padding: 2px 6px;
-  border-radius: var(--radius-md);
-  font-size: 11px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
 .badge-true {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: var(--accent-success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
 }
 
 .badge-false {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: var(--accent-danger);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger-border);
 }
 
 /* Pagination */
@@ -3029,29 +3018,47 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 4px 12px;
-  border-top: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
-  font-size: 12px;
-  color: var(--text-secondary);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-bg-subtle);
+  /* R6 : le pied tient sur une ligne. Panneau étroit : les libellés « Afficher / par page » et
+     « Page x sur y » s'effacent (le sélecteur garde son nom accessible par son <label>), les
+     boutons de page restent. */
+  container-type: inline-size;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 
 .per-page-selector {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+@container (max-width: 420px) {
+  .per-page-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pagination-info {
+    display: none;
+  }
 }
 
 .select-custom {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  color: var(--color-text);
   padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  outline: none;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  height: 22px;
-  font-size: 11px;
+  height: var(--target-min);
+  font-size: var(--text-xs);
 }
 
 .pagination-right {
@@ -3074,37 +3081,39 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .btn-icon-only {
-  width: 22px;
-  height: 22px;
+  width: var(--target-min);
+  height: var(--target-min);
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: bold;
   background-color: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: all var(--transition-fast);
 }
 
 .btn-icon-only:hover:not(:disabled) {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
-  border-color: var(--accent-primary);
+  background-color: var(--color-hover);
+  color: var(--color-text);
+  border-color: var(--color-border-control);
 }
 
 .btn-icon-only:disabled {
   opacity: 0.25;
   cursor: not-allowed;
-  border-color: var(--border-color);
-  color: var(--text-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
 }
 
 .glass-morphism {
-  background: var(--bg-card);
+  background: var(--color-surface);
   backdrop-filter: blur(12px);
 }
 
@@ -3122,17 +3131,16 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 
 .inline-color-select {
   width: 100%;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 4px 8px;
   font-family: monospace;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: bold;
   cursor: pointer;
   outline: none;
   box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -3142,19 +3150,19 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .inline-color-select:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 .inline-color-select:focus {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px var(--accent-primary);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent);
 }
 
 /* Filtre de couleur spécial */
 .filter-color-select {
   cursor: pointer;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--text-xs);
   padding: 4px 6px;
 }
 
@@ -3178,8 +3186,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
   transition: .3s;
 }
 
@@ -3190,22 +3198,22 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   width: 12px;
   left: 2px;
   bottom: 2px;
-  background-color: var(--text-secondary);
+  background-color: var(--color-text-secondary);
   transition: .3s;
 }
 
 input:checked + .inline-slider {
-  background-color: rgba(99, 102, 241, 0.2);
-  border-color: var(--accent-primary);
+  background-color: var(--color-accent-subtle-hover);
+  border-color: var(--color-accent);
 }
 
 input:checked + .inline-slider:before {
   transform: translateX(18px);
-  background-color: var(--accent-primary);
+  background-color: var(--color-accent);
 }
 
 .inline-slider.inline-round {
-  border-radius: 18px;
+  border-radius: var(--radius-pill);
 }
 
 .inline-slider.inline-round:before {
@@ -3225,9 +3233,9 @@ input:checked + .inline-slider:before {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   padding: 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3235,8 +3243,8 @@ input:checked + .inline-slider:before {
 }
 
 .btn-icon-only-flat:hover {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
 }
 
 .pagination-left {
@@ -3246,14 +3254,14 @@ input:checked + .inline-slider:before {
 }
 
 .add-row-tr {
-  background-color: rgba(99, 102, 241, 0.03);
+  background-color: transparent;
   cursor: pointer;
-  transition: all var(--transition-fast);
-  border-bottom: 1px solid var(--border-color);
+  transition: background-color var(--transition-fast);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .add-row-tr:hover {
-  background-color: rgba(99, 102, 241, 0.08);
+  background-color: var(--color-hover);
 }
 
 .add-row-td {
@@ -3264,8 +3272,8 @@ input:checked + .inline-slider:before {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--accent-primary);
-  font-size: 13px;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
@@ -3289,8 +3297,8 @@ input:checked + .inline-slider:before {
 }
 
 .help-icon {
-  color: rgba(1, 128, 165, 1);
-  background: rgba(1, 128, 165, 0.1);
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
   border-radius: 50%;
   width: 14px;
   height: 14px;
@@ -3298,13 +3306,13 @@ input:checked + .inline-slider:before {
   align-items: center;
   justify-content: center;
   font-style: normal;
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-weight: bold;
   transition: all var(--transition-fast);
 }
 
 .help-icon:hover {
-  background: rgba(1, 128, 165, 0.2);
+  background: var(--color-accent-subtle-hover);
   transform: scale(1.1);
 }
 
@@ -3312,19 +3320,19 @@ input:checked + .inline-slider:before {
   visibility: hidden;
   opacity: 0;
   width: 250px;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text);
   text-align: left;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   padding: 10px 12px;
   position: absolute;
   z-index: 1000;
   bottom: 125%; /* Position the tooltip above the text */
   left: 50%;
   transform: translateX(-50%);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 10px 15px -3px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 12px;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-xs);
   font-weight: normal;
   line-height: 1.5;
   pointer-events: none;
@@ -3341,7 +3349,7 @@ input:checked + .inline-slider:before {
   margin-left: -5px;
   border-width: 5px;
   border-style: solid;
-  border-color: var(--bg-secondary) transparent transparent transparent;
+  border-color: var(--color-bg-subtle) transparent transparent transparent;
 }
 
 .help-tooltip-wrapper:hover .help-tooltip {
@@ -3352,7 +3360,7 @@ input:checked + .inline-slider:before {
 /* Basic styling inside the parsed markdown tooltip */
 .help-tooltip strong {
   font-weight: bold;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .help-tooltip em {
@@ -3360,11 +3368,11 @@ input:checked + .inline-slider:before {
 }
 
 .help-tooltip code {
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: var(--color-bg-muted);
   padding: 2px 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-family: monospace;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .help-tooltip ul {
@@ -3386,6 +3394,18 @@ input:checked + .inline-slider:before {
 .help-tooltip.tooltip-bottom::after {
   bottom: 100%;
   top: auto;
-  border-color: transparent transparent var(--bg-secondary) transparent;
+  border-color: transparent transparent var(--color-bg-subtle) transparent;
+}
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.sort-indicator { --icon-size: 12px; display: inline-flex; color: var(--color-accent); }
+.tree-mode-toggle-btn { --icon-size: 14px; }
+.toolbar-compact-only { --icon-size: 12px; display: inline-flex; align-items: center; gap: 2px; }
+
+/* La sélection reste signalée par l'accent (R2) ; les compteurs, eux, sont neutres. */
+.toolbar-badge.selection-badge {
+  background-color: var(--color-accent-subtle);
+  color: var(--color-on-accent-subtle);
+  border-color: var(--color-accent-border);
 }
 </style>

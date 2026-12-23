@@ -232,11 +232,11 @@ onBeforeUnmount(stop);
 .capture-error {
   width: 100%;
   padding: 12px 16px;
-  border-radius: var(--radius-md);
-  border-left: 4px solid var(--color-danger, #DC2626);
-  background: color-mix(in srgb, var(--color-danger, #DC2626) 8%, transparent);
-  color: var(--text-primary);
-  font-size: 0.9rem;
+  border-radius: var(--radius-control);
+  border-left: 4px solid var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-md);
 }
 
 /* Le cadre EST le format de la photo : la scène porte le ratio, la vidéo la remplit en `cover`.
@@ -246,7 +246,7 @@ onBeforeUnmount(stop);
   position: relative;
   max-height: 58vh;
   height: 420px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   overflow: hidden;
   background: #000;
 }
@@ -275,7 +275,7 @@ onBeforeUnmount(stop);
   bottom: 8px;
   text-align: center;
   color: #fff;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   pointer-events: none;
 }

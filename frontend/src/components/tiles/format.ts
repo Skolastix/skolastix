@@ -11,10 +11,10 @@ export function formatTileValue(value: number, unit: TileUnit = 'minutes'): stri
 /** Couleur d'un segment ou d'un indicateur, à partir des jetons de main.css. */
 export function toneColor(tone: string | undefined): string {
   switch (tone) {
-    case 'success': return 'var(--accent-success)';
-    case 'warning': return 'var(--accent-warning)';
-    case 'danger': return 'var(--accent-danger)';
-    case 'primary': return 'var(--accent-primary)';
-    default: return 'var(--border-color-strong)';
+    case 'success': return 'var(--color-success)';
+    case 'warning': return 'var(--color-warning)';
+    case 'danger': return 'var(--color-danger)';
+    case 'primary': return 'var(--color-accent)';
+    default: return 'var(--color-border-strong)';
   }
 }

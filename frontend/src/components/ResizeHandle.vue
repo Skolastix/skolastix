@@ -42,7 +42,7 @@ const emit = defineEmits<{ (e: 'start', event: MouseEvent): void }>();
 .resize-handle-line {
   width: 3px;
   height: 100%;
-  background-color: var(--accent-primary);
+  background-color: var(--color-accent);
   opacity: 0;
   transition: opacity var(--transition-fast) 0s;
 }

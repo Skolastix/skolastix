@@ -404,7 +404,7 @@ const consolidatedSubjects = computed(() => {
   max-width: 90vw;
   max-height: 90vh;
   background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--color-border);
   border-radius: 14px;
   box-shadow: var(--shadow-lg), 0 10px 30px rgba(15, 23, 42, 0.15);
   z-index: 5000;
@@ -442,7 +442,7 @@ const consolidatedSubjects = computed(() => {
   align-items: center;
   padding: 6px 8px;
   background-color: rgba(0, 0, 0, 0.02);
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   cursor: grab;
   flex-shrink: 0;
 }
@@ -461,11 +461,11 @@ const consolidatedSubjects = computed(() => {
 .header-badge {
   font-size: 14px;
   font-weight: 600;
-  background-color: rgba(99, 102, 241, 0.08);
-  color: var(--accent-primary);
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  background-color: var(--color-accent-subtle);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent-border);
   padding: 3px 8px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
 }
 
 .week-badge {
@@ -484,16 +484,16 @@ const consolidatedSubjects = computed(() => {
   background: transparent;
   border: none;
   font-size: 20px;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   cursor: pointer;
   line-height: 1;
   padding: 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   transition: all 0.2s;
 }
 
 .btn-close:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
   background-color: rgba(0, 0, 0, 0.05);
 }
 
@@ -530,7 +530,7 @@ const consolidatedSubjects = computed(() => {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   letter-spacing: 0.3px;
   line-height: 1.3;
   padding-top: 11px;
@@ -546,7 +546,7 @@ const consolidatedSubjects = computed(() => {
 }
 
 .editable-field {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   transition: background-color 0.2s, border-color 0.2s;
 }
 </style>

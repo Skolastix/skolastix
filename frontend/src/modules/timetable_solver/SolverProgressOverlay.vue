@@ -90,14 +90,14 @@ const solverStatusLabel = computed(() => {
 .spinner {
   width: 48px;
   height: 48px;
-  border: 4px solid rgba(99, 102, 241, 0.15);
-  border-top-color: var(--accent-primary);
+  border: 4px solid var(--color-accent-border);
+  border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
 
 .solver-overlay-label {
-  color: var(--text-primary, #1e293b);
+  color: var(--color-text);
   font-weight: 500;
   font-size: 16px;
 }

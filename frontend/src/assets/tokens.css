@@ -1,0 +1,217 @@
+/*
+ * Jetons de design de Skolastix : le SEUL fichier du frontend qui contient des couleurs.
+ *
+ * Deux niveaux (voir architecture.md § 30, audit specs/audit_design_rgaa.md, R1 à R6) :
+ *   1. les primitives (--zinc-*, --teal-*…) : la palette brute, jamais utilisée hors de ce fichier ;
+ *   2. les jetons sémantiques (--color-*, --text-*, --radius-*…) : les seuls autorisés dans les
+ *      composants. Chacun dit À QUOI il sert (fond de page, bordure de champ, accent…), pas quelle
+ *      couleur il a : changer de charte revient à changer les affectations ci-dessous.
+ *
+ * Accent retenu le 2026-12-23 : « sarcelle » #0F766E (aucun bleu : le DSFR est réservé à l'État).
+ * Contrastes vérifiés (WCAG 2.1 AA, RGAA 3.2/3.3) : textes ≥ 4,5:1 sur canvas, subtle, muted et
+ * accent-subtle ; bordure de champ et anneau de focus ≥ 3:1.
+ *
+ * Le test frontend/src/designTokens.test.ts refuse toute couleur écrite en dur ailleurs.
+ */
+
+:root {
+  /* ---------- Primitives ---------- */
+  --zinc-0: #FFFFFF;
+  --zinc-25: #FAFAFA;
+  --zinc-50: #F4F4F5;
+  --zinc-100: #E4E4E7;
+  --zinc-200: #D4D4D8;
+  --zinc-300: #A1A1AA;
+  --zinc-400: #8A8A93;
+  --zinc-500: #68686F;
+  --zinc-600: #52525B;
+  --zinc-700: #3F3F46;
+  --zinc-800: #27272A;
+  --zinc-850: #1F1F23;
+  --zinc-900: #18181B;
+  --zinc-950: #09090B;
+
+  --teal-50: #F0FDFA;
+  --teal-75: #E3F1EF;
+  --teal-100: #CCFBF1;
+  --teal-150: #CFE8E4;
+  --teal-200: #A7D8D1;
+  --teal-300: #5EEAD4;
+  --teal-400: #2DD4BF;
+  --teal-700: #0F766E;
+  --teal-800: #115E59;
+  --teal-900: #134E4A;
+  --teal-950: #0B3532;
+
+  --red-50: #FEF2F2;
+  --red-200: #FECACA;
+  --red-400: #F87171;
+  --red-700: #B91C1C;
+  --red-800: #991B1B;
+  --red-950: #450A0A;
+
+  --green-50: #F0FDF4;
+  --green-200: #BBF7D0;
+  --green-400: #4ADE80;
+  --green-700: #15803D;
+  --green-800: #166534;
+  --green-950: #052E16;
+
+  --amber-50: #FFFBEB;
+  --amber-200: #FDE68A;
+  --amber-400: #FBBF24;
+  --amber-700: #B45309;
+  --amber-800: #92400E;
+  --amber-950: #451A03;
+
+  /* ---------- Jetons sémantiques : thème clair ---------- */
+  /* Surfaces */
+  --color-bg-canvas: var(--zinc-0);        /* fond de page */
+  --color-bg-subtle: var(--zinc-25);       /* menu latéral, barre supérieure, en-têtes de tableau */
+  --color-bg-muted: var(--zinc-50);        /* zones secondaires, pistes, puces neutres */
+  --color-surface: var(--zinc-0);          /* cartes, champs de saisie */
+  --color-surface-raised: var(--zinc-0);   /* menus, modales, notifications (avec ombre) */
+  --color-hover: var(--zinc-50);           /* survol d'une ligne, d'un élément de menu */
+  --color-overlay: rgba(9, 9, 11, 0.5);    /* voile derrière une modale */
+
+  /* Bordures */
+  --color-border: var(--zinc-100);         /* séparateurs décoratifs, contours de carte */
+  --color-border-strong: var(--zinc-200);  /* séparateurs qui doivent rester lisibles, boutons neutres */
+  --color-border-control: var(--zinc-400); /* bordure de champ : ≥ 3:1 (RGAA 3.3) */
+
+  /* Textes */
+  --color-text: var(--zinc-900);
+  --color-text-secondary: var(--zinc-700);
+  --color-text-muted: var(--zinc-500);     /* ≥ 4,5:1 même sur --color-bg-muted */
+  --color-text-disabled: var(--zinc-300);
+  --color-text-on-accent: var(--zinc-0);
+
+  /* Accent (sarcelle) : action principale, sélection, liens, focus — rien d'autre */
+  --color-accent: var(--teal-700);
+  --color-accent-hover: var(--teal-800);
+  --color-accent-subtle: var(--teal-75);        /* fond d'un élément sélectionné ou actif */
+  --color-accent-subtle-hover: var(--teal-150);
+  --color-accent-border: var(--teal-200);       /* contour d'une puce ou d'un badge d'accent */
+  --color-on-accent-subtle: var(--teal-800);    /* texte posé sur --color-accent-subtle */
+  --color-focus-ring: var(--teal-700);
+
+  /* États : texte (fg), fond pâle (bg), bordure */
+  --color-success: var(--green-700);
+  --color-success-bg: var(--green-50);
+  --color-success-border: var(--green-200);
+  --color-warning: var(--amber-700);
+  --color-warning-bg: var(--amber-50);
+  --color-warning-border: var(--amber-200);
+  --color-danger: var(--red-700);
+  --color-danger-hover: var(--red-800);
+  --color-danger-bg: var(--red-50);
+  --color-danger-border: var(--red-200);
+  --color-info: var(--color-accent);
+  --color-info-bg: var(--color-accent-subtle);
+  --color-info-border: var(--color-accent-border);
+
+  /* Ombres : réservées aux éléments flottants */
+  --shadow-sm: 0 1px 2px 0 rgba(9, 9, 11, 0.05);
+  --shadow-md: 0 4px 8px -2px rgba(9, 9, 11, 0.10), 0 2px 4px -2px rgba(9, 9, 11, 0.06);
+  --shadow-lg: 0 12px 24px -6px rgba(9, 9, 11, 0.14), 0 4px 8px -4px rgba(9, 9, 11, 0.08);
+
+  /* Typographie (R4) : Inter hébergée localement, six tailles, rien sous 12 px */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Menlo, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+
+  /* Formes (R6) : trois rayons */
+  --radius-control: 4px;     /* champs, boutons, cases */
+  --radius-container: 8px;   /* cartes, menus, modales, notifications */
+  --radius-pill: 9999px;     /* étiquettes, badges, pastilles */
+
+  /* Cible minimale d'un élément cliquable (WCAG 2.2, critère 2.5.8) */
+  --target-min: 24px;
+
+  /* Espacements (grille de 4 px) */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- Thème sombre ---------- */
+[data-theme="dark"] {
+  --color-bg-canvas: var(--zinc-900);
+  --color-bg-subtle: var(--zinc-850);
+  --color-bg-muted: var(--zinc-800);
+  --color-surface: var(--zinc-850);
+  --color-surface-raised: var(--zinc-800);
+  --color-hover: var(--zinc-800);
+  --color-overlay: rgba(0, 0, 0, 0.6);
+
+  --color-border: var(--zinc-700);
+  --color-border-strong: var(--zinc-600);
+  --color-border-control: var(--zinc-500);
+
+  --color-text: var(--zinc-25);
+  --color-text-secondary: var(--zinc-200);
+  --color-text-muted: var(--zinc-300);
+  --color-text-disabled: var(--zinc-600);
+  --color-text-on-accent: var(--zinc-900);
+
+  --color-accent: var(--teal-400);
+  --color-accent-hover: var(--teal-300);
+  --color-accent-subtle: var(--teal-900);
+  --color-accent-subtle-hover: var(--teal-950);
+  --color-accent-border: var(--teal-800);
+  --color-on-accent-subtle: var(--teal-100);
+  --color-focus-ring: var(--teal-400);
+
+  --color-success: var(--green-400);
+  --color-success-bg: var(--green-950);
+  --color-success-border: var(--green-800);
+  --color-warning: var(--amber-400);
+  --color-warning-bg: var(--amber-950);
+  --color-warning-border: var(--amber-800);
+  --color-danger: var(--red-400);
+  --color-danger-hover: var(--red-200);
+  --color-danger-bg: var(--red-950);
+  --color-danger-border: var(--red-800);
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 24px -6px rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- Thème strict : fort contraste, angles droits ---------- */
+[data-theme="strict"] {
+  --color-bg-canvas: var(--zinc-0);
+  --color-bg-subtle: var(--zinc-50);
+  --color-bg-muted: var(--zinc-100);
+  --color-surface: var(--zinc-0);
+  --color-surface-raised: var(--zinc-0);
+  --color-hover: var(--zinc-100);
+
+  --color-border: var(--zinc-900);
+  --color-border-strong: var(--zinc-950);
+  --color-border-control: var(--zinc-950);
+
+  --color-text: var(--zinc-950);
+  --color-text-secondary: var(--zinc-900);
+  --color-text-muted: var(--zinc-700);
+
+  --color-accent: var(--teal-800);
+  --color-accent-hover: var(--teal-900);
+  --color-accent-subtle: var(--teal-100);
+  --color-on-accent-subtle: var(--teal-900);
+  --color-focus-ring: var(--zinc-950);
+
+  --radius-control: 0px;
+  --radius-container: 0px;
+  --radius-pill: 0px;
+}

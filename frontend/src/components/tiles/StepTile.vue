@@ -8,7 +8,7 @@
     @click="$emit('select', tile.id)"
   >
     <span class="step-node" aria-hidden="true">
-      <MenuIcon v-if="context?.state === 'done'" name="check" class="step-icon" />
+      <BaseIcon v-if="context?.state === 'done'" name="check" class="step-icon" />
       <span v-else-if="context?.state === 'running'" class="step-dot"></span>
     </span>
     <span class="step-title">{{ tile.title }}</span>
@@ -24,7 +24,7 @@
 // détail sont calculés par le panneau (utils/tiles.ts::stepState/stepDetail) ; un clic filtre les
 // points à traiter.
 import { computed } from 'vue';
-import MenuIcon from '../MenuIcon.vue';
+import BaseIcon from '../BaseIcon.vue';
 import { $gettext } from '../../i18n';
 import type { TileConfig } from '../../utils/tiles';
 
@@ -50,9 +50,9 @@ const stateLabel = computed(() => {
   min-width: 0;
   padding: 0 0 var(--spacing-xs);
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font: inherit;
   text-align: center;
   cursor: pointer;
@@ -65,24 +65,24 @@ const stateLabel = computed(() => {
   height: var(--node-size, 36px);
   margin-bottom: var(--spacing-xs);
   box-sizing: border-box;
-  border: 2px solid var(--border-color-strong);
-  border-radius: var(--radius-full);
-  background: var(--bg-card);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
   transition: box-shadow var(--transition-fast);
 }
-.state-done .step-node { border-color: var(--accent-success); background: color-mix(in srgb, var(--accent-success) 14%, var(--bg-card)); }
-.state-running .step-node { border-color: var(--accent-warning); background: color-mix(in srgb, var(--accent-warning) 16%, var(--bg-card)); }
-.step-icon { width: 18px; height: 18px; stroke: var(--accent-success); }
-.step-dot { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--accent-warning); }
-.step-tile:hover .step-node { box-shadow: 0 0 0 4px var(--bg-secondary); }
-.step-tile.active .step-node { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 25%, transparent); }
-.step-tile.active .step-title { color: var(--accent-primary); }
-.step-title { max-width: 100%; font-size: 1rem; font-weight: 600; color: var(--text-primary); hyphens: auto; overflow-wrap: break-word; }
-.step-detail, .step-state { max-width: 100%; font-size: 0.85rem; }
-.step-detail { color: var(--text-secondary); }
-.step-state { color: var(--text-muted); }
-.state-running .step-state { color: color-mix(in srgb, var(--accent-warning) 75%, var(--text-primary)); }
-.state-todo .step-title { color: var(--text-secondary); }
+.state-done .step-node { border-color: var(--color-success); background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface)); }
+.state-running .step-node { border-color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 16%, var(--color-surface)); }
+.step-icon { width: 18px; height: 18px; stroke: var(--color-success); }
+.step-dot { width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--color-warning); }
+.step-tile:hover .step-node { box-shadow: 0 0 0 4px var(--color-bg-subtle); }
+.step-tile.active .step-node { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 25%, transparent); }
+.step-tile.active .step-title { color: var(--color-accent); }
+.step-title { max-width: 100%; font-size: var(--text-lg); font-weight: 600; color: var(--color-text); hyphens: auto; overflow-wrap: break-word; }
+.step-detail, .step-state { max-width: 100%; font-size: var(--text-sm); }
+.step-detail { color: var(--color-text-secondary); }
+.step-state { color: var(--color-text-muted); }
+.state-running .step-state { color: color-mix(in srgb, var(--color-warning) 75%, var(--color-text)); }
+.state-todo .step-title { color: var(--color-text-secondary); }
 .sr-only {
   position: absolute;
   width: 1px;

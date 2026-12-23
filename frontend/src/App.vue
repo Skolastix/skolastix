@@ -12,7 +12,7 @@
             <span>{{ $gettext('Chargement en cours...') }}</span>
           </div>
           <div v-else-if="selectedParentIds.length !== 1" class="pref-placeholder">
-            <div class="placeholder-icon">👈</div>
+            <BaseIcon name="arrow-left" class="placeholder-icon" />
             <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
               {{ panel.placeholderText || $gettext('Veuillez choisir un élément dans la liste de gauche.') }}
@@ -85,7 +85,7 @@
         <!-- 4. Composant Formulaire Générique Inline -->
         <div v-else-if="panel.component === 'GenericForm'" class="panel-content-wrapper inline-form-panel">
           <div v-if="selectedParentIds.length === 0 && !isAddingInline" class="pref-placeholder">
-            <div class="placeholder-icon">👈</div>
+            <BaseIcon name="arrow-left" class="placeholder-icon" />
             <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
               {{ panel.placeholderText || $gettext('Veuillez choisir un élément dans la liste de gauche.') }}
@@ -195,13 +195,14 @@
           </div>
           <div class="notification-desc" style="white-space: pre-wrap;">{{ notif.message }}</div>
         </div>
-        <button class="notification-close" @click="removeNotification(notif.id)" :title="$gettext('Fermer')">✕</button>
+        <button type="button" class="notification-close" @click="removeNotification(notif.id)" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')"><BaseIcon name="x" /></button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './components/BaseIcon.vue';
 import { ref, onMounted, watch, computed, provide, defineAsyncComponent } from 'vue';
 import type { Component, Ref } from 'vue';
 import NotebooksTree from './components/NotebooksTree.vue';
@@ -1927,7 +1928,7 @@ function restoreFromLocation() {
 /* Extension des styles de mise en page pour l'admin */
 .admin-layout {
   display: flex;
-  background-color: var(--bg-primary);
+  background-color: var(--color-bg-canvas);
   height: 100%;
 }
 
@@ -1953,8 +1954,8 @@ function restoreFromLocation() {
   align-items: center;
   height: 65px;
   padding: 0 24px;
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border-bottom: 1px solid var(--color-border);
   box-sizing: border-box;
   gap: 16px;
 }
@@ -1969,31 +1970,31 @@ function restoreFromLocation() {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .filters-bar-wrapper .select-custom {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-sm);
   cursor: pointer;
   outline: none;
 }
 
 .filters-bar-wrapper .select-custom:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 .spinner-small {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #fff;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   display: inline-block;
@@ -2005,9 +2006,8 @@ function restoreFromLocation() {
 
 .admin-sidebar {
   width: 280px;
-  background-color: rgba(23, 28, 36, 0.7);
-  border-right: 1px solid var(--border-color);
-  backdrop-filter: blur(12px);
+  background-color: var(--color-bg-subtle);
+  border-right: 1px solid var(--color-border);
 }
 
 .admin-menu-list {
@@ -2021,13 +2021,13 @@ function restoreFromLocation() {
 .admin-menu-btn {
   background: transparent;
   border: 1px solid transparent;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   padding: 12px 16px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   cursor: pointer;
   text-align: left;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   transition: all var(--transition-fast);
   display: flex;
@@ -2035,22 +2035,20 @@ function restoreFromLocation() {
 }
 
 .admin-menu-btn:hover {
-  color: #fff;
-  background-color: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.05);
+  color: var(--color-text);
+  background-color: var(--color-hover);
 }
 
 .admin-menu-btn.active {
-  color: #fff;
-  background-color: rgba(99, 102, 241, 0.15);
-  border-color: rgba(99, 102, 241, 0.3);
+  color: var(--color-on-accent-subtle);
+  background-color: var(--color-accent-subtle);
 }
 
 .icon-title {
   width: 18px;
   height: 18px;
   margin-right: 8px;
-  color: var(--accent-primary);
+  color: var(--color-accent);
 }
 
 .admin-main-content {
@@ -2066,7 +2064,7 @@ function restoreFromLocation() {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   gap: 16px;
 }
 
@@ -2087,25 +2085,26 @@ function restoreFromLocation() {
   height: 100%;
   padding: 40px;
   text-align: center;
-  color: var(--text-secondary);
-  background-color: var(--bg-card);
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface);
 }
 
 .placeholder-icon {
-  font-size: 48px;
+  --icon-size: 40px;
+  stroke-width: 1.5;
+  color: var(--color-text-disabled);
   margin-bottom: 16px;
-  animation: float 2s ease-in-out infinite;
 }
 
 .placeholder-title {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
   margin-bottom: 8px;
 }
 
 .placeholder-subtitle {
-  font-size: 13.5px;
+  font-size: var(--text-sm);
   max-width: 320px;
 }
 

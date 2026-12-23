@@ -1,7 +1,7 @@
 <template>
   <div class="period-transition-manager glass-morphism">
     <div class="manager-header">
-      <h3 class="title">📅 {{ $gettext('Calendrier des Périodes') }}</h3>
+      <h3 class="title"><BaseIcon name="calendar" /> {{ $gettext('Calendrier des Périodes') }}</h3>
       
       <div class="school-selector-container">
         <label for="school-select" class="selector-label">{{ $gettext('Établissement :') }}</label>
@@ -18,13 +18,13 @@
     </div>
 
     <div v-if="!periodTypeId" class="placeholder-view">
-      <div class="placeholder-icon">👈</div>
+      <BaseIcon name="arrow-left" class="placeholder-icon" />
       <p class="placeholder-text">{{ $gettext('Sélectionnez un type de période à gauche pour configurer son calendrier.') }}</p>
     </div>
 
     <div v-else class="manager-content">
       <div v-if="!hasSchoolDates" class="alert-warning">
-        ⚠️ {{ $gettext('Renseignez d\'abord les dates de rentrée et de sortie dans la fiche établissement.') }}
+        <BaseIcon name="alert-triangle" /> {{ $gettext('Renseignez d\'abord les dates de rentrée et de sortie dans la fiche établissement.') }}
       </div>
 
       <div v-else class="table-wrapper">
@@ -94,14 +94,14 @@
 
       <div class="actions-footer">
         <button class="btn btn-secondary btn-sm" @click="addPeriod">
-          ➕ {{ $gettext('Ajouter une période') }}
+          <BaseIcon name="plus" /> {{ $gettext('Ajouter une période') }}
         </button>
         <button 
           class="btn btn-primary btn-sm" 
           :disabled="saving" 
           @click="savePeriods"
         >
-          {{ saving ? $gettext('Enregistrement...') : '💾 ' + $gettext('Enregistrer') }}
+          <BaseIcon v-if="!saving" name="save" /> {{ saving ? $gettext('Enregistrement...') : $gettext('Enregistrer') }}
         </button>
       </div>
     </div>
@@ -109,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch } from 'vue';
 import * as api from '../services/api';
 import { useGenericCache } from '../composables/useGenericCache';
@@ -334,7 +335,7 @@ async function savePeriods() {
   padding: 20px;
   box-sizing: border-box;
   overflow-y: auto;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .manager-header {
@@ -342,7 +343,7 @@ async function savePeriods() {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   padding-bottom: 12px;
 }
 
@@ -353,24 +354,24 @@ async function savePeriods() {
 }
 
 .selector-label {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .title {
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
   margin: 0;
 }
 
 .school-year-badge {
-  font-size: 12px;
-  color: var(--text-secondary);
-  background: var(--bg-primary);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-canvas);
   padding: 4px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
 }
 
 .placeholder-view {
@@ -379,28 +380,30 @@ async function savePeriods() {
   align-items: center;
   justify-content: center;
   flex: 1;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   text-align: center;
   padding: 40px;
 }
 
 .placeholder-icon {
-  font-size: 32px;
-  margin-bottom: 10px;
+  --icon-size: 40px;
+  stroke-width: 1.5;
+  color: var(--color-text-disabled);
+  margin-bottom: 16px;
 }
 
 .placeholder-text {
-  font-size: 13px;
+  font-size: var(--text-sm);
   max-width: 250px;
 }
 
 .alert-warning {
-  background-color: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: var(--accent-warning);
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning);
   padding: 12px;
-  border-radius: var(--radius-lg);
-  font-size: 13px;
+  border-radius: var(--radius-container);
+  font-size: var(--text-sm);
   margin-bottom: 15px;
 }
 
@@ -408,9 +411,9 @@ async function savePeriods() {
   flex: 1;
   position: relative;
   overflow: auto;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--color-border);
   border-radius: 0;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
   margin-bottom: 20px;
 }
 
@@ -421,39 +424,38 @@ async function savePeriods() {
 }
 
 .header-tr {
-  background-color: var(--bg-surface);
-  border-bottom: 2px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border-bottom: 2px solid var(--color-border);
 }
 
 .header-th {
   position: sticky;
   top: 0;
-  background-color: var(--bg-surface);
-  backdrop-filter: blur(8px);
+  background-color: var(--color-bg-muted);
   z-index: 10;
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
   font-weight: 600;
   padding: 8px 16px;
   user-select: none;
-  border-right: 1px solid var(--border-color);
+  border-right: 1px solid var(--color-border);
 }
 
 .body-tr {
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   transition: background-color var(--transition-fast, 0.15s);
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
 }
 
 .body-tr:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .body-td {
   padding: 0;
-  font-size: 13px;
-  color: var(--text-primary);
-  border-right: 1px solid var(--border-color);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  border-right: 1px solid var(--color-border);
   vertical-align: middle;
 }
 
@@ -486,12 +488,12 @@ async function savePeriods() {
   border: none;
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   transition: all var(--transition-fast, 0.15s);
 }
 
@@ -501,39 +503,39 @@ async function savePeriods() {
 }
 
 .btn-delete:hover {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: var(--accent-danger, var(--accent-danger));
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger, var(--color-danger));
 }
 
 .inline-input {
   width: 100%;
   background-color: transparent;
   border: 1px solid transparent;
-  color: var(--text-primary);
+  color: var(--color-text);
   padding: 6px 10px;
   border-radius: 0;
   outline: none;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-sm);
   transition: all var(--transition-fast, 0.15s);
   box-sizing: border-box;
 }
 
 .inline-input:hover {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
 }
 
 .inline-input:focus {
-  background-color: var(--bg-card);
-  border-color: var(--accent-color, #8B5CF6);
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15);
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .date-text {
   font-family: monospace;
-  color: var(--text-secondary);
-  font-size: 12.5px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
   display: block;
   padding: 6px 10px;
   border: 1px solid transparent;
@@ -541,24 +543,24 @@ async function savePeriods() {
 
 .date-text.locked {
   font-style: italic;
-  color: var(--text-muted, var(--text-muted));
+  color: var(--color-text-muted, var(--color-text-muted));
 }
 
 .input-date-inline {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   padding: 4px 8px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-family: monospace;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   outline: none;
   transition: border-color var(--transition-fast, 0.15s);
   margin: 4px 12px;
 }
 
 .input-date-inline:focus {
-  border-color: var(--accent-color, #8B5CF6);
+  border-color: var(--color-accent);
 }
 
 .actions-footer {
@@ -569,9 +571,9 @@ async function savePeriods() {
 
 .btn {
   padding: 6px 14px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -581,19 +583,19 @@ async function savePeriods() {
 }
 
 .btn-secondary {
-  background-color: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background-color: var(--color-bg-canvas);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
 }
 
 .btn-secondary:hover {
-  background-color: var(--border-color);
+  background-color: var(--color-border);
 }
 
 .btn-primary {
-  background-color: var(--accent-color, #8B5CF6);
-  border: 1px solid var(--accent-color, #8B5CF6);
-  color: white;
+  background-color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  color: var(--color-text-on-accent);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -608,4 +610,8 @@ async function savePeriods() {
 .text-center {
   text-align: center;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.title { display: inline-flex; align-items: center; gap: 8px; --icon-size: 18px; }
+.alert-warning { --icon-size: 16px; }
 </style>

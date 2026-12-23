@@ -27,15 +27,16 @@
             <label class="filter-row-checkbox-label">
               <input type="checkbox" :checked="activeCustomIds.has(f.id)" @change="$emit('toggle-custom', f.id)" />
               <span class="filter-row-label">{{ f.name }}</span>
-              <span v-if="f.is_shared" class="filter-shared-badge" :title="$gettext('Partagé')">⇄</span>
+              <BaseIcon v-if="f.is_shared" name="share" class="filter-shared-badge" :label="$gettext('Partagé')" />
             </label>
             <button
               v-if="currentUserId != null && f.user_id === currentUserId"
               type="button"
               class="filter-delete-btn"
               :title="$gettext('Supprimer ce filtre')"
+              :aria-label="$gettext('Supprimer ce filtre')"
               @click="$emit('delete-custom-filter', f.id)"
-            >🗑</button>
+            ><BaseIcon name="trash" /></button>
           </div>
           <button type="button" class="filter-custom-btn" @click="onOpenCustomBuilder">{{ $gettext('Filtre personnalisé…') }}</button>
         </div>
@@ -56,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 // Widget "Filtrer" (barre du haut, à côté de "Regrouper par") — voir GenericList.vue. Combine
 // filtres prédéfinis (déclarés côté vue, listConfig.predefinedFilters) et filtres personnalisés
 // (modèle CustomFilter, CRUD générique) ; l'assemblage réel des domaines cochés en un domaine actif
@@ -141,28 +143,28 @@ function onOpenCustomBuilder() {
   gap: 6px;
   padding: 4px 10px;
   background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-full);
-  color: var(--text-secondary);
-  font-size: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
 .filter-trigger-btn:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 .filter-trigger-btn.is-active {
-  color: var(--accent-primary);
-  border-color: var(--accent-primary);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .filter-count-badge {
-  background-color: rgba(99, 102, 241, 0.2);
-  color: var(--accent-primary);
-  border-radius: var(--radius-full);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
+  border-radius: var(--radius-pill);
   padding: 0 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 /* position: fixed + top/left/width fournis par dropdownStyle (voir useFloatingDropdown) — la
@@ -172,9 +174,9 @@ function onOpenCustomBuilder() {
   min-width: 320px;
   max-height: 400px;
   overflow-y: auto;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-lg);
   z-index: 1000;
   padding: 12px;
@@ -183,7 +185,7 @@ function onOpenCustomBuilder() {
 .filter-section {
   margin-bottom: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
 }
 .filter-section:last-child {
   border-bottom: none;
@@ -192,16 +194,16 @@ function onOpenCustomBuilder() {
 }
 
 .filter-section-header {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
   margin-bottom: 6px;
 }
 
 .filter-empty {
-  font-size: 13px;
-  color: var(--text-muted);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   font-style: italic;
   padding: 2px 0 6px;
 }
@@ -211,8 +213,8 @@ function onOpenCustomBuilder() {
   align-items: center;
   gap: 8px;
   padding: 4px 0;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   cursor: pointer;
 }
 
@@ -236,8 +238,8 @@ function onOpenCustomBuilder() {
 }
 
 .filter-shared-badge {
-  font-size: 11px;
-  color: var(--accent-primary);
+  font-size: var(--text-xs);
+  color: var(--color-accent);
 }
 
 .filter-delete-btn {
@@ -245,28 +247,28 @@ function onOpenCustomBuilder() {
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--text-xs);
   padding: 2px 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
 }
 .filter-delete-btn:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .filter-custom-btn {
   margin-top: 6px;
   width: 100%;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--color-border);
   background: transparent;
-  color: var(--accent-primary);
+  color: var(--color-accent);
   cursor: pointer;
 }
 .filter-custom-btn:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .filter-adhoc-row {
@@ -274,7 +276,7 @@ function onOpenCustomBuilder() {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .filter-adhoc-actions {
@@ -285,15 +287,19 @@ function onOpenCustomBuilder() {
 
 .filter-clear-btn {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 .filter-clear-btn:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.filter-delete-btn { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; }
+.filter-shared-badge { --icon-size: 13px; color: var(--color-text-muted); }
 </style>

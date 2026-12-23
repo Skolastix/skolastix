@@ -1842,3 +1842,23 @@ msgstr "Do you really want to delete these %{count} items? This cannot be undone
 #: src/App.vue
 msgid "%{count} éléments supprimés avec succès !"
 msgstr "%{count} items deleted successfully!"
+
+#: src/components/DataExportDialog.vue
+msgid "Déplier ou replier"
+msgstr "Expand or collapse"
+
+#: src/components/GenericList.vue
+msgid "Première page"
+msgstr "First page"
+
+#: src/components/GenericList.vue
+msgid "Page précédente"
+msgstr "Previous page"
+
+#: src/components/GenericList.vue
+msgid "Page suivante"
+msgstr "Next page"
+
+#: src/components/GenericList.vue
+msgid "Dernière page"
+msgstr "Last page"

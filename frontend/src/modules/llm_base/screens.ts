@@ -32,7 +32,7 @@ export function resolveInternalLink(href: string, screens: Screen[]): { screen: 
 }
 
 /**
- * Icône d'un lien vers un écran (MenuIcon), selon ce qu'il ouvre : une grille (emploi du temps,
+ * Icône d'un lien vers un écran (BaseIcon), selon ce qu'il ouvre : une grille (emploi du temps,
  * préférences), un tableau croisé, une fiche (formulaire seul, ou liste ouverte sur des
  * enregistrements précis), sinon une liste.
  */

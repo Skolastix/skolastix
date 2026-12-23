@@ -9,7 +9,7 @@
       <div class="modal-container glass-morphism" :style="{ maxWidth, width }">
         <div class="modal-header">
           <h3 class="modal-title">{{ title }}</h3>
-          <button class="btn-close" @click="$emit('update:modelValue', false)">&times;</button>
+          <button type="button" class="btn-close" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="$emit('update:modelValue', false)"><BaseIcon name="x" /></button>
         </div>
         <div class="modal-body" :class="{ 'no-padding': noPadding }">
           <slot></slot>
@@ -23,6 +23,8 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
+import { $gettext } from '../i18n';
 withDefaults(defineProps<{
   modelValue: boolean;
   title?: string;
@@ -50,8 +52,7 @@ defineEmits<{
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: color-mix(in srgb, var(--text-primary) 80%, transparent);
-  backdrop-filter: blur(4px);
+  background-color: var(--color-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,39 +60,46 @@ defineEmits<{
   animation: fadeIn var(--transition-normal);
 }
 .modal-container {
-  background-color: var(--bg-surface);
-  border-radius: 12px;
+  background-color: var(--color-surface-raised);
+  border-radius: var(--radius-container);
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   max-height: 90vh;
   overflow: hidden;
   animation: slideUp var(--transition-normal);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--color-border);
 }
 .modal-header {
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--border-color);
+  padding: 14px 16px 14px 24px;
+  border-bottom: 1px solid var(--color-border);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
 }
 .modal-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
+  color: var(--color-text);
 }
 .btn-close {
   background: none;
   border: none;
-  font-size: 24px;
-  color: var(--text-muted);
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
   cursor: pointer;
-  padding: 0 4px;
-  transition: color var(--transition-fast);
+  --icon-size: 18px;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 .btn-close:hover {
-  color: var(--accent-danger);
+  color: var(--color-text);
+  background-color: var(--color-hover);
 }
 .modal-body {
   padding: 24px;
@@ -104,11 +112,11 @@ defineEmits<{
 }
 .modal-footer {
   padding: 16px 24px;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  background-color: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  background-color: var(--color-bg-subtle);
 }
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(20px); }

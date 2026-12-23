@@ -46,7 +46,7 @@
         <div 
           v-if="openDropdownType"
           class="resource-dropdown-panel"
-          style="position: fixed; z-index: 999; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: 0 4px 16px rgba(0,0,0,0.18); max-height: 280px; overflow-y: auto; min-width: 240px;"
+          style="position: fixed; z-index: 999; background: white; border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: 0 4px 16px rgba(0,0,0,0.18); max-height: 280px; overflow-y: auto; min-width: 240px;"
           :style="dropdownPos"
           @click.stop
         >
@@ -54,7 +54,7 @@
             <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectAll(openDropdownType)">{{ $gettext('Tout') }}</button>
             <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectNone(openDropdownType)">{{ $gettext('Rien') }}</button>
           </div>
-          <label v-for="r in getActiveList(openDropdownType)" :key="r.id" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin: 0; cursor: pointer; border-bottom: 1px solid var(--border-color);">
+          <label v-for="r in getActiveList(openDropdownType)" :key="r.id" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin: 0; cursor: pointer; border-bottom: 1px solid var(--color-border);">
             <input 
               type="checkbox" 
               :value="r.id" 
@@ -63,7 +63,7 @@
             />
             <span style="flex: 1; font-size: 13px;">{{ r.display_name }}</span>
           </label>
-          <div v-if="getActiveList(openDropdownType).length === 0" style="padding: 12px; color: var(--text-muted); text-align: center; font-size: 13px;">{{ $gettext('Aucune ressource') }}</div>
+          <div v-if="getActiveList(openDropdownType).length === 0" style="padding: 12px; color: var(--color-text-muted); text-align: center; font-size: 13px;">{{ $gettext('Aucune ressource') }}</div>
         </div>
       </Teleport>
     </template>
@@ -381,8 +381,8 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
   flex-wrap: wrap;
   gap: 16px;
   padding: 12px 16px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
   align-items: center;
 }
 
@@ -399,7 +399,7 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
 .filter-item > label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .periods-group {
@@ -413,7 +413,7 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
   gap: 12px;
   margin-left: 12px;
   padding-left: 12px;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 .checkbox-wrapper {
@@ -422,12 +422,12 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
   gap: 6px;
   cursor: pointer;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .checkbox-custom {
   cursor: pointer;
-  accent-color: var(--accent-primary);
+  accent-color: var(--color-accent);
 }
 
 .checkbox-text {

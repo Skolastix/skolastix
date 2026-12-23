@@ -1,10 +1,8 @@
 <template>
   <div class="shell">
     <div class="sidebar" :class="{ collapsed: isSidebarCollapsed }" id="sidebar">
-      <button class="sidebar-toggle" @click="toggleSidebar" :title="$gettext('Ouvrir / fermer le menu')">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M15 6l-6 6 6 6"/>
-        </svg>
+      <button class="sidebar-toggle" @click="toggleSidebar" :title="$gettext('Ouvrir / fermer le menu')" :aria-label="$gettext('Ouvrir / fermer le menu')">
+        <BaseIcon name="chevron-left" />
       </button>
 
       <div class="sidebar-inner">
@@ -17,9 +15,9 @@
             <!-- Level 1 as Group -->
             <template v-if="l1.children && l1.children.length > 0">
               <div class="nav-group-header" :class="{ open: isGroupOpen(l1.id) }" role="button" tabindex="0" @click="toggleGroup(l1, $event)" @keydown.enter="toggleGroup(l1, $event)">
-                <MenuIcon :name="l1.icon || 'calendar'" />
+                <BaseIcon :name="l1.icon || 'calendar'" />
                 <span class="label">{{ l1.title }}</span>
-                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                <BaseIcon name="chevron-right" class="chevron" />
               </div>
               <div class="submenu" :class="{ open: isGroupOpen(l1.id) }" :style="{ maxHeight: isGroupOpen(l1.id) ? '1500px' : '0' }">
                 <template v-for="l2 in l1.children" :key="l2.id">
@@ -27,7 +25,7 @@
                   <template v-if="l2.children && l2.children.length > 0">
                     <div class="submenu-item has-children" :class="{ open: isGroupOpen(l2.id) }" role="button" tabindex="0" @click="toggleSubGroup(l2.id)" @keydown.enter="toggleSubGroup(l2.id)">
                       {{ l2.title }}
-                      <svg class="sub-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                      <BaseIcon name="chevron-right" class="sub-chevron" />
                     </div>
                     <div class="sub-submenu" :class="{ open: isGroupOpen(l2.id) }" :style="{ maxHeight: isGroupOpen(l2.id) ? '800px' : '0' }">
                       <a v-for="l3 in l2.children" :key="l3.id"
@@ -51,7 +49,7 @@
             <!-- Level 1 as Leaf -->
             <template v-else>
               <a class="nav-item" :class="{ active: activeLeafId === l1.id }" :href="leafHref(l1, null, null)" tabindex="0" @click="onLeafClick($event, l1, null, null)" @keydown.enter="selectLeaf(l1, null, null)">
-                <MenuIcon :name="l1.icon || 'calendar'" />
+                <BaseIcon :name="l1.icon || 'calendar'" />
                 <span class="label">{{ l1.title }}</span>
                 <div class="tooltip-tip">{{ l1.title }}</div>
               </a>
@@ -71,8 +69,8 @@
         
         <template v-for="l2 in activePopupNode.children" :key="l2.id">
           <template v-if="l2.children && l2.children.length > 0">
-            <div class="mini-popup-item" style="font-weight:500;color:var(--text-primary);cursor:default;gap:4px">
-              <span style="opacity:.4;font-size:10px">▸</span> {{ l2.title }}
+            <div class="mini-popup-item" style="font-weight:500;color:var(--color-text);cursor:default;gap:4px">
+              <BaseIcon name="chevron-right" class="mini-popup-chevron" /> {{ l2.title }}
             </div>
             <a v-for="l3 in l2.children" :key="l3.id"
                  class="mini-popup-item mini-popup-subitem"
@@ -100,7 +98,7 @@
           <template v-for="(crumb, i) in breadcrumbParts" :key="i">
             <span class="breadcrumb-sep" v-if="i > 0">/</span>
             <span class="breadcrumb-segment" :class="{ 'breadcrumb-last': i === breadcrumbParts.length - 1 }">
-              <MenuIcon v-if="crumb.icon" :name="crumb.icon" />
+              <BaseIcon v-if="crumb.icon" :name="crumb.icon" />
               {{ crumb.title }}
             </span>
           </template>
@@ -113,8 +111,8 @@
         <div class="topbar-actions">
           <!-- Éléments ajoutés par les modules (ex. le bouton de l'assistant, module llm_base). -->
           <component v-for="(item, name) in moduleTopbarItems" :key="name" :is="item" />
-          <button type="button" class="topbar-icon-btn" @click="toggleTheme" :title="$gettext('Changer le thème')">
-            {{ currentThemeIndex === 1 ? '🌙' : currentThemeIndex === 2 ? '⬛' : '☀️' }}
+          <button type="button" class="topbar-icon-btn" @click="toggleTheme" :title="$gettext('Changer le thème')" :aria-label="$gettext('Changer le thème')">
+            <BaseIcon :name="currentThemeIndex === 1 ? 'moon' : currentThemeIndex === 2 ? 'contrast' : 'sun'" />
           </button>
           <button
             type="button"
@@ -122,18 +120,18 @@
             @click="goToDatabaseSelection"
             :title="$gettext('Changer de base de données (%{name})', { name: String(currentDatabase) })"
           >
-            <span class="topbar-icon">🗄️</span>
+            <BaseIcon name="database" class="topbar-icon" />
             <span class="topbar-db-label">{{ currentDatabase || $gettext('Base inconnue') }}</span>
           </button>
-          <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" :title="$gettext('Console d\'administration')">⚙️</a>
+          <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" :title="$gettext('Console d\'administration')" :aria-label="$gettext('Console d\'administration')"><BaseIcon name="cog" /></a>
           <div class="topbar-user-wrapper" ref="userMenuRef">
             <button type="button" class="topbar-user-btn" @click="showUserMenu = !showUserMenu">
               <span class="topbar-user-name">{{ whoAmI?.display_name || '…' }}</span>
-              <svg class="topbar-user-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              <BaseIcon name="chevron-down" class="topbar-user-chevron" />
             </button>
             <div v-if="showUserMenu" class="topbar-user-menu">
               <a v-if="!demoInstance" href="/password-change" class="topbar-user-menu-item">
-                <span class="topbar-icon">🔑</span> {{ $gettext('Changer mon mot de passe') }}
+                <BaseIcon name="key" class="topbar-icon" /> {{ $gettext('Changer mon mot de passe') }}
               </a>
               <!-- Langue de l'interface et des rapports (voir i18n.ts) : enregistrée sur le compte. -->
               <button
@@ -144,10 +142,10 @@
                 :class="{ 'topbar-user-menu-item-active': code === language }"
                 @click="onChangeLanguage(code as string)"
               >
-                <span class="topbar-icon">🌐</span> {{ label }}
+                <BaseIcon name="globe" class="topbar-icon" /> {{ label }}
               </button>
               <button type="button" class="topbar-user-menu-item" @click="logout">
-                <span class="topbar-icon">🚪</span> {{ $gettext('Se déconnecter') }}
+                <BaseIcon name="log-out" class="topbar-icon" /> {{ $gettext('Se déconnecter') }}
               </button>
             </div>
           </div>
@@ -163,7 +161,7 @@
           </template>
         </SplitPanel>
         <div v-else-if="activeLeafNode && (!activeLeafNode.panels || activeLeafNode.panels.length === 0)" class="empty-state-card">
-          <div class="empty-illustration">📭</div>
+          <BaseIcon name="inbox" class="empty-illustration" />
           <span class="empty-title">{{ activeLeafNode.title }}</span>
           <span class="empty-subtitle">{{ $gettext('Cet espace est vide pour le moment.') }}</span>
         </div>
@@ -180,7 +178,7 @@
 import { confirmLeave } from '../composables/useUnsavedChanges';
 import { ref, shallowRef, onMounted, onUnmounted, watch } from 'vue';
 import SplitPanel from './SplitPanel.vue';
-import MenuIcon from './MenuIcon.vue';
+import BaseIcon from './BaseIcon.vue';
 import BaseLogo from './BaseLogo.vue';
 import { fetchMenus, fetchWhoAmI, fetchGenericList, saveLanguage } from '../services/api';
 import { $gettext, changeLanguage, language, languages } from '../i18n';
@@ -514,22 +512,22 @@ onUnmounted(() => {
 
 /* --module-side-panel-width : place laissée libre à droite par le panneau latéral d'un module
    (AppHost.setSidePanelWidth, ex. l'assistant). */
-.shell { display: flex; height: var(--app-height); width: calc(100vw - var(--module-side-panel-width, 0px)); background: var(--bg-primary); }
+.shell { display: flex; height: var(--app-height); width: calc(100vw - var(--module-side-panel-width, 0px)); background: var(--color-bg-canvas); }
 .main { border-radius: 0; overflow: hidden; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 /* ── SIDEBAR ── */
-.sidebar { width: 220px; min-width: 220px; background: var(--bg-secondary); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; transition: width 0.22s cubic-bezier(.4,0,.2,1), min-width 0.22s cubic-bezier(.4,0,.2,1); flex-shrink: 0; position: relative; overflow: visible; z-index: 50; }
+.sidebar { --icon-size: 18px; width: 220px; min-width: 220px; background: var(--color-bg-subtle); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; transition: width 0.22s cubic-bezier(.4,0,.2,1), min-width 0.22s cubic-bezier(.4,0,.2,1); flex-shrink: 0; position: relative; overflow: visible; z-index: 50; }
 .sidebar.collapsed { width: 52px; min-width: 52px; }
 .sidebar-inner { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
 
 /* ── DISQUE TOGGLE ── */
-.sidebar-toggle { position: absolute; top: 68px; right: -12px; width: 24px; height: 24px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 100; box-shadow: var(--shadow-sm); padding: 0; transition: background 0.12s, box-shadow 0.12s; }
-.sidebar-toggle:hover { background: var(--bg-surface); box-shadow: var(--shadow-md); }
-.sidebar-toggle svg { width: 13px; height: 13px; stroke: var(--text-secondary); transition: transform 0.22s cubic-bezier(.4,0,.2,1); }
+.sidebar-toggle { position: absolute; top: 68px; right: -12px; width: 24px; height: 24px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 100; box-shadow: var(--shadow-sm); padding: 0; transition: background 0.12s, box-shadow 0.12s; }
+.sidebar-toggle:hover { background: var(--color-hover); box-shadow: var(--shadow-md); }
+.sidebar-toggle svg { width: 13px; height: 13px; stroke: var(--color-text-secondary); transition: transform 0.22s cubic-bezier(.4,0,.2,1); }
 .sidebar.collapsed .sidebar-toggle svg { transform: rotate(180deg); }
 
 /* ── HEADER ── */
-.sidebar-header { display: flex; align-items: center; padding: 0 24px 0 14px; border-bottom: 1px solid var(--border-color); height: 44px; flex-shrink: 0; }
+.sidebar-header { display: flex; align-items: center; padding: 0 24px 0 14px; border-bottom: 1px solid var(--color-border); height: 44px; flex-shrink: 0; }
 .sidebar.collapsed .sidebar-header { padding: 0; justify-content: center; }
 .sidebar-header :deep(.base-logo-text) { opacity: 1; transition: opacity 0.15s; }
 .sidebar.collapsed :deep(.base-logo-text) { opacity: 0; width: 0; }
@@ -537,133 +535,135 @@ onUnmounted(() => {
 /* ── NAV ── */
 .sidebar-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 0; }
 .sidebar-body::-webkit-scrollbar { width: 6px; }
-.sidebar-body::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+.sidebar-body::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: var(--radius-control); }
 
 /* .nav-item, .submenu-item, .sub-submenu-item et .mini-popup-item sont maintenant de vrais <a href>
    (voir leafHref/onLeafClick, script) — sans cette ligne, ils hériteraient du soulignement/couleur
    par défaut du navigateur pour un lien, jamais nécessaire ici puisque la couleur est déjà pilotée
    explicitement par ces mêmes règles. */
-.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; color: var(--text-secondary); font-size: 14px; white-space: nowrap; position: relative; transition: background 0.12s; user-select: none; text-decoration: none; }
-.nav-item:hover { background: var(--bg-surface); color: var(--text-primary); }
-.nav-item.active { background: rgba(59, 130, 246, 0.1); color: var(--accent-primary); font-weight: 500; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-md); white-space: nowrap; position: relative; transition: background 0.12s; user-select: none; text-decoration: none; }
+.nav-item:hover { background: var(--color-hover); color: var(--color-text); }
+.nav-item.active { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 600; box-shadow: inset 3px 0 0 var(--color-accent); }
 .nav-item .label { flex: 1; }
 .sidebar.collapsed .nav-item .label { opacity: 0; width: 0; }
 .sidebar.collapsed .nav-item { padding: 10px; justify-content: center; }
-.sidebar.collapsed .nav-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; background: var(--accent-primary); border-radius: 0 3px 3px 0; }
+.sidebar.collapsed .nav-item.active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; background: var(--color-accent); border-radius: 0 3px 3px 0; }
 
-.tooltip-tip { position: absolute; left: 60px; top: 50%; transform: translateY(-50%); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 4px 10px; font-size: 13px; color: var(--text-primary); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 300; box-shadow: var(--shadow-md); }
+.tooltip-tip { position: absolute; left: 60px; top: 50%; transform: translateY(-50%); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 4px 10px; font-size: var(--text-sm); color: var(--color-text); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 300; box-shadow: var(--shadow-md); }
 .sidebar.collapsed .nav-item:hover .tooltip-tip { opacity: 1; }
 
 /* ── NIVEAU 1 : GROUP HEADER ── */
-.nav-group-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; color: var(--text-secondary); font-size: 14px; white-space: nowrap; position: relative; transition: background 0.12s; user-select: none; }
-.nav-group-header:hover { background: var(--bg-surface); color: var(--text-primary); }
-.nav-group-header.open { color: var(--accent-primary); background: var(--bg-surface); }
+.nav-group-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-md); white-space: nowrap; position: relative; transition: background 0.12s; user-select: none; }
+.nav-group-header:hover { background: var(--color-hover); color: var(--color-text); }
+.nav-group-header.open { color: var(--color-text); font-weight: 600; }
 .nav-group-header .label { flex: 1; }
 .sidebar.collapsed .nav-group-header .label { opacity: 0; width: 0; }
 .sidebar.collapsed .nav-group-header { padding: 10px; justify-content: center; }
-.sidebar.collapsed .nav-group-header.open { background: rgba(59, 130, 246, 0.1); }
+.sidebar.collapsed .nav-group-header.open { background: var(--color-accent-subtle); }
 
 .chevron { width: 16px; height: 16px; stroke: currentColor; flex-shrink: 0; transition: transform 0.2s; }
 .nav-group-header.open .chevron { transform: rotate(90deg); }
 .sidebar.collapsed .chevron { display: none; }
 
 /* ── NIVEAU 1 : SUBMENU ── */
-.submenu { overflow: hidden; transition: max-height 0.3s cubic-bezier(.4,0,.2,1); background: rgba(0, 0, 0, 0.02); }
+.submenu { overflow: hidden; transition: max-height 0.3s cubic-bezier(.4,0,.2,1); background: transparent; }
 .sidebar.collapsed .submenu { display: none !important; }
 
 /* ── NIVEAU 2 : SUBMENU-ITEM ── */
-.submenu-item { display: flex; align-items: center; padding: 8px 14px 8px 44px; cursor: pointer; color: var(--text-secondary); font-size: 13.5px; white-space: nowrap; transition: background 0.12s; position: relative; user-select: none; text-decoration: none; }
-.submenu-item:hover { background: var(--bg-surface); color: var(--text-primary); }
-.submenu-item.active { color: var(--accent-primary); font-weight: 500; background: rgba(59, 130, 246, 0.05); }
+.submenu-item { display: flex; align-items: center; padding: 8px 14px 8px 44px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.12s; position: relative; user-select: none; text-decoration: none; }
+.submenu-item:hover { background: var(--color-hover); color: var(--color-text); }
+.submenu-item.active { color: var(--color-on-accent-subtle); font-weight: 600; background: var(--color-accent-subtle); box-shadow: inset 3px 0 0 var(--color-accent); }
 .submenu-item::before { content: ''; position: absolute; left: 28px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: currentColor; transform: translateY(-50%); opacity: 0.4; }
 .submenu-item.active::before { opacity: 1; }
 
 .submenu-item.has-children::before { display: none; }
 .submenu-item.has-children { gap: 6px; }
 .submenu-item.has-children .sub-chevron { width: 14px; height: 14px; stroke: currentColor; flex-shrink: 0; margin-left: auto; transition: transform 0.18s; }
-.submenu-item.has-children.open { color: var(--accent-primary); background: rgba(59, 130, 246, 0.03); font-weight: 500; }
+.submenu-item.has-children.open { color: var(--color-text); font-weight: 600; }
 .submenu-item.has-children.open .sub-chevron { transform: rotate(90deg); }
 
 /* ── NIVEAU 3 : SUB-SUBMENU ── */
-.sub-submenu { overflow: hidden; transition: max-height 0.2s cubic-bezier(.4,0,.2,1); background: rgba(0, 0, 0, 0.04); }
+.sub-submenu { overflow: hidden; transition: max-height 0.2s cubic-bezier(.4,0,.2,1); background: transparent; }
 
-.sub-submenu-item { display: flex; align-items: center; padding: 7px 14px 7px 60px; cursor: pointer; color: var(--text-muted); font-size: 13px; white-space: nowrap; transition: background 0.1s; position: relative; text-decoration: none; }
-.sub-submenu-item:hover { background: var(--bg-surface); color: var(--text-primary); }
-.sub-submenu-item.active { color: var(--accent-primary); font-weight: 500; background: rgba(59, 130, 246, 0.08); }
-.sub-submenu-item::before { content: '–'; position: absolute; left: 44px; font-size: 10px; color: currentColor; opacity: 0.5; }
+.sub-submenu-item { display: flex; align-items: center; padding: 7px 14px 7px 60px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.1s; position: relative; text-decoration: none; }
+.sub-submenu-item:hover { background: var(--color-hover); color: var(--color-text); }
+.sub-submenu-item.active { color: var(--color-on-accent-subtle); font-weight: 600; background: var(--color-accent-subtle); box-shadow: inset 3px 0 0 var(--color-accent); }
+.sub-submenu-item::before { content: '–'; position: absolute; left: 44px; font-size: var(--text-xs); color: currentColor; opacity: 0.5; }
 .sub-submenu-item.active::before { opacity: 1; }
 
 /* ── MINI POPUP (sidebar fermée) ── */
-.mini-popup { position: fixed; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 4px 0; z-index: 9999; min-width: 200px; }
-.mini-popup-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 7px 12px 5px; border-bottom: 1px solid var(--border-color); margin-bottom: 3px; }
-.mini-popup-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; color: var(--text-primary); font-size: 13px; white-space: nowrap; transition: background 0.1s; text-decoration: none; }
-.mini-popup-item:hover { background: var(--bg-surface); }
-.mini-popup-item.active { color: var(--accent-primary); font-weight: 500; }
+.mini-popup { position: fixed; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: var(--shadow-lg); padding: 4px 0; z-index: 9999; min-width: 200px; }
+.mini-popup-title { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 7px 12px 5px; border-bottom: 1px solid var(--color-border); margin-bottom: 3px; }
+.mini-popup-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; color: var(--color-text); font-size: var(--text-sm); white-space: nowrap; transition: background 0.1s; text-decoration: none; }
+.mini-popup-item:hover { background: var(--color-hover); }
+.mini-popup-item.active { color: var(--color-on-accent-subtle); background: var(--color-accent-subtle); font-weight: 600; }
+.mini-popup-chevron { --icon-size: 12px; color: var(--color-text-muted); }
 .mini-popup-item::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.4; flex-shrink: 0; }
 .mini-popup-item.active::before { opacity: 1; }
-.mini-popup-subitem { padding-left: 22px; font-size: 12.5px; color: var(--text-secondary); }
-.mini-popup-subitem:hover { background: var(--bg-surface); color: var(--accent-primary); }
+.mini-popup-subitem { padding-left: 22px; font-size: var(--text-xs); color: var(--color-text-secondary); }
+.mini-popup-subitem:hover { background: var(--color-hover); color: var(--color-text); }
 
 /* ── MAIN ── */
-.topbar { background: var(--bg-secondary); border-bottom: 1px solid var(--border-color); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
-.topbar-title { font-size: 15px; font-weight: 500; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
-.breadcrumb-segment { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); }
+.topbar { background: var(--color-bg-canvas); border-bottom: 1px solid var(--color-border); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
+.topbar-title { font-size: var(--text-md); font-weight: 500; color: var(--color-text); display: flex; align-items: center; gap: 6px; }
+.breadcrumb-segment { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-muted); }
 
 /* ── ACTIONS GLOBALES (barre du haut) — thème, base de données, utilisateur ── */
 .topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.topbar-icon { display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+.topbar-icon { --icon-size: 15px; flex-shrink: 0; }
 
 .topbar-icon-btn {
   display: flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px;
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius-md);
-  color: var(--text-secondary); font-size: 14px; cursor: pointer;
+  width: 32px; height: 32px; --icon-size: 17px;
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
+  color: var(--color-text-secondary); cursor: pointer;
   text-decoration: none;
   transition: background 0.12s, border-color 0.12s;
 }
-.topbar-icon-btn:hover { background: var(--bg-surface); border-color: var(--border-color); }
+.topbar-icon-btn:hover { background: var(--color-hover); color: var(--color-text); }
 
 .topbar-db-btn {
   display: flex; align-items: center; gap: 6px;
   padding: 0 10px; height: 30px;
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius-md);
-  color: var(--text-secondary); font-size: 12.5px; font-weight: 500; cursor: pointer;
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
+  color: var(--color-text-secondary); font-size: var(--text-xs); font-weight: 500; cursor: pointer;
   white-space: nowrap; max-width: 160px;
   transition: background 0.12s, border-color 0.12s;
 }
-.topbar-db-btn:hover { background: var(--bg-surface); border-color: var(--border-color); }
+.topbar-db-btn:hover { background: var(--color-hover); color: var(--color-text); }
 .topbar-db-label { overflow: hidden; text-overflow: ellipsis; }
 
 .topbar-user-wrapper { position: relative; }
 .topbar-user-btn {
   display: flex; align-items: center; gap: 4px;
   padding: 0 10px; height: 30px;
-  background: transparent; border: 1px solid var(--border-color); border-radius: var(--radius-full);
-  color: var(--text-primary); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  background: transparent; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill);
+  color: var(--color-text); font-size: var(--text-xs); font-weight: 600; cursor: pointer;
   white-space: nowrap; max-width: 160px;
   transition: background 0.12s;
 }
-.topbar-user-btn:hover { background: var(--bg-surface); }
+.topbar-user-btn:hover { background: var(--color-hover); }
 .topbar-user-name { overflow: hidden; text-overflow: ellipsis; }
-.topbar-user-chevron { width: 12px; height: 12px; stroke: currentColor; flex-shrink: 0; opacity: 0.6; }
+.topbar-user-chevron { --icon-size: 14px; flex-shrink: 0; color: var(--color-text-muted); }
 
 .topbar-user-menu {
   position: absolute; top: calc(100% + 6px); right: 0;
   min-width: 210px;
-  background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-container);
   box-shadow: var(--shadow-lg); z-index: 300; padding: 4px; display: flex; flex-direction: column; gap: 2px;
 }
 .topbar-user-menu-item {
   display: flex; align-items: center; gap: 8px;
-  padding: 8px 10px; border: none; background: transparent; border-radius: var(--radius-sm);
-  color: var(--text-primary); font-size: 13px; text-align: left; text-decoration: none; cursor: pointer;
+  padding: 8px 10px; border: none; background: transparent; border-radius: var(--radius-control);
+  color: var(--color-text); font-size: var(--text-sm); text-align: left; text-decoration: none; cursor: pointer;
   width: 100%;
 }
-.topbar-user-menu-item:hover { background: var(--bg-surface); }
+.topbar-user-menu-item { --icon-size: 15px; }
+.topbar-user-menu-item:hover { background: var(--color-hover); }
 .topbar-user-menu-item-active { font-weight: 600; }
 .breadcrumb-segment .icon { width: 16px; height: 16px; }
-.breadcrumb-last { color: var(--text-primary); font-weight: 600; }
-.breadcrumb-sep { color: var(--text-muted); font-size: 13px; opacity: 0.5; margin: 0 2px; }
+.breadcrumb-last { color: var(--color-text); font-weight: 600; }
+.breadcrumb-sep { color: var(--color-text-disabled); font-size: var(--text-sm); margin: 0 2px; }
 .content { flex: 1; height: calc(var(--app-height) - 44px); overflow: hidden; position: relative; }
 
 /* Empty states */
@@ -673,18 +673,18 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .empty-state-card {
-  background: var(--bg-card);
+  background: var(--color-surface);
   margin: var(--spacing-lg);
-  border-radius: var(--radius-lg);
-  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-container);
+  border: 1px dashed var(--color-border);
   height: calc(100% - var(--spacing-lg) * 2);
 }
-.empty-illustration { font-size: 48px; margin-bottom: var(--spacing-md); }
-.empty-title { font-size: 18px; font-weight: 600; color: var(--text-primary); margin-bottom: var(--spacing-xs); }
-.empty-subtitle { font-size: 14px; }
-.spinner { border: 3px solid rgba(0,0,0,0.1); border-top-color: var(--accent-primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; margin-bottom: 12px; }
+.empty-illustration { --icon-size: 40px; stroke-width: 1.5; color: var(--color-text-disabled); margin-bottom: var(--spacing-md); }
+.empty-title { font-size: var(--text-lg); font-weight: 600; color: var(--color-text); margin-bottom: var(--spacing-xs); }
+.empty-subtitle { font-size: var(--text-md); }
+.spinner { border: 3px solid var(--color-border); border-top-color: var(--color-accent); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; margin-bottom: 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>

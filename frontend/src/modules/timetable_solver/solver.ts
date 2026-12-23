@@ -227,12 +227,12 @@ function scoreChangeNotification(oldScore: TimetableScore, newScore: TimetableSc
       ? (constraintTranslations()[ruleName] || $gettext('Règle enfreinte : %{name}', { name: ruleName }))
       : $gettext('Le planning a été dégradé.');
     if (newLevels.hard < oldLevels.hard) {
-      return { type: 'error' as const, message: `🚨 ${$gettext('Attention : %{message}', { message: brokenRule })}` };
+      return { type: 'error' as const, message: $gettext('Attention : %{message}', { message: brokenRule }) };
     }
-    return { type: 'error' as const, message: `⚠️ ${$gettext('Info : %{message}', { message: brokenRule })}` };
+    return { type: 'error' as const, message: $gettext('Info : %{message}', { message: brokenRule }) };
   }
   if (comparison > 0) {
-    return { type: 'success' as const, message: `✨ ${$gettext('Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S.', { hard: newLevels.hard, medium: newLevels.medium, soft: newLevels.soft })}` };
+    return { type: 'success' as const, message: `${$gettext('Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S.', { hard: newLevels.hard, medium: newLevels.medium, soft: newLevels.soft })}` };
   }
   return null;
 }

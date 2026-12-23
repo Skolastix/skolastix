@@ -32,10 +32,10 @@
            pendingUpdates AVANT que le clic ne mette à jour la valeur — le clear passait donc
            inaperçu en édition en ligne. preventDefault garde le focus le temps d'émettre. -->
       <span v-if="modelValue !== null && modelValue !== '' && !disabled && nullable" class="clear-btn" @mousedown.prevent.stop="clearSelection">
-        ×
+        <BaseIcon name="x" />
       </span>
       <span v-if="!disabled" class="chevron-icon" @click.stop="toggleDropdown">
-        ▼
+        <BaseIcon name="chevron-down" />
       </span>
     </div>
 
@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
@@ -367,30 +368,30 @@ onUnmounted(() => {
   position: absolute;
   right: 28px;
   cursor: pointer;
-  color: var(--text-muted);
-  font-size: 16px;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
   font-weight: bold;
   user-select: none;
   transition: color 0.15s;
 }
 
 .clear-btn:hover {
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 
 .chevron-icon {
   position: absolute;
   right: 12px;
   cursor: pointer;
-  color: var(--text-muted);
-  font-size: 9px;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
   user-select: none;
 }
 
 .disabled-text {
   padding: 4px 8px;
-  color: var(--text-primary);
-  font-size: 13px;
+  color: var(--color-text);
+  font-size: var(--text-sm);
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -400,7 +401,7 @@ onUnmounted(() => {
 
 .disabled-text:empty::after,
 .disabled-text:contains('Aucun') {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
 }
 
@@ -412,9 +413,9 @@ onUnmounted(() => {
      s'ouvrir alors que le composant est affiché à l'intérieur d'une modale. */
   max-height: 220px;
   overflow-y: auto;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   z-index: 2000;
   box-shadow: var(--shadow-lg);
   animation: slideDown 0.15s ease-out;
@@ -434,8 +435,8 @@ onUnmounted(() => {
   box-sizing: border-box;
   padding: 0 12px;
   line-height: 32px;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
   white-space: nowrap;
@@ -444,19 +445,19 @@ onUnmounted(() => {
 }
 
 .option-item:hover, .option-item.is-highlighted {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
 }
 
 .option-item.is-selected {
-  background-color: var(--accent-primary);
-  color: var(--bg-card);
+  background-color: var(--color-accent);
+  color: var(--color-surface);
 }
 
 .no-options {
   padding: 12px;
-  font-size: 13px;
-  color: var(--text-muted);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   text-align: center;
   font-style: italic;
 }
@@ -482,8 +483,8 @@ onUnmounted(() => {
   border-color: transparent;
   padding: 4px 8px;
   height: 28px;
-  font-size: 13px;
-  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  border-radius: var(--radius-control);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -491,14 +492,14 @@ onUnmounted(() => {
 }
 
 .is-inline .form-input:hover {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
 }
 
 .is-inline .form-input:focus {
-  background-color: var(--bg-card);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .is-inline .chevron-icon {
@@ -516,16 +517,16 @@ onUnmounted(() => {
 .is-inline .options-dropdown {
   /* position/top/left/width : voir .options-dropdown, inline style (useFloatingDropdown) */
   max-height: 200px;
-  background-color: var(--bg-card);
-  border: 1.5px solid var(--accent-primary); /* Bordure d'accent violette prononcée */
-  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  border: 1.5px solid var(--color-accent); /* Bordure d'accent violette prononcée */
+  border-radius: var(--radius-container);
   z-index: 9999 !important; /* Force le dropdown au-dessus du tableau */
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2); /* Ombre extra forte */
+  box-shadow: var(--shadow-lg);
   padding: 4px;
 }
 
 .is-inline .option-item {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   margin-bottom: 0;
   padding: 0 10px;
 }
@@ -533,4 +534,9 @@ onUnmounted(() => {
 .is-inline .option-item:last-child {
   margin-bottom: 0;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.chevron-icon { --icon-size: 15px; display: inline-flex; color: var(--color-text-secondary); opacity: 1; }
+.clear-btn { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; border-radius: var(--radius-control); color: var(--color-text-muted); }
+.clear-btn:hover { background: var(--color-hover); color: var(--color-text); }
 </style>

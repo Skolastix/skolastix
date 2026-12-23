@@ -21,16 +21,16 @@ withDefaults(defineProps<{
 
 <style scoped>
 .base-logo { display: flex; align-items: center; gap: var(--spacing-sm); overflow: hidden; white-space: nowrap; }
-.base-logo-icon { background: var(--accent-primary); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.base-logo-icon svg { stroke: #fff; }
-.base-logo-icon .base-logo-sand { fill: #fff; }
-.base-logo-text { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+.base-logo-icon { background: var(--color-accent); border-radius: var(--radius-control); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.base-logo-icon svg { stroke: var(--color-text-on-accent); }
+.base-logo-icon .base-logo-sand { fill: var(--color-text-on-accent); }
+.base-logo-text { font-weight: 600; color: var(--color-text); white-space: nowrap; }
 
 .base-logo.sm .base-logo-icon { width: 26px; height: 26px; }
 .base-logo.sm .base-logo-icon svg { width: 15px; height: 15px; }
-.base-logo.sm .base-logo-text { font-size: 15px; }
+.base-logo.sm .base-logo-text { font-size: var(--text-md); }
 
 .base-logo.lg .base-logo-icon { width: 32px; height: 32px; }
 .base-logo.lg .base-logo-icon svg { width: 18px; height: 18px; }
-.base-logo.lg .base-logo-text { font-size: 1.1rem; }
+.base-logo.lg .base-logo-text { font-size: var(--text-lg); }
 </style>

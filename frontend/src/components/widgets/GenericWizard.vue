@@ -284,8 +284,8 @@ async function onCancel() {
 .spinner {
   width: 28px;
   height: 28px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--accent-primary);
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -293,11 +293,11 @@ async function onCancel() {
   to { transform: rotate(360deg); }
 }
 .wizard-error {
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--accent-danger, #e74c3c);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
   padding: 12px;
-  border-radius: 6px;
-  border-left: 4px solid var(--accent-danger, #e74c3c);
+  border-radius: var(--radius-container);
+  border-left: 4px solid var(--color-danger);
 }
 .wizard-steps-indicator {
   display: flex;
@@ -308,20 +308,20 @@ async function onCancel() {
   margin-right: auto;
 }
 .wizard-step-pill {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  color: var(--text-muted);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
 }
 .wizard-step-pill.is-active {
-  color: var(--accent-primary);
-  border-color: var(--accent-primary);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 .wizard-step-pill.is-done {
-  color: var(--accent-success, #10b981);
-  border-color: var(--accent-success, #10b981);
+  color: var(--color-success);
+  border-color: var(--color-success);
 }
 </style>

@@ -49,15 +49,15 @@ const rows = computed(() => statsRows(props.tile, props.records || []));
 <style scoped>
 .stats-tile { display: flex; flex-direction: column; gap: var(--spacing-xs); }
 .tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--spacing-sm); }
-.tile-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
-.tile-open { border: none; background: transparent; color: var(--accent-primary); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.tile-title { font-size: var(--text-lg); font-weight: 600; color: var(--color-text); }
+.tile-open { border: none; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-md); cursor: pointer; }
 .tile-open:hover { text-decoration: underline; }
-.tile-empty { color: var(--text-muted); font-size: 0.95rem; }
-.stats-row { padding: var(--spacing-md) 0; border-top: 1px solid var(--border-color); }
+.tile-empty { color: var(--color-text-muted); font-size: var(--text-md); }
+.stats-row { padding: var(--spacing-md) 0; border-top: 1px solid var(--color-border); }
 .stats-main { display: flex; align-items: baseline; justify-content: space-between; gap: var(--spacing-sm); }
-.stats-label { color: var(--text-secondary); font-size: 1rem; }
-.stats-mean { font-size: 1.6rem; font-weight: 600; color: var(--text-primary); }
-.stats-sub { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.85rem; color: var(--text-muted); }
-.stats-over { border: none; background: transparent; padding: 0; color: var(--accent-primary); font: inherit; cursor: pointer; }
+.stats-label { color: var(--color-text-secondary); font-size: var(--text-lg); }
+.stats-mean { font-size: var(--text-2xl); font-weight: 600; color: var(--color-text); }
+.stats-sub { display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--text-sm); color: var(--color-text-muted); }
+.stats-over { border: none; background: transparent; padding: 0; color: var(--color-accent); font: inherit; cursor: pointer; }
 .stats-over:hover { text-decoration: underline; }
 </style>

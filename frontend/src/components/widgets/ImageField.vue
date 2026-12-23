@@ -25,7 +25,7 @@
         :title="$gettext('Prendre une photo avec la webcam')"
         @click.stop="captureOpen = true"
       >
-        📷 {{ $gettext('Photo') }}
+        <BaseIcon name="camera" /> {{ $gettext('Photo') }}
       </button>
     </div>
 
@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from '../BaseIcon.vue';
 // Widget spécialisé sélectionné via info={"widget": "image"} sur un champ binaire générique (voir
 // BinaryFileField.vue et architecture.md) : ajoute un aperçu visuel et une capture par webcam
 // au-dessus des mêmes actions Télécharger/Effacer/Parcourir, sans dupliquer leur logique.
@@ -119,9 +120,9 @@ function onPreviewLoad(event: Event) {
   height: auto;
   width: auto;
   object-fit: contain;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
-  background: var(--bg-subtle, transparent);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle, transparent);
 }
 
 .image-field-actions {
@@ -139,18 +140,18 @@ function onPreviewLoad(event: Event) {
 .btn-webcam {
   flex-shrink: 0;
   padding: 4px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-muted);
+  color: var(--color-text);
+  font-size: var(--text-sm);
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
 .btn-webcam:hover {
-  background: var(--bg-hover, var(--bg-subtle));
-  border-color: var(--color-primary);
+  background: var(--color-hover, var(--color-bg-subtle));
+  border-color: var(--color-accent);
 }
 </style>

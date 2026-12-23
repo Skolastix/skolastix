@@ -33,7 +33,7 @@ graph TD
 
 ### A. Couche Présentation (Frontend - SPA)
 - **Technologie** : Vue 3 (via Vite) et TypeScript.
-- **Styling** : CSS moderne (TailwindCSS) reposant sur un design système premium (thème sombre, Glassmorphism, transitions natives Vue).
+- **Styling** : CSS natif (variables CSS, styles `scoped` des composants), sans framework, reposant sur des jetons de design (couleurs, typographie, rayons) et trois thèmes (clair, sombre, strict) ; transitions natives de Vue. Voir § 30.
 - **Rôle** : Rendre la grille horaire interactive, gérer le Drag & Drop côté client pour une manipulation manuelle, et consommer l'API du backend.
 
 ### B. Couche Service & Moteur (Backend - API & Solveur)
@@ -1247,9 +1247,9 @@ Pour l'affichage de tables très volumineuses (ex: des milliers de créneaux tem
 
 ### D. Design System Atomique et Tokens CSS
 Afin d'éviter la prolifération de CSS dupliqué ou de couleurs en dur, l'application repose sur un ensemble strict de tokens CSS et de composants de base (Atomes).
-- **Fichier de Tokens Centralisé (`main.css`)** : L'ensemble des couleurs (`--accent-primary`, `--bg-surface`, etc.), des espacements (`--spacing-md`) et des ombres (`--shadow-lg`) sont définis comme des variables natives (`:root`) dans `frontend/src/assets/main.css`. Il est strictement interdit d'utiliser des couleurs hexadécimales en dur ailleurs dans le projet.
+- **Fichier de jetons centralisé (`tokens.css`)** : couleurs (`--color-accent`, `--color-bg-muted`, etc.), typographie (`--text-sm`), rayons (`--radius-control`), espacements (`--spacing-md`) et ombres (`--shadow-lg`) sont des variables natives définies dans `frontend/src/assets/tokens.css`, importé par `main.css`. Aucune couleur en dur ailleurs : le test `designTokens.test.ts` le vérifie (détail au § 30).
 - **Composants `Base*`** : Toute interaction utilisateur passe par des composants mutualisés (ex: `BaseButton.vue`, `BaseInput.vue`, `BaseModal.vue`, `BaseToggle.vue`).
-- **Thème 100% CSS Variables** : Les couleurs et opacités sont construites de manière dynamique avec la fonction native CSS `color-mix()` (ex: `color-mix(in srgb, var(--accent-primary) 20%, transparent)`), garantissant qu'un changement de variable dans `main.css` se répercute uniformément dans toute l'application sans casser le design (ex: les halos de focus, les backgrounds de modales).
+- **Thème 100 % variables CSS** : chaque thème (`[data-theme="dark"]`, `[data-theme="strict"]`) réaffecte les mêmes jetons sémantiques ; un composant n'a donc jamais de règle propre à un thème. Une teinte intermédiaire se construit avec `color-mix()` sur un jeton (ex. `color-mix(in srgb, var(--color-text) 15%, transparent)`), jamais avec une couleur littérale.
 
 ### E. Panneaux Maître/Détail (`GenericList` avec `role: "detail"`)
 Pour afficher deux listes liées côte à côte dans un même onglet (ex: les classes à gauche, filtrées vers les services de la classe sélectionnée à droite), `App.vue` supporte un second type de panneau `GenericList`, entièrement piloté par `ui.json` — aucun composant Vue dédié n'est nécessaire pour un nouveau menu de cette forme.
@@ -2433,7 +2433,7 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 - **`components/ResizeHandle.vue`** : la poignée. Zone de saisie de 8 px posée à cheval sur une
   bordure (`edge` : `left`, `right`, ou `center` quand le parent est lui-même un séparateur de
   1 px), sans place dans la mise en page ; au repos, seule la bordure du panneau se voit ; ligne
-  d'accent de 3 px (`--accent-primary`) au survol après 150 ms et pendant le glissement.
+  d'accent de 3 px (`--color-accent`) au survol après 150 ms et pendant le glissement.
 - **Utilisateurs** : `SplitPanel.vue` (séparateur de 1 px entre panneaux, qui remplace la
   gouttière de 10 px ; chaque panneau garde 150 px), `GridContainer.vue` (liste des cours à placer,
   de 200 px à la largeur qui laisse 300 px à la grille, 800 px au plus), `BaseGrid.vue` (colonnes
@@ -6612,9 +6612,9 @@ des titres), racinisation minimale du français, index reconstruit quand un fich
 - `AppHost.navigate(url)` : même chemin qu'un retour navigateur (`App.vue::restoreFromLocation`).
 - `AppHost.setSidePanelWidth(px)` : variable `--module-side-panel-width`, que `.shell` retranche de sa
   largeur ; l'écran se resserre au lieu de passer sous le panneau.
-- `MenuIcon.vue` : icônes au trait du menu, réutilisées par le panneau (étincelles, corbeille,
-  croix, bouclier, base de données, liste, grille, envoi…) ; taille réglable par la variable CSS
-  `--menu-icon-size` (18 px par défaut).
+- `BaseIcon.vue` : icônes au trait du jeu commun (§ 30.C), réutilisées par le panneau (étincelles,
+  corbeille, croix, bouclier, base de données, liste, grille, envoi…) ; taille réglable par la
+  variable CSS `--icon-size`.
 
 **Panneau (`AssistantPanel.vue`).** Les traces des outils d'une même question tiennent sur une ligne,
 sans répéter le verbe (`state.ts::appendTrace`). Un lien vers un écran porte l'icône de ce qu'il
@@ -6774,7 +6774,7 @@ l'utilisateur rend la tuile non cliquable, sans la masquer.
 #### L'instanciation (`ui.json`)
 
 `base_school/ui.json` insère en tête de racine (`"before": "school_root"`) la feuille `dashboard`
-(icône `dashboard`, ajoutée à `MenuIcon.vue`), dont le panneau unique `dashboard_panel` (composant
+(icône `dashboard`, du jeu de `components/icons.ts`), dont le panneau unique `dashboard_panel` (composant
 `GenericDashboard`) porte une liste `tiles` — avec ses propres tuiles. Étant la première feuille, elle
 est sélectionnée par le comportement historique de `NotebooksTree.vue` (§ 15.S) quand l'URL ne désigne
 rien d'autre : aucune logique de page d'accueil à écrire. Chaque autre module y insère ses tuiles par la
@@ -7222,4 +7222,81 @@ de l'API, du solveur, sans régler le cas des fichiers d'un autre logiciel).
   socle.
 - `frontend/src/utils/clipboardTable.test.ts` et `frontend/src/components/GenericList.dataExchange.test.ts`
   (menu selon la capacité, colonnes et ordre exportés, Ctrl+C).
+
+
+## 30. Charte graphique : jetons, typographie, icônes
+
+Mise en œuvre le 2026-12-23 des recommandations R1 à R6 de l'audit design
+([audit_design_rgaa.md](audit_design_rgaa.md), § 1.4, maquettes avant/après comprises). Ce
+paragraphe fixe les règles durables ; l'audit garde le constat et la justification.
+
+### A. Jetons de couleur à deux niveaux (`frontend/src/assets/tokens.css`)
+
+- **Primitives** (`--zinc-*`, `--teal-*`, `--red-*`, `--green-*`, `--amber-*`) : la palette brute.
+  Elles ne servent **que** dans `tokens.css`, pour définir les jetons sémantiques.
+- **Jetons sémantiques** (`--color-*`) : les seuls employés par les composants. Chacun dit à quoi il
+  sert, pas quelle couleur il a :
+
+  | Famille | Jetons | Usage |
+  |---|---|---|
+  | Surfaces | `--color-bg-canvas`, `-bg-subtle`, `-bg-muted`, `--color-surface`, `-surface-raised`, `--color-hover`, `--color-overlay` | fond de page ; menu latéral et en-têtes ; zones secondaires ; cartes et champs ; menus, modales, notifications ; survol ; voile de modale |
+  | Bordures | `--color-border`, `-border-strong`, `-border-control` | séparateurs ; séparateurs lisibles et boutons neutres ; **bordure de champ, ≥ 3:1** |
+  | Textes | `--color-text`, `-text-secondary`, `-text-muted`, `-text-disabled`, `-text-on-accent` | tous ≥ 4,5:1 sur les fonds clairs, y compris `--color-bg-muted` |
+  | Accent | `--color-accent`, `-accent-hover`, `-accent-subtle`, `-accent-subtle-hover`, `-accent-border`, `--color-on-accent-subtle`, `--color-focus-ring` | action principale, sélection, liens, focus — **rien d'autre** |
+  | États | `--color-{success,warning,danger,info}` + `-bg` et `-border`, `--color-danger-hover` | texte, fond pâle et bordure de chaque état |
+
+- **Accent : « sarcelle » `#0F766E`** (sombre : `#2DD4BF`), retenu le 2026-12-23. Aucun bleu : le
+  Système de design de l'État (DSFR, bleu France, police Marianne) est réservé aux services de
+  l'État, et un bleu proche en donnerait l'apparence (audit, § 1.4 R2). L'état « info » reprend
+  l'accent.
+- **Usage réservé de l'accent** : un seul bouton plein par zone (`BaseButton variant="primary"`) ;
+  les boutons secondaires sont neutres ; les titres de section sont en `--color-text`, sans
+  majuscules ni barre colorée ; un élément actif du menu ou une ligne sélectionnée prend
+  `--color-accent-subtle` (avec un liseré `inset 3px 0 0 var(--color-accent)` dans le menu).
+- **Couleurs données** : les couleurs qu'un utilisateur choisit pour un enregistrement (classe,
+  matière…) sont stockées en base et affichées telles quelles ; elles vivent dans
+  `utils/recordColors.ts` (`DEFAULT_RECORD_COLOR`, `RECORD_COLOR_PALETTE`), hors des jetons.
+- **Garde** : `src/designTokens.test.ts` échoue sur toute couleur littérale (`#hex`, `rgb(a)`,
+  `hsl(a)`, `white`/`black`) hors de `tokens.css` et d'une courte liste motivée
+  (`recordColors.ts` ; repères dessinés sur l'image de la webcam ; HTML collé dans une autre
+  application par `llm_base/copy.ts` ; panneaux du visualiseur d'emploi du temps
+  `modules/timetable_base/` et `timetable_solver/`, hors périmètre de l'audit, dont seul l'indigo a
+  été remplacé). Il vérifie aussi que toute variable `var(--x)` employée est définie quelque part.
+  Il remplace la règle stylelint envisagée par l'audit, sans nouvelle dépendance.
+
+### B. Surfaces, focus, formes et typographie (R3, R4, R6)
+
+- **Champs** : fond `--color-surface` (blanc) et bordure `--color-border-control` (≥ 3:1, RGAA
+  3.3), jamais un aplat gris sur un fond gris. Les groupes du formulaire ne sont plus des cartes :
+  un titre, puis un filet (`.form-layout-group + .form-layout-group`).
+- **Focus** : règle globale `:focus-visible { outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px }` dans `main.css`. Un composant qui masque l'outline natif (case cachée
+  de `BaseToggle`, par exemple) reporte cet anneau sur l'élément visible.
+- **Contrôles natifs** : `accent-color: var(--color-accent)` et `color-scheme` selon le thème.
+- **Effets** : ni dégradé décoratif, ni verre dépoli (`backdrop-filter`), ni halo coloré. Les
+  ombres `--shadow-*` sont réservées aux éléments flottants. `prefers-reduced-motion` coupe les
+  animations.
+- **Rayons** : trois jetons, `--radius-control` (4 px : champs, boutons), `--radius-container`
+  (8 px : cartes, menus, modales), `--radius-pill` (étiquettes, badges). Le thème strict les met à 0.
+- **Cibles** : `--target-min` (24 px, WCAG 2.2 critère 2.5.8) pour tout bouton qui n'affiche qu'une
+  icône (retrait d'étiquette, réordonnancement, pagination…).
+- **Typographie** : **Inter**, police variable hébergée avec l'application
+  (`assets/fonts/inter-roman-latin*.woff2`, licence SIL OFL dans `assets/fonts/LICENSE-Inter.txt`),
+  sans aucun appel à Google Fonts (RGPD, version de bureau hors ligne). Six tailles, et rien sous
+  12 px : `--text-xs` 12, `--text-sm` 13, `--text-md` 14, `--text-lg` 16, `--text-xl` 20,
+  `--text-2xl` 24. Chiffres à chasse fixe (`tabular-nums`) dans les tableaux et compteurs.
+
+### C. Icônes (`components/BaseIcon.vue`, `components/icons.ts`)
+
+- **Une seule famille** : tracés au trait de 2 px sur une grille de 24, style Feather/Lucide
+  (tracés repris de Feather, licence MIT), dans `icons.ts`. `BaseIcon` les rend en `currentColor`,
+  à la taille `--icon-size` (16 px par défaut, 18 px dans le menu). Elle remplace l'ancien
+  `MenuIcon.vue`, dont les anciens noms (`school`, `user-tie`…) restent acceptés comme alias.
+- **Ni emoji ni glyphe Unicode comme icône** (☀️, 🗄️, ✏️, 📥, ▼, ×, ✓…) : leur rendu change selon
+  le système, ils ignorent le thème et les lecteurs d'écran les prononcent. Ajouter une icône, c'est
+  ajouter un tracé à `icons.ts`. L'audit proposait la bibliothèque `lucide-vue-next` : le jeu
+  existant de `MenuIcon` couvrait déjà ce style, il a été étendu plutôt que d'ajouter une dépendance.
+- **Accessibilité** : `BaseIcon` est décorative par défaut (`aria-hidden="true"`) ; avec la prop
+  `label`, elle devient une image nommée. Un bouton qui n'affiche qu'une icône porte un
+  `aria-label` (en plus de son `title`).
 

@@ -19,7 +19,7 @@ function monter(props: any = {}) {
 function sequence(wrapper: any) {
   return Array.from(wrapper.find('.binary-field').element.children)
     .filter((e: any) => e.className !== 'binary-field-input')
-    .map((e: any) => (e.textContent || '').trim());
+    .map((e: any) => e.getAttribute('aria-label') || (e.textContent || '').trim());
 }
 
 describe('BinaryFileField — disposition des actions', () => {
@@ -29,7 +29,7 @@ describe('BinaryFileField — disposition des actions', () => {
 
   it('garde Télécharger et Effacer à droite du nom, une fois un fichier présent', () => {
     expect(sequence(monter({ modelValue: FICHIER }))).toEqual([
-      'Parcourir…', 'rapport.pdf', '📥', '🗑',
+      'Parcourir…', 'rapport.pdf', 'Télécharger', 'Effacer',
     ]);
   });
 
@@ -51,6 +51,6 @@ describe('BinaryFileField — disposition des actions', () => {
     const w = monter({ modelValue: FICHIER, disabled: true });
     expect(w.find('.btn-binary-browse').exists()).toBe(false);
     // Télécharger reste : consulter un fichier n'est pas le modifier.
-    expect(sequence(w)).toEqual(['rapport.pdf', '📥']);
+    expect(sequence(w)).toEqual(['rapport.pdf', 'Télécharger']);
   });
 });

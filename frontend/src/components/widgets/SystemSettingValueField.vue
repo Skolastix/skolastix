@@ -105,13 +105,13 @@ function emitValue(value: string) {
   background: none;
   border: none;
   padding: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
   text-decoration: underline;
   cursor: pointer;
 }
 
 .secret-clear:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 </style>

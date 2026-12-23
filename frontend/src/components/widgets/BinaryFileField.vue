@@ -7,13 +7,14 @@
     <span class="binary-field-name" :title="modelValue?.filename || ''">
       {{ modelValue?.filename || $gettext('Aucun fichier') }}
     </span>
-    <button v-if="hasValue" type="button" class="btn-binary-action" :title="$gettext('Télécharger')" @click.stop="download">📥</button>
-    <button v-if="hasValue && !disabled" type="button" class="btn-binary-action" :title="$gettext('Effacer')" @click.stop="clear">🗑</button>
+    <button v-if="hasValue" type="button" class="btn-binary-action" :title="$gettext('Télécharger')" :aria-label="$gettext('Télécharger')" @click.stop="download"><BaseIcon name="download" /></button>
+    <button v-if="hasValue && !disabled" type="button" class="btn-binary-action" :title="$gettext('Effacer')" :aria-label="$gettext('Effacer')" @click.stop="clear"><BaseIcon name="trash" /></button>
     <input ref="fileInput" type="file" class="binary-field-input" @change="onFileChange" />
   </div>
 </template>
 
 <script setup lang="ts">
+import BaseIcon from '../BaseIcon.vue';
 // Widget par défaut de tout champ binaire générique (info={"type": "binary"}) : un fichier
 // quelconque, stocké côté modèle sous la forme {filename, mime_type, data_base64} (voir
 // architecture.md, champ binaire générique). Sert de base à ImageField.vue (widget="image"), qui
@@ -97,8 +98,8 @@ function onFileChange(e: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 /* Un vrai bouton, pas une icône : bordé et nommé, comme .btn-secondary du design system, mais
@@ -107,20 +108,20 @@ function onFileChange(e: Event) {
 .btn-binary-browse {
   flex-shrink: 0;
   background: transparent;
-  border: 1px solid var(--accent-primary);
-  color: var(--accent-primary);
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   padding: 3px 10px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   line-height: 1.4;
   transition: background-color var(--transition-fast);
 }
 
 .btn-binary-browse:hover {
-  background-color: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+  background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
 }
 
 .btn-binary-action {
@@ -128,17 +129,20 @@ function onFileChange(e: Event) {
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--text-sm);
   padding: 2px 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   line-height: 1;
 }
 
 .btn-binary-action:hover {
-  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.06));
+  background-color: var(--color-bg-subtle);
 }
 
 .binary-field-input {
   display: none;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.btn-binary-action { --icon-size: 15px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; min-width: 30px; min-height: 30px; }
 </style>

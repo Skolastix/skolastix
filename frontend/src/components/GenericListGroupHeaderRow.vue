@@ -15,7 +15,7 @@
       :style="cell.frozen ? { position: 'sticky', left: '0px' } : undefined"
     >
       <span v-if="cell.showLabel" class="group-label-content" :style="{ paddingLeft: (node.level * 20) + 'px' }">
-        <span class="group-toggle-arrow">{{ groupCtx.isNodeExpanded(node) ? '▼' : '▶' }}</span>
+        <BaseIcon class="group-toggle-arrow" :name="groupCtx.isNodeExpanded(node) ? 'chevron-down' : 'chevron-right'" />
         <span class="group-label-text">{{ node.label }}</span>
         <span class="group-count">({{ node.directChildCount }})</span>
       </span>
@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 // Ligne de groupe récursive (voir listConfig.groupBy, architecture.md) — auto-référencée via
 // defineOptions ci-dessous. Contexte partagé (colonnes visibles, colonnes figées...) injecté via
 // GENERIC_LIST_ROW_CONTEXT (même contexte que GenericListRow.vue) + un second contexte propre au
@@ -137,21 +138,21 @@ const mergeCells = computed(() => {
    propre copie (règles purement visuelles, duplication à faible risque avec GenericListRow.vue). */
 .body-td {
   padding: 0;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-right: 1px solid var(--border-color);
+  border-right: 1px solid var(--color-border);
 }
 
 .body-td.column-frozen {
   z-index: 9;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
 }
 
 .body-td.column-frozen-last {
-  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.25);
+  box-shadow: 1px 0 0 var(--color-border-strong);
 }
 
 .actions-td {
@@ -162,18 +163,17 @@ const mergeCells = computed(() => {
   text-align: center;
   position: sticky;
   right: 0;
-  background-color: var(--bg-card);
-  backdrop-filter: blur(8px);
+  background-color: var(--color-surface);
   z-index: 9;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 .group-header-tr {
   cursor: pointer;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 .group-header-tr:hover {
-  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+  background-color: var(--color-bg-subtle);
 }
 /* Même padding vertical que .footer-total-td (GenericList.vue) : .body-td repris ci-dessus part
    d'un padding:0 (la hauteur d'une ligne de donnée vient du widget interne — .inline-input,
@@ -189,22 +189,25 @@ const mergeCells = computed(() => {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 .group-toggle-arrow {
   flex-shrink: 0;
-  font-size: 10px;
-  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
   width: 12px;
   display: inline-block;
 }
 .group-count {
   font-weight: 400;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .group-subtotal-td {
   text-align: right;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.group-toggle-arrow { --icon-size: 14px; color: var(--color-text-muted); }
 </style>

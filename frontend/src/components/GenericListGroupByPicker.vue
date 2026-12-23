@@ -29,9 +29,9 @@
             <option value="quarter">{{ $gettext('Trimestre') }}</option>
             <option value="year">{{ $gettext('Année') }}</option>
           </select>
-          <button type="button" class="groupby-move-btn" :disabled="index === 0" @click="moveLevel(index, -1)" :title="$gettext('Monter')">▲</button>
-          <button type="button" class="groupby-move-btn" :disabled="index === modelValue.length - 1" @click="moveLevel(index, 1)" :title="$gettext('Descendre')">▼</button>
-          <button type="button" class="groupby-remove-btn" @click="removeLevel(index)" :title="$gettext('Retirer')">✕</button>
+          <button type="button" class="groupby-move-btn" :disabled="index === 0" @click="moveLevel(index, -1)" :title="$gettext('Monter')" :aria-label="$gettext('Monter')"><BaseIcon name="chevron-up" /></button>
+          <button type="button" class="groupby-move-btn" :disabled="index === modelValue.length - 1" @click="moveLevel(index, 1)" :title="$gettext('Descendre')" :aria-label="$gettext('Descendre')"><BaseIcon name="chevron-down" /></button>
+          <button type="button" class="groupby-remove-btn" @click="removeLevel(index)" :title="$gettext('Retirer')" :aria-label="$gettext('Retirer')"><BaseIcon name="x" /></button>
         </div>
 
         <div class="groupby-add-row" v-if="availableFields.length">
@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 // Widget de sélection des champs de regroupement (voir listConfig.groupBy / showGroupByWidget,
 // architecture.md) — l'utilisateur choisit, dans l'ordre, les champs sur lesquels regrouper les
 // lignes. N'écrit jamais directement listConfig (une prop) : émet vers internalGroupBy côté
@@ -155,28 +156,28 @@ function setGranularity(index: number, granularity: string) {
   gap: 6px;
   padding: 4px 10px;
   background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-full);
-  color: var(--text-secondary);
-  font-size: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
 .groupby-trigger-btn:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 .groupby-trigger-btn.is-active {
-  color: var(--accent-primary);
-  border-color: var(--accent-primary);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .groupby-count-badge {
-  background-color: rgba(99, 102, 241, 0.2);
-  color: var(--accent-primary);
-  border-radius: var(--radius-full);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
+  border-radius: var(--radius-pill);
   padding: 0 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 /* position: fixed + top/left/width fournis par dropdownStyle (voir useFloatingDropdown) — la
@@ -184,25 +185,25 @@ function setGranularity(index: number, granularity: string) {
    min-width ci-dessous, même patron que ReportPrintMenu.vue::report-print-dropdown. */
 .groupby-popover {
   min-width: 300px;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-lg);
   z-index: 1000;
   padding: 12px;
 }
 
 .groupby-popover-header {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
   margin-bottom: 8px;
 }
 
 .groupby-empty {
-  font-size: 13px;
-  color: var(--text-muted);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   font-style: italic;
   padding: 4px 0 10px;
 }
@@ -219,9 +220,9 @@ function setGranularity(index: number, granularity: string) {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background-color: var(--accent-primary);
-  color: white;
-  font-size: 10px;
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font-size: var(--text-xs);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -234,17 +235,17 @@ function setGranularity(index: number, granularity: string) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
 .groupby-granularity-select {
-  font-size: 12px;
+  font-size: var(--text-xs);
   padding: 2px 4px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-card);
-  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
 }
 
 .groupby-move-btn, .groupby-remove-btn {
@@ -252,20 +253,20 @@ function setGranularity(index: number, granularity: string) {
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 11px;
-  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
   padding: 2px 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
 }
 .groupby-move-btn:hover:not(:disabled), .groupby-remove-btn:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 .groupby-move-btn:disabled {
   opacity: 0.3;
   cursor: default;
 }
 .groupby-remove-btn {
-  color: var(--accent-danger, #e74c3c);
+  color: var(--color-danger);
 }
 
 .groupby-add-row {
@@ -273,32 +274,35 @@ function setGranularity(index: number, granularity: string) {
   gap: 8px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
 }
 
 .groupby-add-select {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   padding: 4px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-card);
-  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
 }
 
 .groupby-add-btn {
   padding: 4px 12px;
-  background-color: var(--accent-primary);
-  color: white;
+  background-color: var(--color-accent);
+  color: var(--color-text-on-accent);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   cursor: pointer;
   font-weight: 500;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .groupby-add-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.groupby-move-btn, .groupby-remove-btn { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; }
 </style>

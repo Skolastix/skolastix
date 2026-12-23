@@ -72,7 +72,7 @@
                 @cell-mouseenter="(day, time, ev) => $emit('cell-mouseenter', day, time, ev)"
                 @cell-mouseleave="(day, time, ev) => $emit('cell-mouseleave', day, time, ev)"
                 @cell-mousemove="(day, time, ev) => $emit('cell-mousemove', day, time, ev)"
-                style="height: calc(100% - 32px); border-top: 1px solid var(--border-color); border-radius: 0; overflow: hidden;"
+                style="height: calc(100% - 32px); border-top: 1px solid var(--color-border); border-radius: 0; overflow: hidden;"
               >
                 <!-- Forward Slots to Parent -->
                 <template #cell-background="{ day, time }">
@@ -86,7 +86,7 @@
                 </template>
               </BaseGrid>
             </div>
-            <div v-if="!activeResources || activeResources.length === 0" style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); padding: 2rem;">
+            <div v-if="!activeResources || activeResources.length === 0" style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--color-text-muted); padding: 2rem;">
               {{ $gettext('Veuillez sélectionner au moins une ressource pour afficher les grilles.') }}
             </div>
           </div>
@@ -282,7 +282,7 @@ defineEmits<{
   display: grid;
   gap: 1px;
   height: 100%;
-  background-color: var(--bg-body);
+  background-color: var(--color-bg-canvas);
   overflow: auto;
 }
 
@@ -306,7 +306,7 @@ defineEmits<{
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   overflow: hidden;
 }
@@ -316,9 +316,9 @@ defineEmits<{
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary);
-  background-color: var(--bg-surface-hover);
-  border-bottom: 1px solid var(--border-color);
+  color: var(--color-text);
+  background-color: var(--color-hover);
+  border-bottom: 1px solid var(--color-border);
   text-align: center;
 }
 </style>

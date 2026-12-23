@@ -9,7 +9,7 @@
       v-if="ctx.isMultiSelectAllowed()"
       class="body-td checkbox-td"
       :class="{ 'column-frozen': ctx.frozenColumnCount() > 0 }"
-      :style="{ textAlign: 'center', width: '40px', borderRight: '1px solid var(--border-color)', padding: '0 4px', ...(ctx.frozenColumnCount() > 0 ? { position: 'sticky', left: '0px' } : {}) }"
+      :style="{ textAlign: 'center', width: '40px', borderRight: '1px solid var(--color-border)', padding: '0 4px', ...(ctx.frozenColumnCount() > 0 ? { position: 'sticky', left: '0px' } : {}) }"
     >
       <input
         type="checkbox"
@@ -31,7 +31,7 @@
         class="tree-toggle-arrow"
         :class="{ 'tree-toggle-arrow-clickable': treeMeta.hasChildren }"
         :style="{ marginLeft: (treeMeta.level * 16) + 'px' }"
-      >{{ treeMeta.hasChildren ? (treeMeta.expanded ? '▼' : '▶') : '' }}</span>
+      ><BaseIcon v-if="treeMeta.hasChildren" :name="treeMeta.expanded ? 'chevron-down' : 'chevron-right'" /></span>
     </td>
     <td
       v-for="(col, index) in ctx.visibleColumns()"
@@ -77,7 +77,7 @@
         <!-- Couleur : composant standard vue3-swatches -->
         <div v-else-if="ctx.getFieldDef(col.key)?.type === 'color'" class="inline-color-swatch-wrapper" :class="{ 'readonly-swatch': ctx.isColumnReadOnly(col.key, ctx.rowSource(item)) }">
           <color-swatch-picker
-            :model-value="ctx.rowSource(item)[col.key] || '#3B82F6'"
+            :model-value="ctx.rowSource(item)[col.key] || DEFAULT_RECORD_COLOR"
             @change="ctx.updateInline(item, col.key, $event)"
           />
         </div>
@@ -177,7 +177,7 @@
           v-else-if="ctx.getFieldDef(col.key)?.type === 'binary'"
           class="inline-binary-badge"
           :title="item[col.key]?.filename || ''"
-        >{{ item[col.key]?.data_base64 ? '📎 ' + $gettext('Fichier') : '—' }}</span>
+        ><template v-if="item[col.key]?.data_base64"><BaseIcon name="paperclip" /> {{ $gettext('Fichier') }}</template><template v-else>—</template></span>
 
         <!-- Texte standard (ex: nom, code) -->
         <input
@@ -204,6 +204,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 // Ligne de donnée du tableau générique — extraite de GenericList.vue pour être partagée à
 // l'identique entre le corps plat existant et le rendu des lignes feuilles en mode regroupé (voir
 // GenericListGroupHeaderRow.vue / architecture.md), sans dupliquer la longue chaîne de rendu par
@@ -213,6 +214,7 @@
 // d'édition en ligne, centralisés dans le parent).
 import { computed, inject } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
+import { DEFAULT_RECORD_COLOR } from '../utils/recordColors';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
@@ -236,37 +238,37 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
    Vue ne s'applique qu'aux éléments du template du composant qui le déclare, jamais à ceux rendus
    par un composant enfant (frontière de scope) — d'où le déplacement, pas une simple copie. */
 .inline-input:invalid, .inline-select:invalid, .inline-number:invalid {
-  border-color: var(--accent-danger) !important;
-  background-color: #fef2f2 !important;
-  outline: 2px solid #fca5a5 !important;
+  border-color: var(--color-danger) !important;
+  background-color: var(--color-danger-bg) !important;
+  outline: 2px solid var(--color-danger-border) !important;
 }
 
 .body-tr {
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   transition: background-color var(--transition-fast);
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
 }
 
 .body-tr:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .body-tr.selected-row {
-  background-color: rgba(99, 102, 241, 0.12) !important;
+  background-color: var(--color-accent-subtle) !important;
 }
 
 .body-tr.selected-row:hover {
-  background-color: rgba(99, 102, 241, 0.18) !important;
+  background-color: var(--color-accent-subtle-hover) !important;
 }
 
 .body-td {
   padding: 0;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-right: 1px solid var(--border-color);
+  border-right: 1px solid var(--color-border);
 }
 
 .body-td.has-select {
@@ -279,8 +281,8 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 
 .tree-toggle-arrow {
   display: inline-block;
-  font-size: 10px;
-  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
   width: 12px;
 }
 
@@ -298,10 +300,9 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   text-align: center;
   position: sticky;
   right: 0;
-  background-color: var(--bg-card);
-  backdrop-filter: blur(8px);
+  background-color: var(--color-surface);
   z-index: 9;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 .actions-group {
@@ -315,12 +316,12 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   border: none;
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   transition: all var(--transition-fast);
 }
 
@@ -330,29 +331,29 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 }
 
 .btn-delete:hover {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: var(--accent-danger);
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
 }
 
 .body-td.column-frozen {
   z-index: 9;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
 }
 
 .body-tr:hover .body-td.column-frozen {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .body-tr.selected-row .body-td.column-frozen {
-  background-color: rgba(99, 102, 241, 0.12) !important;
+  background-color: var(--color-accent-subtle) !important;
 }
 
 .body-td.column-frozen-last {
-  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.25);
+  box-shadow: 1px 0 0 var(--color-border-strong);
 }
 
 .immutable-id {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-family: monospace;
   font-weight: 600;
   padding: 6px 10px;
@@ -363,12 +364,12 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   width: 100%;
   background-color: transparent;
   border: 1px solid transparent;
-  color: var(--text-primary);
+  color: var(--color-text);
   padding: 6px 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   outline: none;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-sm);
   transition: all var(--transition-fast);
 }
 
@@ -376,9 +377,9 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   width: 100%;
   padding: 6px 10px;
   box-sizing: border-box;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
-  font-size: 13px;
+  font-size: var(--text-sm);
   cursor: help;
   white-space: nowrap;
   overflow: hidden;
@@ -390,28 +391,28 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   width: 100%;
   padding: 6px 10px;
   box-sizing: border-box;
-  color: var(--text-muted);
-  font-size: 13px;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .inline-input:hover, .inline-select:hover {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
 }
 
 .inline-input:focus, .inline-select:focus {
-  background-color: var(--bg-card);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .inline-input:disabled, .inline-select:disabled {
   background-color: transparent !important;
   border-color: transparent !important;
-  color: var(--text-primary) !important;
+  color: var(--color-text) !important;
   cursor: default;
   pointer-events: none;
 }
@@ -450,4 +451,8 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   pointer-events: none;
   opacity: 0.6;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.tree-toggle-arrow { --icon-size: 14px; color: var(--color-text-muted); }
+.inline-binary-badge { --icon-size: 13px; }
 </style>

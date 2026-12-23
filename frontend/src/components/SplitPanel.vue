@@ -106,6 +106,6 @@ function startDrag(event: MouseEvent, index: number) {
   flex: 0 0 1px;
   width: 1px;
   height: 100%;
-  background-color: var(--border-color);
+  background-color: var(--color-border);
 }
 </style>

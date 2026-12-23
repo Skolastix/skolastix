@@ -332,7 +332,7 @@ async function onDelete(item: any) {
 .attach-toolbar {
   flex-shrink: 0;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
 }
 
 /* GenericList.vue s'appuie sur .generic-list-container { height: 100% } (voir commentaire ci-dessus)
@@ -353,8 +353,8 @@ async function onDelete(item: any) {
 .spinner {
   width: 32px;
   height: 32px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--accent-primary);
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

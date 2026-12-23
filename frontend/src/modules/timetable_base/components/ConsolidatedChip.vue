@@ -45,7 +45,7 @@ const tooltipText = computed(() => {
   align-items: center;
   gap: 8px;
   padding: 5px 12px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   font-size: 12.5px;
   font-weight: 600;
   user-select: none;
@@ -70,15 +70,15 @@ const tooltipText = computed(() => {
 
 /* Attribut commun */
 .consolidated-chip.is-common {
-  background: rgba(99, 102, 241, 0.08);
-  border: 1px solid rgba(99, 102, 241, 0.25);
-  color: var(--accent-primary);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent);
 }
 
 .consolidated-chip.is-common:hover {
-  background: rgba(99, 102, 241, 0.15);
-  border-color: rgba(99, 102, 241, 0.5);
-  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.15);
+  background: var(--color-accent-subtle-hover);
+  border-color: var(--color-accent);
+  box-shadow: 0 2px 6px var(--color-accent-border);
   transform: translateY(-1px);
 }
 
@@ -91,14 +91,14 @@ const tooltipText = computed(() => {
   font-size: 11px;
   background-color: rgba(245, 158, 11, 0.15);
   padding: 1px 5px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   color: #d97706;
   font-weight: 700;
 }
 
 .common-check {
   font-size: 11px;
-  color: var(--accent-primary);
+  color: var(--color-accent);
   font-weight: 700;
 }
 </style>
