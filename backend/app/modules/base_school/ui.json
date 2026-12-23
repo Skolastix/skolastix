@@ -150,22 +150,15 @@
             "id": "system_settings_setting",
             "icon": "cog",
             "title": "Config globale",
-            "layout": "VERTICAL",
             "panels": [
               {
                 "id": "system_settings_list",
                 "component": "GenericList",
                 "resourceKey": "system_settings",
-                "width": "60%",
+                "width": "100%",
                 "listConfig": {
                   "allowMultiSelect": false
                 }
-              },
-              {
-                "id": "system_settings_form",
-                "component": "GenericForm",
-                "resourceKey": "system_settings",
-                "width": "40%"
               }
             ]
           },
@@ -321,7 +314,7 @@
               },
               {
                 "id": "accounts_identities_tab",
-                "title": "Connexions",
+                "title": "Traces de connexions",
                 "layout": "VERTICAL",
                 "panels": [
                   {

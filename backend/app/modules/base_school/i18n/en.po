@@ -1016,9 +1016,9 @@ msgstr "Accounts & permissions"
 msgid "Groupes de droits"
 msgstr "Permission groups"
 
-#: backend/app/modules/base_school/ui.json:324
-msgid "Connexions"
-msgstr "Connections"
+#: backend/app/modules/base_school/ui.json:317
+msgid "Traces de connexions"
+msgstr "Connection logs"
 
 #: backend/app/modules/base_school/ui.json:356
 msgid "Tableau de bord"
