@@ -5459,17 +5459,27 @@ actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages 
   5. **Commit et étiquette** : la version passe à `X.Y.Z` (`Cargo.toml` et `Cargo.lock`), un commit
      « Version X.Y.Z » part sur `main` avec les captures, l'étiquette `vX.Y.Z` est posée dessus. Si
      `main` a bougé pendant le passage, la poussée est refusée : il suffit de relancer.
-  6. **Paquets** (depuis l'étiquette, en parallèle) : la distribution Windows
-     (`build_windows_package.sh`) et les paquets `.deb` `amd64` et `arm64`
-     (`deploy/deb/build_deb.sh`, chacun sur un runner de son architecture, puis installé et
-     vérifié dans un conteneur `ubuntu:26.04`, §27.J).
+  6. **Paquets** (depuis l'étiquette, en parallèle) : la distribution Windows et les paquets
+     `.deb` `amd64` et `arm64` (`deploy/deb/build_deb.sh`, chacun sur un runner de son
+     architecture, puis installé et vérifié dans un conteneur `ubuntu:26.04`, §27.J). La
+     distribution Windows a son propre workflow réutilisable, « Distribution Windows »
+     (`.github/workflows/windows-package.yml`), lançable aussi à la main sur n'importe quelle
+     branche : construction croisée sous Linux (`build_windows_package.sh`), puis **test de fumée
+     sur un runner GitHub Windows** (`desktop/windows/smoke/smoke_test.py`) — installation par un
+     compte standard puis par le compte de la session, assistant du premier lancement piloté au
+     clavier, connexion, impression d'un PDF, icône de la zone de notification, « Quitter » et
+     désinstallation silencieuse. Ses
+     captures d'écran, le PDF et les journaux sont joints au passage (*Artifacts*,
+     `verification-windows`) ; un échec bloque le brouillon. Un passage VirusTotal (secret
+     `VIRUSTOTAL_API_KEY`) complète le résumé, à titre informatif, sans jamais bloquer.
   7. **Release en brouillon** (dernier job) : tous les fichiers, le dépôt APT signé (§27.J), un
      `SHA256SUMS` commun et des notes générées à partir des commits.
 
   La publication de la Release reste un clic manuel : toute installation Windows suit la dernière
   Release publiée et la propose au démarrage suivant, et tout serveur abonné au dépôt APT la reçoit
-  à son prochain `apt upgrade`. On vérifie donc l'installateur et les
-  captures avant (voir `desktop/README.md`) ; en cas de problème, supprimer le brouillon et
+  à son prochain `apt upgrade`. On regarde donc avant les captures des guides et celles du test
+  Windows, et on fait à la main les quelques vérifications qu'un runner ne peut pas faire (voir
+  `desktop/README.md`) ; en cas de problème, supprimer le brouillon et
   l'étiquette, corriger, relancer. Publier déclenche la reconstruction du site (le commit poussé par
   l'Action ne le fait pas : une action authentifiée par `GITHUB_TOKEN` ne déclenche pas d'autre
   Action).

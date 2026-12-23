@@ -1,0 +1,130 @@
+# "Distribution Windows": builds the Windows distribution (installer, portable/update archive,
+# latest.json) and checks it on a real Windows before anyone publishes it (desktop/README.md,
+# "Test de fumée sur un runner Windows").
+#
+# Called by "Publier une version" (release.yml) on the freshly created tag; also runnable by hand
+# from the Actions tab (Run workflow) on any branch, to try the distribution without releasing
+# (GitHub only offers that button once this file is on the default branch).
+#
+# Job "build", on Linux: cross-compiles the distribution (desktop/windows/build_windows_package.sh)
+# and attaches it to the run as "package-windows" (the release then picks it up).
+# Job "smoke", on a GitHub Windows runner, whose desktop session is open: installs the package as a
+# standard (non-admin) account, then as the session's account, launches it from its Start menu
+# shortcut, drives the first-run wizard, logs in, prints a PDF, finds the notification-area icon
+# and quits from its menu (desktop/windows/smoke/smoke_test.py). Screenshots, the printed PDF and
+# the launcher's logs are attached to the run as "verification-windows": look at them before
+# publishing. Any failed check fails the job, hence the release.
+# Job "virustotal", on Linux: submits the installer and the archive to VirusTotal when the
+# VIRUSTOTAL_API_KEY secret exists. Informative only: it never blocks the release.
+name: Distribution Windows
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref (tag, branch or commit) to build.
+        required: true
+        type: string
+    secrets:
+      VIRUSTOTAL_API_KEY:
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Libérer de l'espace disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Same installation as a server (venv whose exact versions constrain the package, Rust,
+      # wasm-bindgen, npm), then the Windows cross-compilation tools (desktop/README.md).
+      - name: Installer Skolastix et ses dépendances
+        run: ./install.sh
+      - uses: astral-sh/setup-uv@v10
+      - name: Installer l'outillage Windows (cargo-xwin, NSIS, zstd)
+        run: |
+          sudo apt-get install -y clang nsis zstd
+          source "$HOME/.cargo/env"
+          rustup target add x86_64-pc-windows-msvc
+          backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh --install-xwin
+
+      - name: Construire la distribution Windows
+        run: |
+          source "$HOME/.cargo/env"
+          desktop/windows/build_windows_package.sh
+          ls -l desktop/dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: desktop/dist/*
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    # Pinned rather than windows-latest: the notification-area lookup depends on the shell version.
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          sparse-checkout: desktop/windows/smoke
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-windows
+          path: dist
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Outillage du test (pywinauto, psutil, Pillow)
+        run: python -m pip install --quiet -r desktop/windows/smoke/requirements.txt
+
+      - name: Test de fumée (installation, premier lancement, impression, icône, Quitter)
+        run: |
+          $setup = Get-ChildItem dist\Skolastix-*-setup.exe | Select-Object -First 1
+          python desktop/windows/smoke/smoke_test.py --installer $setup.FullName --out verification
+
+      - name: Captures, PDF et journaux (pièce jointe)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: verification-windows
+          path: verification
+          if-no-files-found: ignore
+
+  virustotal:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Informative: a VirusTotal outage or a lone false positive never blocks a release.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          sparse-checkout: desktop/windows/smoke
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-windows
+          path: dist
+
+      - name: Passage VirusTotal (installateur et archive)
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: python3 -I desktop/windows/smoke/virustotal_scan.py dist/*-setup.exe dist/*-win-x64.zip

@@ -17,6 +17,10 @@ l'installation serveur classique (`install.sh`).
    - raccourci sur le Bureau : décochée par défaut.
    Variante sans installateur : extraire `Skolastix-<version>-win-x64.zip` n'importe où (sur un
    disque NTFS), puis double-cliquer sur `Skolastix.cmd`.
+   Déploiement scripté : `Skolastix-<version>-setup.exe /S` installe sans aucune fenêtre, avec les
+   cases par défaut. `uninstall.exe /S` (dossier d'installation) désinstalle de même, sans poser
+   la question de la suppression des données : elles sont **conservées**. Les supprimer reste un
+   geste explicite (désinstallation interactive, ou dossier `%LOCALAPPDATA%\Skolastix`).
 2. Premier lancement : un assistant propose une **base vide**, avec la création du compte
    administrateur (email et mot de passe soumis à la politique de robustesse habituelle), ou une
    **base de démonstration**.
@@ -110,8 +114,9 @@ produit.
 En pratique, on ne lance pas ce script à la main pour publier : l'Action « Publier une version »
 (`.github/workflows/release.yml`, onglet Actions, avec le numéro) teste, refait les captures des
 guides, pose l'étiquette `v<version>`, puis lance ce script et crée la Release en brouillon avec ses
-fichiers. Il reste à vérifier l'installateur, puis à publier la Release (voir
-`specs/architecture.md` §27.H).
+fichiers. Entre les deux, le workflow « Distribution Windows » installe et pilote le paquet sur un
+vrai Windows (voir « Test de fumée sur un runner Windows » ci-dessous). Il reste à regarder ses
+captures, puis à publier la Release (voir `specs/architecture.md` §27.H).
 
 Outils requis sur la machine de build :
 - tout ce que demande `backend/app/modules/timetable_solver/models/solverforge_engine/rust/build_solverforge.sh` (Rust, cargo-xwin pour la cible
@@ -176,6 +181,58 @@ Lancer le lanceur depuis le dépôt, données dans un dossier jetable :
 cd desktop && SKOLASTIX_HOME=/tmp/skolastix-home ../backend/.venv/bin/python -m skolastix_desktop --no-tray --init-demo
 ```
 
+## Test de fumée sur un runner Windows
+
+Le workflow « Distribution Windows » (`.github/workflows/windows-package.yml`) construit le paquet
+sous Linux, puis le teste sur un runner GitHub `windows-2025`. Ce runner a une vraie session de
+bureau ouverte : on peut y afficher des fenêtres, les piloter et faire des captures d'écran. Il est
+appelé par « Publier une version », et se lance aussi à la main (onglet Actions, *Run workflow*,
+sur n'importe quelle branche) pour essayer la distribution sans rien publier.
+
+`desktop/windows/smoke/smoke_test.py` y déroule, dans l'ordre :
+
+1. **Compte standard** : le script crée un compte local hors du groupe Administrateurs, puis lance
+   l'installateur en silencieux (`/S`) sous ce compte, par une tâche planifiée de niveau
+   « limité ». Ce compte ne peut obtenir aucune élévation : si l'installation réussit,
+   l'installateur n'en demande pas. Sont vérifiés : la jonction `current`, `current.txt`, le
+   raccourci du menu Démarrer, la désinstallation déclarée dans HKCU, l'**absence** du démarrage
+   automatique et du raccourci du Bureau (cases décochées par défaut), et l'interpréteur embarqué
+   qui démarre (`--version`).
+2. **Installation** par le compte de la session, puis lancement par le raccourci du menu Démarrer.
+3. **Assistant du premier lancement** : capture, choix de la base de démonstration au clavier
+   (les widgets Tk ne sont pas des contrôles Windows), capture, « Créer et démarrer ».
+4. **Serveur** : `/api/health` répond, le lanceur tourne sous `pythonw.exe` sans aucune console,
+   le navigateur s'ouvre (capture), et un deuxième lancement ne crée pas de second serveur.
+5. **Impression** : connexion au compte de démonstration, PDF de l'emploi du temps des classes
+   (Pango), et le deuxième `pythonw.exe` du processus d'impression séparé.
+6. **Icône et « Quitter »** : l'icône est retrouvée dans la zone de notification par UI Automation
+   (au besoin dans les icônes cachées), son menu est ouvert (capture), puis « Quitter » : plus aucun
+   processus Skolastix, port libéré, `instance.json` retiré.
+7. **Désinstallation silencieuse** (`uninstall.exe /S`) : elle se termine sans attendre de
+   réponse, retire le programme, ses raccourcis et sa clé HKCU, et conserve les données.
+
+Les captures, le PDF, les journaux du lanceur et `summary.md` forment la pièce jointe
+`verification-windows` du passage ; le tableau des vérifications est aussi dans le résumé du job.
+Une seule vérification en échec fait échouer le job, donc la création du brouillon de Release.
+
+Le job `virustotal` envoie l'installateur et l'archive à VirusTotal (ou reprend le dernier rapport
+si leur SHA-256 est déjà connu) et met le résultat dans le résumé. Il faut pour cela le secret
+`VIRUSTOTAL_API_KEY` (clé gratuite d'un compte virustotal.com, dans *Settings > Secrets and
+variables > Actions* du dépôt) ; sans lui, un simple avis. Ce passage est informatif : un faux
+positif isolé est courant pour un installateur non signé, et il ne bloque jamais la publication.
+Un fichier envoyé à VirusTotal est partagé avec les éditeurs d'antivirus : sans conséquence pour
+des fichiers publiés sur une Release publique.
+
+Le script se lance aussi sur un poste Windows jetable (il crée un compte local et installe
+Skolastix), en administrateur :
+
+```powershell
+python -m pip install -r desktop/windows/smoke/requirements.txt
+python desktop/windows/smoke/smoke_test.py --installer Skolastix-X.Y.Z-setup.exe --out verification
+```
+
+`--skip-standard-user` saute l'étape du compte standard.
+
 ## Dépannage
 
 | Symptôme | Que faire |
@@ -188,7 +245,9 @@ cd desktop && SKOLASTIX_HOME=/tmp/skolastix-home ../backend/.venv/bin/python -m 
 ## Vérifications restant à faire sur un vrai Windows
 
 Aucune machine Windows n'était disponible pour ce chantier. Les points suivants sont implémentés,
-mais **pas encore observés** sur Windows :
+mais **pas encore observés** sur Windows. Le test de fumée (ci-dessus) couvre désormais les points
+1 (en silencieux, sans la fenêtre UAC elle-même), 2, 3, 4, 5, 8 et 9 à chaque version ; restent à
+vérifier à la main la fenêtre UAC d'une installation interactive, les points 6, 7 et 10 :
 
 1. L'installateur sur une session **standard non admin** :
    - aucune fenêtre UAC, du premier clic jusqu'au serveur qui répond ;
