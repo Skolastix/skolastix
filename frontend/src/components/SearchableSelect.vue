@@ -12,7 +12,8 @@
         v-if="!disabled"
         type="text"
         class="form-input searchable-select-input"
-        :class="{ 'has-value': modelValue !== null && modelValue !== '' }"
+        :class="{ 'has-value': modelValue !== null && modelValue !== '', 'is-out-of-list': isOutOfList, 'has-open-btn': showOpenButton }"
+        :title="isOutOfList ? $gettext('Valeur hors de la liste proposée') : undefined"
         :placeholder="placeholder || $gettext('-- Choisir --')"
         :value="searchQuery"
         :disabled="disabled"
@@ -34,7 +35,18 @@
         @keydown.escape="onEscape"
         @keydown.tab="isOpen && closeDropdown()"
       />
-      <span v-else class="disabled-text">
+      <!-- Lecture seule, dans une fiche : la valeur ouvre la fiche liée quand c'est permis (lien
+           interne d'Odoo). Pas dans une cellule de liste, où elle reste un texte simple : une liste
+           en lecture seule ne se couvre pas de liens, et un clic y sélectionne la ligne. -->
+      <button
+        v-else-if="showOpenButton && !inline"
+        type="button"
+        class="disabled-text readonly-link"
+        :class="{ 'is-out-of-list': isOutOfList }"
+        :aria-label="$gettext('Ouvrir « %{name} »', { name: searchQuery })"
+        @click.stop="relationApi.openRecord(modelValue)"
+      >{{ searchQuery }}</button>
+      <span v-else class="disabled-text" :class="{ 'is-empty': !searchQuery, 'is-out-of-list': isOutOfList }">
         {{ searchQuery || $gettext('Aucun') }}
       </span>
 
@@ -55,14 +67,27 @@
       >
         <BaseIcon name="x" />
       </button>
-      <span v-if="!disabled" class="chevron-icon" aria-hidden="true" @click.stop="toggleDropdown">
+      <span v-if="!disabled" class="chevron-icon" :class="{ 'with-open-btn': showOpenButton }" aria-hidden="true" @click.stop="toggleDropdown">
         <BaseIcon name="chevron-down" />
       </span>
+      <!-- Ouvrir la fiche liée (§ 3.2) : en fenêtre, ou sur l'écran de la ressource selon
+           widgetParams.openTarget. -->
+      <button
+        v-if="!disabled && showOpenButton"
+        type="button"
+        class="open-btn"
+        :title="$gettext('Ouvrir la fiche')"
+        :aria-label="$gettext('Ouvrir « %{name} »', { name: searchQuery })"
+        @mousedown.prevent.stop
+        @click.stop="relationApi.openRecord(modelValue)"
+      >
+        <BaseIcon name="arrow-right" />
+      </button>
     </div>
 
     <Teleport to="body">
-      <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
-        <div v-if="filteredOptions.length === 0" class="no-options">
+      <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :class="{ 'is-inline-dropdown': inline }" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
+        <div v-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
           {{ $gettext('Aucun résultat trouvé') }}
         </div>
         <div
@@ -87,8 +112,38 @@
             {{ option.label }}
           </div>
         </div>
+        <!-- Entrées de pied (§ 3.1) : « Rechercher plus… », « Créer « xxx » », « Créer et
+             modifier… » — des options comme les autres pour le clavier (flèches, Entrée). -->
+        <div v-if="actionEntries.length" class="action-entries" role="presentation">
+          <div
+            v-for="(entry, i) in actionEntries"
+            :key="entry.kind"
+            :id="`${listboxId}-${filteredOptions.length + i}`"
+            role="option"
+            aria-selected="false"
+            class="option-item action-entry"
+            :class="{ 'is-highlighted': filteredOptions.length + i === highlightedIndex }"
+            @mousedown.prevent
+            @click.stop="runAction(entry.kind)"
+          >{{ entry.label }}</div>
+        </div>
       </div>
     </Teleport>
+
+    <!-- « Rechercher plus… » : la liste générique complète de la ressource, en mode sélection
+         (GenericListModal réutilisé, architecture.md § 31.E). -->
+    <GenericListModal
+      v-if="searchMoreOpen && relation"
+      :resourceKey="relation.resource"
+      :title="$gettext('Rechercher : %{label}', { label: relation.label || ariaLabel || relation.resource })"
+      :selectMode="searchMoreMultiple ? 'multiple' : 'single'"
+      :initialSearch="searchMoreQuery"
+      :listConfig="searchMoreListConfig"
+      :allowCreate="relationApi.canCreate.value"
+      @select="onSearchMoreSelect"
+      @create="onSearchMoreCreate"
+      @close="closeSearchMore"
+    />
   </div>
 </template>
 
@@ -97,6 +152,8 @@ import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
+import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
+import GenericListModal from './GenericListModal.vue';
 import { $gettext } from '../i18n';
 
 interface Option {
@@ -132,6 +189,13 @@ const props = withDefaults(defineProps<{
   invalid?: boolean;
   /** Nom accessible hors formulaire (cellule de liste, sans <label>). */
   ariaLabel?: string;
+  // Champ de relation (many2one) : active la recherche limitée à 8 résultats, « Rechercher
+  // plus… », la création, l'ouverture de la fiche liée et l'affichage des valeurs hors liste
+  // (architecture.md § 31.E). Absent pour une liste fermée de valeurs fixes.
+  relation?: RelationConfig;
+  // « Rechercher plus… » en sélection multiple : émet `select-many` (ids) au lieu de choisir une
+  // seule valeur — champ d'ajout de la liste many2many (Many2ManyOrderedList).
+  searchMoreMultiple?: boolean;
 }>(), {
   nullable: true
 });
@@ -139,6 +203,10 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', value: any): void;
   (e: 'change', value: any): void;
+  (e: 'select-many', values: any[]): void;
+  // Valeur posée par une fenêtre ou une création (« Rechercher plus… », « Créer… ») : à enregistrer
+  // tout de suite par une cellule de liste, dont le focus a déjà quitté la ligne.
+  (e: 'commit'): void;
 }>();
 
 const isOpen = ref(false);
@@ -222,9 +290,27 @@ onMounted(() => {
 const activeOptions = computed(() => props.dynamicSource ? dynamicOptions.value : props.options);
 
 // Trouver l'option courante
+const relationApi = useRelationAutocomplete(() => props.relation);
+
+const hasValue = computed(() => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== '');
+
+// Valeur enregistrée absente des options (§ 3.1, point 8) : jamais masquée, son libellé est
+// demandé au serveur (« Élément n° 12 » à défaut).
+const isOutOfList = computed(() => hasValue.value && !!props.relation
+  && !activeOptions.value.some(opt => opt.value === props.modelValue));
+
+watch([() => props.modelValue, activeOptions], () => {
+  if (props.relation && hasValue.value) relationApi.resolveMissingLabels([props.modelValue], activeOptions.value);
+}, { immediate: true });
+
 const selectedOption = computed(() => {
-  return activeOptions.value.find(opt => opt.value === props.modelValue) || null;
+  const found = activeOptions.value.find(opt => opt.value === props.modelValue);
+  if (found) return found;
+  const known = hasValue.value ? relationApi.knownLabels.value[String(props.modelValue)] : undefined;
+  return known ? { value: props.modelValue, label: known } : null;
 });
+
+const showOpenButton = computed(() => hasValue.value && relationApi.canOpen.value);
 
 // Mettre à jour la recherche quand la valeur change
 watch(
@@ -239,9 +325,9 @@ watch(
   { immediate: true }
 );
 
-// Mettre à jour la recherche quand les options se chargent
+// Mettre à jour la recherche quand les options (ou un libellé hors liste) arrivent
 watch(
-  activeOptions,
+  [activeOptions, () => relationApi.knownLabels.value],
   () => {
     if (selectedOption.value) {
       searchQuery.value = selectedOption.value.label;
@@ -250,29 +336,102 @@ watch(
   { deep: true }
 );
 
-// Filtrage des options
-const filteredOptions = computed(() => {
-  if (!isOpen.value) return activeOptions.value;
-  // Si l'utilisateur n'a pas tapé, ou si la recherche correspond exactement à l'option sélectionnée, montrer toutes les options
-  if (!searchQuery.value || (selectedOption.value && searchQuery.value === selectedOption.value.label)) {
-    return activeOptions.value;
+// Saisie de recherche effective : vide tant que le champ affiche simplement la valeur choisie.
+const effectiveQuery = computed(() => (
+  selectedOption.value && searchQuery.value === selectedOption.value.label ? '' : searchQuery.value
+));
+
+// Filtrage des options : casse et accents ignorés ; 8 résultats pour une relation, le reste
+// étant accessible par « Rechercher plus… ».
+const filtered = computed(() => filterRelationOptions(
+  activeOptions.value,
+  isOpen.value ? effectiveQuery.value : '',
+  new Set(),
+  props.relation ? MAX_RESULTS : Infinity,
+));
+const filteredOptions = computed(() => filtered.value.items);
+
+type ActionKind = 'search-more' | 'quick-create' | 'create-edit';
+const actionEntries = computed<{ kind: ActionKind; label: string }[]>(() => {
+  if (!props.relation) return [];
+  const query = effectiveQuery.value.trim();
+  const entries: { kind: ActionKind; label: string }[] = [];
+  if (filtered.value.total > filteredOptions.value.length || query || activeOptions.value.length > 0) {
+    entries.push({ kind: 'search-more', label: $gettext('Rechercher plus…') });
   }
-  const query = searchQuery.value.toLowerCase();
-  return activeOptions.value.filter(opt =>
-    opt.label.toLowerCase().includes(query)
-  );
+  if (relationApi.canQuickCreate(query)) entries.push({ kind: 'quick-create', label: $gettext('Créer « %{name} »', { name: query }) });
+  if (relationApi.canCreateEdit.value) entries.push({ kind: 'create-edit', label: $gettext('Créer et modifier…') });
+  return entries;
 });
+
+const searchMoreOpen = ref(false);
+const searchMoreQuery = ref('');
+const searchMoreListConfig = ref<Record<string, any> | undefined>(undefined);
+
+async function runAction(kind: ActionKind) {
+  const query = effectiveQuery.value.trim();
+  closeDropdown();
+  if (kind === 'search-more') {
+    searchMoreQuery.value = query;
+    searchMoreListConfig.value = await relationApi.screenListConfig();
+    searchMoreOpen.value = true;
+  } else if (kind === 'quick-create') {
+    const created = await relationApi.quickCreate(query);
+    if (created) commitOption(created);
+  } else {
+    const created = await relationApi.createAndEdit(query);
+    if (created) commitOption(created);
+  }
+}
+
+function commitOption(option: Option) {
+  selectOption(option);
+  emit('commit');
+}
+
+// La fenêtre « Rechercher plus… » rend le focus au champ en se fermant : ce retour ne doit pas
+// rouvrir la liste.
+let skipOpenOnFocus = false;
+
+function closeSearchMore() {
+  skipOpenOnFocus = true;
+  // Le focus revient tout de suite ; passé ce délai, un focus normal rouvre de nouveau la liste.
+  setTimeout(() => { skipOpenOnFocus = false; }, 300);
+  searchMoreOpen.value = false;
+}
+
+function onSearchMoreSelect(ids: any[]) {
+  closeSearchMore();
+  if (!ids.length) return;
+  if (props.searchMoreMultiple) {
+    emit('select-many', ids);
+    return;
+  }
+  const option = activeOptions.value.find(opt => opt.value === ids[0]);
+  commitOption(option || { value: ids[0], label: relationApi.knownLabels.value[String(ids[0])] || String(ids[0]) });
+}
+
+async function onSearchMoreCreate(search: string) {
+  closeSearchMore();
+  const created = await relationApi.createAndEdit(search);
+  if (created) commitOption(created);
+}
 
 // Réinitialiser l'index en surbrillance lors du filtrage
 watch(filteredOptions, () => {
   highlightedIndex.value = 0;
 });
 
-function handleFocus() {
+function handleFocus(event: FocusEvent) {
   if (props.disabled) return;
+  if (skipOpenOnFocus) {
+    skipOpenOnFocus = false;
+    return;
+  }
   isOpen.value = true;
-  // Sélectionner tout le texte pour faciliter la saisie
-  searchQuery.value = '';
+  // La valeur reste affichée et son texte est sélectionné : la frappe la remplace (§ 3.2 —
+  // auparavant le champ se vidait au focus, on le croyait effacé).
+  (event.target as HTMLInputElement | null)?.select?.();
   highlightedIndex.value = 0;
 }
 
@@ -311,6 +470,9 @@ function closeDropdown() {
 }
 
 function selectOption(option: Option) {
+  if (props.relation && option.label) {
+    relationApi.knownLabels.value = { ...relationApi.knownLabels.value, [String(option.value)]: option.label };
+  }
   emit('update:modelValue', option.value);
   emit('change', option.value);
   searchQuery.value = option.label;
@@ -330,8 +492,11 @@ function selectHighlighted() {
     isOpen.value = true;
     return;
   }
-  if (filteredOptions.value.length > 0 && highlightedIndex.value >= 0) {
-    selectOption(filteredOptions.value[highlightedIndex.value]);
+  const index = highlightedIndex.value;
+  if (index >= 0 && index < filteredOptions.value.length) {
+    selectOption(filteredOptions.value[index]);
+  } else if (index >= filteredOptions.value.length && actionEntries.value[index - filteredOptions.value.length]) {
+    runAction(actionEntries.value[index - filteredOptions.value.length].kind);
   }
 }
 
@@ -340,13 +505,13 @@ function navigateOptions(direction: number) {
     isOpen.value = true;
     return;
   }
-  const count = filteredOptions.value.length;
+  const count = filteredOptions.value.length + actionEntries.value.length;
   if (count === 0) return;
 
   highlightedIndex.value = (highlightedIndex.value + direction + count) % count;
 
   // Auto-scroll pour garder l'élément en surbrillance visible
-  if (dropdownRef.value) {
+  if (dropdownRef.value && highlightedIndex.value < filteredOptions.value.length) {
     const el = dropdownRef.value;
     const top = highlightedIndex.value * itemHeight;
     const bottom = top + itemHeight;
@@ -439,10 +604,70 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.disabled-text:empty::after,
-.disabled-text:contains('Aucun') {
+.disabled-text.is-empty {
   color: var(--color-text-muted);
   font-style: italic;
+}
+
+/* Lecture seule : la valeur est un lien vers la fiche liée. */
+.readonly-link {
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-family: inherit;
+  min-height: var(--target-min);
+}
+
+/* Valeur hors de la liste proposée (§ 3.1, point 8) : bordure en pointillés. */
+.searchable-select-input.is-out-of-list {
+  border-style: dashed;
+}
+.disabled-text.is-out-of-list {
+  font-style: italic;
+}
+
+.searchable-select-input.has-open-btn {
+  padding-right: 70px !important;
+}
+
+.open-btn {
+  position: absolute;
+  right: 4px;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  --icon-size: 14px;
+}
+.open-btn:hover {
+  background: var(--color-hover);
+  color: var(--color-accent);
+}
+.chevron-icon.with-open-btn {
+  right: 32px;
+}
+.has-open-btn ~ .clear-btn {
+  right: 50px;
+}
+
+.action-entries {
+  position: relative;
+  border-top: 1px solid var(--color-border);
+}
+.option-item.action-entry {
+  position: static;
+  color: var(--color-accent);
+  font-weight: 500;
 }
 
 .options-dropdown {
@@ -451,7 +676,7 @@ onUnmounted(() => {
      coordonnées écran (position: fixed), pour échapper à l'overflow de tout ancêtre scrollable
      (ex: une modale de wizard). z-index au-dessus de BaseModal.vue (1000) : le dropdown peut
      s'ouvrir alors que le composant est affiché à l'intérieur d'une modale. */
-  max-height: 220px;
+  max-height: 360px;
   overflow-y: auto;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -554,9 +779,40 @@ onUnmounted(() => {
   padding-right: 32px !important;
 }
 
+/* Cellule de liste avec bouton d'ouverture de la fiche liée (§ 3.2) : flèche, croix et bouton
+   côte à côte, sans chevauchement. */
+.is-inline .searchable-select-input.has-open-btn {
+  padding-right: 60px !important;
+}
+.is-inline .open-btn {
+  right: 0;
+}
+.is-inline .chevron-icon.with-open-btn {
+  right: 26px;
+}
+.is-inline .has-open-btn ~ .clear-btn {
+  right: 40px;
+}
+/* Au repos, une cellule étroite garde toute sa largeur pour le libellé : le bouton d'ouverture
+   n'apparaît qu'au survol ou au focus de la cellule (comme Odoo sur la ligne en édition) ; il reste
+   atteignable au clavier, puisque le focus dans la cellule le fait apparaître. */
+.is-inline:not(:hover):not(:focus-within) .open-btn {
+  opacity: 0;
+}
+.is-inline:not(:hover):not(:focus-within) .searchable-select-input.has-open-btn {
+  padding-right: 32px !important;
+}
+.is-inline:not(:hover):not(:focus-within) .chevron-icon.with-open-btn {
+  right: 8px;
+}
+.is-inline:not(:hover):not(:focus-within) .has-open-btn ~ .clear-btn {
+  right: 20px;
+}
+
 .is-inline .options-dropdown {
   /* position/top/left/width : voir .options-dropdown, inline style (useFloatingDropdown) */
-  max-height: 200px;
+  max-height: 340px;
+
   background-color: var(--color-surface);
   border: 1.5px solid var(--color-accent); /* Bordure d'accent violette prononcée */
   border-radius: var(--radius-container);
@@ -579,4 +835,11 @@ onUnmounted(() => {
 .chevron-icon { --icon-size: 15px; display: inline-flex; color: var(--color-text-secondary); opacity: 1; }
 .clear-btn { background: transparent; border: none; cursor: pointer; --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; border-radius: var(--radius-control); color: var(--color-text-muted); }
 .clear-btn:hover { background: var(--color-hover); color: var(--color-text); }
+
+/* Liste ouverte depuis une cellule de liste : téléportée dans <body>, elle porte sa propre classe
+   (un sélecteur « .is-inline .options-dropdown » ne l'atteindrait pas). Une colonne étroite ne
+   doit pas rogner les libellés ni les entrées de pied. */
+.options-dropdown.is-inline-dropdown {
+  min-width: 240px;
+}
 </style>

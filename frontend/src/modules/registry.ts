@@ -69,6 +69,10 @@ export interface AppHost {
   /** Largeur réservée à droite par un panneau latéral de module (0 : aucun), que l'écran laisse
    *  libre au lieu de passer dessous. */
   setSidePanelWidth: (px: number) => void;
+  /** Ouvre la fiche d'un enregistrement (`id`) ou une fiche de création (`defaults`) dans une
+   *  fenêtre au-dessus de l'écran en cours, avec la mise en page de l'écran de la ressource
+   *  (architecture.md § 31.E). Rend l'enregistrement sauvegardé, ou null si l'utilisateur annule. */
+  openRecordForm: (resource: string, options?: { id?: number | string; defaults?: Record<string, any>; readOnly?: boolean }) => Promise<any | null>;
 }
 
 /** Ce que l'assistant met à disposition d'un outil pendant son exécution (module llm_base). */

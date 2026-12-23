@@ -5,18 +5,51 @@
  * capture disparaît bien en lecture seule (un champ non modifiable ne doit offrir aucune action qui
  * le modifierait), et l'aperçu adopte le ratio de l'image RÉELLEMENT stockée, pas un format supposé.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mount, DOMWrapper, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import ImageField from './ImageField.vue';
+import { useNotificationStore } from '../../stores/notifications';
 import { ID_PHOTO_RATIO } from './photoCrop';
 
 const IMAGE = { filename: 'photo.jpg', mime_type: 'image/jpeg', data_base64: 'AAAA' };
 
+// Limite d'envoi pilotée par chaque test (servie par whoami dans l'application).
+const limite = vi.hoisted(() => ({ mb: null as number | null }));
+vi.mock('../../services/api', () => ({ getMaxUploadMb: () => limite.mb }));
+
+// La visionneuse (BaseModal) est téléportée vers <body> : chaque wrapper est démonté après le test
+// pour ne pas y laisser traîner son DOM (voir WebcamCaptureModal.test.ts).
+const montes: ReturnType<typeof mount>[] = [];
+beforeEach(() => {
+  setActivePinia(createPinia());
+  limite.mb = null;
+});
+afterEach(() => {
+  montes.splice(0).forEach(w => w.unmount());
+});
+
 function monter(props: any = {}) {
-  return mount(ImageField, {
+  const w = mount(ImageField, {
     props: { modelValue: null, ...props },
     global: { stubs: { WebcamCaptureModal: true } },
   });
+  montes.push(w);
+  return w;
+}
+
+/** Libellés visibles des boutons d'action, dans l'ordre. */
+function actions(w: any) {
+  return w.findAll('.image-field-actions .btn').map((b: any) => b.text().trim());
+}
+
+/** Choisit un fichier par le sélecteur, comme « Remplacer… » le fait ouvrir. */
+async function choisir(w: any, f: File) {
+  const input = w.find('input[type="file"]');
+  Object.defineProperty(input.element, 'files', { value: [f], configurable: true });
+  await input.trigger('change');
+  await new Promise(r => setTimeout(r, 0));   // FileReader est asynchrone
+  await flushPromises();
 }
 
 describe('ImageField — capture webcam', () => {
@@ -98,5 +131,94 @@ describe('ImageField — valeur absente', () => {
     expect(w.find('.image-field-preview').exists()).toBe(false);
     expect(warn.mock.calls.filter(args => String(args[0]).includes('modelValue'))).toHaveLength(0);
     warn.mockRestore();
+  });
+});
+
+describe('ImageField — actions explicites (audit RGAA § 3.9)', () => {
+  it('propose « Prendre une photo » et « Ajouter une photo… » sur un champ vide', () => {
+    expect(actions(monter())).toEqual(['Prendre une photo', 'Ajouter une photo…']);
+  });
+
+  it('propose « Remplacer… » et « Supprimer » une fois une photo présente', () => {
+    expect(actions(monter({ modelValue: IMAGE }))).toEqual(['Prendre une photo', 'Remplacer…', 'Supprimer']);
+  });
+
+  it('n\'offre aucune action en lecture seule', () => {
+    expect(actions(monter({ modelValue: IMAGE, disabled: true }))).toEqual([]);
+  });
+
+  it('nomme la place vide pour un lecteur d\'écran', () => {
+    const placeholder = monter().find('.image-field-placeholder');
+    expect(placeholder.attributes('role')).toBe('img');
+    expect(placeholder.attributes('aria-label')).toBe('Aucune photo');
+  });
+
+  it('remplace la photo par le fichier choisi', async () => {
+    const w = monter({ modelValue: IMAGE });
+    await choisir(w, new File(['xyz'], 'nouvelle.png', { type: 'image/png' }));
+    // FileReader est asynchrone, et plus ou moins lent selon la charge de la machine.
+    await vi.waitFor(() => expect(w.emitted('update:modelValue')).toBeTruthy());
+    const valeur = w.emitted('update:modelValue')?.[0]?.[0] as any;
+    expect(valeur.filename).toBe('nouvelle.png');
+    expect(atob(valeur.data_base64)).toBe('xyz');
+  });
+
+  it('affiche une image trop lourde comme une erreur dans la page, reliée au champ', async () => {
+    limite.mb = 1;
+    const w = monter({ modelValue: IMAGE, describedBy: 'aide-1' });
+    const lourde = new File(['xyz'], 'lourde.png', { type: 'image/png' });
+    Object.defineProperty(lourde, 'size', { value: 2 * 1024 * 1024 });
+    await choisir(w, lourde);
+
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+    const erreur = w.find('[role="alert"]');
+    expect(erreur.text()).toContain('« lourde.png » dépasse la taille maximale autorisée (1 Mo).');
+    expect(w.find('.image-field').attributes('aria-describedby')).toBe(`aide-1 ${erreur.attributes('id')}`);
+  });
+
+  it('supprime tout de suite, et « Annuler » remet la photo', async () => {
+    const w = monter({ modelValue: IMAGE });
+    await w.find('.btn-image-remove').trigger('click');
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([null]);
+
+    const store = useNotificationStore();
+    expect(store.notifications[0].message).toBe('Photo supprimée.');
+    expect(store.notifications[0].action?.label).toBe('Annuler');
+    store.runAction(store.notifications[0].id);
+    expect(w.emitted('update:modelValue')?.[1]).toEqual([IMAGE]);
+  });
+});
+
+describe('ImageField — visionneuse', () => {
+  const corps = () => new DOMWrapper(document.body);
+
+  it('s\'ouvre au clic sur la photo, avec le même texte alternatif', async () => {
+    const w = monter({ modelValue: IMAGE, parentRecord: { display_name: 'Léa Martin' } });
+    expect(w.find('.image-field-preview').attributes('alt')).toBe('Photo de Léa Martin');
+
+    await w.find('.image-field-preview').trigger('click');
+
+    const dialogue = corps().find('[role="dialog"]');
+    expect(dialogue.exists()).toBe(true);
+    expect(dialogue.find('h2').text()).toBe('Photo de Léa Martin');
+    expect(dialogue.find('.image-viewer-img').attributes('alt')).toBe('Photo de Léa Martin');
+  });
+
+  it('s\'ouvre aussi au clavier par le bouton « Agrandir la photo », et se ferme par Échap', async () => {
+    const w = monter({ modelValue: IMAGE });
+    const zoom = w.find('.image-field-zoom');
+    expect(zoom.attributes('aria-label')).toBe('Agrandir la photo');
+    await zoom.trigger('click');
+    expect(corps().find('[role="dialog"]').exists()).toBe(true);
+
+    corps().find('[role="dialog"]').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await w.vm.$nextTick();
+    expect(corps().find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it('reste disponible en lecture seule', async () => {
+    const w = monter({ modelValue: IMAGE, disabled: true });
+    await w.find('.image-field-zoom').trigger('click');
+    expect(corps().find('[role="dialog"]').exists()).toBe(true);
   });
 });

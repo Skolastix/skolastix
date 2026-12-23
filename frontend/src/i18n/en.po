@@ -863,10 +863,6 @@ msgstr "Previous"
 msgid "Erreur lors de l'exécution de l'étape."
 msgstr "Error while running the step."
 
-#: src/components/widgets/ImageField.vue:25
-msgid "Prendre une photo avec la webcam"
-msgstr "Take a photo with the webcam"
-
 #: src/components/widgets/ImageField.vue:28
 msgid "Photo"
 msgstr "Photo"
@@ -874,10 +870,6 @@ msgstr "Photo"
 #: src/components/widgets/Many2ManyOrderedList.vue:42
 msgid "Aucun élément sélectionné."
 msgstr "No item selected."
-
-#: src/components/widgets/Many2ManyOrderedList.vue:49
-msgid "-- Ajouter un élément --"
-msgstr "-- Add an item --"
 
 #: src/components/widgets/Many2ManyOrderedList.vue:95
 msgid "Élément"
@@ -895,10 +887,6 @@ msgstr "View"
 #: src/components/widgets/OwnedRelationField.vue:198
 msgid "Nouveau"
 msgstr "New"
-
-#: src/components/widgets/RelationBrowserField.vue:14
-msgid "Gérer"
-msgstr "Manage"
 
 #: src/components/widgets/ReportPrintMenu.vue:20
 msgid "Imprimer"
@@ -943,14 +931,6 @@ msgstr "Use this photo"
 #: src/components/widgets/WebcamCaptureModal.vue:75
 msgid "Prendre la photo"
 msgstr "Take the photo"
-
-#: src/components/widgets/WebcamCaptureModal.vue:124
-msgid ""
-"L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée "
-"(https). Utilisez le bouton Parcourir… pour choisir un fichier image."
-msgstr ""
-"Webcam access is not available: it requires a secure connection (https). Use "
-"the Browse… button to choose an image file."
 
 #: src/components/widgets/WebcamCaptureModal.vue:140
 msgid ""
@@ -1948,10 +1928,6 @@ msgid "Élément à ajouter"
 msgstr "Item to add"
 
 #: src/utils/recordColors.ts
-msgid "Rouge clair"
-msgstr "Light red"
-
-#: src/utils/recordColors.ts
 msgid "Orange"
 msgstr "Orange"
 
@@ -1964,16 +1940,8 @@ msgid "Jaune"
 msgstr "Yellow"
 
 #: src/utils/recordColors.ts
-msgid "Citron vert"
-msgstr "Lime"
-
-#: src/utils/recordColors.ts
 msgid "Vert"
 msgstr "Green"
-
-#: src/utils/recordColors.ts
-msgid "Émeraude"
-msgstr "Emerald"
 
 #: src/utils/recordColors.ts
 msgid "Sarcelle"
@@ -1982,10 +1950,6 @@ msgstr "Teal"
 #: src/utils/recordColors.ts
 msgid "Cyan"
 msgstr "Cyan"
-
-#: src/utils/recordColors.ts
-msgid "Bleu ciel"
-msgstr "Sky blue"
 
 #: src/utils/recordColors.ts
 msgid "Bleu"
@@ -2000,75 +1964,162 @@ msgid "Violet"
 msgstr "Violet"
 
 #: src/utils/recordColors.ts
-msgid "Pourpre"
-msgstr "Purple"
-
-#: src/utils/recordColors.ts
-msgid "Fuchsia"
-msgstr "Fuchsia"
-
-#: src/utils/recordColors.ts
 msgid "Rose"
 msgstr "Pink"
-
-#: src/utils/recordColors.ts
-msgid "Rose vif"
-msgstr "Hot pink"
 
 #: src/utils/recordColors.ts
 msgid "Gris"
 msgstr "Grey"
 
 #: src/utils/recordColors.ts
-msgid "Indigo foncé"
-msgstr "Dark indigo"
-
-#: src/utils/recordColors.ts
-msgid "Émeraude foncé"
-msgstr "Dark emerald"
-
-#: src/utils/recordColors.ts
 msgid "Rouge"
 msgstr "Red"
-
-#: src/utils/recordColors.ts
-msgid "Ambre foncé"
-msgstr "Dark amber"
-
-#: src/utils/recordColors.ts
-msgid "Cyan foncé"
-msgstr "Dark cyan"
-
-#: src/utils/recordColors.ts
-msgid "Bleu foncé"
-msgstr "Dark blue"
-
-#: src/utils/recordColors.ts
-msgid "Violet foncé"
-msgstr "Dark violet"
-
-#: src/utils/recordColors.ts
-msgid "Rose foncé"
-msgstr "Dark pink"
-
-#: src/utils/recordColors.ts
-msgid "Bleu ciel foncé"
-msgstr "Dark sky blue"
-
-#: src/utils/recordColors.ts
-msgid "Gris foncé"
-msgstr "Dark grey"
-
-#: src/utils/recordColors.ts
-msgid "Gris clair"
-msgstr "Light grey"
-
-#: src/utils/recordColors.ts
-msgid "Anthracite"
-msgstr "Charcoal"
 
 #: src/components/GenericForm.vue
 msgid "%{count} réglage actif"
 msgid_plural "%{count} réglages actifs"
 msgstr[0] "%{count} active setting"
 msgstr[1] "%{count} active settings"
+
+msgid "Afficher la saisie"
+msgstr "Show input"
+
+msgid "Agrandir la photo"
+msgstr "Enlarge photo"
+
+msgid "Ajouter (%{n})"
+msgstr "Add (%{n})"
+
+msgid "Ajouter un élément…"
+msgstr "Add an item…"
+
+msgid "Ajouter une photo…"
+msgstr "Add a photo…"
+
+msgid "Aucune photo"
+msgstr "No photo"
+
+msgid "Consulter : %{summary}"
+msgstr "View: %{summary}"
+
+msgid "Créer…"
+msgstr "Create…"
+
+msgid "Créer et modifier…"
+msgstr "Create and edit…"
+
+msgid "Créer « %{name} »"
+msgstr "Create “%{name}”"
+
+msgid "Créer : %{screen}"
+msgstr "Create: %{screen}"
+
+msgid "Déplacement annulé."
+msgstr "Move cancelled."
+
+msgid "Déplacer « %{name} »"
+msgstr "Move “%{name}”"
+
+msgid "Déposez un fichier ici"
+msgstr "Drop a file here"
+
+msgid "Effacer %{name}"
+msgstr "Clear %{name}"
+
+msgid "Élément introuvable."
+msgstr "Item not found."
+
+msgid "Élément n° %{id}"
+msgstr "Item #%{id}"
+
+msgid "Fichier effacé."
+msgstr "File cleared."
+
+msgid "Gérer : %{summary}"
+msgstr "Manage: %{summary}"
+
+msgid "Glisser pour réordonner"
+msgstr "Drag to reorder"
+
+msgid "L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée (https). Choisissez plutôt un fichier image."
+msgstr "Webcam access is not available: it requires a secure connection (https). Choose an image file instead."
+
+msgid "(%{limit} Mo au plus)"
+msgstr "(%{limit} MB max)"
+
+msgid "Masquer la saisie"
+msgstr "Hide input"
+
+msgid "%{name} effacé."
+msgstr "%{name} cleared."
+
+msgid "%{name} posé, position %{position} sur %{total}."
+msgstr "%{name} dropped, position %{position} of %{total}."
+
+msgid "%{name}, position %{position} sur %{total}"
+msgstr "%{name}, position %{position} of %{total}"
+
+msgid "« %{name} » retiré."
+msgstr "“%{name}” removed."
+
+msgid "%{name} saisi, position %{position} sur %{total}. Flèches pour déplacer, Espace pour poser, Échap pour annuler."
+msgstr "%{name} grabbed, position %{position} of %{total}. Arrows to move, Space to drop, Escape to cancel."
+
+msgid "Nom"
+msgstr "Name"
+
+msgid "Olive"
+msgstr "Olive"
+
+msgid "Ordre"
+msgstr "Order"
+
+msgid "Ouvrir la fiche"
+msgstr "Open record"
+
+msgid "Ouvrir « %{name} »"
+msgstr "Open “%{name}”"
+
+msgid "Personnalisée (%{code})"
+msgstr "Custom (%{code})"
+
+msgid "Photo supprimée."
+msgstr "Photo removed."
+
+msgid "Rechercher"
+msgstr "Search"
+
+msgid "Rechercher…"
+msgstr "Search…"
+
+msgid "Rechercher : %{label}"
+msgstr "Search: %{label}"
+
+msgid "Rechercher plus…"
+msgstr "Search more…"
+
+msgid "Remplacer…"
+msgstr "Replace…"
+
+msgid "Télécharger %{name}"
+msgstr "Download %{name}"
+
+msgid "Valeur hors de la liste proposée"
+msgstr "Value not in the offered list"
+
+msgid "%{value} dépasse l'heure maximale (%{bound})"
+msgstr "%{value} is after the latest time (%{bound})"
+
+msgid "%{value} précède l'heure minimale (%{bound})"
+msgstr "%{value} is before the earliest time (%{bound})"
+
+msgid "Voir le détail"
+msgstr "View details"
+
+msgid "Voir le détail : %{label}"
+msgstr "View details: %{label}"
+
+msgid "%{n} élément"
+msgid_plural "%{n} éléments"
+msgstr[0] "%{n} item"
+msgstr[1] "%{n} items"

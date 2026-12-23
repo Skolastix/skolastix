@@ -616,6 +616,53 @@ colonnes collées sont associées, dans l'ordre, aux colonnes visibles de la lis
 identique aux en-têtes de la liste (copiée avec Ctrl+C) n'est pas importée. La suite est celle de
 tout import : correspondance, test, import. Sans effet quand le curseur est dans un champ de saisie.
 
+### Champs de saisie des fiches
+
+*Statut : implémenté (décembre 2026), chapitre 3 de [l'audit de design et RGAA](audit_design_rgaa.md).*
+Mécanismes : [architecture.md § 31.E](architecture.md).
+
+**Choisir un enregistrement lié (many2one, many2many).** La frappe filtre la liste sans tenir compte
+des majuscules ni des accents (« eleve » trouve « Élève »). La liste propose 8 résultats au plus,
+puis :
+- **« Rechercher plus… »** ouvre la liste complète de l'écran concerné, avec sa recherche, ses
+  filtres, ses regroupements et ses tris, pour choisir une ligne (many2one) ou en cocher plusieurs
+  (many2many, bouton « Ajouter (n) ») ;
+- **« Créer « xxx » »** crée l'enregistrement d'après le seul texte saisi, quand le modèle n'exige
+  qu'un libellé (un groupe, par exemple) ;
+- **« Créer et modifier… »** ouvre la fiche de création dans une fenêtre, préremplie avec la saisie.
+
+Un champ peut masquer ces créations (listes fermées : niveaux, civilités…) ; elles disparaissent
+d'office sans le droit de créer. Tout cela vaut aussi dans les cellules d'une liste modifiable ; une
+valeur choisie par une fenêtre y est enregistrée aussitôt. Un many2one choisi s'ouvre par le bouton flèche placé à sa droite,
+dans une fenêtre au-dessus de la fiche (ou, selon le champ, sur l'écran de l'enregistrement). Dans
+un many2many, choisir une valeur ferme la liste ; les valeurs déjà choisies n'y figurent plus ; une
+étiquette prend la couleur de son enregistrement quand il en a une. **Une valeur enregistrée n'est
+jamais masquée** : si elle ne fait plus partie des choix proposés (filtre, droits), elle reste
+affichée en pointillés, avec la mention « Valeur hors de la liste proposée ».
+
+**Listes ordonnées** (salles d'un cours, cours d'une contrainte d'ordre…) : chaque ligne se déplace
+par sa poignée, à la souris ou au clavier (Espace, flèches, Espace) ; un retrait s'annule depuis la
+notification qui le confirme.
+
+**Booléens** : une case à cocher ; l'interrupteur est réservé aux réglages qui prennent effet
+immédiatement. **Couleurs** : une palette de 12 teintes nommées, accordées à la charte et lisibles
+sous un texte blanc. **Champs en lecture seule** : lisibles, en texte secondaire.
+
+**Relations « possédées »** (lignes d'une fiche, par exemple les répartitions d'un service) : en
+étiquettes avec une fenêtre de liste, ou, selon l'écran, en liste modifiable directement dans la
+fiche. Un bouton de relation résume ce qui est lié (« 12 élèves ») au lieu d'une simple loupe.
+
+**Heures et créneaux** : une heure hors de la plage permise n'est plus corrigée en silence ; elle
+reste affichée, le champ signale l'erreur et l'enregistrement est refusé. Les récréations ne
+proposent que les créneaux de la journée de l'établissement.
+
+**Photos et fichiers** : la photo s'agrandit d'un clic ; « Prendre une photo », « Remplacer… » et
+« Supprimer » sont des boutons explicites. Un fichier se dépose sur son champ ; un fichier trop
+lourd est signalé dans la page ; supprimer une photo ou effacer un fichier s'annule depuis la
+notification. **Clé secrète** (clé d'API de l'assistant…) : la saisie d'une nouvelle valeur peut être
+relue avant d'enregistrer (œil dans le champ) ; la valeur enregistrée, que le serveur ne renvoie
+jamais, ne peut pas être affichée.
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.

@@ -2630,6 +2630,7 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   columnListConfig,
   rowSource,
   updateInline,
+  commitInline: (item: any) => flushPendingUpdate(item.id),
   onRowFocusOut,
   onRowClick,
   rowTabIndex,

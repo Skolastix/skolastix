@@ -171,6 +171,8 @@ import { useDialogFocus } from '../composables/useDialogFocus';
 import { setPageRecord } from '../composables/usePageTitle';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
+import BaseCheckbox from './BaseCheckbox.vue';
+import JsonSummaryField from './JsonSummaryField.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseTooltip from './BaseTooltip.vue';
 import BaseToggle from './BaseToggle.vue';
@@ -1115,12 +1117,28 @@ const FormLayoutGrid: any = defineComponent({
                   gridProps.localModel[key] = val;
                 }
               });
+            } else if (field.type === 'multiselect' && field.resource && elem.widgetParams?.display === 'list') {
+              // Affichage « liste » du many2many (widgetParams.display, architecture.md § 31.E) :
+              // le widget many2many_ordered_list, sans poignées faute de colonne d'ordre.
+              inputElement = h(getWidgetForContext('many2many_ordered_list', 'form'), {
+                modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : [],
+                field: field,
+                widgetParams: elem.widgetParams,
+                disabled: disabled,
+                parentRecord: gridProps.localModel,
+                style: inputStyle,
+                'onUpdate:modelValue': (val: any) => {
+                  gridProps.localModel[key] = val;
+                }
+              });
             } else if (field.type === 'multiselect') {
               const options = field.options || [];
               inputElement = h(SearchableMultiSelect, {
                 modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : (gridProps.localModel[key] ? [gridProps.localModel[key]] : []),
                 options: options,
                 dynamicSource: dynamicSource,
+                // Many2many (architecture.md § 31.E) : recherche, création, étiquettes colorées.
+                relation: field.resource ? { resource: field.resource, params: elem.widgetParams, label: field.label } : undefined,
                 disabled: disabled,
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
@@ -1147,6 +1165,8 @@ const FormLayoutGrid: any = defineComponent({
                 modelValue: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? gridProps.localModel[key] : null,
                 options: options,
                 dynamicSource: dynamicSource,
+                // Many2one (architecture.md § 31.E) : recherche, création, ouverture de la fiche liée.
+                relation: { resource: field.resource!, params: elem.widgetParams, label: field.label },
                 disabled: disabled,
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
@@ -1216,11 +1236,14 @@ const FormLayoutGrid: any = defineComponent({
                 }
               });
             } else if (field.type === 'boolean') {
+              // Case à cocher par défaut (audit § 3.6, comme Odoo) ; l'interrupteur est réservé aux
+              // réglages à effet immédiat, par `widget: "boolean_toggle"`.
+              const useToggle = elem.widget === 'boolean_toggle';
               inputElement = h('div', {
                 class: 'toggle-wrapper',
                 style: inputStyle
               }, [
-                h(BaseToggle, {
+                h(useToggle ? BaseToggle : BaseCheckbox, {
                   ...a11yProps,
                   modelValue: !!gridProps.localModel[key],
                   disabled: disabled,
@@ -1236,7 +1259,7 @@ const FormLayoutGrid: any = defineComponent({
                     'toggle-status',
                     isDivergent(key) && !isModified(key) ? 'status-divergent' : ''
                   ]
-                }, gridProps.localModel[key] === undefined ? $gettext('Divergent (cliquez pour cocher)') : (gridProps.localModel[key] ? $gettext('Oui') : $gettext('Non')))
+                }, gridProps.localModel[key] === undefined ? $gettext('Divergent (cliquez pour cocher)') : (useToggle ? (gridProps.localModel[key] ? $gettext('Oui') : $gettext('Non')) : ''))
               ]);
             } else if (field.type === 'select') {
               inputElement = h('select', {
@@ -1318,15 +1341,13 @@ const FormLayoutGrid: any = defineComponent({
             } else if (field.type === 'json') {
               // Champ objet calculé côté serveur (ex: Course.underventilated_resource_ids) :
               // jamais un input texte brut sur un objet JS — juste un résumé compact en lecture
-              // seule, avec le détail en tooltip. Toujours read-only (pas de widget d'édition
+              // seule, le détail derrière un bouton (JsonSummaryField). Toujours read-only (pas de widget d'édition
               // générique sensé pour un JSON arbitraire).
-              const val = gridProps.localModel[key];
-              const hasValue = val && typeof val === 'object' && Object.keys(val).length > 0;
-              inputElement = h('div', {
-                class: 'form-json-summary',
+              inputElement = h(JsonSummaryField, {
+                value: gridProps.localModel[key],
+                label: field.label,
                 style: inputStyle,
-                title: hasValue ? JSON.stringify(val, null, 2) : ''
-              }, hasValue ? $ngettext('%{count} type(s) de ressource', '%{count} type(s) de ressource', Object.keys(val).length, { count: Object.keys(val).length }) : '—');
+              });
             } else if (field.type === 'binary') {
               // Widget par défaut de tout champ binaire (n'importe quel fichier) sans widget
               // explicite déclaré — voir BinaryFileField.vue. Un champ binaire avec
@@ -1891,7 +1912,11 @@ const headerTitle = computed(() => {
   return props.title;
 });
 // Titre de l'onglet : l'enregistrement ouvert dans le panneau (voir composables/usePageTitle.ts).
-watch(() => (props.inline && !props.headless && !isMultiEdit.value ? headerTitle.value : ''), (title) => setPageRecord(title || ''), { immediate: true });
+// Seule la fiche en panneau (inline) donne son nom au titre de l'onglet : une fiche en fenêtre
+// (AppHost.openRecordForm, formulaire modal) ne doit pas effacer celui de la fiche en dessous.
+watch(() => (props.inline && !props.headless ? (isMultiEdit.value ? '' : headerTitle.value || '') : null), (title) => {
+  if (title !== null) setPageRecord(title);
+}, { immediate: true });
 onUnmounted(() => { if (props.inline) setPageRecord(''); });
 
 
@@ -2214,16 +2239,6 @@ function handleDelete() {
   margin-bottom: 0;
 }
 
-.form-json-summary {
-  width: 100%;
-  padding: 10px 14px;
-  box-sizing: border-box;
-  color: var(--color-text-secondary);
-  font-size: var(--text-md);
-  font-style: italic;
-  cursor: help;
-}
-
 .readonly-swatch {
   pointer-events: none;
   opacity: 0.6;
@@ -2274,13 +2289,16 @@ function handleDelete() {
   color: var(--color-text-secondary);
 }
 
+/* Champ en lecture seule (audit § 3.12) : lisible — texte secondaire sur fond atténué, sans
+   opacité réduite qui faisait tomber le contraste sous 4,5:1. */
 .form-input:disabled, .form-select:disabled, .select-custom:disabled {
   background-color: var(--color-bg-muted) !important;
   border-color: var(--color-border) !important;
   color: var(--color-text-secondary) !important;
+  -webkit-text-fill-color: var(--color-text-secondary);
   cursor: not-allowed;
   pointer-events: none;
-  opacity: 0.75;
+  opacity: 1;
   box-shadow: none !important;
 }
 

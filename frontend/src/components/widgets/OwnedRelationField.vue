@@ -1,12 +1,26 @@
 <template>
-  <div class="owned-relation-field" :class="{ 'owned-relation-field--list': isListMode }">
-    <!-- Affichage en liste (widgetParams.columns, formulaire seulement) : une ligne par
-         enregistrement lié, au lieu des tags. Cliquer une ligne ouvre la même popin d'édition que
-         le crayon : l'ajout, la modification et la suppression passent toujours par elle. -->
-    <table v-if="isListMode" class="owned-relation-table">
+  <div class="owned-relation-field" :class="{ 'owned-relation-field--list': isListMode || isEmbeddedList }">
+    <!-- Affichage « list » (widgetParams.display, audit § 3.4) : la liste éditable directement
+         dans la fiche, sans fenêtre. C'est le widget list_preview (ListPreviewField, donc la liste
+         générique) qui l'affiche, en brouillon : mêmes lignes en mémoire que la popin, même
+         écrivain unique (le formulaire parent, à sa soumission). -->
+    <div v-if="isEmbeddedList" class="owned-relation-embedded">
+      <ListPreviewField
+        :key="embeddedKey"
+        :modelValue="embeddedRows"
+        :widgetParams="embeddedWidgetParams"
+        :disabled="disabled"
+        @update:modelValue="onEmbeddedChange"
+      />
+    </div>
+    <!-- Tableau en lecture (widgetParams.columns, formulaire seulement) : une ligne par
+         enregistrement lié, au lieu des tags. Ouvrir une ligne (clic, ou Entrée / Espace une fois
+         la ligne atteinte au clavier) ouvre la même popin d'édition que le crayon : l'ajout, la
+         modification et la suppression passent toujours par elle. -->
+    <table v-else-if="isListMode" class="owned-relation-table">
       <thead>
         <tr>
-          <th v-for="col in listColumns" :key="col.key">{{ col.label }}</th>
+          <th v-for="col in listColumns" :key="col.key" scope="col">{{ col.label }}</th>
         </tr>
       </thead>
       <tbody>
@@ -15,7 +29,10 @@
           :key="row.id ?? `new_${idx}`"
           class="owned-relation-row"
           :class="{ 'owned-relation-row-new': typeof row.id !== 'number' }"
+          tabindex="0"
           @click.stop="showModal = true"
+          @keydown.enter.prevent.stop="showModal = true"
+          @keydown.space.prevent.stop="showModal = true"
         >
           <td v-for="col in listColumns" :key="col.key">{{ cellValue(row, col) }}</td>
         </tr>
@@ -30,7 +47,10 @@
       </span>
       <span v-if="tags.length === 0" class="owned-relation-empty">—</span>
     </div>
+    <!-- Bouton réel (type="button" : dans le <form> de GenericForm, un bouton sans type
+         soumettrait le formulaire), nommé par aria-label ; le libellé du champ le décrit. -->
     <button
+      v-if="!isEmbeddedList"
       type="button"
       class="btn-edit-related"
       :class="{ 'btn-edit-related--list': isListMode }"
@@ -47,7 +67,7 @@
          GenericListModal -> BaseModal est en position:fixed (.modal-overlay), sa profondeur dans
          l'arbre DOM ne change pas son rendu à l'écran. -->
     <GenericListModal
-      v-if="showModal"
+      v-if="showModal && !isEmbeddedList"
       :resourceKey="field?.resource"
       :filterField="field?.parentField"
       :filterValue="parentRecord?.id"
@@ -89,8 +109,15 @@ import BaseIcon from '../BaseIcon.vue';
 //   widget (pas de "soumission" à différer) — comportement historique conservé, la popin persiste
 //   chaque create/update/delete immédiatement (GenericListModal en mode direct/serveur), et ce
 //   widget se contente de rafraîchir l'affichage des tags après chaque mutation.
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+//
+// Affichage (widgetParams.display, audit § 3.4, architecture.md § 31) : `tags` (défaut) =
+// étiquettes + crayon ouvrant la popin ; `list` = liste éditable directement dans la fiche (mode
+// formulaire seulement, voir isEmbeddedList). Sans `display`, `widgetParams.columns` garde son
+// effet historique : un tableau en lecture à la place des étiquettes, la popin restant le seul
+// chemin d'édition.
+import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue';
 import GenericListModal from '../GenericListModal.vue';
+import ListPreviewField from './ListPreviewField.vue';
 import * as api from '../../services/api';
 import { $gettext } from '../../i18n';
 import { formatDuration } from '../../utils/format';
@@ -208,7 +235,10 @@ onUnmounted(() => window.removeEventListener('resource:mutated', onResourceMutat
 // afficher. Une colonne clé étrangère (`resource`) charge les libellés de sa ressource, comme le
 // widget many2many_ordered_list (voir Many2ManyOrderedList.vue::loadColumnResourceOptions).
 const listColumns = computed<any[]>(() => props.widgetParams?.columns || []);
-const isListMode = computed(() => !props.liveSync && listColumns.value.length > 0);
+const display = computed<string | undefined>(() => props.widgetParams?.display);
+const isListMode = computed(() => (
+  !props.liveSync && !isEmbeddedList.value && display.value !== 'tags' && listColumns.value.length > 0
+));
 const columnOptions = ref<Record<string, any[]>>({});
 
 watch(listColumns, async (columns) => {
@@ -232,6 +262,137 @@ function cellValue(row: any, col: any): string {
   // Colonne de durée en minutes (`"type": "duration"`) : « 3h », « 1h30 », jamais « 180 ».
   if (col.type === 'duration' && typeof value === 'number') return formatDuration(value);
   return label(value);
+}
+
+// --- Affichage « list » : liste éditable dans la fiche (widgetParams.display === 'list') ---
+// Mode formulaire seulement : en cellule de liste (liveSync), la ligne parente existe déjà et la
+// popin persiste en direct, une liste dans la cellule n'aurait pas de sens — on garde les tags.
+// La liste est celle du widget list_preview (ListPreviewField), alimentée par draftRows : chaque
+// ajout, modification ou suppression revient par onEmbeddedChange, exactement comme
+// `update:draftItems` de la popin (onDraftChange) — rien n'est persisté avant la soumission du
+// formulaire parent.
+const isEmbeddedList = computed(() => !props.liveSync && display.value === 'list');
+
+const openApiSpec = inject<any>('openApiSpec', ref(null));
+const fkOptionsCache = inject<any>('fkOptionsCache', ref({}));
+
+// Champs de la ressource enfant, tirés du schéma OpenAPI (`<ressource>_CreatePayload`) : même
+// dérivation que GenericListModal.vue::fields, pour que la liste intégrée montre les mêmes
+// colonnes, avec les mêmes éditeurs, que la popin. La FK parent (parentField) n'est jamais une
+// colonne : elle est posée par le serveur (voir sanitizeRow). Les options d'une clé étrangère
+// viennent du cache déjà chargé (fkOptionsCache) ; absent, la colonne garde seulement `resource`
+// et ListPreviewField charge elle-même les libellés.
+const childFields = computed<any[]>(() => {
+  const resource = props.field?.resource;
+  const schema = openApiSpec.value?.components?.schemas?.[`${resource}_CreatePayload`];
+  if (!resource || !schema?.properties) return [];
+  const requiredFields: string[] = schema.required || [];
+  const result: any[] = [];
+  for (const [key, prop] of Object.entries<any>(schema.properties)) {
+    if (key === 'id' || key === 'display_name' || key === props.field?.parentField || prop.hidden === true) continue;
+    let baseType = prop.type;
+    let resourceName = prop.resource;
+    if (!baseType && prop.anyOf) {
+      const validOption = prop.anyOf.find((o: any) => o.type && o.type !== 'null');
+      if (validOption) baseType = validOption.type;
+      const opt = prop.anyOf.find((o: any) => o.resource);
+      if (opt) resourceName = opt.resource;
+    }
+    let fieldType = prop.ui_type || baseType || 'text';
+    if (fieldType === 'string') fieldType = 'text';
+    else if (fieldType === 'integer' || fieldType === 'number') fieldType = 'number';
+    let options = prop.options || undefined;
+    if (resourceName) {
+      fieldType = (fieldType === 'array' || fieldType === 'multiselect') ? 'multiselect' : 'select';
+      const cached = fkOptionsCache.value?.[resourceName]?.items;
+      options = Array.isArray(cached) && cached.length > 0 ? cached : undefined;
+    } else if (options) {
+      fieldType = 'select';
+    }
+    result.push({
+      key,
+      label: prop.title || key,
+      type: fieldType,
+      required: requiredFields.includes(key),
+      readOnly: prop.readOnly === true,
+      readOnlyExpr: prop.readOnlyExpr,
+      min: prop.min,
+      max: prop.max,
+      step: prop.step,
+      options,
+      resource: resourceName,
+      default: prop.default,
+      durationIncludeZero: prop.durationIncludeZero === true,
+    });
+  }
+  return result;
+});
+
+// Colonnes de la liste intégrée : `widgetParams.columns` s'il est déclaré (ordre et libellés
+// choisis, complétés par le schéma ; une colonne absente du schéma de création — un champ
+// calculé — reste en lecture seule), sinon tous les champs de la ressource enfant, comme la popin.
+const embeddedColumns = computed<any[]>(() => {
+  const byKey = new Map(childFields.value.map((f: any) => [f.key, f]));
+  const base = listColumns.value.length > 0
+    ? listColumns.value.map((col: any) => {
+      const schemaField = byKey.get(col.key);
+      return schemaField ? { ...schemaField, ...col } : { type: 'text', ...col, readOnly: true };
+    })
+    : childFields.value;
+  return base.map((c: any) => ({
+    width: (c.type === 'number' || c.type === 'duration') ? 100 : 160,
+    visible: true,
+    ...c,
+  }));
+});
+
+const embeddedWidgetParams = computed(() => ({
+  columns: embeddedColumns.value,
+  listConfig: {
+    ...(props.widgetParams?.listConfig || {}),
+    // Édition dans les cellules par défaut, comme la popin (GenericListModal::effectiveListConfig).
+    editableInline: props.widgetParams?.listConfig?.editableInline ?? true,
+    // Jamais de cases à cocher : dans ListPreviewField, décocher une ligne la RETIRE de la valeur
+    // (sélection « à garder » d'un wizard) — ici, cela supprimerait l'enregistrement enfant.
+    allowMultiSelect: false,
+  },
+}));
+
+// ListPreviewField résout les options de ses colonnes clé étrangère une seule fois, à sa création :
+// la recréer quand le jeu de colonnes change (schéma ou cache des options arrivés après coup).
+const embeddedKey = computed(() => embeddedColumns.value
+  .map((c: any) => `${c.key}:${c.options ? 'o' : ''}`)
+  .join('|'));
+
+// GenericList suit chaque ligne par son `id` : une ligne sans id (valeur remise par le parent)
+// reçoit un id provisoire « new_… », la convention de la popin pour une ligne à créer.
+const embeddedRows = computed(() => draftRows.value.map((row: any, idx: number) => (
+  row.id === null || row.id === undefined ? { ...row, id: `new_${idx}` } : row
+)));
+
+let newRowSeq = 0;
+
+// Retour de la liste intégrée. Une ligne dont l'id n'était pas dans la liste transmise vient
+// d'être ajoutée : ListPreviewField la numérote en continuant les ids numériques, qu'un
+// enregistrement réel pourrait porter (le serveur rattacherait alors CET enregistrement au lieu
+// d'en créer un). Elle reçoit donc un id « new_… » (création côté serveur) et les valeurs par
+// défaut du schéma, comme une ligne ajoutée dans la popin (GenericListModal::onAdd).
+function onEmbeddedChange(rows: any[]) {
+  const known = new Set(embeddedRows.value.map((r: any) => String(r.id)));
+  const next = rows.map((row: any) => {
+    if (known.has(String(row.id))) return row;
+    const created: Record<string, any> = { ...row };
+    for (const f of childFields.value) {
+      if (f.default !== undefined && (created[f.key] === null || created[f.key] === undefined)) {
+        created[f.key] = f.default;
+      }
+    }
+    newRowSeq += 1;
+    created.id = `new_${Date.now()}_${newRowSeq}`;
+    return created;
+  });
+  draftRows.value = next.map(sanitizeRow);
+  emitDraft();
 }
 
 // --- Affichage (tags), commun aux deux modes ---
@@ -276,6 +437,11 @@ const tags = computed(() => {
 
 .owned-relation-field--list {
   align-items: flex-start;
+}
+
+.owned-relation-embedded {
+  flex: 1;
+  min-width: 0;
 }
 
 .owned-relation-table {

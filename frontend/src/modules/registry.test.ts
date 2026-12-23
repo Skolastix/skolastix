@@ -70,7 +70,7 @@ describe('registre des modules frontend', () => {
       loading: ref(false), reloadData: () => {}, notify: () => {}, queryClient: {} as any,
       invalidateResource: () => {}, schools: ref([]), periodTypes: ref([]),
       selection: { resourceKey: ref('schools'), selectedIds: ref([]), record: ref({}), leafId: ref(undefined) },
-      navigate: () => {}, setSidePanelWidth: () => {},
+      navigate: () => {}, setSidePanelWidth: () => {}, openRecordForm: async () => null,
     };
     setAppHost(host);
     let received: AppHost | null = null;

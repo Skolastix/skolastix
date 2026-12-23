@@ -6,17 +6,21 @@
  */
 import { $gettext } from '../i18n';
 
-/** Couleur proposée par défaut pour un enregistrement qui n'en a pas encore. */
-export const DEFAULT_RECORD_COLOR = '#3498DB';
-
-/** Palette de ColorSwatchPicker : 30 teintes, six par ligne. */
+/**
+ * Palette de ColorSwatchPicker (audit § 3.8) : 12 teintes accordées à la charte (accent
+ * « sarcelle »), quatre par ligne, toutes assez foncées pour qu'un texte blanc y reste lisible
+ * (contraste ≥ 4,5:1, vérifié par ColorSwatchPicker.test.ts) — elles servent de fond aux cartes de
+ * cours et aux étiquettes. Une couleur déjà enregistrée hors de cette palette reste affichée
+ * telle quelle (« Personnalisée »).
+ */
 export const RECORD_COLOR_PALETTE: readonly string[] = [
-  '#F87171', '#F97316', '#F59E0B', '#EAB308', '#84CC16', '#22C55E',
-  '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#6366F1',
-  '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#F43F5E', '#6B7280',
-  '#4F46E5', '#059669', '#DC2626', '#D97706', '#0891B2', '#2563EB',
-  '#7C3AED', '#DB2777', '#0284C7', '#4B5563', '#9CA3AF', '#374151',
+  '#0F766E', '#0E7490', '#1D4ED8', '#4338CA',
+  '#7E22CE', '#BE185D', '#B91C1C', '#C2410C',
+  '#B45309', '#4D7C0F', '#15803D', '#4B5563',
 ];
+
+/** Couleur proposée par défaut pour un enregistrement qui n'en a pas encore (dans la palette). */
+export const DEFAULT_RECORD_COLOR = '#1D4ED8';
 
 /**
  * Noms français des teintes de la palette (RGAA 1.1 et 3.1 : une pastille ne se désigne pas par
@@ -28,37 +32,40 @@ export const RECORD_COLOR_PALETTE: readonly string[] = [
  */
 export function recordColorNames(): Record<string, string> {
   return {
-    '#F87171': $gettext('Rouge clair'),
-    '#F97316': $gettext('Orange'),
-    '#F59E0B': $gettext('Ambre'),
-    '#EAB308': $gettext('Jaune'),
-    '#84CC16': $gettext('Citron vert'),
-    '#22C55E': $gettext('Vert'),
-    '#10B981': $gettext('Émeraude'),
-    '#14B8A6': $gettext('Sarcelle'),
-    '#06B6D4': $gettext('Cyan'),
-    '#0EA5E9': $gettext('Bleu ciel'),
-    '#3B82F6': $gettext('Bleu'),
-    '#6366F1': $gettext('Indigo'),
-    '#8B5CF6': $gettext('Violet'),
-    '#A855F7': $gettext('Pourpre'),
-    '#D946EF': $gettext('Fuchsia'),
-    '#EC4899': $gettext('Rose'),
-    '#F43F5E': $gettext('Rose vif'),
-    '#6B7280': $gettext('Gris'),
-    '#4F46E5': $gettext('Indigo foncé'),
-    '#059669': $gettext('Émeraude foncé'),
-    '#DC2626': $gettext('Rouge'),
-    '#D97706': $gettext('Ambre foncé'),
-    '#0891B2': $gettext('Cyan foncé'),
-    '#2563EB': $gettext('Bleu foncé'),
-    '#7C3AED': $gettext('Violet foncé'),
-    '#DB2777': $gettext('Rose foncé'),
-    '#0284C7': $gettext('Bleu ciel foncé'),
-    '#4B5563': $gettext('Gris foncé'),
-    '#9CA3AF': $gettext('Gris clair'),
-    '#374151': $gettext('Anthracite'),
+    '#0F766E': $gettext('Sarcelle'),
+    '#0E7490': $gettext('Cyan'),
+    '#1D4ED8': $gettext('Bleu'),
+    '#4338CA': $gettext('Indigo'),
+    '#7E22CE': $gettext('Violet'),
+    '#BE185D': $gettext('Rose'),
+    '#B91C1C': $gettext('Rouge'),
+    '#C2410C': $gettext('Orange'),
+    '#B45309': $gettext('Ambre'),
+    '#4D7C0F': $gettext('Olive'),
+    '#15803D': $gettext('Vert'),
+    '#4B5563': $gettext('Gris'),
   };
+}
+
+/** Luminance relative WCAG d'une couleur « #RRGGBB ». */
+export function relativeLuminance(hex: string): number {
+  const code = hex.replace(/^#/, '');
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(code.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Rapport de contraste WCAG entre deux couleurs. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Texte lisible (blanc ou noir) sur un fond de couleur donnée — étiquettes, pastilles. */
+export function readableTextOn(hex: string): '#FFFFFF' | '#000000' {
+  return contrastRatio(hex, '#FFFFFF') >= contrastRatio(hex, '#000000') ? '#FFFFFF' : '#000000';
 }
 
 /** Code hexadécimal valide, avec ou sans « # » (saisie libre de ColorSwatchPicker). */
@@ -71,11 +78,12 @@ export function normalizeHexColor(value: string): string {
 }
 
 /**
- * Nom d'une couleur : celui de la palette, sinon le code lui-même (couleur saisie à la main),
- * sans distinction de casse. Chaîne vide pour « aucune couleur ».
+ * Nom d'une couleur : celui de la palette, sinon « Personnalisée (#RRGGBB) » (couleur saisie à la
+ * main ou enregistrée avant la palette actuelle), sans distinction de casse. Chaîne vide pour
+ * « aucune couleur ».
  */
 export function colorName(hex: string | null | undefined): string {
   if (!hex) return '';
   const code = hex.trim().toUpperCase();
-  return recordColorNames()[code] ?? code;
+  return recordColorNames()[code] ?? $gettext('Personnalisée (%{code})', { code });
 }

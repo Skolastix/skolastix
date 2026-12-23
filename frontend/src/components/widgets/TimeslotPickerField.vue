@@ -1,6 +1,6 @@
 <template>
   <span v-if="disabled" class="timeslot-picker-display">{{ formatTime(modelValue) }}</span>
-  <select v-else :id="inputId" :aria-describedby="describedBy" :aria-invalid="invalid ? 'true' : undefined" class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
+  <select v-else :id="inputId" :aria-describedby="describedBy" :aria-invalid="invalid ? 'true' : undefined" :aria-label="labelId ? undefined : ariaLabel" class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
     <option v-if="includeEmpty" value="">{{ $gettext('Aucune') }}</option>
     <option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
   </select>
@@ -15,6 +15,12 @@
 // liste peut donc rester momentanément calée sur l'ancien pas jusqu'à la confirmation — sans
 // conséquence, la validation réelle a de toute façon lieu côté serveur à l'application (voir
 // SystemSetting._validate_break_start / GridDaySettings._validate_hours).
+// Plage proposée : la journée entière par défaut, ou [min, max] (bornes incluses) quand
+// widgetParams.{minField, maxField} désignent deux champs frères du même enregistrement
+// (parentRecord), en minutes depuis minuit — même convention que ClockTimeField.vue (audit § 3.7 :
+// les récréations ne proposent que la plage horaire de l'établissement). Une valeur déjà
+// enregistrée hors de cette plage (ou hors du pas) reste affichée, ajoutée à sa place dans la
+// liste : jamais effacée en silence.
 import { computed } from 'vue';
 import { useTimeslotGrid } from '../../composables/useTimeslotGrid';
 import { formatTime } from '../../utils/format';
@@ -31,6 +37,8 @@ const props = defineProps<{
   labelId?: string;
   describedBy?: string;
   invalid?: boolean;
+  // Nom accessible hors formulaire (cellule de liste : libellé de la colonne).
+  ariaLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -40,13 +48,28 @@ const emit = defineEmits<{
 const { currentStandardDuration } = useTimeslotGrid();
 const includeEmpty = computed(() => props.widgetParams?.includeEmpty === true);
 
+function fieldValue(fieldName?: string): number | undefined {
+  if (!fieldName || !props.parentRecord) return undefined;
+  const v = props.parentRecord[fieldName];
+  return typeof v === 'number' ? v : undefined;
+}
+
+const DAY_MINUTES = 24 * 60;
+
 const options = computed(() => {
   const step = currentStandardDuration.value;
-  const count = Math.floor((24 * 60) / step);
-  return Array.from({ length: count }, (_, i) => {
-    const value = i * step;
-    return { value, label: formatTime(value) };
-  });
+  const min = fieldValue(props.widgetParams?.minField) ?? 0;
+  const max = fieldValue(props.widgetParams?.maxField) ?? DAY_MINUTES - 1;
+  const values: number[] = [];
+  for (let value = Math.ceil(min / step) * step; value <= max && value < DAY_MINUTES; value += step) {
+    values.push(value);
+  }
+  const current = props.modelValue;
+  if (typeof current === 'number' && !values.includes(current)) {
+    values.push(current);
+    values.sort((a, b) => a - b);
+  }
+  return values.map((value) => ({ value, label: formatTime(value) }));
 });
 
 function onChange(event: Event) {

@@ -7,7 +7,9 @@
     @update:modelValue="close"
   >
     <div class="capture-body">
-      <div v-if="error" class="capture-error">{{ error }}</div>
+      <!-- Annoncé dès son apparition (RGAA 7.5) : sans `role="alert"`, un lecteur d'écran ne dirait
+           rien de l'échec, et l'utilisateur ne comprendrait pas l'absence du bouton de capture. -->
+      <div v-if="error" class="capture-error" role="alert">{{ error }}</div>
 
       <!-- Scène : la vidéo est recadrée en CSS au ratio de la photo attendue, exactement comme le
            canvas la recadrera à la capture (voir computeCropRect) — ce que l'utilisateur voit dans
@@ -17,10 +19,14 @@
 
         <!-- Gabarit : ellipse de placement du visage + repères de hauteur. En SVG plutôt qu'en
              bordures CSS pour que l'extérieur du visage soit assombri d'un seul masque, sans
-             empiler quatre div de voile. `pointer-events: none` : purement indicatif. -->
-        <svg class="capture-guide" viewBox="0 0 100 100" preserveAspectRatio="none">
+             empiler quatre div de voile. `pointer-events: none` et `aria-hidden` : purement
+             indicatif, la consigne en toutes lettres est dans .capture-hint.
+             Id du masque unique par instance (useId) : un id fixe entrerait en collision dès que
+             deux fenêtres de capture coexistent dans la page, le second `url(#…)` visant le
+             premier masque. -->
+        <svg class="capture-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
-            <mask id="face-hole">
+            <mask :id="maskId">
               <rect x="0" y="0" width="100" height="100" fill="white" />
               <ellipse
                 :cx="guide.centerX * 100" :cy="guide.centerY * 100"
@@ -29,7 +35,7 @@
               />
             </mask>
           </defs>
-          <rect x="0" y="0" width="100" height="100" fill="rgba(0,0,0,0.35)" mask="url(#face-hole)" />
+          <rect x="0" y="0" width="100" height="100" fill="rgba(0,0,0,0.35)" :mask="`url(#${maskId})`" />
           <ellipse
             :cx="guide.centerX * 100" :cy="guide.centerY * 100"
             :rx="guide.radiusX * 100" :ry="guide.radiusY * 100"
@@ -69,8 +75,8 @@
         <BaseButton variant="secondary" @click="close">{{ $gettext('Annuler') }}</BaseButton>
         <!-- Aucun bouton de capture quand la webcam est hors de portée (absente, refusée, ou
              connexion non sécurisée) : il ne resterait qu'à cliquer sur un bouton qui ne peut rien
-             faire. La seule issue est de fermer et de passer par « Parcourir… », le message
-             d'erreur le dit — autant ne proposer que cette issue. -->
+             faire. La seule issue est de fermer et de choisir un fichier (« Ajouter une photo… » ou
+             « Remplacer… »), le message d'erreur le dit — autant ne proposer que cette issue. -->
         <BaseButton v-if="!error" variant="primary" :disabled="!streaming" @click="capture">
           {{ $gettext('Prendre la photo') }}
         </BaseButton>
@@ -87,7 +93,7 @@
 // ⚠️ `getUserMedia` n'existe que dans un contexte sécurisé (https, ou localhost en développement) :
 // sur une instance servie en http clair, le navigateur ne l'expose tout simplement pas. Le message
 // d'erreur le dit explicitement plutôt que de laisser un bouton sans effet.
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { onBeforeUnmount, ref, useId, watch } from 'vue';
 import BaseModal from '../BaseModal.vue';
 import BaseButton from '../BaseButton.vue';
 import type { BinaryValue } from './BinaryFileField.vue';
@@ -114,6 +120,7 @@ const preview = ref<string | null>(null);
 const error = ref('');
 const streaming = ref(false);
 const guide = FACE_GUIDE;
+const maskId = `${useId()}-face-hole`;
 
 let stream: MediaStream | null = null;
 
@@ -121,7 +128,7 @@ async function start() {
   error.value = '';
   preview.value = null;
   if (!navigator.mediaDevices?.getUserMedia) {
-    error.value = $gettext("L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée (https). Utilisez le bouton Parcourir… pour choisir un fichier image.");
+    error.value = $gettext("L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée (https). Choisissez plutôt un fichier image.");
     return;
   }
   try {

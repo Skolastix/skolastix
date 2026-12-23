@@ -502,6 +502,23 @@ table, .tabular-nums {
   color: var(--color-text-secondary);
 }
 
+.notification-action {
+  margin-top: 6px;
+  min-height: var(--target-min);
+  padding: 2px 10px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.notification-action:hover {
+  background: var(--color-accent-subtle);
+}
+
 .filter-item {
   display: flex;
   align-items: center;

@@ -150,6 +150,21 @@
       @wizard-success="onWizardJobStarted"
     />
 
+    <!-- Fiches ouvertes en fenêtre depuis un widget de relation (ouvrir la fiche liée, « Créer et
+         modifier… ») : AppHost.openRecordForm, architecture.md § 31.E. Empilées : la dernière
+         ouverte est au-dessus. -->
+    <GenericForm
+      v-for="dialog in recordDialogs"
+      :key="dialog.key"
+      :title="dialog.title"
+      :fields="getFormFieldsConfig(dialog.resource, dialog.panels)"
+      v-model="dialog.model"
+      :resourceKey="dialog.resource"
+      :formConfig="dialog.formConfig"
+      :saveHandler="(value: Record<string, any>) => saveRecordDialog(dialog, value)"
+      @cancel="closeRecordDialog(dialog, null)"
+    />
+
     <!-- Modifications non enregistrées : posée par confirmLeave() avant de quitter une fiche
          modifiée (voir composables/useUnsavedChanges.ts, architecture.md § 15.AI). -->
     <UnsavedChangesDialog />
@@ -198,6 +213,7 @@
             {{ notif.type === 'error' ? $gettext('Alerte') : (notif.type === 'info' ? $gettext('Info') : $gettext('Succès')) }}
           </div>
           <div class="notification-desc" style="white-space: pre-wrap;">{{ notif.message }}</div>
+          <button v-if="notif.action" type="button" class="notification-action" @click="notificationStore.runAction(notif.id)">{{ notif.action.label }}</button>
         </div>
         <button type="button" class="notification-close" @click="removeNotification(notif.id)" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')"><BaseIcon name="x" /></button>
       </div>
@@ -213,6 +229,7 @@ import NotebooksTree from './components/NotebooksTree.vue';
 import ModulePanel from './components/ModulePanel.vue';
 import { activateModules, getModuleHooks, getModuleOverlays, isModulePage, missingFrontendModules, setAppHost } from './modules/registry';
 import * as api from './services/api';
+import { loadScreens, screenForResource } from './services/screens';
 import { genericCacheKey } from './composables/useGenericCache';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
@@ -1311,11 +1328,10 @@ function buildColumnsConfig(model: string, items: any[], requestedKeys: Set<stri
 
         let colWidth = prop.list_width;
         if (!colWidth && prop.widget === 'relation_browser') {
-          // Juste un bouton icône (voir RelationBrowserField.vue) : jamais de calcul par contenu,
-          // qui se baserait sur la liste des libellés liés (potentiellement très longue) alors que
-          // la cellule n'affiche qu'un bouton. 32px = tout juste la taille du bouton (icône 14px +
-          // padding 4px/6px), la colonne ne doit pas être plus large que la loupe elle-même.
-          colWidth = 32;
+          // Un bouton résumé « 12 élèves » + loupe (voir RelationBrowserField.vue, audit § 3.5) :
+          // jamais de calcul par contenu, qui se baserait sur la liste des libellés liés
+          // (potentiellement très longue) alors que la cellule n'affiche que ce résumé.
+          colWidth = 120;
         }
         if (!colWidth) {
           let baseType = prop.type;
@@ -1782,6 +1798,90 @@ async function refreshActiveGenericPanelIfMatches(resource: string) {
   }
 }
 
+// --- Fiches en fenêtre ouvertes par les widgets de relation (AppHost.openRecordForm) ---
+// Réutilise GenericForm en mode fenêtre et getFormFieldsConfig, avec les panneaux de l'écran qui
+// affiche la ressource (services/screens.ts) : la fiche a la mise en page ui.json de cet écran, et
+// reste en lecture seule sans droit d'écriture (accessAwareFormConfig). Voir architecture.md § 31.E.
+interface RecordDialog {
+  key: number;
+  resource: string;
+  title: string;
+  // Panneaux de l'écran de la ressource : les champs sont recalculés au rendu
+  // (getFormFieldsConfig), pour suivre l'arrivée des options de leurs relations.
+  panels: any[] | undefined;
+  formConfig: any;
+  model: Record<string, any>;
+  resolve: (record: any | null) => void;
+}
+const recordDialogs = ref<RecordDialog[]>([]);
+let recordDialogSeq = 0;
+
+async function openRecordForm(
+  resource: string,
+  options: { id?: number | string; defaults?: Record<string, any>; readOnly?: boolean } = {},
+): Promise<any | null> {
+  let panels: any[] = [];
+  let screenTitle = '';
+  try {
+    const screen = screenForResource(await loadScreens(), resource);
+    panels = (screen?.panels || []).filter((panel: any) => panel?.resourceKey === resource);
+    screenTitle = screen?.title.split(' › ').pop() || '';
+  } catch {
+    // Menus indisponibles : fiche construite à partir du seul schéma.
+  }
+  const panel = panels.find((p: any) => p.formConfig) || panels[0];
+  let model: Record<string, any> = { ...(options.defaults || {}) };
+  if (options.id !== undefined && options.id !== null) {
+    try {
+      const res = await api.fetchGenericList(resource, 0, 1, undefined, { ids: String(options.id) });
+      if (!res.items[0]) throw new Error($gettext('Élément introuvable.'));
+      model = { ...res.items[0] };
+    } catch (e: any) {
+      showNotification('error', e?.message || $gettext('Élément introuvable.'));
+      return null;
+    }
+  }
+  loadFkOptionsForModel(resource);
+  const baseConfig = (panel?.access?.readOnly ? accessAwareFormConfig(panel) : panel?.formConfig) || {};
+  const formConfig = options.readOnly
+    ? { ...baseConfig, editableForm: false, deletable: false }
+    : { ...baseConfig, deletable: false };
+  const title = model.id
+    ? String(model.display_name || model.name || screenTitle || resource)
+    : $gettext('Créer : %{screen}', { screen: screenTitle || resource });
+  return new Promise((resolve) => {
+    recordDialogs.value.push({
+      key: ++recordDialogSeq,
+      resource,
+      title,
+      panels: panels.length ? panels : undefined,
+      formConfig,
+      model,
+      resolve,
+    });
+  });
+}
+
+function closeRecordDialog(dialog: RecordDialog, record: any | null) {
+  recordDialogs.value = recordDialogs.value.filter((d) => d.key !== dialog.key);
+  dialog.resolve(record);
+}
+
+async function saveRecordDialog(dialog: RecordDialog, value: Record<string, any>): Promise<boolean> {
+  try {
+    const saved = dialog.model.id
+      ? await api.updateGenericItem(dialog.resource, dialog.model.id, value)
+      : await api.createGenericItem(dialog.resource, value);
+    showNotification('success', dialog.model.id ? $gettext('Ressource modifiée avec succès !') : $gettext('Ressource créée avec succès !'));
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: dialog.resource } }));
+    closeRecordDialog(dialog, saved);
+    return true;
+  } catch (e: any) {
+    showNotification('error', e?.message || $gettext("Échec de l'enregistrement."));
+    return false;
+  }
+}
+
 // Modules frontend (voir modules/registry.ts) : l'application leur prête son indicateur de
 // chargement, ses notifications, son cache de requêtes, les établissements et types de période, et
 // la sélection en cours dans les écrans génériques ; ils lui fournissent des panneaux, des couches
@@ -1813,6 +1913,7 @@ setAppHost({
   setSidePanelWidth: (px) => {
     document.documentElement.style.setProperty('--module-side-panel-width', `${Math.max(0, Math.round(px))}px`);
   },
+  openRecordForm,
 });
 
 // Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont

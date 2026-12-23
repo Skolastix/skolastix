@@ -1,20 +1,39 @@
 <template>
   <!-- Paramètre secret (declare_setting(..., secret=True), ex. une clé d'API) : le serveur n'en
        renvoie qu'un masque. Le champ reste vide, le masque sert d'indication, et ce que l'on tape
-       remplace la valeur enregistrée. -->
+       remplace la valeur enregistrée. La valeur enregistrée n'est donc jamais affichable ; seule la
+       saisie EN COURS peut être relue, par l'œil placé dans le même champ (audit § 3.11). -->
   <div v-if="isSecret" class="secret-setting">
-    <input
-      :id="inputId"
-      :aria-describedby="describedBy"
-      type="password"
-      autocomplete="new-password"
-      :value="typed"
-      class="form-input"
-      :disabled="disabled"
-      :placeholder="secretPlaceholder"
-      @input="typed = ($event.target as HTMLInputElement).value"
-      @change="emitValue(typed)"
-    />
+    <span class="secret-input-wrapper">
+      <input
+        :id="inputId"
+        :aria-describedby="describedBy"
+        :aria-invalid="invalid ? 'true' : undefined"
+        :aria-label="labelId ? undefined : ariaLabel"
+        :type="revealed && typed ? 'text' : 'password'"
+        autocomplete="new-password"
+        :value="typed"
+        class="form-input"
+        :class="{ 'has-reveal': !!typed && !disabled }"
+        :disabled="disabled"
+        :placeholder="secretPlaceholder"
+        @input="onSecretInput"
+        @change="emitValue(typed)"
+      />
+      <!-- mousedown.prevent : le focus reste dans le champ, la saisie continue après le clic. -->
+      <button
+        v-if="typed && !disabled"
+        type="button"
+        class="secret-reveal"
+        :aria-label="$gettext('Afficher la saisie')"
+        :aria-pressed="revealed ? 'true' : 'false'"
+        :title="revealed ? $gettext('Masquer la saisie') : $gettext('Afficher la saisie')"
+        @mousedown.prevent
+        @click="revealed = !revealed"
+      >
+        <BaseIcon :name="revealed ? 'eye-off' : 'eye'" />
+      </button>
+    </span>
     <button
       v-if="modelValue && !typed && !disabled"
       type="button"
@@ -26,7 +45,18 @@
   <select v-else-if="config.type === 'select'" :id="inputId" :aria-describedby="describedBy" :value="modelValue" class="form-select" :disabled="disabled" @change="emitValue(($event.target as HTMLSelectElement).value)">
     <option v-for="opt in config.options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
   </select>
-  <input v-else-if="config.type === 'boolean'" :id="inputId" :aria-describedby="describedBy" type="checkbox" :checked="modelValue === 'true'" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).checked ? 'true' : 'false')" />
+  <!-- Booléen : même case à cocher que les champs booléens communs (audit § 3.6). -->
+  <BaseCheckbox
+    v-else-if="config.type === 'boolean'"
+    :model-value="modelValue === 'true'"
+    :disabled="disabled"
+    :input-id="inputId"
+    :label-id="labelId"
+    :described-by="describedBy"
+    :invalid="invalid"
+    :aria-label="ariaLabel"
+    @update:model-value="emitValue($event ? 'true' : 'false')"
+  />
   <input v-else-if="config.type === 'number'" :id="inputId" :aria-describedby="describedBy" type="number" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
   <input v-else :id="inputId" :aria-describedby="describedBy" type="text" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
 </template>
@@ -40,6 +70,8 @@
 // models/system_setting.py) : c'est lui qui décide de ne jamais renvoyer leur valeur.
 import { computed, ref, watch } from 'vue';
 import { $gettext } from '../../i18n';
+import BaseCheckbox from '../BaseCheckbox.vue';
+import BaseIcon from '../BaseIcon.vue';
 
 const NUMBER_FORMAT_OPTIONS = [
   { value: 'numerique', label: $gettext('Numérique') },
@@ -68,6 +100,8 @@ const props = defineProps<{
   labelId?: string;
   describedBy?: string;
   invalid?: boolean;
+  // Nom accessible hors formulaire (cellule de liste : libellé de la colonne).
+  ariaLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -82,10 +116,19 @@ const isSecret = computed(() => !!props.parentRecord?.key && (props.widgetParams
 // d'envoyer (enregistrement relu : le serveur renvoie le masque), pour ne jamais garder un secret à
 // l'écran plus longtemps que nécessaire.
 const typed = ref('');
+// Saisie en cours affichée en clair (œil). Retombe à faux dès que la saisie est vidée.
+const revealed = ref(false);
 let lastEmitted: string | null = null;
 watch(() => props.modelValue, (value) => {
   if (value !== lastEmitted) typed.value = '';
 });
+watch(typed, (value) => {
+  if (!value) revealed.value = false;
+});
+
+function onSecretInput(event: Event) {
+  typed.value = (event.target as HTMLInputElement).value;
+}
 
 const secretPlaceholder = computed(() => {
   // Tant que le champ porte la saisie non encore enregistrée, modelValue est en clair : on ne
@@ -105,6 +148,45 @@ function emitValue(value: string) {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.secret-input-wrapper {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.secret-input-wrapper .form-input {
+  width: 100%;
+}
+
+/* Place réservée à l'œil, pour que la saisie ne passe pas dessous. */
+.secret-input-wrapper .form-input.has-reveal {
+  padding-right: 36px;
+}
+
+.secret-reveal {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.secret-reveal:hover,
+.secret-reveal[aria-pressed='true'] {
+  color: var(--color-text);
 }
 
 .secret-clear {

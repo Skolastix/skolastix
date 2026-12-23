@@ -18,6 +18,10 @@ export interface GenericListRowContext {
   columnListConfig: (key: string) => any;
   rowSource: (item: any) => any;
   updateInline: (item: any, key: string, value: any) => void;
+  // Envoie tout de suite le brouillon de la ligne, sans attendre que le focus la quitte : pour une
+  // valeur choisie dans une fenêtre (« Rechercher plus… », création — architecture.md § 31.E), le
+  // focus est déjà sorti de la ligne quand le choix arrive.
+  commitInline: (item: any) => void;
   onRowFocusOut: (item: any, event: FocusEvent) => void;
   // Clic sur la ligne, ou touche Entrée sur la ligne focalisée (même chemin, voir onRowKeydown).
   onRowClick: (item: any, event: MouseEvent | KeyboardEvent) => void;

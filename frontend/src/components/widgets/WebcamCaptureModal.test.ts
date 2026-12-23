@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, DOMWrapper } from '@vue/test-utils';
+import { defineComponent, h, ref } from 'vue';
 import WebcamCaptureModal from './WebcamCaptureModal.vue';
 
 // Chaque wrapper monté est démonté ici (voir fenetre() ci-dessous) : depuis que BaseModal.vue
@@ -121,5 +122,50 @@ describe('WebcamCaptureModal — webcam disponible', () => {
     expect(w.emitted('update:modelValue')?.[0]).toEqual([false]);
     // Un flux laissé ouvert garde la webcam allumée, témoin lumineux compris.
     expect(stop).toHaveBeenCalled();
+  });
+});
+
+describe('WebcamCaptureModal — accessibilité (audit RGAA § 3.9)', () => {
+  it('annonce le message d\'erreur (role="alert")', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true });
+    await ouvrir();
+    expect(fenetre().find('.capture-error').attributes('role')).toBe('alert');
+  });
+
+  it('masque le gabarit SVG aux lecteurs d\'écran', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn().mockResolvedValue(fluxFactice()) },
+      configurable: true,
+    });
+    await ouvrir();
+    expect(fenetre().find('.capture-guide').attributes('aria-hidden')).toBe('true');
+  });
+
+  it('donne à chaque instance son propre id de masque, référencé par le voile', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn().mockResolvedValue(fluxFactice()) },
+      configurable: true,
+    });
+    // Deux fenêtres dans la MÊME application, comme dans une page réelle : useId numérote par
+    // application, deux `mount()` séparés repartiraient chacun du même compteur.
+    const open = ref(false);
+    const w = mount(defineComponent({
+      setup: () => () => h('div', [
+        h(WebcamCaptureModal, { modelValue: open.value }),
+        h(WebcamCaptureModal, { modelValue: open.value }),
+      ]),
+    }));
+    wrappersOuverts.push(w);
+    open.value = true;
+    await new Promise(r => setTimeout(r, 0));
+    await w.vm.$nextTick();
+    const masques = fenetre().findAll('.capture-guide mask');
+    expect(masques).toHaveLength(2);
+    const ids = masques.map(m => m.attributes('id'));
+    expect(new Set(ids).size).toBe(2);
+    // Chaque voile vise le masque de SA fenêtre, pas un id commun.
+    fenetre().findAll('.capture-guide').forEach((svg, i) => {
+      expect(svg.find('rect[mask]').attributes('mask')).toBe(`url(#${ids[i]})`);
+    });
   });
 });

@@ -5,11 +5,11 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
-import { RECORD_COLOR_PALETTE, colorName, recordColorNames } from '../utils/recordColors';
+import { RECORD_COLOR_PALETTE, DEFAULT_RECORD_COLOR, colorName, contrastRatio, readableTextOn, recordColorNames } from '../utils/recordColors';
 
 let wrapper: VueWrapper | null = null;
 
-function monter(props: Record<string, unknown> = { modelValue: '#3B82F6' }) {
+function monter(props: Record<string, unknown> = { modelValue: '#1D4ED8' }) {
   wrapper = mount(ColorSwatchPicker, { props: props as { modelValue: string }, attachTo: document.body });
   return wrapper;
 }
@@ -24,9 +24,18 @@ describe('recordColors', () => {
     const names = recordColorNames();
     expect(RECORD_COLOR_PALETTE.every((color) => names[color])).toBe(true);
     expect(new Set(Object.values(names)).size).toBe(RECORD_COLOR_PALETTE.length);
-    expect(colorName('#3b82f6')).toBe('Bleu');
-    expect(colorName('#123456')).toBe('#123456');
+    expect(colorName('#1d4ed8')).toBe('Bleu');
+    expect(colorName('#123456')).toBe('Personnalisée (#123456)');
     expect(colorName('')).toBe('');
+  });
+
+  it('palette de 12 teintes, chacune lisible sous un texte blanc ou noir (≥ 4,5:1)', () => {
+    expect(RECORD_COLOR_PALETTE).toHaveLength(12);
+    expect(RECORD_COLOR_PALETTE).toContain(DEFAULT_RECORD_COLOR);
+    for (const color of RECORD_COLOR_PALETTE) {
+      expect(contrastRatio(color, readableTextOn(color))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(readableTextOn('#FDE68A')).toBe('#000000');
   });
 });
 
@@ -56,7 +65,7 @@ describe('ColorSwatchPicker', () => {
     monter();
     await wrapper!.find('button.swatch-trigger').trigger('click');
     await flushPromises();
-    const blue = RECORD_COLOR_PALETTE.indexOf('#3B82F6');
+    const blue = RECORD_COLOR_PALETTE.indexOf('#1D4ED8');
     expect(document.activeElement).toBe(swatches()[blue]);
     expect(swatches()[blue].getAttribute('aria-pressed')).toBe('true');
     expect(swatches()[blue].getAttribute('aria-label')).toBe('Bleu');
@@ -67,8 +76,8 @@ describe('ColorSwatchPicker', () => {
     expect(document.activeElement).toBe(swatches()[blue + 1]);
     press(document.activeElement!, 'ArrowDown');
     await flushPromises();
-    expect(document.activeElement).toBe(swatches()[blue + 1 + 6]);
-    expect(swatches()[blue + 1 + 6].tabIndex).toBe(0);
+    expect(document.activeElement).toBe(swatches()[blue + 1 + 4]);
+    expect(swatches()[blue + 1 + 4].tabIndex).toBe(0);
     press(document.activeElement!, 'ArrowUp');
     press(document.activeElement!, 'ArrowLeft');
     await flushPromises();

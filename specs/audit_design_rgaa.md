@@ -587,6 +587,21 @@ charte de la refonte.
 > étendu par une option, et l'écran obtenu est celui de ce composant, même s'il diffère de la
 > maquette. On ne réimplémente jamais un composant parallèle pour coller à une maquette.
 
+> **Mis en œuvre le 2026-12-23** (lots 5 et 7, détail au § 4 et au § 3.14 ; mécanismes dans
+> `architecture.md` § 31.E, comportement dans `spec.md`, « Champs de saisie des fiches »).
+> Choix faits à l'implémentation :
+> - « Rechercher plus… » est `GenericListModal`, étendu d'un mode sélection ; une ressource sans
+>   écran à elle n'y montre que la colonne « Nom » ;
+> - la fiche liée s'ouvre en fenêtre par défaut ; `openTarget: 'current'` mène à l'écran de la
+>   ressource (valeurs reprises de l'attribut `target` des actions d'Odoo ; le many2one d'Odoo,
+>   lui, n'a que `no_open` et navigue par défaut) ;
+> - « Créer « xxx » » n'apparaît que pour un modèle dont le seul champ obligatoire est un texte ;
+> - les libellés hors liste viennent du point d'accès `display_name` existant : aucun changement de
+>   l'API générique ; seul ajout serveur, `GET /api/ui/access` (droits par ressource) ;
+> - l'heure hors bornes (`clock_time`, cellules de l'assistant de grille) est refusée par le
+>   serveur, qui recalcule lui-même les bornes ;
+> - la palette compte 12 teintes foncées, toutes lisibles sous un texte blanc.
+
 Pour chaque widget : ce qu'il fait, ce qui manque par rapport à Odoo (référence naturelle, puisque
 l'architecture s'en inspire), puis le clavier, l'ARIA et le visuel.
 
@@ -876,10 +891,15 @@ colonnes éditables du mode association.
 
 ### 3.14 Récapitulatif : les widgets du frontend et les modifications à apporter
 
-*État au 2026-12-23. « Fait » désigne ce que les lots 1 à 4, 6 et 8 ont déjà apporté (contrat
-d'accessibilité `inputId` / `labelId` / `describedBy` / `invalid`, focus visible, icônes SVG,
-jetons de couleur — `architecture.md` § 30 et § 31) ; « À faire » renvoie au paragraphe et au lot
-du plan d'action (§ 4).*
+*État au 2026-12-23, avant les lots 5 et 7. « Fait » désigne ce que les lots 1 à 4, 6 et 8 avaient
+déjà apporté (contrat d'accessibilité `inputId` / `labelId` / `describedBy` / `invalid`, focus
+visible, icônes SVG, jetons de couleur — `architecture.md` § 30 et § 31) ; « À faire » renvoie au
+paragraphe et au lot du plan d'action (§ 4).*
+
+> **Mis en œuvre le 2026-12-23** : toute la colonne « À faire » est faite (lots 5 et 7), en fiche
+> comme dans les cellules de liste. Dans une cellule, une valeur choisie par une fenêtre
+> (« Rechercher plus… », création) est enregistrée aussitôt, et le bouton d'ouverture de la fiche
+> liée n'apparaît qu'au survol ou au focus.
 
 **Les 20 widgets du frontend, sans exception.** Deux origines :
 
@@ -934,14 +954,14 @@ ainsi :
 | **2 bis. Charte hors frontend** | ✅ | Site public (`site/.vitepress/theme/custom.css`, sans dégradé ; en sombre, accent `#2DD4BF` et texte de bouton sombre comme l'application), logos Discourse, favicons et icônes de la version de bureau régénérés par `branding/build.sh`, couleurs de la page de garde de la vidéo de démo, captures de `user_doc/` refaites. Voir `architecture.md` § 30.D | La vidéo de démo elle-même n'est pas re-tournée | Cohérence de marque | — |
 | **3. Icônes** | ✅ | R5 : jeu unique `BaseIcon.vue` / `icons.ts` (tracés Feather, extension de l'ancien `MenuIcon` plutôt que la dépendance Lucide), emoji et glyphes retirés des composants génériques, icônes décoratives masquées aux lecteurs d'écran | Les panneaux du visualiseur d'emploi du temps gardent leurs emoji (hors périmètre) | Cohérence visuelle, restitution vocale propre | — |
 | **4. Modales et menus** | ✅ | `useDialogFocus` (BaseModal, ConfirmModal en `alertdialog`, formulaire en modale) : rôle, nom, focus initial, piégé et rendu, Échap ; `DropdownMenuButton` au motif « menu button » complet | — | Toutes les popins d'un coup | — |
-| **5. Autocomplétion many2one / many2many** | 🟡 | Étiquettes refaites (pastilles de 13 px) ; motif ARIA « combobox » sur les deux widgets ; retrait d'étiquette et effacement en vrais boutons nommés ; Tab ferme la liste | Composant commun, recherche dans le cache du navigateur insensible aux accents, « Rechercher plus… » (avec « Créer… »), création à la volée, options `noQuickCreate` / `noCreateEdit` / `noCreate` / `noOpen`, sélection fermante, valeur gardée au focus, bouton d'ouverture de la fiche liée, affichage « liste » à poignées (many2many ordonné), valeurs hors liste affichées (§ 3.1 à 3.3) | Le plus gros gain d'ergonomie au quotidien | Moyen à gros ; côté serveur, seulement les libellés des valeurs hors liste |
+| **5. Autocomplétion many2one / many2many** | ✅ | Étiquettes refaites ; motif ARIA « combobox » ; retrait et effacement en vrais boutons. Le 2026-12-23 : composant commun `useRelationAutocomplete`, recherche dans le cache sans accents (8 résultats), « Rechercher plus… » (`GenericListModal` en mode sélection, avec « Créer… »), « Créer « xxx » » et « Créer et modifier… », options `noQuickCreate` / `noCreateEdit` / `noCreate` / `noOpen` / `openTarget` / `openOnClick` / `display`, droits par ressource (`/api/ui/access`), sélection fermante, valeur gardée au focus, fiche liée en fenêtre (`AppHost.openRecordForm`), étiquettes colorées, valeurs hors liste affichées, affichage « liste » à poignées utilisables au clavier, retrait annulable ; mêmes fonctions dans les cellules de liste, avec enregistrement immédiat d'un choix fait par une fenêtre. Voir `architecture.md` § 31.E | — | Le plus gros gain d'ergonomie au quotidien | — |
 | **6. Liste générique au clavier** | ✅ | Lignes focusables (tabindex itinérant, flèches, Début/Fin), Entrée ouvre, Espace sélectionne ; case de sélection synchronisée et nommée ; tri en bouton avec `aria-sort` ; arbres et groupes dépliables par boutons ; « Ajouter une ligne » en bouton ; champs en ligne nommés | Redimensionner et déplacer une colonne au clavier ; en mode virtuel, une ligne qui sort de l'affichage perd le focus | Rend les listes utilisables sans souris | Petit |
-| **7. Autres widgets** | 🟡 | Couleur utilisable au clavier, pastilles nommées, code hexadécimal contrôlé (§ 3.8) ; interrupteur en `role="switch"` ; photo avec texte alternatif ; widgets composites nommés par le libellé du champ | Booléen en case à cocher par défaut (§ 3.6) ; one2many : affichage `list` éditable dans la fiche en plus de `tags` (§ 3.4) ; fichier (dépôt, annulation) ; heure hors bornes signalée en erreur au lieu d'être corrigée, créneaux limités à la plage de l'établissement (§ 3.7) ; afficher/masquer la seule saisie d'un secret (§ 3.11) ; champs inactifs lisibles (§ 3.12) | Finitions | Moyen, à étaler |
+| **7. Autres widgets** | ✅ | Couleur au clavier, pastilles nommées ; interrupteur `role="switch"` ; texte alternatif des photos. Le 2026-12-23 : booléen en case à cocher (`BaseCheckbox`, interrupteur par `boolean_toggle`) ; one2many `display: list` ; résumé du `relation_browser` ; lecture seule de `list_preview` ; heure hors bornes en erreur et refusée par le serveur ; créneaux bornés ; œil du secret ; palette de 12 teintes ; visionneuse et actions explicites de la photo ; dépôt de fichier, erreur dans la page, effacement annulable ; champs inactifs lisibles ; détail JSON par bouton. Voir `architecture.md` § 31.E | — | Finitions | — |
 | **8. Zoom à 200 %** | ✅ | Sous 1 024 px, menu replié en icônes et barre du haut compacte ; sous 560 px de large, formulaire sur une colonne qui défile | La liste en panneau étroit reste dense (colonnes tronquées) | Critères 10.4 et 10.11 | — |
 
-**Prochaine étape conseillée : le lot 5** (autocomplétion many2one / many2many), le plus gros
-gain d'ergonomie qui reste, puis le lot 7. Le chapitre 2 est mis en œuvre ; un audit de conformité
-au sens strict (échantillon de pages, 106 critères, lecteurs d'écran) peut désormais être engagé.
+**Prochaine étape conseillée : l'audit de conformité au sens strict** (échantillon de pages, 106
+critères, lecteurs d'écran) : les chapitres 2 et 3 sont mis en œuvre. Restes connus : le clavier
+sur les colonnes et le mode virtuel de la liste (lot 6), la liste en panneau étroit (lot 8).
 
 **Avant d'écrire du code**, conformément au cycle d'évolution du projet :
 

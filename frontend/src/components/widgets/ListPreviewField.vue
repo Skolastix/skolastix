@@ -123,11 +123,20 @@ const listConfig = computed(() => ({
   // Seule autre exception au passe-plat : le contrat générique `disabled` de tout widget de champ,
   // sans rapport avec la configuration propre à cette ressource — une vue désactivée ne doit
   // jamais autoriser d'interaction, quel que soit ce que widgetParams.listConfig déclare par
-  // ailleurs.
-  ...(props.disabled ? { allowMultiSelect: false } : {}),
+  // ailleurs : ni sélection multiple, ni ajout, ni suppression, ni édition dans les cellules
+  // (audit § 3.5 ; auparavant, seule la sélection multiple était coupée).
+  ...(props.disabled ? {
+    allowMultiSelect: false,
+    editableInline: false,
+    disableAdd: true,
+    disableDelete: true,
+  } : {}),
 }));
 
+// En lecture seule (`disabled`), chaque gestionnaire ci-dessous ignore aussi l'événement : double
+// garde, au cas où la liste générique en émettrait un malgré le listConfig forcé plus haut.
 function onSelectionChange(ids: any[]) {
+  if (props.disabled) return;
   const kept = new Set(ids);
   emit('update:modelValue', rows.value.filter((r) => kept.has(r.id)));
 }
@@ -145,6 +154,7 @@ function nextRowId(): number {
 }
 
 function onAdd() {
+  if (props.disabled) return;
   const blank: Record<string, any> = { id: nextRowId() };
   for (const col of rawColumns.value) {
     blank[col.key] = col.type === 'multiselect' ? [] : null;
@@ -153,6 +163,7 @@ function onAdd() {
 }
 
 function onDelete(item: any) {
+  if (props.disabled) return;
   emit('update:modelValue', rows.value.filter((r) => r.id !== item.id));
 }
 
@@ -227,6 +238,7 @@ function applyCrossRowRules(enriched: any, allRows: any[]): any[] {
 }
 
 function onUpdateItem(updated: any) {
+  if (props.disabled) return;
   const previous = rows.value.find((r) => r.id === updated.id);
   const enriched = applyPrefills(previous, updated);
   emit('update:modelValue', applyCrossRowRules(enriched, rows.value));

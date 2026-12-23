@@ -84,3 +84,146 @@ describe('OwnedRelationField — colonne de durée', () => {
     expect(w.find('tbody td').text()).toBe('4h30');
   });
 });
+
+describe('OwnedRelationField — tableau en lecture au clavier', () => {
+  it("ouvre la popin d'édition par Entrée ou Espace sur une ligne focalisable", async () => {
+    const w = await monter();
+    const ligne = w.findAll('tbody tr')[0];
+    expect(ligne.attributes('tabindex')).toBe('0');
+    await ligne.trigger('keydown', { key: 'Enter' });
+    expect(w.findComponent({ name: 'GenericListModal' }).exists()).toBe(true);
+  });
+
+  it('ouvre aussi la popin par Espace', async () => {
+    const w = await monter();
+    await w.findAll('tbody tr')[0].trigger('keydown', { key: ' ' });
+    expect(w.findComponent({ name: 'GenericListModal' }).exists()).toBe(true);
+  });
+
+  it('garde les étiquettes si display vaut explicitement « tags », même avec des colonnes', async () => {
+    const w = await monter({ widgetParams: { columns: COLUMNS, display: 'tags' } });
+    expect(w.find('table').exists()).toBe(false);
+    expect(w.find('.owned-relation-tags').exists()).toBe(true);
+  });
+});
+
+describe('OwnedRelationField — bouton crayon / œil', () => {
+  it('est un vrai bouton nommé par aria-label, « Modifier » ou « Consulter »', async () => {
+    const w = await monter({ widgetParams: undefined });
+    const bouton = w.find('button.btn-edit-related');
+    expect(bouton.attributes('type')).toBe('button');
+    expect(bouton.attributes('aria-label')).toBe('Modifier');
+    const lecture = await monter({ widgetParams: undefined, disabled: true });
+    expect(lecture.find('button.btn-edit-related').attributes('aria-label')).toBe('Consulter');
+  });
+});
+
+/**
+ * Affichage « list » (widgetParams.display, audit § 3.4) : la liste éditable est intégrée à la
+ * fiche, par le widget list_preview, en brouillon — mêmes lignes en mémoire et même remontée
+ * `update:modelValue` que la popin. Les colonnes viennent du schéma de la ressource enfant.
+ */
+describe('OwnedRelationField — affichage « list » (liste éditable dans la fiche)', () => {
+  const SPEC = {
+    value: {
+      components: {
+        schemas: {
+          students_CreatePayload: {
+            required: ['last_name'],
+            properties: {
+              last_name: { type: 'string', title: 'Nom' },
+              is_boarder: { type: 'boolean', title: 'Interne', default: false },
+              division_id: { type: 'integer', title: 'Classe', resource: 'divisions' },
+              display_name: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+  };
+
+  async function monterListe(props: any = {}) {
+    const w = mount(OwnedRelationField, {
+      props: {
+        modelValue: [{ id: 1, last_name: 'Bernard', is_boarder: true }],
+        field: { resource: 'students', parentField: 'division_id', label: 'Élèves' },
+        parentRecord: { id: 9 },
+        widgetParams: { display: 'list' },
+        ...props,
+      },
+      global: {
+        stubs: { GenericListModal: true, ListPreviewField: true },
+        provide: { openApiSpec: SPEC, fkOptionsCache: { value: {} } },
+      },
+    });
+    await flushPromises();
+    return w;
+  }
+
+  it('affiche la liste intégrée à la place des étiquettes et sans bouton de fenêtre', async () => {
+    const w = await monterListe();
+    const liste = w.findComponent({ name: 'ListPreviewField' });
+    expect(liste.exists()).toBe(true);
+    expect(liste.props('modelValue')).toEqual([{ id: 1, last_name: 'Bernard', is_boarder: true }]);
+    expect(w.find('.owned-relation-tags').exists()).toBe(false);
+    expect(w.find('button.btn-edit-related').exists()).toBe(false);
+  });
+
+  it('tire les colonnes du schéma enfant, sans la clé parent ni display_name', async () => {
+    const w = await monterListe();
+    const params = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams');
+    expect(params.columns.map((c: any) => c.key)).toEqual(['last_name', 'is_boarder']);
+    expect(params.columns[1].type).toBe('boolean');
+    expect(params.listConfig.editableInline).toBe(true);
+    expect(params.listConfig.allowMultiSelect).toBe(false);
+  });
+
+  it('respecte widgetParams.columns (ordre, libellés) et laisse en lecture une colonne calculée', async () => {
+    const w = await monterListe({
+      widgetParams: { display: 'list', columns: [{ key: 'age', label: 'Âge' }, { key: 'last_name', label: 'Élève' }] },
+    });
+    const cols = w.findComponent({ name: 'ListPreviewField' }).props('widgetParams').columns;
+    expect(cols.map((c: any) => [c.key, c.label])).toEqual([['age', 'Âge'], ['last_name', 'Élève']]);
+    expect(cols[0].readOnly).toBe(true);
+    expect(cols[1].required).toBe(true);
+  });
+
+  it('remonte une ligne ajoutée avec un id provisoire « new_… » et les valeurs par défaut', async () => {
+    const w = await monterListe();
+    const liste = w.findComponent({ name: 'ListPreviewField' });
+    // ListPreviewField numérote une ligne ajoutée en continuant les ids numériques (ici 2), qu'un
+    // enregistrement réel pourrait porter : le widget doit la convertir en ligne à créer.
+    liste.vm.$emit('update:modelValue', [
+      { id: 1, last_name: 'Bernard', is_boarder: true },
+      { id: 2, last_name: null, is_boarder: null },
+    ]);
+    await flushPromises();
+    const emis = w.emitted('update:modelValue')!;
+    const derniere = emis[emis.length - 1][0] as any[];
+    expect(derniere[0]).toEqual({ id: 1, last_name: 'Bernard', is_boarder: true });
+    expect(String(derniere[1].id)).toMatch(/^new_/);
+    expect(derniere[1].is_boarder).toBe(false);
+  });
+
+  it('remonte une modification et une suppression telles quelles', async () => {
+    const w = await monterListe({
+      modelValue: [{ id: 1, last_name: 'Bernard' }, { id: 4, last_name: 'Martin' }],
+    });
+    const liste = w.findComponent({ name: 'ListPreviewField' });
+    liste.vm.$emit('update:modelValue', [{ id: 4, last_name: 'Martin-Durand' }]);
+    await flushPromises();
+    const emis = w.emitted('update:modelValue')!;
+    expect(emis[emis.length - 1][0]).toEqual([{ id: 4, last_name: 'Martin-Durand' }]);
+  });
+
+  it('transmet la lecture seule à la liste intégrée', async () => {
+    const w = await monterListe({ disabled: true });
+    expect(w.findComponent({ name: 'ListPreviewField' }).props('disabled')).toBe(true);
+  });
+
+  it('garde les étiquettes en cellule de liste (liveSync)', async () => {
+    const w = await monterListe({ liveSync: true, modelValue: [1] });
+    expect(w.findComponent({ name: 'ListPreviewField' }).exists()).toBe(false);
+    expect(w.find('.owned-relation-tags').exists()).toBe(true);
+  });
+});

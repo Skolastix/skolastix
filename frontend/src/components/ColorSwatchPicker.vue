@@ -135,7 +135,7 @@ const emit = defineEmits<{
 }>();
 
 /** Largeur de la grille (voir .swatch-grid) : Flèche haut/bas sautent d'une ligne. */
-const GRID_COLUMNS = 6;
+const GRID_COLUMNS = 4;
 
 const colorPalette = RECORD_COLOR_PALETTE;
 const names = computed(() => recordColorNames());
@@ -374,7 +374,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown, true));
 
 .swatch-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 

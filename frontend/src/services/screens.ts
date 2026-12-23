@@ -17,6 +17,9 @@ export interface Screen {
   resources: string[];
   /** Composant du premier panneau (GenericList, TimetableGrid…) : la nature de l'écran. */
   component?: string;
+  /** Panneaux de la feuille, tels que ui.json les déclare (listConfig, formConfig…) : la fiche en
+   *  fenêtre d'une ressource (AppHost.openRecordForm) reprend la mise en page de son écran. */
+  panels?: any[];
 }
 
 let cache: Promise<Screen[]> | null = null;
@@ -33,6 +36,7 @@ function collect(nodes: any[], parents: { id: string; title?: string }[], out: S
         title: chain.map((entry) => entry.title).filter(Boolean).join(' › '),
         resources,
         component: node.panels.find((panel: any) => panel?.component)?.component,
+        panels: node.panels,
       });
     }
     if (Array.isArray(node.children)) collect(node.children, chain, out);

@@ -87,12 +87,15 @@
           :widgetParams="ctx.getFieldDef(col.key)?.widgetParams"
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :parentRecord="item"
+          :ariaLabel="col.label"
           @update:modelValue="ctx.updateInline(item, col.key, $event)"
         />
 
         <!-- Booléen (Switch / Checkbox en ligne) -->
+        <!-- Case à cocher par défaut, interrupteur par widget « boolean_toggle » (audit § 3.6). -->
         <div v-else-if="ctx.getFieldDef(col.key)?.type === 'boolean' || typeof item[col.key] === 'boolean'" class="inline-checkbox-wrapper">
-          <BaseToggle
+          <component
+            :is="ctx.getFieldDef(col.key)?.widget === 'boolean_toggle' ? BaseToggle : BaseCheckbox"
             :model-value="!!ctx.rowSource(item)[col.key]"
             :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
             :aria-label="col.label"
@@ -119,7 +122,9 @@
           :required="ctx.isColumnRequired(col.key)"
           :nullable="ctx.getFieldDef(col.key)?.nullable"
           :inline="true"
+          :relation="relationFor(col)"
           @update:model-value="ctx.updateInline(item, col.key, $event)"
+          @commit="ctx.commitInline(item)"
         />
 
         <!-- Relation 1-à-N "possédée" (ex: repartition_ids) : jamais un simple picker
@@ -149,7 +154,9 @@
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :required="ctx.isColumnRequired(col.key)"
           :inline="true"
+          :relation="relationFor(col)"
           @update:model-value="ctx.updateInline(item, col.key, $event)"
+          @commit="ctx.commitInline(item)"
         />
 
         <!-- Durée (minutes en base, affichage/saisie Xh/XhYY — voir DurationInput.vue).
@@ -195,13 +202,14 @@
 
         <!-- Champ objet calculé côté serveur (ex: Course.underventilated_resource_ids) :
              jamais un input texte brut sur un objet JS — un résumé compact en lecture
-             seule, détail en tooltip. Toujours read-only, aucun widget d'édition générique
+             seule, détail derrière un bouton (JsonSummaryField). Toujours read-only, aucun widget d'édition générique
              sensé pour un JSON arbitraire. -->
-        <div
+        <JsonSummaryField
           v-else-if="ctx.getFieldDef(col.key)?.type === 'json'"
-          class="inline-json-summary"
-          :title="item[col.key] && Object.keys(item[col.key]).length ? JSON.stringify(item[col.key], null, 2) : ''"
-        >{{ item[col.key] && Object.keys(item[col.key]).length ? $ngettext('%{count} type(s)', '%{count} type(s)', Object.keys(item[col.key]).length, { count: Object.keys(item[col.key]).length }) : '—' }}</div>
+          compact
+          :value="item[col.key]"
+          :label="col.label"
+        />
 
         <!-- Champ binaire (n'importe quel fichier, avec ou sans widget="image") : jamais le
              contenu du fichier dans une cellule de liste — juste un badge de présence, le
@@ -260,6 +268,8 @@ import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
+import BaseCheckbox from './BaseCheckbox.vue';
+import JsonSummaryField from './JsonSummaryField.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
 import { $gettext, $ngettext } from '../i18n';
@@ -267,6 +277,15 @@ import { $gettext, $ngettext } from '../i18n';
 const props = defineProps<{ item: any }>();
 
 const ctx = inject(GENERIC_LIST_ROW_CONTEXT)!;
+
+// Relation d'une colonne many2one / many2many (architecture.md § 31.E) : mêmes fonctions qu'en
+// fiche — « Rechercher plus… », création, ouverture de la fiche liée, valeurs hors liste. Une
+// colonne de valeurs fixes (sans ressource) garde le simple choix dans la liste.
+function relationFor(col: { key: string; label: string }) {
+  const field = ctx.getFieldDef(col.key);
+  if (!field?.resource || field.parentField) return undefined;
+  return { resource: field.resource, params: field.widgetParams, label: col.label };
+}
 
 // Vue arbre (voir ListConfig.treeBy) : null tant que ctx.isTreeMode() est faux, ou pour une ligne
 // hors arbre (ne devrait pas arriver tant que le panneau est cohérent, garde défensive).
@@ -430,19 +449,6 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   transition: all var(--transition-fast);
-}
-
-.inline-json-summary {
-  width: 100%;
-  padding: 6px 10px;
-  box-sizing: border-box;
-  color: var(--color-text-muted);
-  font-style: italic;
-  font-size: var(--text-sm);
-  cursor: help;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .inline-binary-badge {

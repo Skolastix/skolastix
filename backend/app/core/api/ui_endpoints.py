@@ -127,6 +127,28 @@ def get_menus(db: Session = Depends(get_db), user=Depends(current_db_user)):
     return translate_tree(menus_for_output(filter_menu_for_user(tree, db, user, group_names)))
 
 
+_ACCESS_OPERATIONS = ("read", "write", "create", "unlink")
+
+
+def resource_access(db: Session, resource_keys: list, user) -> dict:
+    """
+    Droits de l'utilisateur sur chaque ressource demandée, opération par opération — lus par les
+    widgets de relation (architecture.md § 31.E) pour masquer d'office « Créer « xxx » », « Créer
+    et modifier… » et le bouton d'ouverture de la fiche liée quand le droit manque. Même règle que
+    filter_menu_for_user (_has_access : une ressource inconnue n'est pas bloquée ici) ; ce n'est
+    qu'un affichage, le moteur de droits reste seul juge à l'écriture.
+    """
+    return {
+        key: {op: _has_access(db, key, user, op) for op in _ACCESS_OPERATIONS}
+        for key in dict.fromkeys(k for k in resource_keys if k)
+    }
+
+
+@router.get("/access", include_in_schema=False)
+def get_access(resources: str = "", db: Session = Depends(get_db), user=Depends(current_db_user)):
+    return resource_access(db, [k.strip() for k in resources.split(",")], user)
+
+
 @router.get("/whoami")
 def whoami(
     session: InstanceSession = Depends(require_instance_session),

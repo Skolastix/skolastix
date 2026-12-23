@@ -5,8 +5,24 @@
        backend. -->
   <div class="searchable-multiselect-container" :class="{ 'is-inline': inline, 'is-disabled': disabled, 'is-open': isOpen }" ref="containerRef" @click="!disabled && $event.stopPropagation()">
     <div class="input-tags-wrapper" @click="focusInput">
-      <div v-for="val in selectedOptions" :key="val.value" class="tag-badge" :class="{ 'tag-badge-highlight': isHighlighted(val.value) }">
-        <span class="tag-label">{{ val.label }}</span>
+      <div
+        v-for="val in selectedOptions"
+        :key="val.value"
+        class="tag-badge"
+        :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color }"
+        :style="val.color && !isHighlighted(val.value) ? { '--tag-bg': val.color, '--tag-fg': readableTextOn(val.color) } : undefined"
+        :title="val.outOfList ? $gettext('Valeur hors de la liste proposée') : undefined"
+      >
+        <!-- openOnClick (§ 3.1) : l'étiquette ouvre la fiche liée. -->
+        <button
+          v-if="canOpenTags"
+          type="button"
+          class="tag-label tag-open"
+          :aria-label="$gettext('Ouvrir « %{name} »', { name: val.label })"
+          @mousedown.prevent.stop
+          @click.stop="relationApi.openRecord(val.value)"
+        >{{ val.label }}</button>
+        <span v-else class="tag-label">{{ val.label }}</span>
         <!-- Sélecteur de sous-mode par item (capacité optionnelle itemModeOptions, voir script) :
              select natif plutôt qu'un dropdown maison — pas de positionnement Teleport/Floating UI
              à gérer, comportement natif clavier/accessibilité gratuit. @click.stop seul (jamais
@@ -74,8 +90,8 @@
     </div>
 
     <Teleport to="body">
-      <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" aria-multiselectable="true" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
-        <div v-if="filteredOptions.length === 0" class="no-options">
+      <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" aria-multiselectable="true" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :class="{ 'is-inline-dropdown': inline }" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
+        <div v-if="filteredOptions.length === 0 && actionEntries.length === 0" class="no-options">
           {{ $gettext('Aucun résultat trouvé') }}
         </div>
         <div
@@ -97,12 +113,42 @@
             }"
             @mousedown.prevent="toggleOption(option)"
           >
-            <span class="checkbox-indicator"><BaseIcon v-if="isSelected(option.value)" name="check" /></span>
+            <span v-if="!relation" class="checkbox-indicator"><BaseIcon v-if="isSelected(option.value)" name="check" /></span>
             <span class="option-label">{{ option.label }}</span>
           </div>
         </div>
+        <!-- Entrées de pied (§ 3.1), parcourues au clavier comme les options. -->
+        <div v-if="actionEntries.length" class="action-entries" role="presentation">
+          <div
+            v-for="(entry, i) in actionEntries"
+            :key="entry.kind"
+            :id="`${listboxId}-${filteredOptions.length + i}`"
+            role="option"
+            aria-selected="false"
+            class="option-item action-entry"
+            :class="{ 'is-highlighted': filteredOptions.length + i === highlightedIndex }"
+            @mousedown.prevent
+            @click.stop="runAction(entry.kind)"
+          >{{ entry.label }}</div>
+        </div>
       </div>
     </Teleport>
+
+    <!-- « Rechercher plus… » : liste générique complète en mode sélection multiple
+         (GenericListModal réutilisé, architecture.md § 31.E). -->
+    <GenericListModal
+      v-if="searchMoreOpen && relation"
+      :resourceKey="relation.resource"
+      :title="$gettext('Rechercher : %{label}', { label: relation.label || ariaLabel || relation.resource })"
+      selectMode="multiple"
+      :initialSearch="searchMoreQuery"
+      :excludeIds="currentValues"
+      :listConfig="searchMoreListConfig"
+      :allowCreate="relationApi.canCreate.value"
+      @select="onSearchMoreSelect"
+      @create="onSearchMoreCreate"
+      @close="closeSearchMore"
+    />
   </div>
 </template>
 
@@ -111,11 +157,15 @@ import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
+import { MAX_RESULTS, filterRelationOptions, useRelationAutocomplete, type RelationConfig } from '../composables/useRelationAutocomplete';
+import GenericListModal from './GenericListModal.vue';
+import { readableTextOn, HEX_COLOR_PATTERN } from '../utils/recordColors';
 import { $gettext } from '../i18n';
 
 interface Option {
   value: any;
   label: string;
+  rawData?: any;
 }
 
 const props = defineProps<{
@@ -147,11 +197,18 @@ const props = defineProps<{
   invalid?: boolean;
   /** Nom accessible hors formulaire (cellule de liste, sans <label>). */
   ariaLabel?: string;
+  // Champ de relation (many2many) : recherche limitée à 8 résultats sans les valeurs déjà
+  // choisies, sélection fermante, « Rechercher plus… », création, étiquettes colorées et valeurs
+  // hors liste (architecture.md § 31.E). Absent : liste de valeurs fixes, comportement d'origine.
+  relation?: RelationConfig;
 }>();
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: any[]): void;
   (e: 'change', value: any[]): void;
+  // Valeurs posées par une fenêtre ou une création : à enregistrer tout de suite par une cellule
+  // de liste, dont le focus a déjà quitté la ligne (voir SearchableSelect.vue).
+  (e: 'commit'): void;
 }>();
 
 const isOpen = ref(false);
@@ -262,15 +319,31 @@ onMounted(() => {
 
 const activeOptions = computed(() => props.dynamicSource ? dynamicOptions.value : props.options);
 
+const relationApi = useRelationAutocomplete(() => props.relation);
+const canOpenTags = computed(() => !!props.relation?.params?.openOnClick && relationApi.canOpen.value);
+
+watch([currentValues, activeOptions], () => {
+  if (props.relation) relationApi.resolveMissingLabels(currentValues.value, activeOptions.value);
+}, { immediate: true });
+
+function recordColor(opt: Option | undefined): string | undefined {
+  const color = opt?.rawData?.color;
+  return typeof color === 'string' && HEX_COLOR_PATTERN.test(color) ? color : undefined;
+}
+
 // Trouver les options sélectionnées — porte aussi `mode` (chaîne vide si itemModeOptions absent),
-// lu par le select de sous-mode dans le template.
+// lu par le select de sous-mode dans le template. Pour une relation, une valeur absente des
+// options reste affichée (§ 3.1, point 8), avec son libellé résolu par le serveur.
 const selectedOptions = computed(() => {
   return currentEntries.value
     .map(entry => {
       const opt = activeOptions.value.find(o => String(o.value) === String(entry.id));
-      return opt ? { ...opt, mode: entry.mode } : null;
+      if (opt) return { ...opt, mode: entry.mode, color: recordColor(opt), outOfList: false };
+      if (!props.relation) return null;
+      const known = relationApi.knownLabels.value[String(entry.id)];
+      return { value: entry.id, label: known ?? '…', mode: entry.mode, color: undefined, outOfList: true };
     })
-    .filter((opt): opt is Option & { mode: string } => !!opt);
+    .filter((opt): opt is Option & { mode: string; color: string | undefined; outOfList: boolean } => !!opt);
 });
 
 // Vérifier si une option est sélectionnée
@@ -282,14 +355,86 @@ function isHighlighted(value: any) {
   return (props.highlightValues || []).some(val => String(val) === String(value));
 }
 
-// Filtrer les options par recherche
-const filteredOptions = computed(() => {
-  if (!searchQuery.value) return activeOptions.value;
-  const query = searchQuery.value.toLowerCase();
-  return activeOptions.value.filter(opt =>
-    opt.label.toLowerCase().includes(query)
-  );
+// Filtrer les options par recherche (casse et accents ignorés). Pour une relation : valeurs déjà
+// choisies exclues et 8 résultats au plus, le reste par « Rechercher plus… » (§ 3.1).
+const filtered = computed(() => filterRelationOptions(
+  activeOptions.value,
+  searchQuery.value,
+  props.relation ? new Set(currentValues.value.map(String)) : new Set(),
+  props.relation ? MAX_RESULTS : Infinity,
+));
+const filteredOptions = computed(() => filtered.value.items);
+
+type ActionKind = 'search-more' | 'quick-create' | 'create-edit';
+const actionEntries = computed<{ kind: ActionKind; label: string }[]>(() => {
+  if (!props.relation) return [];
+  const query = searchQuery.value.trim();
+  const entries: { kind: ActionKind; label: string }[] = [];
+  if (activeOptions.value.length > 0) entries.push({ kind: 'search-more', label: $gettext('Rechercher plus…') });
+  if (relationApi.canQuickCreate(query)) entries.push({ kind: 'quick-create', label: $gettext('Créer « %{name} »', { name: query }) });
+  if (relationApi.canCreateEdit.value) entries.push({ kind: 'create-edit', label: $gettext('Créer et modifier…') });
+  return entries;
 });
+
+const searchMoreOpen = ref(false);
+const searchMoreQuery = ref('');
+const searchMoreListConfig = ref<Record<string, any> | undefined>(undefined);
+
+function addValues(options: Option[]) {
+  const entries = [...currentEntries.value];
+  for (const option of options) {
+    if (!entries.some(e => String(e.id) === String(option.value))) {
+      entries.push({ id: option.value, mode: props.itemModeOptions?.[0]?.value ?? '' });
+      if (props.relation && option.label) {
+        relationApi.knownLabels.value = { ...relationApi.knownLabels.value, [String(option.value)]: option.label };
+      }
+    }
+  }
+  emitEntries(entries);
+}
+
+async function runAction(kind: ActionKind) {
+  const query = searchQuery.value.trim();
+  closeDropdown();
+  if (kind === 'search-more') {
+    searchMoreQuery.value = query;
+    searchMoreListConfig.value = await relationApi.screenListConfig();
+    searchMoreOpen.value = true;
+    return;
+  }
+  const created = kind === 'quick-create' ? await relationApi.quickCreate(query) : await relationApi.createAndEdit(query);
+  if (created) {
+    addValues([created]);
+    emit('commit');
+  }
+  focusInput();
+}
+
+// La fenêtre « Rechercher plus… » rend le focus au champ en se fermant : ce retour ne doit pas
+// rouvrir la liste.
+let skipOpenOnFocus = false;
+
+function closeSearchMore() {
+  skipOpenOnFocus = true;
+  // Le focus revient tout de suite ; passé ce délai, un focus normal rouvre de nouveau la liste.
+  setTimeout(() => { skipOpenOnFocus = false; }, 300);
+  searchMoreOpen.value = false;
+}
+
+function onSearchMoreSelect(ids: any[]) {
+  closeSearchMore();
+  addValues(ids.map(id => activeOptions.value.find(o => String(o.value) === String(id)) || { value: id, label: '' }));
+  if (ids.length) emit('commit');
+}
+
+async function onSearchMoreCreate(search: string) {
+  closeSearchMore();
+  const created = await relationApi.createAndEdit(search);
+  if (created) {
+    addValues([created]);
+    emit('commit');
+  }
+}
 
 // Réinitialiser le focus lors du filtrage
 watch(filteredOptions, () => {
@@ -303,6 +448,10 @@ function focusInput() {
 
 function handleFocus() {
   if (props.disabled) return;
+  if (skipOpenOnFocus) {
+    skipOpenOnFocus = false;
+    return;
+  }
   isOpen.value = true;
   highlightedIndex.value = 0;
 }
@@ -330,6 +479,13 @@ function closeDropdown() {
 }
 
 function toggleOption(option: Option) {
+  // Relation : sélection fermante, comme dans Odoo — choisir ajoute la valeur, vide la saisie et
+  // ferme la liste ; la sélection multiple passe par « Rechercher plus… ».
+  if (props.relation) {
+    addValues([option]);
+    closeDropdown();
+    return;
+  }
   const entries = [...currentEntries.value];
   const idx = entries.findIndex(e => String(e.id) === String(option.value));
   if (idx > -1) {
@@ -347,8 +503,15 @@ function removeOption(value: any) {
 }
 
 function selectHighlighted() {
-  if (highlightedIndex.value >= 0 && highlightedIndex.value < filteredOptions.value.length) {
-    toggleOption(filteredOptions.value[highlightedIndex.value]);
+  const index = highlightedIndex.value;
+  if (!isOpen.value) {
+    isOpen.value = true;
+    return;
+  }
+  if (index >= 0 && index < filteredOptions.value.length) {
+    toggleOption(filteredOptions.value[index]);
+  } else if (actionEntries.value[index - filteredOptions.value.length]) {
+    runAction(actionEntries.value[index - filteredOptions.value.length].kind);
   }
 }
 
@@ -366,12 +529,12 @@ function navigateOptions(direction: number) {
     highlightedIndex.value = 0;
     return;
   }
-  const len = filteredOptions.value.length;
+  const len = filteredOptions.value.length + actionEntries.value.length;
   if (len === 0) return;
   highlightedIndex.value = (highlightedIndex.value + direction + len) % len;
 
   // Auto-scroll
-  if (dropdownRef.value) {
+  if (dropdownRef.value && highlightedIndex.value < filteredOptions.value.length) {
     const el = dropdownRef.value;
     const top = highlightedIndex.value * itemHeight;
     const bottom = top + itemHeight;
@@ -500,6 +663,43 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
+/* Couleur de l'enregistrement (champ `color` du modèle cible), texte blanc ou noir lisible. */
+.tag-badge.is-colored {
+  background-color: var(--tag-bg);
+  border-color: var(--tag-bg);
+  color: var(--tag-fg);
+}
+.tag-badge.is-colored .tag-remove {
+  color: inherit;
+}
+
+/* Valeur hors de la liste proposée (§ 3.1, point 8). */
+.tag-badge.is-out-of-list {
+  border-style: dashed;
+  font-style: italic;
+}
+
+.tag-open {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.action-entries {
+  position: relative;
+  border-top: 1px solid var(--color-border);
+}
+.option-item.action-entry {
+  position: static;
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
 .tag-badge-highlight {
   background-color: var(--color-danger-bg);
   border-color: var(--color-danger-border);
@@ -528,7 +728,7 @@ onUnmounted(() => {
 
 .options-dropdown {
   /* position/top/left/width : voir SearchableSelect.vue (même composant de positionnement) */
-  max-height: 220px;
+  max-height: 360px;
   overflow-y: auto;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -667,7 +867,8 @@ onUnmounted(() => {
 
 .is-inline .options-dropdown {
   /* position/top/left/width : voir .options-dropdown ci-dessus */
-  max-height: 200px;
+  max-height: 340px;
+
   background-color: var(--color-surface);
   border: 1.5px solid var(--color-accent);
   border-radius: var(--radius-container);
@@ -689,4 +890,11 @@ onUnmounted(() => {
 /* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
 .chevron-icon { --icon-size: 15px; display: inline-flex; color: var(--color-text-secondary); opacity: 1; }
 .checkbox-indicator { --icon-size: 14px; color: var(--color-accent); }
+
+/* Liste ouverte depuis une cellule de liste : téléportée dans <body>, elle porte sa propre classe
+   (un sélecteur « .is-inline .options-dropdown » ne l'atteindrait pas). Une colonne étroite ne
+   doit pas rogner les libellés ni les entrées de pied. */
+.options-dropdown.is-inline-dropdown {
+  min-width: 240px;
+}
 </style>

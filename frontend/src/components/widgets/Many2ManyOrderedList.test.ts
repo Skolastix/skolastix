@@ -1,21 +1,24 @@
 /**
- * Mini-liste de relation (Many2ManyOrderedList.vue) : flèches d'ordre.
+ * Mini-liste de relation (Many2ManyOrderedList.vue), affichage « liste » du many2many : poignées
+ * de réordonnancement, retrait annulable (audit § 3.3).
  *
- * Les flèches ▲▼ ne s'affichent que si l'ordre est réellement enregistré, c'est-à-dire si
+ * Les poignées ne s'affichent que si l'ordre est réellement enregistré, c'est-à-dire si
  * `widgetParams.orderColumn` nomme la colonne qui le porte. Sans elle, réordonner ne changerait que
  * l'affichage local et l'ordre serait perdu à l'enregistrement — un contrôle trompeur (constaté sur
  * l'onglet Cours de la fiche d'un groupe).
  */
 import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import { createPinia } from 'pinia';
+import { createPinia, setActivePinia } from 'pinia';
 import Many2ManyOrderedList from './Many2ManyOrderedList.vue';
+import { useNotificationStore } from '../../stores/notifications';
 
 const navigate = vi.fn();
 vi.mock('../../modules/registry', () => ({ getAppHost: () => ({ navigate }) }));
 vi.mock('../../services/screens', () => ({
   loadScreens: vi.fn(async () => [{ id: 'subjects_constraints_tab', path: ['ressources_root', 'subjects_setting', 'subjects_constraints_tab'] }]),
   screenById: (screens: any[], id: string) => screens.find((s: any) => s.id === id),
+  screenForResource: () => undefined,
   screenUrl: (screen: any, options: any) => `/${screen.path.join('/')}${options.ids.length ? `?id=${options.ids.join(',')}` : ''}`,
 }));
 
@@ -24,6 +27,7 @@ vi.mock('../../services/api', () => ({
   createGenericItem: vi.fn(),
   updateGenericItem: vi.fn(),
   deleteGenericItem: vi.fn(),
+  apiFetch: vi.fn(async () => ({ ok: false, json: async () => ({}) })),
 }));
 
 const FIELD = {
@@ -35,31 +39,71 @@ const FIELD = {
 };
 
 function monter(props: any = {}) {
+  const pinia = createPinia();
+  setActivePinia(pinia);
   return mount(Many2ManyOrderedList, {
     props: { modelValue: [1, 2], field: FIELD, ...props },
-    global: { plugins: [createPinia()] },
+    global: { plugins: [pinia] },
+    attachTo: document.body,
   });
 }
 
-describe('Many2ManyOrderedList — flèches d\'ordre', () => {
-  it('n\'affiche pas de flèches sans colonne d\'ordre', () => {
+describe('Many2ManyOrderedList — poignées et retrait', () => {
+  it('n\'affiche pas de poignée sans colonne d\'ordre', () => {
     const w = monter({ widgetParams: {} });
-    expect(w.findAll('.order-btn')).toHaveLength(0);
+    expect(w.findAll('.drag-handle')).toHaveLength(0);
     expect(w.find('th.order-col').exists()).toBe(false);
   });
 
-  it('affiche les flèches quand orderColumn est configuré, et réordonne', async () => {
+  it('réordonne au clavier : Espace saisit, flèche déplace, Espace pose ; position annoncée', async () => {
     const w = monter({ widgetParams: { orderColumn: 'sequence_order' } });
-    expect(w.findAll('.order-btn')).toHaveLength(4);
+    const handles = w.findAll('.drag-handle');
+    expect(handles).toHaveLength(2);
+    expect(handles[1].attributes('aria-label')).toBe('Déplacer « Cours 2 »');
 
-    // Deuxième ligne, flèche « Monter ».
-    await w.findAll('.order-btn')[2].trigger('click');
+    await handles[1].trigger('keydown', { key: ' ' });
+    expect(handles[1].attributes('aria-pressed')).toBe('true');
+    await w.findAll('.drag-handle')[1].trigger('keydown', { key: 'ArrowUp' });
+    expect(w.text()).toContain('Cours 2, position 1 sur 2');
+    // Rien n'est émis tant que la ligne n'est pas posée.
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+    await w.findAll('.drag-handle')[0].trigger('keydown', { key: ' ' });
     expect(w.emitted('update:modelValue')?.[0]).toEqual([[2, 1]]);
+    w.unmount();
+  });
+
+  it('Échap annule le déplacement en cours', async () => {
+    const w = monter({ widgetParams: { orderColumn: 'sequence_order' } });
+    await w.findAll('.drag-handle')[1].trigger('keydown', { key: ' ' });
+    await w.findAll('.drag-handle')[1].trigger('keydown', { key: 'ArrowUp' });
+    await w.findAll('.drag-handle')[0].trigger('keydown', { key: 'Escape' });
+    expect(w.findAll('tbody tr')[0].text()).toContain('Cours 1');
+    expect(w.emitted('update:modelValue')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('retire une ligne sans ouvrir son écran, et « Annuler » la remet à sa place', async () => {
+    navigate.mockClear();
+    const w = monter({ widgetParams: { openScreen: 'subjects_constraints_tab' } });
+    const remove = w.findAll('.delete-btn')[0];
+    expect(remove.attributes('aria-label')).toBe('Retirer « Cours 1 »');
+    await remove.trigger('click');
+    await flushPromises();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(w.emitted('update:modelValue')?.[0]).toEqual([[2]]);
+
+    const store = useNotificationStore();
+    const notif = store.notifications.find(n => n.action)!;
+    expect(notif.message).toBe('« Cours 1 » retiré.');
+    store.runAction(notif.id);
+    await flushPromises();
+    expect(w.emitted('update:modelValue')?.[1]).toEqual([[1, 2]]);
+    w.unmount();
   });
 
   it('n\'affiche aucun contrôle en lecture seule, même avec orderColumn', () => {
     const w = monter({ widgetParams: { orderColumn: 'sequence_order' }, disabled: true });
-    expect(w.findAll('.order-btn')).toHaveLength(0);
+    expect(w.findAll('.drag-handle')).toHaveLength(0);
     // Ni bouton de retrait, ni sélecteur d'ajout : la liste n'est plus qu'une consultation.
     expect(w.findAll('.delete-btn')).toHaveLength(0);
     expect(w.find('th.actions-col').exists()).toBe(false);

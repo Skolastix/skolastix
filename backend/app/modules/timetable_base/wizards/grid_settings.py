@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_base.models.time_utils import day_of_week_label, day_of_week_sort_key
 from backend.app.modules.timetable_base.models.time_utils import get_standard_timeslot_duration_options
-from backend.app.core.i18n import N_
+from backend.app.core.i18n import N_, _, format_time
 
 # Options à valeur ENTIÈRE (contrairement à SystemSetting.FIRST_DAY_OF_THE_WEEK_OPTIONS, à valeur
 # texte car SystemSetting.value est une colonne string) : le champ du wizard, lui, est un int Python
@@ -94,6 +94,59 @@ def _render_display_rows(day_rows: list[dict], duration: int, existing_display_m
     return rows
 
 
+def _validate_display_rows(day_rows: list[dict], duration: int, display_rows: list[dict]) -> None:
+    """Refuse des horaires publics hors bornes (audit § 3.7) : ClockTimeField.vue garde désormais
+    la saisie telle quelle et ne fait que la signaler en erreur, c'est donc ICI que l'enregistrement
+    est refusé. Les bornes sont RECALCULÉES depuis les heures d'ouverture et le pas horaire (même
+    _render_display_rows que l'aperçu), jamais lues sur les lignes reçues du client. Une valeur
+    `None` reste permise (heure volontairement non affichée, voir _render_display_rows)."""
+    expected = {r["sequence_number"]: r for r in _render_display_rows(day_rows, duration, {})}
+    for row in display_rows:
+        sequence = row.get("sequence_number")
+        start = row.get("public_display_start_minutes_after_midnight")
+        end = row.get("public_display_end_minutes_after_midnight")
+        for value in (start, end):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+                raise ValueError(_("Séquence {sequence} : l'horaire affiché doit être une heure.", sequence=sequence))
+        bounds = expected.get(sequence)
+        if bounds is None:
+            # Séquence absente de la nouvelle grille : elle ne sera jamais affichée, rien à borner.
+            continue
+        low, high = bounds["start_display_min_minutes_after_midnight"], bounds["start_display_max_minutes_after_midnight"]
+        if start is not None and not (low <= start <= high):
+            raise ValueError(_(
+                "Séquence {sequence} : le début affiché ({value}) doit être compris entre {low} et {high}.",
+                sequence=sequence, value=format_time(start), low=format_time(low), high=format_time(high),
+            ))
+        low, high = bounds["end_display_min_minutes_after_midnight"], bounds["end_display_max_minutes_after_midnight"]
+        if end is not None and not (low <= end <= high):
+            raise ValueError(_(
+                "Séquence {sequence} : la fin affichée ({value}) doit être comprise entre {low} et {high}.",
+                sequence=sequence, value=format_time(end), low=format_time(low), high=format_time(high),
+            ))
+        if start is not None and end is not None and start >= end:
+            raise ValueError(_(
+                "Séquence {sequence} : le début affiché ({start}) doit précéder la fin affichée ({end}).",
+                sequence=sequence, start=format_time(start), end=format_time(end),
+            ))
+
+
+def _break_bounds(day_rows: list[dict], duration: int) -> dict:
+    """Plage des heures de récréation PROPOSÉES par TimeslotPickerField.vue
+    (widgetParams.{minField, maxField}) — mêmes règles que SystemSetting._validate_break_start :
+    au plus tôt un pas horaire après l'ouverture la plus matinale, au plus tard un pas avant la
+    fermeture la plus tardive. `None` tant qu'aucune heure d'ouverture n'est saisie (le sélecteur
+    retombe alors sur la journée entière ; la récréation sera de toute façon refusée)."""
+    starts = [r["hour_day_start_minutes_after_midnight"] for r in day_rows if r.get("hour_day_start_minutes_after_midnight") is not None]
+    ends = [r["hour_day_end_minutes_after_midnight"] for r in day_rows if r.get("hour_day_end_minutes_after_midnight") is not None]
+    if not starts or not ends:
+        return {"break_earliest_start_minutes_after_midnight": None, "break_latest_start_minutes_after_midnight": None}
+    return {
+        "break_earliest_start_minutes_after_midnight": min(starts) + duration,
+        "break_latest_start_minutes_after_midnight": max(ends) - duration,
+    }
+
+
 def _compute_impacted_course_count(db: Session, day_rows: list[dict], duration: int) -> int:
     """Dry-run en lecture seule de la réconciliation différentielle (voir
     Timeslot.update_timeslot_on_weekgrid_change, même logique de créneaux « supprimés ») — pour
@@ -123,10 +176,21 @@ def _compute_impacted_course_count(db: Session, day_rows: list[dict], duration: 
 _DAY_ROWS_WIDGET_PARAMS = {
     "columns": [
         {"key": "display_name", "label": N_("Jour"), "width": 120},
+        # Les heures d'ouverture et de fermeture DÉFINISSENT la plage horaire : elles gardent la
+        # journée entière (pas de minField/maxField), contrairement aux récréations ci-dessous.
         {"key": "hour_day_start_minutes_after_midnight", "label": N_("Heure d'ouverture"), "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
         {"key": "hour_day_end_minutes_after_midnight", "label": N_("Heure de fermeture"), "width": 160, "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}, "readOnlyExpr": "model.hour_day_start_minutes_after_midnight == null"},
     ],
     "listConfig": {"editableInline": True, "disableAdd": True, "disableDelete": True, "allowMultiSelect": False},
+}
+
+# Récréations bornées à la plage horaire de l'établissement (audit § 3.7) : bornes calculées par
+# _break_bounds, renvoyées par rpc_validate_day_rows (étape 2) dans le brouillon du wizard, et lues
+# par TimeslotPickerField.vue sur ce même enregistrement (parentRecord).
+_BREAK_WIDGET_PARAMS = {
+    "includeEmpty": True,
+    "minField": "break_earliest_start_minutes_after_midnight",
+    "maxField": "break_latest_start_minutes_after_midnight",
 }
 
 _DISPLAY_ROWS_WIDGET_PARAMS = {
@@ -137,6 +201,8 @@ _DISPLAY_ROWS_WIDGET_PARAMS = {
         # lui-même ne connaît ni créneau ni pas horaire. Les 4 champs *_display_min/max_...
         # n'apparaissent nulle part dans ce tableau `columns` (list_preview ne rend que les
         # colonnes explicitement déclarées) : disponibles sur la ligne, jamais affichés.
+        # Une heure hors bornes reste affichée et le champ passe en erreur ; l'enregistrement est
+        # refusé côté serveur (_validate_display_rows, étapes 4 et 5).
         {"key": "public_display_start_minutes_after_midnight", "label": N_("Début public"), "width": 140, "widget": "clock_time", "widgetParams": {"minField": "start_display_min_minutes_after_midnight", "maxField": "start_display_max_minutes_after_midnight"}},
         {"key": "public_display_end_minutes_after_midnight", "label": N_("Fin publique"), "width": 140, "widget": "clock_time", "widgetParams": {"minField": "end_display_min_minutes_after_midnight", "maxField": "end_display_max_minutes_after_midnight"}},
     ],
@@ -152,6 +218,7 @@ class WizardGridSettings(TransientModel):
         "first_day_of_week", "standard_timeslot_duration",
         "day_rows",
         "morning_break_start_minutes_after_midnight", "afternoon_break_start_minutes_after_midnight",
+        "break_earliest_start_minutes_after_midnight", "break_latest_start_minutes_after_midnight",
         "display_rows",
         "confirm_html",
         "result_html",
@@ -161,8 +228,11 @@ class WizardGridSettings(TransientModel):
         "first_day_of_week": {"label": N_("Premier jour de la semaine"), "type": "select", "options": _FIRST_DAY_OF_THE_WEEK_OPTIONS},
         "standard_timeslot_duration": {"label": N_("Pas horaire (minutes)"), "type": "select", "options": get_standard_timeslot_duration_options()},
         "day_rows": {"label": N_("Heures d'ouverture"), "type": "text", "widget": "list_preview", "readOnly": True},
-        "morning_break_start_minutes_after_midnight": {"label": N_("Récréation du matin"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
-        "afternoon_break_start_minutes_after_midnight": {"label": N_("Récréation de l'après-midi"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
+        "morning_break_start_minutes_after_midnight": {"label": N_("Récréation du matin"), "type": "select", "widget": "timeslot_picker", "widgetParams": _BREAK_WIDGET_PARAMS},
+        "afternoon_break_start_minutes_after_midnight": {"label": N_("Récréation de l'après-midi"), "type": "select", "widget": "timeslot_picker", "widgetParams": _BREAK_WIDGET_PARAMS},
+        # Bornes des récréations (voir _break_bounds) : lues par le widget, jamais montrées.
+        "break_earliest_start_minutes_after_midnight": {"label": N_("Récréation au plus tôt"), "type": "number", "readOnly": True, "hidden": True},
+        "break_latest_start_minutes_after_midnight": {"label": N_("Récréation au plus tard"), "type": "number", "readOnly": True, "hidden": True},
         "display_rows": {"label": N_("Horaires affichés"), "type": "text", "widget": "list_preview", "readOnly": True},
         "confirm_html": {"type": "html", "label": " ", "readOnly": True},
         "result_html": {"type": "html", "label": " ", "readOnly": True},
@@ -191,14 +261,14 @@ class WizardGridSettings(TransientModel):
                 ],
                 "submitLabel": "Suivant",
                 "rpc": "rpc_validate_day_rows",
-                "rpcParams": {"day_rows": "day_rows"},
+                "rpcParams": {"day_rows": "day_rows", "standard_timeslot_duration": "standard_timeslot_duration"},
             },
             {
                 "id": "breaks",
                 "title": N_("3. Heure des récréations"),
                 "fields": [
-                    {"key": "morning_break_start_minutes_after_midnight", "label": N_("Récréation du matin"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
-                    {"key": "afternoon_break_start_minutes_after_midnight", "label": N_("Récréation de l'après-midi"), "type": "select", "widget": "timeslot_picker", "widgetParams": {"includeEmpty": True}},
+                    {"key": "morning_break_start_minutes_after_midnight", "label": N_("Récréation du matin"), "type": "select", "widget": "timeslot_picker", "widgetParams": _BREAK_WIDGET_PARAMS},
+                    {"key": "afternoon_break_start_minutes_after_midnight", "label": N_("Récréation de l'après-midi"), "type": "select", "widget": "timeslot_picker", "widgetParams": _BREAK_WIDGET_PARAMS},
                 ],
                 "submitLabel": "Suivant",
                 "rpc": "rpc_preview_display",
@@ -212,7 +282,7 @@ class WizardGridSettings(TransientModel):
                 ],
                 "submitLabel": "Suivant",
                 "rpc": "rpc_compute_impact",
-                "rpcParams": {"day_rows": "day_rows", "standard_timeslot_duration": "standard_timeslot_duration"},
+                "rpcParams": {"day_rows": "day_rows", "standard_timeslot_duration": "standard_timeslot_duration", "display_rows": "display_rows"},
             },
             {
                 "id": "confirm",
@@ -242,7 +312,8 @@ class WizardGridSettings(TransientModel):
     def __init__(self, id, intro_html=None, first_day_of_week=None, standard_timeslot_duration=None,
                  day_rows=None, morning_break_start_minutes_after_midnight=None,
                  afternoon_break_start_minutes_after_midnight=None, display_rows=None,
-                 confirm_html=None, result_html=None):
+                 confirm_html=None, result_html=None,
+                 break_earliest_start_minutes_after_midnight=None, break_latest_start_minutes_after_midnight=None):
         self.id = id
         self.intro_html = intro_html
         self.first_day_of_week = first_day_of_week
@@ -250,6 +321,8 @@ class WizardGridSettings(TransientModel):
         self.day_rows = day_rows or []
         self.morning_break_start_minutes_after_midnight = morning_break_start_minutes_after_midnight
         self.afternoon_break_start_minutes_after_midnight = afternoon_break_start_minutes_after_midnight
+        self.break_earliest_start_minutes_after_midnight = break_earliest_start_minutes_after_midnight
+        self.break_latest_start_minutes_after_midnight = break_latest_start_minutes_after_midnight
         self.display_rows = display_rows or []
         self.confirm_html = confirm_html
         self.result_html = result_html
@@ -276,12 +349,14 @@ class WizardGridSettings(TransientModel):
         return {"day_rows": _render_day_rows(db, first_day_of_week)}
 
     @requires_access("write")
-    def rpc_validate_day_rows(self, db: Session, day_rows: list) -> dict:
+    def rpc_validate_day_rows(self, db: Session, day_rows: list, standard_timeslot_duration: int | None = None) -> dict:
         """Valide les heures d'ouverture DÈS l'étape 2 (au lieu d'attendre rpc_apply, la toute
         dernière étape) — réutilise GridDaySettings._validate_hours() telle quelle (même règles :
         fermeture obligatoire dès qu'une ouverture est saisie, fermeture > ouverture, multiple du
         pas horaire, ≤ 23h59), sur une instance JAMAIS ajoutée à la session (ni create() ni
-        update()) : appel direct de la méthode, aucune écriture, juste sa validation."""
+        update()) : appel direct de la méthode, aucune écriture, juste sa validation.
+        Renvoie les bornes des récréations de l'étape 3 (_break_bounds), calculées sur le pas
+        horaire choisi à l'étape 1 (à défaut, le pas enregistré)."""
         from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
         for row in day_rows:
             candidate = GridDaySettings(
@@ -290,7 +365,11 @@ class WizardGridSettings(TransientModel):
                 hour_day_end_minutes_after_midnight=row.get("hour_day_end_minutes_after_midnight"),
             )
             candidate._validate_hours(db)
-        return {}
+        if standard_timeslot_duration is None:
+            from backend.app.core.models.system_setting import SystemSetting
+            from backend.app.modules.timetable_base.models.system_settings import SystemSettingKey
+            standard_timeslot_duration = int(SystemSetting.get_system_setting_value(db, SystemSettingKey.STANDARD_TIMESLOT_DURATION.value))
+        return _break_bounds(day_rows, int(standard_timeslot_duration))
 
     @requires_access("write")
     def rpc_preview_display(self, db: Session, day_rows: list, standard_timeslot_duration: int) -> dict:
@@ -301,7 +380,10 @@ class WizardGridSettings(TransientModel):
         return {"display_rows": _render_display_rows(day_rows, standard_timeslot_duration, existing_map)}
 
     @requires_access("write")
-    def rpc_compute_impact(self, db: Session, day_rows: list, standard_timeslot_duration: int) -> dict:
+    def rpc_compute_impact(self, db: Session, day_rows: list, standard_timeslot_duration: int, display_rows: list | None = None) -> dict:
+        # Horaires affichés validés dès la sortie de l'étape 4, comme rpc_apply le refera.
+        if display_rows:
+            _validate_display_rows(day_rows, standard_timeslot_duration, display_rows)
         count = _compute_impacted_course_count(db, day_rows, standard_timeslot_duration)
         if count > 0:
             html = (
@@ -374,11 +456,11 @@ class WizardGridSettings(TransientModel):
             if setting and setting.value:
                 SystemSetting._validate_break_start(db, key, setting.value)
 
-        # Le bornage 00:00-23:59 et début < fin est un contrat de widget frontend (ClockTimeField.vue
-        # — natif <input type="time"> pour le format, écrêtage réel autour de widgetParams.anchorField
-        # — real_start/real_end_minutes_after_midnight — pour l'ordre début/fin), pas une règle
-        # métier : ce champ ne pilote qu'un affichage (spec.md §0bis), rien côté solveur ne dépend
-        # de sa cohérence — pas de revalidation dupliquée ici.
+        # Horaires publics : bornes autour de l'heure réelle de chaque séquence et début < fin,
+        # vérifiés ICI (règle serveur, _validate_display_rows) — ClockTimeField.vue ne corrige plus
+        # la saisie, il la signale seulement en erreur (audit § 3.7). Toute ValueError fait tout
+        # rollback, comme plus haut.
+        _validate_display_rows(day_rows, standard_timeslot_duration, display_rows)
         display_map = {
             str(r["sequence_number"]): [r["public_display_start_minutes_after_midnight"], r["public_display_end_minutes_after_midnight"]]
             for r in display_rows
