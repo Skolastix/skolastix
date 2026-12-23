@@ -21,7 +21,7 @@
 // - `llmTools` : outils que le module met à disposition de l'assistant (module llm_base), dans un
 //   fichier chargé seulement quand l'assistant les demande (`loadModuleLlmTools`). Le contrat est
 //   ici, dans le socle : un module métier déclare ses outils sans dépendre de llm_base (voir
-//   specs/reflexion_integration_llm.md §6.A).
+//   specs/archive/reflexion_integration_llm.md §6.A).
 //
 // Vite découvre seul ces dossiers à la compilation (import.meta.glob ci-dessous) : ajouter un module
 // revient à ajouter son dossier, sans fichier central à modifier. Le code d'un module forme un

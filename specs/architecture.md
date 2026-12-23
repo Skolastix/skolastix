@@ -2431,7 +2431,7 @@ class StsComplianceMixin:
 ### AF. Redimensionnement unifié des panneaux (`useDragResize.ts`, `ResizeHandle.vue`)
 
 Un seul geste de redimensionnement dans toute l'application (lot 0 de
-[reflexion_integration_llm.md](reflexion_integration_llm.md), §7). Avant, il était écrit trois fois,
+[archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md), §7). Avant, il était écrit trois fois,
 avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 
 - **`composables/useDragResize.ts`** : le geste seul. Suivi de la souris image par image
@@ -6254,7 +6254,7 @@ aussi permettra d'ajouter un paramètre sans toucher le frontend.
 
 **Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
 jamais le serveur en clair. Aucune clé livrée ne l'utilise encore ; le premier usage prévu est la clé
-d'accès au LLM ([reflexion_integration_llm.md](reflexion_integration_llm.md) § 5).
+d'accès au LLM ([archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md) § 5).
 
 - **Lecture** : l'API générique renvoie un masque (`mask_secret_value` : vide si aucune valeur,
   `••••` et les 4 derniers caractères à partir de 16 caractères, `••••••••` en deçà). Le
@@ -6659,9 +6659,9 @@ inchangé, destinataire anglophone imprimé seul, rapport sans `language_field`,
 intacte après le rendu, valeur refusée, chemins contrôlés. Vérifié aussi sur le PDF réel : un document
 de trois pages porte « Édité le… », « Printed on… », « Édité le… ».
 
-### P. Assistant conversationnel (module `llm_base`, lots 0 à 7 de la spec LLM)
+### P. Assistant conversationnel (module `llm_base`, lots 0 à 7 de la spec LLM archivée)
 
-Conception, choix et lots : [reflexion_integration_llm.md](reflexion_integration_llm.md). Fonctionnel :
+Conception, choix et lots : [archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md). Fonctionnel :
 `spec.md`, « Assistant ». Ce qui suit décrit les mécanismes en place.
 
 **Deux modules miroirs.** `backend/app/modules/llm_base/` (paramètres, relais, état, skills,
@@ -6786,6 +6786,26 @@ attendent ce passage dans `<module>/llm/skill_drafts/` (non chargés).
 Tests : `llm_base/tests/` (relais, erreurs, journal, installation, skills, documentation),
 `frontend/src/modules/llm_base/*.test.ts` (harnais, outils, Markdown, conversation), `llmTools.test.ts`
 des modules métier, `registry.test.ts`, `utils/domain.test.ts`.
+
+**Restes** (feuille de route, « Assistant IA » ; conception : lots 8 à 10 de la spec archivée).
+L'**écriture par l'assistant** se branchera sur les mécanismes ci-dessus sans les contourner :
+
+- le contrat `LlmTool` (`modules/registry.ts`) reçoit la notion d'outil d'écriture, dont l'exécution
+  passe par une confirmation de l'utilisateur dans le panneau avant tout appel ; le harnais
+  (`harness.ts::runTurn`) suspend le tour le temps de cette confirmation, et un refus revient au
+  modèle comme résultat de l'outil ;
+- les écritures passent par l'API générique et les routes métier existantes, avec la session de
+  l'utilisateur : droits, validations (aucun chevauchement strict) et jeton d'écriture
+  (`check_write_token`) s'appliquent tels quels ; un refus 409 est montré, jamais contourné ;
+- outils génériques (créer, modifier, supprimer) dans `llm_base`, outils métier (déplacer un cours…)
+  dans le `llmTools` de chaque module ;
+- `prompt.py` : la règle « tu ne peux rien modifier » devient « propose, l'utilisateur confirme » ;
+  le périmètre reste imposé par le relais ;
+- le jeu de questions de référence reçoit des questions d'écriture, dont des tentatives d'injection
+  qui cherchent à déclencher une écriture.
+
+Avant toute mise en service : le passage des 30 questions sur gpt-oss-120b et l'écriture des skills
+utiles (lot 8). Ensuite, les pièces jointes en lecture (lot 9), converties dans le navigateur.
 
 ### Q. Tableau de bord : tuiles génériques déclarées dans `ui.json`
 

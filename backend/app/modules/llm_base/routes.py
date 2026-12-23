@@ -1,5 +1,5 @@
 """
-Routes du module llm_base sous /api/llm (voir specs/reflexion_integration_llm.md §6.B) :
+Routes du module llm_base sous /api/llm (voir specs/archive/reflexion_integration_llm.md §6.B) :
 
 - `GET /api/llm/status` : configuration de la base (jamais la clé) et droit de l'utilisateur ;
 - `POST /api/llm/docs/search`, `GET /api/llm/skills` : base de connaissance (voir plus bas) ;

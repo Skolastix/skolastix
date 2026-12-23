@@ -6,8 +6,6 @@ Contexte du projet, à lire avant d'intervenir :
   par fonctionnalité) :
   - [spec.md](specs/spec.md) — spécification fonctionnelle de référence ;
   - [roadmap.md](specs/roadmap.md) — feuille de route fonctionnelle (lots) ;
-  - [reflexion_integration_llm.md](specs/reflexion_integration_llm.md) — synthèse de la réflexion
-    (non décidée) sur le branchement de Skolastix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
   - [plan_montee_en_charge_multi_base.md](specs/plan_montee_en_charge_multi_base.md) — chantier
     proposé (non commencé) pour héberger des milliers de bases : une base par établissement
     conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
@@ -29,7 +27,10 @@ Contexte du projet, à lire avant d'intervenir :
     [visualiseur_ergonomie/](specs/archive/visualiseur_ergonomie/) (revue d'ergonomie du
     visualiseur d'emploi du temps, maquettes et script de capture ; restes dans `roadmap.md`),
     [plan_pwa_mobile.md](specs/archive/plan_pwa_mobile.md) (tablette et téléphone : petits écrans,
-    application installable, notifications Web Push, glisser-déposer au doigt) et
+    application installable, notifications Web Push, glisser-déposer au doigt),
+    [reflexion_integration_llm.md](specs/archive/reflexion_integration_llm.md) (assistant IA
+    branché sur un LLM : droits, RGPD, fournisseurs dont Albert, architecture, lots 0 à 7 livrés ;
+    restes dans `roadmap.md`) et
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
     l'affectation automatique des enseignants).
 - Principes de développement : section ci-dessous.

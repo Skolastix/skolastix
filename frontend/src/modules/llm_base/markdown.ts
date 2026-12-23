@@ -1,4 +1,4 @@
-// Markdown restreint des réponses de l'assistant (voir specs/reflexion_integration_llm.md §6.J) :
+// Markdown restreint des réponses de l'assistant (voir specs/archive/reflexion_integration_llm.md §6.J) :
 // analysé en blocs et en morceaux de texte, puis rendu en nœuds Vue (ChatMarkdown.ts) — jamais par
 // innerHTML. Le texte du modèle ne peut donc jamais devenir du HTML actif ; seuls les liens que
 // l'appelant valide deviennent cliquables.

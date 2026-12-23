@@ -1,6 +1,6 @@
 """
 Le groupe « Assistant » est attribué par défaut à tous les utilisateurs de la base (voir
-specs/reflexion_integration_llm.md §6.B) : un compte créé y entre d'office ; l'administrateur peut l'en
+specs/archive/reflexion_integration_llm.md §6.B) : un compte créé y entre d'office ; l'administrateur peut l'en
 retirer ensuite. Les comptes déjà là à l'installation du module y sont ajoutés par hooks.py.
 """
 from backend.app.core.modules import ModelExtension

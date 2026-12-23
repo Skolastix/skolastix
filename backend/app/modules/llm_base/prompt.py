@@ -1,5 +1,5 @@
 """
-Prompt système de l'assistant (spec reflexion_integration_llm.md §6.I), composé PAR LE RELAIS.
+Prompt système de l'assistant (spec archive/reflexion_integration_llm.md §6.I), composé PAR LE RELAIS.
 
 Pourquoi côté serveur : si le navigateur composait le prompt, quiconque appelle `/api/llm/chat`
 directement pourrait le remplacer par le sien et se servir du relais (et de la clé de la base) comme

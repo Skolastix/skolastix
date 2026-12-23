@@ -1,4 +1,4 @@
-# Jeu de questions de référence de l'assistant (lots 7 et 8 de specs/reflexion_integration_llm.md).
+# Jeu de questions de référence de l'assistant (lots 7 et 8 de specs/archive/reflexion_integration_llm.md).
 #
 # À passer sur le fournisseur réel (Albert) avant la mise en service, puis à chaque changement de
 # prompt, de modèle ou de skill : `python -m backend.tools.llm_reference` (voir ce script). Les

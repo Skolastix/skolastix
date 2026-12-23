@@ -450,7 +450,7 @@ désignent un écran par son identifiant, suivent le déplacement.
 
 ### Assistant (module `llm_base`)
 
-Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.md) ; mécanismes :
+Conception et choix : [archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md) ; mécanismes :
 [architecture.md § 28.P](architecture.md).
 
 - **Accès** : bouton ✦ de la barre du haut ou Ctrl + . ; panneau latéral droit, redimensionnable comme

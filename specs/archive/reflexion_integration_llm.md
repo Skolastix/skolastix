@@ -1,8 +1,10 @@
 # Brancher Skolastix sur un LLM — synthèse de la réflexion
 
-*Statut : lots 0 à 7 implémentés le 2026-12-19 (§11), à valider sur Albert avec une vraie clé avant
-la mise en service. Les mécanismes sont décrits dans `architecture.md` §15.AF et §28.P, le
-fonctionnel dans `spec.md` (« Assistant »). Ce document rejoindra `archive/` après ce passage.*
+*Statut : archivé le 2026-12-23. Lots 0 à 7 livrés (§11) ; les mécanismes sont décrits dans
+`architecture.md` §15.AF et §28.P, le fonctionnel dans `spec.md` (« Assistant »). Restes — lot 8
+(évaluation sur gpt-oss-120b et skills), lot 9 (pièces jointes), lot 10 (outils d'écriture) — reportés
+dans `roadmap.md` (« Assistant IA ») et `architecture.md` §28.P ; leur conception détaillée reste
+ci-dessous (§9, §10).*
 
 ## 1. Objectif
 
