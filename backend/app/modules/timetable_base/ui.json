@@ -1453,8 +1453,8 @@
     ]
   },
   {
-    "menu": "base_school.referentiels_root",
-    "after": "ref_external_schools_setting",
+    "menu": "base_school.calendar_root",
+    "after": "periods_setting",
     "insert": [
       {
         "id": "alternations_setting",
@@ -1468,13 +1468,34 @@
             "resourceKey": "alternations",
             "width": "100%",
             "listConfig": {
-              "editableInline": true,
+              "editableInline": false,
+              "disableAdd": true,
+              "disableDelete": true,
+              "disableEditModal": true,
               "columns": {
-                "course_ids": {
-                  "hidden": true
+                "code": {
+                  "visibleByDefault": true
+                },
+                "name": {
+                  "visibleByDefault": true
+                },
+                "week_type": {
+                  "visibleByDefault": true
+                },
+                "period_ids": {
+                  "visibleByDefault": true
+                },
+                "long_name": {
+                  "visibleByDefault": false
+                },
+                "color": {
+                  "visibleByDefault": false
                 },
                 "week_calendar_ids": {
-                  "hidden": true
+                  "visibleByDefault": false
+                },
+                "course_ids": {
+                  "visibleByDefault": false
                 }
               }
             }

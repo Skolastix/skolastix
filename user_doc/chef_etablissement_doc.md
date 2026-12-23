@@ -214,7 +214,7 @@ enseignées. C'est la première chose à faire à l'ouverture d'une nouvelle bas
 dès maintenant créer des comptes pour vos collègues (voir [§10.1](#101-comptes--droits)).
 
 Ces réglages sont dans le menu **Paramètres** : Grille horaire, Établissements, **Calendrier**
-(Vacances scolaires, Calendrier des semaines, Périodes), Config globale, **Référentiels** (dont
+(Vacances scolaires, Calendrier des semaines, Périodes, Alternances), Config globale, **Référentiels** (dont
 les Disciplines) et Comptes & droits.
 
 ### 4.1 Grille horaire
@@ -293,7 +293,7 @@ Fonctionnement du panneau de droite :
 - Supprimer une période fusionne son intervalle avec la période voisine.
 - Un bouton « Enregistrer » valide l'ensemble des changements en une fois.
 
-À ne pas confondre avec les **Alternances** (semaines A/B, sous « Référentiels », §10.2) : les
+À ne pas confondre avec les **Alternances** (semaines A/B, juste en dessous dans « Calendrier ») : les
 Périodes découpent le calendrier (trimestres/semestres), les Alternances gèrent la parité des
 semaines — les deux se combinent mais sont deux notions indépendantes.
 
@@ -869,8 +869,8 @@ comme listes de choix ailleurs dans l'application plutôt que comme objets méti
 | ARA, ARE, Modalités d'affectation, Modes d'élection, Pondérations, Diplômes, Civilités | Données RH complémentaires |
 | Villes, Pays, Autres établissements, Académies | Coordonnées (établissement, personnes) |
 | Modalités de cours | Type d'enseignement (à ne pas confondre avec « Modalités de service », qui qualifie le service de l'enseignant) |
-| Vacances scolaires, Calendrier des semaines, Alternances | Calendrier de l'année et parité des semaines A/B |
 | Niveaux | Niveaux scolaires (avec le plafond de vœux de spécialité, §6.4) |
+| Disciplines | Regroupement des matières (voir §4.3) |
 
 Points d'attention :
 - Créer un nouveau **Niveau** déclenche automatiquement la création d'une préférence par
@@ -878,10 +878,14 @@ Points d'attention :
 - Plusieurs référentiels (Modes d'élection, Modalités de cours, Pondérations) portent un indicateur
   « Conforme STS-web » en lecture seule sur les valeurs préexistantes — seules des lignes ajoutées
   localement peuvent être non conformes (et ne remonteront alors pas vers l'académie).
-- Le **Calendrier des semaines** n'est normalement pas à saisir ligne par ligne : il se génère
-  automatiquement (alternance A/B sur toute l'année, en sautant les vacances). Ni lui ni les
-  Alternances ne sont utilisés par le solveur — ils ne servent qu'à l'affichage et à l'export
-  STS-web.
+- Le calendrier de l'année n'est plus dans les Référentiels mais dans **Paramètres ›
+  Calendrier** : Vacances scolaires, Calendrier des semaines, Périodes et Alternances. Le
+  **Calendrier des semaines** n'est normalement pas à saisir ligne par ligne : il se génère
+  automatiquement (alternance A/B sur toute l'année, en sautant les vacances). Les
+  **Alternances** sont en consultation seule : chacune est créée automatiquement à partir du type
+  de semaine et des périodes des cours (« Semaine A - Année », « Semaine B - T1 »…). Ni le
+  calendrier des semaines ni les alternances ne sont utilisés par le solveur — ils ne servent qu'à
+  l'affichage et à l'export STS-web.
 
 ## 11. Scénarios pas à pas
 

@@ -135,7 +135,11 @@
                     "id": "period_types_list",
                     "component": "GenericList",
                     "resourceKey": "period_types",
-                    "width": "35%"
+                    "width": "35%",
+                    "listConfig": {
+                      "editableInline": false,
+                      "disableEditModal": true
+                    }
                   },
                   {
                     "id": "periods_transition_manager",
