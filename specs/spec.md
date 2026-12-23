@@ -557,7 +557,8 @@ sert à un ordinateur très zoomé) :
   téléphone, les filtres (établissement, enseignants, personnels, classes, salles) sont rangés dans un
   **tiroir** en bas de l'écran, ouvert par un bouton qui rappelle la sélection (« 6A ») ; les
   **réglages de la grille** s'ouvrent aussi en tiroir ; le volet **« Cours à planifier »** se replie
-  en languette (« 1 à placer ») qui l'ouvre en tiroir et le referme.
+  en languette (« 1 à placer ») qui l'ouvre en tiroir et le referme ; pendant le glisser d'un cours
+  depuis ce tiroir, il s'efface pour libérer la grille, et revient au lâcher.
 
 **« Mon emploi du temps ».** Sur tout appareil, le visualiseur s'ouvre sur l'emploi du temps de
 l'enseignant rattaché au compte connecté (sans choix déjà fait) ; un compte sans enseignant rattaché
@@ -576,6 +577,11 @@ défiler, comme d'habitude) : un aperçu suit le doigt, la zone défile seule qu
 son bord, et le lâcher dépose. Cela vaut pour tout ce qui se glisse à la souris : cours de la grille
 et du panneau des cours non placés, listes ordonnées, colonnes des listes. Dans la grille, l'aide au
 placement colore les créneaux pendant le geste, comme à la souris.
+
+**Installer.** Le menu du compte propose « Installer l'application » tant que Skolastix n'est pas
+installé : l'installation se lance aussitôt là où le navigateur le permet (Chrome, Edge, Android) ;
+ailleurs, un message donne la marche à suivre (Safari : Partager ou Fichier ; Firefox ne sait pas
+installer d'application web).
 
 **Mises à jour.** Une nouvelle version de Skolastix installée sur le serveur est prise au chargement
 suivant de l'application, installée ou non : l'appareil ne garde jamais une ancienne interface.
@@ -2177,7 +2183,7 @@ Le comportement de la grille est piloté par des axes de configuration orthogona
     *   `'readonly'` : Affiche les cours de manière statique pour information uniquement.
     *   `'edit'` : Affiche les cours et permet leur manipulation interactive (glisser-déposer, suppression rapide, pin).
 *   **`showSidebar` (Axe Layout)** :
-    *   `true` : Un panneau latéral (`Sidebar.vue`) contenant la liste des cours non planifiés est affiché à gauche (via le `SplitPanel.vue`). Dans le visualiseur, le réglage « Afficher le volet « Cours à planifier » » décide : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* ; avec *jamais*, une languette « N à placer » au bord gauche rouvre le volet le temps du placement.
+    *   `true` : Un panneau latéral (`Sidebar.vue`) contenant la liste des cours non planifiés est affiché à gauche (via le `SplitPanel.vue`). Dans le visualiseur, le réglage « Afficher le volet « Cours à planifier » » décide : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* ; avec *jamais*, une languette « N à placer » au bord gauche rouvre le volet le temps du placement. Une croix dans l'en-tête du volet le replie en cette même languette, quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne reste plus de cours à placer.
     *   `false` : La liste latérale est masquée, et la grille temporelle s'étire sur 100% de la largeur de l'écran.
 
 ### 3. Correspondance des Modes d'Interaction avec les User Stories

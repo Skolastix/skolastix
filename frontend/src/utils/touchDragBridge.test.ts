@@ -22,7 +22,6 @@ let events: string[];
 let dropped: string | null;
 
 beforeAll(() => {
-  (window as any).ontouchstart = null;
   installTouchDragBridge();
 });
 

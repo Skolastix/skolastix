@@ -266,6 +266,15 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   box-shadow: var(--shadow-md);
   color: var(--color-text);
   font-size: var(--text-md);
+  /* Jamais plus large que l'écran (largeur réglée à la poignée, en style en ligne). */
+  max-width: 100vw;
+}
+
+/* Téléphone (architecture.md § 32.C) : pleine largeur, par-dessus l'application (qui ne se resserre
+   plus, NotebooksTree.vue) ; pas de poignée. */
+@media (max-width: 639px) {
+  .assistant-panel { width: 100vw !important; border-left: 0; }
+  .assistant-panel > :deep(.resize-handle) { display: none; }
 }
 
 .assistant-header {

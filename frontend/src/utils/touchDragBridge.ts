@@ -198,7 +198,10 @@ function onNativeDragStart(event: DragEvent) {
 }
 
 export function installTouchDragBridge(): void {
-  if (installed || typeof window === 'undefined' || !('ontouchstart' in window) || typeof DataTransfer === 'undefined') return;
+  // Installé même sans `ontouchstart` : Firefox ne l'expose pas toujours alors qu'il émet bien des
+  // événements tactiles (écran tactile, vue adaptative avec simulation tactile activée après le
+  // chargement). Sans écran tactile, ces écouteurs ne reçoivent simplement rien.
+  if (installed || typeof window === 'undefined' || typeof DataTransfer === 'undefined') return;
   installed = true;
   document.addEventListener('touchstart', onTouchStart, { passive: true });
   document.addEventListener('touchmove', onTouchMove, { passive: false });

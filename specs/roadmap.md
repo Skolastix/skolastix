@@ -120,8 +120,6 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     clair si le moteur manque de mémoire ;
   - adresse définitive de l'application à trancher avant de l'annoncer largement (origine unique du
     plan de montée en charge, § 3.6) ;
-  - voile de chargement de l'aide au placement qui refuse le dépôt tant qu'il est affiché (souris
-    comme doigt) ;
   - consultation hors ligne (lot 5), à réexaminer après l'emploi du temps quotidien.
 - Design et accessibilité : restes de l'audit de décembre 2026
   ([archive/audit_design_rgaa.md](archive/audit_design_rgaa.md), dont le plan d'action § 4) :

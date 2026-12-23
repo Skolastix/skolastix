@@ -2195,3 +2195,27 @@ msgstr "Notifications turned on for this device."
 #: src/pages/NotificationSettings.vue
 msgid "Essai envoyé : la notification arrive dans quelques secondes, si Skolastix n'est pas au premier plan."
 msgstr "Test sent: the notification arrives within a few seconds, if Skolastix is not in the foreground."
+
+#: src/components/NotebooksTree.vue
+msgid "Installer l'application"
+msgstr "Install the app"
+
+#: src/components/NotebooksTree.vue
+msgid "Compris"
+msgstr "Got it"
+
+#: src/services/pwa.ts
+msgid "Dans Safari : bouton Partager, puis « Sur l'écran d'accueil »."
+msgstr "In Safari: Share button, then “Add to Home Screen”."
+
+#: src/services/pwa.ts
+msgid "Firefox ne sait pas installer d'application web : ouvrez Skolastix dans Chrome, Edge ou Safari."
+msgstr "Firefox cannot install web apps: open Skolastix in Chrome, Edge or Safari."
+
+#: src/services/pwa.ts
+msgid "Dans Safari : menu Fichier, puis « Ajouter au Dock »."
+msgstr "In Safari: File menu, then “Add to Dock”."
+
+#: src/services/pwa.ts
+msgid "Dans le menu du navigateur, choisissez « Installer l'application » (ou l'icône d'installation de la barre d'adresse). Si rien n'est proposé, Skolastix est peut-être déjà installé, ou l'adresse n'est pas sécurisée (HTTPS)."
+msgstr "In the browser menu, choose “Install app” (or the install icon in the address bar). If nothing is offered, Skolastix may already be installed, or the address is not secure (HTTPS)."

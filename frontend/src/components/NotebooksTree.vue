@@ -162,6 +162,10 @@
               <a v-if="!demoInstance" href="/password-change" class="topbar-user-menu-item">
                 <BaseIcon name="key" class="topbar-icon" /> {{ $gettext('Changer mon mot de passe') }}
               </a>
+              <!-- Installer Skolastix comme application (architecture.md § 32.D) ; absent une fois installé. -->
+              <button v-if="!appInstalled" type="button" class="topbar-user-menu-item" @click="onInstallApp">
+                <BaseIcon name="download" class="topbar-icon" /> {{ $gettext('Installer l\'application') }}
+              </button>
               <!-- Notifications de l'appareil (architecture.md § 32.E) : seulement si l'instance les propose. -->
               <a v-if="pushAvailable" href="/notifications" class="topbar-user-menu-item">
                 <BaseIcon name="bell" class="topbar-icon" /> {{ $gettext('Notifications') }}
@@ -227,7 +231,8 @@ import { useMenuGuidance } from '../composables/useMenuGuidance';
 import type { GuidedMenuNode } from '../utils/tiles';
 import MenuEntry from './MenuEntry.vue';
 import { useViewport } from '../composables/useViewport';
-import { fetchPushConfig } from '../services/pwa';
+import { fetchPushConfig, installApp, isInstalled } from '../services/pwa';
+import { useNotificationStore } from '../stores/notifications';
 
 const moduleTopbarItems = getModuleTopbarItems();
 
@@ -320,6 +325,14 @@ const demoInstance = useDemoInstance();
 // Entrée « Notifications » du menu du compte : présente si l'instance a une clé VAPID (§ 32.E).
 const pushAvailable = ref(false);
 fetchPushConfig().then((config) => { pushAvailable.value = config.enabled; }).catch(() => undefined);
+// Entrée « Installer l'application » : installation directe ou marche à suivre (services/pwa.ts).
+const appInstalled = isInstalled();
+const notifications = useNotificationStore();
+async function onInstallApp() {
+  showUserMenu.value = false;
+  const howTo = await installApp();
+  if (howTo) notifications.showNotification('info', howTo, { action: { label: $gettext('Compris'), handler: () => undefined } });
+}
 const userMenuRef = ref<HTMLElement | null>(null);
 
 function goToDatabaseSelection() {
@@ -883,6 +896,8 @@ h1.breadcrumb-segment { font-size: inherit; font-weight: 600; margin: 0; }
   .topbar { padding: 0 6px; gap: 4px; }
   .topbar-actions { gap: 2px; }
   .wide-screen-only { display: none !important; }
+  /* Un panneau latéral de module (l'assistant) passe par-dessus sur téléphone : rien à resserrer. */
+  .shell { width: 100vw; }
   /* Nom masqué à l'œil seulement (lu par les lecteurs d'écran) : le bouton garde son chevron. */
   .topbar-user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .topbar-user-btn { padding: 0 8px; }

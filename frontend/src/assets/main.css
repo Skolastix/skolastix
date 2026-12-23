@@ -233,11 +233,22 @@ table, .tabular-nums {
    l'autre (défilement aimanté sur les en-têtes de jour), la colonne « Horaire » reste collée. Les
    grilles miniatures gardent toute la semaine. */
 @media (max-width: 639px) {
-  .grid-wrapper { scroll-snap-type: x mandatory; container-type: inline-size; }
-  /* 100cqw : largeur de la grille elle-même (conteneur), moins la colonne « Horaire » (60 px). */
-  .timetable-grid { --grid-day-min: calc(100cqw - 60px); }
-  .mini-grid .timetable-grid { --grid-day-min: 0px; }
-  .timetable-grid > .grid-header-cell { scroll-snap-align: start; scroll-margin-left: 60px; }
+  /* Barres de défilement masquées (le doigt n'en a pas besoin ; un vrai téléphone les superpose) :
+     une barre verticale de bureau rognerait sinon la largeur d'un jour, que 100cqw ne déduit pas —
+     un jour plus large que l'écran laisse l'aimantation s'arrêter entre deux jours. */
+  .grid-wrapper { scroll-snap-type: x mandatory; container-type: inline-size; scrollbar-width: none; }
+  .grid-wrapper::-webkit-scrollbar { display: none; }
+  /* 100cqw : largeur de la grille elle-même (conteneur), moins la colonne « Horaire » (60 px).
+     La grille prend la largeur de tous ses jours (max-content) : un élément collé (colonne
+     « Horaire ») ne sort jamais du bloc qui le contient, il serait sinon emporté au-delà de la
+     largeur de l'écran. */
+  .timetable-grid { --grid-day-min: calc(100cqw - 60px); width: max-content; min-width: 100%; }
+  .mini-grid .timetable-grid { --grid-day-min: 0px; width: 100%; }
+  /* Le panneau de l'assistant passe par-dessus (pleine largeur) : pas de décalage des notifications. */
+  .notification-container { right: 12px; left: 12px; max-width: none; }
+  /* Aimantation sur les en-têtes de jour seulement : la cellule « Horaire » du coin, collée, suit le
+     défilement et ferait de toute position un point d'arrêt (à cheval sur deux jours). */
+  .timetable-grid > .grid-header-cell:not(:first-child) { scroll-snap-align: start; scroll-margin-left: 60px; }
 }
 
 .grid-time-cell {

@@ -53,6 +53,20 @@ test('téléphone : l\'emploi du temps montre un jour par écran', async ({ page
   const tuesday = page.locator('.timetable-grid > .grid-header-cell', { hasText: 'Mardi' });
   await expect(monday).toBeInViewport();
   await expect(tuesday).not.toBeInViewport();
+
+  // Défiler s'aimante sur un jour entier, et la colonne « Horaire » reste collée à gauche.
+  const wrapper = page.locator('.grid-wrapper:has(> .timetable-grid)');
+  await wrapper.evaluate((el) => el.scrollTo({ left: el.scrollWidth / 2 + 37, behavior: 'instant' }));
+  await page.waitForTimeout(400);
+  const offsets = await wrapper.evaluate((el) => {
+    const left = el.getBoundingClientRect().left;
+    const time = el.querySelector('.grid-time-cell')!.getBoundingClientRect().left - left;
+    const days = [...el.querySelectorAll('.timetable-grid > .grid-header-cell')].slice(1)
+      .map((cell) => Math.round(cell.getBoundingClientRect().left - left));
+    return { time: Math.round(time), days };
+  });
+  expect(offsets.time).toBeLessThanOrEqual(1);
+  expect(offsets.days).toContain(61); // un jour commence juste après la colonne « Horaire »
 });
 
 test('téléphone : filtres et réglages du visualiseur en tiroirs', async ({ page }, testInfo) => {
@@ -74,6 +88,46 @@ test('téléphone : filtres et réglages du visualiseur en tiroirs', async ({ pa
   expect(Math.round(box.x)).toBe(0);
   expect(Math.round(box.x + box.width)).toBe(viewport.width);
   expect(Math.round(box.y + box.height)).toBe(viewport.height);
+});
+
+test('téléphone : le tiroir « à planifier » se ferme par sa croix et s\'efface pendant le glisser', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'tiroir propre au téléphone');
+  const moves: string[] = [];
+  await page.route('**/api/timetable/courses/**', (route) => {
+    if (route.request().method() === 'GET') return route.continue();
+    moves.push(route.request().method());
+    return route.abort();
+  });
+  await page.goto(VIEWER);
+  await page.locator('.grid-wrapper .timetable-grid').waitFor();
+  await page.waitForTimeout(500);
+  const tab = page.locator('.sidebar-tab');
+  test.skip(!(await tab.isVisible()), 'aucun cours à placer dans la base de démonstration');
+  const sheet = page.locator('.sidebar-wrapper');
+  await tab.click();
+  await expect(sheet).toBeVisible();
+  await page.getByRole('button', { name: 'Masquer le volet' }).click();
+  await expect(sheet).toBeHidden();
+
+  await tab.click();
+  const card = sheet.locator('[draggable="true"]').first();
+  const from = (await card.boundingBox())!;
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: string, x?: number, y?: number) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: x === undefined ? [] : [{ x, y: y!, id: 1, radiusX: 2, radiusY: 2, force: 1 }],
+  });
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  await touch('touchStart', start.x, start.y);
+  await page.waitForTimeout(500); // appui long
+  await expect(sheet).toBeHidden(); // la grille est libre
+  // Pas d'attente de l'aide au placement : son voile de chargement laisse passer le dépôt.
+  const cell = (await page.locator('.grid-time-cell').nth(6).boundingBox())!;
+  const end = { x: cell.x + cell.width + 120, y: cell.y + cell.height / 2 };
+  for (let i = 1; i <= 10; i++) {
+    await touch('touchMove', start.x + ((end.x - start.x) * i) / 10, start.y + ((end.y - start.y) * i) / 10);
+  }
+  await touch('touchEnd');
+  await expect.poll(() => moves).toEqual(['PUT']);
 });
 
 test('tablette : menu en rail, liste et fiche côte à côte, semaine entière', async ({ page }, testInfo) => {
@@ -119,12 +173,27 @@ test('tablette : un appui long saisit un cours et le lâcher le déplace', async
   });
   await touch('touchStart', start.x, start.y);
   await page.waitForTimeout(500); // appui long (350 ms)
-  // L'aide au placement se calcule pendant le geste ; son voile de chargement refuse le dépôt.
-  await page.waitForTimeout(1500);
-  await expect(page.locator('.loader-overlay')).toHaveCount(0, { timeout: 15000 });
+  // Pas d'attente de l'aide au placement : son voile de chargement laisse passer le dépôt.
   for (let i = 1; i <= 10; i++) {
     await touch('touchMove', start.x + ((end.x - start.x) * i) / 10, start.y);
   }
   await touch('touchEnd');
   await expect.poll(() => moves).toEqual([expect.stringMatching(/^PUT \/api\/timetable\/courses\/\d+$/)]);
+});
+
+test('téléphone : le volet de l\'assistant tient dans l\'écran', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'pleine largeur propre au téléphone');
+  await page.goto(VIEWER);
+  const toggle = page.locator('.assistant-toggle');
+  await page.locator('.grid-wrapper .timetable-grid').waitFor();
+  test.skip(!(await toggle.isVisible()), 'module de l\'assistant absent');
+  await toggle.click();
+  const panel = page.locator('.assistant-panel');
+  const viewport = page.viewportSize()!;
+  // Mesuré une fois l'animation d'entrée finie.
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.x ?? -1)).toBe(0);
+  expect(Math.round((await panel.boundingBox())!.width)).toBe(viewport.width);
+  // Le volet couvre la barre du haut : on le ferme par sa propre croix.
+  await panel.getByRole('button', { name: 'Fermer' }).click();
+  await expect(panel).toHaveCount(0);
 });

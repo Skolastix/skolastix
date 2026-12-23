@@ -6,6 +6,7 @@
       :showSidebar="sidebarVisible"
       :sidebarTabLabel="sidebarTabLabel"
       :sidebarOpen="sidebarTemporarilyOpen"
+      :dragging="draggedCourse !== null"
       @toggle-sidebar="sidebarTemporarilyOpen = !sidebarTemporarilyOpen"
       :pendingCounts="pendingCounts"
       :schools="schools"
@@ -71,10 +72,8 @@
           @selectCourse="(id, ev) => $emit('selectCourse', id, ev)"
           @dragstart="onDragStart"
           @dragend="onDragEnd"
+          @close="closeSidebar"
         />
-        <button v-if="sidebarTemporarilyOpen && !sidebarSettingVisible" type="button" class="sidebar-close" @click.stop="sidebarTemporarilyOpen = false">
-          {{ $gettext('Masquer le volet') }}
-        </button>
       </template>
 
       <!-- Slot de contenu (Foreground) -->
@@ -104,7 +103,9 @@
            solveur, elle, vit désormais dans SolverProgressOverlay.vue (monté au niveau d'App.vue,
            plein écran, pas scopé à ce panneau, voir architecture.md). -->
       <template #overlay>
-        <div class="loader-overlay" v-if="isLoadingHeatmap">
+        <!-- Indicateur seulement : il laisse passer le survol et le dépôt (sinon, tant que l'aide au
+             placement se calcule, plusieurs secondes sur téléphone, le dépôt était refusé). -->
+        <div class="loader-overlay heatmap-loading" v-if="isLoadingHeatmap">
           <div class="spinner"></div>
           <div style="color: #1e293b; font-weight: 500; font-size: 16px;">
             {{ $gettext('Évaluation de la Heatmap...') }}
@@ -469,14 +470,20 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeydown));
 // --- Volet des cours à placer (réglage « Afficher le volet « Cours à planifier » », spec.md § 2).
 const unassignedCount = computed(() => props.courses.filter(c => c.timeslot_id === null && !c.parent_id).length);
 const sidebarTemporarilyOpen = ref(false);
+// Replié par sa croix : reste en languette jusqu'à ce qu'on la touche (ou qu'il n'y ait plus rien à placer).
+const sidebarClosed = ref(false);
 const sidebarSettingVisible = computed(() => unplacedPanel.value === 'always' || (unplacedPanel.value === 'auto' && unassignedCount.value > 0));
-const sidebarVisible = computed(() => sidebarSettingVisible.value || (sidebarTemporarilyOpen.value && unassignedCount.value > 0));
+const sidebarVisible = computed(() => (sidebarSettingVisible.value && !sidebarClosed.value) || (sidebarTemporarilyOpen.value && unassignedCount.value > 0));
+function closeSidebar() {
+  sidebarClosed.value = true;
+  sidebarTemporarilyOpen.value = false;
+}
 // Languette : quand le volet est masqué (« Jamais »), et toujours sur téléphone, où le volet ne
 // s'ouvre qu'à la demande, en tiroir (GridContainer.vue).
 const sidebarTabLabel = computed(() => unassignedCount.value > 0
   ? $ngettext('%{count} à placer', '%{count} à placer', unassignedCount.value, { count: unassignedCount.value })
   : null);
-watch(unassignedCount, (n) => { if (n === 0) sidebarTemporarilyOpen.value = false; });
+watch(unassignedCount, (n) => { if (n === 0) { sidebarTemporarilyOpen.value = false; sidebarClosed.value = false; } });
 
 // Cours à placer par ressource, pour les sélecteurs de la barre de filtres.
 const pendingCounts = computed(() => {
@@ -800,16 +807,8 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
   color: var(--color-danger);
 }
 
-.sidebar-close {
-  margin: 6px 12px 10px;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent);
-  cursor: pointer;
-  align-self: flex-start;
+.heatmap-loading {
+  pointer-events: none;
 }
 
 .heatmap-overlay {

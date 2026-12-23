@@ -48,7 +48,7 @@
     <!-- Main Workspace (Sidebar + Grid) -->
     <div class="workspace-layout" ref="workspaceRef">
       <!-- Sidebar Slot -->
-      <div class="sidebar-wrapper phone-sheet" v-if="showSidebar" :class="{ 'is-open': sidebarOpen }" :style="{ width: `${sidebarWidth}px` }">
+      <div class="sidebar-wrapper phone-sheet" v-if="showSidebar" :class="{ 'is-open': sidebarOpen, 'is-dragging': dragging }" :style="{ width: `${sidebarWidth}px` }">
         <slot name="sidebar"></slot>
         <ResizeHandle edge="right" :dragging="sidebarDragging" @start="startResizeSidebar" />
       </div>
@@ -203,6 +203,8 @@ withDefaults(defineProps<{
   sidebarTabLabel?: string | null;
   // Volet ouvert par la languette (sur téléphone : tiroir affiché).
   sidebarOpen?: boolean;
+  // Un cours est en train d'être glissé : sur téléphone, le tiroir s'efface pour libérer la grille.
+  dragging?: boolean;
 }>(), {
   preferenceMode: 'none',
   coursesMode: 'readonly',
@@ -305,6 +307,9 @@ defineEmits<{
 @media (max-width: 639px) {
   .sidebar-wrapper:not(.is-open) { display: none; }
   .sidebar-wrapper.is-open { z-index: 5000; background: var(--color-surface); }
+  /* Pendant le glisser d'un cours, le tiroir s'efface (visibility : il ne reçoit plus le survol), la
+     grille est libre ; il revient au lâcher, pour placer le suivant ou le fermer. */
+  .sidebar-wrapper.is-open.is-dragging { visibility: hidden; }
   .sidebar-wrapper :deep(.resize-handle) { display: none; }
   .sidebar-tab.beside-sidebar { display: block; }
 }

@@ -5,6 +5,10 @@
         {{ $gettext('Cours à planifier') }}
         <span class="badge" v-if="unassignedCourses.length > 0">{{ unassignedCourses.length }}</span>
       </h2>
+      <!-- Replie le volet en languette (TimetableGrid.vue), sur ordinateur comme sur téléphone. -->
+      <button type="button" class="sidebar-close-x" :aria-label="$gettext('Masquer le volet')" :title="$gettext('Masquer le volet')" @click="$emit('close')">
+        <BaseIcon name="x" />
+      </button>
     </div>
 
     <div class="courses-list">
@@ -35,6 +39,7 @@
 import { computed } from 'vue';
 import { Course, Teacher, Division, Classroom } from '../../../types';
 import CourseCard from './CourseCard.vue';
+import BaseIcon from '../../../components/BaseIcon.vue';
 import { useTimeslotGrid } from '../../../composables/useTimeslotGrid';
 import { useDataStore } from '../../../stores/data';
 import { $gettext } from '../../../i18n';
@@ -61,6 +66,7 @@ const emit = defineEmits<{
   (e: 'selectCourse', courseId: number, event: MouseEvent): void;
   (e: 'dragstart', event: DragEvent, courseId: number): void;
   (e: 'dragend'): void;
+  (e: 'close'): void;
 }>();
 
 const unassignedCourses = computed(() => {
@@ -87,3 +93,14 @@ function onDragStart(event: DragEvent, courseId: number) {
   emit('dragstart', event, courseId);
 }
 </script>
+
+<style scoped>
+.sidebar-close-x {
+  margin-left: auto; margin-right: -8px;
+  display: inline-grid; place-items: center;
+  width: var(--target-min); height: var(--target-min); min-width: 32px; min-height: 32px;
+  border: 0; border-radius: var(--radius-control); background: none;
+  color: var(--color-text-muted); cursor: pointer; --icon-size: 16px;
+}
+.sidebar-close-x:hover { background: var(--color-hover); color: var(--color-text); }
+</style>

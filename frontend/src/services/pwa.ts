@@ -9,8 +9,10 @@
 // - notifyLocally : calcul dans le navigateur (mode client) — le serveur n'en sait rien, c'est
 //   l'onglet qui prévient, avec les mêmes préférences que les notifications envoyées par le serveur.
 // Sans prise en charge (navigateur ancien, page non sécurisée hors localhost), tout est sans effet.
+import { ref } from 'vue';
 import { apiFetch } from './api';
 import { getSelectedDatabase, setSelectedDatabase } from './dbSession';
+import { $gettext } from '../i18n';
 
 export interface PushEventType { code: string; label: string; default: boolean }
 export interface PushConfig { enabled: boolean; public_key: string | null; events: PushEventType[] }
@@ -19,7 +21,47 @@ export interface PushDevice {
   created_at: string; last_success_at: string | null;
 }
 
+// -- Installation depuis le menu du compte -------------------------------------------------------
+// Chrome, Edge et Android proposent l'installation par l'événement `beforeinstallprompt`, que l'on
+// garde pour la déclencher au clic. Les autres (Safari, iPhone, Firefox) ne laissent pas un site la
+// déclencher : on donne alors la marche à suivre.
+interface InstallPromptEvent extends Event { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
+const installPrompt = ref<InstallPromptEvent | null>(null);
+
+export function isInstalled(): boolean {
+  return typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches
+    || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+}
+
+/** Lance l'installation si le navigateur la propose ; sinon rend la marche à suivre pour ce navigateur. */
+export async function installApp(): Promise<string | null> {
+  const event = installPrompt.value;
+  if (event) {
+    installPrompt.value = null; // un événement ne sert qu'une fois
+    await event.prompt();
+    return null;
+  }
+  const ua = navigator.userAgent;
+  if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    return $gettext('Dans Safari : bouton Partager, puis « Sur l\'écran d\'accueil ».');
+  }
+  if (/Firefox\//.test(ua)) {
+    return $gettext('Firefox ne sait pas installer d\'application web : ouvrez Skolastix dans Chrome, Edge ou Safari.');
+  }
+  if (/Safari\//.test(ua) && !/Chrome\/|Edg\//.test(ua)) {
+    return $gettext('Dans Safari : menu Fichier, puis « Ajouter au Dock ».');
+  }
+  return $gettext('Dans le menu du navigateur, choisissez « Installer l\'application » (ou l\'icône d\'installation de la barre d\'adresse). Si rien n\'est proposé, Skolastix est peut-être déjà installé, ou l\'adresse n\'est pas sécurisée (HTTPS).');
+}
+
 export function registerServiceWorker(buildId: string): void {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault(); // pas de bannière du navigateur : l'entrée du menu suffit
+      installPrompt.value = event as InstallPromptEvent;
+    });
+    window.addEventListener('appinstalled', () => { installPrompt.value = null; });
+  }
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   const register = () => {
     navigator.serviceWorker.register(`/sw.js?build=${encodeURIComponent(buildId)}`, { scope: '/' }).catch((error) => {

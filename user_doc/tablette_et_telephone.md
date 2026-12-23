@@ -63,6 +63,11 @@ mais quitter l'application ou verrouiller la tablette arrête le calcul. Un band
 Installé, Skolastix s'ouvre dans sa propre fenêtre, sans barre d'adresse, depuis une icône. C'est
 facultatif, sauf pour recevoir des notifications sur iPhone et iPad.
 
+Le plus simple : menu de votre compte (en haut à droite) → **« Installer l'application »**. Avec
+Chrome, Edge ou sur Android, l'installation se lance aussitôt ; ailleurs, Skolastix affiche la marche
+à suivre pour votre navigateur, détaillée ci-dessous. **Firefox ne sait pas installer d'application
+web** : ouvrez Skolastix dans Chrome, Edge ou Safari.
+
 - **Android (Chrome)** : ouvrez Skolastix, touchez le menu ⋮ du navigateur, puis **« Installer
   l'application »** (ou « Ajouter à l'écran d'accueil »).
 - **iPhone et iPad (Safari)** : ouvrez Skolastix dans Safari, touchez le bouton **Partager** (carré

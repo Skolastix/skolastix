@@ -7825,6 +7825,10 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   (`listConfig.filterFromMasterField`) sur ses lignes. Hors d'un SplitPanel, l'appel est sans effet.
 - **Fenêtres** (`BaseModal.vue`) : plein écran sous 640 px (la largeur reçue en prop est en style en
   ligne, d'où `!important`).
+- **Panneau latéral d'un module** (l'assistant, `AssistantPanel.vue`) : jamais plus large que l'écran
+  (`max-width: 100vw`) ; sous 640 px, pleine largeur par-dessus l'application, sans poignée, et la
+  coquille ne se resserre plus (`.shell { width: 100vw }`, `NotebooksTree.vue`) ; les notifications
+  restent dans l'écran (`main.css`).
 - **Tiroir bas** (`.phone-sheet`, `main.css`) : sous 640 px, tout panneau qui porte cette classe se
   pose en bas de l'écran, pleine largeur, le reste voilé par son ombre (`box-shadow` de 100vmax, sans
   élément de plus) ; les `!important` battent la position en ligne de `useFloatingDropdown`. Sans
@@ -7833,14 +7837,24 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   téléphone, bouton d'ouverture qui rappelle la sélection et fond de fermeture masqués par CSS),
   volet « Cours à planifier » (`GridContainer.vue` : sur téléphone, le volet n'apparaît qu'ouvert par
   sa languette, `sidebarOpen`, que `TimetableGrid.vue` donne désormais dès qu'il reste un cours à
-  placer et que CSS masque à côté du volet affiché).
+  placer et que CSS masque à côté du volet affiché ; pendant un glisser, `dragging` lui donne
+  `visibility: hidden`, ce qui libère la grille et le retire de `elementFromPoint`). La croix de
+  l'en-tête (`Sidebar.vue`, événement `close`) pose `sidebarClosed` dans `TimetableGrid.vue` : le
+  volet se replie en languette quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne
+  reste plus rien à placer ; elle remplace l'ancien bouton « Masquer le volet » du mode « Jamais ».
 - **Cibles** : `--target-min` passe à 44 px sous `@media (pointer: coarse)` ; la barre du haut s'y
   aligne (`max(32px, var(--target-min))`) et, sur téléphone, n'écrit plus le nom de l'utilisateur
   (masqué à l'œil seulement).
 - **Emploi du temps** : `BaseGrid.vue` donne à chaque jour `minmax(var(--grid-day-min, 0px), 1fr)` ;
   sous 640 px, `main.css` pose `--grid-day-min: calc(100cqw - 60px)` (le `.grid-wrapper` devient
   conteneur, `container-type: inline-size`) et un défilement aimanté sur les en-têtes de jour. Les
-  grilles miniatures gardent la semaine.
+  grilles miniatures gardent la semaine. Trois précautions, qui valent pour toutes les grilles
+  (visualiseur, contraintes : même `BaseGrid` et mêmes règles) : la grille prend la largeur de ses
+  jours (`width: max-content`), sans quoi la colonne « Horaire », collée, ne peut sortir de son bloc
+  et part au-delà d'un écran ; seuls les en-têtes de jour s'aimantent, pas la cellule « Horaire » du
+  coin, collée elle aussi, qui ferait de toute position un arrêt ; les barres de défilement sont
+  masquées, car une barre verticale de bureau n'est pas déduite de `100cqw` et rendrait un jour plus
+  large que l'écran, où l'aimantation tolère les arrêts.
 - **Entrées réservées aux grands écrans** : propriété `wideScreenOnly` d'un nœud de menu (`ui.json`),
   rendue en classe `.wide-screen-only`, masquée par une règle CSS sous 640 px — les trois calculs de
   `timetable_solver`.
@@ -7869,6 +7883,11 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
 - **Serveur** (`core/spa.py`) : `sw.js`, `manifest.webmanifest` et `offline.html` en `no-cache`, type
   `application/manifest+json` imposé ; la CSP de l'IHM couvre déjà le service worker
   (`worker-src 'self'`) et le manifeste (`default-src 'self'`).
+- **Installer depuis le menu du compte** (`NotebooksTree.vue`, `services/pwa.ts::installApp`) :
+  `registerServiceWorker` garde l'événement `beforeinstallprompt` (Chromium seulement, bannière du
+  navigateur supprimée) ; l'entrée « Installer l'application », masquée une fois installé
+  (`display-mode: standalone`), le déclenche, ou affiche la marche à suivre du navigateur (iPhone,
+  Safari sur Mac, Firefox qui ne sait pas installer, autres).
 - **Distribution Windows** : le même service worker, depuis `http://127.0.0.1:47390` (port fixe,
   origine stable) ; Chrome et Edge peuvent y installer Skolastix en fenêtre d'application.
 - **Tests** : `backend/tests/test_spa_and_lazy_engines.py::test_installable_app_files_are_never_cached`,
@@ -7930,6 +7949,10 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   bords ; `touchend` annulé (pas de clic simulé). Une vibration courte au démarrage quand l'appareil
   le permet. En CSS (`main.css`, `pointer: coarse`), un élément `draggable` ne sélectionne pas son
   texte et n'ouvre pas le menu de l'appui long.
+- **Installation inconditionnelle** : pas de test de `ontouchstart`, que Firefox n'expose pas toujours
+  alors qu'il émet des événements tactiles (vue adaptative avec simulation tactile, écran tactile) ;
+  sans écran tactile, les écouteurs ne reçoivent rien. Vérifié dans Firefox 158 piloté par
+  `geckodriver` (événements tactiles WebDriver).
 - **Coexistence** : rien ne change à la souris (événements tactiles seulement) ; si le navigateur
   démarre lui-même un glisser natif au doigt (iPadOS), son `dragstart` (`isTrusted`) arrive pendant
   l'appui et le pont s'efface. Un navigateur qui ignore `dataTransfer` à la construction d'un
@@ -7938,9 +7961,10 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   `Sidebar`), listes ordonnées (`Many2ManyOrderedList`), colonnes de `GenericList` — sans toucher à
   ces composants. L'aide au placement se calcule au `dragstart`, comme à la souris (WASM en mode
   client, sur la tablette aussi).
-- **Limite observée, antérieure au chantier** : tant que l'aide au placement charge (voile
-  `.loader-overlay` de `TimetableGrid.vue`, au-delà de 300 ms), le voile reçoit le survol et refuse le
-  dépôt — à la souris comme au doigt.
+- **Voile de chargement de l'aide au placement** (`TimetableGrid.vue`, `.heatmap-loading`) : simple
+  indicateur, en `pointer-events: none`. Il recevait sinon le survol et refusait le dépôt tant que
+  l'aide se calculait (au-delà de 300 ms, plusieurs secondes sur téléphone en mode client) — à la
+  souris comme au doigt.
 - **Tests** : `utils/touchDragBridge.test.ts` ; `e2e/mobile.spec.ts`, projet « tablet » (gestes
   tactiles par le protocole de Chromium, écriture interceptée : le test vérifie que le déplacement
   est demandé sans toucher aux données).
