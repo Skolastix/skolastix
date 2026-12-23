@@ -6,12 +6,16 @@
       v-if="assistant.open"
       class="assistant-panel"
       :style="{ width: `${assistant.width}px` }"
-      :aria-label="$gettext('Assistant')"
+      :aria-label="$gettext('Assistant IA')"
     >
       <ResizeHandle edge="left" :dragging="dragging" @start="startResize" />
 
       <header class="assistant-header">
-        <span class="assistant-title"><BaseIcon name="sparkles" class="assistant-mark" aria-hidden="true" />{{ $gettext('Assistant') }}</span>
+        <span class="assistant-title">
+          <BaseIcon name="sparkles" class="assistant-mark" aria-hidden="true" />{{ $gettext('Assistant IA') }}
+          <!-- Statut de la fonctionnalité, annoncé avec le titre (texte, pas seulement une couleur). -->
+          <span class="assistant-experimental">{{ $gettext('Fonctionnalité expérimentale') }}</span>
+        </span>
         <span class="assistant-spacer"></span>
         <button
           v-if="assistant.entries.length"
@@ -255,8 +259,11 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   z-index: 900;
   display: flex;
   flex-direction: column;
-  background: var(--color-bg-muted);
+  /* Blanc, comme le menu latéral et les cartes (audit § 5) : un fond teinté y faisait un troisième
+     gris-vert, différent de celui du fond de page. */
+  background: var(--color-surface);
   border-left: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
   color: var(--color-text);
   font-size: var(--text-md);
 }
@@ -268,7 +275,20 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   padding: 10px 12px;
   border-bottom: 1px solid var(--color-border);
 }
-.assistant-title { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.assistant-title { font-weight: 600; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* Étiquette « Fonctionnalité expérimentale » : couleurs d'avertissement (un statut, pas une erreur). */
+.assistant-experimental {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .assistant-panel { --icon-size: 16px; }
 .assistant-mark { color: var(--color-accent); }
 .assistant-icon-btn, .assistant-send { display: inline-flex; align-items: center; justify-content: center; }
@@ -317,6 +337,7 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
   align-self: flex-end;
   max-width: 85%;
   background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   padding: 6px 10px;
   white-space: pre-wrap;

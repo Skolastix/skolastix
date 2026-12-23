@@ -6,10 +6,10 @@
     type="button"
     class="topbar-icon-btn assistant-toggle"
     :class="{ active: assistant.open }"
-    :title="$gettext('Assistant (Ctrl + .)')"
+    :title="$gettext('Assistant IA (Ctrl + .)')"
     :aria-pressed="assistant.open"
     @click="toggle"
-  ><BaseIcon name="sparkles" /><span class="assistant-toggle-label">{{ $gettext('Assistant') }}</span></button>
+  ><BaseIcon name="sparkles" /><span class="assistant-toggle-label">{{ $gettext('Assistant IA') }}</span></button>
 </template>
 
 <script setup lang="ts">
