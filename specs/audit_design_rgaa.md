@@ -874,7 +874,46 @@ colonnes éditables du mode association.
 
 *Maquettes : les onglets au § 2.2, l'infobulle au § 2.3 ; la pagination est corrigée par la refonte (R5, R6).*
 
----
+### 3.14 Récapitulatif : les widgets du frontend et les modifications à apporter
+
+*État au 2026-12-23. « Fait » désigne ce que les lots 1 à 4, 6 et 8 ont déjà apporté (contrat
+d'accessibilité `inputId` / `labelId` / `describedBy` / `invalid`, focus visible, icônes SVG,
+jetons de couleur — `architecture.md` § 30 et § 31) ; « À faire » renvoie au paragraphe et au lot
+du plan d'action (§ 4).*
+
+**Les 20 widgets du frontend, sans exception.** Deux origines :
+
+- **registre** (`components/widgets/registry.ts`) : le widget est demandé par la clé `widget` de
+  `ui.json` ou du modèle (`info={"widget": …}`). Il en compte 7, et ce sont les seules valeurs
+  `widget` employées dans le code. Aucun module n'en déclare : le point d'extension `widgets` de
+  `modules/registry.ts` existe mais reste inutilisé ; un widget de module devra respecter le même
+  contrat ;
+- **type de champ** : sans clé `widget`, `FormLayoutGrid` (`GenericForm.vue`) choisit le widget
+  d'après le type du champ ; les cellules de liste (`GenericListRow.vue`) emploient les mêmes
+  composants.
+
+| # | Widget | Origine | Composant | Contextes | Fait | À faire | Lot |
+|---|---|---|---|---|---|---|---|
+| 1 | `many2many_ordered_list` | registre | `Many2ManyOrderedList.vue` | fiche | Groupe nommé par le libellé ; boutons ▲▼✕ nommés ; liste d'ajout et cellules numériques nommées | Devenir l'**affichage « liste » du many2many** (§ 3.1, 3.3) : ajout par l'autocomplétion commune, « Rechercher plus… », création et options `noQuickCreate` / `noCreateEdit` / `noCreate` ; **poignées** focusables à la place de ▲▼ (Espace, flèches, position annoncée) ; retrait annulable ; corriger le clic des boutons qui remonte à la ligne et ouvre son écran (`.prevent` → `.stop`) | 5 |
+| 2 | `system_setting_value` | registre | `SystemSettingValueField.vue` | fiche, liste | Contrôle relié au libellé (`id`, `aria-describedby`) | Secret : un œil **dans le champ**, présent pendant la seule saisie d'une nouvelle valeur ; la valeur enregistrée reste invisible (§ 3.11). Booléen : même rendu que le booléen commun (n° 15), au lieu d'une case native brute | 7 |
+| 3 | `image` | registre | `ImageField.vue` (+ `BinaryFileField`, `WebcamCaptureModal`) | fiche | Texte alternatif « Photo de … » ; groupe nommé ; bouton webcam nommé ; icône SVG | Agrandissement au clic (visionneuse fermée par Échap) ; actions explicites « Prendre une photo », « Remplacer… », « Supprimer » ; webcam : erreur en `role="alert"`, id de masque SVG unique par instance (§ 3.9) | 7 |
+| 4 | `relation_browser` | registre | `RelationBrowserField.vue` | liste, fiche | Bouton nommé (« Gérer » / « Consulter »), icône masquée aux lecteurs d'écran | Résumer ce qui est lié (« 12 élèves ») au lieu d'une loupe seule ; afficher « — » quand la relation est vide en lecture seule (§ 3.5) | 7 |
+| 5 | `list_preview` | registre | `ListPreviewField.vue` | fiche | Hérite de la liste au clavier (lot 6) | En lecture seule, couper aussi l'ajout, la suppression et l'édition (aujourd'hui seule la sélection multiple l'est ; à vérifier aussi côté droits) ; servir de base à l'affichage `list` du one2many (n° 14, § 3.4, 3.5) | 7 |
+| 6 | `timeslot_picker` | registre | `TimeslotPickerField.vue` | liste, fiche | Contrat d'accessibilité ; anneau de focus ; vraie bordure dans une fiche | Ne proposer que les créneaux de la plage horaire de l'établissement, au lieu de 96 créneaux sur 24 h (§ 3.7) | 7 |
+| 7 | `clock_time` | registre | `ClockTimeField.vue` | liste, fiche | Contrat d'accessibilité ; anneau de focus ; vraie bordure dans une fiche | Ne plus ramener l'heure dans les bornes : la garder et passer le champ en erreur (« 19:00 dépasse la fin de la journée (18:00) »), enregistrement refusé (§ 3.7) | 7 |
+| 8 | texte | type `text` | `<input type="text">` natif | fiche, liste | Libellé relié ; `aria-required`, `aria-invalid`, `aria-describedby` ; erreur sous le champ avec focus ; nom en cellule | Lecture seule lisible : texte secondaire au lieu d'`opacity: .55` (§ 3.12) | 7 |
+| 9 | nombre | type `number` | `<input type="number">` natif | fiche, liste | Comme n° 8 | Lecture seule lisible, comme n° 8 (§ 3.12) | 7 |
+| 10 | date | type `date` | `<input type="date">` natif | fiche, liste | Comme n° 8 | Lecture seule lisible, comme n° 8 (§ 3.12) | 7 |
+| 11 | liste fermée (valeurs fixes) | type `select` sans relation | `<select>` natif en fiche, `SearchableSelect` en cellule | fiche, liste | Comme n° 8 en fiche ; combobox nommée en cellule | Lecture seule lisible, comme n° 8 (§ 3.12) | 7 |
+| 12 | many2one (clé étrangère) | type `select` avec relation | `SearchableSelect.vue` | fiche, liste | Motif ARIA « combobox » ; bouton « Effacer la valeur » ; Tab ferme la liste ; contrat d'accessibilité ; nom en cellule (`ariaLabel`) | Composant d'autocomplétion commun (§ 3.1, 3.2) : recherche dans le cache sans accents, 8 résultats, « Rechercher plus… » (`GenericListModal` réutilisé), créations et options `noQuickCreate` / `noCreateEdit` / `noCreate` / `noOpen` ; valeur gardée et sélectionnée au focus ; bouton d'ouverture de la fiche liée ; valeur hors liste affichée ; retirer le sélecteur CSS invalide `:contains('Aucun')` | 5 |
+| 13 | many2many | type `multiselect` | `SearchableMultiSelect.vue` | fiche, liste | Motif ARIA « combobox » ; retrait d'étiquette en bouton nommé de 24 px ; étiquettes en pastilles | Même composant commun (§ 3.1) : valeurs déjà choisies exclues, sélection fermante, couleur de l'enregistrement, option `openOnClick`, deux affichages (`tags`, ou `list` = n° 1), valeurs hors liste affichées | 5 |
+| 14 | one2many possédé | relation avec `parentField` | `OwnedRelationField.vue` | fiche, liste | Bouton crayon / œil nommé ; groupe nommé | Option `display` : `tags` (défaut, étiquettes + fenêtre de liste) ou `list` (liste éditable dans la fiche, via n° 5) (§ 3.4) | 7 |
+| 15 | booléen | type `boolean` | `BaseToggle.vue` | fiche, liste | `role="switch"`, nom, anneau de focus sur la piste | Case à cocher par défaut ; l'interrupteur devient un `widget` (`boolean_toggle`) réservé aux réglages à effet immédiat (§ 3.6) | 7 |
+| 16 | couleur | type `color` | `ColorSwatchPicker.vue` | fiche, liste | Bouton nommé « Couleur : Bleu » ; grille au clavier ; couleurs nommées ; code hexadécimal contrôlé ; `disabled` ; hauteur d'un many2one | Palette de 12 teintes harmonisée avec la charte, chacune lisible sous un texte blanc ou noir ; couleur par défaut (`#3498DB`) prise dans la palette (§ 3.8) | 7 |
+| 17 | durée | type `duration` | `DurationInput.vue` | fiche, liste | Contrat d'accessibilité ; anneau de focus ; vraie bordure dans une fiche | **Rien à faire** | — |
+| 18 | fichier | type `binary` | `BinaryFileField.vue` (fiche) ; badge de présence (cellule) | fiche, liste | Boutons « Télécharger » et « Effacer » nommés, en icônes | Zone de dépôt ; erreur de taille dans la page (`role="alert"`) au lieu de `window.alert` ; effacement annulable ; noms incluant le fichier (« Télécharger rapport.pdf ») (§ 3.10) | 7 |
+| 19 | texte riche (affichage) | type `html` | `<div>` (HTML fourni par le serveur) | fiche | Lecture seule, sans interaction | **Rien à faire** | — |
+| 20 | résumé JSON (affichage) | type `json` | `<div>` « n type(s) de ressource » | fiche, liste | Lecture seule | Son détail n'est lisible qu'au survol (`title`) : l'exposer par un bouton « Voir le détail » (RGAA 10.13) | 7 |
 
 ## 4. Plan d'action
 
