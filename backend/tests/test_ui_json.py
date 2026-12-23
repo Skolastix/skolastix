@@ -1,7 +1,7 @@
 """
 Tests pour la validation d'unicité des IDs de menu dans ui.json (voir
 backend/app/core/api/ui_endpoints.py::validate_menu_ids) — condition nécessaire à la résolution d'un
-chemin d'URL de navigation (ex: /timetable_root/teachers_setting/teachers_preferences_tab).
+chemin d'URL de navigation (ex: /timetable_root/courses_setting/courses_constraints_tab).
 """
 import json
 import os
@@ -44,3 +44,116 @@ class TestRealUiJson:
         from backend.app.core.modules.ui import assembled_ui, menus_for_output
         data = menus_for_output(assembled_ui())
         validate_menu_ids(data)
+
+    def test_module_hue_only_on_menu_roots_and_from_the_palette(self):
+        # Teinte de module (architecture.md § 30, « Une couleur par module ») : `borderColor` se
+        # pose sur une racine du menu, par un NOM de la palette contrôlée de tokens.css — jamais un
+        # code libre (contrastes non garantis), jamais sur une entrée plus profonde (une seule
+        # teinte par module). Le frontend retomberait sinon en silence sur l'ardoise.
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        allowed = {"teal", "slate", "violet", "raspberry"}
+        data = menus_for_output(assembled_ui())
+        bad = [f"{n.get('id')}: {n['borderColor']!r}" for n in data if "borderColor" in n and n["borderColor"] not in allowed]
+        assert not bad, bad
+
+        def deeper(nodes, depth):
+            for node in nodes or []:
+                if isinstance(node, dict):
+                    if depth > 0 and "borderColor" in node:
+                        yield node.get("id")
+                    yield from deeper(node.get("children"), depth + 1)
+        assert list(deeper(data, 0)) == []
+
+    def test_every_screen_target_exists(self):
+        # Les tuiles du tableau de bord (et tout élément qui ouvre un écran) le désignent par l'id
+        # de sa feuille de menu (`"screen": "teachers_setting"`). Aplatir un menu (retirer un
+        # sous-niveau « Liste ») change cet id : sans ce test, la tuile n'ouvrirait plus rien.
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        data = menus_for_output(assembled_ui())
+
+        screens, targets = set(), []
+
+        def walk(node):
+            if isinstance(node, dict):
+                if node.get("panels") and node.get("id"):
+                    screens.add(node["id"])
+                if isinstance(node.get("screen"), str):
+                    targets.append(node["screen"])
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(data)
+        assert targets, "aucune cible d'écran trouvée : le test ne vérifie plus rien"
+        assert not [t for t in targets if t not in screens]
+
+    def test_every_form_field_exists_in_its_resource(self):
+        # Un champ de formulaire dont la clé n'existe pas dans le schéma de sa ressource est ignoré
+        # SANS AUCUN message par la fiche (GenericForm.vue::parseLayoutElement) : constaté sur
+        # « Classes concernées » des contraintes 2 à 2, déclaré `divisions` au lieu de
+        # `division_ids` et donc absent de l'écran — impossible de limiter une contrainte à
+        # certaines classes depuis l'interface.
+        from backend.app.core.api.generic import MODEL_MAP, make_pydantic_model
+        from backend.app.core.modules.ui import assembled_ui
+
+        forms = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                if node.get("component") == "GenericForm" and node.get("resourceKey") \
+                        and (node.get("formConfig") or {}).get("fields"):
+                    forms.append((node["id"], node["resourceKey"], node["formConfig"]["fields"]))
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        def keys(fields):
+            for field in fields:
+                if isinstance(field, str):
+                    yield field
+                elif isinstance(field, dict):
+                    if field.get("type") in ("notebook", "page", "group"):
+                        yield from keys(field.get("children", []))
+                    elif "key" in field and field.get("type") not in ("panel", "separator", "newline"):
+                        yield field["key"]
+
+        walk(assembled_ui())
+        assert forms, "aucun formulaire trouvé : le test ne vérifie plus rien"
+        missing = []
+        for panel_id, resource, fields in forms:
+            properties = make_pydantic_model(MODEL_MAP[resource], include_id=True).model_json_schema()["properties"]
+            missing += [f"{panel_id} ({resource}) : {key}" for key in keys(fields) if key not in properties]
+        assert not missing, "\n".join(missing)
+
+    def test_every_list_column_exists_in_its_resource(self):
+        # Même piège que pour les formulaires : une colonne de liste (listConfig.columns) dont la
+        # clé n'existe pas dans le schéma de sa ressource disparaît sans message (constaté sur la
+        # colonne « Classes concernées » de la liste des contraintes 2 à 2, déclarée `divisions`).
+        from backend.app.core.api.generic import MODEL_MAP, make_pydantic_model
+        from backend.app.core.modules.ui import assembled_ui
+
+        lists = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                columns = (node.get("listConfig") or {}).get("columns")
+                if node.get("component") == "GenericList" and node.get("resourceKey") in MODEL_MAP \
+                        and isinstance(columns, dict):
+                    lists.append((node["id"], node["resourceKey"], list(columns)))
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(assembled_ui())
+        assert lists, "aucune liste à colonnes déclarées : le test ne vérifie plus rien"
+        missing = []
+        for panel_id, resource, keys in lists:
+            properties = make_pydantic_model(MODEL_MAP[resource], include_id=True).model_json_schema()["properties"]
+            missing += [f"{panel_id} ({resource}) : {key}" for key in keys if key not in properties]
+        assert not missing, "\n".join(missing)

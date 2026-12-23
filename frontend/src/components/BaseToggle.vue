@@ -1,6 +1,8 @@
 <template>
   <div class="base-toggle-container" :style="wrapperStyle" :class="{ 'disabled-container': disabled }">
-    <span v-if="$slots.left" class="toggle-label toggle-label-left" :class="{ 'active': !modelValue }" @click="!disabled && $emit('update:modelValue', false)">
+    <!-- Libellés « gauche / droite » : raccourcis à la souris ; au clavier, c'est l'interrupteur
+         lui-même (role="switch") qui porte l'état. -->
+    <span v-if="$slots.left" class="toggle-label toggle-label-left" aria-hidden="true" :class="{ 'active': !modelValue }" @click="!disabled && $emit('update:modelValue', false)">
       <slot name="left"></slot>
     </span>
     
@@ -9,11 +11,21 @@
       'switch-divergent': isDivergent,
       'switch-modified': isModified
     }">
-      <input type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)" />
+      <input
+        type="checkbox"
+        role="switch"
+        :id="inputId"
+        :checked="modelValue"
+        :disabled="disabled"
+        :aria-label="labelId ? undefined : ariaLabel"
+        :aria-describedby="describedBy"
+        :aria-invalid="invalid ? 'true' : undefined"
+        @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
+      />
       <span class="slider round"></span>
     </label>
 
-    <span v-if="$slots.right" class="toggle-label toggle-label-right" :class="{ 'active': modelValue }" @click="!disabled && $emit('update:modelValue', true)">
+    <span v-if="$slots.right" class="toggle-label toggle-label-right" aria-hidden="true" :class="{ 'active': modelValue }" @click="!disabled && $emit('update:modelValue', true)">
       <slot name="right"></slot>
     </span>
   </div>
@@ -26,6 +38,13 @@ defineProps<{
   isDivergent?: boolean;
   isModified?: boolean;
   wrapperStyle?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31). Hors
+  // formulaire (pas de <label for>), ariaLabel nomme l'interrupteur.
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  ariaLabel?: string;
 }>();
 defineEmits<{
   (e: 'update:modelValue', val: boolean): void;
@@ -40,16 +59,16 @@ defineEmits<{
 }
 
 .toggle-label {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: color 0.2s ease;
   user-select: none;
 }
 
 .toggle-label.active {
-  color: var(--text-primary);
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -61,8 +80,9 @@ defineEmits<{
 .switch {
   position: relative;
   display: inline-block;
-  width: 48px;
-  height: 24px;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
 }
 
 .switch input {
@@ -71,6 +91,8 @@ defineEmits<{
   height: 0;
 }
 
+/* Interrupteur sur les jetons (R2/R3) : piste à bordure de champ (≥ 3:1), pastille blanche ;
+   activé, la piste prend l'accent. */
 .slider {
   position: absolute;
   cursor: pointer;
@@ -78,9 +100,9 @@ defineEmits<{
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  transition: .3s;
+  background-color: var(--color-bg-muted);
+  border: 1px solid var(--color-border-control);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .slider:before {
@@ -88,24 +110,31 @@ defineEmits<{
   content: "";
   height: 16px;
   width: 16px;
-  left: 3px;
-  bottom: 3px;
-  background-color: var(--text-secondary);
-  transition: .3s;
+  left: 2px;
+  top: 2px;
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--color-border-strong);
+  transition: transform var(--transition-fast);
 }
 
 input:checked + .slider {
-  background-color: rgba(99, 102, 241, 0.2);
-  border-color: var(--accent-primary);
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 input:checked + .slider:before {
-  transform: translateX(24px);
-  background-color: var(--accent-primary);
+  transform: translateX(18px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* La case réelle est masquée : c'est la piste qui montre le focus clavier (RGAA 10.7). */
+input:focus-visible + .slider {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
 .slider.round {
-  border-radius: 34px;
+  border-radius: var(--radius-pill);
 }
 
 .slider.round:before {
@@ -113,13 +142,14 @@ input:checked + .slider:before {
 }
 
 .switch-divergent .slider {
-  border-color: var(--color-divergent);
-  background-color: rgba(245, 158, 11, 0.1);
+  border-style: dashed;
+  border-color: var(--color-border);
+  background-color: var(--color-bg-muted);
 }
 
 .switch-modified .slider {
-  border-color: var(--color-modified);
-  background-color: rgba(16, 185, 129, 0.1);
+  border-color: var(--color-warning);
+  background-color: var(--color-warning-bg);
 }
 
 .disabled-switch {

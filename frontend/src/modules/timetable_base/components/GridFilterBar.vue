@@ -1,11 +1,28 @@
 <template>
-  <div class="filter-bar glass-morphism">
-    <!-- 1. Établissement (School Selector) -->
-    <div class="filter-item" v-if="!hideSchoolSelector && schools && schools.length > 0">
-      <label>{{ $gettext('Établissement :') }}</label>
-      <select 
-        :value="schoolId === null ? '' : schoolId" 
-        @change="$emit('update:schoolId', ($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)" 
+  <!-- Barre de filtres de la grille (spec.md, « Filtres Cumulatifs » § 5). Dans le visualiseur, elle
+       ne garde que les ressources ; semaines, période, présentation et aides au placement passent
+       dans le panneau de réglages (GridSettingsPanel.vue), rappelés par des puces quand semaines
+       ou période filtrent les cours. En mode vœux, semaine et période restent en ligne : elles
+       servent à la saisie. -->
+  <div class="filter-bar">
+    <!-- Téléphone : les filtres de ressources sont rangés dans un tiroir bas (.phone-sheet, main.css),
+         ouvert par ce bouton qui rappelle la sélection. Au-delà, bouton et en-tête sont masqués et le
+         tiroir s'efface (display: contents) : la barre reste telle quelle. -->
+    <button type="button" class="filters-toggle" :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = true">
+      <BaseIcon name="search" /> <span class="filters-toggle-label">{{ selectionSummary || $gettext('Filtres') }}</span>
+    </button>
+    <div v-if="filtersOpen" class="filter-drawer-backdrop" aria-hidden="true" @click="filtersOpen = false"></div>
+    <div class="filter-drawer phone-sheet" :class="{ 'is-open': filtersOpen }" @keydown.esc="filtersOpen = false">
+    <div class="filter-drawer-header">
+      <span>{{ $gettext('Filtres') }}</span>
+      <button type="button" class="filter-chip-x" :aria-label="$gettext('Fermer')" @click="filtersOpen = false"><BaseIcon name="x" /></button>
+    </div>
+    <div class="filter-item" v-if="!hideSchoolSelector && schools && schools.length > 1">
+      <label :for="`${uid}-school`">{{ $gettext('Établissement') }}</label>
+      <select
+        :id="`${uid}-school`"
+        :value="schoolId === null ? '' : schoolId"
+        @change="$emit('update:schoolId', ($event.target as HTMLSelectElement).value ? Number(($event.target as HTMLSelectElement).value) : null)"
         class="select-custom"
       >
         <option value="">{{ $gettext('Tous') }}</option>
@@ -13,153 +30,102 @@
       </select>
     </div>
 
-    <!-- 2. Resource Selectors -->
     <template v-if="mode === 'timetable' || (mode === 'preference' && !hideResourceSelectors)">
-      <div 
-        v-for="rt in resourceTypes" 
-        :key="rt.key" 
-        class="filter-item resource-multi-select" 
-        style="position: relative;"
-      >
-        <label>{{ rt.label }} :</label>
-        <button 
-          class="select-custom" 
-          style="text-align: left; cursor: pointer; min-width: 140px; display: flex; justify-content: space-between; align-items: center;"
-          @click="openDropdown(rt.key, $event)"
-        >
-          <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 8px;">
-            {{ getSelectionLabel(rt) }}
-          </span>
-          <span style="font-size: 10px;">&#9660;</span>
-        </button>
-      </div>
-
-      <!-- Overlay transparent pour fermer au clic exterieur -->
-      <div 
-        v-if="openDropdownType"
-        style="position: fixed; inset: 0; z-index: 998;"
-        @click="openDropdownType = null"
+      <ResourceFilterPicker
+        v-for="rt in resourceTypes"
+        :key="rt.key"
+        :label="rt.label"
+        :icon="rt.icon"
+        :allLabel="rt.allLabel"
+        :options="rt.options"
+        :modelValue="rt.selected"
+        :pendingCounts="pendingCounts[rt.key] || {}"
+        @update:modelValue="(ids: number[]) => emitUpdateForType(rt.key, ids)"
       />
-
-      <!-- Dropdown teleporté dans body pour éviter overflow:hidden -->
-      <Teleport to="body">
-        <div 
-          v-if="openDropdownType"
-          class="resource-dropdown-panel"
-          style="position: fixed; z-index: 999; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: 0 4px 16px rgba(0,0,0,0.18); max-height: 280px; overflow-y: auto; min-width: 240px;"
-          :style="dropdownPos"
-          @click.stop
-        >
-          <div style="padding: 4px 8px; border-bottom: 1px solid #eee; display: flex; gap: 8px;">
-            <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectAll(openDropdownType)">{{ $gettext('Tout') }}</button>
-            <button class="btn btn-sm" style="flex: 1; padding: 2px; font-size: 11px;" @click="selectNone(openDropdownType)">{{ $gettext('Rien') }}</button>
-          </div>
-          <label v-for="r in getActiveList(openDropdownType)" :key="r.id" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin: 0; cursor: pointer; border-bottom: 1px solid var(--border-color);">
-            <input 
-              type="checkbox" 
-              :value="r.id" 
-              :checked="isResourceSelected(openDropdownType, r.id)"
-              @change="onResourceCheckboxToggle(openDropdownType, r.id, $event)"
-            />
-            <span style="flex: 1; font-size: 13px;">{{ r.display_name }}</span>
-          </label>
-          <div v-if="getActiveList(openDropdownType).length === 0" style="padding: 12px; color: var(--text-muted); text-align: center; font-size: 13px;">{{ $gettext('Aucune ressource') }}</div>
-        </div>
-      </Teleport>
     </template>
-    
-    <!-- Alternation (Week Type) -->
-    <div class="filter-item" v-if="!hideWeekSelector">
-      <label>{{ $gettext('Semaine :') }}</label>
-      <select 
-        :value="weekType" 
-        @change="$emit('update:weekType', ($event.target as HTMLSelectElement).value as 'W' | 'A' | 'B')"
-        class="select-custom select-small"
-      >
-        <option value="W">{{ $gettext('Toutes') }}</option>
-        <option value="A">{{ $gettext('Semaine A') }}</option>
-        <option value="B">{{ $gettext('Semaine B') }}</option>
-      </select>
     </div>
 
-    <!-- Periods -->
-    <div class="filter-item periods-group" v-if="!hidePeriodSelector">
-      <label>{{ $gettext('Période :') }}</label>
-      <select 
-        :value="periodTypeId === null ? '' : periodTypeId" 
-        @change="onPeriodTypeSelect" 
-        class="select-custom select-small"
-      >
-        <option value="">{{ $gettext('Annuelle') }}</option>
-        <option v-for="pt in filteredPeriodTypes" :key="pt.id" :value="pt.id">
-          {{ pt.label || pt.name }}
-        </option>
-      </select>
-
-      <!-- Checkboxes for periods belonging to the active type -->
-      <div class="periods-checkboxes" v-if="periodTypeId && periodsOfType.length > 0">
-        <label v-for="p in periodsOfType" :key="p.id" class="checkbox-wrapper">
-          <input 
-            type="checkbox" 
-            :value="p.id" 
-            :checked="periodIds.includes(p.id)"
-            @change="onPeriodCheckboxToggle(p.id, $event)"
-            class="checkbox-custom"
-          />
-          <span class="checkbox-text">{{ p.name }}</span>
-        </label>
+    <template v-if="mode === 'preference'">
+      <div class="filter-item" v-if="!hideWeekSelector">
+        <label :for="`${uid}-week`">{{ $gettext('Semaine') }}</label>
+        <select
+          :id="`${uid}-week`"
+          :value="weekType"
+          @change="$emit('update:weekType', ($event.target as HTMLSelectElement).value as 'W' | 'A' | 'B')"
+          class="select-custom select-small"
+        >
+          <option value="W">{{ $gettext('Toutes') }}</option>
+          <option value="A">{{ $gettext('Semaine A') }}</option>
+          <option value="B">{{ $gettext('Semaine B') }}</option>
+        </select>
       </div>
-    </div>
 
-    <!-- Spacer pour pousser les actions vers la droite quand il y a de la place -->
+      <div class="filter-item periods-group" v-if="!hidePeriodSelector">
+        <label :for="`${uid}-period`">{{ $gettext('Période') }}</label>
+        <select :id="`${uid}-period`" :value="periodTypeId === null ? '' : periodTypeId" @change="onPeriodTypeSelect" class="select-custom select-small">
+          <option value="">{{ $gettext('Annuelle') }}</option>
+          <option v-for="pt in filteredPeriodTypes" :key="pt.id" :value="pt.id">
+            {{ pt.label || pt.name }}
+          </option>
+        </select>
+
+        <div class="periods-checkboxes" v-if="periodTypeId && periodsOfType.length > 0">
+          <label v-for="p in periodsOfType" :key="p.id" class="checkbox-wrapper">
+            <input
+              type="checkbox"
+              :value="p.id"
+              :checked="periodIds.includes(p.id)"
+              @change="onPeriodCheckboxToggle(p.id, $event)"
+              class="checkbox-custom"
+            />
+            <span class="checkbox-text">{{ p.name }}</span>
+          </label>
+        </div>
+      </div>
+    </template>
+
     <div class="filter-spacer"></div>
 
-    <div v-if="showAutoTargetToggle" class="filter-item" :title="$gettext('Sélectionne automatiquement les ressources (classe, enseignant, etc.) du cours sur lequel vous cliquez pour filtrer la vue.')">
-      <label>{{ $gettext('Ciblage auto :') }}</label>
-      <BaseToggle v-model="autoTarget">
-        <template #left>{{ $gettext('Désactivé') }}</template>
-        <template #right>{{ $gettext('Activé') }}</template>
-      </BaseToggle>
-    </div>
+    <template v-if="mode === 'timetable'">
+      <!-- Puces des filtres cachés dans le panneau de réglages (la croix rétablit le défaut). -->
+      <span v-if="weekType !== 'W'" class="filter-chip" :class="`filter-chip-week-${weekType}`">
+        {{ weekType === 'A' ? $gettext('Semaine A seule') : $gettext('Semaine B seule') }}
+        <button type="button" class="filter-chip-x" :aria-label="$gettext('Afficher les deux semaines')" @click="$emit('update:weekType', 'W')"><BaseIcon name="x" /></button>
+      </span>
+      <span v-if="periodTypeId !== null && selectedPeriodNames" class="filter-chip">
+        {{ selectedPeriodNames }}
+        <button type="button" class="filter-chip-x" :aria-label="$gettext('Afficher toute l\'année')" @click="resetPeriod"><BaseIcon name="x" /></button>
+      </span>
+    </template>
 
-    <div class="filter-item" v-if="mode === 'timetable'">
-      <label>{{ $gettext('Mise en page :') }}</label>
-      <select v-model="layoutMode" class="select-custom" style="min-width: 180px;">
-        <option value="merged">{{ $gettext('Assemblé sur la grille') }}</option>
-        <option value="resource_columns">{{ $gettext('Une colonne par ressource') }}</option>
-        <option value="resource_grids">{{ $gettext('Une grille par ressource') }}</option>
-      </select>
-    </div>
-    
-    <div class="filter-item" v-if="mode === 'timetable' && showPlacementAssistantToggle" :title="$gettext('Lorsqu\'activé et qu\'un seul cours est sélectionné, affiche une carte de chaleur colorant chaque créneau selon le score du solveur (Vert = optimal, Orange = sous-optimal, Rouge = conflit). Au survol, les contraintes violées ou respectées sont détaillées.')">
-      <label>{{ $gettext('Placement assisté :') }}</label>
-      <BaseToggle v-model="placementAssistantActive">
-        <template #left>{{ $gettext('Désactivé') }}</template>
-        <template #right>{{ $gettext('Activé') }}</template>
-      </BaseToggle>
-    </div>
-    
-    <div class="filter-item" v-if="mode === 'timetable'" :title="$gettext('Interrupteur permettant d\'alterner entre une vue compacte (où l\'on voit les cours composés) et une vue détaillée (où l\'on voit le détail des composants pour chaque cours composé).')">
-      <label>{{ $gettext('Affichage :') }}</label>
-      <BaseToggle v-model="isDetailedView">
-        <template #left>{{ $gettext('Compact') }}</template>
-        <template #right>{{ $gettext('Détaillé') }}</template>
-      </BaseToggle>
-    </div>
-    
     <slot name="actions"></slot>
+
+    <GridSettingsPanel
+      v-if="mode === 'timetable'"
+      :weekType="weekType"
+      :periodTypeId="periodTypeId"
+      :periodIds="periodIds"
+      :periodTypes="hidePeriodSelector ? [] : filteredPeriodTypes"
+      :periods="schoolPeriods"
+      :showAutoTargetToggle="showAutoTargetToggle"
+      :showPlacementAssistantToggle="showPlacementAssistantToggle"
+      @update:weekType="$emit('update:weekType', $event)"
+      @update:periodTypeId="$emit('update:periodTypeId', $event)"
+      @update:periodIds="$emit('update:periodIds', $event)"
+    >
+      <template v-if="$slots['settings-extra']" #extra><slot name="settings-extra"></slot></template>
+    </GridSettingsPanel>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import BaseToggle from '../../../components/BaseToggle.vue';
-import { $gettext, $ngettext } from '../../../i18n';
-import { useGridStore } from '../../../stores/grid';
-import { storeToRefs } from 'pinia';
+import { computed, ref, useId } from 'vue';
+import BaseIcon from '../../../components/BaseIcon.vue';
+import GridSettingsPanel from './GridSettingsPanel.vue';
+import ResourceFilterPicker from './ResourceFilterPicker.vue';
+import { $gettext } from '../../../i18n';
 
-const gridStore = useGridStore();
-const { autoTarget, layoutMode, placementAssistantActive, isDetailedView } = storeToRefs(gridStore);
+const uid = `gfb-${useId()}`;
 
 const props = withDefaults(defineProps<{
   mode?: 'timetable' | 'preference';
@@ -187,6 +153,8 @@ const props = withDefaults(defineProps<{
   hidePeriodSelector?: boolean;
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
+  // Cours à placer par ressource, par type (teacher, non_teaching_staff, division, classroom).
+  pendingCounts?: Record<string, Record<number, number>>;
 }>(), {
   mode: 'timetable',
   schools: () => [],
@@ -209,7 +177,8 @@ const props = withDefaults(defineProps<{
   hideWeekSelector: false,
   hidePeriodSelector: false,
   showAutoTargetToggle: true,
-  showPlacementAssistantToggle: true
+  showPlacementAssistantToggle: true,
+  pendingCounts: () => ({}),
 });
 
 const emit = defineEmits<{
@@ -244,74 +213,20 @@ const filteredClassrooms = computed(() => {
   return props.classrooms.filter(c => c.school_id === props.schoolId);
 });
 
+const toOptions = (list: any[]) => list.map((r: any) => ({ id: r.id, label: r.display_name || r.name || String(r.id) }));
+
 const resourceTypes = computed(() => [
-  { key: 'teacher', label: `👨‍🏫 ${$gettext('Ens.')}`, list: filteredTeachers.value, selected: props.selectedTeacherIds },
-  { key: 'non_teaching_staff', label: `🧑‍💼 ${$gettext('Pers.')}`, list: filteredNonTeachingStaffs.value, selected: props.selectedNonTeachingStaffIds },
-  { key: 'division', label: `🎒 ${$gettext('Classe')}`, list: filteredDivisions.value, selected: props.selectedDivisionIds },
-  { key: 'classroom', label: `🏢 ${$gettext('Salle')}`, list: filteredClassrooms.value, selected: props.selectedClassroomIds }
+  { key: 'teacher', label: $gettext('Enseignants'), icon: 'teacher', allLabel: $gettext('Tous'), options: toOptions(filteredTeachers.value), selected: props.selectedTeacherIds },
+  { key: 'non_teaching_staff', label: $gettext('Personnels'), icon: 'briefcase', allLabel: $gettext('Tous'), options: toOptions(filteredNonTeachingStaffs.value), selected: props.selectedNonTeachingStaffIds },
+  { key: 'division', label: $gettext('Classes'), icon: 'users', allLabel: $gettext('Toutes'), options: toOptions(filteredDivisions.value), selected: props.selectedDivisionIds },
+  { key: 'classroom', label: $gettext('Salles'), icon: 'building', allLabel: $gettext('Toutes'), options: toOptions(filteredClassrooms.value), selected: props.selectedClassroomIds },
 ]);
 
-const openDropdownType = ref<string | null>(null);
-const dropdownPos = ref<Record<string, string>>({});
-
-function openDropdown(type: string, event: MouseEvent) {
-  if (openDropdownType.value === type) {
-    openDropdownType.value = null;
-    return;
-  }
-  const btn = (event.currentTarget as HTMLElement);
-  const rect = btn.getBoundingClientRect();
-  dropdownPos.value = {
-    top: (rect.bottom + 4) + 'px',
-    left: rect.left + 'px',
-    width: Math.max(rect.width, 240) + 'px',
-  };
-  openDropdownType.value = type;
-}
-
-function getActiveList(type: string) {
-  const rt = resourceTypes.value.find(rt => rt.key === type);
-  return rt ? rt.list : [];
-}
-
-function isResourceSelected(type: string, id: number) {
-  const rt = resourceTypes.value.find(rt => rt.key === type);
-  return rt ? rt.selected.includes(id) : false;
-}
-
-function getSelectionLabel(rt: any) {
-  if (rt.selected.length === 0) return $gettext('Tous');
-  if (rt.selected.length === 1) {
-    const item = rt.list.find((r: any) => r.id === rt.selected[0]);
-    return item ? item.display_name : $gettext('1 sélectionné');
-  }
-  return $ngettext('%{count} sélectionnés', '%{count} sélectionnés', rt.selected.length, { count: rt.selected.length });
-}
-
-function onResourceCheckboxToggle(type: string, id: number, event: Event) {
-  const checked = (event.target as HTMLInputElement).checked;
-  const rt = resourceTypes.value.find(rt => rt.key === type);
-  if (!rt) return;
-  
-  let newIds = [...rt.selected];
-  if (checked) {
-    if (!newIds.includes(id)) newIds.push(id);
-  } else {
-    newIds = newIds.filter(x => x !== id);
-  }
-  
-  emitUpdateForType(type, newIds);
-}
-
-function selectAll(type: string) {
-  const rt = resourceTypes.value.find(rt => rt.key === type);
-  if (!rt) return;
-  emitUpdateForType(type, rt.list.map((r: any) => r.id));
-}
-
-function selectNone(type: string) {
-  emitUpdateForType(type, []);
-}
+// Tiroir des filtres (téléphone) et rappel de la sélection sur son bouton (« 6A », « Prof X, 6B »).
+const filtersOpen = ref(false);
+const selectionSummary = computed(() => resourceTypes.value
+  .flatMap((rt) => rt.options.filter((o) => rt.selected.includes(o.id)).map((o) => o.label))
+  .join(', '));
 
 function emitUpdateForType(type: string, ids: number[]) {
   if (type === 'teacher') emit('update:selectedTeacherIds', ids);
@@ -329,6 +244,20 @@ const filteredPeriodTypes = computed(() => {
   const activePtIds = Array.from(new Set(relevantPeriods.map(p => p.period_type_id)));
   return props.periodTypes.filter(pt => activePtIds.includes(pt.id));
 });
+
+// Périodes de l'établissement choisi (toutes sans établissement).
+const schoolPeriods = computed(() => props.schoolId ? props.periods.filter(p => p.school_id === props.schoolId) : props.periods);
+
+// Puce « T1, T2 » : périodes cochées du type choisi.
+const selectedPeriodNames = computed(() => schoolPeriods.value
+  .filter(p => p.period_type_id === props.periodTypeId && props.periodIds.includes(p.id))
+  .map(p => p.name)
+  .join(', '));
+
+function resetPeriod() {
+  emit('update:periodTypeId', null);
+  emit('update:periodIds', []);
+}
 
 const periodsOfType = computed(() => {
   if (!props.periodTypeId) return [];
@@ -379,15 +308,84 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 12px 16px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  gap: 10px 14px;
+  padding: 9px 14px;
+  /* Fond blanc, comme la barre latérale du visualiseur (pas de fond teinté) ; un seul filet
+     dessous : la barre est posée en haut d'un panneau nu ou d'une carte (SplitPanel.vue). */
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   align-items: center;
+}
+
+/* Puces des filtres cachés (semaines, période). Semaine : couleurs des pastilles A et B des cartes
+   de cours (CourseCard.vue). */
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 3px 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-accent-border);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-hover, var(--color-accent));
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.filter-chip-week-A {
+  background: rgba(14, 165, 233, 0.2);
+  border-color: rgba(2, 132, 199, 0.45);
+  color: rgb(2, 132, 199);
+}
+
+.filter-chip-week-B {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(180, 83, 9, 0.4);
+  color: rgb(180, 83, 9);
+}
+
+.filter-chip-x {
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  --icon-size: 12px;
+}
+
+.filter-chip-x:hover {
+  background: rgba(0, 0, 0, 0.08);
 }
 
 .filter-spacer {
   flex: 1 0 0;
+}
+
+/* Tiroir des filtres : sans effet au-delà du téléphone. */
+.filter-drawer { display: contents; }
+.filters-toggle, .filter-drawer-header, .filter-drawer-backdrop { display: none; }
+@media (max-width: 639px) {
+  .filters-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto;
+    min-height: var(--target-min); padding: 0 12px;
+    border: 1px solid var(--color-border-control); border-radius: var(--radius-control);
+    background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .filters-toggle-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-drawer { display: none; }
+  .filter-drawer.is-open {
+    display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+    z-index: 5000; padding: 12px 16px 20px; background: var(--color-surface);
+  }
+  .filter-drawer-header { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+  .filter-drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 4999; }
 }
 
 .filter-item {
@@ -399,7 +397,7 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
 .filter-item > label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .periods-group {
@@ -413,7 +411,7 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
   gap: 12px;
   margin-left: 12px;
   padding-left: 12px;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 .checkbox-wrapper {
@@ -422,12 +420,12 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
   gap: 6px;
   cursor: pointer;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .checkbox-custom {
   cursor: pointer;
-  accent-color: var(--accent-primary);
+  accent-color: var(--color-accent);
 }
 
 .checkbox-text {

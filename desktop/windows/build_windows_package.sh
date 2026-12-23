@@ -165,8 +165,11 @@ printf '%s\r\n' "DLLs" "Lib" "Lib\\site-packages" "..\\app" "import site" > "$AP
 
 log "Dépendances Python win_amd64 (contraintes : versions du venv testé)"
 "$VENV_PY" -m pip freeze | grep -viE '^(-e |klepsydrix)|@ file:' > "$WORK_DIR/constraints.txt"
+# Dépendances publiées seulement en sources (pur Python, odfpy) : wheels universelles construites ici.
+rm -rf "$WORK_DIR/wheelhouse"
+"$BASE_DIR/backend/tools/pure_python_wheels.sh" "$VENV_PY" "$WORK_DIR/constraints.txt" "$WORK_DIR/wheelhouse"
 uv pip install --quiet --target "$APP/python/Lib/site-packages" \
-  --python-platform "$TARGET" --python-version "$PY_MINOR" --only-binary :all: \
+  --python-platform "$TARGET" --python-version "$PY_MINOR" --only-binary :all: --find-links "$WORK_DIR/wheelhouse" \
   -r "$BASE_DIR/desktop/requirements-windows.txt" -c "$WORK_DIR/constraints.txt" "$WHEEL"
 for forbidden in timefold jpype JPype1 psycopg; do
   if ls "$APP/python/Lib/site-packages" | grep -qi "^$forbidden"; then

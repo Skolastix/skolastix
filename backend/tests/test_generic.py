@@ -371,6 +371,34 @@ class TestChampsDesWizards:
         )
 
 
+def test_les_methodes_des_actions_declarees_sont_appelables_a_distance():
+    """
+    Toute méthode qu'une action de `__actions__` fait appeler par l'interface (action groupée
+    `bulk_api` : la méthode porte l'id de l'action ; assistant : `rpc` de chaque étape et
+    `cancelRpc`) doit porter @requires_access, sinon l'endpoint RPC la refuse (403, « non décorée
+    @requires_access ») dès qu'un utilisateur est connecté. Constaté avec Service.align_bulk et
+    unalign_bulk, appelées depuis les tableaux croisés de la pré-rentrée.
+    """
+    from backend.app.core.api.generic import MODEL_MAP
+
+    non_decorees = []
+    for resource, model in sorted(MODEL_MAP.items()):
+        for action in getattr(model, "__actions__", []) or []:
+            if action.get("type") == "bulk_api":
+                noms = [action["id"]]
+            elif action.get("type") == "wizard":
+                noms = [step["rpc"] for step in action.get("steps", []) if step.get("rpc")]
+                noms += [action["cancelRpc"]] if action.get("cancelRpc") else []
+            else:
+                continue
+            for nom in noms:
+                methode = getattr(model, nom, None)
+                if methode is None or getattr(methode, "_requires_access", None) is None:
+                    non_decorees.append(f"{resource}.{nom}")
+
+    assert not non_decorees, "Méthodes d'action sans @requires_access : " + ", ".join(non_decorees)
+
+
 def test_les_methodes_internes_ne_sont_jamais_appelables_a_distance(db_session):
     """
     Voir generic.py::_check_rpc_access. L'endpoint RPC générique résout la méthode par son NOM,
@@ -382,3 +410,37 @@ def test_les_methodes_internes_ne_sont_jamais_appelables_a_distance(db_session):
 
     assert response.status_code == 403
     assert "interne" in response.json()["detail"]
+
+
+def _materials(db_session: Session, count: int) -> list[int]:
+    items = []
+    for index in range(count):
+        material = Material(code=f"KIT_{index}", name=f"Kit {index}", quantity=1)
+        material._via_crud_mixin_create = True
+        items.append(material)
+    db_session.add_all(items)
+    db_session.commit()
+    return [material.id for material in items]
+
+
+def test_bulk_delete_supprime_toute_la_selection(db_session: Session):
+    ids = _materials(db_session, 3)
+    response = client.post("/api/generic/materials/bulk_delete", json={"ids": ids[:2]})
+    assert response.status_code == 200
+    assert response.json() == {"status": "success", "deleted": 2}
+    remaining = client.get("/api/generic/materials").json()
+    assert [item["id"] for item in remaining["items"]] == [ids[2]]
+
+
+def test_bulk_delete_tout_ou_rien_si_un_id_manque(db_session: Session):
+    ids = _materials(db_session, 2)
+    response = client.post("/api/generic/materials/bulk_delete", json={"ids": [ids[0], 999999]})
+    assert response.status_code == 403
+    # Rien n'a été supprimé, pas même la ligne existante.
+    assert client.get("/api/generic/materials").json()["total"] == 2
+
+
+def test_bulk_delete_liste_vide(db_session: Session):
+    response = client.post("/api/generic/materials/bulk_delete", json={"ids": []})
+    assert response.status_code == 200
+    assert response.json()["deleted"] == 0

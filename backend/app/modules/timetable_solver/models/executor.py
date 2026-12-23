@@ -27,7 +27,8 @@ from backend.app.core.exclusive_mode import (
     JOB_QUEUED, cancel_queued_job, claim_job, clear_exclusive_mode, read_job, recover_job, request_job,
 )
 from backend.app.core.runtime_files import FileLock, runtime_directory
-from backend.app.core.i18n import _
+from backend.app.core.i18n import N_, _
+from backend.app.core import notifications
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.modules.timetable_solver.models.job_kinds import build_phases, total_steps
 from backend.app.modules.timetable_solver.models.solver_orchestration import (
@@ -35,6 +36,45 @@ from backend.app.modules.timetable_solver.models.solver_orchestration import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Notifications de fin de calcul (architecture.md § 32.E) : à celui qui l'a demandé, sur ses appareils
+# abonnés. Le calcul dans le navigateur (mode client) n'en passe pas par ici : l'onglet qui calcule
+# prévient lui-même (frontend, services/pwa.ts).
+notifications.register_event("solver_done", N_("Calcul terminé"))
+notifications.register_event("solver_failed", N_("Calcul en échec"))
+notifications.register_event("solver_stopped", N_("Calcul arrêté"))
+_OUTCOME_EVENTS = {
+    "done": ("solver_done", N_("{kind} : calcul terminé.")),
+    "stopped": ("solver_stopped", N_("{kind} : calcul arrêté.")),
+    "failed": ("solver_failed", N_("{kind} : le calcul a échoué.")),
+    "interrupted": ("solver_failed", N_("{kind} : le calcul a été interrompu.")),
+}
+_KIND_LABELS = {
+    "COURSE_PLACEMENT": N_("Placement automatique"),
+    "CLASSROOM_ASSIGNMENT": N_("Attribution des salles"),
+    "OPTIMIZE_COURSE_PLACEMENT": N_("Optimisation de l'emploi du temps"),
+}
+
+
+def _notify_job_end(session_for: Callable, slug: str) -> None:
+    """Prévient le demandeur d'un calcul qui vient de finir (issue lue en base). Ne lève jamais."""
+    if not notifications.is_enabled():
+        return
+    try:
+        db = session_for(slug)
+        try:
+            job = read_job(db)
+        finally:
+            db.close()
+        requested_by = str((job or {}).get("requested_by") or "")
+        if not requested_by.isdigit() or job.get("outcome") not in _OUTCOME_EVENTS:
+            return
+        event, message = _OUTCOME_EVENTS[job["outcome"]]
+        kind = _(_KIND_LABELS.get(job["kind"], N_("Calcul automatique")))
+        notifications.notify(slug, int(requested_by), event, "Skolastix", _(message, kind=kind),
+                             "/timetable_root/timetable_viewer")
+    except Exception:
+        logger.exception("Notification de fin de calcul de « %s » impossible.", slug)
 
 LOCK_FILE = "solver_executor.lock"
 
@@ -229,6 +269,7 @@ class SolveExecutor:
     def _finished(self, slug: str) -> None:
         with self._lock:
             self._running.pop(slug, None)
+        _notify_job_end(self._session_for, slug)
         # Une nouvelle demande pour cette base a pu arriver entre la fin du calcul en base et ce
         # point (son `wake` l'a vue encore en cours et l'a laissée) : relire la ligne la rattrape.
         try:

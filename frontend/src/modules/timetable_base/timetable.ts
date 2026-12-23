@@ -9,7 +9,7 @@ import { getAppHost, getModuleHooks } from '../registry';
 import type { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../types';
 import * as api from '../../services/api';
 import { useDataStore } from '../../stores/data';
-import { useGridStore } from '../../stores/grid';
+import { useGridStore, readGridPreferences, writeGridPreferences } from '../../stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
 import { getTimeslotHour } from '../../composables/useTimeslotGrid';
 import { $gettext } from '../../i18n';
@@ -31,9 +31,18 @@ export const selectedTeacherIds = ref<number[]>([]);
 export const selectedNonTeachingStaffIds = ref<number[]>([]);
 export const selectedDivisionIds = ref<number[]>([]);
 export const selectedClassroomIds = ref<number[]>([]);
+// Semaines et période sont mémorisées dans le navigateur avec les autres réglages de la grille
+// (stores/grid.ts, une clé par base) : relues dans setupTimetable, une fois la base connue.
 export const weekType = ref<'W' | 'A' | 'B'>('W');
 export const periodTypeId = ref<number | null>(null);
 export const periodIds = ref<number[]>([]);
+
+/** Semaines et période par défaut (« Rétablir les réglages par défaut », croix des puces). */
+export function resetWeekAndPeriod() {
+  weekType.value = 'W';
+  periodTypeId.value = null;
+  periodIds.value = [];
+}
 export const schoolId = ref<number | null>(null);
 
 // Listes chargées pendant l'affichage de la grille (voir TimetableView.vue).
@@ -92,6 +101,19 @@ export function toggleCourseSelection(id: number, event?: MouseEvent) {
       selectedDivisionIds.value = [];
       selectedClassroomIds.value = [];
     }
+  }
+}
+
+// Désélection (clic en dehors d'un cours, Échap, voir spec.md « Sélection des Cours » § 6) : même
+// effet que désélectionner le dernier cours, ciblage auto compris (il vide alors les filtres).
+export function clearCourseSelection() {
+  if (gridStore.selectedCourseIds.length === 0) return;
+  gridStore.clearCourseSelection();
+  if (gridStore.autoTarget) {
+    selectedTeacherIds.value = [];
+    selectedNonTeachingStaffIds.value = [];
+    selectedDivisionIds.value = [];
+    selectedClassroomIds.value = [];
   }
 }
 
@@ -156,6 +178,7 @@ export async function loadData() {
     divisions.value = divisionsRes.items;
     classrooms.value = classroomsRes.items;
 
+    ownTeacherId = await resolveOwnTeacherId();
     updateDefaultSelection();
 
     try {
@@ -169,9 +192,23 @@ export async function loadData() {
 }
 
 
+// « Mon emploi du temps » (spec.md, « Tablette et téléphone ») : un compte rattaché à un enseignant
+// ouvre le visualiseur sur cet enseignant, sur tout appareil ; sinon, la première classe.
+let ownTeacherId: number | null = null;
+async function resolveOwnTeacherId(): Promise<number | null> {
+  try {
+    const me = await api.fetchWhoAmICached();
+    return teachers.value.find((t) => t.user_id === me.id)?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function updateDefaultSelection() {
   if (selectedDivisionIds.value.length === 0 && selectedTeacherIds.value.length === 0 && selectedClassroomIds.value.length === 0 && selectedNonTeachingStaffIds.value.length === 0) {
-    if (divisions.value.length > 0) {
+    if (ownTeacherId !== null && teachers.value.some((t) => t.id === ownTeacherId)) {
+      selectedTeacherIds.value = [ownTeacherId];
+    } else if (divisions.value.length > 0) {
       selectedDivisionIds.value = [divisions.value[0].id];
     }
   }
@@ -244,7 +281,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
           )
         );
         if (unsuitedPref) {
-          host().notify('error', '🚨 ' + $gettext('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !'));
+          host().notify('error', $gettext('Alerte : Créneau verrouillé ou indisponible (Rouge) pour cette ressource !'));
         }
       } catch (e) {
         console.warn("Could not check preferences", e);
@@ -407,7 +444,7 @@ function formTimeOptions() {
   if (timeOptions.length === 0) {
     timeOptions.push({
       value: '',
-      label: `⚠️ ${$gettext('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')}`
+      label: $gettext('Veuillez d\'abord générer la grille des créneaux (Paramètres > Périodes)')
     });
   }
   return timeOptions;
@@ -416,6 +453,27 @@ function formTimeOptions() {
 export function setupTimetable(_appHost: AppHost): AppHooks {
   dataStore = useDataStore();
   gridStore = useGridStore();
+
+  // Semaines et période mémorisées (voir stores/grid.ts) ; une période disparue de la base est
+  // oubliée dès que la liste des périodes est chargée (watch de periodsList ci-dessous).
+  const saved = readGridPreferences();
+  if (['W', 'A', 'B'].includes(saved.weekType)) weekType.value = saved.weekType;
+  if (typeof saved.periodTypeId === 'number') periodTypeId.value = saved.periodTypeId;
+  if (Array.isArray(saved.periodIds)) periodIds.value = saved.periodIds.filter((id: unknown) => typeof id === 'number');
+  watch([weekType, periodTypeId, periodIds], () => {
+    writeGridPreferences({ weekType: weekType.value, periodTypeId: periodTypeId.value, periodIds: periodIds.value });
+  }, { deep: true });
+  watch(periodsList, (periods) => {
+    if (!periods.length || periodTypeId.value === null) return;
+    const ofType = periods.filter((p: any) => p.period_type_id === periodTypeId.value).map((p: any) => p.id);
+    if (ofType.length === 0) {
+      periodTypeId.value = null;
+      periodIds.value = [];
+      return;
+    }
+    const kept = periodIds.value.filter(id => ofType.includes(id));
+    periodIds.value = kept.length ? kept : ofType;
+  });
 
   watch(schoolId, () => {
     selectedTeacherIds.value = [];

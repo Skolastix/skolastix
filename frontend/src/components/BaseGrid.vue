@@ -13,8 +13,10 @@
 
         <!-- En-têtes des ressources (si activé) -->
         <template v-if="layoutMode === 'resource_columns' && activeResources && activeResources.length > 0">
+          <!-- Collée juste sous la ligne des jours : top = hauteur de cette ligne (40 px, voir
+               computedGridTemplateRows) ; une valeur plus grande laisserait un jour entre les deux. -->
           <template v-for="day in days" :key="'res-row-'+day.value">
-            <div v-for="res in activeResources" :key="res.id" class="grid-header-cell resource-header-cell" style="top: 50px; z-index: 11; font-size: 0.85em; font-weight: normal; border-top: none; background-color: var(--bg-surface);">
+            <div v-for="res in activeResources" :key="res.id" class="grid-header-cell resource-header-cell" style="top: 40px; z-index: 11; font-size: 0.85em; font-weight: normal; border-top: none; background-color: var(--color-bg-muted);">
               {{ res.display_name }}
             </div>
           </template>
@@ -115,7 +117,7 @@
       </div>
 
       <div v-else class="no-timeslots-error">
-        <div class="error-icon">⚠️</div>
+        <BaseIcon name="alert-triangle" class="error-icon" />
         <div class="error-title">{{ $gettext('Aucun créneau horaire configuré') }}</div>
         <div class="error-desc">{{ $gettext('Veuillez configurer les créneaux horaires afin d\'afficher la grille.') }}</div>
       </div>
@@ -127,6 +129,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useTimeslotGrid } from '../composables/useTimeslotGrid';
 import { $gettext } from '../i18n';
@@ -197,7 +200,9 @@ const computedGridTemplateColumns = computed(() => {
       }
       return `${columnWidths.value[col.dayValue]}px`;
     }
-    return `minmax(0, 1fr)`;
+    // --grid-day-min : largeur minimale d'un jour, nulle par défaut ; sur téléphone, main.css la
+    // porte à la largeur de l'écran (un jour par écran, défilement aimanté).
+    return `minmax(var(--grid-day-min, 0px), 1fr)`;
   }).join(' ');
   return `${timeCol} ${dayCols}`;
 });
@@ -313,7 +318,7 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
 }
 
 .sub-cell:not(:last-child) {
-  border-bottom: 1px dotted var(--border-color);
+  border-bottom: 1px dotted var(--color-border);
 }
 
 /* Zones de dépose scindées Semaine A / Semaine B (voir shouldSplitCells) — juste un contour,
@@ -331,7 +336,7 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
 
 .split-half-a {
   justify-self: start;
-  border-right: 1px dashed var(--border-color);
+  border-right: 1px dashed var(--color-border);
 }
 
 .split-half-b {
@@ -344,15 +349,15 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
    entière, non scindée) et à .split-half (cours A/B/Q, une moitié de cellule) de façon identique. */
 .sub-cell.drag-over,
 .split-half.drag-over {
-  background-color: rgba(100, 116, 139, 0.25);
-  outline: 1px dashed rgba(100, 116, 139, 0.6);
+  background-color: var(--color-bg-muted);
+  outline: 1px dashed var(--color-border);
   outline-offset: -2px;
 }
 
 .pref-level-off-hashed {
-  background: repeating-linear-gradient(45deg, rgba(156, 163, 175, 0.05) 0px, rgba(156, 163, 175, 0.05) 6px, rgba(156, 163, 175, 0.2) 6px, rgba(156, 163, 175, 0.2) 12px) !important;
-  border: 1px solid rgba(156, 163, 175, 0.3) !important;
-  color: var(--text-muted);
+  background: repeating-linear-gradient(45deg, var(--color-hatch-light) 0px, var(--color-hatch-light) 6px, var(--color-hatch-dark) 6px, var(--color-hatch-dark) 12px) !important;
+  border: 1px solid var(--color-hatch-dark) !important;
+  color: var(--color-text-muted);
 }
 
 .layer-bg, .layer-fg {
@@ -381,7 +386,7 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   text-align: center;
   padding: 32px;
 }
@@ -390,9 +395,9 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
   margin-bottom: 16px;
 }
 .no-timeslots-error .error-title {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
   margin-bottom: 8px;
 }
 .mini-grid .grid-header-cell,
@@ -400,4 +405,7 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
   font-size: 0.7em;
   padding: 4px;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.error-icon { --icon-size: 40px; color: var(--color-warning); }
 </style>

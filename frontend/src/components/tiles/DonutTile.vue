@@ -71,23 +71,23 @@ const arcs = computed(() => {
 <style scoped>
 .donut-tile { display: flex; flex-direction: column; gap: var(--spacing-md); }
 .tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--spacing-sm); }
-.tile-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
-.tile-open { border: none; background: transparent; color: var(--accent-primary); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.tile-title { font-size: var(--text-lg); font-weight: 600; color: var(--color-text); }
+.tile-open { border: none; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-md); cursor: pointer; }
 .tile-open:hover { text-decoration: underline; }
-.tile-empty { color: var(--text-muted); font-size: 0.95rem; }
+.tile-empty { color: var(--color-text-muted); font-size: var(--text-md); }
 /* La légende passe sous l'anneau quand la colonne est étroite. */
 .donut-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--spacing-lg); }
 .donut { width: 160px; height: 160px; flex-shrink: 0; }
-.donut-track { stroke: var(--bg-surface); }
-.donut-value { font-size: 6px; font-weight: 600; fill: var(--text-primary); }
-.donut-label { font-size: 3.4px; fill: var(--text-muted); }
-.donut-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--spacing-sm); font-size: 1rem; flex: 1 1 220px; min-width: 0; }
+.donut-track { stroke: var(--color-bg-muted); }
+.donut-value { font-size: 6px; font-weight: 600; fill: var(--color-text); }
+.donut-label { font-size: 3.4px; fill: var(--color-text-muted); }
+.donut-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--spacing-sm); font-size: var(--text-lg); flex: 1 1 220px; min-width: 0; }
 .donut-legend li { display: flex; align-items: center; gap: 6px; }
-.swatch { width: 12px; height: 12px; border-radius: var(--radius-sm); flex-shrink: 0; }
-.swatch-outside { background: var(--bg-surface); border: 1px dashed var(--border-color-strong); }
-.legend-label { flex: 1; min-width: 0; color: var(--text-secondary); }
-.legend-value { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
-.legend-outside .legend-label, .legend-outside .legend-value { color: var(--text-muted); font-weight: 400; }
-.donut-compare { margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
-.donut-compare.exceeded { color: var(--accent-danger); }
+.swatch { width: 12px; height: 12px; border-radius: var(--radius-control); flex-shrink: 0; }
+.swatch-outside { background: var(--color-bg-muted); border: 1px dashed var(--color-border-strong); }
+.legend-label { flex: 1; min-width: 0; color: var(--color-text-secondary); }
+.legend-value { font-weight: 600; color: var(--color-text); white-space: nowrap; }
+.legend-outside .legend-label, .legend-outside .legend-value { color: var(--color-text-muted); font-weight: 400; }
+.donut-compare { margin: 0; font-size: var(--text-md); color: var(--color-text-secondary); }
+.donut-compare.exceeded { color: var(--color-danger); }
 </style>

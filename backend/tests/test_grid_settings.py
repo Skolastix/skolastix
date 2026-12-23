@@ -371,3 +371,99 @@ class TestWizardGridSettings:
         # Aucune écriture réelle avant rpc_apply : la base ne reflète toujours aucune heure d'ouverture.
         assert db_session.query(Timeslot).count() == 0
         assert all(d.hour_day_start_minutes_after_midnight is None for d in db_session.query(GridDaySettings).all())
+
+
+class TestWizardDisplayRowsValidation:
+    """Horaires publics hors bornes (audit § 3.7) : ClockTimeField.vue ne corrige plus la saisie,
+    il la signale en erreur — c'est le serveur qui refuse l'enregistrement (étapes 4 et 5)."""
+
+    def _prepare(self, db_session):
+        wizard = WizardGridSettings.read(db_session)[0]
+        day_rows = wizard.rpc_load_day_rows(db_session, first_day_of_week=1)["day_rows"]
+        for row in day_rows:
+            if row["day_of_week"] == 1:
+                row["hour_day_start_minutes_after_midnight"] = 480
+                row["hour_day_end_minutes_after_midnight"] = 600
+        display_rows = wizard.rpc_preview_display(db_session, day_rows=day_rows, standard_timeslot_duration=30)["display_rows"]
+        return wizard, day_rows, display_rows
+
+    def _apply(self, wizard, db_session, day_rows, display_rows):
+        return wizard.rpc_apply(
+            db_session, first_day_of_week=1, standard_timeslot_duration=30, day_rows=day_rows,
+            morning_break_start_minutes_after_midnight=None,
+            afternoon_break_start_minutes_after_midnight=None,
+            display_rows=display_rows,
+        )
+
+    def test_start_beyond_max_bound_is_refused(self, db_session):
+        wizard, day_rows, display_rows = self._prepare(db_session)
+        # Séquence 1 : réel 8h00, début affiché borné à [466, 494].
+        display_rows[0]["public_display_start_minutes_after_midnight"] = 495
+        with pytest.raises(ValueError, match="Séquence 1 : le début affiché"):
+            wizard.rpc_compute_impact(db_session, day_rows=day_rows, standard_timeslot_duration=30, display_rows=display_rows)
+        with pytest.raises(ValueError, match="Séquence 1 : le début affiché"):
+            self._apply(wizard, db_session, day_rows, display_rows)
+
+    def test_end_below_min_bound_is_refused(self, db_session):
+        wizard, day_rows, display_rows = self._prepare(db_session)
+        # Séquence 2 : fin réelle 9h00, fin affichée bornée à [526, 554].
+        display_rows[1]["public_display_end_minutes_after_midnight"] = 525
+        with pytest.raises(ValueError, match="Séquence 2 : la fin affichée"):
+            self._apply(wizard, db_session, day_rows, display_rows)
+
+    def test_bounds_are_recomputed_not_trusted_from_client(self, db_session):
+        wizard, day_rows, display_rows = self._prepare(db_session)
+        display_rows[0]["start_display_max_minutes_after_midnight"] = 1439
+        display_rows[0]["public_display_start_minutes_after_midnight"] = 700
+        with pytest.raises(ValueError, match="Séquence 1"):
+            self._apply(wizard, db_session, day_rows, display_rows)
+
+    def test_non_integer_value_is_refused(self, db_session):
+        wizard, day_rows, display_rows = self._prepare(db_session)
+        display_rows[0]["public_display_start_minutes_after_midnight"] = "08:00"
+        with pytest.raises(ValueError, match="doit être une heure"):
+            self._apply(wizard, db_session, day_rows, display_rows)
+
+    def test_values_within_bounds_and_nulls_are_saved(self, db_session):
+        wizard, day_rows, display_rows = self._prepare(db_session)
+        display_rows[0]["public_display_start_minutes_after_midnight"] = 494
+        display_rows[0]["public_display_end_minutes_after_midnight"] = None
+        display_rows[1]["public_display_start_minutes_after_midnight"] = None
+        wizard.rpc_compute_impact(db_session, day_rows=day_rows, standard_timeslot_duration=30, display_rows=display_rows)
+        self._apply(wizard, db_session, day_rows, display_rows)
+        saved = db_session.query(SystemSetting).filter(SystemSetting.key == "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE").first()
+        value = json.loads(saved.value)
+        assert value["1"] == [494, None]
+        assert value["2"][0] is None
+
+
+class TestWizardBreakBounds:
+    """Récréations bornées à la plage horaire (audit § 3.7) : rpc_validate_day_rows (étape 2) renvoie
+    les bornes lues par TimeslotPickerField.vue (widgetParams.{minField, maxField}) à l'étape 3."""
+
+    def test_bounds_follow_validator_rules(self, db_session):
+        wizard = WizardGridSettings.read(db_session)[0]
+        day_rows = wizard.rpc_load_day_rows(db_session, first_day_of_week=1)["day_rows"]
+        for row in day_rows:
+            if row["day_of_week"] == 1:
+                row["hour_day_start_minutes_after_midnight"] = 510
+                row["hour_day_end_minutes_after_midnight"] = 1020
+            if row["day_of_week"] == 2:
+                row["hour_day_start_minutes_after_midnight"] = 480
+                row["hour_day_end_minutes_after_midnight"] = 1080
+        result = wizard.rpc_validate_day_rows(db_session, day_rows=day_rows, standard_timeslot_duration=30)
+        assert result["break_earliest_start_minutes_after_midnight"] == 510  # 8h00 + un pas
+        assert result["break_latest_start_minutes_after_midnight"] == 1050  # 18h00 - un pas
+
+    def test_no_bounds_without_opening_hours(self, db_session):
+        wizard = WizardGridSettings.read(db_session)[0]
+        day_rows = wizard.rpc_load_day_rows(db_session, first_day_of_week=1)["day_rows"]
+        result = wizard.rpc_validate_day_rows(db_session, day_rows=day_rows)
+        assert result["break_earliest_start_minutes_after_midnight"] is None
+        assert result["break_latest_start_minutes_after_midnight"] is None
+
+    def test_break_fields_declare_the_bound_fields(self):
+        params = WizardGridSettings._field_info["morning_break_start_minutes_after_midnight"]["widgetParams"]
+        assert params["minField"] == "break_earliest_start_minutes_after_midnight"
+        assert params["maxField"] == "break_latest_start_minutes_after_midnight"
+        assert WizardGridSettings._field_info["break_earliest_start_minutes_after_midnight"]["hidden"] is True

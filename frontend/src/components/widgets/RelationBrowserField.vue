@@ -7,18 +7,23 @@
        explicite vaut type="submit" et soumettrait le formulaire entier au clic (avant même que le
        modal ne s'ouvre) — bug réel constaté sur OwnedRelationField, corrigé ici par précaution. -->
   <span class="relation-browser-field">
+    <!-- Résumé de ce qui est lié (« 12 éléments ») suivi de l'icône, sur le modèle du bouton
+         intelligent d'Odoo (audit § 3.5). Le nom accessible reprend le texte visible, précédé de
+         l'action : « Gérer : 12 éléments » ou « Consulter : 12 éléments ». -->
     <button
       v-if="!disabled || hasRecords"
       type="button"
       class="btn-relation-browser"
-      :title="disabled ? $gettext('Consulter') : $gettext('Gérer')"
+      :title="buttonLabel"
+      :aria-label="buttonLabel"
+      :aria-describedby="labelId"
       @click.stop="showModal = true"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-      </svg>
+      <span class="relation-browser-summary">{{ summary }}</span>
+      <BaseIcon name="search" class="relation-browser-icon" />
     </button>
+    <!-- Vide et en lecture seule : rien à consulter, mais le champ dit qu'il est vide. -->
+    <span v-else class="relation-browser-empty">—</span>
 
     <GenericListModal
       v-if="showModal"
@@ -36,7 +41,7 @@
 
 <script setup lang="ts">
 // Widget générique "parcourir/gérer une relation" (one2many ou many2many, JAMAIS many2one) : un
-// bouton icône loupe ouvrant une popin listant les enregistrements liés (GenericList générique,
+// bouton « 12 éléments » + loupe (résumé de ce qui est lié, audit § 3.5) ouvrant une popin listant les enregistrements liés (GenericList générique,
 // configurable via widgetParams.listConfig). Se déclare explicitement (widget: "relation_browser"),
 // contrairement à OwnedRelationField.vue qui se déclenche automatiquement dès que
 // field.resource + field.parentField sont présents (relation "possédée").
@@ -53,9 +58,10 @@
 // existe indépendamment du parent, son édition persiste donc immédiatement (voir
 // GenericListModal.vue::onUpdateItem).
 import { computed, ref, watch } from 'vue';
+import BaseIcon from '../BaseIcon.vue';
 import GenericListModal from '../GenericListModal.vue';
 import * as api from '../../services/api';
-import { $gettext } from '../../i18n';
+import { $gettext, $ngettext, locale } from '../../i18n';
 
 const props = defineProps<{
   modelValue: any[];
@@ -63,6 +69,11 @@ const props = defineProps<{
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -72,12 +83,34 @@ const emit = defineEmits<{
 const showModal = ref(false);
 const draftRows = ref<any[]>([]);
 
-// En lecture seule, un champ vide n'a rien à parcourir : la loupe (qui n'ouvrirait qu'une popin
-// vide) ne doit alors pas s'afficher. Basé sur modelValue (synchrone) plutôt que draftRows
+// En lecture seule, un champ vide n'a rien à parcourir : le bouton (qui n'ouvrirait qu'une popin
+// vide) laisse alors la place à « — ». Basé sur modelValue (synchrone) plutôt que draftRows
 // (peuplé de façon asynchrone après le fetch d'hydratation, voir plus bas) pour éviter que le
 // bouton clignote brièvement à l'affichage le temps que la requête réponde. Pas de repli : quand le
-// champ est éditable, la loupe reste toujours affichée pour permettre de lier un premier élément.
+// champ est éditable, le bouton reste toujours affiché pour permettre de lier un premier élément.
 const hasRecords = computed(() => Array.isArray(props.modelValue) && props.modelValue.length > 0);
+
+// Nombre d'éléments liés, lu sur modelValue (synchrone, voir hasRecords) : le résumé s'affiche
+// tout de suite, sans attendre l'hydratation des lignes.
+const count = computed(() => (Array.isArray(props.modelValue) ? props.modelValue.length : 0));
+
+// « 12 éléments » par défaut. Un appelant peut nommer la cible (« 12 élèves ») par
+// `widgetParams.countLabel: ["%{n} élève", "%{n} élèves"]` (singulier, pluriel ; textes déjà
+// traduits par le serveur) : le pluriel suit alors la règle de la langue (Intl.PluralRules), le
+// texte n'étant pas dans le catalogue du frontend.
+const summary = computed(() => {
+  const n = count.value;
+  const custom = props.widgetParams?.countLabel;
+  if (Array.isArray(custom) && custom.length === 2) {
+    const form = new Intl.PluralRules(locale()).select(n) === 'one' ? custom[0] : custom[1];
+    return String(form).replace('%{n}', String(n));
+  }
+  return $ngettext('%{n} élément', '%{n} éléments', n, { n: String(n) });
+});
+
+const buttonLabel = computed(() => (props.disabled
+  ? $gettext('Consulter : %{summary}', { summary: summary.value })
+  : $gettext('Gérer : %{summary}', { summary: summary.value })));
 
 let lastEmittedJson = '';
 
@@ -114,24 +147,39 @@ function onDraftChange(rows: any[]) {
 
 <style scoped>
 .btn-relation-browser {
-  /* width: 100% + justify-content: center, pas inline-flex : le bouton doit se centrer dans toute
-     la largeur de la cellule (body-td n'a pas de padding propre, voir GenericList.vue), quelle que
-     soit la largeur de la colonne — inline-flex se contenterait de la taille intrinsèque du bouton,
-     collée à gauche par l'alignement par défaut de la cellule. */
-  display: flex;
-  width: 100%;
+  /* Bouton à la taille de son contenu (résumé + icône), borné à la cellule ou au champ : un
+     résumé trop long pour une colonne étroite se coupe par des points de suspension. */
+  display: inline-flex;
+  max-width: 100%;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
   background: none;
-  border: none;
+  border: 1px solid var(--color-border);
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
+  padding: 2px 8px;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 .btn-relation-browser:hover {
-  background-color: var(--bg-secondary, rgba(0, 0, 0, 0.06));
-  color: var(--text-primary);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text);
+}
+
+.relation-browser-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.relation-browser-icon {
+  --icon-size: 14px;
+  flex-shrink: 0;
+}
+
+.relation-browser-empty {
+  color: var(--color-text-muted);
 }
 </style>

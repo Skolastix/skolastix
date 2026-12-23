@@ -148,16 +148,16 @@ async function apply() {
   min-height: 120px;
 }
 .save-block {
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
   padding-top: 12px;
 }
 .save-toggle {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
   cursor: pointer;
 }
 .save-fields {
@@ -170,25 +170,25 @@ async function apply() {
 .save-name-input {
   flex: 1;
   min-width: 160px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-card);
-  color: var(--text-primary);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
 }
 .save-checkbox {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
   cursor: pointer;
   white-space: nowrap;
 }
 .error-message {
-  color: var(--accent-danger, #e74c3c);
-  font-size: 12px;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
   margin: 0;
 }
 </style>

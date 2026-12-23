@@ -3,7 +3,7 @@
     <header class="dashboard-head">
       <span v-if="computedAt" class="dashboard-time">{{ $gettext('Calculé le %{date}', { date: formatDateTime(computedAt) }) }}</span>
       <button type="button" class="dashboard-refresh" :disabled="loading" @click="refresh">
-        <MenuIcon name="refresh" class="refresh-icon" :class="{ spinning: loading }" />
+        <BaseIcon name="refresh" class="refresh-icon" :class="{ spinning: loading }" />
         {{ $gettext('Actualiser') }}
       </button>
     </header>
@@ -88,7 +88,7 @@
 // les tuiles : à gauche le serpentin des étapes puis les points à traiter, à droite les encarts.
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, watch, type PropType } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import MenuIcon from './MenuIcon.vue';
+import BaseIcon from './BaseIcon.vue';
 import { $gettext, $ngettext } from '../i18n';
 import { fetchAllGenericItems } from '../services/api';
 import { loadScreens, screenById, screenUrl, type Screen } from '../services/screens';
@@ -260,23 +260,23 @@ watch(allResources, (now, before) => {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-lg);
-  padding: var(--spacing-lg);
+  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
   height: 100%;
   overflow: auto;
   box-sizing: border-box;
 }
-.dashboard-head { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-md); font-size: 0.85rem; color: var(--text-muted); }
+.dashboard-head { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-md); font-size: var(--text-sm); color: var(--color-text-muted); }
 .dashboard-refresh {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  color: var(--text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
 }
-.dashboard-refresh:hover:not(:disabled) { border-color: var(--border-color-strong); }
+.dashboard-refresh:hover:not(:disabled) { border-color: var(--color-border-strong); }
 .refresh-icon { width: 14px; height: 14px; stroke: currentColor; }
 .refresh-icon.spinning { animation: dashboard-spin 0.9s linear infinite; }
 @keyframes dashboard-spin { to { transform: rotate(360deg); } }
@@ -286,19 +286,20 @@ watch(allResources, (now, before) => {
 .dashboard-columns.single { grid-template-columns: minmax(0, 1fr); }
 .dashboard-side { display: flex; flex-direction: column; gap: var(--spacing-lg); }
 .dashboard-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-card);
   padding: var(--spacing-lg);
 }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--spacing-sm); }
-.card-title { font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
-.card-link { border: none; background: transparent; color: var(--accent-primary); font: inherit; font-size: 0.85rem; cursor: pointer; }
-.todo-filter, .todo-hidden, .todo-empty { margin: var(--spacing-xs) 0; font-size: 0.85rem; color: var(--text-muted); }
-.todo-empty { padding: var(--spacing-md) 0; color: var(--accent-success); font-size: 1rem; }
-.tile-pending { margin: var(--spacing-xs) 0; font-size: 0.85rem; color: var(--text-muted); font-style: italic; }
-.tile-loading { display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; color: var(--text-muted); }
-:deep(.tile-error) { margin: var(--spacing-xs) 0; font-size: 0.85rem; color: var(--accent-danger); }
+.card-title { font-size: var(--text-lg); font-weight: 700; color: var(--color-text); }
+.card-link { border: none; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.todo-filter, .todo-hidden, .todo-empty { margin: var(--spacing-xs) 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.todo-empty { padding: var(--spacing-md) 0; color: var(--color-success); font-size: var(--text-lg); }
+.tile-pending { margin: var(--spacing-xs) 0; font-size: var(--text-sm); color: var(--color-text-muted); font-style: italic; }
+.tile-loading { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-md); color: var(--color-text-muted); }
+:deep(.tile-error) { margin: var(--spacing-xs) 0; font-size: var(--text-sm); color: var(--color-danger); }
 @media (max-width: 900px) {
   .dashboard-columns { grid-template-columns: minmax(0, 1fr); }
 }

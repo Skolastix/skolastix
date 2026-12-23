@@ -27,6 +27,7 @@ restauration, suppression — ni création, ni duplication).
 10. [Dépannage / logs](#10-dépannage--logs)
 11. [Assistant (module `llm_base`)](#11-assistant-module-llm_base)
 12. [Instance de démonstration publique](#12-instance-de-démonstration-publique)
+13. [Notifications (tablette, téléphone, navigateur)](#13-notifications-tablette-téléphone-navigateur)
 
 ## 1. Introduction
 
@@ -102,6 +103,14 @@ l'instance : création/duplication/suppression des bases, fournisseurs d'identit
 sauvegardes.
 
 ## 2. Installation et démarrage
+
+Deux façons d'installer un serveur :
+
+- **le paquet Ubuntu** (`apt`, §2.9) : le plus simple pour un serveur de production sous Ubuntu
+  26.04 LTS. Rien à compiler, mises à jour par `apt upgrade`, service déjà configuré. Moteur
+  SolverForge uniquement (pas de Timefold) ;
+- **le dépôt et `install.sh`** (§2.1 à §2.7) : pour le développement, une autre distribution ou
+  macOS, ou le moteur Timefold.
 
 ### 2.1 Prérequis (communs à tous les systèmes)
 
@@ -364,6 +373,105 @@ dans son journal au démarrage).
 **Limiteur de débit de la connexion** : son compteur est propre à chaque worker. Avec N workers, il
 est N fois plus permissif ; fail2ban (§4) reste la protection recommandée.
 
+Avec le paquet Ubuntu (§2.9), les deux services sont déjà installés : `server_executor: separate`
+dans `/etc/skolastix/instance.yaml`, `sudo systemctl enable --now skolastix-solver`, puis le nombre
+de workers par `sudo systemctl edit skolastix` (voir §2.9).
+
+### 2.9 Installation par paquet (Ubuntu 26.04 LTS, `apt`)
+
+Chaque version de Skolastix publie un paquet `.deb` pour Ubuntu 26.04 LTS, en `amd64` (Intel, AMD)
+et en `arm64`, dans un dépôt APT signé hébergé sur les Releases GitHub du projet. Le paquet contient
+tout : son propre Python, les dépendances, le moteur SolverForge et l'interface compilée. Il n'y a
+rien à compiler sur le serveur. Seules les bibliothèques d'impression (Pango) viennent d'Ubuntu.
+
+**Installer** (une fois) :
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL -o /etc/apt/keyrings/skolastix.gpg \
+  https://github.com/skolastix/skolastix/releases/latest/download/skolastix-archive-keyring.gpg
+sudo tee /etc/apt/sources.list.d/skolastix.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://github.com/skolastix/skolastix/releases/latest/download/
+Suites: ./
+Signed-By: /etc/apt/keyrings/skolastix.gpg
+EOF
+sudo apt update
+sudo apt install skolastix
+```
+
+Sans le dépôt, on peut aussi télécharger le `.deb` depuis la page d'une Release et l'installer avec
+`sudo apt install ./skolastix_X.Y.Z_amd64.deb` ; il faudra alors refaire la même chose à chaque
+version.
+
+L'installation crée l'utilisateur système `skolastix`, la configuration et le service, qu'elle
+démarre aussitôt :
+
+| Emplacement | Contenu |
+|---|---|
+| `/etc/skolastix/instance.yaml` | configuration (§3), avec une clé `secret_key` tirée au hasard pour cette machine. Lisible seulement par root et le service. La référence complète des réglages est dans `/opt/skolastix/share/instance.example.yaml` |
+| `/var/lib/skolastix/data/` | bases SQLite et leurs sauvegardes |
+| `/var/log/skolastix/` | `backend.log` (et `solver.log`), avec rotation hebdomadaire |
+| `/opt/skolastix/` | l'application, remplacée à chaque mise à jour : ne rien y modifier |
+
+**Premier démarrage** : créer la base par défaut, puis régler l'adresse publique.
+
+```bash
+sudo skolastix init-db        # base vide, pour un établissement
+# — OU —
+sudo skolastix init-demo      # base de démonstration
+```
+
+Ces deux commandes refusent d'écraser une base existante (`--force` pour l'effacer et la recréer).
+Ensuite, dans `/etc/skolastix/instance.yaml`, renseigner au moins `server.public_base_url` (l'adresse
+HTTPS publique) et, si le reverse proxy tourne sur la même machine, `server.trusted_proxies`. Puis
+`sudo systemctl restart skolastix`. Le service écoute sur `127.0.0.1:8000` : il faut un reverse
+proxy HTTPS devant ([`deploy/reverse-proxy/Caddyfile.example`](../deploy/reverse-proxy/Caddyfile.example)),
+et la checklist de sécurité (§4) reste valable.
+
+**La commande `skolastix`** remplace les `python -m …` des sections précédentes. Elle s'utilise avec
+`sudo`, et travaille sous l'identité du service :
+
+| Commande | Effet |
+|---|---|
+| `sudo skolastix init-db` / `init-demo` | crée la base par défaut (vide ou de démonstration) |
+| `sudo skolastix modules list` | modules chargés ; `modules sync --db <base>` pour mettre une base à niveau à la main |
+| `sudo skolastix hash-password` | hash du mot de passe maître (§6), à coller dans `master_db_local_auth.password_hash` |
+| `skolastix version` | version installée |
+
+**Mettre à jour** :
+
+```bash
+sudo apt update && sudo apt upgrade
+```
+
+Le service est arrêté pendant la mise à jour, puis relancé. L'arrêt enregistre la meilleure
+solution des calculs serveur en cours. Au redémarrage, chaque base en retard est mise à niveau,
+avec une sauvegarde préalable et un retour en arrière automatique en cas d'échec. Une version
+n'arrive dans le dépôt qu'une fois publiée par l'équipe du projet. Le dépôt ne propose que la
+dernière version : pour revenir à une version précédente, télécharger son `.deb` sur la page de sa
+Release.
+
+**Réglages du service** : port et nombre de workers se changent sans toucher au fichier du
+paquet, par `sudo systemctl edit skolastix` :
+
+```ini
+[Service]
+Environment=SKOLASTIX_PORT=8010
+Environment=SKOLASTIX_WORKERS=4
+```
+
+Plusieurs workers demandent `server_executor: separate` et le service de calcul (§2.8).
+
+**Désinstaller** : `sudo apt remove skolastix` retire l'application et garde la configuration ;
+`sudo apt purge skolastix` supprime aussi la configuration et les journaux. Les bases
+(`/var/lib/skolastix`) ne sont **jamais** supprimées par le paquet.
+
+**Limites** : Ubuntu 26.04 LTS seulement (le paquet peut fonctionner sur d'autres distributions
+récentes, mais il n'y est pas testé) ; moteur SolverForge seulement (pour Timefold, installer par
+`install.sh --with-timefold`). PostgreSQL fonctionne comme avec l'autre installation : réglages
+`database:` d'`instance.yaml` (§3).
+
 ## 3. Configuration de l'instance (`instance.yaml`)
 
 Fichier à la racine du dépôt (gitignoré, jamais commité — il peut contenir des secrets), copié
@@ -616,7 +724,7 @@ super-admin instance-wide).
 
 1. La personne se connecte **une première fois normalement**, via ce fournisseur, sur n'importe
    quelle base où elle a (ou obtient) un compte — son identité OIDC est alors enregistrée.
-2. Un admin de cette base consulte **Paramètres > Comptes & droits > Connexions**
+2. Un admin de cette base consulte **Paramètres > Comptes & droits > Traces de connexions**
    (voir [chef_etablissement_doc.md §10.1](chef_etablissement_doc.md#101-comptes--droits)) et relève
    la valeur `external_subject` de la ligne correspondant à cette personne et à ce fournisseur.
 3. Ajouter la paire dans `instance.yaml` :
@@ -973,3 +1081,41 @@ les précédents ont saisi jusqu'à la réinitialisation, partagent la langue ch
 épuiser le quota quotidien de l'assistant. Les écrans qui écrivent des paramètres système (réglages
 de la grille horaire, par exemple) refusent l'enregistrement au compte public. Si les contenus
 indésirables deviennent un problème, réinitialisez plus souvent (`OnCalendar=hourly`).
+
+## 13. Notifications (tablette, téléphone, navigateur)
+
+Skolastix peut envoyer des notifications aux appareils des utilisateurs (aujourd'hui : fin, arrêt ou
+échec d'un calcul serveur qu'ils ont lancé). Elles passent par le service de notification du
+navigateur (Google, Mozilla, Apple), chiffrées de bout en bout : ce service ne voit que l'adresse de
+l'appareil et la taille du message. Côté utilisateur, voir le guide
+[Skolastix sur tablette et téléphone](tablette_et_telephone.md).
+
+Elles sont **coupées par défaut**. Pour les activer, générez **une fois** la clé de l'instance (clé
+VAPID) :
+
+```bash
+backend/.venv/bin/python -m backend.app.core.notifications.keys
+```
+
+puis renseignez-la dans `instance.yaml`, de préférence par une variable d'environnement :
+
+```yaml
+push:
+  vapid_private_key: ${env:SKOLASTIX_VAPID_PRIVATE_KEY}
+  subject: mailto:support@skolastix.example.com   # contact transmis aux services ; défaut : server.public_base_url
+```
+
+et redémarrez le service. L'entrée « Notifications » apparaît alors dans le menu du compte de chaque
+utilisateur.
+
+- **Une seule clé pour toute l'instance**, à garder secrète et à sauvegarder avec la configuration :
+  la changer invalide tous les abonnements, et chacun doit réactiver ses appareils.
+- **HTTPS obligatoire** (§4) : un navigateur ne propose ni l'installation ni les notifications sur une
+  adresse non sécurisée (sauf `localhost`).
+- **Le serveur doit joindre internet** en HTTPS sortant (services de notification de Google,
+  Mozilla, Apple).
+- Toujours coupées sur une **instance de démonstration** (§12), et non proposées par la version
+  Windows autonome.
+- Les abonnements sont rangés dans chaque base (table `push_subscriptions`), supprimés avec le compte
+  et purgés d'eux-mêmes quand un service les déclare expirés.
+

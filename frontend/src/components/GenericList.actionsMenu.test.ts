@@ -1,0 +1,123 @@
+/**
+ * Menu « Actions » unique de la barre de la liste (voir architecture.md § AK) : actions groupées
+ * métier (`bulk_api`) sur la sélection, puis les rapports (section « Imprimer »), puis export /
+ * import, et Supprimer la sélection en dernière entrée.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+
+const callClassMethod = vi.fn();
+const downloadReport = vi.fn();
+
+vi.mock('../services/api', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: true, import: false } }),
+  fetchGenericActions: async () => [
+    { id: 'align_bulk', type: 'bulk_api', label: 'Aligner', condition: 'records.length >= 2' },
+    { id: 'archive_bulk', type: 'bulk_api', label: 'Archiver' },
+    { id: 'roster', type: 'report', report: 'room_roster', label: 'Fiche de salle' },
+    { id: 'single', type: 'api', label: 'Action unitaire' },
+  ],
+  fetchAllGenericItems: async () => ({ items: [], total: 0 }),
+  callClassMethod: (...args: any[]) => callClassMethod(...args),
+  downloadReport: (...args: any[]) => downloadReport(...args),
+}));
+
+import GenericList from './GenericList.vue';
+
+const ITEMS = [
+  { id: 1, name: 'Salle 101' },
+  { id: 2, name: 'Salle 102' },
+  { id: 3, name: 'Salle 103' },
+];
+
+async function monter() {
+  setActivePinia(createPinia());
+  const wrapper = mount(GenericList, {
+    props: {
+      title: 'classrooms',
+      columns: [{ key: 'name', label: 'Nom' }],
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as any,
+      items: ITEMS,
+      bulkDelete: true,
+    },
+    attachTo: document.body,
+    global: { stubs: { GenericWizard: true, DataExportDialog: true, BaseModal: { template: '<div><slot /></div>' } } },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+async function selectionner(wrapper: any, indexes: number[]) {
+  const rows = wrapper.findAll('tr.body-tr');
+  await rows[indexes[0]].trigger('click');
+  for (const index of indexes.slice(1)) await rows[index].trigger('click', { ctrlKey: true });
+  await flushPromises();
+}
+
+// Ouvre le menu et rend ses lignes dans l'ordre : intitulés de section et entrées.
+async function ouvrir(wrapper: any): Promise<string[]> {
+  await wrapper.find('.list-actions-menu button').trigger('click');
+  return Array.from(document.querySelectorAll('.dropdown-menu-section, .dropdown-menu-item'))
+    .map((node) => node.textContent?.trim() || '');
+}
+
+function entree(label: string): HTMLButtonElement {
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.dropdown-menu-item'))
+    .find((button) => button.textContent?.trim() === label)!;
+}
+
+beforeEach(() => {
+  callClassMethod.mockReset();
+  downloadReport.mockReset();
+  document.body.innerHTML = '';
+});
+
+describe('GenericList — menu « Actions »', () => {
+  it("sans sélection : ni action groupée ni Supprimer, impression et export de toute la liste", async () => {
+    const w = await monter();
+    const lignes = await ouvrir(w);
+    expect(lignes).toEqual([
+      'Imprimer', 'Fiche de salle',
+      'Exporter', 'Exporter (Excel, .xlsx)', 'Exporter (LibreOffice, .ods)', 'Exporter (CSV)',
+      'Exporter en choisissant les colonnes…', 'Exporter pour réimporter (Excel, .xlsx)',
+    ]);
+    w.unmount();
+  });
+
+  it('avec une sélection : actions groupées (selon leur condition) en tête, Supprimer en dernier', async () => {
+    const w = await monter();
+    await selectionner(w, [0, 2]);
+    const lignes = await ouvrir(w);
+    expect(lignes.slice(0, 4)).toEqual(['Aligner', 'Archiver', 'Imprimer (2)', 'Fiche de salle']);
+    expect(lignes).toContain('Exporter (2)');
+    expect(lignes).not.toContain('Action unitaire');
+    expect(lignes[lignes.length - 1]).toBe('Supprimer les 2 lignes sélectionnées');
+    w.unmount();
+    document.body.innerHTML = '';
+
+    // Une seule ligne : la condition de « Aligner » (records.length >= 2) l'écarte.
+    const seule = await monter();
+    await selectionner(seule, [1]);
+    const lignesSeule = await ouvrir(seule);
+    expect(lignesSeule).not.toContain('Aligner');
+    expect(lignesSeule[0]).toBe('Archiver');
+    seule.unmount();
+  });
+
+  it("lance l'action groupée sur les ids sélectionnés (kwargs.ids) et imprime la sélection", async () => {
+    const w = await monter();
+    await selectionner(w, [0, 2]);
+    await ouvrir(w);
+    entree('Archiver').click();
+    await flushPromises();
+    expect(callClassMethod).toHaveBeenCalledWith('classrooms', 'archive_bulk', { kwargs: { ids: [1, 3] } });
+
+    await ouvrir(w);
+    entree('Fiche de salle').click();
+    await flushPromises();
+    expect(downloadReport).toHaveBeenCalledWith('room_roster', [1, 3]);
+    w.unmount();
+  });
+});

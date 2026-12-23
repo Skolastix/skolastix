@@ -49,16 +49,25 @@ the strict rules, the objectives and the score.
 ## Fine-tune by hand {#adjusting}
 
 After the computation, the timetable is adjusted by **drag and drop**, instantly, like in a desktop
-application. A **heatmap** shows, for the course being moved, the slots where it would fit well and
-those where it would make the timetable worse. A course can be locked so that later computations
-leave it in place.
+application. A **heatmap** shows, for the selected course or the one being moved, the free slots,
+those where it would make the timetable worse and those where it cannot go. Hovering a slot shows
+a tooltip that says why, in plain words (in French: "Prof Teacher_9 a déjà Maths avec 6B", the
+teacher already has maths with 6B).
+
+Clicking a course opens its **card**, pinned next to it: the teacher, the class or the room can be
+changed without leaving the grid, and the course can be locked so that later computations leave it
+in place.
+
+![The card of a course, the heatmap and the tooltip of a conflicting slot](./guide/latest/screenshots/chef_etablissement/timetable-course-sheet.png){.screenshot}
 
 One rule has no exception: a timetable can **never** be saved with an overlap on a resource (a
 class, a teacher or a room in two places at once).
 
 ## Use it every day {#daily-use}
 
-- The **viewer** shows the timetable of a class, a teacher or a room.
+- The **viewer** shows the timetable of a class, a teacher or a room, or of several side by side.
+  Its pickers search as you type and show the courses still to be placed; arrows step from one
+  class to the next. Display settings (weeks, period, layout) are kept from one visit to the next.
 - **PDF printing** produces the weekly grid of one or several resources in a single document, in
   the language of its recipient.
 - **Accounts and permissions** are managed per school; sign-in can go through a federated identity

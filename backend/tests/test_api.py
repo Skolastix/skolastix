@@ -1303,7 +1303,7 @@ def test_course_week_type_q_cannot_be_placed(db_session: Session):
 def test_course_preference_rejects_non_w_week_type(db_session: Session):
     """
     Une préférence de type Course s'applique obligatoirement à toutes les semaines (W) — l'IHM
-    dédiée (courses_pref_grid) masque déjà le sélecteur de semaine pour ce type de ressource ;
+    dédiée (courses_preference_grid, onglet de la fiche Cours) masque déjà le sélecteur de semaine pour ce type de ressource ;
     ce test vérifie le garde-fou modèle pour toute autre voie d'écriture (voir
     attribution_week_type_auto.md, Échange 9).
     """

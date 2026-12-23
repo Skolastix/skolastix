@@ -1,5 +1,6 @@
 <template>
-  <!-- Fiche T (T020) : couche du module, affichée tant qu'un cours est sélectionné sur la grille. -->
+  <!-- Fiche T (T020) : couche du module, affichée tant qu'un cours est sélectionné sur la grille,
+       accrochée au dernier cours sélectionné (CoursePopin.vue). -->
   <CoursePopin
     :show="selectedCourseIds.length > 0"
     :courses="courses.filter(c => selectedCourseIds.includes(c.id))"
@@ -13,7 +14,10 @@
     :materials="materialsList"
     :periods="periodsList"
     :subjects="subjectsList"
-    @close="selectedCourseIds = []"
+    :anchorCourseId="selectedCourseIds.length ? selectedCourseIds[selectedCourseIds.length - 1] : null"
+    @close="clearCourseSelection"
+    @toggle-pin="onTogglePinCourse"
+    @unassign="onUnassignCourse"
     @course-updated="onCoursePopinCourseUpdated"
     @error="(message: string) => host.notify('error', message)"
   />
@@ -26,7 +30,8 @@ import { getAppHost } from '../registry';
 import { useGridStore } from '../../stores/grid';
 import {
   courses, teachers, nonTeachingStaffs, divisions, classrooms, timeslots, groupsList, classPartsList,
-  materialsList, periodsList, subjectsList, onCoursePopinCourseUpdated,
+  materialsList, periodsList, subjectsList, onCoursePopinCourseUpdated, clearCourseSelection,
+  onTogglePinCourse, onUnassignCourse,
 } from './timetable';
 
 const CoursePopin = defineAsyncComponent(() => import('./components/CoursePopin.vue'));

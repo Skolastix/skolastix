@@ -1,7 +1,9 @@
 <!--
   Point d'entrée unique "Imprimer" pour les actions __actions__ de type "report" (voir
-  architecture.md §22.D) — un seul bouton, quelle que soit la vue (GenericList.vue, GenericForm.vue)
-  qui le pose, déroulant la liste des rapports disponibles pour l'objet. Absent du DOM tant que
+  architecture.md §22.D) — un seul bouton, posé par le pied de page de GenericForm.vue
+  (actionsPlacement="footer") ; l'en-tête de la fiche et la barre de la liste rangent l'impression
+  dans leur menu « Actions » (§ 15.AH, § 15.AK, voir services/reportPrint.ts). Il déroule la liste
+  des rapports disponibles pour l'objet. Absent du DOM tant que
   `actions` est vide (porté par le `v-if` de l'appelant), donc sans effet sur une ressource qui ne
   déclare aucun rapport.
 
@@ -30,21 +32,17 @@
 // DropdownMenuButton.vue, partagé avec le menu « Importer / Exporter » de GenericList.vue (export, import).
 import { computed, ref } from 'vue';
 import DropdownMenuButton, { type DropdownMenuItem } from '../DropdownMenuButton.vue';
-import { useNotificationStore } from '../../stores/notifications';
-import * as api from '../../services/api';
+import { runReportAction } from '../../services/reportPrint';
 import { $gettext } from '../../i18n';
 
 const props = defineProps<{
   actions: any[];
   resolveIds: () => number[];
-  // Optionnels, réservés à GenericList.vue (badge du nombre de lignes sélectionnées + infobulle
-  // explicitant le comportement "sélection sinon toute la liste") — GenericForm.vue n'en a pas
-  // besoin, sa cible est toujours sans ambiguïté (l'enregistrement affiché, ou l'édition groupée).
+  // Optionnels : badge du nombre de lignes sélectionnées + infobulle explicitant le comportement
+  // "sélection sinon toute la liste".
   badge?: number | string;
   tooltip?: string;
 }>();
-
-const notificationStore = useNotificationStore();
 
 // Génération PDF potentiellement longue (plusieurs secondes, voire plusieurs dizaines pour les
 // grilles de tout un établissement — voir architecture.md §22.I — plus l'attente dans la file du
@@ -61,12 +59,7 @@ async function runAction(item: DropdownMenuItem) {
   if (!action) return;
   pending.value = true;
   try {
-    await api.downloadReport(action.report, props.resolveIds());
-  } catch (error: any) {
-    // File d'impression pleine (503) : passager, présenté comme une information qui disparaît
-    // seule — pas une erreur rouge à fermer à la main pour un simple « réessayez ».
-    const type = error instanceof api.PrintBusyError ? 'info' : 'error';
-    notificationStore.showNotification(type, error?.message || $gettext("Erreur lors de la génération du document."));
+    await runReportAction(action, props.resolveIds());
   } finally {
     pending.value = false;
   }

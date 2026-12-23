@@ -130,7 +130,7 @@
               </div>
 
               <div class="legend-item">
-                <div class="legend-color-box" style="display: flex; align-items: center; justify-content: center; font-weight: bold; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary);">2/3</div>
+                <div class="legend-color-box" style="display: flex; align-items: center; justify-content: center; font-weight: bold; background: var(--color-bg-subtle); border: 1px solid var(--color-border); color: var(--color-text);">2/3</div>
                 <div class="legend-text">
                   {{ $gettext('Indique le nombre de ressources impactées (ex: 2 enseignants sur 3) lorsqu\'une sélection multiple est active.') }}
                 </div>
@@ -939,8 +939,8 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   flex-direction: column;
   height: 100%;
   width: 100%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0;
   overflow: hidden;
   box-shadow: var(--shadow-md);
@@ -955,9 +955,9 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
   border: none;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   padding: 12px 20px;
   border-radius: 0;
 }
@@ -965,7 +965,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 .toolbar-title {
   font-size: 15px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .selectors-group {
@@ -979,15 +979,15 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .select-custom {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   padding: 6px 12px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   outline: none;
   cursor: pointer;
   font-family: inherit;
@@ -996,28 +996,28 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .select-custom:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 .active-resource-info {
   display: flex;
   align-items: center;
   gap: 8px;
-  background-color: rgba(99, 102, 241, 0.1);
+  background-color: var(--color-accent-subtle);
   padding: 6px 14px;
   border-radius: 20px;
-  border: 1px solid rgba(99, 102, 241, 0.2);
+  border: 1px solid var(--color-accent-border);
 }
 
 .active-resource-label {
   font-size: 12.5px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .active-resource-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent-primary);
+  color: var(--color-accent);
 }
 
 .brush-palette {
@@ -1028,7 +1028,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 
 .palette-label {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-weight: 600;
 }
 
@@ -1041,11 +1041,11 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   padding: 6px 12px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -1053,40 +1053,40 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .btn-brush:hover {
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  border-color: var(--text-secondary);
+  background-color: var(--color-bg-muted);
+  color: var(--color-text);
+  border-color: var(--color-text-secondary);
 }
 
 .btn-brush.active {
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .btn-brush.brush-preferred.active {
   background-color: rgba(16, 185, 129, 0.15);
-  border-color: var(--accent-success);
+  border-color: var(--color-success);
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
-  color: var(--accent-success);
+  color: var(--color-success);
 }
 
 .btn-brush.brush-undesirable.active {
   background-color: rgba(245, 158, 11, 0.15);
-  border-color: var(--accent-warning);
+  border-color: var(--color-warning);
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
-  color: var(--accent-warning);
+  color: var(--color-warning);
 }
 
 .btn-brush.brush-unsuited.active {
   background-color: rgba(239, 68, 68, 0.15);
-  border-color: var(--accent-danger);
+  border-color: var(--color-danger);
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.25);
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 
 .btn-brush.brush-neutral.active {
-  background-color: var(--bg-surface);
-  border-color: var(--text-muted);
-  color: var(--text-primary);
+  background-color: var(--color-bg-muted);
+  border-color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .brush-dot {
@@ -1095,10 +1095,10 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   border-radius: 50%;
 }
 
-.bg-green { background-color: var(--accent-success); }
-.bg-orange { background-color: var(--accent-warning); }
-.bg-red { background-color: var(--accent-danger); }
-.bg-neutral { background-color: var(--text-secondary); }
+.bg-green { background-color: var(--color-success); }
+.bg-orange { background-color: var(--color-warning); }
+.bg-red { background-color: var(--color-danger); }
+.bg-neutral { background-color: var(--color-text-secondary); }
 
 /* Grille */
 .grid-wrapper {
@@ -1106,7 +1106,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   overflow: auto;
   border: none;
   border-radius: 0;
-  background-color: var(--bg-secondary);
+  background-color: var(--color-grid-bg);
   box-shadow: none;
 }
 
@@ -1118,8 +1118,8 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   height: 100%;
   padding: 40px;
   text-align: center;
-  color: var(--text-secondary);
-  background-color: var(--bg-card);
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface);
 }
 
 .placeholder-icon {
@@ -1131,7 +1131,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 .placeholder-title {
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
   margin-bottom: 8px;
 }
 
@@ -1152,30 +1152,30 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .grid-header-cell {
-  background-color: var(--bg-surface);
-  border-bottom: 2px solid var(--border-color);
-  border-right: 1px solid var(--border-color);
+  background-color: var(--color-grid-header);
+  border-bottom: 2px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
   font-size: 13px;
-  color: var(--text-primary);
+  color: var(--color-text);
   position: sticky;
   top: 0;
   z-index: 3;
 }
 
 .grid-time-cell {
-  background-color: var(--bg-surface);
-  border-right: 2px solid var(--border-color);
-  border-bottom: 1px solid var(--border-color);
+  background-color: var(--color-grid-header);
+  border-right: 2px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   position: sticky;
   left: 0;
   z-index: 2;
@@ -1189,14 +1189,14 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .grid-cell {
-  border-right: 1px solid var(--border-color);
-  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all 0.2s;
   position: relative;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
 }
 
 .sub-cell {
@@ -1211,7 +1211,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .sub-cell:not(:last-child) {
-  border-bottom: 1px dotted var(--border-color);
+  border-bottom: 1px dotted var(--color-border);
 }
 
 .clickable-cell {
@@ -1229,49 +1229,49 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 .pref-level-preferred {
   background-color: rgba(16, 185, 129, 0.12) !important;
   border: 1px solid rgba(16, 185, 129, 0.35);
-  color: var(--accent-success);
+  color: var(--color-success);
 }
 
 .pref-level-undesirable {
   background-color: rgba(245, 158, 11, 0.12) !important;
   border: 1px solid rgba(245, 158, 11, 0.35);
-  color: var(--accent-warning);
+  color: var(--color-warning);
 }
 
 .pref-level-unsuited {
   background-color: rgba(239, 68, 68, 0.12) !important;
   border: 1px solid rgba(239, 68, 68, 0.35);
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 
 .pref-level-neutral {
-  background-color: var(--bg-card) !important;
-  color: var(--text-muted);
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-muted);
 }
 
 /* Classes Hachurées */
 .pref-level-preferred-hashed {
   background: repeating-linear-gradient(45deg, rgba(16, 185, 129, 0.05) 0px, rgba(16, 185, 129, 0.05) 6px, rgba(16, 185, 129, 0.25) 6px, rgba(16, 185, 129, 0.25) 12px) !important;
   border: 1.5px dashed rgba(16, 185, 129, 0.5) !important;
-  color: var(--accent-success);
+  color: var(--color-success);
 }
 
 .pref-level-undesirable-hashed {
   background: repeating-linear-gradient(45deg, rgba(245, 158, 11, 0.05) 0px, rgba(245, 158, 11, 0.05) 6px, rgba(245, 158, 11, 0.25) 6px, rgba(245, 158, 11, 0.25) 12px) !important;
   border: 1.5px dashed rgba(245, 158, 11, 0.5) !important;
-  color: var(--accent-warning);
+  color: var(--color-warning);
 }
 
 .pref-level-unsuited-hashed {
   background: repeating-linear-gradient(45deg, rgba(239, 68, 68, 0.05) 0px, rgba(239, 68, 68, 0.05) 6px, rgba(239, 68, 68, 0.25) 6px, rgba(239, 68, 68, 0.25) 12px) !important;
   border: 1.5px dashed rgba(239, 68, 68, 0.5) !important;
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 
 .pref-level-mixed-hashed {
-  background: repeating-linear-gradient(45deg, rgba(59, 130, 246, 0.05) 0px, rgba(59, 130, 246, 0.05) 6px, rgba(59, 130, 246, 0.25) 6px, rgba(59, 130, 246, 0.25) 12px) !important;
-  border: 1.5px dashed rgba(59, 130, 246, 0.5) !important;
-  color: var(--accent-secondary);
+  background: repeating-linear-gradient(45deg, var(--color-accent-subtle) 0px, var(--color-accent-subtle) 6px, var(--color-accent-subtle-hover) 6px, var(--color-accent-subtle-hover) 12px) !important;
+  border: 1.5px dashed var(--color-accent) !important;
+  color: var(--color-info);
 }
 
 .cell-label {
@@ -1294,11 +1294,11 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .legend-modal-card {
-  width: 550px;
+  width: 825px;
   max-width: 90%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
   display: flex;
@@ -1310,7 +1310,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  background-color: var(--accent-primary);
+  background-color: var(--color-accent);
   color: white;
 }
 
@@ -1336,18 +1336,18 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-height: 60vh;
+  max-height: 75vh;
   overflow-y: auto;
 }
 
 .legend-tip {
-  background-color: var(--bg-secondary);
-  border-left: 4px solid var(--accent-primary);
+  background-color: var(--color-bg-subtle);
+  border-left: 4px solid var(--color-accent);
   padding: 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-size: 13px;
   line-height: 1.4;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .legend-items-list {
@@ -1365,38 +1365,38 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 .legend-color-box {
   width: 60px;
   height: 35px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
   font-weight: 700;
   flex-shrink: 0;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
 }
 
 .legend-text {
   font-size: 12.5px;
-  color: var(--text-primary);
+  color: var(--color-text);
   line-height: 1.4;
   text-align: left;
 }
 
 .legend-modal-footer {
   padding: 12px 20px;
-  background-color: var(--bg-surface);
-  border-top: 1px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border-top: 1px solid var(--color-border);
   display: flex;
   justify-content: flex-end;
 }
 
 .btn-modal-close {
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   padding: 8px 16px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -1404,12 +1404,12 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .btn-modal-close:hover {
-  background-color: var(--border-color);
+  background-color: var(--color-border);
 }
 
 .btn-help {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
   font-size: 16px;
   cursor: pointer;
   width: 32px;
@@ -1419,26 +1419,26 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   align-items: center;
   justify-content: center;
   transition: all 0.2s;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .btn-help:hover {
-  background-color: var(--border-color);
+  background-color: var(--color-border);
   transform: scale(1.05);
 }
 
 /* Styles pour les boîtes de cours dans la légende */
 .cell-with-course {
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--color-text);
   font-weight: 800;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .cell-with-instances {
   display: flex;
   flex-direction: column;
   padding: 2px;
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .instance-row {
@@ -1447,7 +1447,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   width: 100%;
   font-size: 9px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   padding: 0 4px;
 }
 
@@ -1456,8 +1456,8 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   align-items: center;
   flex-wrap: wrap;
   gap: 20px;
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border-bottom: 1px solid var(--color-border);
   padding: 10px 20px;
 }
 
@@ -1479,22 +1479,22 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  color: var(--text-primary);
+  color: var(--color-text);
   cursor: pointer;
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
   padding: 4px 10px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-color);
+  border-radius: var(--radius-container);
+  border: 1px solid var(--color-border);
   transition: all 0.2s;
 }
 
 .checkbox-wrapper:hover {
-  background-color: var(--border-color);
+  background-color: var(--color-border);
 }
 
 .checkbox-custom {
   cursor: pointer;
-  accent-color: var(--accent-primary);
+  accent-color: var(--color-accent);
 }
 
 .checkbox-custom:disabled {
@@ -1515,24 +1515,24 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 .pref-tooltip {
   position: fixed;
   z-index: 10000;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
   padding: 12px;
   max-width: 320px;
   pointer-events: none;
   font-size: 12px;
-  color: var(--text-primary);
+  color: var(--color-text);
   backdrop-filter: blur(8px);
 }
 
 .tooltip-title {
   font-weight: 700;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   padding-bottom: 4px;
-  color: var(--accent-primary);
+  color: var(--color-accent);
   font-size: 13px;
 }
 
@@ -1546,7 +1546,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 
 .tooltip-resource-name {
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
   margin-bottom: 4px;
 }
 
@@ -1560,7 +1560,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 
 .tooltip-badge {
   padding: 2px 6px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1568,30 +1568,30 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 
 .tooltip-level-preferred {
   background-color: rgba(16, 185, 129, 0.15);
-  color: var(--accent-success);
+  color: var(--color-success);
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
 .tooltip-level-undesirable {
   background-color: rgba(245, 158, 11, 0.15);
-  color: var(--accent-warning);
+  color: var(--color-warning);
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
 .tooltip-level-unsuited {
   background-color: rgba(239, 68, 68, 0.15);
-  color: var(--accent-danger);
+  color: var(--color-danger);
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
 .tooltip-level-neutral {
   background-color: rgba(156, 163, 175, 0.15);
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   border: 1px solid rgba(156, 163, 175, 0.3);
 }
 
 .tooltip-text {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 11px;
 }
 </style>

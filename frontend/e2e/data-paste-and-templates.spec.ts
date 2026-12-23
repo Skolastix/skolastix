@@ -35,7 +35,7 @@ test.afterEach(async ({ page }) => {
 });
 
 test("coller trois lignes depuis un tableur ouvre l'assistant d'import, puis test et import", async ({ page }) => {
-  await page.goto('/timetable_root/materials_setting');
+  await page.goto('/ressources_root/materials_setting');
   await expect(page.locator('th.header-th').first()).toBeVisible({ timeout: 30000 });
 
   // Collage qui suit les colonnes visibles : code et nom remplis, les autres laissées vides.
@@ -64,10 +64,10 @@ test("coller trois lignes depuis un tableur ouvre l'assistant d'import, puis tes
 });
 
 test("un modèle d'export enregistré se réapplique et pilote les colonnes exportées", async ({ page }) => {
-  await page.goto('/timetable_root/teachers_setting/teachers_list_tab');
+  await page.goto('/ressources_root/teachers_setting');
   await expect(page.locator('tr.body-tr').first()).toBeVisible({ timeout: 30000 });
   const openDialog = async () => {
-    await page.locator('.dropdown-menu-button', { hasText: 'Importer / Exporter' }).locator('button').click();
+    await page.locator('.list-actions-menu button').click();
     await page.getByRole('menuitem', { name: 'Exporter en choisissant les colonnes…' }).click();
     await expect(page.getByText('Champs disponibles')).toBeVisible();
   };

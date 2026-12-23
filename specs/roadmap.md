@@ -67,6 +67,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Recherche des salles disponibles
 - Gestion des statistiques
 - Fonction permettant de supprimer tous les liens inutiles entre parties de classe une fois les élèves affectées aux parties de classe.
+  *Réflexion en cours (décembre 2026) : versions en application datées, séances matérialisées,
+  absences, diffusion, archivage des référentiels — voir
+  [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md).*
 
 ### 5. Imports et export des données
 - Import des fichiers SIECLE / STSWeb
@@ -96,6 +99,10 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Impression des emplois du temps (PDF)
 - Publication des emplois du temps (portail intranet / ENT)
 - Envoi d'emails / SMS / notifications aux parents / professeurs / élèves
+  *Notifications Web Push livrées pour les personnels (décembre 2026, fin d'un calcul serveur) —
+  `architecture.md` § 32.E ; les familles suivront l'emploi du temps quotidien
+  ([plan_montee_en_charge_multi_base.md](plan_montee_en_charge_multi_base.md) §3.6), avec une file
+  d'envoi en base et la prise en charge de `pushsubscriptionchange`.*
 
 ### 10. Ergonomie / pilotage
 - Intégration d'un "cockpit" pour visualiser les indicateurs clés du quotient
@@ -104,10 +111,42 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   voir `spec.md`, « Tableau de bord », et `architecture.md` § 28.Q. Suite : les points à traiter
   non encore livrés (catalogue de la spec) et les autres indicateurs de qualité.*
 - Intégration de tableaux de bord de suivi de la qualité des emplois du temps
+- Tablette et téléphone : restes du chantier de décembre 2026
+  ([archive/plan_pwa_mobile.md](archive/plan_pwa_mobile.md) ; livré : petits écrans, application
+  installable, notifications, glisser-déposer au doigt — `spec.md`, « Tablette et téléphone ») :
+  - essais sur les appareils de référence (iPhone, iPad, tablette Android) : installation, remise
+    des notifications, glisser au doigt (les tests automatiques tournent sur Chromium seulement) ;
+  - taille de problème que le calcul dans le navigateur tient sur l'iPad de référence, et message
+    clair si le moteur manque de mémoire ;
+  - adresse définitive de l'application à trancher avant de l'annoncer largement (origine unique du
+    plan de montée en charge, § 3.6) ;
+  - consultation hors ligne (lot 5), à réexaminer après l'emploi du temps quotidien.
+- Design et accessibilité : restes de l'audit de décembre 2026
+  ([archive/audit_design_rgaa.md](archive/audit_design_rgaa.md), dont le plan d'action § 4) :
+  - audit de conformité RGAA au sens strict (échantillon de pages, 106 critères, lecteurs d'écran) ;
+  - liste générique : redimensionner et déplacer une colonne au clavier ; ne pas perdre le focus
+    d'une ligne qui sort de l'affichage en mode virtuel ;
+  - liste en panneau étroit (zoom à 200 %) : colonnes encore tronquées ;
+  - couleur par module : titre de section du module dans le menu quand un deuxième module (Notes,
+    Absences…) existera ; teintes `violet` et `raspberry` déjà prévues.
+- Visualiseur d'emploi du temps : restes de la revue d'ergonomie du 2026-12-23
+  ([archive/visualiseur_ergonomie/maquettes.html](archive/visualiseur_ergonomie/maquettes.html), `architecture.md`
+  § 15.AL ; livrés : panneau de réglages mémorisés, plein cadre, sélecteurs avec recherche, infobulle
+  en français, désélection au clic extérieur, fiche T accrochée) :
+  - vues enregistrées (combinaisons de filtres nommées, mémorisées dans le navigateur) ;
+  - regroupement des listes des sélecteurs (classes par niveau, enseignants par discipline) et
+    information secondaire par ligne ;
+  - recherche globale unique dans la barre (« 6A », « Teacher_9 », « Salle 104 »), façon facettes ;
+  - infobulle : détail en clair des règles moyennes (trou de 2 h le mardi…), pas seulement des
+    conflits de ressource.
 
 ### 11. Gestion des gros volumes d'établissements
 - Migration vers PostgreSQL
 - Possibilité de versionner / snapshot de la base de données (que l'on travaille en local ou sur le serveur centralisé)
+  *Réflexion en cours (décembre 2026) : des photos du placement dans la base plutôt que des copies
+  de base, et une base par année scolaire — voir
+  [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md). Montée
+  en charge à des milliers de bases : [plan_montee_en_charge_multi_base.md](plan_montee_en_charge_multi_base.md).*
 - IHM d'administration des bases de données et pilotage technique de l'infrastructure
 - Mode "calcul annuel" en local : 
     - Verrouillage des données du serveur centralisé quand un planificateur travaille sur son poste en mode déconnecté.

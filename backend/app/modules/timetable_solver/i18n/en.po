@@ -21,7 +21,54 @@ msgstr "Automatic timetable calculation"
 msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
 msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
 
-#: backend/app/modules/timetable_solver/models/executor.py:360
+#: backend/app/modules/timetable_solver/models/executor.py:43
+msgid "Calcul terminé"
+msgstr "Calculation finished"
+
+#: backend/app/modules/timetable_solver/models/executor.py:44
+msgid "Calcul en échec"
+msgstr "Calculation failed"
+
+#: backend/app/modules/timetable_solver/models/executor.py:45
+msgid "Calcul arrêté"
+msgstr "Calculation stopped"
+
+#: backend/app/modules/timetable_solver/models/executor.py:47
+#, python-brace-format
+msgid "{kind} : calcul terminé."
+msgstr "{kind}: calculation finished."
+
+#: backend/app/modules/timetable_solver/models/executor.py:48
+#, python-brace-format
+msgid "{kind} : calcul arrêté."
+msgstr "{kind}: calculation stopped."
+
+#: backend/app/modules/timetable_solver/models/executor.py:49
+#, python-brace-format
+msgid "{kind} : le calcul a échoué."
+msgstr "{kind}: the calculation failed."
+
+#: backend/app/modules/timetable_solver/models/executor.py:50
+#, python-brace-format
+msgid "{kind} : le calcul a été interrompu."
+msgstr "{kind}: the calculation was interrupted."
+
+#: backend/app/modules/timetable_solver/models/executor.py:53
+#: backend/app/modules/timetable_solver/ui.json:2
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:24
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:29
+msgid "Placement automatique"
+msgstr "Automatic placement"
+
+#: backend/app/modules/timetable_solver/models/executor.py:54
+msgid "Attribution des salles"
+msgstr "Room assignment"
+
+#: backend/app/modules/timetable_solver/models/executor.py:55
+msgid "Optimisation de l'emploi du temps"
+msgstr "Timetable optimisation"
+
+#: backend/app/modules/timetable_solver/models/executor.py:401
 msgid "Le calcul automatique se lance depuis le navigateur sur cette instance (mode client) : le serveur ne calcule pas."
 msgstr "On this instance, automatic calculation runs in the browser (client mode): the server does not calculate."
 
@@ -132,12 +179,6 @@ msgstr "Missing field in the request body: {error}."
 #: backend/app/modules/timetable_solver/timetable_routes.py:51
 msgid "Le service de calcul ne répond pas : le calcul en cours n'a pas pu être arrêté."
 msgstr "The calculation service is not responding: the running calculation could not be stopped."
-
-#: backend/app/modules/timetable_solver/ui.json:2
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:24
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:29
-msgid "Placement automatique"
-msgstr "Automatic placement"
 
 #: backend/app/modules/timetable_solver/ui.json:3
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:29

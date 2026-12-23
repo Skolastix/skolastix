@@ -6,6 +6,9 @@
 > WebAssembly. C'est le mode client, devenu le mode par défaut ; une distribution Windows autonome
 > s'y ajoute. Voir `plan_migration_multi_solver.md` (§5 et §3.3, point 45 de l'annexe). Le reste
 > de ce document est un inventaire de pistes datant de l'époque où Timefold était le seul moteur.
+> Son §6 (API et base de données) est repris et tranché par
+> [plan_montee_en_charge_multi_base.md](../plan_montee_en_charge_multi_base.md) : options 1 et 2
+> combinées en cellules, option 3 (réplicas en lecture) écartée pour l'instant.
 
 Document de réflexion : comment faire tenir Klepsydrix à l'échelle d'un grand nombre
 d'établissements sans que la contention de ressources (CPU/RAM, en particulier pour le solveur

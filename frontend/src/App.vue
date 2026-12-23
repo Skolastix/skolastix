@@ -12,7 +12,7 @@
             <span>{{ $gettext('Chargement en cours...') }}</span>
           </div>
           <div v-else-if="selectedParentIds.length !== 1" class="pref-placeholder">
-            <div class="placeholder-icon">👈</div>
+            <BaseIcon name="arrow-left" class="placeholder-icon" />
             <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
               {{ panel.placeholderText || $gettext('Veuillez choisir un élément dans la liste de gauche.') }}
@@ -45,6 +45,9 @@
             :listConfig="accessAwareListConfig(panel)"
             :initial-selected-ids="urlSelectedIds"
             :initial-list-state="urlListState"
+            :before-selection-change="confirmLeave"
+            bulk-delete
+            @delete-many="onDeleteManyGeneric"
             @add="onAddGeneric"
             @edit="onEditGeneric"
             @delete="onDeleteGeneric"
@@ -82,7 +85,7 @@
         <!-- 4. Composant Formulaire Générique Inline -->
         <div v-else-if="panel.component === 'GenericForm'" class="panel-content-wrapper inline-form-panel">
           <div v-if="selectedParentIds.length === 0 && !isAddingInline" class="pref-placeholder">
-            <div class="placeholder-icon">👈</div>
+            <BaseIcon name="arrow-left" class="placeholder-icon" />
             <div class="placeholder-title">{{ $gettext('Sélectionnez un élément') }}</div>
             <div class="placeholder-subtitle">
               {{ panel.placeholderText || $gettext('Veuillez choisir un élément dans la liste de gauche.') }}
@@ -97,8 +100,9 @@
             :formConfig="accessAwareFormConfig(panel)"
             :selectedRecords="selectedRelatedRecords"
             :resourceKey="panel.resourceKey || activeAdminModel"
-            @submit="onSubmitGeneric"
+            :saveHandler="onSubmitGeneric"
             @delete="onDeleteGeneric"
+            @delete-many="onDeleteManyGeneric"
             @cancel="isAddingInline = false"
           />
         </div>
@@ -139,11 +143,31 @@
       v-model="formModel"
       :selectedRecords="selectedRelatedRecords"
       :resourceKey="activeAdminModel"
-      @submit="onSubmitGeneric"
+      :saveHandler="onSubmitGeneric"
       @cancel="showFormModal = false"
       @delete="onDeleteGeneric"
+      @delete-many="onDeleteManyGeneric"
       @wizard-success="onWizardJobStarted"
     />
+
+    <!-- Fiches ouvertes en fenêtre depuis un widget de relation (ouvrir la fiche liée, « Créer et
+         modifier… ») : AppHost.openRecordForm, architecture.md § 31.E. Empilées : la dernière
+         ouverte est au-dessus. -->
+    <GenericForm
+      v-for="dialog in recordDialogs"
+      :key="dialog.key"
+      :title="dialog.title"
+      :fields="getFormFieldsConfig(dialog.resource, dialog.panels)"
+      v-model="dialog.model"
+      :resourceKey="dialog.resource"
+      :formConfig="dialog.formConfig"
+      :saveHandler="(value: Record<string, any>) => saveRecordDialog(dialog, value)"
+      @cancel="closeRecordDialog(dialog, null)"
+    />
+
+    <!-- Modifications non enregistrées : posée par confirmLeave() avant de quitter une fiche
+         modifiée (voir composables/useUnsavedChanges.ts, architecture.md § 15.AI). -->
+    <UnsavedChangesDialog />
 
     <!-- Boîte de dialogue de confirmation d'impact de dépositionnement (T018b) -->
     <ImpactConfirmDialog
@@ -169,10 +193,13 @@
     />
 
     <!-- Système de notifications -->
-    <div class="notification-container">
+    <!-- Messages de statut (RGAA 7.5) : conteneur vivant toujours présent ; une erreur est une
+         alerte (annonce immédiate), un succès ou une info un statut (annonce polie). -->
+    <div class="notification-container" aria-live="polite" aria-relevant="additions">
       <div
         v-for="notif in notifications"
         :key="notif.id"
+        :role="notif.type === 'error' ? 'alert' : 'status'"
         class="notification"
         :class="{
           'notification-error': notif.type === 'error',
@@ -180,25 +207,29 @@
           'notification-info': notif.type === 'info'
         }"
       >
+        <BaseIcon :name="notif.type === 'error' ? 'alert-triangle' : (notif.type === 'info' ? 'info' : 'check')" class="notification-icon" />
         <div style="flex: 1;">
           <div class="notification-title">
             {{ notif.type === 'error' ? $gettext('Alerte') : (notif.type === 'info' ? $gettext('Info') : $gettext('Succès')) }}
           </div>
           <div class="notification-desc" style="white-space: pre-wrap;">{{ notif.message }}</div>
+          <button v-if="notif.action" type="button" class="notification-action" @click="notificationStore.runAction(notif.id)">{{ notif.action.label }}</button>
         </div>
-        <button class="notification-close" @click="removeNotification(notif.id)" :title="$gettext('Fermer')">✕</button>
+        <button type="button" class="notification-close" @click="removeNotification(notif.id)" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')"><BaseIcon name="x" /></button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './components/BaseIcon.vue';
 import { ref, onMounted, watch, computed, provide, defineAsyncComponent } from 'vue';
 import type { Component, Ref } from 'vue';
 import NotebooksTree from './components/NotebooksTree.vue';
 import ModulePanel from './components/ModulePanel.vue';
 import { activateModules, getModuleHooks, getModuleOverlays, isModulePage, missingFrontendModules, setAppHost } from './modules/registry';
 import * as api from './services/api';
+import { loadScreens, screenForResource } from './services/screens';
 import { genericCacheKey } from './composables/useGenericCache';
 import { useNotificationStore } from './stores/notifications';
 import { getSelectedDatabase } from './services/dbSession';
@@ -245,8 +276,10 @@ async function reloadModuleData() {
   await Promise.all(getModuleHooks('reloadData').map((reload) => reload()));
 }
 
-import { parseLocationPath, parseLocationListState, syncUrl, type UrlListState } from './services/urlState';
+import { parseLocationPath, parseLocationListState, syncUrl, buildUrl, type UrlListState } from './services/urlState';
 import { $gettext } from './i18n';
+import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue';
+import { confirmLeave, discardUnsavedChanges, installBeforeUnloadGuard } from './composables/useUnsavedChanges';
 
 // Onglet actif et configuration des Notebooks (T032) : 'admin' pour un écran générique (listes,
 // formulaires), 'page' pour une page de module (ex. : la grille d'emploi du temps, voir
@@ -835,6 +868,8 @@ function onListStateChange(state: Omit<UrlListState, 'ids'>) {
 }
 
 async function onAddGeneric() {
+  // Une fiche modifiée est affichée : la quitter pour une création se confirme (§ 15.AI).
+  if (!(await confirmLeave())) return;
   formTitle.value = $gettext('Ajouter un élément');
 
   // Valeurs par défaut : OpenAPI (statiques) puis serveur (dynamiques, voir CRUDMixin.default_get,
@@ -879,10 +914,13 @@ function onEditGeneric(item: any) {
   }
 }
 
-function onRowClickGeneric(item: any) {
-  if (isInlineMode.value) {
-    onEditGeneric(item);
-  }
+async function onRowClickGeneric(item: any) {
+  if (!isInlineMode.value) return;
+  // Clic sur la ligne déjà ouverte : rien à recharger — et surtout pas la ligne de la liste par-
+  // dessus la saisie en cours, qui serait perdue sans rien demander.
+  if (isEditing.value && !isAddingInline.value && formModel.value?.id === item.id) return;
+  if (!(await confirmLeave())) return;
+  onEditGeneric(item);
 }
 
 async function onSelectionChangeGeneric(ids: any[]) {
@@ -952,7 +990,10 @@ async function onSelectionChangeGeneric(ids: any[]) {
   }
 }
 
-async function onSubmitGeneric(value: Record<string, any>) {
+// `true` si l'enregistrement a abouti : GenericForm.vue (saveHandler) en a besoin pour savoir que sa
+// saisie est enregistrée, et la garde des modifications non enregistrées pour savoir si l'on peut
+// quitter la page (voir useUnsavedChanges.ts).
+async function onSubmitGeneric(value: Record<string, any>): Promise<boolean> {
   // Déterminer la ressource réelle en fonction de l'inline form panel, sinon fallback sur activeAdminModel
   const formPanel = activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericForm');
   const targetResource = (isInlineMode.value && formPanel?.resourceKey) || activeAdminModel.value;
@@ -961,7 +1002,7 @@ async function onSubmitGeneric(value: Record<string, any>) {
     if (selectedParentIds.value.length > 1) {
       if (Object.keys(value).length === 0) {
         showNotification('info', $gettext('Aucun champ modifié n\'a été détecté.'));
-        return;
+        return true;
       }
       // Capture les réponses serveur (pas le payload envoyé) pour chaque ligne : même raison que
       // pour l'édition simple plus bas dans cette fonction — un champ peut être recalculé côté
@@ -1078,8 +1119,10 @@ async function onSubmitGeneric(value: Record<string, any>) {
     window.dispatchEvent(new CustomEvent('resource:mutated', { 
       detail: { resource_name: targetResource || activeAdminModel.value } 
     }));
+    return true;
   } catch (err: any) {
     showNotification('error', err.message || $gettext('Impossible d\'enregistrer la ressource.'));
+    return false;
   }
 }
 
@@ -1137,30 +1180,73 @@ async function onUpdateGenericInline(item: any) {
 }
 
 async function onDeleteGeneric(item: any) {
+  await deleteRecords([item]);
+}
+
+// Supprimer la sélection (voir architecture.md § 15.AJ) : depuis la barre d'actions de la liste
+// (`delete-many` de GenericList) ou le menu « Actions » d'une fiche en édition groupée.
+async function onDeleteManyGeneric(items: any[]) {
+  await deleteRecords(items);
+}
+
+function recordLabel(item: any): string {
+  return item.display_name || item.name || item.code || $gettext('cet élément');
+}
+
+// Un seul chemin pour supprimer un ou plusieurs enregistrements de la ressource affichée :
+// confirmation (avec l'impact annoncé par les modules, cumulé sur tous les enregistrements), puis
+// suppression — DELETE /{id} pour un seul, une requête unique tout-ou-rien pour plusieurs.
+async function deleteRecords(items: any[]) {
+  const resource = activeAdminModel.value;
+  const ids: number[] = items.map(item => item.id).filter((id: any) => typeof id === 'number');
+  if (!ids.length) return;
+  const many = ids.length > 1;
+
   // Impact de la suppression annoncé par un module (ex. : cours dépositionnés, module
-  // timetable_base) : confirmé dans une boîte dédiée, puis appliqué juste avant la suppression.
-  let impact = null;
-  for (const deleteImpact of getModuleHooks('deleteImpact')) {
-    impact = await deleteImpact(activeAdminModel.value, item.id);
-    if (impact) break;
-  }
-  if (impact) {
-    const confirmedImpact = impact;
-    impactModalTitle.value = $gettext('Suppression de %{name}', { name: item.name || item.code || $gettext('la ressource') });
-    impactedSessionsCount.value = confirmedImpact.count;
-    impactedSessions.value = confirmedImpact.sessions;
+  // timetable_base) : simulé pour chaque enregistrement, cumulé, confirmé dans une boîte dédiée,
+  // puis appliqué juste avant la suppression.
+  const hooks = getModuleHooks('deleteImpact');
+  const impacts = (await Promise.all(ids.map(async (id) => {
+    for (const deleteImpact of hooks) {
+      const impact = await deleteImpact(resource, id);
+      if (impact) return impact;
+    }
+    return null;
+  }))).filter(Boolean) as Array<{ count: number; sessions: any[]; apply: () => Promise<void> }>;
+
+  const performDelete = async () => {
+    if (many) await api.deleteGenericItems(resource, ids);
+    else await api.deleteGenericItem(resource, ids[0]);
+    // La saisie en cours portait sur un enregistrement supprimé : plus rien à enregistrer (sans
+    // quoi la sélection qui change ensuite dans la liste demanderait confirmation).
+    discardUnsavedChanges();
+  };
+
+  if (impacts.length) {
+    impactModalTitle.value = many
+      ? $gettext('Suppression de %{count} éléments', { count: ids.length })
+      : $gettext('Suppression de %{name}', { name: items[0].name || items[0].code || $gettext('la ressource') });
+    const sessions = new Map<any, any>();
+    impacts.forEach(impact => impact.sessions.forEach((session: any) => sessions.set(session?.id ?? session, session)));
+    // Une même séance peut être touchée par deux enregistrements supprimés (un cours et sa salle) :
+    // comptée une fois — sauf si une simulation n'a pas listé toutes ses séances, où l'on additionne.
+    const fullyListed = impacts.every(impact => impact.sessions.length === impact.count);
+    impactedSessionsCount.value = fullyListed ? sessions.size : impacts.reduce((total, impact) => total + impact.count, 0);
+    impactedSessions.value = [...sessions.values()];
     showImpactModal.value = true;
 
     pendingDeleteCallback.value = async () => {
-      await confirmedImpact.apply();
-      await api.deleteGenericItem(activeAdminModel.value, item.id);
-      // Séquentiel, pas fire-and-forget : invalidateFkCache(activeAdminModel.value) et le
-      // rechargement des modules peuvent cibler la MÊME clé de cache (ex: activeAdminModel ===
-      // 'teachers', aussi rechargée par la grille) — lancés en parallèle, TanStack Query annule
-      // l'un des deux fetchQuery en vol (CancelledError visible à l'utilisateur, découvert en
-      // testant ce chemin — voir architecture.md §15.T sur cette même classe de course au montage).
-      await invalidateFkCache(activeAdminModel.value);
-      showNotification('success', $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
+      for (const impact of impacts) await impact.apply();
+      await performDelete();
+      // Séquentiel, pas fire-and-forget : invalidateFkCache(resource) et le rechargement des
+      // modules peuvent cibler la MÊME clé de cache (ex: resource === 'teachers', aussi rechargée
+      // par la grille) — lancés en parallèle, TanStack Query annule l'un des deux fetchQuery en
+      // vol (CancelledError visible à l'utilisateur — voir architecture.md §15.T sur cette même
+      // classe de course au montage).
+      await invalidateFkCache(resource);
+      showNotification('success', many
+        ? $gettext('%{count} éléments supprimés et séances dépositionnées avec succès !', { count: ids.length })
+        : $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
       showFormModal.value = false;
       formModel.value = {};
       await loadGenericItems();
@@ -1169,20 +1255,23 @@ async function onDeleteGeneric(item: any) {
     return;
   }
 
-  // Cas sans impact structurel (ou modèle non concerné par la simulation ci-dessus) : confirmation
-  // générique (ConfirmModal.vue) plutôt que window.confirm() — voir onConfirmPendingDelete pour
-  // l'exécution réelle, posée en pendingDeleteCallback comme pour le cas à impact ci-dessus.
-  deleteConfirmMessage.value = $gettext('Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible.', { name: item.name || item.code || $gettext('cet élément') });
+  // Cas sans impact structurel : confirmation générique (ConfirmModal.vue) plutôt que
+  // window.confirm() — voir onConfirmPendingDelete pour l'exécution réelle.
+  deleteConfirmMessage.value = many
+    ? $gettext('Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est irréversible.', { count: ids.length })
+    : $gettext('Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible.', { name: recordLabel(items[0]) });
   pendingDeleteCallback.value = async () => {
-    await api.deleteGenericItem(activeAdminModel.value, item.id);
+    await performDelete();
     // Pas d'invalidateFkCache direct ici : le dispatch resource:mutated juste en dessous s'en
     // charge déjà (voir la même remarque dans onSubmitGeneric plus haut).
-    showNotification('success', $gettext('Ressource supprimée avec succès !'));
+    showNotification('success', many
+      ? $gettext('%{count} éléments supprimés avec succès !', { count: ids.length })
+      : $gettext('Ressource supprimée avec succès !'));
     showFormModal.value = false;
     formModel.value = {};
     loadGenericItems();
     window.dispatchEvent(new CustomEvent('resource:mutated', {
-      detail: { resource_name: activeAdminModel.value }
+      detail: { resource_name: resource }
     }));
   };
   showDeleteConfirmModal.value = true;
@@ -1239,11 +1328,10 @@ function buildColumnsConfig(model: string, items: any[], requestedKeys: Set<stri
 
         let colWidth = prop.list_width;
         if (!colWidth && prop.widget === 'relation_browser') {
-          // Juste un bouton icône (voir RelationBrowserField.vue) : jamais de calcul par contenu,
-          // qui se baserait sur la liste des libellés liés (potentiellement très longue) alors que
-          // la cellule n'affiche qu'un bouton. 32px = tout juste la taille du bouton (icône 14px +
-          // padding 4px/6px), la colonne ne doit pas être plus large que la loupe elle-même.
-          colWidth = 32;
+          // Un bouton résumé « 12 élèves » + loupe (voir RelationBrowserField.vue, audit § 3.5) :
+          // jamais de calcul par contenu, qui se baserait sur la liste des libellés liés
+          // (potentiellement très longue) alors que la cellule n'affiche que ce résumé.
+          colWidth = 120;
         }
         if (!colWidth) {
           let baseType = prop.type;
@@ -1710,6 +1798,90 @@ async function refreshActiveGenericPanelIfMatches(resource: string) {
   }
 }
 
+// --- Fiches en fenêtre ouvertes par les widgets de relation (AppHost.openRecordForm) ---
+// Réutilise GenericForm en mode fenêtre et getFormFieldsConfig, avec les panneaux de l'écran qui
+// affiche la ressource (services/screens.ts) : la fiche a la mise en page ui.json de cet écran, et
+// reste en lecture seule sans droit d'écriture (accessAwareFormConfig). Voir architecture.md § 31.E.
+interface RecordDialog {
+  key: number;
+  resource: string;
+  title: string;
+  // Panneaux de l'écran de la ressource : les champs sont recalculés au rendu
+  // (getFormFieldsConfig), pour suivre l'arrivée des options de leurs relations.
+  panels: any[] | undefined;
+  formConfig: any;
+  model: Record<string, any>;
+  resolve: (record: any | null) => void;
+}
+const recordDialogs = ref<RecordDialog[]>([]);
+let recordDialogSeq = 0;
+
+async function openRecordForm(
+  resource: string,
+  options: { id?: number | string; defaults?: Record<string, any>; readOnly?: boolean } = {},
+): Promise<any | null> {
+  let panels: any[] = [];
+  let screenTitle = '';
+  try {
+    const screen = screenForResource(await loadScreens(), resource);
+    panels = (screen?.panels || []).filter((panel: any) => panel?.resourceKey === resource);
+    screenTitle = screen?.title.split(' › ').pop() || '';
+  } catch {
+    // Menus indisponibles : fiche construite à partir du seul schéma.
+  }
+  const panel = panels.find((p: any) => p.formConfig) || panels[0];
+  let model: Record<string, any> = { ...(options.defaults || {}) };
+  if (options.id !== undefined && options.id !== null) {
+    try {
+      const res = await api.fetchGenericList(resource, 0, 1, undefined, { ids: String(options.id) });
+      if (!res.items[0]) throw new Error($gettext('Élément introuvable.'));
+      model = { ...res.items[0] };
+    } catch (e: any) {
+      showNotification('error', e?.message || $gettext('Élément introuvable.'));
+      return null;
+    }
+  }
+  loadFkOptionsForModel(resource);
+  const baseConfig = (panel?.access?.readOnly ? accessAwareFormConfig(panel) : panel?.formConfig) || {};
+  const formConfig = options.readOnly
+    ? { ...baseConfig, editableForm: false, deletable: false }
+    : { ...baseConfig, deletable: false };
+  const title = model.id
+    ? String(model.display_name || model.name || screenTitle || resource)
+    : $gettext('Créer : %{screen}', { screen: screenTitle || resource });
+  return new Promise((resolve) => {
+    recordDialogs.value.push({
+      key: ++recordDialogSeq,
+      resource,
+      title,
+      panels: panels.length ? panels : undefined,
+      formConfig,
+      model,
+      resolve,
+    });
+  });
+}
+
+function closeRecordDialog(dialog: RecordDialog, record: any | null) {
+  recordDialogs.value = recordDialogs.value.filter((d) => d.key !== dialog.key);
+  dialog.resolve(record);
+}
+
+async function saveRecordDialog(dialog: RecordDialog, value: Record<string, any>): Promise<boolean> {
+  try {
+    const saved = dialog.model.id
+      ? await api.updateGenericItem(dialog.resource, dialog.model.id, value)
+      : await api.createGenericItem(dialog.resource, value);
+    showNotification('success', dialog.model.id ? $gettext('Ressource modifiée avec succès !') : $gettext('Ressource créée avec succès !'));
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: dialog.resource } }));
+    closeRecordDialog(dialog, saved);
+    return true;
+  } catch (e: any) {
+    showNotification('error', e?.message || $gettext("Échec de l'enregistrement."));
+    return false;
+  }
+}
+
 // Modules frontend (voir modules/registry.ts) : l'application leur prête son indicateur de
 // chargement, ses notifications, son cache de requêtes, les établissements et types de période, et
 // la sélection en cours dans les écrans génériques ; ils lui fournissent des panneaux, des couches
@@ -1731,7 +1903,8 @@ setAppHost({
   },
   // Même chemin qu'un retour navigateur : l'URL est écrite, puis l'état est restauré depuis elle
   // (voir restoreFromLocation, plus bas).
-  navigate: (url) => {
+  navigate: async (url) => {
+    if (!(await confirmLeave())) return;
     if (url !== window.location.pathname + window.location.search) window.history.pushState({}, '', url);
     restoreFromLocation();
   },
@@ -1740,6 +1913,7 @@ setAppHost({
   setSidePanelWidth: (px) => {
     document.documentElement.style.setProperty('--module-side-panel-width', `${Math.max(0, Math.round(px))}px`);
   },
+  openRecordForm,
 });
 
 // Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont
@@ -1826,8 +2000,23 @@ onMounted(async () => {
   // urlSelectedIds suffit à rejouer la restauration — NotebooksTree (watch sur initialPath) et
   // GenericList (watch sur items + hasAppliedInitialSelection réarmé au changement de title)
   // surveillent déjà ces refs en continu, aucun code de re-déclenchement supplémentaire ici.
-  window.addEventListener('popstate', restoreFromLocation);
+  window.addEventListener('popstate', onPopState);
+  // Rafraîchissement, fermeture de l'onglet, autre adresse : boîte du navigateur (§ 15.AI).
+  installBeforeUnloadGuard();
 });
+
+// Retour/avancée navigateur alors qu'une fiche est modifiée (voir architecture.md § 15.AI) : quand
+// popstate arrive, l'adresse a DÉJÀ changé. Si l'utilisateur choisit de rester, on réécrit celle de
+// l'écran toujours affiché (recalculée depuis l'état courant, comme le fait le watch d'URL).
+async function onPopState() {
+  if (!(await confirmLeave())) {
+    if (currentPathIds.value.length) {
+      window.history.pushState({}, '', buildUrl(currentPathIds.value, { ids: selectedParentIds.value, ...liveListState.value }));
+    }
+    return;
+  }
+  restoreFromLocation();
+}
 
 // Restauration de l'écran depuis l'URL courante : retour navigateur, et navigation demandée par un
 // module (AppHost.navigate, ex. un lien de l'assistant).
@@ -1844,7 +2033,7 @@ function restoreFromLocation() {
 /* Extension des styles de mise en page pour l'admin */
 .admin-layout {
   display: flex;
-  background-color: var(--bg-primary);
+  background-color: var(--color-bg-canvas);
   height: 100%;
 }
 
@@ -1870,8 +2059,8 @@ function restoreFromLocation() {
   align-items: center;
   height: 65px;
   padding: 0 24px;
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border-bottom: 1px solid var(--color-border);
   box-sizing: border-box;
   gap: 16px;
 }
@@ -1886,31 +2075,30 @@ function restoreFromLocation() {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .filters-bar-wrapper .select-custom {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-sm);
   cursor: pointer;
-  outline: none;
 }
 
 .filters-bar-wrapper .select-custom:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 .spinner-small {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #fff;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   display: inline-block;
@@ -1922,9 +2110,8 @@ function restoreFromLocation() {
 
 .admin-sidebar {
   width: 280px;
-  background-color: rgba(23, 28, 36, 0.7);
-  border-right: 1px solid var(--border-color);
-  backdrop-filter: blur(12px);
+  background-color: var(--color-bg-subtle);
+  border-right: 1px solid var(--color-border);
 }
 
 .admin-menu-list {
@@ -1938,13 +2125,13 @@ function restoreFromLocation() {
 .admin-menu-btn {
   background: transparent;
   border: 1px solid transparent;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   padding: 12px 16px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   cursor: pointer;
   text-align: left;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 600;
   transition: all var(--transition-fast);
   display: flex;
@@ -1952,22 +2139,20 @@ function restoreFromLocation() {
 }
 
 .admin-menu-btn:hover {
-  color: #fff;
-  background-color: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.05);
+  color: var(--color-text);
+  background-color: var(--color-hover);
 }
 
 .admin-menu-btn.active {
-  color: #fff;
-  background-color: rgba(99, 102, 241, 0.15);
-  border-color: rgba(99, 102, 241, 0.3);
+  color: var(--color-on-accent-subtle);
+  background-color: var(--color-accent-subtle);
 }
 
 .icon-title {
   width: 18px;
   height: 18px;
   margin-right: 8px;
-  color: var(--accent-primary);
+  color: var(--color-accent);
 }
 
 .admin-main-content {
@@ -1983,7 +2168,7 @@ function restoreFromLocation() {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   gap: 16px;
 }
 
@@ -2004,25 +2189,26 @@ function restoreFromLocation() {
   height: 100%;
   padding: 40px;
   text-align: center;
-  color: var(--text-secondary);
-  background-color: var(--bg-card);
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface);
 }
 
 .placeholder-icon {
-  font-size: 48px;
+  --icon-size: 40px;
+  stroke-width: 1.5;
+  color: var(--color-text-disabled);
   margin-bottom: 16px;
-  animation: float 2s ease-in-out infinite;
 }
 
 .placeholder-title {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-text);
   margin-bottom: 8px;
 }
 
 .placeholder-subtitle {
-  font-size: 13.5px;
+  font-size: var(--text-sm);
   max-width: 320px;
 }
 
@@ -2030,4 +2216,9 @@ function restoreFromLocation() {
   0%, 100% { transform: translateX(0); }
   50% { transform: translateX(-8px); }
 }
+
+.notification-icon { --icon-size: 18px; margin-top: 1px; }
+.notification-error .notification-icon { color: var(--color-danger); }
+.notification-success .notification-icon { color: var(--color-success); }
+.notification-info .notification-icon { color: var(--color-info); }
 </style>

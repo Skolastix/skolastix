@@ -1,32 +1,59 @@
 <template>
+  <!-- Fiche T compacte, accrochée à la carte du cours (spec.md, US 3 ; architecture.md § 15.AL) :
+       Floating UI la place à droite du cours, à gauche ou dessous selon la place ; glisser son
+       en-tête la détache. Seules les ressources renseignées ont une ligne, en plus du cœur d'un
+       cours (matière, enseignants, classes, salles). -->
   <div
     v-if="show && courses.length > 0"
+    v-show="!hiddenDuringDrag"
     ref="containerRef"
-    class="course-popin-container glass-morphism animate-pop"
+    class="course-popin-container animate-pop"
+    :class="{ 'is-detached': detached || !anchored }"
+    role="dialog"
+    :aria-label="$gettext('Fiche du cours')"
     :style="{ top: y + 'px', left: x + 'px' }"
   >
-    <!-- En-tête Draggable -->
+    <span v-if="anchored && !detached" ref="arrowRef" class="popin-arrow" :class="`side-${arrowSide}`" :style="arrowStyle" aria-hidden="true"></span>
+
+    <!-- En-tête : glisser pour détacher la fiche -->
     <div class="popin-header" @mousedown="startDrag">
-      <div class="header-title-group">
-        <span v-if="courses.length > 1" class="header-badge">{{ $ngettext('%{count} sélectionnés', '%{count} sélectionnés', courses.length, { count: courses.length }) }}</span>
-        <span class="header-badge duration-badge" style="background-color: rgba(16, 185, 129, 0.08); color: #059669; border-color: rgba(16, 185, 129, 0.2);">⏱️ {{ totalDurationHours }}</span>
-        <span v-if="headerWeekTypeLabel" class="header-badge week-badge">🔄 {{ headerWeekTypeLabel }}</span>
-        <span v-if="headerPeriodCodes" class="header-badge period-badge">📅 {{ headerPeriodCodes }}</span>
-      </div>
-      <button class="btn-close" @click="$emit('close')">×</button>
+      <span class="header-swatch" :style="{ backgroundColor: headerColor }" aria-hidden="true"></span>
+      <span class="header-title">{{ headerTitle }}</span>
+      <span class="header-chip"><BaseIcon name="clock" />{{ totalDurationHours }}</span>
+      <span v-if="headerWeekTypeLabel" class="header-chip">{{ headerWeekTypeLabel }}</span>
+      <span v-if="headerPeriodCodes" class="header-chip">{{ headerPeriodCodes }}</span>
+      <span class="header-spacer"></span>
+      <template v-if="isSingle && singleCourse.timeslot_id">
+        <button
+          type="button"
+          class="header-btn"
+          :class="{ 'is-on': singleCourse.is_pinned }"
+          :aria-label="singleCourse.is_pinned ? $gettext('Déverrouiller le cours') : $gettext('Verrouiller le cours sur ce créneau')"
+          :title="singleCourse.is_pinned ? $gettext('Déverrouiller le cours') : $gettext('Verrouiller le cours sur ce créneau')"
+          @click="$emit('toggle-pin', singleCourse.id)"
+        ><BaseIcon :name="singleCourse.is_pinned ? 'lock' : 'unlock'" /></button>
+        <button
+          type="button"
+          class="header-btn"
+          :aria-label="$gettext('Retirer de la grille')"
+          :title="$gettext('Retirer de la grille')"
+          @click="$emit('unassign', singleCourse.id)"
+        ><BaseIcon name="corner-up-left" /></button>
+      </template>
+      <button type="button" class="header-btn btn-close" :aria-label="$gettext('Fermer')" :title="$gettext('Fermer')" @click="$emit('close')"><BaseIcon name="x" /></button>
     </div>
 
     <!-- Corps de la Fiche T -->
     <div class="popin-body">
-      <!-- Section Matière (singulier : un cours n'a qu'un seul subject_id, contrairement aux
-           autres sections ci-dessous qui sont toutes des relations N-N) -->
-      <div class="consolidated-section">
-        <div class="section-title">{{ subjectCount }} 📖 {{ $gettext('Matière') }}</div>
+      <!-- Matière (singulier : un cours n'a qu'un seul subject_id) -->
+      <div class="popin-row">
+        <span class="row-label">{{ $gettext('Matière') }}</span>
         <div v-if="isSingle" class="editable-field" :style="subjectFieldStyle">
           <SearchableSelect
             :modelValue="singleCourse.subject_id ?? null"
             :options="subjectOptions"
             :placeholder="$gettext('-- Aucune matière --')"
+            :ariaLabel="$gettext('Matière')"
             @update:modelValue="(val: any) => updateCourseField('subject_id', val)"
           />
         </div>
@@ -35,25 +62,28 @@
         </div>
       </div>
 
-      <!-- Sections des ressources N-N, dans l'ordre demandé — un seul bloc piloté par
-           RESOURCE_TYPES plutôt que 7 blocs quasi-identiques copiés-collés. -->
-      <div v-for="rt in RESOURCE_TYPES" :key="rt.key" class="consolidated-section">
-        <div class="section-title">{{ distinctCount(rt.key) }} {{ rt.icon }} {{ rt.label }}</div>
-        <SearchableMultiSelect
-          v-if="isSingle"
-          :modelValue="(singleCourse as any)[rt.key]"
-          :options="rt.options.value"
-          :highlightValues="highlightFor(rt.key)"
-          @update:modelValue="(ids: number[]) => updateCourseField(rt.key, ids)"
-        />
-        <div v-else class="chips-container">
-          <ConsolidatedChip v-for="chip in consolidateResource(rt.key, rt.nameFn)" :key="chip.label" v-bind="chip" />
+      <!-- Ressources N-N : le cœur (enseignants, classes) toujours, les autres si renseignées ou
+           demandées par « Ajouter : … ». -->
+      <template v-for="rt in RESOURCE_TYPES" :key="rt.key">
+        <div v-if="isRowVisible(rt)" class="popin-row">
+          <span class="row-label">{{ rt.label }}</span>
+          <SearchableMultiSelect
+            v-if="isSingle"
+            :modelValue="(singleCourse as any)[rt.key]"
+            :options="rt.options.value"
+            :highlightValues="highlightFor(rt.key)"
+            :ariaLabel="rt.label"
+            @update:modelValue="(ids: number[]) => updateCourseField(rt.key, ids)"
+          />
+          <div v-else class="chips-container">
+            <ConsolidatedChip v-for="chip in consolidateResource(rt.key, rt.nameFn)" :key="chip.label" v-bind="chip" />
+          </div>
         </div>
-      </div>
+      </template>
 
-      <!-- Salles : section séparée, voir commentaire de RESOURCE_TYPES ci-dessus. -->
-      <div class="consolidated-section">
-        <div class="section-title">{{ classroomRequirementCount }} 🏢 {{ $gettext('Salles') }}</div>
+      <!-- Salles : section séparée (collection possédée avec quantité, voir RESOURCE_TYPES). -->
+      <div class="popin-row">
+        <span class="row-label">{{ $gettext('Salles') }}</span>
         <div v-if="isSingle" class="editable-field">
           <OwnedRelationField
             :modelValue="classroomRequirementIds"
@@ -67,7 +97,15 @@
         </div>
         <div v-else class="chips-container">
           <ConsolidatedChip v-for="chip in consolidatedClassroomRequirements" :key="chip.label" v-bind="chip" />
+          <span v-if="consolidatedClassroomRequirements.length === 0" class="row-empty">{{ $gettext('aucune') }}</span>
         </div>
+      </div>
+
+      <div v-if="isSingle && hiddenOptionalTypes.length > 0" class="popin-more">
+        <span>{{ $gettext('Ajouter :') }}</span>
+        <button v-for="rt in hiddenOptionalTypes" :key="rt.key" type="button" class="more-link" @click="revealed.add(rt.key)">
+          <BaseIcon name="plus" />{{ rt.addLabel }}
+        </button>
       </div>
     </div>
   </div>
@@ -79,7 +117,9 @@
 // + surlignage des ressources insuffisamment ventilées) n'est actif qu'à 1 seul cours sélectionné
 // — au-delà, l'ambiguïté d'une édition en masse (quel cours modifier ? quel enfant surligner ?)
 // n'a pas de réponse évidente, donc on garde l'affichage consolidé existant.
-import { ref, computed, onMounted, inject, watch } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted, inject, watch, nextTick } from 'vue';
+import { computePosition, autoUpdate, flip, offset, shift, arrow } from '@floating-ui/dom';
+import BaseIcon from '../../../components/BaseIcon.vue';
 import ConsolidatedChip from './ConsolidatedChip.vue';
 import SearchableSelect from '../../../components/SearchableSelect.vue';
 import SearchableMultiSelect from '../../../components/SearchableMultiSelect.vue';
@@ -106,12 +146,17 @@ const props = defineProps<{
   materials: Material[];
   periods: Period[];
   subjects: any[];
+  // Cours auquel la fiche s'accroche (le dernier sélectionné) ; sans carte visible, elle se place
+  // en haut à droite.
+  anchorCourseId?: number | null;
 }>();
 
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'course-updated', course: Course): void;
   (e: 'error', message: string): void;
+  (e: 'toggle-pin', courseId: number): void;
+  (e: 'unassign', courseId: number): void;
 }>();
 
 const isSingle = computed(() => props.courses.length === 1);
@@ -184,13 +229,36 @@ const materialOptions = computed(() => props.materials.map((m: any) => ({ value:
 // d'ids de Classroom mais une collection possédée de CourseClassroomRequirement avec quantity —
 // voir plan salles §1.4/§1.5/§1.7 — rendue par OwnedRelationField, pas SearchableMultiSelect).
 const RESOURCE_TYPES = [
-  { key: 'teacher_ids', label: $gettext('Enseignants'), icon: '👨‍🏫', options: teacherOptions, nameFn: (id: number) => getTeacherName(props.teachers, id) },
-  { key: 'division_ids', label: $gettext('Divisions'), icon: '🎒', options: divisionOptions, nameFn: (id: number) => getDivisionName(props.divisions, id) },
-  { key: 'group_ids', label: $gettext('Groupes'), icon: '👥', options: groupOptions, nameFn: (id: number) => props.groups.find((g: any) => g.id === id)?.display_name || $gettext('Inconnu') },
-  { key: 'class_part_ids', label: $gettext('Parties de classe'), icon: '🧩', options: classPartOptions, nameFn: (id: number) => props.classParts.find((cp: any) => cp.id === id)?.display_name || $gettext('Inconnu') },
-  { key: 'non_teaching_staff_ids', label: $gettext('Personnel'), icon: '🧑‍💼', options: nonTeachingStaffOptions, nameFn: (id: number) => getNonTeachingStaffName(props.nonTeachingStaffs, id) },
-  { key: 'material_ids', label: $gettext('Matériels'), icon: '📦', options: materialOptions, nameFn: (id: number) => props.materials.find((m: any) => m.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'teacher_ids', label: $gettext('Enseignants'), addLabel: '', core: true, options: teacherOptions, nameFn: (id: number) => getTeacherName(props.teachers, id) },
+  { key: 'division_ids', label: $gettext('Classes'), addLabel: '', core: true, options: divisionOptions, nameFn: (id: number) => getDivisionName(props.divisions, id) },
+  { key: 'group_ids', label: $gettext('Groupes'), addLabel: $gettext('groupe'), core: false, options: groupOptions, nameFn: (id: number) => props.groups.find((g: any) => g.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'class_part_ids', label: $gettext('Parties de classe'), addLabel: $gettext('partie de classe'), core: false, options: classPartOptions, nameFn: (id: number) => props.classParts.find((cp: any) => cp.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'non_teaching_staff_ids', label: $gettext('Personnels'), addLabel: $gettext('personnel'), core: false, options: nonTeachingStaffOptions, nameFn: (id: number) => getNonTeachingStaffName(props.nonTeachingStaffs, id) },
+  { key: 'material_ids', label: $gettext('Matériels'), addLabel: $gettext('matériel'), core: false, options: materialOptions, nameFn: (id: number) => props.materials.find((m: any) => m.id === id)?.display_name || $gettext('Inconnu') },
 ];
+type ResourceType = typeof RESOURCE_TYPES[number];
+
+// Rubriques facultatives ouvertes par « Ajouter : … » (oubliées au changement de cours).
+const revealed = reactive(new Set<string>());
+watch(() => props.courses.map(c => c.id).join(','), () => revealed.clear());
+
+function isRowVisible(rt: ResourceType): boolean {
+  return rt.core || distinctCount(rt.key) > 0 || revealed.has(rt.key);
+}
+
+const hiddenOptionalTypes = computed(() => RESOURCE_TYPES.filter(rt => !isRowVisible(rt)));
+
+const headerTitle = computed(() => {
+  if (!isSingle.value) return $ngettext('%{count} cours', '%{count} cours', props.courses.length, { count: props.courses.length });
+  const subj = props.subjects.find((s: any) => s.id === singleCourse.value.subject_id);
+  return subj?.short_name || subj?.name || $gettext('Aucune matière');
+});
+
+const headerColor = computed(() => {
+  const subj = isSingle.value ? props.subjects.find((s: any) => s.id === singleCourse.value.subject_id) : null;
+  return subj?.color || 'var(--color-border-strong)';
+});
+
 
 // SECTION SALLES — voir commentaire ci-dessus. `field.options` embarque classroom_id (en plus de
 // value/label) : nécessaire en mode liveSync d'OwnedRelationField, qui ne charge jamais les lignes
@@ -300,28 +368,118 @@ async function updateCourseField(field: string, value: any) {
   }
 }
 
-// Coordonnées absolues du Popin
+// POSITIONNEMENT — accrochée à la carte du cours par Floating UI ; détachée (position libre) dès
+// qu'on glisse son en-tête, raccrochée au prochain cours sélectionné.
 const x = ref(100);
 const y = ref(100);
-
 const containerRef = ref<HTMLElement | null>(null);
+const arrowRef = ref<HTMLElement | null>(null);
+const detached = ref(false);
+const anchored = ref(false);
+const arrowSide = ref<'left' | 'right' | 'top' | 'bottom'>('left');
+const arrowStyle = ref<Record<string, string>>({});
+const hiddenDuringDrag = ref(false);
+let stopAutoUpdate: (() => void) | null = null;
+let anchorEl: HTMLElement | null = null;
 
-onMounted(() => {
-  // Positionnement par défaut en haut à droite
-  x.value = window.innerWidth - 400;
+function findAnchor(): HTMLElement | null {
+  if (props.anchorCourseId == null) return null;
+  const cards = Array.from(document.querySelectorAll<HTMLElement>(`[data-course-id="${props.anchorCourseId}"]`));
+  // Une carte placée sur la grille de préférence à celle du volet des cours à placer.
+  return cards.find(c => c.dataset.placed === 'true') || cards[0] || null;
+}
+
+function placeTopRight() {
+  const width = containerRef.value?.offsetWidth || 320;
+  x.value = Math.max(10, window.innerWidth - width - 24);
   y.value = 140;
+}
+
+async function updatePosition() {
+  const container = containerRef.value;
+  if (!container || detached.value) return;
+  if (!anchorEl || !anchorEl.isConnected) {
+    // La carte a été redessinée (déplacement, filtre) : on la cherche à nouveau.
+    stopAutoUpdate?.();
+    stopAutoUpdate = null;
+    anchor();
+    return;
+  }
+  const { x: px, y: py, placement, middlewareData } = await computePosition(anchorEl, container, {
+    strategy: 'fixed',
+    placement: 'right-start',
+    middleware: [
+      offset(12),
+      flip({ fallbackPlacements: ['left-start', 'bottom-start', 'top-start'] }),
+      shift({ padding: 8 }),
+      ...(arrowRef.value ? [arrow({ element: arrowRef.value, padding: 12 })] : []),
+    ],
+  });
+  x.value = px;
+  y.value = py;
+  const side = placement.split('-')[0] as 'left' | 'right' | 'top' | 'bottom';
+  // La flèche est sur le bord opposé au côté où la fiche est posée.
+  arrowSide.value = ({ right: 'left', left: 'right', bottom: 'top', top: 'bottom' } as const)[side];
+  const a = middlewareData.arrow;
+  arrowStyle.value = side === 'left' || side === 'right'
+    ? { top: a?.y != null ? `${a.y}px` : '16px' }
+    : { left: a?.x != null ? `${a.x}px` : '16px' };
+}
+
+async function anchor() {
+  await nextTick();
+  stopAutoUpdate?.();
+  stopAutoUpdate = null;
+  anchorEl = findAnchor();
+  anchored.value = !!anchorEl;
+  if (!containerRef.value) return;
+  if (!anchorEl) {
+    if (!detached.value) placeTopRight();
+    return;
+  }
+  await nextTick();
+  if (containerRef.value && anchorEl) stopAutoUpdate = autoUpdate(anchorEl, containerRef.value, updatePosition);
+}
+
+// Nouveau cours d'accroche : la fiche se raccroche.
+watch(() => [props.show, props.anchorCourseId], () => {
+  detached.value = false;
+  if (props.show) anchor();
+}, { immediate: true });
+
+// Le cours a bougé (déplacement, retrait) : sa carte a changé de place dans le DOM.
+watch(() => props.courses.map(c => `${c.id}:${c.timeslot_id}:${c.week_type}`).join(','), () => {
+  if (props.show && !detached.value) anchor();
 });
 
-// Drag and drop natif
+// Masquée pendant un glisser-déposer, pour ne pas cacher les cases visées.
+function onDocDragStart() { hiddenDuringDrag.value = true; }
+function onDocDragEnd() {
+  hiddenDuringDrag.value = false;
+  if (props.show && !detached.value) anchor();
+}
+
+onMounted(() => {
+  document.addEventListener('dragstart', onDocDragStart);
+  document.addEventListener('dragend', onDocDragEnd);
+  document.addEventListener('drop', onDocDragEnd);
+});
+
+onUnmounted(() => {
+  stopAutoUpdate?.();
+  document.removeEventListener('dragstart', onDocDragStart);
+  document.removeEventListener('dragend', onDocDragEnd);
+  document.removeEventListener('drop', onDocDragEnd);
+});
+
+// Glisser l'en-tête : détache la fiche (position libre).
 let startX = 0;
 let startY = 0;
 let dragOffsetX = 0;
 let dragOffsetY = 0;
 
 function startDrag(event: MouseEvent) {
-  // Empêcher le drag si on clique sur le bouton fermer
-  if ((event.target as HTMLElement).classList.contains('btn-close')) return;
-
+  if ((event.target as HTMLElement).closest('button')) return;
   startX = event.clientX;
   startY = event.clientY;
   dragOffsetX = x.value;
@@ -335,12 +493,15 @@ function startDrag(event: MouseEvent) {
 function onDrag(event: MouseEvent) {
   const diffX = event.clientX - startX;
   const diffY = event.clientY - startY;
-
-  // Limites d'écran basées sur la taille RÉELLE du popin (containerRef) plutôt qu'une largeur/
-  // hauteur figée : la popin étant désormais redimensionnable (resize: both), une valeur figée
-  // laisserait un popin agrandi dépasser de l'écran une fois glissé.
-  const width = containerRef.value?.offsetWidth || 380;
-  const height = containerRef.value?.offsetHeight || 480;
+  if (!detached.value && Math.abs(diffX) + Math.abs(diffY) < 4) return;
+  if (!detached.value) {
+    detached.value = true;
+    stopAutoUpdate?.();
+    stopAutoUpdate = null;
+  }
+  // Limites d'écran basées sur la taille réelle de la fiche.
+  const width = containerRef.value?.offsetWidth || 320;
+  const height = containerRef.value?.offsetHeight || 240;
   x.value = Math.max(10, Math.min(window.innerWidth - width - 10, dragOffsetX + diffX));
   y.value = Math.max(10, Math.min(window.innerHeight - height - 10, dragOffsetY + diffY));
 }
@@ -397,52 +558,56 @@ const consolidatedSubjects = computed(() => {
 <style scoped>
 .course-popin-container {
   position: fixed;
-  width: 380px;
-  height: 480px;
-  min-width: 320px;
-  min-height: 220px;
-  max-width: 90vw;
-  max-height: 90vh;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  box-shadow: var(--shadow-lg), 0 10px 30px rgba(15, 23, 42, 0.15);
-  z-index: 5000;
-  overflow: hidden;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  max-height: 80vh;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-lg);
+  /* Au-dessus de la grille, mais sous ce que la fiche ouvre : fenêtres (BaseModal, 1000) et listes
+     déroulantes téléportées (SearchableSelect / SearchableMultiSelect, 2000). */
+  z-index: 950;
   display: flex;
   flex-direction: column;
-  /* Poignée de redimensionnement native (coin bas-droit) — largeur ET hauteur, aucun JS custom
-     nécessaire. Fonctionne avec overflow:hidden (préserve les coins arrondis du popin). */
-  resize: both;
+  font-size: var(--text-sm);
 }
 
-.glass-morphism {
-  backdrop-filter: blur(25px);
+/* Flèche vers le cours : un carré tourné, bordé sur deux côtés. */
+.popin-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  transform: rotate(45deg);
+  z-index: 1;
 }
+.popin-arrow.side-left { left: -7px; border-top: 0; border-right: 0; }
+.popin-arrow.side-right { right: -7px; border-bottom: 0; border-left: 0; }
+.popin-arrow.side-top { top: -7px; border-right: 0; border-bottom: 0; }
+.popin-arrow.side-bottom { bottom: -7px; border-left: 0; border-top: 0; }
 
 .animate-pop {
-  animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes popIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95) translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
 }
 
-/* En-tête Draggable */
+/* En-tête : glisser pour détacher */
 .popin-header {
+  position: relative;
+  z-index: 2;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 6px 8px;
-  background-color: rgba(0, 0, 0, 0.02);
-  border-bottom: 1px solid var(--border-color);
+  gap: 6px;
+  padding: 7px 6px 7px 12px;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius-container) var(--radius-container) 0 0;
+  background: var(--color-surface);
   cursor: grab;
   flex-shrink: 0;
 }
@@ -451,56 +616,73 @@ const consolidatedSubjects = computed(() => {
   cursor: grabbing;
 }
 
-.header-title-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+.header-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
 }
 
-.header-badge {
-  font-size: 14px;
+.header-title {
+  flex: 0 1 auto;
+  min-width: 2.5em;
   font-weight: 600;
-  background-color: rgba(99, 102, 241, 0.08);
-  color: var(--accent-primary);
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  padding: 3px 8px;
-  border-radius: var(--radius-lg);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.week-badge {
-  background-color: rgba(14, 165, 233, 0.08);
-  color: rgb(2, 132, 199);
-  border-color: rgba(14, 165, 233, 0.2);
+.header-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  --icon-size: 11px;
 }
 
-.period-badge {
-  background-color: rgba(168, 85, 247, 0.08);
-  color: rgb(147, 51, 234);
-  border-color: rgba(168, 85, 247, 0.2);
-}
-
-.btn-close {
-  background: transparent;
-  border: none;
-  font-size: 20px;
-  color: var(--text-muted);
-  cursor: pointer;
-  line-height: 1;
-  padding: 4px;
-  border-radius: var(--radius-md);
-  transition: all 0.2s;
-}
-
-.btn-close:hover {
-  color: var(--text-primary);
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-/* Corps de popin scrollable */
-.popin-body {
-  padding: 12px 16px;
+.header-spacer {
   flex: 1;
+}
+
+.header-btn {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  --icon-size: 15px;
+}
+
+.header-btn:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.header-btn.is-on {
+  color: var(--color-warning);
+}
+
+/* Corps : étiquette à gauche, champ à droite, une ligne par ressource renseignée. */
+.popin-body {
+  position: relative;
+  z-index: 2;
+  padding: 8px 12px 10px;
   min-height: 0;
   overflow-y: auto;
   display: flex;
@@ -508,45 +690,82 @@ const consolidatedSubjects = computed(() => {
   gap: 6px;
 }
 
-/* Étiquette de section à gauche + widget à droite sur une seule ligne (plutôt qu'empilés) : la
-   Fiche T listant 8 types de ressources, ce gain de hauteur par section évite un ascenseur
-   systématique sans avoir à agrandir la popin. */
-.consolidated-section {
+.popin-row {
   display: grid;
-  grid-template-columns: 116px 1fr;
-  align-items: start;
+  grid-template-columns: 80px 1fr;
+  align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: 30px;
 }
 
-/* Une cellule de grille garde par défaut min-width: auto (jamais plus étroite que son contenu) :
-   sans ce reset, le widget de droite (tags, texte non coupé) pousse au-delà de la colonne 1fr et
-   provoque un débordement horizontal du popin plutôt que de s'y adapter. */
-.consolidated-section > *:last-child {
+/* Une cellule de grille garde par défaut min-width: auto : sans ce reset, le widget de droite
+   pousse au-delà de la colonne 1fr et fait déborder la fiche. */
+.popin-row > *:last-child {
   min-width: 0;
 }
 
-.section-title {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  letter-spacing: 0.3px;
-  line-height: 1.3;
-  padding-top: 11px;
+/* Densité de la fiche : champs à étiquettes plus bas que dans un formulaire. */
+.popin-row :deep(.input-tags-wrapper) {
+  min-height: 32px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.popin-row :deep(.search-input) {
+  min-width: 40px;
+}
+
+.row-label {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.row-empty {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
 }
 
 .chips-container {
   display: flex;
   flex-wrap: wrap;
-  align-content: flex-start;
   align-items: center;
-  gap: 6px;
-  min-height: 38px;
+  gap: 4px;
+  min-height: 28px;
 }
 
 .editable-field {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   transition: background-color 0.2s, border-color 0.2s;
+}
+
+.popin-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--color-border);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.more-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--color-accent);
+  cursor: pointer;
+  --icon-size: 11px;
+}
+
+.more-link:hover {
+  text-decoration: underline;
 }
 </style>

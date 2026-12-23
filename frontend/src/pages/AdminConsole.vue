@@ -82,7 +82,7 @@
     <BaseModal v-model="showRestoreModal" :title="$gettext('Restaurer une base')" width="440px">
       <form class="modal-form" @submit.prevent="submitRestore">
         <p class="hint warning">
-          ⚠️ {{ $gettext('« Annule et remplace » — le contenu actuel de') }} <strong>{{ targetSlug }}</strong> {{ $gettext('sera intégralement perdu et remplacé par le fichier importé.') }}
+          <BaseIcon name="alert-triangle" /> {{ $gettext('« Annule et remplace » — le contenu actuel de') }} <strong>{{ targetSlug }}</strong> {{ $gettext('sera intégralement perdu et remplacé par le fichier importé.') }}
         </p>
         <label class="file-label">
           {{ $gettext('Fichier de sauvegarde') }}
@@ -135,7 +135,7 @@
     <BaseModal v-model="showDeleteModal" :title="$gettext('Supprimer une base')" width="420px">
       <form class="modal-form" @submit.prevent="submitDelete">
         <p class="hint warning">
-          ⚠️ {{ $gettext('Suppression définitive de') }} <strong>{{ targetSlug }}</strong> {{ $gettext('et de toutes ses données.') }}
+          <BaseIcon name="alert-triangle" /> {{ $gettext('Suppression définitive de') }} <strong>{{ targetSlug }}</strong> {{ $gettext('et de toutes ses données.') }}
         </p>
         <BaseInput
           v-model="deleteConfirm"
@@ -153,6 +153,8 @@
 </template>
 
 <script setup lang="ts">
+import { setPageScreen } from '../composables/usePageTitle';
+import BaseIcon from '../components/BaseIcon.vue';
 import { ref, onMounted } from 'vue';
 import { apiFetch } from '../services/api';
 import BaseButton from '../components/BaseButton.vue';
@@ -161,6 +163,9 @@ import BaseInput from '../components/BaseInput.vue';
 import BaseToggle from '../components/BaseToggle.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+
+// Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
+setPageScreen($gettext('Console d\'administration'));
 
 const databases = ref<string[]>([]);
 const isSuperAdmin = ref(false);
@@ -467,7 +472,7 @@ onMounted(() => {
 <style scoped>
 .admin-shell {
   min-height: var(--app-height);
-  background: var(--bg-secondary);
+  background: var(--color-bg-subtle);
   font-family: var(--font-sans);
 }
 
@@ -476,24 +481,24 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-md) var(--spacing-xl);
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border-color);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .link-button {
   background: none;
   border: none;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   cursor: pointer;
   padding: 0;
 }
 .link-button:hover {
-  color: var(--accent-primary);
+  color: var(--color-accent);
 }
 .link-button.danger:hover {
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 
 .admin-main {
@@ -510,47 +515,47 @@ onMounted(() => {
 }
 
 .scope-badge {
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   padding: var(--spacing-xs) var(--spacing-sm);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 .scope-badge.super {
-  color: var(--accent-primary);
-  border-color: var(--accent-primary);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .state-message {
-  color: var(--text-muted);
-  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
   margin-bottom: var(--spacing-md);
 }
 .state-message.error {
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 .state-message.success {
-  color: var(--accent-success, #2e9e5b);
+  color: var(--color-success);
 }
 
 .db-table {
   width: 100%;
   border-collapse: collapse;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   overflow: hidden;
 }
 .db-table th,
 .db-table td {
   padding: var(--spacing-md);
   text-align: left;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
 }
 .db-table th {
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
   font-weight: 500;
 }
 .db-table tr:last-child td {
@@ -558,7 +563,7 @@ onMounted(() => {
 }
 .db-name {
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 .db-actions {
   display: flex;
@@ -582,7 +587,7 @@ onMounted(() => {
 }
 
 .module-item {
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   padding-bottom: 8px;
 }
 
@@ -592,33 +597,36 @@ onMounted(() => {
 
 .module-meta {
   margin-left: 8px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 0.85em;
 }
 
 .module-description {
   margin: 4px 0 0 0;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-size: 0.85em;
 }
 
 .hint {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   margin: 0;
 }
 .hint.warning {
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 .file-label {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
-  font-size: 0.85rem;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 .modal-actions {
   display: flex;
   justify-content: flex-end;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.hint.warning { --icon-size: 15px; }
 </style>

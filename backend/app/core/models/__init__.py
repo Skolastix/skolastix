@@ -17,6 +17,11 @@ import backend.app.core.data_exchange.wizard  # noqa: E402,F401
 # paquet (API, solveur, tests) — exactement pour la même raison que tous les modèles ci-dessus.
 import backend.app.core.exclusive_mode  # noqa: E402,F401
 
+# Table push_subscriptions (appareils abonnés aux notifications, voir core/notifications) : PAS un
+# modèle ORM non plus, jamais exposée par l'API générique — importée tôt pour que create_all() et la
+# mise à niveau des bases la créent.
+import backend.app.core.notifications  # noqa: E402,F401
+
 # Table ir_modules (modules réellement présents dans une base, voir core/modules/state.py) : PAS un
 # modèle ORM, même raisonnement que ci-dessus — importée tôt pour que create_all() la crée.
 import backend.app.core.modules.state  # noqa: E402,F401

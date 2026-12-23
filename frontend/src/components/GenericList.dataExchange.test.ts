@@ -1,7 +1,8 @@
 /**
- * Menu « Importer / Exporter » et Ctrl+C de la liste générique (voir architecture.md § 29).
+ * Section « Importer / Exporter » du menu « Actions » (voir architecture.md § 29 et § AK) et Ctrl+C
+ * de la liste générique.
  *
- * - le menu n'apparaît qu'à qui a la capacité `export` (groupe « Export de données », annoncé par
+ * - la section n'apparaît qu'à qui a la capacité `export` (groupe « Export de données », annoncé par
  *   whoami) et sur une vraie ressource (pas une liste transitoire) ;
  * - l'export envoie les colonnes visibles, leurs libellés, et les lignes dans l'ordre affiché : la
  *   sélection, sinon toute la liste filtrée ;
@@ -55,8 +56,19 @@ async function mountList(capabilities: { export: boolean; import: boolean }, tit
   return wrapper;
 }
 
-function dataMenu(wrapper: any) {
-  return wrapper.findAll('.dropdown-menu-button').find((menu: any) => /Importer|Exporter/.test(menu.text()));
+// Ouvre le menu « Actions » et rend l'intitulé de la section export / import, ou undefined si le
+// menu ou la section est absent.
+async function dataSection(wrapper: any): Promise<string | undefined> {
+  const menu = wrapper.find('.list-actions-menu');
+  if (!menu.exists()) return undefined;
+  await menu.find('button').trigger('click');
+  return Array.from(document.querySelectorAll('.dropdown-menu-section'))
+    .map((section) => section.textContent?.trim() || '')
+    .find((label) => /Importer|Exporter/.test(label));
+}
+
+async function openMenu(wrapper: any) {
+  await wrapper.find('.list-actions-menu button').trigger('click');
 }
 
 beforeEach(() => {
@@ -68,28 +80,32 @@ beforeEach(() => {
 
 describe('menu « Importer / Exporter »', () => {
   it('porte le libellé de ce que le compte peut faire', async () => {
-    expect(dataMenu(await mountList({ export: true, import: true })).text()).toContain('Importer / Exporter');
-    document.body.innerHTML = '';
-    expect(dataMenu(await mountList({ export: true, import: false })).text()).toMatch(/^\s*Exporter/);
-    document.body.innerHTML = '';
-    expect(dataMenu(await mountList({ export: false, import: true })).text()).toMatch(/^\s*Importer/);
+    // Chaque liste est démontée avant la suivante : son menu ouvert est téléporté dans <body>.
+    for (const [capabilities, label] of [
+      [{ export: true, import: true }, 'Importer / Exporter'],
+      [{ export: true, import: false }, 'Exporter'],
+      [{ export: false, import: true }, 'Importer'],
+    ] as const) {
+      const wrapper = await mountList(capabilities);
+      expect(await dataSection(wrapper)).toBe(label);
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    }
   });
 
   it("est absent sans aucun des deux droits", async () => {
     const wrapper = await mountList({ export: false, import: false });
-    expect(dataMenu(wrapper)).toBeUndefined();
+    expect(await dataSection(wrapper)).toBeUndefined();
   });
 
   it("est absent d'une liste transitoire, même avec la capacité", async () => {
     const wrapper = await mountList({ export: true, import: false }, '');
-    expect(dataMenu(wrapper)).toBeUndefined();
+    expect(await dataSection(wrapper)).toBeUndefined();
   });
 
   it('exporte toute la liste affichée, colonnes visibles et libellés compris', async () => {
     const wrapper = await mountList({ export: true, import: false });
-    const menu = dataMenu(wrapper);
-    expect(menu).toBeDefined();
-    await menu.find('button').trigger('click');
+    await openMenu(wrapper);
     const entry = Array.from(document.querySelectorAll('.dropdown-menu-item'))
       .find((button) => button.textContent?.includes('.xlsx')) as HTMLButtonElement;
     entry.click();
@@ -134,7 +150,7 @@ describe('Ctrl+C', () => {
 describe('lot 3 : choix des colonnes et Ctrl+V', () => {
   it("ouvre la fenêtre de choix des colonnes avec les lignes et colonnes de l'écran", async () => {
     const wrapper = await mountList({ export: true, import: false });
-    await dataMenu(wrapper).find('button').trigger('click');
+    await openMenu(wrapper);
     const entry = Array.from(document.querySelectorAll('.dropdown-menu-item'))
       .find((button) => button.textContent?.includes('choisissant')) as HTMLButtonElement;
     entry.click();

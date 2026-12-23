@@ -108,7 +108,8 @@ Section "Skolastix (obligatoire)" SecCore
   nsExec::ExecToLog 'cmd.exe /d /c mklink /J "$INSTDIR\current" "$INSTDIR\${APPDIR}"'
   Pop $0
   ${IfNot} ${FileExists} "${PYTHONW}"
-    MessageBox MB_ICONSTOP "Impossible de créer la jonction $INSTDIR\current (volume non NTFS ?). Installez Skolastix sur un disque NTFS."
+    ; /SD : en silencieux (/S), aucune fenêtre ne s'affiche — sans lui, elle attendrait un clic.
+    MessageBox MB_ICONSTOP "Impossible de créer la jonction $INSTDIR\current (volume non NTFS ?). Installez Skolastix sur un disque NTFS." /SD IDOK
     Abort
   ${EndIf}
 
@@ -181,9 +182,12 @@ Section "Uninstall"
 
   ; Données utilisateur (%LOCALAPPDATA%\Skolastix : bases, journaux, configuration) : conservées
   ; par défaut — une désinstallation n'est pas une demande de suppression des emplois du temps.
+  ; /SD IDNO : une désinstallation silencieuse (uninstall.exe /S, déploiement scripté) ne pose pas
+  ; la question — sans /SD, NSIS l'afficherait quand même et attendrait un clic — et garde les
+  ; données. Les supprimer reste un geste explicite.
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 \
     "Supprimer aussi vos données Skolastix (bases d'emplois du temps, journaux, configuration) ?$\n$\n$LOCALAPPDATA\${APPNAME}$\n$\nCette suppression est définitive." \
-    IDNO keep_data
+    /SD IDNO IDNO keep_data
     RMDir /r "$LOCALAPPDATA\${APPNAME}"
   keep_data:
 SectionEnd

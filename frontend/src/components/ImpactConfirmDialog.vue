@@ -78,26 +78,26 @@ defineEmits<{
 }
 
 .alert-message {
-  background-color: rgba(239, 68, 68, 0.08);
-  border-left: 4px solid var(--accent-danger);
+  background-color: var(--color-danger-bg);
+  border-left: 4px solid var(--color-danger);
   padding: 12px 16px;
   border-radius: 0 8px 8px 0;
-  font-size: 14px;
-  color: var(--text-primary);
+  font-size: var(--text-md);
+  color: var(--color-text);
   line-height: 1.5;
 }
 
 .highlight {
   font-weight: 700;
-  color: #f87171;
+  color: var(--color-danger);
 }
 
 .unplaced-badge {
-  background-color: rgba(239, 68, 68, 0.2);
-  color: #f87171;
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
   padding: 2px 6px;
-  border-radius: var(--radius-md);
-  font-size: 12px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -108,9 +108,9 @@ defineEmits<{
 }
 
 .list-header {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -118,9 +118,9 @@ defineEmits<{
 .sessions-scroll {
   max-height: 220px;
   overflow-y: auto;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background-color: rgba(10, 12, 16, 0.35);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-subtle);
+  border-radius: var(--radius-control);
   padding: 6px;
   display: flex;
   flex-direction: column;
@@ -132,14 +132,14 @@ defineEmits<{
   justify-content: space-between;
   align-items: center;
   padding: 10px 12px;
-  background-color: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   transition: background-color 0.2s;
 }
 
 .session-item:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: var(--color-hover);
 }
 
 .session-main {
@@ -149,14 +149,14 @@ defineEmits<{
 }
 
 .session-label {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: #fff;
+  color: var(--color-text);
 }
 
 .session-reason {
-  font-size: 11px;
-  color: var(--accent-danger);
+  font-size: var(--text-xs);
+  color: var(--color-danger);
 }
 
 .session-meta {
@@ -165,19 +165,18 @@ defineEmits<{
 }
 
 .session-ts {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: #818cf8;
-  border: 1px solid rgba(99, 102, 241, 0.25);
+  background-color: var(--color-accent-subtle);
+  color: var(--color-on-accent-subtle);
   padding: 3px 8px;
-  border-radius: var(--radius-sm);
-  font-size: 11px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
 .confirmation-question {
-  font-size: 13.5px;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .icon-btn {

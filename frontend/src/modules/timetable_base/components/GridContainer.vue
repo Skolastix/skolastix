@@ -31,7 +31,9 @@
       @update:periodIds="$emit('update:periodIds', $event)"
       :showAutoTargetToggle="showAutoTargetToggle"
       :showPlacementAssistantToggle="showPlacementAssistantToggle"
+      :pendingCounts="pendingCounts"
     >
+      <template v-if="$slots['settings-extra']" #settings-extra><slot name="settings-extra"></slot></template>
       <template #actions>
         <slot name="actions">
           <BrushPalette 
@@ -46,10 +48,16 @@
     <!-- Main Workspace (Sidebar + Grid) -->
     <div class="workspace-layout" ref="workspaceRef">
       <!-- Sidebar Slot -->
-      <div class="sidebar-wrapper" v-if="showSidebar" :style="{ width: `${sidebarWidth}px` }">
+      <div class="sidebar-wrapper phone-sheet" v-if="showSidebar" :class="{ 'is-open': sidebarOpen, 'is-dragging': dragging }" :style="{ width: `${sidebarWidth}px` }">
         <slot name="sidebar"></slot>
         <ResizeHandle edge="right" :dragging="sidebarDragging" @start="startResizeSidebar" />
       </div>
+      <!-- Volet masqué par réglage (« Jamais ») alors qu'il reste des cours : une languette le
+           rouvre le temps du placement (spec.md, « Paramétrage des Modes d'Interaction » § 2). Sur
+           téléphone, la languette est toujours là et ouvre le volet en tiroir bas (.phone-sheet). -->
+      <button v-if="sidebarTabLabel" type="button" class="sidebar-tab" :class="{ 'beside-sidebar': showSidebar }" :aria-expanded="sidebarOpen ? 'true' : 'false'" @click="$emit('toggle-sidebar')">
+        {{ sidebarTabLabel }}
+      </button>
 
       <!-- Base Grid -->
       <div class="grid-wrapper">
@@ -72,7 +80,7 @@
                 @cell-mouseenter="(day, time, ev) => $emit('cell-mouseenter', day, time, ev)"
                 @cell-mouseleave="(day, time, ev) => $emit('cell-mouseleave', day, time, ev)"
                 @cell-mousemove="(day, time, ev) => $emit('cell-mousemove', day, time, ev)"
-                style="height: calc(100% - 32px); border-top: 1px solid var(--border-color); border-radius: 0; overflow: hidden;"
+                style="height: calc(100% - 32px); border-top: 1px solid var(--color-border); border-radius: 0; overflow: hidden;"
               >
                 <!-- Forward Slots to Parent -->
                 <template #cell-background="{ day, time }">
@@ -86,7 +94,7 @@
                 </template>
               </BaseGrid>
             </div>
-            <div v-if="!activeResources || activeResources.length === 0" style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); padding: 2rem;">
+            <div v-if="!activeResources || activeResources.length === 0" style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--color-text-muted); padding: 2rem;">
               {{ $gettext('Veuillez sélectionner au moins une ressource pour afficher les grilles.') }}
             </div>
           </div>
@@ -190,6 +198,13 @@ withDefaults(defineProps<{
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
   activeResources?: any[];
+  pendingCounts?: Record<string, Record<number, number>>;
+  // Libellé de la languette qui rouvre le volet masqué (absente si null).
+  sidebarTabLabel?: string | null;
+  // Volet ouvert par la languette (sur téléphone : tiroir affiché).
+  sidebarOpen?: boolean;
+  // Un cours est en train d'être glissé : sur téléphone, le tiroir s'efface pour libérer la grille.
+  dragging?: boolean;
 }>(), {
   preferenceMode: 'none',
   coursesMode: 'readonly',
@@ -218,7 +233,9 @@ withDefaults(defineProps<{
   hideWeekSelector: false,
   hidePeriodSelector: false,
   showAutoTargetToggle: true,
-  showPlacementAssistantToggle: true
+  showPlacementAssistantToggle: true,
+  pendingCounts: () => ({}),
+  sidebarTabLabel: null,
 });
 
 defineEmits<{
@@ -240,6 +257,7 @@ defineEmits<{
   (e: 'cell-mouseenter', day: number, time: number, event: MouseEvent): void;
   (e: 'cell-mouseleave', day: number, time: number, event: MouseEvent): void;
   (e: 'cell-mousemove', day: number, time: number, event: MouseEvent): void;
+  (e: 'toggle-sidebar'): void;
 }>();
 </script>
 
@@ -265,6 +283,37 @@ defineEmits<{
   position: relative;
 }
 
+.sidebar-tab {
+  flex: none;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 12px 5px;
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-hover, var(--color-accent));
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-tab:hover {
+  background: var(--color-hover);
+}
+
+/* Languette inutile à côté du volet ouvert ; sur téléphone, le volet n'apparaît qu'ouvert par elle. */
+.sidebar-tab.beside-sidebar { display: none; }
+@media (max-width: 639px) {
+  .sidebar-wrapper:not(.is-open) { display: none; }
+  .sidebar-wrapper.is-open { z-index: 5000; background: var(--color-surface); }
+  /* Pendant le glisser d'un cours, le tiroir s'efface (visibility : il ne reçoit plus le survol), la
+     grille est libre ; il revient au lâcher, pour placer le suivant ou le fermer. */
+  .sidebar-wrapper.is-open.is-dragging { visibility: hidden; }
+  .sidebar-wrapper :deep(.resize-handle) { display: none; }
+  .sidebar-tab.beside-sidebar { display: block; }
+}
+
 .grid-wrapper {
   flex: 1;
   min-width: 0;
@@ -282,7 +331,7 @@ defineEmits<{
   display: grid;
   gap: 1px;
   height: 100%;
-  background-color: var(--bg-body);
+  background-color: var(--color-bg-canvas);
   overflow: auto;
 }
 
@@ -306,7 +355,7 @@ defineEmits<{
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background-color: var(--bg-surface);
+  background-color: var(--color-grid-bg);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   overflow: hidden;
 }
@@ -316,9 +365,9 @@ defineEmits<{
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary);
-  background-color: var(--bg-surface-hover);
-  border-bottom: 1px solid var(--border-color);
+  color: var(--color-text);
+  background-color: var(--color-hover);
+  border-bottom: 1px solid var(--color-border);
   text-align: center;
 }
 </style>

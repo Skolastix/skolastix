@@ -10,6 +10,8 @@
     :modelValue="show"
     :title="title"
     max-width="440px"
+    role="alertdialog"
+    initial-focus=".modal-footer .btn-secondary"
     :closeOnOutside="true"
     @update:modelValue="!$event && $emit('cancel')"
   >
@@ -51,8 +53,8 @@ defineEmits<{
 
 <style scoped>
 .confirm-message {
-  font-size: 14px;
-  color: var(--text-primary);
+  font-size: var(--text-md);
+  color: var(--color-text);
   line-height: 1.5;
 }
 </style>

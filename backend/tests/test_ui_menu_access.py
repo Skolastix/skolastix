@@ -188,3 +188,19 @@ class TestRealUiJsonWithAdminGroup:
             return total
 
         assert count_leaves(filtered) == count_leaves(raw)
+
+
+class TestResourceAccess:
+    """GET /api/ui/access (ui_endpoints.py::resource_access) : droits par opération, lus par les
+    widgets de relation pour masquer la création et l'ouverture (architecture.md § 31.F)."""
+
+    def test_operations_follow_access_rows(self, db_session):
+        from backend.app.core.api.ui_endpoints import resource_access
+        user = _user_with_access(db_session, [("schools", "Lecteur Écoles", True, False)])
+        result = resource_access(db_session, ["schools"], user)
+        assert result == {"schools": {"read": True, "write": False, "create": False, "unlink": False}}
+
+    def test_blank_and_duplicate_keys_ignored(self, db_session):
+        from backend.app.core.api.ui_endpoints import resource_access
+        user = _user_with_access(db_session, [("schools", "Lecteur Écoles", True, False)])
+        assert list(resource_access(db_session, ["schools", "", "schools"], user)) == ["schools"]

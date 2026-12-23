@@ -4,424 +4,14 @@
     "insert": [
       {
         "id": "school_root",
+        "borderColor": "teal",
         "icon": "school",
         "title": "Établissement",
-        "borderColor": "#10B981",
         "children": [
-          {
-            "id": "divisions_setting",
-            "icon": "backpack",
-            "title": "Classes",
-            "borderColor": "#8B5CF6",
-            "children": [
-              {
-                "id": "divisions_list_tab",
-                "title": "Liste",
-                "borderColor": "#8B5CF6",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "divisions_list",
-                    "component": "GenericList",
-                    "resourceKey": "divisions",
-                    "width": "60%",
-                    "listConfig": {
-                      "predefinedFilters": []
-                    }
-                  },
-                  {
-                    "id": "divisions_form",
-                    "component": "GenericForm",
-                    "resourceKey": "divisions",
-                    "width": "40%"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "groups_setting",
-            "icon": "users",
-            "title": "Groupes",
-            "borderColor": "#8B5CF6",
-            "children": [
-              {
-                "id": "groups_list_tab",
-                "title": "Liste",
-                "borderColor": "#8B5CF6",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "groups_list",
-                    "component": "GenericList",
-                    "resourceKey": "groups",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "groups_form",
-                    "component": "GenericForm",
-                    "resourceKey": "groups",
-                    "width": "40%"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "teachers_setting",
-            "icon": "teacher",
-            "title": "Enseignants",
-            "borderColor": "#F59E0B",
-            "children": [
-              {
-                "id": "teachers_list_tab",
-                "title": "Liste",
-                "borderColor": "#F59E0B",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "teachers_list",
-                    "component": "GenericList",
-                    "resourceKey": "teachers",
-                    "width": "40%",
-                    "listConfig": {
-                      "editableInline": false,
-                      "allowMultiSelect": true,
-                      "disableAdd": false,
-                      "disableEditModal": true,
-                      "columns": {
-                        "last_name": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Nom"
-                        },
-                        "first_name": {
-                          "visibleByDefault": true
-                        },
-                        "subject_ids": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Matières"
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "id": "teachers_form",
-                    "component": "GenericForm",
-                    "resourceKey": "teachers",
-                    "width": "60%",
-                    "formConfig": {
-                      "editableForm": true,
-                      "fields": [
-                        {
-                          "id": "notebook",
-                          "type": "notebook",
-                          "children": [
-                            {
-                              "id": "page_etat_civil_coordonnees",
-                              "type": "page",
-                              "string": "État civil & Coordonnées",
-                              "children": [
-                                {
-                                  "id": "group_etat_civil",
-                                  "type": "group",
-                                  "string": "État Civil",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "code",
-                                      "overrideLabel": "Code",
-                                      "required": true,
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "title_id",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "last_name",
-                                      "required": true,
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "first_name",
-                                      "required": true,
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "birth_last_name",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "birth_date",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "birth_city_id",
-                                      "readOnly": false
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_photo",
-                                  "type": "group",
-                                  "string": "Photo",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "photo",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "photo_diffusion_authorized",
-                                      "readOnly": false
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_coordonnees",
-                                  "type": "group",
-                                  "string": "Coordonnées",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "id": "group",
-                                      "type": "group",
-                                      "col": 2,
-                                      "span": 2,
-                                      "children": [
-                                        {
-                                          "id": "group_telephone",
-                                          "type": "group",
-                                          "string": "Téléphone",
-                                          "col": 1,
-                                          "span": 1,
-                                          "children": [
-                                            {
-                                              "key": "phone",
-                                              "readOnly": false
-                                            },
-                                            {
-                                              "key": "phone_diffusion_authorized",
-                                              "readOnly": false,
-                                              "overrideLabel": "Diffusion autorisée"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "id": "group_email",
-                                          "type": "group",
-                                          "string": "Email",
-                                          "col": 1,
-                                          "span": 1,
-                                          "children": [
-                                            {
-                                              "key": "email",
-                                              "readOnly": false
-                                            },
-                                            {
-                                              "key": "email_diffusion_authorized",
-                                              "readOnly": false,
-                                              "overrideLabel": "Diffusion autorisée"
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    },
-                                    {
-                                      "id": "group_adresse_postale",
-                                      "type": "group",
-                                      "string": "Adresse postale",
-                                      "col": 1,
-                                      "span": 1,
-                                      "children": [
-                                        {
-                                          "key": "address_line1",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_line2",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_line3",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_line4",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_zipcode",
-                                          "readOnly": false
-                                        },
-                                        {
-                                          "key": "address_city_id",
-                                          "readOnly": false,
-                                          "dynamicOptionsFilter": {
-                                            "sourceField": "address_zipcode",
-                                            "filterQueryParam": "zip_code"
-                                          }
-                                        },
-                                        {
-                                          "key": "address_country_id",
-                                          "readOnly": false
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "id": "page_enseignements",
-                              "type": "page",
-                              "string": "Enseignements",
-                              "children": [
-                                {
-                                  "id": "group_contrat_rattachement",
-                                  "type": "group",
-                                  "string": "Contrat & Rattachement",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "school_id",
-                                      "overrideLabel": "Établissement principal",
-                                      "required": true,
-                                      "readOnly": false
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_matieres",
-                                  "type": "group",
-                                  "string": "Matières",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "subject_ids",
-                                      "readOnly": false
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_donnees_administratives",
-                                  "type": "group",
-                                  "string": "Données administratives",
-                                  "col": 2,
-                                  "children": [
-                                    {
-                                      "key": "gender",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "is_board_member",
-                                      "readOnly": false
-                                    },
-                                    {
-                                      "key": "document_language"
-                                    }
-                                  ]
-                                },
-                                {
-                                  "id": "group_donnees_propres_a_l_enseignement",
-                                  "type": "group",
-                                  "string": "Données propres à l'enseignement",
-                                  "col": 2,
-                                  "children": []
-                                }
-                              ]
-                            },
-                            {
-                              "id": "page_volumes_horaires_annexes",
-                              "type": "page",
-                              "string": "Volumes horaires annexes",
-                              "children": [
-                                {
-                                  "key": "discipline_line_ids",
-                                  "overrideLabel": "Volumes par discipline",
-                                  "readOnly": false,
-                                  "widgetParams": {
-                                    "listConfig": {
-                                      "columns": {
-                                        "discipline_id": {
-                                          "visibleByDefault": true
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "non_teaching_staffs_setting",
-            "icon": "briefcase",
-            "title": "Pers. non enseignant",
-            "borderColor": "#F59E0B",
-            "children": [
-              {
-                "id": "non_teaching_staffs_list_tab",
-                "title": "Liste",
-                "borderColor": "#F59E0B",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "non_teaching_staffs_list",
-                    "component": "GenericList",
-                    "resourceKey": "non_teaching_staffs",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "non_teaching_staffs_form",
-                    "component": "GenericForm",
-                    "resourceKey": "non_teaching_staffs",
-                    "width": "40%"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "subjects_setting",
-            "icon": "book-open",
-            "title": "Matières",
-            "borderColor": "#EC4899",
-            "children": [
-              {
-                "id": "subjects_list_tab",
-                "title": "Liste",
-                "borderColor": "#EC4899",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "subjects_list",
-                    "component": "GenericList",
-                    "resourceKey": "subjects",
-                    "width": "60%"
-                  },
-                  {
-                    "id": "subjects_form",
-                    "component": "GenericForm",
-                    "resourceKey": "subjects",
-                    "width": "40%"
-                  }
-                ]
-              }
-            ]
-          },
           {
             "id": "mefs_setting",
             "icon": "school",
             "title": "MEF",
-            "borderColor": "#10B981",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -430,6 +20,7 @@
                 "resourceKey": "mefs",
                 "width": "60%",
                 "listConfig": {
+                  "editableInline": false,
                   "groupBy": [
                     "school_id",
                     "ref_grade_id"
@@ -449,7 +40,6 @@
             "id": "students_setting",
             "icon": "backpack",
             "title": "Élèves",
-            "borderColor": "#10B981",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -486,6 +76,7 @@
       },
       {
         "id": "settings_root",
+        "borderColor": "slate",
         "icon": "cog",
         "title": "Paramètres",
         "children": [
@@ -493,7 +84,6 @@
             "id": "schools_setting",
             "icon": "school",
             "title": "Établissements",
-            "borderColor": "#10B981",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -511,43 +101,48 @@
             ]
           },
           {
-            "id": "disciplines_setting",
-            "icon": "book",
-            "title": "Disciplines",
-            "borderColor": "#6366F1",
-            "layout": "VERTICAL",
-            "panels": [
-              {
-                "id": "disciplines_list",
-                "component": "GenericList",
-                "resourceKey": "disciplines",
-                "width": "60%"
-              },
-              {
-                "id": "disciplines_form",
-                "component": "GenericForm",
-                "resourceKey": "disciplines",
-                "width": "40%"
-              }
-            ]
-          },
-          {
-            "id": "periods_setting",
+            "id": "calendar_root",
             "icon": "calendar",
-            "title": "Périodes",
-            "borderColor": "#8B5CF6",
-            "layout": "VERTICAL",
-            "panels": [
+            "title": "Calendrier",
+            "children": [
               {
-                "id": "period_types_list",
-                "component": "GenericList",
-                "resourceKey": "period_types",
-                "width": "35%"
+                "id": "holidays_setting",
+                "icon": "calendar",
+                "title": "Vacances scolaires",
+                "panels": [
+                  {
+                    "id": "holidays_list",
+                    "component": "GenericList",
+                    "resourceKey": "holidays",
+                    "width": "100%",
+                    "listConfig": {
+                      "editableInline": true
+                    }
+                  }
+                ]
               },
               {
-                "id": "periods_transition_manager",
-                "component": "PeriodTransitionManager",
-                "width": "65%"
+                "id": "periods_setting",
+                "icon": "calendar",
+                "title": "Périodes",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "period_types_list",
+                    "component": "GenericList",
+                    "resourceKey": "period_types",
+                    "width": "35%",
+                    "listConfig": {
+                      "editableInline": false,
+                      "disableEditModal": true
+                    }
+                  },
+                  {
+                    "id": "periods_transition_manager",
+                    "component": "PeriodTransitionManager",
+                    "width": "65%"
+                  }
+                ]
               }
             ]
           },
@@ -555,23 +150,15 @@
             "id": "system_settings_setting",
             "icon": "cog",
             "title": "Config globale",
-            "borderColor": "#6B7280",
-            "layout": "VERTICAL",
             "panels": [
               {
                 "id": "system_settings_list",
                 "component": "GenericList",
                 "resourceKey": "system_settings",
-                "width": "60%",
+                "width": "100%",
                 "listConfig": {
                   "allowMultiSelect": false
                 }
-              },
-              {
-                "id": "system_settings_form",
-                "component": "GenericForm",
-                "resourceKey": "system_settings",
-                "width": "40%"
               }
             ]
           },
@@ -579,13 +166,31 @@
             "id": "referentiels_root",
             "icon": "box",
             "title": "Référentiels",
-            "borderColor": "#0EA5E9",
             "children": [
+              {
+                "id": "disciplines_setting",
+                "icon": "book",
+                "title": "Disciplines",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "disciplines_list",
+                    "component": "GenericList",
+                    "resourceKey": "disciplines",
+                    "width": "60%"
+                  },
+                  {
+                    "id": "disciplines_form",
+                    "component": "GenericForm",
+                    "resourceKey": "disciplines",
+                    "width": "40%"
+                  }
+                ]
+              },
               {
                 "id": "ref_cities_setting",
                 "icon": "box",
                 "title": "Villes",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_cities_list",
@@ -602,7 +207,6 @@
                 "id": "ref_countries_setting",
                 "icon": "box",
                 "title": "Pays",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_countries_list",
@@ -619,7 +223,6 @@
                 "id": "ref_external_schools_setting",
                 "icon": "box",
                 "title": "Autres établissements",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_external_schools_list",
@@ -633,27 +236,9 @@
                 ]
               },
               {
-                "id": "holidays_setting",
-                "icon": "calendar",
-                "title": "Vacances scolaires",
-                "borderColor": "#8B5CF6",
-                "panels": [
-                  {
-                    "id": "holidays_list",
-                    "component": "GenericList",
-                    "resourceKey": "holidays",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
                 "id": "ref_grades_setting",
                 "icon": "box",
                 "title": "Niveaux",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_grades_list",
@@ -670,7 +255,6 @@
                 "id": "ref_titles_setting",
                 "icon": "box",
                 "title": "Civilités",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_titles_list",
@@ -689,12 +273,10 @@
             "id": "accounts_setting",
             "icon": "users",
             "title": "Comptes & droits",
-            "borderColor": "#EF4444",
             "children": [
               {
                 "id": "accounts_users_tab",
                 "title": "Utilisateurs",
-                "borderColor": "#EF4444",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -714,7 +296,6 @@
               {
                 "id": "accounts_groups_tab",
                 "title": "Groupes de droits",
-                "borderColor": "#EF4444",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -733,8 +314,7 @@
               },
               {
                 "id": "accounts_identities_tab",
-                "title": "Connexions",
-                "borderColor": "#EF4444",
+                "title": "Traces de connexions",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -764,9 +344,9 @@
     "insert": [
       {
         "id": "dashboard",
+        "borderColor": "slate",
         "icon": "dashboard",
         "title": "Tableau de bord",
-        "borderColor": "#6366F1",
         "panels": [
           {
             "id": "dashboard_panel",
@@ -798,7 +378,945 @@
                     false
                   ]
                 ],
-                "screen": "divisions_list_tab"
+                "screen": "divisions_setting"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "path": "$",
+    "after": "dashboard",
+    "insert": [
+      {
+        "id": "ressources_root",
+        "borderColor": "teal",
+        "icon": "box",
+        "title": "Ressources",
+        "children": [
+          {
+            "id": "divisions_setting",
+            "icon": "backpack",
+            "title": "Classes",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "divisions_list",
+                "component": "GenericList",
+                "resourceKey": "divisions",
+                "width": "30%",
+                "listConfig": {
+                  "predefinedFilters": [],
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "name": {
+                      "visibleByDefault": true
+                    },
+                    "code": {
+                      "visibleByDefault": false
+                    },
+                    "student_count": {
+                      "visibleByDefault": false
+                    },
+                    "color": {
+                      "visibleByDefault": false
+                    },
+                    "school_id": {
+                      "visibleByDefault": false
+                    },
+                    "main_teacher_id": {
+                      "visibleByDefault": false
+                    },
+                    "total_forecast_student_count": {
+                      "visibleByDefault": false
+                    },
+                    "total_computed_student_count": {
+                      "visibleByDefault": false
+                    },
+                    "mef_ids": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
+              },
+              {
+                "id": "divisions_form",
+                "component": "GenericForm",
+                "resourceKey": "divisions",
+                "width": "70%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identification",
+                              "type": "group",
+                              "string": "Identification",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "code",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "school_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "color",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_encadrement",
+                              "type": "group",
+                              "string": "Encadrement",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "main_teacher_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_effectifs",
+                          "type": "page",
+                          "string": "Effectifs",
+                          "children": [
+                            {
+                              "id": "group_effectifs",
+                              "type": "group",
+                              "string": "Effectifs",
+                              "col": 3,
+                              "children": [
+                                {
+                                  "key": "student_count",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "total_forecast_student_count",
+                                  "overrideLabel": "Total prévu (MEF)",
+                                  "readOnly": true
+                                },
+                                {
+                                  "key": "total_computed_student_count",
+                                  "overrideLabel": "Total calculé (MEF)",
+                                  "readOnly": true
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_effectifs_par_mef",
+                              "type": "group",
+                              "string": "Effectifs par MEF",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "mef_link_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_mef_services",
+                              "type": "group",
+                              "string": "MEF et services",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "mef_ids",
+                                  "readOnly": true
+                                },
+                                {
+                                  "key": "service_ids",
+                                  "readOnly": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_eleves",
+                          "type": "page",
+                          "string": "Élèves",
+                          "children": [
+                            {
+                              "id": "group_partitions",
+                              "type": "group",
+                              "string": "Partitions",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "partition_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true,
+                                  "widgetParams": {
+                                    "columns": [
+                                      {
+                                        "key": "name",
+                                        "label": "Nom"
+                                      },
+                                      {
+                                        "key": "code",
+                                        "label": "Code"
+                                      },
+                                      {
+                                        "key": "class_part_ids",
+                                        "label": "Parties de classe",
+                                        "resource": "class_parts"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_eleves",
+                              "type": "group",
+                              "string": "Élèves",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "student_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true,
+                                  "widgetParams": {
+                                    "columns": [
+                                      {
+                                        "key": "last_name",
+                                        "label": "Nom"
+                                      },
+                                      {
+                                        "key": "first_name",
+                                        "label": "Prénom"
+                                      },
+                                      {
+                                        "key": "mef_id",
+                                        "label": "MEF",
+                                        "resource": "mefs"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "groups_setting",
+            "icon": "users",
+            "title": "Groupes",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "groups_list",
+                "component": "GenericList",
+                "resourceKey": "groups",
+                "width": "30%",
+                "listConfig": {
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "name": {
+                      "visibleByDefault": true,
+                      "width": 100
+                    },
+                    "class_part_ids": {
+                      "visibleByDefault": true
+                    },
+                    "long_name": {
+                      "visibleByDefault": false
+                    },
+                    "student_count": {
+                      "visibleByDefault": false
+                    },
+                    "color": {
+                      "visibleByDefault": false
+                    },
+                    "is_variable_size": {
+                      "visibleByDefault": false
+                    },
+                    "is_system_generated": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
+              },
+              {
+                "id": "groups_form",
+                "component": "GenericForm",
+                "resourceKey": "groups",
+                "width": "70%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identification",
+                              "type": "group",
+                              "string": "Identification",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "long_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "color",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_effectif",
+                              "type": "group",
+                              "string": "Effectif",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "student_count",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "is_variable_size",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_parties_de_classe",
+                              "type": "group",
+                              "string": "Parties de classe",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "class_part_ids",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "teachers_setting",
+            "icon": "teacher",
+            "title": "Enseignants",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "teachers_list",
+                "component": "GenericList",
+                "resourceKey": "teachers",
+                "width": "40%",
+                "listConfig": {
+                  "editableInline": false,
+                  "allowMultiSelect": true,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "last_name": {
+                      "visibleByDefault": true,
+                      "overrideLabel": "Nom"
+                    },
+                    "first_name": {
+                      "visibleByDefault": true
+                    },
+                    "subject_ids": {
+                      "visibleByDefault": true,
+                      "overrideLabel": "Matières"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "teachers_form",
+                "component": "GenericForm",
+                "resourceKey": "teachers",
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_etat_civil_coordonnees",
+                          "type": "page",
+                          "string": "État civil & Coordonnées",
+                          "children": [
+                            {
+                              "id": "group_etat_civil",
+                              "type": "group",
+                              "string": "État Civil",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "code",
+                                  "overrideLabel": "Code",
+                                  "required": true,
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "title_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "last_name",
+                                  "required": true,
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "first_name",
+                                  "required": true,
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "birth_last_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "birth_date",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "birth_city_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_photo",
+                              "type": "group",
+                              "string": "Photo",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "photo",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "photo_diffusion_authorized",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_coordonnees",
+                              "type": "group",
+                              "string": "Coordonnées",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "id": "group",
+                                  "type": "group",
+                                  "col": 2,
+                                  "span": 2,
+                                  "children": [
+                                    {
+                                      "id": "group_telephone",
+                                      "type": "group",
+                                      "string": "Téléphone",
+                                      "col": 1,
+                                      "span": 1,
+                                      "children": [
+                                        {
+                                          "key": "phone",
+                                          "readOnly": false
+                                        },
+                                        {
+                                          "key": "phone_diffusion_authorized",
+                                          "readOnly": false,
+                                          "overrideLabel": "Diffusion autorisée"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "group_email",
+                                      "type": "group",
+                                      "string": "Email",
+                                      "col": 1,
+                                      "span": 1,
+                                      "children": [
+                                        {
+                                          "key": "email",
+                                          "readOnly": false
+                                        },
+                                        {
+                                          "key": "email_diffusion_authorized",
+                                          "readOnly": false,
+                                          "overrideLabel": "Diffusion autorisée"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "group_adresse_postale",
+                                  "type": "group",
+                                  "string": "Adresse postale",
+                                  "col": 1,
+                                  "span": 1,
+                                  "children": [
+                                    {
+                                      "key": "address_line1",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_line2",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_line3",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_line4",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_zipcode",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "address_city_id",
+                                      "readOnly": false,
+                                      "dynamicOptionsFilter": {
+                                        "sourceField": "address_zipcode",
+                                        "filterQueryParam": "zip_code"
+                                      }
+                                    },
+                                    {
+                                      "key": "address_country_id",
+                                      "readOnly": false
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_enseignements",
+                          "type": "page",
+                          "string": "Enseignements",
+                          "children": [
+                            {
+                              "id": "group_contrat_rattachement",
+                              "type": "group",
+                              "string": "Contrat & Rattachement",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "school_id",
+                                  "overrideLabel": "Établissement principal",
+                                  "required": true,
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_matieres",
+                              "type": "group",
+                              "string": "Matières",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "subject_ids",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_donnees_administratives",
+                              "type": "group",
+                              "string": "Données administratives",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "gender",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "is_board_member",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "document_language"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_donnees_propres_a_l_enseignement",
+                              "type": "group",
+                              "string": "Données propres à l'enseignement",
+                              "col": 2,
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_volumes_horaires_annexes",
+                          "type": "page",
+                          "string": "Volumes horaires annexes",
+                          "children": [
+                            {
+                              "id": "group_volumes_horaires_annexes",
+                              "type": "group",
+                              "string": "Volumes horaires annexes",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "discipline_line_ids",
+                                  "overrideLabel": "Volumes par discipline",
+                                  "readOnly": false,
+                                  "widgetParams": {
+                                    "listConfig": {
+                                      "columns": {
+                                        "discipline_id": {
+                                          "visibleByDefault": true
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "non_teaching_staffs_setting",
+            "icon": "briefcase",
+            "title": "Pers. non enseignant",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "non_teaching_staffs_list",
+                "component": "GenericList",
+                "resourceKey": "non_teaching_staffs",
+                "width": "40%",
+                "listConfig": {
+                  "editableInline": false,
+                  "disableAdd": false,
+                  "disableEditModal": true,
+                  "columns": {
+                    "first_name": {
+                      "visibleByDefault": true
+                    },
+                    "last_name": {
+                      "visibleByDefault": true
+                    },
+                    "role": {
+                      "visibleByDefault": true
+                    },
+                    "gender": {
+                      "visibleByDefault": false
+                    },
+                    "school_id": {
+                      "visibleByDefault": false
+                    },
+                    "user_id": {
+                      "visibleByDefault": false
+                    },
+                    "document_language": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
+              },
+              {
+                "id": "non_teaching_staffs_form",
+                "component": "GenericForm",
+                "resourceKey": "non_teaching_staffs",
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_general",
+                          "type": "page",
+                          "string": "Général",
+                          "children": [
+                            {
+                              "id": "group_identite",
+                              "type": "group",
+                              "string": "Identité",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "first_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "last_name",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "gender",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_fonction",
+                              "type": "group",
+                              "string": "Fonction",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "role",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "school_id",
+                                  "readOnly": false
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_compte_documents",
+                              "type": "group",
+                              "string": "Compte et documents",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "user_id",
+                                  "readOnly": false
+                                },
+                                {
+                                  "key": "document_language",
+                                  "readOnly": false
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "subjects_setting",
+            "icon": "book-open",
+            "title": "Matières",
+            "children": [
+              {
+                "id": "subjects_list_tab",
+                "title": "Liste",
+                "layout": "VERTICAL",
+                "panels": [
+                  {
+                    "id": "subjects_list",
+                    "component": "GenericList",
+                    "resourceKey": "subjects",
+                    "width": "40%",
+                    "listConfig": {
+                      "editableInline": false,
+                      "disableAdd": false,
+                      "disableEditModal": true,
+                      "columns": {
+                        "short_name": {
+                          "visibleByDefault": true
+                        },
+                        "discipline_id": {
+                          "visibleByDefault": true
+                        },
+                        "code": {
+                          "visibleByDefault": false
+                        },
+                        "name": {
+                          "visibleByDefault": false
+                        },
+                        "color": {
+                          "visibleByDefault": false
+                        },
+                        "family_id": {
+                          "visibleByDefault": false
+                        },
+                        "is_specialty": {
+                          "visibleByDefault": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "subjects_form",
+                    "component": "GenericForm",
+                    "resourceKey": "subjects",
+                    "width": "60%",
+                    "formConfig": {
+                      "editableForm": true,
+                      "fields": [
+                        {
+                          "id": "notebook",
+                          "type": "notebook",
+                          "children": [
+                            {
+                              "id": "page_general",
+                              "type": "page",
+                              "string": "Général",
+                              "children": [
+                                {
+                                  "id": "group_identification",
+                                  "type": "group",
+                                  "string": "Identification",
+                                  "col": 2,
+                                  "children": [
+                                    {
+                                      "key": "code",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "short_name",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "name",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "color",
+                                      "readOnly": false
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "group_classement",
+                                  "type": "group",
+                                  "string": "Classement",
+                                  "col": 2,
+                                  "children": [
+                                    {
+                                      "key": "discipline_id",
+                                      "readOnly": false
+                                    },
+                                    {
+                                      "key": "family_id",
+                                      "readOnly": false
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "group_caracteristiques",
+                                  "type": "group",
+                                  "string": "Caractéristiques",
+                                  "col": 2,
+                                  "children": [
+                                    {
+                                      "key": "is_specialty",
+                                      "readOnly": false
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "id": "page_services_mef",
+                              "type": "page",
+                              "string": "Services MEF",
+                              "children": [
+                                {
+                                  "key": "mef_service_ids",
+                                  "readOnly": false,
+                                  "overrideLabel": null,
+                                  "fullWidth": true,
+                                  "widgetParams": {
+                                    "columns": [
+                                      {
+                                        "key": "mef_id",
+                                        "label": "MEF",
+                                        "resource": "mefs"
+                                      },
+                                      {
+                                        "key": "ref_grade_id",
+                                        "label": "Niveau",
+                                        "resource": "ref_grades"
+                                      },
+                                      {
+                                        "key": "student_count",
+                                        "label": "Effectif attendu"
+                                      },
+                                      {
+                                        "key": "total_weekly_duration_minutes",
+                                        "label": "Durée hebdomadaire",
+                                        "type": "duration"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
               }
             ]
           }

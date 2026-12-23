@@ -18,8 +18,11 @@ msgstr "answers may contain mistakes"
 msgid "Vous regardez : %{where}"
 msgstr "You are viewing: %{where}"
 
-msgid "Assistant"
-msgstr "Assistant"
+msgid "Assistant IA"
+msgstr "AI assistant"
+
+msgid "Fonctionnalité expérimentale"
+msgstr "Experimental feature"
 
 msgid "Effacer la conversation"
 msgstr "Clear the conversation"
@@ -66,8 +69,8 @@ msgstr "Your question"
 msgid "Envoyer"
 msgstr "Send"
 
-msgid "Assistant (Ctrl + .)"
-msgstr "Assistant (Ctrl + .)"
+msgid "Assistant IA (Ctrl + .)"
+msgstr "AI assistant (Ctrl + .)"
 
 msgid "L'assistant ne répond pas (erreur %{status})."
 msgstr "The assistant is not responding (error %{status})."

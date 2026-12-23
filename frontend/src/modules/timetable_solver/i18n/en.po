@@ -165,3 +165,97 @@ msgstr "Calculating the optimal timetable..."
 msgid "Erreur du Worker solveur"
 msgstr "Solver worker error"
 
+msgid "Chevauche une récréation"
+msgstr "Overlaps a break"
+
+msgid "Conflit de classe"
+msgstr "Class conflict"
+
+msgid "Conflit d'enseignant"
+msgstr "Teacher conflict"
+
+msgid "Conflit de personnel"
+msgstr "Staff conflict"
+
+msgid "Conflit entre groupes d'élèves"
+msgstr "Student group conflict"
+
+msgid "Créneau à éviter pour une ressource"
+msgstr "Slot to avoid for a resource"
+
+msgid "Créneau souhaité par une ressource"
+msgstr "Slot wished by a resource"
+
+msgid "Déborde de la journée"
+msgstr "Runs past the end of the day"
+
+msgid "Demi-journée libre de l'enseignant perdue"
+msgstr "Teacher's free half-day lost"
+
+msgid "Éloigne le cours de son créneau d'origine"
+msgstr "Moves the lesson away from its original slot"
+
+msgid "Indisponibilité stricte"
+msgstr "Strict unavailability"
+
+msgid "Journée de l'enseignant trop longue"
+msgstr "Teacher's day too long"
+
+msgid "Matières trop rapprochées"
+msgstr "Subjects too close together"
+
+msgid "Même matière deux fois de suite"
+msgstr "Same subject twice in a row"
+
+msgid "Pas assez de salles du type demandé"
+msgstr "Not enough rooms of the requested type"
+
+msgid "Salle inadaptée"
+msgstr "Unsuitable room"
+
+msgid "Salle réservée deux fois"
+msgstr "Room booked twice"
+
+msgid "Trop d'heures dans la journée de la classe"
+msgstr "Too many hours in the class's day"
+
+msgid "Trop d'heures dans la journée de l'enseignant"
+msgstr "Too many hours in the teacher's day"
+
+msgid "Trop d'heures de la matière dans la demi-journée"
+msgstr "Too many hours of the subject in the half-day"
+
+msgid "Trop d'heures de la matière dans la journée"
+msgstr "Too many hours of the subject in the day"
+
+msgid "Trou dans la journée de la classe"
+msgstr "Gap in the class's day"
+
+msgid "Trou dans la journée de l'enseignant"
+msgstr "Gap in the teacher's day"
+
+msgid "Trous de la classe au-delà de la tolérance"
+msgstr "Class's gaps beyond the tolerance"
+
+msgid "Trous de l'enseignant au-delà de sa tolérance"
+msgstr "Teacher's gaps beyond their tolerance"
+
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:35
+msgid "Calcul en cours sur cet appareil : ne quittez pas l'application et gardez l'écran allumé."
+msgstr "Calculation running on this device: do not leave the app and keep the screen on."
+
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:36
+msgid "Calcul en cours dans ce navigateur : gardez cet onglet ouvert et l'ordinateur allumé."
+msgstr "Calculation running in this browser: keep this tab open and the computer on."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Calcul arrêté."
+msgstr "Calculation stopped."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Calcul terminé."
+msgstr "Calculation finished."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Le calcul a échoué."
+msgstr "The calculation failed."

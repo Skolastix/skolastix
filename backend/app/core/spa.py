@@ -9,6 +9,9 @@ Règles (§5.6) :
 - `/assets/*` (noms content-hashés par Vite, binaire WASM compris) : cache `immutable` un an ;
 - `index.html` (et toute route SPA qui y retombe) : `no-cache`, c'est lui qui porte les URLs
   hashées courantes ;
+- application installable (architecture.md § 32.D) : `sw.js`, `manifest.webmanifest` et
+  `offline.html`, à noms fixes, en `no-cache` eux aussi — le navigateur doit voir tout de suite un
+  nouveau service worker ou un nouveau manifeste ;
 - toute route inconnue HORS `/api/` retombe sur `index.html` (routage côté Vue) ; une route `/api/…`
   inconnue reste un vrai 404 JSON — jamais une page HTML servie à la place d'une réponse d'API ;
 - IHM pas encore compilée (`npm run build` jamais lancé) : 503 explicite, plutôt qu'un échec au
@@ -62,7 +65,11 @@ _FORCED_TYPES = {
     ".png": "image/png",
     ".ico": "image/x-icon",
     ".woff2": "font/woff2",
+    ".webmanifest": "application/manifest+json",
 }
+
+# Fichiers à nom fixe de l'application installable, toujours revalidés (voir la docstring).
+_NO_CACHE_FILES = {"sw.js", "manifest.webmanifest", "offline.html"}
 
 
 def _force_mime_types() -> None:
@@ -117,6 +124,8 @@ class SpaStaticFiles(StaticFiles):
             return self._index_response()
         if normalized.startswith("assets/"):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif normalized in _NO_CACHE_FILES:
+            response.headers["Cache-Control"] = "no-cache"
         # CSP de l'IHM sur TOUTE réponse de ce montage, pas seulement index.html : un Worker (la
         # heatmap locale, §5.4) tire sa CSP de la réponse de SON PROPRE script — sans ceci,
         # SecurityHeadersMiddleware y poserait la CSP des réponses d'API (`default-src 'none'`),

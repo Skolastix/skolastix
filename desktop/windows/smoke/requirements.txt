@@ -1,0 +1,5 @@
+# Outillage du test de fumée Windows (desktop/windows/smoke/smoke_test.py), installé sur le runner
+# GitHub Windows à côté du paquet testé — jamais embarqué dans la distribution.
+pywinauto
+psutil
+pillow

@@ -26,5 +26,9 @@ class Material(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom du matériel"), "placeholder": N_("ex: Valise iPad Pro")})
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, info={"label": N_("Quantité disponible"), "min": 1, "max": 500})
 
+    # Cours qui utilisent ce matériel (même table d'association que Course.materials) : exposé pour
+    # l'onglet « Cours » de la fiche, en consultation.
+    courses = relationship("Course", secondary="course_materials", back_populates="materials", info={"label": N_("Cours")})
+
     # Relations de navigation
     # Noter que l'association avec les sessions se fait via session_materials (Many-to-Many)

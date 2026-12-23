@@ -3,22 +3,94 @@
        le formulaire/l'en-tête/les boutons — pour un déclenchement direct d'une action de menu (voir
        formConfig.autoOpenActionId) qui ne doit rien afficher tant que le wizard n'est pas ouvert. -->
   <div v-if="!headless" :class="inline ? 'inline-form-container' : 'modal-overlay'">
-    <div :class="inline ? 'generic-form-inline' : 'generic-form-modal glass-morphism'">
-      <div class="form-header">
-        <h3 class="form-title">{{ isMultiEdit ? $gettext('Modification groupée') : title }}</h3>
-        <button v-if="!inline" class="btn-close" @click="handleCancel">×</button>
+    <div
+      ref="dialogRef"
+      :class="inline ? 'generic-form-inline' : 'generic-form-modal glass-morphism'"
+      :role="inline ? undefined : 'dialog'"
+      :aria-modal="inline ? undefined : 'true'"
+      :aria-labelledby="inline ? undefined : `${formId}-title`"
+      :tabindex="inline ? undefined : -1"
+    >
+      <!-- En-tête (voir architecture.md § 15.AH) : titre à gauche ; à droite, quand les actions
+           sont en haut (cas général — l'assistant, lui, garde son pied de page), le menu
+           « Actions » (actions métier, impression, puis Supprimer en dernière entrée, à part),
+           puis Annuler et Enregistrer en icônes seules. Enregistrer et Annuler n'apparaissent, dans le panneau, que s'il y a
+           quelque chose à enregistrer ou à abandonner (saisie en cours, ou création). Barre
+           compacte (useCompactToolbar, § 15.AG) : si la place manque, « Actions » perd son libellé
+           puis le titre se tronque. -->
+      <div
+        class="form-header"
+        :class="{ 'form-header--actions': actionsInHeader, 'is-compact': headerCompact }"
+        ref="headerRef"
+      >
+        <h2 :id="`${formId}-title`" class="form-title" :title="headerTitle">{{ headerTitle }}</h2>
+        <div v-if="actionsInHeader" class="form-header-actions">
+          <DropdownMenuButton
+            v-if="headerMenuItems.length"
+            :items="headerMenuItems"
+            :loading="headerMenuPending"
+            :tooltip="$gettext('Actions')"
+            @select="onHeaderMenuSelect"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.559.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.894.149c-.424.07-.764.383-.929.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.398.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.506-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </template>
+            {{ $gettext('Actions') }}
+          </DropdownMenuButton>
+          <BaseButton
+            v-if="showCancel"
+            variant="secondary"
+            iconOnly
+            class="btn-cancel"
+            :title="isDirty ? $gettext('Annuler les modifications') : $gettext('Annuler')"
+            :aria-label="$gettext('Annuler')"
+            @click="handleCancel"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </template>
+          </BaseButton>
+          <!-- Hors du <form> : `form` le rattache quand même, pour garder la validation native. -->
+          <BaseButton
+            v-if="showSave"
+            type="submit"
+            :form="formId"
+            variant="primary"
+            iconOnly
+            class="btn-save"
+            :loading="saving"
+            :title="$gettext('Enregistrer (Ctrl+S)')"
+            :aria-label="$gettext('Enregistrer')"
+          >
+            <template #icon>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            </template>
+          </BaseButton>
+        </div>
+        <button v-else-if="!inline" type="button" class="btn-close" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="handleCancel"><BaseIcon name="x" /></button>
       </div>
 
-      <form @submit.prevent="handleSubmit" class="form-body">
+      <form :id="formId" ref="formRef" @submit.prevent="handleSubmit" class="form-body">
         <div v-if="isMultiEdit" class="multi-edit-banner">
-          <span class="multi-edit-banner-icon">✏️</span>
+          <BaseIcon name="edit" class="multi-edit-banner-icon" />
           <div class="multi-edit-banner-content">
             <div class="multi-edit-banner-title">{{ $ngettext('Modification groupée (%{count} éléments)', 'Modification groupée (%{count} éléments)', selectedRecords?.length ?? 0, { count: selectedRecords?.length ?? '' }) }}</div>
             <div class="multi-edit-banner-text">
-              {{ $gettext('Seuls les champs marqués du badge') }} <span class="field-modified-badge-inline">✏️ {{ $gettext('Modifié') }}</span> {{ $gettext('seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés.') }}
+              {{ $gettext('Seuls les champs marqués du badge') }} <span class="field-modified-badge-inline"><BaseIcon name="edit" /> {{ $gettext('Modifié') }}</span> {{ $gettext('seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés.') }}
             </div>
           </div>
         </div>
+
+        <p v-if="isEditableForm && hasRequiredFields" class="form-required-legend">
+          {{ $gettext('Les champs marqués d\'un astérisque (*) sont obligatoires.') }}
+        </p>
 
         <FormLayoutGrid
           :elements="layoutTree"
@@ -29,7 +101,9 @@
           :initialModelValue="initialModelValue"
         />
 
-        <div class="form-actions">
+        <!-- Pied de page d'actions : seulement quand les actions ne sont pas dans l'en-tête
+             (actionsPlacement="footer" — l'assistant, qui y met « Précédent / Suivant »). -->
+        <div v-if="!actionsInHeader" class="form-actions">
           <!-- Point d'extension générique, tout à gauche de la ligne d'actions : GenericForm ne
                sait pas ce qui s'y trouve (ex: GenericWizard.vue y place son bouton "Précédent"),
                volontairement pour ne coupler ce composant à aucun besoin spécifique. -->
@@ -89,10 +163,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed, defineComponent, h } from 'vue';
+import { ref, reactive, watch, computed, defineComponent, h, cloneVNode, nextTick, onMounted, onUnmounted, useId } from 'vue';
 import ColorSwatchPicker from './ColorSwatchPicker.vue';
+import BaseIcon from './BaseIcon.vue';
+import { DEFAULT_RECORD_COLOR } from '../utils/recordColors';
+import { useDialogFocus } from '../composables/useDialogFocus';
+import { setPageRecord } from '../composables/usePageTitle';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
+import BaseCheckbox from './BaseCheckbox.vue';
+import JsonSummaryField from './JsonSummaryField.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseTooltip from './BaseTooltip.vue';
 import BaseToggle from './BaseToggle.vue';
@@ -102,9 +182,15 @@ import GenericWizard from './widgets/GenericWizard.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import BinaryFileField from './widgets/BinaryFileField.vue';
 import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
+import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
+import ModulePanel from './ModulePanel.vue';
 import { getWidgetForContext } from './widgets/registry';
 import { useNotificationStore } from '../stores/notifications';
 import * as api from '../services/api';
+import { runReportAction } from '../services/reportPrint';
+import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
+import { useCompactToolbar } from '../composables/useCompactToolbar';
+import { useRevealInPanel } from '../composables/usePanelFocus';
 import { $gettext, $ngettext } from '../i18n';
 
 const showWizard = ref(false);
@@ -142,14 +228,79 @@ const canPrint = computed(() => {
   return !!(localModel.value && localModel.value.id);
 });
 
+const actionsInHeader = computed(() => props.actionsPlacement !== 'footer');
+
+// Menu « Actions » de l'en-tête : actions métier, puis les rapports sous l'intitulé « Imprimer ».
+// Mêmes conditions d'affichage qu'avant pour chacune (bouton d'action : enregistrement existant,
+// hors édition groupée ; impression : canPrint).
+const headerMenuItems = computed<DropdownMenuItem[]>(() => {
+  const items: DropdownMenuItem[] = [];
+  if (localModel.value?.id && !isMultiEdit.value) {
+    for (const action of formActions.value) {
+      items.push({ id: `action:${action.id}`, label: action.label || action.name });
+    }
+  }
+  if (canPrint.value) {
+    for (const action of reportActions.value) {
+      items.push({ id: `report:${action.id}`, label: action.label || action.name, section: $gettext('Imprimer') });
+    }
+  }
+  // Supprimer : dernière entrée, à part et en rouge — action destructrice, qu'on ne doit pas
+  // déclencher par mégarde depuis une icône posée à côté d'Enregistrer. Mêmes conditions que
+  // l'ancien bouton (canDelete) ; la confirmation reste celle de handleDelete.
+  if (canDelete.value) {
+    items.push({ id: 'delete', label: $gettext('Supprimer'), danger: true, separated: true });
+  }
+  // Édition groupée : supprimer tous les enregistrements sélectionnés (voir architecture.md
+  // § 15.AJ), même place et même style ; la confirmation et la requête unique sont chez le parent.
+  if (canDeleteSelection.value) {
+    const count = props.selectedRecords?.length ?? 0;
+    items.push({
+      id: 'delete-many',
+      label: $ngettext('Supprimer l\'élément', 'Supprimer les %{count} éléments', count, { count }),
+      danger: true,
+      separated: true,
+    });
+  }
+  return items;
+});
+const headerMenuPending = ref(false);
+
+async function onHeaderMenuSelect(item: DropdownMenuItem) {
+  if (item.id === 'delete') {
+    handleDelete();
+    return;
+  }
+  if (item.id === 'delete-many') {
+    emit('delete-many', [...(props.selectedRecords || [])]);
+    return;
+  }
+  const [kind, id] = [item.id.slice(0, item.id.indexOf(':')), item.id.slice(item.id.indexOf(':') + 1)];
+  if (kind === 'action') {
+    const action = formActions.value.find((candidate: any) => String(candidate.id) === id);
+    if (action) handleActionClick(action);
+    return;
+  }
+  const report = reportActions.value.find((candidate: any) => String(candidate.id) === id);
+  if (!report) return;
+  headerMenuPending.value = true;
+  try {
+    await runReportAction(report, resolvePrintIds());
+  } finally {
+    headerMenuPending.value = false;
+  }
+}
+
 // Enregistrement(s) COURANT(s) : celui affiché, ou tous ceux de l'édition groupée — jamais une
 // portée plus large, contrairement à l'ancien bouton de portée "list" qui vivait sur GenericList.vue.
+// Sert à l'impression et aux panneaux affichés dans le formulaire (nœud 'panel').
 function resolvePrintIds(): number[] {
   if (isMultiEdit.value) {
     return (props.selectedRecords || []).map((record: any) => record.id).filter((id: any) => id != null);
   }
   return [localModel.value?.id].filter((id: any) => id != null);
 }
+const currentRecordIds = computed<number[]>(() => resolvePrintIds());
 
 function evaluateActionCondition(action: any, model: any) {
   if (!action.condition) return true;
@@ -220,7 +371,14 @@ interface FormField {
   dynamicOptionsFilter?: { sourceField: string; filterQueryParam: string; recordIdQueryParam?: string };
 }
 interface LayoutElement {
-  type: 'field' | 'group' | 'separator' | 'newline' | 'notebook' | 'page';
+  type: 'field' | 'group' | 'separator' | 'newline' | 'notebook' | 'page' | 'panel';
+  // Nœud 'panel' : définition du panneau fourni par un module (component, gridConfig…, comme un
+  // panneau d'écran de ui.json), affiché dans le formulaire — voir parseLayoutElement.
+  panel?: any;
+  // Groupe ou onglet : met en évidence ses champs « actifs » (valeur non neutre, voir
+  // isActiveValue) et estompe les autres ; un onglet affiche en plus leur nombre. Hérité par les
+  // groupes imbriqués.
+  highlightActive?: boolean;
   key?: string;
   string?: string;
   col?: number;
@@ -322,6 +480,10 @@ interface FormConfig {
   // TransientModel singleton) où l'écran intermédiaire du formulaire n'a pas d'intérêt propre :
   // voir autoOpenActionId ci-dessous.
   autoOpenActionId?: string;
+  // Valeurs « neutres » en plus des valeurs vides (null, '', false, liste vide) : un champ qui en
+  // porte une n'est pas « actif » pour la mise en évidence des réglages (voir highlightActive,
+  // isActiveValue), ex. ["NONE", 0] pour une liste « Aucun » ou un nombre à zéro.
+  neutralValues?: any[];
 }
 
 const props = defineProps<{
@@ -345,6 +507,16 @@ const props = defineProps<{
   // solver.md §5.x), sans que ce composant (générique, utilisé par bien d'autres wizards) n'ait
   // besoin de connaître ce cas particulier.
   rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any>;
+  // Où sont les boutons d'action (voir architecture.md § 15.AH) : dans l'en-tête (défaut — menu
+  // « Actions », Supprimer, Annuler, Enregistrer en icônes) ou en pied de page (GenericWizard.vue,
+  // qui y place « Précédent » et un bouton de soumission libellé selon l'étape).
+  actionsPlacement?: 'header' | 'footer';
+  // Enregistre lui-même la saisie et dit si cela a abouti — à la place de l'évènement `submit`,
+  // dont l'émetteur ne peut pas connaître l'issue. Fourni par App.vue pour les fiches
+  // d'enregistrement : le formulaire peut alors savoir quand sa saisie est réellement enregistrée,
+  // et s'inscrit à la garde des modifications non enregistrées (voir useUnsavedChanges.ts,
+  // architecture.md § 15.AI), qui a besoin de pouvoir l'enregistrer depuis sa boîte de dialogue.
+  saveHandler?: (value: Record<string, any>) => Promise<boolean>;
 }>();
 
 const emit = defineEmits<{
@@ -352,6 +524,8 @@ const emit = defineEmits<{
   (e: 'submit', value: Record<string, any>): void;
   (e: 'cancel'): void;
   (e: 'delete', value: Record<string, any>): void;
+  // Édition groupée : supprimer tous les enregistrements sélectionnés (voir architecture.md § 15.AJ).
+  (e: 'delete-many', records: Record<string, any>[]): void;
   // Relayé tel quel depuis GenericWizard.vue (voir startsBackgroundJob) — App.vue l'écoute pour
   // démarrer le polling de progression (loading + checkStatus) quand le wizard soumis vient de
   // lancer une résolution asynchrone en arrière-plan.
@@ -359,6 +533,9 @@ const emit = defineEmits<{
 }>();
 
 const notificationStore = useNotificationStore();
+
+// Panneaux empilés (téléphone, usePanelFocus.ts) : une fiche ouverte ou en création se montre.
+useRevealInPanel(() => props.modelValue?.id ?? 'new');
 
 // Ouverture automatique du wizard désigné par formConfig.autoOpenActionId (voir FormConfig) —
 // déclenchée une seule fois par enregistrement chargé (identité de props.modelValue : App.vue
@@ -439,7 +616,7 @@ function fieldLabel(field: FormField | undefined): string | null | undefined {
  * champ — le tester par `!elem.type` le rejetait en silence, et le champ disparaissait du
  * formulaire sans le moindre message.
  */
-const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page']);
+const LAYOUT_NODE_TYPES = new Set(['field', 'group', 'separator', 'newline', 'notebook', 'page', 'panel']);
 
 function parseLayoutElement(elem: any): LayoutElement | null {
   if (!elem) return null;
@@ -530,6 +707,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
       string: elem.string,
       col: elem.col || 2,
       span: elem.span,
+      highlightActive: elem.highlightActive === true,
       children
     };
   }
@@ -567,6 +745,16 @@ function parseLayoutElement(elem: any): LayoutElement | null {
     };
   }
 
+  // Panneau fourni par un module (ex. la grille de vœux de timetable_base), affiché DANS le
+  // formulaire, typiquement seul dans un onglet : il n'est adossé à aucun champ, il suit
+  // l'enregistrement ouvert (voir currentRecordIds et le rendu dans FormLayoutGrid). Même
+  // définition qu'un panneau d'écran de ui.json (`component`, `gridConfig`…), plus un
+  // `placeholderText` facultatif, affiché tant qu'il n'y a pas d'enregistrement à suivre.
+  if (elem.type === 'panel') {
+    if (!elem.component) return null;
+    return { type: 'panel', panel: elem };
+  }
+
   if (elem.type === 'page') {
     const children: LayoutElement[] = [];
     if (Array.isArray(elem.children)) {
@@ -578,6 +766,7 @@ function parseLayoutElement(elem: any): LayoutElement | null {
     return {
       type: 'page',
       string: elem.string,
+      highlightActive: elem.highlightActive === true,
       children
     };
   }
@@ -624,6 +813,24 @@ const layoutTree = computed<LayoutElement[]>(() => {
 });
 
 // Déclarer localement le composant récursif de rendu avec h() pour éviter les limitations du compilateur de template
+// Mise en évidence des réglages actifs (option `highlightActive` d'un groupe ou d'un onglet) : un
+// champ est « actif » si sa valeur n'est pas neutre — vide, null, false, liste vide, ou l'une des
+// formConfig.neutralValues. Évalué sur le modèle en cours d'édition : suit la saisie en direct.
+function isActiveValue(value: any): boolean {
+  if (value === null || value === undefined || value === '' || value === false) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  return !(props.formConfig?.neutralValues || []).some((neutral: any) => neutral === value);
+}
+
+// Nombre de champs actifs dans les groupes mis en évidence d'un onglet (badge de l'onglet).
+function countActiveFields(elements: LayoutElement[], model: Record<string, any>, highlighted = false): number {
+  return elements.reduce((count, elem) => {
+    if (elem.type === 'field' && elem.key) return count + (highlighted && isActiveValue(model[elem.key]) ? 1 : 0);
+    if (elem.children) return count + countActiveFields(elem.children, model, highlighted || !!elem.highlightActive);
+    return count;
+  }, 0);
+}
+
 const FormLayoutGrid: any = defineComponent({
   name: 'FormLayoutGrid',
   props: {
@@ -654,6 +861,11 @@ const FormLayoutGrid: any = defineComponent({
     initialModelValue: {
       type: Object as () => Record<string, any>,
       default: () => ({})
+    },
+    // Hérité d'un groupe ou d'un onglet `highlightActive` (voir isActiveValue).
+    highlightActive: {
+      type: Boolean,
+      default: false
     }
   },
   setup(gridProps) {
@@ -731,33 +943,18 @@ const FormLayoutGrid: any = defineComponent({
             return [
               h('div', {
                 class: 'form-layout-group',
+                role: elem.string ? 'group' : undefined,
+                'aria-labelledby': elem.string ? groupDomId(elem) : undefined,
                 style: {
                   display: 'grid',
                   gridTemplateColumns: groupGridTemplate,
                   gap: '10px',
                   gridColumn: gridCol,
                   alignItems: 'center',
-                  margin: '0',
-                  padding: '8px 12px',
-                  backgroundColor: 'var(--bg-surface)',
-                  border: '1px dashed var(--border-color)',
-                  borderRadius: '6px'
+                  margin: '0'
                 }
               }, [
-                elem.string ? h('h4', {
-                  class: 'group-title',
-                  style: {
-                    gridColumn: '1 / -1',
-                    fontSize: '13px',
-                    fontWeight: '700',
-                    color: 'var(--accent-primary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.7px',
-                    margin: '0',
-                    paddingLeft: '8px',
-                    borderLeft: '3px solid var(--accent-primary)'
-                  }
-                }, elem.string) : null,
+                elem.string ? h('h3', { class: 'group-title', id: groupDomId(elem) }, elem.string) : null,
                 h(FormLayoutGrid, {
                   elements: elem.children || [],
                   localModel: gridProps.localModel,
@@ -765,10 +962,23 @@ const FormLayoutGrid: any = defineComponent({
                   inline: gridProps.inline,
                   isNested: true,
                   isMultiEdit: gridProps.isMultiEdit,
-                  initialModelValue: gridProps.initialModelValue
+                  initialModelValue: gridProps.initialModelValue,
+                  highlightActive: gridProps.highlightActive || !!elem.highlightActive
                 })
               ])
             ];
+          }
+
+          if (elem.type === 'panel') {
+            // Contexte explicite plutôt que la sélection de l'écran : le formulaire peut être
+            // ouvert ailleurs que dans un écran liste + formulaire (popin, assistant), où la
+            // ligne sélectionnée n'est pas l'enregistrement affiché.
+            const recordIds = currentRecordIds.value;
+            const content = recordIds.length
+              ? h(ModulePanel, { panel: { ...elem.panel, context: { resourceKey: props.resourceKey, recordIds } } })
+              : h('div', { class: 'form-panel-placeholder' },
+                  elem.panel.placeholderText || $gettext("Enregistrez d'abord l'élément pour accéder à ce panneau."));
+            return [ h('div', { class: 'form-layout-panel', style: { gridColumn: '1 / -1', minWidth: '0' } }, [content]) ];
           }
 
           if (elem.type === 'notebook') {
@@ -812,6 +1022,18 @@ const FormLayoutGrid: any = defineComponent({
               }
             }
             const required = (elem.required === true) || evaluatedRequired;
+
+            // Accessibilité (RGAA 11.1, 11.10, 11.11 — architecture.md § 31) : chaque champ a un id
+            // unique, relié à son libellé (for/id), à son message d'erreur et à son aide
+            // (aria-describedby). Les widgets reçoivent les mêmes informations par le contrat
+            // commun inputId / labelId / describedBy / invalid.
+            const fieldId = fieldDomId(key);
+            const labelId = `${fieldId}-label`;
+            const errorId = `${fieldId}-error`;
+            const helpId = elem.help ? `${fieldId}-help` : undefined;
+            const fieldError = fieldErrors[key];
+            const describedBy = [fieldError ? errorId : null, helpId].filter(Boolean).join(' ') || undefined;
+            const a11yProps = { inputId: fieldId, labelId, describedBy, invalid: !!fieldError };
 
             let evaluatedDisabled = false;
             if (elem.readOnlyExpr) {
@@ -899,12 +1121,28 @@ const FormLayoutGrid: any = defineComponent({
                   gridProps.localModel[key] = val;
                 }
               });
+            } else if (field.type === 'multiselect' && field.resource && elem.widgetParams?.display === 'list') {
+              // Affichage « liste » du many2many (widgetParams.display, architecture.md § 31.E) :
+              // le widget many2many_ordered_list, sans poignées faute de colonne d'ordre.
+              inputElement = h(getWidgetForContext('many2many_ordered_list', 'form'), {
+                modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : [],
+                field: field,
+                widgetParams: elem.widgetParams,
+                disabled: disabled,
+                parentRecord: gridProps.localModel,
+                style: inputStyle,
+                'onUpdate:modelValue': (val: any) => {
+                  gridProps.localModel[key] = val;
+                }
+              });
             } else if (field.type === 'multiselect') {
               const options = field.options || [];
               inputElement = h(SearchableMultiSelect, {
                 modelValue: Array.isArray(gridProps.localModel[key]) ? gridProps.localModel[key] : (gridProps.localModel[key] ? [gridProps.localModel[key]] : []),
                 options: options,
                 dynamicSource: dynamicSource,
+                // Many2many (architecture.md § 31.E) : recherche, création, étiquettes colorées.
+                relation: field.resource ? { resource: field.resource, params: elem.widgetParams, label: field.label } : undefined,
                 disabled: disabled,
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
@@ -931,6 +1169,8 @@ const FormLayoutGrid: any = defineComponent({
                 modelValue: gridProps.localModel[key] !== undefined && gridProps.localModel[key] !== null ? gridProps.localModel[key] : null,
                 options: options,
                 dynamicSource: dynamicSource,
+                // Many2one (architecture.md § 31.E) : recherche, création, ouverture de la fiche liée.
+                relation: { resource: field.resource!, params: elem.widgetParams, label: field.label },
                 disabled: disabled,
                 placeholder: isDivergent(key) && !isModified(key) ? $gettext('Valeurs différentes') : field.placeholder,
                 required: required && !gridProps.isMultiEdit,
@@ -1000,11 +1240,15 @@ const FormLayoutGrid: any = defineComponent({
                 }
               });
             } else if (field.type === 'boolean') {
+              // Case à cocher par défaut (audit § 3.6, comme Odoo) ; l'interrupteur est réservé aux
+              // réglages à effet immédiat, par `widget: "boolean_toggle"`.
+              const useToggle = elem.widget === 'boolean_toggle';
               inputElement = h('div', {
                 class: 'toggle-wrapper',
                 style: inputStyle
               }, [
-                h(BaseToggle, {
+                h(useToggle ? BaseToggle : BaseCheckbox, {
+                  ...a11yProps,
                   modelValue: !!gridProps.localModel[key],
                   disabled: disabled,
                   isDivergent: isDivergent(key) && !isModified(key),
@@ -1014,11 +1258,12 @@ const FormLayoutGrid: any = defineComponent({
                   }
                 }),
                 h('span', {
+                  'aria-hidden': 'true',
                   class: [
                     'toggle-status',
                     isDivergent(key) && !isModified(key) ? 'status-divergent' : ''
                   ]
-                }, gridProps.localModel[key] === undefined ? $gettext('Divergent (cliquez pour cocher)') : (gridProps.localModel[key] ? $gettext('Oui') : $gettext('Non')))
+                }, gridProps.localModel[key] === undefined ? $gettext('Divergent (cliquez pour cocher)') : (useToggle ? (gridProps.localModel[key] ? $gettext('Oui') : $gettext('Non')) : ''))
               ]);
             } else if (field.type === 'select') {
               inputElement = h('select', {
@@ -1062,6 +1307,8 @@ const FormLayoutGrid: any = defineComponent({
                 style: inputStyle
               }, [
                 h(ColorSwatchPicker, {
+                  ...a11yProps,
+                  disabled: disabled,
                   modelValue: gridProps.localModel[key] !== undefined ? gridProps.localModel[key] : '',
                   onChange: (val: string) => {
                     gridProps.localModel[key] = val;
@@ -1098,15 +1345,13 @@ const FormLayoutGrid: any = defineComponent({
             } else if (field.type === 'json') {
               // Champ objet calculé côté serveur (ex: Course.underventilated_resource_ids) :
               // jamais un input texte brut sur un objet JS — juste un résumé compact en lecture
-              // seule, avec le détail en tooltip. Toujours read-only (pas de widget d'édition
+              // seule, le détail derrière un bouton (JsonSummaryField). Toujours read-only (pas de widget d'édition
               // générique sensé pour un JSON arbitraire).
-              const val = gridProps.localModel[key];
-              const hasValue = val && typeof val === 'object' && Object.keys(val).length > 0;
-              inputElement = h('div', {
-                class: 'form-json-summary',
+              inputElement = h(JsonSummaryField, {
+                value: gridProps.localModel[key],
+                label: field.label,
                 style: inputStyle,
-                title: hasValue ? JSON.stringify(val, null, 2) : ''
-              }, hasValue ? $ngettext('%{count} type(s) de ressource', '%{count} type(s) de ressource', Object.keys(val).length, { count: Object.keys(val).length }) : '—');
+              });
             } else if (field.type === 'binary') {
               // Widget par défaut de tout champ binaire (n'importe quel fichier) sans widget
               // explicite déclaré — voir BinaryFileField.vue. Un champ binaire avec
@@ -1127,13 +1372,36 @@ const FormLayoutGrid: any = defineComponent({
             // Contrepartie assumée : l'astérisque de champ requis, l'infobulle d'aide et le badge
             // « Modifié » du multi-édition vivent dans ce label et disparaissent avec lui — ce
             // choix ne convient donc qu'aux champs qui se passent des trois.
+            if (inputElement) {
+              const tag = inputElement.type;
+              if (tag === 'input' || tag === 'select' || tag === 'textarea') {
+                inputElement = cloneVNode(inputElement, {
+                  id: fieldId,
+                  'aria-required': required && !gridProps.isMultiEdit ? 'true' : undefined,
+                  'aria-invalid': fieldError ? 'true' : undefined,
+                  'aria-describedby': describedBy,
+                  ...(hideLabel ? { 'aria-label': fieldLabel(field) || key } : {}),
+                });
+              } else if (typeof tag === 'object') {
+                inputElement = cloneVNode(inputElement, a11yProps);
+              }
+              if (fieldError) {
+                inputElement = h('div', { class: 'form-field-error-wrap', style: inputStyle }, [
+                  inputElement,
+                  h('p', { id: errorId, class: 'form-field-error' }, [h(BaseIcon, { name: 'alert-triangle' }), fieldError]),
+                ]);
+              }
+            }
+
             if (hideLabel) {
               return [ inputElement ];
             }
 
-            const labelElement = h('label', {
-              class: 'form-label',
-              for: key,
+            // Cellule du libellé : le <label> ne contient que le texte (et l'astérisque, masqué aux
+            // lecteurs d'écran qui annoncent déjà « obligatoire » grâce à aria-required) ; l'aide et
+            // le badge « Modifié » sont à côté, hors du nom accessible du champ.
+            const labelElement = h('div', {
+              class: 'form-label-cell',
               style: {
                 gridColumn: 'auto',
                 display: 'flex',
@@ -1149,13 +1417,19 @@ const FormLayoutGrid: any = defineComponent({
                   gap: '4px'
                 }
               }, [
-                h('span', {}, label),
-                required ? h('span', { class: 'required-indicator' }, ' *') : null,
-                elem.help ? h(BaseTooltip, { htmlContent: renderMarkdown(elem.help) }) : null
+                h('label', { class: 'form-label', for: fieldId, id: labelId }, [
+                  label,
+                  required ? h('span', { class: 'required-indicator', 'aria-hidden': 'true' }, ' *') : null,
+                ]),
+                elem.help ? h(BaseTooltip, { htmlContent: renderMarkdown(elem.help), id: helpId, label: label || undefined }) : null
               ]),
-              isModified(key) ? h('span', { class: 'field-modified-badge', style: { marginLeft: '0px', marginTop: '4px' } }, `✏️ ${$gettext('Modifié')}`) : null
+              isModified(key) ? h('span', { class: 'field-modified-badge', style: { marginLeft: '0px', marginTop: '4px' } }, [h(BaseIcon, { name: 'edit' }), ` ${$gettext('Modifié')}`]) : null
             ]);
 
+            if (gridProps.highlightActive) {
+              const stateClass = isActiveValue(gridProps.localModel[key]) ? 'form-field--active' : 'form-field--inactive';
+              return [ cloneVNode(labelElement, { class: stateClass }), cloneVNode(inputElement, { class: stateClass }) ];
+            }
             return [ labelElement, inputElement ];
           }
 
@@ -1213,28 +1487,75 @@ const NotebookLayout: any = defineComponent({
       get: () => notebookActiveIndex[notebookProps.notebookId] ?? 0,
       set: (v: number) => { notebookActiveIndex[notebookProps.notebookId] = v; }
     });
+    // Onglets à réglages mis en évidence (highlightActive) : à l'ouverture d'un autre
+    // enregistrement, afficher le premier onglet qui porte un réglage actif plutôt que de rester
+    // sur l'onglet précédent, peut-être vide pour celui-ci. Sans effet sur les autres notebooks.
+    watch(() => notebookProps.localModel?.id, () => {
+      const pages = notebookProps.pages || [];
+      if (!pages.some((page: LayoutElement) => page.highlightActive)) return;
+      const first = pages.findIndex((page: LayoutElement) =>
+        countActiveFields(page.children || [], notebookProps.localModel, !!page.highlightActive) > 0);
+      if (first >= 0) activeIndex.value = first;
+    }, { immediate: true });
+    const tabUid = `${formId}-nb-${useId()}`;
     return () => {
       const pages = notebookProps.pages || [];
       if (activeIndex.value >= pages.length) activeIndex.value = 0;
       const activePage = pages[activeIndex.value];
+      // Onglet occupé uniquement par un (ou des) panneau(x) de module (nœud 'panel') : le panneau
+      // prend toute la place de l'onglet, sans marge (voir .form-notebook--panel-page).
+      const isPanelPage = !!activePage?.children?.length
+        && activePage.children.every((child: LayoutElement) => child.type === 'panel');
 
       return h('div', {
-        class: 'form-notebook',
+        class: ['form-notebook', isPanelPage ? 'form-notebook--panel-page' : ''],
         style: { gridColumn: '1 / -1', width: '100%' }
       }, [
-        h('div', { class: 'form-notebook-tabs' }, pages.map((page, i) =>
+        // Motif « onglets » de WAI-ARIA (RGAA 7.1) : un seul arrêt de tabulation (l'onglet actif),
+        // les flèches, Début et Fin changent d'onglet ; l'onglet actif est annoncé « sélectionné ».
+        h('div', {
+          class: 'form-notebook-tabs',
+          role: 'tablist',
+          onKeydown: (e: KeyboardEvent) => {
+            const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
+            let next = -1;
+            if (e.key in moves) next = (activeIndex.value + moves[e.key] + pages.length) % pages.length;
+            else if (e.key === 'Home') next = 0;
+            else if (e.key === 'End') next = pages.length - 1;
+            if (next < 0) return;
+            e.preventDefault();
+            activeIndex.value = next;
+            nextTick(() => document.getElementById(`${tabUid}-tab-${next}`)?.focus());
+          }
+        }, pages.map((page, i) =>
           h('button', {
             type: 'button',
+            role: 'tab',
+            id: `${tabUid}-tab-${i}`,
+            'aria-selected': i === activeIndex.value ? 'true' : 'false',
+            'aria-controls': `${tabUid}-panel`,
+            tabindex: i === activeIndex.value ? 0 : -1,
             class: ['form-notebook-tab', i === activeIndex.value ? 'form-notebook-tab-active' : ''],
             onClick: (e: Event) => {
               e.preventDefault();
               activeIndex.value = i;
             }
-          }, page.string || $gettext('Onglet %{number}', { number: i + 1 }))
+          }, [
+            page.string || $gettext('Onglet %{number}', { number: i + 1 }),
+            // Réglages actifs de l'onglet (groupes `highlightActive`) : on voit, sans l'ouvrir, quel
+            // onglet porte effectivement quelque chose.
+            ...(() => {
+              const count = countActiveFields(page.children || [], notebookProps.localModel, !!page.highlightActive);
+              return count > 0 ? [h('span', { class: 'form-notebook-tab-count', 'aria-label': $ngettext('%{count} réglage actif', '%{count} réglages actifs', count, { count }) }, String(count))] : [];
+            })()
+          ])
         )),
         h('div', {
           class: 'form-notebook-page',
-          style: {
+          role: 'tabpanel',
+          id: `${tabUid}-panel`,
+          'aria-labelledby': `${tabUid}-tab-${activeIndex.value}`,
+          style: isPanelPage ? { display: 'flex', flexDirection: 'column', width: '100%' } : {
             display: 'grid',
             gridTemplateColumns: notebookProps.inline ? 'max-content 1fr' : 'max-content 1fr max-content 1fr',
             gap: '10px',
@@ -1249,7 +1570,8 @@ const NotebookLayout: any = defineComponent({
             inline: notebookProps.inline,
             isNested: true,
             isMultiEdit: notebookProps.isMultiEdit,
-            initialModelValue: notebookProps.initialModelValue
+            initialModelValue: notebookProps.initialModelValue,
+            highlightActive: !!activePage.highlightActive
           })
         ] : [])
       ]);
@@ -1260,6 +1582,10 @@ const NotebookLayout: any = defineComponent({
 // Copie locale réactive pour éviter de modifier directement le modèle parent avant soumission
 const localModel = ref<Record<string, any>>({});
 const initialModelValue = ref<Record<string, any>>({});
+// État enregistré, référence de la détection de saisie non enregistrée (voir resetPristine, plus
+// bas) — déclaré ici, avant le watch immédiat sur props.modelValue qui le pose dès le montage.
+const pristineSnapshot = ref('');
+let pristineModel: Record<string, any> = {};
 
 const isMultiEdit = computed(() => {
   return props.selectedRecords && props.selectedRecords.length > 1;
@@ -1333,14 +1659,63 @@ function validateRequiredFields(): boolean {
   for (const ref of invalid.path) {
     notebookActiveIndex[ref.notebookId] = ref.pageIndex;
   }
-  notificationStore.showNotification('error', $gettext('Le champ « %{label} » est obligatoire.', { label: invalid.label }));
+  const message = $gettext('Le champ « %{label} » est obligatoire.', { label: invalid.label });
+  // Erreur affichée sous le champ (aria-invalid + aria-describedby) et focus envoyé dessus
+  // (RGAA 11.10, 11.11) ; la notification, annoncée par les lecteurs d'écran, est gardée.
+  fieldErrors[invalid.key] = message;
+  notificationStore.showNotification('error', message);
+  nextTick(() => focusField(invalid.key));
   return false;
 }
+
+/** Id DOM stable du titre d'un groupe (pour role="group" + aria-labelledby). */
+const groupIds = new WeakMap<object, string>();
+let groupCounter = 0;
+function groupDomId(elem: object): string {
+  let id = groupIds.get(elem);
+  if (!id) { id = `${formId}-g-${++groupCounter}`; groupIds.set(elem, id); }
+  return id;
+}
+
+/** Le formulaire porte-t-il au moins un champ obligatoire ? (légende de l'astérisque) */
+function containsRequired(elements: LayoutElement[]): boolean {
+  return elements.some((e) => (e.type === 'field' && (e.required || !!e.requiredExpr))
+    || ((e.type === 'group' || e.type === 'notebook' || e.type === 'page') && containsRequired(e.children || [])));
+}
+const hasRequiredFields = computed(() => !isMultiEdit.value && containsRequired(layoutTree.value));
+
+// Formulaire en fenêtre modale : vrai dialogue (focus piégé, Échap = Annuler).
+const dialogRef = ref<HTMLElement | null>(null);
+useDialogFocus(dialogRef, computed(() => !props.inline && !props.headless), { onEscape: () => handleCancel() });
+
+/** Messages d'erreur affichés sous les champs, par clé de champ. */
+const fieldErrors = reactive<Record<string, string>>({});
+
+/** Id DOM d'un champ du formulaire (unique dans la page, voir formId). */
+function fieldDomId(key: string): string {
+  return `${formId}-f-${key.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+}
+
+/** Donne le focus au champ `key` : son contrôle s'il en a un, sinon son premier élément focusable. */
+function focusField(key: string) {
+  const id = fieldDomId(key);
+  const target = document.getElementById(id)
+    || document.querySelector<HTMLElement>(`[aria-labelledby~="${id}-label"] input, [aria-labelledby~="${id}-label"] button`);
+  target?.focus();
+}
+
+// Une erreur disparaît dès que le champ est renseigné.
+watch(() => localModel.value, (model) => {
+  for (const key of Object.keys(fieldErrors)) {
+    if (!isValueEmpty(model?.[key])) delete fieldErrors[key];
+  }
+}, { deep: true });
 
 let oldLocalModelStr = '';
 let onchangeTimeout: ReturnType<typeof setTimeout> | null = null;
 
 function initializeModel() {
+  for (const key of Object.keys(fieldErrors)) delete fieldErrors[key];
   if (isMultiEdit.value) {
     const model: Record<string, any> = {};
     props.fields.forEach(field => {
@@ -1369,7 +1744,7 @@ function initializeModel() {
         initialModelValue.value[field.key] = defaultVal;
       }
       if (field.type === 'color' && !localModel.value[field.key]) {
-        const defaultVal = (field as any).default || '#3498DB';
+        const defaultVal = (field as any).default || DEFAULT_RECORD_COLOR;
         localModel.value[field.key] = defaultVal;
         initialModelValue.value[field.key] = defaultVal;
       }
@@ -1405,7 +1780,13 @@ function initializeModel() {
 
 // Watch props.modelValue et props.selectedRecords pour mettre à jour la copie locale
 watch([() => props.modelValue, () => props.selectedRecords], () => {
+  // Écho de notre propre saisie : chaque frappe remonte au parent (update:modelValue, voir le watch
+  // sur localModel ci-dessous), qui nous la renvoie aussitôt en props. Ce n'est pas un nouvel
+  // enregistrement : la référence « enregistrée » (pristine) ne doit pas bouger, sinon la saisie
+  // ne serait jamais vue comme modifiée.
+  const isEcho = !isMultiEdit.value && oldLocalModelStr !== '' && JSON.stringify(props.modelValue) === oldLocalModelStr;
   initializeModel();
+  if (!isEcho) resetPristine();
 }, { immediate: true, deep: true });
 
 // Synchroniser les saisies locales en temps réel avec le parent pour forcer la réactivité du bouton d'ajout (uniquement hors modification groupée)
@@ -1461,8 +1842,128 @@ watch(localModel, (newVal) => {
   }
 }, { deep: true });
 
-function handleSubmit() {
-  if (!validateRequiredFields()) return;
+// ==========================================
+// SAISIE NON ENREGISTRÉE (voir architecture.md § 15.AI)
+// ==========================================
+// `pristine` : l'état enregistré des champs du formulaire, posé quand un enregistrement est chargé
+// (pas sur l'écho de notre propre saisie, voir le watch sur props.modelValue) et après chaque
+// enregistrement réussi. Distinct d'initialModelValue, qui suit la saisie à chaque écho et sert aux
+// badges « Modifié » de l'édition groupée.
+//
+// Comparaison normalisée : un widget peut écrire au montage une valeur « vide » d'une autre forme
+// que celle reçue (null, '', undefined, []) — ce n'est pas une saisie de l'utilisateur.
+function normalizeForDirtyCheck(value: any): any {
+  if (value === undefined || value === null || value === '') return null;
+  if (Array.isArray(value) && value.length === 0) return null;
+  return value;
+}
+
+function trackedSnapshot(model: Record<string, any>): string {
+  const out: Record<string, any> = {};
+  for (const field of props.fields) out[field.key] = normalizeForDirtyCheck(model?.[field.key]);
+  return JSON.stringify(out);
+}
+
+function resetPristine() {
+  pristineModel = JSON.parse(JSON.stringify(localModel.value || {}));
+  pristineSnapshot.value = trackedSnapshot(localModel.value);
+}
+
+// Une relation possédée (OwnedRelationField) reçoit du serveur une liste d'ids, qu'elle remplace
+// dès son montage par les lignes complètes chargées pour l'édition (mêmes ids). Ce n'est pas une
+// saisie : on adopte ces lignes comme état enregistré du champ, pour que les modifications faites
+// ENSUITE dans ces lignes soient bien vues. Watch « pre » : passe avant le rendu, Enregistrer
+// n'apparaît pas même un instant.
+function isIdList(value: any): boolean {
+  return Array.isArray(value) && value.length > 0 && value.every(item => typeof item === 'number');
+}
+function rowIds(value: any): number[] | null {
+  if (!Array.isArray(value) || !value.every(item => item && typeof item === 'object' && item.id != null)) return null;
+  return value.map(item => item.id);
+}
+watch(localModel, (model) => {
+  let upgraded = false;
+  for (const field of props.fields) {
+    const before = pristineModel[field.key];
+    if (!isIdList(before)) continue;
+    const ids = rowIds(model?.[field.key]);
+    if (!ids || ids.length !== before.length || !before.every((id: number) => ids.includes(id))) continue;
+    pristineModel[field.key] = JSON.parse(JSON.stringify(model[field.key]));
+    upgraded = true;
+  }
+  if (upgraded) pristineSnapshot.value = trackedSnapshot(pristineModel);
+}, { deep: true });
+
+const isDirty = computed(() => isEditableForm.value && trackedSnapshot(localModel.value) !== pristineSnapshot.value);
+const isCreating = computed(() => !isMultiEdit.value && !localModel.value?.id);
+const saving = ref(false);
+
+// Boutons de l'en-tête. Dans le panneau, Enregistrer/Annuler n'apparaissent que s'il y a quelque
+// chose à enregistrer ou à abandonner ; dans la popin, ils restent toujours visibles (Annuler est
+// aussi le seul moyen de la fermer).
+const canDelete = computed(() => !!localModel.value?.id && !isMultiEdit.value && isDeletableForm.value);
+const canDeleteSelection = computed(() => !!isMultiEdit.value && isDeletableForm.value && actionsInHeader.value);
+const showCancel = computed(() => !props.inline || isCreating.value || isDirty.value);
+const showSave = computed(() => isEditableForm.value && (!props.inline || isCreating.value || isDirty.value));
+
+// Titre : le nom de l'enregistrement affiché quand on en a un (ex. « Salle B12 »), plus parlant
+// que « Modifier l'élément ». Lu sur props.modelValue : display_name n'est jamais un champ saisi.
+const headerTitle = computed(() => {
+  if (isMultiEdit.value) return $gettext('Modification groupée');
+  const name = props.modelValue?.display_name;
+  // Un modèle sans nom renvoie son id comme display_name (« 1 ») : le titre générique dit mieux.
+  if (actionsInHeader.value && props.modelValue?.id && name && String(name) !== String(props.modelValue.id)) return String(name);
+  return props.title;
+});
+// Titre de l'onglet : l'enregistrement ouvert dans le panneau (voir composables/usePageTitle.ts).
+// Seule la fiche en panneau (inline) donne son nom au titre de l'onglet : une fiche en fenêtre
+// (AppHost.openRecordForm, formulaire modal) ne doit pas effacer celui de la fiche en dessous.
+watch(() => (props.inline && !props.headless ? (isMultiEdit.value ? '' : headerTitle.value || '') : null), (title) => {
+  if (title !== null) setPageRecord(title);
+}, { immediate: true });
+onUnmounted(() => { if (props.inline) setPageRecord(''); });
+
+
+
+const formId = `generic-form-${useId()}`;
+const formRef = ref<HTMLFormElement | null>(null);
+const headerRef = ref<HTMLElement | null>(null);
+const { compact: headerCompact } = useCompactToolbar(headerRef);
+
+// Garde de sortie : seulement pour une fiche qui sait s'enregistrer elle-même (saveHandler) et qui
+// est réellement affichée — jamais pour une étape d'assistant ni l'instance invisible (headless).
+let unregisterUnsaved: (() => void) | null = null;
+onMounted(() => {
+  if (props.saveHandler && !props.headless) {
+    unregisterUnsaved = registerUnsavedChanges({
+      isDirty: () => isDirty.value,
+      save: submitForm,
+      discard: discardChanges,
+    });
+  }
+  window.addEventListener('keydown', onGlobalKeyDown);
+});
+onUnmounted(() => {
+  unregisterUnsaved?.();
+  window.removeEventListener('keydown', onGlobalKeyDown);
+});
+
+// Ctrl+S (Cmd+S) enregistre la fiche — seulement si le focus est dans ce formulaire ou nulle part
+// (pas dans une popin d'assistant ouverte par-dessus, ni dans un autre panneau).
+function onGlobalKeyDown(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey) || (event.key !== 's' && event.key !== 'S')) return;
+  if (!props.saveHandler || props.headless || !showSave.value || !formRef.value) return;
+  const active = document.activeElement;
+  const root = formRef.value.closest('.generic-form-inline, .generic-form-modal');
+  if (active && active !== document.body && !root?.contains(active)) return;
+  event.preventDefault();
+  // requestSubmit (et non submitForm) : passe par la validation native des champs du formulaire.
+  formRef.value.requestSubmit();
+}
+
+// Construit ce qui est envoyé (et, hors édition groupée, fait de la saisie le nouvel état local —
+// comportement historique de la soumission).
+function buildSubmitPayload(): Record<string, any> {
   if (isMultiEdit.value) {
     const submitPayload: Record<string, any> = {};
     props.fields.forEach(field => {
@@ -1475,7 +1976,7 @@ function handleSubmit() {
         submitPayload[key] = current;
       }
     });
-    emit('submit', submitPayload);
+    return submitPayload;
   } else {
     initialModelValue.value = JSON.parse(JSON.stringify(localModel.value));
     emit('update:modelValue', localModel.value);
@@ -1500,12 +2001,52 @@ function handleSubmit() {
         submitPayload[key] = localModel.value[key];
       }
     });
-    emit('submit', submitPayload);
+    return submitPayload;
   }
 }
 
+// Valide puis enregistre ; `true` si la saisie est enregistrée (ou confiée au parent par l'évènement
+// `submit`, quand il n'y a pas de saveHandler). Appelé par le bouton Enregistrer et par la boîte
+// « Modifications non enregistrées » (useUnsavedChanges.ts).
+async function submitForm(): Promise<boolean> {
+  if (!validateRequiredFields()) return false;
+  // Contraintes natives (min, max, format…) des champs affichés — le bouton Enregistrer y passe
+  // déjà (soumission du <form>), pas la boîte de dialogue.
+  if (formRef.value && !formRef.value.checkValidity()) {
+    formRef.value.reportValidity();
+    return false;
+  }
+  const payload = buildSubmitPayload();
+  if (!props.saveHandler) {
+    emit('submit', payload);
+    return true;
+  }
+  saving.value = true;
+  try {
+    const ok = await props.saveHandler(payload);
+    if (ok) {
+      // Le parent a remplacé l'enregistrement par la réponse du serveur : on attend qu'elle soit
+      // redescendue (watch sur props.modelValue) avant d'en faire la nouvelle référence.
+      await nextTick();
+      resetPristine();
+    }
+    return ok;
+  } finally {
+    saving.value = false;
+  }
+}
+
+function handleSubmit() {
+  void submitForm();
+}
+
+// Revient à l'état enregistré (la saisie redescend au parent par le watch sur localModel).
+function discardChanges() {
+  localModel.value = JSON.parse(JSON.stringify(pristineModel));
+}
+
 function handleCancel() {
-  localModel.value = JSON.parse(JSON.stringify(initialModelValue.value));
+  discardChanges();
   emit('cancel');
 }
 
@@ -1521,8 +2062,7 @@ function handleDelete() {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(10, 12, 16, 0.8);
-  backdrop-filter: blur(8px);
+  background-color: var(--color-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1533,11 +2073,11 @@ function handleDelete() {
 .generic-form-modal {
   width: 580px;
   max-width: 95%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   overflow: visible;
-  box-shadow: var(--shadow-lg), 0 0 30px rgba(99, 102, 241, 0.15);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
 }
@@ -1546,29 +2086,75 @@ function handleDelete() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg-subtle);
 }
 
 .form-title {
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--color-text);
+}
+
+/* En-tête portant les actions (voir architecture.md § 15.AH) : même hauteur que la barre d'actions
+   des listes (padding 4px 12px, boutons compacts), pour que les deux panneaux côte à côte aient
+   des barres alignées. Barre compacte (useCompactToolbar, § 15.AG) : le titre ne rétrécit pas tant
+   que la barre n'est pas compacte — c'est son débordement qui la fait passer en compact ; ensuite
+   seulement il se tronque avec des points de suspension. */
+.form-header.form-header--actions,
+.generic-form-inline .form-header.form-header--actions {
+  gap: 8px;
+  padding: 4px 12px;
+  min-height: 36px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.form-header--actions .form-title {
+  flex-shrink: 0;
+}
+.form-header--actions.is-compact .form-title {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.form-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.form-header-actions .btn {
+  padding: 4px 10px;
+  font-size: var(--text-xs);
+}
+.form-header-actions .btn-icon-only {
+  padding: 5px 7px;
+}
+.form-header--actions.is-compact .btn-text {
+  display: none;
 }
 
 .btn-close {
   background: transparent;
   border: none;
-  color: var(--text-muted);
-  font-size: 24px;
+  color: var(--color-text-muted);
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: color var(--transition-fast);
-  line-height: 1;
+  --icon-size: 18px;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .btn-close:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
+  background-color: var(--color-hover);
 }
 
 .form-body {
@@ -1583,16 +2169,16 @@ function handleDelete() {
 
 
 .form-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
 .required-indicator {
-  color: var(--accent-danger);
+  color: var(--color-danger);
   margin-left: 2px;
 }
 
@@ -1613,8 +2199,8 @@ function handleDelete() {
 
 
 .toggle-status {
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
 /* Actions */
@@ -1626,17 +2212,19 @@ function handleDelete() {
      du panneau inline, flex:1) — sans effet quand le conteneur (ex: la modale) épouse déjà la
      hauteur du contenu, margin-top:auto n'ayant alors aucun espace où pousser. */
   margin-top: auto;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
   padding-top: 16px;
 }
 
-.btn-delete {
+/* Bouton Supprimer du pied de fiche, poussé à gauche. Limité à .form-actions : cette feuille de
+   style n'est pas « scoped », et la règle seule décentrait la poubelle de la colonne d'actions des
+   listes (.btn-action.btn-delete, GenericListRow.vue). */
+.form-actions .btn-delete {
   margin-right: auto;
 }
 
 .glass-morphism {
-  background: var(--bg-card);
-  backdrop-filter: blur(12px);
+  background: var(--color-surface);
 }
 
 /* Sélecteur de couleur formulaire — identique à la vue liste */
@@ -1647,7 +2235,7 @@ function handleDelete() {
 .form-html-content {
   width: 100%;
   line-height: 1.5;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .form-html-content :deep(p) {
@@ -1656,16 +2244,6 @@ function handleDelete() {
 
 .form-html-content :deep(p:last-child) {
   margin-bottom: 0;
-}
-
-.form-json-summary {
-  width: 100%;
-  padding: 10px 14px;
-  box-sizing: border-box;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-style: italic;
-  cursor: help;
 }
 
 .readonly-swatch {
@@ -1677,8 +2255,7 @@ function handleDelete() {
 .inline-form-container {
   width: 100%;
   height: 100%;
-  background-color: var(--bg-card);
-  border-left: 1px solid var(--border-color);
+  background-color: var(--color-surface);
   display: flex;
   flex-direction: column;
 }
@@ -1691,19 +2268,21 @@ function handleDelete() {
 }
 
 .generic-form-inline .form-header {
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border-color);
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   padding: 14px 20px;
 }
 
+/* Titre de la fiche : il nomme l'enregistrement, il doit se voir (audit § 5, piste A). */
 .generic-form-inline .form-title {
-  color: var(--text-primary);
-  font-size: 14px;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .generic-form-inline .form-body {
   padding: 10px;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
   overflow-y: auto;
   flex: 1;
   /* La règle de base .form-body fixe max-height: 80vh pour la modale (dimensionnée par rapport à
@@ -1714,30 +2293,20 @@ function handleDelete() {
   max-height: none;
 }
 
-.generic-form-inline .form-input,
-.generic-form-inline .form-select {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-}
-
-.generic-form-inline .form-input:focus,
-.generic-form-inline .form-select:focus {
-  border-color: var(--accent-primary);
-  background-color: var(--bg-card);
-}
-
 .generic-form-inline .form-label {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
+/* Champ en lecture seule (audit § 3.12) : lisible — texte secondaire sur fond atténué, sans
+   opacité réduite qui faisait tomber le contraste sous 4,5:1. */
 .form-input:disabled, .form-select:disabled, .select-custom:disabled {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-secondary) !important;
+  background-color: var(--color-bg-muted) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+  -webkit-text-fill-color: var(--color-text-secondary);
   cursor: not-allowed;
   pointer-events: none;
-  opacity: 0.75;
+  opacity: 1;
   box-shadow: none !important;
 }
 
@@ -1747,25 +2316,32 @@ function handleDelete() {
   pointer-events: none;
 }
 
-/* Odoo-style layout structural styles */
+/* Groupe du formulaire (R3) : plus de carte grise, une simple section — un titre, et un filet qui
+   la sépare de la précédente. */
 .form-layout-group {
   margin: 0;
-  padding: 8px 12px;
-  background-color: var(--bg-surface);
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-lg);
+  padding: 4px 6px 8px;
+}
+.form-layout-group + .form-layout-group {
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+}
+
+/* Nœud 'panel' : panneau de module dans le formulaire (ex. grille de vœux dans un onglet). */
+.form-panel-placeholder {
+  padding: 24px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-container);
 }
 
 .group-title {
   grid-column: 1 / -1;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.7px;
-  margin: 0;
-  padding-left: 8px;
-  border-left: 3px solid var(--accent-primary);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0 0 2px;
 }
 
 .form-layout-separator {
@@ -1778,12 +2354,10 @@ function handleDelete() {
 }
 
 .separator-title {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
   white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
 }
 
 .form-notebook {
@@ -1796,35 +2370,111 @@ function handleDelete() {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   margin-bottom: 12px;
+}
+
+/* Onglet occupé par un panneau de module (nœud 'panel') : le panneau remplit tout l'espace sous la
+   barre d'onglets, sans la marge intérieure du formulaire ni l'espace sous les onglets, et jusqu'en
+   bas (c'est lui qui défile, pas le formulaire). La barre d'onglets garde sa propre marge. */
+.form-body:has(> .fields-layout-container > .form-notebook--panel-page) {
+  padding: 0;
+  gap: 0;
+}
+/* Les boutons du formulaire gardent les marges que leur donnait la marge intérieure retirée. */
+.form-body:has(> .fields-layout-container > .form-notebook--panel-page) > .form-actions {
+  padding: 16px 10px 10px;
+}
+.form-body:has(> .fields-layout-container > .form-notebook--panel-page) > .fields-layout-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.form-notebook--panel-page {
+  align-self: stretch;
+  min-height: 0;
+}
+.form-notebook--panel-page > .form-notebook-tabs {
+  margin-bottom: 0;
+  padding: 10px 10px 0;
+}
+.form-notebook--panel-page > .form-notebook-page {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.form-notebook--panel-page .form-layout-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.form-notebook--panel-page .form-layout-panel > * {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .form-notebook-tab {
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   padding: 8px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-muted);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .form-notebook-tab:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
+}
+
+.form-notebook-tab-count {
+  display: inline-block;
+  margin-left: 6px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Mise en évidence des réglages actifs (groupes/onglets `highlightActive`) : le champ qui porte une
+   valeur ressort, les autres s'estompent sans être désactivés. */
+.form-field--active > span > .form-label {
+  color: var(--color-accent);
+  font-weight: 700;
+  border-left: 3px solid var(--color-accent);
+  padding-left: 6px;
+}
+
+.form-field--inactive {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.form-field--inactive:hover,
+.form-field--inactive:focus-within {
+  opacity: 1;
 }
 
 .form-notebook-tab-active {
-  color: var(--accent-primary);
-  border-bottom-color: var(--accent-primary);
+  color: var(--color-text);
+  font-weight: 600;
+  /* Teinte du module de l'écran (audit § 5, piste D) ; l'accent dans une fenêtre hors de la zone
+     principale. */
+  border-bottom-color: var(--hue, var(--color-accent));
 }
 
 .separator-hr {
   flex: 1;
   border: none;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-border);
   margin: 0;
 }
 
@@ -1837,115 +2487,22 @@ function handleDelete() {
 }
 
 /* Bulle d'aide (tooltip help) */
-.help-tooltip-wrapper {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 4px;
-  cursor: help;
-}
-
-.help-icon {
-  color: rgba(1, 128, 165, 1);
-  background: rgba(1, 128, 165, 0.1);
-  border-radius: 50%;
-  width: 14px;
-  height: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-style: normal;
-  font-size: 10px;
-  font-weight: bold;
-  transition: all var(--transition-fast);
-}
-
-.help-icon:hover {
-  background: rgba(1, 128, 165, 0.2);
-  transform: scale(1.1);
-}
-
-.help-tooltip {
-  visibility: hidden;
-  opacity: 0;
-  width: 250px;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  text-align: left;
-  border-radius: var(--radius-lg);
-  padding: 10px 12px;
-  position: fixed;
-  z-index: 9999;
-  box-shadow: var(--shadow-lg);
-  border: 1px solid var(--border-color);
-  font-size: 12px;
-  font-weight: normal;
-  line-height: 1.5;
-  pointer-events: none;
-  transition: opacity 0.2s ease, visibility 0.2s ease;
-  white-space: normal;
-}
-
-/* Tooltip arrow */
-.help-tooltip::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 8px;
-  margin-left: 0;
-  border-width: 5px;
-  border-style: solid;
-  border-color: var(--bg-secondary) transparent transparent transparent;
-}
-
-.help-tooltip-wrapper:hover .help-tooltip {
-  visibility: visible;
-  opacity: 1;
-}
-
-/* Basic styling inside the parsed markdown tooltip */
-.help-tooltip strong {
-  font-weight: bold;
-  color: var(--text-primary);
-}
-
-.help-tooltip em {
-  font-style: italic;
-}
-
-.help-tooltip code {
-  background-color: var(--bg-surface);
-  color: var(--accent-primary);
-  padding: 2px 4px;
-  border-radius: var(--radius-md);
-  font-family: monospace;
-  font-size: 11px;
-}
-
-.help-tooltip ul {
-  margin: 6px 0 0 0;
-  padding-left: 16px;
-  list-style-type: disc;
-}
-
-.help-tooltip li {
-  margin-bottom: 4px;
-}
+/* L'aide « ? » est stylée dans BaseTooltip.vue (anciennes règles .help-tooltip* retirées). */
 
 /* Modification groupée */
 .multi-edit-banner {
   display: flex;
   gap: 12px;
-  background-color: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  border-radius: var(--radius-lg);
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-container);
   padding: 12px 16px;
   margin-bottom: 15px;
 }
 .multi-edit-banner-icon {
-  font-size: 20px;
+  font-size: var(--text-xl);
   align-self: flex-start;
+  color: var(--color-warning);
 }
 .multi-edit-banner-content {
   display: flex;
@@ -1953,23 +2510,23 @@ function handleDelete() {
   gap: 2px;
 }
 .multi-edit-banner-title {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: 700;
-  color: var(--accent-success);
+  color: var(--color-warning);
 }
 .multi-edit-banner-text {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
   line-height: 1.4;
 }
 .field-modified-badge {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: var(--accent-success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  font-size: 10px;
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
+  font-size: var(--text-xs);
   font-weight: 700;
   padding: 2px 6px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   margin-left: 8px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -1978,46 +2535,89 @@ function handleDelete() {
   gap: 2px;
 }
 .field-modified-badge-inline {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: var(--accent-success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  font-size: 10px;
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-border);
+  font-size: var(--text-xs);
   font-weight: 700;
   padding: 1px 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
 }
 .form-input-divergent, .form-select-divergent {
-  background-color: rgba(156, 163, 175, 0.1) !important;
+  background-color: var(--color-bg-muted) !important;
   border-style: dashed !important;
-  border-color: var(--border-color) !important;
-  color: var(--text-muted) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-muted) !important;
 }
 .form-input-modified, .form-select-modified {
-  border-color: var(--accent-success) !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15) !important;
+  border-color: var(--color-warning) !important;
+  box-shadow: 0 0 0 3px var(--color-warning-border) !important;
 }
 .switch-divergent {
   opacity: 0.6;
 }
 .switch-modified {
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
-  border-radius: 34px;
+  box-shadow: 0 0 0 3px var(--color-warning-border);
+  border-radius: var(--radius-pill);
 }
 .status-divergent {
-  color: var(--text-muted) !important;
+  color: var(--color-text-muted) !important;
   font-style: italic;
 }
 .color-swatch-divergent {
   opacity: 0.6;
-  border: 1px dashed var(--text-muted);
+  border: 1px dashed var(--color-text-muted);
 }
 .color-swatch-modified {
-  border: 2px solid var(--accent-success);
+  border: 2px solid var(--color-success);
 }
 .color-divergent-text {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
   font-style: italic;
   margin-left: 8px;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.field-modified-badge, .field-modified-badge-inline { --icon-size: 12px; gap: 4px; }
+.multi-edit-banner-icon { --icon-size: 18px; }
+
+/* Accessibilité des champs (RGAA 11.1, 11.10, 11.11 — architecture.md § 31) */
+.form-required-legend {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin: 0 6px;
+}
+.form-field-error-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.form-field-error-wrap > .form-input,
+.form-field-error-wrap > .form-select {
+  border-color: var(--color-danger);
+}
+.form-field-error {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  color: var(--color-danger);
+  --icon-size: 14px;
+}
+.generic-form-modal:focus {
+  outline: none; /* la fenêtre ne reçoit le focus qu'en dernier recours */
+}
+
+/* Durée, heure, créneau : sans bordure dans une cellule de liste (grille dense), mais de vrais
+   champs bordés dans un formulaire (R3, audit § 3.7). */
+.form-body :deep(.duration-select),
+.form-body :deep(.clock-time-input),
+.form-body :deep(.timeslot-picker-select) {
+  background-color: var(--color-surface);
+  border-color: var(--color-border-control);
+  min-height: 36px;
+}
+
 </style>

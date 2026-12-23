@@ -8,6 +8,13 @@ Contexte du projet, à lire avant d'intervenir :
   - [roadmap.md](specs/roadmap.md) — feuille de route fonctionnelle (lots) ;
   - [reflexion_integration_llm.md](specs/reflexion_integration_llm.md) — synthèse de la réflexion
     (non décidée) sur le branchement de Skolastix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
+  - [plan_montee_en_charge_multi_base.md](specs/plan_montee_en_charge_multi_base.md) — chantier
+    proposé (non commencé) pour héberger des milliers de bases : une base par établissement
+    conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
+    archivées, lots 0 à 9 ;
+  - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
+    — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
+    l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
@@ -16,7 +23,13 @@ Contexte du projet, à lire avant d'intervenir :
     [plan_instance_demo.md](specs/archive/plan_instance_demo.md) (instance de démonstration
     publique : un booléen d'instance, compte partagé dans le groupe « Gestionnaire »),
     [plan_import_export.md](specs/archive/plan_import_export.md) (import et export génériques façon
-    Odoo, droits appliqués à toute lecture de l'ORM, lots 0 à 3) et
+    Odoo, droits appliqués à toute lecture de l'ORM, lots 0 à 3),
+    [audit_design_rgaa.md](specs/archive/audit_design_rgaa.md) (audit de design et d'accessibilité
+    RGAA, revue des widgets, ambiance et couleur par module, avec maquettes avant/après),
+    [visualiseur_ergonomie/](specs/archive/visualiseur_ergonomie/) (revue d'ergonomie du
+    visualiseur d'emploi du temps, maquettes et script de capture ; restes dans `roadmap.md`),
+    [plan_pwa_mobile.md](specs/archive/plan_pwa_mobile.md) (tablette et téléphone : petits écrans,
+    application installable, notifications Web Push, glisser-déposer au doigt) et
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
     l'affectation automatique des enseignants).
 - Principes de développement : section ci-dessous.

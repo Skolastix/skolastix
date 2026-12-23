@@ -17,7 +17,7 @@ load_modules()
 
 router = APIRouter(prefix="/api/generic")
 
-from backend.app.core.models.base import TransientModel
+from backend.app.core.models.base import TransientModel, related_field
 
 # Génération 100% automatique de la cartographie des modèles sur la base de leur table SQL
 MODEL_MAP = {
@@ -265,6 +265,16 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
         field_type = getattr(model, "_extra_field_types", {}).get(field, Any)
         field_kwargs = {}
         descriptor = getattr(model, field, None)
+        if field_type is Any and isinstance(descriptor, related_field):
+            # Champ lié : il publie le type de la colonne qu'il recopie (booléen, nombre…), comme un
+            # champ `related` d'Odoo — sans quoi l'interface le traite en texte libre et l'API
+            # accepte n'importe quelle valeur. Voir related_field.target_model.
+            target_column = descriptor.target_column(model)
+            if target_column is not None:
+                try:
+                    field_type = target_column.type.python_type
+                except NotImplementedError:
+                    pass
         info = getattr(descriptor, "info", None)
         if info:
             json_schema_extra = {k: (v() if callable(v) else v) for k, v in info.items() if k not in _SCHEMA_PRIVATE_INFO_KEYS}
@@ -503,6 +513,37 @@ def make_delete_endpoint(model, resource_name: str):
         item.delete(db)
         return {"status": "success", "message": f"Élément {item_id} de {resource_name} supprimé avec succès."}
     return delete_endpoint
+
+class BulkDeletePayload(BaseModel):
+    """Suppression d'une sélection (voir architecture.md § 15.AJ)."""
+    ids: List[int]
+
+
+def make_bulk_delete_endpoint(model, resource_name: str):
+    def bulk_delete_endpoint(payload: BulkDeletePayload, db: Session = Depends(get_db)):
+        """
+        Supprime toute la sélection, ou rien : une seule transaction (get_db annule tout à la
+        première erreur). Boucler côté interface sur DELETE /{id} laisserait, au 7e refus, les 6
+        premières lignes déjà supprimées.
+
+        browse() et non read() : les ids sont DÉSIGNÉS — un seul inaccessible ou disparu, et rien
+        n'est supprimé (refus explicite plutôt qu'une suppression partielle silencieuse).
+
+        Une ligne peut disparaître en cascade de la suppression d'une autre de la sélection (ex. :
+        une salle et son groupe de salles) : vérifiée en base juste avant sa propre suppression,
+        elle est alors simplement comptée comme supprimée.
+        """
+        from sqlalchemy import select
+
+        records = model.browse(db, payload.ids)
+        for record in records:
+            still_there = db.execute(select(model.id).where(model.id == record.id)).first()
+            if still_there is None:
+                continue
+            record.delete(db)
+        return {"status": "success", "deleted": len(records)}
+    return bulk_delete_endpoint
+
 
 class CallPayload(BaseModel):
     args: Optional[List[Any]] = []
@@ -854,6 +895,17 @@ for resource_name, model in MODEL_MAP.items():
         methods=["DELETE"],
         response_model=Dict[str, Any],
         summary=f"Supprimer un(e) {resource_name} par ID",
+        tags=[resource_name],
+        dependencies=guard,
+    )
+
+    # 5bis. Supprimer une sélection, tout ou rien (POST /api/generic/{resource_name}/bulk_delete)
+    router.add_api_route(
+        path=f"/{resource_name}/bulk_delete",
+        endpoint=make_bulk_delete_endpoint(model, resource_name),
+        methods=["POST"],
+        response_model=Dict[str, Any],
+        summary=f"Supprimer plusieurs {resource_name} (tout ou rien)",
         tags=[resource_name],
         dependencies=guard,
     )

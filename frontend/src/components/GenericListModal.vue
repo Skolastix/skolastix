@@ -23,20 +23,44 @@
             @update:modelValue="onAttachExisting"
           />
         </div>
+        <!-- Mode sélection (« Rechercher plus… » d'un many2one / many2many, architecture.md
+             § 31.E) : recherche préremplie avec la saisie du champ, casse et accents ignorés. -->
+        <div v-if="selectMode" class="attach-toolbar">
+          <input
+            v-model="selectionSearch"
+            type="search"
+            class="form-input"
+            :aria-label="$gettext('Rechercher')"
+            :placeholder="$gettext('Rechercher…')"
+          />
+        </div>
         <div class="generic-list-modal-list-wrapper">
           <GenericList
             :title="resourceKey"
             :columns="columns"
-            :fields="fields"
-            :items="items"
+            :fields="listFields"
+            :items="displayedItems"
             :listConfig="effectiveListConfig"
             @add="onAdd"
             @update-item="onUpdateItem"
             @delete="onDelete"
+            @row-click="onRowClick"
+            @selection-change="onSelectionChange"
           />
         </div>
       </template>
     </div>
+    <template v-if="selectMode" #footer>
+      <button v-if="allowCreate" type="button" class="btn btn-secondary selection-create" @click="$emit('create', selectionSearch)">{{ $gettext('Créer…') }}</button>
+      <button type="button" class="btn btn-secondary" @click="$emit('close')">{{ $gettext('Annuler') }}</button>
+      <button
+        v-if="selectMode === 'multiple'"
+        type="button"
+        class="btn btn-primary"
+        :disabled="selectedIds.length === 0"
+        @click="$emit('select', [...selectedIds])"
+      >{{ $gettext('Ajouter (%{n})', { n: String(selectedIds.length) }) }}</button>
+    </template>
   </BaseModal>
 </template>
 
@@ -55,6 +79,7 @@ import SearchableSelect from './SearchableSelect.vue';
 import * as api from '../services/api';
 import { useNotificationStore } from '../stores/notifications';
 import { $gettext } from '../i18n';
+import { normalizeForSearch } from '../utils/searchText';
 
 const notificationStore = useNotificationStore();
 
@@ -94,11 +119,22 @@ const props = defineProps<{
   // ; en revanche éditer un champ propre d'une ligne déjà liée persiste immédiatement (voir
   // onUpdateItem) puisque cet enregistrement existe indépendamment du parent.
   manageMembership?: boolean;
+  // Mode sélection (« Rechercher plus… » des widgets de relation, architecture.md § 31.E) : liste
+  // en lecture seule de TOUS les enregistrements de la ressource (cache des options, sinon
+  // serveur), préfiltrée par `initialSearch`, sans `excludeIds`. `single` : un clic sur une ligne
+  // la choisit ; `multiple` : cases à cocher et « Ajouter (n) ». Émet `select(ids)` ; « Créer… »
+  // (si `allowCreate`) émet `create(saisie)`.
+  selectMode?: 'single' | 'multiple';
+  initialSearch?: string;
+  excludeIds?: any[];
+  allowCreate?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'update:draftItems', value: any[]): void;
+  (e: 'select', ids: any[]): void;
+  (e: 'create', search: string): void;
 }>();
 
 const isDraftMode = computed(() => props.draftItems !== undefined);
@@ -172,14 +208,23 @@ const fields = computed(() => {
   return result;
 });
 
-const columns = computed(() =>
-  fields.value.map((f: any) => ({
+// Mode sélection sans listConfig d'écran (ressource sans écran à elle, ex. les parties de classe) :
+// une seule colonne, le nom de l'enregistrement — toutes les colonnes du schéma noieraient le choix.
+const selectionNameOnly = computed(() => !!props.selectMode && !props.listConfig?.columns);
+
+const columns = computed(() => (selectionNameOnly.value
+  ? [{ key: 'display_name', label: $gettext('Nom'), width: 420, visible: true }]
+  : fields.value.map((f: any) => ({
     key: f.key,
     label: f.label,
     width: (f.type === 'number' || f.type === 'duration') ? 100 : 160,
     visible: true
   }))
-);
+));
+
+const listFields = computed(() => (selectionNameOnly.value
+  ? [{ key: 'display_name', label: $gettext('Nom'), type: 'text', readOnly: true, sortable: true, filterable: true }]
+  : fields.value));
 
 // Valeur "brute" de disableAdd (avant la surcharge manageMembership ci-dessous) : sert à piloter
 // l'affichage du bandeau "lier un élément existant" (showAttachToolbar) — le "+" natif de
@@ -189,13 +234,38 @@ const rawDisableAdd = computed(() => props.readOnly ? true : !!props.listConfig?
 // Fusionne le listConfig externe (ui.json) avec les valeurs par défaut de la popin ; l'état
 // readOnly calculé par le parent (colonne non éditable) prend toujours le dessus, même si le
 // listConfig externe autorisait l'ajout/la suppression.
-const effectiveListConfig = computed(() => ({
+const effectiveListConfig = computed(() => (props.selectMode ? {
+  ...(props.listConfig || {}),
+  allowMultiSelect: props.selectMode === 'multiple',
+  editableInline: false,
+  disableAdd: true,
+  disableDelete: true,
+} : {
   allowMultiSelect: false,
   ...(props.listConfig || {}),
   editableInline: props.readOnly ? false : (props.listConfig?.editableInline ?? true),
   disableAdd: props.manageMembership ? true : rawDisableAdd.value,
   disableDelete: props.readOnly ? true : !!props.listConfig?.disableDelete,
 }));
+
+// --- Mode sélection ---
+const selectionSearch = ref(props.initialSearch || '');
+const selectedIds = ref<any[]>([]);
+const displayedItems = computed(() => {
+  if (!props.selectMode) return items.value;
+  const excluded = new Set((props.excludeIds || []).map(String));
+  const q = normalizeForSearch(selectionSearch.value);
+  return items.value.filter((item: any) => !excluded.has(String(item.id))
+    && (!q || normalizeForSearch(item.display_name ?? item.name ?? '').includes(q)));
+});
+
+function onRowClick(item: any) {
+  if (props.selectMode === 'single' && item?.id !== undefined) emit('select', [item.id]);
+}
+
+function onSelectionChange(ids: any[]) {
+  if (props.selectMode === 'multiple') selectedIds.value = ids;
+}
 
 const showAttachToolbar = computed(() => !!props.manageMembership && !rawDisableAdd.value);
 
@@ -218,9 +288,20 @@ watch(() => props.draftItems, (val) => {
 
 async function loadItems() {
   if (isDraftMode.value) return;
+  if (props.selectMode) {
+    // Les options de la relation sont déjà en cache, enregistrements complets compris (rawData) :
+    // aucune requête quand elles sont là.
+    const cached = fkOptions(props.resourceKey).map((o: any) => o.rawData).filter(Boolean);
+    if (cached.length) {
+      items.value = cached;
+      return;
+    }
+  }
   loading.value = true;
   try {
-    const filters = props.ids ? { ids: props.ids.join(',') } : { [props.filterField as string]: props.filterValue };
+    const filters = props.selectMode
+      ? undefined
+      : (props.ids ? { ids: props.ids.join(',') } : { [props.filterField as string]: props.filterValue });
     const res = await api.fetchAllGenericItems(props.resourceKey, undefined, filters);
     items.value = res.items || [];
   } finally {
@@ -329,10 +410,14 @@ async function onDelete(item: any) {
   flex-direction: column;
 }
 
+.selection-create {
+  margin-right: auto;
+}
+
 .attach-toolbar {
   flex-shrink: 0;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
 }
 
 /* GenericList.vue s'appuie sur .generic-list-container { height: 100% } (voir commentaire ci-dessus)
@@ -353,8 +438,8 @@ async function onDelete(item: any) {
 .spinner {
   width: 32px;
   height: 32px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--accent-primary);
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

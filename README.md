@@ -24,7 +24,8 @@ directement dans le navigateur (WebAssembly).
 | Usage | Procédure |
 |---|---|
 | **Développement** | `./install.sh`, puis `./start_services.sh start` → http://localhost:3000 |
-| **Serveur de production** | `./install.sh`, service systemd et reverse proxy HTTPS fournis dans [deploy/](deploy/) |
+| **Serveur de production, Ubuntu 26.04 LTS** | paquet `.deb` et dépôt APT (`sudo apt install skolastix`), rien à compiler : [guide super-administrateur](user_doc/superadmin_doc.md) §2.9 |
+| **Serveur de production, autre système** | `./install.sh`, service systemd et reverse proxy HTTPS fournis dans [deploy/](deploy/) |
 | **Poste Windows autonome**, sans droits administrateur | installateur ou archive portable, voir [desktop/README.md](desktop/README.md) |
 
 `install.sh` installe les dépendances (paquets système, Rust, Python, npm), compile le moteur et

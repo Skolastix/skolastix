@@ -24,7 +24,6 @@ from backend.app.modules.timetable_base.models.timeslot import Timeslot
 from backend.app.modules.timetable_solver.models.period_masks import (
     MAX_CALENDAR_SLICES, build_period_masks, combined_period_mask,
 )
-from backend.app.modules.timetable_solver.models.timefold_engine.constraints import periods_overlap
 from backend.tests.db_test_utils import make_test_engine
 
 D = datetime.date
@@ -59,7 +58,15 @@ PERIODS = [
     (YEAR, T3, True),
     (S1, S1_LYC, True),   # cité scolaire : mêmes dates, deux périodes
 ])
-def test_periods_overlap_follows_dates(a, b, expected):
+@pytest.mark.parametrize("engine", ["solverforge", "timefold"])
+def test_periods_overlap_follows_dates(engine, a, b, expected):
+    # Import paresseux du `periods_overlap` de chaque moteur (architecture.md §9.C) : en tête de
+    # fichier, celui de Timefold empêchait de charger tout le fichier là où Timefold n'est pas
+    # installé (Action « Publier une version »). Sans lui, seule la variante Timefold est ignorée.
+    if engine == "timefold":
+        from backend.app.modules.timetable_solver.models.timefold_engine.constraints import periods_overlap
+    else:
+        from klepsydrix_solver_py import periods_overlap
     masks = build_period_masks(PERIODS)
     assert periods_overlap(masks[a], masks[b]) is expected
 

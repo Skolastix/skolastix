@@ -12,7 +12,7 @@ def validate_menu_ids(nodes: list, parent_label: str = "racine") -> None:
     """
     Vérifie qu'aucun id n'est dupliqué parmi des nœuds frères (même niveau, même parent) de
     l'arbre ui.json — condition nécessaire à la résolution d'un chemin d'URL de navigation (ex:
-    /timetable_root/teachers_setting/teachers_preferences_tab, voir architecture.md) : deux
+    /timetable_root/courses_setting/courses_constraints_tab, voir architecture.md) : deux
     frères partageant le même id rendraient cette résolution ambiguë côté frontend. Lève
     ValueError plutôt que de laisser un ui.json cassé produire une navigation incohérente en
     silence.
@@ -125,6 +125,28 @@ def get_menus(db: Session = Depends(get_db), user=Depends(current_db_user)):
     # dans cette base), en français ; traduit à la sortie dans la langue de l'utilisateur.
     tree = assembled_ui(inactive_modules(db))
     return translate_tree(menus_for_output(filter_menu_for_user(tree, db, user, group_names)))
+
+
+_ACCESS_OPERATIONS = ("read", "write", "create", "unlink")
+
+
+def resource_access(db: Session, resource_keys: list, user) -> dict:
+    """
+    Droits de l'utilisateur sur chaque ressource demandée, opération par opération — lus par les
+    widgets de relation (architecture.md § 31.E) pour masquer d'office « Créer « xxx » », « Créer
+    et modifier… » et le bouton d'ouverture de la fiche liée quand le droit manque. Même règle que
+    filter_menu_for_user (_has_access : une ressource inconnue n'est pas bloquée ici) ; ce n'est
+    qu'un affichage, le moteur de droits reste seul juge à l'écriture.
+    """
+    return {
+        key: {op: _has_access(db, key, user, op) for op in _ACCESS_OPERATIONS}
+        for key in dict.fromkeys(k for k in resource_keys if k)
+    }
+
+
+@router.get("/access", include_in_schema=False)
+def get_access(resources: str = "", db: Session = Depends(get_db), user=Depends(current_db_user)):
+    return resource_access(db, [k.strip() for k in resources.split(",")], user)
 
 
 @router.get("/whoami")

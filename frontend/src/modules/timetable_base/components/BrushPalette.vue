@@ -83,7 +83,7 @@ function updateBrush(value: BrushType) {
 
 .palette-label {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   font-weight: 600;
 }
 
@@ -96,11 +96,11 @@ function updateBrush(value: BrushType) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   padding: 6px 12px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -108,40 +108,40 @@ function updateBrush(value: BrushType) {
 }
 
 .btn-brush:hover:not(:disabled) {
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  border-color: var(--text-secondary);
+  background-color: var(--color-bg-muted);
+  color: var(--color-text);
+  border-color: var(--color-text-secondary);
 }
 
 .btn-brush.active {
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .btn-brush.brush-preferred.active {
   background-color: rgba(16, 185, 129, 0.15);
-  border-color: var(--accent-success);
+  border-color: var(--color-success);
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
-  color: var(--accent-success);
+  color: var(--color-success);
 }
 
 .btn-brush.brush-undesirable.active {
   background-color: rgba(245, 158, 11, 0.15);
-  border-color: var(--accent-warning);
+  border-color: var(--color-warning);
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
-  color: var(--accent-warning);
+  color: var(--color-warning);
 }
 
 .btn-brush.brush-unsuited.active {
   background-color: rgba(239, 68, 68, 0.15);
-  border-color: var(--accent-danger);
+  border-color: var(--color-danger);
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.25);
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 
 .btn-brush.brush-neutral.active {
-  background-color: var(--bg-surface);
-  border-color: var(--text-muted);
-  color: var(--text-primary);
+  background-color: var(--color-bg-muted);
+  border-color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .brush-dot {
@@ -150,8 +150,8 @@ function updateBrush(value: BrushType) {
   border-radius: 50%;
 }
 
-.bg-green { background-color: var(--accent-success); }
-.bg-orange { background-color: var(--accent-warning); }
-.bg-red { background-color: var(--accent-danger); }
-.bg-neutral { background-color: var(--text-secondary); }
+.bg-green { background-color: var(--color-success); }
+.bg-orange { background-color: var(--color-warning); }
+.bg-red { background-color: var(--color-danger); }
+.bg-neutral { background-color: var(--color-text-secondary); }
 </style>

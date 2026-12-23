@@ -1,15 +1,17 @@
 <template>
   <div
+    :data-course-id="course.id"
+    :data-placed="isPlaced ? 'true' : 'false'"
     class="placed-course"
     :class="{ 'is-pinned-card': course.is_pinned, 'is-selected-card': isSelected, 'is-sidebar': !isPlaced }"
     :style="{
-      backgroundColor: resolvedColor || 'var(--bg-card)',
+      backgroundColor: resolvedColor || 'var(--color-surface)',
       height: height || 'auto',
       bottom: isPlaced ? 'auto' : undefined,
       zIndex: isPlaced ? 10 : undefined,
       position: isPlaced ? 'absolute' : 'relative',
-      color: resolvedColor ? '#0F172A' : 'var(--text-primary)',
-      borderLeftColor: resolvedColor ? 'rgba(0, 0, 0, 0.1)' : 'var(--accent-primary)',
+      color: resolvedColor ? '#0F172A' : 'var(--color-text)',
+      borderLeftColor: resolvedColor ? 'rgba(0, 0, 0, 0.1)' : 'var(--color-accent)',
       width: isPlaced && overlapCount && overlapCount > 1 ? `calc(${100 / overlapCount}% - ${(overlapIndex === overlapCount - 1) ? 8 : 4}px)` : undefined,
       left: isPlaced && overlapCount && overlapCount > 1 ? `calc(${(100 / overlapCount) * (overlapIndex || 0)}% + 4px)` : undefined,
       right: isPlaced && overlapCount && overlapCount > 1 ? 'auto' : undefined
@@ -31,9 +33,8 @@
           </svg>
         </button>
         <button @click.stop="$emit('unassign', course.id)" class="unassign-btn" :title="$gettext('Retirer de la grille')" :style="{ color: resolvedColor ? '#334155' : undefined }">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
+          <!-- Même flèche que dans l'en-tête de la fiche T (CoursePopin.vue). -->
+          <BaseIcon name="corner-up-left" />
         </button>
       </div>
       <div v-else>
@@ -44,7 +45,7 @@
     </div>
 
     <div style="display: flex; justify-content: space-between; align-items: flex-end; flex: 1; min-height: 0; gap: 4px; overflow: hidden;">
-      <div class="placed-meta" :style="{ color: resolvedColor ? '#334155' : 'var(--text-secondary)' }">
+      <div class="placed-meta" :style="{ color: resolvedColor ? '#334155' : 'var(--color-text-secondary)' }">
         <div v-if="teachersText" class="text-truncate">👨‍🏫 {{ teachersText }}</div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
           <span v-if="divisionsText" class="text-truncate">👥 {{ divisionsText }}</span>
@@ -61,6 +62,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import BaseIcon from '../../../components/BaseIcon.vue';
 import { Course } from '../../../types';
 import { $gettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
@@ -107,7 +109,7 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
   left: 4px;
   right: 4px;
   bottom: 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   padding: 8px;
   font-size: 12px;
   display: flex;
@@ -116,7 +118,7 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
   cursor: grab;
   box-shadow: var(--shadow-sm);
   transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--color-border);
   border-left-width: 4px;
   border-left-style: solid;
   overflow: hidden;
@@ -144,13 +146,13 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
 }
 
 .is-sidebar:hover {
-  border-color: rgba(99, 102, 241, 0.6);
+  border-color: var(--color-accent);
 }
 
 .placed-course.is-selected-card {
-  outline: 2px solid var(--accent-primary) !important;
+  outline: 2px solid var(--color-accent) !important;
   outline-offset: 1px;
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.6);
+  box-shadow: none;
   z-index: 10;
 }
 
@@ -180,28 +182,28 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
 .pin-btn, .unassign-btn {
   background: rgba(255, 255, 255, 0.2);
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   width: 20px;
   height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   transition: all 0.2s;
 }
 .is-sidebar .pin-btn, .is-sidebar .unassign-btn {
   background: rgba(0, 0, 0, 0.05);
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .pin-btn:hover {
   background: rgba(0, 0, 0, 0.1);
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 .pin-btn.is-pinned {
   background: rgba(0, 0, 0, 0.1);
-  color: var(--accent-primary);
+  color: var(--color-accent);
 }
 
 .unassign-btn:hover {
@@ -217,7 +219,7 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
   font-size: 11.5px;
   background: rgba(0, 0, 0, 0.05);
   padding: 2.5px 7px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   font-weight: bold;
   font-family: monospace;
 }
@@ -226,7 +228,7 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
   font-size: 11px;
   font-weight: 800;
   padding: 2px 5px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   line-height: 1.1;
   background: rgba(0, 0, 0, 0.1);
 }

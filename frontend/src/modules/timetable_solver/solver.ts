@@ -10,6 +10,7 @@ import { useClientSolve } from './useClientSolve';
 import { useLocalHeatmap } from './useLocalHeatmap';
 import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
 import { $gettext } from '../../i18n';
+import { notifyLocally } from '../../services/pwa';
 
 // État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
 // (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
@@ -31,8 +32,9 @@ export const solverPipelineTotalSteps = ref<number>(1);
 // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
 // distingue, pour stopSolve ci-dessous, lequel des deux chemins est actuellement en cours (annuler
 // un Worker local n'a rien à voir avec POST /api/timetable/stop) ; les refs ci-dessus restent la
-// SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin.
-const clientSolveActive = ref<boolean>(false);
+// SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin. Exporté pour le
+// seul bandeau « gardez l'onglet ouvert » de cette couche (architecture.md § 26.H).
+export const clientSolveActive = ref<boolean>(false);
 
 let host: AppHost;
 let clientSolve: ReturnType<typeof useClientSolve>;
@@ -83,8 +85,15 @@ async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<an
     : clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
 
   solvePromise
+    // Calcul dans le navigateur : l'onglet prévient lui-même s'il n'est pas au premier plan (le
+    // serveur n'en sait rien) — architecture.md § 32.E.
+    .then(({ cancelled }) => notifyLocally(
+      cancelled ? 'solver_stopped' : 'solver_done', 'Skolastix',
+      cancelled ? $gettext('Calcul arrêté.') : $gettext('Calcul terminé.'),
+    ))
     .catch((err: any) => {
       host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
+      void notifyLocally('solver_failed', 'Skolastix', $gettext('Le calcul a échoué.'));
     })
     .finally(() => {
       clientSolveActive.value = false;
@@ -187,8 +196,60 @@ export async function stopSolve() {
 // GET /api/timetable/courses/{id}/heatmap en mode serveur.
 async function fetchHeatmap(courseId: number): Promise<Record<string, any> | null> {
   const mode = await api.fetchSolverMode();
-  if (mode.execution_mode !== 'client') return api.fetchCourseHeatmap(courseId);
-  return localHeatmap.getHeatmap(courseId);
+  const data = mode.execution_mode !== 'client' ? await api.fetchCourseHeatmap(courseId) : await localHeatmap.getHeatmap(courseId);
+  return data ? withConstraintInfo(data) : data;
+}
+
+// Libellé court de chaque contrainte et, pour un conflit de ressource, le type de ressource en cause
+// (champ du cours : teacher_ids, division_ids…) : l'infobulle du placement assisté nomme ainsi le
+// cours qui occupe déjà la ressource (TimetableGrid.vue, architecture.md § 15.AL). Reprend les
+// libellés de HARD_CONSTRAINT_LABELS (timetable_quality.py) ; la table vit ici parce qu'en mode client
+// la heatmap est calculée dans le navigateur. Une contrainte absente garde son nom.
+export function constraintInfo(): Record<string, { label: string; resource?: string }> {
+  return {
+    "Teacher conflict": { label: $gettext("Conflit d'enseignant"), resource: 'teacher_ids' },
+    "Division conflict": { label: $gettext('Conflit de classe'), resource: 'division_ids' },
+    "Group link conflict": { label: $gettext("Conflit entre groupes d'élèves"), resource: 'group_ids' },
+    "Non-teaching staff conflict": { label: $gettext('Conflit de personnel'), resource: 'non_teaching_staff_ids' },
+    "Leaf classroom conflict": { label: $gettext('Salle réservée deux fois'), resource: 'classroom_ids' },
+    "Leaf classroom unsuited": { label: $gettext('Salle inadaptée') },
+    "Classroom group capacity": { label: $gettext('Pas assez de salles du type demandé') },
+    "Resource unavailability (strict)": { label: $gettext('Indisponibilité stricte') },
+    "Course break overlap": { label: $gettext('Chevauche une récréation') },
+    "Course day overflow": { label: $gettext('Déborde de la journée') },
+    "Resource preference undesirable": { label: $gettext("Créneau à éviter pour une ressource") },
+    "Resource preference preferred": { label: $gettext('Créneau souhaité par une ressource') },
+    "Teacher gap minimization": { label: $gettext("Trou dans la journée de l'enseignant") },
+    "Teacher gap tolerance": { label: $gettext("Trous de l'enseignant au-delà de sa tolérance") },
+    "Teacher time efficiency": { label: $gettext("Trou dans la journée de l'enseignant") },
+    "Division gap minimization": { label: $gettext('Trou dans la journée de la classe') },
+    "Division gap tolerance": { label: $gettext('Trous de la classe au-delà de la tolérance') },
+    "Division time efficiency": { label: $gettext('Trou dans la journée de la classe') },
+    "Teacher max presence hours per day": { label: $gettext("Journée de l'enseignant trop longue") },
+    "Teacher min free half days per week": { label: $gettext("Demi-journée libre de l'enseignant perdue") },
+    "Teacher max hours per day": { label: $gettext("Trop d'heures dans la journée de l'enseignant") },
+    "Division max hours per day": { label: $gettext("Trop d'heures dans la journée de la classe") },
+    "Student group subject variety": { label: $gettext('Même matière deux fois de suite') },
+    "Subject Max Hours Per Day Mandatory": { label: $gettext('Trop d\'heures de la matière dans la journée') },
+    "Subject Max Hours Per Day Optional": { label: $gettext('Trop d\'heures de la matière dans la journée') },
+    "Subject Max Hours Per Half Day Mandatory": { label: $gettext('Trop d\'heures de la matière dans la demi-journée') },
+    "Subject Max Hours Per Half Day Optional": { label: $gettext('Trop d\'heures de la matière dans la demi-journée') },
+    "Subject Min Free Half Days Between Mandatory": { label: $gettext('Matières trop rapprochées') },
+    "Subject Min Free Half Days Between Optional": { label: $gettext('Matières trop rapprochées') },
+    "Minimize timetable disruption": { label: $gettext("Éloigne le cours de son créneau d'origine") },
+  };
+}
+
+function withConstraintInfo(data: Record<string, any>): Record<string, any> {
+  const info = constraintInfo();
+  const out: Record<string, any> = {};
+  for (const [slot, entry] of Object.entries(data)) {
+    out[slot] = {
+      ...entry,
+      reasons: (entry?.reasons || []).map((r: any) => ({ ...r, label: info[r.name]?.label || r.name, resource: info[r.name]?.resource })),
+    };
+  }
+  return out;
 }
 
 // Clés = noms EXACTS des contraintes, identiques côté Timefold (`.as_constraint()`, timefold_engine/
@@ -227,12 +288,12 @@ function scoreChangeNotification(oldScore: TimetableScore, newScore: TimetableSc
       ? (constraintTranslations()[ruleName] || $gettext('Règle enfreinte : %{name}', { name: ruleName }))
       : $gettext('Le planning a été dégradé.');
     if (newLevels.hard < oldLevels.hard) {
-      return { type: 'error' as const, message: `🚨 ${$gettext('Attention : %{message}', { message: brokenRule })}` };
+      return { type: 'error' as const, message: $gettext('Attention : %{message}', { message: brokenRule }) };
     }
-    return { type: 'error' as const, message: `⚠️ ${$gettext('Info : %{message}', { message: brokenRule })}` };
+    return { type: 'error' as const, message: $gettext('Info : %{message}', { message: brokenRule }) };
   }
   if (comparison > 0) {
-    return { type: 'success' as const, message: `✨ ${$gettext('Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S.', { hard: newLevels.hard, medium: newLevels.medium, soft: newLevels.soft })}` };
+    return { type: 'success' as const, message: `${$gettext('Amélioration du planning ! Nouveau score : %{hard}H / %{medium}M / %{soft}S.', { hard: newLevels.hard, medium: newLevels.medium, soft: newLevels.soft })}` };
   }
   return null;
 }

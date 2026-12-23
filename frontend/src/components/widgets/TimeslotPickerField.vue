@@ -1,6 +1,6 @@
 <template>
   <span v-if="disabled" class="timeslot-picker-display">{{ formatTime(modelValue) }}</span>
-  <select v-else class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
+  <select v-else :id="inputId" :aria-describedby="describedBy" :aria-invalid="invalid ? 'true' : undefined" :aria-label="labelId ? undefined : ariaLabel" class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
     <option v-if="includeEmpty" value="">{{ $gettext('Aucune') }}</option>
     <option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
   </select>
@@ -15,17 +15,30 @@
 // liste peut donc rester momentanément calée sur l'ancien pas jusqu'à la confirmation — sans
 // conséquence, la validation réelle a de toute façon lieu côté serveur à l'application (voir
 // SystemSetting._validate_break_start / GridDaySettings._validate_hours).
+// Plage proposée : la journée entière par défaut, ou [min, max] (bornes incluses) quand
+// widgetParams.{minField, maxField} désignent deux champs frères du même enregistrement
+// (parentRecord), en minutes depuis minuit — même convention que ClockTimeField.vue (audit § 3.7 :
+// les récréations ne proposent que la plage horaire de l'établissement). Une valeur déjà
+// enregistrée hors de cette plage (ou hors du pas) reste affichée, ajoutée à sa place dans la
+// liste : jamais effacée en silence.
 import { computed } from 'vue';
 import { useTimeslotGrid } from '../../composables/useTimeslotGrid';
 import { formatTime } from '../../utils/format';
 import { $gettext } from '../../i18n';
 
 const props = defineProps<{
-  modelValue: number | null;
+  modelValue?: number | null;
   field?: any;
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  // Nom accessible hors formulaire (cellule de liste : libellé de la colonne).
+  ariaLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -35,13 +48,28 @@ const emit = defineEmits<{
 const { currentStandardDuration } = useTimeslotGrid();
 const includeEmpty = computed(() => props.widgetParams?.includeEmpty === true);
 
+function fieldValue(fieldName?: string): number | undefined {
+  if (!fieldName || !props.parentRecord) return undefined;
+  const v = props.parentRecord[fieldName];
+  return typeof v === 'number' ? v : undefined;
+}
+
+const DAY_MINUTES = 24 * 60;
+
 const options = computed(() => {
   const step = currentStandardDuration.value;
-  const count = Math.floor((24 * 60) / step);
-  return Array.from({ length: count }, (_, i) => {
-    const value = i * step;
-    return { value, label: formatTime(value) };
-  });
+  const min = fieldValue(props.widgetParams?.minField) ?? 0;
+  const max = fieldValue(props.widgetParams?.maxField) ?? DAY_MINUTES - 1;
+  const values: number[] = [];
+  for (let value = Math.ceil(min / step) * step; value <= max && value < DAY_MINUTES; value += step) {
+    values.push(value);
+  }
+  const current = props.modelValue;
+  if (typeof current === 'number' && !values.includes(current)) {
+    values.push(current);
+    values.sort((a, b) => a - b);
+  }
+  return values.map((value) => ({ value, label: formatTime(value) }));
 });
 
 function onChange(event: Event) {
@@ -57,31 +85,29 @@ function onChange(event: Event) {
   width: 100%;
   padding: 6px 10px;
   font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
 .timeslot-picker-select {
   width: 100%;
   background-color: transparent;
   border: 1px solid transparent;
-  color: var(--text-primary);
+  color: var(--color-text);
   padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  outline: none;
+  border-radius: var(--radius-control);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-sm);
   transition: all var(--transition-fast);
 }
 
 .timeslot-picker-select:hover {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
 }
 
 .timeslot-picker-select:focus {
-  background-color: var(--bg-card);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
 }
 </style>

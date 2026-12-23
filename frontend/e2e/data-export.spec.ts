@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) => {
   await loginAsDemo(page);
-  await page.goto('/timetable_root/teachers_setting/teachers_list_tab');
+  await page.goto('/ressources_root/teachers_setting');
 
   const rows = page.locator('tr.body-tr');
   await expect(rows.first()).toBeVisible({ timeout: 30000 });
@@ -19,9 +19,9 @@ test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) =
   await rows.nth(0).click();
   await rows.nth(1).click({ modifiers: ['Control'] });
 
-  const dataMenu = page.locator('.dropdown-menu-button', { hasText: 'Importer / Exporter' });
-  await expect(dataMenu).toContainText('(2)');
-  await dataMenu.locator('button').click();
+  // Menu « Actions » de la liste (architecture.md § AK) : la section export annonce la sélection.
+  await page.locator('.list-actions-menu button').click();
+  await expect(page.locator('.dropdown-menu-section', { hasText: 'Importer / Exporter' })).toContainText('(2)');
 
   // Contenu lu sur la réponse du serveur au clic plutôt que dans le fichier téléchargé : un
   // Chromium installé en snap (confiné) n'écrit pas dans le dossier où Playwright l'attend. Le
@@ -45,7 +45,7 @@ test("exporte les lignes sélectionnées d'une liste en CSV", async ({ page }) =
 test('copie la sélection dans le presse-papiers avec Ctrl+C', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await loginAsDemo(page);
-  await page.goto('/timetable_root/teachers_setting/teachers_list_tab');
+  await page.goto('/ressources_root/teachers_setting');
 
   const rows = page.locator('tr.body-tr');
   await expect(rows.first()).toBeVisible({ timeout: 30000 });

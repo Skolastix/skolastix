@@ -350,7 +350,7 @@ class Course(Base):
         cascade="all, delete-orphan", passive_deletes=True,
         info={"label": N_("Salles requises")}
     )
-    materials: Mapped[list["Material"]] = relationship("Material", secondary=course_materials, info={"label": N_("Matériels")})
+    materials: Mapped[list["Material"]] = relationship("Material", secondary=course_materials, back_populates="courses", info={"label": N_("Matériels")})
     divisions: Mapped[list["Division"]] = relationship("Division", secondary=course_divisions, back_populates="courses", info={"label": N_("Classes / Divisions")})
     periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={"label": N_("Périodes")})
     class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": N_("Parties de classe")})
@@ -416,6 +416,32 @@ class Course(Base):
             for requirement in self.classroom_requirements
             if requirement.classroom is not None and requirement.classroom.children_classrooms
         )
+
+    @exposed(info={
+        "label": N_("Contraintes entre cours"), "readOnly": True,
+        "resource": "course_to_course_constraints", "type": "multiselect",
+    })
+    @property
+    def course_constraint_ids(self) -> list:
+        """
+        Contraintes entre cours où figure ce cours — calculé, jamais stocké : une contrainte relie
+        PLUSIEURS cours (dans un ordre donné), elle n'appartient à aucun d'eux et se gère dans son
+        propre écran (« Cours › Contraintes »), comme les contraintes 2 à 2 des matières
+        (Subject.subject_constraint_ids). Ce champ ne sert qu'à les afficher depuis la fiche du
+        cours, en lecture seule. Requête ORM ordinaire : les règles de lecture de l'utilisateur s'y
+        appliquent (il ne voit que les contraintes qu'il peut lire).
+        """
+        from sqlalchemy.orm import object_session
+        session = object_session(self)
+        if session is None or self.id is None:
+            return []
+        from backend.app.modules.timetable_base.models.constraint import CourseToCourseConstraint as Constraint
+
+        return list(session.scalars(
+            select(Constraint.id)
+            .where(Constraint.courses.any(type(self).id == self.id))
+            .order_by(Constraint.id)
+        ))
 
     @exposed
     @property
@@ -748,11 +774,29 @@ class Course(Base):
     @constrains('subject_id', 'teacher_ids', 'division_ids', 'group_ids', 'class_part_ids', 'is_composed')
     def compute_name(self, db):
         """Met à jour dynamiquement le nom du cours en fonction de ses attributs clés."""
+        self.name = self._default_name(db)
+
+    @property
+    def display_name(self) -> str:
+        """
+        Nom affiché du cours (listes, sélecteurs, colonnes « Cours ») : son nom enregistré, ou à
+        défaut le nom que compute_name lui aurait donné. Sans ce repli, un cours sans nom — un
+        cours enfant créé sans toucher à ses ressources, ou inséré directement en base comme dans
+        les données de démonstration — s'affichait par son seul numéro (repli de Base.display_name).
+        """
+        return self.name or self._default_name()
+
+    def _default_name(self, db=None) -> str:
+        """
+        Nom construit à partir des attributs clés du cours : « Matière - Classes, Groupes -
+        Professeurs » (« Composé : Matière » pour un cours composé). Calculé sans écrire : sert à
+        compute_name (qui l'enregistre) et au repli de display_name.
+        """
         # 1. Base : La matière
         parts = []
         if getattr(self, 'subject_relation', None):
             parts.append(self.subject_relation.name)
-        elif getattr(self, 'subject_id', None):
+        elif getattr(self, 'subject_id', None) and db is not None:
             from backend.app.modules.base_school.models.subject import Subject
             subj = db.get(Subject, self.subject_id)
             if subj:
@@ -762,8 +806,7 @@ class Course(Base):
             parts.append("Cours")
             
         if self.is_composed:
-            self.name = f"Composé : {' - '.join(parts)}"
-            return
+            return f"Composé : {' - '.join(parts)}"
             
         # 2. Audience : Divisions et Groupes
         audiences = []
@@ -783,7 +826,7 @@ class Course(Base):
         if profs:
             parts.append(", ".join(profs))
             
-        self.name = " - ".join(parts)
+        return " - ".join(parts)
 
     def transform_to_simple_courses(self, db):
         """Transforme ce cours complexe en N cours simples en libérant ses enfants et en se supprimant."""

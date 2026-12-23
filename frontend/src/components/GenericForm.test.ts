@@ -35,7 +35,8 @@ const CHAMP_NOM = { key: 'nom', label: 'Nom', type: 'text' };
 function colonnesDuWidget(wrapper: any, index = 0) {
   const conteneur = wrapper.find('.fields-layout-container');
   const enfants = Array.from(conteneur.element.children) as HTMLElement[];
-  const widgets = enfants.filter(e => !e.classList.contains('form-label'));
+  // La cellule du libellé (.form-label-cell) contient le <label> et, à côté, l'aide et le badge.
+  const widgets = enfants.filter(e => !e.classList.contains('form-label') && !e.classList.contains('form-label-cell'));
   return widgets[index]?.style.gridColumn || '';
 }
 

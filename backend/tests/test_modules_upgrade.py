@@ -467,14 +467,16 @@ def test_every_valid_module_combination_starts(tmp_path, modules):
     lines = [line for line in process.stdout.splitlines() if line.startswith("RESULT=")]
     assert process.returncode == 0 and lines, process.stdout[-2000:] + process.stderr[-4000:]
     result = json.loads(lines[-1][len("RESULT="):])
-    # Rubriques non vides. « Établissement » (base_school) se vide quand les modules qui créent les
-    # rubriques d'aujourd'hui y prennent ses menus : timetable_base (classes, enseignants…),
-    # timetable_preparation (MEF, élèves) et timetable_french (imports de base_school_french).
+    # Rubriques non vides, dans l'ordre du menu. « Ressources » (base_school) porte toujours ses
+    # classes, groupes, enseignants… ; « Établissement » (base_school) se vide quand
+    # timetable_preparation y prend ses derniers menus (MEF, élèves) ; « Import / exports »
+    # (base_school_french) porte les flux STS-web et SIECLE et la configuration OMOGEN.
     loaded = set(result["modules"])
-    school_menus_left = "timetable_preparation" not in loaded or ("base_school_french" in loaded and "timetable_french" not in loaded)
-    expected = (["timetable_root"] if "timetable_base" in loaded else []) + \
+    expected = ["ressources_root"] + \
+               (["timetable_root"] if "timetable_base" in loaded else []) + \
                (["prerentree_root"] if "timetable_preparation" in loaded else []) + \
-               (["school_root"] if school_menus_left else []) + ["settings_root"]
+               (["school_root"] if "timetable_preparation" not in loaded else []) + \
+               (["imports_exports_root"] if "base_school_french" in loaded else []) + ["settings_root"]
     assert result["roots"] == expected
 
 

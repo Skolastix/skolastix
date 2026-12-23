@@ -33,8 +33,8 @@
           <ul class="export-tree">
             <template v-for="node in visibleNodes" :key="node.path">
               <li :style="{ paddingLeft: `${(node.depth - 1) * 18}px` }" class="export-node">
-                <button v-if="node.expandable" type="button" class="export-toggle" @click="toggle(node)">
-                  {{ expanded.has(node.path) ? '▾' : '▸' }}
+                <button v-if="node.expandable" type="button" class="export-toggle" :aria-expanded="expanded.has(node.path)" :aria-label="$gettext('Déplier ou replier')" @click="toggle(node)">
+                  <BaseIcon :name="expanded.has(node.path) ? 'chevron-down' : 'chevron-right'" />
                 </button>
                 <span v-else class="export-toggle-placeholder"></span>
                 <button type="button" class="export-field" :disabled="isSelected(node.path)" @click="addColumn(node)">
@@ -49,9 +49,9 @@
           <ol class="export-selected">
             <li v-for="(column, index) in columns" :key="column.path">
               <span class="export-selected-label">{{ column.label }}</span>
-              <button type="button" :disabled="index === 0" :title="$gettext('Monter')" @click="move(index, -1)">↑</button>
-              <button type="button" :disabled="index === columns.length - 1" :title="$gettext('Descendre')" @click="move(index, 1)">↓</button>
-              <button type="button" :title="$gettext('Retirer')" @click="columns.splice(index, 1)">×</button>
+              <button type="button" :disabled="index === 0" :title="$gettext('Monter')" :aria-label="$gettext('Monter')" @click="move(index, -1)"><BaseIcon name="chevron-up" /></button>
+              <button type="button" :disabled="index === columns.length - 1" :title="$gettext('Descendre')" :aria-label="$gettext('Descendre')" @click="move(index, 1)"><BaseIcon name="chevron-down" /></button>
+              <button type="button" :title="$gettext('Retirer')" :aria-label="$gettext('Retirer')" @click="columns.splice(index, 1)"><BaseIcon name="x" /></button>
             </li>
           </ol>
         </section>
@@ -99,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
@@ -310,23 +311,26 @@ onMounted(async () => {
 <style scoped>
 .export-dialog { display: flex; flex-direction: column; gap: 12px; }
 .export-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.export-label { font-weight: 600; font-size: 13px; min-width: 170px; }
+.export-label { font-weight: 600; font-size: var(--text-sm); min-width: 170px; }
 .export-row .form-input { min-width: 220px; }
-.export-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.export-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); }
 .export-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.export-panel { border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 8px; min-height: 280px; max-height: 360px; overflow: auto; }
-.export-panel h4 { margin: 0 0 6px; font-size: 13px; }
+.export-panel { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 8px; min-height: 280px; max-height: 360px; overflow: auto; }
+.export-panel h4 { margin: 0 0 6px; font-size: var(--text-sm); }
 .export-tree, .export-selected { list-style: none; margin: 0; padding: 0; }
 .export-node { display: flex; align-items: center; gap: 4px; }
 .export-toggle, .export-toggle-placeholder { width: 18px; flex: none; }
 .export-toggle, .export-field, .export-selected button {
-  border: none; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px;
-  color: var(--text-primary); padding: 3px 4px; border-radius: var(--radius-sm, 4px); text-align: left;
+  border: none; background: transparent; cursor: pointer; font-family: inherit; font-size: var(--text-sm);
+  color: var(--color-text); padding: 3px 4px; border-radius: var(--radius-control, 4px); text-align: left;
 }
-.export-field:hover:not(:disabled), .export-selected button:hover:not(:disabled) { background: var(--bg-hover, rgba(0, 0, 0, 0.05)); }
-.export-field:disabled { color: var(--text-secondary); cursor: default; }
+.export-field:hover:not(:disabled), .export-selected button:hover:not(:disabled) { background: var(--color-hover); }
+.export-field:disabled { color: var(--color-text-secondary); cursor: default; }
 .export-selected li { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
-.export-selected-label { flex: 1; font-size: 13px; }
-.export-notice { margin: 0; font-size: 12px; color: var(--text-secondary); }
+.export-selected-label { flex: 1; font-size: var(--text-sm); }
+.export-notice { margin: 0; font-size: var(--text-xs); color: var(--color-text-secondary); }
 .export-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.export-toggle, .export-selected button { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; }
 </style>

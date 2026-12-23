@@ -20,6 +20,9 @@ def spa_client(tmp_path):
     (tmp_path / "assets" / "index-abc123.js").write_text("export const x = 1;")
     (tmp_path / "assets" / "solver_bg-abc123.wasm").write_bytes(b"\0asm\1\0\0\0")
     (tmp_path / "favicon.svg").write_text("<svg/>")
+    (tmp_path / "sw.js").write_text("self.addEventListener('fetch', () => {});")
+    (tmp_path / "manifest.webmanifest").write_text('{"name": "Skolastix"}')
+    (tmp_path / "offline.html").write_text("<!doctype html><title>Hors ligne</title>")
     app = Starlette(routes=[
         Route("/api/health", lambda request: JSONResponse({"status": "online"})),
         Mount("/", SpaStaticFiles(tmp_path, "/api")),
@@ -59,6 +62,21 @@ def test_assets_have_forced_types_and_immutable_cache(spa_client):
     assert js.headers["content-security-policy"] == UI_CSP
     wasm = spa_client.get("/assets/solver_bg-abc123.wasm")
     assert wasm.headers["content-type"] == "application/wasm"
+
+
+def test_installable_app_files_are_never_cached(spa_client):
+    """Application installable (architecture.md § 32.D) : service worker, manifeste et page hors
+    ligne ont des noms fixes, donc toujours revalidés, avec le type attendu par le navigateur."""
+    sw = spa_client.get("/sw.js?build=abc")
+    assert sw.status_code == 200
+    assert sw.headers["content-type"].startswith("text/javascript")
+    assert sw.headers["cache-control"] == "no-cache"
+    manifest = spa_client.get("/manifest.webmanifest")
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert manifest.headers["cache-control"] == "no-cache"
+    assert spa_client.get("/offline.html").headers["cache-control"] == "no-cache"
+    # Les autres fichiers de la racine gardent le comportement par défaut.
+    assert "cache-control" not in spa_client.get("/favicon.svg").headers
 
 
 def test_missing_build_answers_503_without_breaking_the_api(tmp_path):

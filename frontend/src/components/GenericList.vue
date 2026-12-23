@@ -5,16 +5,27 @@
          désormais aussi le badge de sélection, "Regrouper par" et "Filtrer", remontés depuis la
          barre de pagination du bas pour rester visibles sans avoir à faire défiler la table. Même
          hauteur que .list-pagination (voir CSS) — les deux barres encadrent la table symétriquement. -->
-    <div class="list-actions-bar">
+    <!-- Barre compacte (voir architecture.md § 15.AG, useCompactToolbar) : dès que son contenu
+         déborde, chaque bouton n'affiche plus que son icône (.toolbar-label masqués). -->
+    <div class="list-actions-bar" :class="{ 'is-compact': toolbarCompact }" ref="actionsBarRef">
       <div class="list-actions-left">
-        <span v-if="isMultiSelectAllowed && selectedIds.size > 0" class="toolbar-badge selection-badge">
-          {{ $gettext('%{count} sélectionné(s)', { count: selectedIds.size }) }}
+        <span
+          v-if="isMultiSelectAllowed && selectedIds.size > 0"
+          class="toolbar-badge selection-badge"
+          :title="$gettext('%{count} sélectionné(s)', { count: selectedIds.size })"
+        >
+          <span class="toolbar-label">{{ $gettext('%{count} sélectionné(s)', { count: selectedIds.size }) }}</span>
+          <span class="toolbar-compact-only"><BaseIcon name="check" /> {{ selectedIds.size }}</span>
           <button
             v-if="canExtendSelectionToAllFiltered"
             type="button"
             class="select-all-link"
+            :title="$gettext('Tout sélectionner %{count}', { count: filteredItems.length })"
             @click="selectAllFiltered"
-          >{{ $gettext('Tout sélectionner %{count}', { count: filteredItems.length }) }}</button>
+          >
+            <span class="toolbar-label">{{ $gettext('Tout sélectionner %{count}', { count: filteredItems.length }) }}</span>
+            <span class="toolbar-compact-only">{{ $gettext('Tout (%{count})', { count: filteredItems.length }) }}</span>
+          </button>
         </span>
         <GenericListGroupByPicker
           v-if="listConfig?.showGroupByWidget !== false && !isTreeMode"
@@ -43,49 +54,32 @@
           type="button"
           class="tree-mode-toggle-btn"
           :class="{ active: isTreeMode }"
+          :title="isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste')"
+          :aria-label="isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste')"
           @click="treeModeEnabled = !treeModeEnabled"
         >
-          {{ isTreeMode ? '🌳 ' + $gettext('Vue arbre') : '☰ ' + $gettext('Vue liste') }}
+          <BaseIcon :name="isTreeMode ? 'git-branch' : 'list'" /> <span class="toolbar-label">{{ isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste') }}</span>
         </button>
       </div>
-      <!-- Menu « Importer / Exporter » (voir architecture.md § 29) : export de la sélection, sinon de toute la
-           liste filtrée telle qu'elle est affichée (colonnes visibles, ordre de tri). Visible pour
-           qui appartient au groupe « Export de données » ; le serveur revérifie à chaque appel.
-           Absent d'une liste transitoire (list_preview, title vide : aucune ressource). -->
+      <!-- Menu « Actions » unique (voir architecture.md § AK), sur le modèle de l'en-tête de la fiche
+           (§ AH) : actions groupées métier sur la sélection, rapports (section « Imprimer »), export
+           et import (section « Importer / Exporter »), puis Supprimer la sélection, à part et en
+           rouge. Absent quand aucune entrée n'est disponible (ex. list_preview sans ressource). -->
       <DropdownMenuButton
-        v-if="dataMenuItems.length"
-        :items="dataMenuItems"
-        :loading="dataExchangePending"
-        :tooltip="!capabilities.export
-          ? $gettext('Importer des données dans cette liste')
-          : selectedIds.size
-            ? $gettext('Exporter uniquement les %{count} ligne(s) sélectionnée(s)', { count: selectedIds.size })
-            : $gettext('Exporter toute la liste affichée (aucune ligne sélectionnée)')"
-        @select="onDataMenuSelect"
+        v-if="actionsMenuItems.length"
+        class="list-actions-menu"
+        :items="actionsMenuItems"
+        :loading="actionsMenuPending || dataExchangePending"
+        :tooltip="$gettext('Actions')"
+        @select="onActionsMenuSelect"
       >
-        <template #icon>
-          <!-- Deux flèches opposées : l'aller-retour entre l'application et un tableur. -->
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
-          </svg>
-        </template>
-        {{ dataMenuLabel }}<span v-if="selectedIds.size && capabilities.export">{{ ` (${selectedIds.size})` }}</span>
+        <template #icon><BaseIcon name="cog" /></template>
+        {{ $gettext('Actions') }}
       </DropdownMenuButton>
-      <!-- Bouton unique "Imprimer" (ReportPrintMenu) déroule la liste des rapports disponibles ;
-           chacun imprime la sélection courante si elle existe, sinon toute la liste accessible. -->
-      <ReportPrintMenu
-        v-if="listActions.length"
-        :actions="listActions"
-        :resolve-ids="resolveListPrintIds"
-        :badge="selectedIds.size || undefined"
-        :tooltip="selectedIds.size
-          ? $gettext('Imprimer uniquement les %{count} ligne(s) sélectionnée(s)', { count: selectedIds.size })
-          : $gettext('Imprimer toute la liste (aucune ligne sélectionnée)')"
-      />
     </div>
 
     <!-- Conteneur de table avec scroll -->
-    <div class="table-wrapper" ref="tableWrapperRef" @scroll="onScroll">
+    <div class="table-wrapper" :class="{ 'is-scrolled': tableScrolled }" ref="tableWrapperRef" @scroll="onScroll">
       <table class="premium-table" :style="{ minWidth: totalTableWidth + 'px' }">
         <!-- table-layout: fixed résout normalement les largeurs de colonnes à partir des cellules de
              la PREMIÈRE ligne — avec un en-tête à sur-en-têtes (plusieurs <tr>, rowspan/colspan
@@ -120,6 +114,7 @@
                 <input
                   type="checkbox"
                   :checked="isAllSelected"
+                  :aria-label="$gettext('Tout sélectionner')"
                   :ref="(el) => { selectAllCheckbox = el as HTMLInputElement | null }"
                   @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
                 />
@@ -146,32 +141,50 @@
                 v-else-if="cell.kind === 'column'"
                 :style="{ width: cell.column.width ? cell.column.width + 'px' : 'auto', ...(frozenLeftStyle(cell.index) || {}) }"
                 class="header-th"
-                :class="{ 'column-frozen': frozenLeftStyle(cell.index), 'column-frozen-last': isLastFrozenColumn(cell.index) }"
+                :class="{ 'column-frozen': frozenLeftStyle(cell.index), 'column-frozen-last': isLastFrozenColumn(cell.index), 'is-numeric': isNumericColumn(cell.column.key), 'is-sorted': sortBy === cell.column.key }"
                 :rowspan="cell.rowspan"
+                :aria-sort="sortBy === cell.column.key ? (sortDesc ? 'descending' : 'ascending') : undefined"
                 :draggable="!columnGroupsActive"
                 @dragstart="onDragStart($event, cell.index)"
                 @dragover.prevent="onDragOver($event, cell.index)"
                 @drop="onDrop($event, cell.index)"
               >
-                <!-- En-tête cliquable pour le tri (sauf si isColumnSortable renvoie false — voir
-                     FormField.sortable / ColumnConfig.sortable) -->
+                <!-- Tri (sauf si isColumnSortable renvoie false — voir FormField.sortable /
+                     ColumnConfig.sortable) : un vrai <button> pour le clavier et les lecteurs
+                     d'écran (audit RGAA § 2.2), annoncé « Nom, bouton, tri croissant » grâce à
+                     l'aria-sort du <th>. La souris passe par le <div> qui l'entoure (même
+                     toggleSort, qu'Entrée/Espace sur le bouton atteignent aussi par remontée du
+                     clic) : le bouton est en pointer-events: none, car Firefox ne démarre jamais un
+                     glisser-déposer depuis un <button> — le réordonnancement des colonnes au
+                     glisser (draggable du <th>) y serait sinon impossible depuis le libellé. -->
                 <div
                   class="th-content"
                   :class="{ 'th-content-not-sortable': !isColumnSortable(cell.column.key) }"
                   @click="toggleSort(cell.column.key)"
                 >
-                  <span class="th-label">{{ cell.column.label }}</span>
-                  <span v-if="cell.column.help" class="help-tooltip-wrapper" @click.stop>
-                    <span class="help-icon">?</span>
-                    <span class="help-tooltip tooltip-bottom" v-html="renderMarkdown(cell.column.help)"></span>
-                  </span>
-                  <!-- Pas de placeholder ↕ tant que la colonne n'est pas triée : inutile de
-                       réserver sa place, le libellé profite de l'espace libéré (la largeur de la
-                       colonne, elle, reste calculée comme avant — voir App.vue::buildColumnsConfig,
-                       qui prévoit déjà une marge pour cet indicateur qu'il soit affiché ou non). -->
-                  <span class="sort-indicator" v-if="sortBy === cell.column.key">
-                    {{ sortDesc ? '▼' : '▲' }}
-                  </span>
+                  <component
+                    :is="isColumnSortable(cell.column.key) ? 'button' : 'span'"
+                    :type="isColumnSortable(cell.column.key) ? 'button' : undefined"
+                    class="th-sort-btn"
+                  >
+                    <span class="th-label">{{ cell.column.label }}</span>
+                    <span v-if="cell.column.help" class="help-tooltip-wrapper" @click.stop>
+                      <span class="help-icon" aria-hidden="true">?</span>
+                      <span class="help-tooltip tooltip-bottom" v-html="renderMarkdown(cell.column.help)"></span>
+                    </span>
+                    <!-- Pas de placeholder ↕ tant que la colonne n'est pas triée : inutile de
+                         réserver sa place, le libellé profite de l'espace libéré (la largeur de la
+                         colonne, elle, reste calculée comme avant — voir App.vue::buildColumnsConfig,
+                         qui prévoit déjà une marge pour cet indicateur qu'il soit affiché ou non). -->
+                    <!-- Flèche de tri : pleine sur la colonne triée ; sur une autre colonne triable,
+                         au survol seulement (indice du clic possible), sans réserver sa place. -->
+                    <span class="sort-indicator" v-if="sortBy === cell.column.key">
+                      <BaseIcon :name="sortDesc ? 'arrow-down' : 'arrow-up'" />
+                    </span>
+                    <span class="sort-indicator sort-hint" v-else-if="isColumnSortable(cell.column.key)" aria-hidden="true">
+                      <BaseIcon name="arrow-up" />
+                    </span>
+                  </component>
                 </div>
 
                 <!-- Poignée de redimensionnement manuel -->
@@ -188,13 +201,26 @@
 
                   <!-- Sélecteur de colonnes (déplacé dans l'en-tête Action) -->
                   <div class="column-selector-wrapper" :ref="(el) => { dropdownRef = el as HTMLElement | null }">
-                    <button type="button" class="btn-icon-only-flat" @click.stop="toggleDropdown" :title="$gettext('Gérer les colonnes')">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="icon-columns-settings" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
+                    <button
+                      type="button"
+                      class="btn-icon-only-flat"
+                      :title="$gettext('Gérer les colonnes')"
+                      :aria-label="$gettext('Gérer les colonnes')"
+                      :aria-expanded="showDropdown ? 'true' : 'false'"
+                      @click.stop="toggleDropdown"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" class="icon-columns-settings" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                       </svg>
                     </button>
 
-                    <div v-if="showDropdown" class="column-dropdown glass-morphism">
+                    <!-- Téléporté et positionné par Floating UI (voir architecture.md § 15.K) : resté
+                         dans la table, il était coupé par la zone défilante qui l'entoure. Prend la
+                         hauteur de son contenu, l'ascenseur n'apparaît que si la fenêtre est trop
+                         basse (fitViewportHeight). Ref par fonction, comme dropdownRef : posé dans le
+                         v-for de l'en-tête, un ref par nom y deviendrait un tableau. -->
+                    <Teleport to="body">
+                    <div v-if="showDropdown" class="column-dropdown glass-morphism" :style="columnDropdownStyle" :ref="(el) => { columnDropdownRef = el as HTMLElement | null }">
                       <div class="dropdown-header">{{ $gettext('Affichage des colonnes') }}</div>
                       <div class="dropdown-list">
                         <label v-for="col in internalColumns" :key="col.key" class="dropdown-item">
@@ -207,6 +233,7 @@
                         </label>
                       </div>
                     </div>
+                    </Teleport>
                   </div>
                 </div>
               </th>
@@ -221,15 +248,17 @@
             <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" :style="{ height: virtualPaddingTop + 'px', padding: 0, border: 'none' }"></td>
           </tr>
 
-          <!-- Ligne virtuelle interactive "+ Ajouter une ligne" -->
+          <!-- Ligne virtuelle interactive "+ Ajouter une ligne" — clic sur toute la ligne, et un vrai
+               bouton pour le clavier (audit RGAA § 2.2) ; .stop : sinon la ligne émettrait « add »
+               une seconde fois. -->
           <tr v-if="!listConfig?.disableAdd && (!isVirtualMode || virtualStartIndex === 0)" class="add-row-tr" @click="$emit('add')">
             <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" class="add-row-td">
-              <div class="add-row-wrapper">
-                <svg xmlns="http://www.w3.org/2000/svg" class="icon-add" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14">
+              <button type="button" class="add-row-wrapper add-row-btn" @click.stop="$emit('add')">
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon-add" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
                 </svg>
                 <span>{{ $gettext('Ajouter une ligne...') }}</span>
-              </div>
+              </button>
             </td>
           </tr>
 
@@ -281,7 +310,7 @@
               v-if="isMultiSelectAllowed"
               class="footer-total-td checkbox-td"
               :class="{ 'column-frozen': frozenColumnCount > 0 }"
-              :style="{ width: '40px', borderRight: '1px solid var(--border-color)', ...(frozenColumnCount > 0 ? { position: 'sticky', left: '0px' } : {}) }"
+              :style="{ width: '40px', borderRight: '1px solid var(--color-border)', ...(frozenColumnCount > 0 ? { position: 'sticky', left: '0px' } : {}) }"
             ></td>
             <td
               v-for="(col, index) in visibleColumns"
@@ -306,7 +335,7 @@
       <div class="pagination-left">
         <span class="toolbar-badge">{{ displayedCount > 1 ? $gettext('%{count} éléments sur %{total}', { count: displayedCount, total: filteredItems.length }) : $gettext('%{count} élément sur %{total}', { count: displayedCount, total: filteredItems.length }) }}</span>
         <label class="per-page-selector">
-          {{ $gettext('Afficher') }}
+          <span class="per-page-text">{{ $gettext('Afficher') }}</span>
           <select v-model="perPage" class="select-custom">
             <option :value="10">10</option>
             <option :value="20">20</option>
@@ -315,7 +344,7 @@
             <option :value="100">100</option>
             <option :value="PAGINATION_ALL">{{ $gettext('Tout') }}</option>
           </select>
-          {{ $gettext('par page') }}
+          <span class="per-page-text">{{ $gettext('par page') }}</span>
         </label>
       </div>
       <div class="pagination-right" v-if="!isUnlimitedPerPage">
@@ -326,30 +355,34 @@
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === 1"
+            :title="$gettext('Première page')" :aria-label="$gettext('Première page')"
             @click="currentPage = 1"
           >
-            <template #icon>«</template>
+            <template #icon><BaseIcon name="chevrons-left" /></template>
           </BaseButton>
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === 1"
+            :title="$gettext('Page précédente')" :aria-label="$gettext('Page précédente')"
             @click="currentPage--"
           >
-            <template #icon>‹</template>
+            <template #icon><BaseIcon name="chevron-left" /></template>
           </BaseButton>
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === totalPages || totalPages === 0"
+            :title="$gettext('Page suivante')" :aria-label="$gettext('Page suivante')"
             @click="currentPage++"
           >
-            <template #icon>›</template>
+            <template #icon><BaseIcon name="chevron-right" /></template>
           </BaseButton>
           <BaseButton 
             variant="secondary" iconOnly 
             :disabled="currentPage === totalPages || totalPages === 0"
+            :title="$gettext('Dernière page')" :aria-label="$gettext('Dernière page')"
             @click="currentPage = totalPages"
           >
-            <template #icon>»</template>
+            <template #icon><BaseIcon name="chevrons-right" /></template>
           </BaseButton>
         </div>
       </div>
@@ -395,6 +428,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
@@ -402,7 +436,7 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import BaseButton from './BaseButton.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
-import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
+import { runReportAction } from '../services/reportPrint';
 import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
 import BaseModal from './BaseModal.vue';
 import GenericWizard from './widgets/GenericWizard.vue';
@@ -421,7 +455,10 @@ import { getWidgetForContext } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, type DomainNode } from '../utils/domain';
 import * as api from '../services/api';
-import { $gettext } from '../i18n';
+import { $gettext, $ngettext } from '../i18n';
+import { useFloatingDropdown } from '../composables/useFloatingDropdown';
+import { useCompactToolbar } from '../composables/useCompactToolbar';
+import { useRevealInPanel } from '../composables/usePanelFocus';
 
 interface ColumnDef {
   key: string;
@@ -486,6 +523,9 @@ interface ColumnConfig {
 }
 
 interface ListConfig {
+  // Liste détail (ui.json, panneau `role: "detail"`) : champ du maître qui la filtre — lu par
+  // App.vue pour charger les lignes, et ici pour se montrer quand les panneaux sont empilés.
+  filterFromMasterField?: string;
   editableInline?: boolean;
   allowMultiSelect?: boolean;
   disableAdd?: boolean;
@@ -650,12 +690,23 @@ const props = defineProps<{
     perPage?: number | null;
     page?: number | null;
   };
+  // Demandé avant d'appliquer un changement de sélection (voir architecture.md § 15.AI) : la
+  // liste principale d'une feuille « liste + formulaire » le reçoit d'App.vue (confirmLeave), pour
+  // qu'un clic sur une autre ligne ne fasse pas perdre la saisie en cours du formulaire. `false` :
+  // la sélection revient à ce qu'elle était.
+  beforeSelectionChange?: () => Promise<boolean>;
+  // Le parent sait supprimer une sélection (écoute `delete-many`) : la barre d'actions affiche
+  // alors « Supprimer » dès qu'une ligne est sélectionnée (voir architecture.md § 15.AJ).
+  bulkDelete?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'add'): void;
   (e: 'edit', item: any): void;
   (e: 'delete', item: any): void;
+  // Suppression des lignes sélectionnées (voir architecture.md § 15.AJ) — bouton « Supprimer » de
+  // la barre d'actions, présent seulement si le parent la gère (prop bulkDelete).
+  (e: 'delete-many', items: any[]): void;
   (e: 'update-item', item: any): void;
   (e: 'row-click', item: any): void;
   (e: 'selection-change', ids: any[]): void;
@@ -775,7 +826,9 @@ function isColumnRequired(key: string): boolean {
   return colConf?.required === true;
 }
 
-function onRowClick(item: any, event: MouseEvent) {
+// Clic sur une ligne — ou touche Entrée sur la ligne focalisée (voir onRowKeydown) : un
+// KeyboardEvent porte les mêmes target/ctrlKey/metaKey/shiftKey, donc le même comportement.
+function onRowClick(item: any, event: MouseEvent | KeyboardEvent) {
   const target = event.target as HTMLElement;
 
   // Si c'est un clic d'action (boutons, swatches), on ignore pour l'action spécifique
@@ -816,32 +869,7 @@ function onRowClick(item: any, event: MouseEvent) {
   // - Shift+Clic : sélectionne la plage de lignes correspondante
   if (isCheckboxClick && isMultiSelectAllowed.value) {
     event.preventDefault();
-    if (event.shiftKey) {
-      if (lastClickedItem.value) {
-        const rangeItems = rangeSelectableItems();
-        const idx1 = rangeItems.findIndex(x => x.id === lastClickedItem.value.id);
-        const idx2 = rangeItems.findIndex(x => x.id === item.id);
-        if (idx1 !== -1 && idx2 !== -1) {
-          const start = Math.min(idx1, idx2);
-          const end = Math.max(idx1, idx2);
-          for (let i = start; i <= end; i++) {
-            selectedIds.value.add(rangeItems[i].id);
-          }
-        } else {
-          selectedIds.value.add(item.id);
-        }
-      } else {
-        selectedIds.value.add(item.id);
-      }
-      lastClickedItem.value = item;
-    } else {
-      if (selectedIds.value.has(item.id)) {
-        selectedIds.value.delete(item.id);
-      } else {
-        selectedIds.value.add(item.id);
-      }
-      lastClickedItem.value = item;
-    }
+    toggleRowSelection(item, event.shiftKey);
     return;
   }
 
@@ -884,6 +912,46 @@ function onRowClick(item: any, event: MouseEvent) {
   selectedIds.value.add(item.id);
   lastClickedItem.value = item;
   emit('row-click', item);
+}
+
+// Bascule la sélection d'UNE ligne comme sa case à cocher : Maj étend la plage depuis la dernière
+// ligne cliquée (sans jamais rien désélectionner), sinon coche ou décoche la ligne seule. Un seul
+// chemin pour le clic dans la cellule de la case (onRowClick), la case elle-même
+// (onRowCheckboxClick) et la touche Espace sur une ligne focalisée (onRowKeydown).
+function toggleRowSelection(item: any, extendRange: boolean) {
+  if (extendRange) {
+    if (lastClickedItem.value) {
+      const rangeItems = rangeSelectableItems();
+      const idx1 = rangeItems.findIndex(x => x.id === lastClickedItem.value.id);
+      const idx2 = rangeItems.findIndex(x => x.id === item.id);
+      if (idx1 !== -1 && idx2 !== -1) {
+        const start = Math.min(idx1, idx2);
+        const end = Math.max(idx1, idx2);
+        for (let i = start; i <= end; i++) {
+          selectedIds.value.add(rangeItems[i].id);
+        }
+      } else {
+        selectedIds.value.add(item.id);
+      }
+    } else {
+      selectedIds.value.add(item.id);
+    }
+  } else if (selectedIds.value.has(item.id)) {
+    selectedIds.value.delete(item.id);
+  } else {
+    selectedIds.value.add(item.id);
+  }
+  lastClickedItem.value = item;
+}
+
+// Case à cocher d'une ligne (clic, ou Espace quand elle a le focus). Pas de preventDefault : il
+// annulerait le basculement natif APRÈS le rendu de Vue et désynchroniserait la case de la
+// sélection (le défaut constaté par l'audit RGAA § 2.2). On recale plutôt la case sur la
+// sélection, qui diffère de son état natif dans un seul cas : un Maj+clic sur une ligne déjà
+// sélectionnée (la plage ne désélectionne jamais, voir toggleRowSelection).
+function onRowCheckboxClick(item: any, event: MouseEvent) {
+  toggleRowSelection(item, event.shiftKey);
+  (event.target as HTMLInputElement).checked = selectedIds.value.has(item.id);
 }
 
 function getFieldDef(key: string): FormField | undefined {
@@ -989,28 +1057,16 @@ function updateInline(item: any, key: string, value: any) {
 
 function onRowFocusOut(item: any, event: FocusEvent) {
   const tr = event.currentTarget as HTMLElement;
-  if (event.relatedTarget && tr.contains(event.relatedTarget as Node)) {
-    return; // Focus is still inside the same row
+  // Le focus passe d'un champ à un autre de la même ligne : on attend, pour envoyer toutes ses
+  // modifications en un seul PATCH. Le <tr> lui-même ne compte pas (focalisable depuis la
+  // navigation au clavier, voir onRowKeydown) : revenir sur la ligne, au clic sur une cellule non
+  // éditable comme au clavier, c'est quitter l'édition — le brouillon part, comme avant que la
+  // ligne ne soit focalisable (le focus allait alors au <body>).
+  if (event.relatedTarget && event.relatedTarget !== tr && tr.contains(event.relatedTarget as Node)) {
+    return;
   }
 
   flushPendingUpdate(item.id);
-}
-
-// Palette unifiée de 30 couleurs premium
-const colorPalette = [
-  '#F87171', '#F97316', '#F59E0B', '#EAB308', '#84CC16', '#22C55E', '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9',
-  '#3B82F6', '#6366F1', '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#F43F5E', '#6B7280', '#4F46E5', '#059669',
-  '#DC2626', '#D97706', '#0891B2', '#2563EB', '#7C3AED', '#DB2777', '#0284C7', '#4B5563', '#9CA3AF', '#374151'
-];
-
-function getContrastYIQ(hexcolor: string) {
-  if (!hexcolor || hexcolor.length < 6) return '#ffffff';
-  const hex = hexcolor.replace('#', '');
-  const r = parseInt(hex.substring(0, 2), 16);
-  const g = parseInt(hex.substring(2, 4), 16);
-  const b = parseInt(hex.substring(4, 6), 16);
-  const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-  return (yiq >= 128) ? '#000000' : '#ffffff';
 }
 
 // Largeur par défaut pour un type de colonne intrinsèquement étroit (voir totalTableWidth/
@@ -1188,6 +1244,12 @@ function treeMetaFor(id: any): TreeMeta | null {
 // Dropdown colonnes
 const showDropdown = ref(false);
 const dropdownRef = ref<HTMLElement | null>(null);
+const columnDropdownRef = ref<HTMLElement | null>(null);
+const { dropdownStyle: columnDropdownStyle } = useFloatingDropdown(dropdownRef, columnDropdownRef, showDropdown, {
+  placement: 'bottom-end',
+  matchAnchorWidth: false,
+  fitViewportHeight: true,
+});
 
 function toggleDropdown() {
   showDropdown.value = !showDropdown.value;
@@ -1202,7 +1264,9 @@ function toggleColumnVisibility(key: string) {
 
 // Click outside pour fermer le dropdown
 function handleClickOutside(event: MouseEvent) {
-  if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
+  const target = event.target as Node;
+  // Le menu est téléporté hors de dropdownRef : un clic DANS le menu n'est pas un clic extérieur.
+  if (dropdownRef.value && !dropdownRef.value.contains(target) && !columnDropdownRef.value?.contains(target)) {
     showDropdown.value = false;
   }
 }
@@ -1212,8 +1276,35 @@ const selectedIds = ref<Set<number | string>>(new Set());
 const lastClickedItem = ref<any>(null);
 const selectAllCheckbox = ref<HTMLInputElement | null>(null);
 
-watch(selectedIds, (newVal) => {
-  emit('selection-change', Array.from(newVal));
+// Dernière sélection annoncée au parent — pour la rétablir si beforeSelectionChange refuse.
+let lastEmittedSelection: Array<number | string> = [];
+let revertingSelection = false;
+
+function sameSelection(a: Array<number | string>, b: Array<number | string>): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every(id => set.has(id));
+}
+
+watch(selectedIds, async (newVal) => {
+  if (revertingSelection) {
+    revertingSelection = false;
+    return;
+  }
+  let ids = Array.from(newVal);
+  if (props.beforeSelectionChange) {
+    // Même sélection (ex. : re-clic sur la ligne déjà ouverte) : rien à annoncer — le parent
+    // rechargerait la fiche par-dessus la saisie en cours.
+    if (sameSelection(ids, lastEmittedSelection)) return;
+    if (!(await props.beforeSelectionChange())) {
+      revertingSelection = true;
+      selectedIds.value = new Set(lastEmittedSelection);
+      return;
+    }
+    ids = Array.from(selectedIds.value);
+  }
+  lastEmittedSelection = ids;
+  emit('selection-change', ids);
 }, { deep: true });
 
 // ==========================================
@@ -1258,6 +1349,9 @@ function resolveListPrintIds(): number[] {
 // panneau détail maître/détail, PreferenceGrid, formulaire) réagit exactement comme pour un clic
 // utilisateur, sans code spécifique à écrire pour ces cas.
 const hasAppliedInitialSelection = ref(false);
+// Panneaux empilés (téléphone, usePanelFocus.ts) : une liste détail se montre quand une nouvelle
+// sélection du maître lui donne ses lignes. Une liste maître ne demande rien (premier panneau).
+useRevealInPanel(() => (props.listConfig?.filterFromMasterField ? props.items : null));
 watch(() => props.items, (newItems) => {
   if (hasAppliedInitialSelection.value) return;
   if (!newItems || newItems.length === 0) return;
@@ -1387,6 +1481,103 @@ async function onDataMenuSelect(item: DropdownMenuItem) {
   if (kind === 'export-compatible') await exportList(format as api.ExportFormat, true);
   if (kind === 'import') await openImportWizard();
   if (kind === 'export-choose') openExportDialog();
+}
+
+// --- Menu « Actions » de la barre (voir architecture.md § AK) ---
+// Un seul menu, comme l'en-tête de la fiche (§ AH) : actions groupées métier, impression, export /
+// import, puis Supprimer la sélection en dernière entrée, à part et en rouge.
+
+// Enregistrements sélectionnés (objets complets), pour les conditions des actions groupées.
+const selectedRecords = computed(() => {
+  const byId = new Map(props.items.map((item: any) => [item.id, item]));
+  return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+});
+
+// Actions groupées métier (`type: "bulk_api"`, comme dans GenericPivot.vue, § 15.L) : seulement sur
+// une sélection, et si leur `condition` (évaluée sur le tableau `records`) est vraie.
+const bulkActions = computed(() => {
+  if (!selectedRecords.value.length) return [];
+  return modelActions.value.filter((action: any) => action.type === 'bulk_api').filter((action: any) => {
+    if (!action.condition) return true;
+    try {
+      return !!new Function('records', `return ${action.condition}`)(selectedRecords.value);
+    } catch {
+      return false;
+    }
+  });
+});
+
+const actionsMenuItems = computed<DropdownMenuItem[]>(() => {
+  const items: DropdownMenuItem[] = [];
+  const count = selectedIds.value.size;
+  for (const action of bulkActions.value) {
+    items.push({ id: `bulk:${action.id}`, label: action.label || action.name });
+  }
+  // Rapports : la sélection si elle existe, sinon toute la liste accessible (resolveListPrintIds).
+  const printSection = count ? `${$gettext('Imprimer')} (${count})` : $gettext('Imprimer');
+  const printTitle = count
+    ? $gettext('Imprimer uniquement les %{count} ligne(s) sélectionnée(s)', { count })
+    : $gettext('Imprimer toute la liste (aucune ligne sélectionnée)');
+  for (const action of listActions.value) {
+    items.push({ id: `report:${action.id}`, label: action.label || action.name, section: printSection, title: printTitle });
+  }
+  // Export / import : même portée que l'impression pour l'export (sélection, sinon liste affichée).
+  const dataSection = count && capabilities.value.export ? `${dataMenuLabel.value} (${count})` : dataMenuLabel.value;
+  const exportTitle = count
+    ? $gettext('Exporter uniquement les %{count} ligne(s) sélectionnée(s)', { count })
+    : $gettext('Exporter toute la liste affichée (aucune ligne sélectionnée)');
+  for (const item of dataMenuItems.value) {
+    items.push({ ...item, id: `data:${item.id}`, section: dataSection, title: item.title || (item.id === 'import' ? undefined : exportTitle) });
+  }
+  // Supprimer la sélection (§ 15.AJ) : une seule requête, tout ou rien, après confirmation (App.vue).
+  if (canBulkDelete.value) {
+    items.push({
+      id: 'delete-many',
+      label: $ngettext('Supprimer la ligne sélectionnée', 'Supprimer les %{count} lignes sélectionnées', count, { count }),
+      danger: true,
+      separated: true,
+    });
+  }
+  return items;
+});
+
+const actionsMenuPending = ref(false);
+
+async function onActionsMenuSelect(item: DropdownMenuItem) {
+  if (item.id === 'delete-many') {
+    emitDeleteSelection();
+    return;
+  }
+  const separator = item.id.indexOf(':');
+  const kind = item.id.slice(0, separator);
+  const rest = item.id.slice(separator + 1);
+  if (kind === 'data') {
+    await onDataMenuSelect({ ...item, id: rest });
+    return;
+  }
+  actionsMenuPending.value = true;
+  try {
+    if (kind === 'report') {
+      const report = listActions.value.find((candidate: any) => String(candidate.id) === rest);
+      if (report) await runReportAction(report, resolveListPrintIds());
+    } else if (kind === 'bulk') {
+      const action = bulkActions.value.find((candidate: any) => String(candidate.id) === rest);
+      if (action) await runBulkAction(action);
+    }
+  } finally {
+    actionsMenuPending.value = false;
+  }
+}
+
+// Même appel que GenericPivot.vue : `kwargs` (jamais `args`, collision avec l'injection de `db`)
+// et le nom de paramètre générique `ids` attendu par toute action `bulk_api` (§ 15.L).
+async function runBulkAction(action: any) {
+  try {
+    await api.callClassMethod(props.title, action.id, { kwargs: { ids: resolveListPrintIds() } });
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.title } }));
+  } catch (error: any) {
+    notificationStore.showNotification('error', error?.message || $gettext("Échec de l'action."));
+  }
 }
 
 // Export avec choix des colonnes et modèles d'export (DataExportDialog.vue).
@@ -1877,6 +2068,9 @@ watch(internalGroupBy, () => {
 // Pagination et Virtualisation
 const tableWrapperRef = ref<HTMLElement | null>(null);
 const rootRef = ref<HTMLElement | null>(null);
+// Barre d'actions compacte (voir architecture.md § 15.AG).
+const actionsBarRef = ref<HTMLElement | null>(null);
+const { compact: toolbarCompact } = useCompactToolbar(actionsBarRef);
 
 // En mode groupé, la pagination porte sur le nombre de groupes de premier niveau (typiquement bien
 // plus petit que le nombre de lignes brutes) — le fenêtrage virtuel, conçu pour une liste PLATE de
@@ -1888,10 +2082,21 @@ const overscan = 10; // Nombre de lignes pré-rendues hors écran
 
 const scrollTop = ref(0);
 
+// Tableau défilé vers le bas : l'en-tête, figé, porte une ombre légère qui le détache des lignes.
+const tableScrolled = ref(false);
+
 function onScroll(e: Event) {
+  const top = (e.target as HTMLElement).scrollTop;
+  tableScrolled.value = top > 0;
   if (isVirtualMode.value) {
-    scrollTop.value = (e.target as HTMLElement).scrollTop;
+    scrollTop.value = top;
   }
+}
+
+// Colonne numérique (nombre, durée) : libellé calé à droite, comme ses valeurs.
+function isNumericColumn(key: string): boolean {
+  const type = getFieldDef(key)?.type;
+  return type === 'number' || type === 'duration';
 }
 
 const virtualStartIndex = computed(() => {
@@ -2409,8 +2614,93 @@ function onDeleteItem(item: any) {
   emit('delete', item);
 }
 
+// Supprimer la sélection (voir architecture.md § 15.AJ) : seulement si le parent la gère et que
+// la suppression n'est pas désactivée (droits en lecture seule, listConfig.disableDelete).
+const canBulkDelete = computed(() =>
+  !!props.bulkDelete && !props.listConfig?.disableDelete && selectedIds.value.size > 0
+);
+
+function emitDeleteSelection() {
+  const byId = new Map(props.items.map((item: any) => [item.id, item]));
+  const items = [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+  if (items.length) emit('delete-many', items);
+}
+
 function columnListConfig(key: string): any {
   return props.listConfig?.columns?.[key]?.listConfig;
+}
+
+// --- Clavier et lecteurs d'écran sur les lignes de donnée (audit RGAA § 2.2, critère 7.3) ---
+
+// Tabindex itinérant : une seule ligne de donnée dans l'ordre de tabulation — la dernière ligne
+// focalisée (au clavier comme à la souris, voir onRowFocusIn), sinon la première ligne affichée.
+// Tab entre ainsi dans la liste puis en sort d'un seul coup ; les flèches parcourent les lignes.
+const activeRowId = ref<number | string | null>(null);
+
+const tabbableRowId = computed<number | string | null>(() => {
+  const rows: any[] = isGrouped.value ? visibleLeafRowsFlat.value : displayedItems.value;
+  if (activeRowId.value !== null && rows.some(row => row.id === activeRowId.value)) return activeRowId.value;
+  return rows[0]?.id ?? null;
+});
+
+function rowTabIndex(id: number | string): 0 | -1 {
+  return id === tabbableRowId.value ? 0 : -1;
+}
+
+function onRowFocusIn(item: any) {
+  activeRowId.value = item.id;
+}
+
+// Lignes de donnée sœurs, dans l'ordre réel d'affichage — lues dans le DOM plutôt que recalculées :
+// le même code couvre ainsi le corps plat, le regroupement (lignes de groupe intercalées, ignorées
+// car sans .body-tr), la vue arbre et la fenêtre du mode virtuel. Enfants directs du <tbody>
+// seulement : jamais les lignes d'une liste imbriquée dans une cellule.
+function siblingDataRows(tr: HTMLElement): HTMLElement[] {
+  return Array.from(tr.parentElement?.children ?? [])
+    .filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains('body-tr'));
+}
+
+// Flèches haut/bas : ligne précédente/suivante ; Début/Fin : première/dernière ligne affichée ;
+// Entrée : exactement le clic sur la ligne (onRowClick) ; Espace : exactement la case à cocher
+// (toggleRowSelection), sans faire défiler la page. Seulement quand la ligne ELLE-MÊME a le focus :
+// dans un champ d'édition en ligne, un bouton ou la case de la ligne, ces touches gardent leur rôle
+// natif (curseur, liste déroulante, activation du bouton…).
+function onRowKeydown(item: any, event: KeyboardEvent) {
+  if (event.target !== event.currentTarget || event.altKey) return;
+  const tr = event.currentTarget as HTMLElement;
+  switch (event.key) {
+    case 'ArrowDown':
+    case 'ArrowUp':
+    case 'Home':
+    case 'End': {
+      event.preventDefault();
+      const rows = siblingDataRows(tr);
+      const index = rows.indexOf(tr);
+      const next = event.key === 'Home' ? rows[0]
+        : event.key === 'End' ? rows[rows.length - 1]
+        : rows[index + (event.key === 'ArrowDown' ? 1 : -1)];
+      next?.focus();
+      return;
+    }
+    case 'Enter':
+      event.preventDefault();
+      onRowClick(item, event);
+      return;
+    case ' ':
+      if (!isMultiSelectAllowed.value) return;
+      event.preventDefault();
+      toggleRowSelection(item, event.shiftKey);
+      return;
+  }
+}
+
+// Libellé d'une ligne pour les noms accessibles (case « Sélectionner « 6B » », corbeille, dépli de
+// la vue arbre) : même repli que App.vue (display_name, name, code), puis la première colonne
+// affichée, puis l'id.
+function rowLabel(item: any): string {
+  const firstColumn = visibleColumns.value.find(col => col.key !== 'id');
+  const label = item.display_name || item.name || item.code || (firstColumn ? getDisplayValue(item, firstColumn.key) : '');
+  return String(label || item.id);
 }
 
 provide(GENERIC_LIST_ROW_CONTEXT, {
@@ -2425,8 +2715,14 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   columnListConfig,
   rowSource,
   updateInline,
+  commitInline: (item: any) => flushPendingUpdate(item.id),
   onRowFocusOut,
   onRowClick,
+  rowTabIndex,
+  onRowFocusIn,
+  onRowKeydown,
+  onRowCheckboxClick,
+  rowLabel,
   onDeleteItem,
   frozenLeftStyle,
   isLastFrozenColumn,
@@ -2460,14 +2756,34 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   flex-shrink: 0;
   gap: 8px;
   padding: 4px 12px;
-  border-bottom: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--color-border);
+  /* Même fond blanc que la carte qui porte la liste : pas de fond teinté. */
+  background-color: var(--color-surface);
 }
 
 .list-actions-left {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Barre compacte (voir architecture.md § 15.AG, useCompactToolbar) : `nowrap` pour qu'un libellé
+   trop long fasse déborder la barre (ce que mesure useCompactToolbar) plutôt que de passer à la
+   ligne ; `overflow: hidden` pour que rien ne dépasse du panneau pendant la mesure. Sous
+   `.is-compact`, chaque bouton n'affiche plus que son icône (et ses compteurs). */
+.list-actions-bar {
+  white-space: nowrap;
+  overflow: hidden;
+}
+.list-actions-bar :deep(.toolbar-compact-only) {
+  display: none;
+}
+.list-actions-bar.is-compact :deep(.toolbar-label),
+.list-actions-bar.is-compact :deep(.btn-text) {
+  display: none;
+}
+.list-actions-bar.is-compact :deep(.toolbar-compact-only) {
+  display: inline;
 }
 
 .select-all-link {
@@ -2477,23 +2793,17 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   padding: 0;
   font-size: inherit;
   font-weight: 700;
-  color: var(--accent-primary);
+  color: var(--color-accent);
   text-decoration: underline;
   cursor: pointer;
 }
 
-/* ReportPrintMenu (widgets/ReportPrintMenu.vue) utilise le bouton .btn de base (padding 10px 18px,
-   voir assets/main.css) — sans cette réduction ciblée, lui seul dicterait une hauteur de barre bien
-   supérieure aux autres widgets compacts (Regrouper par/Filtrer, padding 4px 10px), empêchant
-   .list-actions-bar d'atteindre la même hauteur que .list-pagination malgré un padding identique.
-   Même réduction pour le menu « Importer / Exporter » (export, import) : tous deux reposent sur
-   DropdownMenuButton.vue, d'où le ciblage de sa classe racine.
-   Ciblage depuis le composant appelant plutôt qu'un nouveau prop size sur ReportPrintMenu : ce
-   composant n'a aujourd'hui aucune infrastructure de variantes de taille (pas de classe .btn-sm
-   côté assets/main.css), en ajouter une juste pour ce seul appel aurait été disproportionné. */
+/* Menu « Actions » (DropdownMenuButton.vue, bouton .btn de base) : réduit au gabarit compact des
+   autres widgets de la barre (Regrouper par / Filtrer, padding 4px 10px), ciblé depuis l'appelant
+   plutôt que par un prop de taille que DropdownMenuButton n'a pas. */
 .list-actions-bar .dropdown-menu-button :deep(.btn) {
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   /* « Importer / Exporter » ne se coupe pas sur deux lignes dans un panneau étroit. */
   white-space: nowrap;
 }
@@ -2503,9 +2813,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   flex-direction: column;
   height: 100%;
   width: 100%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   overflow: hidden;
   box-shadow: var(--shadow-md);
   backdrop-filter: blur(12px);
@@ -2516,8 +2826,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg-muted);
 }
 
 .toolbar-left {
@@ -2527,18 +2837,19 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .toolbar-title {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .toolbar-badge {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
-  border: 1px solid rgba(99, 102, 241, 0.25);
+  background-color: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
   padding: 2px 8px;
-  border-radius: var(--radius-full);
-  font-size: 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
   font-weight: 600;
   /* "X élément(s) sur Y" (voir filteredItems.length) est plus long que l'ancien "X éléments" — sans
      ceci, un flex item textuel se voit "blockifié" (voir spec CSS Display) dans .pagination-left
@@ -2547,29 +2858,42 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   white-space: nowrap;
 }
 
+/* Dans la barre d'outils, le badge de sélection s'aligne sur la hauteur des boutons (32px) ; le
+   compteur de la pagination (.toolbar-badge seul) garde sa hauteur naturelle. */
+.list-actions-bar .selection-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
 .selection-badge {
-  background-color: rgba(99, 102, 241, 0.25) !important;
-  color: var(--accent-primary) !important;
-  border: 1px solid var(--accent-primary) !important;
+  background-color: var(--color-accent-subtle-hover) !important;
+  color: var(--color-accent) !important;
+  border: 1px solid var(--color-accent) !important;
   font-weight: bold;
 }
 
 .tree-mode-toggle-btn {
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-color);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* Même hauteur que les boutons .btn de la barre (min-height 32px), comme Filtrer / Regrouper. */
+  min-height: 32px;
+  background: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
   padding: 4px 10px;
-  border-radius: var(--radius-full);
-  font-size: 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .tree-mode-toggle-btn.active {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
-  border-color: rgba(99, 102, 241, 0.25);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
+  border-color: var(--color-accent-border);
 }
 
 .toolbar-right {
@@ -2589,15 +2913,15 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .column-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  /* position/top/left/max-height posés par useFloatingDropdown (voir columnDropdownStyle). */
   width: 220px;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  box-sizing: border-box;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-lg);
-  z-index: 100;
+  /* Même niveau que les autres menus téléportés (DropdownMenuButton.vue). */
+  z-index: 1000;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -2606,12 +2930,12 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .dropdown-header {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   letter-spacing: 0.5px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
   padding-bottom: 6px;
 }
 
@@ -2619,7 +2943,10 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 200px;
+  /* Plus de plafond fixe (200 px) : la liste prend la hauteur de toutes ses lignes, et défile
+     seulement quand le menu atteint la hauteur disponible dans la fenêtre (max-height posé par
+     useFloatingDropdown, fitViewportHeight). */
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -2627,20 +2954,20 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
   cursor: pointer;
   padding: 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   transition: background-color var(--transition-fast);
 }
 
 .dropdown-item:hover {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
 }
 
 .dropdown-item input[type="checkbox"] {
-  accent-color: var(--accent-primary);
+  accent-color: var(--color-accent);
   width: 15px;
   height: 15px;
 }
@@ -2660,7 +2987,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .header-tr {
-  background-color: var(--bg-surface);
+  background-color: var(--color-surface);
 }
 
 .header-th {
@@ -2672,13 +2999,14 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
      d'où l'icône de gestion des colonnes qui semblait "détachée" du reste de l'en-tête au scroll. */
   position: sticky;
   top: 0;
-  background-color: var(--bg-surface);
-  backdrop-filter: blur(8px);
+  /* En-tête blanc comme la carte, libellés à l'encre du module (audit § 5, piste D) : sarcelle
+     foncé dans Klepsydrix ; texte secondaire hors de la zone principale (fenêtre). */
+  background-color: var(--color-surface);
   z-index: 10;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 8px 5px;
+  color: var(--hue-ink, var(--color-text-secondary));
+  font-size: var(--text-xs);
+  font-weight: 700;
+  padding: 9px 10px;
   user-select: none;
   /* box-shadow inset plutôt que border-right/border-bottom : sous border-collapse, une cellule à
      rowspan (colonne sans groupe, étirée sur toute la hauteur de l'en-tête) et une cellule à
@@ -2687,11 +3015,17 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
      alors se peindre avec un gris légèrement différent selon la cellule "gagnante" du conflit à
      chaque jonction (bug constaté, pas une différence de configuration : voir git blame). Un
      box-shadow inset est peint par chaque cellule indépendamment, sans fusion ni conflit avec ses
-     voisines — un même --border-color-strong partout, garanti pixel pour pixel. Bénéfice
+     voisines — un même --color-border-strong partout, garanti pixel pour pixel. Bénéfice
      secondaire : plus besoin de distinguer "dernière ligne d'en-tête" (ex-.header-tr-last) pour la
      séparation avec le corps du tableau — une cellule à rowspan porte déjà son propre bord bas
      exactement là où elle se termine, qu'elle couvre une ou plusieurs lignes d'en-tête. */
-  box-shadow: inset -1px -1px 0 0 var(--border-color-strong);
+  /* Un seul filet, en bas : plus de filets verticaux entre colonnes (la liste ne doit pas
+     ressembler à un tableur ; la poignée de redimensionnement apparaît au survol). */
+  box-shadow: inset 0 -1px 0 0 var(--color-border-strong);
+}
+
+.table-wrapper.is-scrolled .header-th {
+  box-shadow: inset 0 -1px 0 0 var(--color-border-strong), var(--shadow-sm);
 }
 
 .header-th:hover {
@@ -2699,7 +3033,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 /* Cellule de sur-en-tête (voir listConfig.columnGroups) : non interactive, pas de hover/cursor.
-   Bordures héritées de .header-th (--border-color-strong), pas de traitement visuel distinct —
+   Bordures héritées de .header-th (--color-border-strong), pas de traitement visuel distinct —
    un fond plus soutenu a été essayé puis abandonné (n'aidait pas à distinguer les groupes). */
 .header-group-th {
   text-align: center;
@@ -2710,14 +3044,36 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .th-content {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   cursor: pointer;
   transition: color var(--transition-fast);
 }
 
 .th-content:hover {
-  color: var(--text-primary);
+  color: var(--color-text);
+}
+
+/* Bouton de tri (voir le template) : aucun habillage de bouton, toute la largeur de l'en-tête.
+   pointer-events: none — la souris passe par .th-content, voir le commentaire du template ; la
+   bulle d'aide, elle, doit continuer de réagir au survol. */
+.th-sort-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  pointer-events: none;
+}
+
+.th-sort-btn .help-tooltip-wrapper {
+  pointer-events: auto;
 }
 
 /* Colonne non triable (voir isColumnSortable) : le clic ne fait rien, l'en-tête ne doit donc pas se
@@ -2737,8 +3093,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .sort-indicator {
-  color: var(--accent-primary);
-  font-size: 10px;
+  color: var(--color-accent);
+  font-size: var(--text-xs);
 }
 
 .resize-handle {
@@ -2753,35 +3109,53 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .resize-handle:hover {
-  background-color: rgba(99, 102, 241, 0.5);
+  background-color: var(--color-accent);
+}
+
+/* Colonne numérique : libellé calé à droite, comme ses valeurs. */
+.header-th.is-numeric .th-content,
+.header-th.is-numeric .th-sort-btn {
+  justify-content: flex-end;
+}
+
+/* Frontière entre colonnes : visible au survol de l'en-tête seulement, là où l'on redimensionne. */
+.header-th:hover .resize-handle {
+  background-color: var(--color-border-strong);
+}
+
+.sort-indicator.sort-hint {
+  display: none;
+  color: var(--color-text-muted);
+}
+.th-content:hover .sort-indicator.sort-hint {
+  display: inline-flex;
 }
 
 /* Filtres */
 .filter-tr {
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 
 .filter-td {
   padding: 3px 6px;
-  border-bottom: 1px solid var(--border-color);
-  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
 }
 
 .filter-input {
   width: 100%;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 5px 10px;
-  color: var(--text-primary);
-  font-size: 12px;
-  outline: none;
+  color: var(--color-text);
+  font-size: var(--text-xs);
   font-family: var(--font-sans);
   transition: border-color var(--transition-fast);
 }
 
 .filter-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 /* .body-tr/.body-td (base + hover/selected/has-select) : déplacées dans GenericListRow.vue /
@@ -2791,19 +3165,19 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
    composant, jamais à ceux rendus par un composant enfant). */
 
 .footer-total-tr {
-  background-color: var(--bg-surface);
-  border-top: 2px solid var(--border-color);
+  background-color: var(--color-bg-muted);
+  border-top: 2px solid var(--color-border);
 }
 
 .footer-total-td {
   padding: 8px 16px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-right: 1px solid var(--border-color);
+  border-right: 1px solid var(--color-border);
   /* Convention comptable, même choix que .inline-number : les colonnes non numériques restent
      vides sur cette ligne (voir columnTotals), l'alignement n'y change donc rien de visible. */
   text-align: right;
@@ -2812,8 +3186,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .empty-td {
   text-align: center;
   padding: 40px;
-  color: var(--text-muted);
-  font-size: 14px;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
 }
 
 .actions-th {
@@ -2824,9 +3198,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   text-align: center;
   position: sticky;
   right: 0;
-  background-color: var(--bg-surface);
+  background-color: var(--color-surface);
   z-index: 11;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 .actions-td {
@@ -2837,10 +3211,10 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   text-align: center;
   position: sticky;
   right: 0;
-  background-color: var(--bg-card);
+  background-color: var(--color-surface);
   backdrop-filter: blur(8px);
   z-index: 9;
-  border-left: 1px solid var(--border-color);
+  border-left: 1px solid var(--color-border);
 }
 
 /* .actions-group/.btn-action et les variantes .body-td.column-frozen (base + hover/selected) sont
@@ -2861,12 +3235,12 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 
 .filter-td.column-frozen {
   z-index: 9;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 
 .footer-total-td.column-frozen {
   z-index: 9;
-  background-color: var(--bg-surface);
+  background-color: var(--color-bg-muted);
 }
 
 /* Ligne de démarcation sur la dernière colonne figée (comme le "mur" entre volets figés/non figés
@@ -2875,32 +3249,32 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
    déjà sa bordure via box-shadow (voir plus haut) — un box-shadow déclaré ici écraserait l'autre au
    lieu de s'y ajouter si on ne les combinait pas dans une seule et même déclaration. */
 .header-th.column-frozen-last {
-  box-shadow: inset -1px -1px 0 0 var(--border-color-strong), 2px 0 4px -2px rgba(0, 0, 0, 0.25);
+  box-shadow: inset -1px -1px 0 0 var(--color-border-strong);
 }
 
 .filter-td.column-frozen-last,
 .footer-total-td.column-frozen-last {
-  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.25);
+  box-shadow: 1px 0 0 var(--color-border-strong);
 }
 
 /* Badges */
 .badge-boolean {
   padding: 2px 6px;
-  border-radius: var(--radius-md);
-  font-size: 11px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
 .badge-true {
-  background-color: rgba(16, 185, 129, 0.15);
-  color: var(--accent-success);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
 }
 
 .badge-false {
-  background-color: rgba(239, 68, 68, 0.15);
-  color: var(--accent-danger);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger-border);
 }
 
 /* Pagination */
@@ -2908,29 +3282,47 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 4px 12px;
-  border-top: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
-  font-size: 12px;
-  color: var(--text-secondary);
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  /* R6 : le pied tient sur une ligne. Panneau étroit : les libellés « Afficher / par page » et
+     « Page x sur y » s'effacent (le sélecteur garde son nom accessible par son <label>), les
+     boutons de page restent. */
+  container-type: inline-size;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 
 .per-page-selector {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+@container (max-width: 420px) {
+  .per-page-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pagination-info {
+    display: none;
+  }
 }
 
 .select-custom {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  color: var(--color-text);
   padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  outline: none;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  height: 22px;
-  font-size: 11px;
+  height: var(--target-min);
+  font-size: var(--text-xs);
 }
 
 .pagination-right {
@@ -2953,37 +3345,39 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .btn-icon-only {
-  width: 22px;
-  height: 22px;
+  width: var(--target-min);
+  height: var(--target-min);
+  min-width: var(--target-min);
+  min-height: var(--target-min);
   padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: bold;
   background-color: transparent;
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: all var(--transition-fast);
 }
 
 .btn-icon-only:hover:not(:disabled) {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
-  border-color: var(--accent-primary);
+  background-color: var(--color-hover);
+  color: var(--color-text);
+  border-color: var(--color-border-control);
 }
 
 .btn-icon-only:disabled {
   opacity: 0.25;
   cursor: not-allowed;
-  border-color: var(--border-color);
-  color: var(--text-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
 }
 
 .glass-morphism {
-  background: var(--bg-card);
+  background: var(--color-surface);
   backdrop-filter: blur(12px);
 }
 
@@ -3001,17 +3395,15 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 
 .inline-color-select {
   width: 100%;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 4px 8px;
   font-family: monospace;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: bold;
   cursor: pointer;
-  outline: none;
   box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -3021,19 +3413,19 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .inline-color-select:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);
-  border-color: var(--accent-primary);
+  border-color: var(--color-accent);
 }
 
 .inline-color-select:focus {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px var(--accent-primary);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent);
 }
 
 /* Filtre de couleur spécial */
 .filter-color-select {
   cursor: pointer;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--text-xs);
   padding: 4px 6px;
 }
 
@@ -3057,8 +3449,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
   transition: .3s;
 }
 
@@ -3069,22 +3461,22 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   width: 12px;
   left: 2px;
   bottom: 2px;
-  background-color: var(--text-secondary);
+  background-color: var(--color-text-secondary);
   transition: .3s;
 }
 
 input:checked + .inline-slider {
-  background-color: rgba(99, 102, 241, 0.2);
-  border-color: var(--accent-primary);
+  background-color: var(--color-accent-subtle-hover);
+  border-color: var(--color-accent);
 }
 
 input:checked + .inline-slider:before {
   transform: translateX(18px);
-  background-color: var(--accent-primary);
+  background-color: var(--color-accent);
 }
 
 .inline-slider.inline-round {
-  border-radius: 18px;
+  border-radius: var(--radius-pill);
 }
 
 .inline-slider.inline-round:before {
@@ -3104,9 +3496,9 @@ input:checked + .inline-slider:before {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   padding: 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3114,8 +3506,8 @@ input:checked + .inline-slider:before {
 }
 
 .btn-icon-only-flat:hover {
-  background-color: rgba(99, 102, 241, 0.15);
-  color: var(--accent-primary);
+  background-color: var(--color-accent-subtle-hover);
+  color: var(--color-accent);
 }
 
 .pagination-left {
@@ -3125,14 +3517,14 @@ input:checked + .inline-slider:before {
 }
 
 .add-row-tr {
-  background-color: rgba(99, 102, 241, 0.03);
+  background-color: transparent;
   cursor: pointer;
-  transition: all var(--transition-fast);
-  border-bottom: 1px solid var(--border-color);
+  transition: background-color var(--transition-fast);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .add-row-tr:hover {
-  background-color: rgba(99, 102, 241, 0.08);
+  background-color: var(--color-hover);
 }
 
 .add-row-td {
@@ -3143,9 +3535,20 @@ input:checked + .inline-slider:before {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--accent-primary);
-  font-size: 13px;
+  color: var(--color-accent);
+  font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* Bouton « Ajouter une ligne… » : aucun habillage de bouton, toute la largeur de la cellule. */
+.add-row-btn {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 /* Disabled and ReadOnly styles */
@@ -3168,8 +3571,8 @@ input:checked + .inline-slider:before {
 }
 
 .help-icon {
-  color: rgba(1, 128, 165, 1);
-  background: rgba(1, 128, 165, 0.1);
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
   border-radius: 50%;
   width: 14px;
   height: 14px;
@@ -3177,13 +3580,13 @@ input:checked + .inline-slider:before {
   align-items: center;
   justify-content: center;
   font-style: normal;
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-weight: bold;
   transition: all var(--transition-fast);
 }
 
 .help-icon:hover {
-  background: rgba(1, 128, 165, 0.2);
+  background: var(--color-accent-subtle-hover);
   transform: scale(1.1);
 }
 
@@ -3191,19 +3594,19 @@ input:checked + .inline-slider:before {
   visibility: hidden;
   opacity: 0;
   width: 250px;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
+  background-color: var(--color-bg-subtle);
+  color: var(--color-text);
   text-align: left;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-container);
   padding: 10px 12px;
   position: absolute;
   z-index: 1000;
   bottom: 125%; /* Position the tooltip above the text */
   left: 50%;
   transform: translateX(-50%);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 10px 15px -3px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 12px;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-xs);
   font-weight: normal;
   line-height: 1.5;
   pointer-events: none;
@@ -3220,7 +3623,7 @@ input:checked + .inline-slider:before {
   margin-left: -5px;
   border-width: 5px;
   border-style: solid;
-  border-color: var(--bg-secondary) transparent transparent transparent;
+  border-color: var(--color-bg-subtle) transparent transparent transparent;
 }
 
 .help-tooltip-wrapper:hover .help-tooltip {
@@ -3231,7 +3634,7 @@ input:checked + .inline-slider:before {
 /* Basic styling inside the parsed markdown tooltip */
 .help-tooltip strong {
   font-weight: bold;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .help-tooltip em {
@@ -3239,11 +3642,11 @@ input:checked + .inline-slider:before {
 }
 
 .help-tooltip code {
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: var(--color-bg-muted);
   padding: 2px 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   font-family: monospace;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .help-tooltip ul {
@@ -3265,6 +3668,18 @@ input:checked + .inline-slider:before {
 .help-tooltip.tooltip-bottom::after {
   bottom: 100%;
   top: auto;
-  border-color: transparent transparent var(--bg-secondary) transparent;
+  border-color: transparent transparent var(--color-bg-subtle) transparent;
+}
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.sort-indicator { --icon-size: 12px; display: inline-flex; color: var(--hue, var(--color-accent)); }
+.tree-mode-toggle-btn { --icon-size: 14px; }
+.toolbar-compact-only { --icon-size: 12px; display: inline-flex; align-items: center; gap: 2px; }
+
+/* La sélection reste signalée par l'accent (R2) ; les compteurs, eux, sont neutres. */
+.toolbar-badge.selection-badge {
+  background-color: var(--color-accent-subtle);
+  color: var(--color-on-accent-subtle);
+  border-color: var(--color-accent-border);
 }
 </style>

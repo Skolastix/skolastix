@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
+import { shikiThemes } from './shikiThemes'
 
 export const REPO_URL = 'https://github.com/Skolastix/skolastix'
 export const FORUM_URL = 'https://skolastix.discourse.group/'
@@ -182,6 +183,8 @@ export default defineConfig({
   },
 
   markdown: {
+    // Coloration syntaxique aux couleurs de la charte (sarcelle, zinc), voir shikiThemes.ts.
+    theme: shikiThemes,
     anchor: { slugify: githubSlugify },
     headers: { slugify: githubSlugify },
     // ```mermaid blocks become a component that loads Mermaid only on the pages that need it.

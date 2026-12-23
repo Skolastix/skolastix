@@ -572,6 +572,20 @@ class CRUDMixin:
         return db.scalar(query)
 
     @classmethod
+    def _related_accepts_null(cls, key: str) -> bool:
+        """
+        Un None reçu pour ce champ lié vide-t-il sa cible ? Oui s'il est modifiable (pas
+        `readOnly`) et recopie une colonne nullable — exactement la règle d'une colonne ordinaire
+        (ex. une contrainte d'enseignant effacée dans sa fiche, Teacher.max_worked_am_per_week).
+        Cible inconnue (voir related_field.target_column) : None ignoré, comme avant.
+        """
+        descriptor = getattr(cls, key, None)
+        if not isinstance(descriptor, related_field) or (descriptor.info or {}).get("readOnly") is True:
+            return False
+        column = descriptor.target_column(cls)
+        return column is not None and column.nullable
+
+    @classmethod
     def clean_payload(cls, payload_dict: dict, allow_null: bool = False) -> dict:
         """
         Filtre et type-cast un payload brut (JSON) vers des valeurs Python acceptées par create()/
@@ -586,8 +600,9 @@ class CRUDMixin:
         make_update_endpoint passe allow_null=True : les éditeurs inline renvoient l'enregistrement
         complet, donc un champ que l'utilisateur vient d'effacer arrive à None dans ce payload — le
         filtrer silencieusement rendait le bouton "×" inopérant (voir architecture.md). On ne
-        laisse passer le None que pour une vraie colonne SQL (pas les _fields/relations _ids, dont
-        la sémantique de "null" n'est pas de simples colonnes nullable) ; une colonne NOT NULL
+        laisse passer le None que pour une vraie colonne SQL, ou pour un champ lié modifiable qui
+        recopie une colonne nullable (voir _related_accepts_null) — jamais pour une relation _ids,
+        où « null » ne veut pas dire « vider la liste » ; une colonne NOT NULL
         remontera alors une erreur explicite d'intégrité au lieu d'un silence trompeur — le
         frontend ne doit de toute façon jamais proposer d'effacer un champ non-nullable (voir
         `nullable` exposé par generic.py::make_pydantic_model).
@@ -623,7 +638,7 @@ class CRUDMixin:
             if k not in all_keys:
                 continue
             if v is None:
-                if allow_null and k not in related_fields and k not in relationship_keys:
+                if allow_null and (k in valid_keys or (k in related_fields and cls._related_accepts_null(k))):
                     cleaned[k] = None
                 continue
             if k in related_fields or k in relationship_keys:
@@ -1080,6 +1095,46 @@ class related_field(property):
                     setattr(related_obj, target_field, value)
 
         super().__init__(getter, setter)
+
+    def target_model(self, owner) -> Optional[type]:
+        """
+        Modèle désigné par la relation de ce champ, sur le modèle `owner` qui le porte — l'étape de
+        résolution des champs `related` d'Odoo, faite à froid sur les classes, sans requête :
+
+        - une vraie relation SQLAlchemy : son modèle cible, lu dans le mapper ;
+        - une propriété Python (lien sans clé étrangère, ex. `Teacher.constraint_record`, qui
+          cherche la `ResourceConstraint` par type et identifiant de ressource) : l'annotation de
+          son type de retour, `Optional["ResourceConstraint"]` compris. Sans annotation, la cible
+          reste inconnue — on n'exécute jamais la propriété pour la deviner.
+        """
+        from sqlalchemy import inspect as sa_inspect
+        from sqlalchemy.exc import NoInspectionAvailable
+
+        try:
+            mapper = sa_inspect(owner)
+        except NoInspectionAvailable:
+            return None
+        if self.relation_name in mapper.relationships:
+            return mapper.relationships[self.relation_name].mapper.class_
+
+        descriptor = getattr(owner, self.relation_name, None)
+        fget = getattr(descriptor, "fget", None)
+        if fget is None:
+            return None
+        import typing
+        mapped = {m.class_.__name__: m.class_ for m in mapper.registry.mappers}
+        try:
+            returned = typing.get_type_hints(fget, localns=mapped).get("return")
+        except Exception:  # annotation illisible : cible inconnue plutôt qu'un schéma cassé
+            return None
+        candidates = typing.get_args(returned) or (returned,)
+        return next((c for c in candidates if isinstance(c, type) and c in mapped.values()), None)
+
+    def target_column(self, owner):
+        """Colonne SQL recopiée par ce champ (voir target_model), ou None si elle n'en est pas une."""
+        model = self.target_model(owner)
+        table = getattr(model, "__table__", None)
+        return table.columns.get(self.target_field) if table is not None else None
 
 class TransientModel:
     """

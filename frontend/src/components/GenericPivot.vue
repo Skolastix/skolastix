@@ -59,8 +59,9 @@
                       v-if="hasCellContent(row.key, colVal)"
                       class="btn-edit-cell"
                       :title="$gettext('Modifier')"
+                      :aria-label="$gettext('Modifier')"
                       @click.stop="openCell(row.key, colVal)"
-                    >✏️</button>
+                    ><BaseIcon name="edit" /></button>
                   </template>
                 </div>
               </td>
@@ -88,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import BaseIcon from './BaseIcon.vue';
 // Vue pivot générique (architecture.md section 15.L) : un tableau où les lignes sont les
 // enregistrements d'une ressource de base (avec explosion optionnelle sur un champ m2m), les
 // colonnes sont les valeurs distinctes d'un champ, et chaque cellule agrège ou résume les
@@ -445,8 +447,8 @@ onMounted(loadAll);
 .spinner {
   width: 32px;
   height: 32px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--accent-primary);
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -456,7 +458,7 @@ onMounted(loadAll);
 
 .pivot-error {
   padding: 24px;
-  color: var(--accent-danger, #e74c3c);
+  color: var(--color-danger);
 }
 
 .pivot-toolbar {
@@ -464,17 +466,18 @@ onMounted(loadAll);
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--color-border);
+  /* Fond blanc, comme la barre d\'actions des listes (pas de fond teinté). */
+  background-color: var(--color-surface);
 }
 .selection-badge {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 .pivot-action-error {
-  font-size: 13px;
-  color: var(--accent-danger, #e74c3c);
+  font-size: var(--text-sm);
+  color: var(--color-danger);
 }
 
 .table-wrapper {
@@ -485,11 +488,11 @@ onMounted(loadAll);
 .pivot-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .pivot-table th, .pivot-table td {
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--color-border);
   padding: 8px 12px;
   text-align: left;
   white-space: nowrap;
@@ -498,19 +501,24 @@ onMounted(loadAll);
 .pivot-table th {
   position: sticky;
   top: 0;
-  background-color: var(--bg-surface);
-  color: var(--text-secondary);
-  font-weight: 600;
+  /* En-tête comme celui des listes (architecture.md § 30, « Listes ») : fond blanc, libellés à
+     l'encre du module, filet plus marqué en bas. Le quadrillage des cellules reste : un tableau
+     croisé se lit comme une matrice. */
+  background-color: var(--color-surface);
+  color: var(--hue-ink, var(--color-text-secondary));
+  font-size: var(--text-xs);
+  font-weight: 700;
+  box-shadow: inset 0 -1px 0 0 var(--color-border-strong);
   z-index: 1;
 }
 
 .pivot-label-cell {
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 
 .pivot-measure-cell {
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   text-align: right;
 }
 
@@ -519,12 +527,12 @@ onMounted(loadAll);
 }
 
 .pivot-cell.is-selected {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
 
 .pivot-cell.is-hatched {
-  background-image: repeating-linear-gradient(45deg, #cccccc55, #cccccc55 6px, #ffffff55 6px, #ffffff55 12px);
+  background-image: repeating-linear-gradient(45deg, var(--color-hatch-dark), var(--color-hatch-dark) 6px, var(--color-hatch-light) 6px, var(--color-hatch-light) 12px);
 }
 
 .pivot-cell-inner {
@@ -546,8 +554,8 @@ onMounted(loadAll);
 }
 
 .pivot-cell-list-summary {
-  color: var(--text-secondary);
-  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
 }
 
 .btn-edit-cell {
@@ -555,18 +563,21 @@ onMounted(loadAll);
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--text-xs);
   padding: 2px 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   line-height: 1;
 }
 .btn-edit-cell:hover {
-  background-color: var(--bg-secondary, rgba(0,0,0,0.06));
+  background-color: var(--color-bg-subtle);
 }
 
 .pivot-empty {
   text-align: center;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   padding: 24px;
 }
+
+/* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
+.btn-edit-cell { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; }
 </style>

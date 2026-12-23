@@ -1,5 +1,5 @@
 """
-Wizard « Affectation des élèves aux classes » (Pré-rentrée) — sur le modèle du moteur EDT/Index
+Wizard « Affecter les élèves aux classes » (Pré-rentrée) — sur le modèle du moteur EDT/Index
 Éducation (voir la comparaison UnDeuxTemps/EDT/Charlemagne menée en amont) : une liste de critères
 pondérés, chacun réglable en mode « Répartir » (dispersion, hétérogénéité recherchée) ou
 « Regrouper » (concentration), plus des contraintes nominatives dures (StudentGroupingConstraint,
@@ -344,7 +344,7 @@ class WizardStudentClassAssignment(TransientModel):
     _field_info.update({f"{key}_mode": {"label": label, "type": "select", "options": CRITERION_MODE_OPTIONS} for key, label, _ in CRITERIA})
     __actions__ = [{
         "id": "assign_students_to_classes",
-        "label": N_("Affectation des élèves aux classes"),
+        "label": N_("Affecter les élèves aux classes"),
         "type": "wizard",
         "steps": [
             {

@@ -756,6 +756,43 @@ def seed_demo_data():
             "VALUES (:eps_id, :eps_id, 0, 4, 0, 0, 0, 'NONE', 'NONE', 'NONE')"
         ), {"eps_id": subject_ids["EPS"]})
 
+        # Contrainte 4 : Physique-Chimie et SVT pas la même demi-journée — en vœu (optionnelle),
+        # pas en règle stricte : un exemple de contrainte souple.
+        db.execute(text(
+            "INSERT INTO subject_to_subject_constraints (target_subject_a_id, target_subject_b_id, is_optional, incompatible_same_day, incompatible_same_half_day, incompatible_two_consecutive_days, weekly_order, group_course_order, max_separation) "
+            "VALUES (:pc_id, :svt_id, 1, 0, 1, 0, 'NONE', 'NONE', 'NONE')"
+        ), {"pc_id": subject_ids["PC"], "svt_id": subject_ids["SVT"]})
+
+        # Contrainte 5 : au plus 4 h cumulées de Maths et de Français par jour.
+        db.execute(text(
+            "INSERT INTO subject_to_subject_constraints (target_subject_a_id, target_subject_b_id, is_optional, max_hours_per_day, incompatible_same_day, incompatible_same_half_day, incompatible_two_consecutive_days, weekly_order, group_course_order, max_separation) "
+            "VALUES (:maths_id, :fran_id, 0, 4.0, 0, 0, 0, 'NONE', 'NONE', 'NONE')"
+        ), {"maths_id": subject_ids["MATHS"], "fran_id": subject_ids["FRAN"]})
+
+        # Contrainte 6 : pas deux cours de langue à la suite — ni Anglais puis Français, ni
+        # Français puis Anglais.
+        db.execute(text(
+            "INSERT INTO subject_to_subject_constraints (target_subject_a_id, target_subject_b_id, is_optional, prevent_consecutive_a_then_b, prevent_consecutive_b_then_a, incompatible_same_day, incompatible_same_half_day, incompatible_two_consecutive_days, weekly_order, group_course_order, max_separation) "
+            "VALUES (:ang_id, :fran_id, 0, 1, 1, 0, 0, 0, 'NONE', 'NONE', 'NONE')"
+        ), {"ang_id": subject_ids["ANG"], "fran_id": subject_ids["FRAN"]})
+
+        # Contrainte 7 : Arts Plastiques et Technologie pas le même jour, pour les seules classes de
+        # 6A et 6B — un exemple de contrainte limitée à certaines classes (sans classe désignée,
+        # une contrainte s'applique à toutes).
+        db.execute(text(
+            "INSERT INTO subject_to_subject_constraints (target_subject_a_id, target_subject_b_id, is_optional, incompatible_same_day, incompatible_same_half_day, incompatible_two_consecutive_days, weekly_order, group_course_order, max_separation) "
+            "VALUES (:arts_id, :techno_id, 0, 1, 0, 0, 'NONE', 'NONE', 'NONE')"
+        ), {"arts_id": subject_ids["ARTS"], "techno_id": subject_ids["TECHNO"]})
+        arts_techno_id = db.execute(text(
+            "SELECT id FROM subject_to_subject_constraints WHERE target_subject_a_id = :arts_id AND target_subject_b_id = :techno_id"
+        ), {"arts_id": subject_ids["ARTS"], "techno_id": subject_ids["TECHNO"]}).scalar()
+        for division_code in ("6A", "6B"):
+            db.execute(text(
+                "INSERT INTO subject_constraint_division_associations (constraint_id, division_id) "
+                "SELECT :constraint_id, id FROM divisions WHERE code = :code"
+            ), {"constraint_id": arts_techno_id, "code": division_code})
+        db.commit()
+
         # 14. Compte de connexion locale de démonstration (voir architecture.md, provider "local")
         # — identifiants en clair UNIQUEMENT ici, dans un jeu de démo : le hash Argon2id est
         # calculé au moment du seed (comme tout champ calculé-et-stocké inséré en SQL brut, voir

@@ -42,6 +42,11 @@ const GUIDES = {
     label: { fr: "Guide du chef d'établissement", en: 'School head guide' },
     group: { fr: 'Utiliser', en: 'Use' },
   },
+  'tablette_et_telephone.md': {
+    slug: 'tablet-and-phone',
+    label: { fr: 'Sur tablette et téléphone', en: 'On tablet and phone' },
+    group: { fr: 'Utiliser', en: 'Use' },
+  },
   'comment_le_logiciel_calcule.md': {
     slug: 'how-the-software-computes',
     label: { fr: 'Comment le logiciel calcule', en: 'How the software computes' },

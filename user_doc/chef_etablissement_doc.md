@@ -114,7 +114,9 @@ heures, dates et nombres suivent les conventions anglaises (« 08:30 », « 17/1
 ## 3. Prise en main de l'interface
 
 L'application s'organise en une arborescence à gauche et un ou plusieurs panneaux à droite selon
-l'écran sélectionné.
+l'écran sélectionné. Sur tablette et téléphone, la disposition s'adapte (menu en tiroir, une liste ou
+une fiche à la fois, un jour par écran) : voir le guide
+[Skolastix sur tablette et téléphone](tablette_et_telephone.md).
 
 **Arborescence** (barre latérale, repliable via le bouton en haut à gauche) : en tête, l'entrée
 **Tableau de bord** (voir ci-dessous), puis trois groupes de
@@ -122,7 +124,8 @@ premier niveau — **Emploi du temps**, **Pré-rentrée**, **Paramètres** — c
 en cliquant sur son en-tête. À l'intérieur, certaines entrées sont elles-mêmes des sous-groupes à
 onglets (ex. « Classes » → « Liste » / « Vœux et contraintes »), d'autres sont des écrans directs
 (ex. « Matériels ») ou des actions qui ouvrent un assistant plutôt qu'un écran de consultation
-(ex. « Placement automatique »). L'entrée active est surlignée.
+(ex. « Placement automatique ») : celles-ci sont repérées par l'icône **▶**. L'entrée active est
+surlignée.
 
 **Panneaux et le mode maître/détail** : la plupart des écrans de type « Liste » affichent un
 panneau **maître** (la liste des enregistrements, à gauche ou en haut) et un panneau **détail**
@@ -131,6 +134,48 @@ remplit le formulaire de détail en face. Certains écrans combinent trois panne
 contraintes » : liste des ressources, grille de préférences, et formulaire de contraintes
 numériques). D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et
 ne suivent pas ce schéma.
+
+**Barre d'actions d'une liste** : au-dessus de chaque liste, la barre regroupe à gauche la
+sélection en cours, « Regrouper par », « Filtrer » et la bascule vue arbre / vue liste, et à droite
+un menu **Actions** (engrenage). Ce menu propose, dans l'ordre :
+- les **actions groupées** propres à l'écran, qui s'appliquent aux lignes sélectionnées (elles
+  n'apparaissent que s'il y a une sélection) ;
+- sous « Imprimer », les documents imprimables ;
+- sous « Importer / Exporter », les exports et l'import (voir « Importer et exporter des données ») ;
+- en dernier, en rouge, **Supprimer les N lignes sélectionnées**.
+
+L'impression et l'export portent sur les lignes sélectionnées, ou sur toute la liste s'il n'y en a
+aucune : le nombre entre parenthèses (« Imprimer (2) ») rappelle la sélection. Quand le panneau
+est trop étroit pour tout afficher, les boutons n'affichent plus que leur icône — survolez-les
+pour lire leur nom — et le compteur de sélection devient « ✓ 3 ». Rien ne disparaît : élargissez
+le panneau (en faisant glisser la séparation) pour retrouver les libellés. Le bouton de réglage au
+bout de l'en-tête de la liste choisit les colonnes affichées ; la liste des colonnes s'affiche en
+entier, avec un ascenseur seulement si la fenêtre est trop basse.
+
+**En-tête d'une fiche** : la fiche affiche à gauche le nom de l'élément ouvert, et à droite :
+- **Actions** : les actions propres à l'élément (assistants), sous « Imprimer » ses documents
+  imprimables, et en dernier, en rouge, **Supprimer** l'élément (après confirmation) ;
+- la **croix** : annuler les modifications en cours (retour aux valeurs enregistrées) ;
+- la **coche** : enregistrer — ou **Ctrl+S** au clavier.
+
+La croix et la coche n'apparaissent que lorsque vous avez modifié quelque chose (ou lorsque vous
+créez un élément) : leur apparition signale une saisie pas encore enregistrée.
+
+**Supprimer plusieurs éléments d'un coup** : sélectionnez les lignes (cases à cocher, ou
+Ctrl+clic, Maj+clic pour une plage), puis choisissez **Actions › Supprimer les N lignes
+sélectionnées**, en rouge en bas du menu de la barre de la liste — ou, dans la fiche d'édition groupée qui s'affiche à droite, sur
+**Actions › Supprimer les N éléments**. Skolastix demande confirmation, en indiquant s'il y a lieu
+le nombre de séances qui seront retirées de la grille. La suppression est « tout ou rien » : si un
+seul des éléments ne peut pas être supprimé, aucun ne l'est, et le motif est affiché.
+
+**Ne pas perdre une saisie** : si vous quittez une fiche modifiée sans l'enregistrer — autre page
+du menu, autre ligne de la liste, nouvel élément, bouton Retour du navigateur —, Skolastix vous
+demande quoi faire, même si la modification se trouve sur un autre onglet de la fiche :
+**Enregistrer** (si un champ obligatoire est vide, vous restez sur la fiche, l'onglet concerné
+affiché avec le message d'erreur), **Abandonner les modifications** ou **Rester sur la page**. Si
+vous rafraîchissez la page, fermez l'onglet ou tapez une autre adresse, c'est le navigateur qui
+vous avertit, avec son propre message : il ne propose que de partir ou de rester. Rien n'est
+jamais enregistré à votre place.
 
 ### Le tableau de bord
 
@@ -141,8 +186,10 @@ C'est la page qui s'ouvre à la connexion. Elle répond à trois questions : **o
 campagne ?**, **qu'est-ce qui reste à traiter ?** et **l'emploi du temps est-il bon ?** Tout y est
 recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
 
-- **Les étapes d'avancement**, en haut à gauche, en serpentin : Établissement, Services, Cours sur la
-  première ligne, puis Placement, Salles, Remontée STS-web sur la seconde, de droite à gauche. Le trait
+- **Les étapes d'avancement**, en haut à gauche, en serpentin (trois ou deux par ligne, une ligne
+  sur deux de droite à gauche) : Établissement, MEF, Services, Élèves, Cours, Placement, Salles,
+  Remontée STS-web. Les étapes de la pré-rentrée (MEF, Services, Élèves, Cours) donnent aussi
+  leurs pastilles au menu « Pré-rentrée » (§6). Le trait
   qui les relie est vert jusqu'à la première étape qui n'est pas terminée. Chaque étape est *à faire*, *en cours* ou *terminée*, d'après vos données (jamais cochée à
   la main) : une étape est terminée quand elle a commencé et qu'il ne lui reste aucun point
   *bloquant* ou *à corriger*. Cliquer sur une étape ne montre que ses points à traiter ; un second
@@ -162,8 +209,8 @@ recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
   au-delà de la tolérance » ouvre l'écran **Emploi du temps › Qualité**, qui liste chaque enseignant
   et chaque groupe d'élèves de même emploi du temps, du plus grand trou au plus petit.
 
-Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › Liste
-des services**, **Pré-rentrée › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
+Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › 2. Services
+› Liste des services**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
 lancer l'assistant), **Emploi du temps › Qualité** et **Emploi du temps › Règles strictes
 enfreintes** (chaque cours placé qui enfreint une règle stricte, avec les règles en cause).
 
@@ -179,6 +226,10 @@ Avant de saisir la moindre classe ou le moindre enseignant, quelques réglages s
 le reste : le calendrier de l'année, les horaires de la grille, la liste des disciplines
 enseignées. C'est la première chose à faire à l'ouverture d'une nouvelle base — vous pouvez aussi
 dès maintenant créer des comptes pour vos collègues (voir [§10.1](#101-comptes--droits)).
+
+Ces réglages sont dans le menu **Paramètres** : Grille horaire, Établissements, **Calendrier**
+(Vacances scolaires, Calendrier des semaines, Périodes, Alternances), Config globale, **Référentiels** (dont
+les Disciplines) et Comptes & droits.
 
 ### 4.1 Grille horaire
 
@@ -256,7 +307,7 @@ Fonctionnement du panneau de droite :
 - Supprimer une période fusionne son intervalle avec la période voisine.
 - Un bouton « Enregistrer » valide l'ensemble des changements en une fois.
 
-À ne pas confondre avec les **Alternances** (semaines A/B, sous « Référentiels », §10.2) : les
+À ne pas confondre avec les **Alternances** (semaines A/B, juste en dessous dans « Calendrier ») : les
 Périodes découpent le calendrier (trimestres/semestres), les Alternances gèrent la parité des
 semaines — les deux se combinent mais sont deux notions indépendantes.
 
@@ -264,9 +315,15 @@ semaines — les deux se combinent mais sont deux notions indépendantes.
 
 Deux façons de peupler la base avec les classes, enseignants, salles et matières de
 l'établissement : importer un flux STS-web existant (le plus rapide si l'académie le fournit),
-ou saisir manuellement chaque ressource.
+ou saisir manuellement chaque ressource. Toutes ces ressources se trouvent dans le menu
+**Ressources** : Classes, Groupes, Enseignants, Personnel non enseignant, Salles, Matières et
+Matériels.
 
 ### 5.1 Importer depuis STS-web (recommandé)
+
+Menu **Import / exports › Flux STS-Web › Importer un flux STS-web**. Les échanges avec SIECLE
+(import des élèves et responsables, export du rattachement élèves/groupes) sont dans **Import /
+exports › Flux SIECLE BEE**, et la configuration OMOGEN directement dans **Import / exports**.
 
 **Fonctionnalité expérimentale** : le format d'échange STS-web n'est pas publié officiellement
 par le Ministère : l'import est reconstitué à partir de l'analyse d'autres logiciels d'emploi du
@@ -309,11 +366,14 @@ manuellement en pré-rentrée.
 ### 5.2 Classes
 
 <!-- SCREENSHOT: divisions-list -->
-![Classes — Liste](screenshots/chef_etablissement/divisions-list.png)
+![Classes](screenshots/chef_etablissement/divisions-list.png)
 
-Une **classe** (Division) regroupe un ensemble d'élèves suivant le même parcours. Colonnes
-principales de la liste : Code de la classe, Nom de la classe, Nombre d'élèves, Couleur,
-Établissement.
+Une **classe** (Division) regroupe un ensemble d'élèves suivant le même parcours. La liste
+affiche le nom de la classe (les autres colonnes s'ajoutent par le sélecteur de colonnes). La
+fiche compte six onglets : **Général** (identification, professeur principal, salle préférée),
+**Effectifs** (nombre d'élèves, effectifs par MEF, MEF et services liés), **Élèves** (partitions
+et élèves de la classe), **Contraintes mobiles** et **Contraintes fixes** (voir §7.1), et
+**Cours** (la liste, en consultation, des cours de la classe).
 
 Une classe peut être découpée en **parties de classe** — un découpage (Partition) de la classe
 en parts (ex. dédoublement en deux, LV2, spécialités), chaque part étant elle-même une
@@ -333,25 +393,34 @@ Un groupe peut être créé manuellement ou généré automatiquement par l'appl
 lors de la génération des groupes de spécialité, §6.6) — un groupe auto-généré qui ne contient
 plus aucune partie de classe est automatiquement supprimé.
 
-*L'onglet « Vœux et contraintes » de cet écran est présent dans le menu mais son panneau n'est pas
-encore implémenté dans cette version — voir [§7.2](#72-groupes--vœux-et-contraintes).*
+La fiche d'un groupe compte deux onglets : **Général** (les champs ci-dessus et les parties de
+classe qui le composent) et **Cours** (la liste, en consultation, des cours auxquels il
+participe). Les groupes ne portent ni vœux horaires ni contraintes :
+ceux-ci se saisissent sur les classes, les enseignants, les salles ou les cours (§7).
 
 ### 5.4 Enseignants
 
 <!-- SCREENSHOT: teachers-list -->
 ![Enseignants — Liste](screenshots/chef_etablissement/teachers-list.png)
 
-La fiche enseignant, particulièrement riche, est organisée en plusieurs onglets : état civil,
-coordonnées, dossier administratif (corps, grade, fonction, quotité de service...), en plus du
-rattachement à une ou plusieurs disciplines (utilisé notamment par la synthèse TRMD, §6.3).
-Un enseignant dispose d'une action d'impression de son propre emploi du temps (PDF).
+La fiche enseignant, particulièrement riche, est organisée en plusieurs onglets : état civil et
+coordonnées, enseignements (dont le rattachement à une ou plusieurs disciplines, utilisé
+notamment par la synthèse TRMD, §6.3), dossier administratif (corps, grade, fonction, quotité de
+service...), **horaires** (en deux blocs : les volumes horaires annexes
+— ARA, ARE, missions, service dans un autre établissement — et les préférences d'affectation —
+plafond d'HSA, incompatibilités, préférences par niveau), puis **contraintes mobiles** (les
+contraintes numériques de l'enseignant) et **contraintes fixes** (sa grille de vœux horaires) —
+voir §7.2. Un enseignant dispose d'une action d'impression de son propre emploi du temps (PDF).
 
 ### 5.5 Personnel non enseignant
 
-Ressource dédiée aux personnels de la vie scolaire (surveillance, AESH...) — champs : Prénom, Nom
-de famille, Rôle/Fonction (ex. « AESH »), Établissement, Compte utilisateur associé. Un membre du
-personnel non enseignant peut être rattaché à un ou plusieurs cours (ex. accompagnement d'un
-cours par un AESH) et bénéficie lui aussi d'une action d'impression de son emploi du temps.
+Ressource dédiée aux personnels de la vie scolaire (surveillance, AESH...). La liste affiche le
+prénom, le nom et le rôle (les autres colonnes s'ajoutent par le sélecteur de colonnes) ; la fiche
+compte trois onglets : **Général** (identité, rôle/fonction — ex. « AESH » —, établissement,
+compte utilisateur associé, langue des documents), **Contraintes fixes** (sa grille de vœux
+horaires, voir §7.3) et **Cours** (la liste, en consultation, des cours auxquels il est rattaché —
+ex. accompagnement d'un cours par un AESH). Il bénéficie lui aussi d'une action d'impression de
+son emploi du temps.
 
 ### 5.6 Salles
 
@@ -362,33 +431,72 @@ illimitée), Type de salle (référentiel dédié), Groupe de salle (rattachemen
 Points d'attention : une salle qui regroupe des salles filles (« groupe de salles ») ne peut pas
 avoir de type propre ; toutes les salles d'un même groupe doivent partager la même capacité (ou
 être toutes à capacité illimitée). La liste s'affiche sous forme d'arbre pour refléter cette
-hiérarchie.
+hiérarchie ; elle montre le nom, la capacité et le type (les autres colonnes s'ajoutent par le sélecteur
+de colonnes).
+
+La fiche d'une salle compte trois onglets : **Général** (identification et emplacement),
+**Contraintes fixes** (sa grille de vœux horaires, voir §7.4) et **Cours** (en consultation, les
+cours qui demandent cette salle et le nombre de salles demandées).
 
 ### 5.7 Matières
 
-Champs principaux : Code de la matière, Code nomenclature (code officiel SIECLE/STS), Libellé
-court, Libellé long, Code couleur, Matière ETP, **Matière de Spécialité** (utilisée pour les
-vœux et groupes de spécialité, §6.4/§6.6), Poids pédagogique, Exclure de la remontée STS,
-**Discipline** de rattachement (obligatoire — voir §4.3 pour la distinction Discipline/Matière),
-Famille.
+La liste affiche le libellé court et la discipline (les autres colonnes s'ajoutent par le
+sélecteur de colonnes). La fiche compte quatre onglets :
+
+- **Général** — Identification (code de la matière, code nomenclature — code officiel
+  SIECLE/STS —, libellés court et long, couleur), Classement (**discipline** de rattachement,
+  obligatoire — voir §4.3 pour la distinction Discipline/Matière —, famille) et Caractéristiques
+  (**matière de spécialité**, utilisée pour les vœux et groupes de spécialité, §6.4/§6.6 ;
+  matière ETP ; poids pédagogique ; exclusion de la remontée STS) ;
+- **Services MEF** — les MEF qui enseignent la matière, avec niveau, effectif attendu et durée
+  hebdomadaire ; cliquer une ligne ouvre l'édition ;
+- **Cours** — en consultation, les cours de la matière (classes, groupes, professeurs) ;
+- **Contraintes** — en consultation, les contraintes 2 à 2 où la matière figure (en A ou en B),
+  chacune résumée en clair (ex. « Pas Maths juste après EPS », « Vœu — Phys-Chimie et SVT pas la
+  même demi-journée ») avec les classes concernées ; cliquer une ligne ouvre cette contrainte dans
+  l'écran « Contraintes 2 à 2 » pour la modifier, le lien « Ouvrir dans son écran » ouvre cet
+  écran.
 
 Un second onglet « Contraintes 2 à 2 » gère les incompatibilités entre paires de matières — voir
-[§7.6](#76-matières--contraintes-deux-à-deux).
+[§7.5](#75-matières--contraintes-deux-à-deux).
 
 ### 5.8 Matériels
 
 Ressource simple (Code du matériel, Nom, Quantité disponible) rattachée aux cours/séances qui en
-ont besoin (vidéoprojecteur, matériel de sport...), indépendamment des salles. Une action
-d'impression de l'emploi du temps par matériel est disponible.
+ont besoin (vidéoprojecteur, matériel de sport...), indépendamment des salles. La fiche compte
+deux onglets : **Général** (code, nom, quantité disponible) et **Cours** (la liste, en
+consultation, des cours qui utilisent ce matériel). Une action d'impression de l'emploi du temps
+par matériel est disponible.
 
 ## 6. Préparer la rentrée (Étape 3)
 
 Une fois les ressources de base en place, la pré-rentrée détermine les besoins en heures
-d'enseignement et génère automatiquement l'essentiel des cours et des groupes à placer. Ordre
-logique recommandé : **MEF** → rattacher les classes et saisir les **Services** → contrôler via
-les tableaux croisés et le **TRMD** → **seuils de spécialité** et vœux des **élèves** (lycée) →
-**générer les groupes de spécialité** si besoin → **générer les cours** → **affecter les
-professeurs**.
+d'enseignement et génère automatiquement l'essentiel des cours et des groupes à placer.
+
+**Le menu « Pré-rentrée » suit l'ordre du travail**, en cinq sous-groupes numérotés :
+
+| Sous-groupe | Contenu, dans l'ordre |
+|---|---|
+| 1. Structure | MEF (§6.1) |
+| 2. Services | Services par classe, Liste des services (§6.2), ▶ Affecter les professeurs (§6.6) |
+| 3. Contrôler | TRMD (§6.3), puis les quatre tableaux croisés (§6.2) |
+| 4. Élèves | Élèves (§6.4), Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, Seuils de spécialité (§6.5), ▶ Générer les groupes de spécialité (§6.6) |
+| 5. Générer | ▶ Générer les cours (§6.6) |
+
+Le menu vous dit aussi où vous en êtes :
+- une **pastille** devant chaque sous-groupe donne l'état de l'étape correspondante du tableau de
+  bord : cercle vide *à faire*, point orange *en cours*, coche verte *terminée* (« 3. Contrôler »
+  n'en a pas : on y consulte seulement) ;
+- un **compteur** à droite d'un écran signale des points à traiter qu'il permet de régler (ex. le
+  nombre de services sans enseignant à côté de « Liste des services ») ; rouge s'il faut corriger,
+  orange s'il faut vérifier ; survolez-le pour lire le détail ;
+- l'icône **▶** repère les **assistants**, qui modifient vos données (génération, affectation),
+  par opposition aux écrans de saisie et de consultation.
+
+Deux règles d'ordre à retenir : **affectez les professeurs avant de générer les cours** (la
+génération recopie dans chaque cours les enseignants de son service ; une affectation faite après
+coup n'atteint pas les cours déjà générés) ; et **générer les groupes de spécialité crée des
+services** : repassez par « 3. Contrôler » avant de générer les cours.
 
 ### 6.1 MEF
 
@@ -411,9 +519,11 @@ gabarit MEF avant d'affiner les Services classe par classe (§6.2).
 
 Un **Service** est l'affectation opérationnelle réelle (matière + classe ou groupe +
 professeur(s)), toujours dérivée d'un MefService (§6.1) — jamais créé ou supprimé directement.
-Cinq écrans, à utiliser dans cet ordre :
+Les deux premiers écrans sont dans « 2. Services », les quatre tableaux croisés dans
+« 3. Contrôler » :
 
-1. **Services par classe** (écran principal de saisie) — panneau maître/détail : la liste des
+1. **Services par classe** (écran principal de saisie ; la **Liste des services**, juste en
+   dessous dans le menu, les montre tous à plat) — panneau maître/détail : la liste des
    classes à gauche (avec Nom, MEF, Effectif prévisionnel, Effectif calculé), et à droite tous
    les Services de la classe sélectionnée, éditables en ligne (matière, discipline, effectif, les
    3 durées hebdomadaires — classe entière / effectif réduit / dédoublé —, pondération,
@@ -470,7 +580,7 @@ souhaitez traiter — sinon la génération automatique ignore cette matière (a
 
 ### 6.6 Génération automatique des cours et des groupes
 
-Trois actions, chacune sous forme d'un assistant :
+Trois assistants (icône ▶ dans le menu), dans l'ordre où les lancer :
 
 - **Générer les groupes de spécialité** (à lancer *avant* « Générer les cours » si vous avez des
   spécialités lycée) — 3 étapes : sélection du niveau, aperçu des groupes qui seraient créés à
@@ -479,12 +589,13 @@ Trois actions, chacune sous forme d'un assistant :
   répartition se fait au fil de l'eau (« glouton »), sans corréler les différents vœux de
   spécialité d'un même élève entre eux — relancer l'assistant après un changement d'effectif peut
   faire migrer un élève d'un groupe à un autre.
+- **Affecter les professeurs** (sous-groupe « 2. Services ») — 3 étapes : simulation (aucune
+  écriture), résultat de la simulation sous forme de propositions que vous pouvez cocher/décocher
+  individuellement, puis application. Ne porte que sur les Services non verrouillés. À lancer
+  *avant* « Générer les cours ».
 - **Générer les cours** — **supprime tous les cours existants** puis régénère l'intégralité des
   cours à partir des Services (§6.2) saisis. L'assistant affiche explicitement le nombre de cours
   qui seraient supprimés avant de confirmer. À ne lancer qu'une fois les Services stabilisés.
-- **Affecter les professeurs** — 3 étapes : simulation (aucune écriture), résultat de la
-  simulation sous forme de propositions que vous pouvez cocher/décocher individuellement, puis
-  application. Ne porte que sur les Services non verrouillés.
 
 ### 6.7 Cours — consulter et ajuster la liste générée
 
@@ -494,6 +605,13 @@ Trois actions, chacune sous forme d'un assistant :
 Après génération, chaque cours peut être ajusté individuellement : ressources rattachées
 (professeur(s), classe(s)/groupe(s), salle souhaitée, matériel), durée, type de semaine
 (y compris « Quinzaine à déterminer », laissée au solveur pour trancher A ou B).
+
+La liste, à gauche, sert à trouver et sélectionner les cours ; elle ne se modifie pas
+directement. Toute modification se fait dans la fiche du cours, à droite, dont les onglets
+regroupent les ressources, le placement, les **contraintes fixes** (sa grille de vœux horaires,
+voir §7.6), les **contraintes** (en consultation : les contraintes entre cours où il figure, voir
+§7.6 — cliquer sur une ligne l'ouvre dans l'écran Cours › Contraintes), la décomposition, les
+données administratives et les élèves.
 
 **Décomposer un cours** (bouton disponible tant que le cours n'est pas encore placé) : un cours
 peut être « composé », c'est-à-dire regroupé plusieurs sous-enseignements sous un même cours
@@ -530,48 +648,63 @@ peindre alors une valeur homogène fusionne à nouveau l'affichage. Peindre un v
 précise (A ou B) alors qu'un vœu « Toutes les semaines » existait déjà le scinde automatiquement
 en A/B, sans perdre l'autre semaine.
 
-En complément de la grille, un second panneau porte des **contraintes numériques globales** par
-ressource (heures maximum par jour, demi-journée, jours de présence...) — voir le détail par
-ressource ci-dessous, ces deux mécanismes sont indépendants.
+Pour les classes, les enseignants, le personnel non enseignant et les salles, la grille se trouve
+dans la fiche de la ressource, onglet **Contraintes fixes**. Les classes et les enseignants ont en
+plus des **contraintes numériques globales** (heures maximum par jour, demi-journée, jours de
+présence...), dans l'onglet **Contraintes mobiles** de leur fiche — voir le détail par ressource
+ci-dessous, ces deux mécanismes sont indépendants.
 
 ### 7.1 Classes — vœux et contraintes
 
 <!-- SCREENSHOT: divisions-preferences -->
-![Classes — Vœux et contraintes](screenshots/chef_etablissement/divisions-preferences.png)
+![Classes — Contraintes fixes](screenshots/chef_etablissement/divisions-preferences.png)
 
-Grille de vœux horaires, plus un panneau de contraintes numériques : maximum horaire par jour,
-horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine.
+Tout se saisit dans la fiche de la classe (§5.2), sans écran séparé :
 
-### 7.2 Groupes — vœux et contraintes
+- onglet **Contraintes fixes** : la grille de vœux horaires. Elle apparaît une fois la classe
+  enregistrée ; en modification groupée, peindre une case s'applique à toutes les classes
+  sélectionnées ;
+- onglet **Contraintes mobiles** : les contraintes numériques — maximum horaire par jour,
+  horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine.
 
-*Cet onglet est présent dans le menu mais son panneau n'est pas encore implémenté dans cette
-version de l'application — pas de vœux/contraintes possibles sur un Groupe pour l'instant (les
-vœux des classes qui le composent, §7.1, s'appliquent indirectement via leurs parties de
-classe).*
+### 7.2 Enseignants — vœux et contraintes
 
-### 7.3 Enseignants — vœux et contraintes
+Tout se saisit dans la fiche de l'enseignant (§5.4), sans écran séparé :
 
-Même grille de vœux horaires que les Classes, avec un panneau de contraintes numériques plus
-riche : maximum horaire par jour/demi-journée, **maximum présentiel** (nombre de jours de
-présence dans l'établissement), et **plages libres garanties** (demi-journées à préserver
-systématiquement libres).
+- onglet **Contraintes fixes** : la grille de vœux horaires, la même que pour les classes. Elle
+  apparaît une fois l'enseignant enregistré ; si plusieurs enseignants sont sélectionnés dans la
+  liste (modification groupée), peindre une case s'applique à tous ;
+- onglet **Contraintes mobiles** : les contraintes numériques, plus riches que celles des
+  classes — elles ajoutent au maximum horaire par jour/demi-journée le **maximum présentiel**
+  (nombre de jours de présence dans l'établissement) et les **plages libres garanties**
+  (demi-journées à préserver systématiquement libres).
 
-### 7.4 Personnel non enseignant — vœux
+### 7.3 Personnel non enseignant — vœux
 
-Grille de vœux horaires uniquement (pas de panneau de contraintes numériques, à la différence des
-Classes/Enseignants).
+Grille de vœux horaires uniquement (pas de contraintes numériques, à la différence des
+Classes/Enseignants), dans la fiche du membre du personnel (§5.5), onglet **Contraintes fixes**.
+Elle apparaît une fois la fiche enregistrée ; en modification groupée, peindre une case s'applique
+à tous les membres sélectionnés.
 
-### 7.5 Salles — vœux
+### 7.4 Salles — vœux
 
 Grille de vœux horaires uniquement (occupations à éviter/préférer par créneau, ex. salle
-réservée en priorité à certains cours).
+réservée en priorité à certains cours), dans la fiche de la salle (§5.6), onglet **Contraintes
+fixes**. Elle apparaît une fois la salle enregistrée ; en modification groupée, peindre une case
+s'applique à toutes les salles sélectionnées.
 
-### 7.6 Matières — contraintes deux à deux
+### 7.5 Matières — contraintes deux à deux
 
 Écran différent des précédents : pas de grille horaire (une matière n'a pas d'emploi du temps
 propre), mais un formulaire de contraintes **entre deux matières précises**, éventuellement
-restreint à certaines classes. Groupes de réglages :
+restreint à certaines classes. La liste et le haut de la fiche résument chaque contrainte en clair
+(**Nature**, ex. « Pas Maths juste après EPS ») ; en dessous, un onglet par type de règle
+(Incompatibilités, Succession, Horaires max., Ordre). Chaque onglet indique le nombre de réglages
+actifs qu'il porte, la fiche s'ouvre sur le premier onglet utile, et les réglages actifs ressortent
+(les autres sont estompés, mais restent modifiables). Réglages :
 
+- **Cible et périmètre** : les deux matières, les **classes concernées** (laisser vide pour que
+  la contrainte s'applique à toutes les classes) et le caractère optionnel de la contrainte.
 - **Incompatibilités** (un seul choix actif à la fois) : même demi-journée interdite, même jour
   interdit (coché par défaut), deux jours consécutifs interdits, ou un nombre minimum de
   demi-journées d'écart à respecter.
@@ -585,18 +718,20 @@ restreint à certaines classes. Groupes de réglages :
 - Une contrainte peut être marquée « souple » (pénalité) plutôt que « dure » (interdiction stricte
   pour le solveur).
 
-### 7.7 Cours — vœux et contraintes
+### 7.6 Cours — vœux et contraintes
 
-Deux onglets séparés, pour deux mécanismes différents :
+Deux mécanismes différents, à deux endroits :
 
-- **Vœux** : la même grille de vœux horaires que les autres ressources, mais **toujours à
-  l'échelle de l'année entière et de toutes les semaines** — les sélecteurs Semaine/Période sont
-  masqués sur cet écran, un vœu sur un cours ne peut pas être différent d'une semaine A à une
-  semaine B.
-- **Contraintes** : un formulaire de contraintes **entre deux cours précis** (même principe que
-  les contraintes deux à deux entre matières, §7.6, mais appliqué à des cours individuels plutôt
+- **Vœux** : onglet **Contraintes fixes** de la fiche du cours (menu Cours › Liste). C'est la
+  même grille de vœux horaires que les autres ressources, mais **toujours à l'échelle de l'année
+  entière et de toutes les semaines** — les sélecteurs Semaine/Période sont masqués, un vœu sur
+  un cours ne peut pas être différent d'une semaine A à une semaine B.
+- **Contraintes** (menu Cours › Contraintes) : un formulaire de contraintes **entre deux cours précis** (même principe que
+  les contraintes deux à deux entre matières, §7.5, mais appliqué à des cours individuels plutôt
   qu'à des matières entières) — ex. imposer ou interdire qu'ils partagent le même créneau,
   contraindre leur ordre dans la semaine, ou empêcher qu'ils se suivent immédiatement.
+  Une contrainte relie plusieurs cours et n'appartient à aucun : elle se crée et se modifie dans
+  cet écran ; la fiche de chaque cours concerné la rappelle dans son onglet **Contraintes**.
 
 ## 8. Construire l'emploi du temps (Étape 5)
 
@@ -620,8 +755,8 @@ chaque cours non encore placé, mais **ne touche jamais aux salles** (voir §8.2
 s'arrête dès qu'une première solution réalisable est trouvée (généralement en quelques secondes),
 avec un plafond de sécurité de 5 minutes si aucune solution réalisable n'est trouvée.
 
-**Comprendre le score affiché (`Score : ?H / ?M / ?S`)**, visible en permanence dans le
-Visualiseur (§9.1). Ses trois niveaux se lisent **dans l'ordre** : M ne compte qu'à H égal, et S
+**Comprendre le score affiché (`Score : ?H / ?M / ?S`)**, visible dans les réglages de la grille
+du Visualiseur, rubrique « Provisoire » (§9.1). Ses trois niveaux se lisent **dans l'ordre** : M ne compte qu'à H égal, et S
 qu'à H et M égaux.
 - **H (Hard)** = violations de contraintes **dures**. `0` = aucune violation dure — c'est
   l'objectif minimal. Un cours non placé ou une salle non résolue comptent chacun pour un point
@@ -636,8 +771,9 @@ qu'à H et M égaux.
 - **S (stabilité)** = nombre de cours éloignés de la place qu'ils occupaient avant le calcul. Il
   ne sert qu'à départager deux solutions égales sur H et M : le moteur ne sacrifie jamais un
   objectif pour éviter de déplacer un cours.
-- La liste des cours **encore non placés** reste visible dans le panneau latéral du Visualiseur —
-  c'est elle qu'il faut positionner à la main si le placement automatique n'a pas tout résolu.
+- La liste des cours **encore non placés** reste visible dans le volet « Cours à planifier » du
+  Visualiseur — c'est elle qu'il faut positionner à la main si le placement automatique n'a pas
+  tout résolu. Le sélecteur de chaque ressource indique combien de ses cours restent à placer.
 
 ### 8.2 Attribuer les salles
 
@@ -673,30 +809,115 @@ consulterez le plus souvent au quotidien.
 ### 9.1 Visualiseur (grille EDT)
 
 <!-- SCREENSHOT: timetable-grid -->
-![Grille de l'emploi du temps](screenshots/chef_etablissement/timetable-grid.png)
+![Grille de l'emploi du temps d'une classe](screenshots/chef_etablissement/timetable-grid.png)
 
-**Filtres de ressources** (menus déroulants à cases à cocher, cumulatifs) : Établissement,
-👨‍🏫 Enseignants, 🧑‍💼 Personnel non enseignant, 🎒 Classes, 🏢 Salles — si aucune ressource
-n'est cochée, tous les cours s'affichent. **Semaine** (Toutes / A / B) et **Période** filtrent en
-plus par découpage temporel.
+Le visualiseur occupe tout l'écran, sans marge autour de la grille. Au-dessus, la **barre de
+filtres** ne garde que ce qui change à chaque instant : *quelles ressources regarder*. Tout le reste (semaines, période, présentation, aides au placement) se règle dans un
+panneau ouvert par l'**engrenage**, en bout de barre.
 
-**Options d'affichage** :
-- **Ciblage auto** : en cliquant sur un cours, sélectionne automatiquement ses ressources
-  (classe, enseignant...) pour filtrer la vue sur elles.
-- **Placement assisté** : n'agit que si un seul cours est sélectionné — colore chaque créneau de
-  la grille selon le score qu'obtiendrait ce cours s'il y était déplacé (vert = optimal, orange =
-  sous-optimal, rouge = conflit), avec le détail des contraintes respectées/violées au survol.
-  Pratique pour trouver à la main une bonne place à un cours non placé ou à déplacer.
-- **Affichage Compact / Détaillé** : en Compact, les cours composés masquent leurs enfants
-  (§6.7) ; en Détaillé, ce sont les cours parents composés qui sont masqués au profit du détail
-  de leurs enfants.
-- **Mise en page** : assemblé sur la grille / une colonne par ressource / une grille par
-  ressource — utile en particulier avec plusieurs ressources sélectionnées à la fois.
+#### Choisir les ressources affichées
 
-**Score et réinitialisation** : le score `?H / ?M / ?S` (voir [§8.1](#81-placement-automatique)
-pour son interprétation) reste affiché en permanence ; le survol du score détaille les
-contraintes en cause. Le bouton « Réinitialiser » dépose tous les cours de la grille — à utiliser
-avec précaution.
+Un sélecteur par type de ressource : **Établissement** (s'il y en a plusieurs), **Enseignants**,
+**Personnels**, **Classes**, **Salles**. Chacun résume sa sélection (« Tous », le nom de la
+ressource, « 3 sélectionnés »). Les sélecteurs se cumulent ; si rien n'est coché nulle part, tous
+les cours s'affichent. À l'ouverture, le visualiseur montre l'emploi du temps de l'enseignant
+rattaché au compte connecté (« mon emploi du temps »), ou à défaut la première classe.
+
+<!-- SCREENSHOT: timetable-resource-picker -->
+![Visualiseur — sélecteur de classes avec recherche](screenshots/chef_etablissement/timetable-resource-picker.png)
+
+Dans le menu d'un sélecteur :
+- **Rechercher…** filtre la liste au fil de la frappe, sans tenir compte des majuscules ni des
+  accents ; le nombre de résultats s'affiche à côté (« 5 sur 8 »), et « Cocher les 5 résultats »
+  ne coche que ceux-là ;
+- les ressources déjà cochées restent **en tête de liste** ;
+- **Seulement**, au survol d'une ligne (ou la touche Entrée), affiche cette ressource et elle seule,
+  en un clic ;
+- chaque ligne indique en orange **combien de cours de cette ressource restent à placer** ;
+- au clavier : ↑ ↓ pour parcourir, Espace pour cocher, Échap pour fermer.
+
+Quand une seule ressource est choisie, des **flèches ◀ ▶** de part et d'autre du sélecteur passent à
+la précédente ou à la suivante (Alt + ← / Alt + →) : pratique pour relire l'emploi du temps classe
+par classe ou enseignant par enseignant.
+
+#### Les réglages de la grille
+
+<!-- SCREENSHOT: timetable-settings -->
+![Visualiseur — réglages de la grille](screenshots/chef_etablissement/timetable-settings.png)
+
+L'engrenage ouvre les **réglages de la grille**. Ils sont **mémorisés dans votre navigateur**, pour
+chaque base : vous les retrouvez tels quels en revenant sur le visualiseur, même le lendemain (pas
+les ressources choisies, qui repartent de « Tous »). Une pastille sur l'engrenage signale qu'au
+moins un réglage n'est plus à sa valeur par défaut ; **« Rétablir les réglages par défaut »**, en
+bas du panneau, remet tout à zéro.
+
+*Ce qui est affiché*
+- **Semaines** : deux interrupteurs, « Semaine A » (bleu ciel) et « Semaine B » (ambre), aux
+  couleurs des pastilles A et B des cours. Un clic éteint ou rallume une semaine ; une semaine
+  éteinte apparaît grisée et barrée. Les cours hebdomadaires restent toujours affichés, et une
+  semaine au moins reste allumée.
+- **Période** : choisissez un découpage (trimestres, semestres…), puis cochez les périodes voulues.
+
+Quand la semaine ou la période ne sont plus à leur valeur par défaut, une **puce** le rappelle dans
+la barre de filtres (« Semaine B seule × », « T1, T2 × ») : sa croix rétablit l'affichage complet.
+
+*Présentation*
+- **Mise en page**, en trois vignettes (le survol en donne l'explication) : *Assemblé sur la
+  grille* (tous les cours des ressources choisies sur une même grille), *Une colonne par ressource*
+  (chaque jour partagé en colonnes, une par ressource), *Une grille par ressource* (jusqu'à quatre
+  grilles côte à côte) — utile avec plusieurs ressources choisies à la fois.
+- **Cours composés** : *Compact* montre un cours composé (dédoublement…) comme une seule carte ;
+  *Détaillé* montre chacun de ses composants côte à côte (§6.7).
+- **Afficher le volet « Cours à planifier »** : *seulement s'il reste des cours à placer* (par
+  défaut), *toujours* ou *jamais*. Avec *jamais*, une languette « N à placer » au bord gauche de la
+  grille rouvre le volet le temps du placement.
+
+*Aide au placement*
+- **Placement assisté** (activé par défaut) : colore les créneaux selon le cours sélectionné ou
+  glissé — voir ci-dessous.
+- **Ciblage auto** : en cliquant sur un cours, filtre la vue sur toutes ses ressources (classe,
+  enseignant, salle…) ; désélectionner le cours vide ces filtres.
+
+*Provisoire* : le **score** `?H / ?M / ?S` (voir [§8.1](#81-placement-automatique) pour son
+interprétation ; son survol détaille les contraintes en cause) et le bouton **« Réinitialiser »**,
+qui dépose tous les cours de la grille — à utiliser avec précaution. Ces deux éléments sont appelés
+à évoluer.
+
+#### Sélectionner un cours : fiche T et carte de chaleur
+
+<!-- SCREENSHOT: timetable-course-sheet -->
+![Visualiseur — fiche T, carte de chaleur et infobulle](screenshots/chef_etablissement/timetable-course-sheet.png)
+
+**Cliquer sur un cours** (sur la grille ou dans le volet des cours à planifier) le sélectionne ;
+Ctrl + clic (Cmd + clic sur Mac) ajoute un cours à la sélection ou l'en retire.
+
+La **fiche T** s'ouvre alors **à côté du cours**, accrochée à lui par une petite flèche (à droite,
+ou à gauche ou dessous s'il manque de place) ; elle le suit quand vous faites défiler la grille et
+s'efface pendant un glisser-déposer. Son en-tête porte la matière, la durée, l'alternance et trois
+actions : **verrouiller le cours** sur son créneau, **le retirer de la grille**, **fermer**. Dessous,
+une ligne par ressource : matière, enseignants, classes et salles toujours ; groupes, parties de
+classe, personnels et matériels seulement s'ils sont renseignés — sinon, un lien « Ajouter : … » les
+fait apparaître. Avec **un seul cours sélectionné**, chaque ressource se modifie directement dans la
+fiche, sans ouvrir d'autre écran ; avec plusieurs, la fiche résume la sélection en lecture seule et
+signale les valeurs qui diffèrent d'un cours à l'autre. Pour la poser ailleurs, **glissez son
+en-tête** : elle se détache du cours, et se raccrochera au prochain cours sélectionné.
+
+Avec le **placement assisté**, la grille se colore pendant qu'un seul cours est sélectionné, **et
+aussi pendant que vous glissez un cours**, même non sélectionné : chaque créneau montre ce que
+donnerait le cours s'il y démarrait — **vert** = libre, **orange** = possible mais pénalisé (un
+objectif se dégrade), **rouge** = impossible (conflit). Le calcul tient compte de la durée du cours :
+un créneau libre devient rouge si le cours, en se prolongeant, heurte une ressource occupée juste
+après. Sans cours sélectionné ni glissé, la grille reste blanche.
+
+Au **survol d'un créneau coloré** — et pendant un glisser, sur la case visée — une **infobulle**
+donne le verdict en clair, une ligne par règle enfreinte et, pour un conflit de ressource, le cours
+qui occupe déjà la place, même s'il n'est pas affiché (« Prof Teacher_9 a déjà Maths avec 6B ») ;
+le score brut est rappelé en bas. Pratique pour trouver à la main une bonne place à un cours non
+placé ou à déplacer.
+
+**Tout désélectionner** : cliquez dans une case vide de la grille, sur le fond du volet des cours à
+placer ou sur le fond de la barre de filtres, ou appuyez sur **Échap** : la fiche T se ferme et la
+grille redevient blanche. La sélection est aussi vidée quand vous quittez le visualiseur.
 
 **Après un déplacement manuel** (glisser-déposer, retrait d'un cours, verrouillage), le score est
 recalculé et un message vous indique l'effet de votre geste :
@@ -708,8 +929,8 @@ Retirer un cours de la grille compte comme une dégradation (le cours redevient 
 règle particulière nommée.
 
 **Imprimer un emploi du temps** : il n'y a pas de bouton d'impression sur le Visualiseur
-lui-même. L'impression se fait ressource par ressource, depuis un bouton « Imprimer » présent sur
-les écrans de liste (Classes, Enseignants, Salles, Groupes, Personnel non enseignant, Matériels,
+lui-même. L'impression se fait ressource par ressource, depuis le menu **Actions › Imprimer** des
+écrans de liste (Classes, Enseignants, Salles, Groupes, Personnel non enseignant, Matériels,
 Parties de classe) — chaque impression produit un PDF de la grille hebdomadaire de la ressource
 choisie. La liste des cours (§6.7) dispose elle aussi de sa propre impression, sous forme de
 tableau plutôt que de grille.
@@ -723,7 +944,8 @@ votre langue.
 
 ### 9.2 Remonter vers STS-web
 
-Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Skolastix peut renvoyer
+Menu **Import / exports › Flux STS-Web › Remonter vers STS-web** (le contrôle préalable des
+anomalies est juste au-dessus, « Contrôle de la remontée STS-web »). Symétrique de l'import (§5.1) : une fois l'emploi du temps construit, Skolastix peut renvoyer
 vers STS-web les données qu'il gère (groupes, affectations des élèves, emploi du temps) sous
 forme d'un flux montant (`emp_sts_<RNE>_<ANNEE>.xml`). Fonctionnalité récente de l'application —
 ce manuel sera complété avec le détail pas à pas de cet assistant dans une prochaine mise à jour.
@@ -744,7 +966,7 @@ Trois onglets :
 **Utilisateurs** : Nom, Prénom, Email, Actif, Groupes (droits). Pour créer un compte :
 1. Créer la fiche utilisateur (nom, prénom, email), cocher « Actif », et lui affecter au moins un
    groupe de droits.
-2. Dans l'onglet « Connexions » (ci-dessous), créer sa ligne de connexion (fournisseur + son
+2. Dans l'onglet « Traces de connexions » (ci-dessous), créer sa ligne de connexion (fournisseur + son
    identifiant de connexion).
 
 ⚠️ **Le mot de passe n'est jamais éditable depuis cet écran** — ni à la création, ni ensuite : un
@@ -762,7 +984,7 @@ sans aucun droit déclaré n'est visible par personne** — c'est un système re
 Deux groupes systèmes existent (« Admin » et « Consultation », lecture seule) : leurs droits ne
 sont pas modifiables, seule leur liste de membres l'est.
 
-**Connexions** : la table qui relie un utilisateur à un moyen de se connecter (fournisseur +
+**Traces de connexions** : la table qui relie un utilisateur à un moyen de se connecter (fournisseur +
 identifiant externe). Un compte nouvellement créé par un administrateur (ex. lors de la création
 d'une base, voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)) démarre
 « en attente » : à sa toute première connexion via un fournisseur fédéré dont l'email correspond,
@@ -780,8 +1002,8 @@ comme listes de choix ailleurs dans l'application plutôt que comme objets méti
 | ARA, ARE, Modalités d'affectation, Modes d'élection, Pondérations, Diplômes, Civilités | Données RH complémentaires |
 | Villes, Pays, Autres établissements, Académies | Coordonnées (établissement, personnes) |
 | Modalités de cours | Type d'enseignement (à ne pas confondre avec « Modalités de service », qui qualifie le service de l'enseignant) |
-| Vacances scolaires, Calendrier des semaines, Alternances | Calendrier de l'année et parité des semaines A/B |
 | Niveaux | Niveaux scolaires (avec le plafond de vœux de spécialité, §6.4) |
+| Disciplines | Regroupement des matières (voir §4.3) |
 
 Points d'attention :
 - Créer un nouveau **Niveau** déclenche automatiquement la création d'une préférence par
@@ -789,10 +1011,14 @@ Points d'attention :
 - Plusieurs référentiels (Modes d'élection, Modalités de cours, Pondérations) portent un indicateur
   « Conforme STS-web » en lecture seule sur les valeurs préexistantes — seules des lignes ajoutées
   localement peuvent être non conformes (et ne remonteront alors pas vers l'académie).
-- Le **Calendrier des semaines** n'est normalement pas à saisir ligne par ligne : il se génère
-  automatiquement (alternance A/B sur toute l'année, en sautant les vacances). Ni lui ni les
-  Alternances ne sont utilisés par le solveur — ils ne servent qu'à l'affichage et à l'export
-  STS-web.
+- Le calendrier de l'année n'est plus dans les Référentiels mais dans **Paramètres ›
+  Calendrier** : Vacances scolaires, Calendrier des semaines, Périodes et Alternances. Le
+  **Calendrier des semaines** n'est normalement pas à saisir ligne par ligne : il se génère
+  automatiquement (alternance A/B sur toute l'année, en sautant les vacances). Les
+  **Alternances** sont en consultation seule : chacune est créée automatiquement à partir du type
+  de semaine et des périodes des cours (« Semaine A - Année », « Semaine B - T1 »…). Ni le
+  calendrier des semaines ni les alternances ne sont utilisés par le solveur — ils ne servent qu'à
+  l'affichage et à l'export STS-web.
 
 ## 11. Scénarios pas à pas
 
@@ -803,7 +1029,7 @@ Points d'attention :
    établissement).
 3. Si la classe doit être partagée en parties (dédoublement, LV2, spécialités) : configurez son
    découpage, puis créez les **Groupes** (§5.3) qui rassemblent les parties concernées.
-4. **Pré-rentrée > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
+4. **Pré-rentrée > 1. Structure > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
    automatiquement pour chaque ligne d'heures déjà définie sur ce MEF.
 5. **Services par classe** (§6.2) : ajustez les volumes horaires réels de la classe et affectez
    les professeurs.
@@ -815,9 +1041,10 @@ Points d'attention :
 1. **Paramétrer l'établissement** (§4) — grille horaire, périodes.
 2. **Constituer les données de base** (§5) — import STS-web ou saisie manuelle des classes,
    enseignants, salles, matières.
-3. **Pré-rentrée** (§6) : MEF → Services (à contrôler via les tableaux croisés et le TRMD) →
-   seuils de spécialité et vœux des élèves si lycée → générer les groupes de spécialité si besoin
-   → **Générer les cours** → **Affecter les professeurs**.
+3. **Pré-rentrée** (§6), en suivant ses sous-groupes numérotés : MEF → Services et
+   **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves, seuils de spécialité
+   et **Générer les groupes de spécialité** si lycée (puis nouveau contrôle) → **Générer les
+   cours**.
 4. **Vœux et contraintes** (§7) sur les classes, enseignants, salles, matières et cours.
 5. **Placement automatique** (§8.1), puis **Attribuer les salles** (§8.2).
 6. Consultez le score et la liste des cours non placés dans le **Visualiseur** (§9.1) ; ajustez à
@@ -838,8 +1065,8 @@ niveau.
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le
-panneau latéral du Visualiseur, §9.1 — le mode « Placement assisté » aide à trouver un créneau
-compatible). S'il est très négatif, cherchez plutôt un vrai conflit de contraintes dures (vœu
+volet « Cours à planifier » du Visualiseur, §9.1 — le « Placement assisté » et son infobulle aident
+à trouver un créneau compatible). S'il est très négatif, cherchez plutôt un vrai conflit de contraintes dures (vœu
 « Indisponible » trop restrictif, salle manquante...).
 
 **J'ai importé un flux STS-web et je me retrouve avec des services à zéro heure sur des classes
@@ -945,7 +1172,7 @@ du compte, ajouter le groupe. Un export ne montre jamais plus que ce que le comp
    colonnes affichées (sélecteur de colonnes).
 2. Sélectionnez des lignes si vous ne voulez qu'elles. Sans sélection, c'est **toute la liste
    affichée** qui part, toutes pages confondues.
-3. Menu **Importer / Exporter** › **Exporter**, puis le format : **Excel (.xlsx)**, **LibreOffice (.ods)** ou
+3. Menu **Actions** › **Exporter**, puis le format : **Excel (.xlsx)**, **LibreOffice (.ods)** ou
    **CSV**. Le fichier se télécharge.
 
 Le fichier reprend les colonnes affichées, sous leur nom à l'écran, et les valeurs telles que vous
@@ -954,7 +1181,7 @@ nombres restent des dates et des nombres dans Excel et LibreOffice.
 
 ### Choisir les colonnes, et les retrouver la fois suivante
 
-**Importer / Exporter** › **Exporter en choisissant les colonnes…** ouvre une fenêtre en deux parties : à gauche
+**Actions** › **Exporter en choisissant les colonnes…** ouvre une fenêtre en deux parties : à gauche
 les champs disponibles, à droite les colonnes exportées (au départ, celles de la liste). Cliquez un
 champ pour l'ajouter ; la flèche ▸ d'un champ qui désigne un autre objet (l'établissement d'un
 enseignant, par exemple) le déplie pour exporter un champ de cet objet (son code UAI). Ordonnez avec
@@ -973,7 +1200,7 @@ habituelle du navigateur), ni si le curseur est dans un champ de saisie.
 
 ### Exporter pour réimporter
 
-Pour modifier des données existantes dans un tableur, partez de **Importer / Exporter** › **Exporter pour
+Pour modifier des données existantes dans un tableur, partez de **Actions** › **Exporter pour
 réimporter (Excel, .xlsx)**. Ce fichier a une colonne **id** en tête (l'identifiant de chaque ligne)
 et désigne les relations par leur identifiant (colonnes en `…/id`). Modifiez les valeurs, ajoutez des
 lignes (laissez leur **id** vide), puis réimportez le fichier : les lignes existantes sont mises à
@@ -981,7 +1208,7 @@ jour, les nouvelles créées. Ne modifiez pas la colonne **id**.
 
 ### Importer un fichier
 
-1. Ouvrez la liste à alimenter, puis **Importer / Exporter** › **Importer…**.
+1. Ouvrez la liste à alimenter, puis **Actions** › **Importer…**.
 2. **Fichier** : choisissez un fichier CSV, Excel (.xlsx) ou LibreOffice (.ods). La première ligne
    doit donner les noms des colonnes. Pour un classeur à plusieurs feuilles, indiquez la feuille.
 3. **Correspondance des colonnes** : pour chaque colonne du fichier, l'application propose le champ

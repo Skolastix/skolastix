@@ -57,35 +57,35 @@ defineEmits<{
   width: 100%;
 }
 .base-input-label {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--color-text);
 }
 .required-asterisk {
-  color: var(--accent-danger);
+  color: var(--color-danger);
   margin-left: 2px;
 }
 .input-container {
   display: flex;
   align-items: center;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  background-color: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
   overflow: hidden;
 }
 .input-container:focus-within {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 20%, transparent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
 .input-container.has-error {
-  border-color: var(--accent-danger);
+  border-color: var(--color-danger);
 }
 .input-container.has-error:focus-within {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-danger) 20%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 20%, transparent);
 }
 .input-container.is-disabled {
-  background-color: var(--bg-secondary);
+  background-color: var(--color-bg-subtle);
   opacity: 0.7;
 }
 .base-input {
@@ -93,17 +93,16 @@ defineEmits<{
   border: none;
   background: transparent;
   padding: 8px 12px;
-  font-size: 14px;
-  color: var(--text-primary);
-  outline: none;
+  font-size: var(--text-md);
+  color: var(--color-text);
   min-width: 0;
 }
 .base-input:disabled {
   cursor: not-allowed;
 }
 .error-message {
-  font-size: 12px;
-  color: var(--accent-danger);
+  font-size: var(--text-xs);
+  color: var(--color-danger);
   margin-top: 2px;
 }
 </style>

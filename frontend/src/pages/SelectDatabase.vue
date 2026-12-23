@@ -27,10 +27,14 @@
 </template>
 
 <script setup lang="ts">
+import { setPageScreen } from '../composables/usePageTitle';
 import { ref, onMounted } from 'vue';
 import { setSelectedDatabase } from '../services/dbSession';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+
+// Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
+setPageScreen($gettext('Sélection de la base de données'));
 
 const databases = ref<string[]>([]);
 const loading = ref(true);
@@ -86,16 +90,16 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-secondary);
+  background: var(--color-bg-subtle);
   font-family: var(--font-sans);
 }
 
 .select-db-card {
   width: 420px;
   max-width: calc(100vw - 2 * var(--spacing-xl));
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
   box-shadow: var(--shadow-lg);
   padding: var(--spacing-xl);
 }
@@ -105,18 +109,18 @@ onMounted(async () => {
 }
 
 h1 {
-  font-size: 1rem;
+  font-size: var(--text-lg);
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   margin: 0 0 var(--spacing-lg) 0;
 }
 
 .state-message {
-  color: var(--text-muted);
-  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
 }
 .state-message.error {
-  color: var(--accent-danger);
+  color: var(--color-danger);
 }
 
 .database-list {
@@ -134,23 +138,23 @@ h1 {
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-md) var(--spacing-lg);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  color: var(--text-primary);
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  color: var(--color-text);
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   cursor: pointer;
   transition: border-color var(--transition-fast), background var(--transition-fast);
 }
 .database-item:hover {
-  border-color: var(--accent-primary);
-  background: var(--bg-card);
+  border-color: var(--color-accent);
+  background: var(--color-surface);
 }
 .database-item svg {
   width: 18px;
   height: 18px;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .database-name {
   font-weight: 500;

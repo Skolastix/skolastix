@@ -94,10 +94,7 @@ def _related_target(mapper, descriptor) -> Optional[type]:
     Modèle désigné par un champ lié qui recopie une clé étrangère (ex. `ClassPart.division_id`, la
     classe de la partition) : l'export montre alors le nom de cette cible, pas son identifiant.
     """
-    rel = mapper.relationships.get(descriptor.relation_name) if descriptor.relation_name in mapper.relationships else None
-    if rel is None:
-        return None
-    column = rel.mapper.class_.__table__.columns.get(descriptor.target_field)
+    column = descriptor.target_column(mapper.class_)
     if column is None or not column.foreign_keys:
         return None
     target_table = next(iter(column.foreign_keys)).column.table

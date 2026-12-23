@@ -238,6 +238,10 @@ msgstr "Save"
 msgid "Assistant"
 msgstr "Wizard"
 
+#: src/components/GenericForm.vue:798
+msgid "Enregistrez d'abord l'élément pour accéder à ce panneau."
+msgstr "Save the item first to access this panel."
+
 #: src/components/GenericForm.vue:909 src/components/GenericForm.vue:935
 #: src/components/GenericForm.vue:980
 msgid "Valeurs différentes"
@@ -250,6 +254,14 @@ msgstr "(Multiple values - Type to modify)"
 #: src/components/GenericForm.vue:1021
 msgid "Divergent (cliquez pour cocher)"
 msgstr "Differing (click to tick)"
+
+#: src/components/widgets/OwnedRelationField.vue:22
+msgid "Aucun élément."
+msgstr "No items."
+
+#: src/components/widgets/Many2ManyOrderedList.vue:39
+msgid "Ouvrir dans son écran"
+msgstr "Open in its own screen"
 
 #: src/components/GenericForm.vue:1021
 #: src/components/GenericListDomainGroupEditor.vue:63
@@ -851,10 +863,6 @@ msgstr "Previous"
 msgid "Erreur lors de l'exécution de l'étape."
 msgstr "Error while running the step."
 
-#: src/components/widgets/ImageField.vue:25
-msgid "Prendre une photo avec la webcam"
-msgstr "Take a photo with the webcam"
-
 #: src/components/widgets/ImageField.vue:28
 msgid "Photo"
 msgstr "Photo"
@@ -862,10 +870,6 @@ msgstr "Photo"
 #: src/components/widgets/Many2ManyOrderedList.vue:42
 msgid "Aucun élément sélectionné."
 msgstr "No item selected."
-
-#: src/components/widgets/Many2ManyOrderedList.vue:49
-msgid "-- Ajouter un élément --"
-msgstr "-- Add an item --"
 
 #: src/components/widgets/Many2ManyOrderedList.vue:95
 msgid "Élément"
@@ -883,10 +887,6 @@ msgstr "View"
 #: src/components/widgets/OwnedRelationField.vue:198
 msgid "Nouveau"
 msgstr "New"
-
-#: src/components/widgets/RelationBrowserField.vue:14
-msgid "Gérer"
-msgstr "Manage"
 
 #: src/components/widgets/ReportPrintMenu.vue:20
 msgid "Imprimer"
@@ -931,14 +931,6 @@ msgstr "Use this photo"
 #: src/components/widgets/WebcamCaptureModal.vue:75
 msgid "Prendre la photo"
 msgstr "Take the photo"
-
-#: src/components/widgets/WebcamCaptureModal.vue:124
-msgid ""
-"L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée "
-"(https). Utilisez le bouton Parcourir… pour choisir un fichier image."
-msgstr ""
-"Webcam access is not available: it requires a secure connection (https). Use "
-"the Browse… button to choose an image file."
 
 #: src/components/widgets/WebcamCaptureModal.vue:140
 msgid ""
@@ -1774,3 +1766,456 @@ msgstr "Import"
 #: src/components/GenericList.vue
 msgid "Importer des données dans cette liste"
 msgstr "Import data into this list"
+
+#: src/components/GenericList.vue
+msgid "Tout (%{count})"
+msgstr "All (%{count})"
+
+#: src/components/GenericForm.vue
+msgid "Annuler les modifications"
+msgstr "Discard changes"
+
+#: src/components/GenericForm.vue
+msgid "Enregistrer (Ctrl+S)"
+msgstr "Save (Ctrl+S)"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Modifications non enregistrées"
+msgstr "Unsaved changes"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Vous avez modifié cette fiche sans l'enregistrer. Que voulez-vous faire avant de quitter cette page ?"
+msgstr "You changed this record without saving it. What do you want to do before leaving this page?"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Rester sur la page"
+msgstr "Stay on this page"
+
+#: src/components/UnsavedChangesDialog.vue
+msgid "Abandonner les modifications"
+msgstr "Discard changes"
+
+#: src/components/GenericList.vue
+msgid "Supprimer la ligne sélectionnée"
+msgid_plural "Supprimer les %{count} lignes sélectionnées"
+msgstr[0] "Delete the selected row"
+msgstr[1] "Delete the %{count} selected rows"
+
+#: src/components/GenericForm.vue
+msgid "Supprimer l'élément"
+msgid_plural "Supprimer les %{count} éléments"
+msgstr[0] "Delete the item"
+msgstr[1] "Delete the %{count} items"
+
+#: src/App.vue
+msgid "Suppression de %{count} éléments"
+msgstr "Deleting %{count} items"
+
+#: src/App.vue
+msgid "%{count} éléments supprimés et séances dépositionnées avec succès !"
+msgstr "%{count} items deleted and sessions unplaced successfully!"
+
+#: src/App.vue
+msgid "Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est irréversible."
+msgstr "Do you really want to delete these %{count} items? This cannot be undone."
+
+#: src/App.vue
+msgid "%{count} éléments supprimés avec succès !"
+msgstr "%{count} items deleted successfully!"
+
+#: src/components/DataExportDialog.vue
+msgid "Déplier ou replier"
+msgstr "Expand or collapse"
+
+#: src/components/GenericList.vue
+msgid "Première page"
+msgstr "First page"
+
+#: src/components/GenericList.vue
+msgid "Page précédente"
+msgstr "Previous page"
+
+#: src/components/GenericList.vue
+msgid "Page suivante"
+msgstr "Next page"
+
+#: src/components/GenericList.vue
+msgid "Dernière page"
+msgstr "Last page"
+
+#: src/components/BaseTooltip.vue
+msgid "Aide : %{label}"
+msgstr "Help: %{label}"
+
+#: src/components/BaseTooltip.vue
+msgid "Aide"
+msgstr "Help"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Couleur : %{name}"
+msgstr "Colour: %{name}"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Choisir une couleur"
+msgstr "Choose a colour"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Palette"
+msgstr "Palette"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Code hexadécimal"
+msgstr "Hex code"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Code invalide : six chiffres hexadécimaux attendus, par exemple 3B82F6."
+msgstr "Invalid code: six hexadecimal digits expected, for example 3B82F6."
+
+#: src/components/GenericForm.vue
+msgid "Les champs marqués d'un astérisque (*) sont obligatoires."
+msgstr "Fields marked with an asterisk (*) are required."
+
+#: src/components/GenericList.vue
+msgid "Tout sélectionner"
+msgstr "Select all"
+
+#: src/components/GenericListRow.vue
+msgid "Sélectionner « %{name} »"
+msgstr "Select “%{name}”"
+
+#: src/components/GenericListRow.vue
+msgid "Replier « %{name} »"
+msgstr "Collapse “%{name}”"
+
+#: src/components/GenericListRow.vue
+msgid "Déplier « %{name} »"
+msgstr "Expand “%{name}”"
+
+#: src/components/GenericListRow.vue
+msgid "Supprimer « %{name} »"
+msgstr "Delete “%{name}”"
+
+#: src/components/NotebooksTree.vue
+msgid "Aller au contenu"
+msgstr "Skip to content"
+
+#: src/components/NotebooksTree.vue
+msgid "Menu principal"
+msgstr "Main menu"
+
+#: src/components/NotebooksTree.vue
+msgid "Fil d'Ariane"
+msgstr "Breadcrumb"
+
+#: src/components/SearchableMultiSelect.vue
+msgid "Mode pour « %{name} »"
+msgstr "Mode for “%{name}”"
+
+#: src/components/SearchableMultiSelect.vue
+msgid "Retirer « %{name} »"
+msgstr "Remove “%{name}”"
+
+#: src/components/SearchableSelect.vue
+msgid "Effacer la valeur"
+msgstr "Clear value"
+
+#: src/components/widgets/ImageField.vue
+msgid "Photo de %{name}"
+msgstr "Photo of %{name}"
+
+#: src/components/widgets/Many2ManyOrderedList.vue
+msgid "Élément à ajouter"
+msgstr "Item to add"
+
+#: src/utils/recordColors.ts
+msgid "Orange"
+msgstr "Orange"
+
+#: src/utils/recordColors.ts
+msgid "Ambre"
+msgstr "Amber"
+
+#: src/utils/recordColors.ts
+msgid "Jaune"
+msgstr "Yellow"
+
+#: src/utils/recordColors.ts
+msgid "Vert"
+msgstr "Green"
+
+#: src/utils/recordColors.ts
+msgid "Sarcelle"
+msgstr "Teal"
+
+#: src/utils/recordColors.ts
+msgid "Cyan"
+msgstr "Cyan"
+
+#: src/utils/recordColors.ts
+msgid "Bleu"
+msgstr "Blue"
+
+#: src/utils/recordColors.ts
+msgid "Indigo"
+msgstr "Indigo"
+
+#: src/utils/recordColors.ts
+msgid "Violet"
+msgstr "Violet"
+
+#: src/utils/recordColors.ts
+msgid "Rose"
+msgstr "Pink"
+
+#: src/utils/recordColors.ts
+msgid "Gris"
+msgstr "Grey"
+
+#: src/utils/recordColors.ts
+msgid "Rouge"
+msgstr "Red"
+
+#: src/components/GenericForm.vue
+msgid "%{count} réglage actif"
+msgid_plural "%{count} réglages actifs"
+msgstr[0] "%{count} active setting"
+msgstr[1] "%{count} active settings"
+
+msgid "Afficher la saisie"
+msgstr "Show input"
+
+msgid "Agrandir la photo"
+msgstr "Enlarge photo"
+
+msgid "Ajouter (%{n})"
+msgstr "Add (%{n})"
+
+msgid "Ajouter un élément…"
+msgstr "Add an item…"
+
+msgid "Ajouter une photo…"
+msgstr "Add a photo…"
+
+msgid "Aucune photo"
+msgstr "No photo"
+
+msgid "Consulter : %{summary}"
+msgstr "View: %{summary}"
+
+msgid "Créer…"
+msgstr "Create…"
+
+msgid "Créer et modifier…"
+msgstr "Create and edit…"
+
+msgid "Créer « %{name} »"
+msgstr "Create “%{name}”"
+
+msgid "Créer : %{screen}"
+msgstr "Create: %{screen}"
+
+msgid "Déplacement annulé."
+msgstr "Move cancelled."
+
+msgid "Déplacer « %{name} »"
+msgstr "Move “%{name}”"
+
+msgid "Déposez un fichier ici"
+msgstr "Drop a file here"
+
+msgid "Effacer %{name}"
+msgstr "Clear %{name}"
+
+msgid "Élément introuvable."
+msgstr "Item not found."
+
+msgid "Élément n° %{id}"
+msgstr "Item #%{id}"
+
+msgid "Fichier effacé."
+msgstr "File cleared."
+
+msgid "Gérer : %{summary}"
+msgstr "Manage: %{summary}"
+
+msgid "Glisser pour réordonner"
+msgstr "Drag to reorder"
+
+msgid "L'accès à la webcam n'est pas disponible : il exige une connexion sécurisée (https). Choisissez plutôt un fichier image."
+msgstr "Webcam access is not available: it requires a secure connection (https). Choose an image file instead."
+
+msgid "(%{limit} Mo au plus)"
+msgstr "(%{limit} MB max)"
+
+msgid "Masquer la saisie"
+msgstr "Hide input"
+
+msgid "%{name} effacé."
+msgstr "%{name} cleared."
+
+msgid "%{name} posé, position %{position} sur %{total}."
+msgstr "%{name} dropped, position %{position} of %{total}."
+
+msgid "%{name}, position %{position} sur %{total}"
+msgstr "%{name}, position %{position} of %{total}"
+
+msgid "« %{name} » retiré."
+msgstr "“%{name}” removed."
+
+msgid "%{name} saisi, position %{position} sur %{total}. Flèches pour déplacer, Espace pour poser, Échap pour annuler."
+msgstr "%{name} grabbed, position %{position} of %{total}. Arrows to move, Space to drop, Escape to cancel."
+
+msgid "Nom"
+msgstr "Name"
+
+msgid "Olive"
+msgstr "Olive"
+
+msgid "Ordre"
+msgstr "Order"
+
+msgid "Ouvrir la fiche"
+msgstr "Open record"
+
+msgid "Ouvrir « %{name} »"
+msgstr "Open “%{name}”"
+
+msgid "Personnalisée (%{code})"
+msgstr "Custom (%{code})"
+
+msgid "Photo supprimée."
+msgstr "Photo removed."
+
+msgid "Rechercher"
+msgstr "Search"
+
+msgid "Rechercher…"
+msgstr "Search…"
+
+msgid "Rechercher : %{label}"
+msgstr "Search: %{label}"
+
+msgid "Rechercher plus…"
+msgstr "Search more…"
+
+msgid "Remplacer…"
+msgstr "Replace…"
+
+msgid "Télécharger %{name}"
+msgstr "Download %{name}"
+
+msgid "Valeur hors de la liste proposée"
+msgstr "Value not in the offered list"
+
+msgid "%{value} dépasse l'heure maximale (%{bound})"
+msgstr "%{value} is after the latest time (%{bound})"
+
+msgid "%{value} précède l'heure minimale (%{bound})"
+msgstr "%{value} is before the earliest time (%{bound})"
+
+msgid "Voir le détail"
+msgstr "View details"
+
+msgid "Voir le détail : %{label}"
+msgstr "View details: %{label}"
+
+msgid "%{n} élément"
+msgid_plural "%{n} éléments"
+msgstr[0] "%{n} item"
+msgstr[1] "%{n} items"
+
+#: src/components/NotebooksTree.vue
+msgid "Ouvrir le menu"
+msgstr "Open the menu"
+
+#: src/components/NotebooksTree.vue
+msgid "Fermer le menu"
+msgstr "Close the menu"
+
+#: src/components/SplitPanel.vue
+msgid "Retour à la liste"
+msgstr "Back to the list"
+
+#: src/pages/NotificationSettings.vue
+msgid "Notifications"
+msgstr "Notifications"
+
+#: src/pages/NotificationSettings.vue
+msgid "Les notifications ne sont pas disponibles sur cette instance."
+msgstr "Notifications are not available on this instance."
+
+#: src/pages/NotificationSettings.vue
+msgid "Ce navigateur ne sait pas recevoir de notifications."
+msgstr "This browser cannot receive notifications."
+
+#: src/pages/NotificationSettings.vue
+msgid "Sur iPhone et iPad, ajoutez d'abord Skolastix à l'écran d'accueil (bouton Partager, puis « Sur l'écran d'accueil »), puis ouvrez-le depuis son icône pour activer les notifications."
+msgstr "On iPhone and iPad, first add Skolastix to the home screen (Share button, then “Add to Home Screen”), then open it from its icon to turn on notifications."
+
+#: src/pages/NotificationSettings.vue
+msgid "Les notifications sont bloquées pour ce site dans les réglages du navigateur : autorisez-les, puis revenez ici."
+msgstr "Notifications are blocked for this site in the browser settings: allow them, then come back here."
+
+#: src/pages/NotificationSettings.vue
+msgid "Cet appareil"
+msgstr "This device"
+
+#: src/pages/NotificationSettings.vue
+msgid "Cet appareil reçoit les notifications cochées :"
+msgstr "This device receives the checked notifications:"
+
+#: src/pages/NotificationSettings.vue
+msgid "Envoyer un essai"
+msgstr "Send a test"
+
+#: src/pages/NotificationSettings.vue
+msgid "Désactiver sur cet appareil"
+msgstr "Turn off on this device"
+
+#: src/pages/NotificationSettings.vue
+msgid "Activer sur cet appareil"
+msgstr "Turn on on this device"
+
+#: src/pages/NotificationSettings.vue
+msgid "Autres appareils"
+msgstr "Other devices"
+
+#: src/pages/NotificationSettings.vue
+msgid "Appareil"
+msgstr "Device"
+
+#: src/pages/NotificationSettings.vue
+msgid "Notifications refusées : rien ne sera envoyé à cet appareil."
+msgstr "Notifications refused: nothing will be sent to this device."
+
+#: src/pages/NotificationSettings.vue
+msgid "Notifications activées sur cet appareil."
+msgstr "Notifications turned on for this device."
+
+#: src/pages/NotificationSettings.vue
+msgid "Essai envoyé : la notification arrive dans quelques secondes, si Skolastix n'est pas au premier plan."
+msgstr "Test sent: the notification arrives within a few seconds, if Skolastix is not in the foreground."
+
+#: src/components/NotebooksTree.vue
+msgid "Installer l'application"
+msgstr "Install the app"
+
+#: src/components/NotebooksTree.vue
+msgid "Compris"
+msgstr "Got it"
+
+#: src/services/pwa.ts
+msgid "Dans Safari : bouton Partager, puis « Sur l'écran d'accueil »."
+msgstr "In Safari: Share button, then “Add to Home Screen”."
+
+#: src/services/pwa.ts
+msgid "Firefox ne sait pas installer d'application web : ouvrez Skolastix dans Chrome, Edge ou Safari."
+msgstr "Firefox cannot install web apps: open Skolastix in Chrome, Edge or Safari."
+
+#: src/services/pwa.ts
+msgid "Dans Safari : menu Fichier, puis « Ajouter au Dock »."
+msgstr "In Safari: File menu, then “Add to Dock”."
+
+#: src/services/pwa.ts
+msgid "Dans le menu du navigateur, choisissez « Installer l'application » (ou l'icône d'installation de la barre d'adresse). Si rien n'est proposé, Skolastix est peut-être déjà installé, ou l'adresse n'est pas sécurisée (HTTPS)."
+msgstr "In the browser menu, choose “Install app” (or the install icon in the address bar). If nothing is offered, Skolastix may already be installed, or the address is not secure (HTTPS)."

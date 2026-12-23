@@ -124,7 +124,7 @@ APP_SETTINGS = {
     "title": "Skolastix",
     "subtitle": "L'emploi du temps annuel de l'établissement,\nconstruit et tenu à jour ensemble",
     "bg_color": (255, 255, 255),     # Blanc
-    "accent_color": (99, 102, 241),  # Indigo #6366f1 (--accent-primary, frontend/src/assets/main.css)
+    "accent_color": (15, 118, 110),  # Sarcelle #0F766E (--color-accent, frontend/src/assets/tokens.css)
     "footer_tagline": "Grille EDT • Classes • Enseignants • TRMD • Comptes & droits",
     # Backend FastAPI + frontend Vite à démarrer avant la capture (voir start_services.sh).
     "services": [
@@ -967,7 +967,7 @@ def create_title_card(duration):
     # 2. Titre principal "Skolastix"
     title_text = APP_SETTINGS["title"]
     title_x, title_y = round(550 * scale), round(300 * scale)
-    draw.text((title_x, title_y), title_text, fill=(24, 32, 43), font=title_font)
+    draw.text((title_x, title_y), title_text, fill=(24, 24, 27), font=title_font)
 
     # 3. Sous-titre (multi-ligne)
     subtitle_text = APP_SETTINGS["subtitle"]
@@ -978,7 +978,7 @@ def create_title_card(duration):
         line_bbox = draw.textbbox((0, 0), line, font=subtitle_font)
         line_width = line_bbox[2] - line_bbox[0]
         line_x = (W - line_width) // 2
-        draw.text((line_x, subtitle_y), line, fill=(80, 80, 80), font=subtitle_font)
+        draw.text((line_x, subtitle_y), line, fill=(82, 82, 91), font=subtitle_font)
         subtitle_y += line_height
 
     # 4. Barre accent (couleur de la marque)
@@ -997,7 +997,7 @@ def create_title_card(duration):
     footer_width = footer_bbox[2] - footer_bbox[0]
     footer_x = (W - footer_width) // 2
     footer_y = round(850 * scale)
-    draw.text((footer_x, footer_y), footer_text, fill=(120, 120, 120), font=footer_font)
+    draw.text((footer_x, footer_y), footer_text, fill=(104, 104, 111), font=footer_font)
 
     # Sauvegarder l'image
     title_card_path = AUDIO_DIR / "title_card_edgetts.png"

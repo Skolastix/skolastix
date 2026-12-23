@@ -1,14 +1,20 @@
 <template>
   <span v-if="disabled" class="clock-time-display">{{ formatTime(modelValue) }}</span>
-  <input
-    v-else
-    type="time"
-    class="clock-time-input"
-    :value="minutesToTimeInputValue(modelValue)"
-    :min="minBoundTime"
-    :max="maxBoundTime"
-    @change="onChange"
-  />
+  <span v-else class="clock-time-field">
+    <input :id="inputId" :aria-describedby="ariaDescribedBy" :aria-invalid="invalid || boundError ? 'true' : undefined"
+      :aria-label="labelId ? undefined : ariaLabel"
+      type="time"
+      class="clock-time-input"
+      :class="{ 'is-invalid': !!boundError }"
+      :value="minutesToTimeInputValue(modelValue)"
+      :min="minBoundTime"
+      :max="maxBoundTime"
+      @change="onChange"
+    />
+    <!-- Erreur de bornes (audit § 3.7) : la saisie est gardée telle quelle et signalée ici, en
+         petit sous le champ pour tenir dans une cellule de liste. -->
+    <span v-if="boundError" :id="errorId" class="clock-time-error">{{ boundError }}</span>
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -19,16 +25,27 @@
 // "model = ligne courante"), désignés par leur nom via widgetParams.{minField, maxField}. Ce
 // widget est donc réutilisable pour n'importe quel champ heure borné par deux valeurs d'une même
 // ligne, sans rapport avec une grille horaire.
-import { computed } from 'vue';
+// Une heure hors bornes n'est JAMAIS corrigée (audit § 3.7) : elle est émise telle quelle et le
+// champ passe en erreur (aria-invalid, message relié par aria-describedby). C'est le serveur qui
+// refuse l'enregistrement (ex: wizard_grid_settings.py::_validate_display_rows).
+import { computed, useId } from 'vue';
 import { minutesToTimeInputValue, timeInputValueToMinutes } from '../../utils/date';
 import { formatTime } from '../../utils/format';
+import { $gettext } from '../../i18n';
 
 const props = defineProps<{
-  modelValue: number | null;
+  modelValue?: number | null;
   field?: any;
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  // Nom accessible hors formulaire (cellule de liste : libellé de la colonne).
+  ariaLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -46,52 +63,81 @@ const maxBound = computed(() => fieldValue(props.widgetParams?.maxField));
 const minBoundTime = computed(() => (minBound.value !== undefined ? minutesToTimeInputValue(minBound.value) : undefined));
 const maxBoundTime = computed(() => (maxBound.value !== undefined ? minutesToTimeInputValue(maxBound.value) : undefined));
 
+const boundError = computed<string | null>(() => {
+  const value = props.modelValue;
+  if (value === null || value === undefined) return null;
+  if (minBound.value !== undefined && value < minBound.value) {
+    return $gettext("%{value} précède l'heure minimale (%{bound})", { value: formatTime(value), bound: formatTime(minBound.value) });
+  }
+  if (maxBound.value !== undefined && value > maxBound.value) {
+    return $gettext("%{value} dépasse l'heure maximale (%{bound})", { value: formatTime(value), bound: formatTime(maxBound.value) });
+  }
+  return null;
+});
+
+const errorId = `${useId()}-error`;
+const ariaDescribedBy = computed(() => {
+  const ids = [props.describedBy, boundError.value ? errorId : undefined].filter(Boolean);
+  return ids.length ? ids.join(' ') : undefined;
+});
+
 function onChange(event: Event) {
   const raw = (event.target as HTMLInputElement).value;
-  let value = timeInputValueToMinutes(raw);
-  // Bornage RÉELLEMENT appliqué (pas juste l'attribut HTML min/max, qui ne fait que teinter le
-  // champ en ":invalid" sans empêcher la saisie ni l'émission de la valeur) : on écrête vers la
-  // borne dépassée. Le format 00:00-23:59, lui, est déjà garanti par le natif <input type="time">
-  // (aucune saisie hors plage n'est représentable par ce contrôle).
-  if (value !== null) {
-    if (minBound.value !== undefined && value < minBound.value) value = minBound.value;
-    if (maxBound.value !== undefined && value > maxBound.value) value = maxBound.value;
-  }
-  emit('update:modelValue', value);
+  // Valeur émise telle quelle, même hors bornes (voir boundError). Le format 00:00-23:59 est
+  // garanti par le natif <input type="time">.
+  emit('update:modelValue', timeInputValueToMinutes(raw));
 }
 </script>
 
 <style scoped>
+.clock-time-field {
+  display: block;
+  width: 100%;
+}
+
+.clock-time-error {
+  display: block;
+  margin-top: 2px;
+  padding: 0 8px;
+  color: var(--color-danger);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
 .clock-time-display {
   display: block;
   width: 100%;
   padding: 6px 10px;
   font-family: var(--font-sans);
-  font-size: 13px;
-  color: var(--text-primary);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
 .clock-time-input {
   width: 100%;
   background-color: transparent;
   border: 1px solid transparent;
-  color: var(--text-primary);
+  color: var(--color-text);
   padding: 5px 8px;
-  border-radius: var(--radius-sm);
-  outline: none;
+  border-radius: var(--radius-control);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-sm);
   transition: all var(--transition-fast);
 }
 
 .clock-time-input:hover {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border);
+}
+
+.clock-time-input.is-invalid,
+.clock-time-input.is-invalid:hover {
+  border-color: var(--color-danger);
 }
 
 .clock-time-input:focus {
-  background-color: var(--bg-card);
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+  background-color: var(--color-surface);
+  border-color: var(--color-accent);
 }
 </style>

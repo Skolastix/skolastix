@@ -406,6 +406,28 @@ export async function deleteGenericItem(resourceName: string, id: number): Promi
   return response.json();
 }
 
+// Suppression d'une sélection, tout ou rien (voir architecture.md § 15.AJ) : une seule requête,
+// une seule transaction côté serveur — jamais une boucle sur deleteGenericItem, qui laisserait une
+// suppression partielle au premier refus.
+export async function deleteGenericItems(resourceName: string, ids: number[]): Promise<{ status: string; deleted: number }> {
+  const response = await apiFetch(`/api/generic/${resourceName}/bulk_delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    let msg = $gettext('Erreur de suppression de la ressource %{name}', { name: resourceName });
+    if (errorData.detail) {
+      msg = Array.isArray(errorData.detail)
+        ? errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n')
+        : errorData.detail;
+    }
+    throw new Error(msg);
+  }
+  return response.json();
+}
+
 // ==========================================
 // CLIENTS D'API STRUCTURES
 // ==========================================

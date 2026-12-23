@@ -55,7 +55,7 @@ En tant que planificateur, je veux pouvoir définir des alternances (Semaine A /
 
 ### User Story 3 - IHM Métier : La Fiche T (Priority: P2)
 
-En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma grille ou dans ma liste latérale, je veux voir apparaître une popin qui résume visuellement toutes les données de ces cours, par type de ressource liée (matière, enseignant, division, groupe, partie de classe, salle, personnel, matériel), afin d'avoir une vision synthétique claire de ma sélection. Si je n'ai sélectionné qu'un seul cours, je veux pouvoir modifier directement chacune de ces ressources depuis la Fiche T, sans avoir à ouvrir un autre écran. Je veux pouvoir déplacer (glisser-déposer de son en-tête) cette popin de petite taille sur l'écran afin de ne pas masquer la grille horaire en dessous, et je veux qu'elle disparaisse dès que je quitte l'écran du Visualiseur (elle ne doit pas rester affichée, avec une sélection obsolète, derrière un autre écran de l'application).
+En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma grille ou dans ma liste latérale, je veux voir apparaître une popin qui résume visuellement toutes les données de ces cours, par type de ressource liée (matière, enseignant, division, groupe, partie de classe, salle, personnel, matériel), afin d'avoir une vision synthétique claire de ma sélection. Si je n'ai sélectionné qu'un seul cours, je veux pouvoir modifier directement chacune de ces ressources depuis la Fiche T, sans avoir à ouvrir un autre écran. Je veux que cette popin, compacte, s'ouvre **à côté du cours cliqué** (à droite, ou à gauche ou dessous s'il n'y a pas la place) et ne réserve une ligne qu'aux ressources renseignées ; je veux pouvoir la détacher (glisser-déposer de son en-tête) pour la poser ailleurs sur l'écran, et je veux qu'elle disparaisse dès que je clique en dehors d'un cours ou que je quitte l'écran du Visualiseur (elle ne doit pas rester affichée, avec une sélection obsolète, derrière un autre écran de l'application).
 
 **Why this priority**: Permet un diagnostic, une consultation et une correction rapide des ressources d'un cours (ou d'une sélection complexe de cours) sans surcharger l'écran principal ni multiplier les allers-retours vers un formulaire séparé.
 
@@ -66,14 +66,15 @@ En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma 
 1. **Given** un seul cours sélectionné, **When** l'utilisateur ajoute ou retire une ressource (enseignant, division, groupe, partie de classe, salle, personnel, matériel) depuis la Fiche T, **Then** le changement est enregistré côté serveur (soumis aux mêmes règles de validation et de détection de conflit que toute autre modification de cours) et la Fiche T se met à jour avec l'objet cours complet renvoyé par le serveur (une modification pouvant en cascader une autre, ex: cascade `groups` ↔ `class_parts`).
 2. **Given** un cours composé sélectionné dont `decomposition_status` n'est pas `FULLY_VENTILATED`, **When** la Fiche T affiche ses ressources, **Then** les ressources listées dans `underventilated_resource_ids` (absentes de tous ses enfants) sont visuellement signalées (fond rouge) dans leur étiquette respective.
 3. **Given** plusieurs cours sélectionnés, **When** l'utilisateur ouvre la Fiche T, **Then** les attributs communs (ex: même matière) s'affichent normalement et les attributs divergents (ex: salles différentes) sont clairement identifiés et consolidés, en lecture seule (l'édition directe n'est proposée qu'à 1 seul cours sélectionné).
-4. **Given** la Fiche T affichée, **When** l'utilisateur clique-glisse l'en-tête de la popin, **Then** la popin suit le mouvement de la souris et se repositionne à l'endroit désigné, sans interférer avec la grille d'emploi du temps sous-jacente.
-5. **Given** la Fiche T affichée avec une sélection de cours, **When** l'utilisateur navigue vers un autre écran de l'application, **Then** la sélection est vidée et la Fiche T disparaît.
+4. **Given** la Fiche T affichée, **When** l'utilisateur clique-glisse l'en-tête de la popin, **Then** la popin se détache du cours, suit le mouvement de la souris et se repositionne à l'endroit désigné, sans interférer avec la grille d'emploi du temps sous-jacente ; elle se raccroche au prochain cours sélectionné.
+4bis. **Given** un cours sélectionné sur la grille, **When** la Fiche T s'ouvre, **Then** elle est accrochée à la carte du cours (flèche vers le cours), suit le cours au défilement et après un déplacement, et se masque pendant un glisser-déposer. Matière, enseignants, classes et salles ont toujours leur ligne ; groupes, parties de classe, personnels et matériels n'ont une ligne que s'ils sont renseignés, sinon un lien « Ajouter : … » les fait apparaître. L'en-tête porte la matière, la durée, l'alternance et les actions verrouiller, retirer de la grille et fermer.
+5. **Given** la Fiche T affichée avec une sélection de cours, **When** l'utilisateur navigue vers un autre écran de l'application, clique en dehors d'un cours ou appuie sur Échap, **Then** la sélection est vidée et la Fiche T disparaît.
 
 ---
 
 ### User Story 4 - Saisie et Gestion Générique des Vœux et Indisponibilités (Priority: P2)
 
-En tant que planificateur ou enseignant, je veux pouvoir colorer une grille horaire réutilisable pour définir les préférences et indisponibilités de *n'importe quelle ressource* (enseignants, classes, groupes, salles, équipements) : rouge pour "Indisponible" (strictement bloquant), orange pour "Souhait d'absence" (pénalisé par le solveur), et vert pour "Souhait de présence" (favorisé/récompensé par le solveur), afin que l'emploi du temps généré respecte toutes les contraintes de l'établissement.
+En tant que planificateur ou enseignant, je veux pouvoir colorer une grille horaire réutilisable pour définir les préférences et indisponibilités des ressources qui en portent (enseignants, personnels non enseignants, salles, classes et cours — liste fermée, voir **ResourcePreference** §11 ; pas les groupes, parties de classe, matières, sites ni matériels) : rouge pour "Indisponible" (strictement bloquant), orange pour "Souhait d'absence" (pénalisé par le solveur), et vert pour "Souhait de présence" (favorisé/récompensé par le solveur), afin que l'emploi du temps généré respecte toutes les contraintes de l'établissement.
 
 *(Cette user story est implémentée via l'architecture modulaire de Grille Temporelle unifiée décrite dans la section "Spécifications de l'Architecture de la Grille Temporelle", en configurant la grille avec `preferenceMode = 'edit'` et `coursesMode = 'none'`)*
 
@@ -223,14 +224,19 @@ les points à traiter sur cette étape** ; un second clic retire le filtre.
 | Étape | Module | Détail affiché | Commencée quand |
 |---|---|---|---|
 | Établissement | `base_school` | nombre de classes | au moins une classe existe |
+| MEF | `timetable_preparation` | nombre de MEF | au moins un MEF existe |
 | Services | `timetable_preparation` | services pourvus / total | au moins un service existe |
+| Élèves | `timetable_preparation` | classes avec élèves / total | au moins une classe a des élèves |
 | Cours | `timetable_preparation` | nombre de cours (hors cours composés parents) | au moins un cours existe |
 | Placement | `timetable_base` | cours placés / total (hors cours composés parents) | au moins un cours est placé |
 | Salles | `timetable_base` | cours placés encore en attente de salle | au moins un cours placé a une exigence de salle |
 | Remontée STS-web | `timetable_french` | cours à remonter | au moins un cours est placé |
 
 L'étape « Services » appartient à `timetable_preparation`, qui porte les écrans des services : sans
-lui, aucun service n'est visible dans l'application.
+lui, aucun service n'est visible dans l'application. Les étapes « MEF » et « Élèves » lui
+appartiennent aussi : ce sont des étapes de la pré-rentrée, et elles nourrissent les pastilles de son
+menu (voir « Menu de la pré-rentrée » ci-dessous). L'étape « Élèves » compte les classes et non les
+élèves, pour ne pas charger tous les élèves d'un lycée à chaque affichage.
 
 Une étape est donc terminée exactement quand ses points à traiter sont réglés : « Placement » l'est
 quand plus aucun cours n'est non placé ni en violation d'une règle stricte.
@@ -260,13 +266,14 @@ livrer ensuite, dans l'ordre que l'usage dictera.
 | Établissement | Élèves absents d'une partition de leur classe (ils ne suivent aucun des cours de cette partition ; normal pour une option facultative) | `base_school` | à vérifier | |
 | Établissement | Groupes dont l'effectif déclaré diffère du nombre d'élèves inscrits dans ses parties | `base_school` | à vérifier | |
 | Établissement | Classes sans élève | `base_school` | à vérifier | ✔ |
+| MEF | Classes rattachées à aucun MEF (elles ne reçoivent aucun service) | `timetable_preparation` | à corriger | ✔ |
 | Services | Services sans enseignant | `timetable_preparation` | à corriger | ✔ |
 | Services | Besoins non couverts par l'affectation automatique des enseignants | `timetable_preparation` | à corriger | |
 | Services | Enseignants en sous-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
 | Services | Enseignants en sur-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
 | Services | Disciplines dont les besoins dépassent les moyens (HSA nécessaires) au-delà des HSA allouées | `timetable_preparation` | à vérifier | ✔ |
-| Services | Groupes de spécialité sous leur seuil d'ouverture | `timetable_preparation` | à vérifier | |
-| Services | Élèves sans vœu de spécialité, ou dont un vœu n'est servi par aucun groupe | `timetable_preparation` | à corriger | |
+| Élèves | Groupes de spécialité sous leur seuil d'ouverture | `timetable_preparation` | à vérifier | |
+| Élèves | Élèves sans vœu de spécialité, ou dont un vœu n'est servi par aucun groupe | `timetable_preparation` | à corriger | |
 | Cours | Services dont les heures ne sont pas entièrement couvertes par des cours générés | `timetable_preparation` | à corriger | |
 | Cours | Cours composés non ou partiellement ventilés | `timetable_base` | bloquant | ✔ |
 | Cours | Cours sans enseignant | `timetable_base` | à vérifier | |
@@ -382,6 +389,65 @@ autres, sans retarder l'affichage de la page.
 historique et évolution dans le temps ; tableau de difficulté par enseignant (indisponibilités, charge)
 avant calcul ; question à l'assistant à partir d'une anomalie.
 
+### Menu de la pré-rentrée : un parcours guidé
+
+*Statut : implémenté (décembre 2026).* Mécanisme : [architecture.md § 28.Q](architecture.md), « Le
+menu guidé ».
+
+**Pourquoi.** La rubrique « Pré-rentrée » alignait quinze entrées à plat, dans l'ordre où les
+fonctionnalités avaient été ajoutées, et mêlait trois natures d'écrans : la saisie (MEF, services),
+le contrôle (tableaux croisés, TRMD) et des assistants qui écrivent en base (génération,
+affectation). Rien ne disait par où commencer ni ce qui restait à faire. La rubrique est désormais un
+**parcours en cinq sous-groupes numérotés**, dans l'ordre du travail, chacun avec son état.
+
+| Sous-groupe | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
+|---|---|---|
+| 1. Structure | MEF | MEF |
+| 2. Services | Services par classe · Liste des services · ▶ Affecter les professeurs | Services |
+| 3. Contrôler | TRMD · Heures par discipline / MEF · Heures par professeur / division · Professeurs par discipline / division · Répartitions par discipline / division | — |
+| 4. Élèves | Élèves · Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · Seuils de spécialité · ▶ Générer les groupes de spécialité | Élèves |
+| 5. Générer | ▶ Générer les cours | Cours |
+
+**L'ordre suit les dépendances réelles entre écrans et assistants :**
+- le **MEF** d'abord : c'est le gabarit des services, et le modifier se répercute sur tous les
+  services déjà générés, même retouchés à la main ;
+- **Affecter les professeurs avant Générer les cours** : l'affectation n'écrit que dans les services,
+  et la génération recopie les enseignants des services dans les cours qu'elle crée. Dans l'ordre
+  inverse, les cours générés n'auraient pas les enseignants affectés ensuite. L'assistant d'affectation
+  est rangé avec les services, qu'il complète : l'étape « Services » est terminée quand chaque service
+  a son enseignant, à la main ou par l'assistant ;
+- **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes ;
+  **Affecter les élèves aux classes avant Générer les groupes de spécialité**, qui répartit les élèves
+  de chaque classe ;
+- **Générer les groupes de spécialité** crée des services (un par groupe) : il faut revenir ensuite au
+  contrôle (« 3. Contrôler ») avant de générer les cours.
+
+Les services et leur contrôle précèdent les élèves parce que c'est l'ordre de la campagne : la
+répartition des moyens (TRMD) se fait sur des effectifs prévisionnels, avant que les élèves ne soient
+connus.
+
+**Guidage dans le menu :**
+- **Pastille d'état** devant chaque sous-groupe qui porte une étape : *à faire* (cercle vide),
+  *en cours* (point orange), *terminée* (coche verte). C'est l'état de l'étape du même nom dans la frise
+  du tableau de bord, calculé de la même façon (§ « Tableau de bord » ci-dessus). « 3. Contrôler » n'en a
+  pas : on y consulte, il n'y a rien à terminer. Une étape illisible pour l'utilisateur (droits) ou
+  absente (module désactivé) ne donne pas de pastille.
+- **Compteur** à droite d'un écran : le nombre d'un point à traiter du tableau de bord qui ouvre cet
+  écran (ex. « Services sans enseignant » sur « Liste des services »). Même nombre que sur le tableau de
+  bord ; masqué à zéro ; rouge pour *bloquant* et *à corriger*, orange pour *à vérifier* ; le libellé du
+  point en infobulle. Un clic sur l'entrée ouvre l'écran comme d'habitude.
+- **Icône « lancer »** (▶) devant les assistants : on distingue d'un coup d'œil ce qui consulte de ce
+  qui écrit en base. Cette icône vaut pour **tout le menu**, pas seulement la pré-rentrée : toute entrée
+  qui lance un assistant la porte (Placement automatique, imports STS-web et SIECLE, Grille horaire…).
+
+Les pastilles et compteurs sont calculés quand la rubrique est dépliée (ou affichée en fenêtre, menu
+replié), avec les données déjà chargées par les listes, et suivent chaque modification faite dans
+l'application. Seule la rubrique « Pré-rentrée » a des pastilles et des compteurs pour l'instant.
+
+Les adresses des écrans déplacés changent (le chemin de l'URL suit le menu) : un favori pris sur
+l'ancienne adresse ne mène plus à l'écran. Les liens du tableau de bord et de l'assistant, qui
+désignent un écran par son identifiant, suivent le déplacement.
+
 ### Assistant (module `llm_base`)
 
 Conception et choix : [reflexion_integration_llm.md](reflexion_integration_llm.md) ; mécanismes :
@@ -444,6 +510,102 @@ les documents, ou pour un document qui ne s'adresse pas à une personne (emploi 
 d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
 d'un enseignant et d'un personnel suivent cette règle.
 
+### Tablette et téléphone
+
+> *Spécifié et implémenté le 2026-12-23 (lots 1 à 4 du chantier) : consultation sur petit écran,
+> installation, notifications, glisser-déposer au doigt.* Chantier et lots :
+> [archive/plan_pwa_mobile.md](archive/plan_pwa_mobile.md) ; mécanismes : [architecture.md § 32](architecture.md) ;
+> guide : `user_doc/tablette_et_telephone.md`.
+
+Skolastix s'utilise aussi sur tablette et sur téléphone, dans le navigateur ou **installé sur
+l'écran d'accueil** (application web installable, PWA) : il s'ouvre alors dans sa propre fenêtre,
+sans barre d'adresse, et peut recevoir des notifications. Il n'y a pas d'application à télécharger
+dans un magasin.
+
+**Chaque appareil a son usage.** Le téléphone sert à consulter, la tablette à consulter et à
+retoucher, l'ordinateur à construire :
+
+| Usage | Téléphone | Tablette | Ordinateur |
+|---|---|---|---|
+| Consulter un emploi du temps (le sien, une classe, une salle) | Oui, jour par jour | Oui, à la semaine | Oui |
+| Consulter une fiche, une liste | Oui (l'une après l'autre) | Oui | Oui |
+| Petites retouches (une fiche, un champ) | Possible | Oui | Oui |
+| Déplacer un cours dans la grille | Non | Oui, au doigt | Oui |
+| Lancer un calcul | Non | Oui, comme sur ordinateur | Oui |
+| Construire un emploi du temps, importer, paramétrer | Non | Non | Oui |
+| Recevoir une notification | Oui (sur iPhone : application installée) | Oui | Oui (navigateur) |
+
+« Non » veut dire que l'écran reste accessible et ne casse pas, sans être pensé pour cet appareil.
+
+**Ce qui change sur un petit écran** (téléphone, moins de 640 px de large ; la même mise en page
+sert à un ordinateur très zoomé) :
+
+- **Menu** en tiroir, ouvert par le bouton ☰ de la barre du haut, refermé par le fond, Échap ou le
+  choix d'un écran. Sur tablette, le menu reste à gauche, replié en icônes.
+- **Barre du haut** : icônes seules ; le nom de l'utilisateur n'est plus écrit (le bouton de son
+  menu garde son chevron).
+- **Liste et fiche** : une seule à la fois. La liste occupe l'écran (le tableau défile
+  horizontalement s'il a beaucoup de colonnes) ; ouvrir ou créer un enregistrement, ou choisir une
+  ligne d'une liste maître, affiche la fiche ou la liste détail, avec un bouton « Retour à la
+  liste » qui retrouve la liste telle qu'on l'a laissée (page, filtres, sélection).
+- **Fiches** : une colonne.
+- **Fenêtres** (popins, assistants) : en plein écran.
+- **Cibles tactiles** : au doigt (tablette, téléphone), boutons et icônes cliquables font au moins
+  44 px.
+- **Emploi du temps** : un jour par écran sur téléphone, on glisse pour passer au jour suivant ; la
+  semaine entière sur tablette. La fiche T s'ouvre accrochée au cours, à la largeur de l'écran. Sur
+  téléphone, les filtres (établissement, enseignants, personnels, classes, salles) sont rangés dans un
+  **tiroir** en bas de l'écran, ouvert par un bouton qui rappelle la sélection (« 6A ») ; les
+  **réglages de la grille** s'ouvrent aussi en tiroir ; le volet **« Cours à planifier »** se replie
+  en languette (« 1 à placer ») qui l'ouvre en tiroir et le referme ; pendant le glisser d'un cours
+  depuis ce tiroir, il s'efface pour libérer la grille, et revient au lâcher.
+
+**« Mon emploi du temps ».** Sur tout appareil, le visualiseur s'ouvre sur l'emploi du temps de
+l'enseignant rattaché au compte connecté (sans choix déjà fait) ; un compte sans enseignant rattaché
+voit la première classe, comme avant.
+
+**Ce qui est masqué :** sur téléphone, les entrées de menu qui lancent un calcul (placement
+automatique, attribution des salles, optimisation).
+
+**Calculer depuis une tablette.** Le calcul se fait au même endroit que depuis un ordinateur : dans le
+navigateur ou sur le serveur, selon le réglage de l'instance, qui vaut pour tous les appareils. Dans
+le navigateur, la même protection contre la mise en veille que sur ordinateur s'applique (voir « Où
+tourne le calcul ») ; quitter l'application arrête le calcul.
+
+**Glisser-déposer au doigt (tablette).** Un appui long saisit l'élément (un geste rapide fait
+défiler, comme d'habitude) : un aperçu suit le doigt, la zone défile seule quand le doigt approche de
+son bord, et le lâcher dépose. Cela vaut pour tout ce qui se glisse à la souris : cours de la grille
+et du panneau des cours non placés, listes ordonnées, colonnes des listes. Dans la grille, l'aide au
+placement colore les créneaux pendant le geste, comme à la souris.
+
+**Installer.** Le menu du compte propose « Installer l'application » tant que Skolastix n'est pas
+installé : l'installation se lance aussitôt là où le navigateur le permet (Chrome, Edge, Android) ;
+ailleurs, un message donne la marche à suivre (Safari : Partager ou Fichier ; Firefox ne sait pas
+installer d'application web).
+
+**Mises à jour.** Une nouvelle version de Skolastix installée sur le serveur est prise au chargement
+suivant de l'application, installée ou non : l'appareil ne garde jamais une ancienne interface.
+L'application ne se recharge jamais d'elle-même au milieu d'une saisie.
+
+**Notifications.** Elles s'activent **appareil par appareil**, depuis la page « Notifications » du
+compte (bouton « Activer sur cet appareil ») ; l'application ne demande jamais l'autorisation à
+l'ouverture. La page liste les appareils abonnés (chacun peut être retiré) et les événements, à cocher
+un par un. Un clic sur une notification ouvre Skolastix sur le bon établissement et le bon écran.
+Sur iPhone et iPad, il faut d'abord installer l'application sur l'écran d'accueil (iOS 16.4 ou plus
+récent). Premiers événements, actifs par défaut, adressés à celui qui a lancé le calcul : **calcul
+terminé**, **calcul arrêté**, **calcul en échec**. Rien ne s'affiche quand Skolastix est déjà au
+premier plan (l'écran le dit). Pour un calcul dans le navigateur, c'est l'onglet qui l'a lancé qui
+prévient, s'il n'est pas au premier plan. Le bouton « Envoyer un essai » vérifie qu'un appareil
+reçoit bien les notifications.
+Une notification ne contient jamais de donnée sensible. Les notifications n'existent pas sur
+l'instance de démonstration, et l'administrateur de l'instance peut les couper. Dans la version
+Windows, seule existe la notification de fin d'un calcul fait dans le navigateur ; Skolastix peut en
+revanche y être installé comme ailleurs, dans sa propre fenêtre avec une icône dans le menu
+Démarrer.
+
+**Hors ligne.** Sans réseau, l'application affiche « Vous êtes hors ligne » ; elle ne garde aucune
+donnée de l'établissement sur l'appareil. Rien ne se modifie hors ligne.
+
 ### Import et export de données
 
 Fonction du socle, disponible sur **toute liste générique** et pour **tout modèle**, sans
@@ -456,8 +618,9 @@ l'utilisateur : un export ne montre jamais plus que l'écran (FR-017). Le groupe
 « Export de données » et « Import de données » ; les autres comptes n'en font pas partie par défaut,
 l'administrateur les y ajoute dans « Comptes & droits ».
 
-**Ce qui est exporté.** Depuis le menu **« Importer / Exporter »** de la barre d'actions de la liste
-(intitulé « Exporter » ou « Importer » seulement pour un compte qui n'a qu'un des deux droits) :
+**Ce qui est exporté.** Depuis la section **« Importer / Exporter »** du menu « Actions » de la barre
+de la liste (FR-022 ; intitulé « Exporter » ou « Importer » seulement pour un compte qui n'a qu'un
+des deux droits) :
 - les lignes **sélectionnées**, ou, sans sélection, **toute la liste telle qu'elle est affichée**
   (filtres et tri appliqués, toutes pages confondues), dans l'ordre affiché ;
 - les **colonnes visibles**, sous leur libellé d'écran ;
@@ -481,7 +644,7 @@ le curseur est dans un champ de saisie.
 tête) est neutralisée à l'export, pour qu'un tableur ne l'exécute jamais. XLSX et ODS sont refusés
 au-delà de 200 Mo une fois décompressés (« bombe ZIP »).
 
-**Export compatible import.** Menu « Importer / Exporter » › « Exporter pour réimporter » : le même export, avec
+**Export compatible import.** Menu « Actions » › « Exporter pour réimporter » : le même export, avec
 en tête une colonne `id` (identifiant externe), les relations désignées par l'identifiant externe de
 leur cible (colonnes `champ/id`), les colonnes titrées par leur nom technique, et une relation à
 plusieurs lignes (one2many) écrite sur une ligne par enfant. C'est le point de départ recommandé pour
@@ -492,7 +655,7 @@ de création (lignes nouvelles) ou de modification (lignes existantes) ; un doma
 s'applique aussi (une ligne hors domaine ne peut pas être mise à jour). Toutes les listes sont
 importables, sauf un modèle qui le refuse explicitement (`__importable__ = False`) et les assistants.
 
-**Déroulé de l'import** (menu « Importer / Exporter » › « Importer… », assistant en quatre étapes) :
+**Déroulé de l'import** (menu « Actions » › « Importer… », assistant en quatre étapes) :
 1. **Fichier** : CSV (séparateur et encodage détectés), Excel (`.xlsx`) ou LibreOffice (`.ods`),
    feuille au choix ; la première ligne non vide donne les noms des colonnes.
 2. **Correspondance des colonnes** : proposée d'office (nom technique du champ, puis libellé, sans
@@ -529,7 +692,7 @@ importables, sauf un modèle qui le refuse explicitement (`__importable__ = Fals
   `DATA_IMPORT_MAX_ROWS`.
 - L'auteur des enregistrements créés ou modifiés (champs d'audit) est l'utilisateur qui importe.
 
-**Export avec choix des colonnes.** Menu « Importer / Exporter » › « Exporter en choisissant les colonnes… » :
+**Export avec choix des colonnes.** Menu « Actions » › « Exporter en choisissant les colonnes… » :
 une fenêtre propose l'arbre des champs exportables de la liste ; une relation se déplie pour exporter
 un champ de l'objet lié (ex. « Établissement Principal / Code UAI »), sur trois niveaux au plus. Les
 colonnes choisies s'ordonnent (monter, descendre, retirer). Une cible que l'utilisateur ne peut pas
@@ -550,6 +713,53 @@ copiées dans LibreOffice ou Excel ouvrent l'assistant d'import, avec le collage
 colonnes collées sont associées, dans l'ordre, aux colonnes visibles de la liste ; une première ligne
 identique aux en-têtes de la liste (copiée avec Ctrl+C) n'est pas importée. La suite est celle de
 tout import : correspondance, test, import. Sans effet quand le curseur est dans un champ de saisie.
+
+### Champs de saisie des fiches
+
+*Statut : implémenté (décembre 2026), chapitre 3 de [l'audit de design et RGAA](archive/audit_design_rgaa.md).*
+Mécanismes : [architecture.md § 31.E](architecture.md).
+
+**Choisir un enregistrement lié (many2one, many2many).** La frappe filtre la liste sans tenir compte
+des majuscules ni des accents (« eleve » trouve « Élève »). La liste propose 8 résultats au plus,
+puis :
+- **« Rechercher plus… »** ouvre la liste complète de l'écran concerné, avec sa recherche, ses
+  filtres, ses regroupements et ses tris, pour choisir une ligne (many2one) ou en cocher plusieurs
+  (many2many, bouton « Ajouter (n) ») ;
+- **« Créer « xxx » »** crée l'enregistrement d'après le seul texte saisi, quand le modèle n'exige
+  qu'un libellé (un groupe, par exemple) ;
+- **« Créer et modifier… »** ouvre la fiche de création dans une fenêtre, préremplie avec la saisie.
+
+Un champ peut masquer ces créations (listes fermées : niveaux, civilités…) ; elles disparaissent
+d'office sans le droit de créer. Tout cela vaut aussi dans les cellules d'une liste modifiable ; une
+valeur choisie par une fenêtre y est enregistrée aussitôt. Un many2one choisi s'ouvre par le bouton flèche placé à sa droite,
+dans une fenêtre au-dessus de la fiche (ou, selon le champ, sur l'écran de l'enregistrement). Dans
+un many2many, choisir une valeur ferme la liste ; les valeurs déjà choisies n'y figurent plus ; une
+étiquette prend la couleur de son enregistrement quand il en a une. **Une valeur enregistrée n'est
+jamais masquée** : si elle ne fait plus partie des choix proposés (filtre, droits), elle reste
+affichée en pointillés, avec la mention « Valeur hors de la liste proposée ».
+
+**Listes ordonnées** (salles d'un cours, cours d'une contrainte d'ordre…) : chaque ligne se déplace
+par sa poignée, à la souris ou au clavier (Espace, flèches, Espace) ; un retrait s'annule depuis la
+notification qui le confirme.
+
+**Booléens** : une case à cocher ; l'interrupteur est réservé aux réglages qui prennent effet
+immédiatement. **Couleurs** : une palette de 12 teintes nommées, accordées à la charte et lisibles
+sous un texte blanc. **Champs en lecture seule** : lisibles, en texte secondaire.
+
+**Relations « possédées »** (lignes d'une fiche, par exemple les répartitions d'un service) : en
+étiquettes avec une fenêtre de liste, ou, selon l'écran, en liste modifiable directement dans la
+fiche. Un bouton de relation résume ce qui est lié (« 12 élèves ») au lieu d'une simple loupe.
+
+**Heures et créneaux** : une heure hors de la plage permise n'est plus corrigée en silence ; elle
+reste affichée, le champ signale l'erreur et l'enregistrement est refusé. Les récréations ne
+proposent que les créneaux de la journée de l'établissement.
+
+**Photos et fichiers** : la photo s'agrandit d'un clic ; « Prendre une photo », « Remplacer… » et
+« Supprimer » sont des boutons explicites. Un fichier se dépose sur son champ ; un fichier trop
+lourd est signalé dans la page ; supprimer une photo ou effacer un fichier s'annule depuis la
+notification. **Clé secrète** (clé d'API de l'assistant…) : la saisie d'une nouvelle valeur peut être
+relue avant d'enregistrer (œil dans le champ) ; la valeur enregistrée, que le serveur ne renvoie
+jamais, ne peut pas être affichée.
 
 ### Functional Requirements
 
@@ -605,7 +815,7 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
 - **FR-004**: **Gestion des Alternances (Quinzaine)** : Le modèle de données et le solveur doivent supporter les alternances temporelles (Semaine A / Semaine B / Toutes les semaines).
 - **FR-005**: **Gestion des Groupes et Sous-groupes** : Les divisions doivent pouvoir être partitionnées en sous-groupes (ex: demi-classes, groupes de spécialités), avec support des conflits d'intersection d'élèves par le solveur.
 - **FR-006**: **Fiche T** : Une popin métier unifiée doit permettre de visualiser, et — lorsqu'un seul cours est sélectionné — de modifier directement les ressources d'un cours (matière, enseignants, divisions, groupes, parties de classe, salles, personnel, matériels) via les mêmes widgets génériques que les vues génériques (sélecteur simple pour la matière, multiselect avec étiquette + croix de suppression + recherche pour les autres). Avec 2 cours sélectionnés ou plus, l'affichage repasse en consultation synthétique et consolidée en lecture seule : les ressources communes (ex: même matière) s'affichent de façon standard, tandis que les ressources divergentes (ex: enseignants ou salles différents) sont regroupées sous forme de pastilles (chips) stylisées dotées d'un indicateur visuel de divergence (bordure ou couleur contrastée) et d'un badge de proportion (ex: `[2/3]`). Un compteur de ressources distinctes est affiché à gauche de chaque type. Pour un cours composé pas encore `FULLY_VENTILATED`, les ressources listées dans `underventilated_resource_ids` sont surlignées. **La popin doit être déplaçable (draggable) par glisser-déposer (drag-and-drop) de son en-tête**, afin de permettre au planificateur de dégager la vue sur la grille horaire sous-jacente, et disparaît dès que le planificateur quitte l'écran du Visualiseur.
-- **FR-007**: **Grille de Vœux Générique** : L'IHM doit proposer une grille interactive réutilisable permettant de saisir graphiquement les indisponibilités (Rouge - contrainte dure), les souhaits d'absence (Orange - contrainte souple négative) et les souhaits de présence (Vert - contrainte souple positive) pour n'importe quelle ressource (Enseignants, Salles, Divisions, Équipements).
+- **FR-007**: **Grille de Vœux Générique** : L'IHM doit proposer une grille interactive réutilisable permettant de saisir graphiquement les indisponibilités (Rouge - contrainte dure), les souhaits d'absence (Orange - contrainte souple négative) et les souhaits de présence (Vert - contrainte souple positive) pour chaque type de ressource qui porte des vœux (Enseignants, Personnels non enseignants, Salles, Divisions, Cours — liste fermée, voir **ResourcePreference** §11).
 - **FR-008**: **Calcul Polymorphique des Vœux** : Le moteur de résolution doit intégrer les vœux et indisponibilités de manière générique dans son modèle de contraintes (Hard pour les créneaux rouges de toute ressource affectée, pénalité d'objectif pour les créneaux oranges, bonus d'objectif pour les créneaux verts).
 - **FR-009**: **Objet Cours, Durée et Attributs Métiers** : Chaque cours doit porter des attributs propres définis en amont de son placement : une durée (exprimée en nombre de créneaux élémentaires ou minutes), un libellé (généré dynamiquement à partir des ressources rattachées), un mémo (texte libre) et une planification sur la grille horaire via des séances rattachées (0 ou 1 créneau de départ, avec extension contiguë sur la durée du cours).
 - **FR-010**: **Données de Démo Réalistes** : La base de données SQLite doit être alimentée par défaut avec un jeu d'essai réaliste et complet couvrant les 9 types de ressources rattachables, plusieurs cours complexes N-à-N créés, et des grilles de vœux pré-remplies (avec créneaux rouges, oranges, verts) pour plusieurs profs/salles, afin de permettre un test direct.
@@ -622,6 +832,11 @@ Concernant le composant `GenericForm`, il doit offrir les fonctionnalités suiva
 - **FR-016**: **Thème Général Clair bg-gray-300** : Le thème visuel de l'application doit être unifié vers une apparence claire et premium. L'arrière-plan de l'application doit utiliser un ton gris/blanc cassé doux correspondant à la teinte standard de design `bg-gray-300` (ou son équivalent hexadécimal/HSL clair), offrant un excellent contraste avec les textes sombres et les onglets colorés.
 
 - **FR-017**: **Confidentialité de toute lecture** : Un utilisateur ne voit jamais, par quelque écran, rapport, export ou assistant que ce soit, un enregistrement que ses droits ne lui permettent pas de lire. Seules exceptions : le nom d'un objet lié, et les champs liés (`related_field`) que l'auteur d'un modèle a choisi d'y exposer. Désigner un objet lié illisible (en suivant une relation many2one) est refusé, plutôt que présenté comme une valeur vide. Les contrôles d'intégrité et les cascades, eux, voient toutes les données : un doublon ou un chevauchement avec une ligne que l'utilisateur ne voit pas est refusé quand même. Mécanisme : architecture.md § 18.M.
+- **FR-018**: **Barres d'actions compactes** : La barre d'actions d'une liste (sélection, « Regrouper par », « Filtrer », bascule arbre/liste, menu « Actions ») et l'en-tête d'une fiche restent entièrement utilisables quelle que soit la largeur du panneau : dès que leur contenu ne tient plus, chaque bouton n'affiche plus que son icône (et ses compteurs), son libellé restant en infobulle ; le badge de sélection se réduit à « ✓ N ». Le sélecteur de colonnes prend la hauteur de toutes ses lignes ; un ascenseur n'apparaît que si la fenêtre est trop basse pour les afficher. Mécanisme : architecture.md § 15.AG, § 15.K.
+- **FR-019**: **En-tête d'actions de la fiche** : Une fiche (formulaire d'un enregistrement, dans un panneau ou une popin) n'a plus de barre de boutons en bas : son en-tête porte, à gauche, le nom de l'enregistrement affiché (« Ajouter un élément » en création, « Modification groupée » en édition groupée) et, à droite, un menu **Actions** (actions métier de l'enregistrement, puis ses impressions sous l'intitulé « Imprimer », et **Supprimer** en dernière entrée, à part et en rouge — une action destructrice ne doit pas se trouver, en icône, à côté d'Enregistrer), puis deux boutons en icône seule aux couleurs habituelles : **Annuler** (croix) et **Enregistrer** (coche). Dans un panneau, Annuler et Enregistrer n'apparaissent que s'il y a une saisie en cours (ou en création) ; dans une popin, ils restent visibles. **Ctrl+S** enregistre la fiche. Annuler revient aux valeurs enregistrées. Les assistants gardent leur pied de page (« Précédent », bouton de l'étape). Mécanisme : architecture.md § 15.AH.
+- **FR-020**: **Saisie non enregistrée** : Quitter une fiche modifiée mais non enregistrée — même si la modification a été faite sur un autre onglet de la fiche que celui affiché — se confirme toujours. Changer de page dans l'application, sélectionner une autre ligne, créer un nouvel élément, revenir en arrière avec le navigateur ou suivre un lien de l'assistant ouvre la boîte **« Modifications non enregistrées »** : **Enregistrer** (la validation habituelle s'applique : si elle échoue — champ obligatoire vide, refus du serveur —, on reste sur la fiche, l'onglet en défaut affiché avec le message d'erreur), **Abandonner les modifications** ou **Rester sur la page** (la sélection de la liste revient à la fiche en cours). Rafraîchir la page, fermer l'onglet ou saisir une autre adresse déclenche l'avertissement du navigateur, dont le texte et les deux choix (partir, rester) sont imposés par le navigateur : aucun enregistrement n'y est possible. Il n'y a pas d'enregistrement automatique : une saisie n'est jamais enregistrée sans un geste de l'utilisateur. Mécanisme : architecture.md § 15.AI.
+- **FR-021**: **Supprimer une sélection** : Dès qu'au moins une ligne est sélectionnée dans la liste principale d'un écran, le menu « Actions » de sa barre propose en dernière entrée **Supprimer les N lignes sélectionnées** (en rouge, à part des autres entrées) ; en édition groupée, le menu « Actions » de la fiche propose en dernière entrée **Supprimer les N éléments**. Une confirmation précède toujours la suppression (« Voulez-vous vraiment supprimer ces N éléments ? ») ; si un module annonce un impact (ex. : séances dépositionnées), il est cumulé sur tous les éléments, une séance touchée par plusieurs d'entre eux n'étant comptée qu'une fois. La suppression est **tout ou rien** : si un seul des éléments ne peut pas être supprimé (droits, élément disparu, contrainte d'intégrité), aucun ne l'est et le motif est affiché. Absent quand la suppression est interdite (droits en lecture seule, `listConfig.disableDelete`, `formConfig.deletable: false`). Mécanisme : architecture.md § 15.AJ.
+- **FR-022**: **Menu « Actions » de la liste** : Les actions de la barre d'une liste sont regroupées dans un seul menu **Actions** (engrenage, à droite), sur le modèle de celui de la fiche (FR-019) ; à gauche ne restent que les outils d'affichage (sélection, « Regrouper par », « Filtrer », vue arbre/liste). Dans l'ordre : les **actions groupées** du métier sur les lignes sélectionnées (seulement s'il y a une sélection, et si l'action s'applique à cette sélection) ; les impressions sous l'intitulé **Imprimer** ; les exports et l'import sous l'intitulé **Importer / Exporter** (« Exporter » ou « Importer » selon les droits) ; enfin **Supprimer les N lignes sélectionnées** (FR-021), à part et en rouge. Impression et export portent sur la sélection, sinon sur toute la liste affichée ; l'intitulé de section indique le nombre de lignes sélectionnées (« Imprimer (2) »). Le menu est absent s'il n'a aucune entrée. Mécanisme : architecture.md § 15.AK.
 
 ### Business Rules & Solver Logic
 
@@ -792,6 +1007,11 @@ Un seul solve actif par base à la fois, quel que soit son type (pas de résolut
 **Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`timetable_solver.execution_mode: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
 - la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;
 - **fermer l'onglet interrompt le calcul** ;
+- **la mise en veille aussi** : pendant un calcul dans le navigateur, Skolastix empêche l'écran de
+  s'éteindre (et donc l'ordinateur ou la tablette de se mettre en veille faute d'activité), et un
+  bandeau rappelle de garder l'onglet ouvert et l'appareil allumé. Cette protection cesse tant que
+  l'onglet n'est pas au premier plan, et n'empêche pas une mise en veille demandée (capot fermé,
+  bouton de veille) ;
 - dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
 
 Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, avec le tableau ci-dessus tel quel.
@@ -1042,7 +1262,7 @@ Le conteneur logique de cours — l'entité effectivement placée par le solveur
     *   **Résolution automatique par le solveur** : tout cours — simple OU composé — dont le `week_type` (agrégat, pour un composé) vaut `A`, `B` ou `Q` se voit offrir un vrai choix `{A, B}` par le moteur de résolution ; seul `W` reste hors de portée du solveur (jamais de choix). Voir `architecture.md` § 12.D pour le mécanisme (`ValueRangeProvider` à portée entité) et la cascade de write-back qui reporte la lettre choisie par le solveur à tous les enfants d'un cours composé (sûr grâce à l'uniformité garantie par `_sync_parent_week_type` ci-dessus). Un cours déjà résolu (`A`/`B`) peut donc être rebasculé par le solveur si c'est meilleur — ce n'est plus réservé aux cours nés `Q`.
 *   `period_type_id` : Clé étrangère optionnelle vers le **PeriodType** (Entier, relation N-à-1) définissant le type de période du cours
 *   `periods` : Relation N-à-N vers les **Périodes** scolaires sur lesquelles s'applique ce cours (les périodes associées doivent toutes être du type défini par `period_type_id`)
-*   `name` : Libellé du cours, saisi librement (Chaîne optionnelle, ex: "Pôle Sciences" pour un cours composé sans matière propre)
+*   `name` : Libellé du cours (Chaîne optionnelle, ex: "Pôle Sciences" pour un cours composé sans matière propre). Saisi librement, mais recalculé et enregistré dès que la matière, les classes, les groupes, les parties de classe, les enseignants ou le caractère composé du cours changent : « Matière - Classes, Groupes - Professeurs » (« Composé : Matière » pour un cours composé, « Cours » sans matière). **Nom affiché** du cours (listes, sélecteurs, colonnes « Cours ») : ce libellé, ou à défaut le même nom construit à la volée — un cours sans libellé (cours enfant créé sans toucher à ses ressources, données insérées directement en base) ne s'affiche donc jamais par son seul numéro.
 *   `memo` : Texte libre (Chaîne optionnelle) pour les notes du planificateur
 *   `duration_minutes` : Durée du cours définie en amont du placement (Entier, exprimée en minutes, ex: `55` pour un cours standard d'une heure)
 *   `weighting_coefficient_id` : Clé étrangère vers **RefWeightingCoefficient** (Entier, défaut `1` = `1.00`), et non un flottant libre — voir plus bas « Nomenclatures fermées ». Recopiée telle quelle depuis `Service.weighting_coefficient_id` au moment de la génération (voir `wizard_course_generation.py`), reste au défaut pour un cours créé manuellement sans **Service** d'origine — aucune conversion, la FK voyage à l'identique. `Course` n'a et ne doit pas avoir de lien de retour vivant vers **Service** (cohérent avec le reste de la génération, qui copie plutôt que référence).
@@ -1765,7 +1985,7 @@ Gère les contraintes logistiques liées aux déplacements des professeurs ou é
 *   `max_travel_trips_per_day` : Nombre maximum de déplacements / trajets inter-sites autorisés par jour pour une même ressource (enseignant ou division/élèves) (Entier, optionnel). Si le nombre de déplacements réels dépasse ce seuil lors de la planification d'un jour donné, une alerte est levée ou le placement automatique échoue. *Non implémenté à ce jour : aucun écran ne permet de le saisir, il n'est pas transmis aux moteurs et sa règle reste à concevoir.*
 
 ### 15bis. SubjectToSubjectConstraint (Contrainte Matière à Matière)
-Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B) :
+Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B). N'appartenant à aucune des deux, une contrainte se gère dans son propre écran (« Contraintes 2 à 2 ») ; la fiche d'une matière liste en consultation celles où elle figure, en A ou en B (`Subject.subject_constraint_ids`, calculé), chaque ligne renvoyant à l'écran de gestion. **Nature** (`summary`, calculée, jamais stockée) : synthèse en clair des seuls réglages actifs, ex. « Pas Maths juste après EPS », « Vœu — Phys-Chimie et SVT pas la même demi-journée », « Au plus 4h cumulées de Maths et Français par jour » (« Aucune règle active » si rien n'est réglé), traduite dans la langue de l'utilisateur. C'est aussi le nom d'usage de la contrainte (`display_name`, partout où elle est référencée), au lieu de son numéro :
 
 *   `id` : Clé primaire (Entier)
 *   `target_subject_a_id` : Clé étrangère **obligatoire** vers un premier **Subject** (Entier).
@@ -1823,14 +2043,18 @@ Représente une contrainte spécifique reliant directement plusieurs instances d
 *Relations (N-à-N)* :
 *   `courses` : Liste ordonnée des cours associés à cette contrainte. Pour le type `ORDER`, l'ordre de la liste définit l'ordre chronologique attendu des cours dans la semaine. Le widget `many2many_ordered_list` est utilisé dans l'interface pour permettre l'ordonnancement manuel des cours impliqués, tout en affichant les colonnes (Classe, Prof, Matière) via les données brutes (`rawData`).
 
+*Nom affiché* : le `label` saisi, sinon la nature de la contrainte (libellé du `type`, ex. « Imposer un ordre »).
+
+*Affichage depuis la fiche d'un cours* : une contrainte relie plusieurs cours et n'appartient à aucun ; elle se gère dans son propre écran (« Cours › Contraintes »). La fiche d'un cours la montre en consultation dans son onglet **Contraintes** (champ calculé `Course.course_constraint_ids`, jamais stocké : les contraintes où figure le cours, que l'utilisateur peut lire) ; une ligne ouvre la contrainte dans son écran. Même choix que pour les contraintes 2 à 2 des matières (`Subject.subject_constraint_ids`, §15bis).
+
 ### 16. Configuration JSON de l'Arbre des Notebooks
 La structure générale de l'interface de l'application est définie par un arbre JSON de configuration dynamique. Cet arbre est composé de nœuds (Notebooks) de niveau 1 à N, où les feuilles décrivent la disposition des panneaux de travail.
 
 **Schéma de la structure JSON d'un nœud d'onglet :**
 *   `id` : Identifiant unique de l'onglet (Chaîne, ex: "timetable", "settings_teachers")
 *   `title` : Titre textuel affiché sur l'onglet (Chaîne, ex: "Emploi du temps", "Enseignants")
-*   `backgroundColor` : Code couleur (hexadécimal ou CSS standard, ex: "#4F46E5") optionnel pour remplir le fond de l'onglet. Si défini, le texte est rendu en blanc et en gras.
-*   `borderColor` : Code couleur (hexadécimal ou CSS standard, ex: "#ef4444") optionnel pour le liseré supérieur de l'onglet.
+*   `backgroundColor` : code couleur de fond de l'ancien onglet ; encore présent sur une entrée, il n'est plus affiché par l'interface actuelle.
+*   `borderColor` : **teinte du module**, sur une racine du menu seulement, par un nom de la palette contrôlée (`teal`, `slate`, `violet`, `raspberry`) — jamais un code couleur libre. Elle colore la pastille d'icône de la rubrique, l'entrée active du menu, la bande en tête d'écran et l'onglet actif d'une fiche ; voir `architecture.md` § 30, « Une couleur par module ». (Ancien « liseré supérieur de l'onglet » de l'interface à onglets.)
 *   `children` : Liste optionnelle de sous-onglets (nœuds enfants) pour les niveaux imbriqués (ex: les menus de gestion du socle dans "Paramètres").
 *   `layout` : Type de disposition des panneaux de l'onglet feuille (Enum : `VERTICAL`, `HORIZONTAL`, par défaut `VERTICAL`).
 *   `panels` : Liste optionnelle de panneaux de contenu pour les onglets feuilles (niveau le plus bas). Chaque panneau possède :
@@ -1849,7 +2073,7 @@ La structure générale de l'interface de l'application est définie par un arbr
   {
     "id": "timetable_root",
     "title": "📅 Emploi du temps",
-    "borderColor": "#6366F1",
+    "borderColor": "teal",
     "panels": [
       {
         "id": "main_grid",
@@ -1959,7 +2183,7 @@ Le comportement de la grille est piloté par des axes de configuration orthogona
     *   `'readonly'` : Affiche les cours de manière statique pour information uniquement.
     *   `'edit'` : Affiche les cours et permet leur manipulation interactive (glisser-déposer, suppression rapide, pin).
 *   **`showSidebar` (Axe Layout)** :
-    *   `true` : Un panneau latéral (`Sidebar.vue`) contenant la liste des cours non planifiés est affiché à gauche (via le `SplitPanel.vue`).
+    *   `true` : Un panneau latéral (`Sidebar.vue`) contenant la liste des cours non planifiés est affiché à gauche (via le `SplitPanel.vue`). Dans le visualiseur, le réglage « Afficher le volet « Cours à planifier » » décide : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* ; avec *jamais*, une languette « N à placer » au bord gauche rouvre le volet le temps du placement. Une croix dans l'en-tête du volet le replie en cette même languette, quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne reste plus de cours à placer.
     *   `false` : La liste latérale est masquée, et la grille temporelle s'étire sur 100% de la largeur de l'écran.
 
 ### 3. Correspondance des Modes d'Interaction avec les User Stories
@@ -1984,26 +2208,47 @@ graph TD
     useTimeslotGrid["composable: useTimeslotGrid.ts"] --> |"Partage la logique temporelle"| BaseGrid
 ```
 
-### 5. Filtres Cumulatifs (`GridFilterBar.vue`)
-L'IHM de filtrage est isolée et permet de filtrer simultanément la grille temporelle selon les axes suivants :
-*   **L'alternance de semaine (Semaine A / Semaine B / Toutes)** : Sélecteur simple. En position "Toutes", déposer un cours non-`W` déclenche la Couche de Résolution de Semaine (voir section « Structure du Composant Grille » ci-dessus) ; en position "Semaine A" ou "Semaine B", aucune ambiguïté n'existe (une seule semaine affichée) et la cellule entière est le seul point de dépose.
-*   **La période scolaire active (Sélection dynamique)** : 
-    *   Comportement : Sélection d'un type de période par menu déroulant, puis affichage de cases à cocher pour chaque période de ce type.
-    *   *Règles fonctionnelles associées* : Sélection obligatoire d'au moins une période (voir détails dans l'US 4b).
-*   **L'établissement** : Menu déroulant (ex: Collège Jean Jaurès, Lycée Jean Jaurès).
-*   **Les ressources cibles (Multi-sélection)** : Liste déroulante multi-sélection (avec des cases à cocher) par type de ressource (enseignant, classe, partie de classe, groupe, matériel, salle, personnel). Seules les ressources appartenant aux établissements sélectionnés s'affichent dans cette liste déroulante.
-*   **Mise en page (Assemblé sur la grille / Une colonne par ressource / Une grille par ressource)** : Menu déroulant permettant de changer l'organisation spatiale de la grille :
+### 5. Filtres Cumulatifs (`GridFilterBar.vue`) et réglages de la grille
+
+La barre de filtres du visualiseur tient sur une ligne et ne garde que **ce qui change à chaque
+instant : quelles ressources on regarde**. Tout le reste (semaines, période, présentation, aides au
+placement) passe dans un **panneau de réglages** ouvert par un engrenage en bout de barre. Les
+réglages sont **mémorisés dans le navigateur, par base** ; les filtres de ressources ne le sont pas.
+Maquettes : [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur_ergonomie/maquettes.html).
+
+**Dans la barre :**
+*   **L'établissement** : Menu déroulant (ex: Collège Jean Jaurès, Lycée Jean Jaurès), affiché seulement si la base compte au moins deux établissements.
+*   **Les ressources cibles (Multi-sélection)** : un sélecteur par type de ressource (enseignants, personnels, classes, salles), qui résume la sélection (« Tous », le nom, « 3 sélectionnés »). Seules les ressources des établissements sélectionnés y figurent. Son menu offre :
+    *   une **recherche au fil de la saisie** (casse et accents ignorés), avec le nombre de résultats ; « Cocher les N résultats » n'agit que sur les résultats affichés ;
+    *   la **sélection épinglée** en tête de liste ;
+    *   **« Seulement »** au survol d'une ligne (ou Entrée) : isole cette ressource en un clic ;
+    *   le **nombre de cours à placer** de chaque ressource, en orange quand il en reste ;
+    *   le clavier : ↑ ↓ pour parcourir, Espace pour cocher, Échap pour fermer.
+    Quand une seule ressource est choisie, des **flèches ◀ ▶** passent à la précédente ou à la suivante (relecture classe par classe).
+*   **Puces des filtres cachés** : dès que les semaines ou la période ne sont plus à leur valeur par défaut, une puce le rappelle dans la barre (« Semaine B seule × », « T1, T2 × ») ; sa croix rétablit le défaut.
+*   **Engrenage** : ouvre le panneau de réglages ; une pastille signale qu'au moins un réglage diffère du défaut.
+
+**Dans le panneau de réglages :**
+*   **Semaines** : deux interrupteurs côte à côte, « Semaine A » (bleu ciel) et « Semaine B » (ambre), aux couleurs des pastilles A et B des cartes de cours. Un clic allume ou éteint ; éteint, l'interrupteur est gris, en pointillé et barré. Les cours hebdomadaires restent toujours affichés. Au moins une semaine reste allumée (un clic sur la dernière allumée est sans effet) ; les deux allumées correspondent à « Toutes » (`W`), une seule à `A` ou `B`. En position « Toutes », déposer un cours non-`W` déclenche la Couche de Résolution de Semaine (voir section « Structure du Composant Grille » ci-dessus) ; avec une seule semaine affichée, aucune ambiguïté n'existe et la cellule entière est le seul point de dépose.
+*   **La période scolaire active (Sélection dynamique)** : sélection d'un type de période par menu déroulant, puis cases à cocher pour chaque période de ce type. *Règle* : sélection obligatoire d'au moins une période (voir détails dans l'US 4b).
+*   **Mise en page** : trois vignettes dessinées, nom dessous, explication en infobulle :
     *   *Assemblé sur la grille (Défaut)* : Affiche tous les cours correspondants aux ressources sélectionnées sur une même grille standard (les jours forment les seules colonnes).
     *   *Une colonne par ressource* : Divise chaque jour en sous-colonnes (une par ressource active sélectionnée), permettant de visualiser la journée de chaque ressource en parallèle. L'en-tête de la grille affiche le jour sur la première ligne, et le nom de chaque ressource sur la deuxième ligne.
     *   *Une grille par ressource* : Divise la zone principale en plusieurs quadrants (jusqu'à 4 grilles affichées simultanément sous la forme 2x2). Chaque grille affiche indépendamment l'emploi du temps complet d'une des ressources sélectionnées. S'il y a plus de 4 ressources sélectionnées, seules les 4 premières sont affichées.
-*   **Ciblage automatique (Toggle On/Off)** : Interrupteur permettant, lorsqu'il est activé, de filtrer automatiquement la grille temporelle sur toutes les ressources du cours sur lequel l'utilisateur clique. Il s'applique rétroactivement au dernier cours sélectionné s'il est activé a posteriori, et vide les filtres lors d'une désélection.
-*   **Mode d'affichage (Compact / Détaillé)** : Interrupteur permettant d'alterner entre une vue compacte (où l'on voit les cours composés) et une vue détaillée (où l'on voit le détail des composants pour chaque cours composé).
-*   **Aide au placement (Heatmap)** : Interrupteur (activable ou masquable via paramétrage du composant) permettant, lorsqu'activé et qu'un seul cours est sélectionné, d'afficher une carte de chaleur en arrière-plan de la grille. Elle colore chaque créneau selon le score du solveur (Vert, Orange, Rouge) et liste au survol (tooltip) les contraintes violées ou respectées en cas de placement à ce créneau (évaluation dynamique via appel API en RAM). **Note d'intelligence du moteur** : La heatmap ne se contente pas de vérifier la disponibilité du créneau unitaire ciblé ; elle simule le démarrage complet du cours sélectionné à ce créneau précis. Si le cours possède une durée (`step`, ex: 1 heure) supérieure à la durée d'un créneau de base (ex: 30 minutes), la heatmap anticipe les débordements. Elle colorera ainsi en rouge (conflit) un créneau apparemment libre à l'instant T, s'il s'avère que le cours, en se prolongeant, entrera en collision avec une ressource occupée (salle, professeur, classe) sur le créneau suivant.
+*   **Cours composés (Compact / Détaillé)** : deux vignettes ; la vue compacte montre les cours composés, la vue détaillée le détail de leurs composants.
+*   **Afficher le volet « Cours à planifier »** : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* (voir § 2).
+*   **Aide au placement (Heatmap)** : interrupteur, **activé par défaut** (proposé seulement si un module fournit la heatmap), qui, lorsqu'un seul cours est sélectionné **ou pendant qu'on glisse un cours**, colore chaque créneau en arrière-plan selon le score du solveur : vert (libre), orange (possible, pénalisé), rouge (impossible). Sans cours sélectionné ni glissé, la grille reste blanche. Au survol d'un créneau, et pendant un glisser sur la case visée, une **infobulle en français** donne le verdict en mots, une ligne par règle enfreinte et, pour un conflit de ressource, le cours qui l'occupe déjà (« Prof X a déjà Maths avec 6B », même si 6B n'est pas affichée) ; le score brut reste en pied d'infobulle. **Note d'intelligence du moteur** : La heatmap ne se contente pas de vérifier la disponibilité du créneau unitaire ciblé ; elle simule le démarrage complet du cours sélectionné à ce créneau précis. Si le cours possède une durée (`step`, ex: 1 heure) supérieure à la durée d'un créneau de base (ex: 30 minutes), la heatmap anticipe les débordements. Elle colorera ainsi en rouge (conflit) un créneau apparemment libre à l'instant T, s'il s'avère que le cours, en se prolongeant, entrera en collision avec une ressource occupée (salle, professeur, classe) sur le créneau suivant.
+*   **Ciblage automatique (On/Off)** : filtre automatiquement la grille temporelle sur toutes les ressources du cours sur lequel l'utilisateur clique. Il s'applique rétroactivement au dernier cours sélectionné s'il est activé a posteriori, et vide les filtres lors d'une désélection.
+*   **Provisoire** : le score et le bouton « Réinitialiser », appelés à disparaître.
+*   « Rétablir les réglages par défaut ».
+
+**Mise en page de l'écran** : le visualiseur occupe tout le cadre, sans marge ni carte autour de la grille (panneau « nu », voir `architecture.md` § 15.AL).
 
 ### 6. Sélection des Cours (Grille et Liste Latérale)
 L'interaction de sélection sur les cartes de cours (`CourseCard`) obéit aux standards d'interface utilisateur pour faciliter la visualisation consolidée via la Fiche T :
 *   **Sélection simple (Clic standard)** : Un clic sur une carte de cours remplace la sélection active par ce seul cours (s'il était déjà l'unique élément sélectionné, l'action le désélectionne, agissant comme un toggle).
 *   **Multisélection (Clic avec modificateur)** : Un clic combiné à la touche `Ctrl` (ou `Cmd` sur macOS) ajoute le cours à la sélection existante ou l'en retire s'il y figurait déjà, permettant d'accumuler plusieurs cours pour une consultation groupée dans la Fiche T.
+*   **Désélection au clic extérieur** : un clic dans une case vide de la grille, sur le fond du volet des cours à placer ou sur le fond de la barre de filtres vide la sélection (la Fiche T se ferme, la grille redevient blanche) ; la touche Échap fait de même. Un clic dans la Fiche T ou dans les menus qu'elle ouvre ne désélectionne pas.
 *   **Réinitialisation au changement d'écran** : La sélection est vidée dès que le planificateur navigue vers un autre point du menu (même en dehors du Visualiseur) — la Fiche T ne doit jamais rester affichée, avec une sélection obsolète, derrière un autre écran de l'application.
 
 ---

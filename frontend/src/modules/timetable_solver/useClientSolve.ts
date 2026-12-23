@@ -5,6 +5,7 @@
 import * as api from './api';
 import type { SolverProblemKind } from './api';
 import { $gettext } from '../../i18n';
+import { useScreenWakeLock } from '../../composables/useScreenWakeLock';
 
 export type SolverKind = 'COURSE_PLACEMENT' | 'CLASSROOM_ASSIGNMENT';
 type WorkerDomain = 'course_placement' | 'classroom_assignment';
@@ -33,6 +34,10 @@ interface ProgressRefs {
 
 export function useClientSolve(refs: ProgressRefs) {
   let activeWorker: Worker | null = null;
+  // Écran gardé allumé pendant tout le calcul (architecture.md § 26.H, « Mise en veille ») : une
+  // mise en veille suspendrait la page et son Worker. Pris avant la construction du problème,
+  // rendu dans le `finally` de chaque point d'entrée, succès, arrêt ou échec.
+  const wakeLock = useScreenWakeLock();
 
   function runWorker(domain: WorkerDomain, json: string): Promise<{ result: string; cancelled: boolean }> {
     return new Promise((resolve, reject) => {
@@ -104,6 +109,7 @@ export function useClientSolve(refs: ProgressRefs) {
   // (choix réel de l'utilisateur dans le wizard, voir solver.ts::rpcOverride).
   async function runSolve(kind: SolverKind, optimizeTarget?: 'TEACHER' | 'DIVISION'): Promise<{ cancelled: boolean }> {
     refs.loading.value = true;
+    void wakeLock.acquire();
     try {
       const { problem, result, cancelled } = await fetchAndSolve(kind, { optimizeTarget });
       // Toujours persisté, même annulé — "meilleur résultat conservé" (voir worker.js) : jamais
@@ -112,6 +118,7 @@ export function useClientSolve(refs: ProgressRefs) {
       return { cancelled };
     } finally {
       resetProgressRefs();
+      void wakeLock.release();
     }
   }
 
@@ -132,6 +139,7 @@ export function useClientSolve(refs: ProgressRefs) {
     refs.loading.value = true;
     refs.solverPipelineStep.value = 1;
     refs.solverPipelineTotalSteps.value = replaceRoomsWithGroups ? 2 : 1;
+    void wakeLock.acquire();
     try {
       const phase1 = await fetchAndSolve('OPTIMIZE_COURSE_PLACEMENT', { maxComputeSeconds, maxNoProgressSeconds });
       const response1 = await api.postSolverResult('OPTIMIZE_COURSE_PLACEMENT', {
@@ -148,6 +156,7 @@ export function useClientSolve(refs: ProgressRefs) {
       return { cancelled: phase2.cancelled };
     } finally {
       resetProgressRefs();
+      void wakeLock.release();
     }
   }
 

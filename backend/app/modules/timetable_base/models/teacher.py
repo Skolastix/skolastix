@@ -3,6 +3,7 @@ L'enseignant dans l'emploi du temps (module timetable_base) : ses cours, sa mati
 préférées, ses limites horaires (tirées de ResourceConstraint) et l'impression de son emploi du
 temps. Ajoutés à `Teacher` du module base_school.
 """
+from typing import Optional
 from sqlalchemy import Integer, ForeignKey
 from sqlalchemy.orm import mapped_column, relationship, Session
 
@@ -69,7 +70,7 @@ class TeacherTimetable(ModelExtension):
     max_gap_hours_per_week = related_field("constraint_record", "max_gap_hours_per_week", default=2, info={"after": "only_one_half_day_per_day", "label": N_("Max heures creuses (trous) par Semaine"), "min": 0, "max": 20})
 
     @property
-    def constraint_record(self):
+    def constraint_record(self) -> Optional["ResourceConstraint"]:
         from sqlalchemy.orm import object_session
         session = object_session(self)
         if not session or not self.id:

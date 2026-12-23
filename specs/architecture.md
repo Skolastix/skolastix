@@ -2,7 +2,7 @@
 
 **Version** : 2.0.0  
 **Statut** : Approuvé  
-**Dernière mise à jour** : 2026-12-22 (site web public, documentation par version, Releases : §27.G et §27.H)  
+**Dernière mise à jour** : 2026-12-23 (application installable, tablette et téléphone : §32)  
 
 Ce document décrit l'architecture globale cible du projet Skolastix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
@@ -33,7 +33,7 @@ graph TD
 
 ### A. Couche Présentation (Frontend - SPA)
 - **Technologie** : Vue 3 (via Vite) et TypeScript.
-- **Styling** : CSS moderne (TailwindCSS) reposant sur un design système premium (thème sombre, Glassmorphism, transitions natives Vue).
+- **Styling** : CSS natif (variables CSS, styles `scoped` des composants), sans framework, reposant sur des jetons de design (couleurs, typographie, rayons) et trois thèmes (clair, sombre, strict) ; transitions natives de Vue. Voir § 30.
 - **Rôle** : Rendre la grille horaire interactive, gérer le Drag & Drop côté client pour une manipulation manuelle, et consommer l'API du backend.
 
 ### B. Couche Service & Moteur (Backend - API & Solveur)
@@ -347,8 +347,12 @@ Certains comportements purement visuels (comme griser un champ, rendre sa saisie
 L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et `widgetParams`) dans `ui.json` ou dans les informations du modèle.
 - **Widget `many2many_ordered_list`** : Conçu spécifiquement pour les champs "Many-to-Many". Ce widget remplace le champ multi-sélection classique par une mini-vue liste. 
   - Il permet de visualiser plusieurs colonnes d'informations en interrogeant la propriété `rawData` injectée côté frontend.
-  - Il inclut des contrôles pour **ordonner** les éléments de l'association. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
-  - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`.
+  - Les colonnes FK (ex. `subject_id`, `teacher_ids`) affichent un libellé seulement si leur ressource est connue : déclarer `"resource": "subjects"` sur la colonne fait charger ses options par le widget lui-même. Sans cela, il ne trouve le libellé que si cette ressource est déjà dans le cache du formulaire actif, sinon il affiche l'identifiant brut.
+  - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
+  - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non » ; un champ à liste de choix (`options` dans le schéma publié du modèle cible, ex. le `type` d'une contrainte entre cours) affiche le libellé du choix, pas sa valeur technique.
+  - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"overrideLabel": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
+  - Il peut inclure des contrôles pour **ordonner** les éléments de l'association : les flèches ▲▼ ne s'affichent que si `widgetParams.orderColumn` nomme la colonne qui porte l'ordre (et jamais en lecture seule). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
+  - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, `orderColumn` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
 
 - **Mode association (`widgetParams.pickResource`)** : Extension du même widget pour les relations One-to-Many pointant vers un **objet de liaison possédé** (ex: `MefDivision`, qui porte ses propres attributs comme `forecast_student_count`), par opposition à une vraie relation `secondary=` où l'on rattache des lignes déjà existantes. Contrairement au mode standard, il n'existe ici aucune ligne "libre" à sélectionner : chaque ligne appartient dès sa création à l'enregistrement parent.
   - Déclenché dès que `widgetParams.pickResource` est renseigné (ex: `"mefs"`) : le sélecteur "Ajouter" interroge alors ce `pickResource` (au lieu des options de la relation elle-même) et exclut les éléments déjà liés.
@@ -610,6 +614,26 @@ Pour éliminer les effets de bord et garantir des temps d'exécution extrêmemen
 
 ### C. Timefold optionnel dans les tests
 Timefold n'est installé qu'avec `./install.sh --with-timefold`. Sans lui, les tests qui en ont besoin sont marqués « skipped » par `backend/tests/conftest.py` au lieu d'échouer, et seulement si Timefold est réellement absent : là où il est installé, aucun échec n'est masqué. Les imports de Timefold dans les tests sont donc paresseux (dans les tests qui l'utilisent, jamais en tête de fichier).
+
+### C bis. Tests de bout en bout du placement : sur SolverForge
+Les tests de règles métier du placement automatique (`test_solver.py`, utilitaire
+`_solve_course_placement` : objets ORM → `build_problem` → `run_solve` → `write_back` → assertions
+sur la base) tournent sur **SolverForge**, le moteur par défaut. Ils passaient auparavant par
+l'adaptateur Timefold, importé en dur : sans Timefold, comme dans l'Action « Publier une version »
+(`./install.sh` seul), ils étaient tous ignorés, et les règles du moteur réellement livré n'étaient
+pas vérifiées de bout en bout. Timefold reste couvert par les tests différentiels (§9.B).
+
+Le budget est celui de conftest.py (`time_limit_seconds` = 2 s, `unimproved_time_limit_seconds`),
+pas l'arrêt à la 1re solution faisable de la production : celui-ci couperait la recherche locale
+des tests qui vérifient l'optimisation des vœux (par exemple
+`test_solver_preference_overrides_stability`, dont le cours est déjà placé au départ).
+
+*Leçon du passage* : sur Timefold, ce budget de 2 s englobait la phase de construction (§12.A), que
+les contraintes Python évaluées par JPype (environ 300 coups par seconde) rendaient longue de 1 à
+2 s pour 12 cours. Sous charge, elle était interrompue (« DefaultConstructionHeuristicPhase terminated
+early ») et les derniers cours restaient non placés : `test_course_to_course_constraints` échouait
+par intermittence sans que le moteur ni la contrainte soient en cause. SolverForge construit le
+même problème en une fraction de ce budget.
 
 ### D. Comparer les deux moteurs
 `python -m backend.app.modules.timetable_solver.models.compare_solver_engines` résout plusieurs fois le même jeu de données (synthétique, ou la base de démonstration avec `--real-demo-data`) avec les deux moteurs, à budget égal, et affiche temps et scores (hard, medium, soft) côte à côte. Il exige Timefold. Résultats de référence : §26.F.
@@ -1151,6 +1175,9 @@ dégradé, traduite en français quand une traduction existe (`constraintTransla
 Au-delà de la simple couleur (Vert/Orange/Rouge) induite par les scores `Hard` et `Soft`, le système exploite la fonction d'explicabilité (Explainability) native de Timefold.
 Le `ScoreDirector` extrait la liste des `ConstraintMatch` (les contraintes enfreintes ou récompensées). L'API filtre cette liste pour ne renvoyer à l'interface que les justifications impliquant explicitement le cours ciblé. L'IHM affiche ces justifications dans des infobulles au survol, transformant un outil purement répressif en un assistant de planification pédagogique.
 
+*Mise à jour (2026-12-23)* : l'infobulle est en français, nomme les cours et les ressources en
+conflit et s'affiche aussi pendant un glisser-déposer (§ 15.AL).
+
 ### C. Cours Non Initialisés : Régression Corrigée (Sentinelles, pas d'Épinglage ici)
 
 Application concrète, côté Heatmap, du piège général décrit § 12.E (conséquence 2 : entité non initialisée invisible aux contraintes) — **sans aucun rapport avec l'épinglage** cette fois. L'implémentation réelle de ce module (§ 2 de `backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/README.md`) appelle directement `setWorkingSolution()` puis `calculateScore()` sur les données telles que chargées depuis la base, **sans jamais exécuter la phase de Construction Heuristic** — celle qui, normalement, assigne une valeur à chaque variable de planification encore indécise. Un cours dont `classroom` (ou `week_type`, pour un cours encore `Q`) vaut `None` reste donc non initialisé, et invisible à `teacher_conflict`/`division_conflict`/`resource_preference_*`, pendant toute la durée du calcul — que ce cours soit le cours CIBLE ou un simple AUTRE cours déjà placé avec lequel il pourrait entrer en conflit.
@@ -1223,9 +1250,9 @@ Pour l'affichage de tables très volumineuses (ex: des milliers de créneaux tem
 
 ### D. Design System Atomique et Tokens CSS
 Afin d'éviter la prolifération de CSS dupliqué ou de couleurs en dur, l'application repose sur un ensemble strict de tokens CSS et de composants de base (Atomes).
-- **Fichier de Tokens Centralisé (`main.css`)** : L'ensemble des couleurs (`--accent-primary`, `--bg-surface`, etc.), des espacements (`--spacing-md`) et des ombres (`--shadow-lg`) sont définis comme des variables natives (`:root`) dans `frontend/src/assets/main.css`. Il est strictement interdit d'utiliser des couleurs hexadécimales en dur ailleurs dans le projet.
+- **Fichier de jetons centralisé (`tokens.css`)** : couleurs (`--color-accent`, `--color-bg-muted`, etc.), typographie (`--text-sm`), rayons (`--radius-control`), espacements (`--spacing-md`) et ombres (`--shadow-lg`) sont des variables natives définies dans `frontend/src/assets/tokens.css`, importé par `main.css`. Aucune couleur en dur ailleurs : le test `designTokens.test.ts` le vérifie (détail au § 30).
 - **Composants `Base*`** : Toute interaction utilisateur passe par des composants mutualisés (ex: `BaseButton.vue`, `BaseInput.vue`, `BaseModal.vue`, `BaseToggle.vue`).
-- **Thème 100% CSS Variables** : Les couleurs et opacités sont construites de manière dynamique avec la fonction native CSS `color-mix()` (ex: `color-mix(in srgb, var(--accent-primary) 20%, transparent)`), garantissant qu'un changement de variable dans `main.css` se répercute uniformément dans toute l'application sans casser le design (ex: les halos de focus, les backgrounds de modales).
+- **Thème 100 % variables CSS** : chaque thème (`[data-theme="dark"]`, `[data-theme="strict"]`) réaffecte les mêmes jetons sémantiques ; un composant n'a donc jamais de règle propre à un thème. Une teinte intermédiaire se construit avec `color-mix()` sur un jeton (ex. `color-mix(in srgb, var(--color-text) 15%, transparent)`), jamais avec une couleur littérale.
 
 ### E. Panneaux Maître/Détail (`GenericList` avec `role: "detail"`)
 Pour afficher deux listes liées côte à côte dans un même onglet (ex: les classes à gauche, filtrées vers les services de la classe sélectionnée à droite), `App.vue` supporte un second type de panneau `GenericList`, entièrement piloté par `ui.json` — aucun composant Vue dédié n'est nécessaire pour un nouveau menu de cette forme.
@@ -1434,6 +1461,24 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 - **`OwnedRelationField.vue`** : porte l'état brouillon (`draftRows`), hydraté une fois depuis le serveur au premier besoin (le formulaire ne reçoit initialement qu'un tableau d'ids "à plat", sans les champs — nécessaires pour l'édition en popin), puis remonté via `update:modelValue`. Filtre `display_name` (propriété calculée en lecture seule côté serveur — la renvoyer ferait planter le `setattr` sans setter) et la FK parent (calculée côté serveur, jamais fournie par le client) avant émission. Un garde anti-boucle (`lastEmittedJson`) distingue un écho de sa propre émission d'une resynchronisation externe légitime (ex: "Annuler", qui restaure `localModel` depuis son instantané initial — recapturé automatiquement à la bonne forme grâce au cycle de synchronisation `props.modelValue` ↔ `localModel` déjà existant dans `GenericForm.vue`).
 - **Colonne de liste (`GenericList.vue`) — mode différent, `liveSync`** : une ligne de liste existe déjà indépendamment de ce widget (pas de "soumission" à différer) — comportement historique conservé via un prop `liveSync` sur `OwnedRelationField.vue` : la popin reste en mode direct/serveur (persistance immédiate de chaque action), et le widget se contente d'écouter `resource:mutated` pour rafraîchir l'affichage des tags après chaque mutation externe.
 
+**Affichage en liste (`widgetParams.columns`)** : dans un formulaire, `OwnedRelationField` peut
+afficher ses lignes sous forme de tableau (une ligne par enregistrement lié, colonnes choisies) au
+lieu des tags — ex. les partitions et les élèves dans l'onglet « Élèves » de la fiche Classe :
+
+```json
+{"key": "student_ids", "overrideLabel": null, "fullWidth": true, "readOnly": false,
+ "widgetParams": {"columns": [{"key": "last_name", "label": "Nom"},
+                              {"key": "mef_id", "label": "MEF", "resource": "mefs"}]}}
+```
+
+Le brouillon (`draftRows`) porte déjà toutes les colonnes ; une colonne clé étrangère (`resource`)
+charge les libellés de sa ressource. Seul l'affichage change : cliquer une ligne ouvre la même popin
+que le crayon, qui reste le seul chemin pour ajouter, modifier ou supprimer, et tout repart en
+commandes à l'enregistrement du formulaire. Le tableau n'a volontairement pas de bouton « retirer »
+par ligne, et `many2many_ordered_list` ne convient pas à une relation possédée : retirer une ligne
+d'une collection possédée **supprime** l'enregistrement (`_apply_owned_collection_commands`), et son
+« Ajouter » rattacherait un enregistrement d'un autre parent. Testé dans `OwnedRelationField.test.ts`.
+
 ### J.1 Widget `relation_browser` — Parcourir/Gérer une Relation Indépendante (one2many ou many2many, jamais many2one), en Popin
 
 **Différence de fond avec la section J** : `OwnedRelationField` (ci-dessus) traite des enfants **possédés** — un `ServiceRepartition` n'a aucun sens hors de son `Service`, la FK retour est obligatoire. `relation_browser` traite l'AUTRE cas déjà identifié en tête de section J : un many-to-many vers des enregistrements **indépendants** (ex: `Teacher`, `ServiceRepartition` référencés par `TrmdLine.def_teacher_ids`/`need_ids`) — ils existent et gardent un sens complet en dehors du parent qui les référence. `SearchableMultiSelect` reste le widget par défaut pour ce cas ; `relation_browser` est une présentation alternative — un bouton icône loupe ouvrant une popin en lieu et place des tags+dropdown inline — utile quand la ressource liée a assez de champs propres pour justifier une vraie vue liste plutôt que de simples tags (cas d'usage déclencheur : les colonnes "détail" de la synthèse TRMD, `trmd_synthesis.py::_field_info`).
@@ -1447,7 +1492,7 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 - **Lier un enregistrement existant** : un bandeau dédié (`SearchableSelect`, affiché seulement si `manageMembership` et que l'ajout n'est pas désactivé), alimenté par `fkOptions(resourceKey)` — le cache FK déjà chargé globalement par `App.vue::loadFkOptionsForModel` dès l'ouverture de l'onglet, donc zéro requête. Sélectionner une option pousse une ligne minimale (`{id, display_name}`) et émet `update:draftItems` (`onAttachExisting`, nouvelle fonction — distincte de `onAdd`, qui crée une ligne vierge et reste réservé au cas "enfant possédé").
 - **Éditer un champ propre d'une ligne déjà liée** : SEULE exception qui persiste immédiatement (`onUpdateItem`, condition affinée en `isDraftMode && !manageMembership` pour la branche 100% locale) — cet enregistrement existe indépendamment du parent, éditer son propre champ (ex: le nom d'un `Teacher` depuis `def_teacher_ids`) n'a aucun rapport avec l'état de sauvegarde du parent. Un `emit('update:draftItems', ...)` après succès garde la copie locale du widget appelant synchronisée (sans quoi l'édition serait perdue à la fermeture/réouverture de la popin, `RelationBrowserField.vue` ne la voyant jamais autrement).
 
-**Affichage minimal, volontairement** : juste le bouton icône loupe, sans les tags qu'affiche `OwnedRelationField` — un choix délibéré (pas une simplification par défaut) pour rester un composant compact utilisable aussi bien en cellule de tableau qu'en champ de formulaire.
+**Affichage compact, volontairement** : un bouton résumé (« 12 éléments » suivi de la loupe, depuis l'audit § 3.5 — voir § 31.E), sans les tags qu'affiche `OwnedRelationField`, pour rester utilisable aussi bien en cellule de tableau qu'en champ de formulaire.
 
 ### K. Dropdowns Tronqués dans une Popin Peu Remplie — puis Correctif Général (Floating UI) une fois le Symptôme Réapparu Ailleurs
 
@@ -1471,7 +1516,12 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 - `handleClickOutside` (les deux composants) étendu pour reconnaître aussi un clic dans `dropdownRef` (plus seulement `containerRef`), puisque le dropdown téléporté n'est plus un descendant DOM du conteneur.
 - Le `z-index: 9999 !important` de la variante inline (workaround qui ne réglait pas le vrai problème, voir plus haut) reste inoffensif mais n'est plus la ligne de défense : le point flottant se pose désormais toujours au-dessus de `BaseModal` (`z-index: 1000`) via un `z-index: 2000` sur `.options-dropdown` de base.
 
-**Ce que ce fix ne fait toujours pas** : le sélecteur de colonnes de `GenericList.vue`, qui avait le même symptôme dans la description originale, n'a pas été migré — resté hors du périmètre de cette itération (`SearchableSelect`/`SearchableMultiSelect` uniquement). À reprendre si le même symptôme s'y observe concrètement.
+**Le sélecteur de colonnes de `GenericList.vue` a suivi (2026-12-23)**, resté jusque-là hors périmètre : en `position: absolute` dans une cellule d'en-tête, il était coupé par `.table-wrapper` et plafonné à 200 px. Il est désormais téléporté et positionné par le même composable, qui a gagné trois options (défauts = comportement historique) :
+- `placement` (`bottom-start` par défaut ; `bottom-end` pour ce menu, ancré à une icône au bord droit — le repli de `flip` suit : `top-end`) ;
+- `matchAnchorWidth` (vrai par défaut — une liste déroulante prend la largeur de son champ ; faux ici, l'ancre est une icône de 16 px) ;
+- `fitViewportHeight` : middleware `size` de Floating UI, qui pose `max-height` = hauteur disponible dans la fenêtre (120 px au moins). Le menu prend la hauteur de son contenu, et l'ascenseur (sur sa liste, `min-height: 0; overflow-y: auto` dans une colonne flex) n'apparaît que si ce contenu ne tient pas.
+
+Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom devient un **tableau** d'éléments — Floating UI ne recevait rien et le menu restait collé en haut à gauche. Ref par fonction (`:ref="(el) => { columnDropdownRef = el }"`), comme son ancre `dropdownRef`.
 
 ### L. Vue Pivot Générique (Tableau Croisé Configurable) — IMPLÉMENTÉ
 
@@ -1645,6 +1695,51 @@ Un premier correctif (exclure ces champs du payload de soumission) a été écar
 
 **Limite assumée** : seule la page active est présente dans le DOM — les validations `requiredExpr` de champs situés dans un onglet jamais ouvert ne s'exécutent donc pas visuellement avant sa première ouverture. Accepté pour cette itération (aucun formulaire du projet ne cache un champ obligatoire dans un onglet secondaire) plutôt que de construire une validation cross-onglets non demandée.
 
+**Panneau de module dans un onglet (`type: "panel"`).** Un onglet peut afficher, à la place de
+champs, un **panneau fourni par un module frontend** (voir § 28.J), typiquement seul dans sa page —
+ex. la grille de vœux dans l'onglet « Contraintes fixes » de la fiche Enseignant
+(`timetable_base/ui.json`) :
+
+```json
+{"id": "teachers_preference_grid", "type": "panel", "component": "PreferenceGrid",
+ "placeholderText": "Enregistrez d'abord l'enseignant pour saisir ses vœux horaires.",
+ "gridConfig": {"hideSelectors": true}}
+```
+
+Même onglet dans les fiches Classe, Salle, Personnel non enseignant et Cours. Pour le cours
+(`courses_preference_grid`), la grille masque aussi les sélecteurs de semaine et de période
+(`hideWeekSelector`, `hidePeriodSelector`) : un vœu de cours vaut pour l'année et pour toutes les
+semaines (garde-fou modèle : `ResourcePreference._validate_course_preference_scope`). Il remplace
+l'ancien écran « Cours › Vœux », retiré (2026-12-23) ; la liste des cours est passée en
+consultation (40 %, `editableInline: false`), l'édition se fait dans la fiche (60 %).
+
+Même définition qu'un panneau d'écran (`component`, et les réglages du composant comme
+`gridConfig`), rendue par `ModulePanel` comme tout panneau de module. Le nœud n'est adossé à aucun
+champ : `FormLayoutGrid` ajoute à la définition un `context: {resourceKey, recordIds}` — la
+ressource du formulaire et l'enregistrement **ouvert** (tous ceux d'une édition groupée, même source
+que l'impression, `resolvePrintIds`). Contexte explicite plutôt que la sélection de l'écran, que le
+panneau lit quand il est posé à côté d'une liste : un formulaire peut être ouvert ailleurs (popin,
+assistant) que dans un écran liste + formulaire, où la ligne sélectionnée n'est pas l'enregistrement
+affiché. Un panneau qui veut servir aux deux usages lit `panel.context` en priorité
+(`PreferenceView.vue`). Sans enregistrement à suivre (création), le nœud affiche `placeholderText`
+(ou un message générique) au lieu du panneau. Un nœud sans `component` est ignoré. Testé dans
+`GenericForm.panel.test.ts`. Un onglet qui ne contient que des panneaux est rendu sans marge
+(`.form-notebook--panel-page`) : le panneau occupe tout l'espace entre la barre d'onglets et les
+boutons du formulaire, d'un bord à l'autre, et c'est lui qui défile, pas le formulaire.
+
+**Mise en évidence des réglages actifs (`highlightActive`).** Un groupe ou un onglet qui déclare
+`"highlightActive": true` distingue ses champs « actifs » — dont la valeur n'est pas neutre — des
+autres : libellé en couleur d'accent avec un liseré pour les premiers (`.form-field--active`), les
+seconds estompés mais modifiables (`.form-field--inactive`). Neutre : vide, `null`, `false`, liste
+vide, plus les `formConfig.neutralValues` du formulaire (ex. `["NONE", 0]` pour une liste « Aucun »
+ou un nombre à zéro) — rien n'est écrit en dur pour un écran. L'option est héritée par les groupes
+imbriqués et suit la saisie en direct (évaluée sur le modèle en cours d'édition, `isActiveValue`).
+Un onglet affiche le nombre de ses réglages actifs (`countActiveFields`, badge
+`.form-notebook-tab-count`) et, pour un notebook dont des onglets utilisent l'option, l'ouverture
+d'un autre enregistrement affiche le premier onglet qui porte un réglage actif. Usage : la fiche des
+contraintes 2 à 2, un onglet par type de règle (Incompatibilités, Succession, Horaires max., Ordre),
+sous la Nature et « Cible et périmètre ». Testé dans `GenericForm.highlight.test.ts`.
+
 ### Q. Champ Binaire Générique (`type: "binary"`) et Widget `image`
 
 **Le besoin** : porter n'importe quel fichier (photo d'un enseignant, à terme tout autre document) sans dupliquer un mécanisme de stockage par champ, tout en offrant un aperçu visuel dédié pour les images sans que ce soit le comportement par défaut de tout champ binaire.
@@ -1780,7 +1875,7 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 **Le besoin** : copier l'URL courante, la coller dans un nouvel onglet, et retomber exactement au même endroit — même menu déplié, même feuille active, mêmes lignes cochées dans le panneau maître. Avant ce mécanisme, l'URL restait toujours `/` : toute la navigation (arbre du menu, feuille active, sélection) était un état 100% en mémoire, perdu au moindre rechargement.
 
-**Solution retenue : synchronisation `history.pushState`/`popstate` à la main, sans `vue-router`** — l'application est une coquille unique (un seul vrai "écran", toute la navigation étant déjà un état réactif interne côté `NotebooksTree.vue`/`App.vue`), donc synchroniser cet état existant avec l'URL est plus simple qu'introduire une route catch-all avec une nouvelle dépendance. Le serveur de dev Vite (`appType` par défaut `spa`) sert déjà `index.html` pour n'importe quel chemin non-`/api` — aucun changement d'infrastructure nécessaire pour qu'une URL du type `/timetable_root/teachers_setting/teachers_preferences_tab?id=1,3,8` fonctionne au premier chargement.
+**Solution retenue : synchronisation `history.pushState`/`popstate` à la main, sans `vue-router`** — l'application est une coquille unique (un seul vrai "écran", toute la navigation étant déjà un état réactif interne côté `NotebooksTree.vue`/`App.vue`), donc synchroniser cet état existant avec l'URL est plus simple qu'introduire une route catch-all avec une nouvelle dépendance. Le serveur de dev Vite (`appType` par défaut `spa`) sert déjà `index.html` pour n'importe quel chemin non-`/api` — aucun changement d'infrastructure nécessaire pour qu'une URL du type `/ressources_root/subjects_setting/subjects_constraints_tab?id=1,3,8` fonctionne au premier chargement.
 
 **Forme de l'URL** : le chemin est la suite des `id` `ui.json` de la racine jusqu'à la feuille active (2 ou 3 segments selon la profondeur de l'arbre à cet endroit) ; `?id=1,3,8` porte la sélection courante du panneau **maître** (`GenericList` principal de la feuille) — pas la sélection du panneau détail maître/détail (§15.E), ni la sélection de cours du Visualiseur (`gridStore`), ni le popin de cellule `GenericPivot` : ces trois-là restent hors périmètre.
 
@@ -1839,7 +1934,7 @@ Bénéfice concret : `invalidateFkCache('teachers')` (qui invalide déjà `query
 
 **Chargement paresseux des 7 caches globaux, réellement au moment où la grille EDT en a besoin plutôt qu'à l'ouverture de l'app.** Les 7 (`schoolsList`, `periodTypesList`, `periodsList`, `groupsList`, `classPartsList`, `materialsList`, `subjectsList`) se chargeaient jusque-là inconditionnellement au montage, alors que 6 d'entre eux ne servent qu'à la grille EDT et aux panneaux admin qui la préparent — pas à l'écran d'accueil ni aux autres panneaux admin (Enseignants, Établissements, etc.), et rien ne garantit que la grille EDT restera la page d'accueil. `bindGenericListQuery()` accepte désormais un paramètre `enabled` optionnel : 6 des 7 appels passent `enabled: timetableTabActive` (`computed(() => activeTab.value === 'timetable')`) ; `schoolsList` reste inconditionnel — consommé aussi par `PreferenceGrid`/`PeriodTransitionManager`, deux panneaux de l'onglet admin, pas seulement de la grille EDT.
 
-Deux bugs de course distincts trouvés et corrigés en vérifiant ce changement sur un onglet fraîchement ouvert, en arrivant directement sur une URL profonde admin (`/settings_root/disciplines_setting`) :
+Deux bugs de course distincts trouvés et corrigés en vérifiant ce changement sur un onglet fraîchement ouvert, en arrivant directement sur une URL profonde admin (`/settings_root/referentiels_root/disciplines_setting`) :
 - **`activeTab` valait `'timetable'` par défaut** (valeur figée du `ref`), corrigée seulement plus tard par `onLeafChange` une fois `NotebooksTree` monté et la feuille de l'URL résolue — trop tard : le `computed` `enabled` des 6 `useQuery` gérées avait déjà pu s'évaluer `true` à leur création. Corrigé en dérivant la valeur initiale directement depuis l'URL, de façon synchrone, sans attendre `NotebooksTree` : `const activeTab = ref<string>(parseLocationPath()[0] === 'timetable_root' ? 'timetable' : 'admin');`.
 - **`GET /api/generic/periods` persistait malgré tout**, alors que `period_types`/`groups`/`class_parts`/`materials` avaient bien disparu — accompagné, en creusant, de `teachers`/`divisions`/`classrooms`/`courses` (absents de la liste des 7, donc sans rapport apparent). Racine trouvée en confrontant ce quintette à `schools_CreatePayload` : c'étaient exactement ses 5 relations possédées (`teacher_ids`, `division_ids`, `classroom_ids`, `course_ids`, `period_ids`) — **ces collections inverses ont depuis été retirées de `School`**, ce qui supprime la source de ce quintette mais ne rend pas le correctif ci-dessous caduc : il vaut pour n'importe quelle ressource par défaut. Cause réelle : `activeAdminModel` vaut `'schools'` par défaut (`ref('schools')`, jamais corrigé pour une feuille sans panneau `GenericList`/`GenericForm` comme `timetable_root`) et le `watch([activeAdminModel, openApiSpec], ..., {immediate:true})` déclenchant `loadFkOptionsForModel()` s'exécutait dès que `openApiSpec` finissait de charger — potentiellement avant que `onLeafChange` n'ait eu la chance de corriger `activeAdminModel` vers la vraie feuille ciblée par l'URL. Corrigé en ajoutant `activeLeaf` aux sources du watch et un garde `if (!activeLeaf.value) return;` : ce fetch n'a plus aucune raison de s'exécuter avant qu'une feuille réelle (URL profonde ou repli historique sur la première feuille de l'arbre) n'ait été résolue par `NotebooksTree` et traitée par `onLeafChange`.
 
@@ -1950,10 +2045,10 @@ même si ses valeurs sont des ids numériques (piège rencontré sur `discipline
 TRMD : un id `1, 2, 3...` est un `number` JS valide, le repli le sommait par erreur avant cette
 exclusion). Seuls `number`/`select`/`multiselect` sont traités comme des déclarations faisant
 autorité contre le repli JS — tout autre type déclaré (notamment le `'text'` par défaut que
-`App.vue` assigne à un champ sans `type`/`ui_type` dans son schéma OpenAPI, cas de tout
-`related_field` sans `info={"type": ...}` explicite, ex: `Service.reduced_group_student_count`,
-`service.py`) reste soumis au repli `typeof`, pour continuer à sommer un champ numérique réel dont
-le type n'est simplement pas déclaré côté backend.
+`App.vue` assigne à un champ sans `type`/`ui_type` dans son schéma OpenAPI, cas d'un champ dont
+le backend ne publie pas le type — un `related_field` publie désormais celui de sa colonne cible,
+voir « Type d'un champ lié » § 18.M) reste soumis au repli `typeof`, pour continuer à sommer un
+champ numérique réel dont le type n'est simplement pas déclaré côté backend.
 
 **Sur-en-têtes de colonnes imbriquées** (`listConfig.columnGroups: Record<columnKey, string[]>`) :
 regroupe visuellement des colonnes sous un ou plusieurs libellés transverses (ex: « Besoins issus
@@ -2348,12 +2443,245 @@ avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 - **`components/ResizeHandle.vue`** : la poignée. Zone de saisie de 8 px posée à cheval sur une
   bordure (`edge` : `left`, `right`, ou `center` quand le parent est lui-même un séparateur de
   1 px), sans place dans la mise en page ; au repos, seule la bordure du panneau se voit ; ligne
-  d'accent de 3 px (`--accent-primary`) au survol après 150 ms et pendant le glissement.
+  d'accent de 3 px (`--color-accent`) au survol après 150 ms et pendant le glissement.
 - **Utilisateurs** : `SplitPanel.vue` (séparateur de 1 px entre panneaux, qui remplace la
   gouttière de 10 px ; chaque panneau garde 150 px), `GridContainer.vue` (liste des cours à placer,
   de 200 px à la largeur qui laisse 300 px à la grille, 800 px au plus), `BaseGrid.vue` (colonnes
   des jours, 100 px au moins, en partant de la largeur réelle de l'en-tête), et le panneau de
   l'assistant (module `llm_base`).
+
+### AG. Barre d'outils compacte (`useCompactToolbar.ts`)
+
+**Le besoin** : dans un panneau étroit, la barre d'actions d'une liste débordait et les derniers
+boutons (« Importer / Exporter », « Imprimer ») disparaissaient, coupés par le panneau. Choix
+retenu (spec FR-018) : plutôt qu'un menu de débordement, **tous** les boutons passent en icône
+seule dès que la barre déborde — chaque bouton reste à sa place, la mémoire du geste est préservée.
+
+**Mécanisme** (`frontend/src/composables/useCompactToolbar.ts`, `useCompactToolbar(barRef)` →
+`{ compact }`) : on réaffiche les libellés (`compact = false`), on attend le rendu (`nextTick`),
+puis `compact = scrollWidth > clientWidth + 1`. Les deux mises à jour tiennent dans la même tâche
+(microtâches de Vue) : rien n'est peint entre les deux, aucun clignotement. Mesuré plutôt qu'un
+seuil CSS (container query), car la largeur utile dépend de ce que la barre contient à cet instant
+(badge de sélection, menus présents selon les droits). Déclencheurs : `ResizeObserver` (largeur de
+la barre) et `MutationObserver` (`childList`, `characterData` : un badge apparaît, un compteur
+change). Basculer en compact ne change qu'une classe sur la barre — un attribut, non observé : pas
+de boucle.
+
+**Contrat CSS de l'appelant** : la barre a `white-space: nowrap` (un libellé doit faire déborder,
+pas passer à la ligne) et `overflow: hidden` ; sous `.is-compact`, elle masque les `.toolbar-label`
+et les `.btn-text` de `BaseButton`, et affiche les `.toolbar-compact-only` (ex. « ✓ 3 » à la place
+de « 3 sélectionné(s) »). Chaque bouton garde un `title` (infobulle) portant son libellé.
+Tous les éléments de la barre d'actions de la liste ont la même hauteur que `.btn` (`min-height:
+32px`) : les pastilles « Regrouper par », « Filtrer », « Vue arbre / Vue liste » et le badge de
+sélection gardent leur forme arrondie mais reçoivent ce `min-height`, pour une barre alignée.
+
+**Utilisateurs** : la barre d'actions de `GenericList.vue` (les libellés de
+`GenericListGroupByPicker`/`GenericListFilterPicker` portent `.toolbar-label`), et l'en-tête de
+`GenericForm.vue` (§ AH), où le titre ne rétrécit (`flex-shrink: 0`) qu'une fois la barre compacte
+— c'est son débordement qui la fait passer en compact ; ensuite seulement il se tronque.
+
+### AH. En-tête d'actions de la fiche (`GenericForm.vue`, `actionsPlacement`)
+
+**Le besoin** : la fiche avait un en-tête qui ne portait qu'un titre (« Modifier l'élément ») et un
+pied de page de boutons — deux barres pour peu de chose. Façon Odoo (spec FR-019), les actions
+montent dans l'en-tête et le pied disparaît.
+
+**Disposition** (prop `actionsPlacement`, `'header'` par défaut) : titre à gauche — le
+`display_name` de l'enregistrement (lu sur `props.modelValue`, jamais saisi), sinon `title` ; à
+droite, `DropdownMenuButton` « Actions » (actions métier, puis les rapports sous une section
+« Imprimer » — `DropdownMenuItem.section`, intitulé affiché avant la première entrée de chaque
+section —, et **Supprimer en dernière entrée**, à part et en rouge — `DropdownMenuItem.separated`
+et `.danger` ; mêmes conditions que l'ancien bouton, `canDelete`, et même confirmation), puis
+Annuler (`secondary`) et Enregistrer (`primary`) en `iconOnly`. Supprimer n'est plus une icône de
+l'en-tête : posée à côté d'Enregistrer, une action destructrice se déclenchait trop facilement par
+mégarde. Le pied de page de l'assistant (`actionsPlacement="footer"`) garde son bouton. Le bouton Enregistrer est hors du `<form>` : `type="submit" form="<id>"` (id stable par
+`useId()`) l'y rattache et garde la validation native. Hauteur alignée sur la barre d'actions des
+listes (padding 4px 12px, boutons compacts).
+
+**Visibilité** : dans le panneau, Enregistrer/Annuler n'apparaissent que si `isDirty` (§ AI) ou en
+création ; dans une popin (`inline` faux), toujours — Annuler y remplace l'ancienne croix de
+fermeture. **Ctrl+S** (`requestSubmit()`, donc validation native comprise) : seulement pour une
+fiche à `saveHandler`, et seulement si le focus est dans la fiche ou nulle part — pas dans un
+assistant ouvert par-dessus. Pas de raccourci Échap pour Annuler : Échap ferme aussi les listes
+déroulantes, un abandon de saisie sans confirmation y serait trop facile.
+
+**L'assistant** (`GenericWizard.vue`) passe `actionsPlacement="footer"` : il garde son pied de page
+(« Précédent » par le slot `actions-start`, bouton de soumission libellé par l'étape).
+
+**Impression partagée** : `services/reportPrint.ts::runReportAction` (téléchargement + message
+d'erreur, file d'impression pleine en simple information) sert à `ReportPrintMenu.vue` (pied de
+page de la fiche), au menu « Actions » de la fiche et à celui de la liste (§ AK).
+
+### AI. Garde des modifications non enregistrées (`useUnsavedChanges.ts`)
+
+**Le besoin** (spec FR-020) : une saisie en cours ne doit jamais être perdue sans le savoir. Choix
+retenu : une **confirmation** plutôt qu'un enregistrement automatique à la Odoo — un enregistrement
+a ici des effets de bord (confirmation d'impact, contrôles de chevauchement, champs recalculés), et
+une frappe accidentelle ne doit pas partir en base ; quand l'enregistrement automatique échoue,
+Odoo finit d'ailleurs lui aussi par demander.
+
+**Détecter la saisie** (`GenericForm.vue`) : `pristineSnapshot`, instantané normalisé des champs de
+la fiche (`props.fields`) dans leur état enregistré, comparé à `localModel` (`isDirty`). Il ne
+s'appuie pas sur `initialModelValue`, qui suit la saisie : chaque frappe remonte au parent
+(`update:modelValue`) et redescend aussitôt en props — l'**écho** de notre propre saisie, reconnu
+(`JSON.stringify(props.modelValue) === oldLocalModelStr`) pour ne pas déplacer la référence. Elle
+est posée au chargement d'un autre enregistrement, et après un enregistrement réussi (après
+`nextTick`, le temps que la réponse du serveur redescende). Tous les onglets partagent `localModel` :
+une modification sur l'onglet A est vue depuis l'onglet B. Normalisation : `null`, `undefined`, `''`
+et `[]` sont équivalents (un widget peut réécrire une valeur vide au montage). **Relations
+possédées** (`OwnedRelationField`) : le serveur fournit une liste d'ids, que le widget remplace au
+montage par les lignes complètes (mêmes ids) ; un `watch` adopte ces lignes comme état enregistré
+du champ, pour que les modifications faites ensuite dans les lignes comptent (faux positif
+constaté sur la fiche MEF).
+
+**Savoir si l'enregistrement a abouti** : un `emit('submit')` ne rend aucun résultat. Prop
+`saveHandler: (payload) => Promise<boolean>` — `App.vue::onSubmitGeneric` renvoie désormais
+`true`/`false`. `submitForm()` : champs obligatoires (`validateRequiredFields`, qui bascule sur
+l'onglet en défaut), contraintes natives (`checkValidity`/`reportValidity`), puis `saveHandler`. Sans
+`saveHandler` (étape d'assistant), comportement inchangé : `emit('submit')`.
+
+**Le registre** (`composables/useUnsavedChanges.ts`, état au niveau du module) : une fiche à
+`saveHandler`, non `headless`, s'inscrit au montage comme source `{ isDirty, save, discard }`.
+`confirmLeave()` : aucune source modifiée → `true` immédiat ; sinon `UnsavedChangesDialog.vue`
+(montée une fois dans `App.vue`) — Enregistrer (`save()` de chaque source ; un refus → `false`, on
+reste), Abandonner (`discard()`, retour à l'état enregistré), Rester. Une demande arrivée pendant
+qu'une question est posée reçoit la même réponse (un clic de ligne émet à la fois `row-click` et
+`selection-change`). `discardUnsavedChanges()` abandonne sans demander (l'enregistrement vient
+d'être supprimé : sans quoi la sélection qui change ensuite redemanderait).
+
+**Points de navigation gardés** :
+- menu (`NotebooksTree.vue::onLeafClick`, hors feuille « action » dont l'assistant s'ouvre
+  par-dessus l'écran) ;
+- sélection de la liste principale (`GenericList` prop `beforeSelectionChange`, appelée dans le
+  `watch(selectedIds)` ; refus → la sélection revient à la dernière annoncée ; une sélection
+  identique n'est plus réannoncée, elle rechargerait la fiche par-dessus la saisie) ;
+  `App.vue::onRowClickGeneric` (ignore un clic sur la fiche déjà ouverte) et `onAddGeneric` ;
+- retour/avancée du navigateur (`onPopState`) : l'adresse a déjà changé quand `popstate` arrive ;
+  si l'on reste, l'adresse de l'écran affiché est réécrite (`buildUrl` depuis l'état courant) ;
+- lien d'un module (`AppHost.navigate`) ;
+- sortie du navigateur (rafraîchissement, fermeture, autre adresse, déconnexion) :
+  `installBeforeUnloadGuard()` — `beforeunload` n'autorise que la boîte du navigateur, texte
+  imposé, sans enregistrement possible.
+
+### AJ. Supprimer une sélection (`POST /api/generic/{ressource}/bulk_delete`)
+
+**Le besoin** (spec FR-021) : jusqu'ici, on ne supprimait qu'un enregistrement à la fois (corbeille
+de chaque ligne, menu « Actions » d'une fiche) ; en édition groupée, la suppression était
+simplement masquée.
+
+**Serveur** (`core/api/generic.py::make_bulk_delete_endpoint`) : `{ids}` → `model.browse(db, ids)`
+puis `record.delete(db)` pour chacun, dans la transaction de la requête (`get_db` valide à la fin,
+annule tout à la première exception) : **tout ou rien**. Une boucle côté interface sur
+`DELETE /{id}` laisserait, au premier refus, les lignes précédentes déjà supprimées. `browse()` et
+non `read()` : les ids sont désignés, un seul inaccessible ou disparu et la requête est refusée
+(403) plutôt que réduite en silence. Mêmes droits (`unlink`) et mêmes cascades que la suppression
+unitaire (`CRUDMixin.delete`). Une ligne de la sélection peut disparaître en cascade d'une autre
+(une salle et son groupe) : son existence est revérifiée en base juste avant sa propre
+suppression, et elle est alors sautée.
+
+**Interface** :
+- `api.deleteGenericItems(ressource, ids)` ;
+- `GenericList` : prop `bulkDelete` (le parent sait supprimer une sélection) → entrée « Supprimer
+  les N lignes sélectionnées » (`danger`, `separated`) en dernière position du menu « Actions » de
+  la barre (§ AK) dès qu'une ligne est sélectionnée, sauf `listConfig.disableDelete` ; émet
+  `delete-many` avec les lignes sélectionnées. Seule la liste principale d'`App.vue` le reçoit ;
+- `GenericForm` : en édition groupée, entrée « Supprimer les N éléments » (`danger`, `separated`)
+  en fin de menu « Actions », sauf `formConfig.deletable: false` ; émet `delete-many` avec
+  `selectedRecords` ;
+- `App.vue::deleteRecords(items)` : chemin unique, un ou plusieurs enregistrements — impact des
+  modules (`deleteImpact`) simulé pour chacun et cumulé (séances dédoublonnées par id, sauf si une
+  simulation n'a pas listé toutes les siennes : on additionne alors), confirmation
+  (`ImpactConfirmDialog` ou `ConfirmModal`), application des impacts, puis `DELETE /{id}` pour un
+  seul ou `bulk_delete` pour plusieurs ; `discardUnsavedChanges()` (§ AI) avant le rechargement de
+  la liste, pour que la sélection qui se vide ne redemande rien.
+
+**Limite connue** : comme pour la suppression unitaire, l'impact (dépositionnement des séances,
+`applyChange`) est appliqué par des appels distincts, avant la suppression : si celle-ci est
+ensuite refusée, les séances restent dépositionnées.
+
+### AK. Menu « Actions » de la barre de liste (`GenericList.vue`)
+
+**Le besoin** : la barre d'actions de la liste alignait jusqu'à trois boutons d'action à part
+(« Supprimer », « Importer / Exporter », « Imprimer »), chacun avec son style et sa place, à côté des
+outils d'affichage (sélection, « Regrouper par », « Filtrer », vue arbre). Comme l'en-tête de la
+fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** (icône engrenage), posé
+à droite de la barre ; à gauche ne restent que les outils d'affichage.
+
+**Entrées, dans l'ordre** (`actionsMenuItems`, un seul `DropdownMenuButton`, classe
+`.list-actions-menu`) :
+1. **Actions groupées métier** : les actions `type: "bulk_api"` du modèle (les mêmes que
+   `GenericPivot.vue`, § 15.L), seulement s'il y a une sélection et si leur `condition` — évaluée
+   sur le tableau `records` des lignes sélectionnées — est vraie. Appel identique à celui du
+   pivot : `api.callClassMethod(ressource, action.id, { kwargs: { ids } })`, puis
+   `resource:mutated` pour recharger la liste ; un échec s'affiche en notification. Les actions
+   unitaires (`api`, `wizard`) restent dans la fiche : elles portent sur un seul enregistrement.
+2. **Section « Imprimer »** : les rapports (`type: "report"`), lancés par
+   `services/reportPrint.ts::runReportAction` sur la sélection, sinon toute la liste accessible
+   (§ 22.D). L'intitulé de section porte le nombre de lignes sélectionnées (« Imprimer (2) »), et
+   chaque entrée l'infobulle de la portée.
+3. **Section « Importer / Exporter »** (ou « Exporter », « Importer » selon les capacités, § 29.E) :
+   exports puis import, même portée et même compteur que l'impression pour les exports.
+4. **Supprimer la sélection** (§ AJ) : dernière entrée, à part et en rouge (`separated`, `danger`),
+   « Supprimer les N lignes sélectionnées ».
+
+Le menu est absent quand il n'a aucune entrée (ex. liste transitoire `list_preview` sans rapport
+ni capacité). Il suit le mode compact de la barre (§ AG) : icône seule, « Actions » en infobulle.
+`ReportPrintMenu.vue` ne sert plus qu'au pied de page de la fiche (`actionsPlacement="footer"`).
+
+### AL. Visualiseur d'emploi du temps : réglages mémorisés, filtres, infobulle, fiche T accrochée
+
+Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur_ergonomie/maquettes.html)
+(règles fonctionnelles : `spec.md`, « Spécifications de l'Architecture de la Grille Temporelle »,
+§ 5 et § 6, et US 3). Mécanismes :
+
+- **Panneau « nu » déclaré dans `ui.json`** : `SplitPanel.vue` ne pose ni carte ni marge autour
+  d'un panneau qui porte `"bare": true` (en plus de `GenericDashboard`, nu par nature). Le
+  visualiseur (`timetable_base.main_grid`) l'utilise : c'est un poste de travail, chaque pixel de
+  grille compte. Un autre écran de grille peut l'adopter en une ligne, sans toucher au CSS.
+- **Réglages de la grille mémorisés** (`stores/grid.ts`) : mise en page, cours composés
+  (compact/détaillé), ciblage auto, placement assisté, volet des cours à placer, semaines affichées
+  et période sont lus au démarrage et réécrits à chaque changement dans `localStorage`, sous une
+  clé par base (`skolastix.timetableGrid.<base>`) : une période n'a de sens que dans sa base. Une
+  valeur illisible ou inconnue retombe sur le défaut ; une période qui n'existe plus dans la base
+  est oubliée dès que la liste des périodes est chargée (`timetable.ts`). Les filtres de
+  ressources ne sont pas mémorisés.
+- **Panneau de réglages** (`GridSettingsPanel.vue`) : bouton engrenage en bout de barre de filtres,
+  popover téléporté et positionné par `useFloatingDropdown` (même patron que
+  `GenericListFilterPicker.vue`), fermé par Échap ou un clic à l'extérieur. Une pastille sur
+  l'engrenage signale un réglage différent du défaut ; semaine et période, qui filtrent les cours,
+  ont en plus une puce dans la barre (« Semaine B seule × »). Les choix « Mise en page » et « Cours
+  composés » sont des vignettes dessinées (`role="radiogroup"`, flèches du clavier), nom dessous,
+  explication en infobulle. Score et « Réinitialiser » y passent, dans une rubrique « Provisoire »,
+  par le créneau `settings-extra` de la barre. En mode vœux (`PreferenceGrid`), la barre garde ses
+  sélecteurs de semaine et de période en ligne : ils servent à la saisie.
+- **Sélecteur de ressources** (`ResourceFilterPicker.vue`) : bouton qui résume la sélection, popover
+  avec recherche au fil de la saisie (casse et accents ignorés, `utils/searchText.ts`), sélection
+  épinglée en tête, « Seulement » pour isoler une ressource, compteur de cours à placer par
+  ressource, clavier (↑ ↓, Espace, Entrée, Échap), flèches ◀ ▶ pour passer à la ressource
+  précédente ou suivante quand une seule est choisie. `SearchableMultiSelect` (champ à étiquettes)
+  ne convenait pas à un filtre de barre : les étiquettes feraient grandir la barre. Les vues
+  enregistrées et le regroupement de la liste sont reportés (feuille de route).
+- **Infobulle du placement assisté** (`HeatmapTooltip.vue`) : remplace l'attribut `title` natif
+  (texte brut, anglais, invisible pendant un glisser). Le module qui fournit la heatmap
+  (`timetable_solver`) complète chaque raison d'un **libellé** et, pour un conflit de ressource, du
+  **type de ressource** en cause (`constraintInfo()`, `solver.ts`) ; la grille cherche alors parmi
+  les cours placés celui qui partage cette ressource au même moment et l'écrit en clair
+  (« Prof X a déjà Maths avec 6B »). La table est côté navigateur parce qu'en mode client la heatmap
+  est calculée dans le navigateur, sans passer par le serveur ; elle reprend les libellés de
+  `HARD_CONSTRAINT_LABELS` (`timetable_quality.py`), qui reste la source des règles enfreintes
+  côté serveur.
+- **Carte de chaleur pendant un glisser** : la grille calcule la heatmap du cours sélectionné, ou
+  du cours tenu en main pendant un glisser-déposer, même non sélectionné (`heatmapCourseId`).
+- **Désélection au clic extérieur** : un clic qui atteint le fond de la grille, du volet ou de la
+  barre de filtres sans passer par une commande (bouton, champ, lien, option) vide la sélection ;
+  les cartes de cours arrêtent leur clic (`@click.stop`), et la fiche T comme ses menus sont
+  téléportés hors de la grille, donc jamais pris pour « extérieur ». Échap fait de même, sauf si
+  le focus est dans un champ, un menu ou la fiche T, ou si une fenêtre modale est ouverte.
+- **Fiche T accrochée** (`CoursePopin.vue`) : positionnée par Floating UI (`computePosition`,
+  `flip`, `shift`, `arrow`, `autoUpdate`) contre la carte du dernier cours sélectionné
+  (`[data-course-id]`, posé par `CourseCard.vue`), à droite, à gauche ou dessous selon la place ;
+  sans carte visible (cours filtré), elle se place en haut à droite. Glisser son en-tête la
+  détache ; un nouveau cours sélectionné la raccroche. Elle se masque pendant un glisser-déposer.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -3608,6 +3936,25 @@ de la cible, qui se répercutaient en retour sur l'enregistrement d'origine (ré
 MEF propage ses champs à ses services, qui le réécrivent). Ce qui manquait est ajouté : seules les
 valeurs qui changent sont écrites, et le droit d'écriture sur la cible est contrôlé.
 
+**Type d'un champ lié : celui de la colonne qu'il recopie, comme un `related` d'Odoo.**
+`related_field.target_model(owner)` résout à froid, sans requête, le modèle désigné par la relation :
+une vraie relation SQLAlchemy est lue dans le mapper ; une propriété Python (lien sans clé étrangère,
+ex. `Teacher.constraint_record`, qui cherche la `ResourceConstraint` par type et identifiant de
+ressource) est lue dans l'annotation de son type de retour — `-> Optional["ResourceConstraint"]`,
+une chaîne résolue parmi les modèles mappés. Sans annotation, la cible reste inconnue : on n'exécute
+jamais la propriété pour la deviner. `target_column(owner)` en déduit la colonne recopiée ;
+`make_pydantic_model` publie son type (booléen, nombre…) au lieu d'un type inconnu, que l'interface
+traitait en texte libre (un booléen s'affichait « false » dans une zone de texte, constaté sur
+l'onglet « Contraintes mobiles » de la fiche Enseignant) et que l'API acceptait sans contrôle. Le
+module d'import et d'export s'appuie sur la même résolution (`data_exchange/fields.py`).
+`_extra_field_types` reste prioritaire pour imposer un autre type.
+
+**Effacer un champ lié** : `clean_payload` (mise à jour, `allow_null=True`) transmet un `None` pour
+un champ lié modifiable (pas `readOnly`) qui recopie une colonne nullable — la règle d'une colonne
+ordinaire (`_related_accepts_null`). Il était auparavant ignoré pour tout champ lié : vider une
+contrainte dans la fiche Enseignant ne l'effaçait pas. Un champ lié en lecture seule
+(`Service.division_id`) et une relation `_ids` ignorent toujours `None`.
+
 **L'auteur, en mode système** : un `@constrains` qui dépend de la personne (et pas de ses droits) lit
 `access_control.acting_user(db)`, l'utilisateur pour le compte duquel `sudo` travaille ; voir § 29.K.
 
@@ -4075,11 +4422,11 @@ __actions__ = [
 ]
 ```
 
-Les deux vues génériques (`GenericList.vue`, `GenericForm.vue`) rendent la même action derrière un
-**bouton unique "Imprimer"** (`frontend/src/components/widgets/ReportPrintMenu.vue`, positionné via
-`useFloatingDropdown` — même patron que `SearchableMultiSelect.vue`) qui déroule la liste des
-rapports disponibles pour l'objet ; ce bouton est absent du DOM tant qu'aucune action `"report"`
-n'est déclarée sur le modèle. Seule la résolution des ids cliqués change selon le composant :
+Les deux vues génériques (`GenericList.vue`, `GenericForm.vue`) rangent ces actions sous une
+section **« Imprimer »** de leur menu « Actions » (§ 15.AH pour la fiche, § 15.AK pour la liste ;
+`ReportPrintMenu.vue` ne sert plus qu'au pied de page de la fiche), qui liste les rapports
+disponibles pour l'objet ; la section est absente tant qu'aucune action `"report"` n'est déclarée
+sur le modèle. Seule la résolution des ids cliqués change selon le composant :
 
 | Composant | Ids imprimés |
 |---|---|
@@ -4986,6 +5333,16 @@ démonstration publique, §27.I) calculerait quand même pour qui le demande à
 la main. Le calcul dans le navigateur ne prend aucun verrou (le mode exclusif ne concerne que le
 serveur) : un onglet fermé en plein calcul ne bloque personne.
 
+**Mise en veille** (2026-12-23, [plan_pwa_mobile.md](archive/plan_pwa_mobile.md), « Hors lots ») : une veille
+du poste suspend la page et son Worker, donc le calcul. `useClientSolve.ts` prend un verrou d'écran
+(*Screen Wake Lock API*, `composables/useScreenWakeLock.ts`) pour toute la durée d'un calcul, sur tous
+les appareils, et le rend dans le `finally` de chaque point d'entrée (fin, arrêt, échec). Le
+navigateur relâche ce verrou dès que la page est masquée : le composable le reprend au retour sur la
+page (`visibilitychange`) tant qu'il est tenu, et rend un verrou accordé après coup. Sans prise en
+charge, il est sans effet. `SolverProgressOverlay.vue` affiche un bandeau (« gardez cet onglet
+ouvert et l'ordinateur allumé », ou « ne quittez pas l'application » sur un appareil tactile,
+`pointer: coarse`) tant que `clientSolveActive` est vrai. Tests : `useScreenWakeLock.test.ts`.
+
 **Limites assumées** : le serveur ne sait rien d'un calcul dans le navigateur. Pas de mode
 exclusif pendant ce calcul, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
 prévenir avant un arrêt), et fermer l'onglet interrompt le calcul. Les endpoints `/api/solver/*`
@@ -5209,12 +5566,27 @@ actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages 
   5. **Commit et étiquette** : la version passe à `X.Y.Z` (`Cargo.toml` et `Cargo.lock`), un commit
      « Version X.Y.Z » part sur `main` avec les captures, l'étiquette `vX.Y.Z` est posée dessus. Si
      `main` a bougé pendant le passage, la poussée est refusée : il suffit de relancer.
-  6. **Paquet Windows** (second job, depuis l'étiquette) : `build_windows_package.sh`, puis la
-     Release **en brouillon** avec ses fichiers et des notes générées à partir des commits.
+  6. **Paquets** (depuis l'étiquette, en parallèle) : la distribution Windows et les paquets
+     `.deb` `amd64` et `arm64` (`deploy/deb/build_deb.sh`, chacun sur un runner de son
+     architecture, puis installé et vérifié dans un conteneur `ubuntu:26.04`, §27.J). La
+     distribution Windows a son propre workflow réutilisable, « Distribution Windows »
+     (`.github/workflows/windows-package.yml`), lançable aussi à la main sur n'importe quelle
+     branche : construction croisée sous Linux (`build_windows_package.sh`), puis **test de fumée
+     sur un runner GitHub Windows** (`desktop/windows/smoke/smoke_test.py`) — installation par un
+     compte standard puis par le compte de la session, assistant du premier lancement piloté au
+     clavier, connexion, impression d'un PDF, icône de la zone de notification, « Quitter » et
+     désinstallation silencieuse. Ses
+     captures d'écran, le PDF et les journaux sont joints au passage (*Artifacts*,
+     `verification-windows`) ; un échec bloque le brouillon. Un passage VirusTotal (secret
+     `VIRUSTOTAL_API_KEY`) complète le résumé, à titre informatif, sans jamais bloquer.
+  7. **Release en brouillon** (dernier job) : tous les fichiers, le dépôt APT signé (§27.J), un
+     `SHA256SUMS` commun et des notes générées à partir des commits.
 
   La publication de la Release reste un clic manuel : toute installation Windows suit la dernière
-  Release publiée et la propose au démarrage suivant. On vérifie donc l'installateur et les
-  captures avant (voir `desktop/README.md`) ; en cas de problème, supprimer le brouillon et
+  Release publiée et la propose au démarrage suivant, et tout serveur abonné au dépôt APT la reçoit
+  à son prochain `apt upgrade`. On regarde donc avant les captures des guides et celles du test
+  Windows, et on fait à la main les quelques vérifications qu'un runner ne peut pas faire (voir
+  `desktop/README.md`) ; en cas de problème, supprimer le brouillon et
   l'étiquette, corriger, relancer. Publier déclenche la reconstruction du site (le commit poussé par
   l'Action ne le fait pas : une action authentifiée par `GITHUB_TOKEN` ne déclenche pas d'autre
   Action).
@@ -5275,6 +5647,90 @@ démo pour un gain jugé insuffisant, ou faisaient double emploi avec un mécani
 **Tests** : `backend/tests/test_demo_instance.py`, `test_gestionnaire_group.py`,
 `timetable_solver/tests/test_solver_config.py` (`TestDemoInstanceRequiresClientMode`,
 `TestServerSolveRefusedInClientMode`), `frontend/src/components/DemoBanner.test.ts`.
+
+### J. Paquet Debian/Ubuntu (`.deb`) et dépôt APT
+
+Pour un **serveur** Linux, une alternative à `git clone` + `install.sh` : un paquet `.deb` installé
+et mis à jour par `apt`, sans Rust, Node.js ni compilation sur la machine. Construit par
+`deploy/deb/build_deb.sh`, publié par l'Action « Publier une version » (§27.H).
+
+**Cible : la dernière Ubuntu LTS (26.04), `amd64` et `arm64`.** Le paquet est construit sur Ubuntu
+24.04 (runners GitHub) : sa glibc, plus ancienne, garantit qu'il tourne aussi sur 26.04. Il n'est
+testé que sur 26.04 (installation dans un conteneur `ubuntu:26.04` à chaque version).
+
+**Python embarqué, pas celui du système.** Le module Rust (`klepsydrix_solver_py`, PyO3 sans ABI
+stable) et plusieurs dépendances compilées (pydantic-core, argon2…) n'existent que pour UNE version
+mineure de Python, et un venv garde en dur le chemin de son interpréteur. Dépendre de `python3`
+imposerait un paquet par distribution, donc un vrai dépôt avec des dossiers par distribution (une
+Release GitHub n'a pas de dossiers). Le paquet embarque donc, comme la distribution Windows (§27.E),
+un CPython autonome (python-build-standalone, via `uv python install`) de la même version mineure
+que le venv de développement, avec les dépendances aux versions exactes du venv testé (`pip
+freeze`). Contrepartie : un correctif de sécurité de Python passe par une nouvelle version de
+Skolastix, comme c'est déjà le cas pour les ~50 dépendances du venv.
+
+**Contenu et emplacements :**
+
+| Emplacement | Contenu | Propriétaire |
+|---|---|---|
+| `/opt/skolastix/python/` | CPython autonome et dépendances (`lib/python3.X/site-packages`), dont le moteur SolverForge et psycopg | paquet, lecture seule |
+| `/opt/skolastix/app/backend/app/` | code du backend, sans `timefold_engine/`, sans les sources Rust | paquet, lecture seule |
+| `/opt/skolastix/frontend/` | IHM compilée (binaire WASM compris) | paquet, lecture seule |
+| `/opt/skolastix/share/` | `instance.example.yaml` (référence complète), gabarit d'`instance.yaml` | paquet |
+| `/usr/bin/skolastix` | commande d'exploitation (ci-dessous) | paquet |
+| `/usr/lib/systemd/system/skolastix.service`, `skolastix-solver.service` | services (le second seulement avec `server_executor: separate`) | paquet |
+| `/etc/logrotate.d/skolastix` | rotation des journaux (`copytruncate`) | fichier de configuration du paquet |
+| `/etc/skolastix/instance.yaml` | configuration, créée au premier `configure` (clé `secret_key` tirée au hasard), jamais réécrite ensuite sauf la liste des modules (`ensure-config`) | `root:skolastix`, 0640 |
+| `/var/lib/skolastix/data/` | bases SQLite et leurs sauvegardes | `skolastix` |
+| `/var/lib/skolastix/run/` | verrous et canal local de l'exécuteur (`SKOLASTIX_RUNTIME_DIR`) | `skolastix` |
+| `/var/log/skolastix/` | `backend.log`, `solver.log` (chemins attendus par fail2ban) | `skolastix` |
+
+Les `.py` sont précompilés au build (`unchecked-hash`) et l'application tourne avec
+`PYTHONDONTWRITEBYTECODE=1` : rien n'est écrit sous `/opt/skolastix`, que dpkg peut donc remplacer
+et retirer proprement. `run/` n'est pas à côté d'`instance.yaml` (comportement par défaut de
+`runtime_files.py`) parce que `/etc` n'est pas inscriptible par le service.
+
+**Commande `skolastix`** : fixe l'environnement (`SKOLASTIX_CONFIG`, `PYTHONPATH`,
+`SKOLASTIX_RUNTIME_DIR`, `SERVER__FRONTEND_DIST`, `HOME`) puis lance la bonne commande Python. Lancée
+par root (`sudo`), elle reprend l'identité `skolastix` (`setpriv`) : les bases créées appartiennent
+au service. Sous-commandes : `serve` et `solver` (ce que lancent les deux services), `init-db`,
+`init-demo` (refusées si la base par défaut existe déjà, sauf `--force` : elles l'effaceraient),
+`modules …` (`python -m backend.app.core.modules`), `hash-password`, `python …`, `version`. Les
+services la lancent aussi, ce qui garde UN seul endroit où l'environnement est décrit. Port, nombre
+de workers : variables `SKOLASTIX_PORT` (8000), `SKOLASTIX_WORKERS` (1), réglables par
+`systemctl edit skolastix`.
+
+**Scripts du paquet** (`deploy/deb/`) :
+- `postinst` : crée l'utilisateur système `skolastix`, les dossiers, `instance.yaml` s'il n'existe
+  pas, complète la liste des modules (`ensure-config`, comme `install.sh`), puis active et démarre
+  le service à la première installation, ou redémarre les services actifs après une mise à jour ;
+- `prerm` : arrête les services avant le remplacement des fichiers (un processus Python en cours
+  pourrait sinon importer un module de la nouvelle version au milieu de l'ancienne) ;
+- `postrm` : à la purge, supprime `/etc/skolastix` et les journaux, **jamais les bases**
+  (`/var/lib/skolastix`), ni l'utilisateur.
+
+Aucune sauvegarde dans les scripts : au redémarrage, chaque base en retard est mise à niveau avec
+une sauvegarde préalable et une restauration en cas d'échec (`upgrade_database`, §28.C).
+
+**Périmètre** : SolverForge seul (pas de JVM, comme sous Windows) ; SQLite ou PostgreSQL. Timefold
+reste réservé à l'installation par `install.sh --with-timefold`. Sans systemd (conteneur),
+`postinst` ne fait que la partie fichiers ; on lance alors `skolastix serve` soi-même.
+
+**Dépôt APT « plat » sur les Releases GitHub.** APT accepte un dépôt sans arborescence : l'index
+`Packages`, le fichier `Release` signé (`InRelease`) et les `.deb` dans un même dossier. Une Release
+GitHub en est un, et `releases/latest/download/` redirige vers la dernière Release **publiée** (ni
+brouillon, ni préversion) : les serveurs ne voient une version qu'au clic « Publier », comme les
+postes Windows avec `latest.json`. `deploy/deb/build_apt_repo.sh` produit `Packages`,
+`Packages.gz`, `Release`, `InRelease`, `Release.gpg` et la clé publique
+(`skolastix-archive-keyring.gpg`) à partir des `.deb` des deux architectures. La clé privée est le
+secret `APT_SIGNING_KEY` du dépôt GitHub (exportée en ASCII, sans phrase de passe) ; sans ce
+secret, l'Action publie les `.deb` sans dépôt APT, avec un avertissement. Limite : APT ne voit que la
+dernière version ; revenir en arrière demande de télécharger l'ancien `.deb` sur la page de sa
+Release.
+
+**Vérification à chaque version** (`deploy/deb/test_deb.sh`) : dans un conteneur `ubuntu:26.04`,
+installation par `apt`, création d'une base, démarrage du serveur, `/api/health` et page d'accueil,
+chargement du moteur SolverForge, rendu d'un PDF (Pango du système), certificats TLS trouvés par le
+Python embarqué, puis purge.
 
 ## 28. Modularité (modules façon Odoo)
 
@@ -6273,9 +6729,9 @@ des titres), racinisation minimale du français, index reconstruit quand un fich
 - `AppHost.navigate(url)` : même chemin qu'un retour navigateur (`App.vue::restoreFromLocation`).
 - `AppHost.setSidePanelWidth(px)` : variable `--module-side-panel-width`, que `.shell` retranche de sa
   largeur ; l'écran se resserre au lieu de passer sous le panneau.
-- `MenuIcon.vue` : icônes au trait du menu, réutilisées par le panneau (étincelles, corbeille,
-  croix, bouclier, base de données, liste, grille, envoi…) ; taille réglable par la variable CSS
-  `--menu-icon-size` (18 px par défaut).
+- `BaseIcon.vue` : icônes au trait du jeu commun (§ 30.C), réutilisées par le panneau (étincelles,
+  corbeille, croix, bouclier, base de données, liste, grille, envoi…) ; taille réglable par la
+  variable CSS `--icon-size`.
 
 **Panneau (`AssistantPanel.vue`).** Les traces des outils d'une même question tiennent sur une ligne,
 sans répéter le verbe (`state.ts::appendTrace`). Un lien vers un écran porte l'icône de ce qu'il
@@ -6435,7 +6891,7 @@ l'utilisateur rend la tuile non cliquable, sans la masquer.
 #### L'instanciation (`ui.json`)
 
 `base_school/ui.json` insère en tête de racine (`"before": "school_root"`) la feuille `dashboard`
-(icône `dashboard`, ajoutée à `MenuIcon.vue`), dont le panneau unique `dashboard_panel` (composant
+(icône `dashboard`, du jeu de `components/icons.ts`), dont le panneau unique `dashboard_panel` (composant
 `GenericDashboard`) porte une liste `tiles` — avec ses propres tuiles. Étant la première feuille, elle
 est sélectionnée par le comportement historique de `NotebooksTree.vue` (§ 15.S) quand l'URL ne désigne
 rien d'autre : aucune logique de page d'accueil à écrire. Chaque autre module y insère ses tuiles par la
@@ -6459,7 +6915,7 @@ Tuiles livrées, par module (frise : `sequence` 10 à 60) :
 | Module | Étapes | Points à traiter | Encarts |
 |---|---|---|---|
 | `base_school` | `school` | `divisions_without_students` | |
-| `timetable_preparation` | `services`, `courses` | `services_without_teacher`, `teachers_under_service`, `teachers_over_service` (`Teacher.hsa_duration_minutes` < 0 / > 0, champ existant), `disciplines_hsa_over_budget` | `dotation` (anneau) |
+| `timetable_preparation` | `mefs`, `services`, `students` (classes avec élèves, sur `divisions`), `courses` | `divisions_without_mef`, `services_without_teacher`, `teachers_under_service`, `teachers_over_service` (`Teacher.hsa_duration_minutes` < 0 / > 0, champ existant), `disciplines_hsa_over_budget` | `dotation` (anneau) |
 | `timetable_base` | `placement`, `rooms` | `unplaced_courses`, `unventilated_composed_courses`, `courses_waiting_for_room` | |
 | `timetable_solver` | | `placement_violations` (différé) | `quality` (statistiques, différé) |
 | `timetable_french` | `sts` | `sts_blocking`, `sts_warnings` | |
@@ -6550,8 +7006,57 @@ de ses parties (`class_part_ids`, qui comprend celles des groupes du cours, voir
 milliers d'élèves. Les profils restent hors du modèle résolu : ils pourront y entrer le jour où l'on
 voudra une contrainte de trous par élève, avec le même code.
 
+#### Le menu guidé : pastilles d'état et compteurs dans le menu
+
+*Statut : implémenté (décembre 2026) ; pastilles et compteurs sur la seule rubrique « Pré-rentrée », icône des assistants dans tout le menu.* Fonctionnel : `spec.md`,
+« Menu de la pré-rentrée ».
+
+Le menu réutilise les tuiles du tableau de bord, sans nouvelle déclaration de chiffres : un sous-groupe
+désigne une tuile `step` par son `id`, et un compteur s'affiche à côté de l'écran que désigne le
+`screen` d'une tuile `counter`. Deux clés de menu, lues par `NotebooksTree.vue` :
+
+| Clé | Sur | Effet |
+|---|---|---|
+| `guided: true` | une rubrique (niveau 1) | active le guidage de cette rubrique ; sans elle, rien ne change |
+| `step: "<id>"` | un sous-groupe (niveau 2) d'une rubrique guidée | pastille d'état de l'étape `<id>` (`todo`, `running`, `done`) |
+
+```json
+{"path": "$", "after": "timetable_root", "insert": [{"id": "prerentree_root", "title": "Pré-rentrée",
+  "guided": true, "children": [
+    {"id": "prerentree_structure", "title": "1. Structure", "step": "mefs", "children": []},
+    {"id": "prerentree_controls", "title": "3. Contrôler", "children": []}, …]}]}
+```
+
+- `utils/tiles.ts::menuTiles(menu)` rassemble les tuiles de tous les panneaux `GenericDashboard` du
+  menu filtré (le tableau de bord, l'écran « Qualité »…), dédoublonnées par `id` ; `guidedPlan(root,
+  tiles)` en tire, pour une rubrique guidée, les étapes de ses sous-groupes, les compteurs utiles
+  (ceux qui pèsent sur l'état d'une de ces étapes — `blocking` et `error` — et ceux dont l'écran est une
+  feuille de la rubrique) et la liste des ressources à charger. Fonctions pures, testées par Vitest.
+  Les tuiles `deferred` (calcul coûteux du moteur) sont ignorées : le menu ne lance jamais ce calcul.
+- `composables/useMenuGuidance.ts` charge ces ressources avec `useQueries` sur le cache partagé
+  (`genericCacheKey`, `fetchAllGenericItems`), seulement tant qu'une rubrique guidée est dépliée ou
+  affichée en fenêtre (menu replié). Comme les listes, il suit donc toute invalidation du cache
+  (`resource:mutated`, assistants qui déclarent `mutated_resources`) sans écouteur propre. Les états
+  viennent de `stepState`, les nombres de `countMatching` : **mêmes fonctions, mêmes chiffres que le
+  tableau de bord**. Une ressource illisible ou pas encore chargée ne donne ni pastille ni compteur.
+- **Une entrée du menu = un composant, `components/MenuEntry.vue`**, employé par `NotebooksTree.vue`
+  pour chaque entrée, à tous les niveaux (rubrique, sous-groupe, écran) et dans les deux affichages
+  (menu déplié, fenêtre du menu replié). Il rend le libellé, la pastille d'état et le compteur qu'on
+  lui passe, et **l'icône `play` de toute feuille `action`** — les assistants, qui écrivent en base —,
+  quels que soient son niveau et sa rubrique, sans rien déclarer : la clé `action` suffit. Une règle
+  d'affichage d'une entrée ne s'écrit donc qu'à un endroit. `NotebooksTree.vue` ne garde que la place
+  de l'icône dans chaque sorte d'entrée (elle remplace la puce ou le tiret, repérés par
+  `:has(.menu-wizard-icon)`).
+
+Les identifiants des écrans ne changent pas quand on les range dans des sous-groupes (opérations `move`
+et `insert` dans un sous-groupe, § 28.B) : `services/screens.ts` recalcule leur chemin, et les liens des
+tuiles et de l'assistant suivent. Seul le chemin de l'URL change.
+
 #### Coût et limites assumées
 
+- Le menu guidé charge, rubrique dépliée, les ressources de ses tuiles (`mefs`, `divisions`, `services`,
+  `courses`, `trmd_syntheses` pour la pré-rentrée) — par le même cache que le tableau de bord et les
+  listes, donc sans requête de plus quand ils les ont déjà chargées (fraîcheur d'une minute, § 15.B).
 - Le tableau de bord charge en entier les ressources qu'il compte (cours, classes, services,
   enseignants…). C'est déjà ce que font les listes, avec le même cache : ouvrir ensuite une liste depuis
   le tableau de bord ne recharge rien. Les deux calculs du moteur (violations, qualité) sont différés.
@@ -6591,7 +7096,7 @@ de données ». Lot 0 (droits sur toute lecture) : § 18.M.
 | `core/data_exchange/settings.py` | Paramètre système `DATA_IMPORT_MAX_ROWS` |
 | `core/models/export_template.py`, `core/models/data_import_mapping.py` | Modèles d'export, correspondances mémorisées (§ K) |
 | `core/api/generic.py` | Routes `GET …/{ressource}/exchange_fields`, `GET …/{ressource}/import_action`, `POST …/{ressource}/export` |
-| `frontend/src/components/DropdownMenuButton.vue` | Bouton à menu déroulant, partagé par « Imprimer » et « Importer / Exporter » |
+| `frontend/src/components/DropdownMenuButton.vue` | Bouton à menu déroulant, partagé par les menus « Actions » de la liste et de la fiche, et par « Imprimer » (pied de page de la fiche) |
 | `frontend/src/components/DataExportDialog.vue` | Export avec choix des colonnes et modèles d'export (§ K) |
 | `frontend/src/utils/clipboardTable.ts` | Tableau ↔ texte séparé par des tabulations (presse-papiers) |
 | `frontend/src/utils/dataExchange.ts` | Arbre des champs exportables, collage → fichier d'import (§ K) |
@@ -6665,12 +7170,11 @@ serait pris pour un identifiant) et seulement pour les modèles réels (pas les 
 
 ### E. Interface
 
-- **Menu « Importer / Exporter »** (`GenericList.vue`) dans la barre d'actions, à côté d'« Imprimer »
-  (libellé selon les capacités du compte : « Importer / Exporter », « Exporter » ou « Importer » ;
-  icône à deux flèches opposées), par
-  `DropdownMenuButton.vue` — composant extrait de `ReportPrintMenu.vue` quand ce second menu est
-  apparu (« Imprimer » l'utilise désormais). Absent d'une liste transitoire (`list_preview`,
-  `title` vide). Infobulle et badge sur le modèle d'« Imprimer » (sélection, sinon toute la liste).
+- **Section « Importer / Exporter »** du menu « Actions » de la liste (`GenericList.vue`, § 15.AK ;
+  intitulé selon les capacités du compte : « Importer / Exporter », « Exporter » ou « Importer »).
+  C'était d'abord un menu à part, pour lequel `DropdownMenuButton.vue` avait été extrait de
+  `ReportPrintMenu.vue`. Absente d'une liste transitoire (`list_preview`, `title` vide). Infobulle
+  et compteur sur le modèle de l'impression (sélection, sinon toute la liste).
 - **Colonnes exportées** : les colonnes visibles qui correspondent à un champ du modèle, avec leurs
   libellés d'écran (`labels`).
 - **Ctrl+C** (`copySelectionToClipboard`) : seulement pour la liste que l'utilisateur vient de toucher
@@ -6883,4 +7387,585 @@ de l'API, du solveur, sans régler le cas des fichiers d'un autre logiciel).
   socle.
 - `frontend/src/utils/clipboardTable.test.ts` et `frontend/src/components/GenericList.dataExchange.test.ts`
   (menu selon la capacité, colonnes et ordre exportés, Ctrl+C).
+
+
+## 30. Charte graphique : jetons, typographie, icônes
+
+Mise en œuvre le 2026-12-23 des recommandations R1 à R6 de l'audit design
+([audit_design_rgaa.md](archive/audit_design_rgaa.md), § 1.4, maquettes avant/après comprises). Ce
+paragraphe fixe les règles durables ; l'audit garde le constat et la justification.
+
+### A. Jetons de couleur à deux niveaux (`frontend/src/assets/tokens.css`)
+
+- **Primitives** (`--mist-*`, `--zinc-*`, `--teal-*`, `--red-*`, `--green-*`, `--amber-*`) : la
+  palette brute. `--mist-*` (« brume ») sont des gris légèrement teintés de sarcelle, neutres du
+  thème clair ; `--zinc-*` sert aux thèmes sombre et strict.
+  Elles ne servent **que** dans `tokens.css`, pour définir les jetons sémantiques.
+- **Jetons sémantiques** (`--color-*`) : les seuls employés par les composants. Chacun dit à quoi il
+  sert, pas quelle couleur il a :
+
+  | Famille | Jetons | Usage |
+  |---|---|---|
+  | Surfaces | `--color-bg-canvas`, `-bg-subtle`, `-bg-muted`, `--color-surface`, `-surface-raised`, `--color-hover`, `--color-overlay` | fond de page (teinté, sous les cartes) ; en-têtes de tableau ; zones secondaires ; cartes, panneaux, champs, barre du haut ; menus, modales, notifications ; survol ; voile de modale |
+  | Bordures | `--color-border`, `-border-strong`, `-border-control`, `--color-card-border` | séparateurs ; séparateurs lisibles et boutons neutres ; **bordure de champ, ≥ 3:1** sur la carte comme sur le fond ; contour de carte (transparent en clair, l'ombre suffit) |
+  | Menu latéral | `--color-nav-*` (`bg`, `surface`, `text`, `text-strong`, `muted`, `hover`, `active-bg`, `indicator`, `border`, états) | surface claire (sombre en thème sombre) ; voir « Ambiance » ci-dessous |
+  | Teintes de module | `--hue-<nom>`, `--hue-<nom>-subtle`, `--hue-<nom>-ink` (`teal`, `slate`, `violet`, `raspberry`) | teinte d'un module de la suite (barre, pastille, bande ; ≥ 3:1), fond pâle, encre sur ce fond (≥ 4,5:1) ; voir « Une couleur par module » |
+  | Textes | `--color-text`, `-text-secondary`, `-text-muted`, `-text-disabled`, `-text-on-accent` | tous ≥ 4,5:1 sur les fonds clairs, y compris `--color-bg-muted` |
+  | Accent | `--color-accent`, `-accent-hover`, `-accent-subtle`, `-accent-subtle-hover`, `-accent-border`, `--color-on-accent-subtle`, `--color-focus-ring` | action principale, sélection, liens, focus — **rien d'autre** |
+  | États | `--color-{success,warning,danger,info}` + `-bg` et `-border`, `--color-danger-hover` | texte, fond pâle et bordure de chaque état |
+
+- **Accent : « sarcelle » `#0F766E`** (sombre : `#2DD4BF`), retenu le 2026-12-23. Aucun bleu : le
+  Système de design de l'État (DSFR, bleu France, police Marianne) est réservé aux services de
+  l'État, et un bleu proche en donnerait l'apparence (audit, § 1.4 R2). L'état « info » reprend
+  l'accent.
+- **Usage réservé de l'accent** : un seul bouton plein par zone (`BaseButton variant="primary"`) ;
+  les boutons secondaires sont neutres ; les titres de section sont en `--color-text`, sans
+  majuscules ni barre colorée ; un élément actif du menu ou une ligne sélectionnée prend
+  `--color-accent-subtle` (avec un liseré `inset 3px 0 0 var(--color-accent)` dans le menu).
+- **Couleurs données** : les couleurs qu'un utilisateur choisit pour un enregistrement (classe,
+  matière…) sont stockées en base et affichées telles quelles ; elles vivent dans
+  `utils/recordColors.ts` (`DEFAULT_RECORD_COLOR`, `RECORD_COLOR_PALETTE`), hors des jetons.
+- **Garde** : `src/designTokens.test.ts` échoue sur toute couleur littérale (`#hex`, `rgb(a)`,
+  `hsl(a)`, `white`/`black`) hors de `tokens.css` et d'une courte liste motivée
+  (`recordColors.ts` ; repères dessinés sur l'image de la webcam ; HTML collé dans une autre
+  application par `llm_base/copy.ts` ; panneaux du visualiseur d'emploi du temps
+  `modules/timetable_base/` et `timetable_solver/`, hors périmètre de l'audit, dont seul l'indigo a
+  été remplacé). Il vérifie aussi que toute variable `var(--x)` employée est définie quelque part.
+  Il remplace la règle stylelint envisagée par l'audit, sans nouvelle dépendance.
+
+### B. Surfaces, focus, formes et typographie (R3, R4, R6)
+
+- **Champs** : fond `--color-surface` (blanc) et bordure `--color-border-control` (≥ 3:1, RGAA
+  3.3), jamais un aplat gris sur un fond gris. Les groupes du formulaire ne sont plus des cartes :
+  un titre, puis un filet (`.form-layout-group + .form-layout-group`).
+- **Focus** : règle globale `:focus-visible { outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px }` dans `main.css`. Un composant qui masque l'outline natif (case cachée
+  de `BaseToggle`, par exemple) reporte cet anneau sur l'élément visible.
+- **Contrôles natifs** : `accent-color: var(--color-accent)` et `color-scheme` selon le thème.
+- **Effets** : ni dégradé décoratif, ni verre dépoli (`backdrop-filter`), ni halo coloré. Les
+  ombres `--shadow-sm/md/lg` sont réservées aux éléments flottants ; `--shadow-card` détache une
+  carte du fond de page (aucune en strict). `prefers-reduced-motion` coupe les animations.
+- **Rayons** : trois jetons, `--radius-control` (6 px : champs, boutons), `--radius-container`
+  (12 px : cartes, menus, modales), `--radius-pill` (étiquettes, badges). Le thème strict les met à 0.
+- **Ambiance** (audit § 5 : piste A, puis piste D, retenues le 2026-12-23) : des plans au lieu d'un
+  écran tout blanc découpé par des filets, et une couleur par module.
+  - **Menu latéral clair** (`--color-nav-*`). `NotebooksTree.vue` redéfinit sur `.sidebar` les jetons
+    sémantiques (texte, survol, accent, focus, états) à partir de ces jetons : tout ce qui est posé
+    dans le menu (pastilles d'état de `MenuEntry`, logo, bouton de repli) suit sans règle
+    particulière. (La piste A l'avait fait sarcelle foncé, jugé trop prenant ; ce mécanisme permet de
+    changer de surface en ne touchant que les jetons.)
+  - **Fond de page teinté** (`--color-bg-canvas`) et **panneaux en cartes** : `SplitPanel.vue` met
+    chaque panneau dans une carte blanche (`--shadow-card`, `--radius-container`) avec une marge et
+    un espace de 12 px entre cartes (qui porte la poignée de redimensionnement) ; un panneau « nu »
+    (`GenericDashboard`, qui dessine ses propres cartes, ou tout panneau `"bare": true` dans
+    `ui.json`, comme le visualiseur, § 15.AL) n'en reçoit pas.
+  - **Pas de titre d'écran au-dessus des cartes** (essayé puis retiré à la demande : place perdue,
+    doublon du fil d'Ariane, qui garde le `<h1>`) ; titre de fiche en `--text-lg` gras ; barre
+    d'accent sur la ligne choisie d'une liste.
+  - **Listes** : barre d'actions, pagination et en-tête de colonnes sur le blanc de la carte (aucun
+    fond teinté) ; **pas de filets verticaux** entre colonnes, un seul filet sous l'en-tête (qui
+    prend une ombre légère quand le tableau défile, `.table-wrapper.is-scrolled`) ; libellés
+    d'en-tête en 12 px gras **à l'encre du module** (`var(--hue-ink)`), calés comme leurs valeurs (à
+    droite pour un nombre ou une durée) ; flèche de tri à la teinte du module sur la colonne triée,
+    flèche d'indice au survol des autres ; frontière de redimensionnement visible au survol.
+  - **Grilles horaires** (visualiseur, vœux et contraintes) : barre de filtres et barre latérale
+    des cours à planifier (`.app-sidebar`) sur fond blanc ; fond
+    de grille, en-têtes des jours et colonne des horaires (`--color-grid-bg`, `--color-grid-header`)
+    et hachures des créneaux fermés (`--color-hatch-light`, `--color-hatch-dark`) restent en **gris
+    neutres** (`zinc`), hors de la teinte « brume » : une absence ne doit pas paraître verte.
+- **Une couleur par module** (audit § 5.6, piste D). Chaque module de la suite Skolastix a une
+  teinte, et une seule : Klepsydrix (tout ce qui est codé aujourd'hui) en `teal`, les entrées
+  communes à la suite (Tableau de bord, Import / exports, Paramètres) en `slate` ; les modules à
+  venir prendront par exemple `violet` (Notes) et `raspberry` (Absences). Jamais de bleu (DSFR) ni
+  de rouge (réservé aux erreurs).
+  - **Déclaration** : la clé `borderColor` d'une **racine** du menu, dans le `ui.json` du module, par
+    un **nom** de la palette (jamais un code libre). Ancienne clé du « liseré d'onglet », reprise pour
+    cet usage ; les valeurs éparses des sous-entrées ont été retirées. `test_ui_json.py` refuse un
+    nom hors palette ou une teinte sous une racine. Une valeur absente ou inconnue retombe sur `slate`.
+  - **Application** : `NotebooksTree.vue::hueClass` pose la classe `hue-<nom>` (définie dans
+    `main.css`) sur chaque racine du menu et sur la zone principale (d'après la racine de l'écran
+    actif) ; tout ce qui est dedans lit `--hue`, `--hue-subtle` et `--hue-ink`.
+  - **Repérage seulement** : pastille d'icône des racines (pleine pour la rubrique de l'écran),
+    entrée active du menu (fond pâle, encre, barre), **bande de 4 px** en tête de la zone principale,
+    onglet actif d'une fiche (`var(--hue, var(--color-accent))`). Ni icône ni nom de module en tête
+    d'écran (place perdue). **Les actions ne changent jamais de couleur** : boutons, cases, ligne
+    choisie restent à l'accent dans tous les modules, et les couleurs d'état gardent leur sens.
+- **Cibles** : `--target-min` (24 px, WCAG 2.2 critère 2.5.8) pour tout bouton qui n'affiche qu'une
+  icône (retrait d'étiquette, réordonnancement, pagination…).
+- **Typographie** : **Inter**, police variable hébergée avec l'application
+  (`assets/fonts/inter-roman-latin*.woff2`, licence SIL OFL dans `assets/fonts/LICENSE-Inter.txt`),
+  sans aucun appel à Google Fonts (RGPD, version de bureau hors ligne). Six tailles, et rien sous
+  12 px : `--text-xs` 12, `--text-sm` 13, `--text-md` 14, `--text-lg` 16, `--text-xl` 20,
+  `--text-2xl` 24. Chiffres à chasse fixe (`tabular-nums`) dans les tableaux et compteurs.
+
+### C. Icônes (`components/BaseIcon.vue`, `components/icons.ts`)
+
+- **Une seule famille** : tracés au trait de 2 px sur une grille de 24, style Feather/Lucide
+  (tracés repris de Feather, licence MIT), dans `icons.ts`. `BaseIcon` les rend en `currentColor`,
+  à la taille `--icon-size` (16 px par défaut, 18 px dans le menu). Elle remplace l'ancien
+  `MenuIcon.vue`, dont les anciens noms (`school`, `user-tie`…) restent acceptés comme alias.
+- **Ni emoji ni glyphe Unicode comme icône** (☀️, 🗄️, ✏️, 📥, ▼, ×, ✓…) : leur rendu change selon
+  le système, ils ignorent le thème et les lecteurs d'écran les prononcent. Ajouter une icône, c'est
+  ajouter un tracé à `icons.ts`. L'audit proposait la bibliothèque `lucide-vue-next` : le jeu
+  existant de `MenuIcon` couvrait déjà ce style, il a été étendu plutôt que d'ajouter une dépendance.
+- **Accessibilité** : `BaseIcon` est décorative par défaut (`aria-hidden="true"`) ; avec la prop
+  `label`, elle devient une image nommée. Un bouton qui n'affiche qu'une icône porte un
+  `aria-label` (en plus de son `title`).
+
+### D. Hors de l'application : site, logos, version de bureau
+
+- **Source unique** : le favicon `frontend/public/favicon.svg` (sablier blanc sur carré
+  `#0F766E`). `branding/build.sh` en dérive tout le reste : logos du forum Discourse
+  (`branding/discourse/`, SVG avec le mot « Skolastix » vectorisé en Inter par
+  `branding/make_logos.py`, puis PNG 1x et 2x), `site/public/favicon.svg` et `logo.svg`, l'icône
+  de la zone de notification (`desktop/skolastix_desktop/resources/icon.png`) et l'icône Windows
+  (`desktop/windows/skolastix.ico`, 16 à 256 px). Changer de couleur d'accent, c'est modifier le
+  favicon et la constante `ACCENT` de `make_logos.py`, puis relancer le script.
+- **Site public** : `site/.vitepress/theme/custom.css` reprend l'accent (`--vp-c-brand-*`), sans
+  dégradé ni halo. En thème sombre, comme dans l'application, les boutons sont `#2DD4BF` avec un
+  texte `#18181B` (un texte blanc sur l'accent clair serait illisible). La police est déjà Inter
+  (celle de VitePress). La coloration syntaxique des blocs de code suit aussi la charte
+  (`site/.vitepress/shikiThemes.ts`, à la place des thèmes GitHub violets et bleus de VitePress) :
+  sarcelle pour les commandes et les clés, zinc pour le texte et les chaînes, ambre pour les
+  variables, tous ≥ 4,5:1 sur le fond des blocs.
+- **Captures de la documentation** : `npm --prefix frontend run docs:screenshots:chef` et
+  `docs:screenshots:superadmin` (§ 27.H) ; à relancer après toute évolution visible de la charte.
+
+
+## 31. Accessibilité (RGAA 4.1, niveau AA)
+
+Mise en œuvre le 2026-12-23 des recommandations du chapitre 2 de l'audit
+([audit_design_rgaa.md](archive/audit_design_rgaa.md), avec ses maquettes). Ce paragraphe fixe les
+mécanismes réutilisables ; tout nouveau composant s'y conforme.
+
+### A. Structure de page
+
+- **Régions** : la coquille (`NotebooksTree.vue`) rend `<nav aria-label="Menu principal">` (menu
+  latéral), `<header>` (barre du haut, avec le fil d'Ariane en `<nav aria-label="Fil d'Ariane">`) et
+  `<main id="main-content">`.
+- **Titres** : le dernier élément du fil d'Ariane est le `<h1>` de l'écran ; le titre d'une fiche
+  est un `<h2>`, ses groupes des `<h3>` (`role="group"` nommé par ce titre). Une fenêtre modale a
+  son titre en `<h2>`.
+- **Lien d'évitement** « Aller au contenu » : premier élément atteint par Tab, il place le focus
+  sur `<main>`.
+- **Titre de l'onglet** : `composables/usePageTitle.ts` compose « enregistrement — écran —
+  Skolastix ». La coquille pose l'écran (`setPageScreen`), le formulaire en panneau
+  l'enregistrement (`setPageRecord`), chaque page hors coquille (connexion, mot de passe, console
+  d'administration) son nom.
+
+### B. Contrat d'accessibilité des widgets de formulaire
+
+`FormLayoutGrid` (dans `GenericForm.vue`) donne à chaque champ un id unique
+(`<formId>-f-<clé>`), un `<label for>` relié et un id de libellé. Il transmet à tout widget, natif
+ou non, le même contrat :
+
+| Prop | Rôle |
+|---|---|
+| `inputId` | id du contrôle focusable, cible du `<label for>` |
+| `labelId` | id du libellé ; un widget composite le reprend en `role="group" aria-labelledby` |
+| `describedBy` | ids de l'aide et du message d'erreur (`aria-describedby`) |
+| `invalid` | champ en erreur (`aria-invalid="true"`) |
+
+Hors formulaire (cellule de liste), un widget est nommé par `ariaLabel` (libellé de la colonne).
+Un nouveau widget du registre déclare ces props et les pose sur son contrôle principal.
+
+- **Libellé** : le `<label>` ne contient que le texte et l'astérisque (`aria-hidden`, l'obligation
+  étant annoncée par `aria-required`) ; l'aide « ? » (`BaseTooltip`, bouton nommé, bulle
+  `role="tooltip"` reliée par `aria-describedby`) et le badge « Modifié » sont à côté. Une légende
+  « Les champs marqués d'un astérisque (*) sont obligatoires » ouvre tout formulaire qui en a.
+- **Erreurs** : un champ obligatoire vide affiche son message sous le champ (`fieldErrors`),
+  relié par `aria-describedby`, avec `aria-invalid` ; le focus y est envoyé et l'onglet qui le
+  contient s'ouvre. Le message disparaît dès que le champ est renseigné. Les champs natifs gardent
+  en plus la validation du navigateur.
+
+### C. Composants interactifs (motifs WAI-ARIA)
+
+- **Fenêtres modales** : `composables/useDialogFocus.ts`, utilisé par `BaseModal` et par
+  `GenericForm` en mode modale. `role="dialog"` (ou `alertdialog` pour `ConfirmModal`, focus sur
+  « Annuler »), `aria-modal`, nom par le titre ; focus placé dans la fenêtre à l'ouverture, piégé
+  (Tab tourne), rendu à l'élément d'origine à la fermeture ; Échap ferme, sauf si une liste ouverte
+  dans la fenêtre l'a déjà consommé (`preventDefault`).
+- **Menus** (`DropdownMenuButton`) : motif « menu button » (`aria-haspopup`, `aria-expanded`,
+  flèches, Début/Fin, Échap qui rend le focus).
+- **Listes de choix** (`SearchableSelect`, `SearchableMultiSelect`) : motif « combobox » (`role`,
+  `aria-expanded`, `aria-controls`, `aria-activedescendant` ; options `role="option"` avec
+  `aria-selected`) ; Échap ne ferme que la liste ouverte, Tab la ferme ; effacer et retirer une
+  étiquette sont de vrais boutons nommés.
+- **Onglets du formulaire** : `role="tablist"` / `tab` / `tabpanel`, un seul arrêt de tabulation,
+  flèches, Début et Fin.
+- **Liste générique** : lignes focusables (tabindex itinérant), flèches et Début/Fin, Entrée ouvre
+  la ligne comme un clic, Espace la sélectionne ; la case de sélection pilote la sélection
+  (« Sélectionner « nom » ») ; le tri est un bouton dans l'en-tête, avec `aria-sort` sur la colonne
+  triée ; arbres et regroupements se déplient par des boutons `aria-expanded`.
+- **Interrupteur** (`BaseToggle`) : `role="switch"` ; **couleur** (`ColorSwatchPicker`) : bouton
+  nommé « Couleur : Bleu », grille de pastilles nommées parcourue aux flèches.
+- **Messages de statut** : le conteneur des notifications est une région vivante polie ; une
+  erreur est `role="alert"`, un succès ou une info `role="status"`, avec une icône qui double la
+  couleur.
+
+### D. Présentation
+
+- **Focus visible** : anneau global `:focus-visible` (§ 30.B). Un composant qui masque l'outline
+  natif reporte l'anneau sur l'élément visible (piste de l'interrupteur, cadre du many2many, ligne
+  de liste) ; seuls les conteneurs de dialogue et `<main>`, cibles de focus de dernier recours,
+  n'en ont pas.
+- **Zoom à 200 %** : sous 1 024 px de large, le menu latéral se replie et la barre du haut ne garde
+  que ses icônes ; sous 560 px de large, un formulaire passe sur une colonne (requête de conteneur
+  sur `.form-body`, dans `main.css` : le compilateur des styles « scoped » ne traite pas `:deep()`
+  dans `@container`).
+- **Tests** : `BaseModal.test.ts`, `GenericForm.a11y.test.ts`, `GenericList.keyboard.test.ts`,
+  `DropdownMenuButton.test.ts`, `BaseTooltip.test.ts`, `ColorSwatchPicker.test.ts`.
+
+### E. Widgets de relation et widgets de champ (chapitre 3 de l'audit)
+
+Mise en œuvre le 2026-12-23 des lots 5 et 7 de l'audit (§ 3.1 à 3.12, récapitulés au § 3.14).
+
+**Autocomplétion des relations** — `composables/useRelationAutocomplete.ts`, partagé par le many2one
+(`SearchableSelect`), le many2many (`SearchableMultiSelect`) et son affichage « liste »
+(`Many2ManyOrderedList`). Il s'active par la prop `relation: { resource, params, label }`, que
+`FormLayoutGrid` (fiche) et `GenericListRow` (cellule de liste, `relationFor`) passent à tout champ
+relationnel ; sans elle (liste de valeurs fixes), le widget garde son comportement d'origine.
+
+**En cellule de liste**, deux adaptations :
+- une valeur posée par une fenêtre ou une création émet `commit`, et la ligne l'envoie aussitôt
+  (`GenericListRowContext.commitInline`) : l'édition en ligne n'envoie d'ordinaire qu'au départ du
+  focus de la ligne (`onRowFocusOut`), or le focus a déjà quitté la ligne quand le choix revient de
+  la fenêtre ; un choix direct dans la liste garde l'envoi au départ de la ligne ;
+- le bouton d'ouverture n'apparaît qu'au survol ou au focus de la cellule, pour laisser la largeur
+  au libellé ; en lecture seule, la valeur reste un texte simple, sans lien. La liste déroulante,
+  téléportée dans `<body>`, porte la classe `is-inline-dropdown` (240 px au moins).
+
+- **Recherche** dans les options déjà en cache (`fkOptionsCache`, § 15.T), casse et accents ignorés
+  (`utils/searchText.ts::normalizeForSearch`), **8 résultats** au plus, valeurs déjà choisies
+  exclues pour un many2many. Un champ à source filtrée (`dynamicOptionsFilter`, § 15.R) interroge
+  toujours le serveur.
+- **Entrées de pied**, options comme les autres pour le clavier : « Rechercher plus… »,
+  « Créer « xxx » », « Créer et modifier… ».
+- **Options du widget** (`widgetParams`, sur le modèle d'Odoo) :
+
+  | Option | Effet | Odoo |
+  |---|---|---|
+  | `noQuickCreate` | masque « Créer « xxx » » | `no_quick_create` |
+  | `noCreateEdit` | masque « Créer et modifier… » | `no_create_edit` |
+  | `noCreate` | masque toute création, y compris « Créer… » de « Rechercher plus… » | `no_create` |
+  | `noOpen` | masque l'ouverture de la fiche liée | `no_open` |
+  | `openTarget` | `new` (défaut) : fiche liée en fenêtre ; `current` : écran de la ressource | `target` des actions |
+  | `openOnClick` | many2many : l'étiquette ouvre la fiche liée | — |
+  | `display` | many2many : `tags` (défaut) ou `list` (`Many2ManyOrderedList`) | `many2many_tags` / liste |
+
+  Dans Odoo, `target` est un attribut des actions de fenêtre (`current`, `new`…), pas une option
+  du many2one, qui navigue par défaut ; Skolastix ouvre la fiche en fenêtre par défaut pour ne pas
+  quitter la saisie en cours, et reprend ces deux valeurs pour l'autre choix.
+- **Droits** : `GET /api/ui/access?resources=a,b` (`core/api/ui_endpoints.py::resource_access`)
+  rend `{read, write, create, unlink}` par ressource (`services/access.ts`, un appel par ressource
+  et par session de page). Sans droit de création, les entrées de création disparaissent d'office ;
+  sans droit de lecture, le bouton d'ouverture ; sans droit d'écriture, la fiche liée s'ouvre en
+  lecture seule. Ce n'est qu'un affichage : le moteur de droits reste seul juge à l'écriture.
+- **Création rapide** (`quickCreateFieldOf`) : permise quand le modèle cible n'a qu'un champ
+  obligatoire sans valeur par défaut, de type texte (le `name_create` d'Odoo) ; le libellé saisi
+  le remplit. Sinon seule « Créer et modifier… » est proposée, préremplie sur ce champ ou sur
+  `name`.
+- **Valeurs hors liste** : une valeur enregistrée absente des options (source filtrée, droit de
+  lecture restreint, options pas encore chargées) reste affichée, en pointillés, avec l'infobulle
+  « Valeur hors de la liste proposée ». Son libellé vient de `GET /{ressource}/{id}/display_name`
+  (§ 18.M, lecture privilégiée du seul nom), demandé 400 ms après l'arrivée des options
+  (`services/displayNames.ts`, repli « Élément n° 12 »).
+- **Many2one** : au focus, la valeur reste affichée et son texte est sélectionné ; un bouton
+  « Ouvrir « 6A » » ouvre la fiche liée ; en lecture seule, la valeur est un lien vers elle.
+- **Many2many** : sélection fermante (choisir ferme la liste et vide la saisie, la sélection
+  multiple passe par « Rechercher plus… ») ; étiquette à la couleur de l'enregistrement (champ
+  `color`, texte blanc ou noir par `utils/recordColors.ts::readableTextOn`), gris neutre sinon.
+
+**« Rechercher plus… »** réutilise `GenericListModal` en **mode sélection** (`selectMode: 'single'
+| 'multiple'`, `initialSearch`, `excludeIds`, `allowCreate`) : la liste générique complète de la
+ressource, avec le `listConfig` de son écran, en lecture seule, chargée depuis le cache des options
+(enregistrements complets, `rawData`) ; un champ « Rechercher » prérempli par la saisie filtre sans
+accents ; `single` choisit d'un clic sur la ligne, `multiple` coche et « Ajouter (n) » ; « Créer… »
+en pied si la création est permise. Événements `select(ids)` et `create(saisie)`.
+
+**Fiche en fenêtre** — `AppHost.openRecordForm(resource, { id?, defaults?, readOnly? })`
+(`modules/registry.ts`, mis en œuvre dans `App.vue`) : `GenericForm` en mode fenêtre, empilable,
+avec les champs de `getFormFieldsConfig` et la mise en page ui.json de l'écran qui affiche la
+ressource (`services/screens.ts`, qui garde désormais les `panels` de chaque écran). Rend
+l'enregistrement sauvegardé, ou `null` si l'utilisateur annule. Sert à « Ouvrir la fiche »,
+« Créer et modifier… » et « Créer… ».
+
+**Affichage « liste » du many2many** (`Many2ManyOrderedList`) : une ligne par valeur ; ajout par
+l'autocomplétion commune (`SearchableSelect` avec `searchMoreMultiple`, qui émet `select-many`) ;
+**poignées** de réordonnancement quand l'ordre est enregistré (`widgetParams.orderColumn`) —
+bouton « Déplacer « Salle 101 » » : Espace saisit, flèches déplacent, Espace pose, Échap annule,
+position annoncée dans une région vivante ; glisser-déposer à la souris depuis la poignée. Retrait
+annulable par la notification. Le mode association (`pickResource`) et ses colonnes éditables sont
+conservés.
+
+**Notification avec action** : `showNotification(type, message, { action: { label, handler } })`
+(`stores/notifications.ts`) affiche un bouton (« Annuler ») ; la notification reste alors 10 s.
+
+**Booléens** : case à cocher (`BaseCheckbox`, case native, indéterminée en édition groupée
+divergente) par défaut, en fiche comme en liste ; l'interrupteur (`BaseToggle`) par
+`widget: "boolean_toggle"`, réservé aux réglages à effet immédiat.
+
+**Couleurs** : palette de 12 teintes (`RECORD_COLOR_PALETTE`, quatre par ligne), toutes lisibles
+sous un texte blanc (≥ 4,5:1, vérifié par test) ; une couleur hors palette se nomme
+« Personnalisée (#RRGGBB) ».
+
+**Lecture seule** : texte secondaire sur fond atténué, sans opacité réduite. **Résumé JSON**
+(`JsonSummaryField`) : le détail s'ouvre par un bouton « Voir le détail », au lieu d'une infobulle
+au seul survol.
+
+**Autres widgets** (lot 7) :
+
+- **One2many possédé** (`OwnedRelationField`) : `widgetParams.display` — `tags` (étiquettes et
+  fenêtre de liste) ou `list` (liste éditable dans la fiche, `ListPreviewField`, mêmes lignes en
+  brouillon que la fenêtre : la fiche reste seule à écrire). Sans `display`, rien ne change. Les
+  lignes du tableau en lecture s'ouvrent aussi au clavier.
+- **`RelationBrowserField`** : bouton résumé « 12 éléments » (ou `widgetParams.countLabel`, paire
+  singulier/pluriel déjà traduite par le serveur), nommé « Gérer : … » / « Consulter : … » ; « — »
+  quand la relation est vide en lecture seule. Colonne de liste de 120 px.
+- **`ListPreviewField`** : `disabled` coupe ajout, suppression et édition en ligne, plus seulement
+  la sélection multiple.
+- **Heure bornée** (`ClockTimeField`) : plus aucun écrêtage ; une heure hors de
+  `[minField, maxField]` reste affichée, le champ passe en erreur (`aria-invalid`, message relié
+  sous le champ). L'assistant de grille la **refuse côté serveur**
+  (`grid_settings.py::_validate_display_rows`, bornes recalculées par le serveur, jamais lues dans
+  la requête), dès l'étape de calcul d'impact.
+- **Créneau** (`TimeslotPickerField`) : `widgetParams.minField` / `maxField` bornent les créneaux
+  proposés ; une valeur hors bornes reste affichée. Les récréations de l'assistant de grille sont
+  bornées par l'ouverture au plus tôt + un pas et la fermeture au plus tard − un pas (champs
+  cachés `break_earliest/latest_start_minutes_after_midnight`, mêmes règles que
+  `SystemSetting._validate_break_start`) ; les heures d'ouverture et de fermeture gardent la
+  journée entière.
+- **Réglage secret** (`SystemSettingValueField`) : un œil dans le champ, présent pendant la seule
+  saisie d'une nouvelle valeur (`aria-pressed`) ; la valeur enregistrée n'est jamais renvoyée par
+  le serveur. Un réglage booléen utilise `BaseCheckbox`.
+- **Photo** (`ImageField`) : visionneuse au clic (ou par le bouton « Agrandir la photo »), avec
+  téléchargement ; actions visibles « Prendre une photo », « Ajouter une photo… » / « Remplacer… »,
+  « Supprimer » (annulable). Webcam : erreur `role="alert"`, SVG masqué, id de masque unique
+  (`useId`).
+- **Fichier** (`BinaryFileField`) : zone de dépôt (glisser un fichier sur le champ), erreur de
+  taille dans la page (`role="alert"`, reliée au champ) au lieu de `window.alert`, effacement
+  annulable, boutons nommés d'après le fichier (« Télécharger rapport.pdf »). Ses fonctions
+  (`fileSizeError`, `readFileAsBinary`, `downloadBinary`, `notifyUndoableClear`) servent aussi à
+  `ImageField`.
+- **Cellules de liste** : un widget du registre reçoit `ariaLabel` (libellé de la colonne).
+
+- **Tests** : `useRelationAutocomplete.test.ts`, `SearchableSelect.relation.test.ts`,
+  `SearchableMultiSelect.relation.test.ts`, `GenericListModal.selection.test.ts`,
+  `Many2ManyOrderedList.test.ts`, `BaseCheckbox.test.ts`, `OwnedRelationField.test.ts`,
+  `RelationBrowserField.test.ts`, `ListPreviewField.test.ts`, `ClockTimeField.test.ts`,
+  `TimeslotPickerField.test.ts`, `SystemSettingValueField.test.ts`, `ImageField.test.ts`,
+  `WebcamCaptureModal.test.ts`, `BinaryFileField.test.ts`, `GenericList.relation.test.ts` ; côté serveur,
+  `test_ui_menu_access.py::TestResourceAccess` et `test_grid_settings.py`.
+
+## 32. Application installable (PWA), tablette et téléphone
+
+Chantier du 2026-12-23, terminé (suivi : [archive/plan_pwa_mobile.md](archive/plan_pwa_mobile.md),
+avec les écarts de chaque lot). Ce paragraphe en garde les choix techniques, les règles que suit le
+code nouveau (§ B) et les mécanismes (§ C à F). Fonctionnel : `spec.md`, « Tablette et téléphone » ;
+guide : `user_doc/tablette_et_telephone.md`.
+
+### A. Choix techniques retenus
+
+- **Service worker écrit à la main** (`frontend/public/sw.js`, § D), sans outil de génération : il
+  n'a rien à précharger que sa page de repli.
+- **Le service worker ne garde que l'interface** : fichiers à empreinte de `/assets/` en cache au
+  premier usage, page de repli hors ligne ; **navigation toujours par le réseau**, **`/api/*` jamais
+  interceptée**. Aucune donnée d'un établissement sur l'appareil (RGPD, tablettes partagées, droits
+  relus à chaque requête, §18.M).
+- **Pas de bandeau de mise à jour** : la navigation passant toujours par le réseau, une nouvelle
+  version est prise dès le chargement suivant ; jamais d'ancienne interface face à un nouveau
+  serveur. Script du service worker, manifeste et page hors ligne servis en `no-cache` par
+  `spa.py`.
+- **Notifications Web Push** (RFC 8291 et 8292), dans le socle (`backend/app/core/notifications/`,
+  § E) : une clé VAPID par instance, abonnements rangés dans chaque base, types d'événements
+  déclarés par les modules. Coupées sans clé (version Windows) et sur l'instance de démonstration.
+  Un calcul en mode client (§26.H), dont le serveur ne sait rien, est signalé par une notification
+  **locale** de l'onglet qui calcule, soumise aux mêmes préférences.
+- **Le mode de calcul reste un réglage d'instance** (`execution_mode`), le même pour tous les
+  appareils : une tablette calcule et affiche l'aide au placement dans son navigateur en mode
+  client, avec la même protection contre la mise en veille qu'un ordinateur (§26.H). Seul le téléphone masque les boutons de calcul, par choix d'usage.
+- **Glisser-déposer au doigt par un pont unique** (§ F) : le glisser-déposer HTML5 existant reste
+  tel quel ; un geste tactile est traduit en ces mêmes événements, pour tous les composants.
+
+### B. Règles pour le code nouveau
+
+Pour que l'application reste utilisable au doigt et sur petit écran :
+
+1. **Glisser-déposer : le HTML5 standard** (`draggable`, `dragstart`/`dragover`/`drop`,
+   `dataTransfer`), que le pont tactile (§ F) rend utilisable au doigt ; jamais un glisser maison à
+   base de `mousedown`/`mousemove`, qui n'existerait qu'à la souris.
+2. **Rien qui n'existe qu'au survol** : toute information ou action révélée au survol a un équivalent
+   au toucher et au clavier (`@media (hover: none)`, comme `AssistantPanel.vue`), ce que demande déjà
+   le RGAA (§31).
+3. **Cibles tactiles** : un bouton ou une icône cliquable prend sa taille de `var(--target-min)`
+   (24 px à la souris, 44 px au doigt, `tokens.css`), jamais une taille fixe plus petite.
+4. **La base vient de l'en-tête `X-Skolastix-Database`, jamais du nom d'hôte** : la PWA pourra
+   changer d'origine (plan de montée en charge, §3.6).
+5. **Les largeurs se règlent par les points de rupture** (§ C : < 640 px, 640–1023 px, ≥ 1024 px),
+   par des règles `@media` dans les composants communs, pas par des valeurs écrites écran par écran.
+6. **Pas de test d'appareil en JavaScript** (`isPhone`…) dans un écran, un widget ou App.vue, ni de
+   balisage dupliqué par appareil : CSS d'abord ; JavaScript seulement là où le comportement change
+   (§ C).
+
+### C. Petits écrans (lot 1, 2026-12-23)
+
+- **Points de rupture** (`composables/useViewport.ts`, rappelés en tête de `tokens.css`) : téléphone
+  `@media (max-width: 639px)`, tablette `@media (max-width: 1023px)` (vaut aussi pour le zoom à
+  200 %), doigt `@media (pointer: coarse)`. Le composable donne les mêmes requêtes en refs partagées
+  (une écoute par requête pour toute l'application) ; il n'a que deux utilisateurs.
+- **Tiroir du menu** (`NotebooksTree.vue`) : sur téléphone, le menu est un tiroir fixe (`.is-drawer`),
+  inerte quand il est fermé (`inert`), ouvert par le bouton ☰ (focus sur sa croix), refermé par le
+  fond, Échap ou `selectLeaf`. Le rail replié (`railMode`) ne vaut qu'au-delà du téléphone.
+- **Panneaux empilés** (`SplitPanel.vue`, `SplitPanelSlot.vue`, `composables/usePanelFocus.ts`) : sur
+  téléphone, un panneau à la fois (`v-show`, les autres restent montés : page, filtres, défilement
+  conservés) et un bouton « Retour à la liste ». Le panneau affiché est d'abord le premier ; ensuite,
+  c'est **le contenu qui le demande** : `SplitPanelSlot` fournit à chaque panneau une fonction
+  `REVEAL_PANEL`, que `useRevealInPanel(source)` appelle quand `source` prend une nouvelle valeur non
+  vide — `GenericForm` sur l'identifiant de sa fiche (ou `'new'`), une `GenericList` détail
+  (`listConfig.filterFromMasterField`) sur ses lignes. Hors d'un SplitPanel, l'appel est sans effet.
+- **Fenêtres** (`BaseModal.vue`) : plein écran sous 640 px (la largeur reçue en prop est en style en
+  ligne, d'où `!important`).
+- **Panneau latéral d'un module** (l'assistant, `AssistantPanel.vue`) : jamais plus large que l'écran
+  (`max-width: 100vw`) ; sous 640 px, pleine largeur par-dessus l'application, sans poignée, et la
+  coquille ne se resserre plus (`.shell { width: 100vw }`, `NotebooksTree.vue`) ; les notifications
+  restent dans l'écran (`main.css`).
+- **Tiroir bas** (`.phone-sheet`, `main.css`) : sous 640 px, tout panneau qui porte cette classe se
+  pose en bas de l'écran, pleine largeur, le reste voilé par son ombre (`box-shadow` de 100vmax, sans
+  élément de plus) ; les `!important` battent la position en ligne de `useFloatingDropdown`. Sans
+  effet au-delà. Utilisateurs : réglages de la grille (`GridSettingsPanel.vue`, seule la classe
+  ajoutée), filtres du visualiseur (`GridFilterBar.vue` : bloc en `display: contents` au-delà du
+  téléphone, bouton d'ouverture qui rappelle la sélection et fond de fermeture masqués par CSS),
+  volet « Cours à planifier » (`GridContainer.vue` : sur téléphone, le volet n'apparaît qu'ouvert par
+  sa languette, `sidebarOpen`, que `TimetableGrid.vue` donne désormais dès qu'il reste un cours à
+  placer et que CSS masque à côté du volet affiché ; pendant un glisser, `dragging` lui donne
+  `visibility: hidden`, ce qui libère la grille et le retire de `elementFromPoint`). La croix de
+  l'en-tête (`Sidebar.vue`, événement `close`) pose `sidebarClosed` dans `TimetableGrid.vue` : le
+  volet se replie en languette quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne
+  reste plus rien à placer ; elle remplace l'ancien bouton « Masquer le volet » du mode « Jamais ».
+- **Cibles** : `--target-min` passe à 44 px sous `@media (pointer: coarse)` ; la barre du haut s'y
+  aligne (`max(32px, var(--target-min))`) et, sur téléphone, n'écrit plus le nom de l'utilisateur
+  (masqué à l'œil seulement).
+- **Emploi du temps** : `BaseGrid.vue` donne à chaque jour `minmax(var(--grid-day-min, 0px), 1fr)` ;
+  sous 640 px, `main.css` pose `--grid-day-min: calc(100cqw - 60px)` (le `.grid-wrapper` devient
+  conteneur, `container-type: inline-size`) et un défilement aimanté sur les en-têtes de jour. Les
+  grilles miniatures gardent la semaine. Trois précautions, qui valent pour toutes les grilles
+  (visualiseur, contraintes : même `BaseGrid` et mêmes règles) : la grille prend la largeur de ses
+  jours (`width: max-content`), sans quoi la colonne « Horaire », collée, ne peut sortir de son bloc
+  et part au-delà d'un écran ; seuls les en-têtes de jour s'aimantent, pas la cellule « Horaire » du
+  coin, collée elle aussi, qui ferait de toute position un arrêt ; les barres de défilement sont
+  masquées, car une barre verticale de bureau n'est pas déduite de `100cqw` et rendrait un jour plus
+  large que l'écran, où l'aimantation tolère les arrêts.
+- **Entrées réservées aux grands écrans** : propriété `wideScreenOnly` d'un nœud de menu (`ui.json`),
+  rendue en classe `.wide-screen-only`, masquée par une règle CSS sous 640 px — les trois calculs de
+  `timetable_solver`.
+- **« Mon emploi du temps »** (`modules/timetable_base/timetable.ts::updateDefaultSelection`) : sans
+  sélection, le visualiseur choisit l'enseignant dont `user_id` est le compte connecté
+  (`fetchWhoAmICached`), sinon la première classe.
+- **Tests** : `e2e/mobile.spec.ts`, projets Playwright « phone » et « tablet »
+  (`playwright.config.ts`, Chromium ; `SKOLASTIX_E2E_CHROMIUM` pour le Chromium du système).
+
+### D. Application installable (lot 2, 2026-12-23)
+
+- **Manifeste** (`frontend/public/manifest.webmanifest`) : `display: standalone`, `start_url` et
+  `scope` à la racine, couleur sarcelle ; icônes 192 et 512 px, 512 px *maskable*, favicon SVG.
+  `index.html` le relie, avec `theme-color` et, pour iOS, `apple-touch-icon` (180 px) et les balises
+  `apple-mobile-web-app-*`. Les icônes sont produites par `branding/build.sh` à partir du favicon
+  (variante plein cadre, logo réduit à 72 % au centre, pour *maskable* et iOS).
+- **Service worker** (`frontend/public/sw.js`) : navigation par le réseau, `/offline.html` s'il ne
+  répond pas ; `/assets/*` en cache au premier usage (*cache first*, un fichier à empreinte ne
+  change jamais) ; tout le reste, `/api/*` compris, non intercepté. `skipWaiting` et
+  `clients.claim` : rien de la version précédente n'est à garder.
+- **Version des caches** : `vite.config.ts` définit `__SKOLASTIX_BUILD_ID__` à chaque compilation ;
+  `services/pwa.ts::registerServiceWorker` enregistre `/sw.js?build=<id>`, et le service worker lit
+  cet identifiant pour nommer ses caches. Une nouvelle version installe donc un nouveau service
+  worker, qui supprime à l'activation les caches `skolastix-*` des précédentes (sinon les anciens
+  fichiers à empreinte, dont le binaire WASM de 8 Mo, s'accumuleraient).
+- **Serveur** (`core/spa.py`) : `sw.js`, `manifest.webmanifest` et `offline.html` en `no-cache`, type
+  `application/manifest+json` imposé ; la CSP de l'IHM couvre déjà le service worker
+  (`worker-src 'self'`) et le manifeste (`default-src 'self'`).
+- **Installer depuis le menu du compte** (`NotebooksTree.vue`, `services/pwa.ts::installApp`) :
+  `registerServiceWorker` garde l'événement `beforeinstallprompt` (Chromium seulement, bannière du
+  navigateur supprimée) ; l'entrée « Installer l'application », masquée une fois installé
+  (`display-mode: standalone`), le déclenche, ou affiche la marche à suivre du navigateur (iPhone,
+  Safari sur Mac, Firefox qui ne sait pas installer, autres).
+- **Distribution Windows** : le même service worker, depuis `http://127.0.0.1:47390` (port fixe,
+  origine stable) ; Chrome et Edge peuvent y installer Skolastix en fenêtre d'application.
+- **Tests** : `backend/tests/test_spa_and_lazy_engines.py::test_installable_app_files_are_never_cached`,
+  `frontend/e2e/pwa.spec.ts` (enregistrement, manifeste, page de repli sans réseau).
+
+### E. Notifications (lot 3, 2026-12-23)
+
+- **Clé VAPID d'instance** : `push.vapid_private_key` (`instance.yaml`, `config.py::PushConfig`), clé
+  P-256 en base64url générée par `python -m backend.app.core.notifications.keys` ; `push.subject`
+  (contact RFC 8292), à défaut `server.public_base_url`. Sans clé, ou si `demo_instance`, tout est
+  coupé (`notifications.is_enabled()`) : `GET /api/push/config` répond `enabled: false` et l'interface
+  ne propose rien.
+- **Chiffrement et signature** (`core/notifications/webpush.py`) : RFC 8291 (`aes128gcm`, RFC 8188)
+  et jeton VAPID ES256 (RFC 8292), écrits avec `cryptography` sans bibliothèque de plus ; le test
+  reproduit à l'octet près l'exemple chiffré de la RFC 8291 (annexe A). Envoi par `httpx`.
+- **Abonnements** : table `push_subscriptions` du socle, **hors ORM** (comme `exclusive_mode_state`) —
+  jamais exposée par l'API générique ni soumise aux droits de groupe : un appareil abonné est un
+  réglage de la personne, pas une donnée de l'établissement. Une ligne par appareil (adresse d'envoi
+  unique, clés `p256dh` et `auth`, libellé, `disabled_events` en JSON, dates). Un appareil réabonné
+  sous un autre compte passe à ce compte. Créée par `create_all` et la mise à niveau des bases
+  (§29.F) ; `ON DELETE CASCADE` sur le compte.
+- **Routes** (`core/api/push_endpoints.py`, `current_db_user`, sans jeton d'écriture) :
+  `GET /api/push/config`, `GET|POST /api/push/subscriptions`, `DELETE /api/push/subscriptions/{id}`,
+  `POST /api/push/test` — toutes limitées au compte connecté.
+- **Événements** : `notifications.register_event(code, libellé, default)`, appelé à l'import par le
+  module qui émet ; `notifications.notify(slug, user_id, event, titre, corps, chemin)` remet l'envoi à
+  un petit groupe de threads et rend la main aussitôt. L'envoi ignore les appareils qui ont décoché
+  l'événement et les comptes désactivés, supprime les abonnements expirés (404, 410) et note le
+  dernier envoi réussi. Premier émetteur : `timetable_solver` (`executor.py::_notify_job_end`, appelé
+  par `_finished` dans les deux modes de calcul), qui prévient le demandeur de l'issue
+  (`solver_done`, `solver_stopped`, `solver_failed`).
+- **Pas de file d'envoi en base** (contrairement au plan) : aux volumes des personnels, un envoi en
+  thread suffit ; un redémarrage pendant un envoi perd au pire une notification. La file viendra
+  avec l'emploi du temps quotidien et les familles (plan de montée en charge §3.6).
+- **Navigateur** : `public/sw.js` affiche le message (`push`) sauf si une fenêtre de Skolastix est au
+  premier plan, et ouvre au clic l'écran du message dans sa base (`?skolastix_db=`, lu par
+  `services/pwa.ts::applyDatabaseFromUrl` avant le montage), en réutilisant une fenêtre ouverte.
+  `services/pwa.ts` porte l'abonnement (permission demandée sur un clic seulement), la page
+  `pages/NotificationSettings.vue` (`/notifications`, menu du compte s'il y a une clé) et
+  `notifyLocally` pour le mode client (`modules/timetable_solver/solver.ts`).
+- **Non traité** : `pushsubscriptionchange` (renouvellement d'abonnement par le navigateur, rare) —
+  l'abonnement expiré est supprimé au premier envoi refusé, et l'utilisateur le réactive.
+- **Tests** : `backend/tests/test_push_notifications.py` (vecteur RFC 8291, jeton VAPID vérifié,
+  routes limitées au compte, envoi et purge, fin de calcul). La remise réelle sur un appareil n'est
+  pas automatisable (pas de service de notification dans un Chromium sans écran) : à vérifier sur
+  les appareils de référence.
+
+### F. Glisser-déposer au doigt (lot 4, 2026-12-23)
+
+- **Pont tactile** (`utils/touchDragBridge.ts`, installé une fois par `main.ts`) : un appui long
+  (350 ms) sur un élément `draggable="true"` démarre un glisser ; bouger de plus de 10 px avant fait
+  défiler normalement. Il envoie ensuite les événements HTML5 habituels, synthétiques, avec un
+  `DataTransfer` partagé (`getData` répond au `drop`) : `dragstart` sur la source (annulé = refus du
+  composant, rien ne se passe), `dragenter`/`dragover`/`dragleave` sur l'élément sous le doigt
+  (`elementFromPoint`), `drop` au lâcher si le dernier `dragover` a été annulé, puis `dragend` (sur
+  le document si la source a été retirée par le dépôt).
+- **Pendant le geste** : aperçu cloné qui suit le doigt, décalé au-dessus ; `touchmove` annulé (pas
+  de défilement de la page) ; défilement automatique de la zone qui défile sous le doigt, près de ses
+  bords ; `touchend` annulé (pas de clic simulé). Une vibration courte au démarrage quand l'appareil
+  le permet. En CSS (`main.css`, `pointer: coarse`), un élément `draggable` ne sélectionne pas son
+  texte et n'ouvre pas le menu de l'appui long.
+- **Installation inconditionnelle** : pas de test de `ontouchstart`, que Firefox n'expose pas toujours
+  alors qu'il émet des événements tactiles (vue adaptative avec simulation tactile, écran tactile) ;
+  sans écran tactile, les écouteurs ne reçoivent rien. Vérifié dans Firefox 158 piloté par
+  `geckodriver` (événements tactiles WebDriver).
+- **Coexistence** : rien ne change à la souris (événements tactiles seulement) ; si le navigateur
+  démarre lui-même un glisser natif au doigt (iPadOS), son `dragstart` (`isTrusted`) arrive pendant
+  l'appui et le pont s'efface. Un navigateur qui ignore `dataTransfer` à la construction d'un
+  `DragEvent` le reçoit par `defineProperty`.
+- **Couverture** : grille horaire et panneau des cours non placés (`CourseCard`, `TimetableGrid`,
+  `Sidebar`), listes ordonnées (`Many2ManyOrderedList`), colonnes de `GenericList` — sans toucher à
+  ces composants. L'aide au placement se calcule au `dragstart`, comme à la souris (WASM en mode
+  client, sur la tablette aussi).
+- **Voile de chargement de l'aide au placement** (`TimetableGrid.vue`, `.heatmap-loading`) : simple
+  indicateur, en `pointer-events: none`. Il recevait sinon le survol et refusait le dépôt tant que
+  l'aide se calculait (au-delà de 300 ms, plusieurs secondes sur téléphone en mode client) — à la
+  souris comme au doigt.
+- **Tests** : `utils/touchDragBridge.test.ts` ; `e2e/mobile.spec.ts`, projet « tablet » (gestes
+  tactiles par le protocole de Chromium, écriture interceptée : le test vérifie que le déplacement
+  est demandé sans toucher aux données).
 

@@ -1,0 +1,77 @@
+#!/bin/sh
+# postinst du paquet Debian/Ubuntu de Skolastix (specs/architecture.md §27.J).
+set -e
+
+APP_ROOT=/opt/skolastix
+CONFIG_DIR=/etc/skolastix
+CONFIG="$CONFIG_DIR/instance.yaml"
+STATE_DIR=/var/lib/skolastix
+LOG_DIR=/var/log/skolastix
+
+app_python() {
+  env SKOLASTIX_CONFIG="$CONFIG" PYTHONPATH="$APP_ROOT/app" PYTHONDONTWRITEBYTECODE=1 \
+    "$APP_ROOT/python/bin/python3" "$@"
+}
+
+has_systemd() { [ -d /run/systemd/system ]; }
+
+case "$1" in
+  configure)
+    if ! getent group skolastix >/dev/null; then
+      groupadd --system skolastix
+    fi
+    if ! getent passwd skolastix >/dev/null; then
+      useradd --system --gid skolastix --home-dir "$STATE_DIR" --no-create-home \
+        --shell /usr/sbin/nologin --comment "Skolastix" skolastix
+    fi
+
+    install -d -o root -g skolastix -m 0750 "$CONFIG_DIR"
+    install -d -o skolastix -g skolastix -m 0750 "$STATE_DIR" "$STATE_DIR/data" "$STATE_DIR/run"
+    install -d -o skolastix -g skolastix -m 0750 "$LOG_DIR"
+
+    if [ ! -e "$CONFIG" ]; then
+      secret="$(app_python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+      umask 027
+      sed "s|@SECRET_KEY@|$secret|" "$APP_ROOT/share/instance.template.yaml" > "$CONFIG.tmp"
+      mv "$CONFIG.tmp" "$CONFIG"
+      echo "Skolastix : configuration créée dans $CONFIG (clé secret_key propre à cette machine)."
+    fi
+    # Liste des modules : ajoutée au premier passage, complétée par les mises à jour (nouveaux
+    # modules signalés, modules extraits d'un module déjà listé ajoutés), comme install.sh.
+    app_python -m backend.app.core.modules ensure-config "$CONFIG"
+    chown root:skolastix "$CONFIG"
+    chmod 0640 "$CONFIG"
+
+    if has_systemd; then
+      systemctl daemon-reload || true
+      if [ -z "$2" ] || [ -e "$STATE_DIR/.removed" ]; then
+        # Première installation, ou réinstallation après un « apt remove » (qui a désactivé le
+        # service) : le service démarre tout de suite et à chaque démarrage.
+        rm -f "$STATE_DIR/.removed"
+        systemctl enable --now skolastix.service || true
+      else
+        # Mise à jour : prerm a arrêté les services ; on relance ceux qui sont activés. Au
+        # démarrage, chaque base en retard est mise à niveau (sauvegarde préalable automatique).
+        for unit in skolastix-solver.service skolastix.service; do
+          if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+            systemctl start "$unit" || true
+          fi
+        done
+      fi
+    fi
+
+    if [ ! -e "$STATE_DIR/data/timetable.db" ] && grep -q '^ *backend: *sqlite' "$CONFIG"; then
+      cat <<'MSG'
+
+Skolastix est installé. Avant la première connexion, créer la base par défaut :
+  sudo skolastix init-db      (base vide, pour un établissement)
+  sudo skolastix init-demo    (base de démonstration)
+puis régler l'adresse publique et le reverse proxy HTTPS : /etc/skolastix/instance.yaml et
+le guide super-administrateur (https://skolastix.app).
+
+MSG
+    fi
+    ;;
+esac
+
+exit 0
