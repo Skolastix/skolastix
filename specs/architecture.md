@@ -6798,7 +6798,7 @@ Tuiles livrées, par module (frise : `sequence` 10 à 60) :
 | Module | Étapes | Points à traiter | Encarts |
 |---|---|---|---|
 | `base_school` | `school` | `divisions_without_students` | |
-| `timetable_preparation` | `services`, `courses` | `services_without_teacher`, `teachers_under_service`, `teachers_over_service` (`Teacher.hsa_duration_minutes` < 0 / > 0, champ existant), `disciplines_hsa_over_budget` | `dotation` (anneau) |
+| `timetable_preparation` | `mefs`, `services`, `students` (classes avec élèves, sur `divisions`), `courses` | `divisions_without_mef`, `services_without_teacher`, `teachers_under_service`, `teachers_over_service` (`Teacher.hsa_duration_minutes` < 0 / > 0, champ existant), `disciplines_hsa_over_budget` | `dotation` (anneau) |
 | `timetable_base` | `placement`, `rooms` | `unplaced_courses`, `unventilated_composed_courses`, `courses_waiting_for_room` | |
 | `timetable_solver` | | `placement_violations` (différé) | `quality` (statistiques, différé) |
 | `timetable_french` | `sts` | `sts_blocking`, `sts_warnings` | |
@@ -6889,8 +6889,57 @@ de ses parties (`class_part_ids`, qui comprend celles des groupes du cours, voir
 milliers d'élèves. Les profils restent hors du modèle résolu : ils pourront y entrer le jour où l'on
 voudra une contrainte de trous par élève, avec le même code.
 
+#### Le menu guidé : pastilles d'état et compteurs dans le menu
+
+*Statut : implémenté (décembre 2026) ; pastilles et compteurs sur la seule rubrique « Pré-rentrée », icône des assistants dans tout le menu.* Fonctionnel : `spec.md`,
+« Menu de la pré-rentrée ».
+
+Le menu réutilise les tuiles du tableau de bord, sans nouvelle déclaration de chiffres : un sous-groupe
+désigne une tuile `step` par son `id`, et un compteur s'affiche à côté de l'écran que désigne le
+`screen` d'une tuile `counter`. Deux clés de menu, lues par `NotebooksTree.vue` :
+
+| Clé | Sur | Effet |
+|---|---|---|
+| `guided: true` | une rubrique (niveau 1) | active le guidage de cette rubrique ; sans elle, rien ne change |
+| `step: "<id>"` | un sous-groupe (niveau 2) d'une rubrique guidée | pastille d'état de l'étape `<id>` (`todo`, `running`, `done`) |
+
+```json
+{"path": "$", "after": "timetable_root", "insert": [{"id": "prerentree_root", "title": "Pré-rentrée",
+  "guided": true, "children": [
+    {"id": "prerentree_structure", "title": "1. Structure", "step": "mefs", "children": []},
+    {"id": "prerentree_controls", "title": "3. Contrôler", "children": []}, …]}]}
+```
+
+- `utils/tiles.ts::menuTiles(menu)` rassemble les tuiles de tous les panneaux `GenericDashboard` du
+  menu filtré (le tableau de bord, l'écran « Qualité »…), dédoublonnées par `id` ; `guidedPlan(root,
+  tiles)` en tire, pour une rubrique guidée, les étapes de ses sous-groupes, les compteurs utiles
+  (ceux qui pèsent sur l'état d'une de ces étapes — `blocking` et `error` — et ceux dont l'écran est une
+  feuille de la rubrique) et la liste des ressources à charger. Fonctions pures, testées par Vitest.
+  Les tuiles `deferred` (calcul coûteux du moteur) sont ignorées : le menu ne lance jamais ce calcul.
+- `composables/useMenuGuidance.ts` charge ces ressources avec `useQueries` sur le cache partagé
+  (`genericCacheKey`, `fetchAllGenericItems`), seulement tant qu'une rubrique guidée est dépliée ou
+  affichée en fenêtre (menu replié). Comme les listes, il suit donc toute invalidation du cache
+  (`resource:mutated`, assistants qui déclarent `mutated_resources`) sans écouteur propre. Les états
+  viennent de `stepState`, les nombres de `countMatching` : **mêmes fonctions, mêmes chiffres que le
+  tableau de bord**. Une ressource illisible ou pas encore chargée ne donne ni pastille ni compteur.
+- **Une entrée du menu = un composant, `components/MenuEntry.vue`**, employé par `NotebooksTree.vue`
+  pour chaque entrée, à tous les niveaux (rubrique, sous-groupe, écran) et dans les deux affichages
+  (menu déplié, fenêtre du menu replié). Il rend le libellé, la pastille d'état et le compteur qu'on
+  lui passe, et **l'icône `play` de toute feuille `action`** — les assistants, qui écrivent en base —,
+  quels que soient son niveau et sa rubrique, sans rien déclarer : la clé `action` suffit. Une règle
+  d'affichage d'une entrée ne s'écrit donc qu'à un endroit. `NotebooksTree.vue` ne garde que la place
+  de l'icône dans chaque sorte d'entrée (elle remplace la puce ou le tiret, repérés par
+  `:has(.menu-wizard-icon)`).
+
+Les identifiants des écrans ne changent pas quand on les range dans des sous-groupes (opérations `move`
+et `insert` dans un sous-groupe, § 28.B) : `services/screens.ts` recalcule leur chemin, et les liens des
+tuiles et de l'assistant suivent. Seul le chemin de l'URL change.
+
 #### Coût et limites assumées
 
+- Le menu guidé charge, rubrique dépliée, les ressources de ses tuiles (`mefs`, `divisions`, `services`,
+  `courses`, `trmd_syntheses` pour la pré-rentrée) — par le même cache que le tableau de bord et les
+  listes, donc sans requête de plus quand ils les ont déjà chargées (fraîcheur d'une minute, § 15.B).
 - Le tableau de bord charge en entier les ressources qu'il compte (cours, classes, services,
   enseignants…). C'est déjà ce que font les listes, avec le même cache : ouvrir ensuite une liste depuis
   le tableau de bord ne recharge rien. Les deux calculs du moteur (violations, qualité) sont différés.

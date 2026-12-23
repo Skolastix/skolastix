@@ -13,7 +13,7 @@ from backend.app.core.i18n import _, N_
 class StudentPlanning(ModelExtension):
     __extends__ = Student
 
-    # Critères de répartition pour le wizard « Affectation des élèves aux classes » (Pré-rentrée,
+    # Critères de répartition pour le wizard « Affecter les élèves aux classes » (Pré-rentrée,
     # voir wizard_student_class_assignment.py) — non renseigné (NULL) tant qu'aucune évaluation
     # n'a été saisie, plutôt qu'une valeur sentinelle dans le domaine 1-10.
     attendance_score = mapped_column(Integer, nullable=True, info={"after": "regime_id", 

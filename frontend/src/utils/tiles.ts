@@ -266,3 +266,103 @@ export function trailLayout(states: StepState[], maxPerRow: number): TrailLayout
   }
   return { perRow, rows };
 }
+
+// --- Menu guidé -----------------------------------------------------------------------------
+// Pastilles d'état et compteurs d'une rubrique du menu marquée `guided: true` (architecture.md
+// § 28.Q, « Le menu guidé ») : le menu réutilise les tuiles du tableau de bord, sans déclarer de
+// chiffres à lui. Un sous-groupe désigne une tuile `step` par sa clé `step` ; un compteur s'affiche à
+// côté de l'écran que désigne le `screen` d'une tuile `counter`.
+
+/** Nœud du menu, réduit à ce que lit le guidage. */
+export interface GuidedMenuNode {
+  id: string;
+  title?: string;
+  guided?: boolean;
+  step?: string;
+  children?: GuidedMenuNode[];
+  panels?: { component?: string; tiles?: TileConfig[] }[];
+  action?: unknown;
+}
+
+/** Tuiles de tous les panneaux `GenericDashboard` du menu (déjà filtré par les droits), par `id`. */
+export function menuTiles(menu: GuidedMenuNode[]): TileConfig[] {
+  const byId = new Map<string, TileConfig>();
+  const walk = (nodes: GuidedMenuNode[] | undefined) => {
+    for (const node of nodes || []) {
+      for (const panel of node.panels || []) {
+        if (panel.component !== 'GenericDashboard') continue;
+        for (const tile of panel.tiles || []) if (tile?.id && !byId.has(tile.id)) byId.set(tile.id, tile);
+      }
+      walk(node.children);
+    }
+  };
+  walk(menu);
+  return [...byId.values()];
+}
+
+export interface GuidedPlan {
+  /** Tuile `step` de chaque sous-groupe qui en désigne une (id du sous-groupe → tuile). */
+  steps: Record<string, TileConfig>;
+  /** Tuiles `counter` utiles : celles qui pèsent sur l'état d'une étape, et celles dont l'écran est une feuille de la rubrique. */
+  counters: TileConfig[];
+  /** Feuille de la rubrique → tuiles `counter` dont c'est l'écran. */
+  screenCounters: Record<string, TileConfig[]>;
+  /** Ressources à charger pour tout calculer. */
+  resources: string[];
+}
+
+function leafIds(node: GuidedMenuNode, into: Set<string> = new Set()): Set<string> {
+  for (const child of node.children || []) {
+    if (child.children && child.children.length) leafIds(child, into);
+    else into.add(child.id);
+  }
+  return into;
+}
+
+/**
+ * Ce que le guidage d'une rubrique doit calculer. Les tuiles `deferred` (calcul coûteux du moteur)
+ * sont ignorées : le menu ne lance jamais ce calcul. Un compteur pèse sur l'état d'une étape s'il lui
+ * est rattaché et qu'il est bloquant ou à corriger (voir `stepState`).
+ */
+export function guidedPlan(root: GuidedMenuNode, tiles: TileConfig[]): GuidedPlan {
+  const eager = tiles.filter((tile) => !tile.deferred);
+  const stepTiles = new Map(eager.filter((tile) => tile.type === 'step').map((tile) => [tile.id, tile]));
+  const steps: Record<string, TileConfig> = {};
+  for (const group of root.children || []) {
+    const tile = group.step ? stepTiles.get(group.step) : undefined;
+    if (tile) steps[group.id] = tile;
+  }
+  const stepIds = new Set(Object.values(steps).map((tile) => tile.id));
+  const leaves = leafIds(root);
+  const counters = eager.filter((tile) => tile.type === 'counter' && (
+    (tile.screen && leaves.has(tile.screen))
+    || (tile.step && stepIds.has(tile.step) && (tile.severity === 'blocking' || tile.severity === 'error'))
+  ));
+  const screenCounters: Record<string, TileConfig[]> = {};
+  for (const tile of counters) {
+    if (tile.screen && leaves.has(tile.screen)) (screenCounters[tile.screen] ||= []).push(tile);
+  }
+  const resources = [...new Set([...Object.values(steps), ...counters].flatMap(tileResources))];
+  return { steps, counters, screenCounters, resources };
+}
+
+/** Compteur affiché à côté d'un écran : la somme de ses points à traiter, et la plus forte gravité. */
+export interface ScreenBadge {
+  count: number;
+  severity: Severity;
+  /** Libellés des points comptés, pour l'infobulle (« 14 Services sans enseignant »). */
+  labels: string[];
+}
+
+export function screenBadge(results: CounterResult[]): ScreenBadge | null {
+  const open = results.filter((result) => result.count > 0);
+  if (!open.length) return null;
+  const severity = open
+    .map((result) => (result.tile.severity || 'warning') as Severity)
+    .sort((a, b) => (SEVERITY_ORDER[a] ?? 3) - (SEVERITY_ORDER[b] ?? 3))[0];
+  return {
+    count: open.reduce((total, result) => total + result.count, 0),
+    severity,
+    labels: open.map((result) => `${result.count} ${result.tile.title || result.tile.id}`),
+  };
+}

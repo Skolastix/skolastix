@@ -367,6 +367,7 @@ msgid "Notes"
 msgstr "Notes"
 
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:47
+#: backend/app/modules/timetable_preparation/ui.json:38
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:266
 #: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:277
 msgid "Élèves"
@@ -588,6 +589,26 @@ msgstr "Overtime (HSA) above allocation"
 msgid "Pré-rentrée"
 msgstr "Start of year"
 
+#: backend/app/modules/timetable_preparation/ui.json:2
+msgid "1. Structure"
+msgstr "1. Structure"
+
+#: backend/app/modules/timetable_preparation/ui.json:2
+msgid "2. Services"
+msgstr "2. Teaching assignments"
+
+#: backend/app/modules/timetable_preparation/ui.json:2
+msgid "3. Contrôler"
+msgstr "3. Check"
+
+#: backend/app/modules/timetable_preparation/ui.json:2
+msgid "4. Élèves"
+msgstr "4. Students"
+
+#: backend/app/modules/timetable_preparation/ui.json:2
+msgid "5. Générer"
+msgstr "5. Generate"
+
 #: backend/app/modules/timetable_preparation/ui.json:8
 msgid "Missions particulières"
 msgstr "Special assignments"
@@ -742,8 +763,8 @@ msgstr "Generate specialist subject groups"
 
 #: backend/app/modules/timetable_preparation/ui.json:31
 #: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:347
-msgid "Affectation des élèves aux classes"
-msgstr "Assignment of students to classes"
+msgid "Affecter les élèves aux classes"
+msgstr "Assign students to classes"
 
 #: backend/app/modules/timetable_preparation/ui.json:34
 msgid "Pondérations"
@@ -752,6 +773,20 @@ msgstr "Weightings"
 #: backend/app/modules/timetable_preparation/ui.json:37
 msgid "Liste des services"
 msgstr "Service list"
+
+#: backend/app/modules/timetable_preparation/ui.json:38
+#, python-brace-format
+msgid "%{count} MEF"
+msgstr "%{count} MEFs"
+
+#: backend/app/modules/timetable_preparation/ui.json:38
+#, python-brace-format
+msgid "%{count} / %{total} classes avec élèves"
+msgstr "%{count} / %{total} classes with students"
+
+#: backend/app/modules/timetable_preparation/ui.json:38
+msgid "Classes rattachées à aucun MEF"
+msgstr "Classes not linked to any MEF"
 
 #: backend/app/modules/timetable_preparation/ui.json:38
 msgid "Services"

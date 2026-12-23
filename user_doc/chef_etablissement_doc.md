@@ -122,7 +122,8 @@ premier niveau — **Emploi du temps**, **Pré-rentrée**, **Paramètres** — c
 en cliquant sur son en-tête. À l'intérieur, certaines entrées sont elles-mêmes des sous-groupes à
 onglets (ex. « Classes » → « Liste » / « Vœux et contraintes »), d'autres sont des écrans directs
 (ex. « Matériels ») ou des actions qui ouvrent un assistant plutôt qu'un écran de consultation
-(ex. « Placement automatique »). L'entrée active est surlignée.
+(ex. « Placement automatique ») : celles-ci sont repérées par l'icône **▶**. L'entrée active est
+surlignée.
 
 **Panneaux et le mode maître/détail** : la plupart des écrans de type « Liste » affichent un
 panneau **maître** (la liste des enregistrements, à gauche ou en haut) et un panneau **détail**
@@ -174,8 +175,10 @@ C'est la page qui s'ouvre à la connexion. Elle répond à trois questions : **o
 campagne ?**, **qu'est-ce qui reste à traiter ?** et **l'emploi du temps est-il bon ?** Tout y est
 recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
 
-- **Les étapes d'avancement**, en haut à gauche, en serpentin : Établissement, Services, Cours sur la
-  première ligne, puis Placement, Salles, Remontée STS-web sur la seconde, de droite à gauche. Le trait
+- **Les étapes d'avancement**, en haut à gauche, en serpentin (trois ou deux par ligne, une ligne
+  sur deux de droite à gauche) : Établissement, MEF, Services, Élèves, Cours, Placement, Salles,
+  Remontée STS-web. Les étapes de la pré-rentrée (MEF, Services, Élèves, Cours) donnent aussi
+  leurs pastilles au menu « Pré-rentrée » (§6). Le trait
   qui les relie est vert jusqu'à la première étape qui n'est pas terminée. Chaque étape est *à faire*, *en cours* ou *terminée*, d'après vos données (jamais cochée à
   la main) : une étape est terminée quand elle a commencé et qu'il ne lui reste aucun point
   *bloquant* ou *à corriger*. Cliquer sur une étape ne montre que ses points à traiter ; un second
@@ -195,8 +198,8 @@ recalculé à l'affichage ; le bouton **Actualiser** relance le calcul.
   au-delà de la tolérance » ouvre l'écran **Emploi du temps › Qualité**, qui liste chaque enseignant
   et chaque groupe d'élèves de même emploi du temps, du plus grand trou au plus petit.
 
-Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › Liste
-des services**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
+Quatre écrans en lecture seule servent de destination aux points à traiter : **Pré-rentrée › 2. Services
+› Liste des services**, **Import / exports › Flux STS-Web › Contrôle de la remontée STS-web** (les anomalies de l'export, sans
 lancer l'assistant), **Emploi du temps › Qualité** et **Emploi du temps › Règles strictes
 enfreintes** (chaque cours placé qui enfreint une règle stricte, avec les règles en cause).
 
@@ -457,11 +460,32 @@ par matériel est disponible.
 ## 6. Préparer la rentrée (Étape 3)
 
 Une fois les ressources de base en place, la pré-rentrée détermine les besoins en heures
-d'enseignement et génère automatiquement l'essentiel des cours et des groupes à placer. Ordre
-logique recommandé : **MEF** → rattacher les classes et saisir les **Services** → contrôler via
-les tableaux croisés et le **TRMD** → **seuils de spécialité** et vœux des **élèves** (lycée) →
-**générer les groupes de spécialité** si besoin → **générer les cours** → **affecter les
-professeurs**.
+d'enseignement et génère automatiquement l'essentiel des cours et des groupes à placer.
+
+**Le menu « Pré-rentrée » suit l'ordre du travail**, en cinq sous-groupes numérotés :
+
+| Sous-groupe | Contenu, dans l'ordre |
+|---|---|
+| 1. Structure | MEF (§6.1) |
+| 2. Services | Services par classe, Liste des services (§6.2), ▶ Affecter les professeurs (§6.6) |
+| 3. Contrôler | TRMD (§6.3), puis les quatre tableaux croisés (§6.2) |
+| 4. Élèves | Élèves (§6.4), Élèves à regrouper / séparer, ▶ Affecter les élèves aux classes, Seuils de spécialité (§6.5), ▶ Générer les groupes de spécialité (§6.6) |
+| 5. Générer | ▶ Générer les cours (§6.6) |
+
+Le menu vous dit aussi où vous en êtes :
+- une **pastille** devant chaque sous-groupe donne l'état de l'étape correspondante du tableau de
+  bord : cercle vide *à faire*, point orange *en cours*, coche verte *terminée* (« 3. Contrôler »
+  n'en a pas : on y consulte seulement) ;
+- un **compteur** à droite d'un écran signale des points à traiter qu'il permet de régler (ex. le
+  nombre de services sans enseignant à côté de « Liste des services ») ; rouge s'il faut corriger,
+  orange s'il faut vérifier ; survolez-le pour lire le détail ;
+- l'icône **▶** repère les **assistants**, qui modifient vos données (génération, affectation),
+  par opposition aux écrans de saisie et de consultation.
+
+Deux règles d'ordre à retenir : **affectez les professeurs avant de générer les cours** (la
+génération recopie dans chaque cours les enseignants de son service ; une affectation faite après
+coup n'atteint pas les cours déjà générés) ; et **générer les groupes de spécialité crée des
+services** : repassez par « 3. Contrôler » avant de générer les cours.
 
 ### 6.1 MEF
 
@@ -484,9 +508,11 @@ gabarit MEF avant d'affiner les Services classe par classe (§6.2).
 
 Un **Service** est l'affectation opérationnelle réelle (matière + classe ou groupe +
 professeur(s)), toujours dérivée d'un MefService (§6.1) — jamais créé ou supprimé directement.
-Cinq écrans, à utiliser dans cet ordre :
+Les deux premiers écrans sont dans « 2. Services », les quatre tableaux croisés dans
+« 3. Contrôler » :
 
-1. **Services par classe** (écran principal de saisie) — panneau maître/détail : la liste des
+1. **Services par classe** (écran principal de saisie ; la **Liste des services**, juste en
+   dessous dans le menu, les montre tous à plat) — panneau maître/détail : la liste des
    classes à gauche (avec Nom, MEF, Effectif prévisionnel, Effectif calculé), et à droite tous
    les Services de la classe sélectionnée, éditables en ligne (matière, discipline, effectif, les
    3 durées hebdomadaires — classe entière / effectif réduit / dédoublé —, pondération,
@@ -543,7 +569,7 @@ souhaitez traiter — sinon la génération automatique ignore cette matière (a
 
 ### 6.6 Génération automatique des cours et des groupes
 
-Trois actions, chacune sous forme d'un assistant :
+Trois assistants (icône ▶ dans le menu), dans l'ordre où les lancer :
 
 - **Générer les groupes de spécialité** (à lancer *avant* « Générer les cours » si vous avez des
   spécialités lycée) — 3 étapes : sélection du niveau, aperçu des groupes qui seraient créés à
@@ -552,12 +578,13 @@ Trois actions, chacune sous forme d'un assistant :
   répartition se fait au fil de l'eau (« glouton »), sans corréler les différents vœux de
   spécialité d'un même élève entre eux — relancer l'assistant après un changement d'effectif peut
   faire migrer un élève d'un groupe à un autre.
+- **Affecter les professeurs** (sous-groupe « 2. Services ») — 3 étapes : simulation (aucune
+  écriture), résultat de la simulation sous forme de propositions que vous pouvez cocher/décocher
+  individuellement, puis application. Ne porte que sur les Services non verrouillés. À lancer
+  *avant* « Générer les cours ».
 - **Générer les cours** — **supprime tous les cours existants** puis régénère l'intégralité des
   cours à partir des Services (§6.2) saisis. L'assistant affiche explicitement le nombre de cours
   qui seraient supprimés avant de confirmer. À ne lancer qu'une fois les Services stabilisés.
-- **Affecter les professeurs** — 3 étapes : simulation (aucune écriture), résultat de la
-  simulation sous forme de propositions que vous pouvez cocher/décocher individuellement, puis
-  application. Ne porte que sur les Services non verrouillés.
 
 ### 6.7 Cours — consulter et ajuster la liste générée
 
@@ -896,7 +923,7 @@ Points d'attention :
    établissement).
 3. Si la classe doit être partagée en parties (dédoublement, LV2, spécialités) : configurez son
    découpage, puis créez les **Groupes** (§5.3) qui rassemblent les parties concernées.
-4. **Pré-rentrée > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
+4. **Pré-rentrée > 1. Structure > MEF** (§6.1) : rattachez la classe à son MEF — un Service à volume nul est créé
    automatiquement pour chaque ligne d'heures déjà définie sur ce MEF.
 5. **Services par classe** (§6.2) : ajustez les volumes horaires réels de la classe et affectez
    les professeurs.
@@ -908,9 +935,10 @@ Points d'attention :
 1. **Paramétrer l'établissement** (§4) — grille horaire, périodes.
 2. **Constituer les données de base** (§5) — import STS-web ou saisie manuelle des classes,
    enseignants, salles, matières.
-3. **Pré-rentrée** (§6) : MEF → Services (à contrôler via les tableaux croisés et le TRMD) →
-   seuils de spécialité et vœux des élèves si lycée → générer les groupes de spécialité si besoin
-   → **Générer les cours** → **Affecter les professeurs**.
+3. **Pré-rentrée** (§6), en suivant ses sous-groupes numérotés : MEF → Services et
+   **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves, seuils de spécialité
+   et **Générer les groupes de spécialité** si lycée (puis nouveau contrôle) → **Générer les
+   cours**.
 4. **Vœux et contraintes** (§7) sur les classes, enseignants, salles, matières et cours.
 5. **Placement automatique** (§8.1), puis **Attribuer les salles** (§8.2).
 6. Consultez le score et la liste des cours non placés dans le **Visualiseur** (§9.1) ; ajustez à

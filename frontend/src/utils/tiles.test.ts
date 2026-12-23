@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { evaluateDomain } from './domain';
 import {
-  countMatching, donutData, fillTemplate, sortCounters, statsRows, stepDetail, stepState, tileResources,
-  trailLayout, trailPerRow,
-  type TileConfig,
+  countMatching, donutData, fillTemplate, guidedPlan, menuTiles, screenBadge, sortCounters, statsRows, stepDetail,
+  stepState, tileResources, trailLayout, trailPerRow,
+  type GuidedMenuNode, type TileConfig,
 } from './tiles';
 
 const courses = [
@@ -113,5 +113,61 @@ describe('serpentin des étapes', () => {
     const layout = trailLayout(['done', 'done', 'done', 'done', 'done'], 2);
     expect(layout.rows.map((row) => row.turn?.side ?? null)).toEqual(['right', 'left', null]);
     expect(layout.rows[2].cells).toEqual([{ index: 4, col: 0 }]);
+  });
+});
+
+describe('menu guidé (rubrique `guided`)', () => {
+  const tiles: TileConfig[] = [
+    { id: 'mefs', type: 'step', resourceKey: 'mefs' },
+    { id: 'services', type: 'step', resourceKey: 'services' },
+    { id: 'placement', type: 'step', resourceKey: 'courses' },
+    { id: 'divisions_without_mef', type: 'counter', step: 'mefs', severity: 'error', resourceKey: 'divisions', screen: 'divisions_setting' },
+    { id: 'services_without_teacher', type: 'counter', step: 'services', severity: 'error', resourceKey: 'services', screen: 'services_list_setting' },
+    { id: 'teachers_under_service', type: 'counter', step: 'services', severity: 'warning', resourceKey: 'teachers', screen: 'teachers_setting' },
+    { id: 'hsa', type: 'counter', step: 'services', severity: 'warning', resourceKey: 'trmd_syntheses', screen: 'trmd_setting' },
+    { id: 'violations', type: 'counter', step: 'services', severity: 'blocking', resourceKey: 'placement_issues', deferred: true },
+  ];
+  const root: GuidedMenuNode = {
+    id: 'prerentree_root', guided: true, children: [
+      { id: 'structure', step: 'mefs', children: [{ id: 'mefs_setting' }] },
+      { id: 'services_group', step: 'services', children: [{ id: 'services_list_setting' }, { id: 'assign_teachers_action', action: {} }] },
+      { id: 'controls', children: [{ id: 'trmd_setting' }] },
+      { id: 'students', step: 'inconnue', children: [{ id: 'students_setting' }] },
+    ],
+  };
+
+  it('rassemble les tuiles de tous les tableaux de bord du menu, sans doublon', () => {
+    const menu: GuidedMenuNode[] = [
+      { id: 'dashboard', panels: [{ component: 'GenericDashboard', tiles: tiles.slice(0, 2) }] },
+      { id: 'timetable', children: [{ id: 'quality', panels: [{ component: 'GenericList' }, { component: 'GenericDashboard', tiles: [tiles[0], tiles[2]] }] }] },
+    ];
+    expect(menuTiles(menu).map((tile) => tile.id)).toEqual(['mefs', 'services', 'placement']);
+  });
+
+  it("relie chaque sous-groupe à son étape et ne garde que les compteurs utiles", () => {
+    const plan = guidedPlan(root, tiles);
+    expect(Object.fromEntries(Object.entries(plan.steps).map(([group, tile]) => [group, tile.id])))
+      .toEqual({ structure: 'mefs', services_group: 'services' });
+    // Pèse sur l'état (error d'une étape du menu) ou ouvre un écran de la rubrique ; jamais un différé ;
+    // pas « teachers_under_service » (à vérifier, écran hors de la rubrique).
+    expect(plan.counters.map((tile) => tile.id)).toEqual(['divisions_without_mef', 'services_without_teacher', 'hsa']);
+    expect(Object.keys(plan.screenCounters)).toEqual(['services_list_setting', 'trmd_setting']);
+    expect(plan.resources.sort()).toEqual(['divisions', 'mefs', 'services', 'trmd_syntheses']);
+  });
+
+  it("donne le même état d'étape que le tableau de bord", () => {
+    const plan = guidedPlan(root, tiles);
+    const services = [{ id: 1, teacher_ids: [3] }, { id: 2, teacher_ids: [] }];
+    const counters = [{ tile: plan.counters[1], count: countMatching(services, [['teacher_ids', '=', false]]) }];
+    expect(stepState(plan.steps.services_group, services, counters)).toBe('running');
+  });
+
+  it("additionne les points d'un écran et garde la plus forte gravité", () => {
+    const warning: TileConfig = { id: 'w', type: 'counter', severity: 'warning', title: 'Enseignants en sous-service' };
+    const error: TileConfig = { id: 'e', type: 'counter', severity: 'error', title: 'Services sans enseignant' };
+    expect(screenBadge([{ tile: warning, count: 0 }])).toBeNull();
+    expect(screenBadge([{ tile: warning, count: 2 }, { tile: error, count: 14 }])).toEqual({
+      count: 16, severity: 'error', labels: ['2 Enseignants en sous-service', '14 Services sans enseignant'],
+    });
   });
 });

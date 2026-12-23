@@ -18,7 +18,7 @@
             <template v-if="l1.children && l1.children.length > 0">
               <div class="nav-group-header" :class="{ open: isGroupOpen(l1.id) }" role="button" tabindex="0" @click="toggleGroup(l1, $event)" @keydown.enter="toggleGroup(l1, $event)">
                 <BaseIcon :name="l1.icon || 'calendar'" />
-                <span class="label">{{ l1.title }}</span>
+                <span class="label"><MenuEntry :node="l1" /></span>
                 <BaseIcon name="chevron-right" class="chevron" />
               </div>
               <div class="submenu" :class="{ open: isGroupOpen(l1.id) }" :style="{ maxHeight: isGroupOpen(l1.id) ? '1500px' : '0' }">
@@ -26,7 +26,7 @@
                   <!-- Level 2 as Group -->
                   <template v-if="l2.children && l2.children.length > 0">
                     <div class="submenu-item has-children" :class="{ open: isGroupOpen(l2.id) }" role="button" tabindex="0" @click="toggleSubGroup(l2.id)" @keydown.enter="toggleSubGroup(l2.id)">
-                      {{ l2.title }}
+                      <MenuEntry :node="l2" :state="groupStates[l2.id]" />
                       <BaseIcon name="chevron-right" class="sub-chevron" />
                     </div>
                     <div class="sub-submenu" :class="{ open: isGroupOpen(l2.id) }" :style="{ maxHeight: isGroupOpen(l2.id) ? '800px' : '0' }">
@@ -35,14 +35,14 @@
                            :class="{ active: activeLeafId === l3.id }"
                            :href="leafHref(l3, l2, l1)" tabindex="0"
                            @click="onLeafClick($event, l3, l2, l1)" @keydown.enter="selectLeaf(l3, l2, l1)">
-                        {{ l3.title }}
+                        <MenuEntry :node="l3" :badge="leafBadges[l3.id]" />
                       </a>
                     </div>
                   </template>
                   <!-- Level 2 as Leaf -->
                   <template v-else>
                     <a class="submenu-item" :class="{ active: activeLeafId === l2.id }" :href="leafHref(l2, l1, null)" tabindex="0" @click="onLeafClick($event, l2, l1, null)" @keydown.enter="selectLeaf(l2, l1, null)">
-                      {{ l2.title }}
+                      <MenuEntry :node="l2" :badge="leafBadges[l2.id]" />
                     </a>
                   </template>
                 </template>
@@ -52,7 +52,7 @@
             <template v-else>
               <a class="nav-item" :class="{ active: activeLeafId === l1.id }" :href="leafHref(l1, null, null)" tabindex="0" @click="onLeafClick($event, l1, null, null)" @keydown.enter="selectLeaf(l1, null, null)">
                 <BaseIcon :name="l1.icon || 'calendar'" />
-                <span class="label">{{ l1.title }}</span>
+                <span class="label"><MenuEntry :node="l1" /></span>
                 <div class="tooltip-tip">{{ l1.title }}</div>
               </a>
             </template>
@@ -65,21 +65,22 @@
     <Teleport to="body">
       <div v-if="isSidebarCollapsed && activePopupNode" 
            class="mini-popup visible" 
-           :style="{ top: popupPos.top + 'px', left: popupPos.left + 'px' }"
+           :style="{ top: popupPos.top + 'px', left: popupPos.left + 'px', maxHeight: `calc(100vh - ${popupPos.top + 12}px)` }"
            @click.stop>
         <div class="mini-popup-title">{{ activePopupNode.title }}</div>
         
         <template v-for="l2 in activePopupNode.children" :key="l2.id">
           <template v-if="l2.children && l2.children.length > 0">
             <div class="mini-popup-item" style="font-weight:500;color:var(--color-text);cursor:default;gap:4px">
-              <BaseIcon name="chevron-right" class="mini-popup-chevron" /> {{ l2.title }}
+              <BaseIcon name="chevron-right" class="mini-popup-chevron" />
+              <MenuEntry :node="l2" :state="groupStates[l2.id]" />
             </div>
             <a v-for="l3 in l2.children" :key="l3.id"
                  class="mini-popup-item mini-popup-subitem"
                  :class="{ active: activeLeafId === l3.id }"
                  :href="leafHref(l3, l2, activePopupNode)"
                  @click="onLeafClick($event, l3, l2, activePopupNode)">
-              {{ l3.title }}
+              <MenuEntry :node="l3" :badge="leafBadges[l3.id]" />
             </a>
           </template>
           <template v-else>
@@ -87,7 +88,7 @@
                  :class="{ active: activeLeafId === l2.id }"
                  :href="leafHref(l2, activePopupNode, null)"
                  @click="onLeafClick($event, l2, activePopupNode, null)">
-              {{ l2.title }}
+              <MenuEntry :node="l2" :badge="leafBadges[l2.id]" />
             </a>
           </template>
         </template>
@@ -179,7 +180,7 @@
 
 <script setup lang="ts">
 import { confirmLeave } from '../composables/useUnsavedChanges';
-import { ref, shallowRef, onMounted, onUnmounted, watch } from 'vue';
+import { computed, ref, shallowRef, onMounted, onUnmounted, watch, type Ref } from 'vue';
 import SplitPanel from './SplitPanel.vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseLogo from './BaseLogo.vue';
@@ -190,6 +191,9 @@ import type { Panel } from '../types';
 import { getModuleTopbarItems } from '../modules/registry';
 import { useDemoInstance } from '../composables/useDemoInstance';
 import { setPageScreen } from '../composables/usePageTitle';
+import { useMenuGuidance } from '../composables/useMenuGuidance';
+import type { GuidedMenuNode } from '../utils/tiles';
+import MenuEntry from './MenuEntry.vue';
 
 const moduleTopbarItems = getModuleTopbarItems();
 
@@ -206,6 +210,10 @@ interface NotebookNode {
   // le contenu affiché, un clic déclenche uniquement trigger-action — le contenu déjà à l'écran
   // reste inchangé derrière la popin ouverte par cette action (voir App.vue, onTriggerAction).
   action?: { resourceKey: string; actionId: string };
+  // Rubrique guidée (niveau 1) et étape du tableau de bord d'un de ses sous-groupes (niveau 2) :
+  // pastilles d'état et compteurs (useMenuGuidance, architecture.md § 28.Q).
+  guided?: boolean;
+  step?: string;
 }
 
 const config = shallowRef<NotebookNode[]>([]);
@@ -217,6 +225,13 @@ const breadcrumbParts = ref<{ title: string; icon?: string }[]>([]);
 
 const activePopupNode = ref<NotebookNode | null>(null);
 const popupPos = ref({ top: 0, left: 0 });
+
+// Guidage des rubriques `guided` : calculé seulement pour celles qui sont visibles — dépliées dans le
+// menu, ou affichées en fenêtre quand le menu est replié.
+const visibleGuidedRootIds = computed(() => config.value
+  .filter((root) => root.guided && (isSidebarCollapsed.value ? activePopupNode.value?.id === root.id : openGroupIds.value.has(root.id)))
+  .map((root) => root.id));
+const { groupStates, leafBadges } = useMenuGuidance(config as Ref<GuidedMenuNode[]>, visibleGuidedRootIds);
 
 const themes = ['light', 'dark', 'strict'];
 const currentThemeIndex = ref(0);
@@ -615,9 +630,17 @@ onUnmounted(() => {
 .sub-submenu-item.active { color: var(--color-on-accent-subtle); font-weight: 600; background: var(--color-accent-subtle); box-shadow: inset 3px 0 0 var(--color-accent); }
 .sub-submenu-item::before { content: '–'; position: absolute; left: 44px; font-size: var(--text-xs); color: currentColor; opacity: 0.5; }
 .sub-submenu-item.active::before { opacity: 1; }
+/* Contenu d'une entrée (libellé, pastille, compteur, icône des assistants) : MenuEntry.vue, le même à
+   tous les niveaux. Ici, seulement sa place dans chaque sorte d'entrée : l'icône « lancer » d'une
+   feuille `action` prend la place de la puce ou du tiret. */
+.sub-submenu-item:has(.menu-wizard-icon)::before, .submenu-item:has(.menu-wizard-icon)::before, .mini-popup-item:has(.menu-wizard-icon)::before { display: none; }
+.sub-submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 41px; }
+.submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 25px; }
+.mini-popup-item :deep(.menu-wizard-icon) { margin: 0 -1px 0 -3px; }
+.label :deep(.menu-wizard-icon) { margin-right: 6px; vertical-align: -1px; }
 
 /* ── MINI POPUP (sidebar fermée) ── */
-.mini-popup { position: fixed; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: var(--shadow-lg); padding: 4px 0; z-index: 9999; min-width: 200px; }
+.mini-popup { position: fixed; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: var(--shadow-lg); padding: 4px 0; z-index: 9999; min-width: 200px; overflow-y: auto; box-sizing: border-box; }
 .mini-popup-title { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 7px 12px 5px; border-bottom: 1px solid var(--color-border); margin-bottom: 3px; }
 .mini-popup-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; color: var(--color-text); font-size: var(--text-sm); white-space: nowrap; transition: background 0.1s; text-decoration: none; }
 .mini-popup-item:hover { background: var(--color-hover); }

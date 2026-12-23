@@ -223,14 +223,19 @@ les points à traiter sur cette étape** ; un second clic retire le filtre.
 | Étape | Module | Détail affiché | Commencée quand |
 |---|---|---|---|
 | Établissement | `base_school` | nombre de classes | au moins une classe existe |
+| MEF | `timetable_preparation` | nombre de MEF | au moins un MEF existe |
 | Services | `timetable_preparation` | services pourvus / total | au moins un service existe |
+| Élèves | `timetable_preparation` | classes avec élèves / total | au moins une classe a des élèves |
 | Cours | `timetable_preparation` | nombre de cours (hors cours composés parents) | au moins un cours existe |
 | Placement | `timetable_base` | cours placés / total (hors cours composés parents) | au moins un cours est placé |
 | Salles | `timetable_base` | cours placés encore en attente de salle | au moins un cours placé a une exigence de salle |
 | Remontée STS-web | `timetable_french` | cours à remonter | au moins un cours est placé |
 
 L'étape « Services » appartient à `timetable_preparation`, qui porte les écrans des services : sans
-lui, aucun service n'est visible dans l'application.
+lui, aucun service n'est visible dans l'application. Les étapes « MEF » et « Élèves » lui
+appartiennent aussi : ce sont des étapes de la pré-rentrée, et elles nourrissent les pastilles de son
+menu (voir « Menu de la pré-rentrée » ci-dessous). L'étape « Élèves » compte les classes et non les
+élèves, pour ne pas charger tous les élèves d'un lycée à chaque affichage.
 
 Une étape est donc terminée exactement quand ses points à traiter sont réglés : « Placement » l'est
 quand plus aucun cours n'est non placé ni en violation d'une règle stricte.
@@ -260,13 +265,14 @@ livrer ensuite, dans l'ordre que l'usage dictera.
 | Établissement | Élèves absents d'une partition de leur classe (ils ne suivent aucun des cours de cette partition ; normal pour une option facultative) | `base_school` | à vérifier | |
 | Établissement | Groupes dont l'effectif déclaré diffère du nombre d'élèves inscrits dans ses parties | `base_school` | à vérifier | |
 | Établissement | Classes sans élève | `base_school` | à vérifier | ✔ |
+| MEF | Classes rattachées à aucun MEF (elles ne reçoivent aucun service) | `timetable_preparation` | à corriger | ✔ |
 | Services | Services sans enseignant | `timetable_preparation` | à corriger | ✔ |
 | Services | Besoins non couverts par l'affectation automatique des enseignants | `timetable_preparation` | à corriger | |
 | Services | Enseignants en sous-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
 | Services | Enseignants en sur-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
 | Services | Disciplines dont les besoins dépassent les moyens (HSA nécessaires) au-delà des HSA allouées | `timetable_preparation` | à vérifier | ✔ |
-| Services | Groupes de spécialité sous leur seuil d'ouverture | `timetable_preparation` | à vérifier | |
-| Services | Élèves sans vœu de spécialité, ou dont un vœu n'est servi par aucun groupe | `timetable_preparation` | à corriger | |
+| Élèves | Groupes de spécialité sous leur seuil d'ouverture | `timetable_preparation` | à vérifier | |
+| Élèves | Élèves sans vœu de spécialité, ou dont un vœu n'est servi par aucun groupe | `timetable_preparation` | à corriger | |
 | Cours | Services dont les heures ne sont pas entièrement couvertes par des cours générés | `timetable_preparation` | à corriger | |
 | Cours | Cours composés non ou partiellement ventilés | `timetable_base` | bloquant | ✔ |
 | Cours | Cours sans enseignant | `timetable_base` | à vérifier | |
@@ -381,6 +387,65 @@ autres, sans retarder l'affichage de la page.
 À reconsidérer selon l'usage : personnalisation par l'utilisateur (choix et disposition des blocs) ;
 historique et évolution dans le temps ; tableau de difficulté par enseignant (indisponibilités, charge)
 avant calcul ; question à l'assistant à partir d'une anomalie.
+
+### Menu de la pré-rentrée : un parcours guidé
+
+*Statut : implémenté (décembre 2026).* Mécanisme : [architecture.md § 28.Q](architecture.md), « Le
+menu guidé ».
+
+**Pourquoi.** La rubrique « Pré-rentrée » alignait quinze entrées à plat, dans l'ordre où les
+fonctionnalités avaient été ajoutées, et mêlait trois natures d'écrans : la saisie (MEF, services),
+le contrôle (tableaux croisés, TRMD) et des assistants qui écrivent en base (génération,
+affectation). Rien ne disait par où commencer ni ce qui restait à faire. La rubrique est désormais un
+**parcours en cinq sous-groupes numérotés**, dans l'ordre du travail, chacun avec son état.
+
+| Sous-groupe | Écrans et assistants, dans l'ordre | État (étape du tableau de bord) |
+|---|---|---|
+| 1. Structure | MEF | MEF |
+| 2. Services | Services par classe · Liste des services · ▶ Affecter les professeurs | Services |
+| 3. Contrôler | TRMD · Heures par discipline / MEF · Heures par professeur / division · Professeurs par discipline / division · Répartitions par discipline / division | — |
+| 4. Élèves | Élèves · Élèves à regrouper / séparer · ▶ Affecter les élèves aux classes · Seuils de spécialité · ▶ Générer les groupes de spécialité | Élèves |
+| 5. Générer | ▶ Générer les cours | Cours |
+
+**L'ordre suit les dépendances réelles entre écrans et assistants :**
+- le **MEF** d'abord : c'est le gabarit des services, et le modifier se répercute sur tous les
+  services déjà générés, même retouchés à la main ;
+- **Affecter les professeurs avant Générer les cours** : l'affectation n'écrit que dans les services,
+  et la génération recopie les enseignants des services dans les cours qu'elle crée. Dans l'ordre
+  inverse, les cours générés n'auraient pas les enseignants affectés ensuite. L'assistant d'affectation
+  est rangé avec les services, qu'il complète : l'étape « Services » est terminée quand chaque service
+  a son enseignant, à la main ou par l'assistant ;
+- **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes ;
+  **Affecter les élèves aux classes avant Générer les groupes de spécialité**, qui répartit les élèves
+  de chaque classe ;
+- **Générer les groupes de spécialité** crée des services (un par groupe) : il faut revenir ensuite au
+  contrôle (« 3. Contrôler ») avant de générer les cours.
+
+Les services et leur contrôle précèdent les élèves parce que c'est l'ordre de la campagne : la
+répartition des moyens (TRMD) se fait sur des effectifs prévisionnels, avant que les élèves ne soient
+connus.
+
+**Guidage dans le menu :**
+- **Pastille d'état** devant chaque sous-groupe qui porte une étape : *à faire* (cercle vide),
+  *en cours* (point orange), *terminée* (coche verte). C'est l'état de l'étape du même nom dans la frise
+  du tableau de bord, calculé de la même façon (§ « Tableau de bord » ci-dessus). « 3. Contrôler » n'en a
+  pas : on y consulte, il n'y a rien à terminer. Une étape illisible pour l'utilisateur (droits) ou
+  absente (module désactivé) ne donne pas de pastille.
+- **Compteur** à droite d'un écran : le nombre d'un point à traiter du tableau de bord qui ouvre cet
+  écran (ex. « Services sans enseignant » sur « Liste des services »). Même nombre que sur le tableau de
+  bord ; masqué à zéro ; rouge pour *bloquant* et *à corriger*, orange pour *à vérifier* ; le libellé du
+  point en infobulle. Un clic sur l'entrée ouvre l'écran comme d'habitude.
+- **Icône « lancer »** (▶) devant les assistants : on distingue d'un coup d'œil ce qui consulte de ce
+  qui écrit en base. Cette icône vaut pour **tout le menu**, pas seulement la pré-rentrée : toute entrée
+  qui lance un assistant la porte (Placement automatique, imports STS-web et SIECLE, Grille horaire…).
+
+Les pastilles et compteurs sont calculés quand la rubrique est dépliée (ou affichée en fenêtre, menu
+replié), avec les données déjà chargées par les listes, et suivent chaque modification faite dans
+l'application. Seule la rubrique « Pré-rentrée » a des pastilles et des compteurs pour l'instant.
+
+Les adresses des écrans déplacés changent (le chemin de l'URL suit le menu) : un favori pris sur
+l'ancienne adresse ne mène plus à l'écran. Les liens du tableau de bord et de l'assistant, qui
+désignent un écran par son identifiant, suivent le déplacement.
 
 ### Assistant (module `llm_base`)
 
