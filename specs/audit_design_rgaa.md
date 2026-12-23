@@ -194,8 +194,10 @@ Trois systèmes cohabitent sur un même écran :
   invisible.
 - Les pastilles numérotées renvoient aux notes sous chaque panneau.
 
-Les sources sont versionnées dans [`audit_design_rgaa/`](audit_design_rgaa/). Pour retoucher une
-maquette, on modifie `maquettes.html`, puis on régénère les images depuis la racine du dépôt :
+Les sources sont versionnées dans [`audit_design_rgaa/`](audit_design_rgaa/) : `maquettes.html`
+(chapitre 1), `maquettes-rgaa.html` (chapitre 2) et `maquettes-widgets.html` (chapitre 3), avec un
+gabarit commun `maquettes-commun.css`. Pour retoucher une maquette, on modifie sa page, puis on
+régénère les images depuis la racine du dépôt (une page peut être nommée en argument) :
 
 ```bash
 node specs/audit_design_rgaa/capture.mjs
@@ -355,6 +357,14 @@ qu'une icône reçoit un `aria-label`.
 
 ## 2. Audit RGAA, thématique par thématique
 
+**Maquettes.** Chaque recommandation de ce chapitre est illustrée par une maquette avant/après,
+sources dans [`audit_design_rgaa/maquettes-rgaa.html`](audit_design_rgaa/maquettes-rgaa.html).
+« Avant » montre le comportement **actuel**, dessiné avec la charte de la refonte (R1 à R6) ;
+deux figures, marquées « audit du 23/12 », comparent l'état de l'audit à l'état corrigé. Ce qui ne
+se voit pas à l'écran est expliqué par des repères : le cartouche au haut-parleur reproduit ce
+qu'annonce un lecteur d'écran, les touches indiquent l'usage au clavier, les pointillés rouges
+montrent où le focus arrive à tort.
+
 Légende : 🔴 non conforme sur tous les écrans (composant partagé) · 🟠 non conforme localement ou
 fragile · 🟢 conforme d'après les tests · ⚪ non applicable ou non testé.
 
@@ -393,12 +403,19 @@ fragile · 🟢 conforme d'après les tests · ⚪ non applicable ou non testé.
 Tout se corrige d'un coup par les jetons de la recommandation R2, sans retoucher les composants un
 par un.
 
+> **Corrigé le 2026-12-23** par la refonte (lot 2) : aucun texte sous le seuil n'a été relevé
+> depuis, en thème clair comme en thème sombre.
+
+![2.1, avant/après : les éléments relevés à l'audit avec leurs couleurs d'alors (de 1,13:1 à 4,08:1) puis avec les jetons actuels (de 3,42:1 pour la bordure de champ à 17,7:1)](audit_design_rgaa/rgaa-21-contrastes.png)
+
 ### 2.2 Scripts et composants interactifs (thématique 7)
 
 **Messages de statut (critère 7.5).** Toutes les notifications (`App.vue:181`) apparaissent sans
 `aria-live` : succès d'enregistrement, erreurs de validation, échecs serveur. Un utilisateur de
 lecteur d'écran n'est **jamais informé** du résultat de ses actions. Le seul `aria-live` de
 l'application est dans le panneau de l'assistant.
+
+![Messages de statut, avant/après : la même notification d'erreur, muette pour un lecteur d'écran, puis annoncée grâce à role="alert" et doublée d'une icône](audit_design_rgaa/rgaa-22-statut.png)
 
 **Fenêtres modales** (`BaseModal.vue`, `ConfirmModal.vue`) :
 
@@ -410,11 +427,15 @@ l'application est dans le panneau de l'assistant.
 Comme toutes les popins passent par ce composant (assistants, filtres, exports, confirmations),
 **une correction au même endroit les règle toutes**.
 
+![Fenêtres modales, avant/après : le focus s'échappe dans la liste masquée et Échap est sans effet, puis le dialogue nommé garde le focus et se ferme avec Échap](audit_design_rgaa/rgaa-22-modale.png)
+
 **Menus déroulants** (`DropdownMenuButton.vue`, utilisé notamment par le menu « Actions ») :
 
 - `role="menu"` est déclaré, mais sans le comportement attendu : pas d'`aria-expanded`, pas de
   flèches, pas d'Échap, pas de déplacement du focus ;
 - le panneau est téléporté en fin de `<body>`, donc Tab ne l'atteint jamais après l'ouverture.
+
+![Menus déroulants, avant/après : le menu Actions inatteignable au clavier, puis parcouru aux flèches, fermé par Échap et annoncé comme menu](audit_design_rgaa/rgaa-22-menu.png)
 
 **Actions à la souris seulement (critère 7.3) :**
 
@@ -430,6 +451,8 @@ Comme toutes les popins passent par ce composant (assistants, filtres, exports, 
 | Ouvrir l'aide « ? » | `<span>` au survol | Impossible |
 | « Ajouter une ligne… », redimensionner ou déplacer une colonne | `<tr @click>`, `mousedown` | Impossible |
 
+![Liste générique, avant/après : lignes et tri à la souris seulement et case désynchronisée, puis ligne focusable ouverte par Entrée, sélection par Espace et tri annoncé](audit_design_rgaa/rgaa-22-liste.png)
+
 **Rôles et états absents (critère 7.1)** :
 
 - **listes de choix** : `role="combobox"`, `listbox`, `option`, `aria-expanded`,
@@ -437,6 +460,8 @@ Comme toutes les popins passent par ce composant (assistants, filtres, exports, 
 - **onglets** : `tablist`, `tab`, `tabpanel`, `aria-selected` ;
 - **interrupteur** : `role="switch"` ;
 - **groupes du formulaire** : ni `fieldset`/`legend` ni `role="group"`.
+
+![Onglets, avant/après : de simples boutons dont l'état n'est signalé que par la couleur, puis un groupe d'onglets parcouru aux flèches et annoncé « sélectionné, 1 sur 4 »](audit_design_rgaa/rgaa-22-onglets.png)
 
 ### 2.3 Présentation (thématique 10)
 
@@ -460,6 +485,11 @@ Le correctif est une règle globale :
 
 On retire ensuite tous les `outline: none`.
 
+> **Corrigé en grande partie le 2026-12-23** par l'anneau global de la refonte ; restent les
+> `outline: none` cités ci-dessus (lot 1).
+
+![Focus visible, avant/après : une ombre à peine perceptible et un interrupteur sans focus visible à l'audit, puis l'anneau plein de 2 px sur les deux](audit_design_rgaa/rgaa-23-focus.png)
+
 **Adaptation au zoom (critères 10.4 et 10.11).** À 720 px de large, soit un zoom de 200 % sur un
 écran de 1440 px :
 
@@ -474,9 +504,13 @@ Il faut au moins :
 - passer le formulaire sur une colonne (paires libellé/champ empilées) ;
 - autoriser le défilement vertical du panneau de fiche.
 
+![Zoom à 200 %, avant/après à l'échelle 1/2 : menu trop large, champs tronqués et contenu coupé, puis menu replié en icônes et formulaire sur une colonne qui défile](audit_design_rgaa/rgaa-23-zoom.png)
+
 **Contenus au survol (critère 10.13).** L'infobulle « ? » ne s'ouvre qu'au survol et ne
 s'atteint pas au clavier. Les nombreux `title` (90 occurrences) n'apparaissent ni au clavier ni
 sur écran tactile.
+
+![Contenus au survol, avant/après : une aide « ? » réservée à la souris, puis un bouton focusable qui ouvre l'aide au focus et la relie au champ](audit_design_rgaa/rgaa-23-survol.png)
 
 ### 2.4 Formulaires (thématique 11) : le point le plus grave
 
@@ -503,11 +537,15 @@ La correction est simple et centrale :
   formulaire, et `aria-required` sur les widgets maison.
 - `SearchableSelect` et `SearchableMultiSelect` **reçoivent la prop `required` mais l'ignorent**.
 
+![Libellés, avant/après : un champ annoncé « zone d'édition » sans nom et un astérisque inexpliqué, puis un champ relié à son libellé, annoncé « obligatoire », et une légende de l'astérisque](audit_design_rgaa/rgaa-24-libelles.png)
+
 **Erreurs (critères 11.10 et 11.11).**
 
 - L'erreur s'affiche par une notification qui disparaît, loin du champ.
 - Il faudrait un message sous le champ, relié par `aria-describedby`, plus
   `aria-invalid="true"` et le focus envoyé sur le premier champ fautif.
+
+![Erreurs de saisie, avant/après : une notification éphémère loin du champ, puis un message sous le champ, une bordure d'erreur, le focus envoyé sur le champ et l'erreur annoncée](audit_design_rgaa/rgaa-24-erreurs.png)
 
 **Champs des listes.** Les cases à cocher des lignes, la case « tout sélectionner », les cellules
 éditées en ligne et le `<select>` d'ajout de `Many2ManyOrderedList` n'ont **aucun nom
@@ -515,7 +553,26 @@ accessible**.
 
 ---
 
+### 2.5 Structure de page (thématiques 6, 8, 9 et 12)
+
+Les constats de structure du tableau ci-dessus se corrigent ensemble, dans la coquille
+(`App.vue`, `NotebooksTree.vue`) et le formulaire générique :
+
+- un **titre de page** par écran, par exemple « 6A — Classes — Skolastix » (critère 8.6) ;
+- des **régions** `header`, `nav` et `main`, et un **`<h1>`** par écran, les groupes du formulaire
+  passant en `<h2>` (thématique 9) ;
+- un **lien d'évitement** « Aller au contenu », visible au premier <kbd>Tab</kbd> (critère 12.7) ;
+- des **liens explicites** : les « Ouvrir » du tableau de bord sont rattachés à l'intitulé de leur
+  ligne (critère 6.1).
+
+![Structure de page, avant/après : titre d'onglet identique partout, aucune région, titres h3 et h4 et liens « Ouvrir » ambigus, puis titre par écran, lien d'évitement, régions, h1 et h2, liens nommés](audit_design_rgaa/rgaa-25-structure.png)
+
 ## 3. Revue des widgets génériques, un par un
+
+**Maquettes.** Chaque widget est illustré par une maquette avant/après, sources dans
+[`audit_design_rgaa/maquettes-widgets.html`](audit_design_rgaa/maquettes-widgets.html), selon les
+mêmes conventions qu'au chapitre 2 : « avant » montre le widget tel qu'il est aujourd'hui, avec la
+charte de la refonte.
 
 Pour chaque widget : ce qu'il fait, ce qui manque par rapport à Odoo (référence naturelle, puisque
 l'architecture s'en inspire), puis le clavier, l'ARIA et le visuel.
@@ -574,6 +631,10 @@ l'architecture s'en inspire), puis le clavier, l'ARIA et le visuel.
 6. **Valeurs absentes des options** : les afficher à partir du `display_name` renvoyé par l'API,
    jamais les masquer.
 
+![Many2many, avant/après : la saisie « edu » ne trouve rien faute d'ignorer les accents, puis deux propositions Éducation…, « Rechercher plus… », « Créer » et « Créer et modifier… »](audit_design_rgaa/w-31-many2many.png)
+
+![Rechercher plus…, avant/après : une liste de 800 noms à faire défiler, puis une fenêtre de recherche avec filtre par classe et sélection multiple](audit_design_rgaa/w-31-rechercher-plus.png)
+
 ### 3.2 Many2one : `SearchableSelect.vue`
 
 - **Mêmes manques que le many2many** : pas de « Rechercher plus… », pas de création, pas de bouton
@@ -591,6 +652,8 @@ l'architecture s'en inspire), puis le clavier, l'ARIA et le visuel.
 
 → À traiter avec le composant commun de la §3.1. On y ajoute un bouton « Ouvrir » (flèche
 interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
+
+![Many2one, avant/après : valeur effacée au focus, deux listes ouvertes et croix inaccessible, puis valeur gardée et sélectionnée, bouton d'ouverture de la fiche, « Rechercher plus… » et « Créer… »](audit_design_rgaa/w-32-many2one.png)
 
 ### 3.3 Many2many ordonné : `Many2ManyOrderedList.vue`
 
@@ -610,6 +673,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   - En-têtes `<th>` vides ; `<select>` et cellules numériques sans libellé.
 - **Visuel.** Rouges en dur `#fef2f2`, `#fecaca`, `#fee2e2` ; une boîte bordée dans une boîte.
 
+![Many2many ordonné, avant/après : flèches et liste d'ajout sans recherche, puis poignée de glisser, ajout par recherche et retrait annulable](audit_design_rgaa/w-33-ordonne.png)
+
 ### 3.4 One2many possédé : `OwnedRelationField.vue`
 
 - **Fonctions.** Étiquettes ou petit tableau en lecture, plus un crayon ✏️ qui ouvre une fenêtre
@@ -622,6 +687,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
 - **Accessibilité.** Bouton emoji ✏️ / 👁 nommé par `title` seul ; ligne cliquable à la souris
   seulement.
 
+![One2many possédé, avant/après : des étiquettes et un crayon qui ouvre une fenêtre, puis une liste éditable directement dans la fiche](audit_design_rgaa/w-34-one2many.png)
+
 ### 3.5 `RelationBrowserField.vue` et `ListPreviewField.vue`
 
 - **`RelationBrowserField`** affiche une loupe seule, **sans résumé** de ce qui est lié (ni
@@ -630,6 +697,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
 - **`ListPreviewField`** hérite de tous les défauts de la liste générique (§2.2). Point
   d'attention : `disabled` ne coupe que la sélection multiple. Ajout, suppression et édition
   restent possibles si `listConfig` les autorise. **À vérifier côté droits.**
+
+![Relations, avant/après : une loupe seule et un aperçu modifiable en lecture seule, puis un bouton « 12 élèves » et un aperçu réellement en lecture seule](audit_design_rgaa/w-35-relation.png)
 
 ### 3.6 Booléen : `BaseToggle.vue`
 
@@ -642,6 +711,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   en dur.
 - **Incohérence** : `SystemSettingValueField` affiche le booléen par une case native brute.
 
+![Booléen, avant/après : un interrupteur sans nom, puis une case à cocher nommée, l'interrupteur étant réservé aux réglages à effet immédiat](audit_design_rgaa/w-36-booleen.png)
+
 ### 3.7 Durée, heure, créneau : `DurationInput`, `ClockTimeField`, `TimeslotPickerField`
 
 - 🟢 Ces widgets reposent sur des `<select>` ou `<input type="time">` natifs, utilisables au
@@ -652,6 +723,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   message.
 - 🟠 **`TimeslotPickerField`** propose les créneaux sur 24 h, soit 96 options au pas de
   15 minutes. Il devrait se limiter à la plage horaire de l'établissement.
+
+![Durée, heure et créneau, avant/après : champs sans bordure, 96 créneaux et correction silencieuse, puis champs bordés, créneaux bornés à la journée et message de correction](audit_design_rgaa/w-37-duree-heure.png)
 
 ### 3.8 Couleur : `ColorSwatchPicker.vue`
 
@@ -668,6 +741,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   harmonisée avec la nouvelle charte et contrastée avec un texte blanc ou noir. C'est utile aussi
   pour les cartes de cours de l'emploi du temps.
 
+![Couleur, avant/après : une pastille hors de l'ordre de tabulation et des couleurs nommées par leur code, puis un bouton « Bleu » et une grille parcourue aux flèches](audit_design_rgaa/w-38-couleur.png)
+
 ### 3.9 Image et webcam : `ImageField.vue`, `WebcamCaptureModal.vue`
 
 - **Photo d'élève avec `alt=""`** : il faudrait `alt="Photo de {nom}"`. Pas d'agrandissement au
@@ -679,12 +754,16 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
     coexistaient ;
   - hérite des défauts de `BaseModal`.
 
+![Image, avant/après : une photo au texte alternatif vide, puis une photo nommée, agrandissable, avec des actions explicites](audit_design_rgaa/w-39-image.png)
+
 ### 3.10 Fichier : `BinaryFileField.vue`
 
 - **Boutons emoji** 📥 (« boîte de réception », un sens faux pour « télécharger ») et 🗑, nommés
   par `title` seul.
 - **Taille dépassée** signalée par un `window.alert`, incohérent avec les notifications.
 - **Effacement sans confirmation** ni annulation. Pas de zone de glisser-déposer.
+
+![Fichier, avant/après : une alerte du navigateur et un effacement immédiat, puis une zone de dépôt, une erreur dans la page et un effacement annulable](audit_design_rgaa/w-310-fichier.png)
 
 ### 3.11 `SystemSettingValueField.vue`
 
@@ -698,6 +777,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
 - **Fond gris, bordure invisible** (§1.2 b). Champs inactifs à `opacity:.55`, qui rend le texte
   illisible : utiliser plutôt une couleur de texte secondaire.
 
+![Réglages et champs natifs, avant/après : une clé secrète impossible à relire et un champ inactif illisible, puis un bouton pour afficher la clé et un champ en lecture seule lisible](audit_design_rgaa/w-311-reglages.png)
+
 ### 3.13 Coquille et composants transverses
 
 - **Onglets du formulaire** : boutons simples, sans motif `tablist` ; l'onglet actif est signalé
@@ -706,6 +787,8 @@ interne) quand l'utilisateur a le droit de lecture sur le modèle cible.
   Couleur sarcelle `rgba(1,128,165)` étrangère à la charte.
 - **Pagination** `« ‹ › »` : boutons qui n'affichent qu'une icône, **sans aucun nom**, pas même un
   `title`.
+
+*Maquettes : les onglets au § 2.2, l'infobulle au § 2.3 ; la pagination est corrigée par la refonte (R5, R6).*
 
 ---
 

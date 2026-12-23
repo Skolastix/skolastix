@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquettes avant/après — widgets génériques Skolastix (chapitre 3)</title>
+<!-- Source des images du chapitre 3 de specs/audit_design_rgaa.md. Capture : capture.mjs.
+     « Avant » = comportement actuel (charte de la refonte R1–R6) ; « Après » = proposition. -->
+<link rel="stylesheet" href="maquettes-commun.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+</svg>
+
+<!-- =====================================================================
+     3.1 Many2many — recherche et propositions
+     ===================================================================== -->
+<figure class="cmp" id="w-31-many2many">
+  <h2 class="fig-title">3.1 — Many2many : propositions, recherche sans accents, création à la volée</h2>
+  <p class="fig-sub">Champ « Matières » d'un enseignant : l'utilisateur tape « edu ». La base contient « Éducation musicale » et « Éducation physique et sportive ».</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app" style="height:300px">
+        <div class="grid2"><span class="lab">Matières</span><span class="fld focus" style="flex-wrap:wrap;padding:4px 8px;gap:6px"><span class="tag">Mathématiques<span class="x"><svg class="ic s14"><use href="#i-x"/></svg></span></span>edu|<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="menu" style="margin:6px 0 0 72px"><div class="mi muted">Aucun résultat trouvé</div></div>
+        <div class="stack" style="position:absolute;left:14px;right:14px;bottom:14px">
+          <div class="row wrap"><span class="ko">« edu » ≠ « Édu »</span><span class="ko">toutes les options chargées d'avance</span><span class="ko">pas de « Rechercher plus… »</span><span class="ko">pas de création</span></div>
+          <div class="sr" style="background:#F4F4F5;color:#3F3F46"><svg class="ic s14"><use href="#i-info"/></svg><span>Sans saisie, la liste montre <b>toutes</b> les matières, y compris celles déjà choisies (cochées), sur toute la largeur du champ ; un clic coche ou décoche sans fermer la liste.</span></div>
+        </div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après · inspiré du many2many_tags d'Odoo</div>
+      <div class="panel"><div class="app" style="height:300px">
+        <div class="grid2"><span class="lab">Matières</span><span class="fld focus" style="flex-wrap:wrap;padding:4px 8px;gap:6px"><span class="tag"><span class="dotc" style="background:#3B82F6"></span>Mathématiques<span class="x"><svg class="ic s14"><use href="#i-x"/></svg></span></span>edu|</span></div>
+        <div class="menu" style="margin:6px 0 0 72px;width:300px">
+          <div class="mi hl"><span><mark>Édu</mark>cation musicale</span></div>
+          <div class="mi"><span><mark>Édu</mark>cation physique et sportive</span></div>
+          <div class="sep"></div>
+          <div class="mi act"><svg class="ic s14"><use href="#i-search"/></svg>Rechercher plus…</div>
+          <div class="mi act"><svg class="ic s14"><use href="#i-plus"/></svg>Créer « edu »</div>
+          <div class="mi act"><svg class="ic s14"><use href="#i-edit"/></svg>Créer et modifier…</div>
+        </div>
+        <div class="sr good" style="position:absolute;left:14px;right:14px;bottom:14px"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Matières, liste déroulante modifiable, développée. Éducation musicale, 1 sur 2.</b> » Recherche serveur, insensible aux accents, déjà choisis exclus, 8 résultats au plus.</span></div>
+      </div></div>
+      <ul class="notes"><li>Choisir une proposition ferme la liste et vide la saisie ; la sélection multiple passe par « Rechercher plus… ».</li><li>Étiquette à la couleur de l'enregistrement s'il en a une ; bouton de retrait nommé « Retirer Mathématiques ».</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.1 Many2many — Rechercher plus…
+     ===================================================================== -->
+<figure class="cmp" id="w-31-rechercher-plus">
+  <h2 class="fig-title">3.1 — Many2many : « Rechercher plus… » pour les longues listes</h2>
+  <p class="fig-sub">Ajouter des élèves de 6A à un groupe, dans un établissement de 800 élèves.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app" style="height:310px">
+        <div class="grid2"><span class="lab">Élèves</span><span class="fld focus"><span class="ph">-- Choisir --</span><span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="menu" style="margin:6px 0 0 56px">
+          <div class="mi"><span style="width:14px"></span>ABADIE Léo</div><div class="mi"><span style="width:14px"></span>ABBAS Inès</div><div class="mi"><span style="width:14px"></span>ADAM Clara</div><div class="mi"><span style="width:14px"></span>AIT ALI Yanis</div><div class="mi"><span style="width:14px"></span>ALBERT Jade</div><div class="mi muted">… 794 autres</div>
+        </div>
+        <div class="row wrap" style="position:absolute;left:14px;bottom:14px"><span class="ko">défilement d'une liste de 800 noms</span><span class="ko">ni classe, ni filtre</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après · fenêtre de recherche (liste générique en mode sélection)</div>
+      <div class="panel"><div class="app" style="height:310px;padding:0;background:#E4E4E7">
+        <div class="dialog" style="width:auto;margin:12px">
+          <div class="dh">Ajouter des élèves<span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-x"/></svg></span></div>
+          <div class="db" style="padding:10px 12px;gap:6px">
+            <div class="row"><span class="fld" style="flex:1"><svg class="ic s14" style="color:#68686F"><use href="#i-search"/></svg>mar</span><span class="btn sm"><svg class="ic s14"><use href="#i-filter"/></svg>Classe : 6A</span></div>
+            <table class="tbl"><tr><th style="width:30px"><span class="cb"></span></th><th>Nom</th><th>Classe</th></tr>
+              <tr class="sel"><td><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span></td><td>MARTIN Léa</td><td>6A</td></tr>
+              <tr class="sel"><td><span class="cb on"><svg class="ic"><use href="#i-check"/></svg></span></td><td>MARCHAND Tom</td><td>6A</td></tr>
+              <tr><td><span class="cb"></span></td><td>MARIE Lou</td><td>6A</td></tr></table>
+          </div>
+          <div class="df" style="padding:8px 12px"><span class="btn sm">Annuler</span><span class="btn sm p">Ajouter (2)</span></div>
+        </div>
+      </div></div>
+      <ul class="notes"><li>Réutilise <code>GenericListModal</code> (déjà employé par le one2many) : recherche, filtres, regroupement, sélection multiple.</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.2 Many2one
+     ===================================================================== -->
+<figure class="cmp" id="w-32-many2one">
+  <h2 class="fig-title">3.2 — Many2one : garder la valeur, ouvrir la fiche liée, fermer au Tab</h2>
+  <p class="fig-sub">Champ « Établissement » (valeur : Collège Jean Jaurès). L'utilisateur y arrive avec <span class="kbd">Tab</span>, puis continue avec <span class="kbd">Tab</span>.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app" style="height:280px">
+        <div class="grid2"><span class="lab">Établissement <span class="req">*</span></span><span class="fld"><span class="ph">-- Choisir --</span><span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span><span class="lab">Professeur principal</span><span class="fld focus"><span class="ph">-- Choisir --</span><span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="menu" style="position:absolute;left:168px;top:50px;width:200px"><div class="mi sel">Collège Jean Jaurès</div><div class="mi">Lycée Jean Jaurès</div></div>
+        <div class="menu" style="position:absolute;left:300px;top:92px;width:200px"><div class="mi">Prof Teacher 1</div><div class="mi">Prof Teacher 2</div></div>
+        <div class="row wrap" style="position:absolute;left:14px;bottom:14px;right:14px"><span class="ko">valeur effacée à l'affichage au focus</span><span class="ko">deux listes ouvertes</span><span class="ko">× d'effacement : souris seulement</span><span class="ko">pas d'accès à la fiche liée</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app" style="height:280px">
+        <div class="grid2"><span class="lab">Établissement <span class="req">*</span></span><span class="fld focus"><span style="background:#CFE8E4">Collège Jean Jaurès</span><span class="end"><span class="ibtn ghost t24" title="Effacer"><svg class="ic s14"><use href="#i-x"/></svg></span><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-ext"/></svg></span><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span><span class="lab">Professeur principal</span><span class="fld"><span class="ph">Choisir…</span><span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="menu" style="position:absolute;left:168px;top:50px;width:230px"><div class="mi sel"><svg class="ic s14"><use href="#i-check"/></svg>Collège Jean Jaurès</div><div class="mi">Lycée Jean Jaurès</div><div class="sep"></div><div class="mi act"><svg class="ic s14"><use href="#i-search"/></svg>Rechercher plus…</div><div class="mi act"><svg class="ic s14"><use href="#i-plus"/></svg>Créer…</div></div>
+        <div class="row wrap" style="position:absolute;left:14px;bottom:14px;right:14px"><span class="ok">valeur gardée et sélectionnée</span><span class="ok"><span class="kbd">Tab</span> ferme la liste</span><span class="ok">bouton « Ouvrir la fiche »</span><span class="ok">effacer : bouton nommé</span></div>
+      </div></div>
+      <ul class="notes"><li>Le bouton d'ouverture n'apparaît que si l'utilisateur a le droit de lecture sur le modèle cible.</li><li>Même composant combobox que le many2many (§ 3.1) ; la prop <code>required</code> devient <code>aria-required</code>.</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.3 Many2many ordonné
+     ===================================================================== -->
+<figure class="cmp" id="w-33-ordonne">
+  <h2 class="fig-title">3.3 — Many2many ordonné : réordonner à la souris et au clavier, ajouter en cherchant, annuler un retrait</h2>
+  <p class="fig-sub">Liste ordonnée des salles préférées d'un cours.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app stack">
+        <table class="tbl"><tr><th style="width:62px"></th><th>Salle</th><th style="width:34px"></th></tr>
+          <tr><td><span class="row" style="gap:2px"><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-up"/></svg></span><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></td><td>Salle 101</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr>
+          <tr><td><span class="row" style="gap:2px"><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-up"/></svg></span><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></td><td>Salle 104</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr></table>
+        <div class="row"><span class="fld" style="flex:1"><span class="ph">-- Ajouter --</span><span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span><span class="btn sm">Ajouter</span></div>
+        <div class="row wrap"><span class="ko">un élément à la fois, sans recherche</span><span class="ko">retrait immédiat, sans retour</span><span class="ko">liste d'ajout sans libellé</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app stack">
+        <table class="tbl"><tr><th style="width:86px"></th><th>Salle</th><th style="width:34px"></th></tr>
+          <tr><td><span class="row" style="gap:2px"><svg class="ic s14" style="color:#68686F;cursor:grab"><use href="#i-grip"/></svg><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-up"/></svg></span><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></td><td>Salle 104</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr>
+          <tr><td><span class="row" style="gap:2px"><svg class="ic s14" style="color:#68686F"><use href="#i-grip"/></svg><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-up"/></svg></span><span class="ibtn t24"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></td><td>Salle 101</td><td><span class="ibtn t24"><svg class="ic s14"><use href="#i-x"/></svg></span></td></tr></table>
+        <div class="fld"><svg class="ic s14" style="color:#68686F"><use href="#i-plus"/></svg><span class="ph">Ajouter une salle… (recherche)</span></div>
+        <div class="row" style="background:#18181B;color:#fff;border-radius:8px;padding:7px 10px;font-size:12.5px;gap:10px">Salle 102 retirée.<span class="spacer"></span><span style="color:#5EEAD4;font-weight:600;display:inline-flex;gap:4px;align-items:center"><svg class="ic s14"><use href="#i-undo"/></svg>Annuler</span></div>
+      </div></div>
+      <ul class="notes"><li>Poignée pour glisser ; les flèches restent pour le clavier. Ajout par le composant d'autocomplétion du § 3.1.</li><li>Corrige aussi un bogue : un clic sur ▲▼✕ remontait à la ligne et ouvrait son écran.</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.4 One2many possédé
+     ===================================================================== -->
+<figure class="cmp" id="w-34-one2many">
+  <h2 class="fig-title">3.4 — One2many possédé : éditer les lignes dans la fiche</h2>
+  <p class="fig-sub">Parties de classe d'une classe (lignes qui n'existent pas sans la classe).</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app stack" style="min-height:220px">
+        <div class="grid2"><span class="lab">Parties de classe</span><span class="row"><span class="fld ghost row wrap" style="padding:0;gap:6px;flex:1"><span class="tag plain">Groupe 1</span><span class="tag plain">Groupe 2</span><span class="tag plain">Nouveau</span></span><span class="ibtn"><svg class="ic s14"><use href="#i-edit"/></svg></span></span></div>
+        <div class="sr" style="background:#F4F4F5;color:#3F3F46"><svg class="ic s14"><use href="#i-info"/></svg><span>Le crayon ouvre une <b>fenêtre</b> avec la liste ; une ligne ajoutée apparaît « Nouveau » jusqu'à l'enregistrement.</span></div>
+        <div class="row wrap"><span class="ko">tout passe par une popin</span><span class="ko">crayon nommé par son seul <code>title</code></span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après · liste éditable dans la fiche</div>
+      <div class="panel"><div class="app stack" style="min-height:220px">
+        <div class="h">Parties de classe</div>
+        <table class="tbl"><tr><th>Nom</th><th>Effectif</th><th style="width:34px"></th></tr>
+          <tr><td>Groupe 1</td><td>14</td><td><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-trash"/></svg></span></td></tr>
+          <tr><td>Groupe 2</td><td>14</td><td><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-trash"/></svg></span></td></tr>
+          <tr><td><span class="fld focus" style="min-height:28px">Groupe 3</span></td><td><span class="fld" style="min-height:28px;width:60px"></span></td><td></td></tr></table>
+        <span class="link row" style="gap:6px"><svg class="ic s14"><use href="#i-plus"/></svg>Ajouter une ligne</span>
+      </div></div>
+      <ul class="notes"><li>Réutilise <code>ListPreviewField</code> / la liste générique en mode intégré ; la popin reste possible par option.</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.5 RelationBrowserField / ListPreviewField
+     ===================================================================== -->
+<figure class="cmp" id="w-35-relation">
+  <h2 class="fig-title">3.5 — Relations : résumer ce qui est lié (RelationBrowserField) et respecter la lecture seule (ListPreviewField)</h2>
+  <p class="fig-sub">Fiche d'un groupe : élèves rattachés, puis aperçu de liste en lecture seule.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app stack">
+        <div class="grid2"><span class="lab">Élèves</span><span><span class="ibtn"><svg class="ic s14"><use href="#i-search"/></svg></span></span></div>
+        <div class="sr bad"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Parcourir, bouton</b> » : combien d'élèves ? Vide en lecture seule, rien ne s'affiche, pas même « — ».</span></div>
+        <div class="h" style="margin-top:4px">Aperçu (fiche en lecture seule)</div>
+        <table class="tbl"><tr><th>Élève</th><th style="width:34px"></th></tr><tr><td>MARTIN Léa</td><td><span class="ibtn ghost t24" style="color:#B91C1C"><svg class="ic s14"><use href="#i-trash"/></svg></span></td></tr></table>
+        <span class="link row" style="gap:6px"><svg class="ic s14"><use href="#i-plus"/></svg>Ajouter une ligne…</span>
+        <div class="row wrap"><span class="ko"><code>disabled</code> ne coupe que la sélection multiple</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app stack">
+        <div class="grid2"><span class="lab">Élèves</span><span><span class="btn sm"><svg class="ic s14"><use href="#i-users"/></svg>12 élèves<svg class="ic s14"><use href="#i-chevron-right"/></svg></span></span></div>
+        <div class="sr good"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Élèves : 12 élèves, bouton</b> » ; vide : « 0 élève » ou « — » en lecture seule.</span></div>
+        <div class="h" style="margin-top:4px">Aperçu (fiche en lecture seule)</div>
+        <table class="tbl"><tr><th>Élève</th></tr><tr><td>MARTIN Léa</td></tr></table>
+        <div class="row wrap"><span class="ok">lecture seule : ni ajout, ni suppression, ni édition</span></div>
+      </div></div>
+      <ul class="notes"><li>Sur le modèle du « bouton intelligent » d'Odoo. Pour la lecture seule, à vérifier aussi côté droits (§ 3.5).</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.6 Booléen
+     ===================================================================== -->
+<figure class="cmp" id="w-36-booleen">
+  <h2 class="fig-title">3.6 — Booléen : une case à cocher nommée ; l'interrupteur pour les réglages immédiats</h2>
+  <p class="fig-sub">Champ « Exclure de la remontée STS » d'une fiche Classe, enregistrée par le bouton « Enregistrer ».</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant (après la refonte)</div>
+      <div class="panel"><div class="app stack">
+        <div class="grid2"><span class="lab">Exclure de la remontée STS</span><span class="row"><span class="focus" style="width:40px;height:22px;border-radius:11px;background:#F4F4F5;border:1px solid #8A8A93;position:relative;display:inline-block"><span style="position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #D4D4D8"></span></span>Non</span></div>
+        <div class="sr bad"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>case à cocher, non cochée</b> » : sans nom (le libellé n'est pas associé). « Oui / Non » ne sont cliquables qu'à la souris. Un interrupteur suggère un effet immédiat, alors que rien n'est appliqué avant « Enregistrer ».</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app stack">
+        <div class="grid2"><span class="lab">Exclure de la remontée STS</span><span class="row"><span class="focus" style="width:18px;height:18px;border:1.5px solid #8A8A93;border-radius:4px;background:#fff;display:inline-block"></span></span></div>
+        <div class="sr good"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Exclure de la remontée STS, case à cocher, non cochée</b> » ; un clic sur le libellé coche la case.</span></div>
+        <div class="row" style="border-top:1px solid #E4E4E7;padding-top:10px"><span class="lab">Réglage immédiat (paramètres) :</span><span style="width:40px;height:22px;border-radius:11px;background:#0F766E;position:relative;display:inline-block"><span style="position:absolute;left:20px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff"></span></span><span class="small">Activé</span><span class="spacer"></span><code class="small">role="switch"</code></div>
+      </div></div>
+      <ul class="notes"><li>Case à cocher par défaut, interrupteur par <code>widget</code>, comme le <code>boolean_toggle</code> d'Odoo. Même rendu dans <code>SystemSettingValueField</code>.</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.7 Durée, heure, créneau
+     ===================================================================== -->
+<figure class="cmp" id="w-37-duree-heure">
+  <h2 class="fig-title">3.7 — Durée, heure, créneau : des champs bordés, des choix bornés, une correction annoncée</h2>
+  <p class="fig-sub">Créneau de début d'un cours, dans un établissement ouvert de 8 h à 18 h ; l'utilisateur saisit 19:00.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app" style="height:290px">
+        <div class="grid2"><span class="lab">Durée</span><span class="fld ghost">1 h 30<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span><span class="lab">Début</span><span class="fld ghost" style="box-shadow:0 0 0 2px rgba(15,118,110,.15)">18:00</span><span class="lab">Créneau</span><span class="fld ghost">08:00<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="menu" style="position:absolute;left:66px;top:130px;width:120px;height:86px;overflow:hidden"><div class="mi">00:00</div><div class="mi">00:15</div><div class="mi">00:30</div></div>
+        <div class="row wrap" style="position:absolute;left:14px;bottom:14px;right:14px"><span class="ko">bordure transparente au repos</span><span class="ko">96 créneaux, de 00:00 à 23:45</span><span class="ko">19:00 ramené à 18:00 sans le dire</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app" style="height:290px">
+        <div class="grid2" style="align-items:start"><span class="lab" style="padding-top:9px">Durée</span><span class="fld">1 h 30<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span><span class="lab" style="padding-top:9px">Début</span><span class="stack" style="gap:4px"><span class="fld focus"><svg class="ic s14" style="color:#68686F"><use href="#i-clock"/></svg>18:00</span><span class="row small" style="color:#B45309;gap:5px"><svg class="ic s14"><use href="#i-info"/></svg>19:00 ramené à 18:00, fin de la journée.</span></span><span class="lab" style="padding-top:9px">Créneau</span><span class="fld">08:00<span class="end"><svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="row wrap" style="position:absolute;left:14px;bottom:14px;right:14px"><span class="ok">bordure de champ ≥ 3:1</span><span class="ok">créneaux de 08:00 à 18:00 seulement</span><span class="ok">message relié (<code>aria-describedby</code>)</span></div>
+      </div></div>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.8 Couleur
+     ===================================================================== -->
+<figure class="cmp" id="w-38-couleur">
+  <h2 class="fig-title">3.8 — Couleur : un vrai bouton, des pastilles nommées, une grille au clavier</h2>
+  <p class="fig-sub">Couleur d'une classe ; l'utilisateur ouvre le sélecteur au clavier.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant (après la refonte)</div>
+      <div class="panel"><div class="app" style="height:260px">
+        <div class="grid2"><span class="lab">Couleur</span><span class="row"><span class="badfocus" style="width:24px;height:24px;border-radius:50%;background:#3498DB;display:inline-block"></span></span></div>
+        <div class="menu" style="position:absolute;left:84px;top:52px;width:200px;padding:10px"><div style="display:grid;grid-template-columns:repeat(6,24px);gap:6px">
+          <span style="background:#F87171;height:24px;border-radius:50%"></span><span style="background:#F97316;height:24px;border-radius:50%"></span><span style="background:#F59E0B;height:24px;border-radius:50%"></span><span style="background:#22C55E;height:24px;border-radius:50%"></span><span style="background:#14B8A6;height:24px;border-radius:50%"></span><span style="background:#3B82F6;height:24px;border-radius:50%"></span>
+          <span style="background:#8B5CF6;height:24px;border-radius:50%"></span><span style="background:#EC4899;height:24px;border-radius:50%"></span><span style="background:#6B7280;height:24px;border-radius:50%"></span><span style="background:#059669;height:24px;border-radius:50%"></span><span style="background:#DC2626;height:24px;border-radius:50%"></span><span style="background:#374151;height:24px;border-radius:50%"></span></div>
+          <div class="row" style="margin-top:8px"><span class="muted">#</span><span class="fld" style="min-height:26px;flex:1">3498DB</span></div></div>
+        <div class="row wrap" style="position:absolute;left:14px;bottom:14px;right:14px"><span class="ko">déclencheur <code>&lt;div&gt;</code> : hors de l'ordre de tabulation</span><span class="ko">pastilles nommées « #3B82F6 »</span><span class="ko">code hexa sans libellé ni contrôle</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app" style="height:260px">
+        <div class="grid2"><span class="lab">Couleur</span><span><span class="btn sm"><span class="dotc" style="background:#3B82F6;width:14px;height:14px;margin:0"></span>Bleu<svg class="ic s14"><use href="#i-chevron-down"/></svg></span></span></div>
+        <div class="menu" style="position:absolute;left:84px;top:52px;width:220px;padding:10px"><div style="display:grid;grid-template-columns:repeat(6,24px);gap:8px">
+          <span style="background:#F87171;height:24px;border-radius:50%"></span><span style="background:#F97316;height:24px;border-radius:50%"></span><span style="background:#F59E0B;height:24px;border-radius:50%"></span><span style="background:#22C55E;height:24px;border-radius:50%"></span><span style="background:#14B8A6;height:24px;border-radius:50%"></span><span class="focus" style="background:#3B82F6;height:24px;border-radius:50%;box-shadow:0 0 0 2px #fff inset"></span>
+          <span style="background:#8B5CF6;height:24px;border-radius:50%"></span><span style="background:#EC4899;height:24px;border-radius:50%"></span><span style="background:#6B7280;height:24px;border-radius:50%"></span><span style="background:#059669;height:24px;border-radius:50%"></span><span style="background:#DC2626;height:24px;border-radius:50%"></span><span style="background:#374151;height:24px;border-radius:50%"></span></div>
+          <div class="stack" style="margin-top:8px;gap:3px"><span class="small muted">Code hexadécimal</span><span class="fld" style="min-height:26px">#3B82F6</span></div></div>
+        <div class="sr good" style="position:absolute;left:14px;right:14px;bottom:14px"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Bleu, 6 sur 12, sélectionné</b> » ; <span class="kbd">←</span><span class="kbd">→</span><span class="kbd">↑</span><span class="kbd">↓</span> dans la grille, <span class="kbd">Entrée</span> choisit, <span class="kbd">Échap</span> referme sur le bouton.</span></div>
+      </div></div>
+      <ul class="notes"><li>Palette de 12 teintes harmonisée avec la charte, chacune lisible sous un texte blanc ou noir (utile aux cartes de cours).</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.9 Image et webcam
+     ===================================================================== -->
+<figure class="cmp" id="w-39-image">
+  <h2 class="fig-title">3.9 — Image : une photo nommée, agrandissable, aux actions explicites</h2>
+  <p class="fig-sub">Photo d'identité d'une élève, Léa Martin.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app stack">
+        <div class="row" style="align-items:flex-start;gap:14px"><div style="width:84px;height:108px;border-radius:4px;background:linear-gradient(#D4D4D8,#A1A1AA);display:grid;place-items:center;color:#fff"><svg class="ic" style="width:42px;height:42px"><use href="#i-user"/></svg></div>
+        <div class="stack" style="gap:6px"><span class="btn sm"><svg class="ic s14"><use href="#i-camera"/></svg>Photo</span><span class="btn sm">Parcourir…</span></div></div>
+        <div class="code">&lt;img src="…" <span class="x">alt=""</span>&gt;   <span class="c">← image décorative ?</span></div>
+        <div class="sr bad"><svg class="ic s14"><use href="#i-volume"/></svg><span>Lecteur d'écran : <b>rien</b> pour la photo. Pas d'agrandissement : il faut l'ouvrir ailleurs pour vérifier un visage.</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app stack">
+        <div class="row" style="align-items:flex-start;gap:14px"><div style="width:84px;height:108px;border-radius:4px;background:linear-gradient(#D4D4D8,#A1A1AA);display:grid;place-items:center;color:#fff;position:relative"><svg class="ic" style="width:42px;height:42px"><use href="#i-user"/></svg><span class="ibtn t24 focus" style="position:absolute;right:4px;bottom:4px"><svg class="ic s14"><use href="#i-max"/></svg></span></div>
+        <div class="stack" style="gap:6px"><span class="btn sm"><svg class="ic s14"><use href="#i-camera"/></svg>Prendre une photo</span><span class="btn sm"><svg class="ic s14"><use href="#i-upload"/></svg>Remplacer…</span><span class="btn sm d"><svg class="ic s14"><use href="#i-trash"/></svg>Supprimer</span></div></div>
+        <div class="code">&lt;img src="…" <span class="k">alt="Photo de Léa Martin"</span>&gt;</div>
+        <div class="sr good"><svg class="ic s14"><use href="#i-volume"/></svg><span>« <b>Photo de Léa Martin, image</b> », puis « <b>Agrandir la photo, bouton</b> » (ouvre une visionneuse, <span class="kbd">Échap</span> la ferme).</span></div>
+      </div></div>
+      <ul class="notes"><li>Webcam : message d'erreur en <code>role="alert"</code>, identifiant de masque SVG unique par instance.</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.10 Fichier
+     ===================================================================== -->
+<figure class="cmp" id="w-310-fichier">
+  <h2 class="fig-title">3.10 — Fichier : déposer, signaler l'erreur dans la page, pouvoir annuler</h2>
+  <p class="fig-sub">Pièce jointe d'un import ; l'utilisateur choisit un fichier de 12 Mo pour une limite de 10 Mo, puis efface l'ancien fichier.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app stack" style="min-height:240px">
+        <div class="row"><span class="btn sm">Parcourir…</span><span>rapport.pdf</span><span class="ibtn t24"><svg class="ic s14"><use href="#i-download"/></svg></span><span class="ibtn t24"><svg class="ic s14"><use href="#i-trash"/></svg></span></div>
+        <div style="align-self:center;border:1px solid #A1A1AA;background:#F4F4F5;width:300px;font-size:12px;box-shadow:0 8px 20px rgba(0,0,0,.25)"><div style="background:#E4E4E7;padding:4px 8px;font-weight:600">localhost:3000 indique</div><div style="padding:10px">« donnees.csv » dépasse la taille maximale autorisée (10 Mo).</div><div style="padding:0 10px 10px;text-align:right"><span class="btn sm">OK</span></div></div>
+        <div class="row wrap"><span class="ko"><code>window.alert</code> du navigateur</span><span class="ko">corbeille : effacement immédiat</span><span class="ko">pas de dépôt par glisser</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app stack" style="min-height:240px">
+        <div style="border:1.5px dashed #8A8A93;border-radius:8px;padding:14px;text-align:center;color:#3F3F46" class="stack"><span class="row" style="justify-content:center;gap:6px"><svg class="ic s18"><use href="#i-upload"/></svg>Déposez un fichier ici ou <span class="link">parcourez</span></span><span class="small muted">10 Mo au plus</span></div>
+        <div class="row small" style="color:#B91C1C;gap:6px"><svg class="ic s14"><use href="#i-alert"/></svg>« donnees.csv » pèse 12 Mo : la limite est de 10 Mo.</div>
+        <div class="row" style="background:#18181B;color:#fff;border-radius:8px;padding:7px 10px;font-size:12.5px;gap:10px"><svg class="ic s14"><use href="#i-paperclip"/></svg>rapport.pdf effacé.<span class="spacer"></span><span style="color:#5EEAD4;font-weight:600;display:inline-flex;gap:4px;align-items:center"><svg class="ic s14"><use href="#i-undo"/></svg>Annuler</span></div>
+      </div></div>
+      <ul class="notes"><li>Boutons nommés « Télécharger rapport.pdf », « Effacer rapport.pdf » ; erreur reliée au champ et annoncée (<code>role="alert"</code>).</li></ul>
+    </div>
+  </div>
+</figure>
+
+<!-- =====================================================================
+     3.11 / 3.12 Réglages système et champs natifs
+     ===================================================================== -->
+<figure class="cmp" id="w-311-reglages">
+  <h2 class="fig-title">3.11 et 3.12 — Réglage secret consultable, champs inactifs lisibles</h2>
+  <p class="fig-sub">Clé d'API d'un fournisseur (réglage système), puis un champ en lecture seule d'une fiche.</p>
+  <div class="cols">
+    <div>
+      <div class="col-label b"><span class="dot"></span>Avant</div>
+      <div class="panel"><div class="app stack">
+        <div class="grid2"><span class="lab">Clé d'API</span><span class="fld">••••••••••••••••</span><span class="lab">Activer l'envoi</span><span><input type="checkbox" style="width:13px;height:13px"></span></div>
+        <div class="row wrap"><span class="ko">impossible de relire une clé saisie</span><span class="ko">case native brute, sans libellé associé</span></div>
+        <div class="grid2" style="margin-top:6px"><span class="lab" style="opacity:.55">Établissement</span><span class="fld ro" style="opacity:.55">Collège Jean Jaurès</span></div>
+        <div class="row wrap"><span class="ko">champ inactif à <code>opacity: .55</code> : texte sous 4,5:1</span></div>
+      </div></div>
+    </div>
+    <div class="after-wrap">
+      <div class="col-label a"><span class="dot"></span>Après</div>
+      <div class="panel"><div class="app stack">
+        <div class="grid2"><span class="lab">Clé d'API</span><span class="fld">••••••••••••••••<span class="end"><span class="ibtn ghost t24"><svg class="ic s14"><use href="#i-eye"/></svg></span></span></span><span class="lab">Activer l'envoi</span><span><span style="width:18px;height:18px;border:1.5px solid #8A8A93;border-radius:4px;display:inline-block;vertical-align:middle"></span></span></div>
+        <div class="row wrap"><span class="ok">« Afficher la clé, bouton » (<code>aria-pressed</code>)</span><span class="ok">même case que les autres booléens</span></div>
+        <div class="grid2" style="margin-top:6px"><span class="lab">Établissement</span><span class="fld ro" style="color:#3F3F46">Collège Jean Jaurès</span></div>
+        <div class="row wrap"><span class="ok">lecture seule : fond atténué, texte secondaire à 10:1</span></div>
+      </div></div>
+    </div>
+  </div>
+</figure>
+
+</body>
+</html>
