@@ -753,8 +753,8 @@ chaque cours non encore placé, mais **ne touche jamais aux salles** (voir §8.2
 s'arrête dès qu'une première solution réalisable est trouvée (généralement en quelques secondes),
 avec un plafond de sécurité de 5 minutes si aucune solution réalisable n'est trouvée.
 
-**Comprendre le score affiché (`Score : ?H / ?M / ?S`)**, visible en permanence dans le
-Visualiseur (§9.1). Ses trois niveaux se lisent **dans l'ordre** : M ne compte qu'à H égal, et S
+**Comprendre le score affiché (`Score : ?H / ?M / ?S`)**, visible dans les réglages de la grille
+du Visualiseur, rubrique « Provisoire » (§9.1). Ses trois niveaux se lisent **dans l'ordre** : M ne compte qu'à H égal, et S
 qu'à H et M égaux.
 - **H (Hard)** = violations de contraintes **dures**. `0` = aucune violation dure — c'est
   l'objectif minimal. Un cours non placé ou une salle non résolue comptent chacun pour un point
@@ -769,8 +769,9 @@ qu'à H et M égaux.
 - **S (stabilité)** = nombre de cours éloignés de la place qu'ils occupaient avant le calcul. Il
   ne sert qu'à départager deux solutions égales sur H et M : le moteur ne sacrifie jamais un
   objectif pour éviter de déplacer un cours.
-- La liste des cours **encore non placés** reste visible dans le panneau latéral du Visualiseur —
-  c'est elle qu'il faut positionner à la main si le placement automatique n'a pas tout résolu.
+- La liste des cours **encore non placés** reste visible dans le volet « Cours à planifier » du
+  Visualiseur — c'est elle qu'il faut positionner à la main si le placement automatique n'a pas
+  tout résolu. Le sélecteur de chaque ressource indique combien de ses cours restent à placer.
 
 ### 8.2 Attribuer les salles
 
@@ -806,30 +807,114 @@ consulterez le plus souvent au quotidien.
 ### 9.1 Visualiseur (grille EDT)
 
 <!-- SCREENSHOT: timetable-grid -->
-![Grille de l'emploi du temps](screenshots/chef_etablissement/timetable-grid.png)
+![Grille de l'emploi du temps d'une classe](screenshots/chef_etablissement/timetable-grid.png)
 
-**Filtres de ressources** (menus déroulants à cases à cocher, cumulatifs) : Établissement,
-👨‍🏫 Enseignants, 🧑‍💼 Personnel non enseignant, 🎒 Classes, 🏢 Salles — si aucune ressource
-n'est cochée, tous les cours s'affichent. **Semaine** (Toutes / A / B) et **Période** filtrent en
-plus par découpage temporel.
+Le visualiseur occupe tout l'écran, sans marge autour de la grille. Au-dessus, la **barre de
+filtres** ne garde que ce qui change à chaque instant : *quelles ressources regarder*. Tout le reste (semaines, période, présentation, aides au placement) se règle dans un
+panneau ouvert par l'**engrenage**, en bout de barre.
 
-**Options d'affichage** :
-- **Ciblage auto** : en cliquant sur un cours, sélectionne automatiquement ses ressources
-  (classe, enseignant...) pour filtrer la vue sur elles.
-- **Placement assisté** : n'agit que si un seul cours est sélectionné — colore chaque créneau de
-  la grille selon le score qu'obtiendrait ce cours s'il y était déplacé (vert = optimal, orange =
-  sous-optimal, rouge = conflit), avec le détail des contraintes respectées/violées au survol.
-  Pratique pour trouver à la main une bonne place à un cours non placé ou à déplacer.
-- **Affichage Compact / Détaillé** : en Compact, les cours composés masquent leurs enfants
-  (§6.7) ; en Détaillé, ce sont les cours parents composés qui sont masqués au profit du détail
-  de leurs enfants.
-- **Mise en page** : assemblé sur la grille / une colonne par ressource / une grille par
-  ressource — utile en particulier avec plusieurs ressources sélectionnées à la fois.
+#### Choisir les ressources affichées
 
-**Score et réinitialisation** : le score `?H / ?M / ?S` (voir [§8.1](#81-placement-automatique)
-pour son interprétation) reste affiché en permanence ; le survol du score détaille les
-contraintes en cause. Le bouton « Réinitialiser » dépose tous les cours de la grille — à utiliser
-avec précaution.
+Un sélecteur par type de ressource : **Établissement** (s'il y en a plusieurs), **Enseignants**,
+**Personnels**, **Classes**, **Salles**. Chacun résume sa sélection (« Tous », le nom de la
+ressource, « 3 sélectionnés »). Les sélecteurs se cumulent ; si rien n'est coché nulle part, tous
+les cours s'affichent. À l'ouverture, le visualiseur montre la première classe.
+
+<!-- SCREENSHOT: timetable-resource-picker -->
+![Visualiseur — sélecteur de classes avec recherche](screenshots/chef_etablissement/timetable-resource-picker.png)
+
+Dans le menu d'un sélecteur :
+- **Rechercher…** filtre la liste au fil de la frappe, sans tenir compte des majuscules ni des
+  accents ; le nombre de résultats s'affiche à côté (« 5 sur 8 »), et « Cocher les 5 résultats »
+  ne coche que ceux-là ;
+- les ressources déjà cochées restent **en tête de liste** ;
+- **Seulement**, au survol d'une ligne (ou la touche Entrée), affiche cette ressource et elle seule,
+  en un clic ;
+- chaque ligne indique en orange **combien de cours de cette ressource restent à placer** ;
+- au clavier : ↑ ↓ pour parcourir, Espace pour cocher, Échap pour fermer.
+
+Quand une seule ressource est choisie, des **flèches ◀ ▶** de part et d'autre du sélecteur passent à
+la précédente ou à la suivante (Alt + ← / Alt + →) : pratique pour relire l'emploi du temps classe
+par classe ou enseignant par enseignant.
+
+#### Les réglages de la grille
+
+<!-- SCREENSHOT: timetable-settings -->
+![Visualiseur — réglages de la grille](screenshots/chef_etablissement/timetable-settings.png)
+
+L'engrenage ouvre les **réglages de la grille**. Ils sont **mémorisés dans votre navigateur**, pour
+chaque base : vous les retrouvez tels quels en revenant sur le visualiseur, même le lendemain (pas
+les ressources choisies, qui repartent de « Tous »). Une pastille sur l'engrenage signale qu'au
+moins un réglage n'est plus à sa valeur par défaut ; **« Rétablir les réglages par défaut »**, en
+bas du panneau, remet tout à zéro.
+
+*Ce qui est affiché*
+- **Semaines** : deux interrupteurs, « Semaine A » (bleu ciel) et « Semaine B » (ambre), aux
+  couleurs des pastilles A et B des cours. Un clic éteint ou rallume une semaine ; une semaine
+  éteinte apparaît grisée et barrée. Les cours hebdomadaires restent toujours affichés, et une
+  semaine au moins reste allumée.
+- **Période** : choisissez un découpage (trimestres, semestres…), puis cochez les périodes voulues.
+
+Quand la semaine ou la période ne sont plus à leur valeur par défaut, une **puce** le rappelle dans
+la barre de filtres (« Semaine B seule × », « T1, T2 × ») : sa croix rétablit l'affichage complet.
+
+*Présentation*
+- **Mise en page**, en trois vignettes (le survol en donne l'explication) : *Assemblé sur la
+  grille* (tous les cours des ressources choisies sur une même grille), *Une colonne par ressource*
+  (chaque jour partagé en colonnes, une par ressource), *Une grille par ressource* (jusqu'à quatre
+  grilles côte à côte) — utile avec plusieurs ressources choisies à la fois.
+- **Cours composés** : *Compact* montre un cours composé (dédoublement…) comme une seule carte ;
+  *Détaillé* montre chacun de ses composants côte à côte (§6.7).
+- **Afficher le volet « Cours à planifier »** : *seulement s'il reste des cours à placer* (par
+  défaut), *toujours* ou *jamais*. Avec *jamais*, une languette « N à placer » au bord gauche de la
+  grille rouvre le volet le temps du placement.
+
+*Aide au placement*
+- **Placement assisté** (activé par défaut) : colore les créneaux selon le cours sélectionné ou
+  glissé — voir ci-dessous.
+- **Ciblage auto** : en cliquant sur un cours, filtre la vue sur toutes ses ressources (classe,
+  enseignant, salle…) ; désélectionner le cours vide ces filtres.
+
+*Provisoire* : le **score** `?H / ?M / ?S` (voir [§8.1](#81-placement-automatique) pour son
+interprétation ; son survol détaille les contraintes en cause) et le bouton **« Réinitialiser »**,
+qui dépose tous les cours de la grille — à utiliser avec précaution. Ces deux éléments sont appelés
+à évoluer.
+
+#### Sélectionner un cours : fiche T et carte de chaleur
+
+<!-- SCREENSHOT: timetable-course-sheet -->
+![Visualiseur — fiche T, carte de chaleur et infobulle](screenshots/chef_etablissement/timetable-course-sheet.png)
+
+**Cliquer sur un cours** (sur la grille ou dans le volet des cours à planifier) le sélectionne ;
+Ctrl + clic (Cmd + clic sur Mac) ajoute un cours à la sélection ou l'en retire.
+
+La **fiche T** s'ouvre alors **à côté du cours**, accrochée à lui par une petite flèche (à droite,
+ou à gauche ou dessous s'il manque de place) ; elle le suit quand vous faites défiler la grille et
+s'efface pendant un glisser-déposer. Son en-tête porte la matière, la durée, l'alternance et trois
+actions : **verrouiller le cours** sur son créneau, **le retirer de la grille**, **fermer**. Dessous,
+une ligne par ressource : matière, enseignants, classes et salles toujours ; groupes, parties de
+classe, personnels et matériels seulement s'ils sont renseignés — sinon, un lien « Ajouter : … » les
+fait apparaître. Avec **un seul cours sélectionné**, chaque ressource se modifie directement dans la
+fiche, sans ouvrir d'autre écran ; avec plusieurs, la fiche résume la sélection en lecture seule et
+signale les valeurs qui diffèrent d'un cours à l'autre. Pour la poser ailleurs, **glissez son
+en-tête** : elle se détache du cours, et se raccrochera au prochain cours sélectionné.
+
+Avec le **placement assisté**, la grille se colore pendant qu'un seul cours est sélectionné, **et
+aussi pendant que vous glissez un cours**, même non sélectionné : chaque créneau montre ce que
+donnerait le cours s'il y démarrait — **vert** = libre, **orange** = possible mais pénalisé (un
+objectif se dégrade), **rouge** = impossible (conflit). Le calcul tient compte de la durée du cours :
+un créneau libre devient rouge si le cours, en se prolongeant, heurte une ressource occupée juste
+après. Sans cours sélectionné ni glissé, la grille reste blanche.
+
+Au **survol d'un créneau coloré** — et pendant un glisser, sur la case visée — une **infobulle**
+donne le verdict en clair, une ligne par règle enfreinte et, pour un conflit de ressource, le cours
+qui occupe déjà la place, même s'il n'est pas affiché (« Prof Teacher_9 a déjà Maths avec 6B ») ;
+le score brut est rappelé en bas. Pratique pour trouver à la main une bonne place à un cours non
+placé ou à déplacer.
+
+**Tout désélectionner** : cliquez dans une case vide de la grille, sur le fond du volet des cours à
+placer ou sur le fond de la barre de filtres, ou appuyez sur **Échap** : la fiche T se ferme et la
+grille redevient blanche. La sélection est aussi vidée quand vous quittez le visualiseur.
 
 **Après un déplacement manuel** (glisser-déposer, retrait d'un cours, verrouillage), le score est
 recalculé et un message vous indique l'effet de votre geste :
@@ -977,8 +1062,8 @@ niveau.
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le
-panneau latéral du Visualiseur, §9.1 — le mode « Placement assisté » aide à trouver un créneau
-compatible). S'il est très négatif, cherchez plutôt un vrai conflit de contraintes dures (vœu
+volet « Cours à planifier » du Visualiseur, §9.1 — le « Placement assisté » et son infobulle aident
+à trouver un créneau compatible). S'il est très négatif, cherchez plutôt un vrai conflit de contraintes dures (vœu
 « Indisponible » trop restrictif, salle manquante...).
 
 **J'ai importé un flux STS-web et je me retrouve avec des services à zéro heure sur des classes

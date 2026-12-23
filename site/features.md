@@ -48,9 +48,16 @@ sans jargon, les règles strictes, les objectifs et le score.
 ## Ajuster à la main {#adjusting}
 
 Après le calcul, l'emploi du temps se retouche par **glisser-déposer**, instantanément, comme dans
-une application de bureau. Une **carte de chaleur** montre, pour le cours saisi, les créneaux où
-il irait bien et ceux où il dégraderait l'emploi du temps. Un cours peut être verrouillé pour que
-les calculs suivants le laissent en place.
+une application de bureau. Une **carte de chaleur** montre, pour le cours sélectionné ou en cours
+de déplacement, les créneaux libres, ceux où il dégraderait l'emploi du temps et ceux où il est
+impossible. Au survol d'un créneau, une infobulle dit pourquoi, en clair : « Prof Teacher_9 a déjà
+Maths avec 6B ».
+
+Cliquer sur un cours ouvre sa **fiche**, accrochée à côté de lui : on y change l'enseignant, la
+classe ou la salle sans quitter la grille, on y verrouille le cours pour que les calculs suivants
+le laissent en place.
+
+![La fiche d'un cours, la carte de chaleur et l'infobulle d'un créneau en conflit](./guide/latest/screenshots/chef_etablissement/timetable-course-sheet.png){.screenshot}
 
 Une règle ne souffre aucune exception : un emploi du temps ne peut **jamais** être enregistré
 avec un chevauchement sur une ressource (une classe, un enseignant ou une salle à deux endroits à
@@ -58,7 +65,10 @@ la fois).
 
 ## Exploiter au quotidien {#daily-use}
 
-- Le **visualiseur** affiche l'emploi du temps d'une classe, d'un enseignant ou d'une salle.
+- Le **visualiseur** affiche l'emploi du temps d'une classe, d'un enseignant ou d'une salle, ou
+  de plusieurs côte à côte. Ses sélecteurs cherchent au fil de la frappe et indiquent les cours
+  qui restent à placer ; des flèches passent d'une classe à la suivante. Les réglages d'affichage
+  (semaines, période, mise en page) sont retrouvés à chaque visite.
 - L'**impression PDF** produit la grille hebdomadaire d'une ou plusieurs ressources en un seul
   document, dans la langue de son destinataire.
 - Les **comptes et droits** se gèrent par établissement ; la connexion peut passer par un

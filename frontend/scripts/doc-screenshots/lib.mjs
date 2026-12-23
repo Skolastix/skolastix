@@ -91,18 +91,40 @@ function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Capture une copie d'écran de `page` (pleine page par défaut, ou d'un `locator` si fourni) et
+// Rectangle englobant le premier élément visible de chaque sélecteur (plus une marge), pour
+// capturer ensemble des éléments voisins mais distincts, ex. la barre de filtres et le menu
+// téléporté qu'elle ouvre. À passer à capture() comme `clip`.
+export async function unionBox(page, selectors, margin = 0) {
+  const boxes = [];
+  for (const selector of selectors) {
+    const box = await page.locator(selector).first().boundingBox();
+    if (box) boxes.push(box);
+  }
+  if (!boxes.length) return undefined;
+  const viewport = page.viewportSize();
+  const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - margin);
+  const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - margin);
+  const right = Math.min(viewport.width, Math.max(...boxes.map((b) => b.x + b.width)) + margin);
+  const bottom = Math.min(viewport.height, Math.max(...boxes.map((b) => b.y + b.height)) + margin);
+  return { x, y, width: right - x, height: bottom - y };
+}
+
+// Capture une copie d'écran de `page` (pleine page par défaut, d'un `locator`, ou d'un rectangle
+// `clip` de la page, voir unionBox) et
 // l'injecte dans le markdown `docFile` à l'emplacement du marqueur `<!-- SCREENSHOT: id -->`.
 // Idempotent : un ré-appel remplace la ligne d'image précédente plutôt que d'en empiler une
 // nouvelle, donc rejouer un script après une évolution de l'IHM suffit à rafraîchir le document.
-export async function capture(page, { docFile, id, caption, subdir, locator, waitMs = 300 }) {
+export async function capture(page, { docFile, id, caption, subdir, locator, clip, waitMs = 300 }) {
   await page.waitForTimeout(waitMs);
 
   const dir = path.join(USER_DOC_DIR, 'screenshots', subdir);
   fs.mkdirSync(dir, { recursive: true });
   const absPath = path.join(dir, `${id}.png`);
-  const target = locator ? page.locator(locator) : page;
-  await target.screenshot({ path: absPath });
+  if (locator) {
+    await page.locator(locator).screenshot({ path: absPath });
+  } else {
+    await page.screenshot({ path: absPath, clip });
+  }
 
   const relPath = `screenshots/${subdir}/${id}.png`;
   const marker = `<!-- SCREENSHOT: ${id} -->`;

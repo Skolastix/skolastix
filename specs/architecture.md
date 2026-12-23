@@ -1706,9 +1706,6 @@ ex. la grille de vœux dans l'onglet « Contraintes fixes » de la fiche Enseign
  "gridConfig": {"hideSelectors": true}}
 ```
 
-Même définition qu'un panneau d'écran (`component`, et les réglages du composant comme
-`gridConfig`), rendue par `ModulePanel` comme tout panneau de module. Le nœud n'est adossé à aucun
-champ : `FormLayoutGrid` ajoute à la définition un `context: {resourceKey, recordIds}` — la
 Même onglet dans les fiches Classe, Salle, Personnel non enseignant et Cours. Pour le cours
 (`courses_preference_grid`), la grille masque aussi les sélecteurs de semaine et de période
 (`hideWeekSelector`, `hidePeriodSelector`) : un vœu de cours vaut pour l'année et pour toutes les
@@ -1716,6 +1713,9 @@ semaines (garde-fou modèle : `ResourcePreference._validate_course_preference_sc
 l'ancien écran « Cours › Vœux », retiré (2026-12-23) ; la liste des cours est passée en
 consultation (40 %, `editableInline: false`), l'édition se fait dans la fiche (60 %).
 
+Même définition qu'un panneau d'écran (`component`, et les réglages du composant comme
+`gridConfig`), rendue par `ModulePanel` comme tout panneau de module. Le nœud n'est adossé à aucun
+champ : `FormLayoutGrid` ajoute à la définition un `context: {resourceKey, recordIds}` — la
 ressource du formulaire et l'enregistrement **ouvert** (tous ceux d'une édition groupée, même source
 que l'impression, `resolvePrintIds`). Contexte explicite plutôt que la sélection de l'écran, que le
 panneau lit quand il est posé à côté d'une liste : un formulaire peut être ouvert ailleurs (popin,
