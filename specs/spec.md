@@ -2116,7 +2116,7 @@ réglages sont **mémorisés dans le navigateur, par base** ; les filtres de res
 Maquettes : [`visualiseur_ergonomie/maquettes.html`](visualiseur_ergonomie/maquettes.html).
 
 **Dans la barre :**
-*   **L'établissement** : Menu déroulant (ex: Collège Jean Jaurès, Lycée Jean Jaurès).
+*   **L'établissement** : Menu déroulant (ex: Collège Jean Jaurès, Lycée Jean Jaurès), affiché seulement si la base compte au moins deux établissements.
 *   **Les ressources cibles (Multi-sélection)** : un sélecteur par type de ressource (enseignants, personnels, classes, salles), qui résume la sélection (« Tous », le nom, « 3 sélectionnés »). Seules les ressources des établissements sélectionnés y figurent. Son menu offre :
     *   une **recherche au fil de la saisie** (casse et accents ignorés), avec le nombre de résultats ; « Cocher les N résultats » n'agit que sur les résultats affichés ;
     *   la **sélection épinglée** en tête de liste ;
