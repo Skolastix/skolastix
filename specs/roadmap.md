@@ -67,6 +67,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Recherche des salles disponibles
 - Gestion des statistiques
 - Fonction permettant de supprimer tous les liens inutiles entre parties de classe une fois les élèves affectées aux parties de classe.
+  *Réflexion en cours (décembre 2026) : versions en application datées, séances matérialisées,
+  absences, diffusion, archivage des référentiels — voir
+  [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md).*
 
 ### 5. Imports et export des données
 - Import des fichiers SIECLE / STSWeb
@@ -108,6 +111,10 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 ### 11. Gestion des gros volumes d'établissements
 - Migration vers PostgreSQL
 - Possibilité de versionner / snapshot de la base de données (que l'on travaille en local ou sur le serveur centralisé)
+  *Réflexion en cours (décembre 2026) : des photos du placement dans la base plutôt que des copies
+  de base, et une base par année scolaire — voir
+  [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md). Montée
+  en charge à des milliers de bases : [plan_montee_en_charge_multi_base.md](plan_montee_en_charge_multi_base.md).*
 - IHM d'administration des bases de données et pilotage technique de l'infrastructure
 - Mode "calcul annuel" en local : 
     - Verrouillage des données du serveur centralisé quand un planificateur travaille sur son poste en mode déconnecté.

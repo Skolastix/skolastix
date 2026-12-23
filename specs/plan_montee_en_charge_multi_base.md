@@ -3,13 +3,17 @@
 > **Statut : proposé le 23 décembre 2026, rien n'est commencé.** Document de suivi d'un chantier
 > au long cours (voir AGENTS.md, « Cycle d'une évolution ») ; une fois terminé, il rejoint
 > `specs/archive/` et ses conclusions durables passent dans `spec.md` et `architecture.md`
-> (lot 8).
+> (lot 9). Révisé le même jour après la réflexion sur les années, les versions et l'emploi du
+> temps quotidien ([reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md)) :
+> bases par année, catalogue sans index d'identités, stockage à froid (lot 8), profil de charge.
 
 ## 1. L'essentiel
 
 **Objectif.** Pouvoir héberger jusqu'à ~10 000 établissements (l'ordre de grandeur du second
 degré français : environ 11 900 établissements, dont 10 700 sous tutelle de l'Éducation
-nationale) sans changer de modèle de données, en gardant **une base par établissement**.
+nationale) sans changer de modèle de données, en gardant **une base par établissement et par
+année scolaire**. Comme N+1 se prépare pendant que N est en service, cela fait jusqu'à ~20 000
+bases ouvertes pendant quelques mois, plus les années archivées (§3.5).
 
 **Point de départ.** Une réflexion menée avec un assistant généraliste (Gemini, export PDF
 « dimensionner VM 10k users », hors dépôt) recommandait l'inverse : une base PostgreSQL unique
@@ -18,16 +22,28 @@ partagée, une colonne `etablissement_id` sur chaque table, des clés primaires 
 ces recommandations à l'architecture réelle de Skolastix (§2 à §4), en retient ce qui tient, et
 en tire un plan par lots (§6).
 
+**Antécédent.** Le document [idees_optimisation_multi_etablissement.md](archive/idees_optimisation_multi_etablissement.md)
+(archivé) posait déjà la question, à l'époque où Timefold calculait tout sur le serveur. Ses §1 à
+§5 portaient sur le solveur : le calcul dans le navigateur (son paradigme 6, réalisé avec
+SolverForge en WebAssembly) les a réglés, et c'est pourquoi la charge du serveur tient désormais
+surtout à l'API et à la base. Son §6 proposait trois options pour l'API et la base ; ce plan les
+tranche (§3.4, §7). Son point d'attention final, l'état des calculs en mémoire du processus qui
+les a lancés, est levé : la file des calculs vit en base (architecture §9.J), ce qui permet
+plusieurs workers.
+
 **Décisions proposées.**
 
-1. **On garde une base par établissement** (en réalité « par client » : une base peut contenir
-   plusieurs établissements, `school_id`). Pas de base partagée, pas de schéma par
-   établissement, **pas d'UUID**.
+1. **On garde une base par établissement et par année scolaire** (en réalité « par
+   gestionnaire » : une base peut contenir plusieurs établissements, `school_id`, par exemple une
+   cité scolaire). Pas de base partagée, pas de schéma par établissement, **pas d'UUID**. Les
+   photos et versions de l'emploi du temps vivent dans la base, pas dans des bases à part.
 2. **On regroupe les bases en cellules** : quelques milliers de bases par serveur PostgreSQL,
    la taille exacte étant fixée par une mesure (lot 0), pas par intuition.
 3. **On corrige les quatre points du code qui ne passent pas l'échelle** : connexions jamais
    libérées, vérification de toutes les bases au démarrage, listes de bases calculées en
    ouvrant chaque base, absence de catalogue d'instance pour router vers une cellule.
+4. **On sort les années archivées du serveur** : lecture seule, puis stockage à froid, restaurées à
+   la demande.
 
 ## 2. Ce que recommandait la réflexion initiale, et pourquoi
 
@@ -56,6 +72,13 @@ avec une part de marché totale, les éditeurs simultanés au pic se comptent en
 quelques milliers, chacun produisant une écriture toutes les quelques secondes au plus. Le calcul,
 lui, tourne par défaut dans le navigateur (§26.H). **Le débit n'est pas le problème ; le coût fixe
 de N bases l'est.**
+
+**Ce profil ne vaut que pour le modèle annuel.** L'emploi du temps quotidien (séances datées,
+absences, remplacements ; voir la réflexion citée en tête) rend **chaque base active toute
+l'année**, avec un pic chaque matin (vie scolaire, enseignants qui consultent leur journée). Dès
+qu'il est diffusé aux élèves et aux familles, **les lectures dominent**. Ce n'est pas pour les
+premiers lots, mais l'essai de charge (lot 6) et le refus des réplicas (§7) sont à revoir quand ce
+module arrivera.
 
 ### 3.2 Base partagée contre base par établissement
 
@@ -100,6 +123,23 @@ site et l'exécuteur des calculs + un serveur PostgreSQL (éventuellement partag
 cellules). Le routage par sous-domaine dans le proxy coûte quasiment rien (une table en mémoire de
 Caddy ou nginx).
 
+C'est l'**option 1** de l'ancien document (N instances complètes, un établissement toujours servi
+par la même), **combinée à son option 2** à l'intérieur de chaque cellule : plusieurs workers web
+partagent le PostgreSQL de la cellule. L'ancien document présentait ces options comme exclusives ;
+elles ne le sont plus depuis que l'état des calculs vit en base.
+
+### 3.5 Les années scolaires
+
+Une base vaut pour une année et une seule (`SystemSettingKey.SCHOOL_YEAR`) ; la réflexion sur les
+années la confirme (préparation de N+1 pendant que N est en service, mode exclusif portant sur
+toute la base, conservation réglée par année). Pour l'hébergement, cela veut dire :
+
+- **jusqu'à deux bases actives par gestionnaire** pendant la préparation de la rentrée, environ
+  quatre mois par an : le lot 0 mesure jusqu'à 20 000 à 25 000 bases ;
+- **des années archivées** qui ne doivent pas encombrer le serveur : lecture seule, puis stockage à
+  froid (lot 8) ;
+- **un catalogue qui connaît l'année** de chaque base et son état (lot 3).
+
 ## 4. Le coût fixe d'une base, chiffré
 
 - **Objets** : 109 tables déclarées (hors tables d'association), soit de l'ordre de 400 à 600
@@ -116,8 +156,8 @@ Caddy ou nginx).
 - **Sauvegarde** : `pg_basebackup` et la restauration complète sont proportionnels au nombre de
   fichiers autant qu'au volume.
 
-Ces chiffres sont des estimations : **le lot 0 les mesure** sur notre schéma avant toute décision de
-taille de cellule.
+Ces chiffres sont des estimations, à doubler pendant la préparation de la rentrée (§3.5) : **le
+lot 0 les mesure** sur notre schéma avant toute décision de taille de cellule.
 
 ## 5. Écart avec l'existant
 
@@ -134,20 +174,23 @@ taille de cellule.
 | Démarrage | `main.py` appelle `ensure_database_ready` sur **toutes** les bases, sous un verrou d'instance unique (`_instance_upgrade_lock`) ; `resolve_database` le fait déjà à la demande | 🔴 Lot 2 |
 | Listes de bases d'une identité | `databases_for_identity` (identité fédérée) et `administrable_databases` (admin non super-admin) ouvrent une session **par base** (`instance_admin.py`) ; `known_slugs()` crée et détruit un moteur de maintenance à chaque appel | 🔴 Lot 3 |
 | Table de routage établissement → serveur | « Aucun registre à maintenir » : bases découvertes par préfixe (§16) | 🔴 Lot 3 et 4 |
+| Années archivées | Une base par année, sans état ni stockage à part : une année passée reste une base comme une autre | 🔴 Lot 8 |
 | Exécuteur avec plusieurs machines | Unicité par verrou de fichier local, canal par socket Unix : correct sur une machine ; deux machines devant les mêmes bases ne lanceraient jamais deux fois un calcul (prise en charge conditionnelle en base), mais « Arrêter » et la progression pourraient arriver sur la mauvaise | 🟡 Lot 5 (une cellule = une machine) |
-| Base partagée, schéma par établissement, UUID, réplicas en lecture | — | ❌ Écartés (§3, §7) |
+| Base partagée, schéma par établissement, UUID | — | ❌ Écartés (§3, §7) |
+| Réplicas en lecture | — | ⏸ Pas au départ ; à réévaluer avec l'emploi du temps quotidien (§3.1, §7) |
 
 ## 6. Les lots
 
 Chaque lot se termine par ses tests, et met à jour au passage la section concernée
-d'`architecture.md` si un mécanisme change ; le lot 8 fait la passe d'ensemble et clôt le chantier.
+d'`architecture.md` si un mécanisme change ; le lot 9 fait la passe d'ensemble et clôt le chantier.
 
 ### Lot 0 : mesurer avant de décider
 
 - Script de banc d'essai (`backend/scripts/bench_many_databases.py`, PostgreSQL uniquement) : crée
   une base modèle à notre schéma (une base vide de production, `init_db.py`), puis N bases par
-  `CREATE DATABASE … TEMPLATE` (100, 1 000, 2 000, 5 000, 10 000), avec un préfixe dédié qui ne se
-  mélange pas aux vraies bases, et un nettoyage.
+  `CREATE DATABASE … TEMPLATE` (100, 1 000, 2 000, 5 000, 10 000, 20 000, 25 000 : la pointe de la
+  préparation de rentrée, §3.5), avec un préfixe dédié qui ne se mélange pas aux vraies bases, et
+  un nettoyage.
 - Relever, pour chaque N : taille disque totale et par base, nombre de fichiers, temps de création
   d'une base, CPU et activité de l'autovacuum au repos (`pg_stat_activity`, `pg_stat_database`),
   mémoire d'une connexion, durée de `pg_basebackup` et de `pg_dump` d'une base, durée du démarrage
@@ -191,21 +234,36 @@ maintenir » (§16) au profit d'un **index** des bases, reconstructible, où cha
 source de vérité.
 
 - Une base dédiée (`<préfixe>__catalog` sous PostgreSQL, exclue de la découverte ; un fichier sous
-  SQLite), deux tables :
-  - **bases** : slug, cellule, état (`active`, `maintenance`, `migrating`, `archived`), versions des
-    modules, dates ;
-  - **appartenances** : identité (fournisseur, sujet) → base, avec le drapeau « administrateur ».
-    Données minimales, pas de nom ni d'adresse : c'est déjà une donnée personnelle (qui travaille
+  SQLite), trois tables :
+  - **bases** : slug, gestionnaire, année scolaire, état (`active`, `preparing` pour N+1,
+    `maintenance`, `migrating`, `archived`, `cold` pour le stockage à froid), cellule, versions
+    des modules, dates ;
+  - **établissements** : UAI → base en service, une ligne par établissement (plusieurs UAI peuvent
+    pointer vers la même base, par exemple une cité scolaire) ;
+  - **administrateurs** : identité (fournisseur, sujet) → bases administrées, pour la console.
+    Données minimales, pas de nom ni d'adresse : c'est une donnée personnelle (qui administre
     où), à déclarer comme telle.
-- Tenu à jour à chaque création, suppression ou changement de groupe d'un utilisateur (écouteurs sur
-  `User`, `UserIdentityProvider`, appartenance au groupe « Admin »), et par la console (créer,
-  dupliquer, supprimer une base). Pas de transaction distribuée : en cas d'écart, la base fait foi,
-  et une commande `catalog resync [--db | --all]` reconstruit l'index.
-- `known_slugs`, `is_known_slug`, `databases_for_identity` et `administrable_databases` lisent le
-  catalogue : **une requête au lieu d'une session par base**.
-- **Tests** : catalogue cohérent après chaque opération de la console et chaque changement de compte ;
-  `resync` reconstruit un catalogue effacé ; connexion fédérée et console avec 1 000 bases sans
-  ouvrir aucune base.
+- **Pas d'index « identité → bases » pour tous les utilisateurs.** Avec les élèves et les familles,
+  il compterait 20 à 30 millions de lignes de données personnelles, à tenir à jour depuis chaque
+  base. On n'en a pas besoin :
+  - en mode sous-domaine (lot 4), la base est connue par l'adresse ; la reconnexion d'un
+    gestionnaire à l'autre est silencieuse par EduConnect ou l'ENT ;
+  - un futur menu « Mes établissements » se construit **à la connexion**, à partir des
+    établissements que transmet l'identité nationale (établissement de l'élève ou des enfants pour
+    EduConnect, établissements d'exercice pour la fédération des agents ; à vérifier sur les
+    documents d'interface), croisés avec la table **établissements**. La base reste la référence
+    pour les droits ;
+  - en mode en-tête (petites instances, version Windows), `databases_for_identity` garde son
+    parcours des bases, acceptable pour quelques bases.
+- Tenu à jour par la console (créer, dupliquer, préparer l'année suivante, archiver, supprimer une
+  base), à la modification de l'UAI d'un établissement et à chaque changement d'appartenance au
+  groupe « Admin ». Pas de transaction distribuée : en cas d'écart, la base fait foi, et une commande
+  `catalog resync [--db | --all]` reconstruit l'index.
+- `known_slugs`, `is_known_slug` et `administrable_databases` lisent le catalogue : **une requête au
+  lieu d'une session par base**.
+- **Tests** : catalogue cohérent après chaque opération de la console et chaque changement
+  d'administrateur ou d'UAI ; `resync` reconstruit un catalogue effacé ; console avec 1 000 bases
+  sans ouvrir aucune base ; résolution UAI → base.
 
 ### Lot 4 : cellules et routage
 
@@ -244,7 +302,8 @@ source de vérité.
 - Index : vérifier ceux des colonnes de filtre fréquentes (`school_id`, clés de relation des cours).
 - Essai de charge d'une cellule (k6 ou Locust) : N éditeurs simulés (glisser-déposer, saisie,
   envoi d'un résultat de calcul client) ; chiffres reportés dans ce document et dans le guide
-  super-admin.
+  super-admin. Quand l'emploi du temps quotidien existera, l'essai ajoutera le pic du matin :
+  consultations massives des séances de la journée et de la semaine (§3.1).
 - **Fini quand** : le dimensionnement d'une cellule (vCPU, RAM, disque) est appuyé sur une mesure.
 
 ### Lot 7 : exploitation PostgreSQL
@@ -255,16 +314,36 @@ source de vérité.
 - Sauvegardes : sauvegarde physique continue par serveur (pgBackRest ou Barman, restauration à un
   instant donné) **et** `pg_dump` par base pour restaurer un seul client.
 - Serveur de secours en réplication continue, avec procédure de bascule écrite et testée (pas de
-  réplicas en lecture).
+  réplicas en lecture au départ, §7).
 - Supervision : taux de lecture en cache, attente dans PgBouncer, durée de l'autovacuum, nombre de
   connexions par base.
 
-### Lot 8 : mise à jour du corpus et clôture
+### Lot 8 : années archivées et stockage à froid
+
+- **Préparer l'année suivante**, côté instance : copie de la base N en N+1 par
+  `pg_dump -Fc | pg_restore` (un `CREATE DATABASE … TEMPLATE` exige qu'aucune connexion n'ouvre la
+  base source, impossible sur une base en service), entrée `preparing` dans le catalogue. La purge
+  de ce qui ne passe pas l'année relève du fonctionnel (voir la réflexion sur les années, §3).
+- **Archiver une année** : état `archived` dans le catalogue, base en lecture seule
+  (`ALTER DATABASE … SET default_transaction_read_only = on`, et refus des écritures côté
+  application), toujours consultable.
+- **Stockage à froid** : après une durée réglable, `pg_dump -Fc` vers un stockage objet (compatible
+  S3), vérification de la sauvegarde, `DROP DATABASE`, état `cold`. Restauration à la demande depuis
+  la console, en lecture seule.
+- **Effacement** au terme de la durée de conservation : suppression de la sauvegarde, trace dans le
+  catalogue.
+- **Tests** : copie N → N+1 pendant que N reçoit des écritures ; écriture refusée sur une base
+  archivée ; aller-retour vers le stockage à froid sur une base de démonstration (stockage objet
+  simulé par un dossier local).
+
+### Lot 9 : mise à jour du corpus et clôture
 
 - **`spec.md`** : section « Hébergement » (aujourd'hui « une instance sert un ou plusieurs
   établissements (une base par établissement) ») — cellules, adresse par établissement en mode
   sous-domaine, règle fonctionnelle du déplacement d'une base (écritures suspendues quelques
-  secondes), décision « une base par client » et ce qu'elle garantit (étanchéité, effacement).
+  secondes), décision « une base par gestionnaire et par année » et ce qu'elle garantit
+  (étanchéité, effacement), cycle de vie d'une année (en service, préparation, archivée, à froid,
+  effacée).
 - **`architecture.md`** :
   - §16 (et §16.A, §16.B) : catalogue d'instance à la place de la découverte seule, cache LRU des
     moteurs, routage par en-tête ou par sous-domaine ;
@@ -276,7 +355,8 @@ source de vérité.
     déplacement d'une base ;
   - §29.H : rappeler la raison supplémentaire du refus des UUID (§3.3 ci-dessus).
 - **`user_doc/superadmin_doc.md`** (jamais `site/guide/`, généré) : PgBouncer, `sync --all
-  --parallel`, catalogue et `catalog resync`, cellules, `move_database`, dimensionnement mesuré.
+  --parallel`, catalogue et `catalog resync`, cellules, `move_database`, archivage et stockage à
+  froid, dimensionnement mesuré.
 - **`instance.example.yaml`** : nouvelles clés commentées.
 - **`roadmap.md`** : le chantier et son état.
 - **`AGENTS.md`** : déplacer le lien de ce document vers la liste des archives.
@@ -293,8 +373,14 @@ source de vérité.
 - **Celery, ARQ** : l'exécuteur des calculs remplit ce rôle (architecture §9.J).
 - **Réécriture asynchrone (asyncpg)** : le pool de threads suffit à cette charge ; seul l'audit du
   lot 6 est utile.
-- **Réplicas en lecture** : le goulot serait l'écriture, et le décalage de réplication compliquerait
-  l'édition ; un serveur de secours suffit (lot 7).
+- **Réplicas en lecture, pour l'instant** (option 3 de l'ancien document) : tant que la charge est
+  celle du modèle annuel, le goulot serait l'écriture, et le décalage de réplication compliquerait
+  l'édition ; un serveur de secours suffit (lot 7). **Décision à revoir** avec l'emploi du temps
+  quotidien et sa diffusion, où les lectures domineront : le routage décrit par l'ancien document
+  (lectures vers les réplicas, écritures vers le primaire, comme Odoo 19) serait alors à comparer à
+  un cache des emplois du temps par classe et par semaine.
+- **Un index de toutes les identités** dans le catalogue : volume et données personnelles hors de
+  proportion ; l'adresse et les attributs de l'identité nationale suffisent (lot 3).
 - **Une paire de VM par établissement** : coût et maintenance démesurés ; d'où les cellules.
 
 ## 8. Décisions à prendre
@@ -308,6 +394,8 @@ source de vérité.
 4. **Catalogue en SQLite** : nécessaire pour garder un seul code, ou mode `header` sans catalogue
    pour les petites instances et la version Windows.
 5. **Limiteur de débit de la connexion** : en base, ou fail2ban seul (lot 5).
+6. **Durées de conservation** : combien d'années restent en ligne en lecture seule, après combien de
+   temps une année passe au stockage à froid, et quand elle est effacée (RGPD) (lot 8).
 
 ## 9. Avancement
 
@@ -321,4 +409,5 @@ source de vérité.
 | 5 — Exécuteur et machines multiples | à faire |
 | 6 — Chemins chauds, essai de charge | à faire |
 | 7 — Exploitation PostgreSQL | à faire |
-| 8 — Corpus et clôture | à faire |
+| 8 — Années archivées, stockage à froid | à faire |
+| 9 — Corpus et clôture | à faire |

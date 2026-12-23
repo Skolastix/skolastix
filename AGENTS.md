@@ -10,7 +10,11 @@ Contexte du projet, à lire avant d'intervenir :
     (non décidée) sur le branchement de Skolastix à un LLM : droits, RGPD, fournisseurs (Albert), usages ;
   - [plan_montee_en_charge_multi_base.md](specs/plan_montee_en_charge_multi_base.md) — chantier
     proposé (non commencé) pour héberger des milliers de bases : une base par établissement
-    conservée, cellules, catalogue d'instance, connexions bornées, lots 0 à 8 ;
+    conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
+    archivées, lots 0 à 9 ;
+  - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
+    — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
+    l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
