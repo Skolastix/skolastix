@@ -26,9 +26,9 @@ def _load_icon_image():
     path = Path(__file__).resolve().parent / "resources" / "icon.png"
     if path.exists():
         return Image.open(path)
-    # Repli : carré indigo (couleur du favicon) si la ressource manquait.
+    # Repli : carré sarcelle (#0F766E, couleur du favicon) si la ressource manquait.
     image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    ImageDraw.Draw(image).rounded_rectangle((0, 0, 63, 63), radius=12, fill=(99, 102, 241, 255))
+    ImageDraw.Draw(image).rounded_rectangle((0, 0, 63, 63), radius=12, fill=(15, 118, 110, 255))
     return image
 
 

@@ -226,9 +226,6 @@ mais **pas encore observés** sur Windows :
   ce mode.
 - **Mise à jour différentielle** : le remplacement de dossier complet suffit tant que la taille ne
   pose pas de problème mesuré.
-- **Police Outfit auto-hébergée** : l'IHM la charge depuis Google Fonts, et la CSP l'autorise pour
-  garder un rendu identique à la version serveur. Hors ligne, le navigateur retombe sur une
-  police système.
 - **VersionInfo du module Rust** : `klepsydrix_solver_py.pyd` n'en porte pas. Il faudrait une
   ressource `.rc` liée par `build.rs`, et un compilateur de ressources dans la chaîne cargo-xwin.
 - **Windows ARM64** : pas de wheel croisé fiable (voir §3.2).

@@ -7300,3 +7300,19 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
   `label`, elle devient une image nommée. Un bouton qui n'affiche qu'une icône porte un
   `aria-label` (en plus de son `title`).
 
+### D. Hors de l'application : site, logos, version de bureau
+
+- **Source unique** : le favicon `frontend/public/favicon.svg` (sablier blanc sur carré
+  `#0F766E`). `branding/build.sh` en dérive tout le reste : logos du forum Discourse
+  (`branding/discourse/`, SVG avec le mot « Skolastix » vectorisé en Inter par
+  `branding/make_logos.py`, puis PNG 1x et 2x), `site/public/favicon.svg` et `logo.svg`, l'icône
+  de la zone de notification (`desktop/skolastix_desktop/resources/icon.png`) et l'icône Windows
+  (`desktop/windows/skolastix.ico`, 16 à 256 px). Changer de couleur d'accent, c'est modifier le
+  favicon et la constante `ACCENT` de `make_logos.py`, puis relancer le script.
+- **Site public** : `site/.vitepress/theme/custom.css` reprend l'accent (`--vp-c-brand-*`), sans
+  dégradé ni halo. En thème sombre, comme dans l'application, les boutons sont `#2DD4BF` avec un
+  texte `#18181B` (un texte blanc sur l'accent clair serait illisible). La police est déjà Inter
+  (celle de VitePress).
+- **Captures de la documentation** : `npm --prefix frontend run docs:screenshots:chef` et
+  `docs:screenshots:superadmin` (§ 27.H) ; à relancer après toute évolution visible de la charte.
+

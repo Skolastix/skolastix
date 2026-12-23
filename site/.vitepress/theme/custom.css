@@ -1,19 +1,23 @@
-/* Couleur d'accent de l'application (frontend/src : --accent-primary #6366f1, indigo). */
+/* Charte de l'application (frontend/src/assets/tokens.css, specs/architecture.md § 30) :
+   accent « sarcelle » #0F766E (sombre #2DD4BF), neutres zinc, police Inter (celle de VitePress).
+   Ni dégradé décoratif ni halo coloré. */
 :root {
-  --vp-c-brand-1: #4f46e5;
-  --vp-c-brand-2: #6366f1;
-  --vp-c-brand-3: #6366f1;
-  --vp-c-brand-soft: rgba(99, 102, 241, 0.14);
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(120deg, #4f46e5 30%, #8b5cf6);
-  --vp-home-hero-image-background-image: linear-gradient(135deg, #6366f1 40%, #a78bfa 60%);
-  --vp-home-hero-image-filter: blur(56px);
+  --vp-c-brand-1: #0F766E; /* texte et liens : 5,5:1 sur blanc, 4,6:1 sur --vp-c-brand-soft */
+  --vp-c-brand-2: #115E59; /* survol */
+  --vp-c-brand-3: #0F766E; /* fond des boutons, texte blanc : 5,5:1 (survol #115E59 : 7,6:1) */
+  --vp-c-brand-soft: rgba(15, 118, 110, 0.12);
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
 }
 
 .dark {
-  --vp-c-brand-1: #a5b4fc;
-  --vp-c-brand-2: #818cf8;
-  --vp-c-brand-3: #6366f1;
+  /* Comme l'application : accent clair et texte sombre dessus. */
+  --vp-c-brand-1: #2DD4BF; /* texte et liens : 9,2:1 sur le fond sombre */
+  --vp-c-brand-2: #5EEAD4; /* survol */
+  --vp-c-brand-3: #2DD4BF;
+  --vp-c-brand-soft: rgba(45, 212, 191, 0.16);
+  --vp-button-brand-text: #18181B;       /* 9,5:1 sur #2DD4BF */
+  --vp-button-brand-hover-text: #18181B;
+  --vp-button-brand-active-text: #18181B;
 }
 
 /* Captures d'écran : cadre léger, pour les détacher du fond. */
@@ -21,7 +25,7 @@
 .vp-doc .screenshot img {
   border: 1px solid var(--vp-c-divider);
   border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 6px 24px rgba(24, 24, 27, 0.08);
 }
 
 /* Liste des actualités. */

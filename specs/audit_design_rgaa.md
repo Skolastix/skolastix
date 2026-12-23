@@ -182,8 +182,8 @@ Trois systèmes cohabitent sur un même écran :
 > - l'interrupteur des booléens est conservé (restylé, focus visible), alors que la maquette R3
 >   montrait une case à cocher : ce choix relève du widget (§ 3.6, lot 7).
 >
-> Hors du frontend, le site public (`site/`), les logos (`branding/`) et les captures de
-> `user_doc/` sont encore aux anciennes couleurs.
+> Hors du frontend, le site public (`site/`), les logos (`branding/`), les icônes de la version
+> de bureau, la vidéo de démo et les captures de `user_doc/` ont suivi le même jour (lot 2 bis).
 
 **À propos des maquettes.** Chaque recommandation est illustrée par une maquette avant/après.
 
@@ -725,7 +725,7 @@ ainsi :
 |---|---|---|---|---|---|
 | **1. Fondations accessibles** | 🟡 | Anneau `:focus-visible` global ; `prefers-reduced-motion` ; `aria-label` sur les boutons à icône seule touchés par R5 (pagination, barre supérieure, fermeture des modales et notifications, réordonnancement, retrait de condition…) | `id` et libellés associés (§2.4) ; retrait des 18 `outline:none` restants (16 fichiers) ou remplacement par l'anneau ; `aria-live` sur les notifications ; titre de page par écran ; régions `header`/`nav`/`main` et `<h1>` ; lien d'évitement ; une quinzaine de boutons à icône seule encore nommés par leur seul `title` (corbeille de ligne, gestion des colonnes, barre d'outils de liste, pastilles de couleur) | Lève les non-conformités qui touchent 100 % des écrans | Moyen, très centralisé |
 | **2. Jetons et charte** | ✅ | R1 à R4, R6 : jetons sémantiques dans `tokens.css` (accent sarcelle), test de garde `designTokens.test.ts` à la place de stylelint, variables manquantes et code mort supprimés, surfaces et champs revus, Inter locale, six tailles, trois rayons, cibles de 24 px. Voir `architecture.md` § 30 | — | Visage de l'application ; contrastes corrigés d'un coup | — |
-| **2 bis. Charte hors frontend** | ⬜ | — | Site public (`site/`), logos (`branding/`), icônes de la version de bureau, vidéo de démo et captures de `user_doc/` encore en indigo (tâche proposée à part) | Cohérence de marque | Petit |
+| **2 bis. Charte hors frontend** | ✅ | Site public (`site/.vitepress/theme/custom.css`, sans dégradé ; en sombre, accent `#2DD4BF` et texte de bouton sombre comme l'application), logos Discourse, favicons et icônes de la version de bureau régénérés par `branding/build.sh`, couleurs de la page de garde de la vidéo de démo, captures de `user_doc/` refaites. Voir `architecture.md` § 30.D | La vidéo de démo elle-même n'est pas re-tournée | Cohérence de marque | — |
 | **3. Icônes** | ✅ | R5 : jeu unique `BaseIcon.vue` / `icons.ts` (tracés Feather, extension de l'ancien `MenuIcon` plutôt que la dépendance Lucide), emoji et glyphes retirés des composants génériques, icônes décoratives masquées aux lecteurs d'écran | Les panneaux du visualiseur d'emploi du temps gardent leurs emoji (hors périmètre) | Cohérence visuelle, restitution vocale propre | — |
 | **4. Modales et menus** | 🟡 | `BaseModal` restylé, bouton de fermeture nommé | `BaseModal` / `ConfirmModal` en `dialog` (Échap, piège et retour du focus) ; `DropdownMenuButton` au motif `menu` complet (Échap ne ferme toujours pas le menu « Actions ») | Toutes les popins d'un coup | Petit |
 | **5. Autocomplétion many2one / many2many** | 🟡 | Étiquettes refaites (§3.1, point 5) : pastilles de 13 px, retrait de 24×24 px | Composant combobox commun, recherche serveur insensible aux accents, « Rechercher plus… », création à la volée, sélection fermante ; retrait d'étiquette en vrai `<button>` nommé (c'est encore un `<span>` à la souris) ; valeurs absentes des options affichées | Le plus gros gain d'ergonomie au quotidien | Moyen à gros, avec une petite partie backend (`exclude_ids`, recherche insensible aux accents) |
