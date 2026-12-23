@@ -154,6 +154,8 @@ function setGranularity(index: number, granularity: string) {
   display: flex;
   align-items: center;
   gap: 6px;
+  /* Même hauteur que les boutons .btn de la barre d'outils de la liste (min-height 32px). */
+  min-height: 32px;
   padding: 4px 10px;
   background: transparent;
   border: 1px solid var(--color-border);

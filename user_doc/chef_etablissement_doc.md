@@ -133,8 +133,17 @@ contraintes » : liste des ressources, grille de préférences, et formulaire de
 numériques). D'autres écrans (visualiseur, tableaux croisés de la pré-rentrée) sont autonomes et
 ne suivent pas ce schéma.
 
-**Barre d'actions d'une liste** : au-dessus de chaque liste, la barre regroupe la sélection en
-cours, « Regrouper par », « Filtrer », « Importer / Exporter » et « Imprimer ». Quand le panneau
+**Barre d'actions d'une liste** : au-dessus de chaque liste, la barre regroupe à gauche la
+sélection en cours, « Regrouper par », « Filtrer » et la bascule vue arbre / vue liste, et à droite
+un menu **Actions** (engrenage). Ce menu propose, dans l'ordre :
+- les **actions groupées** propres à l'écran, qui s'appliquent aux lignes sélectionnées (elles
+  n'apparaissent que s'il y a une sélection) ;
+- sous « Imprimer », les documents imprimables ;
+- sous « Importer / Exporter », les exports et l'import (voir « Importer et exporter des données ») ;
+- en dernier, en rouge, **Supprimer les N lignes sélectionnées**.
+
+L'impression et l'export portent sur les lignes sélectionnées, ou sur toute la liste s'il n'y en a
+aucune : le nombre entre parenthèses (« Imprimer (2) ») rappelle la sélection. Quand le panneau
 est trop étroit pour tout afficher, les boutons n'affichent plus que leur icône — survolez-les
 pour lire leur nom — et le compteur de sélection devient « ✓ 3 ». Rien ne disparaît : élargissez
 le panneau (en faisant glisser la séparation) pour retrouver les libellés. Le bouton de réglage au
@@ -151,8 +160,8 @@ La croix et la coche n'apparaissent que lorsque vous avez modifié quelque chose
 créez un élément) : leur apparition signale une saisie pas encore enregistrée.
 
 **Supprimer plusieurs éléments d'un coup** : sélectionnez les lignes (cases à cocher, ou
-Ctrl+clic, Maj+clic pour une plage), puis cliquez sur **Supprimer**, en rouge dans la barre
-d'actions de la liste — ou, dans la fiche d'édition groupée qui s'affiche à droite, sur
+Ctrl+clic, Maj+clic pour une plage), puis choisissez **Actions › Supprimer les N lignes
+sélectionnées**, en rouge en bas du menu de la barre de la liste — ou, dans la fiche d'édition groupée qui s'affiche à droite, sur
 **Actions › Supprimer les N éléments**. Skolastix demande confirmation, en indiquant s'il y a lieu
 le nombre de séances qui seront retirées de la grille. La suppression est « tout ou rien » : si un
 seul des éléments ne peut pas être supprimé, aucun ne l'est, et le motif est affiché.
@@ -823,8 +832,8 @@ Retirer un cours de la grille compte comme une dégradation (le cours redevient 
 règle particulière nommée.
 
 **Imprimer un emploi du temps** : il n'y a pas de bouton d'impression sur le Visualiseur
-lui-même. L'impression se fait ressource par ressource, depuis un bouton « Imprimer » présent sur
-les écrans de liste (Classes, Enseignants, Salles, Groupes, Personnel non enseignant, Matériels,
+lui-même. L'impression se fait ressource par ressource, depuis le menu **Actions › Imprimer** des
+écrans de liste (Classes, Enseignants, Salles, Groupes, Personnel non enseignant, Matériels,
 Parties de classe) — chaque impression produit un PDF de la grille hebdomadaire de la ressource
 choisie. La liste des cours (§6.7) dispose elle aussi de sa propre impression, sous forme de
 tableau plutôt que de grille.
@@ -1066,7 +1075,7 @@ du compte, ajouter le groupe. Un export ne montre jamais plus que ce que le comp
    colonnes affichées (sélecteur de colonnes).
 2. Sélectionnez des lignes si vous ne voulez qu'elles. Sans sélection, c'est **toute la liste
    affichée** qui part, toutes pages confondues.
-3. Menu **Importer / Exporter** › **Exporter**, puis le format : **Excel (.xlsx)**, **LibreOffice (.ods)** ou
+3. Menu **Actions** › **Exporter**, puis le format : **Excel (.xlsx)**, **LibreOffice (.ods)** ou
    **CSV**. Le fichier se télécharge.
 
 Le fichier reprend les colonnes affichées, sous leur nom à l'écran, et les valeurs telles que vous
@@ -1075,7 +1084,7 @@ nombres restent des dates et des nombres dans Excel et LibreOffice.
 
 ### Choisir les colonnes, et les retrouver la fois suivante
 
-**Importer / Exporter** › **Exporter en choisissant les colonnes…** ouvre une fenêtre en deux parties : à gauche
+**Actions** › **Exporter en choisissant les colonnes…** ouvre une fenêtre en deux parties : à gauche
 les champs disponibles, à droite les colonnes exportées (au départ, celles de la liste). Cliquez un
 champ pour l'ajouter ; la flèche ▸ d'un champ qui désigne un autre objet (l'établissement d'un
 enseignant, par exemple) le déplie pour exporter un champ de cet objet (son code UAI). Ordonnez avec
@@ -1094,7 +1103,7 @@ habituelle du navigateur), ni si le curseur est dans un champ de saisie.
 
 ### Exporter pour réimporter
 
-Pour modifier des données existantes dans un tableur, partez de **Importer / Exporter** › **Exporter pour
+Pour modifier des données existantes dans un tableur, partez de **Actions** › **Exporter pour
 réimporter (Excel, .xlsx)**. Ce fichier a une colonne **id** en tête (l'identifiant de chaque ligne)
 et désigne les relations par leur identifiant (colonnes en `…/id`). Modifiez les valeurs, ajoutez des
 lignes (laissez leur **id** vide), puis réimportez le fichier : les lignes existantes sont mises à
@@ -1102,7 +1111,7 @@ jour, les nouvelles créées. Ne modifiez pas la colonne **id**.
 
 ### Importer un fichier
 
-1. Ouvrez la liste à alimenter, puis **Importer / Exporter** › **Importer…**.
+1. Ouvrez la liste à alimenter, puis **Actions** › **Importer…**.
 2. **Fichier** : choisissez un fichier CSV, Excel (.xlsx) ou LibreOffice (.ods). La première ligne
    doit donner les noms des colonnes. Pour un classeur à plusieurs feuilles, indiquez la feuille.
 3. **Correspondance des colonnes** : pour chaque colonne du fichier, l'application propose le champ

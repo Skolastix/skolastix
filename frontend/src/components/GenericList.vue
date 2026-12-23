@@ -27,22 +27,6 @@
             <span class="toolbar-compact-only">{{ $gettext('Tout (%{count})', { count: filteredItems.length }) }}</span>
           </button>
         </span>
-        <!-- Supprimer la sélection (voir architecture.md § 15.AJ) : une seule requête, tout ou
-             rien, après confirmation (App.vue). -->
-        <BaseButton
-          v-if="canBulkDelete"
-          variant="danger"
-          class="bulk-delete-btn"
-          :title="$ngettext('Supprimer la ligne sélectionnée', 'Supprimer les %{count} lignes sélectionnées', selectedIds.size, { count: selectedIds.size })"
-          @click="emitDeleteSelection"
-        >
-          <template #icon>
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-            </svg>
-          </template>
-          {{ $gettext('Supprimer') }}
-        </BaseButton>
         <GenericListGroupByPicker
           v-if="listConfig?.showGroupByWidget !== false && !isTreeMode"
           :modelValue="internalGroupBy"
@@ -77,40 +61,21 @@
           <BaseIcon :name="isTreeMode ? 'git-branch' : 'list'" /> <span class="toolbar-label">{{ isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste') }}</span>
         </button>
       </div>
-      <!-- Menu « Importer / Exporter » (voir architecture.md § 29) : export de la sélection, sinon de toute la
-           liste filtrée telle qu'elle est affichée (colonnes visibles, ordre de tri). Visible pour
-           qui appartient au groupe « Export de données » ; le serveur revérifie à chaque appel.
-           Absent d'une liste transitoire (list_preview, title vide : aucune ressource). -->
+      <!-- Menu « Actions » unique (voir architecture.md § AK), sur le modèle de l'en-tête de la fiche
+           (§ AH) : actions groupées métier sur la sélection, rapports (section « Imprimer »), export
+           et import (section « Importer / Exporter »), puis Supprimer la sélection, à part et en
+           rouge. Absent quand aucune entrée n'est disponible (ex. list_preview sans ressource). -->
       <DropdownMenuButton
-        v-if="dataMenuItems.length"
-        :items="dataMenuItems"
-        :loading="dataExchangePending"
-        :tooltip="!capabilities.export
-          ? $gettext('Importer des données dans cette liste')
-          : selectedIds.size
-            ? $gettext('Exporter uniquement les %{count} ligne(s) sélectionnée(s)', { count: selectedIds.size })
-            : $gettext('Exporter toute la liste affichée (aucune ligne sélectionnée)')"
-        @select="onDataMenuSelect"
+        v-if="actionsMenuItems.length"
+        class="list-actions-menu"
+        :items="actionsMenuItems"
+        :loading="actionsMenuPending || dataExchangePending"
+        :tooltip="$gettext('Actions')"
+        @select="onActionsMenuSelect"
       >
-        <template #icon>
-          <!-- Deux flèches opposées : l'aller-retour entre l'application et un tableur. -->
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
-          </svg>
-        </template>
-        {{ dataMenuLabel }}<span v-if="selectedIds.size && capabilities.export">{{ ` (${selectedIds.size})` }}</span>
+        <template #icon><BaseIcon name="cog" /></template>
+        {{ $gettext('Actions') }}
       </DropdownMenuButton>
-      <!-- Bouton unique "Imprimer" (ReportPrintMenu) déroule la liste des rapports disponibles ;
-           chacun imprime la sélection courante si elle existe, sinon toute la liste accessible. -->
-      <ReportPrintMenu
-        v-if="listActions.length"
-        :actions="listActions"
-        :resolve-ids="resolveListPrintIds"
-        :badge="selectedIds.size || undefined"
-        :tooltip="selectedIds.size
-          ? $gettext('Imprimer uniquement les %{count} ligne(s) sélectionnée(s)', { count: selectedIds.size })
-          : $gettext('Imprimer toute la liste (aucune ligne sélectionnée)')"
-      />
     </div>
 
     <!-- Conteneur de table avec scroll -->
@@ -471,7 +436,7 @@ import SearchableMultiSelect from './SearchableMultiSelect.vue';
 import BaseToggle from './BaseToggle.vue';
 import BaseButton from './BaseButton.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
-import ReportPrintMenu from './widgets/ReportPrintMenu.vue';
+import { runReportAction } from '../services/reportPrint';
 import DropdownMenuButton, { type DropdownMenuItem } from './DropdownMenuButton.vue';
 import BaseModal from './BaseModal.vue';
 import GenericWizard from './widgets/GenericWizard.vue';
@@ -1509,6 +1474,103 @@ async function onDataMenuSelect(item: DropdownMenuItem) {
   if (kind === 'export-compatible') await exportList(format as api.ExportFormat, true);
   if (kind === 'import') await openImportWizard();
   if (kind === 'export-choose') openExportDialog();
+}
+
+// --- Menu « Actions » de la barre (voir architecture.md § AK) ---
+// Un seul menu, comme l'en-tête de la fiche (§ AH) : actions groupées métier, impression, export /
+// import, puis Supprimer la sélection en dernière entrée, à part et en rouge.
+
+// Enregistrements sélectionnés (objets complets), pour les conditions des actions groupées.
+const selectedRecords = computed(() => {
+  const byId = new Map(props.items.map((item: any) => [item.id, item]));
+  return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+});
+
+// Actions groupées métier (`type: "bulk_api"`, comme dans GenericPivot.vue, § 15.L) : seulement sur
+// une sélection, et si leur `condition` (évaluée sur le tableau `records`) est vraie.
+const bulkActions = computed(() => {
+  if (!selectedRecords.value.length) return [];
+  return modelActions.value.filter((action: any) => action.type === 'bulk_api').filter((action: any) => {
+    if (!action.condition) return true;
+    try {
+      return !!new Function('records', `return ${action.condition}`)(selectedRecords.value);
+    } catch {
+      return false;
+    }
+  });
+});
+
+const actionsMenuItems = computed<DropdownMenuItem[]>(() => {
+  const items: DropdownMenuItem[] = [];
+  const count = selectedIds.value.size;
+  for (const action of bulkActions.value) {
+    items.push({ id: `bulk:${action.id}`, label: action.label || action.name });
+  }
+  // Rapports : la sélection si elle existe, sinon toute la liste accessible (resolveListPrintIds).
+  const printSection = count ? `${$gettext('Imprimer')} (${count})` : $gettext('Imprimer');
+  const printTitle = count
+    ? $gettext('Imprimer uniquement les %{count} ligne(s) sélectionnée(s)', { count })
+    : $gettext('Imprimer toute la liste (aucune ligne sélectionnée)');
+  for (const action of listActions.value) {
+    items.push({ id: `report:${action.id}`, label: action.label || action.name, section: printSection, title: printTitle });
+  }
+  // Export / import : même portée que l'impression pour l'export (sélection, sinon liste affichée).
+  const dataSection = count && capabilities.value.export ? `${dataMenuLabel.value} (${count})` : dataMenuLabel.value;
+  const exportTitle = count
+    ? $gettext('Exporter uniquement les %{count} ligne(s) sélectionnée(s)', { count })
+    : $gettext('Exporter toute la liste affichée (aucune ligne sélectionnée)');
+  for (const item of dataMenuItems.value) {
+    items.push({ ...item, id: `data:${item.id}`, section: dataSection, title: item.title || (item.id === 'import' ? undefined : exportTitle) });
+  }
+  // Supprimer la sélection (§ 15.AJ) : une seule requête, tout ou rien, après confirmation (App.vue).
+  if (canBulkDelete.value) {
+    items.push({
+      id: 'delete-many',
+      label: $ngettext('Supprimer la ligne sélectionnée', 'Supprimer les %{count} lignes sélectionnées', count, { count }),
+      danger: true,
+      separated: true,
+    });
+  }
+  return items;
+});
+
+const actionsMenuPending = ref(false);
+
+async function onActionsMenuSelect(item: DropdownMenuItem) {
+  if (item.id === 'delete-many') {
+    emitDeleteSelection();
+    return;
+  }
+  const separator = item.id.indexOf(':');
+  const kind = item.id.slice(0, separator);
+  const rest = item.id.slice(separator + 1);
+  if (kind === 'data') {
+    await onDataMenuSelect({ ...item, id: rest });
+    return;
+  }
+  actionsMenuPending.value = true;
+  try {
+    if (kind === 'report') {
+      const report = listActions.value.find((candidate: any) => String(candidate.id) === rest);
+      if (report) await runReportAction(report, resolveListPrintIds());
+    } else if (kind === 'bulk') {
+      const action = bulkActions.value.find((candidate: any) => String(candidate.id) === rest);
+      if (action) await runBulkAction(action);
+    }
+  } finally {
+    actionsMenuPending.value = false;
+  }
+}
+
+// Même appel que GenericPivot.vue : `kwargs` (jamais `args`, collision avec l'injection de `db`)
+// et le nom de paramètre générique `ids` attendu par toute action `bulk_api` (§ 15.L).
+async function runBulkAction(action: any) {
+  try {
+    await api.callClassMethod(props.title, action.id, { kwargs: { ids: resolveListPrintIds() } });
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.title } }));
+  } catch (error: any) {
+    notificationStore.showNotification('error', error?.message || $gettext("Échec de l'action."));
+  }
 }
 
 // Export avec choix des colonnes et modèles d'export (DataExportDialog.vue).
@@ -2729,16 +2791,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   cursor: pointer;
 }
 
-/* ReportPrintMenu (widgets/ReportPrintMenu.vue) utilise le bouton .btn de base (padding 10px 18px,
-   voir assets/main.css) — sans cette réduction ciblée, lui seul dicterait une hauteur de barre bien
-   supérieure aux autres widgets compacts (Regrouper par/Filtrer, padding 4px 10px), empêchant
-   .list-actions-bar d'atteindre la même hauteur que .list-pagination malgré un padding identique.
-   Même réduction pour le menu « Importer / Exporter » (export, import) : tous deux reposent sur
-   DropdownMenuButton.vue, d'où le ciblage de sa classe racine.
-   Ciblage depuis le composant appelant plutôt qu'un nouveau prop size sur ReportPrintMenu : ce
-   composant n'a aujourd'hui aucune infrastructure de variantes de taille (pas de classe .btn-sm
-   côté assets/main.css), en ajouter une juste pour ce seul appel aurait été disproportionné. */
-.list-actions-bar .bulk-delete-btn,
+/* Menu « Actions » (DropdownMenuButton.vue, bouton .btn de base) : réduit au gabarit compact des
+   autres widgets de la barre (Regrouper par / Filtrer, padding 4px 10px), ciblé depuis l'appelant
+   plutôt que par un prop de taille que DropdownMenuButton n'a pas. */
 .list-actions-bar .dropdown-menu-button :deep(.btn) {
   padding: 4px 12px;
   font-size: var(--text-xs);
@@ -2796,6 +2851,14 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   white-space: nowrap;
 }
 
+/* Dans la barre d'outils, le badge de sélection s'aligne sur la hauteur des boutons (32px) ; le
+   compteur de la pagination (.toolbar-badge seul) garde sa hauteur naturelle. */
+.list-actions-bar .selection-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
 .selection-badge {
   background-color: var(--color-accent-subtle-hover) !important;
   color: var(--color-accent) !important;
@@ -2804,6 +2867,11 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .tree-mode-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* Même hauteur que les boutons .btn de la barre (min-height 32px), comme Filtrer / Regrouper. */
+  min-height: 32px;
   background: var(--color-bg-muted);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);

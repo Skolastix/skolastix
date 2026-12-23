@@ -1,7 +1,7 @@
 /**
- * Bouton « Supprimer » de la barre d'actions de la liste (voir architecture.md § 15.AJ) : présent
- * dès qu'une ligne est sélectionnée, seulement si le parent sait supprimer une sélection
- * (bulkDelete) et que la suppression n'est pas désactivée ; il émet les lignes sélectionnées.
+ * Entrée « Supprimer » du menu « Actions » de la liste (voir architecture.md § 15.AJ et § AK) :
+ * présente dès qu'une ligne est sélectionnée, seulement si le parent sait supprimer une sélection
+ * (bulkDelete) et que la suppression n'est pas désactivée ; elle émet les lignes sélectionnées.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -47,16 +47,28 @@ async function selectionner(wrapper: any, indexes: number[]) {
   await flushPromises();
 }
 
+// Ouvre le menu « Actions » s'il existe et rend l'entrée « Supprimer… » (téléportée dans <body>).
+async function entreeSupprimer(wrapper: any): Promise<HTMLButtonElement | undefined> {
+  const menu = wrapper.find('.list-actions-menu');
+  if (!menu.exists()) return undefined;
+  await menu.find('button').trigger('click');
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.dropdown-menu-item'))
+    .find((button) => button.textContent?.includes('Supprimer'));
+}
+
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('GenericList — supprimer la sélection', () => {
   it('absent sans sélection, présent dès une ligne sélectionnée, émet les lignes choisies', async () => {
     const w = await monter();
-    expect(w.find('.bulk-delete-btn').exists()).toBe(false);
+    expect(await entreeSupprimer(w)).toBeUndefined();
     await selectionner(w, [0, 2]);
-    const bouton = w.find('.bulk-delete-btn');
-    expect(bouton.exists()).toBe(true);
-    await bouton.trigger('click');
+    const entree = await entreeSupprimer(w);
+    expect(entree?.textContent).toContain('Supprimer les 2 lignes sélectionnées');
+    // Dernière entrée, en rouge : action destructrice, à part des autres.
+    expect(entree?.classList.contains('dropdown-menu-item--danger')).toBe(true);
+    entree!.click();
+    await flushPromises();
     expect(w.emitted('delete-many')?.[0]?.[0]).toEqual([ITEMS[0], ITEMS[2]]);
     w.unmount();
   });
@@ -64,12 +76,12 @@ describe('GenericList — supprimer la sélection', () => {
   it('absent si le parent ne gère pas la suppression groupée, ou si elle est désactivée', async () => {
     const sansParent = await monter({ bulkDelete: false });
     await selectionner(sansParent, [0, 1]);
-    expect(sansParent.find('.bulk-delete-btn').exists()).toBe(false);
+    expect(await entreeSupprimer(sansParent)).toBeUndefined();
     sansParent.unmount();
 
     const lectureSeule = await monter({ listConfig: { disableDelete: true } });
     await selectionner(lectureSeule, [0, 1]);
-    expect(lectureSeule.find('.bulk-delete-btn').exists()).toBe(false);
+    expect(await entreeSupprimer(lectureSeule)).toBeUndefined();
     lectureSeule.unmount();
   });
 });

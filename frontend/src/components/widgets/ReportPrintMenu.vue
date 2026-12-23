@@ -1,7 +1,9 @@
 <!--
   Point d'entrée unique "Imprimer" pour les actions __actions__ de type "report" (voir
-  architecture.md §22.D) — un seul bouton, posé par GenericList.vue (GenericForm.vue range
-  l'impression dans son menu « Actions », voir services/reportPrint.ts), déroulant la liste des rapports disponibles pour l'objet. Absent du DOM tant que
+  architecture.md §22.D) — un seul bouton, posé par le pied de page de GenericForm.vue
+  (actionsPlacement="footer") ; l'en-tête de la fiche et la barre de la liste rangent l'impression
+  dans leur menu « Actions » (§ 15.AH, § 15.AK, voir services/reportPrint.ts). Il déroule la liste
+  des rapports disponibles pour l'objet. Absent du DOM tant que
   `actions` est vide (porté par le `v-if` de l'appelant), donc sans effet sur une ressource qui ne
   déclare aucun rapport.
 

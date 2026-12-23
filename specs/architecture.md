@@ -2461,6 +2461,9 @@ de boucle.
 pas passer à la ligne) et `overflow: hidden` ; sous `.is-compact`, elle masque les `.toolbar-label`
 et les `.btn-text` de `BaseButton`, et affiche les `.toolbar-compact-only` (ex. « ✓ 3 » à la place
 de « 3 sélectionné(s) »). Chaque bouton garde un `title` (infobulle) portant son libellé.
+Tous les éléments de la barre d'actions de la liste ont la même hauteur que `.btn` (`min-height:
+32px`) : les pastilles « Regrouper par », « Filtrer », « Vue arbre / Vue liste » et le badge de
+sélection gardent leur forme arrondie mais reçoivent ce `min-height`, pour une barre alignée.
 
 **Utilisateurs** : la barre d'actions de `GenericList.vue` (les libellés de
 `GenericListGroupByPicker`/`GenericListFilterPicker` portent `.toolbar-label`), et l'en-tête de
@@ -2496,8 +2499,8 @@ déroulantes, un abandon de saisie sans confirmation y serait trop facile.
 (« Précédent » par le slot `actions-start`, bouton de soumission libellé par l'étape).
 
 **Impression partagée** : `services/reportPrint.ts::runReportAction` (téléchargement + message
-d'erreur, file d'impression pleine en simple information) sert à `ReportPrintMenu.vue` (listes) et
-au menu « Actions » de la fiche.
+d'erreur, file d'impression pleine en simple information) sert à `ReportPrintMenu.vue` (pied de
+page de la fiche), au menu « Actions » de la fiche et à celui de la liste (§ AK).
 
 ### AI. Garde des modifications non enregistrées (`useUnsavedChanges.ts`)
 
@@ -2568,10 +2571,10 @@ suppression, et elle est alors sautée.
 
 **Interface** :
 - `api.deleteGenericItems(ressource, ids)` ;
-- `GenericList` : prop `bulkDelete` (le parent sait supprimer une sélection) → bouton
-  « Supprimer » (`variant="danger"`, `.toolbar-label`, donc compact comme le reste de la barre,
-  § AG) dès qu'une ligne est sélectionnée, sauf `listConfig.disableDelete` ; émet `delete-many`
-  avec les lignes sélectionnées. Seule la liste principale d'`App.vue` le reçoit ;
+- `GenericList` : prop `bulkDelete` (le parent sait supprimer une sélection) → entrée « Supprimer
+  les N lignes sélectionnées » (`danger`, `separated`) en dernière position du menu « Actions » de
+  la barre (§ AK) dès qu'une ligne est sélectionnée, sauf `listConfig.disableDelete` ; émet
+  `delete-many` avec les lignes sélectionnées. Seule la liste principale d'`App.vue` le reçoit ;
 - `GenericForm` : en édition groupée, entrée « Supprimer les N éléments » (`danger`, `separated`)
   en fin de menu « Actions », sauf `formConfig.deletable: false` ; émet `delete-many` avec
   `selectedRecords` ;
@@ -2585,6 +2588,35 @@ suppression, et elle est alors sautée.
 **Limite connue** : comme pour la suppression unitaire, l'impact (dépositionnement des séances,
 `applyChange`) est appliqué par des appels distincts, avant la suppression : si celle-ci est
 ensuite refusée, les séances restent dépositionnées.
+
+### AK. Menu « Actions » de la barre de liste (`GenericList.vue`)
+
+**Le besoin** : la barre d'actions de la liste alignait jusqu'à trois boutons d'action à part
+(« Supprimer », « Importer / Exporter », « Imprimer »), chacun avec son style et sa place, à côté des
+outils d'affichage (sélection, « Regrouper par », « Filtrer », vue arbre). Comme l'en-tête de la
+fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** (icône engrenage), posé
+à droite de la barre ; à gauche ne restent que les outils d'affichage.
+
+**Entrées, dans l'ordre** (`actionsMenuItems`, un seul `DropdownMenuButton`, classe
+`.list-actions-menu`) :
+1. **Actions groupées métier** : les actions `type: "bulk_api"` du modèle (les mêmes que
+   `GenericPivot.vue`, § 15.L), seulement s'il y a une sélection et si leur `condition` — évaluée
+   sur le tableau `records` des lignes sélectionnées — est vraie. Appel identique à celui du
+   pivot : `api.callClassMethod(ressource, action.id, { kwargs: { ids } })`, puis
+   `resource:mutated` pour recharger la liste ; un échec s'affiche en notification. Les actions
+   unitaires (`api`, `wizard`) restent dans la fiche : elles portent sur un seul enregistrement.
+2. **Section « Imprimer »** : les rapports (`type: "report"`), lancés par
+   `services/reportPrint.ts::runReportAction` sur la sélection, sinon toute la liste accessible
+   (§ 22.D). L'intitulé de section porte le nombre de lignes sélectionnées (« Imprimer (2) »), et
+   chaque entrée l'infobulle de la portée.
+3. **Section « Importer / Exporter »** (ou « Exporter », « Importer » selon les capacités, § 29.E) :
+   exports puis import, même portée et même compteur que l'impression pour les exports.
+4. **Supprimer la sélection** (§ AJ) : dernière entrée, à part et en rouge (`separated`, `danger`),
+   « Supprimer les N lignes sélectionnées ».
+
+Le menu est absent quand il n'a aucune entrée (ex. liste transitoire `list_preview` sans rapport
+ni capacité). Il suit le mode compact de la barre (§ AG) : icône seule, « Actions » en infobulle.
+`ReportPrintMenu.vue` ne sert plus qu'au pied de page de la fiche (`actionsPlacement="footer"`).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -4325,11 +4357,11 @@ __actions__ = [
 ]
 ```
 
-Les deux vues génériques (`GenericList.vue`, `GenericForm.vue`) rendent la même action derrière un
-**bouton unique "Imprimer"** (`frontend/src/components/widgets/ReportPrintMenu.vue`, positionné via
-`useFloatingDropdown` — même patron que `SearchableMultiSelect.vue`) qui déroule la liste des
-rapports disponibles pour l'objet ; ce bouton est absent du DOM tant qu'aucune action `"report"`
-n'est déclarée sur le modèle. Seule la résolution des ids cliqués change selon le composant :
+Les deux vues génériques (`GenericList.vue`, `GenericForm.vue`) rangent ces actions sous une
+section **« Imprimer »** de leur menu « Actions » (§ 15.AH pour la fiche, § 15.AK pour la liste ;
+`ReportPrintMenu.vue` ne sert plus qu'au pied de page de la fiche), qui liste les rapports
+disponibles pour l'objet ; la section est absente tant qu'aucune action `"report"` n'est déclarée
+sur le modèle. Seule la résolution des ids cliqués change selon le composant :
 
 | Composant | Ids imprimés |
 |---|---|
@@ -6989,7 +7021,7 @@ de données ». Lot 0 (droits sur toute lecture) : § 18.M.
 | `core/data_exchange/settings.py` | Paramètre système `DATA_IMPORT_MAX_ROWS` |
 | `core/models/export_template.py`, `core/models/data_import_mapping.py` | Modèles d'export, correspondances mémorisées (§ K) |
 | `core/api/generic.py` | Routes `GET …/{ressource}/exchange_fields`, `GET …/{ressource}/import_action`, `POST …/{ressource}/export` |
-| `frontend/src/components/DropdownMenuButton.vue` | Bouton à menu déroulant, partagé par « Imprimer » et « Importer / Exporter » |
+| `frontend/src/components/DropdownMenuButton.vue` | Bouton à menu déroulant, partagé par les menus « Actions » de la liste et de la fiche, et par « Imprimer » (pied de page de la fiche) |
 | `frontend/src/components/DataExportDialog.vue` | Export avec choix des colonnes et modèles d'export (§ K) |
 | `frontend/src/utils/clipboardTable.ts` | Tableau ↔ texte séparé par des tabulations (presse-papiers) |
 | `frontend/src/utils/dataExchange.ts` | Arbre des champs exportables, collage → fichier d'import (§ K) |
@@ -7063,12 +7095,11 @@ serait pris pour un identifiant) et seulement pour les modèles réels (pas les 
 
 ### E. Interface
 
-- **Menu « Importer / Exporter »** (`GenericList.vue`) dans la barre d'actions, à côté d'« Imprimer »
-  (libellé selon les capacités du compte : « Importer / Exporter », « Exporter » ou « Importer » ;
-  icône à deux flèches opposées), par
-  `DropdownMenuButton.vue` — composant extrait de `ReportPrintMenu.vue` quand ce second menu est
-  apparu (« Imprimer » l'utilise désormais). Absent d'une liste transitoire (`list_preview`,
-  `title` vide). Infobulle et badge sur le modèle d'« Imprimer » (sélection, sinon toute la liste).
+- **Section « Importer / Exporter »** du menu « Actions » de la liste (`GenericList.vue`, § 15.AK ;
+  intitulé selon les capacités du compte : « Importer / Exporter », « Exporter » ou « Importer »).
+  C'était d'abord un menu à part, pour lequel `DropdownMenuButton.vue` avait été extrait de
+  `ReportPrintMenu.vue`. Absente d'une liste transitoire (`list_preview`, `title` vide). Infobulle
+  et compteur sur le modèle de l'impression (sélection, sinon toute la liste).
 - **Colonnes exportées** : les colonnes visibles qui correspondent à un champ du modèle, avec leurs
   libellés d'écran (`labels`).
 - **Ctrl+C** (`copySelectionToClipboard`) : seulement pour la liste que l'utilisateur vient de toucher
