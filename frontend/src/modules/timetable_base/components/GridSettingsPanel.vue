@@ -371,7 +371,9 @@ function resetDefaults() {
 
 .grid-settings-panel {
   z-index: 5100;
-  width: 440px;
+  /* Largeur du contenu (jamais d'ascenseur horizontal), au moins 440 px, bornée par la fenêtre. */
+  width: max-content;
+  min-width: 440px;
   max-width: calc(100vw - 16px);
   display: flex;
   flex-direction: column;
@@ -405,6 +407,7 @@ function resetDefaults() {
 .gs-body {
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .gs-section {
@@ -625,16 +628,27 @@ function resetDefaults() {
   line-height: 1.4;
   text-align: left;
   pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.12s;
+  /* Retirée de la mise en page tant qu'elle est cachée : une bulle invisible compterait quand même
+     dans la largeur à faire défiler. */
+  display: none;
   z-index: 2;
+}
+
+/* Calée sur le bord du panneau pour la première et la dernière vignette, pour ne pas en sortir. */
+.gs-thumb:first-child .gs-thumb-tip {
+  left: 0;
+  transform: none;
+}
+
+.gs-thumb:last-child .gs-thumb-tip {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 .gs-thumb:hover .gs-thumb-tip,
 .gs-thumb:focus-visible .gs-thumb-tip {
-  opacity: 1;
-  visibility: visible;
+  display: block;
 }
 
 .gs-extra {
