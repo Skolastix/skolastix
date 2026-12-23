@@ -33,9 +33,8 @@
           </svg>
         </button>
         <button @click.stop="$emit('unassign', course.id)" class="unassign-btn" :title="$gettext('Retirer de la grille')" :style="{ color: resolvedColor ? '#334155' : undefined }">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
+          <!-- Même flèche que dans l'en-tête de la fiche T (CoursePopin.vue). -->
+          <BaseIcon name="corner-up-left" />
         </button>
       </div>
       <div v-else>
@@ -63,6 +62,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import BaseIcon from '../../../components/BaseIcon.vue';
 import { Course } from '../../../types';
 import { $gettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
