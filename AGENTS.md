@@ -15,6 +15,10 @@ Contexte du projet, à lire avant d'intervenir :
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
+  - [plan_pwa_mobile.md](specs/plan_pwa_mobile.md) — chantier proposé (lot 0 fait : décisions,
+    `spec.md` et `architecture.md` §32) pour tablettes et téléphones : usages par appareil,
+    consultation au doigt, application installable (PWA), notifications Web Push, grille horaire au
+    toucher, consultation hors ligne, lots 0 à 6 ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),

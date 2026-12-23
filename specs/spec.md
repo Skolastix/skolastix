@@ -510,6 +510,80 @@ les documents, ou pour un document qui ne s'adresse pas à une personne (emploi 
 d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
 d'un enseignant et d'un personnel suivent cette règle.
 
+### Tablette et téléphone
+
+> *Spécifié le 2026-12-23, pas encore implémenté.* Chantier et lots :
+> [plan_pwa_mobile.md](plan_pwa_mobile.md) ; mécanismes : [architecture.md § 32](architecture.md).
+
+Skolastix s'utilise aussi sur tablette et sur téléphone, dans le navigateur ou **installé sur
+l'écran d'accueil** (application web installable, PWA) : il s'ouvre alors dans sa propre fenêtre,
+sans barre d'adresse, et peut recevoir des notifications. Il n'y a pas d'application à télécharger
+dans un magasin.
+
+**Chaque appareil a son usage.** Le téléphone sert à consulter, la tablette à consulter et à
+retoucher, l'ordinateur à construire :
+
+| Usage | Téléphone | Tablette | Ordinateur |
+|---|---|---|---|
+| Consulter un emploi du temps (le sien, une classe, une salle) | Oui, jour par jour | Oui, à la semaine | Oui |
+| Consulter une fiche, une liste | Oui (une carte par ligne) | Oui | Oui |
+| Petites retouches (une fiche, un champ) | Possible | Oui | Oui |
+| Déplacer un cours dans la grille | Non | Oui, au doigt | Oui |
+| Lancer un calcul | Non | Oui, comme sur ordinateur | Oui |
+| Construire un emploi du temps, importer, paramétrer | Non | Non | Oui |
+| Recevoir une notification | Oui (sur iPhone : application installée) | Oui | Oui (navigateur) |
+
+« Non » veut dire que l'écran reste accessible et ne casse pas, sans être pensé pour cet appareil.
+
+**Ce qui change sur un petit écran :**
+
+- **Menu** en tiroir, ouvert par un bouton.
+- **Listes** : une carte par ligne, les colonnes principales en tête ; pas de colonnes figées ni de
+  redimensionnement.
+- **Fiches** : une colonne ; les onglets se parcourent par une liste ou en faisant défiler ; les
+  boutons d'action restent en bas de l'écran.
+- **Fenêtres** (popins, assistants) : en plein écran sur téléphone.
+- **Ce qui s'affiche au survol** sur ordinateur (infobulles, actions d'une ligne) s'obtient au
+  toucher.
+- **Emploi du temps** : un jour à la fois sur téléphone (on glisse pour changer de jour), la semaine
+  sur tablette ; la fiche T s'ouvre en panneau bas.
+- **« Mon emploi du temps »** : pour un compte rattaché à un enseignant, l'écran d'accueil sur
+  téléphone.
+
+**Ce qui est masqué :** sur téléphone, les **boutons de calcul**.
+
+**Calculer depuis une tablette.** Le calcul se fait au même endroit que depuis un ordinateur : dans le
+navigateur ou sur le serveur, selon le réglage de l'instance, qui vaut pour tous les appareils. Dans
+le navigateur, la même protection contre la mise en veille que sur ordinateur s'applique (voir « Où
+tourne le calcul ») ; quitter l'application arrête le calcul.
+
+**Déplacer un cours au doigt (tablette).** Un appui long saisit la carte (un geste rapide fait
+défiler la grille) ; la grille défile seule quand le doigt approche du bord ; l'aide au placement
+colore les créneaux pendant le geste, comme à la souris. Sans glisser, on peut aussi toucher la
+carte, puis la case d'arrivée.
+
+**Mises à jour.** Quand une nouvelle version de Skolastix est installée sur le serveur, un bandeau
+propose « Nouvelle version disponible — Recharger » ; l'application ne se recharge jamais d'elle-même
+au milieu d'une saisie.
+
+**Notifications.** Elles s'activent **appareil par appareil**, depuis la page « Notifications » du
+compte (bouton « Activer sur cet appareil ») ; l'application ne demande jamais l'autorisation à
+l'ouverture. La page liste les appareils abonnés (chacun peut être retiré) et les événements, à cocher
+un par un. Un clic sur une notification ouvre Skolastix sur le bon établissement et le bon écran.
+Sur iPhone et iPad, il faut d'abord installer l'application sur l'écran d'accueil (iOS 16.4 ou plus
+récent). Premiers événements, actifs par défaut, adressés à celui qui a lancé le calcul : **calcul
+terminé** (avec le score), **calcul en échec**, **calcul arrêté par un autre utilisateur**. Pour un
+calcul dans le navigateur, c'est l'onglet qui l'a lancé qui prévient, s'il n'est pas au premier
+plan.
+Une notification ne contient jamais de donnée sensible. Les notifications n'existent pas sur
+l'instance de démonstration, et l'administrateur de l'instance peut les couper. Dans la version
+Windows, seule existe la notification de fin d'un calcul fait dans le navigateur ; Skolastix peut en
+revanche y être installé comme ailleurs, dans sa propre fenêtre avec une icône dans le menu
+Démarrer.
+
+**Hors ligne.** Sans réseau, l'application affiche « Vous êtes hors ligne » ; elle ne garde aucune
+donnée de l'établissement sur l'appareil. Rien ne se modifie hors ligne.
+
 ### Import et export de données
 
 Fonction du socle, disponible sur **toute liste générique** et pour **tout modèle**, sans
@@ -911,6 +985,11 @@ Un seul solve actif par base à la fois, quel que soit son type (pas de résolut
 **Où tourne le calcul : dans le navigateur par défaut.** Par défaut (`timetable_solver.execution_mode: client`), les résolutions 2 à 4b et la heatmap s'exécutent **dans le navigateur** de l'utilisateur, avec le moteur SolverForge compilé en WebAssembly : le serveur fournit le problème, puis enregistre le résultat. Conséquences pour l'utilisateur :
 - la progression s'affiche et le calcul peut être arrêté comme en mode serveur ; la meilleure solution trouvée est enregistrée ;
 - **fermer l'onglet interrompt le calcul** ;
+- **la mise en veille aussi** : pendant un calcul dans le navigateur, Skolastix empêche l'écran de
+  s'éteindre (et donc l'ordinateur ou la tablette de se mettre en veille faute d'activité), et un
+  bandeau rappelle de garder l'onglet ouvert et l'appareil allumé. Cette protection cesse tant que
+  l'onglet n'est pas au premier plan, et n'empêche pas une mise en veille demandée (capot fermé,
+  bouton de veille). *Spécifié le 2026-12-23, pas encore implémenté* ;
 - dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
 
 Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, avec le tableau ci-dessus tel quel.

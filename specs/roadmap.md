@@ -99,6 +99,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Impression des emplois du temps (PDF)
 - Publication des emplois du temps (portail intranet / ENT)
 - Envoi d'emails / SMS / notifications aux parents / professeurs / élèves
+  *Notifications (Web Push) proposées pour les personnels, avec l'application installable — voir
+  [plan_pwa_mobile.md](plan_pwa_mobile.md), lot 3 ; les familles suivront l'emploi du temps
+  quotidien ([plan_montee_en_charge_multi_base.md](plan_montee_en_charge_multi_base.md) §3.6).*
 
 ### 10. Ergonomie / pilotage
 - Intégration d'un "cockpit" pour visualiser les indicateurs clés du quotient
@@ -107,6 +110,8 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   voir `spec.md`, « Tableau de bord », et `architecture.md` § 28.Q. Suite : les points à traiter
   non encore livrés (catalogue de la spec) et les autres indicateurs de qualité.*
 - Intégration de tableaux de bord de suivi de la qualité des emplois du temps
+- Tablette et téléphone : consultation au doigt, application installable (PWA), grille horaire au
+  toucher — chantier proposé, [plan_pwa_mobile.md](plan_pwa_mobile.md).
 - Design et accessibilité : restes de l'audit de décembre 2026
   ([archive/audit_design_rgaa.md](archive/audit_design_rgaa.md), dont le plan d'action § 4) :
   - audit de conformité RGAA au sens strict (échantillon de pages, 106 critères, lecteurs d'écran) ;

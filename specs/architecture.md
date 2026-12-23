@@ -2,7 +2,7 @@
 
 **Version** : 2.0.0  
 **Statut** : Approuvé  
-**Dernière mise à jour** : 2026-12-23 (paquet Debian/Ubuntu et dépôt APT : §27.J)  
+**Dernière mise à jour** : 2026-12-23 (application installable, tablette et téléphone : §32)  
 
 Ce document décrit l'architecture globale cible du projet Skolastix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
@@ -5333,6 +5333,12 @@ démonstration publique, §27.I) calculerait quand même pour qui le demande à
 la main. Le calcul dans le navigateur ne prend aucun verrou (le mode exclusif ne concerne que le
 serveur) : un onglet fermé en plein calcul ne bloque personne.
 
+**Mise en veille** (proposé le 2026-12-23, pas encore implémenté ; [plan_pwa_mobile.md](plan_pwa_mobile.md),
+« Hors lots ») : une veille du poste suspend la page et son Worker, donc le calcul. `useClientSolve.ts`
+prendra un verrou d'écran (*Screen Wake Lock API*) pour toute la durée d'un calcul, sur tous les
+appareils, le reprendra au retour sur la page (le navigateur le rend dès que la page est masquée) et
+le rendra à la fin, à l'arrêt ou en cas d'échec ; un bandeau rappelle de garder l'onglet ouvert.
+
 **Limites assumées** : le serveur ne sait rien d'un calcul dans le navigateur. Pas de mode
 exclusif pendant ce calcul, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
 prévenir avant un arrêt), et fermer l'onglet interrompt le calcul. Les endpoints `/api/solver/*`
@@ -7746,3 +7752,54 @@ au seul survol.
   `TimeslotPickerField.test.ts`, `SystemSettingValueField.test.ts`, `ImageField.test.ts`,
   `WebcamCaptureModal.test.ts`, `BinaryFileField.test.ts`, `GenericList.relation.test.ts` ; côté serveur,
   `test_ui_menu_access.py::TestResourceAccess` et `test_grid_settings.py`.
+
+## 32. Application installable (PWA), tablette et téléphone
+
+*Chantier proposé le 2026-12-23, rien n'est implémenté.* Le détail (état de départ, stratégies,
+lots, décisions) vit dans [plan_pwa_mobile.md](plan_pwa_mobile.md) le temps du chantier ; ce
+paragraphe en garde les choix techniques et les règles qui s'appliquent **dès maintenant** au code
+nouveau. Fonctionnel : `spec.md`, « Tablette et téléphone ».
+
+### A. Choix techniques retenus
+
+- **`vite-plugin-pwa` en mode `injectManifest`** : manifeste et liste des fichiers à précharger
+  générés à chaque `vite build`, service worker écrit à la main (`frontend/src/sw.ts`) parce qu'il
+  reçoit aussi les notifications.
+- **Le service worker ne garde que l'interface** : sortie de Vite préchargée (sauf le binaire WASM du
+  moteur, mis en cache au premier usage), page de repli hors ligne ; **`/api/*` toujours en réseau
+  seul**. Aucune donnée d'un établissement sur l'appareil (RGPD, tablettes partagées, droits relus à
+  chaque requête, §18.M).
+- **Mises à jour à la demande de l'utilisateur** (`registerType: 'prompt'`), jamais pendant une
+  saisie (§15.AI) ; script du service worker et manifeste servis en `no-cache` par `spa.py`, comme
+  `index.html` ; garde-fou de version entre l'interface et l'API (§27.H).
+- **Notifications Web Push** (RFC 8291 et 8292), dans le socle (`backend/app/core/notifications/`),
+  selon le mécanisme du plan de montée en charge (§3.6) : une paire de clés VAPID par instance,
+  abonnements (`push_subscription`) et préférences (`push_preference`) rangés dans chaque base,
+  file d'envoi en base (`push_outbox`) écrite dans la transaction de l'événement et vidée hors des
+  requêtes, sur le modèle de l'exécuteur des calculs (§9.J). Les types d'événements sont déclarés
+  par les modules, comme les tuiles du tableau de bord (§28.Q). Rien de tout cela sur l'instance de
+  démonstration ni dans la distribution Windows, où le service worker est pourtant enregistré comme
+  ailleurs (installation en fenêtre d'application depuis `http://127.0.0.1:47390`, origine stable). Un calcul en mode client (§26.H), dont le
+  serveur ne sait rien, est signalé par une notification **locale** de l'onglet qui calcule
+  (`showNotification` du service worker), soumise aux mêmes préférences.
+- **Le mode de calcul reste un réglage d'instance** (`execution_mode`), le même pour tous les
+  appareils : une tablette calcule et affiche l'aide au placement dans son navigateur en mode
+  client, avec la même protection contre la mise en veille qu'un ordinateur (§26.H). Seul le téléphone masque les boutons de calcul, par choix d'usage.
+- **Glisser-déposer par *pointer events*** : un composable unique (`usePointerDrag.ts`) remplacera
+  le glisser-déposer HTML5 natif partout où il sert, souris comprise, plutôt qu'une seconde
+  implémentation réservée au toucher.
+
+### B. Règles pour le code écrit d'ici là
+
+Pour ne pas alourdir le chantier :
+
+1. **Pas de nouveau glisser-déposer HTML5 natif** (`draggable`, `@dragstart`) : le signaler et en
+   discuter avant d'en ajouter un.
+2. **Rien qui n'existe qu'au survol** : toute information ou action révélée au survol a un équivalent
+   au toucher et au clavier (`@media (hover: none)`, comme `AssistantPanel.vue`), ce que demande déjà
+   le RGAA (§31).
+3. **Cibles d'au moins 44 × 44 px** pour un nouveau bouton ou une nouvelle icône cliquable.
+4. **La base vient de l'en-tête `X-Skolastix-Database`, jamais du nom d'hôte** : la PWA pourra
+   changer d'origine (plan de montée en charge, §3.6).
+5. **Les largeurs se règlent par les points de rupture des jetons** (`tokens.css`, à créer au lot 1 :
+   < 640 px, 640–1023 px, ≥ 1024 px), pas par des valeurs écrites dans chaque composant.
