@@ -371,6 +371,34 @@ class TestChampsDesWizards:
         )
 
 
+def test_les_methodes_des_actions_declarees_sont_appelables_a_distance():
+    """
+    Toute méthode qu'une action de `__actions__` fait appeler par l'interface (action groupée
+    `bulk_api` : la méthode porte l'id de l'action ; assistant : `rpc` de chaque étape et
+    `cancelRpc`) doit porter @requires_access, sinon l'endpoint RPC la refuse (403, « non décorée
+    @requires_access ») dès qu'un utilisateur est connecté. Constaté avec Service.align_bulk et
+    unalign_bulk, appelées depuis les tableaux croisés de la pré-rentrée.
+    """
+    from backend.app.core.api.generic import MODEL_MAP
+
+    non_decorees = []
+    for resource, model in sorted(MODEL_MAP.items()):
+        for action in getattr(model, "__actions__", []) or []:
+            if action.get("type") == "bulk_api":
+                noms = [action["id"]]
+            elif action.get("type") == "wizard":
+                noms = [step["rpc"] for step in action.get("steps", []) if step.get("rpc")]
+                noms += [action["cancelRpc"]] if action.get("cancelRpc") else []
+            else:
+                continue
+            for nom in noms:
+                methode = getattr(model, nom, None)
+                if methode is None or getattr(methode, "_requires_access", None) is None:
+                    non_decorees.append(f"{resource}.{nom}")
+
+    assert not non_decorees, "Méthodes d'action sans @requires_access : " + ", ".join(non_decorees)
+
+
 def test_les_methodes_internes_ne_sont_jamais_appelables_a_distance(db_session):
     """
     Voir generic.py::_check_rpc_access. L'endpoint RPC générique résout la méthode par son NOM,

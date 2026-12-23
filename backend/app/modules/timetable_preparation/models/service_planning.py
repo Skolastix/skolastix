@@ -10,7 +10,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import Base, constrains, exposed, related_field
+from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access
 from backend.app.modules.base_school.models.service import Service
 from backend.app.core.i18n import _, N_
 
@@ -630,6 +630,7 @@ class ServicePlanning(ModelExtension):
             + (self.weekly_duration_split_minutes or 0)
 
     @classmethod
+    @requires_access("write")
     def align_bulk(cls, db: Session, ids: list[int]) -> dict:
         """
         Action groupée "Aligner" (voir __actions__ ci-dessus et architecture.md section 15.L) :
@@ -664,6 +665,7 @@ class ServicePlanning(ModelExtension):
         return {"alignment_id": alignment.id, "alignment_code": alignment.code}
 
     @classmethod
+    @requires_access("write")
     def unalign_bulk(cls, db: Session, ids: list[int]) -> dict:
         """
         Action groupée "Désaligner" (voir __actions__ ci-dessus) : détache les Service listés de

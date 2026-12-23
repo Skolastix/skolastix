@@ -7825,6 +7825,15 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   (`listConfig.filterFromMasterField`) sur ses lignes. Hors d'un SplitPanel, l'appel est sans effet.
 - **Fenêtres** (`BaseModal.vue`) : plein écran sous 640 px (la largeur reçue en prop est en style en
   ligne, d'où `!important`).
+- **Tiroir bas** (`.phone-sheet`, `main.css`) : sous 640 px, tout panneau qui porte cette classe se
+  pose en bas de l'écran, pleine largeur, le reste voilé par son ombre (`box-shadow` de 100vmax, sans
+  élément de plus) ; les `!important` battent la position en ligne de `useFloatingDropdown`. Sans
+  effet au-delà. Utilisateurs : réglages de la grille (`GridSettingsPanel.vue`, seule la classe
+  ajoutée), filtres du visualiseur (`GridFilterBar.vue` : bloc en `display: contents` au-delà du
+  téléphone, bouton d'ouverture qui rappelle la sélection et fond de fermeture masqués par CSS),
+  volet « Cours à planifier » (`GridContainer.vue` : sur téléphone, le volet n'apparaît qu'ouvert par
+  sa languette, `sidebarOpen`, que `TimetableGrid.vue` donne désormais dès qu'il reste un cours à
+  placer et que CSS masque à côté du volet affiché).
 - **Cibles** : `--target-min` passe à 44 px sous `@media (pointer: coarse)` ; la barre du haut s'y
   aligne (`max(32px, var(--target-min))`) et, sur téléphone, n'écrit plus le nom de l'utilisateur
   (masqué à l'œil seulement).

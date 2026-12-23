@@ -22,7 +22,7 @@
         v-if="isOpen"
         :id="panelId"
         ref="panelRef"
-        class="grid-settings-panel"
+        class="grid-settings-panel phone-sheet"
         role="dialog"
         :aria-label="$gettext('Réglages de la grille')"
         :style="dropdownStyle"

@@ -55,6 +55,27 @@ test('téléphone : l\'emploi du temps montre un jour par écran', async ({ page
   await expect(tuesday).not.toBeInViewport();
 });
 
+test('téléphone : filtres et réglages du visualiseur en tiroirs', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'tiroirs propres au téléphone');
+  await page.goto(VIEWER);
+  const classes = page.locator('.filter-drawer').getByText('Classes', { exact: true });
+  await expect(classes).toBeHidden();
+  const toggle = page.locator('.filters-toggle');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(classes).toBeVisible();
+  await page.locator('.filter-drawer-backdrop').click({ position: { x: 10, y: 10 } });
+  await expect(classes).toBeHidden();
+
+  await page.getByRole('button', { name: 'Réglages de la grille' }).click();
+  const settings = page.getByRole('dialog', { name: 'Réglages de la grille' });
+  const box = (await settings.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(Math.round(box.x)).toBe(0);
+  expect(Math.round(box.x + box.width)).toBe(viewport.width);
+  expect(Math.round(box.y + box.height)).toBe(viewport.height);
+});
+
 test('tablette : menu en rail, liste et fiche côte à côte, semaine entière', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'tablet', 'disposition propre à la tablette');
   await page.goto(STUDENTS);

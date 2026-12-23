@@ -5,6 +5,7 @@
       :timeslots="timeslots"
       :showSidebar="sidebarVisible"
       :sidebarTabLabel="sidebarTabLabel"
+      :sidebarOpen="sidebarTemporarilyOpen"
       @toggle-sidebar="sidebarTemporarilyOpen = !sidebarTemporarilyOpen"
       :pendingCounts="pendingCounts"
       :schools="schools"
@@ -470,7 +471,9 @@ const unassignedCount = computed(() => props.courses.filter(c => c.timeslot_id =
 const sidebarTemporarilyOpen = ref(false);
 const sidebarSettingVisible = computed(() => unplacedPanel.value === 'always' || (unplacedPanel.value === 'auto' && unassignedCount.value > 0));
 const sidebarVisible = computed(() => sidebarSettingVisible.value || (sidebarTemporarilyOpen.value && unassignedCount.value > 0));
-const sidebarTabLabel = computed(() => !sidebarVisible.value && unplacedPanel.value === 'never' && unassignedCount.value > 0
+// Languette : quand le volet est masqué (« Jamais »), et toujours sur téléphone, où le volet ne
+// s'ouvre qu'à la demande, en tiroir (GridContainer.vue).
+const sidebarTabLabel = computed(() => unassignedCount.value > 0
   ? $ngettext('%{count} à placer', '%{count} à placer', unassignedCount.value, { count: unassignedCount.value })
   : null);
 watch(unassignedCount, (n) => { if (n === 0) sidebarTemporarilyOpen.value = false; });

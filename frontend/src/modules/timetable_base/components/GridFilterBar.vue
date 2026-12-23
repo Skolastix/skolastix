@@ -5,6 +5,18 @@
        ou période filtrent les cours. En mode vœux, semaine et période restent en ligne : elles
        servent à la saisie. -->
   <div class="filter-bar">
+    <!-- Téléphone : les filtres de ressources sont rangés dans un tiroir bas (.phone-sheet, main.css),
+         ouvert par ce bouton qui rappelle la sélection. Au-delà, bouton et en-tête sont masqués et le
+         tiroir s'efface (display: contents) : la barre reste telle quelle. -->
+    <button type="button" class="filters-toggle" :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = true">
+      <BaseIcon name="search" /> <span class="filters-toggle-label">{{ selectionSummary || $gettext('Filtres') }}</span>
+    </button>
+    <div v-if="filtersOpen" class="filter-drawer-backdrop" aria-hidden="true" @click="filtersOpen = false"></div>
+    <div class="filter-drawer phone-sheet" :class="{ 'is-open': filtersOpen }" @keydown.esc="filtersOpen = false">
+    <div class="filter-drawer-header">
+      <span>{{ $gettext('Filtres') }}</span>
+      <button type="button" class="filter-chip-x" :aria-label="$gettext('Fermer')" @click="filtersOpen = false"><BaseIcon name="x" /></button>
+    </div>
     <div class="filter-item" v-if="!hideSchoolSelector && schools && schools.length > 1">
       <label :for="`${uid}-school`">{{ $gettext('Établissement') }}</label>
       <select
@@ -31,6 +43,7 @@
         @update:modelValue="(ids: number[]) => emitUpdateForType(rt.key, ids)"
       />
     </template>
+    </div>
 
     <template v-if="mode === 'preference'">
       <div class="filter-item" v-if="!hideWeekSelector">
@@ -106,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import GridSettingsPanel from './GridSettingsPanel.vue';
 import ResourceFilterPicker from './ResourceFilterPicker.vue';
@@ -208,6 +221,12 @@ const resourceTypes = computed(() => [
   { key: 'division', label: $gettext('Classes'), icon: 'users', allLabel: $gettext('Toutes'), options: toOptions(filteredDivisions.value), selected: props.selectedDivisionIds },
   { key: 'classroom', label: $gettext('Salles'), icon: 'building', allLabel: $gettext('Toutes'), options: toOptions(filteredClassrooms.value), selected: props.selectedClassroomIds },
 ]);
+
+// Tiroir des filtres (téléphone) et rappel de la sélection sur son bouton (« 6A », « Prof X, 6B »).
+const filtersOpen = ref(false);
+const selectionSummary = computed(() => resourceTypes.value
+  .flatMap((rt) => rt.options.filter((o) => rt.selected.includes(o.id)).map((o) => o.label))
+  .join(', '));
 
 function emitUpdateForType(type: string, ids: number[]) {
   if (type === 'teacher') emit('update:selectedTeacherIds', ids);
@@ -347,6 +366,26 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
 
 .filter-spacer {
   flex: 1 0 0;
+}
+
+/* Tiroir des filtres : sans effet au-delà du téléphone. */
+.filter-drawer { display: contents; }
+.filters-toggle, .filter-drawer-header, .filter-drawer-backdrop { display: none; }
+@media (max-width: 639px) {
+  .filters-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto;
+    min-height: var(--target-min); padding: 0 12px;
+    border: 1px solid var(--color-border-control); border-radius: var(--radius-control);
+    background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .filters-toggle-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-drawer { display: none; }
+  .filter-drawer.is-open {
+    display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+    z-index: 5000; padding: 12px 16px 20px; background: var(--color-surface);
+  }
+  .filter-drawer-header { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+  .filter-drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 4999; }
 }
 
 .filter-item {

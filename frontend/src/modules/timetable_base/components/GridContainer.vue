@@ -48,13 +48,14 @@
     <!-- Main Workspace (Sidebar + Grid) -->
     <div class="workspace-layout" ref="workspaceRef">
       <!-- Sidebar Slot -->
-      <div class="sidebar-wrapper" v-if="showSidebar" :style="{ width: `${sidebarWidth}px` }">
+      <div class="sidebar-wrapper phone-sheet" v-if="showSidebar" :class="{ 'is-open': sidebarOpen }" :style="{ width: `${sidebarWidth}px` }">
         <slot name="sidebar"></slot>
         <ResizeHandle edge="right" :dragging="sidebarDragging" @start="startResizeSidebar" />
       </div>
       <!-- Volet masqué par réglage (« Jamais ») alors qu'il reste des cours : une languette le
-           rouvre le temps du placement (spec.md, « Paramétrage des Modes d'Interaction » § 2). -->
-      <button v-else-if="sidebarTabLabel" type="button" class="sidebar-tab" @click="$emit('toggle-sidebar')">
+           rouvre le temps du placement (spec.md, « Paramétrage des Modes d'Interaction » § 2). Sur
+           téléphone, la languette est toujours là et ouvre le volet en tiroir bas (.phone-sheet). -->
+      <button v-if="sidebarTabLabel" type="button" class="sidebar-tab" :class="{ 'beside-sidebar': showSidebar }" :aria-expanded="sidebarOpen ? 'true' : 'false'" @click="$emit('toggle-sidebar')">
         {{ sidebarTabLabel }}
       </button>
 
@@ -200,6 +201,8 @@ withDefaults(defineProps<{
   pendingCounts?: Record<string, Record<number, number>>;
   // Libellé de la languette qui rouvre le volet masqué (absente si null).
   sidebarTabLabel?: string | null;
+  // Volet ouvert par la languette (sur téléphone : tiroir affiché).
+  sidebarOpen?: boolean;
 }>(), {
   preferenceMode: 'none',
   coursesMode: 'readonly',
@@ -295,6 +298,15 @@ defineEmits<{
 
 .sidebar-tab:hover {
   background: var(--color-hover);
+}
+
+/* Languette inutile à côté du volet ouvert ; sur téléphone, le volet n'apparaît qu'ouvert par elle. */
+.sidebar-tab.beside-sidebar { display: none; }
+@media (max-width: 639px) {
+  .sidebar-wrapper:not(.is-open) { display: none; }
+  .sidebar-wrapper.is-open { z-index: 5000; background: var(--color-surface); }
+  .sidebar-wrapper :deep(.resize-handle) { display: none; }
+  .sidebar-tab.beside-sidebar { display: block; }
 }
 
 .grid-wrapper {

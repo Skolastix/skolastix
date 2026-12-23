@@ -553,7 +553,11 @@ sert à un ordinateur très zoomé) :
 - **Cibles tactiles** : au doigt (tablette, téléphone), boutons et icônes cliquables font au moins
   44 px.
 - **Emploi du temps** : un jour par écran sur téléphone, on glisse pour passer au jour suivant ; la
-  semaine entière sur tablette. La fiche T s'ouvre accrochée au cours, à la largeur de l'écran.
+  semaine entière sur tablette. La fiche T s'ouvre accrochée au cours, à la largeur de l'écran. Sur
+  téléphone, les filtres (établissement, enseignants, personnels, classes, salles) sont rangés dans un
+  **tiroir** en bas de l'écran, ouvert par un bouton qui rappelle la sélection (« 6A ») ; les
+  **réglages de la grille** s'ouvrent aussi en tiroir ; le volet **« Cours à planifier »** se replie
+  en languette (« 1 à placer ») qui l'ouvre en tiroir et le referme.
 
 **« Mon emploi du temps ».** Sur tout appareil, le visualiseur s'ouvre sur l'emploi du temps de
 l'enseignant rattaché au compte connecté (sans choix déjà fait) ; un compte sans enseignant rattaché

@@ -107,7 +107,8 @@ msgid "Ressource supprimée et séances dépositionnées avec succès !"
 msgstr "Resource deleted and lessons unplaced successfully!"
 
 #: src/App.vue:1161
-msgid "Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
+msgid ""
+"Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
 msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
 
 #: src/App.vue:1161
@@ -127,16 +128,30 @@ msgid "Erreur lors du chargement de la liste détaillée"
 msgstr "Error loading the detailed list"
 
 #: src/App.vue:1728
-msgid "Le module « %{module} » attend des composants absents de cette interface (%{missing}). Recompiler l'interface avec ces dossiers frontend."
-msgstr "The module “%{module}” expects components that are missing from this interface (%{missing}). Rebuild the interface with these frontend folders."
+msgid ""
+"Le module « %{module} » attend des composants absents de cette interface (%"
+"{missing}). Recompiler l'interface avec ces dossiers frontend."
+msgstr ""
+"The module “%{module}” expects components that are missing from this "
+"interface (%{missing}). Rebuild the interface with these frontend folders."
 
 #: src/App.vue:1770
-msgid "Les données ont été modifiées entre-temps (ex: une résolution automatique vient de se terminer). Votre action n'a pas été appliquée — les données à jour ont été rechargées, merci de réessayer."
-msgstr "The data was modified in the meantime (e.g. an automatic solve has just finished). Your action was not applied — the up-to-date data has been reloaded, please try again."
+msgid ""
+"Les données ont été modifiées entre-temps (ex: une résolution automatique "
+"vient de se terminer). Votre action n'a pas été appliquée — les données à "
+"jour ont été rechargées, merci de réessayer."
+msgstr ""
+"The data was modified in the meantime (e.g. an automatic solve has just "
+"finished). Your action was not applied — the up-to-date data has been "
+"reloaded, please try again."
 
 #: src/App.vue:1772
-msgid "Les données ont été mises à jour en arrière-plan (ex: une résolution automatique vient de se terminer) et ont été rechargées."
-msgstr "The data was updated in the background (e.g. an automatic solve has just finished) and has been reloaded."
+msgid ""
+"Les données ont été mises à jour en arrière-plan (ex: une résolution "
+"automatique vient de se terminer) et ont été rechargées."
+msgstr ""
+"The data was updated in the background (e.g. an automatic solve has just "
+"finished) and has been reloaded."
 
 #: src/components/BaseGrid.vue:6
 msgid "Horaire"
@@ -208,8 +223,11 @@ msgid "Modifié"
 msgstr "Modified"
 
 #: src/components/GenericForm.vue:18
-msgid "seront enregistrés pour tous les éléments sélectionnés. Les autres resteront inchangés."
-msgstr "will be saved for all the selected items. The others will remain unchanged."
+msgid ""
+"seront enregistrés pour tous les éléments sélectionnés. Les autres resteront "
+"inchangés."
+msgstr ""
+"will be saved for all the selected items. The others will remain unchanged."
 
 #: src/components/GenericForm.vue:68
 #: src/components/PeriodTransitionManager.vue:104
@@ -670,8 +688,11 @@ msgid "Liste des séances impactées :"
 msgstr "List of impacted sessions:"
 
 #: src/components/ImpactConfirmDialog.vue:30
-msgid "Voulez-vous vraiment appliquer cette action ? Cette opération est irréversible."
-msgstr "Do you really want to apply this action? This operation cannot be undone."
+msgid ""
+"Voulez-vous vraiment appliquer cette action ? Cette opération est "
+"irréversible."
+msgstr ""
+"Do you really want to apply this action? This operation cannot be undone."
 
 #: src/components/NotebooksTree.vue:4
 msgid "Ouvrir / fermer le menu"
@@ -726,12 +747,17 @@ msgid "au"
 msgstr "to"
 
 #: src/components/PeriodTransitionManager.vue:22
-msgid "Sélectionnez un type de période à gauche pour configurer son calendrier."
+msgid ""
+"Sélectionnez un type de période à gauche pour configurer son calendrier."
 msgstr "Select a period type on the left to configure its calendar."
 
 #: src/components/PeriodTransitionManager.vue:27
-msgid "Renseignez d'abord les dates de rentrée et de sortie dans la fiche établissement."
-msgstr "First fill in the start and end dates of the school year in the school record."
+msgid ""
+"Renseignez d'abord les dates de rentrée et de sortie dans la fiche "
+"établissement."
+msgstr ""
+"First fill in the start and end dates of the school year in the school "
+"record."
 
 #: src/components/PeriodTransitionManager.vue:34
 msgid "Code"
@@ -770,7 +796,8 @@ msgid "Supprimer (fusionne l'intervalle)"
 msgstr "Delete (merges the interval)"
 
 #: src/components/PeriodTransitionManager.vue:88
-msgid "Aucune période définie. Cliquez sur \"Ajouter une période\" pour commencer."
+msgid ""
+"Aucune période définie. Cliquez sur \"Ajouter une période\" pour commencer."
 msgstr "No period defined. Click “Add a period” to get started."
 
 #: src/components/PeriodTransitionManager.vue:97
@@ -906,11 +933,15 @@ msgid "Prendre la photo"
 msgstr "Take the photo"
 
 #: src/components/widgets/WebcamCaptureModal.vue:140
-msgid "L'accès à la webcam a été refusé. Autorisez-le dans votre navigateur, puis réessayez."
+msgid ""
+"L'accès à la webcam a été refusé. Autorisez-le dans votre navigateur, puis "
+"réessayez."
 msgstr "Webcam access was denied. Allow it in your browser, then try again."
 
 #: src/components/widgets/WebcamCaptureModal.vue:141
-msgid "Aucune webcam disponible (elle est peut-être utilisée par une autre application)."
+msgid ""
+"Aucune webcam disponible (elle est peut-être utilisée par une autre "
+"application)."
 msgstr "No webcam available (it may be in use by another application)."
 
 #: src/composables/useTimeslotGrid.ts:91 src/utils/date.ts:14
@@ -982,16 +1013,26 @@ msgid "ex: proviseur@ac-exemple.fr"
 msgstr "e.g. head@school-example.org"
 
 #: src/pages/AdminConsole.vue:54
-msgid "L'administrateur désigné n'a pas besoin d'avoir déjà un compte : sa ligne d'identité sera rapprochée automatiquement lors de sa première connexion (email correspondant)."
-msgstr "The designated administrator does not need to already have an account: their identity row will be matched automatically at their first login (matching email)."
+msgid ""
+"L'administrateur désigné n'a pas besoin d'avoir déjà un compte : sa ligne "
+"d'identité sera rapprochée automatiquement lors de sa première connexion "
+"(email correspondant)."
+msgstr ""
+"The designated administrator does not need to already have an account: their "
+"identity row will be matched automatically at their first login (matching "
+"email)."
 
 #: src/pages/AdminConsole.vue:57
 msgid "Envoyer un lien de réinitialisation de mot de passe"
 msgstr "Send a password reset link"
 
 #: src/pages/AdminConsole.vue:60
-msgid "Un compte local sera créé pour cet email, sans mot de passe, et un lien de réinitialisation lui sera envoyé pour qu'il en définisse un."
-msgstr "A local account will be created for this email, without a password, and a reset link will be sent so they can set one."
+msgid ""
+"Un compte local sera créé pour cet email, sans mot de passe, et un lien de "
+"réinitialisation lui sera envoyé pour qu'il en définisse un."
+msgstr ""
+"A local account will be created for this email, without a password, and a "
+"reset link will be sent so they can set one."
 
 #: src/pages/AdminConsole.vue:64
 msgid "Créer"
@@ -1038,7 +1079,10 @@ msgid "Modules de la base « %{name} »"
 msgstr "Modules of the “%{name}” database"
 
 #: src/pages/AdminConsole.vue:108
-msgid "Un module désactivé disparaît de cette base seulement : menus, écrans, droits, rapports. Ses données sont conservées et reviennent s'il est réactivé."
+msgid ""
+"Un module désactivé disparaît de cette base seulement : menus, écrans, "
+"droits, rapports. Ses données sont conservées et reviennent s'il est "
+"réactivé."
 msgstr "A disabled module disappears from this database only: menus, screens, rights, reports. Its data is kept and comes back if it is enabled again."
 
 #: src/pages/AdminConsole.vue:126
@@ -1080,8 +1124,11 @@ msgid "Erreur lors de la création."
 msgstr "Error during creation."
 
 #: src/pages/AdminConsole.vue:273
-msgid "Base créée, mais l'envoi de l'email de réinitialisation a échoué (voir les journaux du serveur)."
-msgstr "Database created, but sending the reset email failed (see the server logs)."
+msgid ""
+"Base créée, mais l'envoi de l'email de réinitialisation a échoué (voir les "
+"journaux du serveur)."
+msgstr ""
+"Database created, but sending the reset email failed (see the server logs)."
 
 #: src/pages/AdminConsole.vue:274
 msgid "Base créée avec succès."
@@ -1176,8 +1223,12 @@ msgid "Ce compte a été désactivé."
 msgstr "This account has been disabled."
 
 #: src/pages/Login.vue:88
-msgid "Votre compte local est rattaché à une autre base de données. Connectez-vous à nouveau en indiquant la base souhaitée."
-msgstr "Your local account is linked to another database. Log in again, specifying the database you want."
+msgid ""
+"Votre compte local est rattaché à une autre base de données. Connectez-vous "
+"à nouveau en indiquant la base souhaitée."
+msgstr ""
+"Your local account is linked to another database. Log in again, specifying "
+"the database you want."
 
 #: src/pages/Login.vue:117
 msgid "Connexion impossible."
@@ -1192,7 +1243,8 @@ msgid "Mot de passe maître — console d'administration"
 msgstr "Master password — administration console"
 
 #: src/pages/MasterLogin.vue:8
-msgid "Sans rapport avec un compte utilisateur normal — voir architecture.md §19.A."
+msgid ""
+"Sans rapport avec un compte utilisateur normal — voir architecture.md §19.A."
 msgstr "Unrelated to a normal user account — see architecture.md §19.A."
 
 #: src/pages/MasterLogin.vue:13
@@ -1208,7 +1260,9 @@ msgid "Retour à la connexion normale"
 msgstr "Back to normal login"
 
 #: src/pages/MasterLogin.vue:50
-msgid "L'authentification par mot de passe maître n'est pas activée sur cette instance."
+msgid ""
+"L'authentification par mot de passe maître n'est pas activée sur cette "
+"instance."
 msgstr "Master password authentication is not enabled on this instance."
 
 #: src/pages/MasterLogin.vue:52
@@ -1224,8 +1278,11 @@ msgid "Changement de mot de passe requis"
 msgstr "Password change required"
 
 #: src/pages/PasswordChange.vue:8
-msgid "Un administrateur a demandé que vous choisissiez un nouveau mot de passe avant de continuer."
-msgstr "An administrator has asked you to choose a new password before continuing."
+msgid ""
+"Un administrateur a demandé que vous choisissiez un nouveau mot de passe "
+"avant de continuer."
+msgstr ""
+"An administrator has asked you to choose a new password before continuing."
 
 #: src/pages/PasswordChange.vue:14
 msgid "Mot de passe actuel"
@@ -1241,8 +1298,12 @@ msgid "Confirmer le nouveau mot de passe"
 msgstr "Confirm the new password"
 
 #: src/pages/PasswordChange.vue:26
-msgid "8 caractères minimum, combinant au moins 3 des 4 catégories suivantes : majuscules, minuscules, chiffres, caractères spéciaux."
-msgstr "At least 8 characters, combining at least 3 of the following 4 categories: uppercase letters, lowercase letters, digits, special characters."
+msgid ""
+"8 caractères minimum, combinant au moins 3 des 4 catégories suivantes : "
+"majuscules, minuscules, chiffres, caractères spéciaux."
+msgstr ""
+"At least 8 characters, combining at least 3 of the following 4 categories: "
+"uppercase letters, lowercase letters, digits, special characters."
 
 #: src/pages/PasswordChange.vue:29 src/pages/PasswordResetConfirm.vue:22
 msgid "Valider"
@@ -1293,8 +1354,12 @@ msgid "Envoyer le lien"
 msgstr "Send the link"
 
 #: src/pages/PasswordResetRequest.vue:23
-msgid "Si un compte local correspond à cet identifiant, un email vient de lui être envoyé avec un lien de réinitialisation."
-msgstr "If a local account matches this username, an email with a reset link has just been sent to it."
+msgid ""
+"Si un compte local correspond à cet identifiant, un email vient de lui être "
+"envoyé avec un lien de réinitialisation."
+msgstr ""
+"If a local account matches this username, an email with a reset link has "
+"just been sent to it."
 
 #: src/pages/PasswordResetRequest.vue:26
 msgid "Retour à la connexion"
@@ -1309,8 +1374,12 @@ msgid "Chargement des bases disponibles…"
 msgstr "Loading the available databases…"
 
 #: src/pages/SelectDatabase.vue:15
-msgid "Aucune base de données n'est associée à votre compte sur cette instance. Rapprochez-vous de l'administrateur de votre établissement."
-msgstr "No database is associated with your account on this instance. Contact your school's administrator."
+msgid ""
+"Aucune base de données n'est associée à votre compte sur cette instance. "
+"Rapprochez-vous de l'administrateur de votre établissement."
+msgstr ""
+"No database is associated with your account on this instance. Contact your "
+"school's administrator."
 
 #: src/pages/SelectDatabase.vue:66
 msgid "Erreur lors de la récupération de la liste des bases."

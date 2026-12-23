@@ -796,3 +796,7 @@ msgstr "Lock the lesson on this slot"
 
 msgid "Afficher le volet « Cours à planifier »"
 msgstr "Show the “Lessons to schedule” panel"
+
+#: src/modules/timetable_base/components/GridFilterBar.vue
+msgid "Filtres"
+msgstr "Filters"
