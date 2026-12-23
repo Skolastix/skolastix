@@ -1,10 +1,9 @@
 # Plan : Skolastix sur tablette et téléphone (application web installable, PWA)
 
-> **Statut : proposé le 23 décembre 2026 ; lot 0 fait le même jour (décisions du §8, sections
-> ouvertes dans `spec.md` et `architecture.md` §32), lots 1 à 6 non commencés.** Document de suivi d'un chantier
-> au long cours (voir AGENTS.md, « Cycle d'une évolution ») ; une fois terminé, il rejoint
-> `specs/archive/` et ses conclusions durables passent dans `spec.md` et `architecture.md`
-> (lot 6). Ordre des lots fixé à la demande : les **notifications** (lot 3) viennent juste après
+> **Statut : terminé le 23 décembre 2026** — lots 0 à 4 et 6 faits, « Hors lots » fait, lot 5
+> (consultation hors ligne) non engagé. Conclusions durables reportées dans `spec.md` (« Tablette et
+> téléphone ») et `architecture.md` (§ 26.H « Mise en veille », § 32) ; restes dans `roadmap.md`
+> (« Tablette et téléphone »). Chaque lot dit ce qui a été réalisé et ses écarts avec le plan. Ordre des lots fixé à la demande : les **notifications** (lot 3) viennent juste après
 > l'application installable (lot 2) et **avant** la grille horaire au toucher (lot 4).
 
 ## 1. L'essentiel
@@ -207,7 +206,7 @@ et signature VAPID), à confirmer au lot 3.
 
 ## 5. Les lots
 
-### Hors lots — Empêcher la mise en veille pendant un calcul dans le navigateur (tous appareils)
+### Hors lots — Empêcher la mise en veille pendant un calcul dans le navigateur (tous appareils) — *fait le 23 décembre 2026*
 
 Indépendant du chantier et utile **dès maintenant sur ordinateur** : il peut se faire avant le
 lot 1. En mode client (architecture §26.H), le calcul tourne dans un Web Worker de l'onglet ; si
@@ -241,7 +240,7 @@ l'ordinateur ou la tablette se met en veille, la page est suspendue et le calcul
 
 Fait : décisions au §8 ; `spec.md`, « Tablette et téléphone » ; `architecture.md` §32.
 
-### Lot 1 — Consultation sur téléphone et tablette
+### Lot 1 — Consultation sur téléphone et tablette — *fait le 23 décembre 2026*
 
 Adapter les **widgets génériques**, pas les écrans un par un (une correction dans `GenericList`
 profite à toutes les listes).
@@ -270,7 +269,29 @@ profite à toutes les listes).
 - **Tests** : projets Playwright « téléphone » et « tablette » (`devices['iPhone 14']`,
   `devices['iPad Pro 11']`) sur les parcours de consultation.
 
-### Lot 2 — Application installable
+**Réalisé, et écarts avec ce qui précède** (consigne du 23 décembre 2026 : le plus générique possible,
+le moins de code propre à un appareil) :
+
+- **Deux seuls tests d'appareil en JavaScript** (`composables/useViewport.ts`), là où le comportement
+  change : le tiroir du menu (`NotebooksTree.vue`) et l'empilement des panneaux (`SplitPanel.vue`).
+  Tout le reste passe par des règles `@media` dans les composants communs.
+- **Panneaux empilés** : ni App.vue ni l'écran ne disent quel panneau montrer ; chaque panneau le
+  demande lui-même (`useRevealInPanel`, appelé par `GenericForm` et par une `GenericList` détail).
+- **Pas de cartes dans les listes** : le tableau prend toute la largeur et défile horizontalement.
+  Moins de code, et l'édition dans la liste reste la même partout.
+- **Fiches** : une colonne d'elles-mêmes à cette largeur ; ni onglets en liste déroulante ni barre
+  d'actions en bas (non nécessaires à l'usage).
+- **Survol** : le navigateur simule le survol au toucher ; rien d'ajouté.
+- **Emploi du temps** : un jour par écran par une seule variable CSS (`--grid-day-min`, unité de
+  conteneur `cqw`) et le défilement aimanté ; fiche T inchangée (elle tient à la largeur de l'écran).
+- **« Mon emploi du temps »** : le visualiseur s'ouvre sur l'enseignant du compte, sur tout appareil,
+  plutôt qu'un écran d'accueil propre au téléphone.
+- **Calculs masqués** : propriété déclarative `wideScreenOnly` des entrées de menu (`ui.json`) et une
+  règle CSS.
+- **Tests** : `e2e/mobile.spec.ts`, projets « phone » (Pixel 7) et « tablet » (Galaxy Tab S4), sur
+  Chromium (WebKit n'est pas installé) ; `SKOLASTIX_E2E_CHROMIUM` désigne le Chromium du système.
+
+### Lot 2 — Application installable — *fait le 23 décembre 2026*
 
 - **Manifeste** : `name` « Skolastix », `short_name`, `display: standalone`, `start_url` et
   `scope` à la racine, `theme_color` sarcelle `#0F766E`, `background_color`, `lang: fr`.
@@ -295,7 +316,16 @@ profite à toutes les listes).
   service worker actif, cache) ; un test Playwright qui vérifie l'enregistrement et la page hors
   ligne ; installation réelle sur les appareils du lot 0.
 
-### Lot 3 — Notifications
+**Réalisé, et écarts** : pas de `vite-plugin-pwa` ni de Workbox. Le service worker est écrit à la
+main (`frontend/public/sw.js`, une cinquantaine de lignes) : la navigation passe **toujours par le
+réseau** (page de repli sans réseau), seuls les fichiers à empreinte de `/assets/` sont gardés, au
+premier usage. D'où **ni bandeau de mise à jour ni garde-fou de version** (§4.3) : une nouvelle
+version est prise au chargement suivant, il n'y a jamais d'ancienne interface en cache. Les caches
+d'une version portent l'identifiant de compilation (`/sw.js?build=…`), et une nouvelle version vide
+ceux de la précédente. Le binaire WASM n'est jamais préchargé (mis en cache au premier calcul).
+Détail : architecture.md § 32.D.
+
+### Lot 3 — Notifications — *fait le 23 décembre 2026*
 
 Le mécanisme du §4.5, pour les personnels.
 
@@ -322,7 +352,23 @@ Le mécanisme du §4.5, pour les personnels.
   201, 404, 410, 429) ; bout en bout sur Chrome (permission accordée par Playwright) ; réel sur
   iPhone avec la PWA installée.
 
-### Lot 4 — La grille horaire au toucher (tablette)
+**Réalisé, et écarts** (détail : architecture.md § 32.E) :
+
+- **Une seule table**, `push_subscriptions`, hors ORM : les préférences sont celles de chaque
+  appareil (`disabled_events`), pas une table `push_preference` ; pas de table `push_outbox` ni de
+  processus d'envoi — un petit groupe de threads suffit aux volumes des personnels. La file en base
+  viendra avec l'emploi du temps quotidien et les familles.
+- **Routes dédiées** limitées au compte connecté, plutôt que le CRUD générique et des droits de
+  groupe : un abonnement est un réglage de la personne.
+- **Chiffrement et VAPID écrits avec `cryptography`**, sans `pywebpush` : vérifiés sur le vecteur de
+  la RFC 8291.
+- **Événements** : « calcul terminé », « calcul arrêté », « calcul en échec » (pas de score dans le
+  message, pas de distinction de qui a arrêté le calcul) ; rien ne s'affiche si Skolastix est au
+  premier plan. Bouton « Envoyer un essai ».
+- **Non traité** : `pushsubscriptionchange` ; remise réelle à vérifier sur les appareils de
+  référence (pas automatisable).
+
+### Lot 4 — La grille horaire au toucher (tablette) — *fait le 23 décembre 2026*
 
 Le glisser-déposer HTML5 natif est fait pour la souris : au doigt, il est absent ou peu fiable
 selon les navigateurs, et il entre en conflit avec le défilement de la page.
@@ -347,6 +393,20 @@ selon les navigateurs, et il entre en conflit avec le défilement de la page.
     qui se recharge.
 - **Tests** : unitaires sur le composable ; Playwright avec écran tactile émulé (`hasTouch`) ;
   essai réel sur iPad et tablette Android.
+
+**Réalisé, et écarts** (détail : architecture.md § 32.F) :
+
+- **Pas de réécriture du glisser-déposer** : au lieu d'un composable *pointer events* qui
+  remplacerait le HTML5 partout, un **pont tactile unique** (`utils/touchDragBridge.ts`, ~200 lignes)
+  traduit l'appui long et le geste en événements HTML5. Aucun composant ne change, la souris non
+  plus, et tout ce qui se glisse (grille, cours non placés, listes ordonnées, colonnes) en profite.
+- **Pas d'alternative « toucher la carte puis la case »** : non nécessaire au doigt avec le pont ;
+  l'alternative au clavier reste un reste de l'audit RGAA.
+- **Moteur WASM sur la tablette** : la mise en veille est traitée (« Hors lots ») ; la mesure de la
+  taille de problème qui passe sur l'iPad de référence et le message en cas de mémoire insuffisante
+  restent à faire sur l'appareil réel.
+- **Limite antérieure relevée** : le voile de chargement de l'aide au placement refuse le dépôt tant
+  qu'il est affiché (souris comme doigt).
 
 ### Lot 5 — Consultation hors ligne (optionnel)
 

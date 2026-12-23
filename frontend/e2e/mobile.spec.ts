@@ -1,0 +1,109 @@
+import { test, expect } from '@playwright/test';
+import { loginAsDemo } from './helpers';
+
+// Tablette et téléphone (spec.md, « Tablette et téléphone » ; specs/archive/plan_pwa_mobile.md, lot 1) : parcours de
+// consultation, joués par les projets « phone » (Pixel 7, 412 px) et « tablet » (Galaxy Tab S4,
+// 712 px) de playwright.config.ts. Mêmes prérequis que les autres suites : serveurs de
+// start_services.sh, base de démonstration « timetable ».
+
+const STUDENTS = '/prerentree_root/prerentree_students/students_setting';
+const VIEWER = '/timetable_root/timetable_viewer';
+
+test.beforeEach(async ({ page }) => {
+  await loginAsDemo(page);
+});
+
+test('téléphone : le menu est un tiroir, sans les entrées de calcul', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'tiroir propre au téléphone');
+  await page.goto(VIEWER);
+  const menu = page.getByRole('navigation', { name: 'Menu principal' });
+  await expect(menu).toBeHidden();
+
+  await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText('Visualiseur')).toBeVisible();
+  // Lancer un calcul est réservé aux écrans d'au moins 640 px (ui.json, wideScreenOnly).
+  await expect(menu.getByText('Placement automatique')).toBeHidden();
+
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+});
+
+test('téléphone : la fiche ouverte prend l\'écran, « Retour à la liste » ramène à la liste', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'panneaux empilés propres au téléphone');
+  await page.goto(STUDENTS);
+  const firstRow = page.locator('tbody tr.body-tr').first();
+  await expect(firstRow).toBeVisible();
+  await firstRow.getByRole('checkbox').check();
+
+  const back = page.getByRole('button', { name: 'Retour à la liste' });
+  await expect(back).toBeVisible();
+  await expect(page.getByLabel(/^Prénom/).filter({ visible: true }).first()).toBeVisible();
+  await expect(firstRow).toBeHidden();
+
+  await back.click();
+  await expect(firstRow).toBeVisible();
+  await expect(back).toBeHidden();
+});
+
+test('téléphone : l\'emploi du temps montre un jour par écran', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'vue jour propre au téléphone');
+  await page.goto(VIEWER);
+  const monday = page.locator('.timetable-grid > .grid-header-cell', { hasText: 'Lundi' });
+  const tuesday = page.locator('.timetable-grid > .grid-header-cell', { hasText: 'Mardi' });
+  await expect(monday).toBeInViewport();
+  await expect(tuesday).not.toBeInViewport();
+});
+
+test('tablette : menu en rail, liste et fiche côte à côte, semaine entière', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'tablet', 'disposition propre à la tablette');
+  await page.goto(STUDENTS);
+  await expect(page.getByRole('navigation', { name: 'Menu principal' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toHaveCount(0);
+
+  const firstRow = page.locator('tbody tr.body-tr').first();
+  await firstRow.getByRole('checkbox').check();
+  await expect(firstRow).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retour à la liste' })).toHaveCount(0);
+
+  await page.goto(VIEWER);
+  await expect(page.locator('.timetable-grid > .grid-header-cell', { hasText: 'Vendredi' })).toBeInViewport();
+});
+
+test('cibles tactiles d\'au moins 44 px', async ({ page }) => {
+  await page.goto(VIEWER);
+  const box = await page.locator('.topbar-icon-btn').first().boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+});
+
+test('tablette : un appui long saisit un cours et le lâcher le déplace', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'tablet', 'glisser au doigt sur tablette');
+  // Écriture bloquée : le test vérifie que le déplacement est DEMANDÉ, sans toucher aux données.
+  const moves: string[] = [];
+  await page.route('**/api/timetable/courses/**', (route) => {
+    if (route.request().method() === 'GET') return route.continue();
+    moves.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    return route.abort();
+  });
+  await page.goto(VIEWER);
+  const card = page.locator('[draggable="true"]').first();
+  const from = (await card.boundingBox())!;
+  const thursday = (await page.locator('.timetable-grid > .grid-header-cell', { hasText: 'Jeudi' }).boundingBox())!;
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  const end = { x: thursday.x + thursday.width / 2, y: start.y };
+
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: string, x?: number, y?: number) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: x === undefined ? [] : [{ x, y: y!, id: 1, radiusX: 2, radiusY: 2, force: 1 }],
+  });
+  await touch('touchStart', start.x, start.y);
+  await page.waitForTimeout(500); // appui long (350 ms)
+  // L'aide au placement se calcule pendant le geste ; son voile de chargement refuse le dépôt.
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.loader-overlay')).toHaveCount(0, { timeout: 15000 });
+  for (let i = 1; i <= 10; i++) {
+    await touch('touchMove', start.x + ((end.x - start.x) * i) / 10, start.y);
+  }
+  await touch('touchEnd');
+  await expect.poll(() => moves).toEqual([expect.stringMatching(/^PUT \/api\/timetable\/courses\/\d+$/)]);
+});

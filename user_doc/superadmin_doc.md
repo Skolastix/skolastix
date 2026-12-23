@@ -27,6 +27,7 @@ restauration, suppression — ni création, ni duplication).
 10. [Dépannage / logs](#10-dépannage--logs)
 11. [Assistant (module `llm_base`)](#11-assistant-module-llm_base)
 12. [Instance de démonstration publique](#12-instance-de-démonstration-publique)
+13. [Notifications (tablette, téléphone, navigateur)](#13-notifications-tablette-téléphone-navigateur)
 
 ## 1. Introduction
 
@@ -723,7 +724,7 @@ super-admin instance-wide).
 
 1. La personne se connecte **une première fois normalement**, via ce fournisseur, sur n'importe
    quelle base où elle a (ou obtient) un compte — son identité OIDC est alors enregistrée.
-2. Un admin de cette base consulte **Paramètres > Comptes & droits > Connexions**
+2. Un admin de cette base consulte **Paramètres > Comptes & droits > Traces de connexions**
    (voir [chef_etablissement_doc.md §10.1](chef_etablissement_doc.md#101-comptes--droits)) et relève
    la valeur `external_subject` de la ligne correspondant à cette personne et à ce fournisseur.
 3. Ajouter la paire dans `instance.yaml` :
@@ -1080,3 +1081,41 @@ les précédents ont saisi jusqu'à la réinitialisation, partagent la langue ch
 épuiser le quota quotidien de l'assistant. Les écrans qui écrivent des paramètres système (réglages
 de la grille horaire, par exemple) refusent l'enregistrement au compte public. Si les contenus
 indésirables deviennent un problème, réinitialisez plus souvent (`OnCalendar=hourly`).
+
+## 13. Notifications (tablette, téléphone, navigateur)
+
+Skolastix peut envoyer des notifications aux appareils des utilisateurs (aujourd'hui : fin, arrêt ou
+échec d'un calcul serveur qu'ils ont lancé). Elles passent par le service de notification du
+navigateur (Google, Mozilla, Apple), chiffrées de bout en bout : ce service ne voit que l'adresse de
+l'appareil et la taille du message. Côté utilisateur, voir le guide
+[Skolastix sur tablette et téléphone](tablette_et_telephone.md).
+
+Elles sont **coupées par défaut**. Pour les activer, générez **une fois** la clé de l'instance (clé
+VAPID) :
+
+```bash
+backend/.venv/bin/python -m backend.app.core.notifications.keys
+```
+
+puis renseignez-la dans `instance.yaml`, de préférence par une variable d'environnement :
+
+```yaml
+push:
+  vapid_private_key: ${env:SKOLASTIX_VAPID_PRIVATE_KEY}
+  subject: mailto:support@skolastix.example.com   # contact transmis aux services ; défaut : server.public_base_url
+```
+
+et redémarrez le service. L'entrée « Notifications » apparaît alors dans le menu du compte de chaque
+utilisateur.
+
+- **Une seule clé pour toute l'instance**, à garder secrète et à sauvegarder avec la configuration :
+  la changer invalide tous les abonnements, et chacun doit réactiver ses appareils.
+- **HTTPS obligatoire** (§4) : un navigateur ne propose ni l'installation ni les notifications sur une
+  adresse non sécurisée (sauf `localhost`).
+- **Le serveur doit joindre internet** en HTTPS sortant (services de notification de Google,
+  Mozilla, Apple).
+- Toujours coupées sur une **instance de démonstration** (§12), et non proposées par la version
+  Windows autonome.
+- Les abonnements sont rangés dans chaque base (table `push_subscriptions`), supprimés avec le compte
+  et purgés d'eux-mêmes quand un service les déclare expirés.
+

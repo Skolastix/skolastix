@@ -10,6 +10,7 @@ import { useClientSolve } from './useClientSolve';
 import { useLocalHeatmap } from './useLocalHeatmap';
 import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
 import { $gettext } from '../../i18n';
+import { notifyLocally } from '../../services/pwa';
 
 // État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
 // (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
@@ -31,8 +32,9 @@ export const solverPipelineTotalSteps = ref<number>(1);
 // Mode client (navigateur/WASM, plan_migration_multi_solver.md §5.x) — `clientSolveActive`
 // distingue, pour stopSolve ci-dessous, lequel des deux chemins est actuellement en cours (annuler
 // un Worker local n'a rien à voir avec POST /api/timetable/stop) ; les refs ci-dessus restent la
-// SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin.
-const clientSolveActive = ref<boolean>(false);
+// SEULE source de vérité pour SolverProgressOverlay.vue, quel que soit le chemin. Exporté pour le
+// seul bandeau « gardez l'onglet ouvert » de cette couche (architecture.md § 26.H).
+export const clientSolveActive = ref<boolean>(false);
 
 let host: AppHost;
 let clientSolve: ReturnType<typeof useClientSolve>;
@@ -83,8 +85,15 @@ async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<an
     : clientSolve.runSolve(entry!.kind, kwargs.optimize_target);
 
   solvePromise
+    // Calcul dans le navigateur : l'onglet prévient lui-même s'il n'est pas au premier plan (le
+    // serveur n'en sait rien) — architecture.md § 32.E.
+    .then(({ cancelled }) => notifyLocally(
+      cancelled ? 'solver_stopped' : 'solver_done', 'Skolastix',
+      cancelled ? $gettext('Calcul arrêté.') : $gettext('Calcul terminé.'),
+    ))
     .catch((err: any) => {
       host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
+      void notifyLocally('solver_failed', 'Skolastix', $gettext('Le calcul a échoué.'));
     })
     .finally(() => {
       clientSolveActive.value = false;

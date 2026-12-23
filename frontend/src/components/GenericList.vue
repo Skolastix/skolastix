@@ -458,6 +458,7 @@ import * as api from '../services/api';
 import { $gettext, $ngettext } from '../i18n';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { useCompactToolbar } from '../composables/useCompactToolbar';
+import { useRevealInPanel } from '../composables/usePanelFocus';
 
 interface ColumnDef {
   key: string;
@@ -522,6 +523,9 @@ interface ColumnConfig {
 }
 
 interface ListConfig {
+  // Liste détail (ui.json, panneau `role: "detail"`) : champ du maître qui la filtre — lu par
+  // App.vue pour charger les lignes, et ici pour se montrer quand les panneaux sont empilés.
+  filterFromMasterField?: string;
   editableInline?: boolean;
   allowMultiSelect?: boolean;
   disableAdd?: boolean;
@@ -1345,6 +1349,9 @@ function resolveListPrintIds(): number[] {
 // panneau détail maître/détail, PreferenceGrid, formulaire) réagit exactement comme pour un clic
 // utilisateur, sans code spécifique à écrire pour ces cas.
 const hasAppliedInitialSelection = ref(false);
+// Panneaux empilés (téléphone, usePanelFocus.ts) : une liste détail se montre quand une nouvelle
+// sélection du maître lui donne ses lignes. Une liste maître ne demande rien (premier panneau).
+useRevealInPanel(() => (props.listConfig?.filterFromMasterField ? props.items : null));
 watch(() => props.items, (newItems) => {
   if (hasAppliedInitialSelection.value) return;
   if (!newItems || newItems.length === 0) return;

@@ -200,7 +200,9 @@ const computedGridTemplateColumns = computed(() => {
       }
       return `${columnWidths.value[col.dayValue]}px`;
     }
-    return `minmax(0, 1fr)`;
+    // --grid-day-min : largeur minimale d'un jour, nulle par défaut ; sur téléphone, main.css la
+    // porte à la largeur de l'écran (un jour par écran, défilement aimanté).
+    return `minmax(var(--grid-day-min, 0px), 1fr)`;
   }).join(' ');
   return `${timeCol} ${dayCols}`;
 });

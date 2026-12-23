@@ -5333,11 +5333,15 @@ démonstration publique, §27.I) calculerait quand même pour qui le demande à
 la main. Le calcul dans le navigateur ne prend aucun verrou (le mode exclusif ne concerne que le
 serveur) : un onglet fermé en plein calcul ne bloque personne.
 
-**Mise en veille** (proposé le 2026-12-23, pas encore implémenté ; [plan_pwa_mobile.md](plan_pwa_mobile.md),
-« Hors lots ») : une veille du poste suspend la page et son Worker, donc le calcul. `useClientSolve.ts`
-prendra un verrou d'écran (*Screen Wake Lock API*) pour toute la durée d'un calcul, sur tous les
-appareils, le reprendra au retour sur la page (le navigateur le rend dès que la page est masquée) et
-le rendra à la fin, à l'arrêt ou en cas d'échec ; un bandeau rappelle de garder l'onglet ouvert.
+**Mise en veille** (2026-12-23, [plan_pwa_mobile.md](archive/plan_pwa_mobile.md), « Hors lots ») : une veille
+du poste suspend la page et son Worker, donc le calcul. `useClientSolve.ts` prend un verrou d'écran
+(*Screen Wake Lock API*, `composables/useScreenWakeLock.ts`) pour toute la durée d'un calcul, sur tous
+les appareils, et le rend dans le `finally` de chaque point d'entrée (fin, arrêt, échec). Le
+navigateur relâche ce verrou dès que la page est masquée : le composable le reprend au retour sur la
+page (`visibilitychange`) tant qu'il est tenu, et rend un verrou accordé après coup. Sans prise en
+charge, il est sans effet. `SolverProgressOverlay.vue` affiche un bandeau (« gardez cet onglet
+ouvert et l'ordinateur allumé », ou « ne quittez pas l'application » sur un appareil tactile,
+`pointer: coarse`) tant que `clientSolveActive` est vrai. Tests : `useScreenWakeLock.test.ts`.
 
 **Limites assumées** : le serveur ne sait rien d'un calcul dans le navigateur. Pas de mode
 exclusif pendant ce calcul, pas d'entrée dans `SolverState` (le lanceur Windows ne peut que
@@ -7755,51 +7759,180 @@ au seul survol.
 
 ## 32. Application installable (PWA), tablette et téléphone
 
-*Chantier proposé le 2026-12-23, rien n'est implémenté.* Le détail (état de départ, stratégies,
-lots, décisions) vit dans [plan_pwa_mobile.md](plan_pwa_mobile.md) le temps du chantier ; ce
-paragraphe en garde les choix techniques et les règles qui s'appliquent **dès maintenant** au code
-nouveau. Fonctionnel : `spec.md`, « Tablette et téléphone ».
+Chantier du 2026-12-23, terminé (suivi : [archive/plan_pwa_mobile.md](archive/plan_pwa_mobile.md),
+avec les écarts de chaque lot). Ce paragraphe en garde les choix techniques, les règles que suit le
+code nouveau (§ B) et les mécanismes (§ C à F). Fonctionnel : `spec.md`, « Tablette et téléphone » ;
+guide : `user_doc/tablette_et_telephone.md`.
 
 ### A. Choix techniques retenus
 
-- **`vite-plugin-pwa` en mode `injectManifest`** : manifeste et liste des fichiers à précharger
-  générés à chaque `vite build`, service worker écrit à la main (`frontend/src/sw.ts`) parce qu'il
-  reçoit aussi les notifications.
-- **Le service worker ne garde que l'interface** : sortie de Vite préchargée (sauf le binaire WASM du
-  moteur, mis en cache au premier usage), page de repli hors ligne ; **`/api/*` toujours en réseau
-  seul**. Aucune donnée d'un établissement sur l'appareil (RGPD, tablettes partagées, droits relus à
-  chaque requête, §18.M).
-- **Mises à jour à la demande de l'utilisateur** (`registerType: 'prompt'`), jamais pendant une
-  saisie (§15.AI) ; script du service worker et manifeste servis en `no-cache` par `spa.py`, comme
-  `index.html` ; garde-fou de version entre l'interface et l'API (§27.H).
-- **Notifications Web Push** (RFC 8291 et 8292), dans le socle (`backend/app/core/notifications/`),
-  selon le mécanisme du plan de montée en charge (§3.6) : une paire de clés VAPID par instance,
-  abonnements (`push_subscription`) et préférences (`push_preference`) rangés dans chaque base,
-  file d'envoi en base (`push_outbox`) écrite dans la transaction de l'événement et vidée hors des
-  requêtes, sur le modèle de l'exécuteur des calculs (§9.J). Les types d'événements sont déclarés
-  par les modules, comme les tuiles du tableau de bord (§28.Q). Rien de tout cela sur l'instance de
-  démonstration ni dans la distribution Windows, où le service worker est pourtant enregistré comme
-  ailleurs (installation en fenêtre d'application depuis `http://127.0.0.1:47390`, origine stable). Un calcul en mode client (§26.H), dont le
-  serveur ne sait rien, est signalé par une notification **locale** de l'onglet qui calcule
-  (`showNotification` du service worker), soumise aux mêmes préférences.
+- **Service worker écrit à la main** (`frontend/public/sw.js`, § D), sans outil de génération : il
+  n'a rien à précharger que sa page de repli.
+- **Le service worker ne garde que l'interface** : fichiers à empreinte de `/assets/` en cache au
+  premier usage, page de repli hors ligne ; **navigation toujours par le réseau**, **`/api/*` jamais
+  interceptée**. Aucune donnée d'un établissement sur l'appareil (RGPD, tablettes partagées, droits
+  relus à chaque requête, §18.M).
+- **Pas de bandeau de mise à jour** : la navigation passant toujours par le réseau, une nouvelle
+  version est prise dès le chargement suivant ; jamais d'ancienne interface face à un nouveau
+  serveur. Script du service worker, manifeste et page hors ligne servis en `no-cache` par
+  `spa.py`.
+- **Notifications Web Push** (RFC 8291 et 8292), dans le socle (`backend/app/core/notifications/`,
+  § E) : une clé VAPID par instance, abonnements rangés dans chaque base, types d'événements
+  déclarés par les modules. Coupées sans clé (version Windows) et sur l'instance de démonstration.
+  Un calcul en mode client (§26.H), dont le serveur ne sait rien, est signalé par une notification
+  **locale** de l'onglet qui calcule, soumise aux mêmes préférences.
 - **Le mode de calcul reste un réglage d'instance** (`execution_mode`), le même pour tous les
   appareils : une tablette calcule et affiche l'aide au placement dans son navigateur en mode
   client, avec la même protection contre la mise en veille qu'un ordinateur (§26.H). Seul le téléphone masque les boutons de calcul, par choix d'usage.
-- **Glisser-déposer par *pointer events*** : un composable unique (`usePointerDrag.ts`) remplacera
-  le glisser-déposer HTML5 natif partout où il sert, souris comprise, plutôt qu'une seconde
-  implémentation réservée au toucher.
+- **Glisser-déposer au doigt par un pont unique** (§ F) : le glisser-déposer HTML5 existant reste
+  tel quel ; un geste tactile est traduit en ces mêmes événements, pour tous les composants.
 
-### B. Règles pour le code écrit d'ici là
+### B. Règles pour le code nouveau
 
-Pour ne pas alourdir le chantier :
+Pour que l'application reste utilisable au doigt et sur petit écran :
 
-1. **Pas de nouveau glisser-déposer HTML5 natif** (`draggable`, `@dragstart`) : le signaler et en
-   discuter avant d'en ajouter un.
+1. **Glisser-déposer : le HTML5 standard** (`draggable`, `dragstart`/`dragover`/`drop`,
+   `dataTransfer`), que le pont tactile (§ F) rend utilisable au doigt ; jamais un glisser maison à
+   base de `mousedown`/`mousemove`, qui n'existerait qu'à la souris.
 2. **Rien qui n'existe qu'au survol** : toute information ou action révélée au survol a un équivalent
    au toucher et au clavier (`@media (hover: none)`, comme `AssistantPanel.vue`), ce que demande déjà
    le RGAA (§31).
-3. **Cibles d'au moins 44 × 44 px** pour un nouveau bouton ou une nouvelle icône cliquable.
+3. **Cibles tactiles** : un bouton ou une icône cliquable prend sa taille de `var(--target-min)`
+   (24 px à la souris, 44 px au doigt, `tokens.css`), jamais une taille fixe plus petite.
 4. **La base vient de l'en-tête `X-Skolastix-Database`, jamais du nom d'hôte** : la PWA pourra
    changer d'origine (plan de montée en charge, §3.6).
-5. **Les largeurs se règlent par les points de rupture des jetons** (`tokens.css`, à créer au lot 1 :
-   < 640 px, 640–1023 px, ≥ 1024 px), pas par des valeurs écrites dans chaque composant.
+5. **Les largeurs se règlent par les points de rupture** (§ C : < 640 px, 640–1023 px, ≥ 1024 px),
+   par des règles `@media` dans les composants communs, pas par des valeurs écrites écran par écran.
+6. **Pas de test d'appareil en JavaScript** (`isPhone`…) dans un écran, un widget ou App.vue, ni de
+   balisage dupliqué par appareil : CSS d'abord ; JavaScript seulement là où le comportement change
+   (§ C).
+
+### C. Petits écrans (lot 1, 2026-12-23)
+
+- **Points de rupture** (`composables/useViewport.ts`, rappelés en tête de `tokens.css`) : téléphone
+  `@media (max-width: 639px)`, tablette `@media (max-width: 1023px)` (vaut aussi pour le zoom à
+  200 %), doigt `@media (pointer: coarse)`. Le composable donne les mêmes requêtes en refs partagées
+  (une écoute par requête pour toute l'application) ; il n'a que deux utilisateurs.
+- **Tiroir du menu** (`NotebooksTree.vue`) : sur téléphone, le menu est un tiroir fixe (`.is-drawer`),
+  inerte quand il est fermé (`inert`), ouvert par le bouton ☰ (focus sur sa croix), refermé par le
+  fond, Échap ou `selectLeaf`. Le rail replié (`railMode`) ne vaut qu'au-delà du téléphone.
+- **Panneaux empilés** (`SplitPanel.vue`, `SplitPanelSlot.vue`, `composables/usePanelFocus.ts`) : sur
+  téléphone, un panneau à la fois (`v-show`, les autres restent montés : page, filtres, défilement
+  conservés) et un bouton « Retour à la liste ». Le panneau affiché est d'abord le premier ; ensuite,
+  c'est **le contenu qui le demande** : `SplitPanelSlot` fournit à chaque panneau une fonction
+  `REVEAL_PANEL`, que `useRevealInPanel(source)` appelle quand `source` prend une nouvelle valeur non
+  vide — `GenericForm` sur l'identifiant de sa fiche (ou `'new'`), une `GenericList` détail
+  (`listConfig.filterFromMasterField`) sur ses lignes. Hors d'un SplitPanel, l'appel est sans effet.
+- **Fenêtres** (`BaseModal.vue`) : plein écran sous 640 px (la largeur reçue en prop est en style en
+  ligne, d'où `!important`).
+- **Cibles** : `--target-min` passe à 44 px sous `@media (pointer: coarse)` ; la barre du haut s'y
+  aligne (`max(32px, var(--target-min))`) et, sur téléphone, n'écrit plus le nom de l'utilisateur
+  (masqué à l'œil seulement).
+- **Emploi du temps** : `BaseGrid.vue` donne à chaque jour `minmax(var(--grid-day-min, 0px), 1fr)` ;
+  sous 640 px, `main.css` pose `--grid-day-min: calc(100cqw - 60px)` (le `.grid-wrapper` devient
+  conteneur, `container-type: inline-size`) et un défilement aimanté sur les en-têtes de jour. Les
+  grilles miniatures gardent la semaine.
+- **Entrées réservées aux grands écrans** : propriété `wideScreenOnly` d'un nœud de menu (`ui.json`),
+  rendue en classe `.wide-screen-only`, masquée par une règle CSS sous 640 px — les trois calculs de
+  `timetable_solver`.
+- **« Mon emploi du temps »** (`modules/timetable_base/timetable.ts::updateDefaultSelection`) : sans
+  sélection, le visualiseur choisit l'enseignant dont `user_id` est le compte connecté
+  (`fetchWhoAmICached`), sinon la première classe.
+- **Tests** : `e2e/mobile.spec.ts`, projets Playwright « phone » et « tablet »
+  (`playwright.config.ts`, Chromium ; `SKOLASTIX_E2E_CHROMIUM` pour le Chromium du système).
+
+### D. Application installable (lot 2, 2026-12-23)
+
+- **Manifeste** (`frontend/public/manifest.webmanifest`) : `display: standalone`, `start_url` et
+  `scope` à la racine, couleur sarcelle ; icônes 192 et 512 px, 512 px *maskable*, favicon SVG.
+  `index.html` le relie, avec `theme-color` et, pour iOS, `apple-touch-icon` (180 px) et les balises
+  `apple-mobile-web-app-*`. Les icônes sont produites par `branding/build.sh` à partir du favicon
+  (variante plein cadre, logo réduit à 72 % au centre, pour *maskable* et iOS).
+- **Service worker** (`frontend/public/sw.js`) : navigation par le réseau, `/offline.html` s'il ne
+  répond pas ; `/assets/*` en cache au premier usage (*cache first*, un fichier à empreinte ne
+  change jamais) ; tout le reste, `/api/*` compris, non intercepté. `skipWaiting` et
+  `clients.claim` : rien de la version précédente n'est à garder.
+- **Version des caches** : `vite.config.ts` définit `__SKOLASTIX_BUILD_ID__` à chaque compilation ;
+  `services/pwa.ts::registerServiceWorker` enregistre `/sw.js?build=<id>`, et le service worker lit
+  cet identifiant pour nommer ses caches. Une nouvelle version installe donc un nouveau service
+  worker, qui supprime à l'activation les caches `skolastix-*` des précédentes (sinon les anciens
+  fichiers à empreinte, dont le binaire WASM de 8 Mo, s'accumuleraient).
+- **Serveur** (`core/spa.py`) : `sw.js`, `manifest.webmanifest` et `offline.html` en `no-cache`, type
+  `application/manifest+json` imposé ; la CSP de l'IHM couvre déjà le service worker
+  (`worker-src 'self'`) et le manifeste (`default-src 'self'`).
+- **Distribution Windows** : le même service worker, depuis `http://127.0.0.1:47390` (port fixe,
+  origine stable) ; Chrome et Edge peuvent y installer Skolastix en fenêtre d'application.
+- **Tests** : `backend/tests/test_spa_and_lazy_engines.py::test_installable_app_files_are_never_cached`,
+  `frontend/e2e/pwa.spec.ts` (enregistrement, manifeste, page de repli sans réseau).
+
+### E. Notifications (lot 3, 2026-12-23)
+
+- **Clé VAPID d'instance** : `push.vapid_private_key` (`instance.yaml`, `config.py::PushConfig`), clé
+  P-256 en base64url générée par `python -m backend.app.core.notifications.keys` ; `push.subject`
+  (contact RFC 8292), à défaut `server.public_base_url`. Sans clé, ou si `demo_instance`, tout est
+  coupé (`notifications.is_enabled()`) : `GET /api/push/config` répond `enabled: false` et l'interface
+  ne propose rien.
+- **Chiffrement et signature** (`core/notifications/webpush.py`) : RFC 8291 (`aes128gcm`, RFC 8188)
+  et jeton VAPID ES256 (RFC 8292), écrits avec `cryptography` sans bibliothèque de plus ; le test
+  reproduit à l'octet près l'exemple chiffré de la RFC 8291 (annexe A). Envoi par `httpx`.
+- **Abonnements** : table `push_subscriptions` du socle, **hors ORM** (comme `exclusive_mode_state`) —
+  jamais exposée par l'API générique ni soumise aux droits de groupe : un appareil abonné est un
+  réglage de la personne, pas une donnée de l'établissement. Une ligne par appareil (adresse d'envoi
+  unique, clés `p256dh` et `auth`, libellé, `disabled_events` en JSON, dates). Un appareil réabonné
+  sous un autre compte passe à ce compte. Créée par `create_all` et la mise à niveau des bases
+  (§29.F) ; `ON DELETE CASCADE` sur le compte.
+- **Routes** (`core/api/push_endpoints.py`, `current_db_user`, sans jeton d'écriture) :
+  `GET /api/push/config`, `GET|POST /api/push/subscriptions`, `DELETE /api/push/subscriptions/{id}`,
+  `POST /api/push/test` — toutes limitées au compte connecté.
+- **Événements** : `notifications.register_event(code, libellé, default)`, appelé à l'import par le
+  module qui émet ; `notifications.notify(slug, user_id, event, titre, corps, chemin)` remet l'envoi à
+  un petit groupe de threads et rend la main aussitôt. L'envoi ignore les appareils qui ont décoché
+  l'événement et les comptes désactivés, supprime les abonnements expirés (404, 410) et note le
+  dernier envoi réussi. Premier émetteur : `timetable_solver` (`executor.py::_notify_job_end`, appelé
+  par `_finished` dans les deux modes de calcul), qui prévient le demandeur de l'issue
+  (`solver_done`, `solver_stopped`, `solver_failed`).
+- **Pas de file d'envoi en base** (contrairement au plan) : aux volumes des personnels, un envoi en
+  thread suffit ; un redémarrage pendant un envoi perd au pire une notification. La file viendra
+  avec l'emploi du temps quotidien et les familles (plan de montée en charge §3.6).
+- **Navigateur** : `public/sw.js` affiche le message (`push`) sauf si une fenêtre de Skolastix est au
+  premier plan, et ouvre au clic l'écran du message dans sa base (`?skolastix_db=`, lu par
+  `services/pwa.ts::applyDatabaseFromUrl` avant le montage), en réutilisant une fenêtre ouverte.
+  `services/pwa.ts` porte l'abonnement (permission demandée sur un clic seulement), la page
+  `pages/NotificationSettings.vue` (`/notifications`, menu du compte s'il y a une clé) et
+  `notifyLocally` pour le mode client (`modules/timetable_solver/solver.ts`).
+- **Non traité** : `pushsubscriptionchange` (renouvellement d'abonnement par le navigateur, rare) —
+  l'abonnement expiré est supprimé au premier envoi refusé, et l'utilisateur le réactive.
+- **Tests** : `backend/tests/test_push_notifications.py` (vecteur RFC 8291, jeton VAPID vérifié,
+  routes limitées au compte, envoi et purge, fin de calcul). La remise réelle sur un appareil n'est
+  pas automatisable (pas de service de notification dans un Chromium sans écran) : à vérifier sur
+  les appareils de référence.
+
+### F. Glisser-déposer au doigt (lot 4, 2026-12-23)
+
+- **Pont tactile** (`utils/touchDragBridge.ts`, installé une fois par `main.ts`) : un appui long
+  (350 ms) sur un élément `draggable="true"` démarre un glisser ; bouger de plus de 10 px avant fait
+  défiler normalement. Il envoie ensuite les événements HTML5 habituels, synthétiques, avec un
+  `DataTransfer` partagé (`getData` répond au `drop`) : `dragstart` sur la source (annulé = refus du
+  composant, rien ne se passe), `dragenter`/`dragover`/`dragleave` sur l'élément sous le doigt
+  (`elementFromPoint`), `drop` au lâcher si le dernier `dragover` a été annulé, puis `dragend` (sur
+  le document si la source a été retirée par le dépôt).
+- **Pendant le geste** : aperçu cloné qui suit le doigt, décalé au-dessus ; `touchmove` annulé (pas
+  de défilement de la page) ; défilement automatique de la zone qui défile sous le doigt, près de ses
+  bords ; `touchend` annulé (pas de clic simulé). Une vibration courte au démarrage quand l'appareil
+  le permet. En CSS (`main.css`, `pointer: coarse`), un élément `draggable` ne sélectionne pas son
+  texte et n'ouvre pas le menu de l'appui long.
+- **Coexistence** : rien ne change à la souris (événements tactiles seulement) ; si le navigateur
+  démarre lui-même un glisser natif au doigt (iPadOS), son `dragstart` (`isTrusted`) arrive pendant
+  l'appui et le pont s'efface. Un navigateur qui ignore `dataTransfer` à la construction d'un
+  `DragEvent` le reçoit par `defineProperty`.
+- **Couverture** : grille horaire et panneau des cours non placés (`CourseCard`, `TimetableGrid`,
+  `Sidebar`), listes ordonnées (`Many2ManyOrderedList`), colonnes de `GenericList` — sans toucher à
+  ces composants. L'aide au placement se calcule au `dragstart`, comme à la souris (WASM en mode
+  client, sur la tablette aussi).
+- **Limite observée, antérieure au chantier** : tant que l'aide au placement charge (voile
+  `.loader-overlay` de `TimetableGrid.vue`, au-delà de 300 ms), le voile reçoit le survol et refuse le
+  dépôt — à la souris comme au doigt.
+- **Tests** : `utils/touchDragBridge.test.ts` ; `e2e/mobile.spec.ts`, projet « tablet » (gestes
+  tactiles par le protocole de Chromium, écriture interceptée : le test vérifie que le déplacement
+  est demandé sans toucher aux données).
+

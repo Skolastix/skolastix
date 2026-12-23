@@ -29,6 +29,14 @@
         {{ $gettext('Arrêter le calcul') }}
       </BaseButton>
     </div>
+    <!-- Calcul dans le navigateur (mode client) : une fermeture de l'onglet ou une mise en veille
+         l'arrête (architecture.md § 26.H). L'écran est gardé allumé (useScreenWakeLock.ts) ; ce
+         bandeau dit le reste, y compris quand le navigateur ne sait pas garder l'écran allumé. -->
+    <p v-if="clientSolveActive" class="solver-client-warning" role="status">
+      {{ coarsePointer
+        ? $gettext('Calcul en cours sur cet appareil : ne quittez pas l\'application et gardez l\'écran allumé.')
+        : $gettext('Calcul en cours dans ce navigateur : gardez cet onglet ouvert et l\'ordinateur allumé.') }}
+    </p>
   </div>
 </template>
 
@@ -48,7 +56,13 @@ import { $gettext } from '../../i18n';
 import {
   solverProgress, solverElapsedSeconds, solverTimeLimitSeconds, solverIsQueued, solverQueuePosition,
   solverQueueLength, solverKind, solverPipelineStep, solverPipelineTotalSteps, stopSolve,
+  clientSolveActive,
 } from './solver';
+
+// Appareil tactile (tablette) : « l'application » plutôt que « l'onglet ». Lu à l'affichage, pas
+// suivi : un appareil ne change pas de nature pendant un calcul.
+const coarsePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  && window.matchMedia('(pointer: coarse)').matches;
 
 const loading = getAppHost().loading;
 
@@ -105,6 +119,18 @@ const solverStatusLabel = computed(() => {
 .solver-pipeline-step {
   font-size: 13px;
   color: #64748b;
+}
+
+.solver-client-warning {
+  max-width: 32rem;
+  margin: 0;
+  padding: 8px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-on-accent-subtle);
+  background: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent-border);
+  border-radius: 6px;
 }
 
 .solver-progress-info {

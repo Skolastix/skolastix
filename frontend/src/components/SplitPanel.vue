@@ -1,20 +1,31 @@
 <template>
-  <div class="split-panel-container" :class="{ 'has-bare': panels.some(isBare) }" ref="containerRef">
+  <div class="split-panel-container" :class="{ 'has-bare': panels.some(isBare), 'is-stacked': stacked }" ref="containerRef">
+    <!-- Téléphone (usePanelFocus.ts) : un panneau à la fois ; retour au panneau précédent. -->
+    <div v-if="stacked && activeIndex > 0" class="split-panel-back">
+      <button type="button" class="split-panel-back-btn" @click="shownIndex = activeIndex - 1">
+        <BaseIcon name="arrow-left" /> {{ $gettext('Retour à la liste') }}
+      </button>
+    </div>
     <template v-for="(panel, index) in panels" :key="panel.id">
       <!-- Panel Content -->
       <!-- Chaque panneau est une carte posée sur le fond de page (audit § 5, piste A), sauf un
-           panneau « nu » qui dessine lui-même ses cartes (tableau de bord). -->
+           panneau « nu » qui dessine lui-même ses cartes (tableau de bord). Empilés (téléphone), les
+           panneaux masqués restent montés (v-show) : la liste garde sa page, ses filtres, son
+           défilement quand on revient de la fiche. -->
       <div
+        v-show="!stacked || index === activeIndex"
         class="split-panel-item"
         :class="{ 'is-card': !isBare(panel) }"
-        :style="{ width: widths[index] || panel.width }"
+        :style="{ width: stacked ? '100%' : (widths[index] || panel.width) }"
       >
-        <slot :panel="panel" :index="index"></slot>
+        <SplitPanelSlot :reveal="() => { shownIndex = index; }">
+          <slot :panel="panel" :index="index"></slot>
+        </SplitPanelSlot>
       </div>
       
       <!-- Séparateur de 1 px, portant la poignée unifiée (components/ResizeHandle.vue) : il ne prend
            aucune autre place dans la mise en page. -->
-      <div v-if="index < panels.length - 1" class="split-panel-divider">
+      <div v-if="!stacked && index < panels.length - 1" class="split-panel-divider">
         <ResizeHandle edge="center" :dragging="activeResizerIndex === index" @start="startDrag($event, index)" />
       </div>
     </template>
@@ -22,10 +33,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
 import type { Panel } from '../types';
 import ResizeHandle from './ResizeHandle.vue';
+import BaseIcon from './BaseIcon.vue';
 import { useDragResize } from '../composables/useDragResize';
+import { useViewport } from '../composables/useViewport';
+import SplitPanelSlot from './SplitPanelSlot.vue';
 
 const props = defineProps<{
   panels: Panel[];
@@ -55,6 +69,14 @@ onMounted(() => {
 watch(() => props.panels, () => {
   initWidths();
 }, { deep: true });
+
+// Téléphone : panneaux empilés, un seul affiché — le premier, puis celui qui demande à l'être
+// (usePanelFocus.ts). Un nouvel écran repart du premier.
+const { isPhone } = useViewport();
+const stacked = computed(() => isPhone.value && props.panels.length > 1);
+const shownIndex = ref(0);
+const activeIndex = computed(() => Math.min(shownIndex.value, props.panels.length - 1));
+watch(() => props.panels.map((p) => p.id).join('|'), () => { shownIndex.value = 0; });
 
 // Largeur minimale de chaque panneau, de part et d'autre du séparateur.
 const MIN_PANEL_WIDTH_PX = 150;
@@ -125,6 +147,25 @@ function startDrag(event: MouseEvent, index: number) {
   border: 1px solid var(--color-card-border);
   border-radius: var(--radius-container);
   box-shadow: var(--shadow-card);
+}
+
+/* Téléphone : un panneau à la fois, pleine largeur, sous la barre « Retour ». */
+.split-panel-container.is-stacked {
+  flex-direction: column;
+  padding: var(--spacing-sm);
+  gap: var(--spacing-sm);
+}
+.split-panel-container.is-stacked .split-panel-item { flex: 1; min-height: 0; }
+.split-panel-back { flex-shrink: 0; }
+.split-panel-back-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--target-min); padding: 0 10px;
+  background: none; border: 0; border-radius: var(--radius-control);
+  color: var(--color-accent); font: inherit; font-weight: 500; cursor: pointer;
+}
+.split-panel-back-btn:hover { background: var(--color-hover); }
+@media (max-width: 639px) {
+  .split-panel-container { padding: var(--spacing-sm); }
 }
 
 /* Espace entre deux cartes, qui porte la poignée de redimensionnement. */

@@ -146,6 +146,19 @@ class SmtpConfig(BaseModel):
     use_tls: bool = True
 
 
+class PushConfig(BaseModel):
+    """
+    Notifications Web Push (architecture.md § 32.E). Sans `vapid_private_key`, elles sont coupées
+    (cas par défaut, et de la version Windows) ; elles le sont toujours sur une instance de
+    démonstration. Clé privée P-256 en base64url, à générer une fois pour toute l'instance :
+    `python -m backend.app.core.notifications.keys`. La changer invalide tous les abonnements.
+    """
+    vapid_private_key: Optional[str] = None
+    # Contact de l'émetteur, transmis aux services de notification (RFC 8292) : `mailto:…` ou une
+    # adresse https ; à défaut, server.public_base_url.
+    subject: Optional[str] = None
+
+
 class PrintingConfig(BaseModel):
     """
     Section `printing:` — impression PDF (voir architecture.md §22.J). `engine` désigne le moteur
@@ -348,6 +361,7 @@ class Settings(BaseSettings):
     super_admins: list[SuperAdminPair] = []
     master_db_local_auth: MasterAuthConfig = MasterAuthConfig()
     smtp: SmtpConfig = SmtpConfig()
+    push: PushConfig = PushConfig()
     printing: PrintingConfig = PrintingConfig()
     auth: AuthConfig = AuthConfig()
     # Signe les cookies de session instance (itsdangerous, voir core/instance_session.py) — valeur

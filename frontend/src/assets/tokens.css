@@ -212,8 +212,14 @@
   --radius-container: 12px;  /* cartes, menus, modales, notifications */
   --radius-pill: 9999px;     /* étiquettes, badges, pastilles */
 
-  /* Cible minimale d'un élément cliquable (WCAG 2.2, critère 2.5.8) */
+  /* Cible minimale d'un élément cliquable (WCAG 2.2, critère 2.5.8) ; 44 px au doigt, plus bas. */
   --target-min: 24px;
+
+  /* Points de rupture (architecture.md § 32.C) — CSS ne lit pas de variable dans une requête
+     média : les valeurs sont écrites dans chaque @media, et dans composables/useViewport.ts.
+       téléphone  : @media (max-width: 639px)
+       tablette   : @media (max-width: 1023px)   (vaut aussi pour le zoom à 200 %)
+       au doigt   : @media (pointer: coarse) */
 
   /* Espacements (grille de 4 px) */
   --spacing-xs: 4px;
@@ -224,6 +230,12 @@
 
   --transition-fast: 0.15s ease;
   --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Au doigt (pointeur imprécis : tablette, téléphone) : cibles de 44 px (WCAG 2.5.5, recommandations
+   d'Apple et de Google), specs/archive/plan_pwa_mobile.md, lot 1. */
+@media (pointer: coarse) {
+  :root { --target-min: 44px; }
 }
 
 /* ---------- Thème sombre ---------- */

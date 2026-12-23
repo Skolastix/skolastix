@@ -190,6 +190,7 @@ import * as api from '../services/api';
 import { runReportAction } from '../services/reportPrint';
 import { registerUnsavedChanges } from '../composables/useUnsavedChanges';
 import { useCompactToolbar } from '../composables/useCompactToolbar';
+import { useRevealInPanel } from '../composables/usePanelFocus';
 import { $gettext, $ngettext } from '../i18n';
 
 const showWizard = ref(false);
@@ -532,6 +533,9 @@ const emit = defineEmits<{
 }>();
 
 const notificationStore = useNotificationStore();
+
+// Panneaux empilés (téléphone, usePanelFocus.ts) : une fiche ouverte ou en création se montre.
+useRevealInPanel(() => props.modelValue?.id ?? 'new');
 
 // Ouverture automatique du wizard désigné par formConfig.autoOpenActionId (voir FormConfig) —
 // déclenchée une seule fois par enregistrement chargé (identité de props.modelValue : App.vue

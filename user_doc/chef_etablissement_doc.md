@@ -114,7 +114,9 @@ heures, dates et nombres suivent les conventions anglaises (« 08:30 », « 17/1
 ## 3. Prise en main de l'interface
 
 L'application s'organise en une arborescence à gauche et un ou plusieurs panneaux à droite selon
-l'écran sélectionné.
+l'écran sélectionné. Sur tablette et téléphone, la disposition s'adapte (menu en tiroir, une liste ou
+une fiche à la fois, un jour par écran) : voir le guide
+[Skolastix sur tablette et téléphone](tablette_et_telephone.md).
 
 **Arborescence** (barre latérale, repliable via le bouton en haut à gauche) : en tête, l'entrée
 **Tableau de bord** (voir ci-dessous), puis trois groupes de
@@ -818,7 +820,8 @@ panneau ouvert par l'**engrenage**, en bout de barre.
 Un sélecteur par type de ressource : **Établissement** (s'il y en a plusieurs), **Enseignants**,
 **Personnels**, **Classes**, **Salles**. Chacun résume sa sélection (« Tous », le nom de la
 ressource, « 3 sélectionnés »). Les sélecteurs se cumulent ; si rien n'est coché nulle part, tous
-les cours s'affichent. À l'ouverture, le visualiseur montre la première classe.
+les cours s'affichent. À l'ouverture, le visualiseur montre l'emploi du temps de l'enseignant
+rattaché au compte connecté (« mon emploi du temps »), ou à défaut la première classe.
 
 <!-- SCREENSHOT: timetable-resource-picker -->
 ![Visualiseur — sélecteur de classes avec recherche](screenshots/chef_etablissement/timetable-resource-picker.png)
@@ -963,7 +966,7 @@ Trois onglets :
 **Utilisateurs** : Nom, Prénom, Email, Actif, Groupes (droits). Pour créer un compte :
 1. Créer la fiche utilisateur (nom, prénom, email), cocher « Actif », et lui affecter au moins un
    groupe de droits.
-2. Dans l'onglet « Connexions » (ci-dessous), créer sa ligne de connexion (fournisseur + son
+2. Dans l'onglet « Traces de connexions » (ci-dessous), créer sa ligne de connexion (fournisseur + son
    identifiant de connexion).
 
 ⚠️ **Le mot de passe n'est jamais éditable depuis cet écran** — ni à la création, ni ensuite : un
@@ -981,7 +984,7 @@ sans aucun droit déclaré n'est visible par personne** — c'est un système re
 Deux groupes systèmes existent (« Admin » et « Consultation », lecture seule) : leurs droits ne
 sont pas modifiables, seule leur liste de membres l'est.
 
-**Connexions** : la table qui relie un utilisateur à un moyen de se connecter (fournisseur +
+**Traces de connexions** : la table qui relie un utilisateur à un moyen de se connecter (fournisseur +
 identifiant externe). Un compte nouvellement créé par un administrateur (ex. lors de la création
 d'une base, voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)) démarre
 « en attente » : à sa toute première connexion via un fournisseur fédéré dont l'email correspond,

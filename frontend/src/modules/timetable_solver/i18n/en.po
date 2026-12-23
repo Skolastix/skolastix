@@ -239,3 +239,23 @@ msgstr "Class's gaps beyond the tolerance"
 
 msgid "Trous de l'enseignant au-delà de sa tolérance"
 msgstr "Teacher's gaps beyond their tolerance"
+
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:35
+msgid "Calcul en cours sur cet appareil : ne quittez pas l'application et gardez l'écran allumé."
+msgstr "Calculation running on this device: do not leave the app and keep the screen on."
+
+#: src/modules/timetable_solver/SolverProgressOverlay.vue:36
+msgid "Calcul en cours dans ce navigateur : gardez cet onglet ouvert et l'ordinateur allumé."
+msgstr "Calculation running in this browser: keep this tab open and the computer on."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Calcul arrêté."
+msgstr "Calculation stopped."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Calcul terminé."
+msgstr "Calculation finished."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Le calcul a échoué."
+msgstr "The calculation failed."

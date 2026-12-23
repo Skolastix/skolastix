@@ -2,9 +2,24 @@
   <div class="shell">
     <!-- Lien d'évitement (RGAA 12.7) : premier élément atteint par Tab, visible au focus. -->
     <a href="#main-content" class="skip-link" @click.prevent="focusMain">{{ $gettext('Aller au contenu') }}</a>
-    <nav class="sidebar" :class="{ collapsed: isSidebarCollapsed }" id="sidebar" :aria-label="$gettext('Menu principal')">
-      <button class="sidebar-toggle" @click="toggleSidebar" :title="$gettext('Ouvrir / fermer le menu')" :aria-label="$gettext('Ouvrir / fermer le menu')">
+    <!-- Téléphone (specs/archive/plan_pwa_mobile.md, lot 1) : le menu est un tiroir, ouvert par le bouton de la barre
+         du haut et refermé par le fond, Échap ou le choix d'un écran. Fermé, il est inerte (ni focus
+         ni lecteur d'écran). Au-delà, menu latéral habituel, replié en rail sous 1 024 px. -->
+    <div v-if="isPhone && drawerOpen" class="drawer-backdrop" aria-hidden="true" @click="closeDrawer"></div>
+    <nav
+      class="sidebar"
+      :class="{ collapsed: railMode, 'is-drawer': isPhone, 'drawer-open': isPhone && drawerOpen }"
+      id="sidebar"
+      ref="sidebarRef"
+      :aria-label="$gettext('Menu principal')"
+      :inert="isPhone && !drawerOpen"
+      @keydown.esc="closeDrawer"
+    >
+      <button v-if="!isPhone" class="sidebar-toggle" @click="toggleSidebar" :title="$gettext('Ouvrir / fermer le menu')" :aria-label="$gettext('Ouvrir / fermer le menu')">
         <BaseIcon name="chevron-left" />
+      </button>
+      <button v-else type="button" class="drawer-close" @click="closeDrawer" :title="$gettext('Fermer le menu')" :aria-label="$gettext('Fermer le menu')">
+        <BaseIcon name="x" />
       </button>
 
       <div class="sidebar-inner">
@@ -32,7 +47,7 @@
                     <div class="sub-submenu" :class="{ open: isGroupOpen(l2.id) }" :style="{ maxHeight: isGroupOpen(l2.id) ? '800px' : '0' }">
                       <a v-for="l3 in l2.children" :key="l3.id"
                            class="sub-submenu-item"
-                           :class="{ active: activeLeafId === l3.id }"
+                           :class="{ active: activeLeafId === l3.id, 'wide-screen-only': l3.wideScreenOnly }"
                            :href="leafHref(l3, l2, l1)" tabindex="0"
                            @click="onLeafClick($event, l3, l2, l1)" @keydown.enter="selectLeaf(l3, l2, l1)">
                         <MenuEntry :node="l3" :badge="leafBadges[l3.id]" />
@@ -41,7 +56,7 @@
                   </template>
                   <!-- Level 2 as Leaf -->
                   <template v-else>
-                    <a class="submenu-item" :class="{ active: activeLeafId === l2.id }" :href="leafHref(l2, l1, null)" tabindex="0" @click="onLeafClick($event, l2, l1, null)" @keydown.enter="selectLeaf(l2, l1, null)">
+                    <a class="submenu-item" :class="{ active: activeLeafId === l2.id, 'wide-screen-only': l2.wideScreenOnly }" :href="leafHref(l2, l1, null)" tabindex="0" @click="onLeafClick($event, l2, l1, null)" @keydown.enter="selectLeaf(l2, l1, null)">
                       <MenuEntry :node="l2" :badge="leafBadges[l2.id]" />
                     </a>
                   </template>
@@ -63,7 +78,7 @@
 
     <!-- Mini Popups when collapsed -->
     <Teleport to="body">
-      <div v-if="isSidebarCollapsed && activePopupNode" 
+      <div v-if="railMode && activePopupNode" 
            class="mini-popup visible" 
            :style="{ top: popupPos.top + 'px', left: popupPos.left + 'px', maxHeight: `calc(100vh - ${popupPos.top + 12}px)` }"
            @click.stop>
@@ -77,7 +92,7 @@
             </div>
             <a v-for="l3 in l2.children" :key="l3.id"
                  class="mini-popup-item mini-popup-subitem"
-                 :class="{ active: activeLeafId === l3.id }"
+                 :class="{ active: activeLeafId === l3.id, 'wide-screen-only': l3.wideScreenOnly }"
                  :href="leafHref(l3, l2, activePopupNode)"
                  @click="onLeafClick($event, l3, l2, activePopupNode)">
               <MenuEntry :node="l3" :badge="leafBadges[l3.id]" />
@@ -85,7 +100,7 @@
           </template>
           <template v-else>
             <a class="mini-popup-item"
-                 :class="{ active: activeLeafId === l2.id }"
+                 :class="{ active: activeLeafId === l2.id, 'wide-screen-only': l2.wideScreenOnly }"
                  :href="leafHref(l2, activePopupNode, null)"
                  @click="onLeafClick($event, l2, activePopupNode, null)">
               <MenuEntry :node="l2" :badge="leafBadges[l2.id]" />
@@ -97,6 +112,16 @@
 
     <div class="main" :class="hueClass(activeRootNode)">
       <header class="topbar">
+        <button
+          v-if="isPhone"
+          type="button"
+          class="topbar-icon-btn topbar-menu-btn"
+          :aria-label="$gettext('Ouvrir le menu')"
+          :title="$gettext('Ouvrir le menu')"
+          aria-controls="sidebar"
+          :aria-expanded="drawerOpen ? 'true' : 'false'"
+          @click="openDrawer"
+        ><BaseIcon name="menu" /></button>
         <!-- Fil d'Ariane ; son dernier élément est le titre de niveau 1 de l'écran (RGAA 9.1). -->
         <nav class="topbar-title" :aria-label="$gettext('Fil d\'Ariane')">
           <template v-for="(crumb, i) in breadcrumbParts" :key="i">
@@ -136,6 +161,10 @@
             <div v-if="showUserMenu" class="topbar-user-menu">
               <a v-if="!demoInstance" href="/password-change" class="topbar-user-menu-item">
                 <BaseIcon name="key" class="topbar-icon" /> {{ $gettext('Changer mon mot de passe') }}
+              </a>
+              <!-- Notifications de l'appareil (architecture.md § 32.E) : seulement si l'instance les propose. -->
+              <a v-if="pushAvailable" href="/notifications" class="topbar-user-menu-item">
+                <BaseIcon name="bell" class="topbar-icon" /> {{ $gettext('Notifications') }}
               </a>
               <!-- Langue de l'interface et des rapports (voir i18n.ts) : enregistrée sur le compte. -->
               <button
@@ -197,6 +226,8 @@ import { setPageScreen } from '../composables/usePageTitle';
 import { useMenuGuidance } from '../composables/useMenuGuidance';
 import type { GuidedMenuNode } from '../utils/tiles';
 import MenuEntry from './MenuEntry.vue';
+import { useViewport } from '../composables/useViewport';
+import { fetchPushConfig } from '../services/pwa';
 
 const moduleTopbarItems = getModuleTopbarItems();
 
@@ -219,10 +250,30 @@ interface NotebookNode {
   // pastilles d'état et compteurs (useMenuGuidance, architecture.md § 28.Q).
   guided?: boolean;
   step?: string;
+  // Entrée réservée aux écrans d'au moins 640 px (ex. lancer un calcul) : masquée sur téléphone par
+  // une seule règle CSS (spec.md, « Tablette et téléphone »).
+  wideScreenOnly?: boolean;
 }
 
 const config = shallowRef<NotebookNode[]>([]);
 const isSidebarCollapsed = ref(false);
+// Téléphone : tiroir (voir le gabarit) ; ailleurs, le rail replié suit la préférence ou la largeur.
+const { isPhone } = useViewport();
+const drawerOpen = ref(false);
+const sidebarRef = ref<HTMLElement | null>(null);
+const railMode = computed(() => isSidebarCollapsed.value && !isPhone.value);
+function openDrawer() {
+  drawerOpen.value = true;
+  activePopupNode.value = null;
+  // Focus dans le tiroir, sur son bouton de fermeture : Échap et Tab partent de là.
+  requestAnimationFrame(() => sidebarRef.value?.querySelector<HTMLElement>('.drawer-close')?.focus());
+}
+function closeDrawer() {
+  if (!drawerOpen.value) return;
+  drawerOpen.value = false;
+  document.querySelector<HTMLElement>('.topbar-menu-btn')?.focus();
+}
+watch(isPhone, (phone) => { if (!phone) drawerOpen.value = false; });
 const openGroupIds = ref<Set<string>>(new Set());
 const activeLeafId = ref<string>('');
 const activeLeafNode = ref<NotebookNode | null>(null);
@@ -245,7 +296,7 @@ const popupPos = ref({ top: 0, left: 0 });
 // Guidage des rubriques `guided` : calculé seulement pour celles qui sont visibles — dépliées dans le
 // menu, ou affichées en fenêtre quand le menu est replié.
 const visibleGuidedRootIds = computed(() => config.value
-  .filter((root) => root.guided && (isSidebarCollapsed.value ? activePopupNode.value?.id === root.id : openGroupIds.value.has(root.id)))
+  .filter((root) => root.guided && (railMode.value ? activePopupNode.value?.id === root.id : openGroupIds.value.has(root.id)))
   .map((root) => root.id));
 const { groupStates, leafBadges } = useMenuGuidance(config as Ref<GuidedMenuNode[]>, visibleGuidedRootIds);
 
@@ -266,6 +317,9 @@ const whoAmI = ref<{ display_name: string; email: string | null; is_admin: boole
 const showUserMenu = ref(false);
 // Instance de démonstration : le compte est partagé, son mot de passe ne se change pas.
 const demoInstance = useDemoInstance();
+// Entrée « Notifications » du menu du compte : présente si l'instance a une clé VAPID (§ 32.E).
+const pushAvailable = ref(false);
+fetchPushConfig().then((config) => { pushAvailable.value = config.enabled; }).catch(() => undefined);
 const userMenuRef = ref<HTMLElement | null>(null);
 
 function goToDatabaseSelection() {
@@ -353,7 +407,7 @@ function toggleTheme() {
 }
 
 function toggleGroup(node: NotebookNode, event: Event) {
-  if (isSidebarCollapsed.value) {
+  if (railMode.value) {
     const el = event.currentTarget as HTMLElement;
     const rect = el.getBoundingClientRect();
     if (activePopupNode.value?.id === node.id) {
@@ -412,6 +466,8 @@ async function onLeafClick(event: MouseEvent, leaf: NotebookNode, parent?: Noteb
 }
 
 function selectLeaf(leaf: NotebookNode, parent?: NotebookNode | null, grandParent?: NotebookNode | null) {
+  // Téléphone : le choix d'un écran (ou d'une action) referme le tiroir.
+  drawerOpen.value = false;
   if (leaf.action) {
     // Ne touche ni activeLeafId ni activeLeafNode : le contenu déjà affiché reste tel quel
     // derrière la popin que ce déclenchement va ouvrir (voir App.vue, onTriggerAction).
@@ -705,7 +761,7 @@ onUnmounted(() => {
 
 .topbar-icon-btn {
   display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; --icon-size: 17px;
+  width: max(32px, var(--target-min)); height: max(32px, var(--target-min)); --icon-size: 17px;
   background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
   color: var(--color-text-secondary); cursor: pointer;
   text-decoration: none;
@@ -715,7 +771,7 @@ onUnmounted(() => {
 
 .topbar-db-btn {
   display: flex; align-items: center; gap: 6px;
-  padding: 0 10px; height: 30px;
+  padding: 0 10px; height: max(30px, var(--target-min));
   background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
   color: var(--color-text-secondary); font-size: var(--text-xs); font-weight: 500; cursor: pointer;
   white-space: nowrap; max-width: 160px;
@@ -727,7 +783,7 @@ onUnmounted(() => {
 .topbar-user-wrapper { position: relative; }
 .topbar-user-btn {
   display: flex; align-items: center; gap: 4px;
-  padding: 0 10px; height: 30px;
+  padding: 0 10px; height: max(30px, var(--target-min));
   background: transparent; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill);
   color: var(--color-text); font-size: var(--text-xs); font-weight: 600; cursor: pointer;
   white-space: nowrap; max-width: 160px;
@@ -805,6 +861,36 @@ onUnmounted(() => {
 .content:focus { outline: none; } /* cible du lien d'évitement, sans anneau */
 h1.breadcrumb-segment { font-size: inherit; font-weight: 600; margin: 0; }
 .topbar-title { min-width: 0; }
+
+/* Téléphone (< 640 px, specs/archive/plan_pwa_mobile.md lot 1) : menu en tiroir par-dessus le contenu. */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 1190; background: var(--color-overlay); animation: fadeIn var(--transition-normal); }
+.sidebar.is-drawer {
+  position: fixed; top: 0; bottom: 0; left: 0; z-index: 1200;
+  width: min(85vw, 300px); min-width: 0;
+  transform: translateX(-100%); visibility: hidden;
+  transition: transform var(--transition-normal), visibility 0s linear 0.25s;
+  box-shadow: var(--shadow-lg);
+}
+.sidebar.is-drawer.drawer-open { transform: none; visibility: visible; transition: transform var(--transition-normal); }
+.drawer-close {
+  position: absolute; top: 0; right: 0; z-index: 2;
+  display: inline-grid; place-items: center;
+  width: var(--target-min); height: 44px; min-width: 44px;
+  background: none; border: 0; color: var(--color-text-secondary); cursor: pointer;
+}
+.topbar-menu-btn { margin-right: 4px; }
+@media (max-width: 639px) {
+  .topbar { padding: 0 6px; gap: 4px; }
+  .topbar-actions { gap: 2px; }
+  .wide-screen-only { display: none !important; }
+  /* Nom masqué à l'œil seulement (lu par les lecteurs d'écran) : le bouton garde son chevron. */
+  .topbar-user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .topbar-user-btn { padding: 0 8px; }
+  .topbar-user-menu { max-width: calc(100vw - 12px); }
+  .topbar :deep(.assistant-toggle-label) { display: none; }
+  .topbar-title { overflow: hidden; white-space: nowrap; flex: 1; }
+  .breadcrumb-last { overflow: hidden; text-overflow: ellipsis; display: block; }
+}
 
 /* Écran étroit (zoom à 200 %) : la barre du haut garde ses icônes, pas ses libellés. */
 @media (max-width: 1023px) {

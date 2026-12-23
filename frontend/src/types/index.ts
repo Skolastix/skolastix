@@ -5,6 +5,8 @@ export interface Teacher {
   // toute ressource générique renvoyée par l'API, voir resourceFormatters.ts.
   display_name?: string;
   school_id: number;
+  // Compte rattaché (enseignant qui se connecte) : le visualiseur s'ouvre sur son emploi du temps.
+  user_id?: number | null;
 }
 
 export interface NonTeachingStaff {

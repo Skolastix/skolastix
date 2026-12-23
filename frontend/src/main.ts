@@ -10,9 +10,15 @@ import AdminConsole from './pages/AdminConsole.vue'
 import PasswordResetRequest from './pages/PasswordResetRequest.vue'
 import PasswordResetConfirm from './pages/PasswordResetConfirm.vue'
 import PasswordChange from './pages/PasswordChange.vue'
+import NotificationSettings from './pages/NotificationSettings.vue'
 import DemoBanner from './components/DemoBanner.vue'
 import './assets/main.css'
 import { gettext, initI18n } from './i18n'
+import { applyDatabaseFromUrl, registerServiceWorker } from './services/pwa'
+import { installTouchDragBridge } from './utils/touchDragBridge'
+
+// Clic sur une notification (architecture.md § 32.E) : l'adresse peut désigner la base de l'écran.
+applyDatabaseFromUrl()
 
 // Routeur limité aux pages "hors application" (sélection de base, authentification, console
 // d'administration — voir architecture.md, "Architecture de routage HTTP") : App.vue garde sa
@@ -27,6 +33,7 @@ const router = createRouter({
     { path: '/password-reset/request', component: PasswordResetRequest },
     { path: '/password-reset/confirm', component: PasswordResetConfirm },
     { path: '/password-change', component: PasswordChange },
+    { path: '/notifications', component: NotificationSettings },
     { path: '/admin', component: AdminConsole },
     { path: '/:pathMatch(.*)*', component: App },
   ],
@@ -53,3 +60,7 @@ app.use(gettext)
 // Langue de l'interface (voir i18n.ts) : connue avant le montage, les composants rendent
 // directement dans la bonne langue.
 initI18n().finally(() => app.mount('#app'))
+// Application installable (architecture.md § 32.D) : service worker, après le chargement de la page.
+registerServiceWorker(__SKOLASTIX_BUILD_ID__)
+// Glisser-déposer au doigt (architecture.md § 32.F) : appui long, puis les événements HTML5 habituels.
+installTouchDragBridge()

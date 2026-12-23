@@ -17,8 +17,15 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'retain-on-failure',
+    // Chromium du système plutôt que celui que télécharge Playwright, si on le désigne (même
+    // logique que les scripts de captures, --chromium=…) : SKOLASTIX_E2E_CHROMIUM=/usr/bin/chromium-browser.
+    ...(process.env.SKOLASTIX_E2E_CHROMIUM ? { launchOptions: { executablePath: process.env.SKOLASTIX_E2E_CHROMIUM } } : {}),
   },
+  // Téléphone et tablette (specs/archive/plan_pwa_mobile.md, lot 1) : seulement les parcours de mobile.spec.ts,
+  // les autres suites restent sur ordinateur.
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /mobile\.spec\.ts/ },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /mobile\.spec\.ts/ },
+    { name: 'tablet', use: { ...devices['Galaxy Tab S4'] }, testMatch: /mobile\.spec\.ts/ },
   ],
 });

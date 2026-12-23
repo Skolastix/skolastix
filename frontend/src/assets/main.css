@@ -229,6 +229,17 @@ table, .tabular-nums {
   border-right: none;
 }
 
+/* Téléphone (< 640 px, specs/archive/plan_pwa_mobile.md lot 1) : un jour par écran ; on glisse d'un jour à
+   l'autre (défilement aimanté sur les en-têtes de jour), la colonne « Horaire » reste collée. Les
+   grilles miniatures gardent toute la semaine. */
+@media (max-width: 639px) {
+  .grid-wrapper { scroll-snap-type: x mandatory; container-type: inline-size; }
+  /* 100cqw : largeur de la grille elle-même (conteneur), moins la colonne « Horaire » (60 px). */
+  .timetable-grid { --grid-day-min: calc(100cqw - 60px); }
+  .mini-grid .timetable-grid { --grid-day-min: 0px; }
+  .timetable-grid > .grid-header-cell { scroll-snap-align: start; scroll-margin-left: 60px; }
+}
+
 .grid-time-cell {
   background-color: var(--color-grid-header);
   border-right: 2px solid var(--color-border);
@@ -409,6 +420,12 @@ table, .tabular-nums {
   to {
     opacity: 1;
   }
+}
+
+/* Glisser-déposer au doigt (utils/touchDragBridge.ts) : l'appui long qui saisit un élément ne doit
+   ni sélectionner son texte ni ouvrir le menu contextuel du système. */
+@media (pointer: coarse) {
+  [draggable="true"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

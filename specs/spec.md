@@ -512,8 +512,10 @@ d'un enseignant et d'un personnel suivent cette règle.
 
 ### Tablette et téléphone
 
-> *Spécifié le 2026-12-23, pas encore implémenté.* Chantier et lots :
-> [plan_pwa_mobile.md](plan_pwa_mobile.md) ; mécanismes : [architecture.md § 32](architecture.md).
+> *Spécifié et implémenté le 2026-12-23 (lots 1 à 4 du chantier) : consultation sur petit écran,
+> installation, notifications, glisser-déposer au doigt.* Chantier et lots :
+> [archive/plan_pwa_mobile.md](archive/plan_pwa_mobile.md) ; mécanismes : [architecture.md § 32](architecture.md) ;
+> guide : `user_doc/tablette_et_telephone.md`.
 
 Skolastix s'utilise aussi sur tablette et sur téléphone, dans le navigateur ou **installé sur
 l'écran d'accueil** (application web installable, PWA) : il s'ouvre alors dans sa propre fenêtre,
@@ -526,7 +528,7 @@ retoucher, l'ordinateur à construire :
 | Usage | Téléphone | Tablette | Ordinateur |
 |---|---|---|---|
 | Consulter un emploi du temps (le sien, une classe, une salle) | Oui, jour par jour | Oui, à la semaine | Oui |
-| Consulter une fiche, une liste | Oui (une carte par ligne) | Oui | Oui |
+| Consulter une fiche, une liste | Oui (l'une après l'autre) | Oui | Oui |
 | Petites retouches (une fiche, un champ) | Possible | Oui | Oui |
 | Déplacer un cours dans la grille | Non | Oui, au doigt | Oui |
 | Lancer un calcul | Non | Oui, comme sur ordinateur | Oui |
@@ -535,36 +537,45 @@ retoucher, l'ordinateur à construire :
 
 « Non » veut dire que l'écran reste accessible et ne casse pas, sans être pensé pour cet appareil.
 
-**Ce qui change sur un petit écran :**
+**Ce qui change sur un petit écran** (téléphone, moins de 640 px de large ; la même mise en page
+sert à un ordinateur très zoomé) :
 
-- **Menu** en tiroir, ouvert par un bouton.
-- **Listes** : une carte par ligne, les colonnes principales en tête ; pas de colonnes figées ni de
-  redimensionnement.
-- **Fiches** : une colonne ; les onglets se parcourent par une liste ou en faisant défiler ; les
-  boutons d'action restent en bas de l'écran.
-- **Fenêtres** (popins, assistants) : en plein écran sur téléphone.
-- **Ce qui s'affiche au survol** sur ordinateur (infobulles, actions d'une ligne) s'obtient au
-  toucher.
-- **Emploi du temps** : un jour à la fois sur téléphone (on glisse pour changer de jour), la semaine
-  sur tablette ; la fiche T s'ouvre en panneau bas.
-- **« Mon emploi du temps »** : pour un compte rattaché à un enseignant, l'écran d'accueil sur
-  téléphone.
+- **Menu** en tiroir, ouvert par le bouton ☰ de la barre du haut, refermé par le fond, Échap ou le
+  choix d'un écran. Sur tablette, le menu reste à gauche, replié en icônes.
+- **Barre du haut** : icônes seules ; le nom de l'utilisateur n'est plus écrit (le bouton de son
+  menu garde son chevron).
+- **Liste et fiche** : une seule à la fois. La liste occupe l'écran (le tableau défile
+  horizontalement s'il a beaucoup de colonnes) ; ouvrir ou créer un enregistrement, ou choisir une
+  ligne d'une liste maître, affiche la fiche ou la liste détail, avec un bouton « Retour à la
+  liste » qui retrouve la liste telle qu'on l'a laissée (page, filtres, sélection).
+- **Fiches** : une colonne.
+- **Fenêtres** (popins, assistants) : en plein écran.
+- **Cibles tactiles** : au doigt (tablette, téléphone), boutons et icônes cliquables font au moins
+  44 px.
+- **Emploi du temps** : un jour par écran sur téléphone, on glisse pour passer au jour suivant ; la
+  semaine entière sur tablette. La fiche T s'ouvre accrochée au cours, à la largeur de l'écran.
 
-**Ce qui est masqué :** sur téléphone, les **boutons de calcul**.
+**« Mon emploi du temps ».** Sur tout appareil, le visualiseur s'ouvre sur l'emploi du temps de
+l'enseignant rattaché au compte connecté (sans choix déjà fait) ; un compte sans enseignant rattaché
+voit la première classe, comme avant.
+
+**Ce qui est masqué :** sur téléphone, les entrées de menu qui lancent un calcul (placement
+automatique, attribution des salles, optimisation).
 
 **Calculer depuis une tablette.** Le calcul se fait au même endroit que depuis un ordinateur : dans le
 navigateur ou sur le serveur, selon le réglage de l'instance, qui vaut pour tous les appareils. Dans
 le navigateur, la même protection contre la mise en veille que sur ordinateur s'applique (voir « Où
 tourne le calcul ») ; quitter l'application arrête le calcul.
 
-**Déplacer un cours au doigt (tablette).** Un appui long saisit la carte (un geste rapide fait
-défiler la grille) ; la grille défile seule quand le doigt approche du bord ; l'aide au placement
-colore les créneaux pendant le geste, comme à la souris. Sans glisser, on peut aussi toucher la
-carte, puis la case d'arrivée.
+**Glisser-déposer au doigt (tablette).** Un appui long saisit l'élément (un geste rapide fait
+défiler, comme d'habitude) : un aperçu suit le doigt, la zone défile seule quand le doigt approche de
+son bord, et le lâcher dépose. Cela vaut pour tout ce qui se glisse à la souris : cours de la grille
+et du panneau des cours non placés, listes ordonnées, colonnes des listes. Dans la grille, l'aide au
+placement colore les créneaux pendant le geste, comme à la souris.
 
-**Mises à jour.** Quand une nouvelle version de Skolastix est installée sur le serveur, un bandeau
-propose « Nouvelle version disponible — Recharger » ; l'application ne se recharge jamais d'elle-même
-au milieu d'une saisie.
+**Mises à jour.** Une nouvelle version de Skolastix installée sur le serveur est prise au chargement
+suivant de l'application, installée ou non : l'appareil ne garde jamais une ancienne interface.
+L'application ne se recharge jamais d'elle-même au milieu d'une saisie.
 
 **Notifications.** Elles s'activent **appareil par appareil**, depuis la page « Notifications » du
 compte (bouton « Activer sur cet appareil ») ; l'application ne demande jamais l'autorisation à
@@ -572,9 +583,10 @@ l'ouverture. La page liste les appareils abonnés (chacun peut être retiré) et
 un par un. Un clic sur une notification ouvre Skolastix sur le bon établissement et le bon écran.
 Sur iPhone et iPad, il faut d'abord installer l'application sur l'écran d'accueil (iOS 16.4 ou plus
 récent). Premiers événements, actifs par défaut, adressés à celui qui a lancé le calcul : **calcul
-terminé** (avec le score), **calcul en échec**, **calcul arrêté par un autre utilisateur**. Pour un
-calcul dans le navigateur, c'est l'onglet qui l'a lancé qui prévient, s'il n'est pas au premier
-plan.
+terminé**, **calcul arrêté**, **calcul en échec**. Rien ne s'affiche quand Skolastix est déjà au
+premier plan (l'écran le dit). Pour un calcul dans le navigateur, c'est l'onglet qui l'a lancé qui
+prévient, s'il n'est pas au premier plan. Le bouton « Envoyer un essai » vérifie qu'un appareil
+reçoit bien les notifications.
 Une notification ne contient jamais de donnée sensible. Les notifications n'existent pas sur
 l'instance de démonstration, et l'administrateur de l'instance peut les couper. Dans la version
 Windows, seule existe la notification de fin d'un calcul fait dans le navigateur ; Skolastix peut en
@@ -989,7 +1001,7 @@ Un seul solve actif par base à la fois, quel que soit son type (pas de résolut
   s'éteindre (et donc l'ordinateur ou la tablette de se mettre en veille faute d'activité), et un
   bandeau rappelle de garder l'onglet ouvert et l'appareil allumé. Cette protection cesse tant que
   l'onglet n'est pas au premier plan, et n'empêche pas une mise en veille demandée (capot fermé,
-  bouton de veille). *Spécifié le 2026-12-23, pas encore implémenté* ;
+  bouton de veille) ;
 - dans ce mode, les colonnes « Sémaphore/file » et « Mode exclusif » du tableau ci-dessus ne s'appliquent pas : le serveur ignore le calcul en cours, et n'empêche donc pas d'autres modifications pendant ce temps.
 
 Le mode serveur (`timetable_solver.execution_mode: server`) reste disponible, avec le tableau ci-dessus tel quel.

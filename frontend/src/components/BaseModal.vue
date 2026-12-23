@@ -110,6 +110,19 @@ useDialogFocus(containerRef, toRef(props, 'modelValue'), {
   animation: slideUp var(--transition-normal);
   border: 1px solid var(--color-border);
 }
+/* Téléphone (< 640 px, specs/archive/plan_pwa_mobile.md lot 1) : toute fenêtre passe en plein écran. La largeur
+   reçue en prop est posée en style en ligne, d'où !important. */
+@media (max-width: 639px) {
+  .modal-container {
+    width: 100vw !important;
+    max-width: none !important;
+    height: var(--app-height, 100dvh);
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+  }
+  .modal-body { padding: 16px; }
+}
 .modal-header {
   padding: 14px 16px 14px 24px;
   border-bottom: 1px solid var(--color-border);

@@ -178,6 +178,7 @@ export async function loadData() {
     divisions.value = divisionsRes.items;
     classrooms.value = classroomsRes.items;
 
+    ownTeacherId = await resolveOwnTeacherId();
     updateDefaultSelection();
 
     try {
@@ -191,9 +192,23 @@ export async function loadData() {
 }
 
 
+// « Mon emploi du temps » (spec.md, « Tablette et téléphone ») : un compte rattaché à un enseignant
+// ouvre le visualiseur sur cet enseignant, sur tout appareil ; sinon, la première classe.
+let ownTeacherId: number | null = null;
+async function resolveOwnTeacherId(): Promise<number | null> {
+  try {
+    const me = await api.fetchWhoAmICached();
+    return teachers.value.find((t) => t.user_id === me.id)?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function updateDefaultSelection() {
   if (selectedDivisionIds.value.length === 0 && selectedTeacherIds.value.length === 0 && selectedClassroomIds.value.length === 0 && selectedNonTeachingStaffIds.value.length === 0) {
-    if (divisions.value.length > 0) {
+    if (ownTeacherId !== null && teachers.value.some((t) => t.id === ownTeacherId)) {
+      selectedTeacherIds.value = [ownTeacherId];
+    } else if (divisions.value.length > 0) {
       selectedDivisionIds.value = [divisions.value[0].id];
     }
   }

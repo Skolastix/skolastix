@@ -6,7 +6,11 @@
 #   - branding/discourse/ : logos du forum (large clair/sombre, carré), en SVG et PNG 1x/2x ;
 #   - site/public/favicon.svg et site/public/logo.svg : copies du favicon ;
 #   - desktop/skolastix_desktop/resources/icon.png (zone de notification, 64 px) ;
-#   - desktop/windows/skolastix.ico (exécutable et installateur Windows, 16 à 256 px).
+#   - desktop/windows/skolastix.ico (exécutable et installateur Windows, 16 à 256 px) ;
+#   - frontend/public/icons/ : icônes de l'application installable (PWA, specs/archive/plan_pwa_mobile.md lot 2) —
+#     192 et 512 px (« any »), 512 px « maskable » (fond plein, logo dans la zone sûre centrale de
+#     80 %, qu'Android découpe en rond ou en carré arrondi) et apple-touch-icon 180 px (fond plein,
+#     iOS arrondit lui-même les coins).
 #
 # Dépendances : rsvg-convert (librsvg2-bin), fontTools + brotli et Pillow (environnement
 # Python du backend), et la police Inter installée avec le site (npm --prefix site install).
@@ -49,3 +53,18 @@ images = [Image.open(p) for p in paths]
 images[-1].save(out, sizes=[im.size for im in images], append_images=images[:-1])
 EOF
 echo "icônes de bureau : icon.png (64 px), skolastix.ico (${sizes[*]} px)"
+
+# Application installable (PWA). Variante plein cadre : le même dessin sans coins arrondis, réduit
+# au centre (72 %) pour tenir dans la zone sûre des icônes « maskable ».
+ICONS="$ROOT/frontend/public/icons"
+mkdir -p "$ICONS"
+FULL="$TMP/full-bleed.svg"
+sed -e 's/ rx="5"//' -e 's#<path #<g transform="translate(3.36 3.36) scale(0.72)"><path #' \
+    -e 's#</svg>#</g></svg>#' "$FAVICON" > "$FULL"
+# Le premier <path> ouvre le groupe ; le second y reste : un seul <g> autour des deux tracés.
+sed -i -e '0,/<g transform/! s#<g transform="translate(3.36 3.36) scale(0.72)">##' "$FULL"
+rsvg-convert -w 192 -h 192 "$FAVICON" -o "$ICONS/icon-192.png"
+rsvg-convert -w 512 -h 512 "$FAVICON" -o "$ICONS/icon-512.png"
+rsvg-convert -w 512 -h 512 "$FULL" -o "$ICONS/maskable-512.png"
+rsvg-convert -w 180 -h 180 "$FULL" -o "$ICONS/apple-touch-icon.png"
+echo "icônes de l'application installable : $ICONS"

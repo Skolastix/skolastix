@@ -251,6 +251,14 @@ smtp:
   from_address: noreply@skolastix.example.com
   use_tls: true
 
+# Notifications Web Push (tablette, téléphone, navigateur) — voir architecture.md §32.E. Section
+# facultative : ABSENTE = notifications coupées, rien n'est proposé aux utilisateurs. Toujours coupées
+# sur une instance de démonstration. Une seule clé pour toute l'instance, générée une fois par
+# `python -m backend.app.core.notifications.keys` ; la changer oblige chacun à se réabonner.
+# push:
+#   vapid_private_key: ${env:SKOLASTIX_VAPID_PRIVATE_KEY}   # jamais en clair dans ce fichier
+#   subject: mailto:support@skolastix.example.com   # contact transmis aux services ; défaut : public_base_url
+
 # Impression PDF — voir architecture.md §22.J. Le moteur convertit en PDF le HTML préparé par le
 # serveur (données, droits, traductions) ; il ne touche jamais à la base. Seul moteur disponible
 # pour l'instance : weasyprint. Section facultative.

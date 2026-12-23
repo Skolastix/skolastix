@@ -185,6 +185,7 @@ from backend.app.core.api.ui_endpoints import router as ui_router
 from backend.app.core.api.instance_endpoints import router as instance_router
 from backend.app.core.api.auth_endpoints import router as auth_router
 from backend.app.core.api.report import router as report_router
+from backend.app.core.api.push_endpoints import router as push_router
 
 # current_db_user exige une session instance valide (Depends(require_instance_session)) ET résout/
 # crée le User de la base courante ; check_write_token exige l'en-tête X-Skolastix-Database (via
@@ -199,6 +200,9 @@ app.include_router(report_router, dependencies=[Depends(current_db_user), Depend
 app.include_router(ui_router)
 app.include_router(instance_router)
 app.include_router(auth_router)
+# Notifications Web Push (architecture.md § 32.E) : routes du compte connecté (current_db_user posé
+# par le routeur lui-même), pas de jeton d'écriture — un abonnement n'est pas une donnée de la base.
+app.include_router(push_router)
 
 # Routes particulières des modules (routes.py, voir core/modules/) : mêmes dépendances que les
 # routes applicatives ci-dessus. Le garde-fou de portée (route_guard) s'applique aussi à elles.

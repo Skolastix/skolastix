@@ -161,6 +161,30 @@ msgstr "The confirmation does not match the database name."
 msgid "Fichier illisible (encodage base64 invalide)."
 msgstr "Unreadable file (invalid base64 encoding)."
 
+#: backend/app/core/api/push_endpoints.py:25
+msgid "Notification d'essai"
+msgstr "Test notification"
+
+#: backend/app/core/api/push_endpoints.py:42
+msgid "Les notifications ne sont pas disponibles sur cette instance."
+msgstr "Notifications are not available on this instance."
+
+#: backend/app/core/api/push_endpoints.py:64
+msgid "Adresse d'abonnement invalide."
+msgstr "Invalid subscription address."
+
+#: backend/app/core/api/push_endpoints.py:72
+msgid "Appareil introuvable."
+msgstr "Device not found."
+
+#: backend/app/core/api/push_endpoints.py:79
+msgid "Skolastix"
+msgstr "Skolastix"
+
+#: backend/app/core/api/push_endpoints.py:80
+msgid "Les notifications fonctionnent sur cet appareil."
+msgstr "Notifications work on this device."
+
 #: backend/app/core/api/report.py:75
 #, python-brace-format
 msgid "Rapport « {report_name} » inconnu."
@@ -201,19 +225,19 @@ msgstr "server.allowed_origins: '*' is refused — combined with allow_credentia
 msgid "server.allowed_origins: « {entry} » doit inclure le schéma (ex: https://{entry}) — le navigateur compare l'en-tête Origin tel quel."
 msgstr "server.allowed_origins: “{entry}” must include the scheme (e.g. https://{entry}) — the browser compares the Origin header as is."
 
-#: backend/app/core/config.py:176
+#: backend/app/core/config.py:189
 msgid "printing.workers : entier positif ou nul, ou « auto »."
 msgstr "printing.workers: zero or a positive integer, or “auto”."
 
-#: backend/app/core/config.py:183
+#: backend/app/core/config.py:196
 msgid "printing : timeout_seconds et max_tasks_per_worker doivent valoir au moins 1."
 msgstr "printing: timeout_seconds and max_tasks_per_worker must be at least 1."
 
-#: backend/app/core/config.py:190
+#: backend/app/core/config.py:203
 msgid "printing.max_queue : entier positif ou nul."
 msgstr "printing.max_queue: zero or a positive integer."
 
-#: backend/app/core/config.py:264
+#: backend/app/core/config.py:277
 msgid "super_admins: provider_key 'local' est refusé (usurpable par n'importe quel admin de base, voir SuperAdminPair) — utiliser un fournisseur OIDC fédéré, ou le mot de passe maître (master_db_local_auth) si aucun OIDC n'est encore actif."
 msgstr "super_admins: provider_key 'local' is refused (can be impersonated by any database admin, see SuperAdminPair) — use a federated OIDC provider, or the master password (master_db_local_auth) if no OIDC provider is active yet."
 
@@ -226,7 +250,7 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/core/models/user.py:58
 #: backend/app/modules/base_school/models/parent.py:15
 #: backend/app/modules/base_school/models/student.py:18
-#: backend/app/modules/base_school/ui.json:587
+#: backend/app/modules/base_school/ui.json:580
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:457
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
@@ -523,7 +547,7 @@ msgstr[0] "{count} child row missing from the file will be deleted (\"Replace\" 
 msgstr[1] "{count} child rows missing from the file will be deleted (\"Replace\" option)."
 
 #: backend/app/core/data_exchange/wizard.py:127
-#: backend/app/modules/base_school/ui.json:1177
+#: backend/app/modules/base_school/ui.json:1170
 #: backend/app/modules/timetable_base/ui.json:302
 msgid "Liste"
 msgstr "List"
@@ -679,7 +703,7 @@ msgid "Groupes impliqués"
 msgstr "Included groups"
 
 #: backend/app/core/models/access.py:59
-#: backend/app/modules/base_school/ui.json:286
+#: backend/app/modules/base_school/ui.json:279
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -873,7 +897,7 @@ msgid "Un modèle d'export doit contenir au moins une colonne."
 msgstr "An export template must contain at least one column."
 
 #: backend/app/core/models/password_reset_token.py:36
-#: backend/app/modules/base_school/ui.json:1112
+#: backend/app/modules/base_school/ui.json:1105
 msgid "Identité"
 msgstr "Identity"
 
@@ -925,7 +949,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/parent.py:16
 #: backend/app/modules/base_school/models/student.py:17
 #: backend/app/modules/base_school/models/teacher.py:28
-#: backend/app/modules/base_school/ui.json:622
+#: backend/app/modules/base_school/ui.json:615
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:458
 msgid "Prénom"
@@ -935,7 +959,7 @@ msgstr "First name"
 #: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
 #: backend/app/modules/base_school/models/teacher.py:49
-#: backend/app/modules/base_school/ui.json:895
+#: backend/app/modules/base_school/ui.json:888
 msgid "Email"
 msgstr "Email"
 
@@ -957,7 +981,7 @@ msgstr "Identity providers"
 
 #: backend/app/core/models/user.py:95
 #: backend/app/modules/base_school/models/group.py:92
-#: backend/app/modules/base_school/ui.json:646
+#: backend/app/modules/base_school/ui.json:639
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
 #: backend/app/modules/timetable_base/models/course.py:148
