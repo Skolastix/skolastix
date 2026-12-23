@@ -467,7 +467,8 @@ onMounted(loadAll);
   gap: 12px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--color-border);
-  background-color: var(--color-bg-muted);
+  /* Fond blanc, comme la barre d\'actions des listes (pas de fond teinté). */
+  background-color: var(--color-surface);
 }
 .selection-badge {
   font-size: var(--text-sm);
@@ -500,9 +501,14 @@ onMounted(loadAll);
 .pivot-table th {
   position: sticky;
   top: 0;
-  background-color: var(--color-bg-muted);
-  color: var(--color-text-secondary);
-  font-weight: 600;
+  /* En-tête comme celui des listes (architecture.md § 30, « Listes ») : fond blanc, libellés à
+     l'encre du module, filet plus marqué en bas. Le quadrillage des cellules reste : un tableau
+     croisé se lit comme une matrice. */
+  background-color: var(--color-surface);
+  color: var(--hue-ink, var(--color-text-secondary));
+  font-size: var(--text-xs);
+  font-weight: 700;
+  box-shadow: inset 0 -1px 0 0 var(--color-border-strong);
   z-index: 1;
 }
 
