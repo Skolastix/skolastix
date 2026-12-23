@@ -565,7 +565,9 @@ const consolidatedSubjects = computed(() => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-container);
   box-shadow: var(--shadow-lg);
-  z-index: 5000;
+  /* Au-dessus de la grille, mais sous ce que la fiche ouvre : fenêtres (BaseModal, 1000) et listes
+     déroulantes téléportées (SearchableSelect / SearchableMultiSelect, 2000). */
+  z-index: 950;
   display: flex;
   flex-direction: column;
   font-size: var(--text-sm);
