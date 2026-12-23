@@ -10,10 +10,16 @@
 #   4. recreates the demo database (the end-to-end tests create accounts and import data), places
 #      its courses (backend/tools/place_demo_courses.py) and retakes the guides' screenshots;
 #   5. sets the product version to X.Y.Z, commits "Version X.Y.Z" on main and tags it vX.Y.Z.
-# Job "windows-package", from the tag: builds the Windows distribution and creates the GitHub
-# Release as a DRAFT. Publishing it stays a manual click: every Windows installation follows the
-# latest published release (releases/latest/download/latest.json) and offers it at its next start.
-# Publishing also rebuilds the website, whose documentation then shows this version as latest.
+# Jobs "windows-package" and "linux-package" (amd64 and arm64, each on a runner of its own
+# architecture), from the tag, in parallel: the Windows distribution and the .deb packages, each
+# .deb installed and checked in an ubuntu:26.04 container (deploy/deb/test_deb.sh).
+# Job "draft-release": gathers every file, turns the .deb into a signed flat APT repository
+# (deploy/deb/build_apt_repo.sh, secret APT_SIGNING_KEY; without it, the .deb are published
+# without the repository) and creates the GitHub Release as a DRAFT. Publishing it stays a manual
+# click: every Windows installation follows the latest published release
+# (releases/latest/download/latest.json) and offers it at its next start, and every server using
+# the APT repository (releases/latest/download/) gets it at its next apt upgrade. Publishing also
+# rebuilds the website, whose documentation then shows this version as latest.
 #
 # "Essai à blanc" (dry run) runs steps 1 to 4 and the commit, but pushes nothing and builds no
 # package: the new screenshots are attached to the run (Artifacts) for a look.
@@ -193,11 +199,96 @@ jobs:
           desktop/windows/build_windows_package.sh
           ls -l desktop/dist
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: desktop/dist/*
+          if-no-files-found: error
+
+  # Paquet .deb for the latest Ubuntu LTS (specs/architecture.md §27.J): built on Ubuntu 24.04, whose
+  # older glibc keeps it runnable on 26.04, and natively (no cross-compilation), so one runner per
+  # architecture. The arm64 runners are free for public repositories.
+  linux-package:
+    needs: prepare
+    if: ${{ !inputs.dry_run }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ inputs.version }}
+
+      - name: Libérer de l'espace disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Same installation as a server: venv whose exact versions constrain the package, Rust, the
+      # WASM binary and the compiled interface, reused as is by the package.
+      - name: Installer Skolastix et ses dépendances
+        run: ./install.sh
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Construire le paquet .deb (${{ matrix.arch }})
+        run: |
+          source "$HOME/.cargo/env"
+          deploy/deb/build_deb.sh --skip-wasm --skip-frontend
+          ls -l deploy/deb/dist
+
+      - name: Installer et vérifier le paquet dans ubuntu:26.04
+        run: deploy/deb/test_deb.sh deploy/deb/dist/skolastix_${VERSION}_${{ matrix.arch }}.deb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-deb-${{ matrix.arch }}
+          path: deploy/deb/dist/*.deb
+          if-no-files-found: error
+
+  draft-release:
+    needs: [windows-package, linux-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ inputs.version }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: package-*
+          path: release
+          merge-multiple: true
+
+      - name: Dépôt APT signé
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [[ -z "$APT_SIGNING_KEY" ]]; then
+            echo "::warning::Secret APT_SIGNING_KEY absent : les .deb sont publiés sans dépôt APT (voir deploy/deb/build_apt_repo.sh)."
+            exit 0
+          fi
+          deploy/deb/build_apt_repo.sh release
+
+      - name: Sommes de contrôle de tous les fichiers
+        working-directory: release
+        run: |
+          rm -f SHA256SUMS
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+
       - name: Créer la Release en brouillon
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" desktop/dist/* \
+          gh release create "$TAG" release/* \
             --draft \
             --verify-tag \
             --title "Skolastix $VERSION" \

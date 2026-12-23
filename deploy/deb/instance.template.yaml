@@ -1,0 +1,56 @@
+# Configuration de CETTE instance Skolastix (paquet Debian/Ubuntu, voir le guide
+# super-administrateur, https://skolastix.app). Créée à l'installation du paquet, jamais réécrite
+# ensuite : seule la liste des modules est complétée par les mises à jour. Après une modification :
+#   sudo systemctl restart skolastix
+#
+# Référence complète de tous les réglages, commentés : /opt/skolastix/share/instance.example.yaml
+# (même format ; ce fichier n'en reprend que l'essentiel).
+
+# Modules chargés : par défaut, tous ceux livrés. Retirer ceux dont on ne veut pas, puis redémarrer.
+# (Liste ajoutée à l'installation, juste en dessous.)
+
+# Langue de l'instance (fr, en) : celle des utilisateurs qui n'en ont pas choisi.
+language: fr
+
+database:
+  # sqlite (défaut) ou postgresql (réglages host, port, user, password, database_prefix : voir la
+  # référence complète).
+  backend: sqlite
+  directory: /var/lib/skolastix/data
+
+server:
+  # Adresse publique de l'instance, sans / final : celle du reverse proxy HTTPS
+  # (https://edt.mon-etablissement.fr). Sert aux liens des emails et au retour OIDC.
+  public_base_url: http://localhost:8000
+  # Le reverse proxy, s'il tourne sur cette machine : l'application retrouve ainsi l'adresse réelle
+  # des clients (filtrage par IP du mot de passe maître, journaux de fail2ban).
+  # trusted_proxies:
+  #   - 127.0.0.1
+  #   - ::1
+  # L'IHM est servie par le même processus que l'API (même origine) : aucune origine tierce à
+  # autoriser.
+  allowed_origins: []
+
+# Clé de signature des cookies de session, tirée au hasard pour cette installation. Quiconque la
+# connaît peut se faire passer pour n'importe quel utilisateur : ce fichier n'est lisible que par
+# root et le service.
+secret_key: "@SECRET_KEY@"
+
+timetable_solver:
+  # Seul moteur du paquet : solverforge (Timefold demande l'installation par install.sh).
+  engine: solverforge
+  # client : calcul dans le navigateur (WebAssembly, défaut) ; server : sur cette machine.
+  execution_mode: client
+
+identity_providers:
+  - key: local
+    label: Compte local
+    protocol: local_password
+    active: true
+
+# Mot de passe maître de la console d'administration (créer, sauvegarder, restaurer les bases).
+# Hash à produire avec : sudo skolastix hash-password
+master_db_local_auth:
+  enabled: false
+  password_hash: ""
+  ip_allowlist: []

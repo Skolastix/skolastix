@@ -1,0 +1,20 @@
+#!/bin/sh
+# prerm du paquet Debian/Ubuntu de Skolastix (specs/architecture.md §27.J). Arrête les services
+# avant le remplacement ou la suppression des fichiers : un processus Python en cours pourrait sinon
+# importer un module de la nouvelle version au milieu de l'ancienne. L'arrêt enregistre la meilleure
+# solution des résolutions serveur en cours.
+set -e
+
+case "$1" in
+  remove|upgrade|deconfigure)
+    if [ -d /run/systemd/system ]; then
+      systemctl stop skolastix.service skolastix-solver.service || true
+    fi
+    ;;
+esac
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+  systemctl disable skolastix.service skolastix-solver.service >/dev/null 2>&1 || true
+fi
+
+exit 0

@@ -2,7 +2,7 @@
 
 **Version** : 2.0.0  
 **Statut** : Approuvé  
-**Dernière mise à jour** : 2026-12-22 (site web public, documentation par version, Releases : §27.G et §27.H)  
+**Dernière mise à jour** : 2026-12-23 (paquet Debian/Ubuntu et dépôt APT : §27.J)  
 
 Ce document décrit l'architecture globale cible du projet Skolastix, notre outil open-source d'aide à la conception et d'optimisation d'emplois du temps scolaires. Il est le pendant technique de `specs/spec.md` (le fonctionnel) : chaque évolution met à jour l'un et/ou l'autre (voir `AGENTS.md`).
 
@@ -5459,11 +5459,16 @@ actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages 
   5. **Commit et étiquette** : la version passe à `X.Y.Z` (`Cargo.toml` et `Cargo.lock`), un commit
      « Version X.Y.Z » part sur `main` avec les captures, l'étiquette `vX.Y.Z` est posée dessus. Si
      `main` a bougé pendant le passage, la poussée est refusée : il suffit de relancer.
-  6. **Paquet Windows** (second job, depuis l'étiquette) : `build_windows_package.sh`, puis la
-     Release **en brouillon** avec ses fichiers et des notes générées à partir des commits.
+  6. **Paquets** (depuis l'étiquette, en parallèle) : la distribution Windows
+     (`build_windows_package.sh`) et les paquets `.deb` `amd64` et `arm64`
+     (`deploy/deb/build_deb.sh`, chacun sur un runner de son architecture, puis installé et
+     vérifié dans un conteneur `ubuntu:26.04`, §27.J).
+  7. **Release en brouillon** (dernier job) : tous les fichiers, le dépôt APT signé (§27.J), un
+     `SHA256SUMS` commun et des notes générées à partir des commits.
 
   La publication de la Release reste un clic manuel : toute installation Windows suit la dernière
-  Release publiée et la propose au démarrage suivant. On vérifie donc l'installateur et les
+  Release publiée et la propose au démarrage suivant, et tout serveur abonné au dépôt APT la reçoit
+  à son prochain `apt upgrade`. On vérifie donc l'installateur et les
   captures avant (voir `desktop/README.md`) ; en cas de problème, supprimer le brouillon et
   l'étiquette, corriger, relancer. Publier déclenche la reconstruction du site (le commit poussé par
   l'Action ne le fait pas : une action authentifiée par `GITHUB_TOKEN` ne déclenche pas d'autre
@@ -5525,6 +5530,90 @@ démo pour un gain jugé insuffisant, ou faisaient double emploi avec un mécani
 **Tests** : `backend/tests/test_demo_instance.py`, `test_gestionnaire_group.py`,
 `timetable_solver/tests/test_solver_config.py` (`TestDemoInstanceRequiresClientMode`,
 `TestServerSolveRefusedInClientMode`), `frontend/src/components/DemoBanner.test.ts`.
+
+### J. Paquet Debian/Ubuntu (`.deb`) et dépôt APT
+
+Pour un **serveur** Linux, une alternative à `git clone` + `install.sh` : un paquet `.deb` installé
+et mis à jour par `apt`, sans Rust, Node.js ni compilation sur la machine. Construit par
+`deploy/deb/build_deb.sh`, publié par l'Action « Publier une version » (§27.H).
+
+**Cible : la dernière Ubuntu LTS (26.04), `amd64` et `arm64`.** Le paquet est construit sur Ubuntu
+24.04 (runners GitHub) : sa glibc, plus ancienne, garantit qu'il tourne aussi sur 26.04. Il n'est
+testé que sur 26.04 (installation dans un conteneur `ubuntu:26.04` à chaque version).
+
+**Python embarqué, pas celui du système.** Le module Rust (`klepsydrix_solver_py`, PyO3 sans ABI
+stable) et plusieurs dépendances compilées (pydantic-core, argon2…) n'existent que pour UNE version
+mineure de Python, et un venv garde en dur le chemin de son interpréteur. Dépendre de `python3`
+imposerait un paquet par distribution, donc un vrai dépôt avec des dossiers par distribution (une
+Release GitHub n'a pas de dossiers). Le paquet embarque donc, comme la distribution Windows (§27.E),
+un CPython autonome (python-build-standalone, via `uv python install`) de la même version mineure
+que le venv de développement, avec les dépendances aux versions exactes du venv testé (`pip
+freeze`). Contrepartie : un correctif de sécurité de Python passe par une nouvelle version de
+Skolastix, comme c'est déjà le cas pour les ~50 dépendances du venv.
+
+**Contenu et emplacements :**
+
+| Emplacement | Contenu | Propriétaire |
+|---|---|---|
+| `/opt/skolastix/python/` | CPython autonome et dépendances (`lib/python3.X/site-packages`), dont le moteur SolverForge et psycopg | paquet, lecture seule |
+| `/opt/skolastix/app/backend/app/` | code du backend, sans `timefold_engine/`, sans les sources Rust | paquet, lecture seule |
+| `/opt/skolastix/frontend/` | IHM compilée (binaire WASM compris) | paquet, lecture seule |
+| `/opt/skolastix/share/` | `instance.example.yaml` (référence complète), gabarit d'`instance.yaml` | paquet |
+| `/usr/bin/skolastix` | commande d'exploitation (ci-dessous) | paquet |
+| `/usr/lib/systemd/system/skolastix.service`, `skolastix-solver.service` | services (le second seulement avec `server_executor: separate`) | paquet |
+| `/etc/logrotate.d/skolastix` | rotation des journaux (`copytruncate`) | fichier de configuration du paquet |
+| `/etc/skolastix/instance.yaml` | configuration, créée au premier `configure` (clé `secret_key` tirée au hasard), jamais réécrite ensuite sauf la liste des modules (`ensure-config`) | `root:skolastix`, 0640 |
+| `/var/lib/skolastix/data/` | bases SQLite et leurs sauvegardes | `skolastix` |
+| `/var/lib/skolastix/run/` | verrous et canal local de l'exécuteur (`SKOLASTIX_RUNTIME_DIR`) | `skolastix` |
+| `/var/log/skolastix/` | `backend.log`, `solver.log` (chemins attendus par fail2ban) | `skolastix` |
+
+Les `.py` sont précompilés au build (`unchecked-hash`) et l'application tourne avec
+`PYTHONDONTWRITEBYTECODE=1` : rien n'est écrit sous `/opt/skolastix`, que dpkg peut donc remplacer
+et retirer proprement. `run/` n'est pas à côté d'`instance.yaml` (comportement par défaut de
+`runtime_files.py`) parce que `/etc` n'est pas inscriptible par le service.
+
+**Commande `skolastix`** : fixe l'environnement (`SKOLASTIX_CONFIG`, `PYTHONPATH`,
+`SKOLASTIX_RUNTIME_DIR`, `SERVER__FRONTEND_DIST`, `HOME`) puis lance la bonne commande Python. Lancée
+par root (`sudo`), elle reprend l'identité `skolastix` (`setpriv`) : les bases créées appartiennent
+au service. Sous-commandes : `serve` et `solver` (ce que lancent les deux services), `init-db`,
+`init-demo` (refusées si la base par défaut existe déjà, sauf `--force` : elles l'effaceraient),
+`modules …` (`python -m backend.app.core.modules`), `hash-password`, `python …`, `version`. Les
+services la lancent aussi, ce qui garde UN seul endroit où l'environnement est décrit. Port, nombre
+de workers : variables `SKOLASTIX_PORT` (8000), `SKOLASTIX_WORKERS` (1), réglables par
+`systemctl edit skolastix`.
+
+**Scripts du paquet** (`deploy/deb/`) :
+- `postinst` : crée l'utilisateur système `skolastix`, les dossiers, `instance.yaml` s'il n'existe
+  pas, complète la liste des modules (`ensure-config`, comme `install.sh`), puis active et démarre
+  le service à la première installation, ou redémarre les services actifs après une mise à jour ;
+- `prerm` : arrête les services avant le remplacement des fichiers (un processus Python en cours
+  pourrait sinon importer un module de la nouvelle version au milieu de l'ancienne) ;
+- `postrm` : à la purge, supprime `/etc/skolastix` et les journaux, **jamais les bases**
+  (`/var/lib/skolastix`), ni l'utilisateur.
+
+Aucune sauvegarde dans les scripts : au redémarrage, chaque base en retard est mise à niveau avec
+une sauvegarde préalable et une restauration en cas d'échec (`upgrade_database`, §28.C).
+
+**Périmètre** : SolverForge seul (pas de JVM, comme sous Windows) ; SQLite ou PostgreSQL. Timefold
+reste réservé à l'installation par `install.sh --with-timefold`. Sans systemd (conteneur),
+`postinst` ne fait que la partie fichiers ; on lance alors `skolastix serve` soi-même.
+
+**Dépôt APT « plat » sur les Releases GitHub.** APT accepte un dépôt sans arborescence : l'index
+`Packages`, le fichier `Release` signé (`InRelease`) et les `.deb` dans un même dossier. Une Release
+GitHub en est un, et `releases/latest/download/` redirige vers la dernière Release **publiée** (ni
+brouillon, ni préversion) : les serveurs ne voient une version qu'au clic « Publier », comme les
+postes Windows avec `latest.json`. `deploy/deb/build_apt_repo.sh` produit `Packages`,
+`Packages.gz`, `Release`, `InRelease`, `Release.gpg` et la clé publique
+(`skolastix-archive-keyring.gpg`) à partir des `.deb` des deux architectures. La clé privée est le
+secret `APT_SIGNING_KEY` du dépôt GitHub (exportée en ASCII, sans phrase de passe) ; sans ce
+secret, l'Action publie les `.deb` sans dépôt APT, avec un avertissement. Limite : APT ne voit que la
+dernière version ; revenir en arrière demande de télécharger l'ancien `.deb` sur la page de sa
+Release.
+
+**Vérification à chaque version** (`deploy/deb/test_deb.sh`) : dans un conteneur `ubuntu:26.04`,
+installation par `apt`, création d'une base, démarrage du serveur, `/api/health` et page d'accueil,
+chargement du moteur SolverForge, rendu d'un PDF (Pango du système), certificats TLS trouvés par le
+Python embarqué, puis purge.
 
 ## 28. Modularité (modules façon Odoo)
 

@@ -1,0 +1,11 @@
+# Rotation des journaux de Skolastix (paquet Debian/Ubuntu). copytruncate : le fichier reste ouvert
+# par le service (StandardOutput=append:).
+/var/log/skolastix/*.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

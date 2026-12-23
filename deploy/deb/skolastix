@@ -1,0 +1,115 @@
+#!/bin/sh
+# Commande d'exploitation du paquet Debian/Ubuntu de Skolastix, installée en /usr/bin/skolastix
+# (specs/architecture.md §27.J). Seul endroit où l'environnement de l'application installée est
+# décrit : les services systemd la lancent aussi (`skolastix serve`, `skolastix solver`).
+#
+# Lancée par root (sudo), elle reprend l'identité de l'utilisateur système `skolastix`, pour que les
+# bases créées appartiennent au service.
+set -eu
+
+APP_ROOT=/opt/skolastix
+PYTHON="$APP_ROOT/python/bin/python3"
+SERVICE_USER=skolastix
+STATE_DIR=/var/lib/skolastix
+
+usage() {
+  cat <<'EOF'
+Usage : skolastix <commande> [arguments]
+
+  serve              Lance le serveur web (API et interface). Ce que lance skolastix.service.
+                     Variables : SKOLASTIX_HOST (127.0.0.1), SKOLASTIX_PORT (8000),
+                     SKOLASTIX_WORKERS (1 ; plus seulement avec server_executor: separate).
+  solver             Lance l'exécuteur des calculs à part (server_executor: separate).
+                     Ce que lance skolastix-solver.service.
+  init-db [--force]  Crée la base par défaut, vide (schéma, réglages, droits).
+  init-demo [--force]
+                     Crée la base par défaut avec le jeu de démonstration.
+                     --force : EFFACE la base existante et la recrée.
+  modules ...        Gestion des modules (list, sync --db <base>, ensure-config…).
+  hash-password      Demande un mot de passe et affiche son hash Argon2id (mot de passe maître).
+  python ...         Lance le Python embarqué dans l'environnement de l'application.
+  version            Affiche la version installée.
+
+Configuration : /etc/skolastix/instance.yaml — bases : /var/lib/skolastix/data
+Journaux : /var/log/skolastix — guide : https://skolastix.app (guide super-administrateur)
+EOF
+}
+
+die() { echo "skolastix : $*" >&2; exit 1; }
+
+command="${1:-}"
+case "$command" in
+  ""|-h|--help|help) usage; exit 0 ;;
+  version|--version)
+    sed -n 's/.*"version": *"\([^"]*\)".*/Skolastix \1/p' "$APP_ROOT/build-info.json"
+    exit 0 ;;
+esac
+
+# Toujours sous l'identité du service : root la quitte, tout autre compte est refusé (il ne pourrait
+# ni lire instance.yaml ni écrire dans les bases).
+current_user="$(id -un)"
+if [ "$current_user" != "$SERVICE_USER" ]; then
+  [ "$(id -u)" -eq 0 ] || die "à lancer avec sudo (ou sous l'utilisateur $SERVICE_USER)."
+  id "$SERVICE_USER" >/dev/null 2>&1 || die "utilisateur $SERVICE_USER absent : réinstaller le paquet (apt install --reinstall skolastix)."
+  exec setpriv --reuid="$SERVICE_USER" --regid="$SERVICE_USER" --init-groups -- "$0" "$@"
+fi
+
+export SKOLASTIX_CONFIG="${SKOLASTIX_CONFIG:-/etc/skolastix/instance.yaml}"
+export SKOLASTIX_RUNTIME_DIR="${SKOLASTIX_RUNTIME_DIR:-$STATE_DIR/run}"
+export SERVER__FRONTEND_DIST="$APP_ROOT/frontend"
+export PYTHONPATH="$APP_ROOT/app"
+# Rien n'est écrit sous /opt/skolastix : les .pyc sont précompilés dans le paquet.
+export PYTHONDONTWRITEBYTECODE=1
+export HOME="$STATE_DIR"
+unset PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE
+cd "$STATE_DIR"
+
+# init-db et init-demo commencent par supprimer toutes les tables : refus si la base par défaut
+# existe déjà (SQLite), sauf --force. Sous PostgreSQL, l'existence n'est pas vérifiée ici.
+guard_default_database() {
+  force="$1"
+  existing="$("$PYTHON" -c '
+from backend.app.core import db_registry
+from backend.app.core.config import settings, DatabaseBackend
+if settings.database.backend == DatabaseBackend.SQLITE:
+    path = db_registry._sqlite_directory() / f"{db_registry.DEFAULT_DB_NAME}.db"
+    if path.exists():
+        print(path)
+')"
+  if [ -n "$existing" ] && [ "$force" != "--force" ]; then
+    die "la base par défaut existe déjà ($existing). Ajouter --force pour l'EFFACER et la recréer, ou créer d'autres bases depuis la console d'administration."
+  fi
+}
+
+shift
+case "$command" in
+  serve)
+    exec "$PYTHON" -m uvicorn backend.app.main:app \
+      --host "${SKOLASTIX_HOST:-127.0.0.1}" --port "${SKOLASTIX_PORT:-8000}" \
+      --workers "${SKOLASTIX_WORKERS:-1}" \
+      --proxy-headers --forwarded-allow-ips 127.0.0.1 "$@" ;;
+  solver)
+    exec "$PYTHON" -m backend.app.modules.timetable_solver.executor "$@" ;;
+  init-db)
+    guard_default_database "${1:-}"
+    exec "$PYTHON" -m backend.app.core.init_db ;;
+  init-demo)
+    guard_default_database "${1:-}"
+    exec "$PYTHON" -m backend.app.demo.init_demo ;;
+  modules)
+    exec "$PYTHON" -m backend.app.core.modules "$@" ;;
+  hash-password)
+    exec "$PYTHON" -c '
+import getpass
+from argon2 import PasswordHasher
+first = getpass.getpass("Mot de passe : ")
+if not first or first != getpass.getpass("Confirmation : "):
+    raise SystemExit("Mots de passe vides ou différents.")
+print(PasswordHasher().hash(first))
+' ;;
+  python)
+    exec "$PYTHON" "$@" ;;
+  *)
+    usage >&2
+    die "commande inconnue : $command" ;;
+esac

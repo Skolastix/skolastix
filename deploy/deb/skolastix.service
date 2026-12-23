@@ -1,0 +1,42 @@
+# Service du paquet Debian/Ubuntu de Skolastix (specs/architecture.md §27.J) — installé en
+# /usr/lib/systemd/system/skolastix.service. Ne pas modifier ce fichier (une mise à jour le
+# remplace) : `sudo systemctl edit skolastix` pour surcharger un réglage, par exemple
+#   [Service]
+#   Environment=SKOLASTIX_PORT=8010
+# Écoute sur 127.0.0.1 uniquement, derrière un reverse proxy HTTPS (guide super-administrateur).
+# Commentaires détaillés des réglages : deploy/systemd/skolastix.service.example du dépôt.
+
+[Unit]
+Description=Skolastix (API et interface)
+Documentation=https://skolastix.app
+After=network.target postgresql.service
+
+[Service]
+Type=exec
+User=skolastix
+Group=skolastix
+Environment=SKOLASTIX_PORT=8000
+Environment=SKOLASTIX_WORKERS=1
+ExecStart=/usr/bin/skolastix serve
+
+# Arrêt : SIGTERM au seul processus principal, qui interrompt proprement les résolutions serveur et
+# enregistre leur meilleure solution (timetable_solver.shutdown_timeout_seconds, 60 s par défaut) :
+# TimeoutStopSec doit rester au-dessus.
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=90
+
+Restart=on-failure
+RestartSec=5
+
+LogsDirectory=skolastix
+StandardOutput=append:/var/log/skolastix/backend.log
+StandardError=inherit
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

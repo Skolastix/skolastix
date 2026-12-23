@@ -1,0 +1,24 @@
+#!/bin/sh
+# postrm du paquet Debian/Ubuntu de Skolastix (specs/architecture.md §27.J). La purge supprime la
+# configuration et les journaux, JAMAIS les bases (/var/lib/skolastix), ni l'utilisateur système.
+set -e
+
+case "$1" in
+  remove)
+    # Repère pour postinst : une réinstallation réactive le service désactivé par prerm.
+    if [ -d /var/lib/skolastix ]; then
+      touch /var/lib/skolastix/.removed
+    fi
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload || true
+    fi
+    ;;
+  purge)
+    rm -rf /etc/skolastix /var/log/skolastix
+    if [ -d /var/lib/skolastix ]; then
+      echo "Skolastix : les bases et leurs sauvegardes restent dans /var/lib/skolastix (à supprimer à la main si plus utiles)."
+    fi
+    ;;
+esac
+
+exit 0
