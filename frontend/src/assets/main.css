@@ -567,3 +567,27 @@ table, .tabular-nums {
 html.demo-instance {
   --demo-banner-height: 28px;
 }
+
+/* Zoom à 200 % / panneau étroit (RGAA 10.4, 10.11, audit § 2.3) : sous 560 px de large, le
+   formulaire générique passe sur UNE colonne, libellé au-dessus du champ. Règle globale (et non
+   dans GenericForm.vue) : le compilateur des styles « scoped » ne traite pas :deep() dans
+   @container. Les grilles portent leur gabarit en style en ligne (FormLayoutGrid), d'où !important. */
+.form-body {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .form-body .fields-layout-container,
+  .form-body .form-layout-group,
+  .form-body .form-notebook-page {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .form-body .fields-layout-container > *,
+  .form-body .form-layout-group > *,
+  .form-body .form-notebook-page > * {
+    grid-column: 1 / -1 !important;
+  }
+  .form-body .form-label-cell {
+    margin-top: 4px;
+  }
+}
+

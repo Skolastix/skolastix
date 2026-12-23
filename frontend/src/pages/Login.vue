@@ -60,11 +60,15 @@
 </template>
 
 <script setup lang="ts">
+import { setPageScreen } from '../composables/usePageTitle';
 import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
 import { useDemoInstance } from '../composables/useDemoInstance';
+
+// Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
+setPageScreen($gettext('Connexion'));
 
 interface Provider {
   key: string;
@@ -266,7 +270,6 @@ h1 {
   font-size: var(--text-md);
 }
 .local-form input:focus {
-  outline: none;
   border-color: var(--color-accent);
 }
 

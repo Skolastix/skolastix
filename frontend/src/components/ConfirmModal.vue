@@ -10,6 +10,8 @@
     :modelValue="show"
     :title="title"
     max-width="440px"
+    role="alertdialog"
+    initial-focus=".modal-footer .btn-secondary"
     :closeOnOutside="true"
     @update:modelValue="!$event && $emit('cancel')"
   >

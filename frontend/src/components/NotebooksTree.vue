@@ -1,6 +1,8 @@
 <template>
   <div class="shell">
-    <div class="sidebar" :class="{ collapsed: isSidebarCollapsed }" id="sidebar">
+    <!-- Lien d'évitement (RGAA 12.7) : premier élément atteint par Tab, visible au focus. -->
+    <a href="#main-content" class="skip-link" @click.prevent="focusMain">{{ $gettext('Aller au contenu') }}</a>
+    <nav class="sidebar" :class="{ collapsed: isSidebarCollapsed }" id="sidebar" :aria-label="$gettext('Menu principal')">
       <button class="sidebar-toggle" @click="toggleSidebar" :title="$gettext('Ouvrir / fermer le menu')" :aria-label="$gettext('Ouvrir / fermer le menu')">
         <BaseIcon name="chevron-left" />
       </button>
@@ -57,7 +59,7 @@
           </template>
         </div>
       </div>
-    </div>
+    </nav>
 
     <!-- Mini Popups when collapsed -->
     <Teleport to="body">
@@ -93,16 +95,17 @@
     </Teleport>
 
     <div class="main">
-      <div class="topbar">
-        <span class="topbar-title">
+      <header class="topbar">
+        <!-- Fil d'Ariane ; son dernier élément est le titre de niveau 1 de l'écran (RGAA 9.1). -->
+        <nav class="topbar-title" :aria-label="$gettext('Fil d\'Ariane')">
           <template v-for="(crumb, i) in breadcrumbParts" :key="i">
-            <span class="breadcrumb-sep" v-if="i > 0">/</span>
-            <span class="breadcrumb-segment" :class="{ 'breadcrumb-last': i === breadcrumbParts.length - 1 }">
+            <span class="breadcrumb-sep" v-if="i > 0" aria-hidden="true">/</span>
+            <component :is="i === breadcrumbParts.length - 1 ? 'h1' : 'span'" class="breadcrumb-segment" :class="{ 'breadcrumb-last': i === breadcrumbParts.length - 1 }">
               <BaseIcon v-if="crumb.icon" :name="crumb.icon" />
               {{ crumb.title }}
-            </span>
+            </component>
           </template>
-        </span>
+        </nav>
 
         <!-- Actions globales (thème, base, utilisateur) — anciennement en bas de la sidebar
              (.sidebar-footer), remontées ici pour rester visibles même sidebar repliée, et
@@ -125,7 +128,7 @@
           </button>
           <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" :title="$gettext('Console d\'administration')" :aria-label="$gettext('Console d\'administration')"><BaseIcon name="cog" /></a>
           <div class="topbar-user-wrapper" ref="userMenuRef">
-            <button type="button" class="topbar-user-btn" @click="showUserMenu = !showUserMenu">
+            <button type="button" class="topbar-user-btn" aria-haspopup="true" :aria-expanded="showUserMenu ? 'true' : 'false'" @click="showUserMenu = !showUserMenu">
               <span class="topbar-user-name">{{ whoAmI?.display_name || '…' }}</span>
               <BaseIcon name="chevron-down" class="topbar-user-chevron" />
             </button>
@@ -150,8 +153,8 @@
             </div>
           </div>
         </div>
-      </div>
-      <div class="content">
+      </header>
+      <main id="main-content" class="content" tabindex="-1">
         <SplitPanel 
           v-if="activeLeafNode && activeLeafNode.panels && activeLeafNode.panels.length > 0" 
           :panels="activeLeafNode.panels"
@@ -169,7 +172,7 @@
           <div class="spinner"></div>
           <span>{{ $gettext('Chargement de la vue...') }}</span>
         </div>
-      </div>
+      </main>
     </div>
   </div>
 </template>
@@ -186,6 +189,7 @@ import { getSelectedDatabase, clearSelectedDatabase } from '../services/dbSessio
 import type { Panel } from '../types';
 import { getModuleTopbarItems } from '../modules/registry';
 import { useDemoInstance } from '../composables/useDemoInstance';
+import { setPageScreen } from '../composables/usePageTitle';
 
 const moduleTopbarItems = getModuleTopbarItems();
 
@@ -286,6 +290,21 @@ function findNodeByPath(path: string[]): { leaf: NotebookNode; parent: NotebookN
   if (!l3) return null;
   return { leaf: l3, parent: l2, grandParent: l1 };
 }
+
+/** Lien d'évitement : place le focus au début du contenu principal. */
+function focusMain() {
+  document.getElementById('main-content')?.focus();
+}
+
+// Zoom à 200 % (RGAA 10.4, 10.11) : sous 1 024 px de large, le menu se replie de lui-même pour
+// laisser la place au contenu (sans toucher à la préférence de l'utilisateur au-delà).
+const narrowQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 1023px)') : null;
+function onNarrowChange() {
+  if (narrowQuery?.matches) isSidebarCollapsed.value = true;
+}
+
+// Titre de l'onglet : l'écran courant (voir composables/usePageTitle.ts).
+watch(() => activeLeafNode.value?.title, (title) => setPageScreen(title || ''), { immediate: true });
 
 function toggleSidebar() {
   isSidebarCollapsed.value = !isSidebarCollapsed.value;
@@ -442,6 +461,12 @@ function onDocClick(e: Event) {
     showUserMenu.value = false;
   }
 }
+
+onMounted(() => {
+  onNarrowChange();
+  narrowQuery?.addEventListener('change', onNarrowChange);
+});
+onUnmounted(() => narrowQuery?.removeEventListener('change', onNarrowChange));
 
 onMounted(async () => {
   document.addEventListener('click', onDocClick);
@@ -687,4 +712,31 @@ onUnmounted(() => {
 .empty-subtitle { font-size: var(--text-md); }
 .spinner { border: 3px solid var(--color-border); border-top-color: var(--color-accent); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; margin-bottom: 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── ACCESSIBILITÉ (architecture.md § 31) ── */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -100px;
+  z-index: 20000;
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  text-decoration: none;
+}
+.skip-link:focus { top: 8px; }
+.content:focus { outline: none; } /* cible du lien d'évitement, sans anneau */
+h1.breadcrumb-segment { font-size: inherit; font-weight: 600; margin: 0; }
+.topbar-title { min-width: 0; }
+
+/* Écran étroit (zoom à 200 %) : la barre du haut garde ses icônes, pas ses libellés. */
+@media (max-width: 1023px) {
+  .topbar { padding: 0 10px; gap: 8px; }
+  .topbar-db-label, .topbar :deep(.assistant-toggle-label) { display: none; }
+  .topbar-user-btn { max-width: 120px; }
+  .breadcrumb-segment:not(.breadcrumb-last), .breadcrumb-sep { display: none; }
+}
 </style>

@@ -178,10 +178,13 @@
     />
 
     <!-- Système de notifications -->
-    <div class="notification-container">
+    <!-- Messages de statut (RGAA 7.5) : conteneur vivant toujours présent ; une erreur est une
+         alerte (annonce immédiate), un succès ou une info un statut (annonce polie). -->
+    <div class="notification-container" aria-live="polite" aria-relevant="additions">
       <div
         v-for="notif in notifications"
         :key="notif.id"
+        :role="notif.type === 'error' ? 'alert' : 'status'"
         class="notification"
         :class="{
           'notification-error': notif.type === 'error',
@@ -189,6 +192,7 @@
           'notification-info': notif.type === 'info'
         }"
       >
+        <BaseIcon :name="notif.type === 'error' ? 'alert-triangle' : (notif.type === 'info' ? 'info' : 'check')" class="notification-icon" />
         <div style="flex: 1;">
           <div class="notification-title">
             {{ notif.type === 'error' ? $gettext('Alerte') : (notif.type === 'info' ? $gettext('Info') : $gettext('Succès')) }}
@@ -1983,7 +1987,6 @@ function restoreFromLocation() {
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   cursor: pointer;
-  outline: none;
 }
 
 .filters-bar-wrapper .select-custom:focus {
@@ -2112,4 +2115,9 @@ function restoreFromLocation() {
   0%, 100% { transform: translateX(0); }
   50% { transform: translateX(-8px); }
 }
+
+.notification-icon { --icon-size: 18px; margin-top: 1px; }
+.notification-error .notification-icon { color: var(--color-danger); }
+.notification-success .notification-icon { color: var(--color-success); }
+.notification-info .notification-icon { color: var(--color-info); }
 </style>

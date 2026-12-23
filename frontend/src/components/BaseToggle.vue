@@ -1,6 +1,8 @@
 <template>
   <div class="base-toggle-container" :style="wrapperStyle" :class="{ 'disabled-container': disabled }">
-    <span v-if="$slots.left" class="toggle-label toggle-label-left" :class="{ 'active': !modelValue }" @click="!disabled && $emit('update:modelValue', false)">
+    <!-- Libellés « gauche / droite » : raccourcis à la souris ; au clavier, c'est l'interrupteur
+         lui-même (role="switch") qui porte l'état. -->
+    <span v-if="$slots.left" class="toggle-label toggle-label-left" aria-hidden="true" :class="{ 'active': !modelValue }" @click="!disabled && $emit('update:modelValue', false)">
       <slot name="left"></slot>
     </span>
     
@@ -9,11 +11,21 @@
       'switch-divergent': isDivergent,
       'switch-modified': isModified
     }">
-      <input type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)" />
+      <input
+        type="checkbox"
+        role="switch"
+        :id="inputId"
+        :checked="modelValue"
+        :disabled="disabled"
+        :aria-label="labelId ? undefined : ariaLabel"
+        :aria-describedby="describedBy"
+        :aria-invalid="invalid ? 'true' : undefined"
+        @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
+      />
       <span class="slider round"></span>
     </label>
 
-    <span v-if="$slots.right" class="toggle-label toggle-label-right" :class="{ 'active': modelValue }" @click="!disabled && $emit('update:modelValue', true)">
+    <span v-if="$slots.right" class="toggle-label toggle-label-right" aria-hidden="true" :class="{ 'active': modelValue }" @click="!disabled && $emit('update:modelValue', true)">
       <slot name="right"></slot>
     </span>
   </div>
@@ -26,6 +38,13 @@ defineProps<{
   isDivergent?: boolean;
   isModified?: boolean;
   wrapperStyle?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31). Hors
+  // formulaire (pas de <label for>), ariaLabel nomme l'interrupteur.
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  ariaLabel?: string;
 }>();
 defineEmits<{
   (e: 'update:modelValue', val: boolean): void;

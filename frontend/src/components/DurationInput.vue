@@ -1,6 +1,6 @@
 <template>
   <span v-if="disabled" class="duration-display">{{ formatDuration(modelValue) }}</span>
-  <select
+  <select :id="inputId" :aria-describedby="describedBy" :aria-invalid="invalid ? 'true' : undefined"
     v-else
     class="duration-select"
     :value="modelValue ?? ''"
@@ -26,6 +26,11 @@ const props = defineProps<{
   modelValue: number | null;
   disabled?: boolean;
   includeZero?: boolean;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -63,7 +68,6 @@ function onChange(event: Event) {
   color: var(--color-text);
   padding: 6px 10px;
   border-radius: var(--radius-control);
-  outline: none;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   /* Convention comptable, cohérente avec .inline-number (GenericList.vue) : les durées, comme les
@@ -80,6 +84,5 @@ function onChange(event: Event) {
 .duration-select:focus {
   background-color: var(--color-surface);
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 </style>

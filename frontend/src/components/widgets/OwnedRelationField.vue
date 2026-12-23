@@ -35,6 +35,8 @@
       class="btn-edit-related"
       :class="{ 'btn-edit-related--list': isListMode }"
       :title="disabled ? $gettext('Consulter') : $gettext('Modifier')"
+      :aria-label="disabled ? $gettext('Consulter') : $gettext('Modifier')"
+      :aria-describedby="labelId"
       @click.stop="showModal = true"
     ><BaseIcon :name="disabled ? 'eye' : 'edit'" /></button>
 
@@ -107,6 +109,11 @@ const props = withDefaults(defineProps<{
   // restante est déjà la quantité manquante, pas besoin de la recalculer).
   highlightField?: string;
   highlightValues?: any[];
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>(), {
   // Le reste du fichier tolérait déjà modelValue=undefined en interne (Array.isArray(...) ? ... :
   // [] aux deux points d'usage, voir plus bas) — mais la prop elle-même restait typée Array sans

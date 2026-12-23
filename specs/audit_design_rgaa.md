@@ -357,6 +357,11 @@ qu'une icône reçoit un `aria-label`.
 
 ## 2. Audit RGAA, thématique par thématique
 
+> **Mis en œuvre le 2026-12-23** (lots 1, 4, 6 et 8, détail au § 4 ; mécanismes dans
+> [architecture.md § 31](architecture.md)). Restent : redimensionner et déplacer une colonne de
+> liste au clavier, les champs inactifs à `opacity: .55` (§ 3.12), et l'audit de conformité au sens
+> strict, avec lecteurs d'écran. Les constats ci-dessous décrivent l'état au moment de l'audit.
+
 **Maquettes.** Chaque recommandation de ce chapitre est illustrée par une maquette avant/après,
 sources dans [`audit_design_rgaa/maquettes-rgaa.html`](audit_design_rgaa/maquettes-rgaa.html).
 « Avant » montre le comportement **actuel**, dessiné avec la charte de la refonte (R1 à R6) ;
@@ -559,8 +564,9 @@ Les constats de structure du tableau ci-dessus se corrigent ensemble, dans la co
 (`App.vue`, `NotebooksTree.vue`) et le formulaire générique :
 
 - un **titre de page** par écran, par exemple « 6A — Classes — Skolastix » (critère 8.6) ;
-- des **régions** `header`, `nav` et `main`, et un **`<h1>`** par écran, les groupes du formulaire
-  passant en `<h2>` (thématique 9) ;
+- des **régions** `header`, `nav` et `main`, et un **`<h1>`** par écran (thématique 9). Mis en
+  œuvre : le `<h1>` est le nom de l'écran (dernier élément du fil d'Ariane), la fiche ouverte un
+  `<h2>`, ses groupes des `<h3>` — une hiérarchie stable même quand aucune fiche n'est ouverte ;
 - un **lien d'évitement** « Aller au contenu », visible au premier <kbd>Tab</kbd> (critère 12.7) ;
 - des **liens explicites** : les « Ouvrir » du tableau de bord sont rattachés à l'intitulé de leur
   ligne (critère 6.1).
@@ -806,19 +812,19 @@ ainsi :
 
 | Lot | État | Déjà fait | Reste à faire | Effet | Ampleur |
 |---|---|---|---|---|---|
-| **1. Fondations accessibles** | 🟡 | Anneau `:focus-visible` global ; `prefers-reduced-motion` ; `aria-label` sur les boutons à icône seule touchés par R5 (pagination, barre supérieure, fermeture des modales et notifications, réordonnancement, retrait de condition…) | `id` et libellés associés (§2.4) ; retrait des 18 `outline:none` restants (16 fichiers) ou remplacement par l'anneau ; `aria-live` sur les notifications ; titre de page par écran ; régions `header`/`nav`/`main` et `<h1>` ; lien d'évitement ; une quinzaine de boutons à icône seule encore nommés par leur seul `title` (corbeille de ligne, gestion des colonnes, barre d'outils de liste, pastilles de couleur) | Lève les non-conformités qui touchent 100 % des écrans | Moyen, très centralisé |
+| **1. Fondations accessibles** | ✅ | Le 2026-12-23 : libellés reliés aux champs (contrat `inputId`/`labelId`/`describedBy`/`invalid`), légende de l'astérisque, `aria-required`, erreurs sous le champ avec focus ; anneau `:focus-visible` et `outline:none` retirés ; notifications en région vivante (`alert`/`status`) ; titre de page par écran ; régions `header`/`nav`/`main`, `h1` à `h3` ; lien d'évitement ; boutons à icône seule nommés. Voir `architecture.md` § 31 | — | Lève les non-conformités qui touchent 100 % des écrans | — |
 | **2. Jetons et charte** | ✅ | R1 à R4, R6 : jetons sémantiques dans `tokens.css` (accent sarcelle), test de garde `designTokens.test.ts` à la place de stylelint, variables manquantes et code mort supprimés, surfaces et champs revus, Inter locale, six tailles, trois rayons, cibles de 24 px. Voir `architecture.md` § 30 | — | Visage de l'application ; contrastes corrigés d'un coup | — |
 | **2 bis. Charte hors frontend** | ✅ | Site public (`site/.vitepress/theme/custom.css`, sans dégradé ; en sombre, accent `#2DD4BF` et texte de bouton sombre comme l'application), logos Discourse, favicons et icônes de la version de bureau régénérés par `branding/build.sh`, couleurs de la page de garde de la vidéo de démo, captures de `user_doc/` refaites. Voir `architecture.md` § 30.D | La vidéo de démo elle-même n'est pas re-tournée | Cohérence de marque | — |
 | **3. Icônes** | ✅ | R5 : jeu unique `BaseIcon.vue` / `icons.ts` (tracés Feather, extension de l'ancien `MenuIcon` plutôt que la dépendance Lucide), emoji et glyphes retirés des composants génériques, icônes décoratives masquées aux lecteurs d'écran | Les panneaux du visualiseur d'emploi du temps gardent leurs emoji (hors périmètre) | Cohérence visuelle, restitution vocale propre | — |
-| **4. Modales et menus** | 🟡 | `BaseModal` restylé, bouton de fermeture nommé | `BaseModal` / `ConfirmModal` en `dialog` (Échap, piège et retour du focus) ; `DropdownMenuButton` au motif `menu` complet (Échap ne ferme toujours pas le menu « Actions ») | Toutes les popins d'un coup | Petit |
-| **5. Autocomplétion many2one / many2many** | 🟡 | Étiquettes refaites (§3.1, point 5) : pastilles de 13 px, retrait de 24×24 px | Composant combobox commun, recherche serveur insensible aux accents, « Rechercher plus… », création à la volée, sélection fermante ; retrait d'étiquette en vrai `<button>` nommé (c'est encore un `<span>` à la souris) ; valeurs absentes des options affichées | Le plus gros gain d'ergonomie au quotidien | Moyen à gros, avec une petite partie backend (`exclude_ids`, recherche insensible aux accents) |
-| **6. Liste générique au clavier** | 🟡 | Pagination nommée, boutons de 24 px, pied de liste sur une ligne | Lignes focusables (flèches et Entrée), sélection réelle par case, tri en `<button>` avec `aria-sort` | Rend les listes utilisables sans souris | Moyen |
-| **7. Autres widgets** | 🟡 | Sélecteur de couleur restylé pour les deux thèmes (palette dans `utils/recordColors.ts`) ; interrupteur restylé avec focus visible | Couleur utilisable au clavier (§3.8) ; booléen en case à cocher par défaut (§3.6) ; one2many éditable dans la fiche (§3.4) ; fichier, image, durée, heure | Finitions | Moyen, à étaler |
-| **8. Zoom à 200 %** | ⬜ | — | Menu replié automatiquement, formulaire sur une colonne, défilement de la fiche | Critères 10.4 et 10.11 | Moyen |
+| **4. Modales et menus** | ✅ | `useDialogFocus` (BaseModal, ConfirmModal en `alertdialog`, formulaire en modale) : rôle, nom, focus initial, piégé et rendu, Échap ; `DropdownMenuButton` au motif « menu button » complet | — | Toutes les popins d'un coup | — |
+| **5. Autocomplétion many2one / many2many** | 🟡 | Étiquettes refaites (pastilles de 13 px) ; motif ARIA « combobox » sur les deux widgets ; retrait d'étiquette et effacement en vrais boutons nommés ; Tab ferme la liste | Composant commun, recherche serveur insensible aux accents, « Rechercher plus… », création à la volée, sélection fermante, valeur gardée au focus, bouton d'ouverture de la fiche liée, valeurs absentes des options affichées (§ 3.1, § 3.2) | Le plus gros gain d'ergonomie au quotidien | Moyen à gros, avec une petite partie backend (`exclude_ids`, recherche insensible aux accents) |
+| **6. Liste générique au clavier** | ✅ | Lignes focusables (tabindex itinérant, flèches, Début/Fin), Entrée ouvre, Espace sélectionne ; case de sélection synchronisée et nommée ; tri en bouton avec `aria-sort` ; arbres et groupes dépliables par boutons ; « Ajouter une ligne » en bouton ; champs en ligne nommés | Redimensionner et déplacer une colonne au clavier ; en mode virtuel, une ligne qui sort de l'affichage perd le focus | Rend les listes utilisables sans souris | Petit |
+| **7. Autres widgets** | 🟡 | Couleur utilisable au clavier, pastilles nommées, code hexadécimal contrôlé (§ 3.8) ; interrupteur en `role="switch"` ; photo avec texte alternatif ; widgets composites nommés par le libellé du champ | Booléen en case à cocher par défaut (§ 3.6) ; one2many éditable dans la fiche (§ 3.4) ; fichier (dépôt, annulation), durée et créneaux bornés, réglage secret consultable, champs inactifs lisibles (§ 3.7 à § 3.12) | Finitions | Moyen, à étaler |
+| **8. Zoom à 200 %** | ✅ | Sous 1 024 px, menu replié en icônes et barre du haut compacte ; sous 560 px de large, formulaire sur une colonne qui défile | La liste en panneau étroit reste dense (colonnes tronquées) | Critères 10.4 et 10.11 | — |
 
-**Prochaine étape conseillée : le lot 1.** Il reste le plus rentable, puisqu'il lève les
-non-conformités présentes sur tous les écrans à partir de quelques composants (`GenericForm`,
-`App.vue`, `NotebooksTree`).
+**Prochaine étape conseillée : le lot 5** (autocomplétion many2one / many2many), le plus gros
+gain d'ergonomie qui reste, puis le lot 7. Le chapitre 2 est mis en œuvre ; un audit de conformité
+au sens strict (échantillon de pages, 106 critères, lecteurs d'écran) peut désormais être engagé.
 
 **Avant d'écrire du code**, conformément au cycle d'évolution du projet :
 

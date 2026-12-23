@@ -1,5 +1,5 @@
 <template>
-  <div class="binary-field">
+  <div class="binary-field" role="group" :aria-labelledby="labelId" :aria-describedby="describedBy">
     <!-- L'action d'ouverture vient EN PREMIER, et porte son nom en toutes lettres : c'est la seule
          action toujours disponible, et la seule qui ait un sens quand le champ est encore vide.
          Une icône seule, rejetée tout à droite par le nom de fichier extensible, se lisait mal. -->
@@ -33,6 +33,11 @@ export interface BinaryValue {
 const props = defineProps<{
   modelValue?: BinaryValue | null;
   disabled?: boolean;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{

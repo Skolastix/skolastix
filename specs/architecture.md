@@ -7319,3 +7319,87 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
 - **Captures de la documentation** : `npm --prefix frontend run docs:screenshots:chef` et
   `docs:screenshots:superadmin` (§ 27.H) ; à relancer après toute évolution visible de la charte.
 
+
+## 31. Accessibilité (RGAA 4.1, niveau AA)
+
+Mise en œuvre le 2026-12-23 des recommandations du chapitre 2 de l'audit
+([audit_design_rgaa.md](audit_design_rgaa.md), avec ses maquettes). Ce paragraphe fixe les
+mécanismes réutilisables ; tout nouveau composant s'y conforme.
+
+### A. Structure de page
+
+- **Régions** : la coquille (`NotebooksTree.vue`) rend `<nav aria-label="Menu principal">` (menu
+  latéral), `<header>` (barre du haut, avec le fil d'Ariane en `<nav aria-label="Fil d'Ariane">`) et
+  `<main id="main-content">`.
+- **Titres** : le dernier élément du fil d'Ariane est le `<h1>` de l'écran ; le titre d'une fiche
+  est un `<h2>`, ses groupes des `<h3>` (`role="group"` nommé par ce titre). Une fenêtre modale a
+  son titre en `<h2>`.
+- **Lien d'évitement** « Aller au contenu » : premier élément atteint par Tab, il place le focus
+  sur `<main>`.
+- **Titre de l'onglet** : `composables/usePageTitle.ts` compose « enregistrement — écran —
+  Skolastix ». La coquille pose l'écran (`setPageScreen`), le formulaire en panneau
+  l'enregistrement (`setPageRecord`), chaque page hors coquille (connexion, mot de passe, console
+  d'administration) son nom.
+
+### B. Contrat d'accessibilité des widgets de formulaire
+
+`FormLayoutGrid` (dans `GenericForm.vue`) donne à chaque champ un id unique
+(`<formId>-f-<clé>`), un `<label for>` relié et un id de libellé. Il transmet à tout widget, natif
+ou non, le même contrat :
+
+| Prop | Rôle |
+|---|---|
+| `inputId` | id du contrôle focusable, cible du `<label for>` |
+| `labelId` | id du libellé ; un widget composite le reprend en `role="group" aria-labelledby` |
+| `describedBy` | ids de l'aide et du message d'erreur (`aria-describedby`) |
+| `invalid` | champ en erreur (`aria-invalid="true"`) |
+
+Hors formulaire (cellule de liste), un widget est nommé par `ariaLabel` (libellé de la colonne).
+Un nouveau widget du registre déclare ces props et les pose sur son contrôle principal.
+
+- **Libellé** : le `<label>` ne contient que le texte et l'astérisque (`aria-hidden`, l'obligation
+  étant annoncée par `aria-required`) ; l'aide « ? » (`BaseTooltip`, bouton nommé, bulle
+  `role="tooltip"` reliée par `aria-describedby`) et le badge « Modifié » sont à côté. Une légende
+  « Les champs marqués d'un astérisque (*) sont obligatoires » ouvre tout formulaire qui en a.
+- **Erreurs** : un champ obligatoire vide affiche son message sous le champ (`fieldErrors`),
+  relié par `aria-describedby`, avec `aria-invalid` ; le focus y est envoyé et l'onglet qui le
+  contient s'ouvre. Le message disparaît dès que le champ est renseigné. Les champs natifs gardent
+  en plus la validation du navigateur.
+
+### C. Composants interactifs (motifs WAI-ARIA)
+
+- **Fenêtres modales** : `composables/useDialogFocus.ts`, utilisé par `BaseModal` et par
+  `GenericForm` en mode modale. `role="dialog"` (ou `alertdialog` pour `ConfirmModal`, focus sur
+  « Annuler »), `aria-modal`, nom par le titre ; focus placé dans la fenêtre à l'ouverture, piégé
+  (Tab tourne), rendu à l'élément d'origine à la fermeture ; Échap ferme, sauf si une liste ouverte
+  dans la fenêtre l'a déjà consommé (`preventDefault`).
+- **Menus** (`DropdownMenuButton`) : motif « menu button » (`aria-haspopup`, `aria-expanded`,
+  flèches, Début/Fin, Échap qui rend le focus).
+- **Listes de choix** (`SearchableSelect`, `SearchableMultiSelect`) : motif « combobox » (`role`,
+  `aria-expanded`, `aria-controls`, `aria-activedescendant` ; options `role="option"` avec
+  `aria-selected`) ; Échap ne ferme que la liste ouverte, Tab la ferme ; effacer et retirer une
+  étiquette sont de vrais boutons nommés.
+- **Onglets du formulaire** : `role="tablist"` / `tab` / `tabpanel`, un seul arrêt de tabulation,
+  flèches, Début et Fin.
+- **Liste générique** : lignes focusables (tabindex itinérant), flèches et Début/Fin, Entrée ouvre
+  la ligne comme un clic, Espace la sélectionne ; la case de sélection pilote la sélection
+  (« Sélectionner « nom » ») ; le tri est un bouton dans l'en-tête, avec `aria-sort` sur la colonne
+  triée ; arbres et regroupements se déplient par des boutons `aria-expanded`.
+- **Interrupteur** (`BaseToggle`) : `role="switch"` ; **couleur** (`ColorSwatchPicker`) : bouton
+  nommé « Couleur : Bleu », grille de pastilles nommées parcourue aux flèches.
+- **Messages de statut** : le conteneur des notifications est une région vivante polie ; une
+  erreur est `role="alert"`, un succès ou une info `role="status"`, avec une icône qui double la
+  couleur.
+
+### D. Présentation
+
+- **Focus visible** : anneau global `:focus-visible` (§ 30.B). Un composant qui masque l'outline
+  natif reporte l'anneau sur l'élément visible (piste de l'interrupteur, cadre du many2many, ligne
+  de liste) ; seuls les conteneurs de dialogue et `<main>`, cibles de focus de dernier recours,
+  n'en ont pas.
+- **Zoom à 200 %** : sous 1 024 px de large, le menu latéral se replie et la barre du haut ne garde
+  que ses icônes ; sous 560 px de large, un formulaire passe sur une colonne (requête de conteneur
+  sur `.form-body`, dans `main.css` : le compilateur des styles « scoped » ne traite pas `:deep()`
+  dans `@container`).
+- **Tests** : `BaseModal.test.ts`, `GenericForm.a11y.test.ts`, `GenericList.keyboard.test.ts`,
+  `DropdownMenuButton.test.ts`, `BaseTooltip.test.ts`, `ColorSwatchPicker.test.ts`.

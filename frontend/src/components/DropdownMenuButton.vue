@@ -6,33 +6,71 @@
 -->
 <template>
   <div class="dropdown-menu-button" ref="containerRef">
-    <BaseButton type="button" variant="secondary" :title="tooltip" :loading="loading" @click.stop="isOpen = !isOpen">
+    <!-- Bouton de menu (motif WAI-ARIA « menu button », RGAA 7.1) : il annonce le menu qu'il
+         déroule et son état ; Entrée, Espace ou Flèche bas l'ouvrent sur la première entrée,
+         Flèche haut sur la dernière. -->
+    <BaseButton
+      type="button"
+      variant="secondary"
+      :title="tooltip"
+      :aria-label="$slots.default ? undefined : tooltip"
+      :loading="loading"
+      aria-haspopup="menu"
+      :aria-expanded="isOpen ? 'true' : 'false'"
+      :aria-controls="isOpen ? menuId : undefined"
+      @click.stop="toggle"
+      @keydown="onTriggerKeydown"
+    >
       <template #icon><slot name="icon" /></template>
       <slot />
     </BaseButton>
 
     <Teleport to="body">
-      <div v-if="isOpen" class="dropdown-menu-panel glass-morphism" :style="dropdownStyle" ref="dropdownRef" role="menu">
-        <template v-for="(item, index) in items" :key="item.id">
-          <!-- Intitulé de section : posé avant la première entrée de chaque section (entrées
-               consécutives de même `section`), ex. « Imprimer » dans le menu « Actions » d'un
-               formulaire. -->
+      <!-- Le menu est téléporté en fin de <body> : Tab ne l'atteindrait jamais. Le focus y est donc
+           porté explicitement (entrées en tabindex="-1", parcourues aux flèches), puis rendu au
+           bouton à la fermeture (voir onMenuKeydown). -->
+      <div
+        v-if="isOpen"
+        :id="menuId"
+        class="dropdown-menu-panel glass-morphism"
+        :style="dropdownStyle"
+        ref="dropdownRef"
+        role="menu"
+        @keydown="onMenuKeydown"
+      >
+        <template v-for="(group, groupIndex) in groups" :key="groupIndex">
+          <!-- Section : les entrées consécutives de même `section` forment un groupe nommé par
+               leur intitulé (role="group" + aria-labelledby), ex. « Imprimer » dans le menu
+               « Actions » d'un formulaire. L'intitulé est posé avant la première entrée ; des
+               entrées sans section restent dans un conteneur neutre (role="none"). -->
           <div
-            v-if="item.section && item.section !== items[index - 1]?.section"
-            class="dropdown-menu-section"
-            :class="{ 'dropdown-menu-section--separated': index > 0 }"
-          >{{ item.section }}</div>
-          <button
-            type="button"
-            role="menuitem"
-            class="dropdown-menu-item"
-            :class="{ 'dropdown-menu-item--danger': item.danger, 'dropdown-menu-item--separated': item.separated && index > 0 }"
-            :disabled="item.disabled"
-            :title="item.title"
-            @click="choose(item)"
+            class="dropdown-menu-group"
+            :role="group.section ? 'group' : 'none'"
+            :aria-labelledby="group.section ? `${menuId}-section-${groupIndex}` : undefined"
           >
-            {{ item.label }}
-          </button>
+            <div
+              v-if="group.section"
+              :id="`${menuId}-section-${groupIndex}`"
+              role="presentation"
+              class="dropdown-menu-section"
+              :class="{ 'dropdown-menu-section--separated': group.entries[0].index > 0 }"
+            >{{ group.section }}</div>
+            <template v-for="{ item, index } in group.entries" :key="item.id">
+              <div v-if="item.separated && index > 0" role="separator" class="dropdown-menu-separator"></div>
+              <button
+                type="button"
+                role="menuitem"
+                tabindex="-1"
+                class="dropdown-menu-item"
+                :class="{ 'dropdown-menu-item--danger': item.danger, 'dropdown-menu-item--separated': item.separated && index > 0 }"
+                :disabled="item.disabled"
+                :title="item.title"
+                @click="choose(item)"
+              >
+                {{ item.label }}
+              </button>
+            </template>
+          </div>
         </template>
       </div>
     </Teleport>
@@ -40,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted, useId } from 'vue';
 import BaseButton from './BaseButton.vue';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 
@@ -57,7 +95,7 @@ export interface DropdownMenuItem {
   separated?: boolean;
 }
 
-defineProps<{
+const props = defineProps<{
   items: DropdownMenuItem[];
   tooltip?: string;
   loading?: boolean;
@@ -69,9 +107,105 @@ const isOpen = ref(false);
 const containerRef = ref<HTMLElement | null>(null);
 const dropdownRef = ref<HTMLElement | null>(null);
 const { dropdownStyle } = useFloatingDropdown(containerRef, dropdownRef, isOpen);
+// Identifiant stable du menu, pour aria-controls (et les intitulés de section).
+const menuId = useId();
+
+/** Entrées regroupées par section consécutive (une section sans intitulé n'est pas un groupe). */
+const groups = computed(() => {
+  const result: { section?: string; entries: { item: DropdownMenuItem; index: number }[] }[] = [];
+  props.items.forEach((item, index) => {
+    const last = result[result.length - 1];
+    if (last && last.section === item.section) last.entries.push({ item, index });
+    else result.push({ section: item.section, entries: [{ item, index }] });
+  });
+  return result;
+});
+
+function triggerElement(): HTMLButtonElement | null {
+  return containerRef.value?.querySelector('button') ?? null;
+}
+
+/** Entrées actives du menu ouvert, dans l'ordre d'affichage (les entrées désactivées sont sautées). */
+function enabledItems(): HTMLButtonElement[] {
+  return Array.from(dropdownRef.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
+}
+
+function focusItem(position: 'first' | 'last' | number) {
+  const entries = enabledItems();
+  if (!entries.length) return;
+  const index = position === 'first' ? 0 : position === 'last' ? entries.length - 1 : position;
+  // preventScroll : le menu est en position fixe, ancré au bouton ; rien à faire défiler.
+  entries[(index + entries.length) % entries.length].focus({ preventScroll: true });
+}
+
+async function open(focusOn: 'first' | 'last' = 'first') {
+  isOpen.value = true;
+  // nextTick : le menu (v-if) n'est monté qu'au rendu suivant.
+  await nextTick();
+  focusItem(focusOn);
+}
+
+/** Ferme le menu ; `restoreFocus` rend le focus au bouton (clavier, choix d'une entrée). */
+function close(restoreFocus = false) {
+  isOpen.value = false;
+  if (restoreFocus) triggerElement()?.focus();
+}
+
+function toggle() {
+  if (isOpen.value) close();
+  else open('first');
+}
+
+function onTriggerKeydown(event: KeyboardEvent) {
+  // Entrée et Espace passent par le clic natif du bouton (toggle).
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    open(event.key === 'ArrowDown' ? 'first' : 'last');
+  } else if (event.key === 'Escape' && isOpen.value) {
+    event.preventDefault();
+    close(true);
+  }
+}
+
+function onMenuKeydown(event: KeyboardEvent) {
+  const entries = enabledItems();
+  const current = entries.indexOf(document.activeElement as HTMLButtonElement);
+  switch (event.key) {
+    case 'ArrowDown':
+      event.preventDefault();
+      focusItem(current + 1);
+      break;
+    case 'ArrowUp':
+      event.preventDefault();
+      focusItem(current < 0 ? 'last' : current - 1);
+      break;
+    case 'Home':
+      event.preventDefault();
+      focusItem('first');
+      break;
+    case 'End':
+      event.preventDefault();
+      focusItem('last');
+      break;
+    case 'Escape':
+      event.preventDefault();
+      event.stopPropagation(); // une modale parente ne doit pas se fermer avec le menu
+      close(true);
+      break;
+    case 'Tab':
+      // Le focus revient au bouton AVANT l'action par défaut de Tab : le navigateur poursuit
+      // donc depuis le bouton (élément suivant, ou précédent avec Maj), et non depuis la fin du
+      // <body> où vit le menu téléporté.
+      close(true);
+      break;
+    // Entrée et Espace : clic natif de l'entrée (<button>), donc choose().
+  }
+}
 
 function choose(item: DropdownMenuItem) {
-  isOpen.value = false;
+  // Focus rendu au bouton avant d'émettre : si l'action ouvre une fenêtre, celle-ci prend ensuite
+  // le focus elle-même.
+  close(true);
   emit('select', item);
 }
 
@@ -127,8 +261,20 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
   cursor: pointer;
 }
 
-.dropdown-menu-item:hover:not(:disabled) {
+.dropdown-menu-item:hover:not(:disabled),
+.dropdown-menu-item:focus-visible {
   background-color: var(--color-hover);
+}
+
+/* Anneau de focus (main.css) rentré dans l'entrée : le panneau, serré, le rognerait sinon. */
+.dropdown-menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.dropdown-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .dropdown-menu-section {
@@ -150,13 +296,18 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside, true
   color: var(--color-danger);
 }
 
-.dropdown-menu-item--danger:hover:not(:disabled) {
+.dropdown-menu-item--danger:hover:not(:disabled),
+.dropdown-menu-item--danger:focus-visible {
   background-color: var(--color-danger-bg);
 }
 
-.dropdown-menu-item--separated {
-  margin-top: 4px;
+/* Trait de séparation (role="separator") posé au-dessus d'une entrée `separated`. */
+.dropdown-menu-separator {
+  margin-top: 2px;
   border-top: 1px solid var(--color-border);
+}
+
+.dropdown-menu-item--separated {
   border-radius: 0 0 var(--radius-control, 4px) var(--radius-control, 4px);
 }
 

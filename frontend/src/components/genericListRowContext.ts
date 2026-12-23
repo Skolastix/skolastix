@@ -19,7 +19,18 @@ export interface GenericListRowContext {
   rowSource: (item: any) => any;
   updateInline: (item: any, key: string, value: any) => void;
   onRowFocusOut: (item: any, event: FocusEvent) => void;
-  onRowClick: (item: any, event: MouseEvent) => void;
+  // Clic sur la ligne, ou touche Entrée sur la ligne focalisée (même chemin, voir onRowKeydown).
+  onRowClick: (item: any, event: MouseEvent | KeyboardEvent) => void;
+  // Clavier et lecteurs d'écran (audit RGAA § 2.2, critère 7.3) — tabindex itinérant : une seule
+  // ligne de donnée à tabindex 0 (la dernière focalisée, la première affichée à défaut), toutes les
+  // autres à -1 ; flèches, Début/Fin, Entrée et Espace gérés par onRowKeydown. La case à cocher
+  // pilote la sélection par le même chemin que le clic dans sa cellule (onRowCheckboxClick).
+  rowTabIndex: (id: number | string) => 0 | -1;
+  onRowFocusIn: (item: any) => void;
+  onRowKeydown: (item: any, event: KeyboardEvent) => void;
+  onRowCheckboxClick: (item: any, event: MouseEvent) => void;
+  // Libellé lisible d'une ligne pour les noms accessibles (« Sélectionner « 6B » »…).
+  rowLabel: (item: any) => string;
   onDeleteItem: (item: any) => void;
   frozenLeftStyle: (index: number) => { position: 'sticky'; left: string } | undefined;
   isLastFrozenColumn: (index: number) => boolean;

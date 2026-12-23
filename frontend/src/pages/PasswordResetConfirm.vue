@@ -31,11 +31,15 @@
 </template>
 
 <script setup lang="ts">
+import { setPageScreen } from '../composables/usePageTitle';
 import BaseIcon from '../components/BaseIcon.vue';
 import { ref, onMounted } from 'vue';
 import BaseButton from '../components/BaseButton.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+
+// Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
+setPageScreen($gettext('Nouveau mot de passe'));
 
 const token = ref('');
 const dbSlug = ref('');
@@ -141,7 +145,6 @@ h1 {
   font-size: var(--text-md);
 }
 .local-form input:focus {
-  outline: none;
   border-color: var(--color-accent);
 }
 

@@ -16,12 +16,23 @@
         :placeholder="placeholder || $gettext('-- Choisir --')"
         :value="searchQuery"
         :disabled="disabled"
+        :id="inputId"
+        :aria-label="ariaLabel"
+        role="combobox"
+        aria-autocomplete="list"
+        :aria-expanded="isOpen ? 'true' : 'false'"
+        :aria-controls="listboxId"
+        :aria-activedescendant="isOpen && highlightedIndex >= 0 ? `${listboxId}-${highlightedIndex}` : undefined"
+        :aria-required="required ? 'true' : undefined"
+        :aria-invalid="invalid ? 'true' : undefined"
+        :aria-describedby="describedBy"
         @focus="handleFocus"
         @input="handleInput"
         @keydown.down.prevent="navigateOptions(1)"
         @keydown.up.prevent="navigateOptions(-1)"
         @keydown.enter.prevent="selectHighlighted"
-        @keydown.escape.prevent="closeDropdown"
+        @keydown.escape="onEscape"
+        @keydown.tab="isOpen && closeDropdown()"
       />
       <span v-else class="disabled-text">
         {{ searchQuery || $gettext('Aucun') }}
@@ -31,16 +42,26 @@
            l'input, ce qui déclenche le focusout de la ligne (GenericList.vue) et flush
            pendingUpdates AVANT que le clic ne mette à jour la valeur — le clear passait donc
            inaperçu en édition en ligne. preventDefault garde le focus le temps d'émettre. -->
-      <span v-if="modelValue !== null && modelValue !== '' && !disabled && nullable" class="clear-btn" @mousedown.prevent.stop="clearSelection">
+      <!-- Vrai bouton (RGAA 7.3) : utilisable au clavier ; le mousedown.prevent garde le focus
+           dans le champ, comme avant, et c'est le clic qui efface. -->
+      <button
+        v-if="modelValue !== null && modelValue !== '' && !disabled && nullable"
+        type="button"
+        class="clear-btn"
+        :title="$gettext('Effacer')"
+        :aria-label="$gettext('Effacer la valeur')"
+        @mousedown.prevent.stop
+        @click.stop="clearSelection"
+      >
         <BaseIcon name="x" />
-      </span>
-      <span v-if="!disabled" class="chevron-icon" @click.stop="toggleDropdown">
+      </button>
+      <span v-if="!disabled" class="chevron-icon" aria-hidden="true" @click.stop="toggleDropdown">
         <BaseIcon name="chevron-down" />
       </span>
     </div>
 
     <Teleport to="body">
-      <div v-if="isOpen && !disabled" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
+      <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
         <div v-if="filteredOptions.length === 0" class="no-options">
           {{ $gettext('Aucun résultat trouvé') }}
         </div>
@@ -52,6 +73,9 @@
           <div
             v-for="option in visibleOptions"
             :key="option.value"
+            :id="`${listboxId}-${option.index}`"
+            role="option"
+            :aria-selected="option.value === modelValue ? 'true' : 'false'"
             class="option-item"
             :style="{ transform: `translateY(${option.index * itemHeight}px)` }"
             :class="{
@@ -70,7 +94,7 @@
 
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { $gettext } from '../i18n';
@@ -100,6 +124,14 @@ const props = withDefaults(defineProps<{
   // recordIdQueryParam/recordId (optionnels) : second filtre statique, voir GenericForm.vue —
   // envoyé en plus de filterQueryParam/filterValue, jamais à sa place.
   dynamicSource?: { resource: string; filterQueryParam: string; filterValue: any; recordIdQueryParam?: string; recordId?: any };
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31) : id du
+  // contrôle (cible du <label for>), id du libellé, ids des textes d'aide/d'erreur, état invalide.
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  /** Nom accessible hors formulaire (cellule de liste, sans <label>). */
+  ariaLabel?: string;
 }>(), {
   nullable: true
 });
@@ -110,6 +142,7 @@ const emit = defineEmits<{
 }>();
 
 const isOpen = ref(false);
+const listboxId = `ss-${useId()}`;
 const searchQuery = ref('');
 const highlightedIndex = ref(-1);
 const containerRef = ref<HTMLElement | null>(null);
@@ -258,6 +291,13 @@ function toggleDropdown() {
     searchQuery.value = '';
     scrollTop.value = 0;
   }
+}
+
+/** Échap ferme la liste si elle est ouverte ; sinon il remonte (pour fermer une fenêtre). */
+function onEscape(event: KeyboardEvent) {
+  if (!isOpen.value) return;
+  event.preventDefault();
+  closeDropdown();
 }
 
 function closeDropdown() {
@@ -537,6 +577,6 @@ onUnmounted(() => {
 
 /* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
 .chevron-icon { --icon-size: 15px; display: inline-flex; color: var(--color-text-secondary); opacity: 1; }
-.clear-btn { --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; border-radius: var(--radius-control); color: var(--color-text-muted); }
+.clear-btn { background: transparent; border: none; cursor: pointer; --icon-size: 14px; display: inline-grid; place-items: center; min-width: var(--target-min); min-height: var(--target-min); padding: 0; border-radius: var(--radius-control); color: var(--color-text-muted); }
 .clear-btn:hover { background: var(--color-hover); color: var(--color-text); }
 </style>

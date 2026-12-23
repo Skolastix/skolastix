@@ -1,6 +1,6 @@
 <template>
   <span v-if="disabled" class="timeslot-picker-display">{{ formatTime(modelValue) }}</span>
-  <select v-else class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
+  <select v-else :id="inputId" :aria-describedby="describedBy" :aria-invalid="invalid ? 'true' : undefined" class="timeslot-picker-select" :value="modelValue ?? ''" @change="onChange">
     <option v-if="includeEmpty" value="">{{ $gettext('Aucune') }}</option>
     <option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
   </select>
@@ -26,6 +26,11 @@ const props = defineProps<{
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -68,7 +73,6 @@ function onChange(event: Event) {
   color: var(--color-text);
   padding: 6px 10px;
   border-radius: var(--radius-control);
-  outline: none;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   transition: all var(--transition-fast);
@@ -82,6 +86,5 @@ function onChange(event: Event) {
 .timeslot-picker-select:focus {
   background-color: var(--color-surface);
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 </style>

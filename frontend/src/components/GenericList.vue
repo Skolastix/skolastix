@@ -37,7 +37,7 @@
           @click="emitDeleteSelection"
         >
           <template #icon>
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
             </svg>
           </template>
@@ -71,6 +71,7 @@
           class="tree-mode-toggle-btn"
           :class="{ active: isTreeMode }"
           :title="isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste')"
+          :aria-label="isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste')"
           @click="treeModeEnabled = !treeModeEnabled"
         >
           <BaseIcon :name="isTreeMode ? 'git-branch' : 'list'" /> <span class="toolbar-label">{{ isTreeMode ? $gettext('Vue arbre') : $gettext('Vue liste') }}</span>
@@ -93,7 +94,7 @@
       >
         <template #icon>
           <!-- Deux flèches opposées : l'aller-retour entre l'application et un tableur. -->
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
           </svg>
         </template>
@@ -148,6 +149,7 @@
                 <input
                   type="checkbox"
                   :checked="isAllSelected"
+                  :aria-label="$gettext('Tout sélectionner')"
                   :ref="(el) => { selectAllCheckbox = el as HTMLInputElement | null }"
                   @change="toggleSelectAll(($event.target as HTMLInputElement).checked)"
                 />
@@ -176,30 +178,43 @@
                 class="header-th"
                 :class="{ 'column-frozen': frozenLeftStyle(cell.index), 'column-frozen-last': isLastFrozenColumn(cell.index) }"
                 :rowspan="cell.rowspan"
+                :aria-sort="sortBy === cell.column.key ? (sortDesc ? 'descending' : 'ascending') : undefined"
                 :draggable="!columnGroupsActive"
                 @dragstart="onDragStart($event, cell.index)"
                 @dragover.prevent="onDragOver($event, cell.index)"
                 @drop="onDrop($event, cell.index)"
               >
-                <!-- En-tête cliquable pour le tri (sauf si isColumnSortable renvoie false — voir
-                     FormField.sortable / ColumnConfig.sortable) -->
+                <!-- Tri (sauf si isColumnSortable renvoie false — voir FormField.sortable /
+                     ColumnConfig.sortable) : un vrai <button> pour le clavier et les lecteurs
+                     d'écran (audit RGAA § 2.2), annoncé « Nom, bouton, tri croissant » grâce à
+                     l'aria-sort du <th>. La souris passe par le <div> qui l'entoure (même
+                     toggleSort, qu'Entrée/Espace sur le bouton atteignent aussi par remontée du
+                     clic) : le bouton est en pointer-events: none, car Firefox ne démarre jamais un
+                     glisser-déposer depuis un <button> — le réordonnancement des colonnes au
+                     glisser (draggable du <th>) y serait sinon impossible depuis le libellé. -->
                 <div
                   class="th-content"
                   :class="{ 'th-content-not-sortable': !isColumnSortable(cell.column.key) }"
                   @click="toggleSort(cell.column.key)"
                 >
-                  <span class="th-label">{{ cell.column.label }}</span>
-                  <span v-if="cell.column.help" class="help-tooltip-wrapper" @click.stop>
-                    <span class="help-icon">?</span>
-                    <span class="help-tooltip tooltip-bottom" v-html="renderMarkdown(cell.column.help)"></span>
-                  </span>
-                  <!-- Pas de placeholder ↕ tant que la colonne n'est pas triée : inutile de
-                       réserver sa place, le libellé profite de l'espace libéré (la largeur de la
-                       colonne, elle, reste calculée comme avant — voir App.vue::buildColumnsConfig,
-                       qui prévoit déjà une marge pour cet indicateur qu'il soit affiché ou non). -->
-                  <span class="sort-indicator" v-if="sortBy === cell.column.key">
-                    <BaseIcon :name="sortDesc ? 'arrow-down' : 'arrow-up'" />
-                  </span>
+                  <component
+                    :is="isColumnSortable(cell.column.key) ? 'button' : 'span'"
+                    :type="isColumnSortable(cell.column.key) ? 'button' : undefined"
+                    class="th-sort-btn"
+                  >
+                    <span class="th-label">{{ cell.column.label }}</span>
+                    <span v-if="cell.column.help" class="help-tooltip-wrapper" @click.stop>
+                      <span class="help-icon" aria-hidden="true">?</span>
+                      <span class="help-tooltip tooltip-bottom" v-html="renderMarkdown(cell.column.help)"></span>
+                    </span>
+                    <!-- Pas de placeholder ↕ tant que la colonne n'est pas triée : inutile de
+                         réserver sa place, le libellé profite de l'espace libéré (la largeur de la
+                         colonne, elle, reste calculée comme avant — voir App.vue::buildColumnsConfig,
+                         qui prévoit déjà une marge pour cet indicateur qu'il soit affiché ou non). -->
+                    <span class="sort-indicator" v-if="sortBy === cell.column.key">
+                      <BaseIcon :name="sortDesc ? 'arrow-down' : 'arrow-up'" />
+                    </span>
+                  </component>
                 </div>
 
                 <!-- Poignée de redimensionnement manuel -->
@@ -216,8 +231,15 @@
 
                   <!-- Sélecteur de colonnes (déplacé dans l'en-tête Action) -->
                   <div class="column-selector-wrapper" :ref="(el) => { dropdownRef = el as HTMLElement | null }">
-                    <button type="button" class="btn-icon-only-flat" @click.stop="toggleDropdown" :title="$gettext('Gérer les colonnes')">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="icon-columns-settings" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16">
+                    <button
+                      type="button"
+                      class="btn-icon-only-flat"
+                      :title="$gettext('Gérer les colonnes')"
+                      :aria-label="$gettext('Gérer les colonnes')"
+                      :aria-expanded="showDropdown ? 'true' : 'false'"
+                      @click.stop="toggleDropdown"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" class="icon-columns-settings" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="16" height="16" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                       </svg>
                     </button>
@@ -256,15 +278,17 @@
             <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" :style="{ height: virtualPaddingTop + 'px', padding: 0, border: 'none' }"></td>
           </tr>
 
-          <!-- Ligne virtuelle interactive "+ Ajouter une ligne" -->
+          <!-- Ligne virtuelle interactive "+ Ajouter une ligne" — clic sur toute la ligne, et un vrai
+               bouton pour le clavier (audit RGAA § 2.2) ; .stop : sinon la ligne émettrait « add »
+               une seconde fois. -->
           <tr v-if="!listConfig?.disableAdd && (!isVirtualMode || virtualStartIndex === 0)" class="add-row-tr" @click="$emit('add')">
             <td :colspan="visibleColumns.length + (isMultiSelectAllowed ? 2 : 1) + (isTreeMode ? 1 : 0)" class="add-row-td">
-              <div class="add-row-wrapper">
-                <svg xmlns="http://www.w3.org/2000/svg" class="icon-add" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14">
+              <button type="button" class="add-row-wrapper add-row-btn" @click.stop="$emit('add')">
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon-add" fill="none" viewBox="0 0 24 24" stroke="currentColor" width="14" height="14" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
                 </svg>
                 <span>{{ $gettext('Ajouter une ligne...') }}</span>
-              </div>
+              </button>
             </td>
           </tr>
 
@@ -828,7 +852,9 @@ function isColumnRequired(key: string): boolean {
   return colConf?.required === true;
 }
 
-function onRowClick(item: any, event: MouseEvent) {
+// Clic sur une ligne — ou touche Entrée sur la ligne focalisée (voir onRowKeydown) : un
+// KeyboardEvent porte les mêmes target/ctrlKey/metaKey/shiftKey, donc le même comportement.
+function onRowClick(item: any, event: MouseEvent | KeyboardEvent) {
   const target = event.target as HTMLElement;
 
   // Si c'est un clic d'action (boutons, swatches), on ignore pour l'action spécifique
@@ -869,32 +895,7 @@ function onRowClick(item: any, event: MouseEvent) {
   // - Shift+Clic : sélectionne la plage de lignes correspondante
   if (isCheckboxClick && isMultiSelectAllowed.value) {
     event.preventDefault();
-    if (event.shiftKey) {
-      if (lastClickedItem.value) {
-        const rangeItems = rangeSelectableItems();
-        const idx1 = rangeItems.findIndex(x => x.id === lastClickedItem.value.id);
-        const idx2 = rangeItems.findIndex(x => x.id === item.id);
-        if (idx1 !== -1 && idx2 !== -1) {
-          const start = Math.min(idx1, idx2);
-          const end = Math.max(idx1, idx2);
-          for (let i = start; i <= end; i++) {
-            selectedIds.value.add(rangeItems[i].id);
-          }
-        } else {
-          selectedIds.value.add(item.id);
-        }
-      } else {
-        selectedIds.value.add(item.id);
-      }
-      lastClickedItem.value = item;
-    } else {
-      if (selectedIds.value.has(item.id)) {
-        selectedIds.value.delete(item.id);
-      } else {
-        selectedIds.value.add(item.id);
-      }
-      lastClickedItem.value = item;
-    }
+    toggleRowSelection(item, event.shiftKey);
     return;
   }
 
@@ -937,6 +938,46 @@ function onRowClick(item: any, event: MouseEvent) {
   selectedIds.value.add(item.id);
   lastClickedItem.value = item;
   emit('row-click', item);
+}
+
+// Bascule la sélection d'UNE ligne comme sa case à cocher : Maj étend la plage depuis la dernière
+// ligne cliquée (sans jamais rien désélectionner), sinon coche ou décoche la ligne seule. Un seul
+// chemin pour le clic dans la cellule de la case (onRowClick), la case elle-même
+// (onRowCheckboxClick) et la touche Espace sur une ligne focalisée (onRowKeydown).
+function toggleRowSelection(item: any, extendRange: boolean) {
+  if (extendRange) {
+    if (lastClickedItem.value) {
+      const rangeItems = rangeSelectableItems();
+      const idx1 = rangeItems.findIndex(x => x.id === lastClickedItem.value.id);
+      const idx2 = rangeItems.findIndex(x => x.id === item.id);
+      if (idx1 !== -1 && idx2 !== -1) {
+        const start = Math.min(idx1, idx2);
+        const end = Math.max(idx1, idx2);
+        for (let i = start; i <= end; i++) {
+          selectedIds.value.add(rangeItems[i].id);
+        }
+      } else {
+        selectedIds.value.add(item.id);
+      }
+    } else {
+      selectedIds.value.add(item.id);
+    }
+  } else if (selectedIds.value.has(item.id)) {
+    selectedIds.value.delete(item.id);
+  } else {
+    selectedIds.value.add(item.id);
+  }
+  lastClickedItem.value = item;
+}
+
+// Case à cocher d'une ligne (clic, ou Espace quand elle a le focus). Pas de preventDefault : il
+// annulerait le basculement natif APRÈS le rendu de Vue et désynchroniserait la case de la
+// sélection (le défaut constaté par l'audit RGAA § 2.2). On recale plutôt la case sur la
+// sélection, qui diffère de son état natif dans un seul cas : un Maj+clic sur une ligne déjà
+// sélectionnée (la plage ne désélectionne jamais, voir toggleRowSelection).
+function onRowCheckboxClick(item: any, event: MouseEvent) {
+  toggleRowSelection(item, event.shiftKey);
+  (event.target as HTMLInputElement).checked = selectedIds.value.has(item.id);
 }
 
 function getFieldDef(key: string): FormField | undefined {
@@ -1042,8 +1083,13 @@ function updateInline(item: any, key: string, value: any) {
 
 function onRowFocusOut(item: any, event: FocusEvent) {
   const tr = event.currentTarget as HTMLElement;
-  if (event.relatedTarget && tr.contains(event.relatedTarget as Node)) {
-    return; // Focus is still inside the same row
+  // Le focus passe d'un champ à un autre de la même ligne : on attend, pour envoyer toutes ses
+  // modifications en un seul PATCH. Le <tr> lui-même ne compte pas (focalisable depuis la
+  // navigation au clavier, voir onRowKeydown) : revenir sur la ligne, au clic sur une cellule non
+  // éditable comme au clavier, c'est quitter l'édition — le brouillon part, comme avant que la
+  // ligne ne soit focalisable (le focus allait alors au <body>).
+  if (event.relatedTarget && event.relatedTarget !== tr && tr.contains(event.relatedTarget as Node)) {
+    return;
   }
 
   flushPendingUpdate(item.id);
@@ -2499,6 +2545,79 @@ function columnListConfig(key: string): any {
   return props.listConfig?.columns?.[key]?.listConfig;
 }
 
+// --- Clavier et lecteurs d'écran sur les lignes de donnée (audit RGAA § 2.2, critère 7.3) ---
+
+// Tabindex itinérant : une seule ligne de donnée dans l'ordre de tabulation — la dernière ligne
+// focalisée (au clavier comme à la souris, voir onRowFocusIn), sinon la première ligne affichée.
+// Tab entre ainsi dans la liste puis en sort d'un seul coup ; les flèches parcourent les lignes.
+const activeRowId = ref<number | string | null>(null);
+
+const tabbableRowId = computed<number | string | null>(() => {
+  const rows: any[] = isGrouped.value ? visibleLeafRowsFlat.value : displayedItems.value;
+  if (activeRowId.value !== null && rows.some(row => row.id === activeRowId.value)) return activeRowId.value;
+  return rows[0]?.id ?? null;
+});
+
+function rowTabIndex(id: number | string): 0 | -1 {
+  return id === tabbableRowId.value ? 0 : -1;
+}
+
+function onRowFocusIn(item: any) {
+  activeRowId.value = item.id;
+}
+
+// Lignes de donnée sœurs, dans l'ordre réel d'affichage — lues dans le DOM plutôt que recalculées :
+// le même code couvre ainsi le corps plat, le regroupement (lignes de groupe intercalées, ignorées
+// car sans .body-tr), la vue arbre et la fenêtre du mode virtuel. Enfants directs du <tbody>
+// seulement : jamais les lignes d'une liste imbriquée dans une cellule.
+function siblingDataRows(tr: HTMLElement): HTMLElement[] {
+  return Array.from(tr.parentElement?.children ?? [])
+    .filter((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains('body-tr'));
+}
+
+// Flèches haut/bas : ligne précédente/suivante ; Début/Fin : première/dernière ligne affichée ;
+// Entrée : exactement le clic sur la ligne (onRowClick) ; Espace : exactement la case à cocher
+// (toggleRowSelection), sans faire défiler la page. Seulement quand la ligne ELLE-MÊME a le focus :
+// dans un champ d'édition en ligne, un bouton ou la case de la ligne, ces touches gardent leur rôle
+// natif (curseur, liste déroulante, activation du bouton…).
+function onRowKeydown(item: any, event: KeyboardEvent) {
+  if (event.target !== event.currentTarget || event.altKey) return;
+  const tr = event.currentTarget as HTMLElement;
+  switch (event.key) {
+    case 'ArrowDown':
+    case 'ArrowUp':
+    case 'Home':
+    case 'End': {
+      event.preventDefault();
+      const rows = siblingDataRows(tr);
+      const index = rows.indexOf(tr);
+      const next = event.key === 'Home' ? rows[0]
+        : event.key === 'End' ? rows[rows.length - 1]
+        : rows[index + (event.key === 'ArrowDown' ? 1 : -1)];
+      next?.focus();
+      return;
+    }
+    case 'Enter':
+      event.preventDefault();
+      onRowClick(item, event);
+      return;
+    case ' ':
+      if (!isMultiSelectAllowed.value) return;
+      event.preventDefault();
+      toggleRowSelection(item, event.shiftKey);
+      return;
+  }
+}
+
+// Libellé d'une ligne pour les noms accessibles (case « Sélectionner « 6B » », corbeille, dépli de
+// la vue arbre) : même repli que App.vue (display_name, name, code), puis la première colonne
+// affichée, puis l'id.
+function rowLabel(item: any): string {
+  const firstColumn = visibleColumns.value.find(col => col.key !== 'id');
+  const label = item.display_name || item.name || item.code || (firstColumn ? getDisplayValue(item, firstColumn.key) : '');
+  return String(label || item.id);
+}
+
 provide(GENERIC_LIST_ROW_CONTEXT, {
   visibleColumns: () => visibleColumns.value,
   isMultiSelectAllowed: () => isMultiSelectAllowed.value,
@@ -2513,6 +2632,11 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   updateInline,
   onRowFocusOut,
   onRowClick,
+  rowTabIndex,
+  onRowFocusIn,
+  onRowKeydown,
+  onRowCheckboxClick,
+  rowLabel,
   onDeleteItem,
   frozenLeftStyle,
   isLastFrozenColumn,
@@ -2830,6 +2954,28 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   color: var(--color-text);
 }
 
+/* Bouton de tri (voir le template) : aucun habillage de bouton, toute la largeur de l'en-tête.
+   pointer-events: none — la souris passe par .th-content, voir le commentaire du template ; la
+   bulle d'aide, elle, doit continuer de réagir au survol. */
+.th-sort-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  pointer-events: none;
+}
+
+.th-sort-btn .help-tooltip-wrapper {
+  pointer-events: auto;
+}
+
 /* Colonne non triable (voir isColumnSortable) : le clic ne fait rien, l'en-tête ne doit donc pas se
    présenter comme cliquable. */
 .th-content-not-sortable {
@@ -2885,7 +3031,6 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   padding: 5px 10px;
   color: var(--color-text);
   font-size: var(--text-xs);
-  outline: none;
   font-family: var(--font-sans);
   transition: border-color var(--transition-fast);
 }
@@ -3138,7 +3283,6 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   font-size: var(--text-xs);
   font-weight: bold;
   cursor: pointer;
-  outline: none;
   box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
   appearance: none;
@@ -3275,6 +3419,17 @@ input:checked + .inline-slider:before {
   color: var(--color-accent);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* Bouton « Ajouter une ligne… » : aucun habillage de bouton, toute la largeur de la cellule. */
+.add-row-btn {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 /* Disabled and ReadOnly styles */

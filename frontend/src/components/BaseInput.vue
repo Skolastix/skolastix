@@ -95,7 +95,6 @@ defineEmits<{
   padding: 8px 12px;
   font-size: var(--text-md);
   color: var(--color-text);
-  outline: none;
   min-width: 0;
 }
 .base-input:disabled {

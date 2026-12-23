@@ -27,10 +27,14 @@
 </template>
 
 <script setup lang="ts">
+import { setPageScreen } from '../composables/usePageTitle';
 import { ref, onMounted } from 'vue';
 import { setSelectedDatabase } from '../services/dbSession';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+
+// Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
+setPageScreen($gettext('Sélection de la base de données'));
 
 const databases = ref<string[]>([]);
 const loading = ref(true);

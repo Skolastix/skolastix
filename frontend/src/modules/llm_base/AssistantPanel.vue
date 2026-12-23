@@ -392,7 +392,6 @@ onBeforeUnmount(() => host.setSidePanelWidth(0));
 .assistant-input textarea {
   flex: 1;
   border: none;
-  outline: none;
   resize: none;
   background: transparent;
   color: var(--color-text);

@@ -153,6 +153,7 @@
 </template>
 
 <script setup lang="ts">
+import { setPageScreen } from '../composables/usePageTitle';
 import BaseIcon from '../components/BaseIcon.vue';
 import { ref, onMounted } from 'vue';
 import { apiFetch } from '../services/api';
@@ -162,6 +163,9 @@ import BaseInput from '../components/BaseInput.vue';
 import BaseToggle from '../components/BaseToggle.vue';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
+
+// Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
+setPageScreen($gettext('Console d\'administration'));
 
 const databases = ref<string[]>([]);
 const isSuperAdmin = ref(false);

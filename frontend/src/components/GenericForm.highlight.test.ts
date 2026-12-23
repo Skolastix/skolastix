@@ -39,7 +39,8 @@ function monter(modelValue: Record<string, any>, formConfig: any = FORM_CONFIG) 
   });
 }
 
-const libelles = (w: any, cls: string) => w.findAll(`label.${cls}`).map((l: any) => l.text().trim());
+// La classe d'état se pose sur la cellule du libellé (.form-label-cell), qui contient le <label>.
+const libelles = (w: any, cls: string) => w.findAll(`.form-label-cell.${cls} label.form-label`).map((l: any) => l.text().trim());
 const onglets = (w: any) => w.findAll('.form-notebook-tab').map((t: any) => t.text().trim());
 
 describe('GenericForm — réglages actifs', () => {

@@ -14,11 +14,21 @@
       :colspan="cell.colspan"
       :style="cell.frozen ? { position: 'sticky', left: '0px' } : undefined"
     >
-      <span v-if="cell.showLabel" class="group-label-content" :style="{ paddingLeft: (node.level * 20) + 'px' }">
+      <!-- Vrai bouton (audit RGAA § 2.2) : atteignable au Tab, actionné par Entrée/Espace, annoncé
+           « 6e (12), réduit/développé » — son nom vient de son contenu, aria-expanded porte l'état.
+           Le clic sur toute la ligne reste géré par le <tr> ; .stop évite la double bascule. -->
+      <button
+        v-if="cell.showLabel"
+        type="button"
+        class="group-label-content group-toggle-btn"
+        :style="{ paddingLeft: (node.level * 20) + 'px' }"
+        :aria-expanded="groupCtx.isNodeExpanded(node) ? 'true' : 'false'"
+        @click.stop="groupCtx.toggleNodeExpanded(node)"
+      >
         <BaseIcon class="group-toggle-arrow" :name="groupCtx.isNodeExpanded(node) ? 'chevron-down' : 'chevron-right'" />
         <span class="group-label-text">{{ node.label }}</span>
         <span class="group-count">({{ node.directChildCount }})</span>
-      </span>
+      </button>
     </td>
 
     <!-- À partir de la première colonne à totaliser (incluse), chaque colonne visible redevient sa
@@ -190,6 +200,20 @@ const mergeCells = computed(() => {
   gap: 8px;
   font-weight: 600;
   color: var(--color-text);
+}
+/* Bouton de dépli du groupe : aucun habillage de bouton, même rendu que l'ancien <span>. */
+.group-toggle-btn {
+  width: 100%;
+  padding-top: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .group-toggle-arrow {
   flex-shrink: 0;

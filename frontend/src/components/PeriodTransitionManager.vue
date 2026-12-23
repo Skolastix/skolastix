@@ -514,7 +514,6 @@ async function savePeriods() {
   color: var(--color-text);
   padding: 6px 10px;
   border-radius: 0;
-  outline: none;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   transition: all var(--transition-fast, 0.15s);
@@ -554,7 +553,6 @@ async function savePeriods() {
   border-radius: var(--radius-control);
   font-family: monospace;
   font-size: var(--text-xs);
-  outline: none;
   transition: border-color var(--transition-fast, 0.15s);
   margin: 4px 12px;
 }

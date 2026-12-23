@@ -12,9 +12,11 @@
       type="button"
       class="btn-relation-browser"
       :title="disabled ? $gettext('Consulter') : $gettext('Gérer')"
+      :aria-label="disabled ? $gettext('Consulter') : $gettext('Gérer')"
+      :aria-describedby="labelId"
       @click.stop="showModal = true"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
@@ -63,6 +65,11 @@ const props = defineProps<{
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{

@@ -1,6 +1,6 @@
 <template>
   <span v-if="disabled" class="clock-time-display">{{ formatTime(modelValue) }}</span>
-  <input
+  <input :id="inputId" :aria-describedby="describedBy" :aria-invalid="invalid ? 'true' : undefined"
     v-else
     type="time"
     class="clock-time-input"
@@ -29,6 +29,11 @@ const props = defineProps<{
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -78,7 +83,6 @@ function onChange(event: Event) {
   color: var(--color-text);
   padding: 5px 8px;
   border-radius: var(--radius-control);
-  outline: none;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   transition: all var(--transition-fast);
@@ -92,6 +96,5 @@ function onChange(event: Event) {
 .clock-time-input:focus {
   background-color: var(--color-surface);
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 </style>

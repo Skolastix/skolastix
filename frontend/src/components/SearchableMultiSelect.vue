@@ -14,6 +14,7 @@
              input-tags-wrapper (@click="focusInput" ouvrirait le dropdown principal en plus). -->
         <select
           v-if="!disabled && itemModeOptions"
+          :aria-label="$gettext('Mode pour « %{name} »', { name: val.label })"
           class="tag-mode-select"
           :value="val.mode"
           @click.stop
@@ -24,7 +25,16 @@
         </select>
         <!-- mousedown.prevent (pas click) : voir SearchableSelect.vue, même piège avec le
              focusout de ligne de GenericList.vue qui flush avant que le clic ne s'exécute. -->
-        <span v-if="!disabled" class="tag-remove" @mousedown.prevent.stop="removeOption(val.value)"><BaseIcon name="x" /></span>
+        <!-- Vrai bouton nommé (RGAA 7.3) ; le mousedown.prevent garde le focus dans le champ
+             (voir plus haut), c'est le clic — souris ou clavier — qui retire l'étiquette. -->
+        <button
+          v-if="!disabled"
+          type="button"
+          class="tag-remove"
+          :aria-label="$gettext('Retirer « %{name} »', { name: val.label })"
+          @mousedown.prevent.stop
+          @click.stop="removeOption(val.value)"
+        ><BaseIcon name="x" /></button>
       </div>
 
       <input
@@ -35,25 +45,36 @@
         :placeholder="selectedOptions.length === 0 ? (placeholder || $gettext('-- Choisir --')) : ''"
         v-model="searchQuery"
         :disabled="disabled"
+        :id="inputId"
+        :aria-label="ariaLabel"
+        role="combobox"
+        aria-autocomplete="list"
+        :aria-expanded="isOpen ? 'true' : 'false'"
+        :aria-controls="listboxId"
+        :aria-activedescendant="isOpen && highlightedIndex >= 0 ? `${listboxId}-${highlightedIndex}` : undefined"
+        :aria-required="required ? 'true' : undefined"
+        :aria-invalid="invalid ? 'true' : undefined"
+        :aria-describedby="describedBy"
         @focus="handleFocus"
         @keydown.down.prevent="navigateOptions(1)"
         @keydown.up.prevent="navigateOptions(-1)"
         @keydown.enter.prevent="selectHighlighted"
         @keydown.backspace="handleBackspace"
-        @keydown.escape.prevent="closeDropdown"
+        @keydown.escape="onEscape"
+        @keydown.tab="isOpen && closeDropdown()"
       />
 
       <span v-if="selectedOptions.length === 0 && disabled" class="empty-placeholder">
         {{ $gettext('Aucun') }}
       </span>
 
-      <span v-if="!disabled" class="chevron-icon" @click.stop="toggleDropdown">
+      <span v-if="!disabled" class="chevron-icon" aria-hidden="true" @click.stop="toggleDropdown">
         <BaseIcon name="chevron-down" />
       </span>
     </div>
 
     <Teleport to="body">
-      <div v-if="isOpen && !disabled" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
+      <div v-if="isOpen && !disabled" :id="listboxId" role="listbox" aria-multiselectable="true" :aria-labelledby="labelId" class="options-dropdown glass-morphism" :style="dropdownStyle" @scroll="onScroll" ref="dropdownRef">
         <div v-if="filteredOptions.length === 0" class="no-options">
           {{ $gettext('Aucun résultat trouvé') }}
         </div>
@@ -65,6 +86,9 @@
           <div
             v-for="option in visibleOptions"
             :key="option.value"
+            :id="`${listboxId}-${option.index}`"
+            role="option"
+            :aria-selected="isSelected(option.value) ? 'true' : 'false'"
             class="option-item"
             :style="{ transform: `translateY(${option.index * itemHeight}px)` }"
             :class="{
@@ -84,7 +108,7 @@
 
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { $gettext } from '../i18n';
@@ -116,6 +140,13 @@ const props = defineProps<{
   // `modelValue` de `id[]` à `{id, mode}[]` — voir currentEntries/emitEntries ci-dessous. Absente :
   // comportement strictement inchangé (immense majorité des usages actuels de ce composant).
   itemModeOptions?: { value: string; label: string }[];
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  /** Nom accessible hors formulaire (cellule de liste, sans <label>). */
+  ariaLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -124,6 +155,7 @@ const emit = defineEmits<{
 }>();
 
 const isOpen = ref(false);
+const listboxId = `sms-${useId()}`;
 const searchQuery = ref('');
 const highlightedIndex = ref(-1);
 const containerRef = ref<HTMLElement | null>(null);
@@ -285,6 +317,13 @@ function toggleDropdown() {
   }
 }
 
+/** Échap ferme la liste si elle est ouverte ; sinon il remonte (pour fermer une fenêtre). */
+function onEscape(event: KeyboardEvent) {
+  if (!isOpen.value) return;
+  event.preventDefault();
+  closeDropdown();
+}
+
 function closeDropdown() {
   isOpen.value = false;
   searchQuery.value = '';
@@ -393,7 +432,13 @@ onUnmounted(() => {
 
 .searchable-multiselect-container.is-open .input-tags-wrapper {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+/* La saisie est dans le cadre : c'est le cadre qui porte l'anneau de focus (RGAA 10.7). */
+.input-tags-wrapper:has(.search-input:focus-visible) {
+  border-color: var(--color-focus-ring);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
 }
 
 .search-input {
@@ -401,7 +446,7 @@ onUnmounted(() => {
   min-width: 60px;
   border: none;
   background: transparent;
-  outline: none;
+  outline: none; /* anneau reporté sur le cadre, voir .input-tags-wrapper:has(…) */
   font-family: var(--font-sans);
   font-size: var(--text-md);
   color: var(--color-text);
@@ -429,6 +474,9 @@ onUnmounted(() => {
 
 /* Bouton de retrait : cible de 24 px (R6), et non plus une croix de 7 px de large */
 .tag-remove {
+  background: transparent;
+  border: none;
+  padding: 0;
   --icon-size: 14px;
   display: inline-grid;
   place-items: center;

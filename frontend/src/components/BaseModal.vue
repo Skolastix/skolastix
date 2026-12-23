@@ -5,11 +5,22 @@
        limites au lieu du plein viewport, malgré le `position: fixed` ci-dessous (bug constaté : la
        popin "Filtre personnalisé" rognée par le panneau qui l'héberge). -->
   <Teleport to="body">
-    <div v-if="modelValue" class="modal-overlay" @mousedown.self="closeOnOutside ? $emit('update:modelValue', false) : null">
-      <div class="modal-container glass-morphism" :style="{ maxWidth, width }">
+    <div v-if="modelValue" class="modal-overlay" @mousedown.self="closeOnOutside ? close() : null">
+      <!-- Vrai dialogue (RGAA 7.1) : rôle, nom (le titre), focus piégé et Échap — voir
+           composables/useDialogFocus.ts. -->
+      <div
+        ref="containerRef"
+        class="modal-container glass-morphism"
+        :style="{ maxWidth, width }"
+        :role="role"
+        aria-modal="true"
+        :aria-labelledby="title ? titleId : undefined"
+        :aria-label="title ? undefined : ariaLabel"
+        tabindex="-1"
+      >
         <div class="modal-header">
-          <h3 class="modal-title">{{ title }}</h3>
-          <button type="button" class="btn-close" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="$emit('update:modelValue', false)"><BaseIcon name="x" /></button>
+          <h2 :id="titleId" class="modal-title">{{ title }}</h2>
+          <button type="button" class="btn-close" :title="$gettext('Fermer')" :aria-label="$gettext('Fermer')" @click="close"><BaseIcon name="x" /></button>
         </div>
         <div class="modal-body" :class="{ 'no-padding': noPadding }">
           <slot></slot>
@@ -23,26 +34,52 @@
 </template>
 
 <script setup lang="ts">
+import { ref, toRef, useId } from 'vue';
 import BaseIcon from './BaseIcon.vue';
 import { $gettext } from '../i18n';
-withDefaults(defineProps<{
+import { useDialogFocus } from '../composables/useDialogFocus';
+
+const props = withDefaults(defineProps<{
   modelValue: boolean;
   title?: string;
   maxWidth?: string;
   width?: string;
   closeOnOutside?: boolean;
+  /** Échap ferme la fenêtre (à désactiver pour un assistant dont la saisie serait perdue). */
+  closeOnEscape?: boolean;
   noPadding?: boolean;
+  /** `alertdialog` pour une confirmation (ConfirmModal) : annoncée comme une alerte. */
+  role?: 'dialog' | 'alertdialog';
+  /** Sélecteur CSS de l'élément qui reçoit le focus à l'ouverture. */
+  initialFocus?: string;
+  /** Nom accessible quand la fenêtre n'a pas de titre visible. */
+  ariaLabel?: string;
 }>(), {
   title: '',
   maxWidth: '800px',
   width: '100%',
   closeOnOutside: true,
-  noPadding: false
+  closeOnEscape: true,
+  noPadding: false,
+  role: 'dialog',
 });
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
 }>();
+
+const titleId = useId();
+const containerRef = ref<HTMLElement | null>(null);
+
+function close() {
+  emit('update:modelValue', false);
+}
+
+useDialogFocus(containerRef, toRef(props, 'modelValue'), {
+  onEscape: close,
+  closeOnEscape: () => props.closeOnEscape,
+  initialFocus: () => props.initialFocus,
+});
 </script>
 
 <style scoped>
@@ -58,6 +95,9 @@ defineEmits<{
   justify-content: center;
   z-index: 1000;
   animation: fadeIn var(--transition-normal);
+}
+.modal-container:focus {
+  outline: none; /* la fenêtre elle-même ne reçoit le focus qu'en dernier recours, sans anneau */
 }
 .modal-container {
   background-color: var(--color-surface-raised);

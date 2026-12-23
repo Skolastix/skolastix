@@ -1,5 +1,5 @@
 <template>
-  <div class="image-field">
+  <div class="image-field" role="group" :aria-labelledby="labelId" :aria-describedby="describedBy">
     <!-- L'aperçu porte le ratio de l'image RÉELLEMENT stockée (voir onPreviewLoad) : une photo
          d'identité 35/45 s'affiche en 35/45, une image large en large. `object-fit: contain` en
          filet de sécurité — mieux vaut une bande vide qu'un visage rogné ou étiré. -->
@@ -8,7 +8,7 @@
       :src="previewSrc"
       class="image-field-preview"
       :style="previewStyle"
-      alt=""
+      :alt="photoAlt"
       @load="onPreviewLoad"
     />
 
@@ -23,6 +23,7 @@
         type="button"
         class="btn-webcam"
         :title="$gettext('Prendre une photo avec la webcam')"
+        :aria-label="$gettext('Prendre une photo avec la webcam')"
         @click.stop="captureOpen = true"
       >
         <BaseIcon name="camera" /> {{ $gettext('Photo') }}
@@ -63,6 +64,11 @@ const props = defineProps<{
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 defineEmits<{
@@ -92,6 +98,14 @@ function onPreviewLoad(event: Event) {
     naturalRatio.value = img.naturalWidth / img.naturalHeight;
   }
 }
+
+// Texte alternatif de la photo (RGAA 1.2) : c'est une information (le visage de la personne), pas
+// une décoration — « Photo de Léa Martin » quand l'enregistrement est nommé.
+const photoAlt = computed(() => {
+  const record = props.parentRecord || {};
+  const name = record.display_name || [record.first_name, record.last_name].filter(Boolean).join(' ') || record.name;
+  return name ? $gettext('Photo de %{name}', { name }) : $gettext('Photo');
+});
 </script>
 
 <style scoped>

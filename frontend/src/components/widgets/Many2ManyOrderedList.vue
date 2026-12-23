@@ -1,5 +1,5 @@
 <template>
-  <div class="m2m-ordered-list-container">
+  <div class="m2m-ordered-list-container" role="group" :aria-labelledby="labelId" :aria-describedby="describedBy">
     <table class="m2m-table">
       <thead>
         <tr>
@@ -33,6 +33,7 @@
               v-else-if="col.editable && isAssociationMode"
               type="number"
               class="form-input cell-input"
+              :aria-label="col.label"
               :disabled="disabled"
               :value="draftValues[id + '-' + col.key] ?? getCellValue(id, col)"
               @input="onCellInput(id, col, $event)"
@@ -61,7 +62,7 @@
     >{{ $gettext('Ouvrir dans son écran') }} <BaseIcon name="arrow-right" /></button>
 
     <div class="add-container" v-if="!disabled">
-      <select v-model="selectedToAdd" class="add-select form-select">
+      <select v-model="selectedToAdd" class="add-select form-select" :aria-label="$gettext('Élément à ajouter')">
         <option :value="null" disabled>{{ $gettext('-- Ajouter un élément --') }}</option>
         <option v-for="opt in (isAssociationMode ? availablePickOptions : availableOptions)" :key="opt.value" :value="opt.value">
           {{ opt.label }}
@@ -92,6 +93,11 @@ const props = defineProps<{
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{

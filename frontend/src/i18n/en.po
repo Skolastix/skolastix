@@ -1862,3 +1862,213 @@ msgstr "Next page"
 #: src/components/GenericList.vue
 msgid "Dernière page"
 msgstr "Last page"
+
+#: src/components/BaseTooltip.vue
+msgid "Aide : %{label}"
+msgstr "Help: %{label}"
+
+#: src/components/BaseTooltip.vue
+msgid "Aide"
+msgstr "Help"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Couleur : %{name}"
+msgstr "Colour: %{name}"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Choisir une couleur"
+msgstr "Choose a colour"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Palette"
+msgstr "Palette"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Code hexadécimal"
+msgstr "Hex code"
+
+#: src/components/ColorSwatchPicker.vue
+msgid "Code invalide : six chiffres hexadécimaux attendus, par exemple 3B82F6."
+msgstr "Invalid code: six hexadecimal digits expected, for example 3B82F6."
+
+#: src/components/GenericForm.vue
+msgid "Les champs marqués d'un astérisque (*) sont obligatoires."
+msgstr "Fields marked with an asterisk (*) are required."
+
+#: src/components/GenericList.vue
+msgid "Tout sélectionner"
+msgstr "Select all"
+
+#: src/components/GenericListRow.vue
+msgid "Sélectionner « %{name} »"
+msgstr "Select “%{name}”"
+
+#: src/components/GenericListRow.vue
+msgid "Replier « %{name} »"
+msgstr "Collapse “%{name}”"
+
+#: src/components/GenericListRow.vue
+msgid "Déplier « %{name} »"
+msgstr "Expand “%{name}”"
+
+#: src/components/GenericListRow.vue
+msgid "Supprimer « %{name} »"
+msgstr "Delete “%{name}”"
+
+#: src/components/NotebooksTree.vue
+msgid "Aller au contenu"
+msgstr "Skip to content"
+
+#: src/components/NotebooksTree.vue
+msgid "Menu principal"
+msgstr "Main menu"
+
+#: src/components/NotebooksTree.vue
+msgid "Fil d'Ariane"
+msgstr "Breadcrumb"
+
+#: src/components/SearchableMultiSelect.vue
+msgid "Mode pour « %{name} »"
+msgstr "Mode for “%{name}”"
+
+#: src/components/SearchableMultiSelect.vue
+msgid "Retirer « %{name} »"
+msgstr "Remove “%{name}”"
+
+#: src/components/SearchableSelect.vue
+msgid "Effacer la valeur"
+msgstr "Clear value"
+
+#: src/components/widgets/ImageField.vue
+msgid "Photo de %{name}"
+msgstr "Photo of %{name}"
+
+#: src/components/widgets/Many2ManyOrderedList.vue
+msgid "Élément à ajouter"
+msgstr "Item to add"
+
+#: src/utils/recordColors.ts
+msgid "Rouge clair"
+msgstr "Light red"
+
+#: src/utils/recordColors.ts
+msgid "Orange"
+msgstr "Orange"
+
+#: src/utils/recordColors.ts
+msgid "Ambre"
+msgstr "Amber"
+
+#: src/utils/recordColors.ts
+msgid "Jaune"
+msgstr "Yellow"
+
+#: src/utils/recordColors.ts
+msgid "Citron vert"
+msgstr "Lime"
+
+#: src/utils/recordColors.ts
+msgid "Vert"
+msgstr "Green"
+
+#: src/utils/recordColors.ts
+msgid "Émeraude"
+msgstr "Emerald"
+
+#: src/utils/recordColors.ts
+msgid "Sarcelle"
+msgstr "Teal"
+
+#: src/utils/recordColors.ts
+msgid "Cyan"
+msgstr "Cyan"
+
+#: src/utils/recordColors.ts
+msgid "Bleu ciel"
+msgstr "Sky blue"
+
+#: src/utils/recordColors.ts
+msgid "Bleu"
+msgstr "Blue"
+
+#: src/utils/recordColors.ts
+msgid "Indigo"
+msgstr "Indigo"
+
+#: src/utils/recordColors.ts
+msgid "Violet"
+msgstr "Violet"
+
+#: src/utils/recordColors.ts
+msgid "Pourpre"
+msgstr "Purple"
+
+#: src/utils/recordColors.ts
+msgid "Fuchsia"
+msgstr "Fuchsia"
+
+#: src/utils/recordColors.ts
+msgid "Rose"
+msgstr "Pink"
+
+#: src/utils/recordColors.ts
+msgid "Rose vif"
+msgstr "Hot pink"
+
+#: src/utils/recordColors.ts
+msgid "Gris"
+msgstr "Grey"
+
+#: src/utils/recordColors.ts
+msgid "Indigo foncé"
+msgstr "Dark indigo"
+
+#: src/utils/recordColors.ts
+msgid "Émeraude foncé"
+msgstr "Dark emerald"
+
+#: src/utils/recordColors.ts
+msgid "Rouge"
+msgstr "Red"
+
+#: src/utils/recordColors.ts
+msgid "Ambre foncé"
+msgstr "Dark amber"
+
+#: src/utils/recordColors.ts
+msgid "Cyan foncé"
+msgstr "Dark cyan"
+
+#: src/utils/recordColors.ts
+msgid "Bleu foncé"
+msgstr "Dark blue"
+
+#: src/utils/recordColors.ts
+msgid "Violet foncé"
+msgstr "Dark violet"
+
+#: src/utils/recordColors.ts
+msgid "Rose foncé"
+msgstr "Dark pink"
+
+#: src/utils/recordColors.ts
+msgid "Bleu ciel foncé"
+msgstr "Dark sky blue"
+
+#: src/utils/recordColors.ts
+msgid "Gris foncé"
+msgstr "Dark grey"
+
+#: src/utils/recordColors.ts
+msgid "Gris clair"
+msgstr "Light grey"
+
+#: src/utils/recordColors.ts
+msgid "Anthracite"
+msgstr "Charcoal"
+
+#: src/components/GenericForm.vue
+msgid "%{count} réglage actif"
+msgid_plural "%{count} réglages actifs"
+msgstr[0] "%{count} active setting"
+msgstr[1] "%{count} active settings"

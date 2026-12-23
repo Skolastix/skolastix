@@ -4,6 +4,8 @@
        remplace la valeur enregistrée. -->
   <div v-if="isSecret" class="secret-setting">
     <input
+      :id="inputId"
+      :aria-describedby="describedBy"
       type="password"
       autocomplete="new-password"
       :value="typed"
@@ -21,12 +23,12 @@
       @click="emitValue('')"
     >{{ $gettext('Effacer') }}</button>
   </div>
-  <select v-else-if="config.type === 'select'" :value="modelValue" class="form-select" :disabled="disabled" @change="emitValue(($event.target as HTMLSelectElement).value)">
+  <select v-else-if="config.type === 'select'" :id="inputId" :aria-describedby="describedBy" :value="modelValue" class="form-select" :disabled="disabled" @change="emitValue(($event.target as HTMLSelectElement).value)">
     <option v-for="opt in config.options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
   </select>
-  <input v-else-if="config.type === 'boolean'" type="checkbox" :checked="modelValue === 'true'" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).checked ? 'true' : 'false')" />
-  <input v-else-if="config.type === 'number'" type="number" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
-  <input v-else type="text" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
+  <input v-else-if="config.type === 'boolean'" :id="inputId" :aria-describedby="describedBy" type="checkbox" :checked="modelValue === 'true'" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).checked ? 'true' : 'false')" />
+  <input v-else-if="config.type === 'number'" :id="inputId" :aria-describedby="describedBy" type="number" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
+  <input v-else :id="inputId" :aria-describedby="describedBy" type="text" :value="modelValue" class="form-input" :disabled="disabled" @change="emitValue(($event.target as HTMLInputElement).value)" />
 </template>
 
 <script setup lang="ts">
@@ -61,6 +63,11 @@ const props = defineProps<{
   widgetParams?: { secretKeys?: string[] };
   disabled?: boolean;
   parentRecord?: { key?: string };
+  // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
+  inputId?: string;
+  labelId?: string;
+  describedBy?: string;
+  invalid?: boolean;
 }>();
 
 const emit = defineEmits<{

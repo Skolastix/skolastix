@@ -1,8 +1,15 @@
 <template>
+  <!-- Ligne focalisable (audit RGAA § 2.2) : tabindex itinérant, flèches/Début/Fin pour passer
+       d'une ligne à l'autre, Entrée = clic, Espace = case à cocher (voir onRowKeydown dans
+       GenericList.vue). aria-selected restitue la sélection, que la couleur seule ne dit pas. -->
   <tr
     class="body-tr"
     :class="{ 'selected-row': ctx.isRowSelected(item.id) }"
+    :tabindex="ctx.rowTabIndex(item.id)"
+    :aria-selected="ctx.isRowSelected(item.id) ? 'true' : 'false'"
     @click="ctx.onRowClick(item, $event)"
+    @keydown="ctx.onRowKeydown(item, $event)"
+    @focusin="ctx.onRowFocusIn(item)"
     @focusout="ctx.onRowFocusOut(item, $event)"
   >
     <td
@@ -11,10 +18,14 @@
       :class="{ 'column-frozen': ctx.frozenColumnCount() > 0 }"
       :style="{ textAlign: 'center', width: '40px', borderRight: '1px solid var(--color-border)', padding: '0 4px', ...(ctx.frozenColumnCount() > 0 ? { position: 'sticky', left: '0px' } : {}) }"
     >
+      <!-- La case pilote elle-même la sélection (clic, ou Espace quand elle a le focus) — jadis en
+           pointer-events:none sans gestionnaire : Espace la cochait sans que la sélection suive.
+           .stop : le clic ne remonte pas à la ligne, qui basculerait la sélection une 2e fois. -->
       <input
         type="checkbox"
         :checked="ctx.isRowSelected(item.id)"
-        style="pointer-events: none;"
+        :aria-label="$gettext('Sélectionner « %{name} »', { name: ctx.rowLabel(item) })"
+        @click.stop="ctx.onRowCheckboxClick(item, $event)"
       />
     </td>
     <!-- Dépli/repli de la vue arbre (voir listConfig.treeBy, GenericList.vue) — une seule cellule
@@ -26,12 +37,24 @@
       :style="{ width: '28px', textAlign: 'center', padding: 0 }"
       @click.stop="treeMeta?.hasChildren && ctx.toggleTreeNode(item.id)"
     >
-      <span
-        v-if="treeMeta"
-        class="tree-toggle-arrow"
-        :class="{ 'tree-toggle-arrow-clickable': treeMeta.hasChildren }"
+      <!-- Vrai bouton (clavier, lecteur d'écran) dès que la ligne a des enfants ; le clic sur toute
+           la cellule reste géré par le <td> ci-dessus. .stop : sinon le <td> rebascule aussitôt. -->
+      <button
+        v-if="treeMeta?.hasChildren"
+        type="button"
+        class="tree-toggle-arrow tree-toggle-arrow-clickable tree-toggle-btn"
         :style="{ marginLeft: (treeMeta.level * 16) + 'px' }"
-      ><BaseIcon v-if="treeMeta.hasChildren" :name="treeMeta.expanded ? 'chevron-down' : 'chevron-right'" /></span>
+        :aria-expanded="treeMeta.expanded ? 'true' : 'false'"
+        :aria-label="treeMeta.expanded
+          ? $gettext('Replier « %{name} »', { name: ctx.rowLabel(item) })
+          : $gettext('Déplier « %{name} »', { name: ctx.rowLabel(item) })"
+        @click.stop="ctx.toggleTreeNode(item.id)"
+      ><BaseIcon :name="treeMeta.expanded ? 'chevron-down' : 'chevron-right'" /></button>
+      <span
+        v-else-if="treeMeta"
+        class="tree-toggle-arrow"
+        :style="{ marginLeft: (treeMeta.level * 16) + 'px' }"
+      ></span>
     </td>
     <td
       v-for="(col, index) in ctx.visibleColumns()"
@@ -44,7 +67,10 @@
       }"
       :style="ctx.frozenLeftStyle(index)"
     >
-      <!-- Formatage personnalisé des valeurs (Édition en ligne Airtable) -->
+      <!-- Formatage personnalisé des valeurs (Édition en ligne Airtable). Chaque champ éditable est
+           nommé par le libellé de sa colonne (aria-label, audit RGAA § 2.4 « Champs des listes ») :
+           une cellule n'a pas de <label for>. DurationInput le reçoit sur son <select> (attribut
+           hérité), et seulement s'il est éditable : en lecture seule, sa racine est un <span>. -->
       <slot :name="'col-' + col.key" :item="item">
         <!-- ID est immuable -->
         <span v-if="col.key === 'id'" class="immutable-id">
@@ -69,6 +95,7 @@
           <BaseToggle
             :model-value="!!ctx.rowSource(item)[col.key]"
             :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
+            :aria-label="col.label"
             @update:model-value="ctx.updateInline(item, col.key, $event)"
           />
         </div>
@@ -78,11 +105,13 @@
         <div v-else-if="ctx.getFieldDef(col.key)?.type === 'color'" class="inline-color-swatch-wrapper" :class="{ 'readonly-swatch': ctx.isColumnReadOnly(col.key, ctx.rowSource(item)) }">
           <color-swatch-picker
             :model-value="ctx.rowSource(item)[col.key] || DEFAULT_RECORD_COLOR"
+            :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
             @change="ctx.updateInline(item, col.key, $event)"
           />
         </div>
 
         <SearchableSelect
+          :aria-label="col.label"
           v-else-if="ctx.getFieldDef(col.key)?.type === 'select'"
           :model-value="ctx.rowSource(item)[col.key]"
           :options="ctx.getFieldDef(col.key)?.options || []"
@@ -112,6 +141,7 @@
         />
 
         <SearchableMultiSelect
+          :aria-label="col.label"
           v-else-if="ctx.getFieldDef(col.key)?.type === 'multiselect'"
           :model-value="ctx.rowSource(item)[col.key]"
           :options="ctx.getFieldDef(col.key)?.options || []"
@@ -130,6 +160,7 @@
           :modelValue="ctx.rowSource(item)[col.key]"
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :includeZero="ctx.getFieldDef(col.key)?.durationIncludeZero"
+          :aria-label="ctx.isColumnReadOnly(col.key, ctx.rowSource(item)) ? undefined : col.label"
           @update:modelValue="ctx.updateInline(item, col.key, $event)"
         />
 
@@ -143,6 +174,7 @@
           :step="ctx.getFieldDef(col.key)?.step || '1'"
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :required="ctx.isColumnRequired(col.key)"
+          :aria-label="col.label"
           @change="ctx.updateInline(item, col.key, ($event.target as HTMLInputElement).value !== '' ? Number(($event.target as HTMLInputElement).value) : null)"
           class="inline-input inline-number"
         />
@@ -156,6 +188,7 @@
           :value="ctx.rowSource(item)[col.key] || ''"
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :required="ctx.isColumnRequired(col.key)"
+          :aria-label="col.label"
           @change="ctx.updateInline(item, col.key, ($event.target as HTMLInputElement).value)"
           class="inline-input"
         />
@@ -186,6 +219,7 @@
           :value="ctx.rowSource(item)[col.key] || ''"
           :disabled="ctx.isColumnReadOnly(col.key, ctx.rowSource(item))"
           :required="ctx.isColumnRequired(col.key)"
+          :aria-label="col.label"
           @change="ctx.updateInline(item, col.key, ($event.target as HTMLInputElement).value)"
           class="inline-input"
         />
@@ -193,8 +227,15 @@
     </td>
     <td class="body-td actions-td">
       <div class="actions-group">
-        <button v-if="!ctx.disableDelete()" type="button" class="btn-action btn-delete" @click.stop="ctx.onDeleteItem(item)" :title="$gettext('Supprimer')">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <button
+          v-if="!ctx.disableDelete()"
+          type="button"
+          class="btn-action btn-delete"
+          :title="$gettext('Supprimer')"
+          :aria-label="$gettext('Supprimer « %{name} »', { name: ctx.rowLabel(item) })"
+          @click.stop="ctx.onDeleteItem(item)"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
         </button>
@@ -261,6 +302,13 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   background-color: var(--color-accent-subtle-hover) !important;
 }
 
+/* Anneau de focus de la ligne (navigation au clavier, voir onRowKeydown) : tracé à l'intérieur
+   (offset négatif), sinon les lignes voisines le recouvrent. */
+.body-tr:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
 .body-td {
   padding: 0;
   font-size: var(--text-sm);
@@ -288,6 +336,18 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 
 .tree-toggle-arrow-clickable {
   cursor: pointer;
+}
+
+/* Bouton de dépli : aucun habillage de bouton, même rendu que l'ancienne flèche. */
+.tree-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  vertical-align: middle;
 }
 
 /* .actions-td dupliquée depuis GenericList.vue (qui la garde pour ses propres combos
@@ -367,7 +427,6 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   color: var(--color-text);
   padding: 6px 10px;
   border-radius: var(--radius-control);
-  outline: none;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   transition: all var(--transition-fast);
@@ -406,7 +465,13 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 .inline-input:focus, .inline-select:focus {
   background-color: var(--color-surface);
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+/* Anneau plein de 2 px (critère 10.7), tracé à l'intérieur : la cellule (overflow: hidden)
+   rognait l'ancienne ombre extérieure, dont il ne restait que la bordure de 1 px. */
+.inline-input:focus-visible, .inline-select:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
 }
 
 .inline-input:disabled, .inline-select:disabled {
