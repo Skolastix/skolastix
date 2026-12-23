@@ -1942,6 +1942,10 @@ Représente une contrainte spécifique reliant directement plusieurs instances d
 *   `courses` : Liste ordonnée des cours associés à cette contrainte. Pour le type `ORDER`, l'ordre de la liste définit l'ordre chronologique attendu des cours dans la semaine. Le widget `many2many_ordered_list` est utilisé dans l'interface pour permettre l'ordonnancement manuel des cours impliqués, tout en affichant les colonnes (Classe, Prof, Matière) via les données brutes (`rawData`).
 
 ### 16. Configuration JSON de l'Arbre des Notebooks
+*Nom affiché* : le `label` saisi, sinon la nature de la contrainte (libellé du `type`, ex. « Imposer un ordre »).
+
+*Affichage depuis la fiche d'un cours* : une contrainte relie plusieurs cours et n'appartient à aucun ; elle se gère dans son propre écran (« Cours › Contraintes »). La fiche d'un cours la montre en consultation dans son onglet **Contraintes** (champ calculé `Course.course_constraint_ids`, jamais stocké : les contraintes où figure le cours, que l'utilisateur peut lire) ; une ligne ouvre la contrainte dans son écran. Même choix que pour les contraintes 2 à 2 des matières (`Subject.subject_constraint_ids`, §15bis).
+
 La structure générale de l'interface de l'application est définie par un arbre JSON de configuration dynamique. Cet arbre est composé de nœuds (Notebooks) de niveau 1 à N, où les feuilles décrivent la disposition des panneaux de travail.
 
 **Schéma de la structure JSON d'un nœud d'onglet :**

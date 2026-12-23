@@ -17,7 +17,8 @@
               {
                 "id": "main_grid",
                 "component": "TimetableGrid",
-                "width": "100%"
+                "width": "100%",
+                "bare": true
               }
             ]
           },
@@ -305,8 +306,11 @@
                     "id": "courses_list",
                     "component": "GenericList",
                     "resourceKey": "courses",
-                    "width": "60%",
+                    "width": "40%",
                     "listConfig": {
+                      "editableInline": false,
+                      "allowMultiSelect": true,
+                      "disableEditModal": true,
                       "treeBy": "parent_id",
                       "autoExpandLevel": 2,
                       "columns": {
@@ -389,7 +393,7 @@
                     "id": "courses_form",
                     "component": "GenericForm",
                     "resourceKey": "courses",
-                    "width": "40%",
+                    "width": "60%",
                     "formConfig": {
                       "fields": [
                         {
@@ -442,6 +446,55 @@
                               ]
                             },
                             {
+                              "id": "page_contraintes_fixes",
+                              "type": "page",
+                              "string": "Contraintes fixes",
+                              "children": [
+                                {
+                                  "id": "courses_preference_grid",
+                                  "type": "panel",
+                                  "component": "PreferenceGrid",
+                                  "placeholderText": "Enregistrez d'abord le cours pour saisir ses vœux horaires.",
+                                  "gridConfig": {
+                                    "hideSelectors": true,
+                                    "hideWeekSelector": true,
+                                    "hidePeriodSelector": true
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "page_contraintes",
+                              "type": "page",
+                              "string": "Contraintes",
+                              "children": [
+                                {
+                                  "key": "course_constraint_ids",
+                                  "overrideLabel": null,
+                                  "fullWidth": true,
+                                  "readOnly": true,
+                                  "widget": "many2many_ordered_list",
+                                  "widgetParams": {
+                                    "openScreen": "courses_constraints_tab",
+                                    "columns": [
+                                      {
+                                        "key": "label",
+                                        "label": "Libellé"
+                                      },
+                                      {
+                                        "key": "type",
+                                        "label": "Type"
+                                      },
+                                      {
+                                        "key": "is_optional",
+                                        "label": "Optionnelle"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
                               "id": "page_decomposition",
                               "type": "page",
                               "string": "Décomposition",
@@ -489,48 +542,6 @@
                           ]
                         }
                       ]
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "courses_preferences_tab",
-                "title": "Vœux",
-                "layout": "VERTICAL",
-                "panels": [
-                  {
-                    "id": "courses_pref_list",
-                    "component": "GenericList",
-                    "resourceKey": "courses",
-                    "width": "35%",
-                    "listConfig": {
-                      "editableInline": false,
-                      "allowMultiSelect": true,
-                      "disableAdd": true,
-                      "disableEditModal": true,
-                      "columns": {
-                        "name": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Libellé"
-                        },
-                        "duration_minutes": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Durée"
-                        },
-                        "week_type": {
-                          "visibleByDefault": true,
-                          "overrideLabel": "Semaine"
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "id": "courses_pref_grid",
-                    "component": "PreferenceGrid",
-                    "width": "65%",
-                    "gridConfig": {
-                      "hideWeekSelector": true,
-                      "hidePeriodSelector": true
                     }
                   }
                 ]

@@ -8,6 +8,7 @@
  * l'onglet Cours de la fiche d'un groupe).
  */
 import { describe, it, expect, vi } from 'vitest';
+import { ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import Many2ManyOrderedList from './Many2ManyOrderedList.vue';
@@ -147,6 +148,22 @@ describe('Many2ManyOrderedList — liste en consultation', () => {
     const cellules = w.findAll('tbody tr')[0].findAll('td').map(td => td.text());
     expect(cellules).toEqual(['Toutes', 'Non']);
     expect(w.findAll('tbody tr')[1].findAll('td')[1].text()).toBe('Oui');
+  });
+
+  it('affiche le libellé d\'un champ à liste de choix, pas sa valeur technique', () => {
+    const field = {
+      resource: 'course_to_course_constraints',
+      options: [{ value: 1, label: 'Maths avant EPS', rawData: { id: 1, type: 'ORDER' } }],
+    };
+    // Schéma publié du modèle cible : `options` du champ `type` (ui_type « select »).
+    const openApiSpec = ref({ components: { schemas: { course_to_course_constraints_CreatePayload: { properties: {
+      type: { ui_type: 'select', options: [{ value: 'ORDER', label: 'Imposer un ordre' }] },
+    } } } } });
+    const w = mount(Many2ManyOrderedList, {
+      props: { modelValue: [1], field, disabled: true, widgetParams: { columns: [{ key: 'label', label: 'Libellé' }, { key: 'type', label: 'Type' }] } },
+      global: { plugins: [createPinia()], provide: { openApiSpec } },
+    });
+    expect(w.findAll('tbody tr')[0].findAll('td').map(td => td.text())).toEqual(['Maths avant EPS', 'Imposer un ordre']);
   });
 
   it("ouvre l'écran de gestion sur la ligne cliquée (openScreen)", async () => {

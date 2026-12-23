@@ -264,18 +264,20 @@ function getCellValue(id: any, col: any): string {
   }
 
   let resourceName = col.resource;
+  // Définition de la colonne dans le schéma publié du modèle cible (relation, liste de choix…).
+  let propConfig: any = null;
 
-  if (!resourceName && props.field?.resource && openApiSpec.value?.components?.schemas) {
+  if (props.field?.resource && openApiSpec.value?.components?.schemas) {
     const targetSchemaName = `${props.field.resource}_CreatePayload`;
     const targetSchema = openApiSpec.value.components.schemas[targetSchemaName];
-    if (targetSchema && targetSchema.properties && targetSchema.properties[col.key]) {
-      const propConfig = targetSchema.properties[col.key];
-      resourceName = propConfig.resource;
+    propConfig = targetSchema?.properties?.[col.key] ?? null;
+  }
 
-      if (!resourceName && propConfig.anyOf) {
-        const opt = propConfig.anyOf.find((o: any) => o.resource);
-        if (opt) resourceName = opt.resource;
-      }
+  if (!resourceName && propConfig) {
+    resourceName = propConfig.resource;
+    if (!resourceName && propConfig.anyOf) {
+      const opt = propConfig.anyOf.find((o: any) => o.resource);
+      if (opt) resourceName = opt.resource;
     }
   }
 
@@ -301,6 +303,14 @@ function getCellValue(id: any, col: any): string {
         return found ? found.label : String(val);
       }
     }
+  }
+
+  // Champ à liste de choix (`options` du schéma, ex. le type d'une contrainte) : son libellé, pas
+  // sa valeur technique.
+  const choices: any[] | undefined = propConfig?.options;
+  if (Array.isArray(choices) && choices.length) {
+    const choiceLabel = (choice: any) => choices.find((option: any) => option.value === choice)?.label ?? String(choice);
+    return Array.isArray(val) ? val.map(choiceLabel).join(', ') : choiceLabel(val);
   }
 
   if (Array.isArray(val)) {

@@ -604,6 +604,13 @@ Après génération, chaque cours peut être ajusté individuellement : ressourc
 (professeur(s), classe(s)/groupe(s), salle souhaitée, matériel), durée, type de semaine
 (y compris « Quinzaine à déterminer », laissée au solveur pour trancher A ou B).
 
+La liste, à gauche, sert à trouver et sélectionner les cours ; elle ne se modifie pas
+directement. Toute modification se fait dans la fiche du cours, à droite, dont les onglets
+regroupent les ressources, le placement, les **contraintes fixes** (sa grille de vœux horaires,
+voir §7.6), les **contraintes** (en consultation : les contraintes entre cours où il figure, voir
+§7.6 — cliquer sur une ligne l'ouvre dans l'écran Cours › Contraintes), la décomposition, les
+données administratives et les élèves.
+
 **Décomposer un cours** (bouton disponible tant que le cours n'est pas encore placé) : un cours
 peut être « composé », c'est-à-dire regroupé plusieurs sous-enseignements sous un même cours
 parent (ex. un pôle de plusieurs matières positionnées ensemble) — seul le cours parent est
@@ -711,16 +718,18 @@ actifs qu'il porte, la fiche s'ouvre sur le premier onglet utile, et les réglag
 
 ### 7.6 Cours — vœux et contraintes
 
-Deux onglets séparés, pour deux mécanismes différents :
+Deux mécanismes différents, à deux endroits :
 
-- **Vœux** : la même grille de vœux horaires que les autres ressources, mais **toujours à
-  l'échelle de l'année entière et de toutes les semaines** — les sélecteurs Semaine/Période sont
-  masqués sur cet écran, un vœu sur un cours ne peut pas être différent d'une semaine A à une
-  semaine B.
-- **Contraintes** : un formulaire de contraintes **entre deux cours précis** (même principe que
+- **Vœux** : onglet **Contraintes fixes** de la fiche du cours (menu Cours › Liste). C'est la
+  même grille de vœux horaires que les autres ressources, mais **toujours à l'échelle de l'année
+  entière et de toutes les semaines** — les sélecteurs Semaine/Période sont masqués, un vœu sur
+  un cours ne peut pas être différent d'une semaine A à une semaine B.
+- **Contraintes** (menu Cours › Contraintes) : un formulaire de contraintes **entre deux cours précis** (même principe que
   les contraintes deux à deux entre matières, §7.5, mais appliqué à des cours individuels plutôt
   qu'à des matières entières) — ex. imposer ou interdire qu'ils partagent le même créneau,
   contraindre leur ordre dans la semaine, ou empêcher qu'ils se suivent immédiatement.
+  Une contrainte relie plusieurs cours et n'appartient à aucun : elle se crée et se modifie dans
+  cet écran ; la fiche de chaque cours concerné la rappelle dans son onglet **Contraintes**.
 
 ## 8. Construire l'emploi du temps (Étape 5)
 

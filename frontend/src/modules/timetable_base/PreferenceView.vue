@@ -32,7 +32,7 @@ const props = defineProps<{ panel: any }>();
 const PreferenceGrid = defineAsyncComponent(() => import('./components/PreferenceGrid.vue'));
 
 const host = getAppHost();
-const { resourceKey: selectionResourceKey, selectedIds, record, leafId } = host.selection;
+const { resourceKey: selectionResourceKey, selectedIds, record } = host.selection;
 
 type ResourceType = 'Teacher' | 'NonTeachingStaff' | 'Classroom' | 'Division' | 'Course';
 const RESOURCE_TYPES: Record<string, ResourceType> = {
@@ -54,9 +54,7 @@ const resourceId = computed(() => {
 });
 
 // Sélecteurs de ressource de la grille inutiles quand la ressource est déjà choisie ailleurs (liste
-// à côté, ou fiche ouverte) : `gridConfig.hideSelectors` le dit dans ui.json ; à défaut, les onglets
-// « Vœux » historiques, qui ne le déclarent pas.
-const LEGACY_HIDE_SELECTORS_LEAVES = ['courses_preferences_tab'];
-const hideSelectors = computed(() => props.panel?.gridConfig?.hideSelectors
-  ?? (!!context.value || LEGACY_HIDE_SELECTORS_LEAVES.includes(leafId.value as string)));
+// à côté, ou fiche ouverte) : `gridConfig.hideSelectors` le dit dans ui.json ; à défaut, masqués
+// dans une fiche (contexte fourni).
+const hideSelectors = computed(() => props.panel?.gridConfig?.hideSelectors ?? !!context.value);
 </script>

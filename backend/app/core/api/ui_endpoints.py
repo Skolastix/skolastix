@@ -12,7 +12,7 @@ def validate_menu_ids(nodes: list, parent_label: str = "racine") -> None:
     """
     Vérifie qu'aucun id n'est dupliqué parmi des nœuds frères (même niveau, même parent) de
     l'arbre ui.json — condition nécessaire à la résolution d'un chemin d'URL de navigation (ex:
-    /timetable_root/courses_setting/courses_preferences_tab, voir architecture.md) : deux
+    /timetable_root/courses_setting/courses_constraints_tab, voir architecture.md) : deux
     frères partageant le même id rendraient cette résolution ambiguë côté frontend. Lève
     ValueError plutôt que de laisser un ui.json cassé produire une navigation incohérente en
     silence.

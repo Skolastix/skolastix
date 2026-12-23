@@ -349,7 +349,7 @@ L'interface `GenericForm.vue` prend en charge l'attribut optionnel `widget` (et 
   - Il permet de visualiser plusieurs colonnes d'informations en interrogeant la propriété `rawData` injectée côté frontend.
   - Les colonnes FK (ex. `subject_id`, `teacher_ids`) affichent un libellé seulement si leur ressource est connue : déclarer `"resource": "subjects"` sur la colonne fait charger ses options par le widget lui-même. Sans cela, il ne trouve le libellé que si cette ressource est déjà dans le cache du formulaire actif, sinon il affiche l'identifiant brut.
   - **Liste en consultation dont l'édition se fait ailleurs** (`widgetParams.openScreen`, id d'une feuille de menu) : chaque ligne ouvre cet écran sur son enregistrement (son id en paramètre), et un lien « Ouvrir dans son écran » ouvre l'écran tel quel, sans liste d'ids (`services/screens.ts` : `screenById`, `screenUrl`, puis `getAppHost().navigate`, comme les tuiles du tableau de bord ; sans effet si l'écran n'est pas accessible). Ex. l'onglet « Contraintes » de la fiche Matière, qui liste `Subject.subject_constraint_ids` — champ **calculé** (`@exposed` avec `"resource"` et `"type": "multiselect"`, voir `Alternation.week_calendar_ids`) des contraintes 2 à 2 où la matière figure en A ou en B — et renvoie à l'écran « Contraintes 2 à 2 ».
-  - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non ».
+  - Une colonne peut déclarer `emptyText`, affiché quand sa valeur est vide parce que le vide a un sens (ex. « Toutes » pour une contrainte sans classe désignée) ; un booléen s'affiche « Oui »/« Non » ; un champ à liste de choix (`options` dans le schéma publié du modèle cible, ex. le `type` d'une contrainte entre cours) affiche le libellé du choix, pas sa valeur technique.
   - En lecture seule (`"readOnly": true`), le widget n'affiche aucun contrôle (ni ajout, ni retrait ✕, ni flèches) : c'est une simple table de consultation. Pour lui donner toute la largeur sans étiquette à gauche, déclarer `"overrideLabel": null` (un libellé nul masque l'étiquette et le widget récupère sa colonne).
   - Il peut inclure des contrôles pour **ordonner** les éléments de l'association : les flèches ▲▼ ne s'affichent que si `widgetParams.orderColumn` nomme la colonne qui porte l'ordre (et jamais en lecture seule). Sans elle, réordonner ne changerait que l'affichage local et serait perdu à l'enregistrement — d'où leur absence par défaut. Les modifications d'ordre modifient l'ordre du tableau envoyé au backend.
   - Côté backend, grâce à la généricité du `CRUDMixin`, il suffit d'ajouter `"ordered_by": "sequence_order"` dans le dictionnaire `info` du modèle Python pour que ce nouvel ordre soit sauvegardé silencieusement dans la table d'association `secondary`. Les deux réglages vont ensemble : `ordered_by` (modèle) enregistre l'ordre, `orderColumn` (vue) l'expose (ex. `CourseToCourseConstraint.courses`).
@@ -1706,6 +1706,13 @@ ex. la grille de vœux dans l'onglet « Contraintes fixes » de la fiche Enseign
 Même définition qu'un panneau d'écran (`component`, et les réglages du composant comme
 `gridConfig`), rendue par `ModulePanel` comme tout panneau de module. Le nœud n'est adossé à aucun
 champ : `FormLayoutGrid` ajoute à la définition un `context: {resourceKey, recordIds}` — la
+Même onglet dans les fiches Classe, Salle, Personnel non enseignant et Cours. Pour le cours
+(`courses_preference_grid`), la grille masque aussi les sélecteurs de semaine et de période
+(`hideWeekSelector`, `hidePeriodSelector`) : un vœu de cours vaut pour l'année et pour toutes les
+semaines (garde-fou modèle : `ResourcePreference._validate_course_preference_scope`). Il remplace
+l'ancien écran « Cours › Vœux », retiré (2026-12-23) ; la liste des cours est passée en
+consultation (40 %, `editableInline: false`), l'édition se fait dans la fiche (60 %).
+
 ressource du formulaire et l'enregistrement **ouvert** (tous ceux d'une édition groupée, même source
 que l'impression, `resolvePrintIds`). Contexte explicite plutôt que la sélection de l'écran, que le
 panneau lit quand il est posé à côté d'une liste : un formulaire peut être ouvert ailleurs (popin,

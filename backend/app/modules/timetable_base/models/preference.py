@@ -64,8 +64,8 @@ class ResourcePreference(Base):
         """
         Une préférence de type Course s'applique obligatoirement à toutes les semaines et à
         l'année entière (voir attribution_week_type_auto.md, Échange 9) : l'IHM dédiée
-        (panneau `courses_pref_grid`, ui.json) masque déjà les sélecteurs de semaine et de
-        période pour ce type de ressource. Ce garde-fou empêche toute autre voie d'écriture
+        (onglet « Contraintes fixes » de la fiche Cours, panneau `courses_preference_grid`,
+        ui.json) masque déjà les sélecteurs de semaine et de période pour ce type de ressource. Ce garde-fou empêche toute autre voie d'écriture
         (CRUD générique, script) de créer un état que plus rien dans l'application ne gère
         depuis le retrait de la propagation Course -> ResourcePreference (Échange 8).
         """

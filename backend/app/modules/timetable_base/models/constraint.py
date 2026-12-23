@@ -327,6 +327,22 @@ class CourseToCourseConstraint(Base):
         info={"label": N_("Cours concernés"), "ordered_by": "sequence_order"}
     )
 
+    @property
+    def display_name(self) -> str:
+        """
+        Le libellé saisi, sinon la nature de la contrainte (« Imposer un ordre »…) : sans champ
+        `name`, le nom affiché par défaut (Base.display_name) retombait sur le seul numéro, dans les
+        sélecteurs comme dans l'onglet « Contraintes » de la fiche d'un cours.
+        """
+        if self.label:
+            return self.label
+        value = self.type.value if hasattr(self.type, "value") else self.type
+        options = type(self).__table__.c.type.info.get("options", [])
+        type_label = next((option["label"] for option in options if option["value"] == value), None)
+        if type_label:
+            return _(type_label)
+        return str(self.id) if self.id is not None else ""
+
     @classmethod
     def _apply_business_rules(cls, vals, is_update=False, current_obj=None):
         ctype = vals.get('type', current_obj.type if current_obj else None)

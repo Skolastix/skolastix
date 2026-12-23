@@ -417,6 +417,32 @@ class Course(Base):
             if requirement.classroom is not None and requirement.classroom.children_classrooms
         )
 
+    @exposed(info={
+        "label": N_("Contraintes entre cours"), "readOnly": True,
+        "resource": "course_to_course_constraints", "type": "multiselect",
+    })
+    @property
+    def course_constraint_ids(self) -> list:
+        """
+        Contraintes entre cours où figure ce cours — calculé, jamais stocké : une contrainte relie
+        PLUSIEURS cours (dans un ordre donné), elle n'appartient à aucun d'eux et se gère dans son
+        propre écran (« Cours › Contraintes »), comme les contraintes 2 à 2 des matières
+        (Subject.subject_constraint_ids). Ce champ ne sert qu'à les afficher depuis la fiche du
+        cours, en lecture seule. Requête ORM ordinaire : les règles de lecture de l'utilisateur s'y
+        appliquent (il ne voit que les contraintes qu'il peut lire).
+        """
+        from sqlalchemy.orm import object_session
+        session = object_session(self)
+        if session is None or self.id is None:
+            return []
+        from backend.app.modules.timetable_base.models.constraint import CourseToCourseConstraint as Constraint
+
+        return list(session.scalars(
+            select(Constraint.id)
+            .where(Constraint.courses.any(type(self).id == self.id))
+            .order_by(Constraint.id)
+        ))
+
     @exposed
     @property
     def student_ids(self) -> list[int]:
