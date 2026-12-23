@@ -7312,7 +7312,10 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
 - **Site public** : `site/.vitepress/theme/custom.css` reprend l'accent (`--vp-c-brand-*`), sans
   dégradé ni halo. En thème sombre, comme dans l'application, les boutons sont `#2DD4BF` avec un
   texte `#18181B` (un texte blanc sur l'accent clair serait illisible). La police est déjà Inter
-  (celle de VitePress).
+  (celle de VitePress). La coloration syntaxique des blocs de code suit aussi la charte
+  (`site/.vitepress/shikiThemes.ts`, à la place des thèmes GitHub violets et bleus de VitePress) :
+  sarcelle pour les commandes et les clés, zinc pour le texte et les chaînes, ambre pour les
+  variables, tous ≥ 4,5:1 sur le fond des blocs.
 - **Captures de la documentation** : `npm --prefix frontend run docs:screenshots:chef` et
   `docs:screenshots:superadmin` (§ 27.H) ; à relancer après toute évolution visible de la charte.
 
