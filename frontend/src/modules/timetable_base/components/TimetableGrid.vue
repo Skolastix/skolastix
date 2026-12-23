@@ -1,9 +1,12 @@
 <template>
-  <div class="timetable-grid-wrapper" style="height: 100%; display: flex; flex-direction: column;">
+  <div class="timetable-grid-wrapper" style="height: 100%; display: flex; flex-direction: column;" @click="onBackgroundClick">
     <GridContainer
       preferenceMode="readonly"
       :timeslots="timeslots"
-      :showSidebar="true"
+      :showSidebar="sidebarVisible"
+      :sidebarTabLabel="sidebarTabLabel"
+      @toggle-sidebar="sidebarTemporarilyOpen = !sidebarTemporarilyOpen"
+      :pendingCounts="pendingCounts"
       :schools="schools"
       :teachers="teachers"
       :divisions="divisions"
@@ -35,7 +38,6 @@
       :showPlacementAssistantToggle="!!fetchHeatmap"
       :hideResourceSelectors="false"
       :hideSchoolSelector="false"
-      v-model:isDetailedView="isDetailedView"
       :activeResources="activeResources"
       :dragOverCells="activeDragCells"
       :draggedCourseWeekType="draggedCourseWeekType"
@@ -43,8 +45,9 @@
       @cell-dragleave="onDragLeave"
       @cell-drop="onDrop"
     >
-      <template #actions>
-        <div class="controls-group" style="display: flex; gap: 12px; align-items: center;">
+      <!-- Score et réinitialisation : rubrique « Provisoire » du panneau de réglages. -->
+      <template #settings-extra>
+        <div class="controls-group" style="display: flex; gap: 12px; align-items: center; justify-content: space-between; width: 100%;">
           <div v-if="showScore" class="score-pill" :class="{ 'score-perfect': scoreData && scoreData.hard_score === 0 && scoreData.medium_score === 0 && scoreData.soft_score === 0, 'score-warning': scoreData && (scoreData.hard_score < 0 || scoreData.medium_score < 0 || scoreData.soft_score < 0) }" :title="scoreData ? scoreData.summary : $gettext('En attente...')">
             {{ $gettext('Score: %{hard}H / %{medium}M / %{soft}S', { hard: scoreData ? scoreData.hard_score : '?', medium: scoreData ? scoreData.medium_score : '?', soft: scoreData ? scoreData.soft_score : '?' }) }}
           </div>
@@ -68,6 +71,9 @@
           @dragstart="onDragStart"
           @dragend="onDragEnd"
         />
+        <button v-if="sidebarTemporarilyOpen && !sidebarSettingVisible" type="button" class="sidebar-close" @click.stop="sidebarTemporarilyOpen = false">
+          {{ $gettext('Masquer le volet') }}
+        </button>
       </template>
 
       <!-- Slot de contenu (Foreground) -->
@@ -107,18 +113,30 @@
 
       <!-- Slot de fond (Background) -->
       <template #cell-background="{ day, time }">
-        <div v-if="heatmapData[getCellKey(day, time)]" 
-             class="heatmap-overlay" 
+        <div v-if="heatmapData[getCellKey(day, time)]"
+             class="heatmap-overlay"
              :style="getHeatmapStyle(heatmapData[getCellKey(day, time)])"
-             :title="getHeatmapTooltip(heatmapData[getCellKey(day, time)])">
+             @mouseenter="onHeatmapEnter(day, time, $event)"
+             @mouseleave="onHeatmapLeave">
+          <span v-if="heatmapData[getCellKey(day, time)].hard < 0" class="heatmap-icons" aria-hidden="true">
+            <BaseIcon v-for="icon in conflictIcons(heatmapData[getCellKey(day, time)])" :key="icon" :name="icon" />
+          </span>
         </div>
       </template>
     </GridContainer>
+    <HeatmapTooltip :anchor="tooltipAnchor" :info="tooltipInfo" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import BaseIcon from '../../../components/BaseIcon.vue';
+import HeatmapTooltip, { type HeatmapTooltipInfo, type HeatmapTooltipReason } from './HeatmapTooltip.vue';
+import { useGridStore } from '../../../stores/grid';
+import { groupsList } from '../timetable';
+import { dayOfWeekLabel } from '../../../utils/date';
+import { formatTime } from '../../../utils/format';
 import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../../types';
 import BaseGrid from '../../../components/BaseGrid.vue';
 import BaseTooltip from '../../../components/BaseTooltip.vue';
@@ -163,13 +181,17 @@ const props = defineProps<{
   fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
 }>();
 
-const isDetailedView = ref(false);
+// Cours composés compact/détaillé et volet des cours à placer : réglages mémorisés du store (le
+// panneau de réglages les modifie directement).
+const gridStore = useGridStore();
+const { isDetailedView, unplacedPanel } = storeToRefs(gridStore);
 
 const emit = defineEmits<{
   (e: 'move', courseId: number, timeslotId: number, weekType?: 'A' | 'B'): void;
   (e: 'unassign', courseId: number): void;
   (e: 'togglePin', courseId: number): void;
   (e: 'selectCourse', courseId: number, event: MouseEvent): void;
+  (e: 'clearSelection'): void;
   (e: 'update:selectedTeacherIds', value: number[]): void;
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
@@ -234,14 +256,22 @@ let heatmapSpinnerTimer: ReturnType<typeof setTimeout> | null = null;
 import { watch } from 'vue';
 import { useDataStore } from '../../../stores/data';
 const dataStore = useDataStore();
+// Cours dont la carte de chaleur est affichée : celui qu'on glisse (même non sélectionné), sinon
+// l'unique cours sélectionné ; aucun sinon, et la grille reste blanche (spec.md, § 5).
+const heatmapCourseId = computed<number | null>(() => {
+  if (draggedCourse.value) return draggedCourse.value.id;
+  return props.selectedCourseIds && props.selectedCourseIds.length === 1 ? props.selectedCourseIds[0] : null;
+});
+const heatmapCourse = computed(() => heatmapCourseId.value !== null ? props.courses.find(c => c.id === heatmapCourseId.value) || null : null);
+
 // Watcher pour le heatmap
-watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([isActive, courseIds]) => {
+watch(() => [props.placementAssistantActive, heatmapCourseId.value] as const, async ([isActive, courseId]) => {
   if (heatmapSpinnerTimer) {
     clearTimeout(heatmapSpinnerTimer);
     heatmapSpinnerTimer = null;
   }
-  if (isActive && props.fetchHeatmap && courseIds && (courseIds as number[]).length === 1) {
-    const courseId = (courseIds as number[])[0];
+  hideTooltip();
+  if (isActive && props.fetchHeatmap && courseId !== null) {
     heatmapSpinnerTimer = setTimeout(() => {
       isLoadingHeatmap.value = true;
     }, HEATMAP_SPINNER_DELAY_MS);
@@ -256,7 +286,8 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
             mappedData[getCellKey(ts.day_of_week, getTimeslotHour(ts))] = scoreInfo;
           }
         }
-        heatmapData.value = mappedData;
+        // Réponse d'un autre cours (sélection ou glisser changés pendant le calcul) : ignorée.
+        if (heatmapCourseId.value === courseId) heatmapData.value = mappedData;
       }
     } catch (e) {
       console.error("Erreur Heatmap", e);
@@ -270,7 +301,7 @@ watch(() => [props.placementAssistantActive, props.selectedCourseIds], async ([i
   } else {
     heatmapData.value = {};
   }
-}, { deep: true });
+});
 
 function getHeatmapStyle(scoreInfo: any) {
   // `soft` ne porte plus que `stability_penalty` (pur départage, voir plan_migration_multi_solver.md) :
@@ -285,21 +316,180 @@ function getHeatmapStyle(scoreInfo: any) {
   }
 }
 
-function getHeatmapTooltip(scoreInfo: any) {
-  let tooltip = $gettext('Score: Hard %{hard}, Medium %{medium}', { hard: scoreInfo.hard, medium: scoreInfo.medium }) + '\n';
-  // Les raisons dont seul `impact_soft` est non nul sont des occurrences de `stability_penalty`
-  // (pur départage interne) — pas des "contraintes déclenchées" à présenter comme un problème.
-  const reasons = (scoreInfo.reasons || []).filter((r: any) => r.impact_hard !== 0 || r.impact_medium !== 0);
-  if (reasons.length > 0) {
-    tooltip += $gettext('Explications :') + '\n';
-    reasons.forEach((r: any) => {
-      tooltip += `- ${r.name} (H: ${r.impact_hard}, M: ${r.impact_medium})\n`;
-    });
-  } else {
-    tooltip += $gettext('Aucune contrainte déclenchée.');
-  }
-  return tooltip;
+// --- Infobulle du placement assisté (HeatmapTooltip.vue, architecture.md § 15.AL).
+const RESOURCE_ICONS: Record<string, string> = {
+  teacher_ids: 'teacher',
+  division_ids: 'users',
+  group_ids: 'users',
+  non_teaching_staff_ids: 'briefcase',
+  classroom_ids: 'building',
+};
+
+// Raisons à présenter : les seules dont l'impact soft est non nul sont des occurrences de
+// `stability_penalty` (pur départage interne), pas des règles enfreintes.
+function visibleReasons(scoreInfo: any): any[] {
+  return (scoreInfo.reasons || []).filter((r: any) => r.impact_hard !== 0 || r.impact_medium !== 0);
 }
+
+// Icônes des types de ressource en conflit, posées dans les cases rouges (lisibles sans survol).
+function conflictIcons(scoreInfo: any): string[] {
+  const icons = new Set<string>();
+  for (const r of visibleReasons(scoreInfo)) {
+    if (r.impact_hard < 0 && r.resource && RESOURCE_ICONS[r.resource]) icons.add(RESOURCE_ICONS[r.resource]);
+  }
+  return [...icons].slice(0, 3);
+}
+
+function courseResourceIds(course: Course, resource: string): number[] {
+  if (resource === 'classroom_ids') return dataStore.courseClassroomIdsMap[course.id] || [];
+  return ((course as any)[resource] as number[] | undefined) || [];
+}
+
+function resourceName(resource: string, id: number): string {
+  if (resource === 'teacher_ids') return getTeacherName(id);
+  if (resource === 'division_ids') return getDivisionName(id);
+  if (resource === 'classroom_ids') return getClassroomName(id);
+  if (resource === 'non_teaching_staff_ids') return _getNonTeachingStaffName(props.nonTeachingStaffs, id);
+  if (resource === 'group_ids') return groupsList.value.find((g: any) => g.id === id)?.display_name || String(id);
+  return String(id);
+}
+
+function subjectName(course: Course): string {
+  const subject = (props.subjects || []).find((s: any) => s.id === course.subject_id);
+  return subject?.short_name || subject?.name || $gettext('Aucune matière');
+}
+
+// Public du cours (classes, sinon enseignants) : « avec 6B », « avec Prof X ».
+function courseAudience(course: Course, resource: string): string {
+  if (resource !== 'division_ids' && course.division_ids?.length) return course.division_ids.map(getDivisionName).join(', ');
+  if (resource !== 'teacher_ids' && course.teacher_ids?.length) return course.teacher_ids.map(getTeacherName).join(', ');
+  return '';
+}
+
+// Cours déjà placés qui occupent, au moment où l'on placerait `course` en (day, hour), une ressource
+// de type `resource` qu'il partage avec lui : « Prof X a déjà Maths avec 6B ».
+function conflictDetails(course: Course, day: number, hour: number, resource: string): string[] {
+  const mine = new Set(courseResourceIds(course, resource));
+  if (mine.size === 0) return [];
+  const start = hour;
+  const end = hour + (course.duration_minutes || currentStandardDuration.value) / 60;
+  const related = new Set<number>([course.id, ...(course.parent_id ? [course.parent_id] : []), ...props.courses.filter(c => c.parent_id === course.id).map(c => c.id)]);
+  const courseWeek = course.week_type || 'W';
+  const details: string[] = [];
+  for (const other of props.courses) {
+    if (!other.timeslot_id || related.has(other.id)) continue;
+    const ts = timeslotMap.value.get(other.timeslot_id);
+    if (!ts || ts.day_of_week !== day) continue;
+    const otherStart = getTimeslotHour(ts);
+    const otherEnd = otherStart + (other.duration_minutes || 0) / 60;
+    if (otherEnd <= start + 0.001 || otherStart >= end - 0.001) continue;
+    const otherWeek = other.week_type || 'W';
+    if (courseWeek !== 'W' && otherWeek !== 'W' && courseWeek !== otherWeek) continue;
+    for (const id of courseResourceIds(other, resource)) {
+      if (!mine.has(id)) continue;
+      const audience = courseAudience(other, resource);
+      details.push(audience
+        ? $gettext('%{resource} a déjà %{subject} avec %{audience}', { resource: resourceName(resource, id), subject: subjectName(other), audience })
+        : $gettext('%{resource} a déjà %{subject}', { resource: resourceName(resource, id), subject: subjectName(other) }));
+    }
+    if (details.length >= 3) break;
+  }
+  return details;
+}
+
+function buildTooltipInfo(day: number, hour: number): HeatmapTooltipInfo | null {
+  const scoreInfo = heatmapData.value[getCellKey(day, hour)];
+  const course = heatmapCourse.value;
+  if (!scoreInfo || !course) return null;
+  const startMinutes = Math.round(hour * 60);
+  const endMinutes = startMinutes + (course.duration_minutes || currentStandardDuration.value);
+  const reasons: HeatmapTooltipReason[] = visibleReasons(scoreInfo).map((r: any) => ({
+    label: r.label || r.name,
+    details: r.impact_hard < 0 && r.resource ? conflictDetails(course, day, hour, r.resource) : [],
+    level: r.impact_hard < 0 ? 'hard' : 'medium',
+    icon: (r.resource && RESOURCE_ICONS[r.resource]) || (r.impact_hard < 0 ? 'ban' : 'alert-triangle'),
+  }));
+  return {
+    slot: `${dayOfWeekLabel(day)} ${formatTime(startMinutes, { padHour: false })} – ${formatTime(endMinutes, { padHour: false })}`,
+    verdict: scoreInfo.hard < 0 ? 'r' : scoreInfo.medium < 0 ? 'o' : 'g',
+    reasons,
+    hard: scoreInfo.hard,
+    medium: scoreInfo.medium,
+  };
+}
+
+const tooltipAnchor = ref<HTMLElement | null>(null);
+const tooltipCell = ref<{ day: number; hour: number } | null>(null);
+const tooltipInfo = computed(() => tooltipCell.value ? buildTooltipInfo(tooltipCell.value.day, tooltipCell.value.hour) : null);
+
+function showTooltip(day: number, hour: number, anchor: HTMLElement | null) {
+  if (!anchor || !heatmapData.value[getCellKey(day, hour)]) return;
+  tooltipAnchor.value = anchor;
+  tooltipCell.value = { day, hour };
+}
+
+function hideTooltip() {
+  tooltipAnchor.value = null;
+  tooltipCell.value = null;
+}
+
+function onHeatmapEnter(day: number, hour: number, event: MouseEvent) {
+  showTooltip(day, hour, event.currentTarget as HTMLElement);
+}
+
+function onHeatmapLeave() {
+  hideTooltip();
+}
+
+// --- Désélection au clic extérieur et à Échap (spec.md, « Sélection des Cours » § 6). Les cartes de
+// cours arrêtent leur clic ; la fiche T et ses menus sont téléportés hors de la grille.
+const INTERACTIVE = 'button, input, select, textarea, a, label, summary, [role="button"], [role="option"], [role="radio"], [role="switch"], [role="combobox"], [contenteditable="true"]';
+
+function onBackgroundClick(event: MouseEvent) {
+  if (!props.selectedCourseIds || props.selectedCourseIds.length === 0) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest(INTERACTIVE)) return;
+  emit('clearSelection');
+}
+
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
+  if (!props.selectedCourseIds || props.selectedCourseIds.length === 0) return;
+  const active = document.activeElement as HTMLElement | null;
+  if (active?.closest('input, select, textarea, [contenteditable="true"], [role="listbox"], [role="dialog"], .course-popin-container')) return;
+  if (document.querySelector('[aria-modal="true"]')) return;
+  emit('clearSelection');
+}
+
+onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
+onUnmounted(() => document.removeEventListener('keydown', onDocumentKeydown));
+
+// --- Volet des cours à placer (réglage « Afficher le volet « Cours à planifier » », spec.md § 2).
+const unassignedCount = computed(() => props.courses.filter(c => c.timeslot_id === null && !c.parent_id).length);
+const sidebarTemporarilyOpen = ref(false);
+const sidebarSettingVisible = computed(() => unplacedPanel.value === 'always' || (unplacedPanel.value === 'auto' && unassignedCount.value > 0));
+const sidebarVisible = computed(() => sidebarSettingVisible.value || (sidebarTemporarilyOpen.value && unassignedCount.value > 0));
+const sidebarTabLabel = computed(() => !sidebarVisible.value && unplacedPanel.value === 'never' && unassignedCount.value > 0
+  ? $ngettext('%{count} à placer', '%{count} à placer', unassignedCount.value, { count: unassignedCount.value })
+  : null);
+watch(unassignedCount, (n) => { if (n === 0) sidebarTemporarilyOpen.value = false; });
+
+// Cours à placer par ressource, pour les sélecteurs de la barre de filtres.
+const pendingCounts = computed(() => {
+  const counts: Record<string, Record<number, number>> = { teacher: {}, non_teaching_staff: {}, division: {}, classroom: {} };
+  const add = (type: string, ids: number[] | undefined) => {
+    for (const id of ids || []) counts[type][id] = (counts[type][id] || 0) + 1;
+  };
+  for (const c of props.courses) {
+    if (c.timeslot_id !== null || c.parent_id) continue;
+    add('teacher', c.teacher_ids);
+    add('non_teaching_staff', c.non_teaching_staff_ids);
+    add('division', c.division_ids);
+    add('classroom', dataStore.courseClassroomIdsMap[c.id]);
+  }
+  return counts;
+});
 
 // Cases occupées par le cours glissé s'il était déposé en partant de (day, hour) — de son début
 // à sa fin, pas seulement le créneau survolé — pour que l'ombre portée prévisualise fidèlement
@@ -318,6 +508,11 @@ function occupiedCellSuffixes(day: number, hour: number, weekHalf?: 'A' | 'B'): 
 
 function onDragOver(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B') {
   occupiedCellSuffixes(day, hour, weekHalf).forEach(key => { activeDragCells.value[key] = true; });
+  // Infobulle de la case visée pendant le glisser (le title natif ne s'y affiche jamais).
+  if (!tooltipCell.value || tooltipCell.value.day !== day || tooltipCell.value.hour !== hour) {
+    const cell = (event.target as HTMLElement | null)?.closest('.sub-cell') as HTMLElement | null;
+    showTooltip(day, hour, cell);
+  }
 }
 
 function onDragLeave(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B') {
@@ -474,6 +669,7 @@ function getCoursesAt(day: number, hour: number, resource?: { type: string, id: 
 }
 
 import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../../../utils/resourceFormatters';
+import { $ngettext } from '../../../i18n';
 
 function getTeacherName(id: number) {
   return _getTeacherName(props.teachers, id);
@@ -494,6 +690,7 @@ function onDragStart(event: DragEvent, courseId: number) {
 
 function onDragEnd() {
   draggedCourse.value = null;
+  hideTooltip();
   // Filet de sécurité : drop() ne déclenche jamais dragleave sur sa propre cible (l'un ou
   // l'autre se produit, jamais les deux — voir la spec HTML5 Drag and Drop), donc la case sur
   // laquelle le cours atterrit restait grisée indéfiniment sans ce nettoyage global. dragend se
@@ -511,6 +708,7 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
   // dragend dessus — auquel cas dragend ne se déclenche jamais et le nettoyage n'arrivait pas.
   // onDragEnd reste nécessaire pour le cas d'un glisser annulé (aucun drop, Échap, hors zone).
   activeDragCells.value = {};
+  hideTooltip();
 
   const ts = getTimeslot(day, hour);
   if (!ts) return;
@@ -578,6 +776,37 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
 }
 .placed-course.is-pinned-card {
   border-left: 3px solid var(--color-warning, var(--color-warning)) !important;
+}
+
+.heatmap-icons {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+  --icon-size: 11px;
+}
+
+.heatmap-icons :deep(.base-icon) {
+  box-sizing: content-box;
+  padding: 2px;
+  border-radius: 3px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-danger-border, rgba(239, 68, 68, 0.35));
+  color: var(--color-danger);
+}
+
+.sidebar-close {
+  margin: 6px 12px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+  align-self: flex-start;
 }
 
 .heatmap-overlay {

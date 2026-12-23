@@ -1,16 +1,82 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { getSelectedDatabase } from '../services/dbSession';
+
+// Mise en page de la grille (voir spec.md, « Filtres Cumulatifs » § 5).
+export type GridLayoutMode = 'merged' | 'resource_columns' | 'resource_grids';
+// Volet des cours à placer : seulement s'il en reste, toujours, jamais.
+export type UnplacedPanelMode = 'auto' | 'always' | 'never';
+
+const LAYOUT_MODES: GridLayoutMode[] = ['merged', 'resource_columns', 'resource_grids'];
+const UNPLACED_PANEL_MODES: UnplacedPanelMode[] = ['auto', 'always', 'never'];
+
+// Valeurs par défaut des réglages mémorisés (« Rétablir les réglages par défaut »).
+export const GRID_PREFERENCE_DEFAULTS = {
+  autoTarget: false,
+  layoutMode: 'merged' as GridLayoutMode,
+  // Activé par défaut : la carte de chaleur n'apparaît qu'avec un cours sélectionné ou glissé.
+  placementAssistantActive: true,
+  isDetailedView: false,
+  unplacedPanel: 'auto' as UnplacedPanelMode,
+};
+
+/** Clé de mémorisation des réglages de la grille : une par base (une période n'a de sens que dans
+ * sa base). Voir architecture.md § 15.AL. */
+export function gridPreferencesKey(): string {
+  return `skolastix.timetableGrid.${getSelectedDatabase() || 'default'}`;
+}
+
+/** Réglages mémorisés, lus sans jamais lever : une valeur illisible retombe sur le défaut. */
+export function readGridPreferences(): Record<string, any> {
+  try {
+    const raw = localStorage.getItem(gridPreferencesKey());
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Fusionne `patch` dans les réglages mémorisés (les réglages du module emploi du temps, semaine et
+ * période, partagent la même clé, voir timetable.ts). */
+export function writeGridPreferences(patch: Record<string, any>) {
+  try {
+    localStorage.setItem(gridPreferencesKey(), JSON.stringify({ ...readGridPreferences(), ...patch }));
+  } catch {
+    // Stockage plein ou interdit (navigation privée stricte) : le réglage vaut pour la session.
+  }
+}
 
 export const useGridStore = defineStore('grid', () => {
   // Sélection des cours sur la grille
   const selectedCourseIds = ref<number[]>([]);
-  
-  // Options d'affichage et outils d'aide au placement
-  const autoTarget = ref<boolean>(false);
-  const layoutMode = ref<string>('merged');
-  const placementAssistantActive = ref<boolean>(false);
-  const isDetailedView = ref<boolean>(false);
-  
+
+  // Options d'affichage et outils d'aide au placement, mémorisés dans le navigateur.
+  const saved = readGridPreferences();
+  const autoTarget = ref<boolean>(typeof saved.autoTarget === 'boolean' ? saved.autoTarget : GRID_PREFERENCE_DEFAULTS.autoTarget);
+  const layoutMode = ref<GridLayoutMode>(LAYOUT_MODES.includes(saved.layoutMode) ? saved.layoutMode : GRID_PREFERENCE_DEFAULTS.layoutMode);
+  const placementAssistantActive = ref<boolean>(typeof saved.placementAssistantActive === 'boolean' ? saved.placementAssistantActive : GRID_PREFERENCE_DEFAULTS.placementAssistantActive);
+  const isDetailedView = ref<boolean>(typeof saved.isDetailedView === 'boolean' ? saved.isDetailedView : GRID_PREFERENCE_DEFAULTS.isDetailedView);
+  const unplacedPanel = ref<UnplacedPanelMode>(UNPLACED_PANEL_MODES.includes(saved.unplacedPanel) ? saved.unplacedPanel : GRID_PREFERENCE_DEFAULTS.unplacedPanel);
+
+  watch([autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel], () => {
+    writeGridPreferences({
+      autoTarget: autoTarget.value,
+      layoutMode: layoutMode.value,
+      placementAssistantActive: placementAssistantActive.value,
+      isDetailedView: isDetailedView.value,
+      unplacedPanel: unplacedPanel.value,
+    });
+  });
+
+  function resetDisplayPreferences() {
+    autoTarget.value = GRID_PREFERENCE_DEFAULTS.autoTarget;
+    layoutMode.value = GRID_PREFERENCE_DEFAULTS.layoutMode;
+    placementAssistantActive.value = GRID_PREFERENCE_DEFAULTS.placementAssistantActive;
+    isDetailedView.value = GRID_PREFERENCE_DEFAULTS.isDetailedView;
+    unplacedPanel.value = GRID_PREFERENCE_DEFAULTS.unplacedPanel;
+  }
+
   function toggleCourseSelection(id: number, isMulti: boolean) {
     const isSelected = selectedCourseIds.value.includes(id);
 
@@ -40,6 +106,8 @@ export const useGridStore = defineStore('grid', () => {
     layoutMode,
     placementAssistantActive,
     isDetailedView,
+    unplacedPanel,
+    resetDisplayPreferences,
     toggleCourseSelection,
     clearCourseSelection
   };

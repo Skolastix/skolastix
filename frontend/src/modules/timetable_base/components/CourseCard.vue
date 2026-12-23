@@ -1,5 +1,7 @@
 <template>
   <div
+    :data-course-id="course.id"
+    :data-placed="isPlaced ? 'true' : 'false'"
     class="placed-course"
     :class="{ 'is-pinned-card': course.is_pinned, 'is-selected-card': isSelected, 'is-sidebar': !isPlaced }"
     :style="{

@@ -31,7 +31,9 @@
       @update:periodIds="$emit('update:periodIds', $event)"
       :showAutoTargetToggle="showAutoTargetToggle"
       :showPlacementAssistantToggle="showPlacementAssistantToggle"
+      :pendingCounts="pendingCounts"
     >
+      <template v-if="$slots['settings-extra']" #settings-extra><slot name="settings-extra"></slot></template>
       <template #actions>
         <slot name="actions">
           <BrushPalette 
@@ -50,6 +52,11 @@
         <slot name="sidebar"></slot>
         <ResizeHandle edge="right" :dragging="sidebarDragging" @start="startResizeSidebar" />
       </div>
+      <!-- Volet masqué par réglage (« Jamais ») alors qu'il reste des cours : une languette le
+           rouvre le temps du placement (spec.md, « Paramétrage des Modes d'Interaction » § 2). -->
+      <button v-else-if="sidebarTabLabel" type="button" class="sidebar-tab" @click="$emit('toggle-sidebar')">
+        {{ sidebarTabLabel }}
+      </button>
 
       <!-- Base Grid -->
       <div class="grid-wrapper">
@@ -190,6 +197,9 @@ withDefaults(defineProps<{
   showAutoTargetToggle?: boolean;
   showPlacementAssistantToggle?: boolean;
   activeResources?: any[];
+  pendingCounts?: Record<string, Record<number, number>>;
+  // Libellé de la languette qui rouvre le volet masqué (absente si null).
+  sidebarTabLabel?: string | null;
 }>(), {
   preferenceMode: 'none',
   coursesMode: 'readonly',
@@ -218,7 +228,9 @@ withDefaults(defineProps<{
   hideWeekSelector: false,
   hidePeriodSelector: false,
   showAutoTargetToggle: true,
-  showPlacementAssistantToggle: true
+  showPlacementAssistantToggle: true,
+  pendingCounts: () => ({}),
+  sidebarTabLabel: null,
 });
 
 defineEmits<{
@@ -240,6 +252,7 @@ defineEmits<{
   (e: 'cell-mouseenter', day: number, time: number, event: MouseEvent): void;
   (e: 'cell-mouseleave', day: number, time: number, event: MouseEvent): void;
   (e: 'cell-mousemove', day: number, time: number, event: MouseEvent): void;
+  (e: 'toggle-sidebar'): void;
 }>();
 </script>
 
@@ -263,6 +276,25 @@ defineEmits<{
   display: flex;
   flex-direction: column;
   position: relative;
+}
+
+.sidebar-tab {
+  flex: none;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 12px 5px;
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-hover, var(--color-accent));
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-tab:hover {
+  background: var(--color-hover);
 }
 
 .grid-wrapper {

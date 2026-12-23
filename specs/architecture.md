@@ -1175,6 +1175,9 @@ dégradé, traduite en français quand une traduction existe (`constraintTransla
 Au-delà de la simple couleur (Vert/Orange/Rouge) induite par les scores `Hard` et `Soft`, le système exploite la fonction d'explicabilité (Explainability) native de Timefold.
 Le `ScoreDirector` extrait la liste des `ConstraintMatch` (les contraintes enfreintes ou récompensées). L'API filtre cette liste pour ne renvoyer à l'interface que les justifications impliquant explicitement le cours ciblé. L'IHM affiche ces justifications dans des infobulles au survol, transformant un outil purement répressif en un assistant de planification pédagogique.
 
+*Mise à jour (2026-12-23)* : l'infobulle est en français, nomme les cours et les ressources en
+conflit et s'affiche aussi pendant un glisser-déposer (§ 15.AL).
+
 ### C. Cours Non Initialisés : Régression Corrigée (Sentinelles, pas d'Épinglage ici)
 
 Application concrète, côté Heatmap, du piège général décrit § 12.E (conséquence 2 : entité non initialisée invisible aux contraintes) — **sans aucun rapport avec l'épinglage** cette fois. L'implémentation réelle de ce module (§ 2 de `backend/app/modules/timetable_solver/models/timefold_engine/java_heatmap_hook/README.md`) appelle directement `setWorkingSolution()` puis `calculateScore()` sur les données telles que chargées depuis la base, **sans jamais exécuter la phase de Construction Heuristic** — celle qui, normalement, assigne une valeur à chaque variable de planification encore indécise. Un cours dont `classroom` (ou `week_type`, pour un cours encore `Q`) vaut `None` reste donc non initialisé, et invisible à `teacher_conflict`/`division_conflict`/`resource_preference_*`, pendant toute la durée du calcul — que ce cours soit le cours CIBLE ou un simple AUTRE cours déjà placé avec lequel il pourrait entrer en conflit.
@@ -2624,6 +2627,61 @@ fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** 
 Le menu est absent quand il n'a aucune entrée (ex. liste transitoire `list_preview` sans rapport
 ni capacité). Il suit le mode compact de la barre (§ AG) : icône seule, « Actions » en infobulle.
 `ReportPrintMenu.vue` ne sert plus qu'au pied de page de la fiche (`actionsPlacement="footer"`).
+
+### AL. Visualiseur d'emploi du temps : réglages mémorisés, filtres, infobulle, fiche T accrochée
+
+Revue d'ergonomie du 2026-12-23, maquettes dans [`visualiseur_ergonomie/maquettes.html`](visualiseur_ergonomie/maquettes.html)
+(règles fonctionnelles : `spec.md`, « Spécifications de l'Architecture de la Grille Temporelle »,
+§ 5 et § 6, et US 3). Mécanismes :
+
+- **Panneau « nu » déclaré dans `ui.json`** : `SplitPanel.vue` ne pose ni carte ni marge autour
+  d'un panneau qui porte `"bare": true` (en plus de `GenericDashboard`, nu par nature). Le
+  visualiseur (`timetable_base.main_grid`) l'utilise : c'est un poste de travail, chaque pixel de
+  grille compte. Un autre écran de grille peut l'adopter en une ligne, sans toucher au CSS.
+- **Réglages de la grille mémorisés** (`stores/grid.ts`) : mise en page, cours composés
+  (compact/détaillé), ciblage auto, placement assisté, volet des cours à placer, semaines affichées
+  et période sont lus au démarrage et réécrits à chaque changement dans `localStorage`, sous une
+  clé par base (`skolastix.timetableGrid.<base>`) : une période n'a de sens que dans sa base. Une
+  valeur illisible ou inconnue retombe sur le défaut ; une période qui n'existe plus dans la base
+  est oubliée dès que la liste des périodes est chargée (`timetable.ts`). Les filtres de
+  ressources ne sont pas mémorisés.
+- **Panneau de réglages** (`GridSettingsPanel.vue`) : bouton engrenage en bout de barre de filtres,
+  popover téléporté et positionné par `useFloatingDropdown` (même patron que
+  `GenericListFilterPicker.vue`), fermé par Échap ou un clic à l'extérieur. Une pastille sur
+  l'engrenage signale un réglage différent du défaut ; semaine et période, qui filtrent les cours,
+  ont en plus une puce dans la barre (« Semaine B seule × »). Les choix « Mise en page » et « Cours
+  composés » sont des vignettes dessinées (`role="radiogroup"`, flèches du clavier), nom dessous,
+  explication en infobulle. Score et « Réinitialiser » y passent, dans une rubrique « Provisoire »,
+  par le créneau `settings-extra` de la barre. En mode vœux (`PreferenceGrid`), la barre garde ses
+  sélecteurs de semaine et de période en ligne : ils servent à la saisie.
+- **Sélecteur de ressources** (`ResourceFilterPicker.vue`) : bouton qui résume la sélection, popover
+  avec recherche au fil de la saisie (casse et accents ignorés, `utils/searchText.ts`), sélection
+  épinglée en tête, « Seulement » pour isoler une ressource, compteur de cours à placer par
+  ressource, clavier (↑ ↓, Espace, Entrée, Échap), flèches ◀ ▶ pour passer à la ressource
+  précédente ou suivante quand une seule est choisie. `SearchableMultiSelect` (champ à étiquettes)
+  ne convenait pas à un filtre de barre : les étiquettes feraient grandir la barre. Les vues
+  enregistrées et le regroupement de la liste sont reportés (feuille de route).
+- **Infobulle du placement assisté** (`HeatmapTooltip.vue`) : remplace l'attribut `title` natif
+  (texte brut, anglais, invisible pendant un glisser). Le module qui fournit la heatmap
+  (`timetable_solver`) complète chaque raison d'un **libellé** et, pour un conflit de ressource, du
+  **type de ressource** en cause (`constraintInfo()`, `solver.ts`) ; la grille cherche alors parmi
+  les cours placés celui qui partage cette ressource au même moment et l'écrit en clair
+  (« Prof X a déjà Maths avec 6B »). La table est côté navigateur parce qu'en mode client la heatmap
+  est calculée dans le navigateur, sans passer par le serveur ; elle reprend les libellés de
+  `HARD_CONSTRAINT_LABELS` (`timetable_quality.py`), qui reste la source des règles enfreintes
+  côté serveur.
+- **Carte de chaleur pendant un glisser** : la grille calcule la heatmap du cours sélectionné, ou
+  du cours tenu en main pendant un glisser-déposer, même non sélectionné (`heatmapCourseId`).
+- **Désélection au clic extérieur** : un clic qui atteint le fond de la grille, du volet ou de la
+  barre de filtres sans passer par une commande (bouton, champ, lien, option) vide la sélection ;
+  les cartes de cours arrêtent leur clic (`@click.stop`), et la fiche T comme ses menus sont
+  téléportés hors de la grille, donc jamais pris pour « extérieur ». Échap fait de même, sauf si
+  le focus est dans un champ, un menu ou la fiche T, ou si une fenêtre modale est ouverte.
+- **Fiche T accrochée** (`CoursePopin.vue`) : positionnée par Floating UI (`computePosition`,
+  `flip`, `shift`, `arrow`, `autoUpdate`) contre la carte du dernier cours sélectionné
+  (`[data-course-id]`, posé par `CourseCard.vue`), à droite, à gauche ou dessous selon la place ;
+  sans carte visible (cours filtré), elle se place en haut à droite. Glisser son en-tête la
+  détache ; un nouveau cours sélectionné la raccroche. Elle se masque pendant un glisser-déposer.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -7389,7 +7447,8 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
   - **Fond de page teinté** (`--color-bg-canvas`) et **panneaux en cartes** : `SplitPanel.vue` met
     chaque panneau dans une carte blanche (`--shadow-card`, `--radius-container`) avec une marge et
     un espace de 12 px entre cartes (qui porte la poignée de redimensionnement) ; un panneau « nu »
-    (`GenericDashboard`, qui dessine ses propres cartes) n'en reçoit pas.
+    (`GenericDashboard`, qui dessine ses propres cartes, ou tout panneau `"bare": true` dans
+    `ui.json`, comme le visualiseur, § 15.AL) n'en reçoit pas.
   - **Pas de titre d'écran au-dessus des cartes** (essayé puis retiré à la demande : place perdue,
     doublon du fil d'Ariane, qui garde le `<h1>`) ; titre de fiche en `--text-lg` gras ; barre
     d'accent sur la ligne choisie d'une liste.

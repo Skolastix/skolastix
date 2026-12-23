@@ -32,6 +32,7 @@
       @unassign="onUnassignCourse"
       @togglePin="onTogglePinCourse"
       @selectCourse="toggleCourseSelection"
+      @clearSelection="clearCourseSelection"
       @reset="onReset"
     />
   </main>
@@ -46,7 +47,7 @@ import {
   courses, timeslots, teachers, nonTeachingStaffs, divisions, classrooms, subjectsList, periodsList,
   schoolId, selectedTeacherIds, selectedNonTeachingStaffIds, selectedDivisionIds, selectedClassroomIds,
   weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
-  onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, onReset,
+  onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
 

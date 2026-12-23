@@ -84,6 +84,12 @@ export const ICONS: Record<string, string> = {
   contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/>',
 
   circle: '<circle cx="12" cy="12" r="10"/>',
+
+  // Grille d'emploi du temps (fiche T, réglages)
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  'corner-up-left': '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
 };
 
 /** Anciens noms acceptés par le menu (ui.json des modules) : synonymes d'une icône du jeu. */

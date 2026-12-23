@@ -187,8 +187,60 @@ export async function stopSolve() {
 // GET /api/timetable/courses/{id}/heatmap en mode serveur.
 async function fetchHeatmap(courseId: number): Promise<Record<string, any> | null> {
   const mode = await api.fetchSolverMode();
-  if (mode.execution_mode !== 'client') return api.fetchCourseHeatmap(courseId);
-  return localHeatmap.getHeatmap(courseId);
+  const data = mode.execution_mode !== 'client' ? await api.fetchCourseHeatmap(courseId) : await localHeatmap.getHeatmap(courseId);
+  return data ? withConstraintInfo(data) : data;
+}
+
+// Libellé court de chaque contrainte et, pour un conflit de ressource, le type de ressource en cause
+// (champ du cours : teacher_ids, division_ids…) : l'infobulle du placement assisté nomme ainsi le
+// cours qui occupe déjà la ressource (TimetableGrid.vue, architecture.md § 15.AL). Reprend les
+// libellés de HARD_CONSTRAINT_LABELS (timetable_quality.py) ; la table vit ici parce qu'en mode client
+// la heatmap est calculée dans le navigateur. Une contrainte absente garde son nom.
+export function constraintInfo(): Record<string, { label: string; resource?: string }> {
+  return {
+    "Teacher conflict": { label: $gettext("Conflit d'enseignant"), resource: 'teacher_ids' },
+    "Division conflict": { label: $gettext('Conflit de classe'), resource: 'division_ids' },
+    "Group link conflict": { label: $gettext("Conflit entre groupes d'élèves"), resource: 'group_ids' },
+    "Non-teaching staff conflict": { label: $gettext('Conflit de personnel'), resource: 'non_teaching_staff_ids' },
+    "Leaf classroom conflict": { label: $gettext('Salle réservée deux fois'), resource: 'classroom_ids' },
+    "Leaf classroom unsuited": { label: $gettext('Salle inadaptée') },
+    "Classroom group capacity": { label: $gettext('Pas assez de salles du type demandé') },
+    "Resource unavailability (strict)": { label: $gettext('Indisponibilité stricte') },
+    "Course break overlap": { label: $gettext('Chevauche une récréation') },
+    "Course day overflow": { label: $gettext('Déborde de la journée') },
+    "Resource preference undesirable": { label: $gettext("Créneau à éviter pour une ressource") },
+    "Resource preference preferred": { label: $gettext('Créneau souhaité par une ressource') },
+    "Teacher gap minimization": { label: $gettext("Trou dans la journée de l'enseignant") },
+    "Teacher gap tolerance": { label: $gettext("Trous de l'enseignant au-delà de sa tolérance") },
+    "Teacher time efficiency": { label: $gettext("Trou dans la journée de l'enseignant") },
+    "Division gap minimization": { label: $gettext('Trou dans la journée de la classe') },
+    "Division gap tolerance": { label: $gettext('Trous de la classe au-delà de la tolérance') },
+    "Division time efficiency": { label: $gettext('Trou dans la journée de la classe') },
+    "Teacher max presence hours per day": { label: $gettext("Journée de l'enseignant trop longue") },
+    "Teacher min free half days per week": { label: $gettext("Demi-journée libre de l'enseignant perdue") },
+    "Teacher max hours per day": { label: $gettext("Trop d'heures dans la journée de l'enseignant") },
+    "Division max hours per day": { label: $gettext("Trop d'heures dans la journée de la classe") },
+    "Student group subject variety": { label: $gettext('Même matière deux fois de suite') },
+    "Subject Max Hours Per Day Mandatory": { label: $gettext('Trop d\'heures de la matière dans la journée') },
+    "Subject Max Hours Per Day Optional": { label: $gettext('Trop d\'heures de la matière dans la journée') },
+    "Subject Max Hours Per Half Day Mandatory": { label: $gettext('Trop d\'heures de la matière dans la demi-journée') },
+    "Subject Max Hours Per Half Day Optional": { label: $gettext('Trop d\'heures de la matière dans la demi-journée') },
+    "Subject Min Free Half Days Between Mandatory": { label: $gettext('Matières trop rapprochées') },
+    "Subject Min Free Half Days Between Optional": { label: $gettext('Matières trop rapprochées') },
+    "Minimize timetable disruption": { label: $gettext("Éloigne le cours de son créneau d'origine") },
+  };
+}
+
+function withConstraintInfo(data: Record<string, any>): Record<string, any> {
+  const info = constraintInfo();
+  const out: Record<string, any> = {};
+  for (const [slot, entry] of Object.entries(data)) {
+    out[slot] = {
+      ...entry,
+      reasons: (entry?.reasons || []).map((r: any) => ({ ...r, label: info[r.name]?.label || r.name, resource: info[r.name]?.resource })),
+    };
+  }
+  return out;
 }
 
 // Clés = noms EXACTS des contraintes, identiques côté Timefold (`.as_constraint()`, timefold_engine/

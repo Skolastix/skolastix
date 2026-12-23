@@ -27,7 +27,7 @@ describe('fetchHeatmap', () => {
     vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'server' });
     vi.mocked(api.fetchCourseHeatmap).mockResolvedValue({ '5': { hard: 0, medium: 0, soft: -1 } });
     const hooks = setupSolver(host as any);
-    expect(await hooks.fetchHeatmap!(42)).toEqual({ '5': { hard: 0, medium: 0, soft: -1 } });
+    expect(await hooks.fetchHeatmap!(42)).toEqual({ '5': { hard: 0, medium: 0, soft: -1, reasons: [] } });
     expect(api.fetchCourseHeatmap).toHaveBeenCalledWith(42);
     expect(getHeatmap).not.toHaveBeenCalled();
   });
@@ -36,9 +36,30 @@ describe('fetchHeatmap', () => {
     vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'client' });
     getHeatmap.mockResolvedValue({ '7': { hard: -1, medium: 0, soft: 0 } });
     const hooks = setupSolver(host as any);
-    expect(await hooks.fetchHeatmap!(42)).toEqual({ '7': { hard: -1, medium: 0, soft: 0 } });
+    expect(await hooks.fetchHeatmap!(42)).toEqual({ '7': { hard: -1, medium: 0, soft: 0, reasons: [] } });
     expect(getHeatmap).toHaveBeenCalledWith(42);
     expect(api.fetchCourseHeatmap).not.toHaveBeenCalled();
+  });
+
+  // Infobulle du placement assisté (architecture.md § 15.AL) : chaque raison reçoit un libellé et,
+  // pour un conflit de ressource, le champ du cours en cause ; une contrainte inconnue garde son nom.
+  it('complète chaque raison de son libellé et de la ressource en conflit', async () => {
+    vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'server' });
+    vi.mocked(api.fetchCourseHeatmap).mockResolvedValue({
+      '3': {
+        hard: -1000, medium: -5, soft: 0,
+        reasons: [
+          { name: 'Teacher conflict', impact_hard: -1000, impact_medium: 0, impact_soft: 0 },
+          { name: 'Unknown rule', impact_hard: 0, impact_medium: -5, impact_soft: 0 },
+        ],
+      },
+    });
+    const hooks = setupSolver(host as any);
+    const data = await hooks.fetchHeatmap!(42);
+    expect(data!['3'].reasons).toEqual([
+      { name: 'Teacher conflict', impact_hard: -1000, impact_medium: 0, impact_soft: 0, label: "Conflit d'enseignant", resource: 'teacher_ids' },
+      { name: 'Unknown rule', impact_hard: 0, impact_medium: -5, impact_soft: 0, label: 'Unknown rule', resource: undefined },
+    ]);
   });
 });
 

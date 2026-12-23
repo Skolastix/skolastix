@@ -33,10 +33,12 @@ const props = defineProps<{
 
 const containerRef = ref<HTMLElement | null>(null);
 
-// Panneaux qui dessinent eux-mêmes leurs cartes : pas de carte autour, pas de marge en plus.
+// Panneaux « nus » : pas de carte autour, pas de marge en plus. Soit ils dessinent eux-mêmes leurs
+// cartes (tableau de bord), soit ui.json les déclare `"bare": true` — un poste de travail qui veut
+// tout le cadre, comme le visualiseur d'emploi du temps (architecture.md § 15.AL).
 const BARE_COMPONENTS = new Set(['GenericDashboard']);
 function isBare(panel: Panel): boolean {
-  return BARE_COMPONENTS.has((panel as any).component);
+  return panel.bare === true || BARE_COMPONENTS.has(panel.component);
 }
 const widths = ref<string[]>([]);
 const activeResizerIndex = ref<number | null>(null);

@@ -55,7 +55,7 @@ En tant que planificateur, je veux pouvoir définir des alternances (Semaine A /
 
 ### User Story 3 - IHM Métier : La Fiche T (Priority: P2)
 
-En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma grille ou dans ma liste latérale, je veux voir apparaître une popin qui résume visuellement toutes les données de ces cours, par type de ressource liée (matière, enseignant, division, groupe, partie de classe, salle, personnel, matériel), afin d'avoir une vision synthétique claire de ma sélection. Si je n'ai sélectionné qu'un seul cours, je veux pouvoir modifier directement chacune de ces ressources depuis la Fiche T, sans avoir à ouvrir un autre écran. Je veux pouvoir déplacer (glisser-déposer de son en-tête) cette popin de petite taille sur l'écran afin de ne pas masquer la grille horaire en dessous, et je veux qu'elle disparaisse dès que je quitte l'écran du Visualiseur (elle ne doit pas rester affichée, avec une sélection obsolète, derrière un autre écran de l'application).
+En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma grille ou dans ma liste latérale, je veux voir apparaître une popin qui résume visuellement toutes les données de ces cours, par type de ressource liée (matière, enseignant, division, groupe, partie de classe, salle, personnel, matériel), afin d'avoir une vision synthétique claire de ma sélection. Si je n'ai sélectionné qu'un seul cours, je veux pouvoir modifier directement chacune de ces ressources depuis la Fiche T, sans avoir à ouvrir un autre écran. Je veux que cette popin, compacte, s'ouvre **à côté du cours cliqué** (à droite, ou à gauche ou dessous s'il n'y a pas la place) et ne réserve une ligne qu'aux ressources renseignées ; je veux pouvoir la détacher (glisser-déposer de son en-tête) pour la poser ailleurs sur l'écran, et je veux qu'elle disparaisse dès que je clique en dehors d'un cours ou que je quitte l'écran du Visualiseur (elle ne doit pas rester affichée, avec une sélection obsolète, derrière un autre écran de l'application).
 
 **Why this priority**: Permet un diagnostic, une consultation et une correction rapide des ressources d'un cours (ou d'une sélection complexe de cours) sans surcharger l'écran principal ni multiplier les allers-retours vers un formulaire séparé.
 
@@ -66,8 +66,9 @@ En tant que planificateur, lorsque je sélectionne un ou plusieurs cours sur ma 
 1. **Given** un seul cours sélectionné, **When** l'utilisateur ajoute ou retire une ressource (enseignant, division, groupe, partie de classe, salle, personnel, matériel) depuis la Fiche T, **Then** le changement est enregistré côté serveur (soumis aux mêmes règles de validation et de détection de conflit que toute autre modification de cours) et la Fiche T se met à jour avec l'objet cours complet renvoyé par le serveur (une modification pouvant en cascader une autre, ex: cascade `groups` ↔ `class_parts`).
 2. **Given** un cours composé sélectionné dont `decomposition_status` n'est pas `FULLY_VENTILATED`, **When** la Fiche T affiche ses ressources, **Then** les ressources listées dans `underventilated_resource_ids` (absentes de tous ses enfants) sont visuellement signalées (fond rouge) dans leur étiquette respective.
 3. **Given** plusieurs cours sélectionnés, **When** l'utilisateur ouvre la Fiche T, **Then** les attributs communs (ex: même matière) s'affichent normalement et les attributs divergents (ex: salles différentes) sont clairement identifiés et consolidés, en lecture seule (l'édition directe n'est proposée qu'à 1 seul cours sélectionné).
-4. **Given** la Fiche T affichée, **When** l'utilisateur clique-glisse l'en-tête de la popin, **Then** la popin suit le mouvement de la souris et se repositionne à l'endroit désigné, sans interférer avec la grille d'emploi du temps sous-jacente.
-5. **Given** la Fiche T affichée avec une sélection de cours, **When** l'utilisateur navigue vers un autre écran de l'application, **Then** la sélection est vidée et la Fiche T disparaît.
+4. **Given** la Fiche T affichée, **When** l'utilisateur clique-glisse l'en-tête de la popin, **Then** la popin se détache du cours, suit le mouvement de la souris et se repositionne à l'endroit désigné, sans interférer avec la grille d'emploi du temps sous-jacente ; elle se raccroche au prochain cours sélectionné.
+4bis. **Given** un cours sélectionné sur la grille, **When** la Fiche T s'ouvre, **Then** elle est accrochée à la carte du cours (flèche vers le cours), suit le cours au défilement et après un déplacement, et se masque pendant un glisser-déposer. Matière, enseignants, classes et salles ont toujours leur ligne ; groupes, parties de classe, personnels et matériels n'ont une ligne que s'ils sont renseignés, sinon un lien « Ajouter : … » les fait apparaître. L'en-tête porte la matière, la durée, l'alternance et les actions verrouiller, retirer de la grille et fermer.
+5. **Given** la Fiche T affichée avec une sélection de cours, **When** l'utilisateur navigue vers un autre écran de l'application, clique en dehors d'un cours ou appuie sur Échap, **Then** la sélection est vidée et la Fiche T disparaît.
 
 ---
 
@@ -2081,7 +2082,7 @@ Le comportement de la grille est piloté par des axes de configuration orthogona
     *   `'readonly'` : Affiche les cours de manière statique pour information uniquement.
     *   `'edit'` : Affiche les cours et permet leur manipulation interactive (glisser-déposer, suppression rapide, pin).
 *   **`showSidebar` (Axe Layout)** :
-    *   `true` : Un panneau latéral (`Sidebar.vue`) contenant la liste des cours non planifiés est affiché à gauche (via le `SplitPanel.vue`).
+    *   `true` : Un panneau latéral (`Sidebar.vue`) contenant la liste des cours non planifiés est affiché à gauche (via le `SplitPanel.vue`). Dans le visualiseur, le réglage « Afficher le volet « Cours à planifier » » décide : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* ; avec *jamais*, une languette « N à placer » au bord gauche rouvre le volet le temps du placement.
     *   `false` : La liste latérale est masquée, et la grille temporelle s'étire sur 100% de la largeur de l'écran.
 
 ### 3. Correspondance des Modes d'Interaction avec les User Stories
@@ -2106,26 +2107,47 @@ graph TD
     useTimeslotGrid["composable: useTimeslotGrid.ts"] --> |"Partage la logique temporelle"| BaseGrid
 ```
 
-### 5. Filtres Cumulatifs (`GridFilterBar.vue`)
-L'IHM de filtrage est isolée et permet de filtrer simultanément la grille temporelle selon les axes suivants :
-*   **L'alternance de semaine (Semaine A / Semaine B / Toutes)** : Sélecteur simple. En position "Toutes", déposer un cours non-`W` déclenche la Couche de Résolution de Semaine (voir section « Structure du Composant Grille » ci-dessus) ; en position "Semaine A" ou "Semaine B", aucune ambiguïté n'existe (une seule semaine affichée) et la cellule entière est le seul point de dépose.
-*   **La période scolaire active (Sélection dynamique)** : 
-    *   Comportement : Sélection d'un type de période par menu déroulant, puis affichage de cases à cocher pour chaque période de ce type.
-    *   *Règles fonctionnelles associées* : Sélection obligatoire d'au moins une période (voir détails dans l'US 4b).
+### 5. Filtres Cumulatifs (`GridFilterBar.vue`) et réglages de la grille
+
+La barre de filtres du visualiseur tient sur une ligne et ne garde que **ce qui change à chaque
+instant : quelles ressources on regarde**. Tout le reste (semaines, période, présentation, aides au
+placement) passe dans un **panneau de réglages** ouvert par un engrenage en bout de barre. Les
+réglages sont **mémorisés dans le navigateur, par base** ; les filtres de ressources ne le sont pas.
+Maquettes : [`visualiseur_ergonomie/maquettes.html`](visualiseur_ergonomie/maquettes.html).
+
+**Dans la barre :**
 *   **L'établissement** : Menu déroulant (ex: Collège Jean Jaurès, Lycée Jean Jaurès).
-*   **Les ressources cibles (Multi-sélection)** : Liste déroulante multi-sélection (avec des cases à cocher) par type de ressource (enseignant, classe, partie de classe, groupe, matériel, salle, personnel). Seules les ressources appartenant aux établissements sélectionnés s'affichent dans cette liste déroulante.
-*   **Mise en page (Assemblé sur la grille / Une colonne par ressource / Une grille par ressource)** : Menu déroulant permettant de changer l'organisation spatiale de la grille :
+*   **Les ressources cibles (Multi-sélection)** : un sélecteur par type de ressource (enseignants, personnels, classes, salles), qui résume la sélection (« Tous », le nom, « 3 sélectionnés »). Seules les ressources des établissements sélectionnés y figurent. Son menu offre :
+    *   une **recherche au fil de la saisie** (casse et accents ignorés), avec le nombre de résultats ; « Cocher les N résultats » n'agit que sur les résultats affichés ;
+    *   la **sélection épinglée** en tête de liste ;
+    *   **« Seulement »** au survol d'une ligne (ou Entrée) : isole cette ressource en un clic ;
+    *   le **nombre de cours à placer** de chaque ressource, en orange quand il en reste ;
+    *   le clavier : ↑ ↓ pour parcourir, Espace pour cocher, Échap pour fermer.
+    Quand une seule ressource est choisie, des **flèches ◀ ▶** passent à la précédente ou à la suivante (relecture classe par classe).
+*   **Puces des filtres cachés** : dès que les semaines ou la période ne sont plus à leur valeur par défaut, une puce le rappelle dans la barre (« Semaine B seule × », « T1, T2 × ») ; sa croix rétablit le défaut.
+*   **Engrenage** : ouvre le panneau de réglages ; une pastille signale qu'au moins un réglage diffère du défaut.
+
+**Dans le panneau de réglages :**
+*   **Semaines** : deux interrupteurs côte à côte, « Semaine A » (bleu ciel) et « Semaine B » (ambre), aux couleurs des pastilles A et B des cartes de cours. Un clic allume ou éteint ; éteint, l'interrupteur est gris, en pointillé et barré. Les cours hebdomadaires restent toujours affichés. Au moins une semaine reste allumée (un clic sur la dernière allumée est sans effet) ; les deux allumées correspondent à « Toutes » (`W`), une seule à `A` ou `B`. En position « Toutes », déposer un cours non-`W` déclenche la Couche de Résolution de Semaine (voir section « Structure du Composant Grille » ci-dessus) ; avec une seule semaine affichée, aucune ambiguïté n'existe et la cellule entière est le seul point de dépose.
+*   **La période scolaire active (Sélection dynamique)** : sélection d'un type de période par menu déroulant, puis cases à cocher pour chaque période de ce type. *Règle* : sélection obligatoire d'au moins une période (voir détails dans l'US 4b).
+*   **Mise en page** : trois vignettes dessinées, nom dessous, explication en infobulle :
     *   *Assemblé sur la grille (Défaut)* : Affiche tous les cours correspondants aux ressources sélectionnées sur une même grille standard (les jours forment les seules colonnes).
     *   *Une colonne par ressource* : Divise chaque jour en sous-colonnes (une par ressource active sélectionnée), permettant de visualiser la journée de chaque ressource en parallèle. L'en-tête de la grille affiche le jour sur la première ligne, et le nom de chaque ressource sur la deuxième ligne.
     *   *Une grille par ressource* : Divise la zone principale en plusieurs quadrants (jusqu'à 4 grilles affichées simultanément sous la forme 2x2). Chaque grille affiche indépendamment l'emploi du temps complet d'une des ressources sélectionnées. S'il y a plus de 4 ressources sélectionnées, seules les 4 premières sont affichées.
-*   **Ciblage automatique (Toggle On/Off)** : Interrupteur permettant, lorsqu'il est activé, de filtrer automatiquement la grille temporelle sur toutes les ressources du cours sur lequel l'utilisateur clique. Il s'applique rétroactivement au dernier cours sélectionné s'il est activé a posteriori, et vide les filtres lors d'une désélection.
-*   **Mode d'affichage (Compact / Détaillé)** : Interrupteur permettant d'alterner entre une vue compacte (où l'on voit les cours composés) et une vue détaillée (où l'on voit le détail des composants pour chaque cours composé).
-*   **Aide au placement (Heatmap)** : Interrupteur (activable ou masquable via paramétrage du composant) permettant, lorsqu'activé et qu'un seul cours est sélectionné, d'afficher une carte de chaleur en arrière-plan de la grille. Elle colore chaque créneau selon le score du solveur (Vert, Orange, Rouge) et liste au survol (tooltip) les contraintes violées ou respectées en cas de placement à ce créneau (évaluation dynamique via appel API en RAM). **Note d'intelligence du moteur** : La heatmap ne se contente pas de vérifier la disponibilité du créneau unitaire ciblé ; elle simule le démarrage complet du cours sélectionné à ce créneau précis. Si le cours possède une durée (`step`, ex: 1 heure) supérieure à la durée d'un créneau de base (ex: 30 minutes), la heatmap anticipe les débordements. Elle colorera ainsi en rouge (conflit) un créneau apparemment libre à l'instant T, s'il s'avère que le cours, en se prolongeant, entrera en collision avec une ressource occupée (salle, professeur, classe) sur le créneau suivant.
+*   **Cours composés (Compact / Détaillé)** : deux vignettes ; la vue compacte montre les cours composés, la vue détaillée le détail de leurs composants.
+*   **Afficher le volet « Cours à planifier »** : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* (voir § 2).
+*   **Aide au placement (Heatmap)** : interrupteur, **activé par défaut** (proposé seulement si un module fournit la heatmap), qui, lorsqu'un seul cours est sélectionné **ou pendant qu'on glisse un cours**, colore chaque créneau en arrière-plan selon le score du solveur : vert (libre), orange (possible, pénalisé), rouge (impossible). Sans cours sélectionné ni glissé, la grille reste blanche. Au survol d'un créneau, et pendant un glisser sur la case visée, une **infobulle en français** donne le verdict en mots, une ligne par règle enfreinte et, pour un conflit de ressource, le cours qui l'occupe déjà (« Prof X a déjà Maths avec 6B », même si 6B n'est pas affichée) ; le score brut reste en pied d'infobulle. **Note d'intelligence du moteur** : La heatmap ne se contente pas de vérifier la disponibilité du créneau unitaire ciblé ; elle simule le démarrage complet du cours sélectionné à ce créneau précis. Si le cours possède une durée (`step`, ex: 1 heure) supérieure à la durée d'un créneau de base (ex: 30 minutes), la heatmap anticipe les débordements. Elle colorera ainsi en rouge (conflit) un créneau apparemment libre à l'instant T, s'il s'avère que le cours, en se prolongeant, entrera en collision avec une ressource occupée (salle, professeur, classe) sur le créneau suivant.
+*   **Ciblage automatique (On/Off)** : filtre automatiquement la grille temporelle sur toutes les ressources du cours sur lequel l'utilisateur clique. Il s'applique rétroactivement au dernier cours sélectionné s'il est activé a posteriori, et vide les filtres lors d'une désélection.
+*   **Provisoire** : le score et le bouton « Réinitialiser », appelés à disparaître.
+*   « Rétablir les réglages par défaut ».
+
+**Mise en page de l'écran** : le visualiseur occupe tout le cadre, sans marge ni carte autour de la grille (panneau « nu », voir `architecture.md` § 15.AL).
 
 ### 6. Sélection des Cours (Grille et Liste Latérale)
 L'interaction de sélection sur les cartes de cours (`CourseCard`) obéit aux standards d'interface utilisateur pour faciliter la visualisation consolidée via la Fiche T :
 *   **Sélection simple (Clic standard)** : Un clic sur une carte de cours remplace la sélection active par ce seul cours (s'il était déjà l'unique élément sélectionné, l'action le désélectionne, agissant comme un toggle).
 *   **Multisélection (Clic avec modificateur)** : Un clic combiné à la touche `Ctrl` (ou `Cmd` sur macOS) ajoute le cours à la sélection existante ou l'en retire s'il y figurait déjà, permettant d'accumuler plusieurs cours pour une consultation groupée dans la Fiche T.
+*   **Désélection au clic extérieur** : un clic dans une case vide de la grille, sur le fond du volet des cours à placer ou sur le fond de la barre de filtres vide la sélection (la Fiche T se ferme, la grille redevient blanche) ; la touche Échap fait de même. Un clic dans la Fiche T ou dans les menus qu'elle ouvre ne désélectionne pas.
 *   **Réinitialisation au changement d'écran** : La sélection est vidée dès que le planificateur navigue vers un autre point du menu (même en dehors du Visualiseur) — la Fiche T ne doit jamais rester affichée, avec une sélection obsolète, derrière un autre écran de l'application.
 
 ---

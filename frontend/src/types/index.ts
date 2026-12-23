@@ -113,6 +113,8 @@ export interface Panel {
   role?: string;
   placeholderText?: string;
   gridConfig?: { hideWeekSelector?: boolean; hidePeriodSelector?: boolean };
+  // Panneau « nu » (sans carte ni marge, voir SplitPanel.vue et architecture.md § 15.AL).
+  bare?: boolean;
   // Voir GenericPivot.vue pour la forme exacte attendue (row/columns/matrix/...) — non dupliquée
   // ici, ce descripteur de panneau reste volontairement peu typé (piloté par ui.json).
   pivotConfig?: any;

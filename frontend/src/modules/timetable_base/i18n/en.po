@@ -565,3 +565,234 @@ msgstr "Error during reset"
 #: src/modules/timetable_base/timetable.ts:410
 msgid "Veuillez d'abord générer la grille des créneaux (Paramètres > Périodes)"
 msgstr "Please generate the time slot grid first (Settings > Periods)"
+
+msgid "Afficher les deux semaines"
+msgstr "Show both weeks"
+
+msgid "Afficher toute l'année"
+msgstr "Show the whole year"
+
+msgid "Aide au placement"
+msgstr "Placement help"
+
+msgid "Ajouter :"
+msgstr "Add:"
+
+msgid "aucune"
+msgstr "none"
+
+msgid "Aucune matière"
+msgstr "No subject"
+
+msgid "Aucune règle enfreinte."
+msgstr "No rule broken."
+
+msgid "Autres"
+msgstr "Others"
+
+msgid "Ce qui est affiché"
+msgstr "What is shown"
+
+msgid "Chaque jour est partagé en colonnes, une par ressource affichée (une par classe, par enseignant…)."
+msgstr "Each day is split into columns, one per displayed resource (one per class, per teacher…)."
+
+msgid "Ciblage auto"
+msgstr "Auto-targeting"
+
+msgid "Classes"
+msgstr "Classes"
+
+msgid "cocher"
+msgstr "check"
+
+msgid "Cocher le résultat"
+msgid_plural "Cocher les %{count} résultats"
+msgstr[0] "Check the result"
+msgstr[1] "Check the %{count} results"
+
+msgid "Colore les créneaux selon le cours sélectionné ou glissé."
+msgstr "Colours the slots for the selected or dragged lesson."
+
+msgid "%{count} à placer"
+msgid_plural "%{count} à placer"
+msgstr[0] "%{count} to place"
+msgstr[1] "%{count} to place"
+
+msgid "%{count} cours"
+msgid_plural "%{count} cours"
+msgstr[0] "%{count} lesson"
+msgstr[1] "%{count} lessons"
+
+msgid "Cours composés"
+msgstr "Composed lessons"
+
+msgid "Échap pour fermer"
+msgstr "Esc to close"
+
+msgid "Entrée"
+msgstr "Enter"
+
+msgid "Espace"
+msgstr "Space"
+
+msgid "Établissement"
+msgstr "School"
+
+msgid "Fermer"
+msgstr "Close"
+
+msgid "Fiche du cours"
+msgstr "Lesson card"
+
+msgid "Filtre la vue sur les ressources du cours cliqué."
+msgstr "Filters the view on the resources of the clicked lesson."
+
+msgid "groupe"
+msgstr "group"
+
+msgid "%{hard} H · %{medium} M"
+msgstr "%{hard} H · %{medium} M"
+
+msgid "Impossible"
+msgstr "Impossible"
+
+msgid "Jamais"
+msgstr "Never"
+
+msgid "%{label} : précédent"
+msgstr "%{label}: previous"
+
+msgid "%{label} : suivant"
+msgstr "%{label}: next"
+
+msgid "Libre"
+msgstr "Free"
+
+msgid "Masquer le volet"
+msgstr "Hide the panel"
+
+msgid "matériel"
+msgstr "equipment"
+
+msgid "mémorisés dans ce navigateur"
+msgstr "saved in this browser"
+
+msgid "Mise en page"
+msgstr "Arrangement"
+
+msgid "parcourir"
+msgstr "browse"
+
+msgid "partie de classe"
+msgstr "class part"
+
+msgid "Période"
+msgstr "Period"
+
+msgid "personnel"
+msgstr "staff member"
+
+msgid "Personnels"
+msgstr "Staff"
+
+msgid "Placement assisté"
+msgstr "Assisted placement"
+
+msgid "Placer ici crée un conflit"
+msgstr "Placing here creates a conflict"
+
+msgid "Placer ici est permis"
+msgstr "Placing here is allowed"
+
+msgid "Placer ici est sans pénalité"
+msgstr "Placing here has no penalty"
+
+msgid "Possible, pénalisé"
+msgstr "Possible, penalised"
+
+msgid "Précédent (Alt + ←)"
+msgstr "Previous (Alt + ←)"
+
+msgid "Présentation"
+msgstr "Layout"
+
+msgid "Provisoire"
+msgstr "Temporary"
+
+msgid "Rechercher…"
+msgstr "Search…"
+
+msgid "Rechercher : %{label}"
+msgstr "Search: %{label}"
+
+msgid "Réglages de la grille"
+msgstr "Grid settings"
+
+msgid "%{resource} a déjà %{subject}"
+msgstr "%{resource} already has %{subject}"
+
+msgid "%{resource} a déjà %{subject} avec %{audience}"
+msgstr "%{resource} already has %{subject} with %{audience}"
+
+msgid "Résultats"
+msgstr "Results"
+
+msgid "Rétablir les réglages par défaut"
+msgstr "Restore default settings"
+
+msgid "Sélection"
+msgstr "Selection"
+
+msgid "Semaine"
+msgstr "Week"
+
+msgid "Semaine A seule"
+msgstr "Week A only"
+
+msgid "Semaine B seule"
+msgstr "Week B only"
+
+msgid "Semaines"
+msgstr "Weeks"
+
+msgid "seulement"
+msgstr "only"
+
+msgid "Seulement"
+msgstr "Only"
+
+msgid "Seulement s'il reste des cours à placer"
+msgstr "Only while lessons remain to be placed"
+
+msgid "%{shown} sur %{total}"
+msgstr "%{shown} of %{total}"
+
+msgid "Suivant (Alt + →)"
+msgstr "Next (Alt + →)"
+
+msgid "Toujours"
+msgstr "Always"
+
+msgid "Tous les cours des ressources choisies sur une même grille ; les jours sont les seules colonnes."
+msgstr "All lessons of the chosen resources on a single grid; days are the only columns."
+
+msgid "Tout cocher"
+msgstr "Check all"
+
+msgid "Tout décocher"
+msgstr "Uncheck all"
+
+msgid "Un cours composé (ex. dédoublement) est une seule carte."
+msgstr "A composed lesson (e.g. a split class) is a single card."
+
+msgid "Un cours composé montre chacun de ses composants côte à côte."
+msgstr "A composed lesson shows each of its components side by side."
+
+msgid "Une grille complète par ressource choisie, jusqu'à quatre côte à côte."
+msgstr "A full grid per chosen resource, up to four side by side."
+
+msgid "Verrouiller le cours sur ce créneau"
+msgstr "Lock the lesson on this slot"
+
+msgid "Afficher le volet « Cours à planifier »"
+msgstr "Show the “Lessons to schedule” panel"

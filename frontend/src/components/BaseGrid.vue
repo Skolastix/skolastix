@@ -13,8 +13,10 @@
 
         <!-- En-têtes des ressources (si activé) -->
         <template v-if="layoutMode === 'resource_columns' && activeResources && activeResources.length > 0">
+          <!-- Collée juste sous la ligne des jours : top = hauteur de cette ligne (40 px, voir
+               computedGridTemplateRows) ; une valeur plus grande laisserait un jour entre les deux. -->
           <template v-for="day in days" :key="'res-row-'+day.value">
-            <div v-for="res in activeResources" :key="res.id" class="grid-header-cell resource-header-cell" style="top: 50px; z-index: 11; font-size: 0.85em; font-weight: normal; border-top: none; background-color: var(--color-bg-muted);">
+            <div v-for="res in activeResources" :key="res.id" class="grid-header-cell resource-header-cell" style="top: 40px; z-index: 11; font-size: 0.85em; font-weight: normal; border-top: none; background-color: var(--color-bg-muted);">
               {{ res.display_name }}
             </div>
           </template>
