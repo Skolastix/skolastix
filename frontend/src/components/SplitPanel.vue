@@ -1,9 +1,12 @@
 <template>
-  <div class="split-panel-container" ref="containerRef">
+  <div class="split-panel-container" :class="{ 'has-bare': panels.some(isBare) }" ref="containerRef">
     <template v-for="(panel, index) in panels" :key="panel.id">
       <!-- Panel Content -->
-      <div 
-        class="split-panel-item" 
+      <!-- Chaque panneau est une carte posée sur le fond de page (audit § 5, piste A), sauf un
+           panneau « nu » qui dessine lui-même ses cartes (tableau de bord). -->
+      <div
+        class="split-panel-item"
+        :class="{ 'is-card': !isBare(panel) }"
         :style="{ width: widths[index] || panel.width }"
       >
         <slot :panel="panel" :index="index"></slot>
@@ -29,6 +32,12 @@ const props = defineProps<{
 }>();
 
 const containerRef = ref<HTMLElement | null>(null);
+
+// Panneaux qui dessinent eux-mêmes leurs cartes : pas de carte autour, pas de marge en plus.
+const BARE_COMPONENTS = new Set(['GenericDashboard']);
+function isBare(panel: Panel): boolean {
+  return BARE_COMPONENTS.has((panel as any).component);
+}
 const widths = ref<string[]>([]);
 const activeResizerIndex = ref<number | null>(null);
 
@@ -90,10 +99,18 @@ function startDrag(event: MouseEvent, index: number) {
   overflow: visible;
   position: relative;
   background-color: transparent;
+  /* Marge autour des cartes : l'ombre et le fond de page les détachent. */
+  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
+  box-sizing: border-box;
+}
+
+.split-panel-container.has-bare {
+  padding: 0;
 }
 
 .split-panel-item {
   height: 100%;
+  min-width: 0;
   overflow-x: visible;
   overflow-y: auto;
   position: relative;
@@ -101,11 +118,19 @@ function startDrag(event: MouseEvent, index: number) {
   flex-direction: column;
 }
 
+.split-panel-item.is-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-card);
+}
+
+/* Espace entre deux cartes, qui porte la poignée de redimensionnement. */
 .split-panel-divider {
   position: relative;
-  flex: 0 0 1px;
-  width: 1px;
+  flex: 0 0 var(--spacing-md);
+  width: var(--spacing-md);
   height: 100%;
-  background-color: var(--color-border);
+  background-color: transparent;
 }
 </style>

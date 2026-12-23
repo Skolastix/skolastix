@@ -4,15 +4,14 @@
     "insert": [
       {
         "id": "school_root",
+        "borderColor": "teal",
         "icon": "school",
         "title": "Établissement",
-        "borderColor": "#10B981",
         "children": [
           {
             "id": "mefs_setting",
             "icon": "school",
             "title": "MEF",
-            "borderColor": "#10B981",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -41,7 +40,6 @@
             "id": "students_setting",
             "icon": "backpack",
             "title": "Élèves",
-            "borderColor": "#10B981",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -78,6 +76,7 @@
       },
       {
         "id": "settings_root",
+        "borderColor": "slate",
         "icon": "cog",
         "title": "Paramètres",
         "children": [
@@ -85,7 +84,6 @@
             "id": "schools_setting",
             "icon": "school",
             "title": "Établissements",
-            "borderColor": "#10B981",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -106,13 +104,11 @@
             "id": "calendar_root",
             "icon": "calendar",
             "title": "Calendrier",
-            "borderColor": "#6B7280",
             "children": [
               {
                 "id": "holidays_setting",
                 "icon": "calendar",
                 "title": "Vacances scolaires",
-                "borderColor": "#8B5CF6",
                 "panels": [
                   {
                     "id": "holidays_list",
@@ -129,7 +125,6 @@
                 "id": "periods_setting",
                 "icon": "calendar",
                 "title": "Périodes",
-                "borderColor": "#8B5CF6",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -155,7 +150,6 @@
             "id": "system_settings_setting",
             "icon": "cog",
             "title": "Config globale",
-            "borderColor": "#6B7280",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -179,13 +173,11 @@
             "id": "referentiels_root",
             "icon": "box",
             "title": "Référentiels",
-            "borderColor": "#0EA5E9",
             "children": [
               {
                 "id": "disciplines_setting",
                 "icon": "book",
                 "title": "Disciplines",
-                "borderColor": "#6366F1",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -206,7 +198,6 @@
                 "id": "ref_cities_setting",
                 "icon": "box",
                 "title": "Villes",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_cities_list",
@@ -223,7 +214,6 @@
                 "id": "ref_countries_setting",
                 "icon": "box",
                 "title": "Pays",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_countries_list",
@@ -240,7 +230,6 @@
                 "id": "ref_external_schools_setting",
                 "icon": "box",
                 "title": "Autres établissements",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_external_schools_list",
@@ -257,7 +246,6 @@
                 "id": "ref_grades_setting",
                 "icon": "box",
                 "title": "Niveaux",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_grades_list",
@@ -274,7 +262,6 @@
                 "id": "ref_titles_setting",
                 "icon": "box",
                 "title": "Civilités",
-                "borderColor": "#6B7280",
                 "panels": [
                   {
                     "id": "ref_titles_list",
@@ -293,12 +280,10 @@
             "id": "accounts_setting",
             "icon": "users",
             "title": "Comptes & droits",
-            "borderColor": "#EF4444",
             "children": [
               {
                 "id": "accounts_users_tab",
                 "title": "Utilisateurs",
-                "borderColor": "#EF4444",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -318,7 +303,6 @@
               {
                 "id": "accounts_groups_tab",
                 "title": "Groupes de droits",
-                "borderColor": "#EF4444",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -338,7 +322,6 @@
               {
                 "id": "accounts_identities_tab",
                 "title": "Connexions",
-                "borderColor": "#EF4444",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -368,9 +351,9 @@
     "insert": [
       {
         "id": "dashboard",
+        "borderColor": "slate",
         "icon": "dashboard",
         "title": "Tableau de bord",
-        "borderColor": "#6366F1",
         "panels": [
           {
             "id": "dashboard_panel",
@@ -416,15 +399,14 @@
     "insert": [
       {
         "id": "ressources_root",
+        "borderColor": "teal",
         "icon": "box",
         "title": "Ressources",
-        "borderColor": "#10B981",
         "children": [
           {
             "id": "divisions_setting",
             "icon": "backpack",
             "title": "Classes",
-            "borderColor": "#8B5CF6",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -662,7 +644,6 @@
             "id": "groups_setting",
             "icon": "users",
             "title": "Groupes",
-            "borderColor": "#8B5CF6",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -778,7 +759,6 @@
             "id": "teachers_setting",
             "icon": "teacher",
             "title": "Enseignants",
-            "borderColor": "#F59E0B",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -1073,7 +1053,6 @@
             "id": "non_teaching_staffs_setting",
             "icon": "briefcase",
             "title": "Pers. non enseignant",
-            "borderColor": "#F59E0B",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -1192,12 +1171,10 @@
             "id": "subjects_setting",
             "icon": "book-open",
             "title": "Matières",
-            "borderColor": "#EC4899",
             "children": [
               {
                 "id": "subjects_list_tab",
                 "title": "Liste",
-                "borderColor": "#EC4899",
                 "layout": "VERTICAL",
                 "panels": [
                   {

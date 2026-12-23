@@ -153,7 +153,6 @@ const mergeCells = computed(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-right: 1px solid var(--color-border);
 }
 
 .body-td.column-frozen {
@@ -180,10 +179,10 @@ const mergeCells = computed(() => {
 
 .group-header-tr {
   cursor: pointer;
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-bg-subtle);
 }
 .group-header-tr:hover {
-  background-color: var(--color-bg-subtle);
+  background-color: var(--color-hover);
 }
 /* Même padding vertical que .footer-total-td (GenericList.vue) : .body-td repris ci-dessus part
    d'un padding:0 (la hauteur d'une ligne de donnée vient du widget interne — .inline-input,

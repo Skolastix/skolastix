@@ -1945,8 +1945,8 @@ La structure générale de l'interface de l'application est définie par un arbr
 **Schéma de la structure JSON d'un nœud d'onglet :**
 *   `id` : Identifiant unique de l'onglet (Chaîne, ex: "timetable", "settings_teachers")
 *   `title` : Titre textuel affiché sur l'onglet (Chaîne, ex: "Emploi du temps", "Enseignants")
-*   `backgroundColor` : Code couleur (hexadécimal ou CSS standard, ex: "#4F46E5") optionnel pour remplir le fond de l'onglet. Si défini, le texte est rendu en blanc et en gras.
-*   `borderColor` : Code couleur (hexadécimal ou CSS standard, ex: "#ef4444") optionnel pour le liseré supérieur de l'onglet.
+*   `backgroundColor` : code couleur de fond de l'ancien onglet ; encore présent sur une entrée, il n'est plus affiché par l'interface actuelle.
+*   `borderColor` : **teinte du module**, sur une racine du menu seulement, par un nom de la palette contrôlée (`teal`, `slate`, `violet`, `raspberry`) — jamais un code couleur libre. Elle colore la pastille d'icône de la rubrique, l'entrée active du menu, la bande en tête d'écran et l'onglet actif d'une fiche ; voir `architecture.md` § 30, « Une couleur par module ». (Ancien « liseré supérieur de l'onglet » de l'interface à onglets.)
 *   `children` : Liste optionnelle de sous-onglets (nœuds enfants) pour les niveaux imbriqués (ex: les menus de gestion du socle dans "Paramètres").
 *   `layout` : Type de disposition des panneaux de l'onglet feuille (Enum : `VERTICAL`, `HORIZONTAL`, par défaut `VERTICAL`).
 *   `panels` : Liste optionnelle de panneaux de contenu pour les onglets feuilles (niveau le plus bas). Chaque panneau possède :
@@ -1965,7 +1965,7 @@ La structure générale de l'interface de l'application est définie par un arbr
   {
     "id": "timetable_root",
     "title": "📅 Emploi du temps",
-    "borderColor": "#6366F1",
+    "borderColor": "teal",
     "panels": [
       {
         "id": "main_grid",

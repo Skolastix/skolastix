@@ -16,7 +16,7 @@
       v-if="ctx.isMultiSelectAllowed()"
       class="body-td checkbox-td"
       :class="{ 'column-frozen': ctx.frozenColumnCount() > 0 }"
-      :style="{ textAlign: 'center', width: '40px', borderRight: '1px solid var(--color-border)', padding: '0 4px', ...(ctx.frozenColumnCount() > 0 ? { position: 'sticky', left: '0px' } : {}) }"
+      :style="{ textAlign: 'center', width: '40px', padding: '0 4px', ...(ctx.frozenColumnCount() > 0 ? { position: 'sticky', left: '0px' } : {}) }"
     >
       <!-- La case pilote elle-même la sélection (clic, ou Espace quand elle a le focus) — jadis en
            pointer-events:none sans gestionnaire : Espace la cochait sans que la sélection suive.
@@ -317,6 +317,12 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   background-color: var(--color-accent-subtle) !important;
 }
 
+/* Barre d'accent sur la ligne choisie (audit § 5, piste A) : posée sur la première cellule, un
+   <tr> ne portant pas d'ombre de façon fiable. */
+.body-tr.selected-row > .body-td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
 .body-tr.selected-row:hover {
   background-color: var(--color-accent-subtle-hover) !important;
 }
@@ -335,7 +341,6 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-right: 1px solid var(--color-border);
 }
 
 .body-td.has-select {

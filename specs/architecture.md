@@ -7291,15 +7291,19 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
 
 ### A. Jetons de couleur à deux niveaux (`frontend/src/assets/tokens.css`)
 
-- **Primitives** (`--zinc-*`, `--teal-*`, `--red-*`, `--green-*`, `--amber-*`) : la palette brute.
+- **Primitives** (`--mist-*`, `--zinc-*`, `--teal-*`, `--red-*`, `--green-*`, `--amber-*`) : la
+  palette brute. `--mist-*` (« brume ») sont des gris légèrement teintés de sarcelle, neutres du
+  thème clair ; `--zinc-*` sert aux thèmes sombre et strict.
   Elles ne servent **que** dans `tokens.css`, pour définir les jetons sémantiques.
 - **Jetons sémantiques** (`--color-*`) : les seuls employés par les composants. Chacun dit à quoi il
   sert, pas quelle couleur il a :
 
   | Famille | Jetons | Usage |
   |---|---|---|
-  | Surfaces | `--color-bg-canvas`, `-bg-subtle`, `-bg-muted`, `--color-surface`, `-surface-raised`, `--color-hover`, `--color-overlay` | fond de page ; menu latéral et en-têtes ; zones secondaires ; cartes et champs ; menus, modales, notifications ; survol ; voile de modale |
-  | Bordures | `--color-border`, `-border-strong`, `-border-control` | séparateurs ; séparateurs lisibles et boutons neutres ; **bordure de champ, ≥ 3:1** |
+  | Surfaces | `--color-bg-canvas`, `-bg-subtle`, `-bg-muted`, `--color-surface`, `-surface-raised`, `--color-hover`, `--color-overlay` | fond de page (teinté, sous les cartes) ; en-têtes de tableau ; zones secondaires ; cartes, panneaux, champs, barre du haut ; menus, modales, notifications ; survol ; voile de modale |
+  | Bordures | `--color-border`, `-border-strong`, `-border-control`, `--color-card-border` | séparateurs ; séparateurs lisibles et boutons neutres ; **bordure de champ, ≥ 3:1** sur la carte comme sur le fond ; contour de carte (transparent en clair, l'ombre suffit) |
+  | Menu latéral | `--color-nav-*` (`bg`, `surface`, `text`, `text-strong`, `muted`, `hover`, `active-bg`, `indicator`, `border`, états) | surface claire (sombre en thème sombre) ; voir « Ambiance » ci-dessous |
+  | Teintes de module | `--hue-<nom>`, `--hue-<nom>-subtle`, `--hue-<nom>-ink` (`teal`, `slate`, `violet`, `raspberry`) | teinte d'un module de la suite (barre, pastille, bande ; ≥ 3:1), fond pâle, encre sur ce fond (≥ 4,5:1) ; voir « Une couleur par module » |
   | Textes | `--color-text`, `-text-secondary`, `-text-muted`, `-text-disabled`, `-text-on-accent` | tous ≥ 4,5:1 sur les fonds clairs, y compris `--color-bg-muted` |
   | Accent | `--color-accent`, `-accent-hover`, `-accent-subtle`, `-accent-subtle-hover`, `-accent-border`, `--color-on-accent-subtle`, `--color-focus-ring` | action principale, sélection, liens, focus — **rien d'autre** |
   | États | `--color-{success,warning,danger,info}` + `-bg` et `-border`, `--color-danger-hover` | texte, fond pâle et bordure de chaque état |
@@ -7333,10 +7337,47 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
   de `BaseToggle`, par exemple) reporte cet anneau sur l'élément visible.
 - **Contrôles natifs** : `accent-color: var(--color-accent)` et `color-scheme` selon le thème.
 - **Effets** : ni dégradé décoratif, ni verre dépoli (`backdrop-filter`), ni halo coloré. Les
-  ombres `--shadow-*` sont réservées aux éléments flottants. `prefers-reduced-motion` coupe les
-  animations.
-- **Rayons** : trois jetons, `--radius-control` (4 px : champs, boutons), `--radius-container`
-  (8 px : cartes, menus, modales), `--radius-pill` (étiquettes, badges). Le thème strict les met à 0.
+  ombres `--shadow-sm/md/lg` sont réservées aux éléments flottants ; `--shadow-card` détache une
+  carte du fond de page (aucune en strict). `prefers-reduced-motion` coupe les animations.
+- **Rayons** : trois jetons, `--radius-control` (6 px : champs, boutons), `--radius-container`
+  (12 px : cartes, menus, modales), `--radius-pill` (étiquettes, badges). Le thème strict les met à 0.
+- **Ambiance** (audit § 5 : piste A, puis piste D, retenues le 2026-12-23) : des plans au lieu d'un
+  écran tout blanc découpé par des filets, et une couleur par module.
+  - **Menu latéral clair** (`--color-nav-*`). `NotebooksTree.vue` redéfinit sur `.sidebar` les jetons
+    sémantiques (texte, survol, accent, focus, états) à partir de ces jetons : tout ce qui est posé
+    dans le menu (pastilles d'état de `MenuEntry`, logo, bouton de repli) suit sans règle
+    particulière. (La piste A l'avait fait sarcelle foncé, jugé trop prenant ; ce mécanisme permet de
+    changer de surface en ne touchant que les jetons.)
+  - **Fond de page teinté** (`--color-bg-canvas`) et **panneaux en cartes** : `SplitPanel.vue` met
+    chaque panneau dans une carte blanche (`--shadow-card`, `--radius-container`) avec une marge et
+    un espace de 12 px entre cartes (qui porte la poignée de redimensionnement) ; un panneau « nu »
+    (`GenericDashboard`, qui dessine ses propres cartes) n'en reçoit pas.
+  - **Pas de titre d'écran au-dessus des cartes** (essayé puis retiré à la demande : place perdue,
+    doublon du fil d'Ariane, qui garde le `<h1>`) ; titre de fiche en `--text-lg` gras ; barre
+    d'accent sur la ligne choisie d'une liste.
+  - **Listes** : barre d'actions, pagination et en-tête de colonnes sur le blanc de la carte (aucun
+    fond teinté) ; **pas de filets verticaux** entre colonnes, un seul filet sous l'en-tête (qui
+    prend une ombre légère quand le tableau défile, `.table-wrapper.is-scrolled`) ; libellés
+    d'en-tête en 12 px gras **à l'encre du module** (`var(--hue-ink)`), calés comme leurs valeurs (à
+    droite pour un nombre ou une durée) ; flèche de tri à la teinte du module sur la colonne triée,
+    flèche d'indice au survol des autres ; frontière de redimensionnement visible au survol.
+- **Une couleur par module** (audit § 5.6, piste D). Chaque module de la suite Skolastix a une
+  teinte, et une seule : Klepsydrix (tout ce qui est codé aujourd'hui) en `teal`, les entrées
+  communes à la suite (Tableau de bord, Import / exports, Paramètres) en `slate` ; les modules à
+  venir prendront par exemple `violet` (Notes) et `raspberry` (Absences). Jamais de bleu (DSFR) ni
+  de rouge (réservé aux erreurs).
+  - **Déclaration** : la clé `borderColor` d'une **racine** du menu, dans le `ui.json` du module, par
+    un **nom** de la palette (jamais un code libre). Ancienne clé du « liseré d'onglet », reprise pour
+    cet usage ; les valeurs éparses des sous-entrées ont été retirées. `test_ui_json.py` refuse un
+    nom hors palette ou une teinte sous une racine. Une valeur absente ou inconnue retombe sur `slate`.
+  - **Application** : `NotebooksTree.vue::hueClass` pose la classe `hue-<nom>` (définie dans
+    `main.css`) sur chaque racine du menu et sur la zone principale (d'après la racine de l'écran
+    actif) ; tout ce qui est dedans lit `--hue`, `--hue-subtle` et `--hue-ink`.
+  - **Repérage seulement** : pastille d'icône des racines (pleine pour la rubrique de l'écran),
+    entrée active du menu (fond pâle, encre, barre), **bande de 4 px** en tête de la zone principale,
+    onglet actif d'une fiche (`var(--hue, var(--color-accent))`). Ni icône ni nom de module en tête
+    d'écran (place perdue). **Les actions ne changent jamais de couleur** : boutons, cases, ligne
+    choisie restent à l'accent dans tous les modules, et les couleurs d'état gardent leur sens.
 - **Cibles** : `--target-min` (24 px, WCAG 2.2 critère 2.5.8) pour tout bouton qui n'affiche qu'une
   icône (retrait d'étiquette, réordonnancement, pagination…).
 - **Typographie** : **Inter**, police variable hébergée avec l'application

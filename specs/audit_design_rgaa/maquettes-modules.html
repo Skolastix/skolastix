@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Maquette « une couleur par module » — Skolastix (piste D)</title>
+<!--
+  Source de l'image du § 5.6 de specs/audit_design_rgaa.md (« Piste D : une couleur par module »).
+  Gabarit et écrans repris de maquettes-ambiance.html (même CSS de base, mêmes données), plus un
+  écran fictif du module Notes. Décisions du 2026-12-23 : Klepsydrix reste sarcelle, et tout ce
+  qui est codé lui appartient ; Notes en violet et Absences en framboise (pas de bleu, pas de rouge).
+  Capture : node specs/audit_design_rgaa/capture.mjs maquettes-modules.html
+-->
+<style>
+@font-face {
+  font-family: 'InterLocal';
+  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', sans-serif; color: #18181B; }
+.cmp { background: #fff; border-radius: 12px; padding: 20px 22px 22px; margin-bottom: 32px; width: 1210px; }
+.fig-title { font: 600 17px/1.3 'InterLocal', sans-serif; margin-bottom: 4px; }
+.fig-sub { font: 400 13px/1.45 'InterLocal', sans-serif; color: #52525B; margin-bottom: 14px; }
+.screen-label { font: 600 11.5px/1 'InterLocal', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #71717A; margin: 14px 0 6px; }
+.frame { border: 1px solid #D4D4D8; border-radius: 10px; overflow: hidden; }
+.notes { margin-top: 12px; font: 400 12.5px/1.5 'InterLocal', sans-serif; color: #3F3F46; padding-left: 18px; }
+.notes li { margin-bottom: 2px; }
+.notes b { font-weight: 600; }
+.ic { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* =====================================================================
+   Gabarit de l'application, piloté par des variables : chaque ambiance
+   ne fait que les redéfinir (et ajuster quelques formes).
+   ===================================================================== */
+.app {
+  /* actuel (tokens.css, 2026-12-23) */
+  --canvas: #FFFFFF; --surface: #FFFFFF; --subtle: #FAFAFA; --muted-bg: #F4F4F5; --hover: #F4F4F5;
+  --border: #E4E4E7; --border-strong: #D4D4D8; --ctrl: #8A8A93;
+  --text: #18181B; --text2: #3F3F46; --muted: #68686F;
+  --accent: #0F766E; --accent-sub: #E3F1EF; --on-sub: #115E59;
+  --success: #15803D; --warning: #B45309; --danger: #B91C1C;
+  --danger-bg: #FEE2E2; --warning-bg: #FFEDD5; --neutral-bg: #F4F4F5;
+  --side-bg: #FAFAFA; --side-text: #3F3F46; --side-muted: #68686F; --side-active-bg: #E3F1EF; --side-active-text: #115E59; --side-border: #E4E4E7;
+  --top-bg: #FFFFFF; --top-border: #E4E4E7;
+  --card-border: 1px solid #E4E4E7; --card-shadow: none; --card-radius: 8px;
+  --radius: 4px; --title-size: 14px; --title-weight: 600;
+  --step-done: #15803D; --step-line: #15803D;
+  display: grid; grid-template-columns: 196px 1fr; grid-template-rows: 44px 1fr;
+  width: 1164px; height: 600px; background: var(--canvas); color: var(--text);
+  font: 13px/1.4 'InterLocal', sans-serif; overflow: hidden;
+}
+.side { grid-row: 1 / 3; background: var(--side-bg); border-right: 1px solid var(--side-border); padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; color: var(--side-text); }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; padding: 2px 6px 12px; }
+.logo { width: 24px; height: 24px; border-radius: 6px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.logo .ic { width: 14px; height: 14px; }
+.nav { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 6px; font-size: 13px; position: relative; }
+.nav .chev { margin-left: auto; width: 14px; height: 14px; color: var(--side-muted); }
+.nav.on { background: var(--side-active-bg); color: var(--side-active-text); font-weight: 600; }
+.sub { padding: 5px 8px 5px 34px; font-size: 12.5px; color: var(--side-muted); border-radius: 6px; }
+.sub.on { background: var(--side-active-bg); color: var(--side-active-text); font-weight: 600; }
+.navicon { display: inline-grid; place-items: center; }
+.top { background: var(--top-bg); border-bottom: 1px solid var(--top-border); display: flex; align-items: center; gap: 14px; padding: 0 16px; font-size: 12.5px; color: var(--text2); }
+.crumb { display: flex; align-items: center; gap: 6px; }
+.crumb b { color: var(--text); font-weight: 600; }
+.top .sp { flex: 1; }
+.pill { border: 1px solid var(--border-strong); border-radius: 9999px; padding: 3px 10px; font-weight: 600; font-size: 12px; color: var(--text); }
+.main { overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.pagehead { display: none; }
+.pagehead h1 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+.pagehead p { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.card { background: var(--surface); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--card-radius); padding: 14px; }
+.card h3 { font-size: var(--title-size); font-weight: var(--title-weight); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.card h3 .lnk { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent); }
+.grid-dash { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; }
+.col { display: flex; flex-direction: column; gap: 12px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; padding: 6px 11px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); white-space: nowrap; }
+.btn.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+.muted { color: var(--muted); }
+
+/* Frise des étapes */
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 0; position: relative; }
+.step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; position: relative; padding: 0 4px 8px; }
+.step::before { content: ''; position: absolute; top: 12px; left: -50%; width: 100%; height: 2px; background: var(--border-strong); z-index: 0; }
+.step:first-child::before, .step.row2::before { display: none; }
+.step.done::before, .step.cur::before { background: var(--step-line); }
+.bullet { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); display: grid; place-items: center; position: relative; z-index: 1; color: var(--step-done); }
+.step.done .bullet { border-color: var(--step-done); }
+.step.cur .bullet { border-color: var(--warning); color: var(--warning); }
+.bullet .ic { width: 13px; height: 13px; stroke-width: 3; }
+.step b { font-size: 12.5px; }
+.step span { font-size: 11.5px; color: var(--muted); }
+.step em { font-style: normal; font-size: 11.5px; color: var(--warning); font-weight: 600; }
+
+/* Points à traiter */
+.issue { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 12.5px; }
+.issue:first-of-type { border-top: none; }
+.badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.badge.blk { background: var(--danger-bg); color: var(--danger); }
+.badge.fix { background: var(--warning-bg); color: var(--warning); }
+.badge.chk { background: var(--neutral-bg); color: var(--text2); }
+.issue .n { margin-left: auto; font-weight: 700; font-size: 13.5px; }
+.issue .o { color: var(--accent); font-weight: 600; font-size: 12px; }
+
+/* Dotation */
+.donut-row { display: flex; align-items: center; gap: 18px; }
+.donut { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--chart-1, #15803D) 0 72%, var(--chart-2, #B45309) 72% 80%, var(--chart-3, #E4E4E7) 80% 100%); flex: none; }
+.donut > div { width: 78px; height: 78px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; text-align: center; }
+.donut b { font-size: 18px; display: block; }
+.donut small { font-size: 10.5px; color: var(--muted); }
+.legend { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; flex: 1; }
+.legend div { display: flex; align-items: center; gap: 7px; }
+.legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.legend b { margin-left: auto; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kpi { border-top: 1px solid var(--border); padding-top: 8px; }
+.kpi b { font-size: 22px; display: block; }
+.kpi span { font-size: 11.5px; color: var(--muted); }
+
+/* Écran liste + fiche */
+.split { display: grid; grid-template-columns: 410px 1fr; gap: 12px; height: 100%; min-height: 0; }
+.listcard { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--th-bg, var(--subtle)); }
+.tbl td { padding: 6px 10px; border-bottom: 1px solid var(--row-line, var(--border)); white-space: nowrap; }
+.tbl tr.sel td { background: var(--accent-sub); }
+.tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--sel-bar, transparent); }
+.cb { width: 14px; height: 14px; border: 1.5px solid var(--ctrl); border-radius: 3px; display: inline-grid; place-items: center; background: var(--surface); vertical-align: middle; }
+.cb.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cb .ic { width: 10px; height: 10px; stroke-width: 3; }
+.chip { display: inline-block; font-size: 11.5px; font-weight: 500; padding: 1px 8px; border-radius: 9999px; color: #fff; }
+.formcard { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.formhead { display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px; }
+.formhead h2 { font-size: var(--form-title, 15px); font-weight: 700; }
+.formhead .sp { flex: 1; }
+.avatar { display: none; width: 38px; height: 38px; border-radius: 50%; place-items: center; font-weight: 700; font-size: 14px; }
+.tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.tab { padding: 8px 9px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 12.5px; white-space: nowrap; }
+.tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.formbody { padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+.group h4 { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.g4 { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; align-items: center; }
+.lab { font-weight: 500; color: var(--text2); font-size: 12.5px; white-space: nowrap; }
+.req { color: var(--danger); margin-left: 2px; }
+.fld { min-height: 32px; border: 1px solid var(--ctrl); border-radius: var(--radius); background: var(--field-bg, var(--surface)); display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; }
+.fld .ph { color: var(--muted); }
+.fld .ic { margin-left: auto; width: 14px; height: 14px; color: var(--text2); }
+.photo { display: flex; gap: 12px; align-items: flex-start; }
+.ph-box { width: 76px; height: 92px; border: 1px solid var(--border); border-radius: var(--radius); display: grid; place-items: center; color: var(--muted); background: var(--subtle); }
+.ph-box .ic { width: 30px; height: 30px; stroke-width: 1.5; }
+.ph-actions { display: flex; flex-direction: column; gap: 6px; }
+.sep { border-top: 1px solid var(--border); }
+.band { display: none; }
+/* « Aujourd'hui » fidèle à l'écran réel : pas de bouton Enregistrer plein ni de ligne de résumé
+   sous le nom dans la fiche en panneau. */
+.v0 .formhead .btn.p, .v0 .formhead .subline { display: none; }
+
+/* =====================================================================
+   PISTE A — Sarcelle assumé
+   ===================================================================== */
+.app.va {
+  --canvas: #F2F6F5; --surface: #FFFFFF; --subtle: #F6F9F8; --muted-bg: #EAF1EF; --hover: #EAF1EF;
+  --border: #E1EAE8; --border-strong: #CBD8D5; --ctrl: #84958F;
+  --text: #11201E; --text2: #34474A; --muted: #5B6E6B;
+  --accent: #0F766E; --accent-sub: #DDF0EC; --on-sub: #0B5A54;
+  --danger-bg: #FDE4E4; --warning-bg: #FDEBD3; --neutral-bg: #EAF1EF;
+  --side-bg: #0E3B37; --side-text: #D4E7E3; --side-muted: #8FB3AD; --side-active-bg: rgba(255,255,255,.10); --side-active-text: #FFFFFF; --side-border: #0E3B37;
+  --top-bg: #FFFFFF; --top-border: #E1EAE8;
+  --card-border: none; --card-shadow: 0 1px 2px rgba(17,32,30,.06), 0 4px 14px rgba(17,32,30,.06); --card-radius: 12px;
+  --radius: 6px; --title-size: 15px; --title-weight: 700;
+  --step-done: #0F766E; --step-line: #0F766E;
+  --chart-1: #0F766E; --chart-2: #D97706; --chart-3: #E1EAE8;
+  --th-bg: #F6F9F8; --row-line: #EEF3F2; --sel-bar: #0F766E; --form-title: 18px;
+}
+.va .logo { background: #2DD4BF; color: #0E3B37; }
+.va .brand { color: #fff; }
+.va .nav.on::before, .va .sub.on::before { content: ''; position: absolute; left: -8px; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: #5EEAD4; }
+.va .sub { position: relative; }
+.va .pagehead, .vc .pagehead, .vb .pagehead { display: flex; align-items: flex-end; gap: 12px; }
+.va .pagehead .sp, .vb .pagehead .sp, .vc .pagehead .sp { flex: 1; }
+.va .main, .vc .main { padding: 18px 20px; gap: 14px; }
+.va .avatar, .vc .avatar { display: grid; background: #DDF0EC; color: #0B5A54; }
+.va .top, .vc .top { box-shadow: 0 1px 0 #E1EAE8; }
+
+/* =====================================================================
+   PISTE B — Chaleur (neutres chauds + corail)
+   ===================================================================== */
+.app.vb {
+  --canvas: #F7F4EF; --surface: #FFFFFF; --subtle: #FBF9F6; --muted-bg: #F1ECE4; --hover: #F1ECE4;
+  --border: #ECE5DA; --border-strong: #DCD2C4; --ctrl: #948A7D;
+  --text: #1F1A16; --text2: #4A4138; --muted: #776C61;
+  --accent: #0F766E; --accent-sub: #E1F1ED; --on-sub: #0B5A54;
+  --coral: #E4572E; --coral-sub: #FDE8E1;
+  --danger: #C2410C; --danger-bg: #FDE8E1; --warning: #B45309; --warning-bg: #FBEFD5; --neutral-bg: #F1ECE4;
+  --side-bg: #F1ECE4; --side-text: #3F372F; --side-muted: #7A6F63; --side-active-bg: #FFFFFF; --side-active-text: #1F1A16; --side-border: #E6DED2;
+  --top-bg: #F7F4EF; --top-border: transparent;
+  --card-border: 1px solid #EFE8DD; --card-shadow: 0 2px 8px rgba(60,40,20,.05); --card-radius: 14px;
+  --radius: 8px; --title-size: 15px; --title-weight: 700;
+  --step-done: #0F766E; --step-line: #0F766E;
+  --chart-1: #0F766E; --chart-2: #E4572E; --chart-3: #EFE8DD;
+  --th-bg: #FBF9F6; --row-line: #F3EEE6; --sel-bar: #E4572E; --form-title: 18px;
+}
+.vb .logo { background: #E4572E; }
+.vb .nav.on, .vb .sub.on { box-shadow: 0 1px 3px rgba(60,40,20,.08); }
+.vb .nav.on .navicon { color: #E4572E; }
+.vb .main { padding: 18px 20px; gap: 14px; }
+.vb .avatar { display: grid; background: #FDE8E1; color: #C2410C; }
+.vb .btn { border-radius: 9999px; }
+.vb .btn.p { background: #E4572E; border-color: #E4572E; }
+.vb .step.cur .bullet { border-color: #E4572E; color: #E4572E; background: #FDE8E1; }
+.vb .step em { color: #E4572E; }
+.vb .tab.on { border-bottom-color: #E4572E; }
+.vb .ph-box { border: 1.5px dashed #DCD2C4; background: #FBF9F6; color: #B9AC9C; }
+.vb .pill { border-color: #DCD2C4; background: #fff; }
+
+/* =====================================================================
+   PISTE C — Une couleur par rubrique (sur la base de A, menu clair)
+   ===================================================================== */
+.app.vc {
+  --canvas: #F2F6F5; --surface: #FFFFFF; --subtle: #F6F9F8; --muted-bg: #EAF1EF; --hover: #EAF1EF;
+  --border: #E1EAE8; --border-strong: #CBD8D5; --ctrl: #84958F;
+  --text: #11201E; --text2: #34474A; --muted: #5B6E6B;
+  --accent: #0F766E; --accent-sub: #DDF0EC; --on-sub: #0B5A54;
+  --danger-bg: #FDE4E4; --warning-bg: #FDEBD3; --neutral-bg: #EAF1EF;
+  --side-bg: #FFFFFF; --side-text: #23302E; --side-muted: #5B6E6B; --side-active-bg: var(--hue-sub); --side-active-text: var(--hue-ink); --side-border: #E1EAE8;
+  --top-bg: #FFFFFF; --top-border: #E1EAE8;
+  --card-border: none; --card-shadow: 0 1px 2px rgba(17,32,30,.06), 0 4px 14px rgba(17,32,30,.06); --card-radius: 12px;
+  --radius: 6px; --title-size: 15px; --title-weight: 700;
+  --step-done: #0F766E; --step-line: #0F766E;
+  --chart-1: #0F766E; --chart-2: #D97706; --chart-3: #E1EAE8;
+  --th-bg: #F6F9F8; --row-line: #EEF3F2; --sel-bar: var(--hue); --form-title: 18px;
+  /* teinte de la rubrique courante (posée par le script) */
+  --hue: #0F766E; --hue-sub: #DDF0EC; --hue-ink: #0B5A54;
+}
+.vc .navicon { width: 22px; height: 22px; border-radius: 6px; background: var(--h-sub); color: var(--h); }
+.vc .navicon .ic { width: 13px; height: 13px; }
+.vc .nav.on .navicon { background: var(--h); color: #fff; }
+.vc .band { display: block; height: 4px; background: var(--hue); margin: -18px -20px 0; }
+.vc .hueicon { width: 34px; height: 34px; border-radius: 9px; background: var(--hue); color: #fff; display: grid; place-items: center; flex: none; }
+.vc .crumb .ic { color: var(--hue); }
+.vc .tab.on { border-bottom-color: var(--hue); }
+.vc .step .owner { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--h); }
+.hueicon { display: none; }
+.step .owner { display: none; }
+.vc .step .owner { display: block; }
+.vc .step.done .bullet { border-color: var(--h); color: var(--h); }
+
+/* =====================================================================
+   PISTE D — Une couleur par module (base de A, menu clair)
+   Teinte du module courant : --mod / --mod-sub / --mod-ink, posée sur .app.
+   Teinte d'une entrée de menu : --h / --h-sub / --h-ink, posée sur l'entrée.
+   ===================================================================== */
+.app.vd {
+  --canvas: #F2F6F5; --surface: #FFFFFF; --subtle: #F6F9F8; --muted-bg: #EAF1EF; --hover: #EAF1EF;
+  --border: #E1EAE8; --border-strong: #CBD8D5; --ctrl: #7A8B86;
+  --text: #11201E; --text2: #34474A; --muted: #5B6E6B;
+  --accent: #0F766E; --accent-sub: #DDF0EC; --on-sub: #0B5A54;
+  --danger-bg: #FDE4E4; --warning-bg: #FDEBD3; --neutral-bg: #EAF1EF;
+  --side-bg: #FFFFFF; --side-text: #23302E; --side-muted: #5B6E6B; --side-border: #E1EAE8;
+  --top-bg: #FFFFFF; --top-border: #E1EAE8;
+  --card-border: none; --card-shadow: 0 1px 2px rgba(17,32,30,.06), 0 4px 14px rgba(17,32,30,.06); --card-radius: 12px;
+  --radius: 6px; --title-size: 15px; --title-weight: 700;
+  --step-done: #15803D; --step-line: #15803D;
+  --chart-1: #15803D; --chart-2: #B45309; --chart-3: #E1EAE8;
+  --th-bg: #F6F9F8; --row-line: #EEF3F2; --sel-bar: #0F766E; --form-title: 18px;
+}
+.app.vd { height: 690px; }
+.vd .side { gap: 1px; padding: 10px 8px; }
+.vd .brand { padding-bottom: 8px; }
+.vd .modlabel { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--h-ink); padding: 10px 8px 4px; }
+.vd .modlabel i { width: 7px; height: 7px; border-radius: 50%; background: var(--h); }
+.vd .modlabel small { white-space: nowrap; margin-left: auto; font-size: 9.5px; font-weight: 600; letter-spacing: .03em; text-transform: none; color: var(--side-muted); }
+.vd .nav { padding: 5px 8px; }
+.vd .navicon { width: 24px; height: 24px; border-radius: 7px; background: var(--h-sub); color: var(--h); }
+.vd .navicon .ic { width: 13px; height: 13px; }
+.vd .nav.on { background: var(--h-sub); color: var(--h-ink); }
+.vd .nav.on .navicon { background: var(--h); color: #fff; }
+.vd .nav.on::before { content: ''; position: absolute; left: -8px; top: 5px; bottom: 5px; width: 3px; border-radius: 0 3px 3px 0; background: var(--h); }
+.vd .sub { position: relative; padding-left: 41px; }
+.vd .sub.on { background: var(--h-sub); color: var(--h-ink); }
+.vd .sub.on::before { content: ''; position: absolute; left: -8px; top: 5px; bottom: 5px; width: 3px; border-radius: 0 3px 3px 0; background: var(--h); }
+.vd .nav.fict { opacity: .75; }
+.vd .sidesep { border-top: 1px solid var(--side-border); margin: 6px 4px; }
+.vd .pagehead { display: flex; align-items: center; gap: 12px; }
+.vd .pagehead .sp { flex: 1; }
+.vd .main { padding: 18px 20px; gap: 14px; }
+.vd .band { display: block; height: 4px; background: var(--mod); margin: -18px -20px 0; }
+.vd .hueicon { display: grid; width: 36px; height: 36px; border-radius: 10px; background: var(--mod); color: #fff; place-items: center; flex: none; }
+.vd .modtag { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mod-ink); }
+.vd .crumb .ic.lead { color: var(--mod); }
+.vd .tab.on { border-bottom-color: var(--mod); }
+.vd .avatar { display: grid; background: var(--mod-sub); color: var(--mod-ink); }
+.vd .top { box-shadow: 0 1px 0 #E1EAE8; }
+.grade { font-variant-numeric: tabular-nums; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<figure class="cmp" id="mod-d-modules">
+  <div class="fig-title">Piste D — Une couleur par module (base de A, menu clair)</div>
+  <div class="fig-sub">Chaque module de la suite a sa teinte, et une seule : Klepsydrix en sarcelle, Notes en violet, Absences en framboise (ces deux modules sont fictifs, pour juger l'ensemble) ; les entrées communes à la suite sont en ardoise. La teinte sert au repérage ; les actions restent sarcelle partout.</div>
+  <div id="screens"></div>
+  <ul class="notes">
+    <li><b>Menu clair, groupé par module</b> : un titre de section par module (point de couleur), une pastille d'icône à sa teinte pour chaque rubrique ; l'entrée active prend la pastille pleine, un fond pâle et une barre de la teinte.</li>
+    <li><b>L'écran dit dans quel module on est</b> : bande et icône de la teinte en tête d'écran, nom du module au-dessus du titre, onglet actif de la teinte.</li>
+    <li><b>Les actions ne changent pas de couleur</b> : « Ajouter », « Enregistrer », la case cochée et la ligne choisie restent sarcelle dans Notes comme dans Klepsydrix ; les couleurs d'état (bloquant, à corriger) gardent leur sens partout.</li>
+    <li>Tout ce qui existe aujourd'hui appartient à Klepsydrix (Ressources, Emploi du temps, Pré-rentrée) ; Tableau de bord, Import / exports et Paramètres sont rangés à part, comme entrées de la suite.</li>
+  </ul>
+</figure>
+
+<script>
+const P = {
+  dash: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  brief: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  chev: '<polyline points="9 18 15 12 9 6"/>', chevd: '<polyline points="6 9 12 15 18 9"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>', dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+  sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>',
+  db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
+  refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  filter: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  clip: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  ucheck: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/>',
+  hourglass: '<path d="M6 2h12M6 22h12M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/>',
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${P[n]}</svg>`;
+
+
+// Teintes des modules (nom de palette contrôlée côté code, jamais un code libre)
+const M = {
+  suite: ['#475569', '#E6EAF0', '#334155'],
+  klep: ['#0F766E', '#DDF0EC', '#0B5A54'],
+  notes: ['#6D28D9', '#EEE7FD', '#5B21B6'],
+  abs: ['#BE185D', '#FCE7F0', '#9D174D'],
+};
+// Étapes du tableau de bord : leurs rubriques appartiennent toutes à Klepsydrix (la remontée
+// STS-web aussi : seul l'écran d'import / export est une entrée de la suite).
+Object.assign(M, { res: M.klep, pre: M.klep, edt: M.klep, imp: M.klep, dash: M.suite, par: M.suite });
+const H = M; // nom utilisé par les écrans repris de maquettes-ambiance.html
+const hv = (m) => `--h:${M[m][0]};--h-sub:${M[m][1]};--h-ink:${M[m][2]}`;
+const mv = (m) => `--mod:${M[m][0]};--mod-sub:${M[m][1]};--mod-ink:${M[m][2]}`;
+
+// Menu : [module, icône, libellé, sous-entrées?] ; 'label' = titre de section d'un module.
+function side(active, sub) {
+  const nav = (m, icon, label, key, fict = false) => {
+    const on = key === active && !sub;
+    const open = key === active && sub;
+    let html = `<div class="nav${on ? ' on' : ''}${fict ? ' fict' : ''}" style="${hv(m)}"><span class="navicon">${ic(icon)}</span>${label}${key !== 'dash' ? ic(open ? 'chevd' : 'chev', 'chev') : ''}</div>`;
+    if (open) for (const s of sub) html += `<div class="sub${s.startsWith('*') ? ' on' : ''}" style="${hv(m)}">${s.replace('*', '')}</div>`;
+    return html;
+  };
+  const label = (m, text, note = '') => `<div class="modlabel" style="${hv(m)}"><i></i>${text}${note ? `<small>${note}</small>` : ''}</div>`;
+  return `<div class="side">
+    <div class="brand"><span class="logo">${ic('hourglass')}</span>Skolastix</div>
+    ${nav('suite', 'dash', 'Tableau de bord', 'dash')}
+    ${label('klep', 'Klepsydrix')}
+    ${nav('klep', 'box', 'Ressources', 'res')}
+    ${nav('klep', 'cal', 'Emploi du temps', 'edt')}
+    ${nav('klep', 'brief', 'Pré-rentrée', 'pre')}
+    ${label('notes', 'Notes', 'fictif')}
+    ${nav('notes', 'star', 'Évaluations', 'eval', true)}
+    ${nav('notes', 'file', 'Bulletins', 'bull', true)}
+    ${label('abs', 'Absences', 'fictif')}
+    ${nav('abs', 'ucheck', 'Appel', 'appel', true)}
+    ${nav('abs', 'clip', 'Justificatifs', 'just', true)}
+    <div class="sidesep"></div>
+    ${nav('suite', 'dl', 'Import / exports', 'imp')}
+    ${nav('suite', 'cog', 'Paramètres', 'par')}
+  </div>`;
+}
+
+function topbar(crumbIcon, crumbs) {
+  return `<div class="top"><span class="crumb">${ic(crumbIcon, 'lead')}${crumbs}</span><span class="sp"></span>
+    <span class="crumb">${ic('spark')}Assistant</span>${ic('sun')}<span class="crumb">${ic('db')}timetable</span>${ic('cog')}<span class="pill">Démo Skolastix</span></div>`;
+}
+
+const STEPS = [
+  ['done', 'Établissement', '8 classes', 'res', 'Ressources'], ['done', 'MEF', '4 MEF', 'pre', 'Pré-rentrée'],
+  ['done', 'Services', '2 / 2 pourvus', 'pre', 'Pré-rentrée'], ['done', 'Élèves', '8 / 8 classes', 'pre', 'Pré-rentrée'],
+  ['cur', 'Cours', '64 cours', 'pre', 'Pré-rentrée'], ['todo', 'Placement', '0 / 64 placés', 'edt', 'Emploi du temps'],
+  ['todo', 'Salles', '0 en attente', 'edt', 'Emploi du temps'], ['todo', 'Remontée STS-web', '72 à remonter', 'imp', 'Import / exports'],
+];
+
+function dashboard() {
+  const steps = STEPS.map(([st, t, d, k, owner], i) => `<div class="step ${st}${i === 4 ? ' row2' : ''}" style="${hv(k)}">
+      <span class="bullet">${st === 'done' ? ic('check') : st === 'cur' ? ic('dot') : ''}</span>
+      <span class="owner">${owner}</span><b>${t}</b><span>${d}</span>${st === 'cur' ? '<em>En cours</em>' : ''}</div>`).join('');
+  const issues = [['blk', 'bloquant', 'Cours composés non entièrement ventilés', 8], ['blk', 'bloquant', 'Anomalies bloquantes de la remontée STS-web', 110],
+    ['fix', 'à corriger', 'Cours non placés', 64], ['chk', 'à vérifier', 'Enseignants en sous-service', 40]]
+    .map(([c, l, t, n]) => `<div class="issue"><span class="badge ${c}">${l}</span>${t}<span class="n">${n}</span><span class="o">Ouvrir</span></div>`).join('');
+  return `<div class="app __V__" style="--hue:${H.dash[0]};--hue-sub:${H.dash[1]};--hue-ink:${H.dash[2]}">
+    ${side('dash')}
+    ${topbar('dash', '<b>Tableau de bord</b>')}
+    <div class="main">
+      <div class="band"></div>
+      <div class="pagehead"><span class="hueicon">${ic('dash')}</span><div><h1>Tableau de bord</h1><p>Rentrée 2027 · 5 étapes sur 8 commencées · calculé à 15h34</p></div><span class="sp"></span><span class="btn">${ic('refresh')}Actualiser</span></div>
+      <div class="grid-dash">
+        <div class="col">
+          <div class="card"><h3>Avancement</h3><div class="steps">${steps}</div></div>
+          <div class="card"><h3>Points à traiter<span class="lnk">Tout voir</span></h3>${issues}</div>
+        </div>
+        <div class="col">
+          <div class="card"><h3>Dotation horaire globale<span class="lnk">Détail</span></h3>
+            <div class="donut-row"><div class="donut"><div><span><b>720h</b><small>besoins</small></span></div></div>
+              <div class="legend"><div><i style="background:var(--chart-1,#15803D)"></i>Heures postes employées<b>520h</b></div>
+                <div><i style="background:var(--chart-2,#B45309)"></i>HSA nécessaires<b>56h</b></div>
+                <div><i style="background:var(--chart-3,#E4E4E7)"></i>Heures non employées<b>144h</b></div></div></div></div>
+          <div class="card"><h3>Qualité de l'emploi du temps<span class="lnk">Détail</span></h3>
+            <div class="kpis"><div class="kpi"><b>1h10</b><span>trous / élève / semaine</span></div><div class="kpi"><b>2h40</b><span>trous / enseignant / semaine</span></div></div></div>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+const SUBJ = [['Mathématiques', '#4338CA'], ['Lettres modernes', '#BE185D'], ['Histoire-géographie', '#B45309'], ['SVT', '#15803D'], ['Physique-chimie', '#0E7490'], ['Technologie', '#1D4ED8'], ['Arts plastiques', '#7E22CE'], ['Anglais', '#0F766E']];
+
+function teachers() {
+  const rows = Array.from({ length: 13 }, (_, i) => {
+    const [s, c] = SUBJ[i % SUBJ.length];
+    const sel = i === 0;
+    return `<tr class="${sel ? 'sel' : ''}"><td><span class="cb${sel ? ' on' : ''}">${sel ? ic('check') : ''}</span></td><td>${['Martin', 'Bernard', 'Dubois', 'Thomas', 'Robert', 'Richard', 'Petit', 'Durand', 'Leroy', 'Moreau', 'Simon', 'Laurent', 'Lefebvre'][i]}</td><td>${['Claire', 'Nicolas', 'Sophie', 'Julien', 'Camille', 'Hugo', 'Léa', 'Paul', 'Emma', 'Louis', 'Chloé', 'Lucas', 'Inès'][i]}</td><td><span class="chip" style="background:${c}">${s}</span></td></tr>`;
+  }).join('');
+  return `<div class="app __V__" style="--hue:${H.res[0]};--hue-sub:${H.res[1]};--hue-ink:${H.res[2]}">
+    ${side('res', ['Classes', 'Groupes', '*Enseignants', 'Pers. non enseignant', 'Salles', 'Matières', 'Matériels'])}
+    ${topbar('box', 'Ressources <span class="muted">/</span> <b>Enseignants</b>')}
+    <div class="main">
+      <div class="band"></div>
+      <div class="pagehead"><span class="hueicon">${ic('users')}</span><div><div class="modtag">Klepsydrix</div><h1>Enseignants</h1><p>40 enseignants · 3 sans discipline</p></div><span class="sp"></span><span class="btn">${ic('filter')}Filtrer</span><span class="btn p">${ic('plus')}Ajouter</span></div>
+      <div class="split">
+        <div class="card listcard">
+          <div class="toolbar"><span class="btn">${ic('filter')}Filtrer</span><span class="muted" style="margin-left:auto;font-size:12px">40 éléments</span></div>
+          <table class="tbl"><thead><tr><th style="width:30px"><span class="cb"></span></th><th>Nom</th><th>Prénom</th><th>Discipline</th></tr></thead><tbody>${rows}</tbody></table>
+        </div>
+        <div class="card formcard">
+          <div class="formhead"><span class="avatar">CM</span><div><h2>Claire Martin</h2><div class="muted subline" style="font-size:12px">Mathématiques · 18 h · Titulaire</div></div><span class="sp"></span><span class="btn">Actions</span><span class="btn p">${ic('save')}Enregistrer</span></div>
+          <div class="tabs"><span class="tab on">État civil</span><span class="tab">Enseignements</span><span class="tab">Dossier administratif</span><span class="tab">Horaires</span><span class="tab">Contraintes</span></div>
+          <div class="formbody">
+            <div class="group"><h4>État civil</h4>
+              <div class="g4"><span class="lab">Code<span class="req">*</span></span><div class="fld">T1</div><span class="lab">Civilité</span><div class="fld">Madame${ic('chevd')}</div>
+                <span class="lab">Nom<span class="req">*</span></span><div class="fld">Martin</div><span class="lab">Prénom<span class="req">*</span></span><div class="fld">Claire</div>
+                <span class="lab">Naissance</span><div class="fld"><span class="ph">jj/mm/aaaa</span></div><span class="lab">Ville</span><div class="fld"><span class="ph">-- Choisir --</span>${ic('chevd')}</div></div></div>
+            <div class="sep"></div>
+            <div class="group"><h4>Photo</h4><div class="photo"><div class="ph-box">${ic('user')}</div><div class="ph-actions"><span class="btn">${ic('camera')}Prendre une photo</span><span class="btn">${ic('upload')}Ajouter une photo…</span></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+
+
+function notes() {
+  const EV = [['Contrôle — chapitre 3', '4e B', 'Mathématiques', '12/12', '2', '11,8'], ['Devoir maison n° 4', '4e B', 'Mathématiques', '08/12', '1', '13,2'],
+    ['Interrogation — fractions', '4e A', 'Mathématiques', '05/12', '1', '12,4'], ['Contrôle — chapitre 2', '4e A', 'Mathématiques', '21/11', '2', '10,9'],
+    ['Exposé — statistiques', '3e C', 'Mathématiques', '18/11', '1', '14,1'], ['Brevet blanc', '3e C', 'Mathématiques', '14/11', '3', '11,3'],
+    ['Devoir maison n° 3', '4e B', 'Mathématiques', '10/11', '1', '12,7'], ['Interrogation — puissances', '3e C', 'Mathématiques', '07/11', '1', '13,5'],
+    ['Contrôle — chapitre 1', '4e B', 'Mathématiques', '17/10', '2', '12,0'], ['Devoir maison n° 2', '4e A', 'Mathématiques', '13/10', '1', '14,6'],
+    ['Interrogation — calcul littéral', '3e C', 'Mathématiques', '09/10', '1', '11,9'], ['Devoir maison n° 1', '4e B', 'Mathématiques', '03/10', '1', '13,0']];
+  const rows = EV.map(([t, c, , d, k, m], i) => `<tr class="${i === 0 ? 'sel' : ''}"><td><span class="cb${i === 0 ? ' on' : ''}">${i === 0 ? ic('check') : ''}</span></td><td>${t}</td><td>${c}</td><td>${d}</td><td class="grade">${m}</td></tr>`).join('');
+  return `<div class="app vd" style="${mv('notes')}">
+    ${side('eval')}
+    ${topbar('star', 'Notes <span class="muted">/</span> <b>Évaluations</b>')}
+    <div class="main">
+      <div class="band"></div>
+      <div class="pagehead"><span class="hueicon">${ic('star')}</span><div><div class="modtag">Notes</div><h1>Évaluations</h1></div><span class="sp"></span><span class="btn">${ic('filter')}Filtrer</span><span class="btn p">${ic('plus')}Ajouter</span></div>
+      <div class="split">
+        <div class="card listcard">
+          <div class="toolbar"><span class="btn">${ic('filter')}Filtrer</span><span class="muted" style="margin-left:auto;font-size:12px">24 éléments</span></div>
+          <table class="tbl"><thead><tr><th style="width:30px"><span class="cb"></span></th><th>Intitulé</th><th>Classe</th><th>Date</th><th>Moy.</th></tr></thead><tbody>${rows}</tbody></table>
+        </div>
+        <div class="card formcard">
+          <div class="formhead"><div><h2>Contrôle — chapitre 3</h2><div class="muted" style="font-size:12px">4e B · Mathématiques · 12 décembre</div></div><span class="sp"></span><span class="btn">Actions</span><span class="btn p">${ic('save')}Enregistrer</span></div>
+          <div class="tabs"><span class="tab on">Évaluation</span><span class="tab">Notes des élèves</span><span class="tab">Statistiques</span></div>
+          <div class="formbody">
+            <div class="group"><h4>Évaluation</h4>
+              <div class="g4"><span class="lab">Intitulé<span class="req">*</span></span><div class="fld">Contrôle — chapitre 3</div><span class="lab">Classe<span class="req">*</span></span><div class="fld">4e B${ic('chevd')}</div>
+                <span class="lab">Matière</span><div class="fld">Mathématiques${ic('chevd')}</div><span class="lab">Date</span><div class="fld">12/12/2026</div>
+                <span class="lab">Coefficient</span><div class="fld">2</div><span class="lab">Barème</span><div class="fld">sur 20</div></div></div>
+            <div class="sep"></div>
+            <div class="group"><h4>Résultats</h4><div class="kpis"><div class="kpi"><b>11,8</b><span>moyenne de la classe</span></div><div class="kpi"><b>26 / 27</b><span>notes saisies</span></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+const wrap = (label, html) => `<div class="screen-label">${label}</div><div class="frame">${html}</div>`;
+document.getElementById('screens').outerHTML =
+  wrap('Tableau de bord — entrée de la suite (ardoise)', dashboard().replace('__V__', 'vd').replace(/style="--hue:[^"]*"/, `style="${mv('suite')}"`))
+  + wrap('Klepsydrix — Ressources › Enseignants (sarcelle)', teachers().replace('__V__', 'vd').replace(/style="--hue:[^"]*"/, `style="${mv('klep')}"`))
+  + wrap('Notes — Évaluations (violet, module fictif)', notes());
+</script>
+</body>
+</html>

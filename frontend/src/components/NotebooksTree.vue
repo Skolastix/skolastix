@@ -16,12 +16,12 @@
           <template v-for="l1 in config" :key="l1.id">
             <!-- Level 1 as Group -->
             <template v-if="l1.children && l1.children.length > 0">
-              <div class="nav-group-header" :class="{ open: isGroupOpen(l1.id) }" role="button" tabindex="0" @click="toggleGroup(l1, $event)" @keydown.enter="toggleGroup(l1, $event)">
-                <BaseIcon :name="l1.icon || 'calendar'" />
+              <div class="nav-group-header" :class="[hueClass(l1), { open: isGroupOpen(l1.id), 'is-current': activeRootId === l1.id }]" role="button" tabindex="0" @click="toggleGroup(l1, $event)" @keydown.enter="toggleGroup(l1, $event)">
+                <span class="nav-hue-icon"><BaseIcon :name="l1.icon || 'calendar'" /></span>
                 <span class="label"><MenuEntry :node="l1" /></span>
                 <BaseIcon name="chevron-right" class="chevron" />
               </div>
-              <div class="submenu" :class="{ open: isGroupOpen(l1.id) }" :style="{ maxHeight: isGroupOpen(l1.id) ? '1500px' : '0' }">
+              <div class="submenu" :class="[hueClass(l1), { open: isGroupOpen(l1.id) }]" :style="{ maxHeight: isGroupOpen(l1.id) ? '1500px' : '0' }">
                 <template v-for="l2 in l1.children" :key="l2.id">
                   <!-- Level 2 as Group -->
                   <template v-if="l2.children && l2.children.length > 0">
@@ -50,8 +50,8 @@
             </template>
             <!-- Level 1 as Leaf -->
             <template v-else>
-              <a class="nav-item" :class="{ active: activeLeafId === l1.id }" :href="leafHref(l1, null, null)" tabindex="0" @click="onLeafClick($event, l1, null, null)" @keydown.enter="selectLeaf(l1, null, null)">
-                <BaseIcon :name="l1.icon || 'calendar'" />
+              <a class="nav-item" :class="[hueClass(l1), { active: activeLeafId === l1.id }]" :href="leafHref(l1, null, null)" tabindex="0" @click="onLeafClick($event, l1, null, null)" @keydown.enter="selectLeaf(l1, null, null)">
+                <span class="nav-hue-icon"><BaseIcon :name="l1.icon || 'calendar'" /></span>
                 <span class="label"><MenuEntry :node="l1" /></span>
                 <div class="tooltip-tip">{{ l1.title }}</div>
               </a>
@@ -95,7 +95,7 @@
       </div>
     </Teleport>
 
-    <div class="main">
+    <div class="main" :class="hueClass(activeRootNode)">
       <header class="topbar">
         <!-- Fil d'Ariane ; son dernier élément est le titre de niveau 1 de l'écran (RGAA 9.1). -->
         <nav class="topbar-title" :aria-label="$gettext('Fil d\'Ariane')">
@@ -156,6 +156,9 @@
         </div>
       </header>
       <main id="main-content" class="content" tabindex="-1">
+        <!-- Bande à la teinte du module de l'écran (audit § 5, piste D) : seul repère en tête
+             d'écran, le menu dit le reste. -->
+        <div class="module-band" aria-hidden="true"></div>
         <SplitPanel 
           v-if="activeLeafNode && activeLeafNode.panels && activeLeafNode.panels.length > 0" 
           :panels="activeLeafNode.panels"
@@ -202,6 +205,8 @@ interface NotebookNode {
   title: string;
   icon?: string;
   backgroundColor?: string;
+  // Teinte du module, sur une racine du menu : nom de la palette contrôlée (teal, slate, violet,
+  // raspberry), voir hueClass.
   borderColor?: string;
   children?: NotebookNode[];
   layout?: 'VERTICAL' | 'HORIZONTAL';
@@ -221,6 +226,17 @@ const isSidebarCollapsed = ref(false);
 const openGroupIds = ref<Set<string>>(new Set());
 const activeLeafId = ref<string>('');
 const activeLeafNode = ref<NotebookNode | null>(null);
+// Rubrique racine de l'écran actif : sa teinte de module colore la zone principale (bande,
+// onglet actif) et sa pastille dans le menu.
+const activeRootId = ref<string | null>(null);
+const activeRootNode = computed(() => config.value.find((n) => n.id === activeRootId.value) || null);
+// Teintes de module autorisées (tokens.css, « Teintes de module ») : `borderColor` d'une racine du
+// menu, par nom ; une valeur inconnue ou absente retombe sur l'ardoise neutre.
+const MODULE_HUES = new Set(['teal', 'slate', 'violet', 'raspberry']);
+function hueClass(node: NotebookNode | null | undefined): string {
+  const hue = node?.borderColor;
+  return `hue-${hue && MODULE_HUES.has(hue) ? hue : 'slate'}`;
+}
 const breadcrumbParts = ref<{ title: string; icon?: string }[]>([]);
 
 const activePopupNode = ref<NotebookNode | null>(null);
@@ -420,6 +436,7 @@ function selectLeaf(leaf: NotebookNode, parent?: NotebookNode | null, grandParen
 
   activeLeafId.value = leaf.id;
   activeLeafNode.value = leaf;
+  activeRootId.value = activeL1Id;
 
   const parts: { title: string; icon?: string }[] = [];
   if (grandParent) parts.push({ title: grandParent.title, icon: grandParent.icon });
@@ -556,7 +573,33 @@ onUnmounted(() => {
 .main { border-radius: 0; overflow: hidden; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 /* ── SIDEBAR ── */
-.sidebar { --icon-size: 18px; width: 220px; min-width: 220px; background: var(--color-bg-subtle); border-right: 1px solid var(--color-border); display: flex; flex-direction: column; transition: width 0.22s cubic-bezier(.4,0,.2,1), min-width 0.22s cubic-bezier(.4,0,.2,1); flex-shrink: 0; position: relative; overflow: visible; z-index: 50; }
+/* Menu latéral sarcelle foncé (audit § 5, piste A) : les jetons sémantiques sont redéfinis ici à
+   partir des jetons --color-nav-* (tokens.css) ; libellés, survol, élément actif, pastilles d'état
+   de MenuEntry, logo et focus suivent sans règle particulière. */
+.sidebar {
+  --color-bg-subtle: var(--color-nav-bg);
+  --color-text: var(--color-nav-text-strong);
+  --color-text-secondary: var(--color-nav-text);
+  --color-text-muted: var(--color-nav-muted);
+  --color-text-disabled: var(--color-nav-muted);
+  --color-hover: var(--color-nav-hover);
+  --color-accent: var(--color-nav-indicator);
+  --color-accent-subtle: var(--color-nav-active-bg);
+  --color-on-accent-subtle: var(--color-nav-text-strong);
+  --color-text-on-accent: var(--color-nav-bg);
+  --color-focus-ring: var(--color-nav-indicator);
+  --color-border: var(--color-nav-border);
+  --color-border-strong: var(--color-nav-muted);
+  --color-surface: var(--color-nav-surface);
+  --color-success: var(--color-nav-success);
+  --color-warning: var(--color-nav-warning);
+  --color-warning-bg: var(--color-nav-warning-bg);
+  --color-warning-border: var(--color-nav-warning);
+  --color-danger: var(--color-nav-danger);
+  --color-danger-bg: var(--color-nav-danger-bg);
+  --color-danger-border: var(--color-nav-danger);
+}
+.sidebar { --icon-size: 18px; width: 220px; min-width: 220px; background: var(--color-nav-bg); border-right: 1px solid var(--color-nav-border); display: flex; flex-direction: column; transition: width 0.22s cubic-bezier(.4,0,.2,1), min-width 0.22s cubic-bezier(.4,0,.2,1); flex-shrink: 0; position: relative; overflow: visible; z-index: 50; }
 .sidebar.collapsed { width: 52px; min-width: 52px; }
 .sidebar-inner { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
 
@@ -583,7 +626,7 @@ onUnmounted(() => {
    explicitement par ces mêmes règles. */
 .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-md); white-space: nowrap; position: relative; transition: background 0.12s; user-select: none; text-decoration: none; }
 .nav-item:hover { background: var(--color-hover); color: var(--color-text); }
-.nav-item.active { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 600; box-shadow: inset 3px 0 0 var(--color-accent); }
+.nav-item.active { background: var(--hue-subtle); color: var(--hue-ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--hue); }
 .nav-item .label { flex: 1; }
 .sidebar.collapsed .nav-item .label { opacity: 0; width: 0; }
 .sidebar.collapsed .nav-item { padding: 10px; justify-content: center; }
@@ -610,10 +653,10 @@ onUnmounted(() => {
 .sidebar.collapsed .submenu { display: none !important; }
 
 /* ── NIVEAU 2 : SUBMENU-ITEM ── */
-.submenu-item { display: flex; align-items: center; padding: 8px 14px 8px 44px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.12s; position: relative; user-select: none; text-decoration: none; }
+.submenu-item { display: flex; align-items: center; padding: 8px 14px 8px 50px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.12s; position: relative; user-select: none; text-decoration: none; }
 .submenu-item:hover { background: var(--color-hover); color: var(--color-text); }
-.submenu-item.active { color: var(--color-on-accent-subtle); font-weight: 600; background: var(--color-accent-subtle); box-shadow: inset 3px 0 0 var(--color-accent); }
-.submenu-item::before { content: ''; position: absolute; left: 28px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: currentColor; transform: translateY(-50%); opacity: 0.4; }
+.submenu-item.active { color: var(--hue-ink); font-weight: 600; background: var(--hue-subtle); box-shadow: inset 3px 0 0 var(--hue); }
+.submenu-item::before { content: ''; position: absolute; left: 25px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: currentColor; transform: translateY(-50%); opacity: 0.4; }
 .submenu-item.active::before { opacity: 1; }
 
 .submenu-item.has-children::before { display: none; }
@@ -625,17 +668,17 @@ onUnmounted(() => {
 /* ── NIVEAU 3 : SUB-SUBMENU ── */
 .sub-submenu { overflow: hidden; transition: max-height 0.2s cubic-bezier(.4,0,.2,1); background: transparent; }
 
-.sub-submenu-item { display: flex; align-items: center; padding: 7px 14px 7px 60px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.1s; position: relative; text-decoration: none; }
+.sub-submenu-item { display: flex; align-items: center; padding: 7px 14px 7px 66px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.1s; position: relative; text-decoration: none; }
 .sub-submenu-item:hover { background: var(--color-hover); color: var(--color-text); }
-.sub-submenu-item.active { color: var(--color-on-accent-subtle); font-weight: 600; background: var(--color-accent-subtle); box-shadow: inset 3px 0 0 var(--color-accent); }
-.sub-submenu-item::before { content: '–'; position: absolute; left: 44px; font-size: var(--text-xs); color: currentColor; opacity: 0.5; }
+.sub-submenu-item.active { color: var(--hue-ink); font-weight: 600; background: var(--hue-subtle); box-shadow: inset 3px 0 0 var(--hue); }
+.sub-submenu-item::before { content: '–'; position: absolute; left: 50px; font-size: var(--text-xs); color: currentColor; opacity: 0.5; }
 .sub-submenu-item.active::before { opacity: 1; }
 /* Contenu d'une entrée (libellé, pastille, compteur, icône des assistants) : MenuEntry.vue, le même à
    tous les niveaux. Ici, seulement sa place dans chaque sorte d'entrée : l'icône « lancer » d'une
    feuille `action` prend la place de la puce ou du tiret. */
 .sub-submenu-item:has(.menu-wizard-icon)::before, .submenu-item:has(.menu-wizard-icon)::before, .mini-popup-item:has(.menu-wizard-icon)::before { display: none; }
-.sub-submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 41px; }
-.submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 25px; }
+.sub-submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 47px; }
+.submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 21px; }
 .mini-popup-item :deep(.menu-wizard-icon) { margin: 0 -1px 0 -3px; }
 .label :deep(.menu-wizard-icon) { margin-right: 6px; vertical-align: -1px; }
 
@@ -652,7 +695,7 @@ onUnmounted(() => {
 .mini-popup-subitem:hover { background: var(--color-hover); color: var(--color-text); }
 
 /* ── MAIN ── */
-.topbar { background: var(--color-bg-canvas); border-bottom: 1px solid var(--color-border); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
+.topbar { background: var(--color-surface); border-bottom: 1px solid var(--color-border); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
 .topbar-title { font-size: var(--text-md); font-weight: 500; color: var(--color-text); display: flex; align-items: center; gap: 6px; }
 .breadcrumb-segment { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-muted); }
 
@@ -712,7 +755,15 @@ onUnmounted(() => {
 .breadcrumb-segment .icon { width: 16px; height: 16px; }
 .breadcrumb-last { color: var(--color-text); font-weight: 600; }
 .breadcrumb-sep { color: var(--color-text-disabled); font-size: var(--text-sm); margin: 0 2px; }
-.content { flex: 1; height: calc(var(--app-height) - 44px); overflow: hidden; position: relative; }
+.content { flex: 1; height: calc(var(--app-height) - 44px); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+
+/* Teinte de module (audit § 5, piste D) : pastille d'icône des rubriques racines, pleine pour la
+   rubrique de l'écran ; bande en tête de la zone principale. */
+.nav-hue-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px; background: var(--hue-subtle); color: var(--hue); --icon-size: 15px; transition: background 0.12s, color 0.12s; }
+.nav-group-header.is-current .nav-hue-icon, .nav-item.active .nav-hue-icon { background: var(--hue); color: var(--color-nav-bg); }
+.module-band { flex-shrink: 0; height: 4px; background: var(--hue); }
+.content > :deep(.split-panel-container) { flex: 1; min-height: 0; height: auto; }
+
 
 /* Empty states */
 .empty-state, .empty-state-card {

@@ -608,3 +608,11 @@ html.demo-instance {
   }
 }
 
+/* Teinte de module (audit § 5, piste D ; tokens.css « Teintes de module ») : posée sur une entrée
+   racine du menu et sur la zone principale, d'après `borderColor` du ui.json. Tout ce qui est
+   dedans lit --hue (barre, pastille pleine, bande), --hue-subtle (fond pâle) et --hue-ink (texte
+   sur ce fond). */
+.hue-teal { --hue: var(--hue-teal); --hue-subtle: var(--hue-teal-subtle); --hue-ink: var(--hue-teal-ink); }
+.hue-slate { --hue: var(--hue-slate); --hue-subtle: var(--hue-slate-subtle); --hue-ink: var(--hue-slate-ink); }
+.hue-violet { --hue: var(--hue-violet); --hue-subtle: var(--hue-violet-subtle); --hue-ink: var(--hue-violet-ink); }
+.hue-raspberry { --hue: var(--hue-raspberry); --hue-subtle: var(--hue-raspberry-subtle); --hue-ink: var(--hue-raspberry-ink); }

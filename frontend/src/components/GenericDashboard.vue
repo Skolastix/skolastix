@@ -260,7 +260,7 @@ watch(allResources, (now, before) => {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-lg);
-  padding: var(--spacing-lg);
+  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
   height: 100%;
   overflow: auto;
   box-sizing: border-box;
@@ -287,12 +287,13 @@ watch(allResources, (now, before) => {
 .dashboard-side { display: flex; flex-direction: column; gap: var(--spacing-lg); }
 .dashboard-card {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-card-border);
   border-radius: var(--radius-container);
+  box-shadow: var(--shadow-card);
   padding: var(--spacing-lg);
 }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--spacing-sm); }
-.card-title { font-size: var(--text-lg); font-weight: 600; color: var(--color-text); }
+.card-title { font-size: var(--text-lg); font-weight: 700; color: var(--color-text); }
 .card-link { border: none; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .todo-filter, .todo-hidden, .todo-empty { margin: var(--spacing-xs) 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .todo-empty { padding: var(--spacing-md) 0; color: var(--color-success); font-size: var(--text-lg); }

@@ -114,7 +114,7 @@
     </div>
 
     <!-- Conteneur de table avec scroll -->
-    <div class="table-wrapper" ref="tableWrapperRef" @scroll="onScroll">
+    <div class="table-wrapper" :class="{ 'is-scrolled': tableScrolled }" ref="tableWrapperRef" @scroll="onScroll">
       <table class="premium-table" :style="{ minWidth: totalTableWidth + 'px' }">
         <!-- table-layout: fixed résout normalement les largeurs de colonnes à partir des cellules de
              la PREMIÈRE ligne — avec un en-tête à sur-en-têtes (plusieurs <tr>, rowspan/colspan
@@ -176,7 +176,7 @@
                 v-else-if="cell.kind === 'column'"
                 :style="{ width: cell.column.width ? cell.column.width + 'px' : 'auto', ...(frozenLeftStyle(cell.index) || {}) }"
                 class="header-th"
-                :class="{ 'column-frozen': frozenLeftStyle(cell.index), 'column-frozen-last': isLastFrozenColumn(cell.index) }"
+                :class="{ 'column-frozen': frozenLeftStyle(cell.index), 'column-frozen-last': isLastFrozenColumn(cell.index), 'is-numeric': isNumericColumn(cell.column.key), 'is-sorted': sortBy === cell.column.key }"
                 :rowspan="cell.rowspan"
                 :aria-sort="sortBy === cell.column.key ? (sortDesc ? 'descending' : 'ascending') : undefined"
                 :draggable="!columnGroupsActive"
@@ -211,8 +211,13 @@
                          réserver sa place, le libellé profite de l'espace libéré (la largeur de la
                          colonne, elle, reste calculée comme avant — voir App.vue::buildColumnsConfig,
                          qui prévoit déjà une marge pour cet indicateur qu'il soit affiché ou non). -->
+                    <!-- Flèche de tri : pleine sur la colonne triée ; sur une autre colonne triable,
+                         au survol seulement (indice du clic possible), sans réserver sa place. -->
                     <span class="sort-indicator" v-if="sortBy === cell.column.key">
                       <BaseIcon :name="sortDesc ? 'arrow-down' : 'arrow-up'" />
+                    </span>
+                    <span class="sort-indicator sort-hint" v-else-if="isColumnSortable(cell.column.key)" aria-hidden="true">
+                      <BaseIcon name="arrow-up" />
                     </span>
                   </component>
                 </div>
@@ -2008,10 +2013,21 @@ const overscan = 10; // Nombre de lignes pré-rendues hors écran
 
 const scrollTop = ref(0);
 
+// Tableau défilé vers le bas : l'en-tête, figé, porte une ombre légère qui le détache des lignes.
+const tableScrolled = ref(false);
+
 function onScroll(e: Event) {
+  const top = (e.target as HTMLElement).scrollTop;
+  tableScrolled.value = top > 0;
   if (isVirtualMode.value) {
-    scrollTop.value = (e.target as HTMLElement).scrollTop;
+    scrollTop.value = top;
   }
+}
+
+// Colonne numérique (nombre, durée) : libellé calé à droite, comme ses valeurs.
+function isNumericColumn(key: string): boolean {
+  const type = getFieldDef(key)?.type;
+  return type === 'number' || type === 'duration';
 }
 
 const virtualStartIndex = computed(() => {
@@ -2672,7 +2688,8 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   gap: 8px;
   padding: 4px 12px;
   border-bottom: 1px solid var(--color-border);
-  background-color: var(--color-bg-muted);
+  /* Même fond blanc que la carte qui porte la liste : pas de fond teinté. */
+  background-color: var(--color-surface);
 }
 
 .list-actions-left {
@@ -2895,7 +2912,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 }
 
 .header-tr {
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-surface);
 }
 
 .header-th {
@@ -2907,13 +2924,14 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
      d'où l'icône de gestion des colonnes qui semblait "détachée" du reste de l'en-tête au scroll. */
   position: sticky;
   top: 0;
-  background-color: var(--color-bg-muted);
-  backdrop-filter: blur(8px);
+  /* En-tête blanc comme la carte, libellés à l'encre du module (audit § 5, piste D) : sarcelle
+     foncé dans Klepsydrix ; texte secondaire hors de la zone principale (fenêtre). */
+  background-color: var(--color-surface);
   z-index: 10;
-  color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  padding: 8px 5px;
+  color: var(--hue-ink, var(--color-text-secondary));
+  font-size: var(--text-xs);
+  font-weight: 700;
+  padding: 9px 10px;
   user-select: none;
   /* box-shadow inset plutôt que border-right/border-bottom : sous border-collapse, une cellule à
      rowspan (colonne sans groupe, étirée sur toute la hauteur de l'en-tête) et une cellule à
@@ -2926,7 +2944,13 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
      secondaire : plus besoin de distinguer "dernière ligne d'en-tête" (ex-.header-tr-last) pour la
      séparation avec le corps du tableau — une cellule à rowspan porte déjà son propre bord bas
      exactement là où elle se termine, qu'elle couvre une ou plusieurs lignes d'en-tête. */
-  box-shadow: inset -1px -1px 0 0 var(--color-border-strong);
+  /* Un seul filet, en bas : plus de filets verticaux entre colonnes (la liste ne doit pas
+     ressembler à un tableur ; la poignée de redimensionnement apparaît au survol). */
+  box-shadow: inset 0 -1px 0 0 var(--color-border-strong);
+}
+
+.table-wrapper.is-scrolled .header-th {
+  box-shadow: inset 0 -1px 0 0 var(--color-border-strong), var(--shadow-sm);
 }
 
 .header-th:hover {
@@ -2945,7 +2969,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .th-content {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   cursor: pointer;
   transition: color var(--transition-fast);
@@ -2961,7 +2985,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 .th-sort-btn {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   width: 100%;
   min-width: 0;
@@ -3011,6 +3035,25 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 
 .resize-handle:hover {
   background-color: var(--color-accent);
+}
+
+/* Colonne numérique : libellé calé à droite, comme ses valeurs. */
+.header-th.is-numeric .th-content,
+.header-th.is-numeric .th-sort-btn {
+  justify-content: flex-end;
+}
+
+/* Frontière entre colonnes : visible au survol de l'en-tête seulement, là où l'on redimensionne. */
+.header-th:hover .resize-handle {
+  background-color: var(--color-border-strong);
+}
+
+.sort-indicator.sort-hint {
+  display: none;
+  color: var(--color-text-muted);
+}
+.th-content:hover .sort-indicator.sort-hint {
+  display: inline-flex;
 }
 
 /* Filtres */
@@ -3080,7 +3123,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   text-align: center;
   position: sticky;
   right: 0;
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-surface);
   z-index: 11;
   border-left: 1px solid var(--color-border);
 }
@@ -3167,7 +3210,7 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   gap: 8px;
   padding: 4px 12px;
   border-top: 1px solid var(--color-border);
-  background-color: var(--color-bg-subtle);
+  background-color: var(--color-surface);
   /* R6 : le pied tient sur une ligne. Panneau étroit : les libellés « Afficher / par page » et
      « Page x sur y » s'effacent (le sélecteur garde son nom accessible par son <label>), les
      boutons de page restent. */
@@ -3554,7 +3597,7 @@ input:checked + .inline-slider:before {
 }
 
 /* Icônes du jeu commun (BaseIcon, R5) et cibles de 24 px (R6) */
-.sort-indicator { --icon-size: 12px; display: inline-flex; color: var(--color-accent); }
+.sort-indicator { --icon-size: 12px; display: inline-flex; color: var(--hue, var(--color-accent)); }
 .tree-mode-toggle-btn { --icon-size: 14px; }
 .toolbar-compact-only { --icon-size: 12px; display: inline-flex; align-items: center; gap: 2px; }
 

@@ -8,6 +8,8 @@
  *      couleur il a : changer de charte revient à changer les affectations ci-dessous.
  *
  * Accent retenu le 2026-12-23 : « sarcelle » #0F766E (aucun bleu : le DSFR est réservé à l'État).
+ * Ambiance (audit § 5, pistes A puis D) : neutres « brume » teintés de sarcelle, fond de page teinté
+ * sous des cartes blanches détachées par une ombre, menu latéral clair, une teinte par module.
  * Contrastes vérifiés (WCAG 2.1 AA, RGAA 3.2/3.3) : textes ≥ 4,5:1 sur canvas, subtle, muted et
  * accent-subtle ; bordure de champ et anneau de focus ≥ 3:1.
  *
@@ -31,8 +33,22 @@
   --zinc-900: #18181B;
   --zinc-950: #09090B;
 
+  /* « Brume » : gris légèrement teintés de sarcelle (thème clair), pour que l'accent ne soit plus
+     posé sur des gris froids. */
+  --mist-25: #F6F9F8;
+  --mist-50: #F2F6F5;
+  --mist-75: #EAF1EF;
+  --mist-100: #E1EAE8;
+  --mist-200: #CBD8D5;
+  --mist-300: #A9B7B4;
+  --mist-450: #7A8B86;
+  --mist-500: #5B6E6B;
+  --mist-700: #34474A;
+  --mist-900: #11201E;
+
   --teal-50: #F0FDFA;
   --teal-75: #E3F1EF;
+  --teal-80: #DDF0EC;
   --teal-100: #CCFBF1;
   --teal-150: #CFE8E4;
   --teal-200: #A7D8D1;
@@ -42,6 +58,27 @@
   --teal-800: #115E59;
   --teal-900: #134E4A;
   --teal-950: #0B3532;
+
+  /* Teintes de module (piste D) : ardoise, violet, framboise — jamais de bleu (DSFR) ni de rouge
+     (réservé aux erreurs) pour un module. */
+  --slate-100: #E6EAF0;
+  --slate-300: #94A3B8;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-900: #1E293B;
+  --slate-200: #E2E8F0;
+  --violet-100: #EEE7FD;
+  --violet-300: #A78BFA;
+  --violet-700: #6D28D9;
+  --violet-800: #5B21B6;
+  --violet-950: #2E1065;
+  --violet-50: #EDE9FE;
+  --raspberry-100: #FCE7F0;
+  --raspberry-300: #F472B6;
+  --raspberry-700: #BE185D;
+  --raspberry-800: #9D174D;
+  --raspberry-950: #500724;
+  --raspberry-50: #FCE7F3;
 
   --red-50: #FEF2F2;
   --red-200: #FECACA;
@@ -66,30 +103,31 @@
 
   /* ---------- Jetons sémantiques : thème clair ---------- */
   /* Surfaces */
-  --color-bg-canvas: var(--zinc-0);        /* fond de page */
-  --color-bg-subtle: var(--zinc-25);       /* menu latéral, barre supérieure, en-têtes de tableau */
-  --color-bg-muted: var(--zinc-50);        /* zones secondaires, pistes, puces neutres */
-  --color-surface: var(--zinc-0);          /* cartes, champs de saisie */
+  --color-bg-canvas: var(--mist-50);       /* fond de page, sous les cartes */
+  --color-bg-subtle: var(--mist-25);       /* en-têtes de tableau, zones discrètes d'une carte */
+  --color-bg-muted: var(--mist-75);        /* zones secondaires, pistes, puces neutres */
+  --color-surface: var(--zinc-0);          /* cartes, panneaux, champs de saisie, barre supérieure */
   --color-surface-raised: var(--zinc-0);   /* menus, modales, notifications (avec ombre) */
-  --color-hover: var(--zinc-50);           /* survol d'une ligne, d'un élément de menu */
-  --color-overlay: rgba(9, 9, 11, 0.5);    /* voile derrière une modale */
+  --color-hover: var(--mist-75);           /* survol d'une ligne, d'un élément de menu */
+  --color-overlay: rgba(17, 32, 30, 0.5);  /* voile derrière une modale */
 
   /* Bordures */
-  --color-border: var(--zinc-100);         /* séparateurs décoratifs, contours de carte */
-  --color-border-strong: var(--zinc-200);  /* séparateurs qui doivent rester lisibles, boutons neutres */
-  --color-border-control: var(--zinc-400); /* bordure de champ : ≥ 3:1 (RGAA 3.3) */
+  --color-border: var(--mist-100);         /* séparateurs décoratifs (lignes de tableau, groupes) */
+  --color-border-strong: var(--mist-200);  /* séparateurs qui doivent rester lisibles, boutons neutres */
+  --color-border-control: var(--mist-450); /* bordure de champ : ≥ 3:1 sur la carte et sur le fond */
+  --color-card-border: transparent;        /* contour des cartes : l'ombre les détache du fond */
 
   /* Textes */
-  --color-text: var(--zinc-900);
-  --color-text-secondary: var(--zinc-700);
-  --color-text-muted: var(--zinc-500);     /* ≥ 4,5:1 même sur --color-bg-muted */
-  --color-text-disabled: var(--zinc-300);
+  --color-text: var(--mist-900);
+  --color-text-secondary: var(--mist-700);
+  --color-text-muted: var(--mist-500);     /* ≥ 4,5:1 même sur --color-bg-muted et --color-accent-subtle */
+  --color-text-disabled: var(--mist-300);
   --color-text-on-accent: var(--zinc-0);
 
   /* Accent (sarcelle) : action principale, sélection, liens, focus — rien d'autre */
   --color-accent: var(--teal-700);
   --color-accent-hover: var(--teal-800);
-  --color-accent-subtle: var(--teal-75);        /* fond d'un élément sélectionné ou actif */
+  --color-accent-subtle: var(--teal-80);        /* fond d'un élément sélectionné ou actif */
   --color-accent-subtle-hover: var(--teal-150);
   --color-accent-border: var(--teal-200);       /* contour d'une puce ou d'un badge d'accent */
   --color-on-accent-subtle: var(--teal-800);    /* texte posé sur --color-accent-subtle */
@@ -110,10 +148,46 @@
   --color-info-bg: var(--color-accent-subtle);
   --color-info-border: var(--color-accent-border);
 
-  /* Ombres : réservées aux éléments flottants */
-  --shadow-sm: 0 1px 2px 0 rgba(9, 9, 11, 0.05);
-  --shadow-md: 0 4px 8px -2px rgba(9, 9, 11, 0.10), 0 2px 4px -2px rgba(9, 9, 11, 0.06);
-  --shadow-lg: 0 12px 24px -6px rgba(9, 9, 11, 0.14), 0 4px 8px -4px rgba(9, 9, 11, 0.08);
+  /* Menu latéral : surface claire (piste D ; la piste A l'avait faite sarcelle foncé, jugé trop
+     prenant). NotebooksTree.vue redéfinit sur .sidebar les jetons sémantiques à partir de ceux-ci :
+     tout ce qui est posé dans le menu suit sans règle particulière. */
+  --color-nav-bg: var(--zinc-0);
+  --color-nav-surface: var(--zinc-0);      /* pastilles, bouton de repli */
+  --color-nav-text: var(--mist-700);
+  --color-nav-text-strong: var(--mist-900);
+  --color-nav-muted: var(--mist-500);
+  --color-nav-hover: var(--mist-75);
+  --color-nav-active-bg: var(--teal-80);
+  --color-nav-indicator: var(--teal-700);  /* focus, logo */
+  --color-nav-border: var(--mist-100);
+  --color-nav-success: var(--green-700);
+  --color-nav-warning: var(--amber-700);
+  --color-nav-danger: var(--red-700);
+  --color-nav-danger-bg: var(--red-50);
+  --color-nav-warning-bg: var(--amber-50);
+
+  /* Teintes de module (piste D) : déclarées par chaque module sur la racine de son menu
+     (`borderColor` dans ui.json, par NOM : teal, slate, violet, raspberry), jamais par un code
+     libre. Chacune : la teinte (barre, pastille pleine, bande ; ≥ 3:1 sur blanc), un fond pâle et
+     une encre lisible sur ce fond (≥ 4,5:1). Elles servent au repérage, jamais à l'action. */
+  --hue-teal: var(--teal-700);
+  --hue-teal-subtle: var(--teal-80);
+  --hue-teal-ink: var(--teal-800);
+  --hue-slate: var(--slate-600);
+  --hue-slate-subtle: var(--slate-100);
+  --hue-slate-ink: var(--slate-700);
+  --hue-violet: var(--violet-700);
+  --hue-violet-subtle: var(--violet-100);
+  --hue-violet-ink: var(--violet-800);
+  --hue-raspberry: var(--raspberry-700);
+  --hue-raspberry-subtle: var(--raspberry-100);
+  --hue-raspberry-ink: var(--raspberry-800);
+
+  /* Ombres : éléments flottants (sm, md, lg) et cartes posées sur le fond (card) */
+  --shadow-sm: 0 1px 2px 0 rgba(17, 32, 30, 0.06);
+  --shadow-md: 0 4px 8px -2px rgba(17, 32, 30, 0.10), 0 2px 4px -2px rgba(17, 32, 30, 0.06);
+  --shadow-lg: 0 12px 24px -6px rgba(17, 32, 30, 0.14), 0 4px 8px -4px rgba(17, 32, 30, 0.08);
+  --shadow-card: 0 1px 2px rgba(17, 32, 30, 0.06), 0 4px 14px rgba(17, 32, 30, 0.06);
 
   /* Typographie (R4) : Inter hébergée localement, six tailles, rien sous 12 px */
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -125,9 +199,9 @@
   --text-xl: 20px;
   --text-2xl: 24px;
 
-  /* Formes (R6) : trois rayons */
-  --radius-control: 4px;     /* champs, boutons, cases */
-  --radius-container: 8px;   /* cartes, menus, modales, notifications */
+  /* Formes (R6, adoucies par l'ambiance « sarcelle assumé ») : trois rayons */
+  --radius-control: 6px;     /* champs, boutons, cases */
+  --radius-container: 12px;  /* cartes, menus, modales, notifications */
   --radius-pill: 9999px;     /* étiquettes, badges, pastilles */
 
   /* Cible minimale d'un élément cliquable (WCAG 2.2, critère 2.5.8) */
@@ -157,6 +231,35 @@
   --color-border: var(--zinc-700);
   --color-border-strong: var(--zinc-600);
   --color-border-control: var(--zinc-500);
+  --color-card-border: var(--zinc-800);
+
+  --color-nav-bg: var(--zinc-850);
+  --color-nav-surface: var(--zinc-800);
+  --color-nav-text: var(--zinc-200);
+  --color-nav-text-strong: var(--zinc-25);
+  --color-nav-muted: var(--zinc-300);
+  --color-nav-hover: var(--zinc-800);
+  --color-nav-active-bg: var(--teal-900);
+  --color-nav-indicator: var(--teal-400);
+  --color-nav-border: var(--zinc-700);
+  --color-nav-success: var(--green-400);
+  --color-nav-warning: var(--amber-400);
+  --color-nav-danger: var(--red-400);
+  --color-nav-danger-bg: var(--red-950);
+  --color-nav-warning-bg: var(--amber-950);
+
+  --hue-teal: var(--teal-400);
+  --hue-teal-subtle: var(--teal-900);
+  --hue-teal-ink: var(--teal-100);
+  --hue-slate: var(--slate-300);
+  --hue-slate-subtle: var(--slate-900);
+  --hue-slate-ink: var(--slate-200);
+  --hue-violet: var(--violet-300);
+  --hue-violet-subtle: var(--violet-950);
+  --hue-violet-ink: var(--violet-50);
+  --hue-raspberry: var(--raspberry-300);
+  --hue-raspberry-subtle: var(--raspberry-950);
+  --hue-raspberry-ink: var(--raspberry-50);
 
   --color-text: var(--zinc-25);
   --color-text-secondary: var(--zinc-200);
@@ -186,6 +289,7 @@
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 12px 24px -6px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* ---------- Thème strict : fort contraste, angles droits ---------- */
@@ -200,6 +304,24 @@
   --color-border: var(--zinc-900);
   --color-border-strong: var(--zinc-950);
   --color-border-control: var(--zinc-950);
+  --color-card-border: var(--zinc-900);
+  --shadow-card: none;
+
+  /* Menu clair, à fort contraste */
+  --color-nav-bg: var(--zinc-0);
+  --color-nav-surface: var(--zinc-0);
+  --color-nav-text: var(--zinc-900);
+  --color-nav-text-strong: var(--zinc-950);
+  --color-nav-muted: var(--zinc-700);
+  --color-nav-hover: var(--zinc-100);
+  --color-nav-active-bg: var(--teal-100);
+  --color-nav-indicator: var(--teal-800);
+  --color-nav-border: var(--zinc-900);
+  --color-nav-success: var(--green-700);
+  --color-nav-warning: var(--amber-700);
+  --color-nav-danger: var(--red-700);
+  --color-nav-danger-bg: var(--red-50);
+  --color-nav-warning-bg: var(--amber-50);
 
   --color-text: var(--zinc-950);
   --color-text-secondary: var(--zinc-900);

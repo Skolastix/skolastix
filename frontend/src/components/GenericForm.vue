@@ -2212,7 +2212,10 @@ function handleDelete() {
   padding-top: 16px;
 }
 
-.btn-delete {
+/* Bouton Supprimer du pied de fiche, poussé à gauche. Limité à .form-actions : cette feuille de
+   style n'est pas « scoped », et la règle seule décentrait la poubelle de la colonne d'actions des
+   listes (.btn-action.btn-delete, GenericListRow.vue). */
+.form-actions .btn-delete {
   margin-right: auto;
 }
 
@@ -2249,7 +2252,6 @@ function handleDelete() {
   width: 100%;
   height: 100%;
   background-color: var(--color-surface);
-  border-left: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
 }
@@ -2262,14 +2264,16 @@ function handleDelete() {
 }
 
 .generic-form-inline .form-header {
-  background-color: var(--color-bg-subtle);
+  background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   padding: 14px 20px;
 }
 
+/* Titre de la fiche : il nomme l'enregistrement, il doit se voir (audit § 5, piste A). */
 .generic-form-inline .form-title {
   color: var(--color-text);
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .generic-form-inline .form-body {
@@ -2458,7 +2462,9 @@ function handleDelete() {
 .form-notebook-tab-active {
   color: var(--color-text);
   font-weight: 600;
-  border-bottom-color: var(--color-accent);
+  /* Teinte du module de l'écran (audit § 5, piste D) ; l'accent dans une fenêtre hors de la zone
+     principale. */
+  border-bottom-color: var(--hue, var(--color-accent));
 }
 
 .separator-hr {

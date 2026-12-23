@@ -5,15 +5,14 @@
     "insert": [
       {
         "id": "timetable_root",
+        "borderColor": "teal",
         "icon": "calendar",
         "title": "Emploi du temps",
-        "borderColor": "#3B82F6",
         "children": [
           {
             "id": "timetable_viewer",
             "icon": "search",
             "title": "Visualiseur",
-            "borderColor": "#3B82F6",
             "panels": [
               {
                 "id": "main_grid",
@@ -26,7 +25,6 @@
             "id": "classrooms_setting",
             "icon": "building",
             "title": "Salles",
-            "borderColor": "#06B6D4",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -182,7 +180,6 @@
             "id": "materials_setting",
             "icon": "wrench",
             "title": "Matériels",
-            "borderColor": "#3B82F6",
             "layout": "VERTICAL",
             "panels": [
               {
@@ -298,12 +295,10 @@
             "id": "courses_setting",
             "icon": "book",
             "title": "Cours",
-            "borderColor": "#F43F5E",
             "children": [
               {
                 "id": "courses_list_tab",
                 "title": "Liste",
-                "borderColor": "#F43F5E",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -501,7 +496,6 @@
               {
                 "id": "courses_preferences_tab",
                 "title": "Vœux",
-                "borderColor": "#F43F5E",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -544,7 +538,6 @@
               {
                 "id": "courses_constraints_tab",
                 "title": "Contraintes",
-                "borderColor": "#F43F5E",
                 "layout": "VERTICAL",
                 "panels": [
                   {
@@ -663,7 +656,6 @@
       {
         "id": "subjects_constraints_tab",
         "title": "Contraintes 2 à 2",
-        "borderColor": "#EC4899",
         "layout": "VERTICAL",
         "panels": [
           {
@@ -1437,7 +1429,6 @@
         "id": "week_calendars_setting",
         "icon": "calendar",
         "title": "Calendrier des semaines",
-        "borderColor": "#8B5CF6",
         "panels": [
           {
             "id": "week_calendars_list",
@@ -1460,7 +1451,6 @@
         "id": "alternations_setting",
         "icon": "calendar",
         "title": "Alternances",
-        "borderColor": "#8B5CF6",
         "panels": [
           {
             "id": "alternations_list",
@@ -1515,7 +1505,6 @@
         "id": "modalities_setting",
         "icon": "box",
         "title": "Modalités de cours",
-        "borderColor": "#6B7280",
         "panels": [
           {
             "id": "modalities_list",

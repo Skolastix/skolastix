@@ -45,6 +45,25 @@ class TestRealUiJson:
         data = menus_for_output(assembled_ui())
         validate_menu_ids(data)
 
+    def test_module_hue_only_on_menu_roots_and_from_the_palette(self):
+        # Teinte de module (architecture.md § 30, « Une couleur par module ») : `borderColor` se
+        # pose sur une racine du menu, par un NOM de la palette contrôlée de tokens.css — jamais un
+        # code libre (contrastes non garantis), jamais sur une entrée plus profonde (une seule
+        # teinte par module). Le frontend retomberait sinon en silence sur l'ardoise.
+        from backend.app.core.modules.ui import assembled_ui, menus_for_output
+        allowed = {"teal", "slate", "violet", "raspberry"}
+        data = menus_for_output(assembled_ui())
+        bad = [f"{n.get('id')}: {n['borderColor']!r}" for n in data if "borderColor" in n and n["borderColor"] not in allowed]
+        assert not bad, bad
+
+        def deeper(nodes, depth):
+            for node in nodes or []:
+                if isinstance(node, dict):
+                    if depth > 0 and "borderColor" in node:
+                        yield node.get("id")
+                    yield from deeper(node.get("children"), depth + 1)
+        assert list(deeper(data, 0)) == []
+
     def test_every_screen_target_exists(self):
         # Les tuiles du tableau de bord (et tout élément qui ouvre un écran) le désignent par l'id
         # de sa feuille de menu (`"screen": "teachers_setting"`). Aplatir un menu (retirer un

@@ -963,10 +963,124 @@ ainsi :
 critères, lecteurs d'écran) : les chapitres 2 et 3 sont mis en œuvre. Restes connus : le clavier
 sur les colonnes et le mode virtuel de la liste (lot 6), la liste en panneau étroit (lot 8).
 
-**Avant d'écrire du code**, conformément au cycle d'évolution du projet :
+**Règles durables reportées** dans `specs/architecture.md` (jetons et icônes au § 30, contrat
+d'accessibilité au § 31, widgets de relation au § 31.E) et dans `specs/spec.md` (« Champs de saisie
+des fiches »).
 
-- reporter dans `specs/architecture.md` les règles qui deviennent durables. C'est fait pour les
-  jetons de couleur et la bibliothèque d'icônes (§ 30) ; reste le contrat d'accessibilité des
-  widgets (`inputId`, `aria-*`) ;
-- décrire dans `specs/spec.md` les comportements fonctionnels nouveaux du many2many (« Rechercher
-  plus… », création à la volée).
+---
+
+## 5. Ambiance générale : trois pistes
+
+*Ajouté le 2026-12-23, après la mise en œuvre des chapitres 1 à 3.* Constat partagé une fois tout
+cela livré : l'interface est correcte, accessible, mais **lugubre** — une succession de gris avec
+un ou deux traits de sarcelle. Les maquettes ci-dessous montrent l'état actuel, puis trois pistes,
+sur deux écrans réels (tableau de bord ; liste et fiche des enseignants). Le contenu est
+strictement le même d'une maquette à l'autre : seule la charte change.
+
+*Sources : [`audit_design_rgaa/maquettes-ambiance.html`](audit_design_rgaa/maquettes-ambiance.html),
+images produites par `capture.mjs`.*
+
+### 5.1 Diagnostic
+
+Le sarcelle n'est pas en cause ; c'est son dosage, et tout ce qui l'entoure.
+
+1. **Aucun plan.** Dans `tokens.css`, le fond de page, les cartes et les champs valent tous
+   `zinc-0` (blanc pur), le menu latéral `zinc-25` (quasi blanc). Rien ne distingue la page de ce
+   qui est posé dessus.
+2. **Les filets font tout le travail.** Faute de fonds, chaque carte, cellule et champ est cerné
+   de gris : l'écran ressemble à un fil de fer.
+3. **Gris froids.** La gamme `zinc` tire vers le bleu-gris ; avec un sarcelle foncé et sourd
+   (`#0F766E`), l'effet est clinique.
+4. **L'accent n'occupe aucune surface** : un soulignement d'onglet, l'élément de menu actif, des
+   liens. Aucun bouton plein.
+5. **Pas de hiérarchie typographique** : titres d'écran et de fiche au corps du texte (13–15 px).
+6. **Grands vides blancs** sur les écrans peu remplis.
+
+Seules les étiquettes de matière, aux couleurs des données, donnent un peu de vie.
+
+![Aujourd'hui](audit_design_rgaa/amb-0-actuel.png)
+
+### 5.2 Piste A — Sarcelle assumé
+
+Gris teintés de sarcelle, fond de page teinté, cartes blanches posées par une ombre douce au lieu
+de filets, menu latéral sarcelle foncé, titre d'écran avec une phrase d'état, boutons principaux
+pleins, barre d'accent sur la ligne choisie. Ne touche que les jetons, la coquille et quelques
+composants transverses.
+
+![Piste A — Sarcelle assumé](audit_design_rgaa/amb-a-sarcelle.png)
+
+### 5.3 Piste B — Chaleur
+
+Neutres chauds (beige gris), seconde couleur corail pour l'action et les mises en avant, formes
+plus rondes, boutons en pilule, menu clair. Plus accueillant, moins « logiciel d'administration ».
+Point d'attention : le corail voisine avec le rouge des alertes et avec les couleurs des données.
+
+![Piste B — Chaleur](audit_design_rgaa/amb-b-chaleur.png)
+
+### 5.4 Piste C — Une couleur par rubrique (sur la base de A)
+
+Chaque rubrique du menu a sa teinte (Ressources bleu, Emploi du temps violet, Pré-rentrée ambre,
+Import / exports cyan, Paramètres ardoise) : pastille d'icône du menu, bande et icône en tête
+d'écran, onglet actif, ligne choisie ; au tableau de bord, chaque étape porte la teinte de sa
+rubrique. Le sarcelle reste la couleur des actions. Les teintes ne portent jamais seules une
+information (RGAA 3.1) : texte et icône les doublent.
+
+![Piste C — Une couleur par rubrique](audit_design_rgaa/amb-c-rubriques.png)
+
+### 5.5 Recommandation et décision
+
+**Recommandation : A comme socle, enrichi de C.** A corrige la cause profonde (plans, filets,
+accent invisible, titres) ; C apporte de la couleur qui a un sens. B est un changement de ton, à
+retenir si l'on veut un produit plus chaleureux que professionnel.
+
+> **Décision (2026-12-23) : piste A seule, pour le moment** ; C reste possible ensuite.
+> **Mise en œuvre le 2026-12-23** (`architecture.md` § 30, « Ambiance ») : neutres « brume »
+> teintés de sarcelle, fond de page teinté, panneaux en cartes ombrées (`SplitPanel`), menu latéral
+> sarcelle foncé par redéfinition locale des jetons, titre d'écran (retiré ensuite, voir § 5.6),
+> titre de fiche agrandi, barre
+> d'accent sur la ligne choisie, rayons de 6 et 12 px. Thème sombre : menu sarcelle très foncé,
+> cartes cernées ; thème strict : menu clair, cartes cernées, angles droits. Contrastes vérifiés
+> dans la page : textes ≥ 4,5:1 (texte discret 4,57:1 au plus bas, sur fond de sélection),
+> bordure de champ ≥ 3:1 sur la carte (3,58:1) comme sur le fond (3,29:1), menu ≥ 6:1.
+> Écart avec la maquette : la phrase d'état sous le titre d'écran (« 40 enseignants · 3 sans
+> discipline ») et le bouton « Ajouter » d'en-tête ne sont pas faits ; ils demandent des données
+> propres à chaque écran.
+
+### 5.6 Piste D — Une couleur par module
+
+*Ajouté le 2026-12-23, après la mise en œuvre de A.* Retour sur A : le menu sarcelle foncé est
+**trop prenant**. La piste C avait été écartée parce qu'elle donnait plusieurs couleurs à
+l'intérieur d'un même module ; l'intention est plutôt **une couleur par module** de la suite
+Skolastix (Klepsydrix pour l'emploi du temps, puis Notes, Absences…).
+
+**Décisions du 2026-12-23 :**
+- **Klepsydrix reste sarcelle**, et **tout ce qui est codé aujourd'hui lui appartient**
+  (Ressources, Emploi du temps, Pré-rentrée) ;
+- **pas de rouge** pour un module (il se lirait comme une alerte : c'est la couleur des erreurs et
+  des points « bloquant ») ni de **bleu** (DSFR) : les modules à venir prendront par exemple le
+  violet (Notes) et le framboise (Absences).
+
+**Principes de la maquette** (base de A, menu clair) :
+- menu groupé par module, un titre de section par module ; pastille d'icône à la teinte du module ;
+  l'entrée active prend la pastille pleine, un fond pâle et une barre de la teinte ;
+- les entrées communes à la suite (Tableau de bord, Import / exports, Paramètres) sont en ardoise ;
+- en tête d'écran, une bande et une icône de la teinte, et le nom du module au-dessus du titre ;
+  l'onglet actif prend la teinte ;
+- **la teinte sert au repérage, jamais à l'action** : boutons, case cochée, ligne choisie restent
+  sarcelle dans tous les modules ; les couleurs d'état gardent leur sens partout ;
+- côté code, un module déclarerait sa teinte dans son `ui.json` par un nom de palette contrôlée
+  (`teal`, `violet`…), jamais un code libre, pour garantir les contrastes.
+
+*Source : [`audit_design_rgaa/maquettes-modules.html`](audit_design_rgaa/maquettes-modules.html)
+(mêmes écrans que les pistes A à C, plus un écran fictif du module Notes).*
+
+![Piste D — Une couleur par module](audit_design_rgaa/mod-d-modules.png)
+
+> **Retenue et mise en œuvre le 2026-12-23**, à la place du menu sarcelle foncé de A (le reste de
+> A demeure : fond teinté, cartes, titres d'écran). Écarts avec la maquette, décidés à la relecture :
+> **ni icône ni nom du module, ni titre d'écran au-dessus des cartes** (place perdue ; le fil
+> d'Ariane garde le `<h1>`), seule la **bande** reste ; pas de
+> titre de section « Klepsydrix » dans le menu tant qu'il n'existe qu'un module. La teinte est
+> déclarée par la clé existante `borderColor` du `ui.json`, sur la racine du menu, par nom de palette
+> (`architecture.md` § 30, « Une couleur par module » ; `spec.md` § 16). Contrastes vérifiés dans la
+> page : encre sur fond pâle ≥ 6,4:1, teinte sur blanc ≥ 5,4:1 pour les quatre teintes.
