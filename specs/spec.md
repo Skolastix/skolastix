@@ -618,7 +618,7 @@ tout import : correspondance, test, import. Sans effet quand le curseur est dans
 
 ### Champs de saisie des fiches
 
-*Statut : implémenté (décembre 2026), chapitre 3 de [l'audit de design et RGAA](audit_design_rgaa.md).*
+*Statut : implémenté (décembre 2026), chapitre 3 de [l'audit de design et RGAA](archive/audit_design_rgaa.md).*
 Mécanismes : [architecture.md § 31.E](architecture.md).
 
 **Choisir un enregistrement lié (many2one, many2many).** La frappe filtre la liste sans tenir compte

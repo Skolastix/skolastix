@@ -23,7 +23,9 @@ Contexte du projet, à lire avant d'intervenir :
     [plan_instance_demo.md](specs/archive/plan_instance_demo.md) (instance de démonstration
     publique : un booléen d'instance, compte partagé dans le groupe « Gestionnaire »),
     [plan_import_export.md](specs/archive/plan_import_export.md) (import et export génériques façon
-    Odoo, droits appliqués à toute lecture de l'ORM, lots 0 à 3) et
+    Odoo, droits appliqués à toute lecture de l'ORM, lots 0 à 3),
+    [audit_design_rgaa.md](specs/archive/audit_design_rgaa.md) (audit de design et d'accessibilité
+    RGAA, revue des widgets, ambiance et couleur par module, avec maquettes avant/après) et
     [teacher-assignment-proposal.md](specs/archive/teacher-assignment-proposal.md) (conception de
     l'affectation automatique des enseignants).
 - Principes de développement : section ci-dessous.

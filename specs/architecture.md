@@ -7286,7 +7286,7 @@ de l'API, du solveur, sans régler le cas des fichiers d'un autre logiciel).
 ## 30. Charte graphique : jetons, typographie, icônes
 
 Mise en œuvre le 2026-12-23 des recommandations R1 à R6 de l'audit design
-([audit_design_rgaa.md](audit_design_rgaa.md), § 1.4, maquettes avant/après comprises). Ce
+([audit_design_rgaa.md](archive/audit_design_rgaa.md), § 1.4, maquettes avant/après comprises). Ce
 paragraphe fixe les règles durables ; l'audit garde le constat et la justification.
 
 ### A. Jetons de couleur à deux niveaux (`frontend/src/assets/tokens.css`)
@@ -7428,7 +7428,7 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
 ## 31. Accessibilité (RGAA 4.1, niveau AA)
 
 Mise en œuvre le 2026-12-23 des recommandations du chapitre 2 de l'audit
-([audit_design_rgaa.md](audit_design_rgaa.md), avec ses maquettes). Ce paragraphe fixe les
+([audit_design_rgaa.md](archive/audit_design_rgaa.md), avec ses maquettes). Ce paragraphe fixe les
 mécanismes réutilisables ; tout nouveau composant s'y conforme.
 
 ### A. Structure de page

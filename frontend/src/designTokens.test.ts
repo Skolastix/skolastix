@@ -1,4 +1,4 @@
-// Garde des jetons de design (R1 de l'audit specs/audit_design_rgaa.md, architecture.md § 30) :
+// Garde des jetons de design (R1 de l'audit specs/archive/audit_design_rgaa.md, architecture.md § 30) :
 // aucune couleur écrite en dur hors de assets/tokens.css. Les composants n'emploient que les
 // jetons sémantiques (--color-*), si bien que changer de charte ne touche qu'un fichier.
 import { readdirSync, readFileSync, statSync } from 'node:fs';

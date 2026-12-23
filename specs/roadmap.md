@@ -107,6 +107,14 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   voir `spec.md`, « Tableau de bord », et `architecture.md` § 28.Q. Suite : les points à traiter
   non encore livrés (catalogue de la spec) et les autres indicateurs de qualité.*
 - Intégration de tableaux de bord de suivi de la qualité des emplois du temps
+- Design et accessibilité : restes de l'audit de décembre 2026
+  ([archive/audit_design_rgaa.md](archive/audit_design_rgaa.md), dont le plan d'action § 4) :
+  - audit de conformité RGAA au sens strict (échantillon de pages, 106 critères, lecteurs d'écran) ;
+  - liste générique : redimensionner et déplacer une colonne au clavier ; ne pas perdre le focus
+    d'une ligne qui sort de l'affichage en mode virtuel ;
+  - liste en panneau étroit (zoom à 200 %) : colonnes encore tronquées ;
+  - couleur par module : titre de section du module dans le menu quand un deuxième module (Notes,
+    Absences…) existera ; teintes `violet` et `raspberry` déjà prévues.
 
 ### 11. Gestion des gros volumes d'établissements
 - Migration vers PostgreSQL

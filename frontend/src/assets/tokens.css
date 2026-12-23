@@ -1,7 +1,7 @@
 /*
  * Jetons de design de Skolastix : le SEUL fichier du frontend qui contient des couleurs.
  *
- * Deux niveaux (voir architecture.md § 30, audit specs/audit_design_rgaa.md, R1 à R6) :
+ * Deux niveaux (voir architecture.md § 30, audit specs/archive/audit_design_rgaa.md, R1 à R6) :
  *   1. les primitives (--zinc-*, --teal-*…) : la palette brute, jamais utilisée hors de ce fichier ;
  *   2. les jetons sémantiques (--color-*, --text-*, --radius-*…) : les seuls autorisés dans les
  *      composants. Chacun dit À QUOI il sert (fond de page, bordure de champ, accent…), pas quelle

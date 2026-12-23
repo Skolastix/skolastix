@@ -1,8 +1,10 @@
 # Audit design et accessibilité (RGAA) de l'interface Skolastix
 
-*Audit du 2026-12-23, branche `005-improve-ui`. Document de chantier : à archiver dans
-`specs/archive/` une fois les lots traités, après avoir reporté les règles durables dans
-`specs/architecture.md`.*
+*Audit du 2026-12-23, branche `005-improve-ui`. **Archivé le 2026-12-23**, une fois les lots
+traités : les règles durables sont dans [`architecture.md`](../architecture.md) (§ 30 charte et
+ambiance, § 31 accessibilité et widgets), le comportement dans [`spec.md`](../spec.md) (« Champs de
+saisie des fiches », § 16) ; les restes à faire sont dans [`roadmap.md`](../roadmap.md), § 10.
+Maquettes et captures régénérables : `node specs/archive/audit_design_rgaa/capture.mjs`.*
 
 ## 0. Périmètre et méthode
 
@@ -174,7 +176,7 @@ Trois systèmes cohabitent sur un même écran :
 ### 1.4 Recommandations design
 
 > **Mis en œuvre le 2026-12-23** : les règles durables sont fixées dans
-> [architecture.md § 30](architecture.md). Trois écarts assumés par rapport au texte ci-dessous :
+> [architecture.md § 30](../architecture.md). Trois écarts assumés par rapport au texte ci-dessous :
 > - pour les icônes (R5), le jeu existant de `MenuIcon.vue` a été étendu et généralisé en
 >   `BaseIcon.vue`, plutôt que d'ajouter la dépendance `lucide-vue-next` ;
 > - pour la règle stylelint (R1), un test Vitest (`designTokens.test.ts`) la remplace, sans nouvel
@@ -358,7 +360,7 @@ qu'une icône reçoit un `aria-label`.
 ## 2. Audit RGAA, thématique par thématique
 
 > **Mis en œuvre le 2026-12-23** (lots 1, 4, 6 et 8, détail au § 4 ; mécanismes dans
-> [architecture.md § 31](architecture.md)). Restent : redimensionner et déplacer une colonne de
+> [architecture.md § 31](../architecture.md)). Restent : redimensionner et déplacer une colonne de
 > liste au clavier, les champs inactifs à `opacity: .55` (§ 3.12), et l'audit de conformité au sens
 > strict, avec lecteurs d'écran. Les constats ci-dessous décrivent l'état au moment de l'audit.
 

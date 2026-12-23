@@ -1,5 +1,5 @@
 // Autocomplétion commune au many2one (SearchableSelect) et au many2many (SearchableMultiSelect,
-// Many2ManyOrderedList) — voir architecture.md § 31.E et specs/audit_design_rgaa.md § 3.1 :
+// Many2ManyOrderedList) — voir architecture.md § 31.E et specs/archive/audit_design_rgaa.md § 3.1 :
 // recherche dans les options déjà en cache, sans tenir compte des accents ni de la casse, 8
 // résultats au plus, puis « Rechercher plus… », « Créer « xxx » » et « Créer et modifier… », avec
 // les options de masquage d'Odoo et les droits de l'utilisateur. Sans `relation` (liste fermée de

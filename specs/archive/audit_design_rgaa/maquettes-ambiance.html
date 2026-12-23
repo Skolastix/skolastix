@@ -2,18 +2,22 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Maquette « une couleur par module » — Skolastix (piste D)</title>
+<title>Maquettes d'ambiance — Skolastix (état actuel, pistes A, B, C)</title>
 <!--
-  Source de l'image du § 5.6 de specs/audit_design_rgaa.md (« Piste D : une couleur par module »).
-  Gabarit et écrans repris de maquettes-ambiance.html (même CSS de base, mêmes données), plus un
-  écran fictif du module Notes. Décisions du 2026-12-23 : Klepsydrix reste sarcelle, et tout ce
-  qui est codé lui appartient ; Notes en violet et Absences en framboise (pas de bleu, pas de rouge).
-  Capture : node specs/audit_design_rgaa/capture.mjs maquettes-modules.html
+  Source des images du § 5 de specs/archive/audit_design_rgaa.md (« Ambiance générale »).
+  Les deux écrans (tableau de bord ; liste et fiche des enseignants) sont écrits UNE fois, dans le
+  script en bas de page, puis rendus dans chaque ambiance : d'une image à l'autre, seule la charte
+  change (jetons, menu latéral, cartes, titres), jamais le contenu.
+  - actuel : valeurs de frontend/src/assets/tokens.css au 2026-12-23 ;
+  - A « sarcelle assumé » : gris teintés de sarcelle, fond teinté, cartes sans filet, menu foncé ;
+  - B « chaleur » : neutres chauds, seconde couleur corail, formes plus douces ;
+  - C « une couleur par rubrique » : la base de A, plus une teinte par rubrique du menu.
+  Capture : node specs/archive/audit_design_rgaa/capture.mjs maquettes-ambiance.html
 -->
 <style>
 @font-face {
   font-family: 'InterLocal';
-  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  src: url('../../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-display: block;
 }
@@ -245,67 +249,52 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', sans-serif
 .step .owner { display: none; }
 .vc .step .owner { display: block; }
 .vc .step.done .bullet { border-color: var(--h); color: var(--h); }
-
-/* =====================================================================
-   PISTE D — Une couleur par module (base de A, menu clair)
-   Teinte du module courant : --mod / --mod-sub / --mod-ink, posée sur .app.
-   Teinte d'une entrée de menu : --h / --h-sub / --h-ink, posée sur l'entrée.
-   ===================================================================== */
-.app.vd {
-  --canvas: #F2F6F5; --surface: #FFFFFF; --subtle: #F6F9F8; --muted-bg: #EAF1EF; --hover: #EAF1EF;
-  --border: #E1EAE8; --border-strong: #CBD8D5; --ctrl: #7A8B86;
-  --text: #11201E; --text2: #34474A; --muted: #5B6E6B;
-  --accent: #0F766E; --accent-sub: #DDF0EC; --on-sub: #0B5A54;
-  --danger-bg: #FDE4E4; --warning-bg: #FDEBD3; --neutral-bg: #EAF1EF;
-  --side-bg: #FFFFFF; --side-text: #23302E; --side-muted: #5B6E6B; --side-border: #E1EAE8;
-  --top-bg: #FFFFFF; --top-border: #E1EAE8;
-  --card-border: none; --card-shadow: 0 1px 2px rgba(17,32,30,.06), 0 4px 14px rgba(17,32,30,.06); --card-radius: 12px;
-  --radius: 6px; --title-size: 15px; --title-weight: 700;
-  --step-done: #15803D; --step-line: #15803D;
-  --chart-1: #15803D; --chart-2: #B45309; --chart-3: #E1EAE8;
-  --th-bg: #F6F9F8; --row-line: #EEF3F2; --sel-bar: #0F766E; --form-title: 18px;
-}
-.app.vd { height: 690px; }
-.vd .side { gap: 1px; padding: 10px 8px; }
-.vd .brand { padding-bottom: 8px; }
-.vd .modlabel { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--h-ink); padding: 10px 8px 4px; }
-.vd .modlabel i { width: 7px; height: 7px; border-radius: 50%; background: var(--h); }
-.vd .modlabel small { white-space: nowrap; margin-left: auto; font-size: 9.5px; font-weight: 600; letter-spacing: .03em; text-transform: none; color: var(--side-muted); }
-.vd .nav { padding: 5px 8px; }
-.vd .navicon { width: 24px; height: 24px; border-radius: 7px; background: var(--h-sub); color: var(--h); }
-.vd .navicon .ic { width: 13px; height: 13px; }
-.vd .nav.on { background: var(--h-sub); color: var(--h-ink); }
-.vd .nav.on .navicon { background: var(--h); color: #fff; }
-.vd .nav.on::before { content: ''; position: absolute; left: -8px; top: 5px; bottom: 5px; width: 3px; border-radius: 0 3px 3px 0; background: var(--h); }
-.vd .sub { position: relative; padding-left: 41px; }
-.vd .sub.on { background: var(--h-sub); color: var(--h-ink); }
-.vd .sub.on::before { content: ''; position: absolute; left: -8px; top: 5px; bottom: 5px; width: 3px; border-radius: 0 3px 3px 0; background: var(--h); }
-.vd .nav.fict { opacity: .75; }
-.vd .sidesep { border-top: 1px solid var(--side-border); margin: 6px 4px; }
-.vd .pagehead { display: flex; align-items: center; gap: 12px; }
-.vd .pagehead .sp { flex: 1; }
-.vd .main { padding: 18px 20px; gap: 14px; }
-.vd .band { display: block; height: 4px; background: var(--mod); margin: -18px -20px 0; }
-.vd .hueicon { display: grid; width: 36px; height: 36px; border-radius: 10px; background: var(--mod); color: #fff; place-items: center; flex: none; }
-.vd .modtag { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mod-ink); }
-.vd .crumb .ic.lead { color: var(--mod); }
-.vd .tab.on { border-bottom-color: var(--mod); }
-.vd .avatar { display: grid; background: var(--mod-sub); color: var(--mod-ink); }
-.vd .top { box-shadow: 0 1px 0 #E1EAE8; }
-.grade { font-variant-numeric: tabular-nums; font-weight: 600; }
 </style>
 </head>
 <body>
 
-<figure class="cmp" id="mod-d-modules">
-  <div class="fig-title">Piste D — Une couleur par module (base de A, menu clair)</div>
-  <div class="fig-sub">Chaque module de la suite a sa teinte, et une seule : Klepsydrix en sarcelle, Notes en violet, Absences en framboise (ces deux modules sont fictifs, pour juger l'ensemble) ; les entrées communes à la suite sont en ardoise. La teinte sert au repérage ; les actions restent sarcelle partout.</div>
-  <div id="screens"></div>
+<figure class="cmp" id="amb-0-actuel">
+  <div class="fig-title">Aujourd'hui</div>
+  <div class="fig-sub">Valeurs actuelles de <code>tokens.css</code> : fond, cartes et champs blancs, menu quasi blanc, gris « zinc » froids ; l'accent sarcelle n'occupe presque aucune surface.</div>
+  <div data-variant="v0"></div>
   <ul class="notes">
-    <li><b>Menu clair, groupé par module</b> : un titre de section par module (point de couleur), une pastille d'icône à sa teinte pour chaque rubrique ; l'entrée active prend la pastille pleine, un fond pâle et une barre de la teinte.</li>
-    <li><b>L'écran dit dans quel module on est</b> : bande et icône de la teinte en tête d'écran, nom du module au-dessus du titre, onglet actif de la teinte.</li>
-    <li><b>Les actions ne changent pas de couleur</b> : « Ajouter », « Enregistrer », la case cochée et la ligne choisie restent sarcelle dans Notes comme dans Klepsydrix ; les couleurs d'état (bloquant, à corriger) gardent leur sens partout.</li>
-    <li>Tout ce qui existe aujourd'hui appartient à Klepsydrix (Ressources, Emploi du temps, Pré-rentrée) ; Tableau de bord, Import / exports et Paramètres sont rangés à part, comme entrées de la suite.</li>
+    <li><b>Aucun plan</b> : la page, le menu et les cartes sont tous blancs ; ce sont les filets gris qui découpent l'écran.</li>
+    <li><b>L'accent est invisible</b> : un soulignement d'onglet, un élément de menu actif, quelques liens. Aucun bouton plein.</li>
+    <li><b>Titres au corps du texte</b> (13–15 px) : rien n'accroche l'œil.</li>
+  </ul>
+</figure>
+
+<figure class="cmp" id="amb-a-sarcelle">
+  <div class="fig-title">Piste A — Sarcelle assumé</div>
+  <div class="fig-sub">Même accent, mieux dosé : gris teintés de sarcelle, fond de page teinté, cartes blanches posées dessus par une ombre douce, menu latéral sarcelle foncé, titres d'écran, boutons principaux pleins.</div>
+  <div data-variant="va"></div>
+  <ul class="notes">
+    <li><b>Trois plans</b> : menu foncé, fond teinté, cartes blanches. Les filets disparaissent des cartes ; il n'en reste qu'entre les lignes d'un tableau, plus clairs.</li>
+    <li><b>Le sarcelle occupe une vraie surface</b> (le menu) et marque l'action principale (« Ajouter », « Enregistrer ») ; la ligne choisie porte une barre d'accent.</li>
+    <li><b>Un titre d'écran</b> (21 px) avec une phrase d'état, et un titre de fiche de 18 px.</li>
+    <li>Coût : jetons de <code>tokens.css</code>, coquille (<code>NotebooksTree.vue</code>), cartes et boutons ; aucun écran à reprendre un par un.</li>
+  </ul>
+</figure>
+
+<figure class="cmp" id="amb-b-chaleur">
+  <div class="fig-title">Piste B — Chaleur</div>
+  <div class="fig-sub">Neutres chauds (beige gris) au lieu de froids, seconde couleur corail pour l'action et les mises en avant, formes plus rondes, menu clair.</div>
+  <div data-variant="vb"></div>
+  <ul class="notes">
+    <li><b>Plus accueillant</b>, moins « logiciel d'administration » : fond crème, cartes très arrondies, boutons en pilule.</li>
+    <li><b>Le corail porte l'action</b> (bouton principal, étape en cours, onglet actif) ; le sarcelle reste la couleur de marque et des états « fait ».</li>
+    <li>Point d'attention : deux couleurs vives à faire cohabiter avec les couleurs des données (matières, classes) ; le corail est proche du rouge des alertes.</li>
+  </ul>
+</figure>
+
+<figure class="cmp" id="amb-c-rubriques">
+  <div class="fig-title">Piste C — Une couleur par rubrique (sur la base de A)</div>
+  <div class="fig-sub">Chaque rubrique du menu a sa teinte : pastille d'icône, bande en tête d'écran, onglet actif, ligne choisie. L'accent sarcelle reste celui des actions ; la teinte dit où l'on est.</div>
+  <div data-variant="vc"></div>
+  <ul class="notes">
+    <li><b>Le menu se lit d'un coup d'œil</b> : Ressources en bleu, Emploi du temps en violet, Pré-rentrée en ambre, Import / exports en cyan, Paramètres en ardoise.</li>
+    <li><b>Le tableau de bord en profite</b> : chaque étape porte la teinte de la rubrique qui la traite.</li>
+    <li>Les teintes ne servent qu'au repérage (jamais seules pour une information : texte et icône les doublent, RGAA 3.1) ; menu clair ici, il peut aussi rester foncé comme en A.</li>
   </ul>
 </figure>
 
@@ -330,60 +319,34 @@ const P = {
   camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
-  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-  clip: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
-  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
-  ucheck: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/>',
   hourglass: '<path d="M6 2h12M6 22h12M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24">${P[n]}</svg>`;
 
-
-// Teintes des modules (nom de palette contrôlée côté code, jamais un code libre)
-const M = {
-  suite: ['#475569', '#E6EAF0', '#334155'],
-  klep: ['#0F766E', '#DDF0EC', '#0B5A54'],
-  notes: ['#6D28D9', '#EEE7FD', '#5B21B6'],
-  abs: ['#BE185D', '#FCE7F0', '#9D174D'],
+// Teintes des rubriques (piste C)
+const H = {
+  dash: ['#0F766E', '#DDF0EC', '#0B5A54'], res: ['#2563EB', '#E0EAFE', '#1E40AF'], edt: ['#7C3AED', '#EDE5FE', '#5B21B6'],
+  pre: ['#D97706', '#FDEFD6', '#92400E'], imp: ['#0891B2', '#DDF3F8', '#155E75'], par: ['#475569', '#E6EAF0', '#334155'],
 };
-// Étapes du tableau de bord : leurs rubriques appartiennent toutes à Klepsydrix (la remontée
-// STS-web aussi : seul l'écran d'import / export est une entrée de la suite).
-Object.assign(M, { res: M.klep, pre: M.klep, edt: M.klep, imp: M.klep, dash: M.suite, par: M.suite });
-const H = M; // nom utilisé par les écrans repris de maquettes-ambiance.html
-const hv = (m) => `--h:${M[m][0]};--h-sub:${M[m][1]};--h-ink:${M[m][2]}`;
-const mv = (m) => `--mod:${M[m][0]};--mod-sub:${M[m][1]};--mod-ink:${M[m][2]}`;
+const hv = (k) => `--h:${H[k][0]};--h-sub:${H[k][1]}`;
 
-// Menu : [module, icône, libellé, sous-entrées?] ; 'label' = titre de section d'un module.
 function side(active, sub) {
-  const nav = (m, icon, label, key, fict = false) => {
-    const on = key === active && !sub;
-    const open = key === active && sub;
-    let html = `<div class="nav${on ? ' on' : ''}${fict ? ' fict' : ''}" style="${hv(m)}"><span class="navicon">${ic(icon)}</span>${label}${key !== 'dash' ? ic(open ? 'chevd' : 'chev', 'chev') : ''}</div>`;
-    if (open) for (const s of sub) html += `<div class="sub${s.startsWith('*') ? ' on' : ''}" style="${hv(m)}">${s.replace('*', '')}</div>`;
-    return html;
-  };
-  const label = (m, text, note = '') => `<div class="modlabel" style="${hv(m)}"><i></i>${text}${note ? `<small>${note}</small>` : ''}</div>`;
-  return `<div class="side">
-    <div class="brand"><span class="logo">${ic('hourglass')}</span>Skolastix</div>
-    ${nav('suite', 'dash', 'Tableau de bord', 'dash')}
-    ${label('klep', 'Klepsydrix')}
-    ${nav('klep', 'box', 'Ressources', 'res')}
-    ${nav('klep', 'cal', 'Emploi du temps', 'edt')}
-    ${nav('klep', 'brief', 'Pré-rentrée', 'pre')}
-    ${label('notes', 'Notes', 'fictif')}
-    ${nav('notes', 'star', 'Évaluations', 'eval', true)}
-    ${nav('notes', 'file', 'Bulletins', 'bull', true)}
-    ${label('abs', 'Absences', 'fictif')}
-    ${nav('abs', 'ucheck', 'Appel', 'appel', true)}
-    ${nav('abs', 'clip', 'Justificatifs', 'just', true)}
-    <div class="sidesep"></div>
-    ${nav('suite', 'dl', 'Import / exports', 'imp')}
-    ${nav('suite', 'cog', 'Paramètres', 'par')}
-  </div>`;
+  const items = [
+    ['dash', 'dash', 'Tableau de bord'], ['res', 'box', 'Ressources'], ['edt', 'cal', 'Emploi du temps'],
+    ['pre', 'brief', 'Pré-rentrée'], ['imp', 'dl', 'Import / exports'], ['par', 'cog', 'Paramètres'],
+  ];
+  let html = `<div class="brand"><span class="logo">${ic('hourglass')}</span>Skolastix</div>`;
+  for (const [k, icon, label] of items) {
+    const on = k === active && !sub;
+    const open = k === active && sub;
+    html += `<div class="nav${on ? ' on' : ''}" style="${hv(k)}"><span class="navicon">${ic(icon)}</span>${label}${k !== 'dash' ? ic(open ? 'chevd' : 'chev', 'chev') : ''}</div>`;
+    if (open) for (const s of sub) html += `<div class="sub${s.startsWith('*') ? ' on' : ''}">${s.replace('*', '')}</div>`;
+  }
+  return `<div class="side">${html}</div>`;
 }
 
 function topbar(crumbIcon, crumbs) {
-  return `<div class="top"><span class="crumb">${ic(crumbIcon, 'lead')}${crumbs}</span><span class="sp"></span>
+  return `<div class="top"><span class="crumb">${ic(crumbIcon)}${crumbs}</span><span class="sp"></span>
     <span class="crumb">${ic('spark')}Assistant</span>${ic('sun')}<span class="crumb">${ic('db')}timetable</span>${ic('cog')}<span class="pill">Démo Skolastix</span></div>`;
 }
 
@@ -438,7 +401,7 @@ function teachers() {
     ${topbar('box', 'Ressources <span class="muted">/</span> <b>Enseignants</b>')}
     <div class="main">
       <div class="band"></div>
-      <div class="pagehead"><span class="hueicon">${ic('users')}</span><div><div class="modtag">Klepsydrix</div><h1>Enseignants</h1><p>40 enseignants · 3 sans discipline</p></div><span class="sp"></span><span class="btn">${ic('filter')}Filtrer</span><span class="btn p">${ic('plus')}Ajouter</span></div>
+      <div class="pagehead"><span class="hueicon">${ic('users')}</span><div><h1>Enseignants</h1><p>40 enseignants · 3 sans discipline</p></div><span class="sp"></span><span class="btn">${ic('filter')}Filtrer</span><span class="btn p">${ic('plus')}Ajouter</span></div>
       <div class="split">
         <div class="card listcard">
           <div class="toolbar"><span class="btn">${ic('filter')}Filtrer</span><span class="muted" style="margin-left:auto;font-size:12px">40 éléments</span></div>
@@ -460,48 +423,11 @@ function teachers() {
     </div></div>`;
 }
 
-
-
-function notes() {
-  const EV = [['Contrôle — chapitre 3', '4e B', 'Mathématiques', '12/12', '2', '11,8'], ['Devoir maison n° 4', '4e B', 'Mathématiques', '08/12', '1', '13,2'],
-    ['Interrogation — fractions', '4e A', 'Mathématiques', '05/12', '1', '12,4'], ['Contrôle — chapitre 2', '4e A', 'Mathématiques', '21/11', '2', '10,9'],
-    ['Exposé — statistiques', '3e C', 'Mathématiques', '18/11', '1', '14,1'], ['Brevet blanc', '3e C', 'Mathématiques', '14/11', '3', '11,3'],
-    ['Devoir maison n° 3', '4e B', 'Mathématiques', '10/11', '1', '12,7'], ['Interrogation — puissances', '3e C', 'Mathématiques', '07/11', '1', '13,5'],
-    ['Contrôle — chapitre 1', '4e B', 'Mathématiques', '17/10', '2', '12,0'], ['Devoir maison n° 2', '4e A', 'Mathématiques', '13/10', '1', '14,6'],
-    ['Interrogation — calcul littéral', '3e C', 'Mathématiques', '09/10', '1', '11,9'], ['Devoir maison n° 1', '4e B', 'Mathématiques', '03/10', '1', '13,0']];
-  const rows = EV.map(([t, c, , d, k, m], i) => `<tr class="${i === 0 ? 'sel' : ''}"><td><span class="cb${i === 0 ? ' on' : ''}">${i === 0 ? ic('check') : ''}</span></td><td>${t}</td><td>${c}</td><td>${d}</td><td class="grade">${m}</td></tr>`).join('');
-  return `<div class="app vd" style="${mv('notes')}">
-    ${side('eval')}
-    ${topbar('star', 'Notes <span class="muted">/</span> <b>Évaluations</b>')}
-    <div class="main">
-      <div class="band"></div>
-      <div class="pagehead"><span class="hueicon">${ic('star')}</span><div><div class="modtag">Notes</div><h1>Évaluations</h1></div><span class="sp"></span><span class="btn">${ic('filter')}Filtrer</span><span class="btn p">${ic('plus')}Ajouter</span></div>
-      <div class="split">
-        <div class="card listcard">
-          <div class="toolbar"><span class="btn">${ic('filter')}Filtrer</span><span class="muted" style="margin-left:auto;font-size:12px">24 éléments</span></div>
-          <table class="tbl"><thead><tr><th style="width:30px"><span class="cb"></span></th><th>Intitulé</th><th>Classe</th><th>Date</th><th>Moy.</th></tr></thead><tbody>${rows}</tbody></table>
-        </div>
-        <div class="card formcard">
-          <div class="formhead"><div><h2>Contrôle — chapitre 3</h2><div class="muted" style="font-size:12px">4e B · Mathématiques · 12 décembre</div></div><span class="sp"></span><span class="btn">Actions</span><span class="btn p">${ic('save')}Enregistrer</span></div>
-          <div class="tabs"><span class="tab on">Évaluation</span><span class="tab">Notes des élèves</span><span class="tab">Statistiques</span></div>
-          <div class="formbody">
-            <div class="group"><h4>Évaluation</h4>
-              <div class="g4"><span class="lab">Intitulé<span class="req">*</span></span><div class="fld">Contrôle — chapitre 3</div><span class="lab">Classe<span class="req">*</span></span><div class="fld">4e B${ic('chevd')}</div>
-                <span class="lab">Matière</span><div class="fld">Mathématiques${ic('chevd')}</div><span class="lab">Date</span><div class="fld">12/12/2026</div>
-                <span class="lab">Coefficient</span><div class="fld">2</div><span class="lab">Barème</span><div class="fld">sur 20</div></div></div>
-            <div class="sep"></div>
-            <div class="group"><h4>Résultats</h4><div class="kpis"><div class="kpi"><b>11,8</b><span>moyenne de la classe</span></div><div class="kpi"><b>26 / 27</b><span>notes saisies</span></div></div></div>
-          </div>
-        </div>
-      </div>
-    </div></div>`;
+for (const holder of document.querySelectorAll('[data-variant]')) {
+  const v = holder.dataset.variant;
+  holder.outerHTML = `<div class="screen-label">Tableau de bord</div><div class="frame">${dashboard().replace('__V__', v)}</div>
+    <div class="screen-label">Enseignants : liste et fiche</div><div class="frame">${teachers().replace('__V__', v)}</div>`;
 }
-
-const wrap = (label, html) => `<div class="screen-label">${label}</div><div class="frame">${html}</div>`;
-document.getElementById('screens').outerHTML =
-  wrap('Tableau de bord — entrée de la suite (ardoise)', dashboard().replace('__V__', 'vd').replace(/style="--hue:[^"]*"/, `style="${mv('suite')}"`))
-  + wrap('Klepsydrix — Ressources › Enseignants (sarcelle)', teachers().replace('__V__', 'vd').replace(/style="--hue:[^"]*"/, `style="${mv('klep')}"`))
-  + wrap('Notes — Évaluations (violet, module fictif)', notes());
 </script>
 </body>
 </html>
