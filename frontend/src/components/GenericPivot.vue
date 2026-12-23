@@ -526,7 +526,7 @@ onMounted(loadAll);
 }
 
 .pivot-cell.is-hatched {
-  background-image: repeating-linear-gradient(45deg, var(--color-border), var(--color-border) 6px, var(--color-bg-muted) 6px, var(--color-bg-muted) 12px);
+  background-image: repeating-linear-gradient(45deg, var(--color-hatch-dark), var(--color-hatch-dark) 6px, var(--color-hatch-light) 6px, var(--color-hatch-light) 12px);
 }
 
 .pivot-cell-inner {

@@ -351,8 +351,8 @@ const afternoonBreakTopPx = computed(() => breakOffsetPx(afternoonBreakStart.val
 }
 
 .pref-level-off-hashed {
-  background: repeating-linear-gradient(45deg, var(--color-bg-muted) 0px, var(--color-bg-muted) 6px, var(--color-border) 6px, var(--color-border) 12px) !important;
-  border: 1px solid var(--color-border) !important;
+  background: repeating-linear-gradient(45deg, var(--color-hatch-light) 0px, var(--color-hatch-light) 6px, var(--color-hatch-dark) 6px, var(--color-hatch-dark) 12px) !important;
+  border: 1px solid var(--color-hatch-dark) !important;
   color: var(--color-text-muted);
 }
 

@@ -7361,6 +7361,11 @@ paragraphe fixe les règles durables ; l'audit garde le constat et la justificat
     d'en-tête en 12 px gras **à l'encre du module** (`var(--hue-ink)`), calés comme leurs valeurs (à
     droite pour un nombre ou une durée) ; flèche de tri à la teinte du module sur la colonne triée,
     flèche d'indice au survol des autres ; frontière de redimensionnement visible au survol.
+  - **Grilles horaires** (visualiseur, vœux et contraintes) : barre de filtres et barre latérale
+    des cours à planifier (`.app-sidebar`) sur fond blanc ; fond
+    de grille, en-têtes des jours et colonne des horaires (`--color-grid-bg`, `--color-grid-header`)
+    et hachures des créneaux fermés (`--color-hatch-light`, `--color-hatch-dark`) restent en **gris
+    neutres** (`zinc`), hors de la teinte « brume » : une absence ne doit pas paraître verte.
 - **Une couleur par module** (audit § 5.6, piste D). Chaque module de la suite Skolastix a une
   teinte, et une seule : Klepsydrix (tout ce qui est codé aujourd'hui) en `teal`, les entrées
   communes à la suite (Tableau de bord, Import / exports, Paramètres) en `slate` ; les modules à

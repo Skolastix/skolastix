@@ -116,6 +116,14 @@
   --color-border-strong: var(--mist-200);  /* séparateurs qui doivent rester lisibles, boutons neutres */
   --color-border-control: var(--mist-450); /* bordure de champ : ≥ 3:1 sur la carte et sur le fond */
   --color-card-border: transparent;        /* contour des cartes : l'ombre les détache du fond */
+  /* Hachures des grilles (créneau fermé, cellule sans objet) : gris et blanc NEUTRES, hors de la
+     teinte « brume » — une hachure signale une absence, elle ne doit pas paraître verte. */
+  --color-hatch-light: var(--zinc-50);
+  --color-hatch-dark: var(--zinc-100);
+  /* Grilles horaires (visualiseur, vœux et contraintes) : fond et en-têtes (jours, horaires) en
+     gris neutres, hors de la teinte « brume », comme les hachures. */
+  --color-grid-bg: var(--zinc-25);
+  --color-grid-header: var(--zinc-50);
 
   /* Textes */
   --color-text: var(--mist-900);
@@ -232,6 +240,10 @@
   --color-border-strong: var(--zinc-600);
   --color-border-control: var(--zinc-500);
   --color-card-border: var(--zinc-800);
+  --color-hatch-light: var(--zinc-850);
+  --color-hatch-dark: var(--zinc-700);
+  --color-grid-bg: var(--zinc-850);
+  --color-grid-header: var(--zinc-800);
 
   --color-nav-bg: var(--zinc-850);
   --color-nav-surface: var(--zinc-800);
@@ -306,6 +318,10 @@
   --color-border-control: var(--zinc-950);
   --color-card-border: var(--zinc-900);
   --shadow-card: none;
+  --color-hatch-light: var(--zinc-0);
+  --color-hatch-dark: var(--zinc-200);
+  --color-grid-bg: var(--zinc-0);
+  --color-grid-header: var(--zinc-50);
 
   /* Menu clair, à fort contraste */
   --color-nav-bg: var(--zinc-0);

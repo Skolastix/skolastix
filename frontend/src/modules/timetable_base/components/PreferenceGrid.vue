@@ -1106,7 +1106,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
   overflow: auto;
   border: none;
   border-radius: 0;
-  background-color: var(--color-bg-subtle);
+  background-color: var(--color-grid-bg);
   box-shadow: none;
 }
 
@@ -1152,7 +1152,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .grid-header-cell {
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-grid-header);
   border-bottom: 2px solid var(--color-border);
   border-right: 1px solid var(--color-border);
   display: flex;
@@ -1167,7 +1167,7 @@ watch(resourceOptions, autoSelectFirstResourceIfNone);
 }
 
 .grid-time-cell {
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-grid-header);
   border-right: 2px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
   display: flex;

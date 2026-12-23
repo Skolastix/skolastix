@@ -381,7 +381,8 @@ function onPeriodCheckboxToggle(pId: number, event: Event) {
   flex-wrap: wrap;
   gap: 16px;
   padding: 12px 16px;
-  background-color: var(--color-bg-muted);
+  /* Fond blanc, comme la barre latérale du visualiseur (pas de fond teinté). */
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   align-items: center;
 }

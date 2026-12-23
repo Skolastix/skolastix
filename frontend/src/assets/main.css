@@ -115,7 +115,8 @@ table, .tabular-nums {
 .app-sidebar {
   width: 100%;
   height: 100%;
-  background-color: var(--color-bg-subtle);
+  /* Fond blanc, comme la barre de filtres et les cartes (pas de fond teinté). */
+  background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
@@ -177,7 +178,7 @@ table, .tabular-nums {
   overflow: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background-color: var(--color-bg-subtle);
+  background-color: var(--color-grid-bg);
   position: relative;
 }
 
@@ -209,7 +210,7 @@ table, .tabular-nums {
 }
 
 .grid-header-cell {
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-grid-header);
   border-bottom: 2px solid var(--color-border);
   border-right: 1px solid var(--color-border);
   display: flex;
@@ -229,7 +230,7 @@ table, .tabular-nums {
 }
 
 .grid-time-cell {
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-grid-header);
   border-right: 2px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
   display: flex;

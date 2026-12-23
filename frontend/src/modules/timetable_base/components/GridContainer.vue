@@ -306,7 +306,7 @@ defineEmits<{
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background-color: var(--color-bg-muted);
+  background-color: var(--color-grid-bg);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   overflow: hidden;
 }
