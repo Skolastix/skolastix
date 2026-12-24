@@ -83,10 +83,7 @@ def _scaffold(db, with_students=True):
         people = [("A", "DP", g1, None), ("B", "DP", g1, [1, 2, 4, 5]), ("C", "EX", g1, None), ("D", "DI", g2, None)]
         for first_name, regime, part, days in people:
             student = Student.create(db, {"first_name": first_name, "last_name": "Test", "division_id": division.id,
-                                          "mef_id": mef.id, "regime_id": regimes[regime].id})
-            if days:
-                student._via_crud_mixin_update = True
-                student.half_board_days = days  # champ du lot B6 ; ignoré s'il n'existe pas encore
+                                          "mef_id": mef.id, "regime_id": regimes[regime].id, "half_board_days": days})
             StudentClassPartLink.create(db, {"student_id": student.id, "class_part_id": part.id, "begin_date": date(2026, 9, 1)})
     db.commit()
     return {"school": school, "division": division, "mef": mef, "teacher": teacher, "g1": g1, "g2": g2,
@@ -152,8 +149,7 @@ class TestCollecte:
         g2 = by_courses[frozenset({ctx["whole"].id, ctx["course_g2"].id})]
         assert len(profiles) == 2
         # G1 : A et B demi-pensionnaires, C externe ; G2 : D interne.
-        expected_g1_wednesday = 1 if hasattr(Student, "half_board_days") else 2
-        assert g1.seats_by_day[1] == 2 and g1.seats_by_day[3] == expected_g1_wednesday
+        assert g1.seats_by_day[1] == 2 and g1.seats_by_day[3] == 1  # B ne déjeune pas le mercredi
         assert g2.seats_by_day[1:6] == [1] * 5
 
     def test_classe_dispensee_ignoree(self, db):
@@ -223,3 +219,35 @@ def test_le_calcul_serveur_refuse_de_demarrer_avec_un_service_non_conforme(db, m
     for kind in ("COURSE_PLACEMENT", "OPTIMIZE_COURSE_PLACEMENT"):
         with pytest.raises(ValueError, match="Le calcul ne peut pas démarrer"):
             request_solve("base_test", kind, {"school_id": None}, db=db)
+
+
+def test_avertissement_des_eleves_sans_regime(db):
+    """Scénario 16 : en mode « par élèves », avec une capacité, les élèves sans régime sont signalés."""
+    from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
+    ctx = _scaffold(db)
+    assert "sans régime" not in half_board_mode_summary_html(db)
+    Student.create(db, {"first_name": "Z", "last_name": "SansRegime", "division_id": ctx["division"].id, "mef_id": ctx["mef"].id})
+    assert "1 élève sans régime renseigné" in half_board_mode_summary_html(db)
+
+
+class TestRepartirEgalement:
+    """Aide « Répartir la capacité également » (spec.md §0ter)."""
+
+    def test_proposition_et_application(self, db):
+        from backend.app.modules.timetable_solver.wizards.half_board_capacity import WizardHalfBoardCapacity, proposed_capacity
+        ctx = _scaffold(db)
+        ctx["school"].update(db, {"half_board_evaluation_mode": "division"})
+        # Mode « par classe » : 30 élèves (effectif prévisionnel) tous les jours, 2 services → 15.
+        proposal, rows = proposed_capacity(db)
+        assert proposal == 15 and rows[0] == (1, 30, 2)
+        assert "15 élèves" in WizardHalfBoardCapacity.read(db)[0].info_html
+        result = WizardHalfBoardCapacity(id=1).rpc_apply(db)
+        assert "2 service(s) mis à jour" in result["result_html"]
+        assert {s.capacity for s in db.query(HalfBoardService).all()} == {15}
+
+    def test_mode_par_eleves_compte_les_demi_pensionnaires_du_jour(self, db):
+        from backend.app.modules.timetable_solver.wizards.half_board_capacity import proposed_capacity
+        _scaffold(db)
+        # A, B, D déjeunent le lundi (C externe) : 3 élèves / 2 services → 2.
+        proposal, rows = proposed_capacity(db)
+        assert proposal == 2 and rows[0] == (1, 3, 2)

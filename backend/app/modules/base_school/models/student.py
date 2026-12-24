@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Optional
-from sqlalchemy import Integer, String, Boolean, Date, ForeignKey, Enum, false as sa_false
+from sqlalchemy import JSON, Integer, String, Boolean, Date, ForeignKey, Enum, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm import Session
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
@@ -34,6 +34,16 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
 
     doublement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Redoublant")})
     regime_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_regimes.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Régime")})
+    # Jours où l'élève déjeune habituellement à la cantine (spec.md §6ter, BR-006 règle 2) : vide =
+    # tous les jours où un service est ouvert (forfait « toutes journées »). SIECLE ne les exporte
+    # pas : saisis ici, au besoin en modification groupée.
+    half_board_days: Mapped[Optional[list]] = mapped_column(JSON, nullable=True, info={
+        "label": N_("Jours de demi-pension"), "type": "multiselect", "python_type": lambda: Optional[list[int]],
+        "options": [{"value": d, "label": label} for d, label in (
+            (1, N_("Lundi")), (2, N_("Mardi")), (3, N_("Mercredi")), (4, N_("Jeudi")),
+            (5, N_("Vendredi")), (6, N_("Samedi")), (7, N_("Dimanche")))],
+        "help": N_("Vide : tous les jours où un service de demi-pension est ouvert. Sans effet pour un externe."),
+    })
 
 
     # Scolarité : DATE_ENTREE/DATE_SORTIE/CODE_MOTIF_SORTIE. `exit_reason_id` n'a de sens que si une

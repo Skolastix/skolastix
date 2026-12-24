@@ -21,10 +21,32 @@ from backend.app.modules.timetable_solver.models.timefold_engine.constraints imp
     PlanningResourceConstraint,
     PlanningCourseToCourseConstraint,
     PlanningGroupDemand,
+    PlanningHalfBoardDay,
     PlanningHalfBoardProfile,
     PlanningTimetable,
     define_constraints,
 )
+
+
+def _half_board_days(data) -> list:
+    """Demi-pension, règle 2 : mêmes jours que `impl From<ScheduleInput>` (domain.rs) — rien sans
+    capacité renseignée."""
+    if not any(s.for_divisions and s.capacity is not None for s in data.half_board_services):
+        return []
+    days = []
+    for day in range(1, 8):
+        windows = []
+        for s in data.half_board_services:
+            if s.for_divisions and day in s.days:
+                windows += [s.start_minutes, s.end_minutes, s.capacity if s.capacity is not None else -1]
+        seats = []
+        for p in data.half_board_profiles:
+            count = p.seats_by_day[day] if day < len(p.seats_by_day) else 0
+            if count > 0:
+                seats += [p.id, count]
+        if windows and seats:
+            days.append(PlanningHalfBoardDay(id=day, day=day, windows=windows, seats=seats))
+    return days
 
 
 def _build_course_placement_problem(db: Session, school_id: Optional[int] = None) -> PlanningTimetable:
@@ -124,6 +146,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         half_board_profiles=[PlanningHalfBoardProfile(
             id=p.id, division_id=p.division_id, half_board_windows=list(division_windows), half_board_step=step,
         ) for p in data.half_board_profiles],
+        half_board_days=_half_board_days(data),
         score=None,
     )
 

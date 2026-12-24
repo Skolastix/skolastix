@@ -189,7 +189,7 @@ use solverforge::stream::relational::{operator::Pair, Leaf};
 
 use crate::course_placement::domain::{
     ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division, GroupDemand, Preference,
-    HalfBoardProfile, HalfBoardWindow, ResourceConstraint, Schedule, Teacher, Timeslot,
+    HalfBoardDay, HalfBoardProfile, HalfBoardWindow, ResourceConstraint, Schedule, Teacher, Timeslot,
 };
 
 /// Miroir de `constraints.py::teacher_conflict` : auto-jointure de paire unique sur `Course`
@@ -1376,6 +1376,117 @@ pub fn teacher_half_board() -> impl IncrementalConstraint<Schedule, HardMediumSo
             HardMediumSoftScore::of_hard(half_board_penalty(&rows, &key.1, key.2))
         })
         .named("Teacher half board")
+}
+
+/// Élèves qui ne trouvent pas de place, pour une semaine et une tranche données : répartition
+/// exacte des unités (profils) entre les services où elles sont libres, sans dépasser les
+/// capacités. Flot maximal d'un graphe biparti (unités → services) aux arêtes centrales infinies :
+/// par le théorème flot maximal / coupe minimale, il vaut le minimum, sur les ensembles X de
+/// services, de « capacité de X + places des unités qui ont un service libre hors de X ». Avec
+/// quelques services par jour, on énumère les 2^K ensembles (K limité à 16). Une unité sans aucun
+/// service libre n'est pas comptée : c'est le rôle de la règle 1.
+fn half_board_unplaced(units: &[(i64, u32)], capacities: &[i64]) -> i64 {
+    let k = capacities.len().min(16);
+    let total: i64 = units.iter().filter(|(_, free)| *free != 0).map(|(seats, _)| *seats).sum();
+    let mut best = total;
+    for subset in 0u32..(1u32 << k) {
+        let mut cut = 0i64;
+        for (i, cap) in capacities.iter().enumerate().take(k) {
+            if subset & (1u32 << i) != 0 {
+                cut += if *cap < 0 { i64::MAX / 4 } else { *cap };
+            }
+        }
+        for (seats, free) in units {
+            if *free != 0 && free & !subset != 0 {
+                cut += seats;
+            }
+        }
+        best = best.min(cut);
+    }
+    total - best
+}
+
+/// Pénalité de la règle 2 de la demi-pension (spec.md BR-006, capacité) pour UN jour, en points
+/// hard : `rows` = (profils du cours, début, durée, semaine, masque de périodes) des cours placés ce
+/// jour-là ; `windows` = services du jour `(début, fin, capacité ou -1)` ; `seats` = places des
+/// profils ce jour-là. Pour chaque semaine réelle et chaque tranche de calendrier, on répartit les
+/// profils entre les services où ils sont libres (`half_board_unplaced`) ; on garde la pire, 1000
+/// points par élève sans place. Sans capacité limitée, zéro.
+pub fn half_board_capacity_penalty(rows: &[(Vec<usize>, i64, i64, String, i64)], windows: &[(i64, i64, i64)], seats: &[(usize, i64)]) -> i64 {
+    if windows.iter().all(|w| w.2 < 0) || seats.is_empty() {
+        return 0;
+    }
+    let mut bits: Vec<i64> = Vec::new();
+    for row in rows {
+        if row.4 != 0 {
+            for b in 0..63 {
+                if row.4 & (1i64 << b) != 0 && !bits.contains(&b) {
+                    bits.push(b);
+                }
+            }
+        }
+    }
+    let slices: Vec<Option<i64>> = if bits.is_empty() { vec![None] } else { bits.into_iter().map(Some).collect() };
+    let capacities: Vec<i64> = windows.iter().map(|w| w.2).collect();
+    let mut worst = 0;
+    for week in ["A", "B"] {
+        for slice in &slices {
+            let present: Vec<&(Vec<usize>, i64, i64, String, i64)> = rows
+                .iter()
+                .filter(|r| weeks_overlap(&r.3, week))
+                .filter(|r| slice.map_or(true, |b| r.4 == 0 || r.4 & (1i64 << b) != 0))
+                .collect();
+            let units: Vec<(i64, u32)> = seats
+                .iter()
+                .map(|(profile_id, n)| {
+                    let mut free = 0u32;
+                    for (i, w) in windows.iter().enumerate().take(16) {
+                        let busy = present
+                            .iter()
+                            .any(|r| r.0.contains(profile_id) && r.1 < w.1 && w.0 < r.1 + r.2);
+                        if !busy {
+                            free |= 1u32 << i;
+                        }
+                    }
+                    (*n, free)
+                })
+                .collect();
+            worst = worst.max(half_board_unplaced(&units, &capacities));
+        }
+    }
+    worst * 1000
+}
+
+/// Demi-pension, règle 2 (spec.md BR-006, nom technique `half_board_capacity`) : chaque jour, les
+/// élèves qui déjeunent doivent pouvoir se répartir entre les services sans dépasser les places.
+/// Regroupée PAR JOUR : un déplacement ne recalcule que la journée quittée et la journée d'arrivée.
+/// Miroir de `constraints.py::half_board_capacity`.
+pub fn half_board_capacity() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::half_board_days())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |_day: &HalfBoardDay, course: &Course| !course.half_board_profile_ids.is_empty(),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, HalfBoardDay>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .filter(|day: &HalfBoardDay, _course: &Course, ts: &Timeslot| ts.day_of_week == day.day)
+        .group_by(
+            |day: &HalfBoardDay, _course: &Course, _ts: &Timeslot| (day.day, day.windows.clone(), day.seats.clone()),
+            collect_vec(|(_day, course, ts): (&HalfBoardDay, &Course, &Timeslot)| {
+                (course.half_board_profile_ids.clone(), ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string(), course.period_mask)
+            }),
+        )
+        .penalize(|key: &(i64, Vec<(i64, i64, i64)>, Vec<(usize, i64)>), rows: &CollectedVec<(Vec<usize>, i64, i64, String, i64)>| {
+            let rows: Vec<(Vec<usize>, i64, i64, String, i64)> = rows.iter().cloned().collect();
+            HardMediumSoftScore::of_hard(half_board_capacity_penalty(&rows, &key.1, &key.2))
+        })
+        .named("Half board capacity")
 }
 
 /// Miroir de `constraints.py::teacher_late_start_limit` — DEUXIÈME contrainte `to_set`, mais cette
@@ -4481,6 +4592,7 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             // Demi-pension (spec.md BR-006), règle 1.
             division_half_board(),
             teacher_half_board(),
+            half_board_capacity(),
         ),
     )
 }
@@ -4590,6 +4702,45 @@ mod half_board_tests {
     fn sans_service_aucune_penalite() {
         let rows = vec![row(MON, 480, 1020, "W", 0)];
         assert_eq!(half_board_penalty(&rows, &[], 30), 0);
+    }
+
+    #[test]
+    fn scenario_12_capacite_depassee_puis_respectee() {
+        use super::half_board_capacity_penalty;
+        // Deux services de 100 places ; deux classes (profils 1 et 2) de 60 élèves.
+        let windows = vec![(690, 750, 100), (750, 810, 100)];
+        let seats = vec![(1usize, 60i64), (2usize, 60i64)];
+        // Toutes deux en cours pendant le 2e service : 120 élèves pour 100 places au 1er.
+        let busy_second = vec![(vec![1usize, 2usize], 750, 60, "W".to_string(), 0i64)];
+        assert_eq!(half_board_capacity_penalty(&busy_second, &windows, &seats), 20_000);
+        // La classe 2 est libre aux deux services : une classe à chaque service.
+        let only_first_busy = vec![(vec![1usize], 750, 60, "W".to_string(), 0i64)];
+        assert_eq!(half_board_capacity_penalty(&only_first_busy, &windows, &seats), 0);
+    }
+
+    #[test]
+    fn capacite_illimitee_ou_unite_sans_service_libre_non_comptee() {
+        use super::half_board_capacity_penalty;
+        let unlimited = vec![(690, 750, -1), (750, 810, -1)];
+        let seats = vec![(1usize, 500i64)];
+        assert_eq!(half_board_capacity_penalty(&[], &unlimited, &seats), 0);
+        // Profil occupé aux deux services : relève de la règle 1, pas de la capacité.
+        let windows = vec![(690, 750, 10), (750, 810, 10)];
+        let busy_both = vec![(vec![1usize], 690, 120, "W".to_string(), 0i64)];
+        assert_eq!(half_board_capacity_penalty(&busy_both, &windows, &seats), 0);
+    }
+
+    #[test]
+    fn scenario_14_un_profil_peut_se_repartir_entre_services() {
+        use super::half_board_capacity_penalty;
+        // G1 (12) libre au 2e service seulement, G2 (13) au 1er seulement, 15 places chacun.
+        let windows = vec![(690, 750, 15), (750, 810, 15)];
+        let seats = vec![(1usize, 12i64), (2usize, 13i64)];
+        let rows = vec![(vec![1usize], 690, 60, "W".to_string(), 0i64), (vec![2usize], 750, 60, "W".to_string(), 0i64)];
+        assert_eq!(half_board_capacity_penalty(&rows, &windows, &seats), 0);
+        // Un seul service de 20 places : 5 élèves de trop.
+        let small = vec![(690, 750, 20)];
+        assert_eq!(half_board_capacity_penalty(&[], &small, &seats), 5_000);
     }
 
     #[test]

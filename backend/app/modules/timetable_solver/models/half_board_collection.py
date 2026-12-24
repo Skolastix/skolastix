@@ -232,10 +232,24 @@ def half_board_mode_summary_html(db: Session) -> str:
     from backend.app.modules.base_school.models.school import School
     if db.query(HalfBoardService).count() == 0:
         return ""
+    from backend.app.core.i18n import ngettext
+    from backend.app.modules.base_school.models.student import Student
     labels = {EVALUATION_MODE_DIVISION: _("par classe"), EVALUATION_MODE_STUDENTS: _("par élèves")}
+    with_capacity = db.query(HalfBoardService).filter(HalfBoardService.capacity.isnot(None)).count() > 0
     items = []
     for school in db.query(School).order_by(School.name).all():
         mode, reason = resolve_half_board_mode_with_reason(db, school)
-        items.append(f"<li>{esc(school.name)} : {esc(labels[mode])} ({esc(reason)})</li>")
+        line = f"{esc(school.name)} : {esc(labels[mode])} ({esc(reason)})"
+        # Avertissement non bloquant (BR-006, règle 2) : un élève sans régime n'est pas compté dans
+        # la capacité ; une base dont les régimes n'ont pas été importés rendrait la règle muette.
+        if with_capacity and mode == EVALUATION_MODE_STUDENTS:
+            without_regime = school_students_query(db, school.id).filter(Student.regime_id.is_(None)).count()
+            if without_regime:
+                line += " — " + esc(ngettext(
+                    "{count} élève sans régime renseigné n'est pas compté dans la capacité des services",
+                    "{count} élèves sans régime renseigné ne sont pas comptés dans la capacité des services",
+                    without_regime, count=without_regime,
+                ))
+        items.append(f"<li>{line}</li>")
     link = '<a href="/settings_root/half_board_setting/half_board_schools_tab">' + esc(_("Régler le mode")) + "</a>"
     return f"<p>{esc(_('Demi-pension évaluée :'))}</p><ul>{''.join(items)}</ul><p>{link}</p>"

@@ -267,3 +267,75 @@ def test_une_vraie_resolution_laisse_un_service_libre(db):
     explanation = _explain("solverforge", db)
     assert _hard(explanation, "Division half board") == 0
     assert explanation["hard_score"] == 0
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+class TestRegle2Capacite:
+    """Scénarios 12 à 17 de BR-006 : capacité des services, comptée en élèves."""
+
+    def _services_with_capacity(self, db, capacity=100):
+        for name, start in (("1er service", H11_30), ("2e service", H12_30)):
+            HalfBoardService.create(db, {"name": name, "start_minutes_after_midnight": start, "duration_minutes": 60,
+                                         "days_of_week": [1, 2, 3, 4, 5], "capacity": capacity})
+        db.commit()
+
+    def _class(self, b, code, forecast, mef=None):
+        division = b.division(code)
+        if mef is not None:
+            MefDivision.create(b.db, {"mef_id": mef.id, "division_id": division.id, "forecast_student_count": forecast})
+        else:
+            division.update(b.db, {"student_count": forecast})
+        return division
+
+    def test_scenario_12_et_17_capacite_par_classe(self, db, engine):
+        self._services_with_capacity(db)
+        b = _Builder(db)
+        b.school.update(db, {"half_board_evaluation_mode": "division"})
+        sixth = [self._class(b, f"6{c}", 40) for c in "ABCD"]
+        # Les quatre classes en cours pendant le 1er service : 160 élèves pour le 2e (100 places).
+        for division in sixth:
+            b.course(MON, H11_30, H12_30, division_ids=[division.id])
+        explanation = _explain(engine, db)
+        assert _hard(explanation, "Division half board") == 0
+        assert _hard(explanation, "Half board capacity") == -60_000
+
+    def test_scenario_12_une_classe_libre_aux_deux_services(self, db, engine):
+        self._services_with_capacity(db)
+        b = _Builder(db)
+        b.school.update(db, {"half_board_evaluation_mode": "division"})
+        first, second = self._class(b, "6A", 60), self._class(b, "6B", 60)
+        b.course(MON, H12_30, H13_30, division_ids=[first.id])  # 6A : seulement le 1er service
+        b.course(MON, H08, H11_30, division_ids=[second.id])     # 6B : libre aux deux
+        assert _hard(_explain(engine, db), "Half board capacity") == 0
+
+    def test_sans_capacite_la_regle_2_est_sans_effet(self, db, engine):
+        _services(db)
+        b = _Builder(db)
+        for code in "ABCD":
+            division = self._class(b, f"6{code}", 40)
+            b.course(MON, H11_30, H12_30, division_ids=[division.id])
+        assert _hard(_explain(engine, db), "Half board capacity") == 0
+
+    def test_scenarios_13_15_16_par_eleves(self, db, engine):
+        """Mode « par élèves » : seuls les demi-pensionnaires et internes du jour occupent une place."""
+        from backend.app.modules.base_school.models.ref_regime import RefRegime
+        self._services_with_capacity(db, capacity=1)
+        b = _Builder(db)
+        b.school.update(db, {"half_board_evaluation_mode": "students"})
+        grade = RefGrade.create(db, {"name": "6EME"})
+        mef = Mef.create(db, {"school_id": b.school.id, "code_national": "MEF_6", "name": "6e", "ref_grade_id": grade.id,
+                              "max_students_per_class": 30, "forecast_student_count": 30})
+        division = self._class(b, "6A", 30, mef=mef)
+        dp = RefRegime.create(db, {"code": "DP", "name": "Demi-pensionnaire"})
+        ex = RefRegime.create(db, {"code": "EX", "name": "Externe"})
+        people = [("A", dp.id, None), ("B", dp.id, [1, 2, 4, 5]), ("C", dp.id, [3]), ("D", ex.id, None), ("E", None, None)]
+        for first_name, regime_id, days in people:
+            Student.create(db, {"first_name": first_name, "last_name": "Test", "division_id": division.id,
+                                "mef_id": mef.id, "regime_id": regime_id, "half_board_days": days})
+        # La classe ne peut déjeuner qu'au 2e service (1 place) le lundi et le mercredi.
+        b.course(MON, H11_30, H12_30, division_ids=[division.id])
+        b.course(WED, H11_30, H12_30, division_ids=[division.id])
+        explanation = _explain(engine, db)
+        # Lundi : A et B (C ne mange que le mercredi, D externe, E sans régime) → 1 de trop ;
+        # mercredi : A et C → 1 de trop.
+        assert _hard(explanation, "Half board capacity") == -2000

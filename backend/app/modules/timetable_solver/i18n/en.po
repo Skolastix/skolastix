@@ -91,19 +91,26 @@ msgstr[1] "{count} students have no class yet"
 msgid "aucun élève n'est encore saisi"
 msgstr "no student entered yet"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:235
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:237
 msgid "par classe"
 msgstr "by class"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:235
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:237
 msgid "par élèves"
 msgstr "by students"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:240
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:249
+#, python-brace-format
+msgid "{count} élève sans régime renseigné n'est pas compté dans la capacité des services"
+msgid_plural "{count} élèves sans régime renseigné ne sont pas comptés dans la capacité des services"
+msgstr[0] "{count} student without a recorded regime is not counted in the service capacity"
+msgstr[1] "{count} students without a recorded regime are not counted in the service capacity"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:254
 msgid "Régler le mode"
 msgstr "Change the mode"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:241
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:255
 msgid "Demi-pension évaluée :"
 msgstr "Half board evaluated:"
 
@@ -274,6 +281,11 @@ msgstr "Courses that leave a class or teacher without a lunch break"
 msgid "Qualité de l'emploi du temps — trous hebdomadaires moyens"
 msgstr "Timetable quality — average weekly gaps"
 
+#: backend/app/modules/timetable_solver/ui.json:7
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:47
+msgid "Répartir la capacité également"
+msgstr "Distribute capacity evenly"
+
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:19
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:34
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:45
@@ -293,6 +305,40 @@ msgstr "Minimise class movements"
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:70
 msgid "Priorité de continuité invalide."
 msgstr "Invalid continuity priority."
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:52
+msgid "Capacité proposée"
+msgstr "Proposed capacity"
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:60
+msgid "Résultat"
+msgstr "Result"
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:78
+msgid "Aucun service n'accueille les classes : rien à répartir."
+msgstr "No service welcomes classes: nothing to distribute."
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:81
+msgid "élèves"
+msgstr "students"
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:81
+msgid "service(s)"
+msgstr "service(s)"
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:85
+msgid "Élèves comptés chaque jour (comme dans le calcul) :"
+msgstr "Students counted each day (as in the calculation):"
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:86
+#, python-brace-format
+msgid "Capacité proposée pour chaque service qui accueille les classes : {n} élèves."
+msgstr "Proposed capacity for each service that welcomes classes: {n} students."
+
+#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:100
+#, python-brace-format
+msgid "{count} service(s) mis à jour."
+msgstr "{count} service(s) updated."
 
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:26
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:55

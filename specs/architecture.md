@@ -5279,7 +5279,14 @@ contraintes du même calcul de placement. Ces choix gardent les calculs bornés 
   moteurs) et calcule, pour chaque groupe, le flot maximal de chaque tranche et de chaque semaine.
   Un déplacement de cours ne recalcule ainsi que la journée quittée et la journée d'arrivée, et
   non toute la semaine. Le flot reste petit : quelques services, quelques centaines d'unités de
-  répartition.
+  répartition. Mise en œuvre : un fait `HalfBoardDay` par jour qui a un service pour les classes,
+  produit seulement si un service a une capacité, porte les services du jour `(début, fin,
+  capacité)` et les places des profils ce jour-là ; la pénalité n'ayant pas accès aux autres faits,
+  ces données font partie de la clé de regroupement. Le flot maximal se calcule par la coupe
+  minimale : arêtes centrales infinies, il vaut le minimum, sur les ensembles X de services, de
+  « capacité de X + places des unités qui ont un service libre hors de X » — avec 2 à 4 services
+  par jour, l'énumération des 2^K ensembles est instantanée (`half_board_unplaced`, K limité à
+  16). Une unité sans aucun service libre est laissée à la règle 1.
 
 ### E. Les deux moteurs
 

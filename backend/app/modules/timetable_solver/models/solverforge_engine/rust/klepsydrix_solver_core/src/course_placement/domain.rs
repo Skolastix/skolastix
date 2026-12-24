@@ -93,6 +93,19 @@ pub type HalfBoardWindow = (i64, i64, i64);
 /// les fenêtres des services qui accueillent les classes. Les cours qui le concernent portent son
 /// id (`Course::half_board_profile_ids`). Construit par `impl From<ScheduleInput>` à partir de
 /// `HalfBoardInput` ; jamais construit sans service.
+/// Demi-pension, règle 2 (spec.md BR-006) : un jour de la semaine, ses services pour les classes
+/// `(début, fin, capacité)` (capacité `-1` = illimitée) et les places des profils ce jour-là
+/// `(profil, places)`. La contrainte `half_board_capacity` regroupe les cours placés par jour.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[problem_fact]
+pub struct HalfBoardDay {
+    #[planning_id]
+    pub id: usize,
+    pub day: i64,
+    pub windows: Vec<(i64, i64, i64)>,
+    pub seats: Vec<(usize, i64)>,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 #[problem_fact]
 pub struct HalfBoardProfile {
@@ -443,11 +456,15 @@ pub struct Schedule {
     pub courses: Vec<Course>,
 
     // Demi-pension : pas horaire de la grille, unité de la pénalité « aucun service libre »
-    // (1000 points par pas occupé), et capacités des services (règle 2) — sans effet sans profil.
+    // (1000 points par pas occupé) — sans effet sans profil.
     #[serde(default)]
     pub half_board_step_minutes: i64,
+
+    // Demi-pension, règle 2 (capacité) : un fait par jour qui a un service pour les classes, quand
+    // au moins un service a une capacité. Vide sinon : la règle est alors sans effet.
+    #[problem_fact_collection]
     #[serde(default)]
-    pub half_board_capacities: Vec<HalfBoardCapacity>,
+    pub half_board_days: Vec<HalfBoardDay>,
 
     // Les 3 champs de `engine_protocol.TerminationPolicy` (Python), MÉCANIQUEMENT recopiés sur la
     // solution par le binding PyO3 (`klepsydrix_solver_py/src/course_placement.rs`) — zéro rapport
@@ -877,12 +894,6 @@ pub struct HalfBoardInput {
     pub exempt_division_ids: Vec<usize>,
 }
 
-/// Capacité d'un service (règle 2) : sa fenêtre et son nombre de places (`None` = illimité).
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct HalfBoardCapacity {
-    pub window: HalfBoardWindow,
-    pub capacity: Option<i64>,
-}
 
 fn half_board_windows(services: &[HalfBoardServiceInput], for_teachers: bool) -> Vec<HalfBoardWindow> {
     services
@@ -914,15 +925,27 @@ impl From<ScheduleInput> for Schedule {
                 seats_by_day: p.seats_by_day.clone(),
             })
             .collect();
-        let half_board_capacities = half_board
-            .services
-            .iter()
-            .filter(|s| s.for_divisions)
-            .map(|s| HalfBoardCapacity {
-                window: (s.start_minutes, s.end_minutes, s.days.iter().fold(0i64, |mask, d| mask | (1i64 << d))),
-                capacity: s.capacity,
-            })
-            .collect();
+        // Règle 2 : sans aucune capacité renseignée, aucun jour n'est produit (règle sans effet).
+        let mut half_board_days = Vec::new();
+        if half_board.services.iter().any(|s| s.for_divisions && s.capacity.is_some()) {
+            for day in 1..=7i64 {
+                let windows: Vec<(i64, i64, i64)> = half_board
+                    .services
+                    .iter()
+                    .filter(|s| s.for_divisions && s.days.contains(&day))
+                    .map(|s| (s.start_minutes, s.end_minutes, s.capacity.unwrap_or(-1)))
+                    .collect();
+                let seats: Vec<(usize, i64)> = half_board
+                    .profiles
+                    .iter()
+                    .map(|p| (p.id, p.seats_by_day.get(day as usize).copied().unwrap_or(0)))
+                    .filter(|(_, n)| *n > 0)
+                    .collect();
+                if !windows.is_empty() && !seats.is_empty() {
+                    half_board_days.push(HalfBoardDay { id: day as usize, day, windows, seats });
+                }
+            }
+        }
         Schedule {
             timeslots: input.timeslots.into_iter().map(Timeslot::from).collect(),
             preferences: input.preferences.into_iter().map(Preference::from).collect(),
@@ -957,7 +980,7 @@ impl From<ScheduleInput> for Schedule {
             half_board_profiles,
             courses,
             half_board_step_minutes: half_board.step_minutes,
-            half_board_capacities,
+            half_board_days,
             spent_limit_seconds: input.spent_limit_seconds,
             best_score_feasible: input.best_score_feasible,
             unimproved_spent_limit_seconds: input.unimproved_spent_limit_seconds,

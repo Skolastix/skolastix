@@ -1,1 +1,1 @@
-from . import course_placement, classroom_assignment, optimize_timetable  # noqa: F401
+from . import course_placement, classroom_assignment, optimize_timetable, half_board_capacity  # noqa: F401

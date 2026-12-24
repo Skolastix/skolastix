@@ -138,6 +138,17 @@ class PlanningDivision:
 
 
 @dataclass
+class PlanningHalfBoardDay:
+    """Demi-pension, règle 2 (capacité) : un jour, ses services pour les classes à plat [début, fin,
+    capacité (-1 = illimitée), ...] et les places des profils ce jour-là à plat [profil, places, ...].
+    Miroir de `HalfBoardDay` (domain.rs)."""
+    id: int
+    day: int
+    windows: List[int] = field(default_factory=list)
+    seats: List[int] = field(default_factory=list)
+
+
+@dataclass
 class PlanningHalfBoardProfile:
     """Demi-pension (spec.md BR-006) : un profil d'élèves d'une classe et ses fenêtres de services
     (à plat). Les cours qui le concernent portent son id (`PlanningCourse.half_board_profile_ids`).
@@ -362,6 +373,7 @@ class PlanningTimetable:
     resource_constraints: Annotated[List[PlanningResourceConstraint], ProblemFactCollectionProperty] = field(default_factory=list)
     course_to_course_constraints: Annotated[List[PlanningCourseToCourseConstraint], ProblemFactCollectionProperty] = field(default_factory=list)
     half_board_profiles: Annotated[List[PlanningHalfBoardProfile], ProblemFactCollectionProperty] = field(default_factory=list)
+    half_board_days: Annotated[List[PlanningHalfBoardDay], ProblemFactCollectionProperty] = field(default_factory=list)
     score: Annotated[HardMediumSoftScore, PlanningScoreMediumLong] = None
 
 
@@ -464,6 +476,7 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         subject_group_course_order_group_before_or_after_fortnight_optional(constraint_factory),
         division_half_board(constraint_factory),
         teacher_half_board(constraint_factory),
+        half_board_capacity(constraint_factory),
     ]
 
 
@@ -1255,6 +1268,104 @@ def teacher_half_board(constraint_factory: ConstraintFactory) -> Constraint:
         .penalize(HardMediumSoftScore.ONE_HARD,
                   lambda teacher_id, rows, teacher: _half_board_penalty(rows, teacher.half_board_windows, teacher.half_board_step))
         .as_constraint("Teacher half board")
+    )
+
+
+def _half_board_unplaced(units: list, capacities: list) -> int:
+    """Élèves sans place (flot maximal par coupe minimale sur les ensembles de services), unités sans
+    service libre exclues. Miroir de `half_board_unplaced` (constraints.rs)."""
+    k = min(len(capacities), 16)
+    total = 0
+    for seats, free in units:
+        if free != 0:
+            total += seats
+    best = total
+    for subset in range(1 << k):
+        cut = 0
+        for i in range(k):
+            if subset & (1 << i) != 0:
+                cut += 10 ** 15 if capacities[i] < 0 else capacities[i]
+        for seats, free in units:
+            if free != 0 and free & ~subset != 0:
+                cut += seats
+        best = min(best, cut)
+    return total - best
+
+
+def _half_board_capacity_penalty(rows: list, flat_windows: list, flat_seats: list) -> int:
+    """
+    Pénalité de la règle 2 de la demi-pension (capacité) pour UN jour, en points hard : `rows` =
+    (profils du cours, début, durée, semaine, masque de périodes). Pire semaine et pire tranche,
+    1000 points par élève sans place. Miroir de `half_board_capacity_penalty` (constraints.rs).
+    Boucles simples : voir `_windows`.
+    """
+    windows = _windows(flat_windows)
+    seats = []
+    i = 0
+    while i + 1 < len(flat_seats):
+        seats.append((flat_seats[i], flat_seats[i + 1]))
+        i += 2
+    limited = False
+    for w in windows:
+        if w[2] >= 0:
+            limited = True
+    if not limited or len(seats) == 0:
+        return 0
+    capacities = []
+    for w in windows:
+        capacities.append(w[2])
+    bits = []
+    for row in rows:
+        if row[4] != 0:
+            for b in range(63):
+                if row[4] & (1 << b) != 0 and b not in bits:
+                    bits.append(b)
+    slices = []
+    for b in bits:
+        slices.append(b)
+    if len(slices) == 0:
+        slices.append(-1)
+    worst = 0
+    for week in ("A", "B"):
+        for bit in slices:
+            present = []
+            for r in rows:
+                if weeks_overlap(r[3], week) and (bit < 0 or r[4] == 0 or r[4] & (1 << bit) != 0):
+                    present.append(r)
+            units = []
+            for profile_id, count in seats:
+                free = 0
+                for index in range(min(len(windows), 16)):
+                    w = windows[index]
+                    busy = False
+                    for r in present:
+                        if profile_id in r[0] and r[1] < w[1] and w[0] < r[1] + r[2]:
+                            busy = True
+                    if not busy:
+                        free |= 1 << index
+                units.append((count, free))
+            worst = max(worst, _half_board_unplaced(units, capacities))
+    return worst * 1000
+
+
+def half_board_capacity(constraint_factory: ConstraintFactory) -> Constraint:
+    """Demi-pension, règle 2 (capacité), regroupée par jour. Miroir de `half_board_capacity`
+    (constraints.rs)."""
+    return (
+        constraint_factory.for_each(PlanningHalfBoardDay)
+        .join(PlanningCourse, Joiners.filtering(lambda day, course: course.timeslot is not None
+                                                and course.timeslot.day_of_week == day.day
+                                                and len(course.half_board_profile_ids) > 0))
+        .group_by(
+            lambda day, course: day.id,
+            ConstraintCollectors.to_list(lambda day, course:
+                (course.half_board_profile_ids, course.timeslot.minutes_from_midnight, course.duration_minutes,
+                 course.week_type, course.period_mask))
+        )
+        .join(PlanningHalfBoardDay, Joiners.equal(lambda day_id, rows: day_id, lambda day: day.id))
+        .penalize(HardMediumSoftScore.ONE_HARD,
+                  lambda day_id, rows, day: _half_board_capacity_penalty(rows, day.windows, day.seats))
+        .as_constraint("Half board capacity")
     )
 
 
