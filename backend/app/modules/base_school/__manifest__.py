@@ -2,7 +2,7 @@
 {
     "name": "base_school",
     "label": "Établissement",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": (
         "L'établissement et ce dont toute application scolaire a besoin, emploi du temps ou non : "
         "matières et disciplines, enseignants, personnels, élèves et responsables, classes, "

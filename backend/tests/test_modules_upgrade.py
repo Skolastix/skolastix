@@ -426,6 +426,60 @@ class TestRelaxNotNull:
             admin.dispose()
 
 
+
+class TestSetForeignKeyOndelete:
+    """Règle ON DELETE d'une clé étrangère changée sur une base existante (élève sans classe)."""
+
+    def test_sqlite(self, tmp_path):
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'fk.db'}"))
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_fk_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()
+
+    def _check(self, engine):
+        from sqlalchemy import inspect, text
+        from backend.app.core.modules.schema import set_foreign_key_ondelete
+
+        with engine.begin() as c:
+            c.execute(text('CREATE TABLE "parents_demo" (id INTEGER PRIMARY KEY)'))
+            c.execute(text(
+                'CREATE TABLE "children_demo" (id INTEGER PRIMARY KEY, parent_id INTEGER, other_id INTEGER, '
+                'FOREIGN KEY(parent_id) REFERENCES parents_demo (id) ON DELETE CASCADE, '
+                'FOREIGN KEY(other_id) REFERENCES parents_demo (id) ON DELETE CASCADE)'
+            ))
+            c.execute(text("CREATE INDEX ix_children_demo_parent ON children_demo (parent_id)"))
+            c.execute(text("INSERT INTO parents_demo (id) VALUES (1)"))
+            c.execute(text("INSERT INTO children_demo (id, parent_id, other_id) VALUES (1, 1, 1)"))
+        with engine.begin() as c:
+            assert set_foreign_key_ondelete(c, "children_demo", "parent_id", "SET NULL") is True
+            assert set_foreign_key_ondelete(c, "children_demo", "parent_id", "SET NULL") is False
+        with engine.begin() as c:
+            rules = {fk["constrained_columns"][0]: fk["options"].get("ondelete") for fk in inspect(c).get_foreign_keys("children_demo")}
+            assert rules == {"parent_id": "SET NULL", "other_id": "CASCADE"}
+            assert c.execute(text("SELECT id, parent_id FROM children_demo")).all() == [(1, 1)]
+            assert "ix_children_demo_parent" in {i["name"] for i in inspect(c).get_indexes("children_demo")}
+        with engine.begin() as c:
+            if c.dialect.name == "sqlite":
+                c.execute(text("PRAGMA foreign_keys = ON"))
+            c.execute(text("DELETE FROM parents_demo WHERE id = 1"))
+            assert c.execute(text("SELECT count(*) FROM children_demo")).scalar() == 0  # other_id : CASCADE
+
+
 COMBINATION_SCRIPT = r'''
 import json
 from backend.app.core.init_db import init_prod_data

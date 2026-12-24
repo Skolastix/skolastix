@@ -288,16 +288,16 @@ msgid "Mutualiser les groupes à effectif réduit même sans alignement formel"
 msgstr "Pool reduced-size groups even without a formal alignment"
 
 #: backend/app/modules/timetable_preparation/models/specialty_group_config.py:18
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:276
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:285
 msgid "Spécialité"
 msgstr "Specialist subject"
 
 #: backend/app/modules/timetable_preparation/models/specialty_group_config.py:19
 #: backend/app/modules/timetable_preparation/models/teacher_grade_preference.py:22
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:232
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:249
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:336
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:355
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:241
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:258
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:344
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:363
 msgid "Niveau"
 msgstr "Level"
 
@@ -368,8 +368,8 @@ msgstr "Notes"
 
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:47
 #: backend/app/modules/timetable_preparation/ui.json:38
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:266
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:277
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:275
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:286
 msgid "Élèves"
 msgstr "Students"
 
@@ -757,12 +757,12 @@ msgid "Affecter les professeurs"
 msgstr "Assign teachers"
 
 #: backend/app/modules/timetable_preparation/ui.json:30
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:241
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:250
 msgid "Générer les groupes de spécialité"
 msgstr "Generate specialist subject groups"
 
 #: backend/app/modules/timetable_preparation/ui.json:31
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:347
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:355
 msgid "Affecter les élèves aux classes"
 msgstr "Assign students to classes"
 
@@ -858,35 +858,35 @@ msgstr "Result"
 msgid "Ce niveau n'est pas configuré pour les enseignements de spécialité (le champ 'Plafond de vœux de spécialité' du niveau n'est pas défini)."
 msgstr "This level is not configured for specialist subjects (the level's “Specialist subject preferences limit” field is not set)."
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:235
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:265
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:244
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:274
 msgid "Parcours"
 msgstr "Pathways"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:236
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:272
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:245
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:281
 msgid "Groupes à générer"
 msgstr "Groups to generate"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:246
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:255
 msgid "1. Sélection du niveau"
 msgstr "1. Level selection"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:257
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:364
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:266
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:372
 msgid "2. Aperçu"
 msgstr "2. Preview"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:261
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:270
 msgid "Parcours (combinaisons de spécialités)"
 msgstr "Pathways (specialist subject combinations)"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:278
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:287
 msgid "Groupes nécessaires"
 msgstr "Groups required"
 
-#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:290
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:386
+#: backend/app/modules/timetable_preparation/wizards/specialty_group_generation.py:299
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:394
 #: backend/app/modules/timetable_preparation/wizards/teacher_assignment.py:117
 msgid "3. Résultat"
 msgstr "3. Result"
@@ -935,24 +935,24 @@ msgstr "No class is linked to the MEFs of this level. First configure the classe
 msgid "Aucun élève n'appartient à un MEF de ce niveau."
 msgstr "No student belongs to an MEF of this level."
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:340
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:368
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:348
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:376
 msgid "Répartition par classe"
 msgstr "Distribution by class"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:352
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:360
 msgid "1. Niveau et critères de répartition"
 msgstr "1. Level and distribution criteria"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:372
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:380
 msgid "Classe"
 msgstr "Class"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:373
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:381
 msgid "Élèves affectés"
 msgstr "Assigned students"
 
-#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:374
+#: backend/app/modules/timetable_preparation/wizards/student_class_assignment.py:382
 msgid "Effectif prévu"
 msgstr "Planned headcount"
 

@@ -198,6 +198,19 @@ class TestComputeSpecialtyPlan:
         assert len(plan["subject_bins"][subject_svt.id]) == 4
         assert not plan["warnings"]
 
+    def test_eleve_sans_classe_laisse_de_cote_et_signale(self, db_session):
+        """Élève sans classe (spec.md §6ter) : il ne peut entrer dans aucune partie de classe."""
+        ctx = _seed_two_specialties_four_students(db_session, threshold=4)
+        subject_math, subject_svt = ctx["subjects"]
+        newcomer = Student.create(db_session, {"first_name": "N", "last_name": "Nouveau", "mef_id": ctx["mef"].id})
+        StudentSpecialtyChoice.create(db_session, {"student_id": newcomer.id, "subject_id": subject_math.id, "rank": 1})
+
+        plan = _compute_specialty_plan(db_session, ctx["ref_grade"].id)
+
+        assert plan["parcours_counts"] == {(subject_math.id, subject_svt.id): 4}
+        assert all(newcomer not in group for group in plan["subject_bins"][subject_math.id])
+        assert any("1 élève(s) de ce niveau n'ont pas encore de classe" in w for w in plan["warnings"])
+
     def test_warns_and_ignores_subject_without_config(self, db_session):
         discipline = Discipline.create(db_session, {"code": "GEN", "name": "Général"})
         subject = _make_specialty_subject(db_session, discipline, "MATH")

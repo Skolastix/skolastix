@@ -559,8 +559,22 @@ d'heures programmées et le nombre d'enseignants réellement disponibles par dis
 ### 6.4 Élèves
 
 Fiche élève : Prénom, Nom, Division (classe), MEF, Tuteur, Responsables légaux 1 et 2, compte
-utilisateur associé (pour un accès éventuel à un futur portail). Le MEF renseigné sur l'élève
-doit obligatoirement faire partie des MEF liés à sa classe. Un élève ne peut pas appartenir à deux
+utilisateur associé (pour un accès éventuel à un futur portail). Le MEF est obligatoire ; quand
+l'élève a une classe, ce MEF doit faire partie des MEF liés à sa classe.
+
+**Élève sans classe.** La classe est facultative : à la pré-rentrée, les nouveaux inscrits sont
+connus avant d'être affectés. L'import SIECLE (Import / exports › Flux SIECLE BEE) crée sans classe
+un élève que le fichier ne rattache à aucune classe, et son bilan indique combien. L'assistant
+**▶ Affecter les élèves aux classes** leur donne ensuite une classe, en même temps qu'il peut
+redistribuer les autres ; on peut aussi la choisir à la main sur la fiche. Le filtre « Sans
+classe » de la liste des élèves les retrouve, et le tableau de bord les compte (« Élèves sans
+classe »). Tant qu'il n'a pas de classe, un élève n'a pas d'emploi du temps (sauf les cours où il
+est détaché, §8.4), n'est réparti dans aucun groupe de spécialité, et n'entre pas dans les
+moyennes de trous du tableau de bord.
+
+Quand la classe d'un élève change, ou qu'elle est vidée, ses appartenances aux parties de son
+ancienne classe (groupes, langues…) prennent fin. Supprimer une classe ne supprime plus ses
+élèves : ils redeviennent sans classe. Un élève ne peut pas appartenir à deux
 parties de classe (§5.2) qui proviennent du même découpage (Partition) — par exemple, pas dans
 deux groupes de dédoublement simultanément.
 
@@ -1102,7 +1116,8 @@ Points d'attention :
 2. **Constituer les données de base** (§5) — import STS-web ou saisie manuelle des classes,
    enseignants, salles, matières.
 3. **Pré-rentrée** (§6), en suivant ses sous-groupes numérotés : MEF → Services et
-   **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves, seuils de spécialité
+   **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves (import SIECLE, qui
+   peut créer des élèves sans classe, puis **Affecter les élèves aux classes**), seuils de spécialité
    et **Générer les groupes de spécialité** si lycée (puis nouveau contrôle) → **Générer les
    cours**.
 4. **Vœux et contraintes** (§7) sur les classes, enseignants, salles, matières et cours.
@@ -1122,6 +1137,11 @@ Finalisez le gabarit MEF avant d'affiner les Services classe par classe.
 marquée « Matière de Spécialité » (§5.7), et qu'un plafond de vœux est configuré pour le niveau de
 l'élève (référentiel « Niveaux », §10.2) — sans ce plafond, aucun vœu n'est accepté pour ce
 niveau.
+
+**Des élèves importés de SIECLE n'apparaissent dans aucune classe.** Ce sont des nouveaux inscrits
+que le fichier ne rattache à aucune classe : ils sont créés sans classe (§6.4). Lancez **Affecter
+les élèves aux classes** (Pré-rentrée › 4. Élèves), ou choisissez leur classe sur leur fiche ; le
+filtre « Sans classe » de la liste des élèves les retrouve.
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le

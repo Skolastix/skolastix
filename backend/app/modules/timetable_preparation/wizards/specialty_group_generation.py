@@ -46,6 +46,10 @@ def _compute_specialty_plan(db: Session, ref_grade_id: int) -> dict:
         )
 
     students = db.query(Student).join(Mef, Student.mef_id == Mef.id).filter(Mef.ref_grade_id == ref_grade_id).all()
+    # Un élève sans classe (spec.md §6ter) ne peut pas entrer dans une partie de classe : il est
+    # laissé de côté, et signalé, jusqu'à ce que « Affecter les élèves aux classes » le place.
+    without_division = [s for s in students if s.division_id is None]
+    students = [s for s in students if s.division_id is not None]
 
     parcours_by_student: dict[int, tuple] = {}
     subject_students: dict[int, list[Student]] = {}
@@ -64,6 +68,11 @@ def _compute_specialty_plan(db: Session, ref_grade_id: int) -> dict:
 
     subject_bins: dict[int, list[list[Student]]] = {}
     warnings: list[str] = []
+    if without_division:
+        warnings.append(
+            f"{len(without_division)} élève(s) de ce niveau n'ont pas encore de classe : ils ne sont pas "
+            f"répartis dans les groupes. Lancez d'abord « Affecter les élèves aux classes »."
+        )
     for subject_id, subj_students in subject_students.items():
         subject = db.get(Subject, subject_id)
         subject_label = subject.name if subject else str(subject_id)

@@ -196,13 +196,6 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
             if existing:
                 plan["students"]["update"].append({"code": eleve["eleve_id"], "label": libelle})
                 continue
-            division = db.query(Division).filter(Division.code == eleve["division_code"]).first() if eleve["division_code"] else None
-            if not eleve["division_code"]:
-                plan["students"]["skipped"].append({
-                    "code": eleve["eleve_id"], "label": libelle,
-                    "reason": "aucune division dans le fichier (STRUCTURE de type D) — impossible de créer l'élève",
-                })
-                continue
             mef = db.query(Mef).filter(Mef.code_national == eleve["mef_code"]).first() if eleve["mef_code"] else None
             if not mef:
                 plan["students"]["skipped"].append({
@@ -210,6 +203,9 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
                     "reason": f"le MEF « {eleve['mef_code']} » n'existe pas dans la base (le fichier ne porte pas de quoi le créer)",
                 })
                 continue
+            # Sans classe dans le fichier (pas de STRUCTURE de type D : nouvel inscrit pas encore
+            # affecté), l'élève est créé sans classe ; l'assistant « Affecter les élèves aux
+            # classes » la lui donnera (spec.md §6ter, « Élève sans classe »).
             plan["students"]["create"].append({"code": eleve["eleve_id"], "label": libelle})
 
     if students_flux and selection.get("groups"):
@@ -224,13 +220,13 @@ def _build_plan(db: Session, students_flux, parents_flux, school: School, select
                 if not has_division and not group_exists:
                     plan["groups"]["skipped"].append({
                         "code": code, "label": f"{libelle} -> {code}",
-                        "reason": "élève sans division (ni dans le fichier, ni en base) et groupe inexistant : le groupe n'est pas créé",
+                        "reason": "élève sans classe (ni dans le fichier, ni en base) et groupe inexistant : le groupe n'est pas créé",
                     })
                     continue
                 if not has_division:
                     plan["groups"]["skipped"].append({
                         "code": code, "label": f"{libelle} -> {code}",
-                        "reason": "élève sans division (ni dans le fichier, ni en base) : impossible de l'y rattacher",
+                        "reason": "élève sans classe (ni dans le fichier, ni en base) : impossible de le rattacher à un groupe avant de lui avoir donné une classe",
                     })
                     continue
                 (plan["groups"]["update"] if group_exists else plan["groups"]["create"]).append(
@@ -412,7 +408,7 @@ def _find_or_create_external_school(db: Session, last_year: dict):
 def _apply_students(db: Session, students_flux, school: School, selection: dict, plan: dict) -> tuple:
     """Retourne (students_par_eleve_id, compteurs, mefs_rattaches_dynamiquement)."""
     students_par_eleve_id = {}
-    compteurs = {"created": 0, "updated": 0}
+    compteurs = {"created": 0, "updated": 0, "without_division": 0}
     mefs_rattaches = 0
     if not (students_flux and selection.get("students")):
         return students_par_eleve_id, compteurs, mefs_rattaches
@@ -473,18 +469,23 @@ def _apply_students(db: Session, students_flux, school: School, selection: dict,
 
         existing = db.query(Student).filter(Student.national_id == eleve["id_national"]).first() if eleve["id_national"] else None
         if existing:
+            # Un élève importé sans classe la reçoit quand un fichier ultérieur la donne ; une
+            # classe déjà renseignée n'est pas changée par l'import.
+            if division and existing.division_id is None:
+                vals["division_id"] = division.id
             existing.update(db, vals)
             student = existing
             compteurs["updated"] += 1
         else:
-            if not division:
-                continue  # déjà signalé dans le plan (students/skipped)
             if not mef:
-                continue  # idem
-            vals["division_id"] = division.id
+                continue  # déjà signalé dans le plan (students/skipped)
+            if division:
+                vals["division_id"] = division.id
             vals["mef_id"] = mef.id
             student = Student.create(db, vals)
             compteurs["created"] += 1
+            if not division:
+                compteurs["without_division"] += 1
 
         students_par_eleve_id[eleve["eleve_id"]] = student
 
@@ -858,7 +859,10 @@ class WizardElevesImport(TransientModel):
         links_compteurs = _apply_links(db, parents_flux, students_par_eleve_id, parents_par_personne_id, selection, plan)
 
         lignes = [
-            f"<li><strong>Élèves</strong> : {students_compteurs['created']} créé(s), {students_compteurs['updated']} mis à jour</li>",
+            f"<li><strong>Élèves</strong> : {students_compteurs['created']} créé(s), {students_compteurs['updated']} mis à jour"
+            + (f" — dont {students_compteurs['without_division']} sans classe, à affecter avec l'assistant « Affecter les élèves aux classes »"
+               if students_compteurs.get("without_division") else "")
+            + "</li>",
             f"<li><strong>Répartition dans les groupes</strong> : {groups_compteurs['created']} groupe(s) créé(s), {groups_compteurs['updated']} groupe(s) mis à jour</li>",
             f"<li><strong>Vœux de spécialité et options</strong> : {options_compteurs['created']} créé(s)</li>",
             f"<li><strong>Responsables</strong> : {persons_compteurs['created']} créé(s), {persons_compteurs['updated']} mis à jour</li>",

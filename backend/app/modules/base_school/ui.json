@@ -48,6 +48,18 @@
                 "resourceKey": "students",
                 "width": "60%",
                 "listConfig": {
+                  "predefinedFilters": [
+                    {
+                      "name": "Sans classe",
+                      "domain": [
+                        [
+                          "division_id",
+                          "=",
+                          false
+                        ]
+                      ]
+                    }
+                  ],
                   "columns": {
                     "first_name": {
                       "visibleByDefault": true
@@ -379,6 +391,23 @@
                   ]
                 ],
                 "screen": "divisions_setting"
+              },
+              {
+                "id": "students_without_division",
+                "type": "counter",
+                "sequence": 26,
+                "step": "students",
+                "severity": "error",
+                "title": "Élèves sans classe",
+                "resourceKey": "students",
+                "domain": [
+                  [
+                    "division_id",
+                    "=",
+                    false
+                  ]
+                ],
+                "screen": "students_setting"
               }
             ]
           }

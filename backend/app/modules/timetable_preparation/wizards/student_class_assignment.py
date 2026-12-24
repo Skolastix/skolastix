@@ -289,13 +289,21 @@ def _compute_class_assignment_plan(db: Session, ref_grade_id: int, criteria_raw:
 
 
 def _apply_class_assignment_plan(db: Session, plan: dict) -> dict:
+    # Les élèves sans classe du niveau (importés de SIECLE avant leur affectation, spec.md §6ter)
+    # font partie du périmètre comme les autres : c'est ici qu'ils reçoivent leur classe.
     changed = 0
+    first_assignment = 0
     for student_id, division_id in plan["assignments"].items():
         student = plan["students_by_id"][student_id]
         if student.division_id != division_id:
+            if student.division_id is None:
+                first_assignment += 1
             student.update(db, {"division_id": division_id})
             changed += 1
-    return {"assigned_count": len(plan["assignments"]), "changed_count": changed, "warnings": plan["warnings"]}
+    return {
+        "assigned_count": len(plan["assignments"]), "changed_count": changed,
+        "first_assignment_count": first_assignment, "warnings": plan["warnings"],
+    }
 
 
 def _render_division_rows(plan: dict) -> list[dict]:
@@ -428,7 +436,10 @@ class WizardStudentClassAssignment(TransientModel):
     def rpc_generate(self, db: Session, ref_grade_id: int, **kwargs) -> dict:
         plan = _compute_class_assignment_plan(db, ref_grade_id, self._criteria_from_kwargs(kwargs))
         result = _apply_class_assignment_plan(db, plan)
-        html = f"<p><strong>{result['changed_count']}</strong> élève(s) réaffecté(s) sur {result['assigned_count']} affecté(s) au total.</p>"
+        html = f"<p><strong>{result['changed_count']}</strong> élève(s) réaffecté(s) sur {result['assigned_count']} affecté(s) au total"
+        if result["first_assignment_count"]:
+            html += f", dont <strong>{result['first_assignment_count']}</strong> qui n'avai(en)t pas encore de classe"
+        html += ".</p>"
         if result["warnings"]:
             html += _render_warnings_html(result["warnings"])
         return {"result_html": html, "mutated_resources": ["students", "divisions", "mef_divisions"]}

@@ -65,13 +65,18 @@ def eligible_and_excluded_students(db, school) -> tuple:
     Renvoie (eligibles, exclus) : `eligibles` une liste de (Student, nombre_de_groupes),
     `exclus` une liste de (Student, motif).
     """
+    from sqlalchemy import and_, or_
     from backend.app.modules.base_school.models.student import Student
     from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.base_school.models.mef import Mef
 
+    # L'établissement d'un élève est celui de sa classe ; un élève sans classe (pré-rentrée,
+    # spec.md §6ter) lui est rattaché par son MEF, et part sans groupe.
     candidats = (
         db.query(Student)
-        .join(Division, Student.division_id == Division.id)
-        .filter(Division.school_id == school.id)
+        .outerjoin(Division, Student.division_id == Division.id)
+        .join(Mef, Student.mef_id == Mef.id)
+        .filter(or_(Division.school_id == school.id, and_(Student.division_id.is_(None), Mef.school_id == school.id)))
         .order_by(Student.last_name, Student.first_name)
         .all()
     )

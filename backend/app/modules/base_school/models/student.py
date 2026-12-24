@@ -17,7 +17,11 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom")})
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
-    division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Division")})
+    # Facultative : à la pré-rentrée, un élève est connu (importé de SIECLE avec son MEF) avant
+    # d'être affecté à une classe par l'assistant « Affecter les élèves aux classes » (spec.md §6ter,
+    # « Élève sans classe »). Supprimer une classe rend ses élèves « sans classe » (SET NULL) au
+    # lieu de les supprimer avec elle.
+    division_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Division")})
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
     tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Tuteur")})
     user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
@@ -154,6 +158,9 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
 
     @constrains()
     def _check_student_mef_matches_division(self, db: Session):
+        """Le MEF de l'élève doit être l'un de ceux de sa classe — sans classe, seul le MEF compte."""
+        if self.division_id is None:
+            return
         from backend.app.modules.base_school.models.mef import MefDivision
         linked = db.query(MefDivision).filter(
             MefDivision.division_id == self.division_id,
@@ -161,6 +168,30 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
         ).first()
         if not linked:
             raise ValueError(_("Le MEF de l'élève {first_name} {last_name} doit être l'un des MEF liés à sa division.", first_name=self.first_name, last_name=self.last_name))
+
+    @constrains("division_id")
+    def _close_class_part_links_outside_division(self, db: Session):
+        """
+        Un élève n'appartient qu'à des parties de SA classe (StudentClassPartLink.
+        _check_coherence_when_active). Quand sa classe change ou est vidée, ses rattachements encore
+        ouverts à des parties d'une autre classe prennent donc fin : clos la veille s'ils avaient
+        déjà commencé (l'historique reste), supprimés s'ils ne commençaient qu'aujourd'hui ou plus
+        tard (ils n'ont jamais eu cours). Cascade en mode système, comme toute contrainte.
+        """
+        from datetime import timedelta
+        from backend.app.modules.base_school.models.group import ClassPart
+        today = date.today()
+        open_links = db.query(StudentClassPartLink).join(ClassPart, ClassPart.id == StudentClassPartLink.class_part_id).filter(
+            StudentClassPartLink.student_id == self.id,
+            StudentClassPartLink.end_date.is_(None),
+        )
+        if self.division_id is not None:
+            open_links = open_links.filter(ClassPart.division_id != self.division_id)
+        for link in open_links.all():
+            if link.begin_date >= today:
+                link.delete(db)
+            else:
+                link.update(db, {"end_date": today - timedelta(days=1)})
 
     @constrains("entry_date", "exit_date")
     def _check_exit_date_after_entry_date(self, db: Session):

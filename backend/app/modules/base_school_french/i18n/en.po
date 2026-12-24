@@ -604,7 +604,7 @@ msgid "Importer un flux STS-web"
 msgstr "Import an STS-web feed"
 
 #: backend/app/modules/base_school_french/ui.json:9
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:741
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:742
 msgid "Importer les élèves et responsables"
 msgstr "Import students and guardians"
 
@@ -687,7 +687,7 @@ msgid "1. Établissement"
 msgstr "1. School"
 
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:124
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:768
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:769
 msgid "2. Aperçu"
 msgstr "2. Preview"
 
@@ -723,69 +723,69 @@ msgstr "The {label} file is for the school year {school_year}-{value} whereas th
 msgid "Le fichier élèves porte le RNE {uai}, le fichier responsables le RNE {uai2} — déposez deux exports du même établissement."
 msgstr "The students file has RNE {uai}, the guardians file has RNE {uai2} — upload two exports from the same school."
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:726
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:749
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:727
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:750
 msgid "Fichier élèves (ElevesAvecAdresses)"
 msgstr "Students file (ElevesAvecAdresses)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:727
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:750
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:728
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:751
 msgid "Fichier responsables (ResponsablesAvecAdresses)"
 msgstr "Guardians file (ResponsablesAvecAdresses)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:729
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:772
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:730
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:773
 #: backend/app/modules/base_school_french/wizards/sts_import.py:972
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1072
 msgid "Contenu du fichier"
 msgstr "File contents"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:746
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:747
 msgid "1. Fichiers et contenu à importer"
 msgstr "1. Files and content to import"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:753
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:754
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1012
 msgid "Périmètre de l'import"
 msgstr "Import scope"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:755
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:756
 msgid "Importer les élèves (identité et scolarité)"
 msgstr "Import students (identity and schooling)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:756
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:757
 msgid "Importer la répartition des élèves dans les groupes"
 msgstr "Import the distribution of students into groups"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:757
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:758
 msgid "Importer les vœux de spécialité et options"
 msgstr "Import specialist subject preferences and options"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:758
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:759
 msgid "Importer les responsables (identité, coordonnées, rattachement)"
 msgstr "Import guardians (identity, contact details, links)"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:776
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:777
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1076
 msgid "Type"
 msgstr "Type"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:777
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:778
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1077
 msgid "À créer"
 msgstr "To create"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:778
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:779
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1078
 msgid "À mettre à jour"
 msgstr "To update"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:779
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:780
 #: backend/app/modules/base_school_french/wizards/sts_import.py:1079
 msgid "Laissés de côté"
 msgstr "Left aside"
 
-#: backend/app/modules/base_school_french/wizards/eleves_import.py:792
+#: backend/app/modules/base_school_french/wizards/eleves_import.py:793
 msgid "3. Résultat"
 msgstr "3. Result"
 

@@ -1,6 +1,6 @@
 # Plan : demi-pension et élève sans classe
 
-> **Statut : proposé le 24 décembre 2026, rien n'est commencé.** Document de suivi d'un chantier
+> **Statut : commencé le 24 décembre 2026 ; chantier A (élève sans classe) terminé.** Document de suivi d'un chantier
 > au long cours (voir AGENTS.md, « Cycle d'une évolution ») ; une fois terminé, il rejoint
 > `specs/archive/` et ses conclusions durables passent dans `spec.md` et `architecture.md`.
 
@@ -40,10 +40,10 @@ les bases à jour dès qu'il voit la nouvelle version).
 
 | Lot | Contenu | Taille | État |
 |---|---|---|---|
-| A1 | Élève sans classe : modèle et intégrité | M | à faire |
-| A2 | Élève sans classe : lectures qui supposent une classe | M | à faire |
-| A3 | Élève sans classe : import SIECLE et assistants de pré-rentrée | M | à faire |
-| A4 | Élève sans classe : tableau de bord et documentation | S | à faire |
+| A1 | Élève sans classe : modèle et intégrité | M | fait |
+| A2 | Élève sans classe : lectures qui supposent une classe | M | fait |
+| A3 | Élève sans classe : import SIECLE et assistants de pré-rentrée | M | fait |
+| A4 | Élève sans classe : tableau de bord et documentation | S | fait |
 | B1 | Demi-pension : données et paramétrage | M | à faire |
 | B2 | Demi-pension : préparation des données du calcul | M | à faire |
 | B3 | Demi-pension : règle 1 dans les deux moteurs | L | à faire |

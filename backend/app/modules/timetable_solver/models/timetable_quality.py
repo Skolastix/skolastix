@@ -52,7 +52,9 @@ def student_profiles(db: Session) -> list[dict]:
     from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustmentMode
     from backend.app.modules.timetable_base.models.student_timetable import active_adjustments
 
-    students = db.query(Student).all()
+    # Un élève sans classe (pré-rentrée, spec.md §6ter) n'a pas encore d'emploi du temps : il
+    # n'entre dans aucun profil, ni donc dans les moyennes du tableau de bord.
+    students = db.query(Student).filter(Student.division_id.isnot(None)).all()
     lines_by_student = active_adjustments(db, [s.id for s in students], date.today())
     parent_of = dict(db.query(Course.id, Course.parent_id).all())
 

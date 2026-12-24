@@ -250,14 +250,14 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/core/models/user.py:58
 #: backend/app/modules/base_school/models/parent.py:15
 #: backend/app/modules/base_school/models/student.py:18
-#: backend/app/modules/base_school/ui.json:580
+#: backend/app/modules/base_school/ui.json:609
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:515
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
 #: backend/app/modules/timetable_preparation/models/service_planning.py:357
 #: backend/app/modules/timetable_preparation/models/service_planning.py:497
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:40
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:115
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:117
 msgid "Nom"
 msgstr "Last name"
 
@@ -547,7 +547,7 @@ msgstr[0] "{count} child row missing from the file will be deleted (\"Replace\" 
 msgstr[1] "{count} child rows missing from the file will be deleted (\"Replace\" option)."
 
 #: backend/app/core/data_exchange/wizard.py:127
-#: backend/app/modules/base_school/ui.json:1213
+#: backend/app/modules/base_school/ui.json:1242
 #: backend/app/modules/timetable_base/ui.json:302
 msgid "Liste"
 msgstr "List"
@@ -703,7 +703,7 @@ msgid "Groupes impliqués"
 msgstr "Included groups"
 
 #: backend/app/core/models/access.py:59
-#: backend/app/modules/base_school/ui.json:279
+#: backend/app/modules/base_school/ui.json:291
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -897,7 +897,7 @@ msgid "Un modèle d'export doit contenir au moins une colonne."
 msgstr "An export template must contain at least one column."
 
 #: backend/app/core/models/password_reset_token.py:36
-#: backend/app/modules/base_school/ui.json:1105
+#: backend/app/modules/base_school/ui.json:1134
 msgid "Identité"
 msgstr "Identity"
 
@@ -949,7 +949,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/parent.py:16
 #: backend/app/modules/base_school/models/student.py:17
 #: backend/app/modules/base_school/models/teacher.py:28
-#: backend/app/modules/base_school/ui.json:615
+#: backend/app/modules/base_school/ui.json:644
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:516
 msgid "Prénom"
@@ -959,7 +959,7 @@ msgstr "First name"
 #: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
 #: backend/app/modules/base_school/models/teacher.py:49
-#: backend/app/modules/base_school/ui.json:888
+#: backend/app/modules/base_school/ui.json:917
 msgid "Email"
 msgstr "Email"
 
@@ -981,7 +981,7 @@ msgstr "Identity providers"
 
 #: backend/app/core/models/user.py:95
 #: backend/app/modules/base_school/models/group.py:92
-#: backend/app/modules/base_school/ui.json:639
+#: backend/app/modules/base_school/ui.json:668
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
 #: backend/app/modules/timetable_base/models/course.py:164
@@ -1020,7 +1020,7 @@ msgid "Dernière connexion"
 msgstr "Last login"
 
 #: backend/app/core/models/user.py:159
-#: backend/app/modules/base_school/ui.json:81
+#: backend/app/modules/base_school/ui.json:93
 msgid "Paramètres"
 msgstr "Settings"
 

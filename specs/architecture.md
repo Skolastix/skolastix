@@ -5251,8 +5251,7 @@ placement. Ces choix gardent les calculs bornés :
 - **Mode automatique.** `auto` se résout en `students` quand l'établissement compte au moins un
   élève et aucun élève sans classe, en `division` sinon. Une seule fonction fait cette résolution,
   appelée par la collecte : calcul, score, heatmap et tableau de bord passent tous par elle et ne
-  peuvent donc pas diverger. Tant que `Student.division_id` reste obligatoire, la condition « aucun
-  élève sans classe » est toujours vraie.
+  peuvent donc pas diverger. Un élève sans classe a `Student.division_id` vide (spec.md §6ter).
 - **Capacité regroupée par jour.** La contrainte `half_board_capacity` dépend des cours de tous
   les élèves d'un même jour : c'est la seule contrainte de demi-pension qui n'est pas propre à une
   ressource. Elle regroupe les cours par jour (`group_by` sur le jour du créneau, dans les deux
@@ -6041,6 +6040,15 @@ existantes passent par la migration `timetable_base/migrations/v1_2_0` :
 `schema.relax_not_null()` fait un `DROP NOT NULL` sur PostgreSQL et, sur SQLite, recrée la table à
 partir de sa propre définition (`sqlite_master`) — et non des modèles chargés, pour ne perdre aucune
 colonne d'un module absent.
+
+`schema.set_foreign_key_ondelete()` suit le même principe pour la règle `ON DELETE` d'une clé
+étrangère : contrainte supprimée puis recréée sous son nom sur PostgreSQL, table recréée depuis
+`sqlite_master` sur SQLite. Première utilisation : `base_school/migrations/v1_5_0` (élève sans
+classe, spec.md §6ter), où `students.division_id` devient facultatif et passe de `CASCADE` à
+`SET NULL` — supprimer une classe rend ses élèves « sans classe » au lieu de les supprimer.
+Le changement de classe clôt les rattachements de l'élève aux parties de l'ancienne classe
+(`Student._close_class_part_links_outside_division`, une cascade en mode système comme toute
+contrainte).
 
 **Points d'extension ajoutés au bloc**, sans effet sur son comportement :
 `Group._sanitize_generated_name()` (préfixe d'un nom de groupe généré),

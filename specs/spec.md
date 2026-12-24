@@ -1265,7 +1265,7 @@ deux niveaux (hard, soft).
 >
 > Le mode retenu vaut **partout de la même façon** : calculs de placement et d'optimisation, score de l'emploi du temps, aide au placement (heatmap), alerte après un déplacement manuel, tableau de bord. Il n'y a pas d'état caché : aucun assistant ne modifie le réglage. Les assistants « Placement automatique » et « Optimiser l'emploi du temps » se contentent d'afficher, quand au moins un service est paramétré, le mode qui va s'appliquer et sa raison (« Demi-pension évaluée par classe : 12 élèves n'ont pas encore de classe »), avec un lien vers le réglage.
 >
-> *Dépendance* : le critère « aucun élève sans classe » suppose que la classe d'un élève soit facultative (§6ter, « Élève sans classe », spécifié mais pas encore implémenté). Tant que `Student.division_id` reste obligatoire, le mode automatique se réduit à « au moins un élève dans l'établissement ».
+> Le critère « aucun élève sans classe » repose sur la classe facultative de l'élève (§6ter, « Élève sans classe »).
 >
 > **Principe d'évaluation : au plus près de l'emploi du temps réellement vécu.** La règle ne s'évalue jamais sur un emploi du temps « aplati » qui superposerait des cours ne se déroulant pas ensemble. Elle s'évalue sur chaque **emploi du temps réel**, défini par trois axes :
 > 1. **qui** : l'enseignant ; pour une classe, la classe entière (mode « par classe ») ou chacun de ses profils d'élèves (mode « par élèves ») ;
@@ -2107,7 +2107,7 @@ Représente un élève physique inscrit dans l'établissement, rattaché à un M
 >
 > Pour suivre un cours hors de sa classe (ULIS, UPE2A, inclusion), l'élève y est **détaché** : voir « Élèves détachés et aménagements d'emploi du temps » (section Requirements), qui laisse la cohérence de division inchangée.
 
-> **Élève sans classe** — *spécifié le 2026-12-24, pas encore implémenté.* À la pré-rentrée, les élèves sont connus avant d'être affectés à une classe : SIECLE livre les nouveaux inscrits avec leur MEF mais sans classe, et c'est l'assistant « Affecter les élèves aux classes » qui doit la leur donner. La classe d'un élève est donc facultative ; son MEF, qui dit dans quel niveau et quelle formation il entre, reste obligatoire.
+> **Élève sans classe** — *spécifié et implémenté le 2026-12-24 (base_school 1.5.0).* À la pré-rentrée, les élèves sont connus avant d'être affectés à une classe : SIECLE livre les nouveaux inscrits avec leur MEF mais sans classe, et c'est l'assistant « Affecter les élèves aux classes » qui doit la leur donner. La classe d'un élève est donc facultative ; son MEF, qui dit dans quel niveau et quelle formation il entre, reste obligatoire.
 > - **Import SIECLE** : un élève que le fichier ne rattache à aucune classe (pas de structure de type D) est **créé sans classe**, au lieu d'être écarté comme aujourd'hui, pourvu que son MEF existe dans la base. Ses groupes restent écartés, comme aujourd'hui : on ne peut pas rattacher à un groupe un élève sans classe.
 > - **Affecter les élèves aux classes** : le périmètre de l'assistant (les élèves des MEF du niveau choisi) comprend les élèves sans classe, qu'il place dans les classes liées à leur MEF, en même temps qu'il peut redistribuer les autres. C'est le moyen normal de donner une classe à un nouvel inscrit ; la fiche de l'élève permet aussi de la choisir à la main.
 > - **Changement ou retrait de classe** : quand la classe d'un élève change ou est vidée, ses appartenances ouvertes aux parties de son ancienne classe sont closes (date de fin), puisqu'il ne peut appartenir qu'aux parties de sa classe.

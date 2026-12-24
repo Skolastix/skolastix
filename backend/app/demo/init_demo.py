@@ -277,6 +277,14 @@ def seed_demo_data():
                 ), {"fn": fn, "ln": f"{ln}_{code}", "division_id": d_id, "mef_id": mef_6_id})
             db.commit()
 
+        # Deux nouveaux inscrits de 6e pas encore affectés à une classe (spec.md §6ter, « Élève
+        # sans classe ») : « Affecter les élèves aux classes » les placera.
+        for fn, ln in (("Inès", "Nouvelle"), ("Tom", "Nouveau")):
+            db.execute(text(
+                "INSERT INTO students (first_name, last_name, division_id, mef_id) VALUES (:fn, :ln, NULL, :mef_id)"
+            ), {"fn": fn, "ln": ln, "mef_id": mef_6_id})
+        db.commit()
+
         for name in lyc_divisions_data:
             code = name.replace("è", "E").replace(" ", "_").upper()
             db.execute(text(
