@@ -80,6 +80,14 @@ Paramètres › Demi-pension › Évaluation des classes : « Automatique » (pa
 qu'aucun élève n'est sans classe), « Par classe » ou « Par élèves ». Les assistants de calcul
 affichent le mode qui va s'appliquer et pourquoi.
 
+**La capacité des services.** Quand un service a une capacité, chaque jour, les élèves qui déjeunent
+doivent pouvoir se répartir entre les services où ils sont libres sans dépasser les places. Le
+calcul de cette répartition est exact : s'il existe une façon de placer tout le monde, il la trouve,
+et chaque élève qui reste sans place coûte 1000 points. En mode « par classe », chaque classe compte
+pour son effectif prévisionnel (externes compris, par prudence) ; en mode « par élèves », seuls
+comptent les demi-pensionnaires et internes qui déjeunent ce jour-là. Un groupe d'élèves qui n'a
+aucun service libre n'entre pas dans ce calcul : la règle précédente le pénalise déjà.
+
 ## 2. Les objectifs : ce qui est préférable
 
 Au-delà de l'interdit, le logiciel cherche le meilleur emploi du temps possible :

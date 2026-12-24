@@ -34,8 +34,8 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Afficher les permuttaions possibles de cours déjà placés.
     - Voir les salles libres sur un créneau et les cours sans salle
     - Demi-pension : garantir à chaque classe et à chaque enseignant un service de repas libre,
-      sans en imposer l'heure, et respecter la capacité de chaque service en élèves (spécifiée :
-      `spec.md`, BR-006)
+      sans en imposer l'heure, et respecter la capacité de chaque service en élèves — fait le
+      2026-12-24 (`spec.md`, BR-006 ; `archive/plan_demi_pension.md`)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

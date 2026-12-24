@@ -251,3 +251,44 @@ class TestRepartirEgalement:
         # A, B, D déjeunent le lundi (C externe) : 3 élèves / 2 services → 2.
         proposal, rows = proposed_capacity(db)
         assert proposal == 2 and rows[0] == (1, 3, 2)
+
+
+class TestRepartitionAuRefectoire:
+    """B7 : restitution de la répartition des élèves entre les services, chaque jour."""
+
+    def test_affectation_maximale(self):
+        from backend.app.modules.timetable_solver.models.half_board_distribution import assign_seats
+        # Scénario 14 : G1 (12) libre au 2e service, G2 (13) au 1er, 15 places chacun.
+        assignment, unplaced = assign_seats([(12, {1}), (13, {0})], [15, 15])
+        assert assignment == [{1: 12}, {0: 13}] and unplaced == 0
+        # Scénario 12 : deux classes de 60 libres seulement au 1er service (100 places).
+        assignment, unplaced = assign_seats([(60, {0}), (60, {0})], [100, 100])
+        assert unplaced == 20
+        # Une classe libre aux deux services : tout le monde est placé.
+        assignment, unplaced = assign_seats([(60, {0}), (60, {0, 1})], [100, 100])
+        assert unplaced == 0
+        # Capacité illimitée.
+        assert assign_seats([(500, {0})], [None])[1] == 0
+
+    def test_lignes_de_repartition(self, db):
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
+        from backend.app.modules.timetable_solver.models.half_board_distribution import HalfBoardDistributionLine
+        ctx = _scaffold(db)
+        # G1 en cours pendant le 1er service le lundi : il déjeune au 2e.
+        slot = Timeslot.create(db, {"day_of_week": 1, "minutes_from_midnight": 690}).id
+        ctx["course_g1"].update(db, {"timeslot_id": slot})
+        db.commit()
+        monday = [line for line in HalfBoardDistributionLine.read(db) if line.day == "Lundi"]
+        g1_lines = [line for line in monday if "G1" in line.name]
+        assert [(line.service, line.student_count) for line in g1_lines] == [("2e service (12h30–13h30)", 2)]
+        assert sum(line.student_count for line in monday) == 3  # A, B (G1), D (G2) ; C est externe
+        assert not any(line.unplaced for line in monday)
+
+    def test_sans_place_quand_la_capacite_est_depassee(self, db):
+        from backend.app.modules.timetable_solver.models.half_board_distribution import HalfBoardDistributionLine
+        _scaffold(db)
+        for service in db.query(HalfBoardService).all():
+            service.update(db, {"capacity": 1})
+        db.commit()
+        monday = [line for line in HalfBoardDistributionLine.read(db) if line.day == "Lundi"]
+        assert sum(line.student_count for line in monday if line.unplaced) == 1  # 3 élèves, 2 places

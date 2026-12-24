@@ -43,6 +43,7 @@ class HalfBoardServiceData:
     for_divisions: bool = True
     for_teachers: bool = True
     capacity: Optional[int] = None
+    name: str = ""
 
 
 @dataclass
@@ -135,7 +136,7 @@ def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfB
         HalfBoardServiceData(
             id=s.id, start_minutes=s.start_minutes_after_midnight, end_minutes=s.end_minutes_after_midnight,
             days=sorted(int(d) for d in (s.days_of_week or [])), for_divisions=bool(s.for_divisions),
-            for_teachers=bool(s.for_teachers), capacity=s.capacity,
+            for_teachers=bool(s.for_teachers), capacity=s.capacity, name=s.name,
         )
         for s in services
     ]

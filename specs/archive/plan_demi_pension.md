@@ -1,8 +1,8 @@
 # Plan : demi-pension et élève sans classe
 
-> **Statut : commencé le 24 décembre 2026 ; chantier A (élève sans classe) terminé ; B1 à B6 faits (règles 1 et 2 livrées).** Document de suivi d'un chantier
-> au long cours (voir AGENTS.md, « Cycle d'une évolution ») ; une fois terminé, il rejoint
-> `specs/archive/` et ses conclusions durables passent dans `spec.md` et `architecture.md`.
+> **Statut : terminé le 24 décembre 2026 — chantiers A (élève sans classe) et B (demi-pension) livrés.** Document de suivi d'un chantier
+> au long cours (voir AGENTS.md, « Cycle d'une évolution »), archivé une fois terminé : ses conclusions
+> durables sont dans `spec.md` (BR-006, §0ter, §6ter) et `architecture.md` (§ 26.D).
 
 ## 1. L'essentiel
 
@@ -12,16 +12,16 @@ réfectoire. Aujourd'hui, rien ne protège le midi : la minimisation des trous p
 solveur à le remplir.
 
 **Ce qui est spécifié** (rien n'est implémenté) :
-- [spec.md](spec.md), **BR-006 « Demi-pension »** : deux règles dans le même calcul, la règle 1
+- [spec.md](../spec.md), **BR-006 « Demi-pension »** : deux règles dans le même calcul, la règle 1
   « un service libre » (une question d'horaire) et la règle 2 « capacité des services » (une
   question de nombre) ; deux modes d'évaluation des classes, « par classe » (prudent, sans donnée
   élève) et « par élèves » (profils réels, régime et jours de cantine) ; un réglage visible
   « Automatique / Par classe / Par élèves » ; 18 scénarios d'acceptation ;
-- [spec.md](spec.md), **§0ter `HalfBoardService`** : services à heures fixes (début + durée), jours,
+- [spec.md](../spec.md), **§0ter `HalfBoardService`** : services à heures fixes (début + durée), jours,
   publics, capacité en élèves, réglage du mode, contrôle par l'assistant « Grille horaire » ;
-- [spec.md](spec.md), **§6ter, « Élève sans classe »** : la classe d'un élève devient facultative,
+- [spec.md](../spec.md), **§6ter, « Élève sans classe »** : la classe d'un élève devient facultative,
   pour importer de SIECLE les nouveaux inscrits avant leur affectation ;
-- [architecture.md](architecture.md), **§26.D** : un seul code moteur pour les deux modes, une
+- [architecture.md](../architecture.md), **§26.D** : un seul code moteur pour les deux modes, une
   seule fonction de résolution du mode, capacité regroupée par jour (flot maximal).
 
 **Deux chantiers.** L'élève sans classe (chantier A) ne dépend de rien. La demi-pension
@@ -50,7 +50,7 @@ les bases à jour dès qu'il voit la nouvelle version).
 | B4 | Demi-pension : libellés, alertes et assistants | S | fait |
 | B5 | Demi-pension : documentation de l'étape 1 | S | fait |
 | B6 | Demi-pension : règle 2, capacité | L | fait |
-| B7 | Demi-pension : restitution et documentation de l'étape 2 | M | à faire |
+| B7 | Demi-pension : restitution et documentation de l'étape 2 | M | fait |
 
 Tailles indicatives : S, quelques heures ; M, une à deux journées ; L, plusieurs journées.
 
@@ -90,7 +90,7 @@ Tailles indicatives : S, quelques heures ; M, une à deux journées ; L, plusieu
 ### A4. Tableau de bord et documentation
 - Point « Élèves sans classe » à l'étape Élèves (`base_school/ui.json`, sur le modèle de
   « Classes sans élève ») ; moyennes de trous par élève limitées aux élèves qui ont une classe.
-- Doc utilisateur [chef_etablissement_doc.md](../user_doc/chef_etablissement_doc.md) : §5.1
+- Doc utilisateur [chef_etablissement_doc.md](../../user_doc/chef_etablissement_doc.md) : §5.1
   (import), §6.4 (Élèves), §11 (de la pré-rentrée à l'emploi du temps), FAQ.
 - **Tests** : compteur du tableau de bord, dénominateur des moyennes.
 
@@ -141,9 +141,9 @@ Tailles indicatives : S, quelques heures ; M, une à deux journées ; L, plusieu
   navigateur (déplacer un cours sur le midi déclenche l'alerte).
 
 ### B5. Documentation de l'étape 1
-- Doc utilisateur : [comment_le_logiciel_calcule.md](../user_doc/comment_le_logiciel_calcule.md)
+- Doc utilisateur : [comment_le_logiciel_calcule.md](../../user_doc/comment_le_logiciel_calcule.md)
   (section « Demi-pension » dans les règles strictes, les deux modes, une phrase sur les trous) ;
-  [chef_etablissement_doc.md](../user_doc/chef_etablissement_doc.md) (paramétrage, §8.1, FAQ).
+  [chef_etablissement_doc.md](../../user_doc/chef_etablissement_doc.md) (paramétrage, §8.1, FAQ).
 - BR-006 : « règle 1 implémentée » ; `architecture.md` §26.D complété.
 - En option : compétence « bilan avant calcul » de l'assistant IA.
 

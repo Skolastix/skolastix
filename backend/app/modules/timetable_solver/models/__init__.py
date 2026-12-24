@@ -4,6 +4,7 @@ fichier est importé à l'usage — les assistants et les routes le font à l'ap
 Timefold seulement s'il est choisi (`timetable_solver.engine`, voir config.py)."""
 
 # Exception : les mesures du tableau de bord sont des ressources de l'API générique (deux
-# TransientModel), qui doivent donc être connues au chargement. Le fichier n'importe le moteur
+# TransientModel, plus la répartition au réfectoire de la demi-pension), qui doivent donc être
+# connues au chargement. Le fichier n'importe le moteur
 # (klepsydrix_solver_py) qu'à la lecture.
-from . import timetable_quality  # noqa: F401,E402
+from . import timetable_quality, half_board_distribution  # noqa: F401,E402

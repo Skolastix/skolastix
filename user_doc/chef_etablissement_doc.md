@@ -333,6 +333,23 @@ Dès qu'un service existe, le calcul exige pour chaque classe et chaque enseigna
 entièrement libre chaque jour où un service les concerne (règle stricte), et le temps du repas
 n'est plus compté comme un trou. Un enseignant ou une classe peut en être dispensé (§7.1, §7.2).
 
+**Capacité du réfectoire.** Si un service a une capacité, le calcul vérifie aussi, chaque jour, que
+les élèves qui déjeunent peuvent se répartir entre les services où ils sont libres sans dépasser les
+places (règle stricte, 1000 points par élève sans place). Qui compte : en mode « par classe »,
+l'effectif prévisionnel de chaque classe ; en mode « par élèves », les demi-pensionnaires et
+internes, seulement les jours où ils déjeunent — à renseigner sur la fiche de l'élève, champ
+**Jours de demi-pension** (vide : tous les jours de service ; SIECLE ne transmet pas cette
+information, la modification groupée de la liste des élèves permet de la saisir pour plusieurs
+élèves à la fois). Les élèves sans régime ne sont pas comptés : les assistants de calcul les
+signalent. Le menu **Répartir la capacité également** propose pour chaque service le nombre
+d'élèves du jour le plus chargé divisé par le nombre de services, et l'applique sur confirmation.
+
+**Répartition au réfectoire.** Le menu **Paramètres › Demi-pension › Répartition au réfectoire**
+montre, pour l'emploi du temps placé, chaque jour et chaque service, les classes ou groupes qui y
+déjeunent et combien d'élèves (une ligne « Sans place » quand la capacité est dépassée) — de quoi
+renseigner la vie scolaire et le service de restauration. Les périodes ne sont pas distinguées :
+c'est la journée la plus chargée de l'année. Le tableau de bord signale les élèves sans place.
+
 Si l'assistant **Grille horaire** (§4.1) change le pas horaire ou réduit les heures d'ouverture,
 son étape de confirmation liste les services qui ne seront plus conformes. La grille peut être
 appliquée, mais le calcul automatique refusera de démarrer tant que ces services n'auront pas été

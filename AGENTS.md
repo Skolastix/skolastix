@@ -10,9 +10,6 @@ Contexte du projet, à lire avant d'intervenir :
     proposé (non commencé) pour héberger des milliers de bases : une base par établissement
     conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
     archivées, lots 0 à 9 ;
-  - [plan_demi_pension.md](specs/plan_demi_pension.md) — chantier proposé (non commencé) : élève
-    sans classe (lots A1 à A4) puis demi-pension, BR-006 (lots B1 à B7), tests et documentation
-    compris ;
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
@@ -31,6 +28,8 @@ Contexte du projet, à lire avant d'intervenir :
     visualiseur d'emploi du temps, maquettes et script de capture ; restes dans `roadmap.md`),
     [plan_pwa_mobile.md](specs/archive/plan_pwa_mobile.md) (tablette et téléphone : petits écrans,
     application installable, notifications Web Push, glisser-déposer au doigt),
+    [plan_demi_pension.md](specs/archive/plan_demi_pension.md) (élève sans classe et demi-pension,
+    BR-006 : services, deux modes d'évaluation des classes, capacité, lots A1 à A4 et B1 à B7),
     [reflexion_integration_llm.md](specs/archive/reflexion_integration_llm.md) (assistant IA
     branché sur un LLM : droits, RGPD, fournisseurs dont Albert, architecture, lots 0 à 7 livrés ;
     restes dans `roadmap.md`) et

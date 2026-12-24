@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version:  Skolastix\n"
+"Project-Id-Version: Skolastix\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-18 13:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
