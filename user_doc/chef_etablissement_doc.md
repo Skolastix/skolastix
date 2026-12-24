@@ -315,19 +315,25 @@ semaines — les deux se combinent mais sont deux notions indépendantes.
 
 Facultatif : à paramétrer si les classes ou les enseignants ne déjeunent pas tous à heure fixe. Si
 tout l'établissement déjeune selon un planning établi, un créneau rouge dans les vœux suffit (§7).
-Sinon, le menu **Paramètres › Demi-pension** a deux écrans :
+Sinon, le menu **Paramètres › Demi-pension** liste les **services**, et deux paramètres de
+**Paramètres › Config globale** règlent le calcul :
 
 - **Services** : la liste des services de repas — libellé, début, durée, jours d'ouverture, publics
   accueillis (classes, enseignants ou les deux) et capacité en élèves (facultative). Début et durée
   sont des multiples du pas horaire, et un service doit tenir dans les heures d'ouverture de chacun
   de ses jours. Deux services peuvent se chevaucher (11h30-12h30, 12h00-13h00, 12h30-13h30 : une
   heure de repas « glissante »). Les services apparaissent sur la grille par un liseré orangé.
-- **Évaluation des classes** : pour chaque établissement, comment le calcul juge les classes —
-  « Automatique » (par défaut), « Par classe » ou « Par élèves ». Voir
+- **[Demi-pension] : mode d'évaluation des classes** (Config globale) : comment le calcul juge les
+  classes — « Automatique » (par défaut), « Par classe » ou « Par élèves ». Voir
   [comment_le_logiciel_calcule.md §1.6](comment_le_logiciel_calcule.md) pour la différence ; en
   bref, « par classe » est prudent tant que les élèves ne sont pas répartis, « par élèves » est
-  précis une fois les classes et les groupes peuplés, et « Automatique » passe de l'un à l'autre
-  dès qu'aucun élève n'est sans classe.
+  précis une fois les classes et les groupes peuplés, et « Automatique » passe de l'un à l'autre,
+  établissement par établissement, dès qu'aucun élève n'est sans classe. Un seul réglage pour toute
+  la base : dans une cité scolaire, « Par classe » ou « Par élèves » vaut pour tous les
+  établissements.
+- **[Demi-pension] : équilibrer automatiquement les services** (Config globale, coché par défaut) :
+  le calcul cherche en plus une fréquentation aussi égale que possible entre les services de chaque
+  jour (ci-dessous).
 
 Dès qu'un service existe, le calcul exige pour chaque classe et chaque enseignant un service
 entièrement libre chaque jour où un service les concerne (règle stricte), et le temps du repas
@@ -341,14 +347,21 @@ internes, seulement les jours où ils déjeunent — à renseigner sur la fiche 
 **Jours de demi-pension** (vide : tous les jours de service ; SIECLE ne transmet pas cette
 information, la modification groupée de la liste des élèves permet de la saisir pour plusieurs
 élèves à la fois). Les élèves sans régime ne sont pas comptés : les assistants de calcul les
-signalent. Le menu **Répartir la capacité également** propose pour chaque service le nombre
-d'élèves du jour le plus chargé divisé par le nombre de services, et l'applique sur confirmation ;
-quand il ne compte aucun élève (élèves sans régime, effectifs prévisionnels vides), il le dit et ne
-change aucune capacité.
+signalent. Saisissez la capacité réelle : les places du réfectoire, ou ce que la cuisine sert en
+un service.
+
+**Équilibrage des services.** Avec le paramètre « équilibrer automatiquement les services », le
+calcul préfère, chaque jour, des services aussi également fréquentés que possible, en comptant les
+mêmes élèves que la capacité. C'est une préférence, pas une règle stricte : on répartit des classes
+ou des groupes entiers, et un partage exact est souvent impossible (trois classes de 25, 26 et 27
+élèves ne font pas 39 et 39). Chaque élève au-delà de l'équilibre coûte 2 points, au niveau des
+trous : une classe de 30 entièrement mal placée pèse à peu près une heure de trou. Capacité et
+équilibrage se combinent : la capacité est la limite, l'équilibrage une préférence en deçà.
 
 **Répartition au réfectoire.** Le menu **Paramètres › Demi-pension › Répartition au réfectoire**
 montre, pour l'emploi du temps placé, chaque jour et chaque service, les classes ou groupes qui y
-déjeunent et combien d'élèves (une ligne « Sans place » quand la capacité est dépassée) — de quoi
+déjeunent et combien d'élèves (une ligne « Sans place » quand la capacité est dépassée ; avec
+l'équilibrage, la répartition la plus égale possible) — de quoi
 renseigner la vie scolaire et le service de restauration. Les périodes ne sont pas distinguées :
 c'est la journée la plus chargée de l'année. Le tableau de bord signale les élèves sans place.
 
@@ -1203,7 +1216,8 @@ Paramètres › Demi-pension › Services (§4.5), puis relancez.
 **Une classe dédoublée au midi est pénalisée alors que chaque élève peut déjeuner.** La
 demi-pension évalue encore la classe entière (mode « par classe »), parce que des élèves n'ont pas
 encore de classe ou que le mode est forcé. Une fois les élèves répartis, passez l'établissement en
-« Automatique » ou « Par élèves » (Paramètres › Demi-pension › Évaluation des classes, §4.5).
+« Automatique » ou « Par élèves » (Paramètres › Config globale, « [Demi-pension] : mode d'évaluation
+des classes », §4.5).
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le

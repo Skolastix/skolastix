@@ -72,81 +72,89 @@ msgstr "Timetable optimisation"
 msgid "Le calcul automatique se lance depuis le navigateur sur cette instance (mode client) : le serveur ne calcule pas."
 msgstr "On this instance, automatic calculation runs in the browser (client mode): the server does not calculate."
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:214
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:222
 msgid "réglage forcé"
 msgstr "forced setting"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:217
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:225
 msgid "toutes les classes sont peuplées"
 msgstr "all classes have their students"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:220
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:228
 #, python-brace-format
 msgid "{count} élève n'a pas encore de classe"
 msgid_plural "{count} élèves n'ont pas encore de classe"
 msgstr[0] "{count} student has no class yet"
 msgstr[1] "{count} students have no class yet"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:221
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:229
 msgid "aucun élève n'est encore saisi"
 msgstr "no student entered yet"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:238
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:246
 msgid "par classe"
 msgstr "by class"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:238
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:246
 msgid "par élèves"
 msgstr "by students"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:250
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:260
 #, python-brace-format
-msgid "{count} élève sans régime renseigné n'est pas compté dans la capacité des services"
-msgid_plural "{count} élèves sans régime renseigné ne sont pas comptés dans la capacité des services"
-msgstr[0] "{count} student without a recorded regime is not counted in the service capacity"
-msgstr[1] "{count} students without a recorded regime are not counted in the service capacity"
+msgid "{count} élève sans régime renseigné n'est pas compté pour la demi-pension"
+msgid_plural "{count} élèves sans régime renseigné ne sont pas comptés pour la demi-pension"
+msgstr[0] "{count} student without a boarding status is not counted for half board"
+msgstr[1] "{count} students without a boarding status are not counted for half board"
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:255
-msgid "Régler le mode"
-msgstr "Change the mode"
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:265
+msgid "Équilibrage des services : activé."
+msgstr "Service balancing: on."
 
-#: backend/app/modules/timetable_solver/models/half_board_collection.py:256
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:265
+msgid "Équilibrage des services : désactivé."
+msgstr "Service balancing: off."
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:266
+msgid "Régler ces paramètres"
+msgstr "Adjust these settings"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:268
 msgid "Demi-pension évaluée :"
 msgstr "Half board evaluated:"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:75
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:105
 msgid "Jour"
 msgstr "Day"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:76
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:106
 msgid "Semaine"
 msgstr "Week"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:77
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:107
 msgid "Service"
 msgstr "Teaching assignment"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:78
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:108
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:122
 msgid "Classe"
 msgstr "Class"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:79
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:109
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:118
 msgid "Élèves"
 msgstr "Students"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:80
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:110
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:125
 msgid "Effectif"
 msgstr "Headcount"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:81
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:138
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:111
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:171
 msgid "Sans place"
 msgstr "No seat"
 
-#: backend/app/modules/timetable_solver/models/half_board_distribution.py:126
+#: backend/app/modules/timetable_solver/models/half_board_distribution.py:159
 msgid "Toutes"
 msgstr "All"
 
@@ -228,19 +236,23 @@ msgstr "Half board: no free service (class)"
 msgid "Demi-pension : aucun service libre (enseignant)"
 msgstr "Half board: no free service (teacher)"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:212
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:194
+msgid "Demi-pension : élèves sans place au réfectoire"
+msgstr "Half board: students without a seat in the canteen"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:213
 msgid "Cours"
 msgstr "Lessons"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:213
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:214
 msgid "Matière, public, créneau"
 msgstr "Subject, audience, slot"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:214
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:215
 msgid "Règles enfreintes"
 msgstr "Rules broken"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:215
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:216
 msgid "Contraintes"
 msgstr "Constraints"
 
@@ -310,11 +322,6 @@ msgid "Qualité de l'emploi du temps — trous hebdomadaires moyens"
 msgstr "Timetable quality — average weekly gaps"
 
 #: backend/app/modules/timetable_solver/ui.json:7
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:49
-msgid "Répartir la capacité également"
-msgstr "Distribute capacity evenly"
-
-#: backend/app/modules/timetable_solver/ui.json:7
 msgid "Répartition au réfectoire"
 msgstr "Canteen distribution"
 
@@ -337,52 +344,6 @@ msgstr "Minimise class movements"
 #: backend/app/modules/timetable_solver/wizards/classroom_assignment.py:70
 msgid "Priorité de continuité invalide."
 msgstr "Invalid continuity priority."
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:54
-msgid "Capacité proposée"
-msgstr "Proposed capacity"
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:62
-msgid "Résultat"
-msgstr "Result"
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:80
-msgid "Aucun service n'accueille les classes : rien à répartir."
-msgstr "No service welcomes classes: nothing to distribute."
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:83
-msgid "Aucun élève n'est compté pour la demi-pension : rien à répartir, les capacités ne changeront pas."
-msgstr "No student is counted for half board: nothing to distribute, capacities will not change."
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:84
-msgid "En mode « par élèves », seuls les demi-pensionnaires et internes sont comptés : renseignez le régime des élèves, ou passez l'établissement en mode « par classe » (Paramètres › Demi-pension › Évaluation des classes). En mode « par classe », renseignez l'effectif prévisionnel des classes."
-msgstr "In “by students” mode, only half-boarders and boarders are counted: fill in the students' boarding status, or switch the school to “by class” mode (Settings › Half board › Class evaluation). In “by class” mode, fill in the classes' forecast headcount."
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:88
-msgid "élèves"
-msgstr "students"
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:88
-msgid "service(s)"
-msgstr "service(s)"
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:92
-msgid "Élèves comptés chaque jour (comme dans le calcul) :"
-msgstr "Students counted each day (as in the calculation):"
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:93
-#, python-brace-format
-msgid "Capacité proposée pour chaque service qui accueille les classes : {n} élèves."
-msgstr "Proposed capacity for each service that welcomes classes: {n} students."
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:102
-msgid "Aucun élève n'est compté pour la demi-pension : aucune capacité modifiée."
-msgstr "No student is counted for half board: no capacity changed."
-
-#: backend/app/modules/timetable_solver/wizards/half_board_capacity.py:110
-#, python-brace-format
-msgid "{count} service(s) mis à jour."
-msgstr "{count} service(s) updated."
 
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:26
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:55

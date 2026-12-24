@@ -75,10 +75,11 @@ les groupes, le logiciel ne sait pas qui suit quel cours : il évalue alors la *
 groupes. C'est prudent, mais plus contraignant que la réalité : une classe dédoublée au midi (un
 demi-groupe en cours pendant chaque service) est pénalisée alors que chaque élève peut déjeuner. Une
 fois les classes peuplées, le logiciel évalue chaque **groupe d'élèves qui suivent les mêmes cours**
-(mode « par élèves »), et ce cas n'est plus pénalisé. Le mode se règle par établissement dans
-Paramètres › Demi-pension › Évaluation des classes : « Automatique » (par défaut : par élèves dès
-qu'aucun élève n'est sans classe), « Par classe » ou « Par élèves ». Les assistants de calcul
-affichent le mode qui va s'appliquer et pourquoi.
+(mode « par élèves »), et ce cas n'est plus pénalisé. Le mode se règle dans Paramètres › Config
+globale, « [Demi-pension] : mode d'évaluation des classes » : « Automatique » (par défaut : par
+élèves, établissement par établissement, dès qu'aucun élève n'est sans classe), « Par classe » ou
+« Par élèves » (alors pour tous les établissements). Les assistants de calcul affichent le mode qui
+va s'appliquer et pourquoi.
 
 **La capacité des services.** Quand un service a une capacité, chaque jour, les élèves qui déjeunent
 doivent pouvoir se répartir entre les services où ils sont libres sans dépasser les places. Le
@@ -87,6 +88,13 @@ et chaque élève qui reste sans place coûte 1000 points. En mode « par classe
 pour son effectif prévisionnel (externes compris, par prudence) ; en mode « par élèves », seuls
 comptent les demi-pensionnaires et internes qui déjeunent ce jour-là. Un groupe d'élèves qui n'a
 aucun service libre n'entre pas dans ce calcul : la règle précédente le pénalise déjà.
+
+**L'équilibrage des services.** Avec le paramètre « [Demi-pension] : équilibrer automatiquement les
+services » (coché par défaut), le logiciel préfère aussi, chaque jour, des services également
+fréquentés. Il calcule la répartition la plus égale que permettent les horaires de chacun, et la
+compare à celle qu'on obtiendrait si tout le monde était libre à tous les services : chaque élève
+d'écart coûte 2 points, au niveau des trous. Ce n'est donc qu'une préférence : avec trois classes de
+25, 26 et 27 élèves, 51 et 27 coûte 24 points, sans jamais rendre l'emploi du temps impossible.
 
 ## 2. Les objectifs : ce qui est préférable
 

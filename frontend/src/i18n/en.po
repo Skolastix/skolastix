@@ -896,14 +896,6 @@ msgstr "Print"
 msgid "Erreur lors de la génération du document."
 msgstr "Error generating the document."
 
-#: src/components/widgets/SystemSettingValueField.vue:19
-msgid "Numérique"
-msgstr "Numeric"
-
-#: src/components/widgets/SystemSettingValueField.vue:20
-msgid "Alphabétique"
-msgstr "Alphabetical"
-
 #: src/components/widgets/TimeslotPickerField.vue:4 src/utils/duration.ts:25
 msgid "Aucune"
 msgstr "None"

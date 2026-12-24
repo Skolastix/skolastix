@@ -5287,10 +5287,10 @@ contraintes du même calcul de placement. Ces choix gardent les calculs bornés 
   expression génératrice. Tests : `test_half_board_engines.py` (scénarios dans les deux moteurs,
   parité, vraie résolution), tests unitaires Rust `half_board_tests`.
 
-- **Deux modes, un seul code moteur.** Le mode (`School.half_board_evaluation_mode`, `auto` /
-  `division` / `students`, réglé par établissement dans Paramètres > Demi-pension > Évaluation des
-  classes) est résolu une fois par la collecte, pour l'établissement de chaque classe, et seule la
-  collecte en dépend
+- **Deux modes, un seul code moteur.** Le mode (paramètre système `HALF_BOARD_EVALUATION_MODE`,
+  `auto` / `division` / `students`, commun à la base, lu par `half_board_evaluation_setting`) est
+  résolu une fois par la collecte, pour l'établissement de chaque classe, et seule la collecte en
+  dépend
   (`course_placement_common.py`). En mode « par classe », chaque classe donne un seul « profil » :
   tous ses cours, classe entière et groupes, avec son effectif prévisionnel
   (`Division.total_forecast_student_count`, à défaut `student_count`). En mode « par élèves », la
@@ -5304,8 +5304,9 @@ contraintes du même calcul de placement. Ces choix gardent les calculs bornés 
   quelques-unes par classe. Aucun garde-fou n'est donc nécessaire. Les profils qui suivent
   exactement les mêmes cours sont fusionnés à la collecte ; ces ensembles de cours ne dépendent que
   des données, pas du placement, et se calculent une fois.
-- **Mode automatique.** `auto` se résout en `students` quand l'établissement compte au moins un
-  élève et aucun élève sans classe, en `division` sinon. Une seule fonction fait cette résolution,
+- **Mode automatique.** `auto` se résout, établissement par établissement, en `students` quand
+  l'établissement compte au moins un élève et aucun élève sans classe, en `division` sinon ; une
+  position forcée vaut pour tous les établissements. Une seule fonction fait cette résolution,
   appelée par la collecte : calcul, score, heatmap et tableau de bord passent tous par elle et ne
   peuvent donc pas diverger. Un élève sans classe a `Student.division_id` vide (spec.md §6ter).
 - **Capacité regroupée par jour.** La contrainte `half_board_capacity` dépend des cours de tous
@@ -5322,6 +5323,23 @@ contraintes du même calcul de placement. Ces choix gardent les calculs bornés 
   « capacité de X + places des unités qui ont un service libre hors de X » — avec 2 à 4 services
   par jour, l'énumération des 2^K ensembles est instantanée (`half_board_unplaced`, K limité à
   16). Une unité sans aucun service libre est laissée à la règle 1.
+- **Équilibrage des services** (paramètre `HALF_BOARD_BALANCE`, contrainte souple `Half board
+  balance`, niveau medium). Même flux et même fait `HalfBoardDay` que la capacité (produit aussi,
+  sans capacité, dès que l'équilibrage est activé ; champ `balance`), avec la même découpe en unités
+  par semaine et par tranche (`half_board_day_units`, partagée). Pour une semaine et une tranche,
+  `half_board_min_max_load` cherche par dichotomie la plus petite charge `c` telle que plafonner
+  chaque service à `min(c, capacité)` ne laisse pas plus d'élèves sans place que la règle 2 seule
+  (même `half_board_unplaced`) ; l'écart à l'équilibre (`half_board_balance_excess`) est cette charge
+  moins celle obtenue avec des unités libres partout, ce qui tient compte des capacités. Pénalité :
+  `HALF_BOARD_BALANCE_WEIGHT` (2) points medium par élève, pire semaine et pire tranche par jour.
+  Coût : une dizaine de flots par jour évalué au lieu d'un, toujours sur 2^K ensembles. La
+  restitution (`half_board_distribution.py`) plafonne les services de la même façon
+  (`balanced_capacities`, sur son propre flot `assign_seats`) quand le paramètre est activé.
+- **Paramètres système.** Le mode et l'équilibrage sont déclarés par `timetable_base`
+  (`models/half_board.py`, `declare_setting(..., value_type=...)`, §28.I), lus par
+  `half_board_evaluation_setting` et `half_board_balance_enabled` (repli sur les valeurs par défaut
+  sans ligne). Migration 1.8.0 (`pre_half_board_settings.py`) : recopie du mode s'il était le même
+  pour tous les établissements, puis `drop_column` sur `schools.half_board_evaluation_mode`.
 
 ### E. Les deux moteurs
 
@@ -6365,8 +6383,13 @@ mécanisme que les champs, `ordered_names`) : la liste des clés et leurs libell
 `readOnlyExpr`. La colonne `key` devient un simple texte en base (même longueur, `VARCHAR(49)`) ; le
 schéma la publie toujours comme l'énumération `SystemSettingKey` des clés déclarées
 (`info={"python_type": …}`, lu par `generic.py`). Une valeur d'un module retiré reste en base.
-Le type de saisie de la valeur est encore recopié dans `SystemSettingValueField.vue` : le déclarer
-aussi permettra d'ajouter un paramètre sans toucher le frontend.
+**Type de saisie déclaré** (`declare_setting(..., value_type="boolean" | "number" | "select",
+options=[{value, label}])`, « text » par défaut) : publié au widget de la valeur par `widgetParams.
+valueTypes` (`setting_value_types`), où `SystemSettingValueField.vue` rend une case à cocher, un
+nombre ou une liste déroulante — les libellés des options sont traduits comme toute option du schéma
+(`translate_tree`). Le socle contrôle aussi la valeur à l'écriture (`_validate_value_for_key` de
+base : `true` / `false`, entier positif, valeur parmi les options ; une valeur vide reste l'affaire
+de `required`). Un module ajoute donc un paramètre sans toucher le frontend.
 
 **Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
 jamais le serveur en clair. Aucune clé livrée ne l'utilise encore ; le premier usage prévu est la clé

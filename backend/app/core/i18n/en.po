@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Skolastix\n"
+"Project-Id-Version:  Skolastix\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-18 13:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -250,7 +250,7 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/core/models/user.py:58
 #: backend/app/modules/base_school/models/parent.py:15
 #: backend/app/modules/base_school/models/student.py:18
-#: backend/app/modules/base_school/ui.json:807
+#: backend/app/modules/base_school/ui.json:845
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:515
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
@@ -547,7 +547,7 @@ msgstr[0] "{count} child row missing from the file will be deleted (\"Replace\" 
 msgstr[1] "{count} child rows missing from the file will be deleted (\"Replace\" option)."
 
 #: backend/app/core/data_exchange/wizard.py:127
-#: backend/app/modules/base_school/ui.json:1440
+#: backend/app/modules/base_school/ui.json:1478
 #: backend/app/modules/timetable_base/ui.json:302
 msgid "Liste"
 msgstr "List"
@@ -703,7 +703,7 @@ msgid "Groupes impliqués"
 msgstr "Included groups"
 
 #: backend/app/core/models/access.py:59
-#: backend/app/modules/base_school/ui.json:489
+#: backend/app/modules/base_school/ui.json:527
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -897,7 +897,7 @@ msgid "Un modèle d'export doit contenir au moins une colonne."
 msgstr "An export template must contain at least one column."
 
 #: backend/app/core/models/password_reset_token.py:36
-#: backend/app/modules/base_school/ui.json:1332
+#: backend/app/modules/base_school/ui.json:1370
 msgid "Identité"
 msgstr "Identity"
 
@@ -909,29 +909,44 @@ msgstr "Expires on"
 msgid "Utilisé le"
 msgstr "Used on"
 
-#: backend/app/core/models/system_setting.py:56
+#: backend/app/core/models/system_setting.py:71
 #, python-brace-format
 msgid "Paramètre système « {key} » déjà déclaré par {module}."
 msgstr "System setting “{key}” already declared by {module}."
 
-#: backend/app/core/models/system_setting.py:116
+#: backend/app/core/models/system_setting.py:143
 msgid "Paramètre système"
 msgstr "System setting"
 
-#: backend/app/core/models/system_setting.py:122
+#: backend/app/core/models/system_setting.py:149
 msgid "Valeur"
 msgstr "Value"
 
-#: backend/app/core/models/system_setting.py:122
+#: backend/app/core/models/system_setting.py:149
 msgid "ex: 30"
 msgstr "e.g. 30"
 
-#: backend/app/core/models/system_setting.py:140
+#: backend/app/core/models/system_setting.py:169
 #, python-brace-format
 msgid "Paramètre système inconnu : « {key} » (aucun module ne le déclare)."
 msgstr "Unknown system setting: “{key}” (no module declares it)."
 
-#: backend/app/core/models/system_setting.py:187
+#: backend/app/core/models/system_setting.py:215
+#, python-brace-format
+msgid "Le paramètre « {key} » attend « true » ou « false »."
+msgstr "The setting “{key}” expects “true” or “false”."
+
+#: backend/app/core/models/system_setting.py:217
+#, python-brace-format
+msgid "Le paramètre « {key} » attend un nombre entier positif."
+msgstr "The setting “{key}” expects a positive whole number."
+
+#: backend/app/core/models/system_setting.py:220
+#, python-brace-format
+msgid "Valeur invalide pour le paramètre « {key} » : valeurs permises {values}."
+msgstr "Invalid value for the setting “{key}”: allowed values {values}."
+
+#: backend/app/core/models/system_setting.py:232
 msgid "La clé d'un paramètre secret ne peut pas être changée : supprimez-le puis créez l'autre."
 msgstr "The key of a secret setting cannot be changed: delete it, then create the other one."
 
@@ -949,7 +964,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/parent.py:16
 #: backend/app/modules/base_school/models/student.py:17
 #: backend/app/modules/base_school/models/teacher.py:28
-#: backend/app/modules/base_school/ui.json:842
+#: backend/app/modules/base_school/ui.json:880
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:516
 msgid "Prénom"
@@ -959,7 +974,7 @@ msgstr "First name"
 #: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
 #: backend/app/modules/base_school/models/teacher.py:49
-#: backend/app/modules/base_school/ui.json:1115
+#: backend/app/modules/base_school/ui.json:1153
 msgid "Email"
 msgstr "Email"
 
@@ -981,7 +996,7 @@ msgstr "Identity providers"
 
 #: backend/app/core/models/user.py:95
 #: backend/app/modules/base_school/models/group.py:92
-#: backend/app/modules/base_school/ui.json:866
+#: backend/app/modules/base_school/ui.json:904
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
 #: backend/app/modules/timetable_base/models/course.py:164
@@ -1020,7 +1035,7 @@ msgid "Dernière connexion"
 msgstr "Last login"
 
 #: backend/app/core/models/user.py:159
-#: backend/app/modules/base_school/ui.json:291
+#: backend/app/modules/base_school/ui.json:292
 msgid "Paramètres"
 msgstr "Settings"
 
