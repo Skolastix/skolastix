@@ -242,6 +242,8 @@ class CoursePlacementProblemData:
     half_board_services: List[HalfBoardServiceData] = field(default_factory=list)
     half_board_profiles: List[HalfBoardProfileData] = field(default_factory=list)
     half_board_exempt_teacher_ids: List[int] = field(default_factory=list)
+    half_board_exempt_division_ids: List[int] = field(default_factory=list)
+    half_board_step_minutes: int = 30
 
 
 def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -> CoursePlacementProblemData:
@@ -578,6 +580,8 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
         half_board_services=half_board.services,
         half_board_profiles=half_board.profiles,
         half_board_exempt_teacher_ids=half_board.exempt_teacher_ids,
+        half_board_exempt_division_ids=half_board.exempt_division_ids,
+        half_board_step_minutes=half_board.step_minutes,
         teachers=list(teachers_map.values()),
         non_teaching_staffs=list(non_teaching_staffs_map.values()),
         divisions=list(divisions_map.values()),

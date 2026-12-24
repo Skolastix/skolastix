@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Skolastix\n"
+"Project-Id-Version:  Skolastix\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-18 13:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -71,6 +71,41 @@ msgstr "Timetable optimisation"
 #: backend/app/modules/timetable_solver/models/executor.py:401
 msgid "Le calcul automatique se lance depuis le navigateur sur cette instance (mode client) : le serveur ne calcule pas."
 msgstr "On this instance, automatic calculation runs in the browser (client mode): the server does not calculate."
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:213
+msgid "réglage forcé"
+msgstr "forced setting"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:216
+msgid "toutes les classes sont peuplées"
+msgstr "all classes have their students"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:219
+#, python-brace-format
+msgid "{count} élève n'a pas encore de classe"
+msgid_plural "{count} élèves n'ont pas encore de classe"
+msgstr[0] "{count} student has no class yet"
+msgstr[1] "{count} students have no class yet"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:220
+msgid "aucun élève n'est encore saisi"
+msgstr "no student entered yet"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:235
+msgid "par classe"
+msgstr "by class"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:235
+msgid "par élèves"
+msgstr "by students"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:240
+msgid "Régler le mode"
+msgstr "Change the mode"
+
+#: backend/app/modules/timetable_solver/models/half_board_collection.py:241
+msgid "Demi-pension évaluée :"
+msgstr "Half board evaluated:"
 
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:92
 #, python-brace-format
@@ -154,19 +189,27 @@ msgstr "Overlaps a break"
 msgid "Déborde de la journée"
 msgstr "Runs past the end of the day"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:210
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:192
+msgid "Demi-pension : aucun service libre (classe)"
+msgstr "Half board: no free service (class)"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:193
+msgid "Demi-pension : aucun service libre (enseignant)"
+msgstr "Half board: no free service (teacher)"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:212
 msgid "Cours"
 msgstr "Lessons"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:211
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:213
 msgid "Matière, public, créneau"
 msgstr "Subject, audience, slot"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:212
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:214
 msgid "Règles enfreintes"
 msgstr "Rules broken"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:213
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:215
 msgid "Contraintes"
 msgstr "Constraints"
 
@@ -195,7 +238,7 @@ msgid "Attribuer les salles"
 msgstr "Assign rooms"
 
 #: backend/app/modules/timetable_solver/ui.json:4
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:36
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:39
 msgid "Optimiser l'emploi du temps"
 msgstr "Optimise the timetable"
 
@@ -224,6 +267,10 @@ msgid "Cours placés en violation d'une règle stricte"
 msgstr "Scheduled lessons breaking a strict rule"
 
 #: backend/app/modules/timetable_solver/ui.json:6
+msgid "Cours qui privent une classe ou un enseignant de pause déjeuner"
+msgstr "Courses that leave a class or teacher without a lunch break"
+
+#: backend/app/modules/timetable_solver/ui.json:6
 msgid "Qualité de l'emploi du temps — trous hebdomadaires moyens"
 msgstr "Timetable quality — average weekly gaps"
 
@@ -247,31 +294,31 @@ msgstr "Minimise class movements"
 msgid "Priorité de continuité invalide."
 msgstr "Invalid continuity priority."
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:23
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:52
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:26
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:55
 msgid "Durée de calcul maximale (secondes)"
 msgstr "Maximum calculation time (seconds)"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:27
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:53
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:30
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:56
 msgid "Arrêt si aucune amélioration pendant (secondes)"
 msgstr "Stop if no improvement for (seconds)"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:30
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:54
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:33
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:57
 msgid "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"
 msgstr "Reset rooms already assigned to group status before reassigning them"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:41
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:44
 msgid "Paramètres de l'optimisation"
 msgstr "Optimisation settings"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:82
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:88
 #, python-brace-format
 msgid "La durée de calcul maximale doit être comprise entre 1 et {optimize_max_compute_ceiling_seconds} secondes."
 msgstr "The maximum calculation time must be between 1 and {optimize_max_compute_ceiling_seconds} seconds."
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:86
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:92
 msgid "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
 msgstr "The no-improvement stop must be between 1 second and the maximum calculation time."
 

@@ -189,7 +189,7 @@ use solverforge::stream::relational::{operator::Pair, Leaf};
 
 use crate::course_placement::domain::{
     ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division, GroupDemand, Preference,
-    ResourceConstraint, Schedule, Teacher, Timeslot,
+    HalfBoardProfile, HalfBoardWindow, ResourceConstraint, Schedule, Teacher, Timeslot,
 };
 
 /// Miroir de `constraints.py::teacher_conflict` : auto-jointure de paire unique sur `Course`
@@ -1016,18 +1016,21 @@ pub fn teacher_only_one_half_day_per_day() -> impl IncrementalConstraint<Schedul
         .named("Teacher only one half day per day")
 }
 
-/// Une seule vue "semaine réelle" (voir `weekly_gap_minutes` ci-dessous) : `rows` =
-/// (day_of_week, minutes_from_midnight, duration_minutes), déjà filtrés sur une seule semaine.
-/// Pour chaque jour, le "trou" = temps non couvert entre le début du premier cours occupé et la
-/// fin du dernier cours occupé (jamais les bords de journée), sommé sur la semaine.
-fn gap_minutes_for_single_week_view(rows: &[(i64, i64, i64)]) -> i64 {
+/// Une seule vue "semaine réelle" (voir `weekly_gap_minutes_of_with_half_board` ci-dessous) :
+/// `rows` = (day_of_week, minutes_from_midnight, duration_minutes), déjà filtrés sur une seule
+/// semaine. Pour chaque jour, le "trou" = temps non couvert entre le début du premier cours occupé
+/// et la fin du dernier cours occupé (jamais les bords de journée), sommé sur la semaine — repas
+/// déduit (spec.md BR-003, note « Demi-pension ») : parmi les services ouverts ce jour-là
+/// (`windows`), entièrement libres et situés entre le premier et le dernier cours, la durée du plus
+/// long est retirée du trou. Sans fenêtre (aucun service, ressource dispensée), résultat inchangé.
+fn gap_minutes_for_single_week_view_with_half_board(rows: &[(i64, i64, i64)], windows: &[HalfBoardWindow]) -> i64 {
     use std::collections::HashMap;
     let mut by_day: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
     for (day, start, duration) in rows.iter() {
         by_day.entry(*day).or_default().push((*start, *start + *duration));
     }
     let mut total = 0i64;
-    for intervals in by_day.values_mut() {
+    for (day, intervals) in by_day.iter_mut() {
         intervals.sort();
         let mut merged: Vec<(i64, i64)> = Vec::new();
         for &(start, end) in intervals.iter() {
@@ -1041,7 +1044,15 @@ fn gap_minutes_for_single_week_view(rows: &[(i64, i64, i64)]) -> i64 {
         }
         if let (Some(first), Some(last)) = (merged.first(), merged.last()) {
             let occupied: i64 = merged.iter().map(|(s, e)| e - s).sum();
-            total += (last.1 - first.0) - occupied;
+            let gap = (last.1 - first.0) - occupied;
+            let meal = windows
+                .iter()
+                .filter(|w| w.2 & (1i64 << day) != 0 && w.0 >= first.0 && w.1 <= last.1)
+                .filter(|w| merged.iter().all(|(s, e)| *e <= w.0 || *s >= w.1))
+                .map(|w| w.1 - w.0)
+                .max()
+                .unwrap_or(0);
+            total += (gap - meal).max(0);
         }
     }
     total
@@ -1055,15 +1066,21 @@ fn gap_minutes_for_single_week_view(rows: &[(i64, i64, i64)]) -> i64 {
 /// avec `test_solver_respects_week_specific_preferences` côté Python). Calcul séparé par semaine
 /// réelle, puis on retient la PIRE des deux. Si rien n'alterne (tout en "W", cas courant), les deux
 /// vues sont identiques — aucun changement de comportement.
-fn weekly_gap_minutes(rows: &CollectedVec<(i64, i64, i64, String)>) -> i64 {
-    weekly_gap_minutes_of(rows.iter())
+fn weekly_gap_minutes_with_half_board(rows: &CollectedVec<(i64, i64, i64, String)>, windows: &[HalfBoardWindow]) -> i64 {
+    weekly_gap_minutes_of_with_half_board(rows.iter(), windows)
 }
+
 
 /// Corps de `weekly_gap_minutes`, sur n'importe quelle suite de lignes (day_of_week,
 /// minutes_from_midnight, duration_minutes, week_type) — partagé avec `quality.rs`
 /// (`timetable_quality`, tableau de bord, architecture.md § 28.Q) pour qu'un trou n'ait qu'UNE
 /// définition : celle que les contraintes `Teacher/Division gap minimization` pénalisent.
-pub fn weekly_gap_minutes_of<'a, I>(rows: I) -> i64
+
+/// Trou hebdomadaire d'une ressource : un cours "W" vit dans les deux semaines réelles, un cours
+/// "A"/"B" dans la sienne seulement ; on calcule chaque semaine séparément et on retient la pire,
+/// repas déduit de chaque journée (voir `gap_minutes_for_single_week_view_with_half_board`) —
+/// partagée par les contraintes de trous et par le tableau de bord (quality.rs).
+pub fn weekly_gap_minutes_of_with_half_board<'a, I>(rows: I, windows: &[HalfBoardWindow]) -> i64
 where
     I: IntoIterator<Item = &'a (i64, i64, i64, String)>,
 {
@@ -1076,7 +1093,8 @@ where
         .filter(|(_, _, _, wt)| weeks_overlap(wt, "B"))
         .map(|(day, start, duration, _)| (*day, *start, *duration))
         .collect();
-    gap_minutes_for_single_week_view(&view_a).max(gap_minutes_for_single_week_view(&view_b))
+    gap_minutes_for_single_week_view_with_half_board(&view_a, windows)
+        .max(gap_minutes_for_single_week_view_with_half_board(&view_b, windows))
 }
 
 /// Miroir de `constraints.py::division_gap_minimization` — pression continue (toujours active,
@@ -1097,13 +1115,13 @@ pub fn division_gap_minimization() -> impl IncrementalConstraint<Schedule, HardM
             ),
         ))
         .group_by(
-            |division: &Division, _course: &Course, _ts: &Timeslot| division.id,
+            |division: &Division, _course: &Course, _ts: &Timeslot| (division.id, division.half_board_windows.clone()),
             collect_vec(|(_division, course, ts): (&Division, &Course, &Timeslot)| {
                 (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
             }),
         )
-        .penalize(|_division_id: &usize, rows: &CollectedVec<(i64, i64, i64, String)>| {
-            HardMediumSoftScore::of_medium(weekly_gap_minutes(rows))
+        .penalize(|key: &(usize, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+            HardMediumSoftScore::of_medium(weekly_gap_minutes_with_half_board(rows, &key.1))
         })
         .named("Division gap minimization")
 }
@@ -1137,14 +1155,14 @@ pub fn division_gap_tolerance() -> impl IncrementalConstraint<Schedule, HardMedi
         ))
         .group_by(
             |division: &Division, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
-                (division.id, rc.max_gap_hours_per_week)
+                (division.id, rc.max_gap_hours_per_week, division.half_board_windows.clone())
             },
             collect_vec(|(_division, course, ts, _rc): (&Division, &Course, &Timeslot, &ResourceConstraint)| {
                 (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
             }),
         )
-        .penalize(|key: &(usize, i64), rows: &CollectedVec<(i64, i64, i64, String)>| {
-            let excess = weekly_gap_minutes(rows) - key.1 * 60;
+        .penalize(|key: &(usize, i64, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+            let excess = weekly_gap_minutes_with_half_board(rows, &key.2) - key.1 * 60;
             if excess > 0 {
                 HardMediumSoftScore::of_medium(excess * 10)
             } else {
@@ -1171,13 +1189,13 @@ pub fn teacher_gap_minimization() -> impl IncrementalConstraint<Schedule, HardMe
             ),
         ))
         .group_by(
-            |teacher: &Teacher, _course: &Course, _ts: &Timeslot| teacher.id,
+            |teacher: &Teacher, _course: &Course, _ts: &Timeslot| (teacher.id, teacher.half_board_windows.clone()),
             collect_vec(|(_teacher, course, ts): (&Teacher, &Course, &Timeslot)| {
                 (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
             }),
         )
-        .penalize(|_teacher_id: &usize, rows: &CollectedVec<(i64, i64, i64, String)>| {
-            HardMediumSoftScore::of_medium(weekly_gap_minutes(rows))
+        .penalize(|key: &(usize, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+            HardMediumSoftScore::of_medium(weekly_gap_minutes_with_half_board(rows, &key.1))
         })
         .named("Teacher gap minimization")
 }
@@ -1209,14 +1227,14 @@ pub fn teacher_gap_tolerance() -> impl IncrementalConstraint<Schedule, HardMediu
         ))
         .group_by(
             |teacher: &Teacher, _course: &Course, _ts: &Timeslot, rc: &ResourceConstraint| {
-                (teacher.id, rc.max_gap_hours_per_week)
+                (teacher.id, rc.max_gap_hours_per_week, teacher.half_board_windows.clone())
             },
             collect_vec(|(_teacher, course, ts, _rc): (&Teacher, &Course, &Timeslot, &ResourceConstraint)| {
                 (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string())
             }),
         )
-        .penalize(|key: &(usize, i64), rows: &CollectedVec<(i64, i64, i64, String)>| {
-            let excess = weekly_gap_minutes(rows) - key.1 * 60;
+        .penalize(|key: &(usize, i64, Vec<HalfBoardWindow>), rows: &CollectedVec<(i64, i64, i64, String)>| {
+            let excess = weekly_gap_minutes_with_half_board(rows, &key.2) - key.1 * 60;
             if excess > 0 {
                 HardMediumSoftScore::of_medium(excess * 10)
             } else {
@@ -1224,6 +1242,140 @@ pub fn teacher_gap_tolerance() -> impl IncrementalConstraint<Schedule, HardMediu
             }
         })
         .named("Teacher gap tolerance")
+}
+
+/// Minutes d'une plage `[start, end)` couvertes par des cours (intervalles fusionnés).
+fn occupied_minutes_in(intervals: &[(i64, i64)], start: i64, end: i64) -> i64 {
+    let mut clipped: Vec<(i64, i64)> = intervals
+        .iter()
+        .map(|(s, e)| ((*s).max(start), (*e).min(end)))
+        .filter(|(s, e)| s < e)
+        .collect();
+    clipped.sort();
+    let mut total = 0;
+    let mut cursor = i64::MIN;
+    for (s, e) in clipped {
+        let from = s.max(cursor);
+        if e > from {
+            total += e - from;
+        }
+        cursor = cursor.max(e);
+    }
+    total
+}
+
+/// Pénalité de la règle 1 de la demi-pension (spec.md BR-006) pour UNE ressource — un enseignant
+/// ou un profil d'élèves —, en points hard. `rows` : ses cours placés, `(jour, début, durée,
+/// semaine, masque de périodes)`. Pour chaque jour qui a au moins un service la concernant
+/// (`windows`, `(début, fin, masque des jours)`), et pour chaque tranche de calendrier et chaque
+/// semaine réelle (A, B), on mesure le temps occupé dans chaque service et on retient le service le
+/// moins occupé ; on garde la pire tranche et la pire semaine, arrondies au pas horaire supérieur :
+/// 1000 points par pas occupé. Somme sur les jours. Sans fenêtre (aucun service, ressource
+/// dispensée), zéro.
+pub fn half_board_penalty(rows: &[(i64, i64, i64, String, i64)], windows: &[HalfBoardWindow], step_minutes: i64) -> i64 {
+    if windows.is_empty() || rows.is_empty() {
+        return 0;
+    }
+    let step = step_minutes.max(1);
+    // Tranches de calendrier : les bits portés par les cours (un masque nul vaut toute l'année).
+    let mut bits: Vec<i64> = Vec::new();
+    for row in rows {
+        let mask = row.4;
+        if mask != 0 {
+            for b in 0..63 {
+                if mask & (1i64 << b) != 0 && !bits.contains(&b) {
+                    bits.push(b);
+                }
+            }
+        }
+    }
+    let slices: Vec<Option<i64>> = if bits.is_empty() { vec![None] } else { bits.into_iter().map(Some).collect() };
+    let mut total = 0;
+    for day in 1..=7i64 {
+        let day_windows: Vec<&HalfBoardWindow> = windows.iter().filter(|w| w.2 & (1i64 << day) != 0).collect();
+        if day_windows.is_empty() {
+            continue;
+        }
+        let mut worst = 0;
+        for week in ["A", "B"] {
+            for slice in &slices {
+                let present: Vec<(i64, i64)> = rows
+                    .iter()
+                    .filter(|r| r.0 == day && weeks_overlap(&r.3, week))
+                    .filter(|r| slice.map_or(true, |b| r.4 == 0 || r.4 & (1i64 << b) != 0))
+                    .map(|r| (r.1, r.1 + r.2))
+                    .collect();
+                let least = day_windows.iter().map(|w| occupied_minutes_in(&present, w.0, w.1)).min().unwrap_or(0);
+                worst = worst.max(least);
+            }
+        }
+        total += ((worst + step - 1) / step) * 1000;
+    }
+    total
+}
+
+/// Demi-pension, règle 1, pour les classes (spec.md BR-006, nom technique `division_half_board`) :
+/// chaque profil d'élèves (la classe entière ou un groupe d'élèves qui suivent les mêmes cours)
+/// doit avoir, chaque jour, un service libre. Miroir de `constraints.py::division_half_board`.
+pub fn division_half_board() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::half_board_profiles())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |profile: &HalfBoardProfile, course: &Course| course.half_board_profile_ids.contains(&profile.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, HalfBoardProfile>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .group_by(
+            |profile: &HalfBoardProfile, _course: &Course, _ts: &Timeslot| {
+                (profile.id, profile.half_board_windows.clone(), profile.half_board_step_minutes)
+            },
+            collect_vec(|(_profile, course, ts): (&HalfBoardProfile, &Course, &Timeslot)| {
+                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string(), course.period_mask)
+            }),
+        )
+        .penalize(|key: &(usize, Vec<HalfBoardWindow>, i64), rows: &CollectedVec<(i64, i64, i64, String, i64)>| {
+            let rows: Vec<(i64, i64, i64, String, i64)> = rows.iter().cloned().collect();
+            HardMediumSoftScore::of_hard(half_board_penalty(&rows, &key.1, key.2))
+        })
+        .named("Division half board")
+}
+
+/// Demi-pension, règle 1, pour les enseignants (nom technique `teacher_half_board`) : même règle,
+/// sur les cours de l'enseignant et les services qui accueillent les enseignants. Miroir de
+/// `constraints.py::teacher_half_board`.
+pub fn teacher_half_board() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::teachers())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |teacher: &Teacher, course: &Course| !teacher.half_board_windows.is_empty() && course.teacher_ids.contains(&teacher.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Teacher>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .group_by(
+            |teacher: &Teacher, _course: &Course, _ts: &Timeslot| {
+                (teacher.id, teacher.half_board_windows.clone(), teacher.half_board_step_minutes)
+            },
+            collect_vec(|(_teacher, course, ts): (&Teacher, &Course, &Timeslot)| {
+                (ts.day_of_week, ts.minutes_from_midnight, course.duration_minutes, course.week_type().to_string(), course.period_mask)
+            }),
+        )
+        .penalize(|key: &(usize, Vec<HalfBoardWindow>, i64), rows: &CollectedVec<(i64, i64, i64, String, i64)>| {
+            let rows: Vec<(i64, i64, i64, String, i64)> = rows.iter().cloned().collect();
+            HardMediumSoftScore::of_hard(half_board_penalty(&rows, &key.1, key.2))
+        })
+        .named("Teacher half board")
 }
 
 /// Miroir de `constraints.py::teacher_late_start_limit` — DEUXIÈME contrainte `to_set`, mais cette
@@ -4326,6 +4478,9 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             // Ici plutôt qu'à côté de `non_teaching_staff_conflict` : le premier groupe est plein
             // (32 éléments, limite de `impl_constraint_set_for_tuple!`, voir ci-dessus).
             detached_student_conflict(),
+            // Demi-pension (spec.md BR-006), règle 1.
+            division_half_board(),
+            teacher_half_board(),
         ),
     )
 }
@@ -4359,5 +4514,95 @@ mod detached_student_tests {
     fn different_students_or_no_student_do_not_conflict() {
         assert!(!check_detached_student_overlap(&[line(1, 0, 99)], &[line(2, 0, 99)]));
         assert!(!check_detached_student_overlap(&[], &[line(2, 0, 99)]));
+    }
+}
+
+/// Demi-pension (spec.md BR-006) : scénarios d'acceptation de la règle 1 et déduction du repas dans
+/// le trou, sur les deux fonctions pures partagées par les contraintes et le tableau de bord.
+/// Services : 11h30-12h30 et 12h30-13h30, du lundi au vendredi, pas de 30 minutes.
+#[cfg(test)]
+mod half_board_tests {
+    use super::{gap_minutes_for_single_week_view_with_half_board, half_board_penalty};
+
+    const MON: i64 = 1;
+    const WED: i64 = 3;
+
+    fn weekdays_mask(days: &[i64]) -> i64 {
+        days.iter().fold(0, |m, d| m | (1i64 << d))
+    }
+
+    fn services() -> Vec<(i64, i64, i64)> {
+        let mask = weekdays_mask(&[1, 2, 3, 4, 5]);
+        vec![(690, 750, mask), (750, 810, mask)]
+    }
+
+    fn row(day: i64, start: i64, end: i64, week: &str, mask: i64) -> (i64, i64, i64, String, i64) {
+        (day, start, end - start, week.to_string(), mask)
+    }
+
+    #[test]
+    fn scenario_1_un_service_libre_aucune_penalite() {
+        let rows = vec![row(MON, 480, 750, "W", 0), row(MON, 810, 1020, "W", 0)];
+        assert_eq!(half_board_penalty(&rows, &services(), 30), 0);
+    }
+
+    #[test]
+    fn scenario_2_une_heure_libre_a_cheval_coute_un_pas() {
+        let rows = vec![row(MON, 480, 720, "W", 0), row(MON, 780, 1020, "W", 0)];
+        assert_eq!(half_board_penalty(&rows, &services(), 30), 1000);
+    }
+
+    #[test]
+    fn service_entierement_occupe_coute_deux_pas() {
+        let rows = vec![row(MON, 480, 1020, "W", 0)];
+        assert_eq!(half_board_penalty(&rows, &services(), 30), 2000);
+    }
+
+    #[test]
+    fn scenario_5_jour_sans_service_ignore() {
+        let monday_only = vec![(690, 750, weekdays_mask(&[1])), (750, 810, weekdays_mask(&[1]))];
+        let rows = vec![row(WED, 480, 840, "W", 0)];
+        assert_eq!(half_board_penalty(&rows, &monday_only, 30), 0);
+    }
+
+    #[test]
+    fn scenario_7_semaines_a_et_b_evaluees_separement() {
+        let rows = vec![row(MON, 690, 750, "A", 0), row(MON, 750, 810, "B", 0)];
+        assert_eq!(half_board_penalty(&rows, &services(), 30), 0);
+    }
+
+    #[test]
+    fn scenario_10_tranches_de_calendrier() {
+        // Bits : 1 = semestre 1, 2 = semestre 2 ; trimestre 1 = bit 1 aussi (même tranche que S1).
+        let s1_s2 = vec![row(MON, 690, 750, "W", 0b01), row(MON, 750, 810, "W", 0b10)];
+        assert_eq!(half_board_penalty(&s1_s2, &services(), 30), 0);
+        let s1_t1 = vec![row(MON, 690, 750, "W", 0b01), row(MON, 750, 810, "W", 0b01)];
+        assert_eq!(half_board_penalty(&s1_t1, &services(), 30), 2000);
+    }
+
+    #[test]
+    fn scenario_11_un_cours_annuel_est_present_dans_chaque_tranche() {
+        let rows = vec![row(MON, 690, 750, "W", 0), row(MON, 750, 810, "W", 0b10)];
+        assert_eq!(half_board_penalty(&rows, &services(), 30), 2000);
+    }
+
+    #[test]
+    fn sans_service_aucune_penalite() {
+        let rows = vec![row(MON, 480, 1020, "W", 0)];
+        assert_eq!(half_board_penalty(&rows, &[], 30), 0);
+    }
+
+    #[test]
+    fn le_repas_est_deduit_du_trou() {
+        // 8h-12h30 puis 13h30-17h : 1h de trou, entièrement le 2e service → 0.
+        let rows = vec![(MON, 480, 270), (MON, 810, 210)];
+        assert_eq!(gap_minutes_for_single_week_view_with_half_board(&rows, &services()), 0);
+        assert_eq!(gap_minutes_for_single_week_view_with_half_board(&rows, &[]), 60);
+        // 8h-11h30 puis 13h30-17h : 2h de trou, un service d'une heure déduit → 1h.
+        let rows = vec![(MON, 480, 210), (MON, 810, 210)];
+        assert_eq!(gap_minutes_for_single_week_view_with_half_board(&rows, &services()), 60);
+        // 8h-12h puis 13h-17h : aucun service entièrement libre → le trou reste entier.
+        let rows = vec![(MON, 480, 240), (MON, 780, 240)];
+        assert_eq!(gap_minutes_for_single_week_view_with_half_board(&rows, &services()), 60);
     }
 }

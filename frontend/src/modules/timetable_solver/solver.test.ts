@@ -61,6 +61,23 @@ describe('fetchHeatmap', () => {
       { name: 'Unknown rule', impact_hard: 0, impact_medium: -5, impact_soft: 0, label: 'Unknown rule', resource: undefined },
     ]);
   });
+
+  // Demi-pension (spec.md BR-006) : les deux contraintes ont un libellé lisible.
+  it('nomme les contraintes de demi-pension', async () => {
+    vi.mocked(api.fetchSolverMode).mockResolvedValue({ execution_mode: 'server' });
+    vi.mocked(api.fetchCourseHeatmap).mockResolvedValue({
+      '4': {
+        hard: -3000, medium: 0, soft: 0,
+        reasons: [
+          { name: 'Division half board', impact_hard: -2000, impact_medium: 0, impact_soft: 0 },
+          { name: 'Teacher half board', impact_hard: -1000, impact_medium: 0, impact_soft: 0 },
+        ],
+      },
+    });
+    const hooks = setupSolver(host as any);
+    const labels = (await hooks.fetchHeatmap!(42))!['4'].reasons.map((r: any) => r.label);
+    expect(labels).toEqual(['Demi-pension : aucun service libre (classe)', 'Demi-pension : aucun service libre (enseignant)']);
+  });
 });
 
 describe('sondage du statut d\'une résolution serveur', () => {

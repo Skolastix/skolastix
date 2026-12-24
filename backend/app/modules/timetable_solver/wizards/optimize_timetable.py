@@ -13,12 +13,15 @@ from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core import db_registry
 from backend.app.core.i18n import _, N_
+from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
 
 
 class WizardOptimizeTimetable(TransientModel):
     __tablename__ = "wizard_optimize_timetables"
-    _fields = ["id", "max_compute_seconds", "max_no_progress_seconds", "replace_rooms_with_groups"]
+    _fields = ["id", "max_compute_seconds", "max_no_progress_seconds", "replace_rooms_with_groups", "half_board_html"]
     _field_info = {
+        # Demi-pension (spec.md BR-006) : mode qui va s'appliquer, en lecture seule.
+        "half_board_html": {"type": "html", "label": " ", "readOnly": True},
         "max_compute_seconds": {
             "label": N_("Durée de calcul maximale (secondes)"), "type": "number",
             "min": 1, "max": solver_config.optimize_max_compute_ceiling_seconds,
@@ -52,13 +55,15 @@ class WizardOptimizeTimetable(TransientModel):
                     {"key": "max_compute_seconds", "label": N_("Durée de calcul maximale (secondes)"), "type": "number", "min": 1, "max": solver_config.optimize_max_compute_ceiling_seconds},
                     {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant (secondes)"), "type": "number", "min": 1},
                     {"key": "replace_rooms_with_groups", "label": N_("Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"), "type": "boolean"},
+                    {"key": "half_board_html", "type": "html", "label": " "},
                 ],
             },
         ],
     }]
 
-    def __init__(self, id, max_compute_seconds, max_no_progress_seconds, replace_rooms_with_groups):
+    def __init__(self, id, max_compute_seconds, max_no_progress_seconds, replace_rooms_with_groups, half_board_html=""):
         self.id = id
+        self.half_board_html = half_board_html
         self.max_compute_seconds = max_compute_seconds
         self.max_no_progress_seconds = max_no_progress_seconds
         self.replace_rooms_with_groups = replace_rooms_with_groups
@@ -70,6 +75,7 @@ class WizardOptimizeTimetable(TransientModel):
             max_compute_seconds=solver_config.optimize_default_max_compute_seconds,
             max_no_progress_seconds=solver_config.optimize_default_max_no_progress_seconds,
             replace_rooms_with_groups=False,
+            half_board_html=half_board_mode_summary_html(db),
         )]
 
     @requires_access("write")
@@ -86,9 +92,6 @@ class WizardOptimizeTimetable(TransientModel):
                 _("L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale.")
             )
 
-        from backend.app.modules.timetable_base.models.half_board import assert_half_board_services_conform
-
-        assert_half_board_services_conform(db)
         start_optimize_pipeline_async(
             None,
             db_registry.slug_for_session(db),

@@ -1,0 +1,269 @@
+"""
+Demi-pension, lot B3 (spec.md BR-006, scénarios d'acceptation 1 à 11) : la règle 1 « un service
+libre » et la déduction du repas dans le trou, évaluées par les DEUX moteurs (SolverForge et
+Timefold), qui doivent donner exactement le même score.
+
+Services : 1er de 11h30 à 12h30, 2e de 12h30 à 13h30, du lundi au vendredi, pour les classes et les
+enseignants, pas de 30 minutes.
+"""
+from datetime import date
+
+import pytest
+from sqlalchemy.orm import Session, sessionmaker
+
+from backend.app.core.models.base import Base
+from backend.app.core.models.system_setting import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Partition
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.half_board import HalfBoardService
+from backend.app.modules.timetable_base.models.timeslot import Timeslot
+from backend.tests.db_test_utils import make_test_engine
+
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
+ENGINES = ["solverforge", "timefold"]
+MON, WED = 1, 3
+H08, H11_30, H12, H12_30, H13, H13_30, H14, H14_30 = 480, 690, 720, 750, 780, 810, 840, 870
+
+test_engine = make_test_engine()
+TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+@pytest.fixture
+def db():
+    Base.metadata.create_all(bind=test_engine)
+    session = TestSessionLocal()
+    try:
+        SystemSetting.create(session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+        table = Base.metadata.tables["grid_day_settings"]
+        for day in range(1, 8):
+            opening = {"hour_day_start_minutes_after_midnight": 480, "hour_day_end_minutes_after_midnight": 1080} if day <= 5 else {}
+            session.execute(table.insert().values(day_of_week=day, **opening))
+        School.create(session, {"uai": "1234567A", "name": "Collège Test"})
+        discipline = Discipline.create(session, {"code": "GEN", "name": "Général"})
+        for code in ("MATH", "FR", "HIST", "ART", "SVT"):
+            Subject.create(session, {"code": code, "code_nomenclature": f"N_{code}", "short_name": code, "name": code,
+                                     "discipline_id": discipline.id})
+        session.commit()
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(bind=test_engine)
+
+
+def _services(db, days=(1, 2, 3, 4, 5), teachers_only_third=False):
+    for name, start in (("1er service", H11_30), ("2e service", H12_30)):
+        HalfBoardService.create(db, {"name": name, "start_minutes_after_midnight": start, "duration_minutes": 60,
+                                     "days_of_week": list(days)})
+    if teachers_only_third:
+        HalfBoardService.create(db, {"name": "Enseignants", "start_minutes_after_midnight": H13_30, "duration_minutes": 60,
+                                     "days_of_week": list(days), "for_divisions": False})
+    db.commit()
+
+
+def _explain(engine: str, db: Session) -> dict:
+    if engine == "solverforge":
+        from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT as eng
+    else:
+        from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import TIMEFOLD_COURSE_PLACEMENT as eng
+    school = db.query(School).first()
+    return eng.explain(db, school.id)
+
+
+def _hard(explanation: dict, name: str) -> int:
+    return explanation["matches"].get(name, {}).get("hard", 0)
+
+
+def _medium(explanation: dict, name: str) -> int:
+    return explanation["matches"].get(name, {}).get("medium", 0)
+
+
+class _Builder:
+    def __init__(self, db: Session):
+        self.db = db
+        self.school = db.query(School).first()
+        self.subjects = iter(db.query(Subject).order_by(Subject.id).all())
+        self._slots = {}
+
+    def slot(self, day, minutes):
+        if (day, minutes) not in self._slots:
+            self._slots[(day, minutes)] = Timeslot.create(self.db, {"day_of_week": day, "minutes_from_midnight": minutes}).id
+        return self._slots[(day, minutes)]
+
+    def teacher(self, code="T1"):
+        return Teacher.create(self.db, {"code": code, "first_name": "Prof", "last_name": code, "school_id": self.school.id})
+
+    def division(self, code="6A"):
+        return Division.create(self.db, {"code": code, "name": code, "student_count": 25, "school_id": self.school.id})
+
+    def course(self, day, start, end, week_type="W", **audience):
+        course = Course.create(self.db, {"subject_id": next(self.subjects).id, "school_id": self.school.id,
+                                         "duration_minutes": end - start, "week_type": week_type, **audience})
+        course.update(self.db, {"timeslot_id": self.slot(day, start)})
+        self.db.commit()
+        return course
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+class TestRegle1:
+    def test_scenario_1_service_libre_et_repas_deduit_du_trou(self, db, engine):
+        _services(db)
+        b = _Builder(db)
+        division = b.division()
+        b.course(MON, H08, H12_30, division_ids=[division.id])
+        b.course(MON, H13_30, 17 * 60, division_ids=[division.id])
+        explanation = _explain(engine, db)
+        assert _hard(explanation, "Division half board") == 0
+        assert _medium(explanation, "Division gap minimization") == 0  # l'heure libre est le repas
+
+    def test_scenario_2_heure_libre_a_cheval_sur_deux_services(self, db, engine):
+        _services(db)
+        b = _Builder(db)
+        division = b.division()
+        b.course(MON, H08, H12, division_ids=[division.id])
+        b.course(MON, H13, 17 * 60, division_ids=[division.id])
+        assert _hard(_explain(engine, db), "Division half board") == -1000
+
+    def test_scenario_3_enseignant_dispense(self, db, engine):
+        _services(db)
+        b = _Builder(db)
+        teacher = b.teacher()
+        ResourceConstraint.create(db, {"resource_type": "Teacher", "resource_id": teacher.id, "half_board_exempt": True})
+        b.course(MON, H08, H14, teacher_ids=[teacher.id])
+        assert _hard(_explain(engine, db), "Teacher half board") == 0
+
+    def test_enseignant_sans_pause_penalise(self, db, engine):
+        _services(db)
+        b = _Builder(db)
+        teacher = b.teacher()
+        b.course(MON, H08, H14, teacher_ids=[teacher.id])
+        assert _hard(_explain(engine, db), "Teacher half board") == -2000
+
+    def test_scenario_4_sans_service_aucun_effet(self, db, engine):
+        b = _Builder(db)
+        division = b.division()
+        teacher = b.teacher()
+        b.course(MON, H08, H14, division_ids=[division.id], teacher_ids=[teacher.id])
+        explanation = _explain(engine, db)
+        assert _hard(explanation, "Division half board") == 0 and _hard(explanation, "Teacher half board") == 0
+
+    def test_scenario_5_jour_sans_service(self, db, engine):
+        _services(db, days=(1, 2, 4, 5))
+        b = _Builder(db)
+        division = b.division()
+        b.course(WED, H08, H14, division_ids=[division.id])
+        assert _hard(_explain(engine, db), "Division half board") == 0
+
+    def test_scenario_6_service_reserve_aux_enseignants(self, db, engine):
+        _services(db, teachers_only_third=True)
+        b = _Builder(db)
+        division = b.division()
+        b.course(MON, H08, H13_30, division_ids=[division.id])
+        b.course(MON, H14_30, 17 * 60, division_ids=[division.id])
+        assert _hard(_explain(engine, db), "Division half board") == -2000
+
+    def test_scenario_7_semaines_a_et_b(self, db, engine):
+        _services(db)
+        b = _Builder(db)
+        division = b.division()
+        b.course(MON, H08, H11_30, division_ids=[division.id])
+        b.course(MON, H11_30, H12_30, week_type="A", division_ids=[division.id])
+        b.course(MON, H12_30, H13_30, week_type="B", division_ids=[division.id])
+        b.course(MON, H13_30, 17 * 60, division_ids=[division.id])
+        assert _hard(_explain(engine, db), "Division half board") == 0
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+class TestScenario8DeuxModes:
+    """Classe dédoublée au midi : pénalisée en mode « par classe », pas en mode « par élèves »."""
+
+    def _setup(self, db, mode):
+        _services(db)
+        b = _Builder(db)
+        school = b.school
+        school.update(db, {"half_board_evaluation_mode": mode})
+        grade = RefGrade.create(db, {"name": "6EME"})
+        mef = Mef.create(db, {"school_id": school.id, "code_national": "MEF_6", "name": "6e", "ref_grade_id": grade.id,
+                              "max_students_per_class": 30, "forecast_student_count": 30})
+        division = b.division()
+        MefDivision.create(db, {"mef_id": mef.id, "division_id": division.id, "forecast_student_count": 25})
+        partition = Partition.create(db, {"code": "6A-DEMI", "name": "Demi-classe", "division_id": division.id})
+        g1 = ClassPart.create(db, {"partition_id": partition.id, "name": "G1"})
+        g2 = ClassPart.create(db, {"partition_id": partition.id, "name": "G2"})
+        for i, part in enumerate((g1, g2)):
+            student = Student.create(db, {"first_name": f"E{i}", "last_name": "Test", "division_id": division.id, "mef_id": mef.id})
+            StudentClassPartLink.create(db, {"student_id": student.id, "class_part_id": part.id, "begin_date": date(2026, 9, 1)})
+        b.course(MON, H08, H11_30, division_ids=[division.id])
+        b.course(MON, H11_30, H12_30, class_part_ids=[g1.id])
+        b.course(MON, H12_30, H13_30, class_part_ids=[g2.id])
+        b.course(MON, H13_30, 17 * 60, division_ids=[division.id])
+
+    def test_mode_par_classe(self, db, engine):
+        self._setup(db, "division")
+        assert _hard(_explain(engine, db), "Division half board") == -2000
+
+    def test_mode_par_eleves(self, db, engine):
+        self._setup(db, "students")
+        assert _hard(_explain(engine, db), "Division half board") == 0
+
+
+def _build_parity_case(db):
+    """Un emploi du temps qui déclenche les deux règles et les trous, pour comparer les moteurs."""
+    _services(db, teachers_only_third=True)
+    b = _Builder(db)
+    division = b.division()
+    teacher = b.teacher()
+    b.course(MON, H08, H12, division_ids=[division.id], teacher_ids=[teacher.id])
+    b.course(MON, H13, H14, division_ids=[division.id])
+    b.course(MON, H14_30, 17 * 60, teacher_ids=[teacher.id])
+    b.course(WED, H08, H12_30, division_ids=[division.id])
+    b.course(WED, H13_30, H14_30, division_ids=[division.id], week_type="A")
+
+
+def test_les_deux_moteurs_donnent_le_meme_score(db):
+    _build_parity_case(db)
+    solverforge, timefold = _explain("solverforge", db), _explain("timefold", db)
+    assert (solverforge["hard_score"], solverforge["medium_score"]) == (timefold["hard_score"], timefold["medium_score"])
+    for name in ("Division half board", "Teacher half board", "Division gap minimization", "Teacher gap minimization"):
+        assert _hard(solverforge, name) == _hard(timefold, name), name
+        assert _medium(solverforge, name) == _medium(timefold, name), name
+    assert _hard(solverforge, "Division half board") < 0
+
+
+def test_une_vraie_resolution_laisse_un_service_libre(db):
+    """Résolution SolverForge réelle : six heures de cours d'une classe à placer un lundi de 8h à
+    17h. Sans la règle, rien n'empêche de tout enchaîner de 8h à 14h ; avec elle, un service reste
+    libre (et la pause n'est pas comptée comme un trou)."""
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    from backend.app.modules.timetable_solver.models.engine_protocol import TerminationPolicy
+    from backend.app.modules.timetable_solver.models.solverforge_engine.course_placement_adapter import SOLVERFORGE_COURSE_PLACEMENT
+    _services(db)
+    b = _Builder(db)
+    division = b.division()
+    for minutes in range(H08, 17 * 60, 30):
+        b.slot(MON, minutes)
+    # Une matière par cours : deux cours de la même matière le même jour enfreindraient une autre
+    # règle stricte (« Subject Default Incompatible Same Day »). Six heures en cinq cours.
+    subjects = db.query(Subject).order_by(Subject.id).all()
+    for subject, duration in zip(subjects, (60, 60, 60, 60, 120)):
+        Course.create(db, {"subject_id": subject.id, "school_id": b.school.id,
+                           "duration_minutes": duration, "division_ids": [division.id]})
+    db.commit()
+    problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, b.school.id)
+    policy = TerminationPolicy(spent_limit_seconds=max(solver_config.time_limit_seconds, 5), unimproved_spent_limit_seconds=2)
+    solution = SOLVERFORGE_COURSE_PLACEMENT.run_solve(problem, policy, on_progress=lambda *a: None, on_started=lambda h: None)
+    SOLVERFORGE_COURSE_PLACEMENT.write_back(db, b.school.id, solution)
+    db.commit()
+    assert db.query(Course).filter(Course.timeslot_id.is_(None)).count() == 0
+    explanation = _explain("solverforge", db)
+    assert _hard(explanation, "Division half board") == 0
+    assert explanation["hard_score"] == 0

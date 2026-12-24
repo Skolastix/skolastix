@@ -283,7 +283,7 @@ livrer ensuite, dans l'ordre que l'usage dictera.
 | Placement | Services de demi-pension non conformes à la grille horaire (le calcul refuse de démarrer) | `timetable_base` | bloquant | |
 | Placement | Cours non placés (hors cours composés parents) | `timetable_base` | à corriger | ✔ |
 | Placement | Cours placés en violation d'une règle stricte (indisponibilité ajoutée après coup, cours verrouillé en conflit, salle trop petite ou inadaptée…) | `timetable_solver` | bloquant | ✔ |
-| Placement | Élèves ou enseignants sans pause déjeuner un jour donné | `timetable_solver` | bloquant | |
+| Placement | Cours qui privent une classe (ou un groupe d'élèves) ou un enseignant de pause déjeuner, un jour donné : les cours placés dont le retrait améliorerait la règle « Demi-pension : aucun service libre » | `timetable_solver` | bloquant | ✔ |
 | Placement | Capacité d'un service de demi-pension dépassée un jour donné | `timetable_solver` | à corriger | |
 | Placement | Projets d'accompagnement dont des cours n'ont aucun accompagnant (§ « Élèves détachés et aménagements d'emploi du temps ») | `timetable_base` | à vérifier | |
 | Salles | Cours placés en attente de salle (exigence portant encore sur un groupe de salles) | `timetable_base` | à corriger | ✔ |

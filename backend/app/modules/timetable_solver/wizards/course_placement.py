@@ -43,14 +43,12 @@ class WizardCoursePlacement(TransientModel):
 
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
-        html = "<p>Voulez-vous placer automatiquement l'ensemble des cours non placés ?</p>"
+        from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
+        html = "<p>Voulez-vous placer automatiquement l'ensemble des cours non placés ?</p>" + half_board_mode_summary_html(db)
         return [cls(id=1, info_html=html)]
 
     @requires_access("write")
     def rpc_start_course_placement(self, db: Session) -> dict:
         from backend.app.modules.timetable_solver.models.course_placement_solver import start_course_placement_async
-        from backend.app.modules.timetable_base.models.half_board import assert_half_board_services_conform
-
-        assert_half_board_services_conform(db)
         start_course_placement_async(None, db_registry.slug_for_session(db), db=db)
         return {"status": "success", "mutated_resources": ["courses"]}

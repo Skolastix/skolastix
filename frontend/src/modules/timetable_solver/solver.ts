@@ -218,6 +218,8 @@ export function constraintInfo(): Record<string, { label: string; resource?: str
     "Resource unavailability (strict)": { label: $gettext('Indisponibilité stricte') },
     "Course break overlap": { label: $gettext('Chevauche une récréation') },
     "Course day overflow": { label: $gettext('Déborde de la journée') },
+    "Division half board": { label: $gettext('Demi-pension : aucun service libre (classe)') },
+    "Teacher half board": { label: $gettext('Demi-pension : aucun service libre (enseignant)') },
     "Resource preference undesirable": { label: $gettext("Créneau à éviter pour une ressource") },
     "Resource preference preferred": { label: $gettext('Créneau souhaité par une ressource') },
     "Teacher gap minimization": { label: $gettext("Trou dans la journée de l'enseignant") },
@@ -272,6 +274,8 @@ function constraintTranslations(): Record<string, string> {
     "Subject Min Free Half Days Between Mandatory": $gettext("Ce déplacement rapproche trop deux matières qui doivent être espacées."),
     "Subject Max Hours Per Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire journalier permis pour cette matière."),
     "Subject Max Hours Per Half Day Mandatory": $gettext("Ce déplacement dépasse le volume horaire par demi-journée permis pour cette matière."),
+    "Division half board": $gettext("Ce déplacement prive une classe ou un groupe d'élèves de tout service de demi-pension libre ce jour-là."),
+    "Teacher half board": $gettext("Ce déplacement prive le professeur de tout service de demi-pension libre ce jour-là."),
   };
 }
 

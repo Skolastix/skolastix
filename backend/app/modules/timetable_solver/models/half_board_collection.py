@@ -60,6 +60,9 @@ class HalfBoardData:
     services: List[HalfBoardServiceData] = field(default_factory=list)
     profiles: List[HalfBoardProfileData] = field(default_factory=list)
     exempt_teacher_ids: List[int] = field(default_factory=list)
+    exempt_division_ids: List[int] = field(default_factory=list)
+    # Pas horaire de la grille : unité de la pénalité « aucun service libre » (1000 points par pas).
+    step_minutes: int = 30
     # course_id -> ids des profils concernés (recopiés sur CourseData.half_board_profile_ids)
     profile_ids_by_course: dict = field(default_factory=dict)
     mode_by_school: dict = field(default_factory=dict)
@@ -139,6 +142,10 @@ def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfB
     exempt = db.execute(select(ResourceConstraint).filter(ResourceConstraint.half_board_exempt.is_(True))).scalars().all()
     data.exempt_teacher_ids = sorted({rc.resource_id for rc in exempt if rc.resource_type == "Teacher"})
     exempt_division_ids = {rc.resource_id for rc in exempt if rc.resource_type == "Division"}
+    data.exempt_division_ids = sorted(exempt_division_ids)
+    from backend.app.core.models.system_setting import SystemSetting
+    raw_step = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
+    data.step_minutes = int(raw_step) if raw_step else 30
 
     schools = {s.id: s for s in db.execute(select(School)).scalars().all()}
     data.mode_by_school = {school_id: resolve_half_board_mode(db, school) for school_id, school in schools.items()}
@@ -194,3 +201,41 @@ def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfB
             for course_id in attended:
                 data.profile_ids_by_course.setdefault(course_id, []).append(profile_id)
     return data
+
+
+def resolve_half_board_mode_with_reason(db: Session, school) -> tuple[str, str]:
+    """Mode effectif et sa raison, en clair, pour l'affichage dans les assistants de calcul."""
+    from backend.app.core.i18n import _, ngettext
+    from backend.app.modules.base_school.models.student import Student
+    setting = getattr(school, "half_board_evaluation_mode", None) or EVALUATION_MODE_AUTO
+    mode = resolve_half_board_mode(db, school)
+    if setting != EVALUATION_MODE_AUTO:
+        return mode, _("réglage forcé")
+    students = school_students_query(db, school.id)
+    if mode == EVALUATION_MODE_STUDENTS:
+        return mode, _("toutes les classes sont peuplées")
+    without = students.filter(Student.division_id.is_(None)).count()
+    if without:
+        return mode, ngettext("{count} élève n'a pas encore de classe", "{count} élèves n'ont pas encore de classe", without, count=without)
+    return mode, _("aucun élève n'est encore saisi")
+
+
+def half_board_mode_summary_html(db: Session) -> str:
+    """
+    Paragraphe des assistants « Placement automatique » et « Optimiser l'emploi du temps » (spec.md
+    BR-006, « Choix du mode ») : le mode qui va s'appliquer à chaque établissement, sa raison et un
+    lien vers le réglage. Rien sans service de demi-pension. Les assistants ne modifient jamais le
+    réglage.
+    """
+    from backend.app.core.html_text import esc
+    from backend.app.core.i18n import _
+    from backend.app.modules.base_school.models.school import School
+    if db.query(HalfBoardService).count() == 0:
+        return ""
+    labels = {EVALUATION_MODE_DIVISION: _("par classe"), EVALUATION_MODE_STUDENTS: _("par élèves")}
+    items = []
+    for school in db.query(School).order_by(School.name).all():
+        mode, reason = resolve_half_board_mode_with_reason(db, school)
+        items.append(f"<li>{esc(school.name)} : {esc(labels[mode])} ({esc(reason)})</li>")
+    link = '<a href="/settings_root/half_board_setting/half_board_schools_tab">' + esc(_("Régler le mode")) + "</a>"
+    return f"<p>{esc(_('Demi-pension évaluée :'))}</p><ul>{''.join(items)}</ul><p>{link}</p>"

@@ -92,6 +92,11 @@ from timefold.solver.score import constraint_provider, ConstraintFactory, Joiner
 class PlanningTeacher:
     id: int
     name: str
+    # Demi-pension (spec.md BR-006) : fenêtres des services qui accueillent les enseignants, à plat
+    # [début, fin, masque des jours, début, fin, masque, ...] (masque : 1 << jour) — vide si aucun
+    # service ou enseignant dispensé. Miroir de `Teacher::half_board_windows` (domain.rs).
+    half_board_windows: List[int] = field(default_factory=list)
+    half_board_step: int = 30
 
 @dataclass
 class PlanningNonTeachingStaff:
@@ -127,6 +132,20 @@ class PlanningDivision:
     max_pedagogic_weight_per_day: typing.Optional[float] = None
     max_pedagogic_weight_per_morning: typing.Optional[float] = None
     max_pedagogic_weight_per_afternoon: typing.Optional[float] = None
+    # Demi-pension : fenêtres des services qui accueillent les classes (à plat, voir
+    # PlanningTeacher), pour déduire le repas du trou (BR-003) — vide si dispensée ou sans service.
+    half_board_windows: List[int] = field(default_factory=list)
+
+
+@dataclass
+class PlanningHalfBoardProfile:
+    """Demi-pension (spec.md BR-006) : un profil d'élèves d'une classe et ses fenêtres de services
+    (à plat). Les cours qui le concernent portent son id (`PlanningCourse.half_board_profile_ids`).
+    Miroir de `HalfBoardProfile` (domain.rs)."""
+    id: int
+    division_id: int
+    half_board_windows: List[int] = field(default_factory=list)
+    half_board_step: int = 30
 
 
 @dataclass(frozen=True)
@@ -324,6 +343,8 @@ class PlanningCourse:
     # Élèves détachés du cours et de ses enfants (spec.md, « Élèves détachés ») : une ressource
     # comme une autre, voir detached_student_conflict.
     detached_students: List[PlanningDetachedStudent] = field(default_factory=list)
+    # Demi-pension (BR-006) : profils d'élèves que ce cours concerne.
+    half_board_profile_ids: List[int] = field(default_factory=list)
 
 @planning_solution
 @dataclass
@@ -340,6 +361,7 @@ class PlanningTimetable:
     group_demands: Annotated[List[PlanningGroupDemand], ProblemFactCollectionProperty] = field(default_factory=list)
     resource_constraints: Annotated[List[PlanningResourceConstraint], ProblemFactCollectionProperty] = field(default_factory=list)
     course_to_course_constraints: Annotated[List[PlanningCourseToCourseConstraint], ProblemFactCollectionProperty] = field(default_factory=list)
+    half_board_profiles: Annotated[List[PlanningHalfBoardProfile], ProblemFactCollectionProperty] = field(default_factory=list)
     score: Annotated[HardMediumSoftScore, PlanningScoreMediumLong] = None
 
 
@@ -440,6 +462,8 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         subject_group_course_order_group_before_or_after_optional(constraint_factory),
         subject_group_course_order_group_before_or_after_fortnight_mandatory(constraint_factory),
         subject_group_course_order_group_before_or_after_fortnight_optional(constraint_factory),
+        division_half_board(constraint_factory),
+        teacher_half_board(constraint_factory),
     ]
 
 
@@ -974,7 +998,7 @@ def _course_has_division(division, course):
     return False
 
 
-def _gap_minutes_for_single_week_view(rows: list) -> int:
+def _gap_minutes_for_single_week_view(rows: list, windows: list = None) -> int:
     """`rows` = liste de (day_of_week, minutes_from_midnight, duration_minutes) pour UNE seule
     semaine réelle (voir `_weekly_gap_minutes`). Pour chaque jour, le "trou" = temps non couvert
     entre le début du premier cours occupé et la fin du dernier cours occupé (les bords de
@@ -986,7 +1010,7 @@ def _gap_minutes_for_single_week_view(rows: list) -> int:
     for day, start, duration in rows:
         by_day.setdefault(day, []).append((start, start + duration))
     total = 0
-    for intervals in by_day.values():
+    for day, intervals in by_day.items():
         intervals.sort()
         merged = []
         for start, end in intervals:
@@ -995,11 +1019,105 @@ def _gap_minutes_for_single_week_view(rows: list) -> int:
             else:
                 merged.append((start, end))
         occupied = sum(end - start for start, end in merged)
-        total += (merged[-1][1] - merged[0][0]) - occupied
+        gap = (merged[-1][1] - merged[0][0]) - occupied
+        # Demi-pension (BR-003, note) : le plus long service ouvert ce jour-là, entièrement libre et
+        # situé entre le premier et le dernier cours, est déduit du trou. Miroir de
+        # `gap_minutes_for_single_week_view_with_half_board` (constraints.rs).
+        meal = 0
+        for w_start, w_end, w_mask in _windows(windows):
+            if w_mask & (1 << day) == 0 or w_start < merged[0][0] or w_end > merged[-1][1]:
+                continue
+            free = True
+            for start, end in merged:
+                if start < w_end and w_start < end:
+                    free = False
+            if free:
+                meal = max(meal, w_end - w_start)
+        total += max(gap - meal, 0)
     return total
 
 
-def _weekly_gap_minutes(rows: list) -> int:
+def _windows(flat: list) -> list:
+    """Fenêtres de demi-pension à plat [début, fin, masque, ...] -> [(début, fin, masque), ...].
+    Boucles explicites, sans compréhension ni vérité de liste : la traduction Java de Timefold ne
+    résout pas une fonction globale appelée depuis une expression génératrice, ni list.__bool__."""
+    result = []
+    if flat is None:
+        return result
+    i = 0
+    while i + 2 < len(flat):
+        result.append((flat[i], flat[i + 1], flat[i + 2]))
+        i += 3
+    return result
+
+
+def _occupied_minutes_in(intervals: list, start: int, end: int) -> int:
+    clipped = []
+    for s, e in intervals:
+        lo = max(s, start)
+        hi = min(e, end)
+        if lo < hi:
+            clipped.append((lo, hi))
+    clipped.sort()
+    total = 0
+    cursor = -1
+    for lo, hi in clipped:
+        frm = max(lo, cursor)
+        if hi > frm:
+            total += hi - frm
+        cursor = max(cursor, hi)
+    return total
+
+
+def _half_board_penalty(rows: list, flat_windows: list, step: int) -> int:
+    """
+    Pénalité de la règle 1 de la demi-pension (spec.md BR-006) pour une ressource, en points hard :
+    `rows` = (jour, début, durée, semaine, masque de périodes) de ses cours placés. Pour chaque jour
+    qui a un service la concernant, chaque tranche de calendrier et chaque semaine réelle, on retient
+    le service le moins occupé ; on garde la pire tranche et la pire semaine, arrondies au pas
+    horaire supérieur : 1000 points par pas. Miroir de `half_board_penalty` (constraints.rs).
+    """
+    windows = _windows(flat_windows)
+    if len(windows) == 0 or len(rows) == 0:
+        return 0
+    step = max(step, 1)
+    bits = []
+    for row in rows:
+        if row[4] != 0:
+            for b in range(63):
+                if row[4] & (1 << b) != 0 and b not in bits:
+                    bits.append(b)
+    slices = []
+    for b in bits:
+        slices.append(b)
+    if len(slices) == 0:
+        slices.append(-1)
+    total = 0
+    for day in range(1, 8):
+        day_windows = []
+        for w in windows:
+            if w[2] & (1 << day) != 0:
+                day_windows.append(w)
+        if len(day_windows) == 0:
+            continue
+        worst = 0
+        for week in ("A", "B"):
+            for bit in slices:
+                present = []
+                for r in rows:
+                    if r[0] == day and weeks_overlap(r[3], week) and (bit < 0 or r[4] == 0 or r[4] & (1 << bit) != 0):
+                        present.append((r[1], r[1] + r[2]))
+                least = -1
+                for w in day_windows:
+                    occupied = _occupied_minutes_in(present, w[0], w[1])
+                    if least < 0 or occupied < least:
+                        least = occupied
+                worst = max(worst, least)
+        total += ((worst + step - 1) // step) * 1000
+    return total
+
+
+def _weekly_gap_minutes(rows: list, windows: list = None) -> int:
     """`rows` = liste de (day_of_week, minutes_from_midnight, duration_minutes, week_type) pour
     TOUS les cours occupés d'une ressource (division ou prof). Un cours "W" vit dans les deux
     semaines réelles (A et B, voir `weeks_overlap`) ; un cours "A"/"B" ne vit QUE dans la sienne —
@@ -1010,9 +1128,9 @@ def _weekly_gap_minutes(rows: list) -> int:
     retient la PIRE des deux. Si rien n'alterne (tout en "W", cas courant), les deux vues sont
     identiques au résultat d'avant cette prise en compte — aucun changement de comportement."""
     gap_a = _gap_minutes_for_single_week_view(
-        [(day, start, duration) for day, start, duration, week_type in rows if weeks_overlap(week_type, "A")])
+        [(day, start, duration) for day, start, duration, week_type in rows if weeks_overlap(week_type, "A")], windows)
     gap_b = _gap_minutes_for_single_week_view(
-        [(day, start, duration) for day, start, duration, week_type in rows if weeks_overlap(week_type, "B")])
+        [(day, start, duration) for day, start, duration, week_type in rows if weeks_overlap(week_type, "B")], windows)
     return max(gap_a, gap_b)
 
 
@@ -1026,7 +1144,10 @@ def division_gap_minimization(constraint_factory: ConstraintFactory) -> Constrai
             ConstraintCollectors.to_list(lambda division, course:
                 (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
         )
-        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda division_id, rows: _weekly_gap_minutes(rows))
+        # Fenêtres de demi-pension de la ressource (repas déduit du trou, BR-003) : relues sur le
+        # fait lui-même, que le regroupement par id ne transporte pas.
+        .join(PlanningDivision, Joiners.equal(lambda division_id, rows: division_id, lambda division: division.id))
+        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda division_id, rows, division: _weekly_gap_minutes(rows, division.half_board_windows))
         .as_constraint("Division gap minimization")
     )
 
@@ -1045,9 +1166,10 @@ def division_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda division_id, rows: "Division", lambda rc: rc.resource_type),
             Joiners.equal(lambda division_id, rows: division_id, lambda rc: rc.resource_id)
         )
-        .filter(lambda division_id, rows, rc: _weekly_gap_minutes(rows) > rc.max_gap_hours_per_week * 60)
+        .join(PlanningDivision, Joiners.equal(lambda division_id, rows, rc: division_id, lambda division: division.id))
+        .filter(lambda division_id, rows, rc, division: _weekly_gap_minutes(rows, division.half_board_windows) > rc.max_gap_hours_per_week * 60)
         .penalize(HardMediumSoftScore.of_medium(10),
-                  lambda division_id, rows, rc: _weekly_gap_minutes(rows) - rc.max_gap_hours_per_week * 60)
+                  lambda division_id, rows, rc, division: _weekly_gap_minutes(rows, division.half_board_windows) - rc.max_gap_hours_per_week * 60)
         .as_constraint("Division gap tolerance")
     )
 
@@ -1061,7 +1183,10 @@ def teacher_gap_minimization(constraint_factory: ConstraintFactory) -> Constrain
             ConstraintCollectors.to_list(lambda teacher, course:
                 (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes, course.week_type))
         )
-        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda teacher_id, rows: _weekly_gap_minutes(rows))
+        # Fenêtres de demi-pension de la ressource (repas déduit du trou, BR-003) : relues sur le
+        # fait lui-même, que le regroupement par id ne transporte pas.
+        .join(PlanningTeacher, Joiners.equal(lambda teacher_id, rows: teacher_id, lambda teacher: teacher.id))
+        .penalize(HardMediumSoftScore.ONE_MEDIUM, lambda teacher_id, rows, teacher: _weekly_gap_minutes(rows, teacher.half_board_windows))
         .as_constraint("Teacher gap minimization")
     )
 
@@ -1080,10 +1205,56 @@ def teacher_gap_tolerance(constraint_factory: ConstraintFactory) -> Constraint:
             Joiners.equal(lambda teacher_id, rows: "Teacher", lambda rc: rc.resource_type),
             Joiners.equal(lambda teacher_id, rows: teacher_id, lambda rc: rc.resource_id)
         )
-        .filter(lambda teacher_id, rows, rc: _weekly_gap_minutes(rows) > rc.max_gap_hours_per_week * 60)
+        .join(PlanningTeacher, Joiners.equal(lambda teacher_id, rows, rc: teacher_id, lambda teacher: teacher.id))
+        .filter(lambda teacher_id, rows, rc, teacher: _weekly_gap_minutes(rows, teacher.half_board_windows) > rc.max_gap_hours_per_week * 60)
         .penalize(HardMediumSoftScore.of_medium(10),
-                  lambda teacher_id, rows, rc: _weekly_gap_minutes(rows) - rc.max_gap_hours_per_week * 60)
+                  lambda teacher_id, rows, rc, teacher: _weekly_gap_minutes(rows, teacher.half_board_windows) - rc.max_gap_hours_per_week * 60)
         .as_constraint("Teacher gap tolerance")
+    )
+
+
+def _course_concerns_profile(profile, course):
+    return profile.id in course.half_board_profile_ids
+
+
+def division_half_board(constraint_factory: ConstraintFactory) -> Constraint:
+    """Demi-pension, règle 1, pour les classes (spec.md BR-006) : chaque profil d'élèves doit avoir,
+    chaque jour, un service libre. Miroir de `division_half_board` (constraints.rs)."""
+    return (
+        constraint_factory.for_each(PlanningHalfBoardProfile)
+        .join(PlanningCourse, Joiners.filtering(_course_concerns_profile))
+        .filter(lambda profile, course: course.timeslot is not None)
+        .group_by(
+            lambda profile, course: profile.id,
+            ConstraintCollectors.to_list(lambda profile, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes,
+                 course.week_type, course.period_mask))
+        )
+        .join(PlanningHalfBoardProfile, Joiners.equal(lambda profile_id, rows: profile_id, lambda profile: profile.id))
+        .penalize(HardMediumSoftScore.ONE_HARD,
+                  lambda profile_id, rows, profile: _half_board_penalty(rows, profile.half_board_windows, profile.half_board_step))
+        .as_constraint("Division half board")
+    )
+
+
+def teacher_half_board(constraint_factory: ConstraintFactory) -> Constraint:
+    """Demi-pension, règle 1, pour les enseignants : même règle, sur les services qui accueillent
+    les enseignants. Miroir de `teacher_half_board` (constraints.rs)."""
+    return (
+        constraint_factory.for_each(PlanningTeacher)
+        .filter(lambda teacher: len(teacher.half_board_windows) > 0)
+        .join(PlanningCourse, Joiners.filtering(_course_has_teacher))
+        .filter(lambda teacher, course: course.timeslot is not None)
+        .group_by(
+            lambda teacher, course: teacher.id,
+            ConstraintCollectors.to_list(lambda teacher, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight, course.duration_minutes,
+                 course.week_type, course.period_mask))
+        )
+        .join(PlanningTeacher, Joiners.equal(lambda teacher_id, rows: teacher_id, lambda teacher: teacher.id))
+        .penalize(HardMediumSoftScore.ONE_HARD,
+                  lambda teacher_id, rows, teacher: _half_board_penalty(rows, teacher.half_board_windows, teacher.half_board_step))
+        .as_constraint("Teacher half board")
     )
 
 

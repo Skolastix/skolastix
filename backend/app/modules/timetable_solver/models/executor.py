@@ -404,6 +404,11 @@ def request_solve(slug: str, kind: str, params: dict, db=None) -> bool:
     if own_session:
         db = _default_session(slug)
     try:
+        if kind in ("COURSE_PLACEMENT", "OPTIMIZE_COURSE_PLACEMENT"):
+            # Services de demi-pension non conformes à la grille : le calcul ne démarre pas
+            # (spec.md §0ter, « Modification de la grille horaire »).
+            from backend.app.modules.timetable_base.models.half_board import assert_half_board_services_conform
+            assert_half_board_services_conform(db)
         accepted = request_job(db, kind, params, user=_requester(db))
     finally:
         if own_session:

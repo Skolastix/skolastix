@@ -1,6 +1,6 @@
 # Plan : demi-pension et élève sans classe
 
-> **Statut : commencé le 24 décembre 2026 ; chantier A (élève sans classe) terminé ; B1 et B2 faits.** Document de suivi d'un chantier
+> **Statut : commencé le 24 décembre 2026 ; chantier A (élève sans classe) terminé ; B1 à B4 faits.** Document de suivi d'un chantier
 > au long cours (voir AGENTS.md, « Cycle d'une évolution ») ; une fois terminé, il rejoint
 > `specs/archive/` et ses conclusions durables passent dans `spec.md` et `architecture.md`.
 
@@ -46,8 +46,8 @@ les bases à jour dès qu'il voit la nouvelle version).
 | A4 | Élève sans classe : tableau de bord et documentation | S | fait |
 | B1 | Demi-pension : données et paramétrage | M | fait |
 | B2 | Demi-pension : préparation des données du calcul | M | fait |
-| B3 | Demi-pension : règle 1 dans les deux moteurs | L | à faire |
-| B4 | Demi-pension : libellés, alertes et assistants | S | à faire |
+| B3 | Demi-pension : règle 1 dans les deux moteurs | L | fait |
+| B4 | Demi-pension : libellés, alertes et assistants | S | fait |
 | B5 | Demi-pension : documentation de l'étape 1 | S | à faire |
 | B6 | Demi-pension : règle 2, capacité | L | à faire |
 | B7 | Demi-pension : restitution et documentation de l'étape 2 | M | à faire |

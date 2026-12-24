@@ -75,6 +75,34 @@ pub struct ClassPartLink {
 pub struct Teacher {
     #[planning_id]
     pub id: usize,
+    // Demi-pension (spec.md BR-006) : fenêtres des services qui accueillent les enseignants,
+    // `(début, fin, masque des jours)` en minutes depuis minuit, `1 << jour` pour le jour (1 = lundi).
+    // Vide si aucun service ou si l'enseignant est dispensé — la règle est alors sans effet.
+    #[serde(default)]
+    pub half_board_windows: Vec<HalfBoardWindow>,
+    // Pas horaire de la grille : unité de la pénalité (1000 points par pas occupé).
+    #[serde(default)]
+    pub half_board_step_minutes: i64,
+}
+
+/// Fenêtre d'un service de demi-pension : `(début, fin, masque des jours)` — voir `Teacher`.
+pub type HalfBoardWindow = (i64, i64, i64);
+
+/// Demi-pension (spec.md BR-006) : un profil d'élèves d'une classe (la classe entière en mode
+/// « par classe », un groupe d'élèves qui suivent les mêmes cours en mode « par élèves »), avec
+/// les fenêtres des services qui accueillent les classes. Les cours qui le concernent portent son
+/// id (`Course::half_board_profile_ids`). Construit par `impl From<ScheduleInput>` à partir de
+/// `HalfBoardInput` ; jamais construit sans service.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[problem_fact]
+pub struct HalfBoardProfile {
+    #[planning_id]
+    pub id: usize,
+    pub division_id: usize,
+    pub half_board_windows: Vec<HalfBoardWindow>,
+    pub half_board_step_minutes: i64,
+    // Places occupées chaque jour (indice = jour, 1 à 7 ; 0 inutilisé) — règle 2, capacité.
+    pub seats_by_day: Vec<i64>,
 }
 
 /// Miroir PARTIEL de la vraie `PlanningResourceConstraint` côté Python — `max_hours_per_day/am/pm`
@@ -187,6 +215,10 @@ pub struct Division {
     pub max_pedagogic_weight_per_day_x10: Option<i64>,
     pub max_pedagogic_weight_per_morning_x10: Option<i64>,
     pub max_pedagogic_weight_per_afternoon_x10: Option<i64>,
+    // Demi-pension : fenêtres des services qui accueillent les classes, pour déduire le repas du
+    // trou de la journée (BR-003) — vide si la classe est dispensée ou sans service.
+    #[serde(default)]
+    pub half_board_windows: Vec<HalfBoardWindow>,
 }
 
 /// Miroir de la vraie `PlanningCourseToCourseConstraint` côté Python — nécessaire pour toute la
@@ -290,6 +322,10 @@ pub struct Course {
     // Élèves détachés du cours et de ses enfants : une ressource comme une autre, voir
     // `constraints.rs::detached_student_conflict`.
     pub detached_students: Vec<DetachedStudent>,
+    // Demi-pension (BR-006) : profils (`HalfBoardProfile::id`) que ce cours concerne — renseigné
+    // par `impl From<ScheduleInput>` à partir des profils, vide sans demi-pension.
+    #[serde(default)]
+    pub half_board_profile_ids: Vec<usize>,
     pub division_ids: Vec<usize>,
     // Champ DISTINCT de `division_ids` ci-dessus (comme `all_division_ids`/`divisions` le sont
     // déjà côté Python — deux champs séparés sur `PlanningCourse`, pas un raccourci de portage) :
@@ -399,8 +435,19 @@ pub struct Schedule {
     #[problem_fact_collection]
     pub group_demands: Vec<GroupDemand>,
 
+    #[problem_fact_collection]
+    #[serde(default)]
+    pub half_board_profiles: Vec<HalfBoardProfile>,
+
     #[planning_entity_collection]
     pub courses: Vec<Course>,
+
+    // Demi-pension : pas horaire de la grille, unité de la pénalité « aucun service libre »
+    // (1000 points par pas occupé), et capacités des services (règle 2) — sans effet sans profil.
+    #[serde(default)]
+    pub half_board_step_minutes: i64,
+    #[serde(default)]
+    pub half_board_capacities: Vec<HalfBoardCapacity>,
 
     // Les 3 champs de `engine_protocol.TerminationPolicy` (Python), MÉCANIQUEMENT recopiés sur la
     // solution par le binding PyO3 (`klepsydrix_solver_py/src/course_placement.rs`) — zéro rapport
@@ -682,6 +729,7 @@ impl From<DivisionInput> for Division {
             max_pedagogic_weight_per_day_x10: d.max_pedagogic_weight_per_day.map(|w| (w * 10.0).round() as i64),
             max_pedagogic_weight_per_morning_x10: d.max_pedagogic_weight_per_morning.map(|w| (w * 10.0).round() as i64),
             max_pedagogic_weight_per_afternoon_x10: d.max_pedagogic_weight_per_afternoon.map(|w| (w * 10.0).round() as i64),
+            half_board_windows: Vec::new(),
         }
     }
 }
@@ -768,6 +816,7 @@ impl From<CourseInput> for Course {
             timeslot_idx: c.timeslot_idx,
             pedagogic_weight_total_x10: (c.pedagogic_weight_total * 10.0).round() as i64,
             week_type_choice_idx,
+            half_board_profile_ids: Vec::new(),
         }
     }
 }
@@ -791,24 +840,124 @@ pub struct ScheduleInput {
     pub spent_limit_seconds: u64,
     pub best_score_feasible: bool,
     pub unimproved_spent_limit_seconds: Option<u64>,
+    // Absent d'un ancien bundle JSON, ou sans service : demi-pension sans effet.
+    #[serde(default)]
+    pub half_board: Option<HalfBoardInput>,
+}
+
+/// Service de demi-pension tel que l'envoie la collecte (`half_board_collection.py`).
+#[derive(serde::Deserialize, Clone)]
+pub struct HalfBoardServiceInput {
+    pub start_minutes: i64,
+    pub end_minutes: i64,
+    pub days: Vec<i64>,
+    pub for_divisions: bool,
+    pub for_teachers: bool,
+    pub capacity: Option<i64>,
+}
+
+/// Profil d'élèves tel que l'envoie la collecte : sa classe, ses places par jour (indices 0 à 7)
+/// et les cours de premier niveau qui le concernent.
+#[derive(serde::Deserialize, Clone)]
+pub struct HalfBoardProfileInput {
+    pub id: usize,
+    pub division_id: usize,
+    pub seats_by_day: Vec<i64>,
+    pub course_ids: Vec<usize>,
+}
+
+/// Données de demi-pension d'un problème (spec.md BR-006) — converties en fenêtres sur les
+/// enseignants, les classes et les profils par `impl From<ScheduleInput> for Schedule`.
+#[derive(serde::Deserialize, Clone, Default)]
+pub struct HalfBoardInput {
+    pub step_minutes: i64,
+    pub services: Vec<HalfBoardServiceInput>,
+    pub profiles: Vec<HalfBoardProfileInput>,
+    pub exempt_teacher_ids: Vec<usize>,
+    pub exempt_division_ids: Vec<usize>,
+}
+
+/// Capacité d'un service (règle 2) : sa fenêtre et son nombre de places (`None` = illimité).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HalfBoardCapacity {
+    pub window: HalfBoardWindow,
+    pub capacity: Option<i64>,
+}
+
+fn half_board_windows(services: &[HalfBoardServiceInput], for_teachers: bool) -> Vec<HalfBoardWindow> {
+    services
+        .iter()
+        .filter(|s| if for_teachers { s.for_teachers } else { s.for_divisions })
+        .map(|s| (s.start_minutes, s.end_minutes, s.days.iter().fold(0i64, |mask, d| mask | (1i64 << d))))
+        .collect()
 }
 
 impl From<ScheduleInput> for Schedule {
     fn from(input: ScheduleInput) -> Self {
+        let half_board = input.half_board.unwrap_or_default();
+        let teacher_windows = half_board_windows(&half_board.services, true);
+        let division_windows = half_board_windows(&half_board.services, false);
+        let mut courses: Vec<Course> = input.courses.into_iter().map(Course::from).collect();
+        for profile in &half_board.profiles {
+            for course in courses.iter_mut().filter(|c| profile.course_ids.contains(&c.id)) {
+                course.half_board_profile_ids.push(profile.id);
+            }
+        }
+        let half_board_profiles = half_board
+            .profiles
+            .iter()
+            .map(|p| HalfBoardProfile {
+                id: p.id,
+                division_id: p.division_id,
+                half_board_windows: division_windows.clone(),
+                half_board_step_minutes: half_board.step_minutes,
+                seats_by_day: p.seats_by_day.clone(),
+            })
+            .collect();
+        let half_board_capacities = half_board
+            .services
+            .iter()
+            .filter(|s| s.for_divisions)
+            .map(|s| HalfBoardCapacity {
+                window: (s.start_minutes, s.end_minutes, s.days.iter().fold(0i64, |mask, d| mask | (1i64 << d))),
+                capacity: s.capacity,
+            })
+            .collect();
         Schedule {
             timeslots: input.timeslots.into_iter().map(Timeslot::from).collect(),
             preferences: input.preferences.into_iter().map(Preference::from).collect(),
             class_part_links: input.class_part_links.into_iter().map(ClassPartLink::from).collect(),
-            teachers: input.teacher_ids.into_iter().map(|id| Teacher { id }).collect(),
+            teachers: input
+                .teacher_ids
+                .into_iter()
+                .map(|id| Teacher {
+                    id,
+                    half_board_windows: if half_board.exempt_teacher_ids.contains(&id) { Vec::new() } else { teacher_windows.clone() },
+                    half_board_step_minutes: half_board.step_minutes,
+                })
+                .collect(),
             resource_constraints: input.resource_constraints.into_iter().map(ResourceConstraint::from).collect(),
-            divisions: input.divisions.into_iter().map(Division::from).collect(),
+            divisions: input
+                .divisions
+                .into_iter()
+                .map(Division::from)
+                .map(|mut d| {
+                    if !half_board.exempt_division_ids.contains(&d.id) {
+                        d.half_board_windows = division_windows.clone();
+                    }
+                    d
+                })
+                .collect(),
             course_to_course_constraints: input
                 .course_to_course_constraints
                 .into_iter()
                 .map(CourseToCourseConstraint::from)
                 .collect(),
             group_demands: input.group_demands.into_iter().map(GroupDemand::from).collect(),
-            courses: input.courses.into_iter().map(Course::from).collect(),
+            half_board_profiles,
+            courses,
+            half_board_step_minutes: half_board.step_minutes,
+            half_board_capacities,
             spent_limit_seconds: input.spent_limit_seconds,
             best_score_feasible: input.best_score_feasible,
             unimproved_spent_limit_seconds: input.unimproved_spent_limit_seconds,

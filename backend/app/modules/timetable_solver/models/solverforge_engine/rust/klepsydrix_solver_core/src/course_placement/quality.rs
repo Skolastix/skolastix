@@ -3,7 +3,7 @@
 //!
 //! - `timetable_quality` : minutes de trou hebdomadaire de chaque enseignant et de chaque PROFIL
 //!   d'élèves (une classe + un ensemble de parties de classe, partagé par plusieurs élèves). Le trou
-//!   est calculé par `constraints::weekly_gap_minutes_of`, la fonction même que pénalisent les
+//!   est calculé par `constraints::weekly_gap_minutes_of_with_half_board`, la fonction même que pénalisent les
 //!   contraintes `Teacher/Division gap minimization` : jour par jour, entre le premier et le dernier
 //!   cours, pire des semaines A et B. Le tableau de bord mesure donc exactement ce que le solveur
 //!   cherche à réduire.
@@ -18,8 +18,8 @@ use std::collections::HashMap;
 
 use solverforge::{ConstraintSet, HardMediumSoftScore, ScoreDirector};
 
-use super::constraints::{define_constraints, weekly_gap_minutes_of};
-use super::domain::{Course, Schedule, Timeslot};
+use super::constraints::{define_constraints, weekly_gap_minutes_of_with_half_board};
+use super::domain::{Course, HalfBoardWindow, Schedule, Timeslot};
 
 const COURSES_DESCRIPTOR_INDEX: usize = 0;
 
@@ -81,9 +81,14 @@ pub fn timetable_quality(schedule: &Schedule, profiles: &[QualityProfile]) -> Qu
             }
         }
     }
+    // Demi-pension (BR-003, note « Demi-pension ») : le repas est déduit du trou, avec les fenêtres
+    // de services de l'enseignant ou de la classe du profil (vides sans service ou si dispensé).
+    let teacher_windows: HashMap<usize, &Vec<HalfBoardWindow>> = schedule.teachers.iter().map(|t| (t.id, &t.half_board_windows)).collect();
+    let division_windows: HashMap<usize, &Vec<HalfBoardWindow>> = schedule.divisions.iter().map(|d| (d.id, &d.half_board_windows)).collect();
+    let no_window: Vec<HalfBoardWindow> = Vec::new();
     let mut teachers: Vec<(usize, i64)> = teacher_rows
         .iter()
-        .map(|(id, rows)| (*id, weekly_gap_minutes_of(rows.iter())))
+        .map(|(id, rows)| (*id, weekly_gap_minutes_of_with_half_board(rows.iter(), teacher_windows.get(id).copied().unwrap_or(&no_window))))
         .collect();
     teachers.sort();
 
@@ -96,7 +101,8 @@ pub fn timetable_quality(schedule: &Schedule, profiles: &[QualityProfile]) -> Qu
                 .filter(|course| profile_attends(profile, course))
                 .filter_map(|course| row_of(course, &timeslots))
                 .collect();
-            (profile.id, weekly_gap_minutes_of(rows.iter()))
+            let windows = division_windows.get(&profile.division_id).copied().unwrap_or(&no_window);
+            (profile.id, weekly_gap_minutes_of_with_half_board(rows.iter(), windows))
         })
         .collect();
 
@@ -176,7 +182,7 @@ mod tests {
         Course {
             id, parent_id: None, subject_id: None, duration_minutes: 60, period_mask: 0,
             week_type_range: vec!["W".to_string()], week_type_choices: vec![0], week_type_choice_idx: Some(0),
-            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![],
+            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![], half_board_profile_ids: vec![],
             division_ids, all_division_ids: vec![], leaf_classroom_ids: vec![],
             class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
             pedagogic_weight_total_x10: 0, original_timeslot_idx: None, is_pinned: false,

@@ -179,3 +179,47 @@ class TestCollecte:
         assert len(profiles) == 2  # G1, et (G2 + sans demi-groupe) fusionnés : classe entière seule
         merged = by_courses[frozenset({ctx["whole"].id})]
         assert merged.seats_by_day[1] == 2  # D (interne, G2) + E (demi-pensionnaire, sans demi-groupe)
+
+
+class TestResumeDansLesAssistants:
+    """B4 : les assistants affichent le mode retenu et sa raison, sans jamais modifier le réglage."""
+
+    def test_sans_service_rien_n_est_affiche(self, db):
+        from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
+        ctx = _scaffold(db, with_students=False)
+        for service in db.query(HalfBoardService).all():
+            service.delete(db)
+        assert half_board_mode_summary_html(db) == ""
+        assert ctx["school"].half_board_evaluation_mode == "auto"
+
+    def test_mode_et_raison(self, db):
+        from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
+        ctx = _scaffold(db)
+        assert "par élèves (toutes les classes sont peuplées)" in half_board_mode_summary_html(db)
+        for i in range(2):
+            Student.create(db, {"first_name": f"N{i}", "last_name": "Nouveau", "mef_id": ctx["mef"].id})
+        html = half_board_mode_summary_html(db)
+        assert "par classe (2 élèves n&#x27;ont pas encore de classe)" in html  # apostrophe échappée
+        assert "half_board_schools_tab" in html
+
+    def test_les_assistants_affichent_le_resume(self, db):
+        from backend.app.modules.timetable_solver.wizards.course_placement import WizardCoursePlacement
+        from backend.app.modules.timetable_solver.wizards.optimize_timetable import WizardOptimizeTimetable
+        _scaffold(db)
+        assert "Demi-pension évaluée" in WizardCoursePlacement.read(db)[0].info_html
+        assert "Demi-pension évaluée" in WizardOptimizeTimetable.read(db)[0].half_board_html
+
+
+def test_le_calcul_serveur_refuse_de_demarrer_avec_un_service_non_conforme(db, monkeypatch):
+    """Point de passage unique des lancements (executor.request_solve) : un service rendu non
+    conforme par un changement de grille bloque le placement et l'optimisation."""
+    from backend.app.modules.timetable_base.models.grid_day_settings import GridDaySettings
+    from backend.app.modules.timetable_solver.models.config import solver_config
+    from backend.app.modules.timetable_solver.models.executor import request_solve
+    _scaffold(db)
+    monkeypatch.setattr(solver_config, "execution_mode", "server")
+    monday = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == 1).first()
+    monday.update(db, {"hour_day_end_minutes_after_midnight": 12 * 60})
+    for kind in ("COURSE_PLACEMENT", "OPTIMIZE_COURSE_PLACEMENT"):
+        with pytest.raises(ValueError, match="Le calcul ne peut pas démarrer"):
+            request_solve("base_test", kind, {"school_id": None}, db=db)

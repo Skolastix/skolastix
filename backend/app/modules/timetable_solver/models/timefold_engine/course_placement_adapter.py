@@ -21,6 +21,7 @@ from backend.app.modules.timetable_solver.models.timefold_engine.constraints imp
     PlanningResourceConstraint,
     PlanningCourseToCourseConstraint,
     PlanningGroupDemand,
+    PlanningHalfBoardProfile,
     PlanningTimetable,
     define_constraints,
 )
@@ -40,7 +41,26 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     """
     data = gather_course_placement_data(db, school_id)
 
-    teachers_map = {t.id: PlanningTeacher(t.id, t.name) for t in data.teachers}
+    # Demi-pension (BR-006) : fenêtres à plat [début, fin, masque des jours, ...], comme
+    # `impl From<ScheduleInput> for Schedule` côté Rust (domain.rs) — mêmes données, même règle.
+    def _flat_windows(public: str) -> list:
+        flat = []
+        for service in data.half_board_services:
+            if getattr(service, public):
+                mask = 0
+                for day in service.days:
+                    mask |= 1 << day
+                flat += [service.start_minutes, service.end_minutes, mask]
+        return flat
+    teacher_windows = _flat_windows("for_teachers")
+    division_windows = _flat_windows("for_divisions")
+    step = data.half_board_step_minutes
+
+    teachers_map = {t.id: PlanningTeacher(
+        t.id, t.name,
+        half_board_windows=[] if t.id in data.half_board_exempt_teacher_ids else list(teacher_windows),
+        half_board_step=step,
+    ) for t in data.teachers}
     non_teaching_staffs_map = {s.id: PlanningNonTeachingStaff(s.id, s.first_name, s.last_name) for s in data.non_teaching_staffs}
     divisions_map = {d.id: PlanningDivision(
         id=d.id,
@@ -48,6 +68,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         max_pedagogic_weight_per_day=d.max_pedagogic_weight_per_day,
         max_pedagogic_weight_per_morning=d.max_pedagogic_weight_per_morning,
         max_pedagogic_weight_per_afternoon=d.max_pedagogic_weight_per_afternoon,
+        half_board_windows=[] if d.id in data.half_board_exempt_division_ids else list(division_windows),
     ) for d in data.divisions}
     timeslots_map = {t.id: PlanningTimeslot(
         t.id, t.day_of_week, t.minutes_from_midnight, t.absolute_end_of_day,
@@ -77,6 +98,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             period_mask=c.period_mask,
             duration_minutes=c.duration_minutes,
             detached_students=[PlanningDetachedStudent(d.student_id, d.begin_day, d.end_day) for d in c.detached_students],
+            half_board_profile_ids=list(c.half_board_profile_ids),
         )
         for c in data.courses
     ]
@@ -99,6 +121,9 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             course_id=g.course_id, demand_key=g.demand_key, group_id=g.group_id,
             needed_count=g.needed_count, group_leaf_ids=g.group_leaf_ids,
         ) for g in data.group_demands],
+        half_board_profiles=[PlanningHalfBoardProfile(
+            id=p.id, division_id=p.division_id, half_board_windows=list(division_windows), half_board_step=step,
+        ) for p in data.half_board_profiles],
         score=None,
     )
 

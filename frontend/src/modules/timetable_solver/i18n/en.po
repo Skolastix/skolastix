@@ -263,3 +263,19 @@ msgstr "The calculation failed."
 #: src/modules/timetable_solver/solver.ts
 msgid "Conflit d'élève détaché"
 msgstr "Detached student conflict"
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Demi-pension : aucun service libre (classe)"
+msgstr "Half board: no free service (class)"
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Demi-pension : aucun service libre (enseignant)"
+msgstr "Half board: no free service (teacher)"
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Ce déplacement prive une classe ou un groupe d'élèves de tout service de demi-pension libre ce jour-là."
+msgstr "This move leaves a class or group of students without any free half-board service that day."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Ce déplacement prive le professeur de tout service de demi-pension libre ce jour-là."
+msgstr "This move leaves the teacher without any free half-board service that day."

@@ -98,7 +98,7 @@ def _problem_kwargs(problem) -> dict:
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board,
     )
 
 
@@ -189,6 +189,8 @@ HARD_CONSTRAINT_LABELS = {
     "Resource unavailability (strict)": N_("Indisponibilité stricte"),
     "Course break overlap": N_("Chevauche une récréation"),
     "Course day overflow": N_("Déborde de la journée"),
+    "Division half board": N_("Demi-pension : aucun service libre (classe)"),
+    "Teacher half board": N_("Demi-pension : aucun service libre (enseignant)"),
 }
 
 

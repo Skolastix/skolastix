@@ -42,6 +42,8 @@ class SolverForgeCoursePlacementProblem:
     course_to_course_constraints: List[Any]
     group_demands: List[Any]
     timeslot_id_by_index: List[int]
+    # Demi-pension (BR-006) : `None` sans service — les deux règles sont alors sans effet.
+    half_board: Optional[Any] = None
 
 
 @dataclass
@@ -141,6 +143,35 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     # plus, l'exclure ici est donc un simple garde-fou de typage, pas une règle métier nouvelle.
     resource_constraints = [rc for rc in data.resource_constraints if rc.resource_id is not None]
 
+    # Demi-pension (spec.md BR-006) : les profils portent la liste de leurs cours (l'inverse de
+    # `CourseData.half_board_profile_ids`) ; la conversion en fenêtres vit côté Rust
+    # (`impl From<ScheduleInput> for Schedule`), commune au serveur et au navigateur.
+    half_board = None
+    if data.half_board_services:
+        courses_by_profile: Dict[int, List[int]] = {}
+        for c in data.courses:
+            for profile_id in c.half_board_profile_ids:
+                courses_by_profile.setdefault(profile_id, []).append(c.id)
+        half_board = types.SimpleNamespace(
+            step_minutes=data.half_board_step_minutes,
+            services=[
+                types.SimpleNamespace(
+                    start_minutes=s.start_minutes, end_minutes=s.end_minutes, days=list(s.days),
+                    for_divisions=s.for_divisions, for_teachers=s.for_teachers, capacity=s.capacity,
+                )
+                for s in data.half_board_services
+            ],
+            profiles=[
+                types.SimpleNamespace(
+                    id=p.id, division_id=p.division_id, seats_by_day=list(p.seats_by_day),
+                    course_ids=courses_by_profile.get(p.id, []),
+                )
+                for p in data.half_board_profiles
+            ],
+            exempt_teacher_ids=list(data.half_board_exempt_teacher_ids),
+            exempt_division_ids=list(data.half_board_exempt_division_ids),
+        )
+
     return SolverForgeCoursePlacementProblem(
         timeslots=timeslots,
         courses=courses,
@@ -152,6 +183,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         course_to_course_constraints=data.course_to_course_constraints,
         group_demands=group_demands,
         timeslot_id_by_index=timeslot_id_by_index,
+        half_board=half_board,
     )
 
 
@@ -177,9 +209,22 @@ def course_placement_problem_to_json(
         "divisions": [vars(d) for d in problem.divisions],
         "course_to_course_constraints": [vars(c) for c in problem.course_to_course_constraints],
         "group_demands": [vars(g) for g in problem.group_demands],
+        "half_board": _half_board_to_json(problem.half_board),
         "spent_limit_seconds": spent_limit_seconds,
         "best_score_feasible": best_score_feasible,
         "unimproved_spent_limit_seconds": unimproved_spent_limit_seconds,
+    }
+
+
+def _half_board_to_json(half_board) -> Optional[dict]:
+    if half_board is None:
+        return None
+    return {
+        "step_minutes": half_board.step_minutes,
+        "services": [vars(s) for s in half_board.services],
+        "profiles": [vars(p) for p in half_board.profiles],
+        "exempt_teacher_ids": list(half_board.exempt_teacher_ids),
+        "exempt_division_ids": list(half_board.exempt_division_ids),
     }
 
 
@@ -221,7 +266,7 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board,
         on_progress=on_progress, on_started=on_started,
     )
     return SolverForgeCoursePlacementSolution(
@@ -279,7 +324,7 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board,
     )
 
     heatmap: Dict[str, Any] = {}
@@ -331,7 +376,7 @@ def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] =
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands,
+        group_demands=problem.group_demands, half_board=problem.half_board,
     )
 
     triggered = [
