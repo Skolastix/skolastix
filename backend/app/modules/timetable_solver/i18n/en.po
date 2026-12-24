@@ -72,115 +72,115 @@ msgstr "Timetable optimisation"
 msgid "Le calcul automatique se lance depuis le navigateur sur cette instance (mode client) : le serveur ne calcule pas."
 msgstr "On this instance, automatic calculation runs in the browser (client mode): the server does not calculate."
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:89
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:92
 #, python-brace-format
 msgid "aménagé : {names}"
 msgstr "adjusted: {names}"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:114
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:117
 msgid "Type"
 msgstr "Type"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:115
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:118
 msgid "Élèves"
 msgstr "Students"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:115
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:118
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:121
 msgid "Enseignant"
 msgstr "Teacher"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:119
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:122
 msgid "Classe"
 msgstr "Class"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:122
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:125
 msgid "Effectif"
 msgstr "Headcount"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:123
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:126
 msgid "Trous hebdomadaires"
 msgstr "Weekly gaps"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:124
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:127
 msgid "Tolérance"
 msgstr "Tolerance"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:125
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:128
 msgid "Au-delà de la tolérance"
 msgstr "Above tolerance"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:178
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:181
 msgid "Conflit d'enseignant"
 msgstr "Teacher conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:179
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:182
 msgid "Conflit de classe"
 msgstr "Class conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:180
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:183
 msgid "Conflit entre groupes d'élèves"
 msgstr "Student group conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:181
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:184
 msgid "Conflit de personnel"
 msgstr "Staff conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:182
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:185
 msgid "Conflit d'élève détaché"
 msgstr "Detached student conflict"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:183
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:186
 msgid "Salle réservée deux fois"
 msgstr "Room booked twice"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:184
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:187
 msgid "Salle inadaptée"
 msgstr "Unsuitable room"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:185
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:188
 msgid "Pas assez de salles du type demandé"
 msgstr "Not enough rooms of the requested type"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:186
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:189
 msgid "Indisponibilité stricte"
 msgstr "Strict unavailability"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:187
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:190
 msgid "Chevauche une récréation"
 msgstr "Overlaps a break"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:188
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:191
 msgid "Déborde de la journée"
 msgstr "Runs past the end of the day"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:207
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:210
 msgid "Cours"
 msgstr "Lessons"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:208
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:211
 msgid "Matière, public, créneau"
 msgstr "Subject, audience, slot"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:209
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:212
 msgid "Règles enfreintes"
 msgstr "Rules broken"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:210
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:213
 msgid "Contraintes"
 msgstr "Constraints"
 
-#: backend/app/modules/timetable_solver/solver_routes.py:86
+#: backend/app/modules/timetable_solver/solver_routes.py:96
 msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
 msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:126
-#: backend/app/modules/timetable_solver/solver_routes.py:165
+#: backend/app/modules/timetable_solver/solver_routes.py:137
+#: backend/app/modules/timetable_solver/solver_routes.py:176
 #, python-brace-format
 msgid "Domaine solveur inconnu ou non WASM-portable : {kind!r}."
 msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:171
+#: backend/app/modules/timetable_solver/solver_routes.py:182
 #, python-brace-format
 msgid "Champ manquant dans le corps de la requête : {error}."
 msgstr "Missing field in the request body: {error}."

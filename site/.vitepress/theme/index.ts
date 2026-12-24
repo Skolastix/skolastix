@@ -2,8 +2,10 @@ import { h } from 'vue'
 import { inBrowser } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
+import AnalyticsOptOut from './AnalyticsOptOut.vue'
 import MermaidDiagram from './MermaidDiagram.vue'
 import VersionSelect from './VersionSelect.vue'
+import { startAnalytics } from './analytics'
 import { setupLanguageDetection } from './languageDetection'
 import './custom.css'
 
@@ -14,6 +16,10 @@ export default {
   Layout: () => h(DefaultTheme.Layout, null, { 'doc-before': () => h(VersionSelect) }),
   enhanceApp({ app, router, siteData }) {
     app.component('MermaidDiagram', MermaidDiagram)
-    if (inBrowser) setupLanguageDetection(router, siteData.value.base)
+    app.component('AnalyticsOptOut', AnalyticsOptOut)
+    if (inBrowser) {
+      // A visitor sent to the other language is counted there, not on the page being left.
+      if (!setupLanguageDetection(router, siteData.value.base)) startAnalytics()
+    }
   },
 } satisfies Theme

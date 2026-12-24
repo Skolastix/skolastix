@@ -131,6 +131,33 @@ def _validate_display_rows(day_rows: list[dict], duration: int, display_rows: li
             ))
 
 
+def _half_board_impact_html(db: Session, day_rows: list[dict], duration: int) -> str:
+    """
+    Services de demi-pension que la nouvelle grille rendrait non conformes (spec.md §0ter,
+    « Modification de la grille horaire ») : listés, sans bloquer l'application — les corriger
+    avant de changer la grille est parfois impossible (pas de 45 à 60 minutes). Le calcul
+    automatique refusera ensuite de démarrer tant qu'ils ne sont pas corrigés.
+    """
+    from backend.app.core.html_text import esc
+    from backend.app.modules.timetable_base.models.half_board import non_conforming_services
+
+    opening_by_day = {
+        r["day_of_week"]: (r["hour_day_start_minutes_after_midnight"], r["hour_day_end_minutes_after_midnight"])
+        if r.get("hour_day_start_minutes_after_midnight") is not None else None
+        for r in day_rows
+    }
+    impacted = non_conforming_services(db, step=int(duration), opening_by_day=opening_by_day)
+    if not impacted:
+        return ""
+    items = "".join(f"<li>{esc(problems[0])}</li>" for _service, problems in impacted)
+    return (
+        f'<p class="wizard-danger-text"><strong>{len(impacted)} service(s) de demi-pension ne seront plus '
+        f"conformes</strong> à la nouvelle grille :</p><ul>{items}</ul>"
+        "<p>La grille peut être appliquée, mais le calcul automatique refusera de démarrer tant qu'ils "
+        "n'auront pas été corrigés dans Paramètres › Demi-pension.</p>"
+    )
+
+
 def _break_bounds(day_rows: list[dict], duration: int) -> dict:
     """Plage des heures de récréation PROPOSÉES par TimeslotPickerField.vue
     (widgetParams.{minField, maxField}) — mêmes règles que SystemSetting._validate_break_start :
@@ -393,6 +420,7 @@ class WizardGridSettings(TransientModel):
             )
         else:
             html = '<p class="wizard-danger-text">Aucun cours ne sera dépositionné par ce changement.</p>'
+        html += _half_board_impact_html(db, day_rows, standard_timeslot_duration)
         return {"confirm_html": html}
 
     @requires_access("write")

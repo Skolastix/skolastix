@@ -257,7 +257,7 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/modules/timetable_preparation/models/service_planning.py:357
 #: backend/app/modules/timetable_preparation/models/service_planning.py:497
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:40
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:117
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:120
 msgid "Nom"
 msgstr "Last name"
 

@@ -9,5 +9,6 @@ from . import classroom_closure  # noqa: F401  (table de fermeture de l'arbre de
 from . import composition_mode  # noqa: F401
 from . import system_settings  # noqa: F401  (paramètres système du module : déclarations et contrôles)
 from . import student_course_adjustment, student_timetable, accompaniment  # noqa: F401  (élèves détachés, emploi du temps effectif, AESH)
+from . import half_board  # noqa: F401  (demi-pension : services et mode d'évaluation, BR-006)
 # Attributs de l'emploi du temps ajoutés aux objets de base_school (extensions)
 from . import school, subject, family, teacher, non_teaching_staff, division, group, student  # noqa: F401

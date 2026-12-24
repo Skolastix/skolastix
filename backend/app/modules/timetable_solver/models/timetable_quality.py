@@ -79,9 +79,12 @@ def student_profiles(db: Session) -> list[dict]:
             profile = profiles[key] = {
                 "id": len(profiles) + 1, "division_id": student.division_id,
                 "class_part_ids": [cp.id for cp in parts], "added_course_ids": added, "removed_course_ids": removed,
-                "name": name, "student_count": 0, "adjusted_students": [],
+                "name": name, "student_count": 0, "adjusted_students": [], "student_ids": [],
             }
         profile["student_count"] += 1
+        # Élèves du profil : la demi-pension en mode « par élèves » y compte ses demi-pensionnaires
+        # (half_board_collection.py, spec.md BR-006).
+        profile["student_ids"].append(student.id)
         if added or removed:
             profile["adjusted_students"].append(student.display_name)
     for profile in profiles.values():

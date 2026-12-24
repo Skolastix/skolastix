@@ -23,6 +23,9 @@ from backend.app.modules.timetable_base.models.preference import ResourcePrefere
 from backend.app.modules.timetable_base.models.constraint import ResourceConstraint, CourseToCourseConstraint, SubjectToSubjectConstraint
 from backend.app.modules.base_school.models.period import Period
 from backend.app.modules.timetable_solver.models.period_masks import build_period_masks, combined_period_mask
+from backend.app.modules.timetable_solver.models.half_board_collection import (
+    HalfBoardData, HalfBoardProfileData, HalfBoardServiceData, gather_half_board_data,
+)
 
 
 @dataclass
@@ -219,6 +222,8 @@ class CourseData:
     all_division_ids: List[int] = field(default_factory=list)
     is_full_class: bool = False
     detached_students: List[DetachedStudentData] = field(default_factory=list)
+    # Demi-pension (BR-006) : profils d'élèves que ce cours concerne (voir half_board_collection.py).
+    half_board_profile_ids: List[int] = field(default_factory=list)
 
 
 @dataclass
@@ -233,6 +238,10 @@ class CoursePlacementProblemData:
     group_demands: List[GroupDemandData] = field(default_factory=list)
     resource_constraints: List[ResourceConstraintData] = field(default_factory=list)
     course_to_course_constraints: List[CourseToCourseConstraintData] = field(default_factory=list)
+    # Demi-pension (BR-006) : vides sans service paramétré, et les deux règles sont alors sans effet.
+    half_board_services: List[HalfBoardServiceData] = field(default_factory=list)
+    half_board_profiles: List[HalfBoardProfileData] = field(default_factory=list)
+    half_board_exempt_teacher_ids: List[int] = field(default_factory=list)
 
 
 def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -> CoursePlacementProblemData:
@@ -561,7 +570,14 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             detached_students=detached_by_course.get(c.id, []),
         ))
 
+    half_board = gather_half_board_data(db, courses_list, db_divisions)
+    for course in courses_list:
+        course.half_board_profile_ids = sorted(half_board.profile_ids_by_course.get(course.id, []))
+
     return CoursePlacementProblemData(
+        half_board_services=half_board.services,
+        half_board_profiles=half_board.profiles,
+        half_board_exempt_teacher_ids=half_board.exempt_teacher_ids,
         teachers=list(teachers_map.values()),
         non_teaching_staffs=list(non_teaching_staffs_map.values()),
         divisions=list(divisions_map.values()),

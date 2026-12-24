@@ -1,0 +1,181 @@
+"""
+Demi-pension, lot B2 (spec.md BR-006, architecture.md § 26.D) : collecte des services, des dispenses
+et des profils d'élèves, dans les deux modes, et résolution du mode par établissement.
+"""
+from datetime import date
+
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from backend.app.core.models.base import Base
+from backend.app.core.models.system_setting import SystemSetting
+from backend.app.modules.base_school.models.discipline import Discipline
+from backend.app.modules.base_school.models.division import Division
+from backend.app.modules.base_school.models.group import ClassPart, Partition
+from backend.app.modules.base_school.models.mef import Mef, MefDivision
+from backend.app.modules.base_school.models.ref_grade import RefGrade
+from backend.app.modules.base_school.models.ref_regime import RefRegime
+from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student, StudentClassPartLink
+from backend.app.modules.base_school.models.subject import Subject
+from backend.app.modules.base_school.models.teacher import Teacher
+from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
+from backend.app.modules.timetable_base.models.course import Course
+from backend.app.modules.timetable_base.models.half_board import HalfBoardService
+from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data
+from backend.app.modules.timetable_solver.models.half_board_collection import resolve_half_board_mode
+from backend.tests.db_test_utils import make_test_engine
+
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
+test_engine = make_test_engine()
+TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+@pytest.fixture
+def db():
+    Base.metadata.create_all(bind=test_engine)
+    session = TestSessionLocal()
+    try:
+        SystemSetting.create(session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+        table = Base.metadata.tables["grid_day_settings"]
+        for day in range(1, 8):
+            opening = {"hour_day_start_minutes_after_midnight": 480, "hour_day_end_minutes_after_midnight": 1080} if day <= 5 else {}
+            session.execute(table.insert().values(day_of_week=day, **opening))
+        session.commit()
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(bind=test_engine)
+
+
+def _scaffold(db, with_students=True):
+    """
+    Une classe 6A (effectif prévisionnel 30) dédoublée en G1 / G2, un cours en classe entière, un
+    cours de G1, un cours de G2 ; deux services. Élèves : deux demi-pensionnaires en G1 (dont un au
+    forfait sans le mercredi), un externe en G1, un interne en G2.
+    """
+    school = School.create(db, {"uai": "1234567A", "name": "Collège Test"})
+    discipline = Discipline.create(db, {"code": "GEN", "name": "Général"})
+    subjects = {code: Subject.create(db, {"code": code, "code_nomenclature": f"N_{code}", "short_name": code,
+                                          "name": code, "discipline_id": discipline.id}).id
+                for code in ("MATH", "FR", "HIST")}
+    grade = RefGrade.create(db, {"name": "6EME"})
+    mef = Mef.create(db, {"school_id": school.id, "code_national": "MEF_6", "name": "6e", "ref_grade_id": grade.id,
+                          "max_students_per_class": 30, "forecast_student_count": 30})
+    division = Division.create(db, {"code": "6A", "name": "6A", "school_id": school.id, "student_count": 28})
+    MefDivision.create(db, {"mef_id": mef.id, "division_id": division.id, "forecast_student_count": 30})
+    partition = Partition.create(db, {"code": "6A-DEMI", "name": "Demi-classe", "division_id": division.id})
+    g1 = ClassPart.create(db, {"partition_id": partition.id, "name": "G1"})
+    g2 = ClassPart.create(db, {"partition_id": partition.id, "name": "G2"})
+    teacher = Teacher.create(db, {"code": "T1", "first_name": "Prof", "last_name": "Un", "school_id": school.id})
+    whole = Course.create(db, {"subject_id": subjects["HIST"], "school_id": school.id, "duration_minutes": 60,
+                               "teacher_ids": [teacher.id], "division_ids": [division.id]})
+    course_g1 = Course.create(db, {"subject_id": subjects["MATH"], "school_id": school.id, "duration_minutes": 60,
+                                   "teacher_ids": [teacher.id], "class_part_ids": [g1.id]})
+    course_g2 = Course.create(db, {"subject_id": subjects["FR"], "school_id": school.id, "duration_minutes": 60,
+                                   "teacher_ids": [teacher.id], "class_part_ids": [g2.id]})
+    for name, start in (("1er service", 690), ("2e service", 750)):
+        HalfBoardService.create(db, {"name": name, "start_minutes_after_midnight": start, "duration_minutes": 60,
+                                     "days_of_week": [1, 2, 3, 4, 5], "capacity": 100})
+    if with_students:
+        regimes = {code: RefRegime.create(db, {"code": code, "name": code}) for code in ("DP", "DI", "EX")}
+        people = [("A", "DP", g1, None), ("B", "DP", g1, [1, 2, 4, 5]), ("C", "EX", g1, None), ("D", "DI", g2, None)]
+        for first_name, regime, part, days in people:
+            student = Student.create(db, {"first_name": first_name, "last_name": "Test", "division_id": division.id,
+                                          "mef_id": mef.id, "regime_id": regimes[regime].id})
+            if days:
+                student._via_crud_mixin_update = True
+                student.half_board_days = days  # champ du lot B6 ; ignoré s'il n'existe pas encore
+            StudentClassPartLink.create(db, {"student_id": student.id, "class_part_id": part.id, "begin_date": date(2026, 9, 1)})
+    db.commit()
+    return {"school": school, "division": division, "mef": mef, "teacher": teacher, "g1": g1, "g2": g2,
+            "whole": whole, "course_g1": course_g1, "course_g2": course_g2}
+
+
+def _profiles(problem):
+    courses_by_profile = {}
+    for course in problem.courses:
+        for profile_id in course.half_board_profile_ids:
+            courses_by_profile.setdefault(profile_id, set()).add(course.id)
+    return {p.id: (p, courses_by_profile.get(p.id, set())) for p in problem.half_board_profiles}
+
+
+class TestMode:
+    def test_sans_eleve_automatique_vaut_par_classe(self, db):
+        ctx = _scaffold(db, with_students=False)
+        assert resolve_half_board_mode(db, ctx["school"]) == "division"
+
+    def test_tous_les_eleves_en_classe_automatique_vaut_par_eleves(self, db):
+        ctx = _scaffold(db)
+        assert resolve_half_board_mode(db, ctx["school"]) == "students"
+
+    def test_un_eleve_sans_classe_ramene_au_mode_par_classe(self, db):
+        ctx = _scaffold(db)
+        Student.create(db, {"first_name": "N", "last_name": "Nouveau", "mef_id": ctx["mef"].id})
+        assert resolve_half_board_mode(db, ctx["school"]) == "division"
+
+    def test_le_reglage_force_le_mode(self, db):
+        ctx = _scaffold(db)
+        ctx["school"].update(db, {"half_board_evaluation_mode": "division"})
+        assert resolve_half_board_mode(db, ctx["school"]) == "division"
+
+
+class TestCollecte:
+    def test_sans_service_rien_n_est_collecte(self, db):
+        ctx = _scaffold(db)
+        for service in db.query(HalfBoardService).all():
+            service.delete(db)
+        problem = gather_course_placement_data(db)
+        assert problem.half_board_services == [] and problem.half_board_profiles == []
+        assert all(c.half_board_profile_ids == [] for c in problem.courses)
+
+    def test_services_collectes(self, db):
+        _scaffold(db)
+        problem = gather_course_placement_data(db)
+        assert [(s.start_minutes, s.end_minutes, s.capacity) for s in problem.half_board_services] == [(690, 750, 100), (750, 810, 100)]
+
+    def test_mode_par_classe_un_profil_tous_les_cours_effectif_previsionnel(self, db):
+        ctx = _scaffold(db)
+        ctx["school"].update(db, {"half_board_evaluation_mode": "division"})
+        profiles = _profiles(gather_course_placement_data(db))
+        assert len(profiles) == 1
+        profile, courses = next(iter(profiles.values()))
+        assert courses == {ctx["whole"].id, ctx["course_g1"].id, ctx["course_g2"].id}
+        assert profile.seats_by_day[1:] == [30] * 7  # effectif prévisionnel, externes compris
+
+    def test_mode_par_eleves_profils_reels_et_places_du_jour(self, db):
+        ctx = _scaffold(db)
+        profiles = _profiles(gather_course_placement_data(db))
+        by_courses = {frozenset(courses): profile for profile, courses in profiles.values()}
+        g1 = by_courses[frozenset({ctx["whole"].id, ctx["course_g1"].id})]
+        g2 = by_courses[frozenset({ctx["whole"].id, ctx["course_g2"].id})]
+        assert len(profiles) == 2
+        # G1 : A et B demi-pensionnaires, C externe ; G2 : D interne.
+        expected_g1_wednesday = 1 if hasattr(Student, "half_board_days") else 2
+        assert g1.seats_by_day[1] == 2 and g1.seats_by_day[3] == expected_g1_wednesday
+        assert g2.seats_by_day[1:6] == [1] * 5
+
+    def test_classe_dispensee_ignoree(self, db):
+        ctx = _scaffold(db)
+        ResourceConstraint.create(db, {"resource_type": "Division", "resource_id": ctx["division"].id, "half_board_exempt": True})
+        problem = gather_course_placement_data(db)
+        assert problem.half_board_profiles == []
+
+    def test_enseignant_dispense(self, db):
+        ctx = _scaffold(db)
+        ResourceConstraint.create(db, {"resource_type": "Teacher", "resource_id": ctx["teacher"].id, "half_board_exempt": True})
+        assert gather_course_placement_data(db).half_board_exempt_teacher_ids == [ctx["teacher"].id]
+
+    def test_profils_identiques_fusionnes(self, db):
+        """Un élève sans demi-groupe et un élève de G2 sans cours de G2 suivent les mêmes cours."""
+        ctx = _scaffold(db)
+        ctx["course_g2"].delete(db)
+        dp = db.query(RefRegime).filter(RefRegime.code == "DP").one()
+        Student.create(db, {"first_name": "E", "last_name": "Test", "division_id": ctx["division"].id,
+                            "mef_id": ctx["mef"].id, "regime_id": dp.id})
+        profiles = _profiles(gather_course_placement_data(db))
+        by_courses = {frozenset(courses): profile for profile, courses in profiles.values()}
+        assert len(profiles) == 2  # G1, et (G2 + sans demi-groupe) fusionnés : classe entière seule
+        merged = by_courses[frozenset({ctx["whole"].id})]
+        assert merged.seats_by_day[1] == 2  # D (interne, G2) + E (demi-pensionnaire, sans demi-groupe)

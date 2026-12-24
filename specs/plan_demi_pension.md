@@ -1,6 +1,6 @@
 # Plan : demi-pension et élève sans classe
 
-> **Statut : commencé le 24 décembre 2026 ; chantier A (élève sans classe) terminé.** Document de suivi d'un chantier
+> **Statut : commencé le 24 décembre 2026 ; chantier A (élève sans classe) terminé ; B1 et B2 faits.** Document de suivi d'un chantier
 > au long cours (voir AGENTS.md, « Cycle d'une évolution ») ; une fois terminé, il rejoint
 > `specs/archive/` et ses conclusions durables passent dans `spec.md` et `architecture.md`.
 
@@ -44,8 +44,8 @@ les bases à jour dès qu'il voit la nouvelle version).
 | A2 | Élève sans classe : lectures qui supposent une classe | M | fait |
 | A3 | Élève sans classe : import SIECLE et assistants de pré-rentrée | M | fait |
 | A4 | Élève sans classe : tableau de bord et documentation | S | fait |
-| B1 | Demi-pension : données et paramétrage | M | à faire |
-| B2 | Demi-pension : préparation des données du calcul | M | à faire |
+| B1 | Demi-pension : données et paramétrage | M | fait |
+| B2 | Demi-pension : préparation des données du calcul | M | fait |
 | B3 | Demi-pension : règle 1 dans les deux moteurs | L | à faire |
 | B4 | Demi-pension : libellés, alertes et assistants | S | à faire |
 | B5 | Demi-pension : documentation de l'étape 1 | S | à faire |
@@ -99,7 +99,7 @@ Tailles indicatives : S, quelques heures ; M, une à deux journées ; L, plusieu
 ### B1. Données et paramétrage (`timetable_base`)
 - Modèle `HalfBoardService` et ses validations : début et durée multiples du pas, service dans les
   heures d'ouverture de chacun de ses jours, au moins un jour, au moins un public.
-- Réglage système `HALF_BOARD_EVALUATION_MODE` (`auto` / `division` / `students`) ; case
+- Mode d'évaluation par établissement, `School.half_board_evaluation_mode` (`auto` / `division` / `students`), plutôt qu'un réglage système : le widget des réglages système ne sait pas présenter une liste propre à un module, et une cité scolaire peut régler chaque établissement ; case
   `half_board_exempt` sur les contraintes enseignant et classe.
 - Écran **Paramètres > Demi-pension** : liste des services et réglage du mode, avec les composants
   génériques ; services en surimpression sur la grille (`displayBreaks`).

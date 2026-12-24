@@ -8,6 +8,7 @@
 // (both languages have the same pages, see config.mts). Every page then viewed records its
 // language as the visitor's choice, so switching with the language menu sticks. Search engine
 // robots are never redirected: they index both languages, linked by the hreflang tags.
+import { keepReferrerAcrossRedirect } from './analytics'
 import type { Router } from 'vitepress'
 
 export type Lang = 'fr' | 'en'
@@ -53,8 +54,11 @@ function recordChoice(lang: Lang): void {
   }
 }
 
-/** Called once, in the browser, when the app starts (theme/index.ts). */
-export function setupLanguageDetection(router: Router, base: string): void {
+/**
+ * Called once, in the browser, when the app starts (theme/index.ts). Returns true when it is
+ * redirecting the visitor to the other language: the page is about to be left.
+ */
+export function setupLanguageDetection(router: Router, base: string): boolean {
   const relative = (pathname: string) => (pathname.startsWith(base) ? pathname.slice(base.length) : pathname.replace(/^\//, ''))
   const current = relative(window.location.pathname)
 
@@ -63,8 +67,10 @@ export function setupLanguageDetection(router: Router, base: string): void {
     const wanted = readChoice() ?? preferredLanguage(browserLanguages)
     if (wanted !== languageOf(current)) {
       const { search, hash } = window.location
+      // The next page would see this one as its referrer: keep the real origin of the visit.
+      keepReferrerAcrossRedirect()
       window.location.replace(`${base}${counterpartPath(current, wanted)}${search}${hash}`)
-      return
+      return true
     }
   }
 
@@ -74,4 +80,5 @@ export function setupLanguageDetection(router: Router, base: string): void {
     await previousHook?.(to)
     recordChoice(languageOf(relative(new URL(to, window.location.origin).pathname)))
   }
+  return false
 }

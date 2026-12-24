@@ -50,7 +50,17 @@ def get_solver_mode():
     return {"execution_mode": solver_config.execution_mode}
 
 
+def _assert_half_board_ready(db: Session) -> None:
+    """Services de demi-pension non conformes à la grille : le calcul ne démarre pas (spec.md §0ter)."""
+    from backend.app.modules.timetable_base.models.half_board import assert_half_board_services_conform
+    try:
+        assert_half_board_services_conform(db)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 def _course_placement_problem(db: Session, school_id: Optional[int]) -> dict:
+    _assert_half_board_ready(db)
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id)
     schedule = course_placement_problem_to_json(
         problem,
@@ -85,6 +95,7 @@ def _optimize_course_placement_problem(
             status_code=422,
             detail=_("OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."),
         )
+    _assert_half_board_ready(db)
     problem = SOLVERFORGE_COURSE_PLACEMENT.build_problem(db, school_id)
     schedule = course_placement_problem_to_json(
         problem,

@@ -209,6 +209,12 @@ table, .tabular-nums {
   z-index: 9;
 }
 
+/* Service de demi-pension (spec.md §0ter) — liseré léger à gauche de la cellule, en surimpression :
+   ne masque ni la coloration des vœux (layer-bg) ni les cours, comme la ligne de récréation. */
+.half-board-cell {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-warning) 55%, transparent);
+}
+
 .grid-header-cell {
   background-color: var(--color-grid-header);
   border-bottom: 2px solid var(--color-border);

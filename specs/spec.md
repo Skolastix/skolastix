@@ -1245,7 +1245,7 @@ deux niveaux (hard, soft).
 > **Paramétrage** :
 > - les **services de demi-pension** (`HalfBoardService`, §0ter) : horaires, jours, publics concernés (classes, enseignants ou les deux) et capacité en élèves. Un jour sans aucun service (par exemple le mercredi) n'est pas soumis à la règle ;
 > - par ressource, la case `half_board_exempt` d'une contrainte enseignant ou classe (`ResourceConstraint`, §15.A et §15.C) **dispense** la ressource : un enseignant qui ne travaille que le matin, une classe d'externes ;
-> - le **mode d'évaluation des classes** (`HalfBoardSettings.evaluation_mode`, §0ter) : « Automatique » par défaut, ou forcé à « Par classe » ou « Par élèves » (ci-dessous).
+> - le **mode d'évaluation des classes** de chaque établissement (`School.half_board_evaluation_mode`, §0ter) : « Automatique » par défaut, ou forcé à « Par classe » ou « Par élèves » (ci-dessous).
 >
 > **Deux modes d'évaluation des classes.** Les enseignants sont toujours évalués un par un. Pour les classes, la précision dépend de l'avancement de la rentrée : tant que les élèves ne sont pas répartis dans les classes et les groupes, le logiciel ne peut pas savoir qui suit quel cours. Il y a donc deux modes :
 >
@@ -1258,8 +1258,8 @@ deux niveaux (hard, soft).
 >
 > Le mode « par classe » est **prudent** : il garantit que tout le monde peut déjeuner, mais il est plus contraignant que la réalité. Une classe dédoublée au midi (G1 en cours de 11h30 à 12h30, G2 de 12h30 à 13h30) est en défaut, alors que chaque élève a un service libre ; et une classe compte pour tout son effectif, externes compris. Le mode « par élèves » lève ces deux excès, à condition que la répartition soit à jour.
 >
-> **Choix du mode : un réglage visible.** Le mode se règle dans l'écran **Paramètres > Demi-pension**, à côté des services, et nulle part ailleurs. Trois valeurs :
-> - **Automatique** (par défaut) : le mode se déduit des données, à chaque évaluation. C'est le mode « par élèves » quand l'établissement compte au moins un élève et **aucun élève sans classe**, le mode « par classe » sinon. Tant que la rentrée n'est pas faite (élèves pas encore importés, ou importés mais pas encore affectés à une classe), le calcul reste donc prudent ; il devient précis de lui-même une fois les classes peuplées ;
+> **Choix du mode : un réglage visible.** Le mode se règle pour chaque établissement dans **Paramètres > Demi-pension > Évaluation des classes**, à côté des services (ou sur la fiche de l'établissement). Trois valeurs :
+> - **Automatique** (par défaut) : le mode se déduit des données, à chaque évaluation. C'est le mode « par élèves » quand l'établissement compte au moins un élève et **aucun élève sans classe** (un élève sans classe appartient à l'établissement de son MEF), le mode « par classe » sinon. Tant que la rentrée n'est pas faite (élèves pas encore importés, ou importés mais pas encore affectés à une classe), le calcul reste donc prudent ; il devient précis de lui-même une fois les classes peuplées ;
 > - **Par classe** : force le mode prudent, par exemple tant que la répartition des élèves dans les groupes n'est pas terminée ;
 > - **Par élèves** : force le mode précis.
 >
@@ -1568,10 +1568,10 @@ Un créneau de repas de l'établissement, pendant lequel les élèves et les ens
 *   `for_teachers` : le service accueille les enseignants (Booléen, par défaut `True`). Au moins l'un des deux est coché. Un établissement qui ne veut gérer que la pause des enseignants ne coche que celui-ci sur tous ses services, et inversement.
 *   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte des élèves, jamais les enseignants : l'effectif prévisionnel des classes en mode « par classe », les demi-pensionnaires et internes qui déjeunent ce jour-là en mode « par élèves » (BR-006, règle 2). L'écran propose une aide « Répartir également » : pour chaque jour, le nombre d'élèves comptés ce jour-là (selon le mode retenu) divisé par le nombre de services ouverts ce jour-là, arrondi au supérieur. On retient le plus grand résultat sur la semaine, qui remplit la capacité de chaque service.
 
-**Mode d'évaluation des classes (`HalfBoardSettings`)** : l'écran **Paramètres > Demi-pension** porte aussi, au-dessus de la liste des services, un réglage unique pour l'établissement :
-*   `evaluation_mode` : comment la demi-pension évalue les classes (Énumération `auto` / `division` / `students`, par défaut `auto`) — « Automatique », « Par classe », « Par élèves ». Voir **BR-006**, « Choix du mode ». Stocké comme réglage système (`SystemSetting` `HALF_BOARD_EVALUATION_MODE`), modifiable uniquement depuis cet écran.
+**Mode d'évaluation des classes (`School.half_board_evaluation_mode`)** : un réglage **par établissement**, édité dans **Paramètres > Demi-pension > Évaluation des classes**, une liste des établissements à côté de la liste des services (**Paramètres > Demi-pension > Services**) ; il figure aussi sur la fiche de l'établissement.
+*   `half_board_evaluation_mode` : comment la demi-pension évalue les classes de cet établissement (Chaîne parmi `auto` / `division` / `students`, par défaut `auto`) — « Automatique », « Par classe », « Par élèves ». Voir **BR-006**, « Choix du mode ». Un réglage par établissement plutôt qu'un réglage système : dans une cité scolaire, le collège peut avoir saisi ses élèves avant le lycée.
 
-**Affichage sur la grille** : les services apparaissent en surimpression légère sur la grille, avec la même prop `displayBreaks` que les récréations.
+**Affichage sur la grille** : les services apparaissent en surimpression légère sur la grille — un liseré à gauche des cellules couvertes par un service ouvert ce jour-là, qui ne masque ni la couleur des vœux ni les cours — avec la même prop `displayBreaks` que les récréations (`useTimeslotGrid.halfBoardServiceAt`).
 
 **Modification de la grille horaire** : un changement de pas horaire ou d'heures d'ouverture peut rendre un service non conforme : début ou durée non multiples du nouveau pas, ou service débordant des heures d'ouverture d'un de ses jours. L'étape de confirmation chiffrée de l'assistant « Grille horaire » liste ces services à côté des cours dépositionnés. L'application n'est pas bloquée, car corriger les services avant de changer la grille est parfois impossible (passage d'un pas de 45 à 60 minutes, par exemple). Les services restent en base tels quels, et tant qu'un service est non conforme, le calcul automatique refuse de démarrer avec un message qui le nomme, jusqu'à sa correction dans **Paramètres > Demi-pension**. Le logiciel ne les ignore pas en silence et ne les recale pas d'office : l'heure du repas est un choix de l'établissement.
 

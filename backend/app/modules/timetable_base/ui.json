@@ -1122,6 +1122,20 @@
             "type": "group",
             "string": "Préférences d'Optimisation",
             "col": 2
+          },
+          {
+            "id": "group_demi_pension",
+            "children": [
+              {
+                "key": "half_board_exempt",
+                "overrideLabel": "Dispensé de demi-pension",
+                "readOnly": false,
+                "help": "Aucun service de demi-pension libre n'est exigé pour cette ressource (ex. : ne travaille que le matin, classe d'externes).\n- **Impact** : Règle dure du solveur, sans effet si aucun service n'est paramétré."
+              }
+            ],
+            "type": "group",
+            "string": "Demi-pension",
+            "col": 2
           }
         ]
       },
@@ -1334,6 +1348,20 @@
             "type": "group",
             "string": "Préférences d'Optimisation",
             "col": 2
+          },
+          {
+            "id": "group_demi_pension",
+            "children": [
+              {
+                "key": "half_board_exempt",
+                "overrideLabel": "Dispensé de demi-pension",
+                "readOnly": false,
+                "help": "Aucun service de demi-pension libre n'est exigé pour cette ressource (ex. : ne travaille que le matin, classe d'externes).\n- **Impact** : Règle dure du solveur, sans effet si aucun service n'est paramétré."
+              }
+            ],
+            "type": "group",
+            "string": "Demi-pension",
+            "col": 2
           }
         ]
       },
@@ -1491,6 +1519,57 @@
           "resourceKey": "wizard_grid_settings",
           "actionId": "configure_grid"
         }
+      },
+      {
+        "id": "half_board_setting",
+        "icon": "clock",
+        "title": "Demi-pension",
+        "children": [
+          {
+            "id": "half_board_services_tab",
+            "title": "Services",
+            "panels": [
+              {
+                "id": "half_board_services_list",
+                "component": "GenericList",
+                "resourceKey": "half_board_services",
+                "width": "100%",
+                "listConfig": {
+                  "editableInline": true,
+                  "columns": {
+                    "name": {"visibleByDefault": true},
+                    "start_minutes_after_midnight": {"visibleByDefault": true},
+                    "duration_minutes": {"visibleByDefault": true},
+                    "days_of_week": {"visibleByDefault": true},
+                    "for_divisions": {"visibleByDefault": true},
+                    "for_teachers": {"visibleByDefault": true},
+                    "capacity": {"visibleByDefault": true}
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "half_board_schools_tab",
+            "title": "Évaluation des classes",
+            "panels": [
+              {
+                "id": "half_board_schools_list",
+                "component": "GenericList",
+                "resourceKey": "schools",
+                "width": "100%",
+                "listConfig": {
+                  "editableInline": true,
+                  "disableAdd": true,
+                  "columns": {
+                    "name": {"visibleByDefault": true},
+                    "half_board_evaluation_mode": {"visibleByDefault": true}
+                  }
+                }
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -1715,6 +1794,23 @@
         ],
         "screen": "accompaniment_projects_setting",
         "deferred": true
+      },
+      {
+        "id": "non_conforming_half_board_services",
+        "type": "counter",
+        "sequence": 41,
+        "step": "placement",
+        "severity": "blocking",
+        "title": "Services de demi-pension non conformes à la grille horaire",
+        "resourceKey": "half_board_services",
+        "domain": [
+          [
+            "is_conform",
+            "=",
+            false
+          ]
+        ],
+        "screen": "half_board_services_tab"
       },
       {
         "id": "unventilated_composed_courses",

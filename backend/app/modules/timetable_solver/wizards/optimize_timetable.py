@@ -86,6 +86,9 @@ class WizardOptimizeTimetable(TransientModel):
                 _("L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale.")
             )
 
+        from backend.app.modules.timetable_base.models.half_board import assert_half_board_services_conform
+
+        assert_half_board_services_conform(db)
         start_optimize_pipeline_async(
             None,
             db_registry.slug_for_session(db),
