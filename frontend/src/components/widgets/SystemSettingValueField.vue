@@ -63,36 +63,23 @@
 
 <script setup lang="ts">
 // Champ "Valeur" des paramètres système (SystemSetting.value) — un unique champ texte en base,
-// dont le contrôle de saisie varie selon le paramètre choisi (SystemSetting.key). Pas de nouvel
-// aller-retour serveur : la correspondance clé -> type de contrôle est une pure question d'affichage,
-// tenue ici. Au-delà de cette liste (ex: les séparateurs), on retombe sur un simple champ texte.
-// Les clés secrètes, elles, sont publiées par le serveur (widgetParams.secretKeys, voir
-// models/system_setting.py) : c'est lui qui décide de ne jamais renvoyer leur valeur.
+// dont le contrôle de saisie varie selon le paramètre choisi (SystemSetting.key). Le type de saisie
+// de chaque clé est déclaré par son module (declare_setting(..., value_type=..., options=...)) et
+// publié par le serveur (widgetParams.valueTypes, voir models/system_setting.py) : case à cocher,
+// nombre ou liste déroulante ; un simple champ texte pour les autres (ex : les séparateurs). Les
+// clés secrètes aussi sont publiées par le serveur (widgetParams.secretKeys) : c'est lui qui décide
+// de ne jamais renvoyer leur valeur.
 import { computed, ref, watch } from 'vue';
 import { $gettext } from '../../i18n';
 import BaseCheckbox from '../BaseCheckbox.vue';
 import BaseIcon from '../BaseIcon.vue';
 
-const NUMBER_FORMAT_OPTIONS = [
-  { value: 'numerique', label: $gettext('Numérique') },
-  { value: 'alphabetique', label: $gettext('Alphabétique') },
-];
-
-const SETTING_FIELD_TYPES: Record<string, { type: string; options?: typeof NUMBER_FORMAT_OPTIONS }> = {
-  STANDARD_TIMESLOT_DURATION: { type: 'number' },
-  DIVISION_PART_NAME_HAS_DIV_CODE: { type: 'boolean' },
-  DIVISION_PART_NAME_HAS_SUBJECT_CODE: { type: 'boolean' },
-  DIVISION_PART_NAME_NUMBER_FORMAT: { type: 'select', options: NUMBER_FORMAT_OPTIONS },
-  GROUP_NAME_HAS_DIV_CODE: { type: 'boolean' },
-  GROUP_NAME_HAS_SUBJECT_CODE: { type: 'boolean' },
-  GROUP_NAME_NUMBER_FORMAT: { type: 'select', options: NUMBER_FORMAT_OPTIONS },
-  MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT: { type: 'boolean' },
-};
+type SettingValueType = { type: string; options?: { value: string; label: string }[] };
 
 const props = defineProps<{
   modelValue: string;
   field?: any;
-  widgetParams?: { secretKeys?: string[] };
+  widgetParams?: { secretKeys?: string[]; valueTypes?: Record<string, SettingValueType> };
   disabled?: boolean;
   parentRecord?: { key?: string };
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
@@ -108,7 +95,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
 }>();
 
-const config = computed(() => SETTING_FIELD_TYPES[props.parentRecord?.key || ''] || { type: 'text' });
+const config = computed<SettingValueType>(() => props.widgetParams?.valueTypes?.[props.parentRecord?.key || ''] || { type: 'text' });
 
 const isSecret = computed(() => !!props.parentRecord?.key && (props.widgetParams?.secretKeys || []).includes(props.parentRecord.key));
 

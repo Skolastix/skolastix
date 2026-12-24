@@ -6,4 +6,5 @@ MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT = declare_setting(
     "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT",
     N_("Mutualiser les groupes à effectif réduit même sans alignement formel"),
     after=["GROUP_NAME_NUMBER_FORMAT"],
+    value_type="boolean",
 )

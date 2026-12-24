@@ -565,11 +565,13 @@ class TestSystemSettingDeclarations:
             assert llm_keys == ["LLM_ENDPOINT", "LLM_API_KEY", "LLM_MODEL", "LLM_DAILY_TOKEN_QUOTA"]
             assert all_keys[-len(llm_keys):] == llm_keys
         if {"base_school_french", "timetable_preparation"} <= loaded:
-            # Même ordre que l'ancienne énumération fermée du socle.
+            # Même ordre que l'ancienne énumération fermée du socle, plus les deux paramètres de la
+            # demi-pension (timetable_base), placés après ceux de la grille horaire.
             assert keys == [
                 "STANDARD_TIMESLOT_DURATION", "FIRST_DAY_OF_THE_WEEK",
                 "HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT", "HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT",
-                "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE", "DIVISION_PART_NAME_HAS_DIV_CODE", "DIVISION_PART_NAME_HAS_SUBJECT_CODE",
+                "PUBLIC_DISPLAY_HOURS_BY_SEQUENCE", "HALF_BOARD_EVALUATION_MODE", "HALF_BOARD_BALANCE",
+                "DIVISION_PART_NAME_HAS_DIV_CODE", "DIVISION_PART_NAME_HAS_SUBJECT_CODE",
                 "DIVISION_PART_NAME_SEPARATOR", "DIVISION_PART_NAME_NUMBER_FORMAT", "GROUP_NAME_HAS_DIV_CODE",
                 "GROUP_NAME_HAS_SUBJECT_CODE", "GROUP_NAME_SEPARATOR", "GROUP_NAME_NUMBER_FORMAT",
                 "MUTUALIZE_REDUCED_GROUPS_WITHOUT_ALIGNMENT", "SCHOOL_YEAR", "SIECLE_GROUP_EXPORT_SEQ",

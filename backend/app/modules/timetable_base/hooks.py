@@ -34,6 +34,10 @@ def seed_reference_data(db: Session):
         # défaut true).
     ]:
         db.execute(text("INSERT INTO system_settings (key, value) VALUES (:key, :value)"), {"key": setting_key, "value": setting_value})
+    # Demi-pension (spec.md §0ter) : mode d'évaluation des classes et équilibrage des services.
+    from backend.app.modules.timetable_base.models.half_board import HALF_BOARD_SETTING_DEFAULTS
+    for setting_key, setting_value in HALF_BOARD_SETTING_DEFAULTS:
+        db.execute(text("INSERT INTO system_settings (key, value) VALUES (:key, :value)"), {"key": setting_key, "value": setting_value})
 
     # Grille horaire : 7 lignes fixes (une par jour, voir GridDaySettings — création/suppression
     # bloquées au niveau du modèle, seul ce seed raw SQL peut en produire). Défauts alignés sur

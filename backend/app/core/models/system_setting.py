@@ -10,6 +10,12 @@ caractère obligatoire ou non modifiable, place dans la liste) et ajoute ses con
 Ce qui est publié à l'écran — liste des clés et libellés, champs obligatoires et en lecture seule —
 est calculé à partir des déclarations, dans leur ordre.
 
+Type de saisie (`declare_setting(..., value_type=..., options=...)`) : « text » par défaut, « boolean »
+(valeur `true` / `false`), « number » (entier positif) ou « select » (une des `options`, liste de
+`{value, label}`). Publié à l'écran (widget SystemSettingValueField.vue : case à cocher, nombre, liste
+déroulante) et contrôlé à l'écriture : chaque module déclare entièrement ses paramètres, l'interface
+n'en tient aucune liste.
+
 Paramètre **secret** (`declare_setting(..., secret=True)`, ex. une clé d'API) : sa valeur ne quitte
 jamais le serveur. L'API la renvoie masquée (`mask_secret_value`), refuse de la retrouver par un
 filtre, et le code serveur la lit en clair avec `get_system_setting_value`. Voir architecture.md
@@ -34,27 +40,36 @@ class SettingDeclaration:
     required: bool = False
     read_only: bool = False
     secret: bool = False
+    value_type: str = "text"
+    options: Optional[list] = None
 
 
+VALUE_TYPES = ("text", "boolean", "number", "select")
 _DECLARATIONS: dict[str, SettingDeclaration] = {}
 _PLACES: dict[str, Any] = {}
 
 
 def declare_setting(key: str, label: str, *, required: bool = False, read_only: bool = False, secret: bool = False,
-                    after: Any = None) -> str:
+                    after: Any = None, value_type: str = "text", options: Optional[list] = None) -> str:
     """
     Déclare une clé de paramètre système. `after` : clé après laquelle la placer dans la liste (ou
     liste d'ancres de repli, voir core/modules/extension.py::ordered_names) — par défaut en fin.
     `secret` : valeur jamais renvoyée en clair par l'API (voir la docstring du fichier).
+    `value_type` / `options` : type de saisie (voir la docstring du fichier).
     Retourne la clé, pour en faire une constante du module.
     """
     import inspect
+
+    if value_type not in VALUE_TYPES:
+        raise ValueError(f"Type de paramètre système inconnu : {value_type!r}.")
+    if (value_type == "select") != bool(options):
+        raise ValueError(f"Paramètre système {key} : des options pour une liste déroulante, et seulement pour elle.")
 
     frame = inspect.stack()[1]
     module = frame.frame.f_globals.get("__name__", "?")
     if key in _DECLARATIONS and _DECLARATIONS[key].module != module:
         raise ValueError(_("Paramètre système « {key} » déjà déclaré par {module}.", key=key, module=_DECLARATIONS[key].module))
-    _DECLARATIONS[key] = SettingDeclaration(key, label, module, required, read_only, secret)
+    _DECLARATIONS[key] = SettingDeclaration(key, label, module, required, read_only, secret, value_type, options)
     if after is not None:
         _PLACES[key] = after
     return key
@@ -75,6 +90,18 @@ def secret_setting_keys() -> list[str]:
 # l'administrateur reconnaisse la clé enregistrée : en deçà, ils en dévoileraient une trop grande part.
 _SECRET_SUFFIX_MIN_LENGTH = 16
 _SECRET_MASK = "••••"
+
+
+def setting_value_types() -> dict:
+    """Type de saisie des clés qui en ont un (hors texte), publié au widget : `{clé: {type, options}}`."""
+    types = {}
+    for declaration in declared_settings():
+        if declaration.value_type != "text":
+            entry = {"type": declaration.value_type}
+            if declaration.options:
+                entry["options"] = declaration.options
+            types[declaration.key] = entry
+    return types
 
 
 def mask_secret_value(value: Optional[str]) -> str:
@@ -131,7 +158,9 @@ class SystemSetting(Base):
         "readOnlyExpr": lambda: _keys_expression("read_only"),
         # Clés secrètes : le widget (SystemSettingValueField.vue) propose une saisie masquée, sans
         # jamais recevoir la valeur (voir _api_masked_values).
-        "widgetParams": lambda: {"secretKeys": secret_setting_keys()},
+        # Type de saisie de chaque clé (declare_setting(..., value_type=...)) : case à cocher, nombre
+        # ou liste déroulante ; texte libre pour les autres.
+        "widgetParams": lambda: {"secretKeys": secret_setting_keys(), "valueTypes": setting_value_types()},
     })
 
     @constrains("key")
@@ -172,7 +201,23 @@ class SystemSetting(Base):
 
     @classmethod
     def _validate_value_for_key(cls, db, key, value, bypass_grid_checks: bool = False, **kwargs):
-        """Contrôle d'une valeur selon sa clé — point d'extension des modules (voir la docstring du fichier)."""
+        """
+        Contrôle d'une valeur selon sa clé — point d'extension des modules (voir la docstring du
+        fichier). Ici, le contrôle du type déclaré ; une valeur vide reste permise (le caractère
+        obligatoire est l'affaire de `required`).
+        """
+        key = key.value if hasattr(key, "value") else key
+        declaration = _DECLARATIONS.get(key)
+        if declaration is None or value is None or str(value) == "":
+            return
+        text_value = str(value)
+        if declaration.value_type == "boolean" and text_value not in ("true", "false"):
+            raise ValueError(_("Le paramètre « {key} » attend « true » ou « false ».", key=key))
+        if declaration.value_type == "number" and not text_value.isdigit():
+            raise ValueError(_("Le paramètre « {key} » attend un nombre entier positif.", key=key))
+        if declaration.value_type == "select" and text_value not in [str(option["value"]) for option in declaration.options]:
+            allowed = ", ".join(str(option["value"]) for option in declaration.options)
+            raise ValueError(_("Valeur invalide pour le paramètre « {key} » : valeurs permises {values}.", key=key, values=allowed))
 
     @classmethod
     def create(cls, db, vals: dict, bypass_grid_checks: bool = False, **kwargs):

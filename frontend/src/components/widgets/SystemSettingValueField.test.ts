@@ -1,7 +1,8 @@
 /**
  * Champ « Valeur » des paramètres système (SystemSettingValueField.vue, audit § 3.11 et § 3.6).
  * Secret : un œil dans le même champ, seulement pendant la saisie d'une nouvelle valeur — la valeur
- * enregistrée, jamais renvoyée par le serveur, reste invisible. Booléen : la case commune.
+ * enregistrée, jamais renvoyée par le serveur, reste invisible. Booléen : la case commune. Le type
+ * de saisie de chaque clé vient du serveur (widgetParams.valueTypes).
  */
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
@@ -55,7 +56,10 @@ describe('SystemSettingValueField — secret', () => {
 });
 
 describe('SystemSettingValueField — booléen', () => {
-  const props = { parentRecord: { key: 'GROUP_NAME_HAS_DIV_CODE' }, inputId: 'f-value', describedBy: 'f-value-help', invalid: true };
+  const props = {
+    parentRecord: { key: 'GROUP_NAME_HAS_DIV_CODE' }, inputId: 'f-value', describedBy: 'f-value-help', invalid: true,
+    widgetParams: { valueTypes: { GROUP_NAME_HAS_DIV_CODE: { type: 'boolean' } } },
+  };
 
   it('rend la case commune avec le contrat d\'accessibilité', () => {
     const w = mount(SystemSettingValueField, { props: { modelValue: 'true', ...props } });
@@ -71,5 +75,31 @@ describe('SystemSettingValueField — booléen', () => {
     const w = mount(SystemSettingValueField, { props: { modelValue: 'true', ...props } });
     await w.find('input[type="checkbox"]').setValue(false);
     expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['false']);
+  });
+});
+
+describe('SystemSettingValueField — type publié par le serveur', () => {
+  const valueTypes = {
+    HALF_BOARD_EVALUATION_MODE: {
+      type: 'select',
+      options: [{ value: 'auto', label: 'Automatique' }, { value: 'division', label: 'Par classe' }],
+    },
+  };
+
+  it('rend la liste déroulante déclarée et émet la valeur choisie', async () => {
+    const w = mount(SystemSettingValueField, {
+      props: { modelValue: 'auto', parentRecord: { key: 'HALF_BOARD_EVALUATION_MODE' }, widgetParams: { valueTypes } },
+    });
+    const options = w.findAll('select option').map((o) => o.text());
+    expect(options).toEqual(['Automatique', 'Par classe']);
+    await w.find('select').setValue('division');
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['division']);
+  });
+
+  it("champ texte pour une clé sans type déclaré", () => {
+    const w = mount(SystemSettingValueField, {
+      props: { modelValue: 'P', parentRecord: { key: 'GROUP_NAME_SEPARATOR' }, widgetParams: { valueTypes } },
+    });
+    expect(w.find('input[type="text"]').exists()).toBe(true);
   });
 });

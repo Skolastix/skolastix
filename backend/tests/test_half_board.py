@@ -85,11 +85,48 @@ class TestDispenseEtMode:
         constraint = ResourceConstraint.create(db, {"resource_type": "Teacher", "resource_id": 1})
         assert constraint.half_board_exempt is False
 
-    def test_mode_d_evaluation_automatique_par_defaut(self, db):
-        school = db.query(School).first()
-        assert school.half_board_evaluation_mode == "auto"
-        school.update(db, {"half_board_evaluation_mode": "division"})
-        assert school.half_board_evaluation_mode == "division"
+
+
+class TestParametresSysteme:
+    """Mode d'évaluation et équilibrage : deux paramètres système communs à la base (spec.md §0ter)."""
+
+    def _seed(self, db):
+        from backend.app.modules.timetable_base.models.half_board import HALF_BOARD_SETTING_DEFAULTS
+        return {key: SystemSetting.create(db, {"key": key, "value": value}) for key, value in HALF_BOARD_SETTING_DEFAULTS}
+
+    def test_valeurs_par_defaut(self, db):
+        from backend.app.modules.timetable_base.models.half_board import (
+            HALF_BOARD_SETTING_DEFAULTS, half_board_balance_enabled, half_board_evaluation_setting,
+        )
+        # Base neuve (hooks.py) et migration 1.8.0 : « Automatique », équilibrage activé.
+        assert dict(HALF_BOARD_SETTING_DEFAULTS) == {"HALF_BOARD_EVALUATION_MODE": "auto", "HALF_BOARD_BALANCE": "true"}
+        # Sans ligne enregistrée, la lecture retombe sur les mêmes valeurs.
+        assert half_board_evaluation_setting(db) == "auto" and half_board_balance_enabled(db) is True
+
+    def test_valeur_controlee_selon_le_type_declare(self, db):
+        from backend.app.modules.timetable_base.models.half_board import half_board_balance_enabled, half_board_evaluation_setting
+        settings = self._seed(db)
+        with pytest.raises(ValueError, match="valeurs permises auto, division, students"):
+            settings["HALF_BOARD_EVALUATION_MODE"].update(db, {"value": "classe"})
+        settings["HALF_BOARD_EVALUATION_MODE"].update(db, {"value": "division"})
+        assert half_board_evaluation_setting(db) == "division"
+        with pytest.raises(ValueError, match="« true » ou « false »"):
+            settings["HALF_BOARD_BALANCE"].update(db, {"value": "oui"})
+        settings["HALF_BOARD_BALANCE"].update(db, {"value": "false"})
+        assert half_board_balance_enabled(db) is False
+        with pytest.raises(ValueError, match="valeurs permises"):
+            SystemSetting.create(db, {"key": "FIRST_DAY_OF_THE_WEEK", "value": "9"})
+
+    def test_type_de_saisie_publie(self):
+        from backend.app.core.models.system_setting import setting_value_types
+        types = setting_value_types()
+        assert types["HALF_BOARD_BALANCE"] == {"type": "boolean"}
+        assert [o["value"] for o in types["HALF_BOARD_EVALUATION_MODE"]["options"]] == ["auto", "division", "students"]
+        # Types repris de l'ancienne table de l'interface, et le premier jour de la semaine.
+        assert types["GROUP_NAME_NUMBER_FORMAT"]["type"] == "select"
+        assert types["STANDARD_TIMESLOT_DURATION"] == {"type": "number"}
+        assert types["FIRST_DAY_OF_THE_WEEK"]["type"] == "select"
+        assert "GROUP_NAME_SEPARATOR" not in types
 
 
 class TestGrilleHoraire:

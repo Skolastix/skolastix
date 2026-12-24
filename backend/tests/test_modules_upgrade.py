@@ -427,6 +427,59 @@ class TestRelaxNotNull:
 
 
 
+class TestHalfBoardSettingsMigration:
+    """timetable_base 1.8.0 : le mode de demi-pension passe de l'établissement à un paramètre système."""
+
+    def _check(self, engine):
+        from sqlalchemy import inspect, text
+        from sqlalchemy.orm import Session
+        from backend.app.modules.timetable_base.migrations.v1_8_0.pre_half_board_settings import migrate
+
+        def run(modes):
+            with engine.begin() as c:
+                c.execute(text('DROP TABLE IF EXISTS "schools"'))
+                c.execute(text('DROP TABLE IF EXISTS "system_settings"'))
+                c.execute(text('CREATE TABLE "schools" (id INTEGER PRIMARY KEY, name VARCHAR(20), half_board_evaluation_mode VARCHAR(10) NOT NULL)'))
+                c.execute(text('CREATE TABLE "system_settings" (id SERIAL PRIMARY KEY, key VARCHAR(49) NOT NULL UNIQUE, value TEXT NOT NULL)'
+                               if engine.dialect.name != "sqlite" else
+                               'CREATE TABLE "system_settings" (id INTEGER PRIMARY KEY, key VARCHAR(49) NOT NULL UNIQUE, value TEXT NOT NULL)'))
+                for i, mode in enumerate(modes, start=1):
+                    c.execute(text("INSERT INTO schools (id, name, half_board_evaluation_mode) VALUES (:i, 'E', :m)"), {"i": i, "m": mode})
+            with Session(engine) as db:
+                migrate(db, "1.7.0")
+                db.commit()
+            with engine.begin() as c:
+                assert "half_board_evaluation_mode" not in {col["name"] for col in inspect(c).get_columns("schools")}
+                assert c.execute(text("SELECT count(*) FROM schools")).scalar() == len(modes)
+                return dict(c.execute(text("SELECT key, value FROM system_settings")).all())
+
+        # Même mode partout : recopié ; modes différents : « Automatique » ; équilibrage activé.
+        assert run(["division", "division"]) == {"HALF_BOARD_EVALUATION_MODE": "division", "HALF_BOARD_BALANCE": "true"}
+        assert run(["division", "students"])["HALF_BOARD_EVALUATION_MODE"] == "auto"
+        assert run([])["HALF_BOARD_EVALUATION_MODE"] == "auto"
+
+    def test_sqlite(self, tmp_path):
+        from sqlalchemy import create_engine
+        self._check(create_engine(f"sqlite:///{tmp_path / 'half_board.db'}"))
+
+    def test_postgresql(self):
+        if not _postgres_available():
+            pytest.skip("PostgreSQL local indisponible")
+        from sqlalchemy import create_engine, text
+        name = f"klepsydrix_hb_{uuid.uuid4().hex[:8]}"
+        admin = create_engine("postgresql+psycopg://@/postgres?host=/var/run/postgresql", isolation_level="AUTOCOMMIT")
+        with admin.connect() as c:
+            c.execute(text(f'CREATE DATABASE "{name}"'))
+        try:
+            engine = create_engine(f"postgresql+psycopg://@/{name}?host=/var/run/postgresql")
+            self._check(engine)
+            engine.dispose()
+        finally:
+            with admin.connect() as c:
+                c.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            admin.dispose()
+
+
 class TestSetForeignKeyOndelete:
     """Règle ON DELETE d'une clé étrangère changée sur une base existante (élève sans classe)."""
 

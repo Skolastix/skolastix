@@ -32,8 +32,12 @@ class SystemSettingKey(str, enum.Enum):
 
 
 K = SystemSettingKey
-declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("[Grille horaire] : durée minimale d'un créneau (en minutes)"), required=True)
-declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("[Grille horaire] : premier jour de la semaine"), required=True)
+# Options de la liste déroulante FIRST_DAY_OF_THE_WEEK — 1=lundi ... 7=dimanche, même convention
+# que Timeslot.day_of_week (voir time_utils.day_of_week_label, seule source de vérité du libellé).
+FIRST_DAY_OF_THE_WEEK_OPTIONS = [{"value": str(d), "label": day_of_week_label(d)} for d in range(1, 8)]
+declare_setting(K.STANDARD_TIMESLOT_DURATION.value, N_("[Grille horaire] : durée minimale d'un créneau (en minutes)"), required=True, value_type="number")
+declare_setting(K.FIRST_DAY_OF_THE_WEEK.value, N_("[Grille horaire] : premier jour de la semaine"), required=True,
+                value_type="select", options=FIRST_DAY_OF_THE_WEEK_OPTIONS)
 declare_setting(K.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation du matin"))
 declare_setting(K.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value, N_("[Grille horaire] : heure de début de la récréation de l'après-midi"))
 # JSON généré par wizard_grid_settings.rpc_apply (voir _render_display_rows) : jamais éditable à la main.
@@ -41,9 +45,6 @@ declare_setting(K.PUBLIC_DISPLAY_HOURS_BY_SEQUENCE.value, N_("[Grille horaire] :
 # Nommage des parties de classe et des groupes, année scolaire : déclarés par le module base_school
 # (models/settings.py), placés à la suite de ceux-ci.
 
-# Options de la liste déroulante FIRST_DAY_OF_THE_WEEK — 1=lundi ... 7=dimanche, même convention
-# que Timeslot.day_of_week (voir time_utils.day_of_week_label, seule source de vérité du libellé).
-FIRST_DAY_OF_THE_WEEK_OPTIONS = [{"value": str(d), "label": day_of_week_label(d)} for d in range(1, 8)]
 
 # Valeurs autorisées pour les paramètres de type "liste déroulante" (*_NUMBER_FORMAT) : voir le
 # module base_school, qui les déclare.

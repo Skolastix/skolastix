@@ -1548,26 +1548,6 @@
                 }
               }
             ]
-          },
-          {
-            "id": "half_board_schools_tab",
-            "title": "Évaluation des classes",
-            "panels": [
-              {
-                "id": "half_board_schools_list",
-                "component": "GenericList",
-                "resourceKey": "schools",
-                "width": "100%",
-                "listConfig": {
-                  "editableInline": true,
-                  "disableAdd": true,
-                  "columns": {
-                    "name": {"visibleByDefault": true},
-                    "half_board_evaluation_mode": {"visibleByDefault": true}
-                  }
-                }
-              }
-            ]
           }
         ]
       }

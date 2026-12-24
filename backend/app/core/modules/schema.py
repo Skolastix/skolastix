@@ -4,7 +4,8 @@ colonnes, clés étrangères et index que décrivent les modèles mais que la ba
 
 La colonne est déjà décrite dans le modèle : la redécrire dans un script serait une seconde version
 à tenir à jour. Comme Odoo, le mécanisme crée seul ce qui manque, et réserve les scripts à ce qu'il
-ne peut pas deviner — renommer, supprimer ou changer un type reste toujours écrit à la main. Un
+ne peut pas deviner — renommer, supprimer (`drop_column`) ou changer un type reste toujours écrit
+à la main. Un
 second passage ne fait rien.
 
 Deux limites de SQLite, gérées ici :
@@ -237,4 +238,17 @@ def set_foreign_key_ondelete(connection: Connection, table_name: str, column_nam
     return True
 
 
-__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]
+def drop_column(connection: Connection, table_name: str, column_name: str) -> bool:
+    """
+    Supprime une colonne devenue inutile (ex. un réglage passé en paramètre système) ; retourne True
+    si elle existait. `ALTER TABLE … DROP COLUMN` sur PostgreSQL comme sur SQLite (≥ 3.35), pour une
+    colonne simple : ni clé, ni index, ni clé étrangère.
+    """
+    columns = {column["name"] for column in inspect(connection).get_columns(table_name)}
+    if column_name not in columns:
+        return False
+    connection.execute(text(f'ALTER TABLE "{table_name}" DROP COLUMN "{column_name}"'))
+    return True
+
+
+__all__ = ["add_missing_schema", "drop_column", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]
