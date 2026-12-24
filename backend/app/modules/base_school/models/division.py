@@ -3,7 +3,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, false as sa_false
 from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, related_field, exposed, constrains
+from backend.app.core.models.base import Base, related_field, exposed, constrains, mark_as_copy
 from backend.app.core.i18n import N_
 
 class Division(Base):
@@ -12,7 +12,7 @@ class Division(Base):
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": N_("Code de la classe"), "placeholder": N_("ex: 6EME_A")})
+    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la classe"), "placeholder": N_("ex: 6EME_A")})
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la classe"), "placeholder": N_("ex: 6ème A")})
     student_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, info={"label": N_("Nombre d'élèves"), "min": 1, "max": 50})
     color: Mapped[str] = mapped_column(String(7), nullable=False, default="#CCCCCC", info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #3498DB")})
@@ -27,7 +27,7 @@ class Division(Base):
     main_teacher: Mapped[Optional["Teacher"]] = relationship("Teacher", foreign_keys=[main_teacher_id])
     mef_links: Mapped[list["MefDivision"]] = relationship(
         "MefDivision", back_populates="division", passive_deletes="all",
-        info={
+        info={"copy": True,
             "label": N_("Effectifs par MEF"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
@@ -42,7 +42,7 @@ class Division(Base):
             }
         }
     )
-    partitions: Mapped[list["Partition"]] = relationship("Partition", back_populates="division", passive_deletes="all", info={"label": N_("Partitions")})
+    partitions: Mapped[list["Partition"]] = relationship("Partition", back_populates="division", passive_deletes="all", info={"copy": True, "label": N_("Partitions")})
     students: Mapped[list["Student"]] = relationship("Student", back_populates="division", info={"label": N_("Élèves")})
 
     # Raccourci en lecture seule vers les MEF liés (la gestion réelle du lien passe par mef_links/MefDivision)

@@ -28,6 +28,8 @@ def get_dynamic_step():
 
 class Timeslot(Base):
     __tablename__ = "timeslots"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : créneaux générés par l'assistant de grille horaire, uniques par jour et heure.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False, info={"label": N_("Jour de la semaine"), "min": 1, "max": 7}) # 1 = Lundi, 6 = Samedi

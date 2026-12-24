@@ -54,7 +54,8 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
       CHAQUE `resourceKey` référencé par ses panels (un panel sans resourceKey — ex: TimetableGrid,
       PreferenceGrid — n'est pas concerné, pas de ressource unique à vérifier). Chaque panel avec
       `resourceKey` reçoit en plus `panel.access.readOnly` (pas de droit d'ÉCRITURE sur cette
-      ressource) — lu par le frontend pour désactiver l'édition, voir App.vue.
+      ressource) — lu par le frontend pour désactiver l'édition, voir App.vue — et
+      `panel.access.create` (droit de CRÉATION), qui conditionne « Dupliquer » (§ 15.AM).
     - Feuille `action` (ex: "Générer les cours") : affichée seulement si l'utilisateur a un droit
       d'ÉCRITURE sur son `resourceKey` — une action est par nature une opération de mutation, pas
       une simple consultation.
@@ -94,7 +95,11 @@ def filter_menu_for_user(nodes: list, db: Session, user, group_names: set) -> li
         for panel in panels:
             new_panel = dict(panel)
             if "resourceKey" in panel:
-                new_panel["access"] = {"readOnly": not _has_access(db, panel["resourceKey"], user, "write")}
+                new_panel["access"] = {
+                    "readOnly": not _has_access(db, panel["resourceKey"], user, "write"),
+                    # Duplication (architecture.md § 15.AM) : exige le droit de création.
+                    "create": _has_access(db, panel["resourceKey"], user, "create"),
+                }
             if isinstance(panel.get("tiles"), list):
                 # Tableau de bord (architecture.md § 28.Q) : le panneau reste affiché, chaque tuile
                 # l'est seulement si l'utilisateur lit sa ressource (et appartient à ses `groups`).

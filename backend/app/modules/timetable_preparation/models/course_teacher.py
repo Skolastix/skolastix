@@ -29,6 +29,8 @@ class CourseTeacherWeighting(Base):
     > l'emporte.
     """
     __tablename__ = "course_teacher_weightings"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/intervenant (recopiée avec son cours).
+    __copyable__ = False
     __table_args__ = (
         UniqueConstraint("course_id", "teacher_id", name="uq_course_teacher_weighting"),
     )

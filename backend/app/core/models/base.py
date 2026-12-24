@@ -245,11 +245,7 @@ class CRUDMixin:
         doublon vide).
         """
         target_cls = rel.mapper.class_
-        fk_attr = None
-        for local_col, remote_col in rel.local_remote_pairs:
-            if remote_col.table is target_cls.__table__:
-                fk_attr = target_cls.__mapper__.get_property_by_column(remote_col).key
-                break
+        fk_attr = CRUDMixin._owned_fk_attr(rel)
 
         real_ids = list({cmd.get("id") if isinstance(cmd, dict) else cmd for cmd in raw_items
                           if (cmd.get("id") if isinstance(cmd, dict) else cmd) is not None})
@@ -298,6 +294,96 @@ class CRUDMixin:
                 item.delete(db)
 
         setattr(obj, rel.key, ordered_items)
+
+    # Duplication (architecture.md § 15.AM, spec FR-023), comme le « Dupliquer » d'Odoo. Un modèle
+    # pose `__copyable__ = False` pour qu'on ne puisse jamais le dupliquer SEUL (l'API refuse,
+    # l'interface ne propose pas l'action) ; il peut toujours être recopié comme ligne possédée d'un
+    # parent qui le déclare (relationship(..., info={"copy": True})).
+    __copyable__: bool = True
+
+    @staticmethod
+    def _owned_fk_attr(rel) -> Optional[str]:
+        """Attribut de l'enfant qui pointe vers le parent, pour une relation possédée (one2many)."""
+        target_cls = rel.mapper.class_
+        for _local_col, remote_col in rel.local_remote_pairs:
+            if remote_col.table is target_cls.__table__:
+                return target_cls.__mapper__.get_property_by_column(remote_col).key
+        return None
+
+    def copy_data(self, db: Session, default: Optional[dict] = None) -> dict:
+        """
+        Valeurs de création d'une copie de `self` (pendant de `copy_data()` d'Odoo) — voir
+        architecture.md § 15.AM pour les règles. En bref :
+
+        - colonne : recopiée sauf `info={"copy": False}` ; une fonction `info={"copy": f}` reçoit
+          `(record, db, field_name)` et rend la valeur (ex. `mark_as_copy`) ; jamais `id`,
+          `external_id`, les champs d'audit ni les colonnes `private` ;
+        - many2many : mêmes liens, sauf `info={"copy": False}` sur la relation ;
+        - one2many possédé : seulement avec `info={"copy": True}`, en commandes de création
+          (§ 15.J) issues du `copy_data()` de chaque enfant — donc récursif ;
+        - champs calculés et champs liés (`related_field`) : jamais, le modèle les recalcule — et
+          un champ lié écrirait dans l'enregistrement cible, c'est-à-dire dans l'original.
+
+        `default` impose des valeurs (clés de colonnes ou `<relation>_ids`) ; la fonction `copy`
+        d'un champ fourni ainsi n'est pas appelée.
+        """
+        import copy as copy_module
+        from sqlalchemy import inspect
+
+        default = dict(default or {})
+        cls = type(self)
+        mapper = inspect(cls)
+        vals: dict = {}
+        never_copied = {"id", EXTERNAL_ID_COLUMN, *AUDIT_COLUMNS}
+        for column in cls.__table__.columns:
+            info = column.info or {}
+            if column.name in never_copied or info.get("private"):
+                continue
+            policy = info.get("copy", True)
+            if policy is False:
+                continue
+            key = mapper.get_property_by_column(column).key
+            if key in default:
+                continue
+            if callable(policy):
+                vals[key] = policy(self, db, key)
+            else:
+                vals[key] = copy_module.deepcopy(getattr(self, key))
+
+        for rel in mapper.relationships:
+            if not rel.uselist or rel.viewonly:
+                continue
+            field_name = f"{rel.key}_ids"
+            if field_name in default:
+                continue
+            owned = rel.secondary is None
+            if not (rel.info or {}).get("copy", not owned):
+                continue
+            children = getattr(self, rel.key, None) or []
+            if owned:
+                fk_attr = self._owned_fk_attr(rel)
+                commands = []
+                for child in children:
+                    child_vals = child.copy_data(db)
+                    child_vals.pop(fk_attr, None)
+                    commands.append(child_vals)
+                vals[field_name] = commands
+            else:
+                vals[field_name] = [child.id for child in children]
+
+        vals.update(default)
+        return vals
+
+    def copy(self, db: Session, default: Optional[dict] = None):
+        """
+        Crée une copie de `self` et la renvoie (pendant de `copy()` d'Odoo). Passe par `create()` :
+        droit de création, `@constrains`, cascades et `create()` surchargés s'appliquent à la copie
+        comme à une saisie. Refusée pour un modèle `__copyable__ = False`.
+        """
+        cls = type(self)
+        if not getattr(cls, "__copyable__", True):
+            raise UnsupportedOperationError(_("Les éléments de « {tablename} » ne peuvent pas être dupliqués.", tablename=cls.__tablename__))
+        return cls.create(db, self.copy_data(db, default))
 
     @classmethod
     def default_get(cls, db: Session, context: dict) -> dict:
@@ -912,6 +998,44 @@ AUDIT_COLUMNS = ("create_user_id", "write_user_id", "create_date", "write_date")
 # Identifiant externe (voir Base.external_id) : même statut que les champs d'audit pour l'API générique
 # (lisible, jamais accepté en entrée, masqué d'office dans les écrans).
 EXTERNAL_ID_COLUMN = "external_id"
+
+
+def mark_as_copy(record, db: Session, field_name: str):
+    """
+    Valeur d'un code ou d'un nom unique pour une copie (`info={"copy": mark_as_copy}`, pendant de
+    `copy=mark_as_copy(...)` d'Odoo, architecture.md § 15.AM) : « X (copie) », puis « X (copie 2) »,
+    « X (copie 3) »… — la première valeur libre. Cherchée en mode système : un doublon avec une
+    ligne que l'utilisateur ne voit pas serait refusé quand même par la contrainte d'unicité.
+    Raccourcie pour tenir dans la longueur de la colonne (PostgreSQL refuse un dépassement) ; une
+    colonne de moins de 16 caractères prend le suffixe compact « -2 », « -3 »…
+    """
+    from backend.app.core.system_mode import sudo
+
+    value = getattr(record, field_name)
+    if value is None or value == "":
+        return value
+    cls = type(record)
+    column = cls.__mapper__.attrs[field_name].columns[0]
+    max_length = getattr(column.type, "length", None)
+    compact = bool(max_length and max_length < 16)
+    base = str(value)
+    # Mode système délibéré et étroit : savoir si une valeur est déjà prise, toutes lignes
+    # confondues (la contrainte d'unicité, elle, voit tout) ; seul un booléen en sort.
+    with sudo(db) as sdb:
+        for number in range(1, 1000):
+            if compact:
+                suffix = f"-{number + 1}"
+            elif number == 1:
+                # Espace hors du texte traduisible : le relevé des catalogues écarte un texte qui
+                # commence ou finit par une espace (core/i18n/extract.py).
+                suffix = " " + _("(copie)")
+            else:
+                suffix = " " + _("(copie {number})", number=number)
+            stem = base[: max(0, max_length - len(suffix))] if max_length else base
+            candidate = f"{stem}{suffix}"
+            if sdb.query(column).filter(column == candidate).first() is None:
+                return candidate
+    raise ValueError(_("Impossible de trouver une valeur libre pour la copie de « {value} ».", value=base))
 AUTO_EXTERNAL_ID_PREFIX = "__auto__."
 
 
@@ -1144,6 +1268,8 @@ class TransientModel:
     """
     __tablename__ = None
     _fields = []
+    # Une ressource transitoire n'a rien à recopier (architecture.md § 15.AM).
+    __copyable__ = False
     # Métadonnées par champ (label/type/readOnly/...), pendant de column.info pour un modèle SQL
     # réel — lu par make_pydantic_model (generic.py) pour exposer ui_type/title au frontend, ex:
     # {"info_html": {"type": "html", "label": "", "readOnly": True}}. Vide par défaut : aucun

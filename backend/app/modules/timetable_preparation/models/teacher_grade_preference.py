@@ -16,6 +16,8 @@ from backend.app.core.i18n import _, N_
 
 class TeacherGradePreference(Base):
     __tablename__ = "teacher_grade_preferences"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple enseignant/niveau (recopiée avec son enseignant).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     teacher_id: Mapped[int] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)

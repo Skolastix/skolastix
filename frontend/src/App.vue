@@ -47,7 +47,9 @@
             :initial-list-state="urlListState"
             :before-selection-change="confirmLeave"
             bulk-delete
+            :duplicable="isDuplicable(activeAdminModel, panel)"
             @delete-many="onDeleteManyGeneric"
+            @duplicate="duplicateRecords"
             @add="onAddGeneric"
             @edit="onEditGeneric"
             @delete="onDeleteGeneric"
@@ -101,8 +103,10 @@
             :selectedRecords="selectedRelatedRecords"
             :resourceKey="panel.resourceKey || activeAdminModel"
             :saveHandler="onSubmitGeneric"
+            :duplicable="isFormPanelDuplicable(panel)"
             @delete="onDeleteGeneric"
             @delete-many="onDeleteManyGeneric"
+            @duplicate="duplicateRecords"
             @cancel="isAddingInline = false"
           />
         </div>
@@ -144,9 +148,11 @@
       :selectedRecords="selectedRelatedRecords"
       :resourceKey="activeAdminModel"
       :saveHandler="onSubmitGeneric"
+      :duplicable="isDuplicable(activeAdminModel, activeListPanel)"
       @cancel="showFormModal = false"
       @delete="onDeleteGeneric"
       @delete-many="onDeleteManyGeneric"
+      @duplicate="duplicateRecords"
       @wizard-success="onWizardJobStarted"
     />
 
@@ -1277,6 +1283,56 @@ async function deleteRecords(items: any[]) {
     }));
   };
   showDeleteConfirmModal.value = true;
+}
+
+// Duplication (voir architecture.md § 15.AM). « Dupliquer » n'est proposé que si le modèle le
+// permet (schéma : `copyable: false` pour un modèle non duplicable) et que l'utilisateur a le droit
+// de création sur la ressource (`panel.access.create`, posé par /api/ui/tree). Simple affichage :
+// le serveur revérifie tout à l'appel.
+function isDuplicable(resource: string | undefined, panel?: any): boolean {
+  if (!resource) return false;
+  if (panel?.access && panel.access.create === false) return false;
+  return openApiSpec.value?.components?.schemas?.[`${resource}_CreatePayload`]?.copyable !== false;
+}
+
+// Fiche en panneau : seulement quand elle montre un enregistrement de la ressource affichée — pas
+// une fiche liée (`relationName`, ex. les vœux d'un enseignant), que duplicateRecords ne vise pas.
+function isFormPanelDuplicable(panel: any): boolean {
+  if (panel?.relationName) return false;
+  if (panel?.resourceKey && panel.resourceKey !== activeAdminModel.value) return false;
+  return isDuplicable(activeAdminModel.value, panel);
+}
+
+// Panneau liste de la feuille affichée : ses droits valent pour la popin de repli de la même ressource.
+const activeListPanel = computed(() => activeLeaf.value?.panels?.find((p: any) => p.component === 'GenericList'));
+
+// Un seul chemin pour dupliquer un ou plusieurs enregistrements de la ressource affichée (menu
+// « Actions » de la liste ou de la fiche) : une seule requête, tout ou rien, puis sélection des
+// copies — une copie s'ouvre dans la fiche, plusieurs passent en édition groupée.
+async function duplicateRecords(items: any[]) {
+  const resource = activeAdminModel.value;
+  const ids: number[] = items.map(item => item.id).filter((id: any) => typeof id === 'number');
+  if (!ids.length) return;
+  // On duplique ce qui est enregistré : une saisie en cours se décide d'abord (§ 15.AI).
+  if (!(await confirmLeave())) return;
+  try {
+    const copies = await api.copyGenericItems(resource, ids);
+    showNotification('success', copies.length > 1
+      ? $gettext('%{count} éléments dupliqués.', { count: copies.length })
+      : $gettext('Élément dupliqué.'));
+    showFormModal.value = false;
+    await loadGenericItems();
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
+    if (isInlineMode.value) {
+      // GenericList applique cette sélection (voir son watch sur initialSelectedIds), puis
+      // `selection-change` charge la fiche par le chemin ordinaire.
+      urlSelectedIds.value = copies.map(copy => copy.id);
+    } else if (copies.length === 1) {
+      onEditGeneric(copies[0]);
+    }
+  } catch (err: any) {
+    showNotification('error', err.message || $gettext('Impossible de dupliquer.'));
+  }
 }
 
 // Partagé par ImpactConfirmDialog ET ConfirmModal (voir onDeleteGeneric ci-dessus) : les deux ne

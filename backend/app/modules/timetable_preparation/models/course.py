@@ -32,7 +32,7 @@ class CoursePlanning(ModelExtension):
     weighting_coefficient_ref = relationship("RefWeightingCoefficient", info={"after": None})
     teacher_weightings = relationship(
         "CourseTeacherWeighting", back_populates="course", passive_deletes="all",
-        info={"after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
+        info={"copy": True, "after": "children_ids", "label": N_("Pondérations par intervenant"), "help": N_("À ne renseigner que pour les intervenants dont la pondération diffère de celle du cours.")},
     )
 
     @exposed(info={"after": "display_name", "label": N_("Durée pondérée"), "type": "duration", "readOnly": True})

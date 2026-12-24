@@ -31,6 +31,8 @@ res_group_users = Table(
 
 class ResGroup(Base):
     __tablename__ = "res_groups"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : groupe de droits : configuration de sécurité, jamais recopiée par mégarde.
+    __copyable__ = False
     # Gestion des utilisateurs/de la sécurité, orthogonale aux données de planning que le mode
     # exclusif protège — voir User.__exclusive_mode_exempt__ (models/user.py), core/exclusive_mode.py.
     __exclusive_mode_exempt__ = True
@@ -108,6 +110,8 @@ def _admin_group(db: Session) -> Optional["ResGroup"]:
 
 class IrModelAccess(Base):
     __tablename__ = "ir_model_access"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : droit d'accès : configuration de sécurité, jamais recopiée par mégarde.
+    __copyable__ = False
     # Voir ResGroup.__exclusive_mode_exempt__ ci-dessus.
     __exclusive_mode_exempt__ = True
 

@@ -15,5 +15,5 @@ class ParentFrench(ModelExtension):
     # Identifiant SIECLE (ResponsablesAvecAdresses/PERSONNE/@PERSONNE_ID) : posé par l'import,
     # jamais saisi à la main — c'est la clé qui permet de retrouver le MÊME parent d'une fratrie
     # plutôt que d'en recréer un exemplaire par enfant importé.
-    siecle_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"after": "user_id", "label": N_("Identifiant SIECLE"), "readOnly": True})
+    siecle_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"copy": False, "after": "user_id", "label": N_("Identifiant SIECLE"), "readOnly": True})
     address_department_code = mapped_column(String(3), nullable=True, info={"after": "address_zipcode", "label": N_("Code département")})

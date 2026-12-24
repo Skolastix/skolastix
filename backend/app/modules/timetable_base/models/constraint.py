@@ -38,6 +38,8 @@ class CourseToCourseConstraintScope(str, enum.Enum):
 
 class ResourceConstraint(Base):
     __tablename__ = "resource_constraints"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : une ligne de contraintes par ressource.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Division', 'Classroom', 'Site'
@@ -78,6 +80,8 @@ subject_constraint_division_associations = Table(
 
 class SubjectToSubjectConstraint(Base):
     __tablename__ = "subject_to_subject_constraints"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de matières.
+    __copyable__ = False
     __table_args__ = (UniqueConstraint('target_subject_a_id', 'target_subject_b_id', name='uix_subject_a_b'),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

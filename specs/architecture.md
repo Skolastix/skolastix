@@ -2656,7 +2656,9 @@ fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** 
    chaque entrée l'infobulle de la portée.
 3. **Section « Importer / Exporter »** (ou « Exporter », « Importer » selon les capacités, § 29.E) :
    exports puis import, même portée et même compteur que l'impression pour les exports.
-4. **Supprimer la sélection** (§ AJ) : dernière entrée, à part et en rouge (`separated`, `danger`),
+4. **Dupliquer la sélection** (§ AM) : « Dupliquer la ligne sélectionnée » / « Dupliquer les N
+   lignes sélectionnées », à part (`separated`).
+5. **Supprimer la sélection** (§ AJ) : dernière entrée, à part et en rouge (`separated`, `danger`),
    « Supprimer les N lignes sélectionnées ».
 
 Le menu est absent quand il n'a aucune entrée (ex. liste transitoire `list_preview` sans rapport
@@ -2717,6 +2719,132 @@ Revue d'ergonomie du 2026-12-23, maquettes dans [`archive/visualiseur_ergonomie/
   (`[data-course-id]`, posé par `CourseCard.vue`), à droite, à gauche ou dessous selon la place ;
   sans carte visible (cours filtré), elle se place en haut à droite. Glisser son en-tête la
   détache ; un nouveau cours sélectionné la raccroche. Elle se masque pendant un glisser-déposer.
+
+### AM. Dupliquer des enregistrements (`copy_data`/`copy`, `POST /api/generic/{ressource}/copy`)
+
+**Le besoin** (spec FR-023) : recopier un ou plusieurs enregistrements, comme le « Dupliquer »
+d'Odoo, sans écrire un « dupliquer » par modèle. Trois déclarations suffisent, toutes dans le
+modèle, et toutes reprises d'Odoo :
+
+| Déclaration | Où | Défaut | Pendant Odoo |
+|---|---|---|---|
+| `__copyable__ = False` | classe du modèle | `True` (`False` pour un `TransientModel`) | surcharge de `copy()` qui lève une erreur + `duplicate="0"` de la vue |
+| `info={"copy": False / True / fonction}` | colonne | `True` | attribut `copy=` du champ |
+| `info={"copy": True / False}` | relation (`relationship`) | many2many : `True` ; one2many possédé : `False` | idem |
+
+**Ce qui n'est jamais recopié**, quoi qu'on déclare : `id`, `external_id` (la copie reçoit le sien,
+`__auto__.…`, comme toute création), les champs d'audit (§ 25, réécrits au flush), les colonnes
+`private` (§ 17.B — elles ne sont pas exposées, la copie ne doit pas les faire fuiter vers un nouvel
+enregistrement), les champs calculés (`_extra_fields`, recalculés par le modèle) et les champs liés
+(`related_field` : ils écrivent dans l'enregistrement **cible** — recopiés, ils réécriraient
+l'original). Une relation `viewonly` non plus.
+
+**Une colonne `copy` à fonction** reçoit `(record, db, field_name)` et rend la valeur de la copie
+(pendant de `copy=mark_as_copy(...)` d'Odoo). `base.py::mark_as_copy` est la fonction fournie pour
+les codes et noms uniques : « X (copie) », puis « X (copie 2) », « X (copie 3) »… — la première
+valeur libre, cherchée **en mode système** (`sudo`, § 18) : un doublon avec une ligne que
+l'utilisateur ne voit pas serait refusé quand même par la contrainte (FR-017). La valeur est
+raccourcie pour tenir dans la longueur de la colonne (`String(n)` : PostgreSQL refuserait le
+dépassement, SQLite non) ; sous 16 caractères, le suffixe compact « -2 », « -3 »… prend le relais.
+Libellé traduit (`_()`), dans la langue de l'utilisateur.
+
+**ORM** (`core/models/base.py`, `CRUDMixin`) :
+- `copy_data(db, default=None) -> dict` construit les valeurs de création (`default` impose des
+  valeurs ; un champ fourni ainsi n'appelle pas sa fonction `copy`). Many2many : liste des ids
+  liés (`<relation>_ids`). One2many possédé déclaré `copy: True` : liste de **commandes de
+  création** façon Odoo (§ 15.J — un dict par ligne, sans `id`), chaque dict venant du
+  `copy_data()` de l'enfant, sans la clé étrangère vers le parent (posée par
+  `_apply_owned_collection_commands`) — donc récursif : les lignes possédées d'une ligne
+  possédée suivent leurs propres déclarations. `__copyable__` de l'enfant n'est pas consulté :
+  il dit si l'on peut dupliquer l'enfant **seul**, pas s'il suit son parent (ex. la pondération
+  enseignant/cours, non duplicable seule à cause de l'unicité du couple, suit très bien un cours
+  copié : le couple change).
+- `copy(db, default=None)` : refuse un modèle `__copyable__ = False`
+  (`UnsupportedOperationError` → 405, § 18.J), puis `type(self).create(db, copy_data(...))`.
+  Passer par `create()` est le point essentiel : droit de **création**, `@constrains`, cascades
+  et `create()` surchargés (ex. `Course._create_course` : synchronisation avec le parent,
+  cascade groupes ↔ parties de classe, statut recalculé ; `MefDivision` qui génère les services
+  de la division) s'appliquent à la copie exactement comme à une saisie.
+- Les valeurs sont lues avec la session de l'utilisateur : un lien many2many vers une ligne qu'il
+  ne lit pas n'est pas recopié (même règle qu'Odoo, dont `copy_data` lit aussi avec les droits de
+  l'utilisateur).
+
+**API** (`core/api/generic.py::make_copy_endpoint`) : `POST /{ressource}/copy` `{ids, default?}` →
+`browse()` (ids désignés : un seul illisible et tout est refusé, § AJ), puis `record.copy()` pour
+chacun dans la transaction de la requête : **tout ou rien**. Réponse `{status, items}` (les copies,
+sérialisées comme une lecture). Le schéma `<ressource>_CreatePayload` publie `"copyable": false`
+pour un modèle non duplicable — c'est ce que lit l'interface. `copy` est une clé **privée** de
+`info` (`_SCHEMA_PRIVATE_INFO_KEYS`) : une fonction ne se sérialise pas, et le choix ne regarde
+que le serveur.
+
+**Interface** :
+- `api.copyGenericItems(ressource, ids)` ;
+- `App.vue::isDuplicable(ressource, panel)` : drapeau `copyable` du schéma ET droit de création
+  (`panel.access.create`, posé par `/api/ui/tree` à côté de `readOnly`) → prop `duplicable` des
+  composants. `isFormPanelDuplicable(panel)` l'écarte pour une fiche liée (`relationName`, ou
+  `resourceKey` autre que la ressource affichée), que `duplicateRecords` ne vise pas ;
+- `GenericForm` : prop `duplicable` (le parent sait dupliquer — seules la fiche en panneau et la
+  popin de repli d'`App.vue` la reçoivent, pas les fiches ouvertes depuis un widget de relation)
+  → entrée « Dupliquer » (« Dupliquer les N éléments » en édition groupée) juste avant
+  « Supprimer », sauf `formConfig.duplicable: false` ; émet `duplicate` avec les enregistrements ;
+- `GenericList` : prop `duplicable` → entrée « Dupliquer la ligne sélectionnée » / « … les N lignes
+  sélectionnées » avant « Supprimer » (§ AK), sauf `listConfig.disableDuplicate` ; émet
+  `duplicate` avec les lignes sélectionnées ;
+- `App.vue::duplicateRecords(items)` : `confirmLeave()` d'abord (§ AI — on duplique ce qui est
+  enregistré, jamais une saisie en cours), un seul appel `copy`, notification, rechargement de la
+  liste, puis **sélection des copies** : `urlSelectedIds` reçoit leurs ids, et `GenericList`
+  réarme sa restauration de sélection dès que `initialSelectedIds` change (pas seulement au
+  changement de ressource) — une copie s'ouvre dans la fiche, plusieurs passent en édition groupée,
+  par le chemin ordinaire de `selection-change`. Sans fiche en panneau (popin), une copie unique
+  s'ouvre dans la popin (`onEditGeneric`).
+
+**Cas particulier : le cours composé** (`Course.copy`). Créer la salle précise d'un sous-cours la
+recopie sur le parent et décrémente la ligne de groupe du parent qui la couvre
+(`CourseClassroomRequirement._cascade_decrement_parent_group_line`). Par le chemin générique, les
+salles du parent seraient donc soit en double (refusées par l'unicité cours/salle), soit retirées
+(les commandes d'une relation possédée suppriment ce qui manque à la liste soumise, § 15.J).
+`Course.copy` crée donc le cours et ses sous-cours d'abord (la cascade pose les salles précises
+héritées), puis seulement les salles du parent encore absentes ; ses lignes de groupe, créées
+après, gardent la quantité de l'original. Vérifié sur les 48 cours racines de la base de
+démonstration (salles, intervenants, groupes, sous-cours identiques, aucune copie placée) et figé
+par `test_copy.py::test_copy_composed_course_is_never_placed_and_keeps_its_rooms`.
+
+**Ce que le test structurel ne voit pas** : les unicités **métier** (règles `@constrains` ou
+`create()` qui refusent un doublon) et les champs obligatoires par règle. Chaque modèle livré a donc
+été dupliqué sur une copie de la base de démonstration ; ceux qu'une telle règle rend impossibles à
+dupliquer seuls sont passés à `__copyable__ = False` (liste ci-dessous).
+
+**Déclarations faites dans les modèles livrés** (le test `test_copy.py::test_unique_columns_declare_copy`
+impose une décision pour toute contrainte d'unicité d'un modèle duplicable : une des colonnes
+doit déclarer `copy`, sinon la copie violerait la contrainte) :
+- `mark_as_copy` sur les codes et noms uniques (référentiels, disciplines, matières, divisions,
+  partitions, salles, sites, périodes, groupes, code enseignant…) ;
+- `mark_as_copy` aussi sur les codes nationaux **obligatoires** (`code_national` du MEF,
+  `code_nomenclature` d'une matière : une règle `@constrains` refuse qu'ils soient vides) — la copie
+  porte un code visiblement provisoire, à corriger ;
+- `copy: False` sur les identifiants personnels et comptes (INE/ELENOET/SIECLE, identifiant EPP,
+  `rne_code` d'un autre établissement, `user_id`…), sur la date de naissance et la photo d'un
+  enseignant (règle « même nom, prénom et date de naissance »), sur `is_sts_compliant` (refusé à la
+  création : une copie n'est jamais une valeur officielle) et sur le **placement** d'un cours
+  (`timeslot_id`, `is_pinned`, `status` recalculé) — règle d'intégrité : une copie n'est jamais
+  placée, elle ne peut donc créer aucun chevauchement ;
+- one2many recopiés : lignes de l'enseignant (disciplines, ARA, ARE, missions, autres
+  établissements, vœux de niveaux), sous-cours, besoins en salle et pondérations d'un cours, MEF
+  et partitions d'une division (et parties de classe d'une partition — les services de la division
+  copiée sont générés par la création de ses liens MEF, comme pour une saisie), services d'un MEF,
+  périodes d'un type de période, intervenants d'un projet d'accompagnement, rattachements aux
+  parties de classe et responsables d'un élève ;
+- many2many **non** recopiés : les liens « inverses » vers les cours (`courses` d'un enseignant,
+  d'une division, d'un groupe, d'un matériel, d'un personnel) — dupliquer un enseignant ne doit
+  pas l'ajouter en co-intervention à tous ses cours — et les groupes d'une partie de classe ;
+- `__copyable__ = False` : comptes, fournisseurs d'identité, jetons, groupes et droits d'accès,
+  paramètres système, établissement (un par base, UAI obligatoire), réglages par jour, créneaux,
+  calendrier des semaines, préférences et contraintes de ressource, correspondances d'import,
+  coefficients de pondération, services générés (services MEF, services, répartitions), seuils de
+  spécialité, et les lignes dont l'unicité — SQL ou métier — porte sur le couple (pondération
+  cours/intervenant, besoin cours/salle, vœu par niveau, temps de trajet, contrainte entre
+  matières, budget TRMD, lien entre parties de classe, vœu de spécialité, rattachement
+  élève/partie de classe, lien élève/responsable, aménagement d'emploi du temps).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 

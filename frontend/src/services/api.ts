@@ -416,6 +416,27 @@ export async function deleteGenericItem(resourceName: string, id: number): Promi
   return response.json();
 }
 
+// Duplication d'une sélection, tout ou rien (voir architecture.md § 15.AM) : une seule requête,
+// une seule transaction côté serveur. Renvoie les copies, lues comme par getGenericItem.
+export async function copyGenericItems(resourceName: string, ids: number[], defaults?: Record<string, any>): Promise<any[]> {
+  const response = await apiFetch(`/api/generic/${resourceName}/copy`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(defaults ? { ids, default: defaults } : { ids }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    let msg = $gettext('Erreur de duplication de la ressource %{name}', { name: resourceName });
+    if (errorData.detail) {
+      msg = Array.isArray(errorData.detail)
+        ? errorData.detail.map((e: any) => `${e.loc?.join('.')} : ${e.msg}`).join('\n')
+        : errorData.detail;
+    }
+    throw new Error(msg);
+  }
+  return (await response.json()).items;
+}
+
 // Suppression d'une sélection, tout ou rien (voir architecture.md § 15.AJ) : une seule requête,
 // une seule transaction côté serveur — jamais une boucle sur deleteGenericItem, qui laisserait une
 // suppression partielle au premier refus.

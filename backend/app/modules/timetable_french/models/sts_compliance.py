@@ -17,7 +17,7 @@ from backend.app.core.i18n import N_
 def _compliance_column(after: str):
     return mapped_column(
         Boolean, nullable=False, default=False, server_default=sa_false(),
-        info={"label": N_("Conforme STS-web"), "readOnly": True, "after": after},
+        info={"copy": False, "label": N_("Conforme STS-web"), "readOnly": True, "after": after},
     )
 
 

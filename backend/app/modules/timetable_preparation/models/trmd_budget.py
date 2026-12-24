@@ -8,6 +8,8 @@ from backend.app.core.i18n import N_
 
 class TrmdBudget(Base):
     __tablename__ = "trmd_budgets"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple établissement/discipline.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})

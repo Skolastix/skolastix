@@ -1417,6 +1417,22 @@ msgstr "Error updating the resource %{name}"
 msgid "Erreur de suppression de la ressource %{name}"
 msgstr "Error deleting the resource %{name}"
 
+#: src/services/api.ts
+msgid "Erreur de duplication de la ressource %{name}"
+msgstr "Error duplicating the resource %{name}"
+
+#: src/App.vue
+msgid "%{count} éléments dupliqués."
+msgstr "%{count} items duplicated."
+
+#: src/App.vue
+msgid "Élément dupliqué."
+msgstr "Item duplicated."
+
+#: src/App.vue
+msgid "Impossible de dupliquer."
+msgstr "Could not duplicate."
+
 #: src/services/api.ts:431
 msgid "Erreur lors de la simulation de changement de structure"
 msgstr "Error simulating the structure change"
@@ -1793,11 +1809,23 @@ msgid_plural "Supprimer les %{count} lignes sélectionnées"
 msgstr[0] "Delete the selected row"
 msgstr[1] "Delete the %{count} selected rows"
 
+#: src/components/GenericList.vue
+msgid "Dupliquer la ligne sélectionnée"
+msgid_plural "Dupliquer les %{count} lignes sélectionnées"
+msgstr[0] "Duplicate the selected row"
+msgstr[1] "Duplicate the %{count} selected rows"
+
 #: src/components/GenericForm.vue
 msgid "Supprimer l'élément"
 msgid_plural "Supprimer les %{count} éléments"
 msgstr[0] "Delete the item"
 msgstr[1] "Delete the %{count} items"
+
+#: src/components/GenericForm.vue
+msgid "Dupliquer l'élément"
+msgid_plural "Dupliquer les %{count} éléments"
+msgstr[0] "Duplicate the item"
+msgstr[1] "Duplicate the %{count} items"
 
 #: src/App.vue
 msgid "Suppression de %{count} éléments"

@@ -13,7 +13,7 @@ invalide avant qu'il n'atteigne le frontend.
 from typing import Optional
 from sqlalchemy import String, Text, Boolean, ForeignKey, UniqueConstraint, false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
-from backend.app.core.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains, mark_as_copy
 from backend.app.core.i18n import _, N_
 
 
@@ -27,7 +27,7 @@ class CustomFilter(Base):
     __exclusive_mode_exempt__ = True
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String(150), nullable=False, info={"label": N_("Nom du filtre")})
+    name: Mapped[str] = mapped_column(String(150), nullable=False, info={"copy": mark_as_copy, "label": N_("Nom du filtre")})
     # Clé de ressource = tablename (même valeur que ui.json::resourceKey et generic.py::MODEL_MAP).
     resource: Mapped[str] = mapped_column(String(100), nullable=False, index=True, info={"label": N_("Ressource")})
     # Domaine Odoo sérialisé JSON — même format que IrModelAccess.domain, voir docstring de module.

@@ -24,6 +24,8 @@ class WeekCalendar(Base):
     la clé naturelle de la table, d'où l'absence de code.
     """
     __tablename__ = "week_calendars"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : une semaine par date de début.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     begin_date: Mapped[date] = mapped_column(Date, unique=True, index=True, nullable=False, info={"label": N_("Lundi de la semaine")})

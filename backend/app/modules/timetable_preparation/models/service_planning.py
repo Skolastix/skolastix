@@ -10,7 +10,7 @@ from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Table, Enum, false as sa_false
 from backend.app.core.modules import ModelExtension
-from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access
+from backend.app.core.models.base import Base, constrains, exposed, related_field, requires_access, mark_as_copy
 from backend.app.modules.base_school.models.service import Service
 from backend.app.core.i18n import _, N_
 
@@ -337,6 +337,8 @@ class ServiceRepartition(Base):
     précise pas encore si ce sera la semaine A ou B, ce choix se fait à la génération du Course).
     """
     __tablename__ = "service_repartitions"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : une seule répartition par service, périodicité, regroupement et durée.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     service_id: Mapped[int] = mapped_column(Integer, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Service")})
@@ -493,7 +495,7 @@ class Alignment(Base):
     ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": N_("Code"), "placeholder": N_("ex: BARRETTE_LV2_3EME")})
+    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code"), "placeholder": N_("ex: BARRETTE_LV2_3EME")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom"), "placeholder": N_("ex: Barrette LV2 - Niveau 3ème")})
     # nullable, SANS default SQL : un default de colonne serait repris tel quel par le schéma
     # Pydantic (make_pydantic_model) et rendrait "couleur omise" indistinguable de "couleur =

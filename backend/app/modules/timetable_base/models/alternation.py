@@ -1,7 +1,7 @@
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session, object_session
 from sqlalchemy import Column, Integer, String, ForeignKey, Table, Enum
-from backend.app.core.models.base import Base, exposed
+from backend.app.core.models.base import Base, exposed, mark_as_copy
 from backend.app.modules.timetable_base.models.preference import WeekType
 from backend.app.core.i18n import _, N_
 
@@ -35,7 +35,7 @@ class Alternation(Base):
     __tablename__ = "alternations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"label": N_("Code de l'alternance"), "placeholder": N_("ex: A-T1")})
+    code: Mapped[str] = mapped_column(String(10), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de l'alternance"), "placeholder": N_("ex: A-T1")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de l'alternance"), "placeholder": N_("ex: Semaine A - Trimestre 1")})
     long_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True, info={"label": N_("Libellé long")})
     color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True, info={"label": N_("Couleur"), "type": "color", "placeholder": N_("ex: #F59E0B")})

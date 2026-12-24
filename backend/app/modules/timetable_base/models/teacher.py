@@ -35,7 +35,7 @@ class TeacherTimetable(ModelExtension):
     preferred_subject_id = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=True, info={"after": "school_id", "label": N_("Matière préférée")})
     preferred_classroom_id = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"after": "preferred_subject_id", "label": N_("Salle préférée")})
 
-    courses = relationship("Course", secondary="course_teachers", back_populates="teachers", passive_deletes="all", info={"before": "subject_ids", "label": N_("Cours")})
+    courses = relationship("Course", secondary="course_teachers", back_populates="teachers", passive_deletes="all", info={"copy": False, "before": "subject_ids", "label": N_("Cours")})
     preferred_subject = relationship("Subject", foreign_keys=[preferred_subject_id], info={"after": None})
     preferred_classroom = relationship("Classroom", foreign_keys=[preferred_classroom_id], info={"after": None})
 

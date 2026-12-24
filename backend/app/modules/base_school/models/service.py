@@ -32,6 +32,8 @@ class Service(Base):
     (propagation à sens unique). is_synced_with_mef_service permet de détecter la dérive.
     """
     __tablename__ = "services"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : générés automatiquement par couple service MEF/classe.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 

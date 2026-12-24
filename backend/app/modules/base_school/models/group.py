@@ -4,7 +4,7 @@ import enum
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, UniqueConstraint, CheckConstraint, Table, Enum
 from sqlalchemy.orm import relationship, Session
-from backend.app.core.models.base import Base, constrains, related_field
+from backend.app.core.models.base import Base, constrains, related_field, mark_as_copy
 from backend.app.core.i18n import _, N_
 
 # Table de jointure Many-to-Many pour Group <-> ClassPart
@@ -30,7 +30,7 @@ class Partition(Base):
     # Unique dans toute la base, comme toute colonne `code` du projet : une partition appartient
     # à une division, mais son code reste un identifiant global, pas un libellé local. D'où le
     # préfixe par code de division sur les partitions auto-générées (voir _partition_code).
-    code: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False, info={"label": N_("Code de la partition"), "placeholder": N_("ex: 6A-SCI")})
+    code: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la partition"), "placeholder": N_("ex: 6A-SCI")})
     name: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Nom de la partition"), "placeholder": N_("ex: Groupes de Langue")})
     division_id: Mapped[int] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="CASCADE"), nullable=False, info={"readOnly": True})
     is_system_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Générée par le système")})
@@ -38,7 +38,7 @@ class Partition(Base):
 
     # Relations de navigation
     division: Mapped[Optional["Division"]] = relationship("Division", back_populates="partitions")
-    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", back_populates="partition", passive_deletes="all", info={"label": N_("Parties de classe")})
+    class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", back_populates="partition", passive_deletes="all", info={"copy": True, "label": N_("Parties de classe")})
 
     @property
     def display_name(self) -> str:
@@ -89,7 +89,7 @@ class ClassPart(Base):
     # Relations de navigation
     partition: Mapped[Optional["Partition"]] = relationship("Partition", back_populates="class_parts")
     subject: Mapped[Optional["Subject"]] = relationship("Subject")
-    groups: Mapped[list["Group"]] = relationship("Group", secondary=group_class_parts, back_populates="class_parts", info={"label": N_("Groupes")})
+    groups: Mapped[list["Group"]] = relationship("Group", secondary=group_class_parts, back_populates="class_parts", info={"copy": False, "label": N_("Groupes")})
     # Élèves ACTUELLEMENT inscrits (lien ouvert, end_date NULL) — MÊME nom et forme que l'ancien
     # Many-to-Many `student_class_parts` (voir Student.class_parts pour la justification complète :
     # c'est le chemin `class_parts.students.user_id` qu'utilise le moteur de droits).
@@ -212,6 +212,8 @@ class ClassPart(Base):
 
 class ClassPartLink(Base):
     __tablename__ = "class_part_links"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple de parties de classe.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     class_part_a_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe A")})
@@ -269,7 +271,7 @@ class Group(Base):
     # n'a pas de champ `code` distinct. D'où les contraintes de STS-web appliquées ici — 8
     # caractères, jeu de caractères restreint, et unicité partagée avec Division.code (voir
     # _check_sts_name, ajouté par le module base_school_french, et son models/sts_naming.py).
-    name: Mapped[str] = mapped_column(String(8), unique=True, index=True, nullable=False, info={"label": N_("Nom du groupe"), "placeholder": N_("ex: 6GMATHS1"), "maxlength": 8})
+    name: Mapped[str] = mapped_column(String(8), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Nom du groupe"), "placeholder": N_("ex: 6GMATHS1"), "maxlength": 8})
     # GROUPE/LIBELLE_LONG du flux STS : le `name` est contraint à 8 caractères parce qu'il EST
     # le code STS, ce libellé porte donc la version lisible (« 6EME ALLEMAND LV1 »).
     long_name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, info={"label": N_("Libellé long"), "placeholder": N_("ex: 6ème Allemand LV1")})

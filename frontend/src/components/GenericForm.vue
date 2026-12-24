@@ -245,6 +245,18 @@ const headerMenuItems = computed<DropdownMenuItem[]>(() => {
       items.push({ id: `report:${action.id}`, label: action.label || action.name, section: $gettext('Imprimer') });
     }
   }
+  // Dupliquer (architecture.md § 15.AM) : l'enregistrement affiché, ou toute la sélection en
+  // édition groupée — juste avant Supprimer.
+  if (canDuplicate.value) {
+    const count = isMultiEdit.value ? (props.selectedRecords?.length ?? 0) : 1;
+    items.push({
+      id: 'duplicate',
+      label: isMultiEdit.value
+        ? $ngettext('Dupliquer l\'élément', 'Dupliquer les %{count} éléments', count, { count })
+        : $gettext('Dupliquer'),
+      separated: true,
+    });
+  }
   // Supprimer : dernière entrée, à part et en rouge — action destructrice, qu'on ne doit pas
   // déclencher par mégarde depuis une icône posée à côté d'Enregistrer. Mêmes conditions que
   // l'ancien bouton (canDelete) ; la confirmation reste celle de handleDelete.
@@ -273,6 +285,10 @@ async function onHeaderMenuSelect(item: DropdownMenuItem) {
   }
   if (item.id === 'delete-many') {
     emit('delete-many', [...(props.selectedRecords || [])]);
+    return;
+  }
+  if (item.id === 'duplicate') {
+    emit('duplicate', isMultiEdit.value ? [...(props.selectedRecords || [])] : [localModel.value]);
     return;
   }
   const [kind, id] = [item.id.slice(0, item.id.indexOf(':')), item.id.slice(item.id.indexOf(':') + 1)];
@@ -474,6 +490,8 @@ function renderMarkdown(md: string | undefined): string {
 interface FormConfig {
   editableForm?: boolean;
   deletable?: boolean;
+  // false : pas de « Dupliquer » sur cet écran, même si le modèle est duplicable (§ 15.AM).
+  duplicable?: boolean;
   fields?: any[];
   // Ouvre automatiquement ce wizard (id d'une entrée de __actions__) dès que l'enregistrement et
   // la liste des actions sont chargés — pour une feuille de menu "action" pure (ex: un wizard
@@ -517,6 +535,9 @@ const props = defineProps<{
   // et s'inscrit à la garde des modifications non enregistrées (voir useUnsavedChanges.ts,
   // architecture.md § 15.AI), qui a besoin de pouvoir l'enregistrer depuis sa boîte de dialogue.
   saveHandler?: (value: Record<string, any>) => Promise<boolean>;
+  // Le parent sait dupliquer (écoute `duplicate`) et le modèle le permet (schéma, droit de
+  // création) : le menu « Actions » propose « Dupliquer » (voir architecture.md § 15.AM).
+  duplicable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -526,6 +547,8 @@ const emit = defineEmits<{
   (e: 'delete', value: Record<string, any>): void;
   // Édition groupée : supprimer tous les enregistrements sélectionnés (voir architecture.md § 15.AJ).
   (e: 'delete-many', records: Record<string, any>[]): void;
+  // Dupliquer l'enregistrement affiché, ou ceux de l'édition groupée (architecture.md § 15.AM).
+  (e: 'duplicate', records: Record<string, any>[]): void;
   // Relayé tel quel depuis GenericWizard.vue (voir startsBackgroundJob) — App.vue l'écoute pour
   // démarrer le polling de progression (loading + checkStatus) quand le wizard soumis vient de
   // lancer une résolution asynchrone en arrière-plan.
@@ -1927,6 +1950,12 @@ const saving = ref(false);
 // chose à enregistrer ou à abandonner ; dans la popin, ils restent toujours visibles (Annuler est
 // aussi le seul moyen de la fermer).
 const canDelete = computed(() => !!localModel.value?.id && !isMultiEdit.value && isDeletableForm.value);
+// Dupliquer : un enregistrement existant (ou une édition groupée), menu dans l'en-tête, parent
+// qui sait le faire, et pas exclu par l'écran (formConfig.duplicable: false).
+const canDuplicate = computed(() =>
+  !!props.duplicable && props.formConfig?.duplicable !== false && actionsInHeader.value
+  && (isMultiEdit.value ? !!props.selectedRecords?.length : !!localModel.value?.id)
+);
 const canDeleteSelection = computed(() => !!isMultiEdit.value && isDeletableForm.value && actionsInHeader.value);
 const showCancel = computed(() => !props.inline || isCreating.value || isDirty.value);
 const showSave = computed(() => isEditableForm.value && (!props.inline || isCreating.value || isDirty.value));

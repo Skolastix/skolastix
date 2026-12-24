@@ -4,7 +4,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Column, Integer, String, Boolean, Date, JSON, ForeignKey, Table, true as sa_true, Enum
 from sqlalchemy.orm import relationship, Session
 from backend.app.modules.base_school.models.gender import Gender, gender_field_info
-from backend.app.core.models.base import Base, related_field, constrains, onchange, exposed
+from backend.app.core.models.base import Base, related_field, constrains, onchange, exposed, mark_as_copy
 from backend.app.core.models.user import HasUserAccount
 from backend.app.core.i18n import _, N_
 from backend.app.modules.base_school.models.document_language import HasDocumentLanguage, document_language_column
@@ -23,8 +23,8 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": N_("Code Enseignant"), "placeholder": N_("ex: T1")})
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")})
+    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code Enseignant"), "placeholder": N_("ex: T1")})
     first_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Prénom"), "placeholder": N_("ex: Marc")})
     last_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de famille"), "placeholder": N_("ex: Dupont")})
 
@@ -35,12 +35,12 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     title_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_titles.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Civilité")})
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
     birth_last_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, info={"label": N_("Nom de naissance")})
-    birth_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de naissance")})
+    birth_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"copy": False, "label": N_("Date de naissance")})
     birth_city_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("ref_cities.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Ville de naissance")})
     # Valeur générique {filename, mime_type, data_base64} — voir architecture.md, champ binaire
     # générique. widget="image" sélectionne l'aperçu dédié plutôt que le widget par défaut
     # (Télécharger/Effacer/Parcourir), qui reste le comportement de tout autre champ binaire.
-    photo: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"label": N_("Photo"), "type": "binary", "widget": "image"})
+    photo: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True, info={"copy": False, "label": N_("Photo"), "type": "binary", "widget": "image"})
     photo_diffusion_authorized: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Autorisation de diffuser la photo")})
 
     # --- Coordonnées ---
@@ -87,7 +87,7 @@ class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     # a valid list"). D'où cette clé dédiée, non réservée — générique, pas spécifique aux
     # relations/collections : App.vue la fusionne directement dans le même `required` frontend que
     # les champs scalaires classiques, donc utilisable sur n'importe quel type de champ.
-    discipline_lines: Mapped[list["TeacherDiscipline"]] = relationship("TeacherDiscipline", back_populates="teacher", passive_deletes="all", info={"label": N_("Lignes Discipline"), "required_field": True})
+    discipline_lines: Mapped[list["TeacherDiscipline"]] = relationship("TeacherDiscipline", back_populates="teacher", passive_deletes="all", info={"copy": True, "label": N_("Lignes Discipline"), "required_field": True})
 
     @constrains("last_name", "first_name", "birth_date")
     def _check_identity_unique(self, db: Session):

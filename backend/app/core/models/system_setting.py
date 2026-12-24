@@ -135,6 +135,8 @@ def _keys_expression(attribute: str) -> str:
 
 class SystemSetting(Base):
     __tablename__ = "system_settings"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : une seule ligne par clé.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     # Simple texte en base (la liste des clés appartient aux modules) ; même longueur qu'avant, et

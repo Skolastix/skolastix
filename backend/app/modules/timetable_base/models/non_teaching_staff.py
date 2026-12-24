@@ -22,4 +22,4 @@ class NonTeachingStaffTimetable(ModelExtension):
         },
     ]
 
-    courses = relationship("Course", secondary="course_non_teaching_staffs", back_populates="non_teaching_staffs", passive_deletes="all", info={"after": None, "label": N_("Cours")})
+    courses = relationship("Course", secondary="course_non_teaching_staffs", back_populates="non_teaching_staffs", passive_deletes="all", info={"copy": False, "after": None, "label": N_("Cours")})

@@ -13,7 +13,7 @@ from backend.app.core.i18n import _, N_
 class SchoolFrench(ModelExtension):
     __extends__ = School
 
-    uai = mapped_column(String(8), unique=True, index=True, nullable=True, info={"required": True, "after": "id", "label": N_("Code UAI (RNE)"), "placeholder": N_("ex: 0750001A")})
+    uai = mapped_column(String(8), unique=True, index=True, nullable=True, info={"copy": False, "required": True, "after": "id", "label": N_("Code UAI (RNE)"), "placeholder": N_("ex: 0750001A")})
     academie_id = mapped_column(Integer, ForeignKey("ref_academies.id", ondelete="RESTRICT"), nullable=True, info={"after": "long_name", "label": N_("Académie")})
     code_nature = mapped_column(String(10), nullable=True, info={"after": "sigle", "label": N_("Code nature"), "placeholder": N_("ex: 340")})
     code_categorie = mapped_column(String(10), nullable=True, info={"after": "code_nature", "label": N_("Code catégorie")})

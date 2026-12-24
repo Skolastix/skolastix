@@ -42,6 +42,8 @@ def is_active_on(begin: Optional[date], end: Optional[date], on_date: date) -> b
 
 class StudentCourseAdjustment(Base):
     __tablename__ = "student_course_adjustments"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : deux lignes d'un élève sur un même cours ne se recouvrent pas.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Élève")})

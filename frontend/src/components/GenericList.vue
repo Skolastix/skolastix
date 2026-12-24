@@ -531,6 +531,8 @@ interface ListConfig {
   allowMultiSelect?: boolean;
   disableAdd?: boolean;
   disableDelete?: boolean;
+  // Masque « Dupliquer » pour cet écran (architecture.md § 15.AM), même si le modèle est duplicable.
+  disableDuplicate?: boolean;
   disableEditModal?: boolean;
   // Sélectionne toutes les lignes par défaut dès leur premier chargement (voir le watch sur
   // `items` plus bas) — défaut false, sans effet si allowMultiSelect est false. Premier
@@ -702,6 +704,9 @@ const props = defineProps<{
   // Le parent sait supprimer une sélection (écoute `delete-many`) : la barre d'actions affiche
   // alors « Supprimer » dès qu'une ligne est sélectionnée (voir architecture.md § 15.AJ).
   bulkDelete?: boolean;
+  // Le parent sait dupliquer une sélection (écoute `duplicate`) et le modèle le permet (schéma,
+  // droit de création) : le menu « Actions » propose « Dupliquer » (voir architecture.md § 15.AM).
+  duplicable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -711,6 +716,8 @@ const emit = defineEmits<{
   // Suppression des lignes sélectionnées (voir architecture.md § 15.AJ) — bouton « Supprimer » de
   // la barre d'actions, présent seulement si le parent la gère (prop bulkDelete).
   (e: 'delete-many', items: any[]): void;
+  // Duplication des lignes sélectionnées (voir architecture.md § 15.AM) — prop `duplicable`.
+  (e: 'duplicate', items: any[]): void;
   (e: 'update-item', item: any): void;
   (e: 'row-click', item: any): void;
   (e: 'selection-change', ids: any[]): void;
@@ -1353,10 +1360,20 @@ function resolveListPrintIds(): number[] {
 // panneau détail maître/détail, PreferenceGrid, formulaire) réagit exactement comme pour un clic
 // utilisateur, sans code spécifique à écrire pour ces cas.
 const hasAppliedInitialSelection = ref(false);
+// Le parent peut aussi demander une sélection en cours de route — ex. les copies juste créées par
+// « Dupliquer » (App.vue::duplicateRecords, architecture.md § 15.AM) : un nouveau
+// initialSelectedIds non vide réarme la restauration, appliquée aussitôt sur les lignes affichées.
+watch(() => props.initialSelectedIds, (ids, previous) => {
+  if (!ids || ids.length === 0 || ids === previous) return;
+  hasAppliedInitialSelection.value = false;
+  applyInitialSelection(props.items);
+});
 // Panneaux empilés (téléphone, usePanelFocus.ts) : une liste détail se montre quand une nouvelle
 // sélection du maître lui donne ses lignes. Une liste maître ne demande rien (premier panneau).
 useRevealInPanel(() => (props.listConfig?.filterFromMasterField ? props.items : null));
-watch(() => props.items, (newItems) => {
+watch(() => props.items, (newItems) => applyInitialSelection(newItems), { immediate: true });
+
+function applyInitialSelection(newItems: any[] | undefined) {
   if (hasAppliedInitialSelection.value) return;
   if (!newItems || newItems.length === 0) return;
 
@@ -1381,7 +1398,7 @@ watch(() => props.items, (newItems) => {
     hasAppliedInitialSelection.value = true;
     selectedIds.value = new Set(newItems.map(item => item.id));
   }
-}, { immediate: true });
+}
 
 // Pagination — PAGINATION_ALL est un SENTINEL de position dans le sélecteur "Afficher N par page"
 // ("Tout"), jamais une taille de page réelle : chaque endroit qui pagine sur perPage doit d'abord
@@ -1533,6 +1550,14 @@ const actionsMenuItems = computed<DropdownMenuItem[]>(() => {
   for (const item of dataMenuItems.value) {
     items.push({ ...item, id: `data:${item.id}`, section: dataSection, title: item.title || (item.id === 'import' ? undefined : exportTitle) });
   }
+  // Dupliquer la sélection (§ 15.AM) : une seule requête, tout ou rien (App.vue).
+  if (canDuplicate.value) {
+    items.push({
+      id: 'duplicate',
+      label: $ngettext('Dupliquer la ligne sélectionnée', 'Dupliquer les %{count} lignes sélectionnées', count, { count }),
+      separated: true,
+    });
+  }
   // Supprimer la sélection (§ 15.AJ) : une seule requête, tout ou rien, après confirmation (App.vue).
   if (canBulkDelete.value) {
     items.push({
@@ -1550,6 +1575,11 @@ const actionsMenuPending = ref(false);
 async function onActionsMenuSelect(item: DropdownMenuItem) {
   if (item.id === 'delete-many') {
     emitDeleteSelection();
+    return;
+  }
+  if (item.id === 'duplicate') {
+    const items = selectedRows();
+    if (items.length) emit('duplicate', items);
     return;
   }
   const separator = item.id.indexOf(':');
@@ -2645,15 +2675,24 @@ async function onRowAction(action: RowAction, item: any) {
   }
 }
 
+// Dupliquer la sélection (voir architecture.md § 15.AM) : seulement si le parent la gère et que le
+// modèle le permet (prop `duplicable`, calculée par App.vue), sauf listConfig.disableDuplicate.
+const canDuplicate = computed(() =>
+  !!props.duplicable && !props.listConfig?.disableDuplicate && selectedIds.value.size > 0
+);
 // Supprimer la sélection (voir architecture.md § 15.AJ) : seulement si le parent la gère et que
 // la suppression n'est pas désactivée (droits en lecture seule, listConfig.disableDelete).
 const canBulkDelete = computed(() =>
   !!props.bulkDelete && !props.listConfig?.disableDelete && selectedIds.value.size > 0
 );
 
-function emitDeleteSelection() {
+function selectedRows(): any[] {
   const byId = new Map(props.items.map((item: any) => [item.id, item]));
-  const items = [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+  return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
+}
+
+function emitDeleteSelection() {
+  const items = selectedRows();
   if (items.length) emit('delete-many', items);
 }
 

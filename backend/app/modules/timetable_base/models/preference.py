@@ -34,6 +34,8 @@ preference_periods = Table(
 
 class ResourcePreference(Base):
     __tablename__ = "resource_preferences"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : grille de vœux d'une ressource, fusionnée à l'écriture.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     resource_type: Mapped[str] = mapped_column(String(30), nullable=False) # 'Teacher', 'Classroom', 'Division', 'NonTeachingStaff', 'Course'

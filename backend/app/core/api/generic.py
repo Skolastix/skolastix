@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional, Union
 import inspect
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from backend.app.core.database import get_db
 from backend.app.core.modules import field_order, load_modules, ordered_names
@@ -130,7 +130,9 @@ def sqla_to_dict(obj) -> Dict[str, Any]:
 # core/modules/extension.py) ne sert qu'à ordonner les champs côté serveur ; `required` (colonne
 # facultative en base mais obligatoire pour le module qui l'ajoute, voir plus bas) n'est pas une
 # propriété JSON-Schema valide à ce niveau.
-_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type")
+# `copy` (duplication, architecture.md § 15.AM) : une décision du serveur, parfois une fonction —
+# rien que l'interface ait à lire champ par champ.
+_SCHEMA_PRIVATE_INFO_KEYS = ("label", "type", "after", "before", "required", "python_type", "copy")
 
 
 def _collection_field_name(key: str) -> str:
@@ -335,7 +337,11 @@ def make_pydantic_model(model, all_optional=False, include_id=False):
             
     suffix = "_ReadPayload" if include_id else ("_UpdatePayload" if all_optional else "_CreatePayload")
     base_name = getattr(model, "__tablename__", model.__name__)
-    return create_model(f"{base_name}{suffix}", **fields)
+    config = None
+    if not include_id and not all_optional and not getattr(model, "__copyable__", True):
+        # Modèle non duplicable (architecture.md § 15.AM) : l'interface ne propose pas « Dupliquer ».
+        config = ConfigDict(json_schema_extra={"copyable": False})
+    return create_model(f"{base_name}{suffix}", __config__=config, **fields)
 
 def make_list_endpoint(model):
     def list_endpoint(
@@ -788,6 +794,29 @@ def make_export_endpoint(model, resource_name: str):
     return export_endpoint
 
 
+class CopyPayload(BaseModel):
+    """Duplication d'une sélection (voir architecture.md § 15.AM)."""
+    ids: List[int]
+    # Valeurs imposées à chaque copie (pendant du `default` de copy() chez Odoo).
+    default: Optional[Dict[str, Any]] = None
+
+
+def make_copy_endpoint(model):
+    def copy_endpoint(payload: CopyPayload, db: Session = Depends(get_db)):
+        """
+        Duplique toute la sélection, ou rien : une seule transaction (get_db annule tout à la
+        première erreur). browse() et non read() : les ids sont désignés, un seul illisible ou
+        disparu et rien n'est copié (même raisonnement que bulk_delete). Droits, règles métier et
+        refus d'un modèle non duplicable : CRUDMixin.copy(), traduits par core/error_handlers.py.
+        """
+        copies = [record.copy(db, payload.default) for record in model.browse(db, payload.ids)]
+        db.flush()
+        for new_item in copies:
+            db.refresh(new_item)
+        return {"status": "success", "items": [sqla_to_dict(new_item) for new_item in copies]}
+    return copy_endpoint
+
+
 # Génération dynamique des routes explicites et typées au chargement pour toutes les ressources.
 # Chaque route refuse l'accès si le module de la ressource est désactivé dans la base (lot 10,
 # voir core/modules/activation.py).
@@ -852,6 +881,17 @@ for resource_name, model in MODEL_MAP.items():
             endpoint=make_export_endpoint(model, resource_name),
             methods=["POST"],
             summary=f"Exporter des {resource_name} (CSV, XLSX, ODS)",
+            tags=[resource_name],
+            dependencies=guard,
+        )
+        # Duplication (architecture.md § 15.AM) — un modèle non duplicable garde la route, qui
+        # répond 405 (CRUDMixin.copy) : même contrat que la création d'une ressource transitoire.
+        router.add_api_route(
+            path=f"/{resource_name}/copy",
+            endpoint=make_copy_endpoint(model),
+            methods=["POST"],
+            response_model=Dict[str, Any],
+            summary=f"Dupliquer des {resource_name} (tout ou rien)",
             tags=[resource_name],
             dependencies=guard,
         )

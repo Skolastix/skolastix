@@ -12,4 +12,4 @@ from backend.app.core.i18n import N_
 class RefExternalSchoolFrench(ModelExtension):
     __extends__ = RefExternalSchool
 
-    rne_code = mapped_column(String(8), unique=True, nullable=True, info={"after": "long_name", "label": N_("Code UAI (RNE)")})
+    rne_code = mapped_column(String(8), unique=True, nullable=True, info={"copy": False, "after": "long_name", "label": N_("Code UAI (RNE)")})

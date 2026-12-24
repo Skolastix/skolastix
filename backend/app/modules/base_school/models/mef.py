@@ -24,7 +24,7 @@ class Mef(Base):
     ref_grade: Mapped[Optional["RefGrade"]] = relationship("RefGrade")
     mef_services: Mapped[list["MefService"]] = relationship(
         "MefService", back_populates="mef", passive_deletes="all",
-        info={
+        info={"copy": True,
             "label": N_("Services MEF"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
@@ -50,6 +50,8 @@ class MefService(Base):
     modalités (ex: 2h30 = 2h en classe entière + 30min en effectif dédoublé).
     """
     __tablename__ = "mef_services"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un seul service par couple MEF/matière (recopié avec son MEF).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})

@@ -131,14 +131,14 @@ class TeacherPlanning(ModelExtension):
     # relations 1-N possédées : détectées automatiquement par le moteur générique (parentField,
     # voir architecture.md §15.J) et exposées en popin CRUD via OwnedRelationField, sans widget
     # dédié à écrire.
-    ara_lines = relationship("TeacherAra", back_populates="teacher", passive_deletes="all", info={"after": "subject_ids", "label": N_("Lignes ARA")})
-    are_lines = relationship("TeacherAre", back_populates="teacher", passive_deletes="all", info={"after": "ara_line_ids", "label": N_("Lignes ARE")})
-    particular_mission_lines = relationship("TeacherParticularMission", back_populates="teacher", passive_deletes="all", info={"after": "discipline_line_ids", "label": N_("Lignes Missions particulières")})
-    pacte_mission_lines = relationship("TeacherPacteMission", back_populates="teacher", passive_deletes="all", info={"after": "particular_mission_line_ids", "label": N_("Lignes Missions Pacte")})
-    other_school_lines = relationship("TeacherOtherSchool", back_populates="teacher", passive_deletes="all", info={"after": "pacte_mission_line_ids", "label": N_("Lignes Autres établissements")})
+    ara_lines = relationship("TeacherAra", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "subject_ids", "label": N_("Lignes ARA")})
+    are_lines = relationship("TeacherAre", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "ara_line_ids", "label": N_("Lignes ARE")})
+    particular_mission_lines = relationship("TeacherParticularMission", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "discipline_line_ids", "label": N_("Lignes Missions particulières")})
+    pacte_mission_lines = relationship("TeacherPacteMission", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "particular_mission_line_ids", "label": N_("Lignes Missions Pacte")})
+    other_school_lines = relationship("TeacherOtherSchool", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "pacte_mission_line_ids", "label": N_("Lignes Autres établissements")})
     # Relation possédée (voir architecture.md §15.J) : une ligne par RefGrade existant, générée
     # automatiquement à la création (voir Teacher.create()/RefGrade.create() ci-dessous).
-    grade_preference_lines = relationship("TeacherGradePreference", back_populates="teacher", passive_deletes="all", info={"after": "other_school_line_ids", "label": N_("Préférences par niveau")})
+    grade_preference_lines = relationship("TeacherGradePreference", back_populates="teacher", passive_deletes="all", info={"copy": True, "after": "other_school_line_ids", "label": N_("Préférences par niveau")})
     # Relation indépendante many2many (widget relation_browser, voir architecture.md §15.J.1) —
     # symétrique par construction (voir _mirror_incompatibilities ci-dessous), jamais many2one.
     incompatible_teachers = relationship(

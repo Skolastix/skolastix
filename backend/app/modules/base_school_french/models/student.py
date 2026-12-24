@@ -16,16 +16,16 @@ class StudentFrench(ModelExtension):
     # — d'où readOnly. `national_id` (ID_NATIONAL) sert de clé d'appariement à l'import ; `ine_bea`
     # et `elenoet` n'ont pas cette garantie d'unicité (voir FORMATS_JUSTIFICATION.md) et ne sont
     # conservés qu'à titre informatif.
-    national_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"after": "user_id", "label": N_("Identifiant national (INE)"), "readOnly": True})
-    ine_bea = mapped_column(String(20), nullable=True, info={"after": "national_id", "label": N_("INE BEA"), "readOnly": True})
-    elenoet = mapped_column(String(20), nullable=True, info={"after": "ine_bea", "label": N_("Numéro interne (ELENOET)"), "readOnly": True})
+    national_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"copy": False, "after": "user_id", "label": N_("Identifiant national (INE)"), "readOnly": True})
+    ine_bea = mapped_column(String(20), nullable=True, info={"copy": False, "after": "national_id", "label": N_("INE BEA"), "readOnly": True})
+    elenoet = mapped_column(String(20), nullable=True, info={"copy": False, "after": "ine_bea", "label": N_("Numéro interne (ELENOET)"), "readOnly": True})
     # `@ELEVE_ID` du fichier — un QUATRIÈME identifiant, distinct des trois ci-dessus : c'est la clé
     # interne à CET EXPORT SIECLE (pas une clé nationale stable comme national_id), utilisée dans le
     # fichier pour croiser STRUCTURES/OPTIONS/RESPONSABLE entre eux. Rien ne garantit qu'elle reste
     # la même d'un export à l'autre ; on ne l'utilise donc jamais comme clé d'appariement, mais elle
     # doit être conservée pour retrouver, plus tard, à quel élève un futur export SIECLE (ex. le
     # rattachement groupe/élève) doit se référer.
-    siecle_id = mapped_column(String(20), nullable=True, info={"after": "elenoet", "label": N_("Identifiant SIECLE (export)"), "readOnly": True})
+    siecle_id = mapped_column(String(20), nullable=True, info={"copy": False, "after": "elenoet", "label": N_("Identifiant SIECLE (export)"), "readOnly": True})
 
 
 class StudentSpecialtyChoiceFrench(ModelExtension):

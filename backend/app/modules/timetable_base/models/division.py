@@ -39,7 +39,7 @@ class DivisionTimetable(ModelExtension):
     preferred_classroom_id = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"after": "main_teacher_id", "label": N_("Salle préférée")})
 
     preferred_classroom = relationship("Classroom", foreign_keys=[preferred_classroom_id], info={"after": None})
-    courses = relationship("Course", secondary="course_divisions", back_populates="divisions", passive_deletes="all", info={"after": "partition_ids", "label": N_("Cours")})
+    courses = relationship("Course", secondary="course_divisions", back_populates="divisions", passive_deletes="all", info={"copy": False, "after": "partition_ids", "label": N_("Cours")})
 
     # Limites horaires de la classe, tirées de sa ligne ResourceConstraint.
     max_hours_per_day = related_field("constraint_record", "max_hours_per_day", info={"before": "display_name", "label": N_("Max Heures par Jour"), "min": 0, "max": 12, "step": "0.5"})

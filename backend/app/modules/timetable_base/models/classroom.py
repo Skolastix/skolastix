@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship, Session
 from sqlalchemy import Column, Integer, String, ForeignKey
-from backend.app.core.models.base import Base, constrains
+from backend.app.core.models.base import Base, constrains, mark_as_copy
 from backend.app.core.i18n import _, N_
 
 class Classroom(Base):
@@ -21,7 +21,7 @@ class Classroom(Base):
     ]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"label": N_("Code de la salle"), "placeholder": N_("ex: S101")})
+    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False, info={"copy": mark_as_copy, "label": N_("Code de la salle"), "placeholder": N_("ex: S101")})
     name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Nom de la salle"), "placeholder": N_("ex: Salle 101")})
     # Nullable = capacité illimitée (ex: un groupe de salles "toutes équivalentes, pas de limite
     # connue") — condition posée pour l'homogénéité de groupe (_validate_capacity_homogeneity) :

@@ -24,7 +24,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     division_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("divisions.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Division")})
     mef_id: Mapped[int] = mapped_column(Integer, ForeignKey("mefs.id", ondelete="CASCADE"), nullable=False, info={"label": N_("MEF")})
     tutor_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("teachers.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Tuteur")})
-    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")})
 
 
     # État civil, même patron que Teacher (NOM_USAGE -> last_name, NOM_DE_FAMILLE -> birth_last_name)
@@ -91,7 +91,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # le même ClassPart, un élève pouvant le quitter puis y revenir.
     class_part_links: Mapped[list["StudentClassPartLink"]] = relationship(
         "StudentClassPartLink", back_populates="student", passive_deletes="all", order_by="StudentClassPartLink.begin_date",
-        info={
+        info={"copy": True,
             "label": N_("Parties de classe"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
@@ -145,7 +145,7 @@ class Student(HasUserAccount, HasDocumentLanguage, Base):
     # élève depuis sa propre fiche.
     parent_links: Mapped[list["StudentParentLink"]] = relationship(
         "StudentParentLink", back_populates="student", passive_deletes="all",
-        info={
+        info={"copy": True,
             "label": N_("Responsables"),
             "widget": "many2many_ordered_list",
             "widgetParams": {
@@ -228,6 +228,8 @@ class StudentSpecialtyChoice(Base):
     ce quota.
     """
     __tablename__ = "student_specialty_choices"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un seul vœu par spécialité et par élève.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
@@ -295,7 +297,7 @@ class StudentAccompanimentProject(Base):
     staff_links: Mapped[list["StudentAccompanimentStaffLink"]] = relationship(
         "StudentAccompanimentStaffLink", back_populates="project", passive_deletes="all",
         order_by="StudentAccompanimentStaffLink.begin_date",
-        info={
+        info={"copy": True,
             "label": N_("Accompagnants"),
             "help": N_("Dates vides : celles du projet. Plusieurs accompagnants peuvent être actifs en même temps."),
             "widget": "many2many_ordered_list",
@@ -443,6 +445,8 @@ class StudentParentLink(Base):
     lien de parenté et ses propres droits.
     """
     __tablename__ = "student_parent_links"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un responsable n'est rattaché qu'une fois à un élève (recopié avec son élève).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     student_id: Mapped[int] = mapped_column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Élève")})
@@ -489,6 +493,8 @@ class StudentClassPartLink(Base):
     Student.class_parts, viewonly filtré sur ce critère), pas la présence de la ligne elle-même.
     """
     __tablename__ = "student_class_part_links"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un rattachement par élève, partie de classe et date (recopié avec son élève).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     class_part_id: Mapped[int] = mapped_column(Integer, ForeignKey("class_parts.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Partie de classe")})

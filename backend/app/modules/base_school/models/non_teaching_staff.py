@@ -22,7 +22,7 @@ class NonTeachingStaff(HasUserAccount, HasDocumentLanguage, Base):
     gender: Mapped[Optional[str]] = mapped_column(Enum(Gender, name="gender_enum"), nullable=True, info=gender_field_info())
     role: Mapped[str] = mapped_column(String(100), nullable=False, info={"label": N_("Rôle / Fonction"), "placeholder": N_("ex: AESH")})
     school_id: Mapped[int] = mapped_column(Integer, ForeignKey("schools.id", ondelete="CASCADE"), nullable=False, info={"label": N_("Établissement")})
-    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"label": N_("Compte utilisateur")})
+    user_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, unique=True, info={"copy": False, "label": N_("Compte utilisateur")})
     # Langue de ses documents (lot 11) : un rapport qui la déclare rédige sa page dans cette langue.
     document_language: Mapped[Optional[str]] = document_language_column()
 

@@ -268,8 +268,8 @@ class Course(Base):
     subject_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=True, info={"label": N_("Matière")})
     
     # Placements et attributs directs
-    timeslot_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="SET NULL"), nullable=True, info={"label": N_("Créneau de placement")})
-    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Épinglé"), "help": N_("Un cours épinglé n'est jamais déplacé par un calcul automatique (placement, optimisation).")})
+    timeslot_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("timeslots.id", ondelete="SET NULL"), nullable=True, info={"copy": False, "label": N_("Créneau de placement")})
+    is_pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"copy": False, "label": N_("Épinglé"), "help": N_("Un cours épinglé n'est jamais déplacé par un calcul automatique (placement, optimisation).")})
     
     # Offset pour les enfants de cours complexes (nombre de créneaux de décalage par rapport au
     # parent) — hidden : détail interne du wizard de décomposition (rpc_save_composition), jamais
@@ -295,7 +295,7 @@ class Course(Base):
     is_composed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Cours composé"), "help": N_("Cours réunissant plusieurs parties qui ont lieu en même temps (ex. des groupes de langue) : il se place d'un bloc, ses parties avec lui.")})
     lock_structure: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, info={"label": N_("Structure verrouillée")})
     forbid_break_overlap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Ne pas chevaucher les récréations"), "help": N_("Le cours ne peut pas contenir l'heure de début d'une récréation ; commencer ou finir exactement à cette heure est permis.")})
-    status: Mapped[Any] = mapped_column(Enum(CourseStatus, name="course_status_enum"), nullable=False, default=CourseStatus.UNPLACED, server_default="UNPLACED", info={
+    status: Mapped[Any] = mapped_column(Enum(CourseStatus, name="course_status_enum"), nullable=False, default=CourseStatus.UNPLACED, server_default="UNPLACED", info={"copy": False,
         "label": N_("Statut de placement"), "type": "select", "readOnly": True,
         "help": N_("Calculé : placé dès que le cours a un créneau sur la grille."),
         "options": [
@@ -347,7 +347,7 @@ class Course(Base):
     # Pas de cascade="delete-orphan" ici : la suppression en cascade des Course enfants est
     # désormais pilotée par CRUDMixin._cascade_delete_dependents() à partir du ondelete=CASCADE
     # de Course.parent_id (voir base.py) — déclarer aussi une cascade ORM ferait doublon.
-    children: Mapped[list["Course"]] = relationship("Course", back_populates="parent", info={"label": N_("Cours enfants")})
+    children: Mapped[list["Course"]] = relationship("Course", back_populates="parent", info={"copy": True, "label": N_("Cours enfants")})
 
     # Relations de navigation Mto1
     subject_relation: Mapped[Optional["Subject"]] = relationship("Subject", back_populates="courses")
@@ -364,7 +364,7 @@ class Course(Base):
     classroom_requirements: Mapped[list["CourseClassroomRequirement"]] = relationship(
         "CourseClassroomRequirement", back_populates="course",
         cascade="all, delete-orphan", passive_deletes=True,
-        info={"label": N_("Salles requises")}
+        info={"copy": True, "label": N_("Salles requises")}
     )
     materials: Mapped[list["Material"]] = relationship("Material", secondary=course_materials, back_populates="courses", info={"label": N_("Matériels")})
     divisions: Mapped[list["Division"]] = relationship("Division", secondary=course_divisions, back_populates="courses", info={"label": N_("Classes / Divisions")})
@@ -1335,6 +1335,35 @@ class Course(Base):
 
         vals['group_ids'] = list(final_group_ids)
         vals['class_part_ids'] = list(final_class_part_ids)
+
+    def copy(self, db: Session, default: Optional[dict] = None):
+        """
+        Duplication d'un cours composé (architecture.md § 15.AM). Créer la salle précise d'un
+        sous-cours la recopie sur son parent et décrémente la ligne de groupe du parent qui la
+        couvre (`CourseClassroomRequirement._cascade_decrement_parent_group_line`). Recopiées avec
+        le parent par le chemin générique, ses salles seraient donc soit en double (salle précise
+        déjà posée par la cascade : refusée par l'unicité cours/salle), soit retirées (les
+        commandes d'une relation possédée suppriment ce qui ne figure pas dans la liste soumise).
+
+        D'où l'ordre : le cours et ses sous-cours d'abord (la cascade pose sur la copie les salles
+        précises héritées), puis les salles du parent encore absentes. Ses lignes de groupe, créées
+        après les sous-cours, ne sont décrémentées par personne : elles gardent la quantité de
+        l'original, déjà décrémentée. Un sous-cours n'a jamais d'enfant (voir validate_child_constraints), un
+        seul niveau suffit.
+        """
+        if not self.children:
+            return super().copy(db, default)
+        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+        vals = self.copy_data(db, default)
+        own_lines = vals.pop("classroom_requirements_ids", None) or []
+        new = type(self).create(db, vals)
+        present = {line.classroom_id for line in new.classroom_requirements}
+        for line in own_lines:
+            if isinstance(line, dict) and line.get("classroom_id") not in present:
+                CourseClassroomRequirement.create(db, {**line, "course_id": new.id})
+        db.flush()
+        db.refresh(new)
+        return new
 
     @classmethod
     def create(cls, db: Session, vals: dict):

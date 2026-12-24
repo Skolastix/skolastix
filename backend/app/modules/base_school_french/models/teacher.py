@@ -18,7 +18,7 @@ class TeacherFrench(ModelExtension):
     # remontée : un enseignant sans identifiant STS est une anomalie bloquante à l'export.
     # Anciennement nommé `numen` : le NUMEN est un autre identifiant, qui ne circule
     # pas dans ce flux.
-    epp_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"after": "address_country_id", "label": N_("Identifiant EPP (STS)")})
+    epp_id = mapped_column(String(20), unique=True, index=True, nullable=True, info={"copy": False, "after": "address_country_id", "label": N_("Identifiant EPP (STS)")})
     # INDIVIDU/@TYPE : `epp` pour un personnel géré dans la base académique, `local` pour un
     # personnel saisi directement dans STS par l'établissement. Non reconstructible depuis nos
     # données — il faut donc le conserver tel qu'il a été reçu pour le rendre à l'identique lors de

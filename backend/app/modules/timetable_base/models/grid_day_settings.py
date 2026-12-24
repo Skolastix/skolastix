@@ -22,6 +22,8 @@ def default_hour_day_end_minutes(standard_duration: int) -> int:
 
 class GridDaySettings(Base):
     __tablename__ = "grid_day_settings"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : un réglage par jour de la semaine.
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     # Convention day_of_week identique à Timeslot.day_of_week (1=lundi ... 7=dimanche) — voir

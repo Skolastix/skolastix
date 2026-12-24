@@ -29,6 +29,8 @@ def header_signature(header: list) -> str:
 
 class DataImportMapping(Base):
     __tablename__ = "data_import_mappings"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : correspondance technique, une par fichier reconnu.
+    __copyable__ = False
     __table_args__ = (UniqueConstraint("resource", "signature", name="uq_data_import_mapping_resource_signature"),)
     __exclusive_mode_exempt__ = True
     __importable__ = False

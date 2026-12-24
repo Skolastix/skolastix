@@ -15,6 +15,8 @@ class CourseClassroomRequirement(Base):
     ou à un cours enfant.
     """
     __tablename__ = "course_classroom_requirements"
+    # Jamais dupliqué seul (architecture.md § 15.AM) : l'unicité porte sur le couple cours/salle (recopiée avec son cours).
+    __copyable__ = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Cours")})

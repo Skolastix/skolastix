@@ -71,4 +71,4 @@ class GroupTimetable(ModelExtension):
         },
     ]
 
-    courses = relationship("Course", secondary="course_groups", back_populates="groups", info={"after": "class_part_ids", "label": N_("Cours")})
+    courses = relationship("Course", secondary="course_groups", back_populates="groups", info={"copy": False, "after": "class_part_ids", "label": N_("Cours")})
