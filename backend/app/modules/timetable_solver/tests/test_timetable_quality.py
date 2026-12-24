@@ -155,3 +155,39 @@ def test_placement_issues_list_courses_breaking_a_strict_rule(db):
     assert issues[0].constraint_names.split("|") == ["Resource unavailability (strict)"]
     assert issues[0].rules == "Indisponibilité stricte"
     assert issues[0].description.startswith("HIST — 6A — ")  # matière, public, puis créneau
+
+
+def _adjust(db, student, course, mode):
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+    return StudentCourseAdjustment.create(db, {"student_id": student.id, "course_id": course.id, "mode": mode, "begin_date": date(2000, 1, 1)})
+
+
+def test_detached_student_gets_his_own_profile_and_gaps(db):
+    """Élève détaché (spec.md, « Élèves détachés ») : un profil à part, dont le cours ajouté compte
+    dans ses trous. L'élève sans demi-groupe (11h seulement) est détaché dans un cours à 8h, sans
+    classe : 8h-9h puis 11h-12h → 2h de trou ; ses camarades de profil n'en ont toujours aucun."""
+    ctx = _scaffold(db)
+    other = Teacher.create(db, {"code": "T2", "first_name": "Prof", "last_name": "Deux", "school_id": ctx["division"].school_id})
+    ulis = Course.create(db, {"school_id": ctx["division"].school_id, "duration_minutes": 60, "teacher_ids": [other.id], "timeslot_id": ctx["slots"][H08]})
+    alone = db.query(Student).filter(Student.first_name == "E3").one()
+    _adjust(db, alone, ulis, "DETACHED")
+    db.commit()
+    profiles = {p["name"]: p for p in student_profiles(db)}
+    adjusted = profiles["6A — aménagé : E3 Test"]
+    assert adjusted["added_course_ids"] == [ulis.id] and adjusted["student_count"] == 1
+    lines = {line.name: line for line in TimetableQualityLine.read(db) if line.resource_type == "student_profile"}
+    assert lines["6A — aménagé : E3 Test"].gap_minutes == 120
+    assert lines["6A — A"].gap_minutes == 120 and lines["6A — A"].student_count == 2
+
+
+def test_not_followed_course_leaves_the_profile_gaps(db):
+    """Cours non suivi : retiré des heures de l'élève. Un élève du demi-groupe A (8h, puis 11h : 2h
+    de trou) qui ne suit pas le cours de 11h n'a plus de trou ; l'autre élève de A garde les siens."""
+    ctx = _scaffold(db)
+    history = db.query(Course).filter(Course.timeslot_id == ctx["slots"][H11]).one()
+    student = db.query(Student).filter(Student.first_name == "E0").one()
+    _adjust(db, student, history, "NOT_FOLLOWED")
+    db.commit()
+    lines = {line.name: line for line in TimetableQualityLine.read(db) if line.resource_type == "student_profile"}
+    assert lines["6A — A — aménagé : E0 Test"].gap_minutes == 0
+    assert lines["6A — A"].gap_minutes == 120 and lines["6A — A"].student_count == 1

@@ -164,3 +164,43 @@ pub fn placement_issues(schedule: &Schedule) -> Vec<PlacementIssue> {
     }
     issues
 }
+
+/// Profil d'élèves aménagé (spec.md, « Élèves détachés ») : un cours ajouté est suivi même hors de
+/// la structure, un cours retiré ne l'est plus même s'il vise la classe.
+#[cfg(test)]
+mod tests {
+    use super::{profile_attends, QualityProfile};
+    use crate::course_placement::domain::Course;
+
+    fn course(id: usize, division_ids: Vec<usize>) -> Course {
+        Course {
+            id, parent_id: None, subject_id: None, duration_minutes: 60, period_mask: 0,
+            week_type_range: vec!["W".to_string()], week_type_choices: vec![0], week_type_choice_idx: Some(0),
+            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![],
+            division_ids, all_division_ids: vec![], leaf_classroom_ids: vec![],
+            class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
+            pedagogic_weight_total_x10: 0, original_timeslot_idx: None, is_pinned: false,
+            timeslot_idx: None,
+        }
+    }
+
+    fn profile(added: Vec<usize>, removed: Vec<usize>) -> QualityProfile {
+        QualityProfile { id: 1, division_id: 7, class_part_ids: vec![], added_course_ids: added, removed_course_ids: removed }
+    }
+
+    #[test]
+    fn structure_only_without_adjustments() {
+        assert!(profile_attends(&profile(vec![], vec![]), &course(1, vec![7])));
+        assert!(!profile_attends(&profile(vec![], vec![]), &course(2, vec![8])));
+    }
+
+    #[test]
+    fn added_course_is_attended_outside_the_structure() {
+        assert!(profile_attends(&profile(vec![2], vec![]), &course(2, vec![8])));
+    }
+
+    #[test]
+    fn removed_course_is_no_longer_attended() {
+        assert!(!profile_attends(&profile(vec![], vec![1]), &course(1, vec![7])));
+    }
+}

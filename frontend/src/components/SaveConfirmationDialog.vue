@@ -36,6 +36,7 @@
 import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
 import { saveConfirmationState as state, answerSaveConfirmation } from '../composables/useSaveConfirmation';
+import { $gettext } from '../i18n';
 </script>
 
 <style scoped>

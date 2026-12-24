@@ -4329,3 +4329,35 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
         ),
     )
 }
+
+/// Condition propre à `detached_student_conflict` (spec.md, « Élèves détachés ») : même élève ET
+/// périodes des deux lignes qui se recouvrent. Le reste de la règle (jour, semaine, période du
+/// cours, hiérarchie, chevauchement horaire) est partagé avec les autres conflits de ressources et
+/// déjà couvert ; la parité avec Timefold est vérifiée par `test_solver.py`.
+#[cfg(test)]
+mod detached_student_tests {
+    use super::check_detached_student_overlap;
+    use crate::course_placement::domain::DetachedStudent;
+
+    fn line(student_id: usize, begin_day: i64, end_day: i64) -> DetachedStudent {
+        DetachedStudent { student_id, begin_day, end_day }
+    }
+
+    #[test]
+    fn same_student_with_overlapping_lines_conflicts() {
+        assert!(check_detached_student_overlap(&[line(1, 0, 99_999_999)], &[line(1, 0, 99_999_999)]));
+        assert!(check_detached_student_overlap(&[line(1, 10, 20)], &[line(1, 20, 30)]));
+    }
+
+    #[test]
+    fn disjoint_line_periods_do_not_conflict() {
+        // Septembre à février dans un cours, mars à juin dans un autre au même créneau.
+        assert!(!check_detached_student_overlap(&[line(1, 10, 19)], &[line(1, 20, 30)]));
+    }
+
+    #[test]
+    fn different_students_or_no_student_do_not_conflict() {
+        assert!(!check_detached_student_overlap(&[line(1, 0, 99)], &[line(2, 0, 99)]));
+        assert!(!check_detached_student_overlap(&[], &[line(2, 0, 99)]));
+    }
+}
