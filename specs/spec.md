@@ -272,6 +272,7 @@ livrer ensuite, dans l'ordre que l'usage dictera.
 | Services | Enseignants en sous-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
 | Services | Enseignants en sur-service par rapport à leur obligation | `timetable_preparation` | à vérifier | ✔ |
 | Services | Disciplines dont les besoins dépassent les moyens (HSA nécessaires) au-delà des HSA allouées | `timetable_preparation` | à vérifier | ✔ |
+| Élèves | Élèves sans classe (inscrits mais pas encore affectés, voir §6ter « Élève sans classe ») | `base_school` | à corriger | |
 | Élèves | Groupes de spécialité sous leur seuil d'ouverture | `timetable_preparation` | à vérifier | |
 | Élèves | Élèves sans vœu de spécialité, ou dont un vœu n'est servi par aucun groupe | `timetable_preparation` | à corriger | |
 | Cours | Services dont les heures ne sont pas entièrement couvertes par des cours générés | `timetable_preparation` | à corriger | |
@@ -291,7 +292,8 @@ livrer ensuite, dans l'ordre que l'usage dictera.
 | Remontée STS-web | Anomalies bloquantes de l'audit d'export | `timetable_french` | bloquant | ✔ |
 | Remontée STS-web | Avertissements de l'audit d'export | `timetable_french` | à vérifier | ✔ |
 
-« Élèves sans classe », d'abord envisagé, est impossible : la classe d'un élève est obligatoire. Les
+« Élèves sans classe », d'abord écarté parce que la classe d'un élève était obligatoire, redevient un
+point à traiter : la classe est désormais facultative (§6ter, « Élève sans classe »). Les
 salles trop petites ou inadaptées sont des règles strictes du placement : elles apparaissent, avec leur
 libellé, dans la liste des cours en violation d'une règle stricte.
 
@@ -346,8 +348,8 @@ Première version, deux indicateurs principaux :
 **Dénominateur.** La moyenne porte sur toute la population, pas sur ceux qui ont des trous : un élève ou
 un enseignant sans aucun trou compte pour zéro et pèse dans la moyenne comme les autres. Un élève sans
 aucun cours placé compte aussi pour zéro : la moyenne n'a donc de sens qu'une fois le placement avancé,
-ce que la frise rend visible. Tous les élèves comptent (la classe d'un élève est obligatoire) ; seuls
-sont exclus les enseignants sans aucun cours (absents de l'emploi du temps de l'établissement). Le
+ce que la frise rend visible. Tous les élèves qui ont une classe comptent ; un élève sans classe, qui
+n'a pas encore d'emploi du temps, n'est pas compté, pas plus que les enseignants sans aucun cours (absents de l'emploi du temps de l'établissement). Le
 nombre retenu au dénominateur est affiché sous la moyenne (« sur 812 »).
 
 Le **trou hebdomadaire** a la définition de BR-003 : temps libre entre le premier et le dernier cours de
@@ -421,7 +423,8 @@ affectation). Rien ne disait par où commencer ni ce qui restait à faire. La ru
   inverse, les cours générés n'auraient pas les enseignants affectés ensuite. L'assistant d'affectation
   est rangé avec les services, qu'il complète : l'étape « Services » est terminée quand chaque service
   a son enseignant, à la main ou par l'assistant ;
-- **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes ;
+- **Élèves à regrouper / séparer avant Affecter les élèves aux classes**, qui lit ces contraintes et
+  donne une classe aux élèves qui n'en ont pas encore (§6ter, « Élève sans classe ») ;
   **Affecter les élèves aux classes avant Générer les groupes de spécialité**, qui répartit les élèves
   de chaque classe ;
 - **Générer les groupes de spécialité** crée des services (un par groupe) : il faut revenir ensuite au
@@ -1262,7 +1265,7 @@ deux niveaux (hard, soft).
 >
 > Le mode retenu vaut **partout de la même façon** : calculs de placement et d'optimisation, score de l'emploi du temps, aide au placement (heatmap), alerte après un déplacement manuel, tableau de bord. Il n'y a pas d'état caché : aucun assistant ne modifie le réglage. Les assistants « Placement automatique » et « Optimiser l'emploi du temps » se contentent d'afficher, quand au moins un service est paramétré, le mode qui va s'appliquer et sa raison (« Demi-pension évaluée par classe : 12 élèves n'ont pas encore de classe »), avec un lien vers le réglage.
 >
-> *Dépendance* : le critère « aucun élève sans classe » suppose que la classe d'un élève devienne facultative (élèves importés de SIECLE avant leur affectation, puis placés par l'assistant « Affecter les élèves aux classes »), ce qui n'est pas encore le cas : `Student.division_id` est aujourd'hui obligatoire. Tant que ce chantier n'est pas fait, le mode automatique se réduit à « au moins un élève dans l'établissement ».
+> *Dépendance* : le critère « aucun élève sans classe » suppose que la classe d'un élève soit facultative (§6ter, « Élève sans classe », spécifié mais pas encore implémenté). Tant que `Student.division_id` reste obligatoire, le mode automatique se réduit à « au moins un élève dans l'établissement ».
 >
 > **Principe d'évaluation : au plus près de l'emploi du temps réellement vécu.** La règle ne s'évalue jamais sur un emploi du temps « aplati » qui superposerait des cours ne se déroulant pas ensemble. Elle s'évalue sur chaque **emploi du temps réel**, défini par trois axes :
 > 1. **qui** : l'enseignant ; pour une classe, la classe entière (mode « par classe ») ou chacun de ses profils d'élèves (mode « par élèves ») ;
@@ -2087,11 +2090,11 @@ Lien d'incompatibilité logique. L'existence d'un lien entre deux parties de cla
 > - **Validation de suppression (Surcharge delete) :** Un utilisateur ne peut supprimer un lien d'incompatibilité que si et seulement si l'intersection des élèves inscrits dans les deux parties de classe est vide (aucun élève n'est membre des deux parties à la fois).
 
 ### 6ter. Student (Élève)
-Représente un élève physique inscrit dans l'établissement, rattaché à une division, à un MEF (sa formation propre), et éventuellement à plusieurs parties de classe.
+Représente un élève physique inscrit dans l'établissement, rattaché à un MEF (sa formation propre), en général à une division, et éventuellement à plusieurs parties de classe.
 *   `id` : Clé primaire (Entier)
 *   `first_name` : Prénom de l'élève (Chaîne, max 50 car.)
 *   `last_name` : Nom de l'élève (Chaîne, max 50 car.)
-*   `division_id` : Clé étrangère vers la **Division** (Entier)
+*   `division_id` : Clé étrangère **optionnelle** vers la **Division** (Entier, `SET NULL`). Vide = **élève sans classe**, voir ci-dessous.
 *   `mef_id` : Clé étrangère vers le **MEF** (formation) de l'élève (Entier). Distinct de la Division : c'est ce qui permet de distinguer, au sein d'une même classe physique, les élèves de formations différentes (ex: double-niveau, MEF Général / MEF SEGPA).
 *   `tutor_id` : Clé étrangère optionnelle vers le **Teacher** tuteur de l'élève (Entier, relation N-à-1, `SET NULL`)
 *   `regime_id` : Clé étrangère optionnelle vers le **RefRegime** de l'élève (Entier, `SET NULL`) : demi-pensionnaire (`DP`), interne (`DI`, rattaché à `DP`) ou externe (`EX`). Importé de SIECLE (`CODE_REGIME`).
@@ -2099,10 +2102,20 @@ Représente un élève physique inscrit dans l'établissement, rattaché à une 
 
 > **Contraintes d'intégrité de Student :**
 > - **Unicité de partition :** Un élève ne peut pas appartenir à deux parties de classe différentes de la même partition (les parties d'une même partition étant disjointes par nature).
-> - **Cohérence de division :** Un élève ne peut appartenir qu'à des parties de classe associées à sa propre division (c'est-à-dire que le `division_id` de la partition d'attachement doit correspondre au `division_id` de l'élève).
-> - **Cohérence MEF/Division :** Le `mef_id` de l'élève doit obligatoirement correspondre à l'un des MEF liés à sa Division via un enregistrement **MefDivision** existant.
+> - **Cohérence de division :** Un élève ne peut appartenir qu'à des parties de classe associées à sa propre division (c'est-à-dire que le `division_id` de la partition d'attachement doit correspondre au `division_id` de l'élève). Un élève sans classe n'appartient donc à aucune partie de classe.
+> - **Cohérence MEF/Division :** Quand l'élève a une classe, son `mef_id` doit obligatoirement correspondre à l'un des MEF liés à sa Division via un enregistrement **MefDivision** existant. Sans classe, seul le MEF est exigé.
 >
 > Pour suivre un cours hors de sa classe (ULIS, UPE2A, inclusion), l'élève y est **détaché** : voir « Élèves détachés et aménagements d'emploi du temps » (section Requirements), qui laisse la cohérence de division inchangée.
+
+> **Élève sans classe** — *spécifié le 2026-12-24, pas encore implémenté.* À la pré-rentrée, les élèves sont connus avant d'être affectés à une classe : SIECLE livre les nouveaux inscrits avec leur MEF mais sans classe, et c'est l'assistant « Affecter les élèves aux classes » qui doit la leur donner. La classe d'un élève est donc facultative ; son MEF, qui dit dans quel niveau et quelle formation il entre, reste obligatoire.
+> - **Import SIECLE** : un élève que le fichier ne rattache à aucune classe (pas de structure de type D) est **créé sans classe**, au lieu d'être écarté comme aujourd'hui, pourvu que son MEF existe dans la base. Ses groupes restent écartés, comme aujourd'hui : on ne peut pas rattacher à un groupe un élève sans classe.
+> - **Affecter les élèves aux classes** : le périmètre de l'assistant (les élèves des MEF du niveau choisi) comprend les élèves sans classe, qu'il place dans les classes liées à leur MEF, en même temps qu'il peut redistribuer les autres. C'est le moyen normal de donner une classe à un nouvel inscrit ; la fiche de l'élève permet aussi de la choisir à la main.
+> - **Changement ou retrait de classe** : quand la classe d'un élève change ou est vidée, ses appartenances ouvertes aux parties de son ancienne classe sont closes (date de fin), puisqu'il ne peut appartenir qu'aux parties de sa classe.
+> - **Suppression d'une classe** : ses élèves ne sont plus supprimés avec elle (l'ancien `CASCADE`) ; ils redeviennent **sans classe** (`SET NULL`), et leurs appartenances aux parties de cette classe disparaissent avec elles.
+> - **Emploi du temps** : un élève sans classe ne suit que les cours où il est détaché, le cas échéant ; son emploi du temps est sinon vide. Les listes d'élèves d'une classe, les profils d'élèves et la génération des groupes de spécialité (qui répartit les élèves de chaque classe) l'ignorent ; l'assistant de génération des groupes de spécialité signale le nombre d'élèves du niveau encore sans classe.
+> - **Export SIECLE** : l'élève est exporté sans classe.
+> - **Tableau de bord** : le point à traiter « Élèves sans classe » (étape Élèves) les compte, et les moyennes de trous par élève ne comptent que les élèves qui ont une classe.
+> - **Demi-pension** : en mode « Automatique », la demi-pension est évaluée par élèves seulement quand il n'y a plus aucun élève sans classe (BR-006, « Choix du mode »).
 
 ### 6quater. StudentSpecialtyChoice (Vœu de spécialité)
 Vœu de spécialité d'un élève (réforme du lycée) : une matière de spécialité classée par rang de préférence — alimente le calcul des parcours et la génération des groupes de spécialité (voir `architecture.md` §21). Exposé sur **Student** via le widget générique `many2many_ordered_list` (même patron que `Mef.mef_services`, 4bis).
