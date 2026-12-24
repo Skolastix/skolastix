@@ -139,13 +139,15 @@ class PlanningDivision:
 
 @dataclass
 class PlanningHalfBoardDay:
-    """Demi-pension, règle 2 (capacité) : un jour, ses services pour les classes à plat [début, fin,
-    capacité (-1 = illimitée), ...] et les places des profils ce jour-là à plat [profil, places, ...].
-    Miroir de `HalfBoardDay` (domain.rs)."""
+    """Demi-pension, règle 2 (capacité) et équilibrage : un jour, ses services pour les classes à plat
+    [début, fin, capacité (-1 = illimitée), ...] et les places des profils ce jour-là à plat [profil,
+    places, ...] ; `balance` = paramètre « équilibrer automatiquement ». Miroir de `HalfBoardDay`
+    (domain.rs)."""
     id: int
     day: int
     windows: List[int] = field(default_factory=list)
     seats: List[int] = field(default_factory=list)
+    balance: bool = False
 
 
 @dataclass
@@ -477,6 +479,7 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         division_half_board(constraint_factory),
         teacher_half_board(constraint_factory),
         half_board_capacity(constraint_factory),
+        half_board_balance(constraint_factory),
     ]
 
 
@@ -1292,28 +1295,19 @@ def _half_board_unplaced(units: list, capacities: list) -> int:
     return total - best
 
 
-def _half_board_capacity_penalty(rows: list, flat_windows: list, flat_seats: list) -> int:
-    """
-    Pénalité de la règle 2 de la demi-pension (capacité) pour UN jour, en points hard : `rows` =
-    (profils du cours, début, durée, semaine, masque de périodes). Pire semaine et pire tranche,
-    1000 points par élève sans place. Miroir de `half_board_capacity_penalty` (constraints.rs).
-    Boucles simples : voir `_windows`.
-    """
-    windows = _windows(flat_windows)
+def _half_board_seats(flat_seats: list) -> list:
     seats = []
     i = 0
     while i + 1 < len(flat_seats):
         seats.append((flat_seats[i], flat_seats[i + 1]))
         i += 2
-    limited = False
-    for w in windows:
-        if w[2] >= 0:
-            limited = True
-    if not limited or len(seats) == 0:
-        return 0
-    capacities = []
-    for w in windows:
-        capacities.append(w[2])
+    return seats
+
+
+def _half_board_day_units(rows: list, windows: list, seats: list) -> list:
+    """Unités (places, masque des services libres) de chaque semaine réelle et de chaque tranche d'UN
+    jour, communes à la règle 2 et à l'équilibrage. Miroir de `half_board_day_units` (constraints.rs).
+    Boucles simples : voir `_windows`."""
     bits = []
     for row in rows:
         if row[4] != 0:
@@ -1325,7 +1319,7 @@ def _half_board_capacity_penalty(rows: list, flat_windows: list, flat_seats: lis
         slices.append(b)
     if len(slices) == 0:
         slices.append(-1)
-    worst = 0
+    result = []
     for week in ("A", "B"):
         for bit in slices:
             present = []
@@ -1344,8 +1338,95 @@ def _half_board_capacity_penalty(rows: list, flat_windows: list, flat_seats: lis
                     if not busy:
                         free |= 1 << index
                 units.append((count, free))
-            worst = max(worst, _half_board_unplaced(units, capacities))
+            result.append(units)
+    return result
+
+
+def _half_board_capacity_penalty(rows: list, flat_windows: list, flat_seats: list) -> int:
+    """
+    Pénalité de la règle 2 de la demi-pension (capacité) pour UN jour, en points hard : `rows` =
+    (profils du cours, début, durée, semaine, masque de périodes). Pire semaine et pire tranche,
+    1000 points par élève sans place. Miroir de `half_board_capacity_penalty` (constraints.rs).
+    """
+    windows = _windows(flat_windows)
+    seats = _half_board_seats(flat_seats)
+    limited = False
+    for w in windows:
+        if w[2] >= 0:
+            limited = True
+    if not limited or len(seats) == 0:
+        return 0
+    capacities = []
+    for w in windows:
+        capacities.append(w[2])
+    worst = 0
+    for units in _half_board_day_units(rows, windows, seats):
+        worst = max(worst, _half_board_unplaced(units, capacities))
     return worst * 1000
+
+
+def _half_board_min_max_load(units: list, capacities: list, low: int) -> int:
+    """Charge du service le plus rempli dans la répartition la plus égale possible, sans laisser plus
+    d'élèves sans place que la règle 2 seule. Miroir de `half_board_min_max_load` (constraints.rs)."""
+    total = 0
+    for seats, free in units:
+        if free != 0:
+            total += seats
+    base = _half_board_unplaced(units, capacities)
+    lo = min(low, total)
+    hi = total
+    while lo < hi:
+        mid = lo + (hi - lo) // 2
+        capped = []
+        for cap in capacities:
+            capped.append(mid if cap < 0 else min(cap, mid))
+        if _half_board_unplaced(units, capped) <= base:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+def _half_board_balance_excess(units: list, capacities: list) -> int:
+    """Écart à l'équilibre d'une semaine et d'une tranche. Miroir de `half_board_balance_excess`
+    (constraints.rs)."""
+    k = min(len(capacities), 16)
+    total = 0
+    for seats, free in units:
+        if free != 0:
+            total += seats
+    if k < 2 or total == 0:
+        return 0
+    all_free = (1 << k) - 1
+    ideal_units = []
+    for seats, free in units:
+        ideal_units.append((seats, all_free if free != 0 else 0))
+    even = (total + k - 1) // k
+    ideal = _half_board_min_max_load(ideal_units, capacities, even)
+    reached = _half_board_min_max_load(units, capacities, even)
+    return max(reached - ideal, 0)
+
+
+# Poids de l'équilibrage, en points medium par élève au-delà de l'équilibre (HALF_BOARD_BALANCE_WEIGHT,
+# constraints.rs) ; recopié tel quel dans `_half_board_balance_penalty` (traduction Timefold).
+HALF_BOARD_BALANCE_WEIGHT = 2
+
+
+def _half_board_balance_penalty(rows: list, flat_windows: list, flat_seats: list) -> int:
+    """Pénalité de l'équilibrage des services pour UN jour, en points medium : pire semaine et pire
+    tranche, 2 points par élève au-delà de l'équilibre. Miroir de `half_board_balance_penalty`
+    (constraints.rs)."""
+    windows = _windows(flat_windows)
+    seats = _half_board_seats(flat_seats)
+    if len(windows) < 2 or len(seats) == 0:
+        return 0
+    capacities = []
+    for w in windows:
+        capacities.append(w[2])
+    worst = 0
+    for units in _half_board_day_units(rows, windows, seats):
+        worst = max(worst, _half_board_balance_excess(units, capacities))
+    return worst * 2
 
 
 def half_board_capacity(constraint_factory: ConstraintFactory) -> Constraint:
@@ -1366,6 +1447,28 @@ def half_board_capacity(constraint_factory: ConstraintFactory) -> Constraint:
         .penalize(HardMediumSoftScore.ONE_HARD,
                   lambda day_id, rows, day: _half_board_capacity_penalty(rows, day.windows, day.seats))
         .as_constraint("Half board capacity")
+    )
+
+
+def half_board_balance(constraint_factory: ConstraintFactory) -> Constraint:
+    """Demi-pension, équilibrage des services (paramètre HALF_BOARD_BALANCE), regroupé par jour,
+    préférence souple. Miroir de `half_board_balance` (constraints.rs)."""
+    return (
+        constraint_factory.for_each(PlanningHalfBoardDay)
+        .filter(lambda day: day.balance)
+        .join(PlanningCourse, Joiners.filtering(lambda day, course: course.timeslot is not None
+                                                and course.timeslot.day_of_week == day.day
+                                                and len(course.half_board_profile_ids) > 0))
+        .group_by(
+            lambda day, course: day.id,
+            ConstraintCollectors.to_list(lambda day, course:
+                (course.half_board_profile_ids, course.timeslot.minutes_from_midnight, course.duration_minutes,
+                 course.week_type, course.period_mask))
+        )
+        .join(PlanningHalfBoardDay, Joiners.equal(lambda day_id, rows: day_id, lambda day: day.id))
+        .penalize(HardMediumSoftScore.ONE_MEDIUM,
+                  lambda day_id, rows, day: _half_board_balance_penalty(rows, day.windows, day.seats))
+        .as_constraint("Half board balance")
     )
 
 

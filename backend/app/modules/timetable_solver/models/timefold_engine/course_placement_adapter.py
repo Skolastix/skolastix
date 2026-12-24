@@ -29,9 +29,10 @@ from backend.app.modules.timetable_solver.models.timefold_engine.constraints imp
 
 
 def _half_board_days(data) -> list:
-    """Demi-pension, règle 2 : mêmes jours que `impl From<ScheduleInput>` (domain.rs) — rien sans
-    capacité renseignée."""
-    if not any(s.for_divisions and s.capacity is not None for s in data.half_board_services):
+    """Demi-pension, règle 2 et équilibrage : mêmes jours que `impl From<ScheduleInput>` (domain.rs)
+    — rien sans capacité renseignée ni équilibrage."""
+    balance = bool(data.half_board_balance)
+    if not balance and not any(s.for_divisions and s.capacity is not None for s in data.half_board_services):
         return []
     days = []
     for day in range(1, 8):
@@ -45,7 +46,7 @@ def _half_board_days(data) -> list:
             if count > 0:
                 seats += [p.id, count]
         if windows and seats:
-            days.append(PlanningHalfBoardDay(id=day, day=day, windows=windows, seats=seats))
+            days.append(PlanningHalfBoardDay(id=day, day=day, windows=windows, seats=seats, balance=balance))
     return days
 
 

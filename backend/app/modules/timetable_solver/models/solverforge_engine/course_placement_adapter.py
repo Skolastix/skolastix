@@ -170,6 +170,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             ],
             exempt_teacher_ids=list(data.half_board_exempt_teacher_ids),
             exempt_division_ids=list(data.half_board_exempt_division_ids),
+            balance=bool(data.half_board_balance),
         )
 
     return SolverForgeCoursePlacementProblem(
@@ -225,6 +226,7 @@ def _half_board_to_json(half_board) -> Optional[dict]:
         "profiles": [vars(p) for p in half_board.profiles],
         "exempt_teacher_ids": list(half_board.exempt_teacher_ids),
         "exempt_division_ids": list(half_board.exempt_division_ids),
+        "balance": bool(getattr(half_board, "balance", False)),
     }
 
 

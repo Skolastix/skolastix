@@ -359,6 +359,8 @@ struct PyHalfBoard {
     profiles: Vec<PyHalfBoardProfile>,
     exempt_teacher_ids: Vec<usize>,
     exempt_division_ids: Vec<usize>,
+    // Paramètre HALF_BOARD_BALANCE (équilibrage des services).
+    balance: bool,
 }
 
 impl From<PyHalfBoard> for HalfBoardInput {
@@ -384,6 +386,7 @@ impl From<PyHalfBoard> for HalfBoardInput {
                 .collect(),
             exempt_teacher_ids: h.exempt_teacher_ids,
             exempt_division_ids: h.exempt_division_ids,
+            balance: h.balance,
         }
     }
 }

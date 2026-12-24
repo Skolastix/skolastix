@@ -93,9 +93,10 @@ pub type HalfBoardWindow = (i64, i64, i64);
 /// les fenêtres des services qui accueillent les classes. Les cours qui le concernent portent son
 /// id (`Course::half_board_profile_ids`). Construit par `impl From<ScheduleInput>` à partir de
 /// `HalfBoardInput` ; jamais construit sans service.
-/// Demi-pension, règle 2 (spec.md BR-006) : un jour de la semaine, ses services pour les classes
-/// `(début, fin, capacité)` (capacité `-1` = illimitée) et les places des profils ce jour-là
-/// `(profil, places)`. La contrainte `half_board_capacity` regroupe les cours placés par jour.
+/// Demi-pension, règle 2 et équilibrage (spec.md BR-006) : un jour de la semaine, ses services pour
+/// les classes `(début, fin, capacité)` (capacité `-1` = illimitée) et les places des profils ce
+/// jour-là `(profil, places)`. Les contraintes `half_board_capacity` et `half_board_balance`
+/// regroupent les cours placés par jour ; `balance` = paramètre « équilibrer automatiquement ».
 #[derive(serde::Serialize, serde::Deserialize)]
 #[problem_fact]
 pub struct HalfBoardDay {
@@ -104,6 +105,8 @@ pub struct HalfBoardDay {
     pub day: i64,
     pub windows: Vec<(i64, i64, i64)>,
     pub seats: Vec<(usize, i64)>,
+    #[serde(default)]
+    pub balance: bool,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -892,6 +895,9 @@ pub struct HalfBoardInput {
     pub profiles: Vec<HalfBoardProfileInput>,
     pub exempt_teacher_ids: Vec<usize>,
     pub exempt_division_ids: Vec<usize>,
+    /// Paramètre HALF_BOARD_BALANCE : répartir les élèves également entre les services du jour.
+    #[serde(default)]
+    pub balance: bool,
 }
 
 
@@ -925,9 +931,10 @@ impl From<ScheduleInput> for Schedule {
                 seats_by_day: p.seats_by_day.clone(),
             })
             .collect();
-        // Règle 2 : sans aucune capacité renseignée, aucun jour n'est produit (règle sans effet).
+        // Règle 2 et équilibrage : sans capacité renseignée ni équilibrage, aucun jour n'est produit
+        // (règles sans effet).
         let mut half_board_days = Vec::new();
-        if half_board.services.iter().any(|s| s.for_divisions && s.capacity.is_some()) {
+        if half_board.balance || half_board.services.iter().any(|s| s.for_divisions && s.capacity.is_some()) {
             for day in 1..=7i64 {
                 let windows: Vec<(i64, i64, i64)> = half_board
                     .services
@@ -942,7 +949,7 @@ impl From<ScheduleInput> for Schedule {
                     .filter(|(_, n)| *n > 0)
                     .collect();
                 if !windows.is_empty() && !seats.is_empty() {
-                    half_board_days.push(HalfBoardDay { id: day as usize, day, windows, seats });
+                    half_board_days.push(HalfBoardDay { id: day as usize, day, windows, seats, balance: half_board.balance });
                 }
             }
         }

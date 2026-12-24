@@ -191,6 +191,7 @@ HARD_CONSTRAINT_LABELS = {
     "Course day overflow": N_("Déborde de la journée"),
     "Division half board": N_("Demi-pension : aucun service libre (classe)"),
     "Teacher half board": N_("Demi-pension : aucun service libre (enseignant)"),
+    "Half board capacity": N_("Demi-pension : élèves sans place au réfectoire"),
 }
 
 

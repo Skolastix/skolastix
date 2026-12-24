@@ -351,3 +351,65 @@ class TestRegle2Capacite:
         # Lundi : A et B (C ne mange que le mercredi, D externe, E sans régime) → 1 de trop ;
         # mercredi : A et C → 1 de trop.
         assert _hard(explanation, "Half board capacity") == -2000
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+class TestEquilibrage:
+    """Paramètre HALF_BOARD_BALANCE : préférence souple, 2 points medium par élève au-delà de
+    l'équilibre atteignable si tous les élèves étaient libres à tous les services."""
+
+    def _class(self, b, code, count):
+        division = b.division(code)
+        division.update(b.db, {"student_count": count})
+        return division
+
+    def _two_classes_busy_at_second_service(self, db):
+        b = _Builder(db)
+        for code in ("6A", "6B"):
+            b.course(MON, H12_30, H13_30, division_ids=[self._class(b, code, 60).id])
+        return b
+
+    def test_desactive_aucune_penalite(self, db, engine):
+        _services(db)
+        self._two_classes_busy_at_second_service(db)
+        assert _medium(_explain(engine, db), "Half board balance") == 0
+
+    def test_toutes_les_classes_au_meme_service(self, db, engine):
+        set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
+        _services(db)
+        self._two_classes_busy_at_second_service(db)
+        # 120 élèves au 1er service, 0 au 2e : 60 élèves au-delà de l'équilibre (60 / 60).
+        assert _medium(_explain(engine, db), "Half board balance") == -120
+
+    def test_une_classe_par_service(self, db, engine):
+        set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
+        _services(db)
+        b = _Builder(db)
+        b.course(MON, H12_30, H13_30, division_ids=[self._class(b, "6A", 60).id])
+        b.course(MON, H11_30, H12_30, division_ids=[self._class(b, "6B", 60).id])
+        assert _medium(_explain(engine, db), "Half board balance") == 0
+
+    def test_classes_entieres_25_26_27(self, db, engine):
+        set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
+        _services(db)
+        b = _Builder(db)
+        b.course(MON, H12_30, H13_30, division_ids=[self._class(b, "6A", 25).id])
+        b.course(MON, H12_30, H13_30, division_ids=[self._class(b, "6B", 26).id])
+        b.course(MON, H11_30, H12_30, division_ids=[self._class(b, "6C", 27).id])
+        # 51 / 27 au lieu de 39 / 39 : 12 élèves d'écart, une préférence et non 12 000 points stricts.
+        explanation = _explain(engine, db)
+        assert _medium(explanation, "Half board balance") == -24
+        assert _hard(explanation, "Half board capacity") == 0
+
+    def test_combine_avec_la_capacite(self, db, engine):
+        set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
+        for name, start in (("1er service", H11_30), ("2e service", H12_30)):
+            HalfBoardService.create(db, {"name": name, "start_minutes_after_midnight": start, "duration_minutes": 60,
+                                         "days_of_week": [1, 2, 3, 4, 5], "capacity": 100})
+        db.commit()
+        self._two_classes_busy_at_second_service(db)
+        # 120 élèves libres au seul 1er service (100 places) : 20 sans place (règle 2) ; le 1er
+        # service plein à 100 contre 60 à l'équilibre : 40 élèves d'écart.
+        explanation = _explain(engine, db)
+        assert _hard(explanation, "Half board capacity") == -20_000
+        assert _medium(explanation, "Half board balance") == -80

@@ -273,9 +273,25 @@ msgid "Demi-pension : aucun service libre (enseignant)"
 msgstr "Half board: no free service (teacher)"
 
 #: src/modules/timetable_solver/solver.ts
+msgid "Demi-pension : élèves sans place au réfectoire"
+msgstr "Half board: students without a seat in the canteen"
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Demi-pension : services déséquilibrés"
+msgstr "Half board: unbalanced services"
+
+#: src/modules/timetable_solver/solver.ts
 msgid "Ce déplacement prive une classe ou un groupe d'élèves de tout service de demi-pension libre ce jour-là."
 msgstr "This move leaves a class or group of students without any free half-board service that day."
 
 #: src/modules/timetable_solver/solver.ts
 msgid "Ce déplacement prive le professeur de tout service de demi-pension libre ce jour-là."
 msgstr "This move leaves the teacher without any free half-board service that day."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Ce déplacement laisse des élèves sans place dans les services de demi-pension ce jour-là."
+msgstr "This move leaves students without a seat in the half-board services that day."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Ce déplacement déséquilibre la fréquentation des services de demi-pension ce jour-là."
+msgstr "This move unbalances attendance across the half-board services that day."
