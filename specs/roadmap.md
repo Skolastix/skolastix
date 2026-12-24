@@ -36,6 +36,10 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Demi-pension : garantir à chaque classe et à chaque enseignant un service de repas libre,
       sans en imposer l'heure, et respecter la capacité de chaque service en élèves — fait le
       2026-12-24 (`spec.md`, BR-006 ; `archive/plan_demi_pension.md`)
+    - Sites distants : temps de trajet entre sites, changement de site aux seules pauses, nombre
+      maximal de changements de site par jour et par semaine (enseignants, classes), site d'un
+      cours déduit de ses salles (un seul site par groupe de salles) — spécifié le 2026-12-24,
+      non implémenté (`spec.md`, BR-007, cinq lots ; tous les choix tranchés)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

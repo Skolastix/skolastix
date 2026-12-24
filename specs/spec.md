@@ -1212,7 +1212,7 @@ deux niveaux (hard, soft).
 
 **BR-003: Respect des Limites de Travail et Logistiques (ResourceConstraints)**
 > **Nature : Majoritairement 🔴 Hard Rule (Stricte)**
-> Les contraintes structurelles définies par ressource (ex: Max heures par jour, limitation du nombre de demi-journées, temps de trajet inter-sites) garantissent la viabilité légale, logistique et physiologique de l'emploi du temps. 
+> Les contraintes structurelles définies par ressource (ex: Max heures par jour, limitation du nombre de demi-journées, temps de trajet inter-sites — voir **BR-007**) garantissent la viabilité légale, logistique et physiologique de l'emploi du temps. 
 > Ces plafonds sont des règles absolues que le solveur doit respecter intégralement sous peine d'échec de la validation.
 > *Note d'optimisation : Seuls certains paramètres qualitatifs liés au confort agissent comme des règles souples (🟢 Soft, niveau medium du score). C'est le cas des **trous** (`max_gap_hours_per_week`, enseignants et classes) : le trou d'une journée est le temps libre entre le premier et le dernier cours de la ressource (jamais les bords de journée), sommé sur la semaine, et calculé séparément pour la semaine A et la semaine B (la pire des deux est retenue). Chaque minute de trou est pénalisée, même sous le seuil ; la part qui dépasse `max_gap_hours_per_week` l'est dix fois plus.*
 > *Demi-pension (BR-006) : pour une ressource soumise à la demi-pension et non dispensée, le trou d'une journée est diminué du temps du repas. Parmi les services qui la concernent ce jour-là, on retient ceux pendant lesquels elle est entièrement libre et qui se situent entre son premier et son dernier cours ; la durée du plus long est déduite du trou. Seul le temps libre au-delà reste un trou : avec des services d'une heure, une coupure de 12h30 à 13h30 ne compte pas, une coupure de 11h30 à 13h30 compte pour une heure.*
@@ -1264,7 +1264,7 @@ deux niveaux (hard, soft).
 >
 > Le mode « par classe » est **prudent** : il garantit que tout le monde peut déjeuner, mais il est plus contraignant que la réalité. Une classe dédoublée au midi (G1 en cours de 11h30 à 12h30, G2 de 12h30 à 13h30) est en défaut, alors que chaque élève a un service libre ; et une classe compte pour tout son effectif, externes compris. Le mode « par élèves » lève ces deux excès, à condition que la répartition soit à jour.
 >
-> **Choix du mode : un réglage visible.** Le mode est un paramètre système, un seul pour toute la base : **Paramètres > Config globale**, « [Demi-pension] : mode d'évaluation des classes » (`HALF_BOARD_EVALUATION_MODE`). Trois valeurs :
+> **Choix du mode : un réglage visible.** Le mode est un paramètre système, un seul pour toute la base : **Paramètres > Config globale**, « [Demi-pension] : mode d'évaluation des classes » (`HALF_BOARD_EVALUATION_MODE`). Ce réglage vaut aussi pour les règles de trajet entre sites (**BR-007**, « Classes : par classe ou par élèves ») : il sera renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) au lot 1 de BR-007, sans changer de valeur. Trois valeurs :
 > - **Automatique** (par défaut) : le mode se déduit des données, à chaque évaluation, **établissement par établissement**. C'est le mode « par élèves » pour un établissement qui compte au moins un élève et **aucun élève sans classe** (un élève sans classe appartient à l'établissement de son MEF), le mode « par classe » sinon. Tant que la rentrée n'est pas faite (élèves pas encore importés, ou importés mais pas encore affectés à une classe), le calcul reste donc prudent ; il devient précis de lui-même une fois les classes peuplées. Dans une cité scolaire, le collège peut ainsi être évalué par élèves pendant que le lycée, pas encore réparti, l'est encore par classe ;
 > - **Par classe** : force le mode prudent pour tous les établissements, par exemple tant que la répartition des élèves dans les groupes n'est pas terminée ;
 > - **Par élèves** : force le mode précis pour tous les établissements.
@@ -1343,6 +1343,130 @@ deux niveaux (hard, soft).
 > 16. **Given** en mode « par élèves » une classe de 25 élèves dont 5 sans régime renseigné et 20 demi-pensionnaires, **When** les places sont comptées, **Then** elle occupe 20 places, et le lancement du calcul affiche un avertissement mentionnant les 5 élèves sans régime.
 > 17. **Given** deux services de 100 places et les 6e A, B, C et D de l'exemple ci-dessus (effectif prévisionnel 40 chacune), toutes libres seulement pendant le 2e service, **When** le score est calculé, **Then** la règle 1 ne pénalise aucune classe et la règle 2 pénalise 60 élèves (60 000 points hard), dans le même score. **When** la 6e C est rendue libre pendant le 1er service, **Then** la pénalité de la règle 2 tombe à 20 élèves (20 000 points hard).
 > 18. **Given** le réglage « Automatique » et un établissement dont tous les élèves ont une classe, **When** le score est calculé, **Then** la demi-pension est évaluée par élèves ; **Given** au moins un élève sans classe, **Then** elle est évaluée par classe. **Given** le réglage « Par classe », **When** tous les élèves ont une classe, **Then** elle reste évaluée par classe. Dans tous les cas, l'assistant « Placement automatique » affiche le mode retenu et sa raison, et le score, l'aide au placement et le calcul utilisent le même mode.
+
+**BR-007: Sites distants — temps de trajet et changements de site**
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'une donnée de site la déclenche** (un temps de trajet, un moment de changement « aux pauses » ou un nombre maximal de changements) — *spécifiée le 2026-12-24, non implémentée ; choix tranchés le 2026-12-24 (en fin de règle).*
+>
+> **Besoin** : un établissement réparti sur plusieurs sites (bâtiments éloignés, annexe, gymnase municipal, lycée professionnel associé) doit laisser à un enseignant ou à une classe le temps d'aller d'un site à l'autre entre deux cours, et limiter le nombre de ces déplacements. Sans cette règle, le calcul automatique peut placer un cours au site principal de 9h00 à 10h00 puis un cours à l'annexe à 10h00, et l'enseignant comme la classe arrivent en retard.
+>
+> **Référence : ce que fait EDT** (Index Éducation, guide pratique 2023 p. 62-63 et base de connaissance en ligne, fiches 1485-175, 51-6877, 54-1964 et 54-183, consultées le 2026-12-24) :
+>
+> | Fonction d'EDT | Ce que nous retenons |
+> |---|---|
+> | Interrupteur « Activer » la gestion des sites (Paramètres > Établissement > Sites) | Pas d'interrupteur : la règle s'applique dès qu'un paramètre la déclenche, comme la demi-pension (BR-006). Pas d'état caché. |
+> | Liste des sites, avec une couleur facultative | Idem (`Site.color`). |
+> | Tableau des trajets inter-sites, une durée **par sens** (A → B et B → A), par pas de 30 minutes, 0h00 possible | Une seule ligne par couple de sites, valable dans les deux sens (décidé le 2026-12-24) : le cas d'un trajet plus long dans un sens est rare, et l'on saisit alors la durée la plus longue. Durée en minutes. |
+> | Par couple et par sens, « Permettre le changement » pour les professeurs/personnels et pour les classes : « À tout moment », « Aux récréations », « Aux pauses » | Par couple (les deux sens), pour les enseignants et pour les classes : « À tout moment » ou « Aux pauses », les pauses étant les récréations et la césure de midi déjà paramétrées. |
+> | Jusqu'à trois heures de pause par public (Pause 1, 2, 3) | Non repris : les récréations et la césure de midi de la grille horaire en tiennent lieu (décidé le 2026-12-24). |
+> | Nombre maximal de changements de site par jour et par semaine, valeur par défaut pour les professeurs/personnels et pour les classes | Pas de valeur par défaut globale (décidé le 2026-12-24) : le maximum est propre à chaque enseignant et à chaque classe, dans sa fiche de contraintes, comme les autres maximums (heures par jour, demi-journées…). Pour le donner à tous, on utilise la modification groupée de la liste. |
+> | Valeur propre à un enseignant (par jour, par semaine), ou dispense des contraintes de site pour cet enseignant | Maximum par enseignant **et par classe** (`ResourceConstraint`, ligne précédente). **Pas de dispense** (décidé le 2026-12-24) : personne ne se téléporte, le temps de trajet vaut pour tous. Une ressource sans maximum n'a pas de limite de changements. |
+> | Site renseigné sur la salle (le cours en hérite), ou sur le cours si les salles sont affectées après le placement | Site renseigné sur la salle seulement. Un cours demande dès sa création une salle ou un groupe de salles d'un seul site : son site est donc connu dès le placement, sans champ sur le cours (ci-dessous, « Site d'un cours »). |
+> | Toutes les salles d'un groupe de salles doivent être sur le même site | Idem : toutes les salles d'un groupe, sous-groupes compris, sont sur le même site, ou toutes sans site (décidé le 2026-12-24, voir `Classroom.site_id`, §10). |
+> | Afficher le site sur les cours, ou colorer les cours selon leur site (Mes préférences > Grilles > Contenu des cours) | Repris dans un lot d'affichage (ci-dessous, « Mise en œuvre »). |
+>
+> **Site d'un cours.** Les règles raisonnent sur le **site effectif** de chaque cours : le site commun à toutes ses salles, salles précises demandées comme groupes de salles demandés (`CourseClassroomRequirement`, §10bis). Un groupe de salles n'ayant qu'un site (§10), il suffit de demander une salle ou un groupe de l'Annexe pour que le cours soit à l'Annexe, dès le placement et avant l'attribution de la salle précise. Il n'y a pas de site sur le cours : un cours d'EPS au gymnase municipal demande une salle « Gymnase municipal » rattachée au site « Gymnase », ce qui fait aussi apparaître le lieu dans les emplois du temps.
+>
+> Le site est **inconnu** quand le cours n'a aucune salle, quand ses salles n'ont pas de site, ou quand il demande des salles de plusieurs sites. Un cours de site inconnu **n'est soumis à aucune des deux règles** et **interrompt l'enchaînement** : on ne vérifie ni le trajet qui y mène, ni celui qui en part, et aucun changement de site n'est compté de part et d'autre. C'est la conduite prudente envers l'utilisateur : le logiciel ne suppose jamais un lieu qu'on ne lui a pas donné.
+>
+> Cours composés : chaque cours enfant a son propre site effectif. Le site d'une ressource à un moment donné est celui du cours qu'elle suit réellement : le cours enfant qui la porte, à défaut le cours parent.
+>
+> **Paramétrage** :
+> - les **sites** (`Site`, §8) et le **site des salles et des groupes de salles** (`Classroom.site_id`, §10) ;
+> - les **temps de trajet entre sites** (`SiteTravelTime`, §8b) : la durée et, pour chaque public, le moment où le changement est permis ;
+> - par ressource, dans la fiche de contraintes d'un enseignant ou d'une classe (`ResourceConstraint`, §15.A et §15.C) : le **maximum de changements de site** par jour et par semaine, vide par défaut (pas de limite) ;
+> - le **mode d'évaluation des classes**, commun avec la demi-pension (ci-dessous, « Classes : par classe ou par élèves »).
+>
+> **Qui est concerné.** Les **enseignants**, un par un : on sait toujours où est un enseignant, puisque ses cours sont les siens. Les **classes**, selon le mode d'évaluation des classes (ci-dessous). Les **personnels** non enseignants sont soumis à la règle 1 (délai et moment, avec le moment de changement des enseignants) ; ils n'ont pas de maximum de changements, faute de fiche de contraintes. Les élèves détachés ne sont pas évalués individuellement.
+>
+> **Classes : par classe ou par élèves.** Pour une classe partagée en groupes, savoir qui se déplace suppose de savoir quels élèves suivent quels cours. Exemple : une 2nde A a de 10h00 à 11h00 l'Espagnol au Principal et l'Allemand à l'Annexe (partition « LV2 »), puis à 11h00 le Latin, suivi par quelques élèves seulement, au Principal. Les latinistes doivent-ils traverser ? Seulement si certains d'entre eux font de l'Allemand.
+> - **Mode « par classe »** : tant que les élèves ne sont pas répartis dans les groupes, le logiciel ne peut pas répondre. Il suppose alors que n'importe quel élève peut suivre n'importe quel groupe, et évalue la classe avec **tous** ses cours, en classe entière et dans tous ses groupes. Il voit l'enchaînement Allemand (Annexe) → Latin (Principal) sans délai et pénalise, même si aucun germaniste ne fait de Latin. C'est **prudent** : aucun déplacement réel n'échappe à la règle, au prix de contraintes parfois inutiles. Il compte aussi les changements de site de tous les groupes ensemble : si G1 change de site à 10h00 et G2 à 14h00, la classe compte deux changements dans la journée, alors que chaque élève n'en fait qu'un.
+> - **Mode « par élèves »** : une fois les élèves répartis, le logiciel évalue chaque **profil d'élèves** séparément (les élèves de la classe qui suivent exactement les mêmes parties de classe, BR-006, « Profils d'élèves »). Le profil « Allemand sans Latin » n'a pas de Latin : il ne traverse pas ; le profil « Espagnol et Latin » reste au Principal. Aucune pénalité si aucun profil ne cumule Allemand et Latin. C'est **exact**, à condition que la répartition soit à jour.
+>
+> C'est exactement le dilemme de la demi-pension (BR-006, « Deux modes d'évaluation des classes »), pour la même raison : la précision dépend de l'avancement de la rentrée. Les deux règles partagent donc **un seul réglage** (décidé le 2026-12-24) : « Mode d'évaluation des classes », **Paramètres > Config globale**, avec les mêmes trois valeurs et le même fonctionnement. En position « Automatique » (par défaut), chaque établissement est évalué par élèves dès qu'il compte au moins un élève et aucun élève sans classe, par classe sinon ; « Par classe » et « Par élèves » forcent le mode pour tous. Deux réglages poseraient deux fois la même question (« les élèves sont-ils répartis ? »), sans cas réaliste où l'on voudrait évaluer la demi-pension par classe et les sites par élèves, ou l'inverse. Ce réglage s'appelait « [Demi-pension] : mode d'évaluation des classes » (`HALF_BOARD_EVALUATION_MODE`) : il est renommé au lot 1, libellé et clé (`CLASS_EVALUATION_MODE`), par une migration du module timetable_base qui conserve la valeur choisie (§0ter). Les assistants « Placement automatique » et « Optimiser l'emploi du temps », qui affichent déjà le mode retenu et sa raison pour la demi-pension, l'affichent aussi quand une donnée de site déclenche BR-007.
+>
+> **Principe d'évaluation.** Comme la demi-pension, la règle s'évalue sur chaque **emploi du temps réel** (BR-006, « Principe d'évaluation ») : une ressource, une tranche de calendrier, une semaine (A ou B), un jour. On y range les cours par heure de début. Un cours C2 **suit** un cours C1 quand il commence à la fin de C1 ou après, et qu'aucun autre cours de la ressource ne commence entre la fin de C1 et le début de C2. Deux cours qui se chevauchent (deux demi-groupes en parallèle, en mode « par classe ») ne se suivent pas ; chacun est comparé au cours qui le suit. Un **changement de site** est un couple de cours qui se suivent, de sites effectifs connus et différents.
+>
+> **Règle 1 — délai de trajet et moment du changement.** Pour chaque changement de site, du site S1 (cours C1) au site S2 (cours C2) :
+> - **délai** : le temps libre entre la fin de C1 et le début de C2 doit être au moins égal au temps de trajet de S1 à S2 (§8b) ;
+> - **moment** : si le changement entre S1 et S2 n'est permis qu'« aux pauses » pour ce public, une pause doit tomber entre la fin de C1 et le début de C2, bornes comprises. Les pauses sont la récréation du matin et celle de l'après-midi (`HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT`, `HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT`, §0bis), quand elles sont définies, et la césure de midi (celle qui sépare la matinée de l'après-midi pour les demi-journées, §15.A).
+>
+> Sans ligne de trajet pour un couple de sites, la durée vaut 0 et le changement est permis à tout moment ; il compte tout de même pour la règle 2.
+>
+> **Pénalité de la règle 1** : niveau hard, graduée. Délai : 1000 points (le poids d'une violation, voir « Hiérarchie du score ») par pas horaire manquant, arrondi au pas supérieur. Moment : 1000 points par changement hors pause. Pour une ressource et un jour, on retient la pire tranche et la pire semaine, puis on additionne sur les jours (et, en mode « par élèves », sur les profils). Libellés : « Sites : temps de trajet insuffisant » (nom technique `site_travel_time`) et « Sites : changement de site hors pause » (`site_change_moment`), identiques dans les deux moteurs.
+>
+> **Règle 2 — nombre de changements de site.** Le nombre de changements de site d'une ressource ne dépasse pas son maximum par jour, ni, additionné sur les jours de la semaine, son maximum par semaine. Le maximum est celui de la fiche de contraintes de la ressource ; vide, pas de limite. Un maximum de 0 interdit tout changement de site. En mode « par élèves », chaque profil d'une classe reçoit le maximum de sa classe.
+>
+> **Pénalité de la règle 2** : niveau hard, 1000 points par changement au-delà du maximum, par jour pour le maximum quotidien, par semaine pour le maximum hebdomadaire, en retenant la pire tranche et la pire semaine. Libellé : « Sites : trop de changements de site » (`site_max_changes`).
+>
+> **Pas de dispense** : contrairement à la demi-pension, où l'on peut accepter qu'une personne n'ait pas de pause déjeuner (case « Pause déjeuner non exigée »), aucune ressource n'est dispensée de ces règles : un enseignant ou une classe ne peut pas être à deux endroits sans le temps d'aller de l'un à l'autre. Seul le nombre de changements se règle par ressource (son maximum).
+>
+> **Application** :
+> - **placement des cours** (`COURSE_PLACEMENT`), dans les deux moteurs, avec le score, l'aide au placement (heatmap), l'alerte après un déplacement manuel (BR-005) et le tableau de bord ;
+> - **placement manuel** : comme les autres contraintes par ressource (BR-003), les deux règles **ne bloquent pas** le placement côté API (seul un chevauchement strict le bloque) ; elles dégradent le score hard, et l'alerte « 🚨 Attention » de BR-005 les nomme ;
+> - **attribution des salles** (`CLASSROOM_ASSIGNMENT`) : rien à faire. La salle précise est choisie dans le groupe demandé, donc sur le site déjà connu au placement : l'attribution ne change jamais le site d'un cours ;
+> - **transparence** : quand une donnée de site déclenche la règle, les assistants « Placement automatique » et « Optimiser l'emploi du temps » affichent le nombre de cours de site inconnu, qui échappent à la règle (« 14 cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet »), avec un lien vers la liste de ces cours.
+>
+> **Saisie** :
+> - **Paramètres > Sites**, sur le modèle de **Paramètres > Demi-pension**, deux onglets : « Sites » (code, nom, couleur) et « Temps de trajet », une liste à saisie directe, colonnes « Site A », « Site B », « Durée (min) », « Changement des enseignants », « Changement des classes » (« À tout moment » / « Aux pauses ») ;
+> - fiche de la salle : le champ « Site / Bâtiment » existe déjà ; sur un groupe, il s'applique à toutes ses salles (§10) ;
+> - contraintes enseignant et classe : un groupe « Sites » (maximum de changements par jour, par semaine) ;
+>
+> **Mise en œuvre en cinq lots.** Chaque lot livre son code, ses tests, ses traductions et sa documentation, et laisse la base cohérente et l'application utilisable. Ordre : 1 → 2 → 3 → 4 ; le lot 5 ne dépend que du lot 1. Tant que le lot 3 n'est pas livré, les données de site n'ont aucun effet sur le calcul.
+>
+> **Lot 1 — Données et saisie** (module timetable_base). *À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
+> - `Site.color` (couleur facultative, même sélecteur que la couleur des alternances) ;
+> - `SiteTravelTime` : les colonnes `teacher_change_moment` et `division_change_moment` (« À tout moment », par défaut, ou « Aux pauses ») ; les libellés « Site A » / « Site B » au lieu de « départ » / « arrivée » ; les deux sites rangés dans l'ordre avant l'enregistrement (aujourd'hui, une saisie dans l'autre ordre se heurte à une erreur brute de la base) ;
+> - `ResourceConstraint` : `max_site_changes_per_day` et `max_site_changes_per_week` (entiers facultatifs, vide = pas de limite) ; suppression de `max_travel_trips_per_day` et du type de ressource `Site` (jamais saisis) ;
+> - un seul site par groupe de salles (§10) : rattachement d'une salle d'un autre site refusé, changement du site d'une salle membre refusé, site d'un groupe reporté sur toutes ses salles ;
+> - renommage du mode d'évaluation des classes : libellé « Mode d'évaluation des classes », clé `CLASS_EVALUATION_MODE`, dans le code, les tests et les guides de la demi-pension ;
+> - migration de timetable_base : colonnes ajoutées, colonne et lignes `Site` supprimées, clé renommée en gardant sa valeur ;
+> - écrans : **Paramètres > Sites** (onglets « Sites » et « Temps de trajet ») ; groupe « Sites » (maximums par jour et par semaine) dans les fiches de contraintes enseignant et classe ;
+> - jeu de démonstration : deux sites, des salles et des groupes sur chacun, quelques trajets, sans empêcher le placement automatique de trouver une solution ;
+> - tests : règle des groupes, rangement des sites, migration ; guide du chef d'établissement (paramétrage des sites).
+>
+> **Lot 2 — Préparation des données du calcul**, commune aux deux moteurs (module timetable_solver, sur le modèle de la préparation de la demi-pension). *À la fin : rien de visible, tout se teste à part.*
+> - le site effectif de chaque cours **pour chacune de ses ressources** : pour un cours composé, celui du cours enfant qui porte l'enseignant ou le groupe ; le marqueur « site inconnu » qui interrompt l'enchaînement ;
+> - la matrice des trajets et ses moments, les instants de pause (récréations et césure de midi), les maximums de chaque enseignant et de chaque classe ;
+> - le mode d'évaluation et les profils d'élèves, repris de la demi-pension ;
+> - tests unitaires : site déduit d'une salle ou d'un groupe, cours composé, salles de plusieurs sites, cours sans salle, salle sans site.
+>
+> **Lot 3 — Règle 1, délai et moment**, dans les deux moteurs. *À la fin : le placement automatique respecte les temps de trajet et les pauses ; un déplacement manuel fautif déclenche l'alerte.*
+> - SolverForge : contraintes `site_travel_time` et `site_change_moment`, évaluées par ressource, jour, tranche de calendrier et semaine, avec les fonctions de la demi-pension ; liaison Python et moteur WebAssembly du navigateur reconstruits ;
+> - Timefold : les mêmes contraintes ;
+> - libellés pour l'alerte après un déplacement (BR-005) et le tableau de bord ; message des assistants (cours de site inconnu, mode d'évaluation retenu) ; vérification de l'aide au placement (heatmap), qui suit le score ;
+> - tests : les deux moteurs comparés sur les scénarios 1 à 4, 7, 8 et 10 à 14 ; temps de calcul mesuré sur le jeu de démonstration.
+>
+> **Lot 4 — Règle 2, nombre de changements**, dans les deux moteurs. *À la fin : les maximums par jour et par semaine sont respectés.*
+> - contrainte `site_max_changes`, comptée sur les enchaînements du lot 3, avec les maximums préparés au lot 2 ;
+> - libellé, traductions, scénarios 5 et 6.
+>
+> **Lot 5 — Affichage.** *À la fin : on voit sur la grille où se passe chaque cours.*
+> - **Réglages de la grille**, section « Présentation » (réglages mémorisés dans le navigateur) : une ligne « Couleur des cours » (« Matière », par défaut, ou « Site »), proposée seulement s'il existe au moins deux sites ; un cours de site inconnu, ou d'un site sans couleur, en gris neutre ; un interrupteur « Afficher le site sur les cours » ;
+> - une ligne « Site » dans la Fiche T, déduite des salles, en lecture seule.
+>
+> **Limites assumées (hors périmètre)** :
+> - pas d'heures de pause libres par public (les Pause 1, 2, 3 d'EDT) ;
+> - les personnels n'ont pas de maximum de changements ;
+> - pas d'évaluation par élève détaché ;
+> - le trajet depuis le domicile (premier cours de la journée) et vers le domicile (dernier cours) n'est jamais compté.
+>
+> **Décisions du 2026-12-24** : les pauses sont les récréations et la césure de midi déjà paramétrées, sans heures de pause propres ; toutes les salles d'un groupe sont sur un même site, ou toutes sans site ; pas de site sur le cours ; le mode d'évaluation des classes est commun avec la demi-pension ; une seule durée de trajet par couple de sites, valable dans les deux sens ; aucune dispense des règles de site ; pas de valeur par défaut globale du maximum de changements, qui se saisit par enseignant et par classe. Plus aucune question ouverte.
+>
+> **Scénarios d'acceptation** (sites « Principal » et « Annexe », trajet de 30 minutes dans les deux sens, permis à tout moment ; pas de 30 minutes ; récréation du matin à 10h00 ; mode « par classe ») :
+> 1. **Given** un enseignant ayant cours au Principal de 9h00 à 10h00 puis à l'Annexe de 10h00 à 11h00, **When** le score est calculé, **Then** il est pénalisé de 1000 points hard (« Sites : temps de trajet insuffisant »).
+> 2. **Given** le même enseignant, son second cours commençant à 10h30, **When** le score est calculé, **Then** aucune pénalité de site n'est appliquée.
+> 3. **Given** un trajet de 45 minutes et le second cours à 10h00, **When** le score est calculé, **Then** la pénalité vaut 2000 points (deux pas manquants, 45 minutes arrondies au pas supérieur).
+> 4. **Given** un changement permis « aux pauses » pour les classes, une classe ayant cours au Principal de 8h00 à 9h00 puis à l'Annexe de 9h30 à 10h30, **When** le score est calculé, **Then** le délai est respecté mais aucune pause ne tombe entre 9h00 et 9h30 : 1000 points (« Sites : changement de site hors pause »). **Given** les cours de 9h00 à 10h00 puis de 10h30 à 11h30, **Then** la récréation de 10h00 tombe entre les deux : aucune pénalité.
+> 5. **Given** un enseignant dont la fiche de contraintes porte un maximum de 1 changement de site par jour, qui a cours Principal, puis Annexe, puis Principal le même jour (délais respectés), **When** le score est calculé, **Then** il est pénalisé de 1000 points (« Sites : trop de changements de site »). **Given** son maximum est vide ou vaut 2, **Then** aucune pénalité.
+> 6. **Given** une classe dont la fiche de contraintes ne porte aucun maximum, **When** elle enchaîne Principal, Annexe, Principal le même jour avec les délais de trajet, **Then** aucune pénalité n'est appliquée ; **Given** le même enchaînement sans délai, **Then** le temps de trajet est pénalisé : l'absence de maximum ne lève jamais la règle 1.
+> 7. **Given** un cours sans salle ni site entre un cours au Principal et un cours à l'Annexe, sans temps libre entre eux, **When** le score est calculé, **Then** aucune pénalité de site n'est appliquée et aucun changement n'est compté.
+> 8. **Given** un cours en semaine A à l'Annexe de 10h00 à 11h00 et un cours en semaine B au Principal au même horaire, précédés d'un cours hebdomadaire au Principal de 9h00 à 10h00, **When** le score est calculé, **Then** seule la semaine A est en défaut, et la pénalité vaut 1000 points (pire semaine).
+> 9. **Given** un groupe de salles dont toutes les salles sont au Principal, **When** on y rattache une salle de l'Annexe, **Then** l'enregistrement est refusé avec un message nommant la salle, son site et celui du groupe.
+> 10. **Given** un cours qui demande le groupe « Labos Annexe », dont toutes les salles sont à l'Annexe, et qui n'a pas encore de salle précise, **When** le score est calculé, **Then** le cours est considéré à l'Annexe.
+> 11. **Given** aucun temps de trajet, aucun moment « aux pauses » et aucun maximum, **When** le solveur tourne, **Then** son résultat est identique à celui d'avant l'introduction de la règle.
+> 12. **Given** un déplacement manuel qui crée un trajet trop court, **When** le cours est déposé, **Then** le placement est enregistré et l'alerte « 🚨 Attention » nomme « Sites : temps de trajet insuffisant ».
+> 13. **Given** la 2nde A de l'exemple (Espagnol au Principal et Allemand à l'Annexe de 10h00 à 11h00, Latin au Principal à 11h00) et aucun élève qui cumule Allemand et Latin, **When** le score est calculé en mode « par classe », **Then** la classe est pénalisée de 1000 points (Allemand → Latin sans délai) ; **When** il est calculé en mode « par élèves », **Then** aucune pénalité n'est appliquée.
+> 14. **Given** un trajet Principal → Annexe saisi à 30 minutes, **When** un enseignant enchaîne l'Annexe puis le Principal, **Then** le même délai de 30 minutes s'applique.
 
 ### Domaines de résolution du solveur : Placement des cours et Attribution des salles
 
@@ -1583,7 +1707,7 @@ Un créneau de repas de l'établissement, pendant lequel les élèves et les ens
 *   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte des élèves, jamais les enseignants : l'effectif prévisionnel des classes en mode « par classe », les demi-pensionnaires et internes qui déjeunent ce jour-là en mode « par élèves » (BR-006, règle 2). C'est une donnée physique (les places du réfectoire, ou ce que la cuisine sert en un service) : pour une fréquentation égale entre les services, on active l'équilibrage (paramètre ci-dessous) plutôt que de serrer les capacités.
 
 **Paramètres système de la demi-pension** (`SystemSetting`, **Paramètres > Config globale**, déclarés par le module timetable_base) : communs à toute la base, comme les services, qui n'appartiennent à aucun établissement.
-*   `HALF_BOARD_EVALUATION_MODE` — « [Demi-pension] : mode d'évaluation des classes » : liste déroulante `auto` / `division` / `students` (« Automatique », « Par classe », « Par élèves »), par défaut `auto`. En position « Automatique », chaque établissement est évalué selon ses propres élèves ; une position forcée vaut pour tous. Voir **BR-006**, « Choix du mode ».
+*   `HALF_BOARD_EVALUATION_MODE` — « [Demi-pension] : mode d'évaluation des classes » : liste déroulante `auto` / `division` / `students` (« Automatique », « Par classe », « Par élèves »), par défaut `auto`. En position « Automatique », chaque établissement est évalué selon ses propres élèves ; une position forcée vaut pour tous. Voir **BR-006**, « Choix du mode ». **Commun avec BR-007** (sites distants), qui pose la même question pour les trajets des classes : renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) au lot 1 de BR-007, par une migration de timetable_base qui conserve la valeur ; il quittera alors le préfixe « [Demi-pension] ».
 *   `HALF_BOARD_BALANCE` — « [Demi-pension] : équilibrer automatiquement les services » : case à cocher (`true` / `false`), par défaut `true`. Voir **BR-006**, « Équilibrage des services ».
 
 Une base neuve reçoit ces deux valeurs à l'installation ; une lecture sans valeur enregistrée retombe sur les mêmes. Jusqu'à la version 1.8.0 de timetable_base, le mode était un champ de l'établissement (`School.half_board_evaluation_mode`) : la mise à niveau le recopie s'il était le même pour tous les établissements (« Automatique » sinon), active l'équilibrage et supprime la colonne.
@@ -2179,13 +2303,21 @@ Modélise pour un établissement donné le découpage hebdomadaire de l'année s
 *   `id` : Clé primaire (Entier)
 *   `code` : Code unique (Chaîne, e.g. "CAMPUS_A")
 *   `name` : Nom du site géographique (Chaîne, e.g. "Campus Nord")
+*   `color` : Couleur du site (Chaîne, code hexadécimal, optionnel), pour colorer les cours selon leur site sur la grille (BR-007, lot 5). *Spécifié le 2026-12-24, non implémenté.*
+
+Un site sert aux règles de trajet (**BR-007**) à travers le site des salles et des groupes de salles (`Classroom.site_id`) : un cours est sur le site de ses salles. Saisie : **Paramètres > Sites** (BR-007, « Saisie »).
 
 ### 8b. SiteTravelTime (Temps de trajet inter-sites)
-Matrice relationnelle des temps de trajet définissant la durée nécessaire pour se déplacer d'un site à un autre. Le solveur utilise ces durées pour bloquer tout enchaînement direct de cours sans ce délai de battement.
+Matrice des temps de trajet entre sites : la durée nécessaire pour aller d'un site à l'autre, et le moment où ce changement de site est permis, pour les enseignants et pour les classes. Les moteurs s'en servent pour imposer un délai entre deux cours qui se suivent sur des sites différents (**BR-007**, règle 1).
 *   `id` : Clé primaire (Entier)
-*   `from_site_id` : Clé étrangère vers le **Site** de départ (Entier)
-*   `to_site_id` : Clé étrangère vers le **Site** d'arrivée (Entier)
-*   `duration_minutes` : Durée de déplacement en minutes (Entier, ex: `30` pour `0h30`)
+*   `from_site_id` : Clé étrangère vers le premier **Site** du couple (Entier, suppression du site → suppression de la ligne)
+*   `to_site_id` : Clé étrangère vers le second **Site** du couple (Entier, même suppression)
+*   `duration_minutes` : Durée du trajet en minutes (Entier, de `0` à `180`, par défaut `15`). `0` : pas de délai, la ligne ne sert alors qu'au moment du changement
+*   `teacher_change_moment` : Moment où un enseignant (ou un personnel) peut changer de site entre ces deux sites (Énumération : `anytime` « À tout moment », par défaut, ou `breaks` « Aux pauses » — récréations et césure de midi, voir BR-007)
+*   `division_change_moment` : Même chose pour une classe (Énumération, mêmes valeurs, par défaut `anytime`)
+*   **Une seule ligne par couple, valable dans les deux sens** (décidé le 2026-12-24) : contrainte `from_site_id < to_site_id` et unicité sur `(from_site_id, to_site_id)`, déjà en place. La durée et les moments valent pour l'aller comme pour le retour ; un trajet plus long dans un sens (une montée à pied) se saisit avec la durée la plus longue. L'écran présente donc « Site A » et « Site B », jamais « départ » et « arrivée », et range les deux sites dans l'ordre attendu quelle que soit la saisie. Sans ligne pour un couple, la durée vaut 0 et le changement est permis à tout moment.
+
+*État actuel (2026-12-24)* : la table existe avec la durée seule ; les deux colonnes de moment et l'écran restent à faire (BR-007, lot 1). Aucun moteur ne la lit.
 
 ### 9. Material (Matériel / Équipement)
 *   `id` : Clé primaire (Entier)
@@ -2201,7 +2333,7 @@ Représente une salle physique unique, ou un **groupe de salles** interchangeabl
 *   `capacity` : Capacité maximale d'accueil d'élèves (Entier, optionnel — `NULL` signifie une capacité illimitée, jamais vérifiée par le solveur lors de l'attribution). Toutes les salles d'un même groupe (mêmes enfants directs d'un même parent) doivent être homogènes en capacité : soit toutes à `NULL`, soit toutes à la même valeur numérique — jamais un mélange.
 *   `parent_classroom_id` : Clé étrangère optionnelle vers une autre **Classroom** (Entier, relation N-à-1, suppression du parent → `NULL` sur les enfants plutôt que suppression en cascade) — désigne le groupe dont cette salle ou ce sous-groupe est membre direct. `NULL` pour une salle ou un groupe racine. Une salle devient un **groupe** dès qu'elle reçoit au moins un enfant, et redevient une salle simple dès qu'elle n'en a plus aucun — c'est purement dérivé de la présence d'enfants, pas un champ séparé. Toute tentative de cycle (rattacher une salle comme sa propre descendante, directement ou via un ancêtre commun) est rejetée.
 *   `ref_classroom_type_id` : Clé étrangère optionnelle vers **RefClassroomType** (section 10ter) — le type pédagogique de la salle (ex : Salle scientifique, CDI, Atelier). Réservé aux salles-feuilles : dès qu'une salle gagne son premier enfant (devient un groupe), ce champ est silencieusement remis à `NULL` (jamais un rejet de l'opération de rattachement).
-*   `site_id` : Clé étrangère vers le **Site** géographique (Entier, relation 1-à-N)
+*   `site_id` : Clé étrangère vers le **Site** géographique (Entier, relation 1-à-N, optionnel). **Un seul site par groupe** (décidé le 2026-12-24, comme EDT) : toutes les salles d'un groupe, sous-groupes compris, ont le même site, ou aucune n'en a. Modifier le site d'un groupe le reporte sur toutes ses salles et sous-groupes ; rattacher à un groupe une salle ou un sous-groupe d'un autre site est refusé (message nommant la salle, son site et celui du groupe), de même que changer le site d'une salle membre d'un groupe. C'est ce qui donne à un cours qui demande un groupe un site connu dès le placement (**BR-007**, « Site d'un cours »). *Règle à implémenter au lot 1 de BR-007 ; une base existante dont un groupe mélange déjà plusieurs sites n'est pas corrigée d'office : les cours qui demandent ce groupe ont un site inconnu jusqu'à la correction.*
 *   *Relations hiérarchiques* : `parent_classroom` (le groupe parent, le cas échéant), `children_classrooms` (Liste des salles ou sous-groupes membres directs)
 
 ### 10bis. CourseClassroomRequirement (Exigence de salle d'un cours)
@@ -2300,7 +2432,7 @@ complémentaire), `AT` (atelier), `TD` (travaux dirigés), `AP` (atelier de prat
 ### 15. ResourceConstraint (Contrainte de Ressource)
 L'objet générique portant les contraintes spécifiques à une ressource, définies de manière globale pour toute l'année d'enseignement (sans liaison temporelle avec les périodes).
 *   `id` : Clé primaire (Entier)
-*   `resource_type` : Type de ressource concernée (Chaîne : `Teacher`, `Division`, `Classroom`, `Site`)
+*   `resource_type` : Type de ressource concernée (Chaîne : `Teacher`, `Division`, `Classroom` ; `Site` est appelé à disparaître, voir D)
 *   `resource_id` : Identifiant de la ressource concernée (Entier)
 
 #### Attributs spécifiques dynamiques selon le type de ressource :
@@ -2333,7 +2465,11 @@ Garantit les conditions de service et l'aménagement du temps de travail des pro
     *   `only_one_half_day_per_day` : Si vrai, interdit de travailler plus d'une demi-journée par jour (Booléen, par défaut `False`)
 
 *   **Demi-pension** (voir **BR-006**) :
-    *   `half_board_exempt` : Dispense cet enseignant de la règle de demi-pension (ex: un enseignant qui ne travaille que le matin) (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+    *   `half_board_exempt` : case « Pause déjeuner non exigée » — lève pour cet enseignant la règle de demi-pension : le calcul ne lui garantit plus de service libre (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+
+*   **Sites** (voir **BR-007**, *spécifié le 2026-12-24, non implémenté*) :
+    *   `max_site_changes_per_day` : Nombre maximum de changements de site par jour (Entier, optionnel ; vide = pas de limite)
+    *   `max_site_changes_per_week` : Nombre maximum de changements de site par semaine (Entier, optionnel ; vide = pas de limite)
 
 *   **Préférences d'Optimisation** (Seuils tolérés lors du calcul automatique) :
     *   `max_gap_hours_per_week` : Nombre d'heures de trous tolérées par semaine (Heures de Trou Tolérées / H.T.T.) (Entier, par défaut `2`)
@@ -2358,14 +2494,17 @@ Délimite les conditions de travail des élèves d'une division (classe entière
     *   `only_one_half_day_per_day` : Si vrai, interdit d'avoir des cours sur plus d'une demi-journée le même jour (Booléen, par défaut `False`)
 
 *   **Demi-pension** (voir **BR-006**) :
-    *   `half_board_exempt` : Dispense cette classe de la règle de demi-pension (ex: une classe d'externes) (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+    *   `half_board_exempt` : case « Pause déjeuner non exigée » — lève pour cette classe la règle de demi-pension : le calcul ne lui garantit plus de service libre (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
+
+*   **Sites** (voir **BR-007**, *spécifié le 2026-12-24, non implémenté*) :
+    *   `max_site_changes_per_day` : Nombre maximum de changements de site par jour (Entier, optionnel ; vide = pas de limite)
+    *   `max_site_changes_per_week` : Nombre maximum de changements de site par semaine (Entier, optionnel ; vide = pas de limite)
 
 *   **Préférences d'Optimisation** (Trous / Permanence des élèves) :
     *   `max_gap_hours_per_week` : Nombre d'heures de trous tolérées par semaine pour la classe (Entier, par défaut `2`)
 
-##### D. Contraintes de Trajet et Site (`resource_type == 'Site'`)
-Gère les contraintes logistiques liées aux déplacements des professeurs ou élèves sur les différents campus :
-*   `max_travel_trips_per_day` : Nombre maximum de déplacements / trajets inter-sites autorisés par jour pour une même ressource (enseignant ou division/élèves) (Entier, optionnel). Si le nombre de déplacements réels dépasse ce seuil lors de la planification d'un jour donné, une alerte est levée ou le placement automatique échoue. *Non implémenté à ce jour : aucun écran ne permet de le saisir, il n'est pas transmis aux moteurs et sa règle reste à concevoir.*
+##### D. Contraintes de site (`resource_type == 'Site'`) — supprimées
+Le champ `max_travel_trips_per_day`, prévu sur une contrainte de type `Site`, ne correspondait à aucun besoin : le nombre de changements de site se limite **par enseignant ou par classe**, pas par site. Il est remplacé par `max_site_changes_per_day` et `max_site_changes_per_week` des contraintes enseignant (§15.A) et classe (§15.C), sans valeur par défaut globale (**BR-007**). Le champ et le type `Site` de `ResourceConstraint` disparaissent au lot 1 de BR-007 (jamais saisis : aucun écran ne les proposait).
 
 ### 15bis. SubjectToSubjectConstraint (Contrainte Matière à Matière)
 Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B). N'appartenant à aucune des deux, une contrainte se gère dans son propre écran (« Contraintes 2 à 2 ») ; la fiche d'une matière liste en consultation celles où elle figure, en A ou en B (`Subject.subject_constraint_ids`, calculé), chaque ligne renvoyant à l'écran de gestion. **Nature** (`summary`, calculée, jamais stockée) : synthèse en clair des seuls réglages actifs, ex. « Pas Maths juste après EPS », « Vœu — Phys-Chimie et SVT pas la même demi-journée », « Au plus 4h cumulées de Maths et Français par jour » (« Aucune règle active » si rien n'est réglé), traduite dans la langue de l'utilisateur. C'est aussi le nom d'usage de la contrainte (`display_name`, partout où elle est référencée), au lieu de son numéro :
