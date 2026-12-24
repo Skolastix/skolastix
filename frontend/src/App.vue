@@ -1633,7 +1633,9 @@ function getFormFieldsConfig(resourceKey?: string, panel?: any) {
           }
           options = fkOptions(resourceName);
         }
-        else if (options) { fieldType = 'select'; }
+        // Options fixes : liste déroulante simple, sauf choix multiple déclaré (ui_type = 'multiselect',
+        // ex. les jours d'un service de demi-pension), qui garde son widget à cases à cocher.
+        else if (options && fieldType !== 'multiselect') { fieldType = 'select'; }
         
         dynamicFields.push({
           key: key,
