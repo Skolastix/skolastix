@@ -1879,17 +1879,50 @@ Filtrer une **liste d'options** est un problème différent, qu'`@onchange`/`pro
 
 **Solution retenue : synchronisation `history.pushState`/`popstate` à la main, sans `vue-router`** — l'application est une coquille unique (un seul vrai "écran", toute la navigation étant déjà un état réactif interne côté `NotebooksTree.vue`/`App.vue`), donc synchroniser cet état existant avec l'URL est plus simple qu'introduire une route catch-all avec une nouvelle dépendance. Le serveur de dev Vite (`appType` par défaut `spa`) sert déjà `index.html` pour n'importe quel chemin non-`/api` — aucun changement d'infrastructure nécessaire pour qu'une URL du type `/ressources_root/subjects_setting/subjects_constraints_tab?id=1,3,8` fonctionne au premier chargement.
 
-**Forme de l'URL** : le chemin est la suite des `id` `ui.json` de la racine jusqu'à la feuille active (2 ou 3 segments selon la profondeur de l'arbre à cet endroit) ; `?id=1,3,8` porte la sélection courante du panneau **maître** (`GenericList` principal de la feuille) — pas la sélection du panneau détail maître/détail (§15.E), ni la sélection de cours du Visualiseur (`gridStore`), ni le popin de cellule `GenericPivot` : ces trois-là restent hors périmètre.
+**Forme de l'URL** : le chemin est la suite des `id` `ui.json` de la racine jusqu'à la feuille active (autant de segments que de niveaux jusqu'à cette feuille, sans limite de profondeur) ; `?id=1,3,8` porte la sélection courante du panneau **maître** (`GenericList` principal de la feuille) — pas la sélection du panneau détail maître/détail (§15.E), ni la sélection de cours du Visualiseur (`gridStore`), ni le popin de cellule `GenericPivot` : ces trois-là restent hors périmètre.
 
 **Mécanisme, par fichier** :
 - `frontend/src/services/urlState.ts` (nouveau) : fonctions pures (`parseLocationPath`, `parseLocationIds`, `buildUrl`, `syncUrl`) — aucune dépendance Vue, juste de la lecture/écriture de `window.location`/`window.history`.
-- `NotebooksTree.vue` : nouvelle prop `initialPath?: string[]`, **surveillée en continu** (pas juste lue au montage, pour permettre un retour navigateur ultérieur) ; `findNodeByPath()` résout un chemin en parcourant l'arbre déjà chargé (`config`, jamais plus de 3 niveaux) ; `onMounted` l'utilise à la place du comportement historique "toujours sélectionner la première feuille" si le chemin est fourni et valide (repli intact sinon) ; `selectLeaf()` émet désormais `change-leaf(leaf, pathIds)` — `pathIds` réutilise directement les paramètres `parent`/`grandParent` déjà passés à cette fonction pour les clics normaux, aucune résolution d'ancêtres à écrire ailleurs.
+- `NotebooksTree.vue` : nouvelle prop `initialPath?: string[]`, **surveillée en continu** (pas juste lue au montage, pour permettre un retour navigateur ultérieur) ; `menuTree.ts::findLocation()` résout un chemin en parcourant l'arbre déjà chargé, à toute profondeur (voir « Menu latéral récursif » ci-dessous) ; `onMounted` l'utilise à la place du comportement historique "toujours sélectionner la première feuille" si le chemin est fourni et valide (repli intact sinon) ; `selectLeaf(leaf, ancestors)` émet `change-leaf(leaf, pathIds)` — le chemin vient des ancêtres déjà connus de l'entrée cliquée, aucune résolution d'ancêtres à écrire ailleurs.
 - `GenericList.vue` : nouvelle prop `initialSelectedIds?: (string|number)[]`, appliquée **une seule fois par chargement de ressource** (flag `hasAppliedInitialSelection`, réarmé au changement de `title`) dès que `items` se peuple — en respectant `listConfig.allowMultiSelect` (une vue à sélection unique ne garde que le premier id valide, comme un clic simple). Le `watch(selectedIds)` déjà existant émet alors `selection-change` normalement : **toute la chaîne avale (panneau détail maître/détail, `PreferenceGrid`, formulaire) réagit sans modification**, exactement comme pour un clic utilisateur — aucun état parallèle à maintenir.
 - `App.vue` : lit l'URL une fois au montage (`urlPathIds`/`urlSelectedIds`), les passe en props ; `onLeafChange(leaf, pathIds)` alimente `currentPathIds` ; **un seul point de synchronisation**, `watch([currentPathIds, selectedParentIds], ...)`, décide `pushState` (le chemin a changé, vraie navigation) vs `replaceState` (seule la sélection a changé) — le bouton Précédent du navigateur navigue ainsi entre feuilles visitées, jamais entre chaque clic de ligne individuel. Un écouteur `popstate` ré-assigne `urlPathIds`/`urlSelectedIds`, rejoué automatiquement par les `watch` déjà en place côté `NotebooksTree`/`GenericList`.
 
 **Piège d'ordonnancement résolu (`awaitingSelectionRestore`)** : la restauration de sélection est asynchrone (`GenericList` l'applique après chargement de `items`), alors que `onLeafChange` remet toujours `selectedParentIds` à `[]` de façon synchrone en premier — sans garde, le tout premier déclenchement du watcher de synchronisation écrirait une URL sans `id` et effacerait ceux collés par l'utilisateur avant même qu'ils aient eu la chance d'être appliqués. Un flag armé à chaque restauration déclenchée (montage, ou après un `popstate`) absorbe exactement un déclenchement transitoire ; si la restauration échoue (ids invalides), l'URL se nettoie au déclenchement suivant plutôt que de rester bloquée dans un état incohérent.
 
 **Validation d'unicité des IDs (`backend/app/core/api/ui_endpoints.py::validate_menu_ids`)** : la résolution d'un chemin d'URL suppose qu'à un niveau donné de l'arbre, deux nœuds frères ne partagent jamais le même `id`. Vérifié à chaque appel de `GET /api/ui/menus` (parcours récursif niveau par niveau) — une violation lève une erreur HTTP claire plutôt que de laisser un `ui.json` cassé produire une résolution d'URL ambiguë en silence. Testé (`backend/tests/test_ui_json.py`) à la fois sur des arbres synthétiques et sur le `ui.json` réel du projet.
+
+#### Menu latéral récursif
+
+*Depuis le 2026-12-24.* Le menu n'a pas de profondeur maximale : une rubrique (`children`) contient des
+écrans ou d'autres rubriques, à n'importe quel niveau. Le serveur parcourait déjà l'arbre
+récursivement (assemblage des `ui.json` § 28.B, `validate_menu_ids`, `filter_menu_for_user` § 18.H,
+`services/screens.ts`) ; seul l'affichage était écrit pour trois niveaux fixes (gabarit `l1`/`l2`/`l3`
+copié-collé, paramètres `parent`/`grandParent`, plafonds de hauteur de 800 et 1 500 px), si bien qu'un
+quatrième niveau déclaré dans un `ui.json` passait la validation puis n'apparaissait nulle part.
+
+- `components/menuTree.ts` : type `NotebookNode`, fonctions pures de parcours — `findLocation(roots,
+  path)` (chemin d'ids → écran et ses ancêtres), `firstLeaf(node)`, `pathIds(location)` — et le
+  contexte injecté dans les branches (`MENU_TREE_KEY`). **Un chemin qui s'arrête sur une rubrique mène
+  à son premier écran** : une rubrique n'a pas de contenu propre (avant, `/settings_root/referentiels_root`
+  affichait une page vide).
+- `components/MenuBranch.vue` : les entrées d'une rubrique ; une sous-rubrique se rend par ce même
+  composant, à la profondeur suivante. Deux présentations, `tree` (menu déplié : sous-rubriques
+  dépliables, `aria-expanded`, Entrée et Espace) et `popup` (fenêtre du menu replié : sous-rubriques en
+  intertitres toujours ouverts). Le retrait croît de 16 px par niveau (10 px dans la fenêtre), la puce
+  le suit (point sous une racine, tiret plus bas).
+- `components/MenuCollapse.vue` : le contenu dépliable d'une rubrique, à tous les niveaux. Il prend sa
+  hauteur réelle (`grid-template-rows: 0fr → 1fr`, plus de `max-height` fixe qui couperait une longue
+  rubrique) et devient `inert` replié : ni focus clavier ni lecteur d'écran sur des entrées invisibles.
+- `NotebooksTree.vue` ne garde que les racines (pastille de teinte, infobulle, fenêtre en mode rail),
+  l'état (`openGroupIds`, un seul ensemble d'ids pour tous les niveaux) et la sélection : `selectLeaf`
+  replie les autres racines, déplie les ancêtres de l'écran et construit le fil d'Ariane de tous ses
+  ancêtres.
+- Les scripts de captures (`frontend/scripts/doc-screenshots/lib.mjs::openTreePath`,
+  `user_doc/demo_video/generate_demo_edgetts.py::open_tree_path`) suivent un chemin de libellés de
+  toute longueur, par les classes `.menu-row`, `.menu-group` et `.menu-leaf`.
+
+Testé par `components/MenuBranch.test.ts` sur un arbre à quatre niveaux (résolution, rubrique →
+premier écran, liens, dépliage, retrait, fenêtre du menu replié).
 
 ### T. Mode Exclusif et Jeton d'Écriture — Concurrence entre une Résolution Automatique et les Écritures Utilisateur
 
@@ -7143,11 +7176,11 @@ désigne une tuile `step` par son `id`, et un compteur s'affiche à côté de l'
   viennent de `stepState`, les nombres de `countMatching` : **mêmes fonctions, mêmes chiffres que le
   tableau de bord**. Une ressource illisible ou pas encore chargée ne donne ni pastille ni compteur.
 - **Une entrée du menu = un composant, `components/MenuEntry.vue`**, employé par `NotebooksTree.vue`
-  pour chaque entrée, à tous les niveaux (rubrique, sous-groupe, écran) et dans les deux affichages
+  (racines) et `MenuBranch.vue` (tout le reste, § 15.S « Menu latéral récursif ») pour chaque entrée, à tous les niveaux (rubrique, sous-groupe, écran) et dans les deux affichages
   (menu déplié, fenêtre du menu replié). Il rend le libellé, la pastille d'état et le compteur qu'on
   lui passe, et **l'icône `play` de toute feuille `action`** — les assistants, qui écrivent en base —,
   quels que soient son niveau et sa rubrique, sans rien déclarer : la clé `action` suffit. Une règle
-  d'affichage d'une entrée ne s'écrit donc qu'à un endroit. `NotebooksTree.vue` ne garde que la place
+  d'affichage d'une entrée ne s'écrit donc qu'à un endroit. `MenuBranch.vue` ne garde que la place
   de l'icône dans chaque sorte d'entrée (elle remplace la puce ou le tiret, repérés par
   `:has(.menu-wizard-icon)`).
 

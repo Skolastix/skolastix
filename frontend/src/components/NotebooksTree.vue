@@ -29,43 +29,20 @@
 
         <div class="sidebar-body">
           <template v-for="l1 in config" :key="l1.id">
-            <!-- Level 1 as Group -->
-            <template v-if="l1.children && l1.children.length > 0">
-              <div class="nav-group-header" :class="[hueClass(l1), { open: isGroupOpen(l1.id), 'is-current': activeRootId === l1.id }]" role="button" tabindex="0" @click="toggleGroup(l1, $event)" @keydown.enter="toggleGroup(l1, $event)">
+            <!-- Racine du menu : rubrique (ses entrées, à toute profondeur, par MenuBranch) ou écran. -->
+            <template v-if="isGroup(l1)">
+              <div class="nav-group-header" :class="[hueClass(l1), { open: isGroupOpen(l1.id), 'is-current': activeRootId === l1.id }]" role="button" tabindex="0" :aria-expanded="isGroupOpen(l1.id) ? 'true' : 'false'" @click="toggleRoot(l1, $event)" @keydown.enter.prevent="toggleRoot(l1, $event)" @keydown.space.prevent="toggleRoot(l1, $event)">
                 <span class="nav-hue-icon"><BaseIcon :name="l1.icon || 'calendar'" /></span>
                 <span class="label"><MenuEntry :node="l1" /></span>
                 <BaseIcon name="chevron-right" class="chevron" />
               </div>
-              <div class="submenu" :class="[hueClass(l1), { open: isGroupOpen(l1.id) }]" :style="{ maxHeight: isGroupOpen(l1.id) ? '1500px' : '0' }">
-                <template v-for="l2 in l1.children" :key="l2.id">
-                  <!-- Level 2 as Group -->
-                  <template v-if="l2.children && l2.children.length > 0">
-                    <div class="submenu-item has-children" :class="{ open: isGroupOpen(l2.id) }" role="button" tabindex="0" @click="toggleSubGroup(l2.id)" @keydown.enter="toggleSubGroup(l2.id)">
-                      <MenuEntry :node="l2" :state="groupStates[l2.id]" />
-                      <BaseIcon name="chevron-right" class="sub-chevron" />
-                    </div>
-                    <div class="sub-submenu" :class="{ open: isGroupOpen(l2.id) }" :style="{ maxHeight: isGroupOpen(l2.id) ? '800px' : '0' }">
-                      <a v-for="l3 in l2.children" :key="l3.id"
-                           class="sub-submenu-item"
-                           :class="{ active: activeLeafId === l3.id, 'wide-screen-only': l3.wideScreenOnly }"
-                           :href="leafHref(l3, l2, l1)" tabindex="0"
-                           @click="onLeafClick($event, l3, l2, l1)" @keydown.enter="selectLeaf(l3, l2, l1)">
-                        <MenuEntry :node="l3" :badge="leafBadges[l3.id]" />
-                      </a>
-                    </div>
-                  </template>
-                  <!-- Level 2 as Leaf -->
-                  <template v-else>
-                    <a class="submenu-item" :class="{ active: activeLeafId === l2.id, 'wide-screen-only': l2.wideScreenOnly }" :href="leafHref(l2, l1, null)" tabindex="0" @click="onLeafClick($event, l2, l1, null)" @keydown.enter="selectLeaf(l2, l1, null)">
-                      <MenuEntry :node="l2" :badge="leafBadges[l2.id]" />
-                    </a>
-                  </template>
-                </template>
-              </div>
+              <!-- Entrées de la rubrique, à toute profondeur (MenuBranch.vue s'appelle lui-même). -->
+              <MenuCollapse class="submenu" :class="hueClass(l1)" :open="isGroupOpen(l1.id)">
+                <MenuBranch :nodes="l1.children!" :ancestors="[l1]" :depth="1" variant="tree" />
+              </MenuCollapse>
             </template>
-            <!-- Level 1 as Leaf -->
             <template v-else>
-              <a class="nav-item" :class="[hueClass(l1), { active: activeLeafId === l1.id }]" :href="leafHref(l1, null, null)" tabindex="0" @click="onLeafClick($event, l1, null, null)" @keydown.enter="selectLeaf(l1, null, null)">
+              <a class="nav-item" :class="[hueClass(l1), { active: activeLeafId === l1.id }]" :href="leafHref(l1, [])" tabindex="0" @click="onLeafClick($event, l1, [])" @keydown.enter="selectLeaf(l1, [])">
                 <span class="nav-hue-icon"><BaseIcon :name="l1.icon || 'calendar'" /></span>
                 <span class="label"><MenuEntry :node="l1" /></span>
                 <div class="tooltip-tip">{{ l1.title }}</div>
@@ -84,29 +61,7 @@
            @click.stop>
         <div class="mini-popup-title">{{ activePopupNode.title }}</div>
         
-        <template v-for="l2 in activePopupNode.children" :key="l2.id">
-          <template v-if="l2.children && l2.children.length > 0">
-            <div class="mini-popup-item" style="font-weight:500;color:var(--color-text);cursor:default;gap:4px">
-              <BaseIcon name="chevron-right" class="mini-popup-chevron" />
-              <MenuEntry :node="l2" :state="groupStates[l2.id]" />
-            </div>
-            <a v-for="l3 in l2.children" :key="l3.id"
-                 class="mini-popup-item mini-popup-subitem"
-                 :class="{ active: activeLeafId === l3.id, 'wide-screen-only': l3.wideScreenOnly }"
-                 :href="leafHref(l3, l2, activePopupNode)"
-                 @click="onLeafClick($event, l3, l2, activePopupNode)">
-              <MenuEntry :node="l3" :badge="leafBadges[l3.id]" />
-            </a>
-          </template>
-          <template v-else>
-            <a class="mini-popup-item"
-                 :class="{ active: activeLeafId === l2.id, 'wide-screen-only': l2.wideScreenOnly }"
-                 :href="leafHref(l2, activePopupNode, null)"
-                 @click="onLeafClick($event, l2, activePopupNode, null)">
-              <MenuEntry :node="l2" :badge="leafBadges[l2.id]" />
-            </a>
-          </template>
-        </template>
+        <MenuBranch :nodes="activePopupNode.children || []" :ancestors="[activePopupNode]" :depth="1" variant="popup" />
       </div>
     </Teleport>
 
@@ -216,49 +171,28 @@
 
 <script setup lang="ts">
 import { confirmLeave } from '../composables/useUnsavedChanges';
-import { computed, ref, shallowRef, onMounted, onUnmounted, watch, type Ref } from 'vue';
+import { computed, ref, shallowRef, onMounted, onUnmounted, watch, provide, type Ref } from 'vue';
 import SplitPanel from './SplitPanel.vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseLogo from './BaseLogo.vue';
 import { fetchMenus, fetchWhoAmI, fetchGenericList, saveLanguage } from '../services/api';
 import { $gettext, changeLanguage, language, languages } from '../i18n';
 import { getSelectedDatabase, clearSelectedDatabase } from '../services/dbSession';
-import type { Panel } from '../types';
 import { getModuleTopbarItems } from '../modules/registry';
 import { useDemoInstance } from '../composables/useDemoInstance';
 import { setPageScreen } from '../composables/usePageTitle';
 import { useMenuGuidance } from '../composables/useMenuGuidance';
 import type { GuidedMenuNode } from '../utils/tiles';
 import MenuEntry from './MenuEntry.vue';
+import MenuBranch from './MenuBranch.vue';
+import MenuCollapse from './MenuCollapse.vue';
+import { MENU_TREE_KEY, findLocation, firstLeaf, isGroup, pathIds, type NotebookNode } from './menuTree';
 import { useViewport } from '../composables/useViewport';
 import { fetchPushConfig, installApp, isInstalled } from '../services/pwa';
 import { useNotificationStore } from '../stores/notifications';
 
 const moduleTopbarItems = getModuleTopbarItems();
 
-interface NotebookNode {
-  id: string;
-  title: string;
-  icon?: string;
-  backgroundColor?: string;
-  // Teinte du module, sur une racine du menu : nom de la palette contrôlée (teal, slate, violet,
-  // raspberry), voir hueClass.
-  borderColor?: string;
-  children?: NotebookNode[];
-  layout?: 'VERTICAL' | 'HORIZONTAL';
-  panels?: Panel[];
-  // Feuille "action pure" (pas de navigation) : au lieu de devenir la feuille active et de changer
-  // le contenu affiché, un clic déclenche uniquement trigger-action — le contenu déjà à l'écran
-  // reste inchangé derrière la popin ouverte par cette action (voir App.vue, onTriggerAction).
-  action?: { resourceKey: string; actionId: string };
-  // Rubrique guidée (niveau 1) et étape du tableau de bord d'un de ses sous-groupes (niveau 2) :
-  // pastilles d'état et compteurs (useMenuGuidance, architecture.md § 28.Q).
-  guided?: boolean;
-  step?: string;
-  // Entrée réservée aux écrans d'au moins 640 px (ex. lancer un calcul) : masquée sur téléphone par
-  // une seule règle CSS (spec.md, « Tablette et téléphone »).
-  wideScreenOnly?: boolean;
-}
 
 const config = shallowRef<NotebookNode[]>([]);
 const isSidebarCollapsed = ref(false);
@@ -304,6 +238,9 @@ const visibleGuidedRootIds = computed(() => config.value
   .filter((root) => root.guided && (railMode.value ? activePopupNode.value?.id === root.id : openGroupIds.value.has(root.id)))
   .map((root) => root.id));
 const { groupStates, leafBadges } = useMenuGuidance(config as Ref<GuidedMenuNode[]>, visibleGuidedRootIds);
+
+// Ce dont chaque branche du menu a besoin, à toute profondeur (MenuBranch.vue, menuTree.ts).
+provide(MENU_TREE_KEY, { activeLeafId, groupStates, leafBadges, isGroupOpen, toggleGroup, leafHref, onLeafClick, selectLeaf });
 
 const themes = ['light', 'dark', 'strict'];
 const currentThemeIndex = ref(0);
@@ -371,24 +308,6 @@ const emit = defineEmits<{
   (e: 'trigger-action', action: { resourceKey: string; actionId: string }): void;
 }>();
 
-// Résout un chemin d'IDs (ex: ['timetable_root', 'courses_setting', 'courses_constraints_tab'])
-// en parcourant l'arbre déjà chargé — l'arbre ne dépasse jamais 3 niveaux (voir template : l1/l2
-// groupes, l3 toujours une feuille), donc pas besoin d'une résolution récursive générique.
-function findNodeByPath(path: string[]): { leaf: NotebookNode; parent: NotebookNode | null; grandParent: NotebookNode | null } | null {
-  if (!path || path.length === 0) return null;
-  const l1 = config.value.find(n => n.id === path[0]);
-  if (!l1) return null;
-  if (path.length === 1) return { leaf: l1, parent: null, grandParent: null };
-
-  const l2 = l1.children?.find(n => n.id === path[1]);
-  if (!l2) return null;
-  if (path.length === 2) return { leaf: l2, parent: l1, grandParent: null };
-
-  const l3 = l2.children?.find(n => n.id === path[2]);
-  if (!l3) return null;
-  return { leaf: l3, parent: l2, grandParent: l1 };
-}
-
 /** Lien d'évitement : place le focus au début du contenu principal. */
 function focusMain() {
   document.getElementById('main-content')?.focus();
@@ -419,7 +338,8 @@ function toggleTheme() {
   }
 }
 
-function toggleGroup(node: NotebookNode, event: Event) {
+// Racine du menu : déplie sa rubrique, ou l'ouvre en fenêtre quand le menu est replié en rail.
+function toggleRoot(node: NotebookNode, event: Event) {
   if (railMode.value) {
     const el = event.currentTarget as HTMLElement;
     const rect = el.getBoundingClientRect();
@@ -430,15 +350,12 @@ function toggleGroup(node: NotebookNode, event: Event) {
       popupPos.value = { top: rect.top, left: rect.right + 8 };
     }
   } else {
-    if (openGroupIds.value.has(node.id)) {
-      openGroupIds.value.delete(node.id);
-    } else {
-      openGroupIds.value.add(node.id);
-    }
+    toggleGroup(node.id);
   }
 }
 
-function toggleSubGroup(id: string) {
+// Rubrique de n'importe quel niveau (racine dépliée ou sous-rubrique) : un seul ensemble d'ids ouverts.
+function toggleGroup(id: string) {
   if (openGroupIds.value.has(id)) {
     openGroupIds.value.delete(id);
   } else {
@@ -456,10 +373,9 @@ function isGroupOpen(id: string) {
 // du menu pour que le clic droit du navigateur propose nativement "Ouvrir le lien dans un nouvel
 // onglet"/"Copier le lien". `undefined` pour une feuille "action" (wizard) : elle ne correspond à
 // aucune page réelle, un clic droit dessus ne doit rien proposer de plus qu'avant.
-function leafHref(leaf: NotebookNode, parent?: NotebookNode | null, grandParent?: NotebookNode | null): string | undefined {
+function leafHref(leaf: NotebookNode, ancestors: NotebookNode[]): string | undefined {
   if (leaf.action) return undefined;
-  const pathIds = [grandParent?.id, parent?.id, leaf.id].filter((id): id is string => !!id);
-  return '/' + pathIds.join('/');
+  return '/' + pathIds({ leaf, ancestors }).join('/');
 }
 
 // Gestionnaire de clic sur une feuille devenue un vrai <a href> (voir leafHref) : un clic gauche
@@ -468,17 +384,18 @@ function leafHref(leaf: NotebookNode, parent?: NotebookNode | null, grandParent?
 // clic milieu n'a besoin d'aucun traitement particulier : il déclenche `auxclick`, jamais `click`,
 // donc ce gestionnaire ne s'exécute même pas pour lui — le navigateur ouvre déjà nativement le
 // `href` dans un nouvel onglet.
-async function onLeafClick(event: MouseEvent, leaf: NotebookNode, parent?: NotebookNode | null, grandParent?: NotebookNode | null) {
+async function onLeafClick(event: MouseEvent, leaf: NotebookNode, ancestors: NotebookNode[]) {
   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
   // Changer de page quand une fiche porte une saisie non enregistrée se confirme (voir
   // useUnsavedChanges.ts, architecture.md § 15.AI). Pas pour une feuille « action » : son
   // assistant s'ouvre par-dessus l'écran, qui reste affiché tel quel.
   if (!leaf.action && !(await confirmLeave())) return;
-  selectLeaf(leaf, parent, grandParent);
+  selectLeaf(leaf, ancestors);
 }
 
-function selectLeaf(leaf: NotebookNode, parent?: NotebookNode | null, grandParent?: NotebookNode | null) {
+// Écran choisi, avec ses ancêtres de la racine du menu à son parent direct (MenuLocation).
+function selectLeaf(leaf: NotebookNode, ancestors: NotebookNode[]) {
   // Téléphone : le choix d'un écran (ou d'une action) referme le tiroir.
   drawerOpen.value = false;
   if (leaf.action) {
@@ -489,36 +406,31 @@ function selectLeaf(leaf: NotebookNode, parent?: NotebookNode | null, grandParen
     return;
   }
 
-  // Replie toutes les branches de PREMIER NIVEAU (l1) qui ne sont pas celle de la feuille cliquée —
-  // sans jamais toucher aux ids de niveau 2 (openGroupIds est un Set PARTAGÉ entre les deux niveaux,
-  // voir toggleGroup/toggleSubGroup) : l'état "ouvert" qu'un utilisateur a déjà construit à
-  // l'intérieur d'une branche, même une autre que celle-ci, reste intact et réapparaît tel quel s'il
-  // y revient plus tard — seule la visibilité de la branche elle-même change, pas ce qu'elle
-  // contient.
-  const activeL1Id = grandParent?.id ?? parent?.id ?? leaf.id;
+  // Replie toutes les RACINES du menu qui ne sont pas celle de la feuille cliquée — sans jamais
+  // toucher aux sous-rubriques (openGroupIds est un Set PARTAGÉ par tous les niveaux, voir
+  // toggleGroup) : l'état "ouvert" qu'un utilisateur a déjà construit à l'intérieur d'une branche,
+  // même une autre que celle-ci, reste intact et réapparaît tel quel s'il y revient plus tard —
+  // seule la visibilité de la branche elle-même change, pas ce qu'elle contient. Les ancêtres de
+  // l'écran, eux, sont dépliés : il reste visible dans le menu.
+  const activeL1Id = ancestors[0]?.id ?? leaf.id;
   const l1Ids = new Set(config.value.map(n => n.id));
   for (const id of openGroupIds.value) {
     if (l1Ids.has(id) && id !== activeL1Id) {
       openGroupIds.value.delete(id);
     }
   }
+  for (const ancestor of ancestors) openGroupIds.value.add(ancestor.id);
 
   activeLeafId.value = leaf.id;
   activeLeafNode.value = leaf;
   activeRootId.value = activeL1Id;
 
-  const parts: { title: string; icon?: string }[] = [];
-  if (grandParent) parts.push({ title: grandParent.title, icon: grandParent.icon });
-  if (parent) parts.push({ title: parent.title, icon: parent.icon });
-  parts.push({ title: leaf.title, icon: leaf.icon });
-  breadcrumbParts.value = parts;
+  breadcrumbParts.value = [...ancestors, leaf].map((node) => ({ title: node.title, icon: node.icon }));
 
   activePopupNode.value = null;
-  // Chemin racine -> feuille, dans cet ordre quel que soit le niveau de profondeur de la feuille
-  // (grandParent est toujours l'ancêtre le plus haut quand il existe — voir findNodeByPath) :
-  // App.vue s'en sert pour synchroniser l'URL (voir architecture.md, "URLs profondes").
-  const pathIds = [grandParent?.id, parent?.id, leaf.id].filter((id): id is string => !!id);
-  emit('change-leaf', leaf, pathIds);
+  // Chemin racine -> feuille, quelle que soit la profondeur de la feuille : App.vue s'en sert pour
+  // synchroniser l'URL (voir architecture.md, "URLs profondes").
+  emit('change-leaf', leaf, pathIds({ leaf, ancestors }));
 }
 
 // Recherche en profondeur d'une feuille "action" par resourceKey — utilisé uniquement pour
@@ -589,26 +501,8 @@ onMounted(async () => {
       // Restauration depuis l'URL (voir architecture.md, "URLs profondes") si un chemin valide
       // est fourni ; repli sur le comportement historique (première feuille de l'arbre) sinon —
       // aucune régression pour un premier chargement sans URL de navigation.
-      const restored = props.initialPath && props.initialPath.length > 0 ? findNodeByPath(props.initialPath) : null;
-      if (restored) {
-        if (restored.grandParent) openGroupIds.value.add(restored.grandParent.id);
-        if (restored.parent) openGroupIds.value.add(restored.parent.id);
-        selectLeaf(restored.leaf, restored.parent, restored.grandParent);
-      } else {
-        let firstLeaf = config.value[0];
-        let p = null, gp = null;
-        if (firstLeaf.children && firstLeaf.children.length > 0) {
-          gp = firstLeaf;
-          firstLeaf = firstLeaf.children[0];
-          if (firstLeaf.children && firstLeaf.children.length > 0) {
-            p = firstLeaf;
-            firstLeaf = firstLeaf.children[0];
-          }
-        }
-        if (gp) openGroupIds.value.add(gp.id);
-        if (p) openGroupIds.value.add(p.id);
-        selectLeaf(firstLeaf, p, gp);
-      }
+      const location = (props.initialPath ? findLocation(config.value, props.initialPath) : null) ?? firstLeaf(config.value[0]);
+      selectLeaf(location.leaf, location.ancestors);
     }
     maybeAutoLaunchGridWizard();
   } catch (e) {
@@ -620,12 +514,8 @@ onMounted(async () => {
 // appliquer sans attendre un nouveau montage du composant (le montage n'a lieu qu'une fois).
 watch(() => props.initialPath, (newPath) => {
   if (!newPath || newPath.length === 0 || config.value.length === 0) return;
-  const resolved = findNodeByPath(newPath);
-  if (resolved) {
-    if (resolved.grandParent) openGroupIds.value.add(resolved.grandParent.id);
-    if (resolved.parent) openGroupIds.value.add(resolved.parent.id);
-    selectLeaf(resolved.leaf, resolved.parent, resolved.grandParent);
-  }
+  const location = findLocation(config.value, newPath);
+  if (location) selectLeaf(location.leaf, location.ancestors);
 });
 
 onUnmounted(() => {
@@ -689,7 +579,7 @@ onUnmounted(() => {
 .sidebar-body::-webkit-scrollbar { width: 6px; }
 .sidebar-body::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: var(--radius-control); }
 
-/* .nav-item, .submenu-item, .sub-submenu-item et .mini-popup-item sont maintenant de vrais <a href>
+/* .nav-item et les écrans de MenuBranch.vue sont de vrais <a href>
    (voir leafHref/onLeafClick, script) — sans cette ligne, ils hériteraient du soulignement/couleur
    par défaut du navigateur pour un lien, jamais nécessaire ici puisque la couleur est déjà pilotée
    explicitement par ces mêmes règles. */
@@ -717,51 +607,16 @@ onUnmounted(() => {
 .nav-group-header.open .chevron { transform: rotate(90deg); }
 .sidebar.collapsed .chevron { display: none; }
 
-/* ── NIVEAU 1 : SUBMENU ── */
-.submenu { overflow: hidden; transition: max-height 0.3s cubic-bezier(.4,0,.2,1); background: transparent; }
+/* ── ENTRÉES D'UNE RUBRIQUE ── */
+/* À toute profondeur, dans le menu déplié comme dans la fenêtre du menu replié : MenuBranch.vue
+   (retrait, puces, chevrons) et MenuCollapse.vue (dépliage). Contenu d'une entrée (libellé, pastille,
+   compteur, icône des assistants) : MenuEntry.vue. */
 .sidebar.collapsed .submenu { display: none !important; }
-
-/* ── NIVEAU 2 : SUBMENU-ITEM ── */
-.submenu-item { display: flex; align-items: center; padding: 8px 14px 8px 50px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.12s; position: relative; user-select: none; text-decoration: none; }
-.submenu-item:hover { background: var(--color-hover); color: var(--color-text); }
-.submenu-item.active { color: var(--hue-ink); font-weight: 600; background: var(--hue-subtle); box-shadow: inset 3px 0 0 var(--hue); }
-.submenu-item::before { content: ''; position: absolute; left: 25px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: currentColor; transform: translateY(-50%); opacity: 0.4; }
-.submenu-item.active::before { opacity: 1; }
-
-.submenu-item.has-children::before { display: none; }
-.submenu-item.has-children { gap: 6px; }
-.submenu-item.has-children .sub-chevron { width: 14px; height: 14px; stroke: currentColor; flex-shrink: 0; margin-left: auto; transition: transform 0.18s; }
-.submenu-item.has-children.open { color: var(--color-text); font-weight: 600; }
-.submenu-item.has-children.open .sub-chevron { transform: rotate(90deg); }
-
-/* ── NIVEAU 3 : SUB-SUBMENU ── */
-.sub-submenu { overflow: hidden; transition: max-height 0.2s cubic-bezier(.4,0,.2,1); background: transparent; }
-
-.sub-submenu-item { display: flex; align-items: center; padding: 7px 14px 7px 66px; cursor: pointer; color: var(--color-text-secondary); font-size: var(--text-sm); white-space: nowrap; transition: background 0.1s; position: relative; text-decoration: none; }
-.sub-submenu-item:hover { background: var(--color-hover); color: var(--color-text); }
-.sub-submenu-item.active { color: var(--hue-ink); font-weight: 600; background: var(--hue-subtle); box-shadow: inset 3px 0 0 var(--hue); }
-.sub-submenu-item::before { content: '–'; position: absolute; left: 50px; font-size: var(--text-xs); color: currentColor; opacity: 0.5; }
-.sub-submenu-item.active::before { opacity: 1; }
-/* Contenu d'une entrée (libellé, pastille, compteur, icône des assistants) : MenuEntry.vue, le même à
-   tous les niveaux. Ici, seulement sa place dans chaque sorte d'entrée : l'icône « lancer » d'une
-   feuille `action` prend la place de la puce ou du tiret. */
-.sub-submenu-item:has(.menu-wizard-icon)::before, .submenu-item:has(.menu-wizard-icon)::before, .mini-popup-item:has(.menu-wizard-icon)::before { display: none; }
-.sub-submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 47px; }
-.submenu-item :deep(.menu-wizard-icon) { position: absolute; left: 21px; }
-.mini-popup-item :deep(.menu-wizard-icon) { margin: 0 -1px 0 -3px; }
 .label :deep(.menu-wizard-icon) { margin-right: 6px; vertical-align: -1px; }
 
 /* ── MINI POPUP (sidebar fermée) ── */
 .mini-popup { position: fixed; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-container); box-shadow: var(--shadow-lg); padding: 4px 0; z-index: 9999; min-width: 200px; overflow-y: auto; box-sizing: border-box; }
 .mini-popup-title { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 7px 12px 5px; border-bottom: 1px solid var(--color-border); margin-bottom: 3px; }
-.mini-popup-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; color: var(--color-text); font-size: var(--text-sm); white-space: nowrap; transition: background 0.1s; text-decoration: none; }
-.mini-popup-item:hover { background: var(--color-hover); }
-.mini-popup-item.active { color: var(--color-on-accent-subtle); background: var(--color-accent-subtle); font-weight: 600; }
-.mini-popup-chevron { --icon-size: 12px; color: var(--color-text-muted); }
-.mini-popup-item::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.4; flex-shrink: 0; }
-.mini-popup-item.active::before { opacity: 1; }
-.mini-popup-subitem { padding-left: 22px; font-size: var(--text-xs); color: var(--color-text-secondary); }
-.mini-popup-subitem:hover { background: var(--color-hover); color: var(--color-text); }
 
 /* ── MAIN ── */
 .topbar { background: var(--color-surface); border-bottom: 1px solid var(--color-border); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
@@ -895,7 +750,6 @@ h1.breadcrumb-segment { font-size: inherit; font-weight: 600; margin: 0; }
 @media (max-width: 639px) {
   .topbar { padding: 0 6px; gap: 4px; }
   .topbar-actions { gap: 2px; }
-  .wide-screen-only { display: none !important; }
   /* Un panneau latéral de module (l'assistant) passe par-dessus sur téléphone : rien à resserrer. */
   .shell { width: 100vw; }
   /* Nom masqué à l'œil seulement (lu par les lecteurs d'écran) : le bouton garde son chevron. */

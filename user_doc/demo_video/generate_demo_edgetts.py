@@ -504,42 +504,33 @@ async def open_tree_path(page, titles, animate=True):
     Ouvre un chemin dans l'arborescence de gauche (NotebooksTree.vue) par les libellés
     affichés, ex. open_tree_path(page, ["Emploi du temps", "Classes", "Liste"]).
     """
-    l1_title = titles[0]
-    l2_title = titles[1] if len(titles) > 1 else None
-    l3_title = titles[2] if len(titles) > 2 else None
-
-    l1_header = page.locator(".nav-group-header", has_text=l1_title).first
-    await l1_header.wait_for(state="visible")
+    header = page.locator(".nav-group-header", has_text=titles[0]).first
+    await header.wait_for(state="visible")
     if animate:
-        await move_cursor_to_locator(page, l1_header)
+        await move_cursor_to_locator(page, header)
         await page.evaluate("window.clickCursor()")
-    l1_class = await l1_header.get_attribute("class") or ""
-    if "open" not in l1_class:
-        await l1_header.click()
-    if not l2_title:
-        return
+    if "open" not in (await header.get_attribute("class") or ""):
+        await header.click()
 
-    l1_submenu = l1_header.locator("xpath=following-sibling::*[1]")
-    l2_header = l1_submenu.locator(".submenu-item", has_text=l2_title).first
-    await l2_header.wait_for(state="visible")
-    if animate:
-        await move_cursor_to_locator(page, l2_header)
-        await page.evaluate("window.clickCursor()")
-
-    l2_class = await l2_header.get_attribute("class") or ""
-    if "has-children" in l2_class:
-        if "open" not in l2_class:
-            await l2_header.click()
-        if not l3_title:
-            return
-        l2_submenu = l2_header.locator("xpath=following-sibling::*[1]")
-        l3_item = l2_submenu.locator(".sub-submenu-item", has_text=l3_title).first
+    # Dans une rubrique, à toute profondeur : sous-rubrique (.menu-group) dépliée si besoin, écran
+    # (.menu-leaf) ouvert. Les entrées suivent l'en-tête de leur rubrique (MenuCollapse.vue).
+    for title in titles[1:]:
+        row = (
+            header.locator("xpath=following-sibling::*[1]")
+            .locator(":scope > .menu-children-inner > .menu-row", has_text=title)
+            .first
+        )
+        await row.wait_for(state="visible")
         if animate:
-            await move_cursor_to_locator(page, l3_item)
+            await move_cursor_to_locator(page, row)
             await page.evaluate("window.clickCursor()")
-        await l3_item.click()
-    else:
-        await l2_header.click()
+        row_class = await row.get_attribute("class") or ""
+        if "menu-group" not in row_class:
+            await row.click()
+            return
+        if "open" not in row_class:
+            await row.click()
+        header = row
 
 
 # --- CAPTURE ---

@@ -54,36 +54,33 @@ export async function withBrowser(fn) {
   }
 }
 
-// Ouvre un chemin dans l'arborescence de gauche (NotebooksTree.vue) par les libellés affichés,
-// ex. openTreePath(page, ['Ressources', 'Matières', 'Liste']). Reproduit la structure du
-// composant (groupe l1 > sous-groupe l2 replié/à enfants > feuille l3, ou l2 directement feuille)
-// plutôt que de dépendre d'ids CSS non exposés dans le DOM.
+// Ouvre un chemin dans le menu latéral (NotebooksTree.vue) par les libellés affichés, à n'importe
+// quelle profondeur, ex. openTreePath(page, ['Ressources', 'Matières', 'Liste']). Une racine est un
+// `.nav-group-header` ; dans une rubrique, chaque entrée est un `.menu-row` (MenuBranch.vue) : une
+// sous-rubrique (`.menu-group`) se déplie si besoin, un écran (`.menu-leaf`) s'ouvre. Les entrées
+// d'une rubrique sont dans l'élément qui suit son en-tête (MenuCollapse.vue).
 export async function openTreePath(page, titles) {
-  const [l1Title, l2Title, l3Title] = titles;
-
-  const l1Header = page.locator('.nav-group-header', { hasText: l1Title }).first();
-  await l1Header.waitFor({ state: 'visible' });
-  const l1Open = (await l1Header.getAttribute('class')) || '';
-  if (!l1Open.includes('open')) {
-    await l1Header.click();
+  const [rootTitle, ...rest] = titles;
+  let header = page.locator('.nav-group-header', { hasText: rootTitle }).first();
+  await header.waitFor({ state: 'visible' });
+  if (!((await header.getAttribute('class')) || '').includes('open')) {
+    await header.click();
   }
-  if (!l2Title) return;
-
-  const l1Submenu = l1Header.locator('xpath=following-sibling::*[1]');
-  const l2Header = l1Submenu.locator('.submenu-item', { hasText: l2Title }).first();
-  await l2Header.waitFor({ state: 'visible' });
-
-  const l2Class = (await l2Header.getAttribute('class')) || '';
-  if (l2Class.includes('has-children')) {
-    if (!l2Class.includes('open')) {
-      await l2Header.click();
+  for (const title of rest) {
+    const row = header
+      .locator('xpath=following-sibling::*[1]')
+      .locator(':scope > .menu-children-inner > .menu-row', { hasText: title })
+      .first();
+    await row.waitFor({ state: 'visible' });
+    const rowClass = (await row.getAttribute('class')) || '';
+    if (!rowClass.includes('menu-group')) {
+      await row.click();
+      return;
     }
-    if (!l3Title) return;
-    const l2Submenu = l2Header.locator('xpath=following-sibling::*[1]');
-    const l3Item = l2Submenu.locator('.sub-submenu-item', { hasText: l3Title }).first();
-    await l3Item.click();
-  } else {
-    await l2Header.click();
+    if (!rowClass.includes('open')) {
+      await row.click();
+    }
+    header = row;
   }
 }
 
