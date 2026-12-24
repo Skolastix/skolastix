@@ -138,6 +138,15 @@ def seed_demo_data():
         db.execute(text("UPDATE system_settings SET value = '2026' WHERE key = 'SCHOOL_YEAR'"))
         db.commit()
 
+        # 6ter. Demi-pension (spec.md BR-006) — démo UNIQUEMENT : deux services d'une heure, du
+        # lundi au vendredi sauf le mercredi, pour les classes et les enseignants, 250 élèves chacun.
+        for name, start in (("1er service", 690), ("2e service", 750)):
+            db.execute(text(
+                "INSERT INTO half_board_services (name, start_minutes_after_midnight, duration_minutes, days_of_week, "
+                "for_divisions, for_teachers, capacity) VALUES (:name, :start, 60, '[1, 2, 4, 5]', TRUE, TRUE, 250)"
+            ), {"name": name, "start": start})
+        db.commit()
+
         # 7. Saisie des period_types, périodes temporelles (Semestres) et Alternances (Semaines A/B)
         db.execute(text("INSERT INTO period_types (name) VALUES ('Trimestre')"))
         db.execute(text("INSERT INTO period_types (name) VALUES ('Semestre')"))

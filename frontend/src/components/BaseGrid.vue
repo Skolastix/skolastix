@@ -42,7 +42,8 @@
               class="sub-cell"
               :class="{ 
                 'drag-over': dragOverCells[getCellKey(col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60))],
-                'pref-level-off-hashed': !isTimeslotActive(col.dayValue, hour, idx - 1)
+                'pref-level-off-hashed': !isTimeslotActive(col.dayValue, hour, idx - 1),
+                'half-board-cell': props.displayBreaks && !!halfBoardServiceAt(col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60))
               }"
               @dragover.prevent="!shouldSplitCells && $emit('cell-dragover', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event)"
               @dragleave="!shouldSplitCells && $emit('cell-dragleave', col.dayValue, hour + (idx - 1) * (currentStandardDuration / 60), $event)"
@@ -169,7 +170,7 @@ const shouldSplitCells = computed(() => {
   return props.weekType === 'W' && !!props.draggedCourseWeekType && props.draggedCourseWeekType !== 'W';
 });
 
-const { days, hours, currentStandardDuration, subCellCount, getCellKey, isTimeslotActive, morningBreakStart, afternoonBreakStart } = useTimeslotGrid(computed(() => props.timeslots));
+const { days, hours, currentStandardDuration, subCellCount, getCellKey, isTimeslotActive, morningBreakStart, afternoonBreakStart, halfBoardServiceAt } = useTimeslotGrid(computed(() => props.timeslots));
 
 const gridColumns = computed(() => {
   if (props.layoutMode === 'resource_columns' && props.activeResources && props.activeResources.length > 0) {

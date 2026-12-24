@@ -5232,9 +5232,10 @@ Le masque traverse PyO3 vers un `i64` : au plus 63 tranches,
 2026-12-24, pas encore implémentés). Les deux règles sont deux contraintes du même calcul de
 placement. Ces choix gardent les calculs bornés :
 
-- **Deux modes, un seul code moteur.** Le mode (`SystemSetting` `HALF_BOARD_EVALUATION_MODE`,
-  `auto` / `division` / `students`, réglé dans Paramètres > Demi-pension) est résolu une fois par
-  la collecte, et seule la collecte en dépend
+- **Deux modes, un seul code moteur.** Le mode (`School.half_board_evaluation_mode`, `auto` /
+  `division` / `students`, réglé par établissement dans Paramètres > Demi-pension > Évaluation des
+  classes) est résolu une fois par la collecte, pour l'établissement de chaque classe, et seule la
+  collecte en dépend
   (`course_placement_common.py`). En mode « par classe », chaque classe donne un seul « profil » :
   tous ses cours, classe entière et groupes, avec son effectif prévisionnel
   (`Division.total_forecast_student_count`, à défaut `student_count`). En mode « par élèves », la

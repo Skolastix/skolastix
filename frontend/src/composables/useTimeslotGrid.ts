@@ -77,6 +77,18 @@ export function useTimeslotGrid(timeslotsRef?: Ref<any[]>) {
     return setting && setting.value !== null && setting.value !== '' ? Number(setting.value) : null;
   });
 
+  // Services de demi-pension (spec.md §0ter, BR-006) : marqués en surimpression légère sur la
+  // grille, comme les récréations (BaseGrid.vue::displayBreaks). Chaque service a ses jours.
+  const { items: halfBoardServices } = useGenericCache('half_board_services');
+  function halfBoardServiceAt(day: number, hour: number): any | null {
+    const minutes = Math.round(hour * 60);
+    return (halfBoardServices.value || []).find((s: any) =>
+      Array.isArray(s.days_of_week) && s.days_of_week.includes(day)
+      && minutes >= s.start_minutes_after_midnight
+      && minutes < s.start_minutes_after_midnight + s.duration_minutes,
+    ) || null;
+  }
+
   const subCellCount = computed(() => {
     return Math.round(60 / currentStandardDuration.value);
   });
@@ -137,5 +149,6 @@ export function useTimeslotGrid(timeslotsRef?: Ref<any[]>) {
     isTimeslotActive,
     morningBreakStart,
     afternoonBreakStart,
+    halfBoardServiceAt,
   };
 }

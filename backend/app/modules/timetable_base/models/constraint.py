@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import Optional, Any
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, UniqueConstraint, CheckConstraint
+from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, UniqueConstraint, CheckConstraint, false as sa_false
 import enum
 from backend.app.core.models.base import Base, constrains, onchange, CRUDMixin, exposed
 from backend.app.core.i18n import _, N_, format_duration, ngettext
@@ -59,6 +59,10 @@ class ResourceConstraint(Base):
     max_worked_pm_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Après-midis travaillés max"), "help": N_("Nombre maximum d'après-midis avec au moins un cours.")})
     only_one_half_day_per_day: Mapped[Optional[bool]] = mapped_column(Boolean, default=False, info={"label": N_("N'avoir cours qu'une demi-journée par jour"), "help": N_("Si coché, la ressource ne travaillera jamais le matin et l'après-midi le même jour.")})
     max_gap_hours_per_week: Mapped[Optional[int]] = mapped_column(Integer, default=2, info={"min": 0, "label": N_("Heures de trou tolérées par semaine"), "help": N_("Nombre d'heures creuses tolérées entre deux cours sur une semaine complète.")})
+
+    # Demi-pension (spec.md BR-006) : dispense la ressource de la règle « un service libre » (un
+    # enseignant qui ne travaille que le matin, une classe d'externes). Sans service, sans effet.
+    half_board_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Dispensé de demi-pension"), "help": N_("Si coché, aucun service de demi-pension libre n'est exigé pour cette ressource.")})
 
     # Attributs Site
     max_travel_trips_per_day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Déplacements inter-sites max"), "help": N_("Nombre maximum de changements de site autorisés par jour.")})

@@ -1,0 +1,182 @@
+"""
+Demi-pension, lot B1 (spec.md BR-006 et §0ter) : services à heures fixes et leurs contrôles de
+conformité à la grille, dispense par ressource, mode d'évaluation par établissement, liste des
+services non conformes dans l'assistant « Grille horaire » et refus de démarrer un calcul.
+"""
+import pytest
+from sqlalchemy.orm import sessionmaker
+from backend.app.core.models.base import Base
+from backend.app.core.models import School, SystemSetting, GridDaySettings
+from backend.app.modules.timetable_base.models.half_board import (
+    HalfBoardService, assert_half_board_services_conform, non_conforming_services, service_problems,
+)
+from backend.app.modules.timetable_base.models.constraint import ResourceConstraint
+from backend.app.modules.timetable_base.wizards.grid_settings import WizardGridSettings
+from backend.tests.db_test_utils import make_test_engine
+
+pytestmark = pytest.mark.requires_modules("base_school_french")
+
+test_engine = make_test_engine()
+TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+H1130, H1230, H1330 = 11 * 60 + 30, 12 * 60 + 30, 13 * 60 + 30
+
+
+@pytest.fixture
+def db():
+    Base.metadata.create_all(bind=test_engine)
+    session = TestSessionLocal()
+    try:
+        SystemSetting.create(session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+        School.create(session, {"uai": "1234567A", "name": "Collège Test"})
+        table = Base.metadata.tables["grid_day_settings"]
+        for day in range(1, 8):
+            opening = {"hour_day_start_minutes_after_midnight": 480, "hour_day_end_minutes_after_midnight": 1080} if day <= 5 else {}
+            session.execute(table.insert().values(day_of_week=day, **opening))
+        session.commit()
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(bind=test_engine)
+
+
+def _service(db, **vals):
+    data = {"name": "1er service", "start_minutes_after_midnight": H1130, "duration_minutes": 60, "days_of_week": [1, 2, 4, 5]}
+    data.update(vals)
+    return HalfBoardService.create(db, data)
+
+
+class TestService:
+    def test_service_conforme(self, db):
+        service = _service(db)
+        assert service.end_minutes_after_midnight == H1230
+        assert service.days_of_week == [1, 2, 4, 5]
+        assert service.for_divisions and service.for_teachers
+        assert service.capacity is None
+        assert service.is_conform
+        assert service.display_name == "1er service (11h30–12h30)"
+
+    def test_jours_par_defaut_du_lundi_au_vendredi(self, db):
+        service = HalfBoardService.create(db, {"name": "S", "start_minutes_after_midnight": H1130, "duration_minutes": 60})
+        assert service.days_of_week == [1, 2, 3, 4, 5]
+
+    @pytest.mark.parametrize("vals, message", [
+        ({"start_minutes_after_midnight": H1130 + 10}, "multiples du pas horaire"),
+        ({"duration_minutes": 45}, "multiples du pas horaire"),
+        ({"duration_minutes": 0}, "strictement positive"),
+        ({"days_of_week": []}, "au moins un jour"),
+        ({"days_of_week": [8]}, "compris entre 1"),
+        ({"for_divisions": False, "for_teachers": False}, "classes, les enseignants"),
+        ({"days_of_week": [6]}, "fermé"),
+        ({"start_minutes_after_midnight": 17 * 60 + 30}, "déborde"),
+    ])
+    def test_service_non_conforme_refuse(self, db, vals, message):
+        with pytest.raises(ValueError, match=message):
+            _service(db, **vals)
+
+    def test_deux_services_peuvent_se_chevaucher(self, db):
+        _service(db)
+        _service(db, name="Glissant", start_minutes_after_midnight=12 * 60)
+        assert db.query(HalfBoardService).count() == 2
+
+
+class TestDispenseEtMode:
+    def test_dispense_par_defaut_faux(self, db):
+        constraint = ResourceConstraint.create(db, {"resource_type": "Teacher", "resource_id": 1})
+        assert constraint.half_board_exempt is False
+
+    def test_mode_d_evaluation_automatique_par_defaut(self, db):
+        school = db.query(School).first()
+        assert school.half_board_evaluation_mode == "auto"
+        school.update(db, {"half_board_evaluation_mode": "division"})
+        assert school.half_board_evaluation_mode == "division"
+
+
+class TestGrilleHoraire:
+    def test_pas_horaire_change_rend_le_service_non_conforme(self, db):
+        service = _service(db)
+        problems = service_problems(db, service, step=60)
+        assert problems and "multiples du pas horaire (60 minutes)" in problems[0]
+
+    def test_l_assistant_liste_les_services_non_conformes_sans_bloquer(self, db):
+        _service(db)
+        day_rows = [
+            {"day_of_week": d, "hour_day_start_minutes_after_midnight": 480 if d <= 5 else None,
+             "hour_day_end_minutes_after_midnight": 1080 if d <= 5 else None}
+            for d in range(1, 8)
+        ]
+        result = WizardGridSettings(id=1).rpc_compute_impact(db, day_rows, 60)
+        assert "1 service(s) de demi-pension ne seront plus conformes" in result["confirm_html"]
+        assert "Paramètres › Demi-pension" in result["confirm_html"]
+
+    def test_l_assistant_ne_dit_rien_si_les_services_restent_conformes(self, db):
+        _service(db)
+        day_rows = [
+            {"day_of_week": d, "hour_day_start_minutes_after_midnight": 480 if d <= 5 else None,
+             "hour_day_end_minutes_after_midnight": 1080 if d <= 5 else None}
+            for d in range(1, 8)
+        ]
+        result = WizardGridSettings(id=1).rpc_compute_impact(db, day_rows, 30)
+        assert "demi-pension" not in result["confirm_html"]
+
+    def test_le_calcul_refuse_de_demarrer_tant_qu_un_service_est_non_conforme(self, db):
+        service = _service(db)
+        assert_half_board_services_conform(db)  # conforme : rien
+        # La grille change (fermeture du jeudi à 12h) : le service déborde ce jour-là.
+        thursday = db.query(GridDaySettings).filter(GridDaySettings.day_of_week == 4).first()
+        thursday.update(db, {"hour_day_end_minutes_after_midnight": 12 * 60})
+        db.expire_all()
+        assert [s.id for s, _ in non_conforming_services(db)] == [service.id]
+        assert db.get(HalfBoardService, service.id).is_conform is False
+        with pytest.raises(ValueError, match="Le calcul ne peut pas démarrer"):
+            assert_half_board_services_conform(db)
+
+
+class TestApi:
+    """Aller-retour par l'API générique : `days_of_week` est une liste d'entiers (JSON)."""
+
+    @pytest.fixture
+    def client(self, db):
+        from fastapi.testclient import TestClient
+        from backend.app.main import app
+        from backend.app.core.database import get_db, current_db_user
+        from backend.tests.db_test_utils import make_admin_user_override
+
+        def override_get_db():
+            session = TestSessionLocal()
+            try:
+                yield session
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+            finally:
+                session.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+        app.dependency_overrides[current_db_user] = make_admin_user_override(get_db)
+        try:
+            yield TestClient(app)
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+            app.dependency_overrides.pop(current_db_user, None)
+
+    def test_creation_et_lecture_par_l_api(self, client):
+        created = client.post("/api/generic/half_board_services", json={
+            "name": "2e service", "start_minutes_after_midnight": H1230, "duration_minutes": 60,
+            "days_of_week": [1, 2, 4, 5], "capacity": 120,
+        })
+        assert created.status_code == 200, created.text
+        body = created.json()
+        assert body["days_of_week"] == [1, 2, 4, 5]
+        assert body["is_conform"] is True
+        listed = client.get("/api/generic/half_board_services").json()
+        items = listed["items"] if isinstance(listed, dict) else listed
+        assert [item["name"] for item in items] == ["2e service"]
+
+    def test_service_non_conforme_refuse_par_l_api(self, client):
+        response = client.post("/api/generic/half_board_services", json={
+            "name": "Samedi", "start_minutes_after_midnight": H1230, "duration_minutes": 60, "days_of_week": [6],
+        })
+        assert response.status_code == 400
+        assert "fermé" in response.text
