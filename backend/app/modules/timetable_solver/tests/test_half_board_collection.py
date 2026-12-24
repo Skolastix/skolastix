@@ -252,6 +252,20 @@ class TestRepartirEgalement:
         proposal, rows = proposed_capacity(db)
         assert proposal == 2 and rows[0] == (1, 3, 2)
 
+    def test_aucun_eleve_compte_ne_modifie_rien(self, db):
+        from backend.app.modules.timetable_solver.wizards.half_board_capacity import WizardHalfBoardCapacity, proposed_capacity
+        _scaffold(db)
+        # Mode « par élèves », aucun élève demi-pensionnaire : 0 élève compté chaque jour.
+        for student in db.query(Student).all():
+            student.update(db, {"regime_id": None})
+        before = {s.id: s.capacity for s in db.query(HalfBoardService).all()}
+        proposal, rows = proposed_capacity(db)
+        assert proposal == 0 and rows and all(seats == 0 for _, seats, _ in rows)
+        assert "Aucun élève n&#x27;est compté" in WizardHalfBoardCapacity.read(db)[0].info_html
+        result = WizardHalfBoardCapacity(id=1).rpc_apply(db)
+        assert "aucune capacité modifiée" in result["result_html"]
+        assert {s.id: s.capacity for s in db.query(HalfBoardService).all()} == before
+
 
 class TestRepartitionAuRefectoire:
     """B7 : restitution de la répartition des élèves entre les services, chaque jour."""

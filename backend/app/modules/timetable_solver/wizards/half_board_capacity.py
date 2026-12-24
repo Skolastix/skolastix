@@ -3,7 +3,9 @@ Assistant « Répartir la capacité également » (Paramètres › Demi-pension,
 pour chaque service qui accueille les classes, une capacité égale au plus grand nombre, sur la
 semaine, d'élèves comptés ce jour-là divisé par le nombre de services ouverts ce jour-là, arrondi au
 supérieur. Les élèves sont comptés comme dans le calcul (mode « par classe » ou « par élèves » de
-chaque établissement, voir half_board_collection.py). Rien n'est écrit avant la confirmation.
+chaque établissement, voir half_board_collection.py). Rien n'est écrit avant la confirmation, et rien
+du tout quand aucun élève n'est compté (élèves sans régime, effectifs prévisionnels vides) : une
+capacité de 1 n'aurait aucun sens.
 """
 import math
 
@@ -76,6 +78,11 @@ class WizardHalfBoardCapacity(TransientModel):
         proposal, rows = proposed_capacity(db)
         if not rows:
             html = "<p>" + esc(_("Aucun service n'accueille les classes : rien à répartir.")) + "</p>"
+        elif proposal <= 0:
+            html = (
+                "<p>" + esc(_("Aucun élève n'est compté pour la demi-pension : rien à répartir, les capacités ne changeront pas.")) + "</p>"
+                + "<p>" + esc(_("En mode « par élèves », seuls les demi-pensionnaires et internes sont comptés : renseignez le régime des élèves, ou passez l'établissement en mode « par classe » (Paramètres › Demi-pension › Évaluation des classes). En mode « par classe », renseignez l'effectif prévisionnel des classes.")) + "</p>"
+            )
         else:
             items = "".join(
                 f"<li>{esc(day_of_week_label(day))} : {seats} {esc(_('élèves'))}, {count} {esc(_('service(s)'))}</li>"
@@ -91,11 +98,14 @@ class WizardHalfBoardCapacity(TransientModel):
     def rpc_apply(self, db: Session) -> dict:
         from backend.app.modules.timetable_base.models.half_board import HalfBoardService
         proposal, rows = proposed_capacity(db)
+        if proposal <= 0:
+            html = "<p>" + esc(_("Aucun élève n'est compté pour la demi-pension : aucune capacité modifiée.")) + "</p>"
+            return {"result_html": html}
         updated = 0
         if rows:
             for service in db.query(HalfBoardService).all():
                 if service.for_divisions:
-                    service.update(db, {"capacity": max(proposal, 1)})
+                    service.update(db, {"capacity": proposal})
                     updated += 1
         html = "<p>" + esc(_("{count} service(s) mis à jour.", count=updated)) + "</p>"
         return {"result_html": html, "mutated_resources": ["half_board_services"]}

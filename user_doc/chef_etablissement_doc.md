@@ -342,7 +342,9 @@ internes, seulement les jours où ils déjeunent — à renseigner sur la fiche 
 information, la modification groupée de la liste des élèves permet de la saisir pour plusieurs
 élèves à la fois). Les élèves sans régime ne sont pas comptés : les assistants de calcul les
 signalent. Le menu **Répartir la capacité également** propose pour chaque service le nombre
-d'élèves du jour le plus chargé divisé par le nombre de services, et l'applique sur confirmation.
+d'élèves du jour le plus chargé divisé par le nombre de services, et l'applique sur confirmation ;
+quand il ne compte aucun élève (élèves sans régime, effectifs prévisionnels vides), il le dit et ne
+change aucune capacité.
 
 **Répartition au réfectoire.** Le menu **Paramètres › Demi-pension › Répartition au réfectoire**
 montre, pour l'emploi du temps placé, chaque jour et chaque service, les classes ou groupes qui y
