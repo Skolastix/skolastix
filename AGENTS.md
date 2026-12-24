@@ -10,6 +10,9 @@ Contexte du projet, à lire avant d'intervenir :
     proposé (non commencé) pour héberger des milliers de bases : une base par établissement
     conservée, cellules, catalogue d'instance, connexions bornées, stockage à froid des années
     archivées, lots 0 à 9 ;
+  - [plan_demi_pension.md](specs/plan_demi_pension.md) — chantier proposé (non commencé) : élève
+    sans classe (lots A1 à A4) puis demi-pension, BR-006 (lots B1 à B7), tests et documentation
+    compris ;
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
