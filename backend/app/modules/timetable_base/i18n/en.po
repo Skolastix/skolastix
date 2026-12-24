@@ -1659,6 +1659,7 @@ msgstr "Comment"
 
 #: backend/app/modules/timetable_base/models/student.py:39
 #: backend/app/modules/timetable_base/models/student.py:196
+#: backend/app/modules/timetable_base/ui.json:1881
 msgid "Cours sans accompagnant"
 msgstr "Lessons without support staff"
 
@@ -1690,6 +1691,7 @@ msgstr "Lesson not found."
 
 #: backend/app/modules/timetable_base/models/student.py:90
 #: backend/app/modules/timetable_base/models/student.py:267
+#: backend/app/modules/timetable_base/ui.json:1869
 msgid "Emploi du temps aménagé"
 msgstr "Adjusted timetable"
 

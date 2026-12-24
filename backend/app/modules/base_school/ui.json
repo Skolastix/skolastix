@@ -46,8 +46,9 @@
                 "id": "students_list",
                 "component": "GenericList",
                 "resourceKey": "students",
-                "width": "60%",
+                "width": "40%",
                 "listConfig": {
+                  "editableInline": false,
                   "predefinedFilters": [
                     {
                       "name": "Sans classe",
@@ -80,7 +81,205 @@
                 "id": "students_form",
                 "component": "GenericForm",
                 "resourceKey": "students",
-                "width": "40%"
+                "width": "60%",
+                "formConfig": {
+                  "editableForm": true,
+                  "fields": [
+                    {
+                      "id": "group_identite",
+                      "type": "group",
+                      "col": 2,
+                      "children": [
+                        {
+                          "key": "first_name"
+                        },
+                        {
+                          "key": "last_name"
+                        },
+                        {
+                          "key": "division_id"
+                        },
+                        {
+                          "key": "mef_id"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "notebook",
+                      "type": "notebook",
+                      "children": [
+                        {
+                          "id": "page_etat_civil",
+                          "type": "page",
+                          "string": "État civil",
+                          "children": [
+                            {
+                              "id": "group_etat_civil",
+                              "type": "group",
+                              "string": "État civil",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "gender"
+                                },
+                                {
+                                  "key": "birth_last_name"
+                                },
+                                {
+                                  "key": "birth_date"
+                                },
+                                {
+                                  "key": "birth_city_id"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_compte",
+                              "type": "group",
+                              "string": "Compte et documents",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "user_id"
+                                },
+                                {
+                                  "key": "document_language"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_scolarite",
+                          "type": "page",
+                          "string": "Scolarité",
+                          "children": [
+                            {
+                              "id": "group_scolarite",
+                              "type": "group",
+                              "string": "Suivi",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "tutor_id"
+                                },
+                                {
+                                  "key": "doublement"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_demi_pension",
+                              "type": "group",
+                              "string": "Demi-pension",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "regime_id"
+                                },
+                                {
+                                  "key": "half_board_days"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_entree_sortie",
+                              "type": "group",
+                              "string": "Entrée et sortie",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "entry_date"
+                                },
+                                {
+                                  "key": "exit_date"
+                                },
+                                {
+                                  "key": "exit_reason_id"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_annee_precedente",
+                              "type": "group",
+                              "string": "Année précédente",
+                              "col": 2,
+                              "children": [
+                                {
+                                  "key": "last_year_level"
+                                },
+                                {
+                                  "key": "last_year_school_id"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_voeux",
+                              "type": "group",
+                              "string": "Vœux de spécialité et options",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "specialty_choice_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            },
+                            {
+                              "id": "group_parties_de_classe",
+                              "type": "group",
+                              "string": "Parties de classe",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "class_part_link_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_responsables",
+                          "type": "page",
+                          "string": "Responsables",
+                          "children": [
+                            {
+                              "id": "group_responsables",
+                              "type": "group",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "parent_link_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "page_accompagnement",
+                          "type": "page",
+                          "string": "Accompagnement",
+                          "children": [
+                            {
+                              "id": "group_projets_accompagnement",
+                              "type": "group",
+                              "string": "Projets d'accompagnement",
+                              "col": 1,
+                              "children": [
+                                {
+                                  "key": "accompaniment_project_ids",
+                                  "overrideLabel": null
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           }

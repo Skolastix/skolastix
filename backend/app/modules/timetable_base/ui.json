@@ -1857,5 +1857,36 @@
         "screen": "courses_list_tab"
       }
     ]
+  },
+  {
+    "panel": "base_school.students_form",
+    "into": "page_accompagnement",
+    "after": "group_projets_accompagnement",
+    "insert": [
+      {
+        "id": "group_emploi_du_temps_amenage",
+        "type": "group",
+        "string": "Emploi du temps aménagé",
+        "col": 1,
+        "children": [
+          {
+            "key": "course_adjustment_ids",
+            "overrideLabel": null
+          }
+        ]
+      },
+      {
+        "id": "group_cours_sans_accompagnant",
+        "type": "group",
+        "string": "Cours sans accompagnant",
+        "col": 1,
+        "children": [
+          {
+            "key": "unaccompanied_courses",
+            "overrideLabel": null
+          }
+        ]
+      }
+    ]
   }
 ]

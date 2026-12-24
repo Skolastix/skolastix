@@ -350,6 +350,10 @@ msgstr "1 = difficult behaviour, 10 = exemplary behaviour."
 msgid "Le score « {label} » doit être compris entre 1 et 10 (ou vide si non évalué)."
 msgstr "The “{label}” score must be between 1 and 10 (or empty if not assessed)."
 
+#: backend/app/modules/timetable_preparation/models/student.py:40
+msgid "Ville (critère de répartition)"
+msgstr "City (distribution criterion)"
+
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:23
 msgid "À regrouper"
 msgstr "To group together"
@@ -841,6 +845,10 @@ msgstr "Post hours unused"
 #: backend/app/modules/timetable_preparation/ui.json:38
 msgid "HSA nécessaires"
 msgstr "Required overtime (HSA)"
+
+#: backend/app/modules/timetable_preparation/ui.json:41
+msgid "Critères de répartition"
+msgstr "Distribution criteria"
 
 #: backend/app/modules/timetable_preparation/wizards/course_generation.py:110
 msgid "Un Service directement lié à un Group ne peut porter que des répartitions de type Classe entière (FULL_CLASS) : le Group représente déjà la population cible, un dédoublement/effectif réduit supplémentaire n'est pas géré."

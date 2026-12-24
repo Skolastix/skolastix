@@ -956,7 +956,7 @@ const FormLayoutGrid: any = defineComponent({
                   margin: '0'
                 }
               }, [
-                elem.string ? h('h3', { class: 'group-title', id: groupDomId(elem) }, elem.string) : null,
+                elem.string ? groupTitle(elem) : null,
                 h(FormLayoutGrid, {
                   elements: elem.children || [],
                   localModel: gridProps.localModel,
@@ -1685,6 +1685,23 @@ function groupDomId(elem: object): string {
   return id;
 }
 
+/**
+ * Titre d'un groupe. Un groupe titré dont le seul élément est un champ sans libellé
+ * (`overrideLabel: null`, typiquement une liste pleine largeur) fait de son titre le libellé du
+ * champ : l'aide « ? » du champ, qui n'a plus de libellé où s'afficher, passe à côté du titre — hors
+ * du <h3>, pour ne pas entrer dans le nom accessible du groupe. Même id que l'aide d'un champ
+ * libellé : l'aria-describedby du champ la retrouve.
+ */
+function groupTitle(elem: LayoutElement) {
+  const heading = h('h3', { class: 'group-title', id: groupDomId(elem) }, elem.string);
+  const only = elem.children?.length === 1 ? elem.children[0] : undefined;
+  if (!only || only.type !== 'field' || only.label !== null || !only.help || !only.key) return heading;
+  return h('div', { class: 'group-title-row' }, [
+    heading,
+    h(BaseTooltip, { htmlContent: renderMarkdown(only.help), id: `${fieldDomId(only.key)}-help`, label: elem.string || undefined }),
+  ]);
+}
+
 /** Le formulaire porte-t-il au moins un champ obligatoire ? (légende de l'astérisque) */
 function containsRequired(elements: LayoutElement[]): boolean {
   return elements.some((e) => (e.type === 'field' && (e.required || !!e.requiredExpr))
@@ -2342,6 +2359,18 @@ function handleDelete() {
   color: var(--color-text-secondary);
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-container);
+}
+
+.group-title-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 2px;
+}
+
+.group-title-row > .group-title {
+  margin: 0;
 }
 
 .group-title {

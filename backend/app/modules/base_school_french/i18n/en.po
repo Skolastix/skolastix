@@ -659,6 +659,10 @@ msgstr "Posts"
 msgid "Types de support"
 msgstr "Post types"
 
+#: backend/app/modules/base_school_french/ui.json:25
+msgid "Identifiants"
+msgstr "Identifiers"
+
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:46
 msgid "Choisissez l'établissement dont vous voulez exporter le rattachement élèves/groupes."
 msgstr "Choose the school whose student/group assignments you want to export."
