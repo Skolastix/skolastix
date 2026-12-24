@@ -236,6 +236,18 @@
     <td class="body-td actions-td">
       <div class="actions-group">
         <button
+          v-for="action in ctx.rowActions(item)"
+          :key="action.id"
+          type="button"
+          class="btn-action btn-row-action"
+          :disabled="ctx.isRowActionPending(action, item)"
+          :aria-label="$gettext('%{action} « %{name} »', { action: action.label, name: ctx.rowLabel(item) })"
+          @click.stop="ctx.onRowAction(action, item)"
+        >
+          <BaseIcon v-if="action.icon" :name="action.icon" />
+          <span>{{ action.label }}</span>
+        </button>
+        <button
           v-if="!ctx.disableDelete()"
           type="button"
           class="btn-action btn-delete"
@@ -393,6 +405,28 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
   display: flex;
   justify-content: center;
   gap: 8px;
+}
+
+/* Actions par ligne (RowAction, GenericList.vue) : un libellé visible, la cellule s'élargit. */
+.actions-td:has(.btn-row-action) {
+  width: auto !important;
+  max-width: none !important;
+  white-space: nowrap;
+}
+
+.btn-action.btn-row-action {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  color: var(--color-accent, var(--color-text));
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.btn-action.btn-row-action:disabled {
+  opacity: 0.5;
+  cursor: progress;
 }
 
 .btn-action {

@@ -2384,7 +2384,7 @@ def _rust_ts(index, day_of_week, minutes_from_midnight, absolute_end_of_day=1440
     )
 
 
-def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, is_pinned=False, pedagogic_weight_total=0.0, is_full_class=False):
+def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, is_pinned=False, pedagogic_weight_total=0.0, is_full_class=False, detached_students=()):
     """Construit un objet Course pour `klepsydrix_solver_py.score_course_placement`/
     `solve_course_placement` (voir `_rust_ts` ci-dessus pour pourquoi un `SimpleNamespace` plutôt
     qu'un tuple).
@@ -2408,6 +2408,8 @@ def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_
         forbid_break_overlap=forbid_break_overlap,
         original_timeslot_idx=original_timeslot_idx, is_pinned=is_pinned, timeslot_idx=timeslot_idx,
         pedagogic_weight_total=pedagogic_weight_total,
+        # [(student_id, begin_day, end_day)] — même défaut explicite que is_pinned (PyO3, sans défaut).
+        detached_students=list(detached_students),
     )
 
 
@@ -2763,6 +2765,145 @@ def test_non_teaching_staff_conflict_matches_rust_port(db_session: Session):
         ],
     )
     assert breakdown_no_conflict.get("Non-teaching staff conflict", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def _detached_student(db_session, school, first_name="Paul"):
+    """Élève d'une classe (avec son MEF), à détacher dans des cours hors de sa classe."""
+    from backend.app.core.models import Mef, MefDivision, RefGrade
+    grade = db_session.query(RefGrade).first() or RefGrade.create(db_session, {"name": "4EME"})
+    mef = db_session.query(Mef).first() or Mef.create(db_session, {
+        "school_id": school.id, "code_national": "MEF4", "name": "4e", "ref_grade_id": grade.id,
+        "max_students_per_class": 30, "forecast_student_count": 30,
+    })
+    division = Division.create(db_session, {"code": f"4B_{first_name}", "name": f"4e B {first_name}", "school_id": school.id})
+    MefDivision.create(db_session, {"mef_id": mef.id, "division_id": division.id, "forecast_student_count": 30})
+    return Student.create(db_session, {"first_name": first_name, "last_name": "Martin", "division_id": division.id, "mef_id": mef.id})
+
+
+def _detach(db_session, student, course, begin=None, end=None):
+    from datetime import date
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+    return StudentCourseAdjustment.create(db_session, {
+        "student_id": student.id, "course_id": course.id, "mode": "DETACHED",
+        "begin_date": begin or date(2000, 1, 1), "end_date": end,
+    })
+
+
+def test_detached_student_conflict_matches_rust_port(db_session: Session):
+    """Élève détaché (spec.md, « Élèves détachés ») : même stratégie que
+    `test_non_teaching_staff_conflict_matches_rust_port` — `detached_student_conflict` en est une
+    copie structurelle, seul le dernier filtre change (même élève ET lignes qui se recouvrent)."""
+    from datetime import date
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    t1 = Teacher.create(db_session, {"code": "T1", "first_name": "A", "last_name": "A", "school_id": school.id})
+    t2 = Teacher.create(db_session, {"code": "T2", "first_name": "B", "last_name": "B", "school_id": school.id})
+    paul = _detached_student(db_session, school)
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+
+    other_course = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t1.id], "timeslot_id": ts1.id})
+    target_course = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t2.id]})
+    _detach(db_session, paul, other_course)
+    _detach(db_session, paul, target_course)
+    db_session.commit()
+
+    data = {c.id: c for c in gather_course_placement_data(db_session, school.id).courses}
+    entries = data[target_course.id].detached_students
+    assert [(e.student_id, e.begin_day) for e in entries] == [(paul.id, date(2000, 1, 1).toordinal())]
+
+    heatmap = calculate_course_heatmap(db_session, target_course.id, school.id)
+    reasons = {r["name"]: r for r in heatmap[str(ts1.id)]["reasons"]}
+    assert "Detached student conflict" in reasons
+    python_hard = reasons["Detached student conflict"]["impact_hard"]
+    assert python_hard == -1000
+
+    triplet = [(paul.id, date(2000, 1, 1).toordinal(), 99_999_999)]
+    _, _, _, breakdown = score_course_placement(
+        [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
+        [
+            _rust_course(other_course.id, 0, duration_minutes=30, teacher_ids=[t1.id], detached_students=triplet),
+            _rust_course(target_course.id, 0, duration_minutes=30, teacher_ids=[t2.id], detached_students=triplet),
+        ],
+    )
+    assert breakdown.get("Detached student conflict", (0, 0, 0))[:3] == (python_hard, 0, 0)
+
+
+def test_detached_student_conflict_ignores_disjoint_line_periods(db_session: Session):
+    """La seule condition propre à cette ressource : détaché de septembre à février dans un cours,
+    puis de mars à juin dans un autre au même créneau, l'élève n'est pas en conflit — dans les deux
+    moteurs."""
+    from datetime import date
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    t1 = Teacher.create(db_session, {"code": "T1", "first_name": "A", "last_name": "A", "school_id": school.id})
+    t2 = Teacher.create(db_session, {"code": "T2", "first_name": "B", "last_name": "B", "school_id": school.id})
+    paul = _detached_student(db_session, school)
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    first = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t1.id], "timeslot_id": ts1.id})
+    second = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t2.id]})
+    _detach(db_session, paul, first, date(2026, 9, 1), date(2027, 2, 28))
+    _detach(db_session, paul, second, date(2027, 3, 1), date(2027, 6, 30))
+    db_session.commit()
+
+    heatmap = calculate_course_heatmap(db_session, second.id, school.id)
+    assert "Detached student conflict" not in {r["name"] for r in heatmap[str(ts1.id)]["reasons"]}
+
+    _, _, _, breakdown = score_course_placement(
+        [_rust_ts(0, ts1.day_of_week, ts1.minutes_from_midnight)],
+        [
+            _rust_course(first.id, 0, duration_minutes=30, detached_students=[(paul.id, date(2026, 9, 1).toordinal(), date(2027, 2, 28).toordinal())]),
+            _rust_course(second.id, 0, duration_minutes=30, detached_students=[(paul.id, date(2027, 3, 1).toordinal(), date(2027, 6, 30).toordinal())]),
+        ],
+    )
+    assert breakdown.get("Detached student conflict", (0, 0, 0))[:3] == (0, 0, 0)
+
+
+def test_detached_student_never_compared_with_class_courses(db_session: Session):
+    """Règle de priorité hors du moteur : le cours où l'élève est détaché recouvre un cours de sa
+    classe sans conflit — le cours de la classe ne porte pas l'élève dans ses détachés."""
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import calculate_course_heatmap
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    t1 = Teacher.create(db_session, {"code": "T1", "first_name": "A", "last_name": "A", "school_id": school.id})
+    t2 = Teacher.create(db_session, {"code": "T2", "first_name": "B", "last_name": "B", "school_id": school.id})
+    paul = _detached_student(db_session, school)
+    ts1 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 480})
+    Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t1.id], "division_ids": [paul.division_id], "timeslot_id": ts1.id})
+    ulis = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "duration_minutes": 30, "teacher_ids": [t2.id]})
+    _detach(db_session, paul, ulis)
+    db_session.commit()
+
+    heatmap = calculate_course_heatmap(db_session, ulis.id, school.id)
+    names = {r["name"] for r in heatmap[str(ts1.id)]["reasons"]}
+    assert "Detached student conflict" not in names
+    assert "Division conflict" not in names
+
+
+def test_detached_students_of_child_course_cascade_to_top_level(db_session: Session):
+    """Le solveur ne place que les cours de premier niveau : l'élève détaché d'un cours enfant est
+    porté par son parent, comme les autres ressources."""
+    from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    t1 = Teacher.create(db_session, {"code": "T1", "first_name": "A", "last_name": "A", "school_id": school.id})
+    paul = _detached_student(db_session, school)
+    parent = Course.create(db_session, {"school_id": school.id, "teacher_ids": [t1.id], "duration_minutes": 60})
+    child = Course.create(db_session, {"subject_id": subject.id, "school_id": school.id, "teacher_ids": [t1.id], "duration_minutes": 60, "parent_id": parent.id})
+    _detach(db_session, paul, child)
+    db_session.commit()
+
+    data = {c.id: c for c in gather_course_placement_data(db_session, school.id).courses}
+    assert [e.student_id for e in data[parent.id].detached_students] == [paul.id]
+    assert child.id not in data
 
 
 def test_division_conflict_matches_rust_port(db_session: Session):

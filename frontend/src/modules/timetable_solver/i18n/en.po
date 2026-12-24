@@ -259,3 +259,7 @@ msgstr "Calculation finished."
 #: src/modules/timetable_solver/solver.ts
 msgid "Le calcul a échoué."
 msgstr "The calculation failed."
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Conflit d'élève détaché"
+msgstr "Detached student conflict"

@@ -168,6 +168,7 @@
     <!-- Modifications non enregistrées : posée par confirmLeave() avant de quitter une fiche
          modifiée (voir composables/useUnsavedChanges.ts, architecture.md § 15.AI). -->
     <UnsavedChangesDialog />
+    <SaveConfirmationDialog />
 
     <!-- Boîte de dialogue de confirmation d'impact de dépositionnement (T018b) -->
     <ImpactConfirmDialog
@@ -279,6 +280,7 @@ async function reloadModuleData() {
 import { parseLocationPath, parseLocationListState, syncUrl, buildUrl, type UrlListState } from './services/urlState';
 import { $gettext } from './i18n';
 import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue';
+import SaveConfirmationDialog from './components/SaveConfirmationDialog.vue';
 import { confirmLeave, discardUnsavedChanges, installBeforeUnloadGuard } from './composables/useUnsavedChanges';
 
 // Onglet actif et configuration des Notebooks (T032) : 'admin' pour un écran générique (listes,

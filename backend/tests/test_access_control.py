@@ -652,6 +652,31 @@ class TestDomainRestriction:
         assert [c.id for c in visible] == [own_course.id]
         assert Course.count(db_session) == 1
 
+    def test_student_also_sees_courses_where_detached(self, db_session):
+        """Élève détaché dans un cours hors de sa classe (spec.md, « Élèves détachés ») : le chemin
+        `detached_students.user_id` l'ouvre, comme les deux chemins de la structure."""
+        from datetime import date
+        from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+
+        student, own_course, other_course = _make_student_with_course(db_session)
+        StudentCourseAdjustment.create(db_session, {
+            "student_id": student.id, "course_id": other_course.id, "mode": "DETACHED", "begin_date": date(2000, 1, 1),
+        })
+        user = User.create(db_session, {"first_name": "Léa", "last_name": "Martin", "email": None})
+        student.update(db_session, {"user_id": user.id})
+
+        group = ResGroup.create(db_session, {"name": "Élève - Voir mon EDT seulement"})
+        group.update(db_session, {"user_ids": [user.id]})
+        domain = json.dumps(["|", "|",
+            ("class_parts.students.user_id", "=", "user.id"),
+            ("divisions.students.user_id", "=", "user.id"),
+            ("detached_students.user_id", "=", "user.id"),
+        ])
+        IrModelAccess.create(db_session, {"model": "courses", "group_id": group.id, "perm_read": True, "domain": domain})
+
+        _make_user_as(db_session, user.id)
+        assert {c.id for c in Course.read(db_session)} == {own_course.id, other_course.id}
+
     def test_write_denied_on_record_outside_domain(self, db_session):
         student, own_course, other_course = _make_student_with_course(db_session)
         user = User.create(db_session, {"first_name": "Léa", "last_name": "Martin", "email": None})

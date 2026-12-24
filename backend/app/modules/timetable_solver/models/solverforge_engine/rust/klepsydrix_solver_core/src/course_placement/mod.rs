@@ -16,7 +16,7 @@ solverforge::planning_model! {
         course_to_course_forbid_consecutive_optional, course_to_course_forbid_same_scope_mandatory,
         course_to_course_forbid_same_scope_optional, course_to_course_force_same_scope_mandatory,
         course_to_course_force_same_scope_optional, course_to_course_order_mandatory,
-        course_to_course_order_optional, courses_overlap_in_time, division_conflict,
+        course_to_course_order_optional, courses_overlap_in_time, detached_student_conflict, division_conflict,
         division_max_hours_per_am, division_max_hours_per_day, division_max_hours_per_pm,
         division_max_pedagogic_weight_per_am, division_max_pedagogic_weight_per_day,
         division_max_pedagogic_weight_per_pm, division_time_efficiency, group_link_conflict,
@@ -49,7 +49,7 @@ solverforge::planning_model! {
         weeks_overlap,
     };
     pub use domain::{
-        course_placement_solver_config, ClassPartLink, Course, CourseToCourseConstraint, Division,
+        course_placement_solver_config, ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division,
         GroupDemand, Preference, ResourceConstraint, Schedule, Teacher, Timeslot,
         // Frontière JSON/serde (plan_migration_multi_solver.md §5.2, annexe) — voir le
         // commentaire de module dans domain.rs juste avant `TimeslotInput`.

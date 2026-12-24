@@ -127,6 +127,7 @@ import OwnedRelationField from '../../../components/widgets/OwnedRelationField.v
 import { Course, Teacher, NonTeachingStaff, Division, Classroom, Timeslot, Group, ClassPart, Material, Period } from '../../../types';
 import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffName } from '../../../utils/resourceFormatters';
 import { useDataStore } from '../../../stores/data';
+import { useGenericCache } from '../../../composables/useGenericCache';
 import * as api from '../../../services/api';
 import { $gettext, $ngettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
@@ -221,9 +222,18 @@ const groupOptions = computed(() => props.groups.map((g: any) => ({ value: g.id,
 const classPartOptions = computed(() => props.classParts.map((cp: any) => ({ value: cp.id, label: cp.display_name })));
 const nonTeachingStaffOptions = computed(() => props.nonTeachingStaffs.map((s: any) => ({ value: s.id, label: s.display_name })));
 const materialOptions = computed(() => props.materials.map((m: any) => ({ value: m.id, label: m.display_name || m.name })));
+// Élèves détachés (spec.md, « Élèves détachés ») : chargés seulement quand la fiche est ouverte,
+// libellés avec leur classe pour distinguer deux homonymes.
+const { items: students } = useGenericCache('students', undefined, () => props.show);
+function studentLabel(s: any): string {
+  const name = s.display_name || `${s.first_name} ${s.last_name}`;
+  const division = props.divisions.find((d: any) => d.id === s.division_id);
+  return division ? `${name} (${division.display_name || division.name})` : name;
+}
+const studentOptions = computed(() => students.value.map((s: any) => ({ value: s.id, label: studentLabel(s) })));
 
-// Pilote les 6 sections de ressources N-N à plat (ordre demandé : Enseignants, Divisions,
-// Groupes, Parties de classe, Personnel, Matériels) — un seul bloc de template les parcourt tous
+// Pilote les 7 sections de ressources N-N à plat (ordre demandé : Enseignants, Divisions,
+// Groupes, Parties de classe, Personnel, Matériels, Élèves détachés) — un seul bloc de template les parcourt tous
 // plutôt que 6 blocs copiés-collés. `nameFn` sert uniquement au mode consolidé (2+ cours).
 // Salles : section séparée ci-dessous (classroom_requirement_ids n'est plus une simple liste
 // d'ids de Classroom mais une collection possédée de CourseClassroomRequirement avec quantity —
@@ -235,6 +245,7 @@ const RESOURCE_TYPES = [
   { key: 'class_part_ids', label: $gettext('Parties de classe'), addLabel: $gettext('partie de classe'), core: false, options: classPartOptions, nameFn: (id: number) => props.classParts.find((cp: any) => cp.id === id)?.display_name || $gettext('Inconnu') },
   { key: 'non_teaching_staff_ids', label: $gettext('Personnels'), addLabel: $gettext('personnel'), core: false, options: nonTeachingStaffOptions, nameFn: (id: number) => getNonTeachingStaffName(props.nonTeachingStaffs, id) },
   { key: 'material_ids', label: $gettext('Matériels'), addLabel: $gettext('matériel'), core: false, options: materialOptions, nameFn: (id: number) => props.materials.find((m: any) => m.id === id)?.display_name || $gettext('Inconnu') },
+  { key: 'detached_student_ids', label: $gettext('Élèves détachés'), addLabel: $gettext('élèves détachés'), core: false, options: studentOptions, nameFn: (id: number) => { const s = students.value.find((x: any) => x.id === id); return s ? studentLabel(s) : $gettext('Inconnu'); } },
 ];
 type ResourceType = typeof RESOURCE_TYPES[number];
 

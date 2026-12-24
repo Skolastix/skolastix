@@ -277,13 +277,14 @@ livrer ensuite, dans l'ordre que l'usage dictera.
 | Cours | Services dont les heures ne sont pas entièrement couvertes par des cours générés | `timetable_preparation` | à corriger | |
 | Cours | Cours composés non ou partiellement ventilés | `timetable_base` | bloquant | ✔ |
 | Cours | Cours sans enseignant | `timetable_base` | à vérifier | |
-| Cours | Cours sans public (ni classe, ni groupe, ni partie de classe) | `timetable_base` | à corriger | |
+| Cours | Cours sans public (ni classe, ni groupe, ni partie de classe, ni élève détaché) | `timetable_base` | à corriger | |
 | Placement | Ressources dont les heures de cours dépassent les créneaux où elles sont disponibles (placement impossible par construction) | `timetable_base` | bloquant | |
 | Placement | Services de demi-pension non conformes à la grille horaire (le calcul refuse de démarrer) | `timetable_base` | bloquant | |
 | Placement | Cours non placés (hors cours composés parents) | `timetable_base` | à corriger | ✔ |
 | Placement | Cours placés en violation d'une règle stricte (indisponibilité ajoutée après coup, cours verrouillé en conflit, salle trop petite ou inadaptée…) | `timetable_solver` | bloquant | ✔ |
 | Placement | Élèves ou enseignants sans pause déjeuner un jour donné | `timetable_solver` | bloquant | |
 | Placement | Capacité d'un service de demi-pension dépassée un jour donné | `timetable_solver` | à corriger | |
+| Placement | Projets d'accompagnement dont des cours n'ont aucun accompagnant (§ « Élèves détachés et aménagements d'emploi du temps ») | `timetable_base` | à vérifier | |
 | Salles | Cours placés en attente de salle (exigence portant encore sur un groupe de salles) | `timetable_base` | à corriger | ✔ |
 | Salles | Cours dans une salle trop petite pour leur effectif | `timetable_solver` | à corriger | (dans les règles strictes) |
 | Salles | Cours dans une salle d'un type inadapté | `timetable_solver` | à corriger | (dans les règles strictes) |
@@ -367,6 +368,10 @@ si la moitié A a cours à 8h et la moitié B à 9h, la classe n'a aucun trou, m
 Un élève suit un cours placé si l'une des conditions suivantes est vraie :
 - le cours vise une de ses parties de classe (directement, ou par un groupe qui la contient) ;
 - le cours vise sa classe sans la restreindre à des parties.
+
+Une fois les élèves détachés implémentés, la règle devient celle de l'emploi du temps effectif
+(§ « Élèves détachés et aménagements d'emploi du temps ») : cours détachés en plus, plages communes
+et cours non suivis en moins, et le profil intègre les lignes actives de l'élève.
 
 Les liens élève–partie de classe retenus sont ceux en cours (`student_class_part_links` sans date de
 fin, comme partout ailleurs dans l'application : `Student.class_parts`). Les élèves qui ont exactement la même classe et les mêmes parties de classe ont le même
@@ -761,6 +766,317 @@ notification. **Clé secrète** (clé d'API de l'assistant…) : la saisie d'une
 relue avant d'enregistrer (œil dans le champ) ; la valeur enregistrée, que le serveur ne renvoie
 jamais, ne peut pas être affichée.
 
+### Élèves détachés et aménagements d'emploi du temps
+
+> *Statut : conçu le 2026-12-23, implémenté le 2026-12-24 (lots 1 à 5).* Mécanismes techniques
+> (emploi du temps effectif, ressource du solveur, actions par ligne des listes, confirmation à
+> l'enregistrement, impression) : [architecture.md § 33](architecture.md). Guide :
+> `user_doc/chef_etablissement_doc.md`, § 8.4.
+
+**Pourquoi.** Certains élèves ont un emploi du temps individuel, différent de celui de leur classe :
+- **ULIS** (unité localisée pour l'inclusion scolaire, l'ancienne UPI ; circulaire 2015-129) : un
+  dispositif, pas une classe. L'élève est inscrit dans une classe ordinaire, sa *classe de
+  référence*, et va en regroupement avec le coordonnateur selon son projet personnalisé de
+  scolarisation (PPS) ;
+- **UPE2A** (élèves allophones arrivants ; circulaire 2012-141) : l'élève est inscrit dans une
+  classe ordinaire et en sort quelques heures (6 à 9 h) pour le français langue seconde, avec une
+  inclusion qui augmente par étapes au fil de l'année ;
+- **SEGPA** en inclusion dans une classe générale, **PPS** sans ULIS (séances de SESSAD,
+  ergothérapie sur le temps scolaire), changement de groupe de besoin.
+
+SIECLE ne transmet que la classe de référence, le MEF et un « regroupement » : l'emploi du temps
+individuel est à construire par le logiciel d'emploi du temps. Aujourd'hui, Skolastix ne le permet
+pas : un élève ne suit des cours qu'à travers sa classe et ses parties de classe, et une partie de
+classe appartient obligatoirement à la classe de l'élève (6ter, « Cohérence de division »). Pour qu'un
+élève de 4e B suive les maths de la 4e A, il faudrait créer dans la 4e B une partition à son seul nom,
+que le cours viserait ; mais ses propres cours de 4e B, en classe entière, le viseraient aussi au
+même moment : conflit, sans moyen de dire lequel il suit.
+
+#### Deux notions
+
+1. **Élève détaché dans un cours.** L'élève est ajouté à un cours qui ne vise ni sa classe, ni ses
+   parties de classe, ni ses groupes : un cours d'une autre classe, le regroupement ULIS, une séance
+   d'ergothérapie. Ce cours est **prioritaire** : là où il recouvre un cours de la classe, il le
+   remplace, sans qu'on ait rien à retirer. Le remplacement ne porte que sur la **plage commune**,
+   en heures et en semaines : un regroupement ULIS de 10 h à 11 h sur des maths de 10 h à 12 h
+   rend l'élève aux maths à 11 h ; un regroupement en semaine A ne le retire des maths que les
+   semaines A.
+2. **Cours non suivi.** L'élève ne suit pas un cours de sa classe, et rien ne le remplace. Sert
+   aussi à la variante « cours entier » : pour que l'élève de l'exemple rate toutes les maths, on
+   ajoute une ligne « non suivi » sur ce cours de maths.
+
+Une ligne vise toujours un **cours réel** (simple ou enfant), jamais un cours composé parent, qui
+n'est qu'un conteneur.
+
+Un cours peut n'avoir pour public que des élèves détachés (regroupement ULIS, ergothérapie) : il
+n'est pas un « cours sans public » au sens des points à traiter, et ses élèves détachés comptent
+comme ressource pour la règle de la dernière ressource d'un cours (1. Course) : un cours
+d'ergothérapie sans enseignant, avec un seul élève détaché, est valide.
+
+Les **dispenses annuelles** (EPS…) ne relèvent pas de ces notions : elles seront un objet distinct
+du futur module de suivi des absences, si le besoin se confirme.
+
+#### Données
+
+Les lignes **appartiennent à l'élève** : il n'existe qu'une liste par élève, quel que soit le
+nombre de ses dispositifs, et le dispositif n'y est qu'un motif. Une ligne (nom technique à choisir,
+par exemple `StudentCourseAdjustment`, dans le module `timetable_base`) porte :
+
+| Champ | Contenu |
+|---|---|
+| Élève | obligatoire |
+| Cours | obligatoire |
+| Mode | **détaché** ou **non suivi** |
+| Dispositif | facultatif : un projet d'accompagnement (`StudentAccompanimentProject`) **de cet élève**, dont le type porte un emploi du temps aménagé |
+| Date de début, date de fin | avec un dispositif : vides par défaut, la ligne suit alors les dates du projet (ci-dessous) ; elle peut aussi avoir les siennes. Sans dispositif : date de début obligatoire, date de fin facultative |
+| Commentaire | facultatif |
+
+Le dispositif reste facultatif : un élève ULIS a toujours aussi un PPS, et rattacher ses lignes à
+l'un ou à l'autre ne change rien à son emploi du temps ; et le PPS arrive parfois tard, alors que
+l'emploi du temps ne doit pas l'attendre.
+
+**Nomenclature des dispositifs** (`RefAccompanimentProjectType`) :
+- une case **« porte un emploi du temps aménagé »** : oui pour ULIS, UPE2A et PPS ; non pour PAP,
+  PAI et PPRE, qui aménagent la pédagogie, pas l'emploi du temps. Elle ne sert qu'à filtrer le
+  dispositif proposé sur une ligne ; l'assistant d'affectation des élèves aux classes n'est pas
+  concerné ;
+- un type **UPE2A**, qui manque aujourd'hui.
+
+**Règles de cohérence**, bloquantes :
+- un mode **détaché** vise un cours que l'élève ne suit pas déjà par sa classe, ses parties ou ses
+  groupes ; un mode **non suivi** vise un cours qu'il suit par l'une de ces voies ;
+- pas deux lignes pour le même élève et le même cours sur des périodes qui se recouvrent (sinon un
+  « détaché » et un « non suivi » se contrediraient) ;
+- les dates d'une ligne rattachée à un dispositif restent dans celles du projet ;
+- **un élève détaché est une ressource comme une autre** : il ne peut pas être détaché dans deux
+  cours qui se chevauchent (heures, semaines et périodes des deux lignes). C'est une ressource
+  comme les autres, ni plus ni moins, y compris pour le solveur : mêmes refus dans la grille, mêmes
+  signalements dans les règles strictes (§ « Méthode de travail et solveur »). Un recouvrement entre un cours où l'élève est détaché et un cours de sa
+  classe n'est **pas** un conflit : c'est la règle de priorité.
+
+La règle « Cohérence de division » des parties de classe (6ter) est inchangée : le détachement
+passe à côté d'elle, par construction.
+
+#### Dates qui suivent le projet
+
+Une ligne rattachée à un dispositif et dont les dates sont vides prend celles du projet : quand le
+projet change de dates, elle suit, sans rien à actualiser. C'est le cas courant (un détachement
+ULIS aussi long que le PPS) et le défaut d'une ligne créée depuis la fiche du projet. Une ligne
+rattachée après coup dont les dates sont identiques à celles du projet se voit proposer de les
+vider.
+
+Une ligne qui a ses propres dates (une étape d'inclusion UPE2A qui s'arrête en février) peut être
+touchée quand le projet change de dates. **À l'enregistrement du projet**, une fenêtre de
+confirmation liste les lignes concernées et propose :
+
+| Situation de la ligne | Proposition |
+|---|---|
+| Dans la nouvelle période | Rien. Exception : une borne égale à l'ancienne borne du projet (la dernière étape finissait avec lui) est proposée au décalage, case pré-cochée |
+| Déborde de la nouvelle période | La raccourcir à la nouvelle période (par défaut), ou la détacher du projet |
+| Entièrement hors de la nouvelle période | La clore ou la supprimer |
+
+Si, avec leurs nouvelles dates, des détachements entrent en conflit (un élève détaché dans deux
+cours en même temps), l'enregistrement est refusé avec le nom de l'élève. La fenêtre vient avant
+l'enregistrement : sans elle, la règle « les dates d'une ligne restent dans celles du projet »
+le refuserait.
+Elle repose sur un mécanisme générique de confirmation à l'enregistrement (l'enregistrement renvoie
+les effets à confirmer, l'utilisateur choisit, l'enregistrement est rejoué), réutilisable ailleurs.
+
+#### Emploi du temps effectif d'un élève
+
+À une date donnée, l'élève suit :
+1. les cours de sa **structure** : ceux qui visent sa classe sans la restreindre à des parties, ou
+   une de ses parties de classe en cours (directement ou par un groupe) ;
+2. **plus** les cours où il est **détaché** (ligne active à cette date) ;
+3. **moins**, pour chaque cours de la structure, sa plage commune (heures et semaines) avec un cours
+   où il est détaché ;
+4. **moins** les cours **non suivis** (ligne active à cette date), en entier.
+
+Ce calcul est **le seul**, partout : élèves d'un cours (onglet « Élèves » de la fiche cours, où un
+élève détaché porte la mention « détaché » et un élève partiellement remplacé la mention
+« partiel »), droits d'accès (un élève ne voit que ses cours), emploi du temps imprimé de l'élève,
+trous par élève du tableau de bord (§ 4 : le profil devient classe + parties + lignes
+actives), exports. Les vues de la classe et de l'enseignant ne changent pas : les maths de la 4e B
+restent de 10 h à 12 h ; seule la liste des élèves présents varie selon l'heure.
+
+#### Méthode de travail et solveur
+
+**Les classes d'abord, les aménagements ensuite**, comme le recommande la méthode d'EDT et comme
+l'impose le menu de Skolengo : on calcule l'emploi du temps des classes, puis on saisit les
+détachements et on place les cours propres aux élèves détachés (regroupement ULIS…).
+
+**Le solveur traite l'élève détaché comme toute autre ressource**, dans les deux moteurs
+(SolverForge et Timefold), au même titre qu'un enseignant ou un personnel non enseignant :
+- **règle stricte « Conflit d'élève détaché »** : deux cours où le même élève est détaché ne se
+  chevauchent pas. Elle compose les mêmes conditions que les autres conflits de ressources (jour,
+  semaine, période du cours, hiérarchie des cours composés, chevauchement horaire), plus une
+  seule condition propre : les **périodes des deux lignes** de l'élève se recouvrent. Un élève
+  détaché de septembre à février dans un cours, puis de mars à juin dans un autre au même créneau,
+  n'est pas en conflit ;
+- **la règle de priorité reste hors du moteur** : un cours où l'élève est détaché n'est jamais
+  comparé aux cours de sa classe ;
+- comme la grille recalcule le score après chaque action manuelle, le même contrôle s'applique au
+  glisser-déposer, sans code à part ; la règle apparaît, avec son libellé, dans les règles strictes
+  enfreintes du tableau de bord ;
+- **cours composés** : le solveur ne place que les cours de premier niveau ; les élèves détachés
+  d'un cours enfant sont portés par son parent, comme les autres ressources (1. Course) ;
+- **pas de vœux** : les élèves n'ont pas de vœux ni d'indisponibilités (`ResourcePreference`), ni
+  détachés ni autres ;
+- **pas de verrouillage automatique ni d'avertissement** au lancement du calcul. Un nouveau calcul
+  peut changer le cours de la classe que remplace un détachement (le français au lieu des maths) :
+  ce risque est assumé, et l'emploi du temps de l'élève montre toujours ce qu'il suit réellement.
+
+Écartés, faute de besoin avéré : une donnée de référence « remplace : maths de la 4e B » comparée
+après chaque calcul ; une contrainte du solveur sur la matière à remplacer.
+
+#### Écrans
+
+- **Emploi du temps › Aménagements**, après les entrées du placement : toutes les lignes (élève, cours,
+  mode, dispositif, dates effectives, état *en cours / à venir / passé*). L'entrée rejoindra la
+  rubrique de gestion quotidienne quand elle existera, avec les dispenses et les absences.
+- **Fiche de l'élève**, onglet « Emploi du temps aménagé » : ses lignes (dispositif en colonne),
+  modifiables ; le cours se choisit comme tout enregistrement lié (« Rechercher plus… » ouvre la
+  liste des cours, avec ses filtres). Son emploi du temps effectif se consulte par l'impression
+  (ci-dessous), pas dans l'onglet.
+- **Fiche du projet d'accompagnement** : les mêmes lignes, filtrées sur ce projet.
+- **Fiche cours et Fiche T** : **« Élèves détachés » est une ressource du cours comme les autres.**
+  Dans la Fiche T, elle a sa ligne quand elle est renseignée, sinon un lien « Ajouter : élèves
+  détachés » (comme les groupes ou les personnels) ; dans la fiche cours, un champ du même nom. Le
+  champ montre les élèves dont une ligne *détaché* sur ce cours est en cours ou à venir (sans date
+  de fin, ou une date de fin non passée). C'est aussi le chemin du moteur de droits : « un élève ne
+  voit que ses cours » devient `class_parts.students.user_id`, `divisions.students.user_id` ou
+  `detached_students.user_id`. Ajouter un
+  élève crée une ligne *détaché* sans dispositif, qui commence aujourd'hui (ou au premier jour de
+  l'année scolaire, si elle n'a pas commencé) ; ses dates et son dispositif se précisent ensuite dans
+  les lignes de l'élève. Retirer un élève clôt sa ligne la veille si elle avait commencé, la supprime
+  sinon.
+- **Fiche du projet d'accompagnement** : champ « Accompagnants » et action « Affecter les
+  accompagnants aux cours » (§ suivant).
+- **Ressources › Projets d'accompagnement** (nouvelle entrée) : tous les projets, avec les heures
+  d'accompagnement quand le module emploi du temps est actif (§ suivant).
+
+**Emploi du temps imprimé de l'élève.** Un nouvel état imprimé **« Emploi du temps (élève) »**,
+sur le même gabarit que les emplois du temps imprimés existants (classe, groupe, partie de classe,
+personnel, salle, matériel), une page par élève. Il est proposé sur deux ressources :
+- **les élèves** (fiche ou liste) : les élèves choisis ;
+- **les classes** (fiche ou liste), sous le nom **« Emplois du temps des élèves »** : tous les élèves
+  des classes choisies, classe par classe, dans l'ordre alphabétique. Il s'ajoute à « Emploi du
+  temps (classe) », qui reste l'emploi du temps de la classe, sans les aménagements.
+
+Il imprime l'emploi du temps effectif à la date du jour (au premier jour de l'année scolaire si elle
+n'a pas commencé) :
+- un cours partiellement remplacé n'est imprimé que sur les heures réellement suivies, avec la
+  mention « partiel » : maths de 11 h à 12 h sous le regroupement ULIS de 10 h à 11 h ; avec une
+  ergothérapie de 10 h 30 à 11 h 30 au milieu de maths de 10 h à 12 h, deux morceaux de maths
+  (10 h – 10 h 30 et 11 h 30 – 12 h) encadrent l'ergothérapie ;
+- les morceaux ne se chevauchent jamais (c'est la règle de priorité) et tombent toujours sur les
+  lignes de la grille : un cours commence sur un multiple du pas horaire et dure un multiple de ce
+  pas ([architecture.md § 10.C](architecture.md)), donc toute plage commune et tout reste aussi ;
+- un cours non suivi n'est pas imprimé ; un cours où l'élève est détaché l'est comme les autres.
+
+Le visualiseur n'a pas de filtre « Élève » : il reste dans « Plus tard ».
+
+#### Accompagnants (AESH)
+
+Un élève peut être accompagné par un AESH, individuel ou mutualisé (un AESH pour plusieurs élèves).
+L'AESH doit apparaître dans les cours de l'élève, pour que son emploi du temps se construise et se
+lise comme celui de tout personnel.
+
+- **Le projet d'accompagnement porte ses accompagnants, datés.** Un lien (nom technique à choisir)
+  relie le projet à un personnel non enseignant (`NonTeachingStaff`, quel que soit son rôle saisi),
+  avec une date de début et une date de fin. Comme pour les lignes de l'élève, des dates vides
+  veulent dire « celles du projet », et la fenêtre de confirmation du changement de dates du projet
+  traite aussi ces liens. Plusieurs liens peuvent être actifs en même temps : deux AESH qui se
+  partagent les heures notifiées d'un élève, ou un AESH individuel et un AESH collectif d'ULIS.
+- **Un changement d'accompagnant ne clôt pas le projet.** Le PPS et ses dates viennent de la
+  notification de la MDPH, et ne changent pas quand l'AESH change. Clore le projet pour en rouvrir
+  un obligerait à rattacher de nouveau les lignes de l'élève, et casserait l'historique. On clôt le
+  lien de l'ancien AESH et on en ouvre un pour le nouveau, comme pour l'appartenance d'un élève à
+  une partie de classe (`StudentClassPartLink`).
+- **Action « Affecter les accompagnants aux cours »**, sur la fiche du projet : un assistant en trois
+  étapes (calcul, affectations proposées, résultat). Chaque accompagnant **dont le lien est actif à
+  la date de l'action** est proposé pour les cours que l'élève suit (emploi du temps effectif) à
+  cette date ; une case « Affecter » par ligne, cochée, puis « Appliquer ». L'action peut être
+  relancée sans risque : elle ne propose que ce qui manque. Les **indisponibilités**
+  de l'AESH (ses vœux rouges, comme pour tout personnel) sont respectées : deux AESH qui se partagent
+  un élève, l'un le matin et l'autre l'après-midi, n'ont chacun que leurs cours.
+- **Les cours ne sont pas datés.** Leurs personnels non enseignants décrivent la situation **du
+  moment**, comme les parties de classe d'un élève ne retiennent que ses liens en cours. Quand l'AESH
+  change, on relance l'action : elle ajoute le nouveau et propose de retirer l'ancien (ci-dessous).
+  L'historique est dans les liens datés. Un AESH différent selon les semaines relèvera de
+  l'emploi du temps quotidien (séances datées).
+- **Un AESH est une ressource comme une autre** : il ne peut pas être dans deux cours en même temps,
+  et le contrôle générique s'applique. L'action ne passe donc pas en force, elle laisse de côté et
+  liste dans son compte rendu :
+  - les cours que l'élève ne **suit que partiellement** (maths de 10 h à 12 h, regroupement ULIS de
+    10 h à 11 h) : l'AESH, affecté au cours entier, serait aussi dans le regroupement de 10 h à 11 h ;
+  - les cours où l'AESH est **déjà pris** au même moment (un autre élève accompagné, ailleurs), ou
+    **indisponible** (vœu rouge).
+
+  Exemple : « 14 cours affectés ; 2 laissés de côté : Mathématiques 4e B (suivi partiellement),
+  Français 5e A (Mme Durand déjà en SVT 4e C) ». L'utilisateur tranche à la main.
+- **Les retraits sont proposés, jamais automatiques.** Quand l'emploi du temps de l'élève a changé,
+  l'action liste, avec une case « Retirer » décochée, les cours où l'accompagnant figure alors
+  qu'aucun des élèves qu'il accompagne ne les suit plus. Un AESH peut avoir été ajouté à un cours pour une autre raison : on ne
+  le retire pas sans confirmation.
+- Comme les détachements, l'affectation des accompagnants se fait **après** le calcul. Ensuite, un
+  nouveau calcul les prend en compte comme toute ressource d'un cours.
+
+**Suivi des heures d'accompagnement.** Le projet porte un champ facultatif **« Heures
+d'accompagnement notifiées »** (durée hebdomadaire, celle de la notification de la MDPH). Une
+nouvelle entrée **Ressources › Projets d'accompagnement** (module `base_school`, qui porte le modèle)
+liste tous les projets : élève, dispositif, dates. Le module `timetable_base` y ajoute, par une
+extension du modèle, des durées hebdomadaires calculées à partir de l'emploi du temps effectif de
+l'élève et de ses liens d'accompagnement actifs :
+
+| Durée | Calcul |
+|---|---|
+| Heures de cours de l'élève | Ses cours effectifs, morceaux compris |
+| Heures accompagnées | La part de ces heures où au moins un de ses accompagnants actifs est affecté au cours |
+| Heures notifiées | Saisies sur le projet |
+
+plus le **nombre de cours sans accompagnant** et un indicateur **« En dessous de la notification »**
+(heures accompagnées inférieures aux heures notifiées), filtrable. Avec des alternances, une durée
+est la **moyenne des semaines A et B** (un cours d'une semaine sur deux compte pour moitié), comme
+une notification hebdomadaire. Ces durées sont des champs calculés du projet, non stockés ; un projet
+sans accompagnant actif n'a rien à calculer et vaut zéro partout. Retenus pour plus tard : le détail
+par accompagnant sur chaque lien, la couleur selon l'écart à la notification.
+
+**Point à traiter.** « Projets d'accompagnement dont des cours n'ont aucun accompagnant »
+(*à vérifier* : la notification ne couvre pas forcément toutes les heures), module `timetable_base`.
+C'est un compteur ordinaire sur les projets d'accompagnement, avec un domaine sur le champ calculé
+`nombre de cours sans accompagnant > 0`, évalué dans le navigateur comme tous les domaines du
+tableau de bord, et marqué *différé* (calcul serveur plus coûteux). Il ouvre l'écran « Projets
+d'accompagnement » filtré sur ces projets : même ressource, même domaine, donc même nombre.
+
+**Cours sans accompagnant.** L'onglet « Emploi du temps aménagé » de la fiche de l'élève liste, dans
+une liste intégrée en lecture seule, une ligne par couple *cours sans accompagnant × accompagnant
+disponible* à ce moment-là, c'est-à-dire ni dans un autre cours sur ce créneau, ni indisponible
+(vœu rouge). Les accompagnants de l'élève (lien actif) viennent en premier, puis les autres
+accompagnants de l'établissement (personnels liés à au moins un projet), pour un remplacement ; une
+colonne l'indique. **Un bouton « Affecter » sur chaque ligne** affecte l'accompagnant au cours, en
+un clic ; la liste se met à jour (le cours disparaît, et l'accompagnant n'est plus proposé ailleurs
+sur ce créneau).
+
+Ce bouton repose sur un **mécanisme générique d'actions par ligne** des listes (`GenericList`,
+listes intégrées comprises), à construire pour l'occasion et réutilisable partout : la
+configuration de la liste déclare des boutons de ligne (libellé, icône, méthode du modèle à
+appeler, condition d'affichage évaluée sur la ligne, confirmation facultative). Un clic appelle la
+méthode par l'appel générique de méthode, avec les droits habituels, en lui passant la ligne ; dans
+une liste intégrée, la méthode est celle de l'enregistrement de la fiche, et la fiche se recharge
+ensuite.
+
+#### Plus tard
+
+- **Droit pour un enseignant** de détacher un élève dans ses propres cours.
+- **Filtre « Élève » du visualiseur**, avec les morceaux de cours (carte découpée quand le
+  détachement est au début ou à la fin du cours, carte recouverte et atténuée quand il est au
+  milieu) ; utile au-delà des aménagements (vérifier l'emploi du temps d'un élève à options).
+- **Feuille d'appel** : mentions « détaché » et « partiel », quand la vie scolaire existera ; un
+  aménagement daté s'appliquera alors aux séances (voir
+  [reflexion_annees_versions_edt_quotidien.md](reflexion_annees_versions_edt_quotidien.md)).
+- **Dispenses annuelles**, dans le module de suivi des absences.
+
 ### Functional Requirements
 
 - **FR-001**: **Moteur CRUD Générique (Socle)** : Le système doit fournir un mécanisme générique côté backend et frontend pour générer les formulaires et les listes pour toutes les entités de base (y compris les nomenclatures) : *Matières, Professeurs, Groupes, Salles, Classes, Parties de classe, Alternances, Sites, Matériels, Créneaux, MEFs, Disciplines, Missions, Méthodes d'élection et Périodes*.
@@ -911,38 +1227,67 @@ deux niveaux (hard, soft).
 > La règle nommée est celle dont l'impact s'est le plus dégradé, avec un libellé en français quand il existe. Retirer un cours de la grille dégrade le score hard (un cours non placé coûte 1 point), mais n'enfreint aucune règle : l'alerte reste alors générique (« Le planning a été dégradé »).
 
 **BR-006: Demi-pension**
-> **Nature : 🔴 Hard Rule (Stricte), active dès qu'au moins un service de demi-pension est paramétré** — *spécifiée le 2026-12-18, pas encore implémentée.*
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'au moins un service de demi-pension est paramétré** — *spécifiée le 2026-12-18, revue le 2026-12-24, pas encore implémentée.*
 >
 > **Besoin** : chaque élève et chaque enseignant doit pouvoir déjeuner. L'établissement sert ses repas en un ou plusieurs **services** à heures fixes (par exemple un 1er service de 11h30 à 12h30 et un 2e de 12h30 à 13h30), et chacun doit être libre pendant l'un d'eux. Le logiciel choisit lequel, en optimisant les emplois du temps, ce qui permet de faire déjeuner les classes à des heures différentes. Le réfectoire a une capacité : un service ne peut pas accueillir plus d'élèves qu'il n'a de places. Quand tout l'établissement déjeune à heure fixe selon un planning établi, la demi-pension n'a pas besoin d'être paramétrée : un créneau rouge dans la grille des vœux (BR-002) suffit.
 >
+> **Deux règles, un seul calcul.** La demi-pension se traduit par deux règles, qui ne mesurent pas la même chose :
+> - la **règle 1, « un service libre »**, est une question d'**horaire** : chaque élève et chaque enseignant a-t-il, chaque jour, un service pendant lequel il n'a pas cours ? Elle ne compte personne, et s'applique dès qu'un service est paramétré ;
+> - la **règle 2, « capacité des services »**, est une question de **nombre** : compte tenu des horaires, les élèves peuvent-ils se répartir entre les services sans dépasser les places ? Elle ne s'applique que si au moins un service a une capacité.
+>
+> Ce ne sont pas deux options entre lesquelles choisir : ce sont deux contraintes de plus dans le **même calcul**, comme celles qui existent déjà (un enseignant à deux endroits à la fois, un maximum d'heures par jour, les trous…). À chaque essai de placement, le solveur additionne les pénalités de toutes les contraintes, ces deux-là comprises, et retient l'emploi du temps qui en a le moins. Sans capacité saisie, la pénalité de la règle 2 vaut toujours zéro et seule la règle 1 joue.
+>
+> *Exemple* (deux services de 100 places, 11h30–12h30 et 12h30–13h30) : la 6e A a cours jusqu'à 12h30 puis est libre jusqu'à 13h30, elle a un service libre, la règle 1 est respectée. Si les 6e A, B, C et D ont toutes cette journée, avec 40 élèves comptés chacune, chacune respecte la règle 1, mais leurs 160 élèves n'ont que le 2e service, qui compte 100 places : la règle 2 pénalise les 60 élèves en trop. Le solveur déplace alors, par exemple, le cours de 11h30 de la 6e C pour la rendre libre au 1er service, et continue jusqu'à ce que tout rentre.
+>
 > **Paramétrage** :
 > - les **services de demi-pension** (`HalfBoardService`, §0ter) : horaires, jours, publics concernés (classes, enseignants ou les deux) et capacité en élèves. Un jour sans aucun service (par exemple le mercredi) n'est pas soumis à la règle ;
-> - par ressource, la case `half_board_exempt` d'une contrainte enseignant ou classe (`ResourceConstraint`, §15.A et §15.C) **dispense** la ressource : un enseignant qui ne travaille que le matin, une classe d'externes.
+> - par ressource, la case `half_board_exempt` d'une contrainte enseignant ou classe (`ResourceConstraint`, §15.A et §15.C) **dispense** la ressource : un enseignant qui ne travaille que le matin, une classe d'externes ;
+> - le **mode d'évaluation des classes** (`HalfBoardSettings.evaluation_mode`, §0ter) : « Automatique » par défaut, ou forcé à « Par classe » ou « Par élèves » (ci-dessous).
+>
+> **Deux modes d'évaluation des classes.** Les enseignants sont toujours évalués un par un. Pour les classes, la précision dépend de l'avancement de la rentrée : tant que les élèves ne sont pas répartis dans les classes et les groupes, le logiciel ne peut pas savoir qui suit quel cours. Il y a donc deux modes :
+>
+> | | **Mode « par classe »** | **Mode « par élèves »** |
+> |---|---|---|
+> | **Quand** | les élèves ne sont pas encore répartis | les classes sont peuplées et les élèves répartis dans les groupes |
+> | **Règle 1 : qui doit avoir un service libre** | chaque **classe** : un service pendant lequel elle n'a **aucun** cours, ni en classe entière ni dans aucun de ses groupes | chaque **profil d'élèves** : un service pendant lequel les élèves de ce profil n'ont pas cours |
+> | **Règle 2 : qui occupe des places** | chaque classe, pour son **effectif prévisionnel** (`Division.total_forecast_student_count`, à défaut `Division.student_count`), tous les élèves comptés, tous les jours | chaque profil, pour ses élèves **demi-pensionnaires** qui déjeunent **ce jour-là** |
+> | **Données nécessaires** | aucune donnée élève | les élèves, leurs parties de classe, leur régime et leurs jours de demi-pension |
+>
+> Le mode « par classe » est **prudent** : il garantit que tout le monde peut déjeuner, mais il est plus contraignant que la réalité. Une classe dédoublée au midi (G1 en cours de 11h30 à 12h30, G2 de 12h30 à 13h30) est en défaut, alors que chaque élève a un service libre ; et une classe compte pour tout son effectif, externes compris. Le mode « par élèves » lève ces deux excès, à condition que la répartition soit à jour.
+>
+> **Choix du mode : un réglage visible.** Le mode se règle dans l'écran **Paramètres > Demi-pension**, à côté des services, et nulle part ailleurs. Trois valeurs :
+> - **Automatique** (par défaut) : le mode se déduit des données, à chaque évaluation. C'est le mode « par élèves » quand l'établissement compte au moins un élève et **aucun élève sans classe**, le mode « par classe » sinon. Tant que la rentrée n'est pas faite (élèves pas encore importés, ou importés mais pas encore affectés à une classe), le calcul reste donc prudent ; il devient précis de lui-même une fois les classes peuplées ;
+> - **Par classe** : force le mode prudent, par exemple tant que la répartition des élèves dans les groupes n'est pas terminée ;
+> - **Par élèves** : force le mode précis.
+>
+> Le mode retenu vaut **partout de la même façon** : calculs de placement et d'optimisation, score de l'emploi du temps, aide au placement (heatmap), alerte après un déplacement manuel, tableau de bord. Il n'y a pas d'état caché : aucun assistant ne modifie le réglage. Les assistants « Placement automatique » et « Optimiser l'emploi du temps » se contentent d'afficher, quand au moins un service est paramétré, le mode qui va s'appliquer et sa raison (« Demi-pension évaluée par classe : 12 élèves n'ont pas encore de classe »), avec un lien vers le réglage.
+>
+> *Dépendance* : le critère « aucun élève sans classe » suppose que la classe d'un élève devienne facultative (élèves importés de SIECLE avant leur affectation, puis placés par l'assistant « Affecter les élèves aux classes »), ce qui n'est pas encore le cas : `Student.division_id` est aujourd'hui obligatoire. Tant que ce chantier n'est pas fait, le mode automatique se réduit à « au moins un élève dans l'établissement ».
 >
 > **Principe d'évaluation : au plus près de l'emploi du temps réellement vécu.** La règle ne s'évalue jamais sur un emploi du temps « aplati » qui superposerait des cours ne se déroulant pas ensemble. Elle s'évalue sur chaque **emploi du temps réel**, défini par trois axes :
-> 1. **qui** : l'enseignant, ou, pour une classe, chacun de ses **profils d'élèves** (ci-dessous) ;
+> 1. **qui** : l'enseignant ; pour une classe, la classe entière (mode « par classe ») ou chacun de ses profils d'élèves (mode « par élèves ») ;
 > 2. **quand dans l'année** : chaque **tranche de calendrier** (ci-dessous) ;
 > 3. **quelle semaine** : la semaine A et la semaine B (un cours `W` est présent dans les deux, un cours `A` ou `B` dans la sienne seulement).
 >
-> **Profils d'élèves d'une classe.** Un profil est une combinaison de parties de classe (`ClassPart`) de la division que peut suivre un même élève : **au plus une partie par partition**, et des parties **deux à deux liées** par un `ClassPartLink` (le lien signifie que les deux parties ont ou peuvent avoir des élèves en commun ; un lien supprimé parce qu'aucun élève n'est commun aux deux parties exclut la combinaison). Seuls les profils **maximaux** sont évalués (on ne peut leur ajouter aucune partie) : un profil plus petit suit moins de cours, donc a au moins autant de temps libre, et ne peut pas être en défaut si les profils maximaux ne le sont pas. Une classe sans partition a un seul profil, la classe entière. Un cours concerne un profil s'il porte sur la classe entière, ou s'il porte sur une partie de classe du profil, directement ou par un groupe qui la contient (y compris un groupe inter-classes). Exemple : avec une partition « Demi-classe » (G1, G2) et une partition « LV2 » (Espagnol, Allemand), la classe a quatre profils (G1+Esp, G1+All, G2+Esp, G2+All).
+> **Profils d'élèves (mode « par élèves »).** Un profil réunit les élèves d'une classe qui suivent exactement les mêmes parties de classe (`Student.class_parts`) ; il porte son effectif. Ce sont les profils du tableau de bord de qualité de l'emploi du temps. Leur nombre est borné par la réalité : quelques-uns par classe, jamais une combinaison que personne ne suit. Un cours concerne un profil s'il porte sur la classe entière, ou s'il porte sur une partie de classe du profil, directement ou par un groupe qui la contient (y compris un groupe inter-classes). Deux profils qui suivent exactement les mêmes cours n'en font qu'un.
 >
 > **Tranches de calendrier.** L'année scolaire est découpée en tranches aux dates de début et de fin de toutes les périodes (`Period`) portées par les cours de la ressource. Ce découpage se fait sur les **dates**, et non sur l'identité des périodes : un cours du trimestre 1 et un cours du semestre 1 coexistent bien de septembre à novembre. Un cours sans période (cours annuel) est présent dans toutes les tranches ; un cours avec périodes est présent dans les tranches couvertes par l'une d'elles. Un cours **annuel coexiste donc toujours avec un cours semestriel ou trimestriel** : l'année contient chaque semestre, et le cours annuel est présent dans chaque tranche où l'autre l'est. Il en va de même si l'établissement a créé une période explicite couvrant toute l'année (type « Année ») : sur les dates, elle contient chaque semestre et chaque trimestre. Deux tranches dont les ensembles de cours présents sont identiques n'en font qu'une. C'est le découpage qu'utilisent déjà les moteurs pour l'orthogonalité périodique (BR-001).
 >
-> **Règle 1 — un service libre.** Pour chaque emploi du temps réel et chaque jour qui a au moins un service concernant la ressource, la ressource doit être **entièrement libre pendant au moins un de ces services** : aucun de ses cours présents ce jour-là ne recoupe les horaires du service. Seuls comptent les services ouverts ce jour-là et destinés à son public (un service réservé aux enseignants ne compte pas pour une classe). Conséquences :
+> **Règle 1 — un service libre.** Pour chaque emploi du temps réel et chaque jour qui a au moins un service concernant la ressource, la ressource doit être **entièrement libre pendant au moins un de ces services** : aucun de ses cours présents ce jour-là ne recoupe les horaires du service. Seuls comptent les services ouverts ce jour-là et destinés à son public (un service réservé aux enseignants ne compte pas pour une classe).
+>
+> La règle 1 vaut pour **tous les élèves, quel que soit leur régime** : un externe doit aussi pouvoir déjeuner, chez lui. Le régime ne sert qu'à la règle 2, en mode « par élèves ». Une classe dont on ne veut pas protéger le midi garde la dispense `half_board_exempt`. Conséquences :
 > - une ressource sans cours pendant l'un des services respecte la règle, qu'elle ait cours le reste de la journée ou non ;
 > - le temps libre au-delà de la fermeture de la grille compte comme libre : une classe qui finit à 11h30 un jour fermé l'après-midi est libre pendant tous les services ;
 > - une classe qui a cours de 12h00 à 13h00 alors que les services sont 11h30–12h30 et 12h30–13h30 est en défaut : elle a une heure libre, mais à cheval sur les deux services.
 >
-> **Pénalité de la règle 1** : niveau hard, graduée. Pour un emploi du temps réel et un jour, on mesure, dans chaque service concernant la ressource, le temps occupé par ses cours, et on retient le service le moins occupé : 1000 points (le poids d'une violation, voir « Hiérarchie du score ») par pas horaire occupé, arrondi au pas supérieur. Pour une ressource et un jour, on retient la pire tranche et la pire semaine de chaque profil, puis on additionne : sur les jours, et pour une classe sur ses profils en défaut. Ainsi, libérer un service pour un profil améliore toujours le score, même si d'autres profils restent en défaut. Exemple au pas de 30 minutes : un profil dont le service le moins occupé l'est 30 minutes = 1000 points, entièrement = 2000 points pour un service d'une heure. Libellé : « Demi-pension : aucun service libre » (noms techniques `division_half_board` et `teacher_half_board`, identiques dans les deux moteurs).
+> **Pénalité de la règle 1** : niveau hard, graduée. Pour un emploi du temps réel et un jour, on mesure, dans chaque service concernant la ressource, le temps occupé par ses cours, et on retient le service le moins occupé : 1000 points (le poids d'une violation, voir « Hiérarchie du score ») par pas horaire occupé, arrondi au pas supérieur. Pour une ressource et un jour, on retient la pire tranche et la pire semaine, puis on additionne : sur les jours, et, en mode « par élèves », sur les profils en défaut de la classe. Ainsi, libérer un service pour un profil améliore toujours le score, même si d'autres profils restent en défaut. Exemple au pas de 30 minutes : un service le moins occupé l'est 30 minutes = 1000 points, entièrement = 2000 points pour un service d'une heure. Libellé : « Demi-pension : aucun service libre » (noms techniques `division_half_board` et `teacher_half_board`, identiques dans les deux moteurs).
 >
-> **Règle 2 — capacité des services, comptée en élèves.** Les élèves qui déjeunent sur place doivent pouvoir être répartis entre les services sans dépasser la capacité de chacun (`HalfBoardService.capacity`, vide = pas de limite). Les enseignants n'occupent pas de place : la capacité ne compte que les élèves.
-> - **Qui compte, et quel jour** : un élève ne compte un jour donné que s'il est demi-pensionnaire et qu'il déjeune habituellement à la cantine ce jour-là. Il faut donc deux conditions :
->   - son régime est `DP` ou l'un de ses régimes rattachés, comme `DI` (voir `RefRegime`). Les externes ne comptent jamais, et un élève sans régime renseigné non plus ;
->   - le jour fait partie de ses jours de demi-pension (`Student.half_board_days`, §6ter). Vide = tous les jours où un service est ouvert, le cas du forfait « toutes journées ». Exemple : un élève au forfait 4 jours sans le mercredi ne compte pas le mercredi.
->
->   L'effectif d'un service varie donc d'un jour à l'autre. Au lancement du calcul, si au moins un service a une capacité, le logiciel signale par un avertissement non bloquant le nombre d'élèves sans régime renseigné : ils ne sont pas comptés, et une base où les régimes n'ont pas été importés rendrait la règle 2 sans effet sans que personne ne le voie.
-> - **Unités de répartition** : les élèves d'une classe qui suivent exactement les mêmes parties de classe déjeunent ensemble ; chaque combinaison réellement suivie forme une unité, dont l'effectif, pour un jour donné, est le nombre de ses élèves qui comptent ce jour-là. Une unité ne peut être placée que dans un service pendant lequel elle est libre (ses cours : ceux de la classe entière et ceux de ses parties). Une classe dont aucun élève n'est saisi forme une seule unité, d'effectif `Division.student_count` tous les jours (faute de régimes et de jours connus, tous ses élèves sont comptés), qui doit être libre pendant le service pour tous ses profils.
-> - **Répartition** : pour chaque jour, chaque tranche et chaque semaine, le logiciel cherche une répartition des unités entre les services où elles sont libres qui respecte les capacités. Ce calcul est **exact** (un problème de flot maximal, petit : quelques services, quelques centaines d'unités) : s'il existe une répartition sans dépassement, il la trouve. Il ne s'agit pas d'une nouvelle décision du solveur : la répartition se déduit des cours placés.
+> **Règle 2 — capacité des services, comptée en élèves.** Les élèves doivent pouvoir être répartis entre les services sans dépasser la capacité de chacun (`HalfBoardService.capacity`, vide = pas de limite). Les enseignants n'occupent pas de place : la capacité ne compte que les élèves.
+> - **Unités de répartition** : ce qui va, d'un bloc, à un service. En mode « par classe », chaque classe est une unité, qui ne peut aller qu'à un service pendant lequel elle n'a aucun cours. En mode « par élèves », chaque profil est une unité, qui ne peut aller qu'à un service pendant lequel ce profil est libre (ses cours : ceux de la classe entière et ceux de ses parties).
+> - **Qui compte, et quel jour** :
+>   - en mode « par classe » : l'**effectif prévisionnel** de la classe, tous les jours, sans distinguer les régimes. C'est une estimation par excès, puisque les externes sont comptés ;
+>   - en mode « par élèves » : un élève ne compte un jour donné que s'il est demi-pensionnaire **et** qu'il déjeune habituellement à la cantine ce jour-là. Son régime est `DP` ou l'un de ses régimes rattachés, comme `DI` (voir `RefRegime`) ; les externes ne comptent jamais, un élève sans régime renseigné non plus. Le jour fait partie de ses jours de demi-pension (`Student.half_board_days`, §6ter ; vide = tous les jours où un service est ouvert, le forfait « toutes journées ») : un élève au forfait 4 jours sans le mercredi ne compte pas le mercredi. L'effectif d'une unité varie donc d'un jour à l'autre. Au lancement du calcul, si au moins un service a une capacité, le logiciel signale par un avertissement non bloquant le nombre d'élèves sans régime renseigné : ils ne sont pas comptés, et une base où les régimes n'ont pas été importés rendrait la règle 2 sans effet sans que personne ne le voie.
+> - **Répartition** : pour chaque jour, chaque tranche et chaque semaine, le logiciel cherche une répartition des unités entre les services où elles sont libres qui respecte les capacités. Ce calcul est **exact** (un problème de flot maximal, petit : quelques services, quelques dizaines de classes ou quelques centaines de profils) : s'il existe une répartition sans dépassement, il la trouve. Il ne s'agit pas d'une nouvelle décision du solveur : la répartition se déduit des cours placés.
 > - **Pénalité** : niveau hard, 1000 points par élève qui ne trouve pas de place, en retenant la pire tranche et la pire semaine de chaque jour, puis en additionnant sur les jours. Libellé : « Demi-pension : capacité dépassée » (nom technique `half_board_capacity`).
 > - **Restitution** : la répartition retenue (quelles classes, quels groupes, combien d'élèves à chaque service, chaque jour) est consultable après le calcul, pour la vie scolaire et le service de restauration.
 >
@@ -954,16 +1299,15 @@ deux niveaux (hard, soft).
 >
 > **Pseudo-cours « Repas »** : le contournement qui crée un cours de matière filtrable (`is_excluded_from_sts`) pour représenter le repas devient inutile, et même nuisible : comme tout cours, il occupe la ressource et l'empêche d'être libre pendant un service. Un établissement qui l'utilisait doit supprimer ces cours en paramétrant ses services.
 >
-> **Mise en œuvre en deux temps** : la règle 1 d'abord (services, dispense, déduction des trous), puis la règle 2 (régimes et jours de demi-pension des élèves, unités de répartition, capacité, restitution). Sans capacité renseignée sur aucun service, la règle 2 est sans effet : la première étape est donc utilisable seule.
+> **Mise en œuvre en deux temps** : la règle 1 d'abord (services, dispense, deux modes, déduction des trous), puis la règle 2 (effectif prévisionnel des classes, régimes et jours de demi-pension des élèves, unités de répartition, capacité, restitution). Sans capacité renseignée sur aucun service, la règle 2 est sans effet : la première étape est donc utilisable seule.
 >
 > **Limites assumées (hors périmètre)** :
 > - dans une cité scolaire, les services sont communs à tous les établissements de la base (un seul réfectoire) ;
-> - les profils d'élèves de la règle 1 sont déduits de la structure (partitions et liens), pas de la répartition nominative des élèves : une combinaison de parties qu'aucun élève ne suit réellement est évaluée tant que le lien entre ces parties existe. Le moyen de l'exclure est celui qui existe déjà : supprimer le lien, ce qui n'est permis que si aucun élève n'est commun aux deux parties (§6bis) ;
-> - la règle 2 suppose la répartition des élèves dans les parties de classe à jour : un élève pas encore placé dans une partition est vu sans les cours de cette partition, donc libre plus souvent qu'il ne le sera ;
-> - le régime et les parties de classe pris en compte sont ceux en vigueur au moment du calcul, sans suivre leurs changements en cours d'année.
-> - une classe dont la structure (partitions et liens) produit un trop grand nombre de profils d'élèves distincts n'est pas évaluée par approximation : le calcul automatique refuse de démarrer avec un message qui la nomme. Deux profils qui suivent exactement les mêmes cours ne comptent que pour un. Le moyen d'y remédier est de supprimer les liens entre parties qui n'ont aucun élève en commun (voir `architecture.md`, §26.D).
+> - le mode « par classe » est plus contraignant que la réalité : une classe dédoublée au midi est en défaut, et la capacité compte tout l'effectif prévisionnel, externes compris ;
+> - le mode « par élèves » suppose la répartition des élèves dans les classes et les groupes à jour : un élève pas encore placé dans une partition est vu sans les cours de cette partition, donc libre plus souvent qu'il ne le sera. Le mode automatique y passe dès que toutes les classes sont peuplées, même si la répartition dans les groupes n'est pas finie : le réglage « Par classe » permet alors de le retarder ;
+> - le régime, les jours de demi-pension et les parties de classe pris en compte sont ceux en vigueur au moment du calcul, sans suivre leurs changements en cours d'année.
 >
-> **Scénarios d'acceptation** (services : 1er de 11h30 à 12h30, 2e de 12h30 à 13h30, du lundi au vendredi, pour les classes et les enseignants, pas de 30 minutes) :
+> **Scénarios d'acceptation** (services : 1er de 11h30 à 12h30, 2e de 12h30 à 13h30, du lundi au vendredi, pour les classes et les enseignants, pas de 30 minutes ; mode « par classe » sauf mention contraire) :
 > 1. **Given** une classe ayant cours de 8h00 à 12h30 puis de 13h30 à 17h00, **When** le score est calculé, **Then** la règle 1 est respectée (2e service libre) et le trou de la journée vaut 0 (le service est déduit).
 > 2. **Given** une classe ayant cours de 8h00 à 12h00 puis de 13h00 à 17h00, **When** le score est calculé, **Then** elle a une heure libre, mais chaque service est occupé 30 minutes : la classe est pénalisée de 1000 points hard.
 > 3. **Given** un enseignant dont la contrainte porte `half_board_exempt`, **When** il a cours de 8h00 à 14h00 sans interruption, **Then** aucune pénalité de demi-pension n'est appliquée.
@@ -971,15 +1315,17 @@ deux niveaux (hard, soft).
 > 5. **Given** des services ouverts du lundi au vendredi sauf le mercredi, **When** une classe a cours le mercredi de 8h00 à 14h00, **Then** aucune pénalité n'est appliquée pour ce mercredi.
 > 6. **Given** un 3e service de 13h30 à 14h30 réservé aux enseignants, **When** une classe n'est libre que de 13h30 à 14h30, **Then** la classe est en défaut : ce service ne la concerne pas.
 > 7. **Given** une classe dont les seuls cours entre 11h30 et 13h30 sont un cours en semaine A de 11h30 à 12h30 et un cours en semaine B de 12h30 à 13h30, **When** le score est calculé, **Then** chaque semaine laisse un service libre et la règle 1 est respectée.
-> 8. **Given** une classe partagée en deux demi-groupes G1 et G2 (partition « Demi-classe »), en classe entière de 8h00 à 11h30 et de 13h30 à 17h00, G1 ayant cours de 11h30 à 12h30 et G2 de 12h30 à 13h30, **When** le score est calculé, **Then** G1 a le 2e service libre, G2 le 1er, et la règle 1 est respectée.
-> 9. **Given** une classe avec une partition « LV2 » (Espagnol, Allemand) et une partition « Latin » (une seule partie, Latin), en classe entière de 8h00 à 11h30 et de 13h30 à 17h00, le Latin ayant cours de 11h30 à 12h30 et l'Allemand de 12h30 à 13h30, **When** le lien Latin–Allemand existe, **Then** le profil Latin+Allemand n'a aucun service libre et la classe est pénalisée de 2000 points hard ; **When** ce lien a été supprimé (aucun latiniste germaniste), **Then** les profils évalués sont Latin+Espagnol (2e service libre) et Allemand (1er service libre), et la règle 1 est respectée.
+> 8. **Given** une classe partagée en deux demi-groupes G1 et G2 (partition « Demi-classe »), en classe entière de 8h00 à 11h30 et de 13h30 à 17h00, G1 ayant cours de 11h30 à 12h30 et G2 de 12h30 à 13h30, **When** le score est calculé en mode « par classe », **Then** la classe n'a aucun service sans cours et elle est pénalisée de 2000 points hard. **When** il est calculé en mode « par élèves », les élèves étant répartis entre G1 et G2, **Then** le profil G1 a le 2e service libre, le profil G2 le 1er, et la règle 1 est respectée.
+> 9. **Given** en mode « par élèves » une classe avec une partition « LV2 » (Espagnol, Allemand) et une partition « Latin » (une seule partie, Latin), en classe entière de 8h00 à 11h30 et de 13h30 à 17h00, le Latin ayant cours de 11h30 à 12h30 et l'Allemand de 12h30 à 13h30, **When** aucun élève ne suit à la fois le Latin et l'Allemand, **Then** aucun profil n'est en défaut et la règle 1 est respectée ; **When** un élève suit les deux, **Then** son profil n'a aucun service libre et la classe est pénalisée de 2000 points hard.
 > 10. **Given** un enseignant ayant cours de 8h00 à 11h30 et de 13h30 à 17h00 toute l'année, un cours du semestre 1 de 11h30 à 12h30 et un cours du semestre 2 de 12h30 à 13h30, **When** le score est calculé, **Then** chaque semestre laisse un service libre et la règle 1 est respectée. **Given** le même enseignant avec le second cours au trimestre 1 au lieu du semestre 2, **Then** la tranche commune au trimestre 1 et au semestre 1 n'a aucun service libre, et l'enseignant est pénalisé.
 > 11. **Given** le même enseignant, avec un cours annuel de 11h30 à 12h30 (sans période, ou rattaché à une période couvrant toute l'année) et un cours du semestre 2 de 12h30 à 13h30, **When** le score est calculé, **Then** la tranche du semestre 2 n'a aucun service libre (le cours annuel y est présent) et l'enseignant est pénalisé ; la tranche du semestre 1 garde le 2e service libre.
-> 12. **Given** deux services de 100 places et deux classes de 60 demi-pensionnaires chacune, toutes deux libres seulement pendant le 1er service, **When** le score est calculé, **Then** 20 élèves n'ont pas de place : pénalité de 20 000 points hard. **When** l'une des classes est aussi libre pendant le 2e service, **Then** une répartition sans dépassement existe (une classe à chaque service) et la règle 2 est respectée.
-> 13. **Given** une classe de 30 élèves dont 10 externes, **When** les places sont comptées, **Then** elle occupe 20 places.
-> 14. **Given** une classe dont les demi-groupes G1 (12 demi-pensionnaires) et G2 (13) ont chacun un service libre différent, **When** la répartition est calculée, **Then** G1 et G2 sont comptés chacun dans son service (12 et 13 places), et non la classe entière dans un seul.
-> 15. **Given** une classe de 25 demi-pensionnaires dont 10 au forfait 4 jours sans le mercredi, et des services ouverts le mercredi, **When** les places sont comptées, **Then** la classe occupe 25 places du lundi au vendredi sauf le mercredi, où elle en occupe 15.
-> 16. **Given** une classe de 25 élèves dont 5 sans régime renseigné et 20 demi-pensionnaires, **When** les places sont comptées, **Then** elle occupe 20 places, et le lancement du calcul affiche un avertissement mentionnant les 5 élèves sans régime.
+> 12. **Given** deux services de 100 places et deux classes d'effectif prévisionnel 60, toutes deux libres seulement pendant le 1er service, **When** le score est calculé, **Then** 20 élèves n'ont pas de place : pénalité de 20 000 points hard. **When** l'une des classes est aussi libre pendant le 2e service, **Then** une répartition sans dépassement existe (une classe à chaque service) et la règle 2 est respectée.
+> 13. **Given** une classe d'effectif prévisionnel 30 dont 10 externes, **When** les places sont comptées en mode « par classe », **Then** elle occupe 30 places ; **When** elles sont comptées en mode « par élèves », **Then** elle en occupe 20.
+> 14. **Given** en mode « par élèves » une classe dont les demi-groupes G1 (12 demi-pensionnaires) et G2 (13) ont chacun un service libre différent, **When** la répartition est calculée, **Then** G1 et G2 sont comptés chacun dans son service (12 et 13 places), et non la classe entière dans un seul.
+> 15. **Given** en mode « par élèves » une classe de 25 demi-pensionnaires dont 10 au forfait 4 jours sans le mercredi, et des services ouverts le mercredi, **When** les places sont comptées, **Then** la classe occupe 25 places du lundi au vendredi sauf le mercredi, où elle en occupe 15.
+> 16. **Given** en mode « par élèves » une classe de 25 élèves dont 5 sans régime renseigné et 20 demi-pensionnaires, **When** les places sont comptées, **Then** elle occupe 20 places, et le lancement du calcul affiche un avertissement mentionnant les 5 élèves sans régime.
+> 17. **Given** deux services de 100 places et les 6e A, B, C et D de l'exemple ci-dessus (effectif prévisionnel 40 chacune), toutes libres seulement pendant le 2e service, **When** le score est calculé, **Then** la règle 1 ne pénalise aucune classe et la règle 2 pénalise 60 élèves (60 000 points hard), dans le même score. **When** la 6e C est rendue libre pendant le 1er service, **Then** la pénalité de la règle 2 tombe à 20 élèves (20 000 points hard).
+> 18. **Given** le réglage « Automatique » et un établissement dont tous les élèves ont une classe, **When** le score est calculé, **Then** la demi-pension est évaluée par élèves ; **Given** au moins un élève sans classe, **Then** elle est évaluée par classe. **Given** le réglage « Par classe », **When** tous les élèves ont une classe, **Then** elle reste évaluée par classe. Dans tous les cas, l'assistant « Placement automatique » affiche le mode retenu et sa raison, et le score, l'aide au placement et le calcul utilisent le même mode.
 
 ### Domaines de résolution du solveur : Placement des cours et Attribution des salles
 
@@ -1217,7 +1563,10 @@ Un créneau de repas de l'établissement, pendant lequel les élèves et les ens
 *   `days_of_week` : jours où le service est ouvert (liste d'entiers 1-7, 1=lundi, au moins un jour). Un jour sans aucun service n'est pas soumis à la règle (ex: le mercredi d'un collège sans repas ce jour-là).
 *   `for_divisions` : le service accueille les classes (Booléen, par défaut `True`)
 *   `for_teachers` : le service accueille les enseignants (Booléen, par défaut `True`). Au moins l'un des deux est coché. Un établissement qui ne veut gérer que la pause des enseignants ne coche que celui-ci sur tous ses services, et inversement.
-*   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte, chaque jour, les élèves demi-pensionnaires et internes qui déjeunent ce jour-là, pas les enseignants (BR-006, règle 2). L'écran propose une aide « Répartir également » : pour chaque jour, le nombre d'élèves comptés ce jour-là divisé par le nombre de services ouverts ce jour-là, arrondi au supérieur. On retient le plus grand résultat sur la semaine, qui remplit la capacité de chaque service.
+*   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte des élèves, jamais les enseignants : l'effectif prévisionnel des classes en mode « par classe », les demi-pensionnaires et internes qui déjeunent ce jour-là en mode « par élèves » (BR-006, règle 2). L'écran propose une aide « Répartir également » : pour chaque jour, le nombre d'élèves comptés ce jour-là (selon le mode retenu) divisé par le nombre de services ouverts ce jour-là, arrondi au supérieur. On retient le plus grand résultat sur la semaine, qui remplit la capacité de chaque service.
+
+**Mode d'évaluation des classes (`HalfBoardSettings`)** : l'écran **Paramètres > Demi-pension** porte aussi, au-dessus de la liste des services, un réglage unique pour l'établissement :
+*   `evaluation_mode` : comment la demi-pension évalue les classes (Énumération `auto` / `division` / `students`, par défaut `auto`) — « Automatique », « Par classe », « Par élèves ». Voir **BR-006**, « Choix du mode ». Stocké comme réglage système (`SystemSetting` `HALF_BOARD_EVALUATION_MODE`), modifiable uniquement depuis cet écran.
 
 **Affichage sur la grille** : les services apparaissent en surimpression légère sur la grille, avec la même prop `displayBreaks` que les récréations.
 
@@ -1746,12 +2095,14 @@ Représente un élève physique inscrit dans l'établissement, rattaché à une 
 *   `mef_id` : Clé étrangère vers le **MEF** (formation) de l'élève (Entier). Distinct de la Division : c'est ce qui permet de distinguer, au sein d'une même classe physique, les élèves de formations différentes (ex: double-niveau, MEF Général / MEF SEGPA).
 *   `tutor_id` : Clé étrangère optionnelle vers le **Teacher** tuteur de l'élève (Entier, relation N-à-1, `SET NULL`)
 *   `regime_id` : Clé étrangère optionnelle vers le **RefRegime** de l'élève (Entier, `SET NULL`) : demi-pensionnaire (`DP`), interne (`DI`, rattaché à `DP`) ou externe (`EX`). Importé de SIECLE (`CODE_REGIME`).
-*   `half_board_days` : jours où l'élève déjeune habituellement à la cantine (liste d'entiers 1-7, 1=lundi, optionnelle). Vide = tous les jours où un service de demi-pension est ouvert. Sans effet pour un externe ou un élève sans régime. Saisi dans Skolastix : l'import SIECLE actuel ne lit que le régime. Sert au calcul de la capacité des services (BR-006, règle 2).
+*   `half_board_days` : jours où l'élève déjeune habituellement à la cantine (liste d'entiers 1-7, 1=lundi, optionnelle). Vide = tous les jours où un service de demi-pension est ouvert. Sans effet pour un externe ou un élève sans régime. Saisi dans Skolastix : l'import SIECLE actuel ne lit que le régime. Sert au calcul de la capacité des services en mode « par élèves » (BR-006, règle 2).
 
 > **Contraintes d'intégrité de Student :**
 > - **Unicité de partition :** Un élève ne peut pas appartenir à deux parties de classe différentes de la même partition (les parties d'une même partition étant disjointes par nature).
 > - **Cohérence de division :** Un élève ne peut appartenir qu'à des parties de classe associées à sa propre division (c'est-à-dire que le `division_id` de la partition d'attachement doit correspondre au `division_id` de l'élève).
 > - **Cohérence MEF/Division :** Le `mef_id` de l'élève doit obligatoirement correspondre à l'un des MEF liés à sa Division via un enregistrement **MefDivision** existant.
+>
+> Pour suivre un cours hors de sa classe (ULIS, UPE2A, inclusion), l'élève y est **détaché** : voir « Élèves détachés et aménagements d'emploi du temps » (section Requirements), qui laisse la cohérence de division inchangée.
 
 ### 6quater. StudentSpecialtyChoice (Vœu de spécialité)
 Vœu de spécialité d'un élève (réforme du lycée) : une matière de spécialité classée par rang de préférence — alimente le calcul des parcours et la génération des groupes de spécialité (voir `architecture.md` §21). Exposé sur **Student** via le widget générique `many2many_ordered_list` (même patron que `Mef.mef_services`, 4bis).

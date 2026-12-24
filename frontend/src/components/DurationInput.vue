@@ -26,6 +26,8 @@ const props = defineProps<{
   modelValue: number | null;
   disabled?: boolean;
   includeZero?: boolean;
+  // Durée maximale proposée, en minutes (défaut : celle d'un cours, MAX_DURATION_MINUTES).
+  max?: number;
   // Contrat d'accessibilité commun aux widgets de formulaire (architecture.md § 31).
   inputId?: string;
   labelId?: string;
@@ -40,7 +42,7 @@ const emit = defineEmits<{
 
 const { currentStandardDuration } = useTimeslotGrid();
 
-const options = computed(() => getDurationOptions(currentStandardDuration.value, props.includeZero));
+const options = computed(() => getDurationOptions(currentStandardDuration.value, props.includeZero, props.max));
 
 function onChange(event: Event) {
   const raw = (event.target as HTMLSelectElement).value;

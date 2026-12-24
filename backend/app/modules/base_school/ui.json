@@ -1161,6 +1161,49 @@
             ]
           },
           {
+            "id": "accompaniment_projects_setting",
+            "icon": "user",
+            "title": "Projets d'accompagnement",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "accompaniment_projects_list",
+                "component": "GenericList",
+                "resourceKey": "student_accompaniment_projects",
+                "width": "60%",
+                "listConfig": {
+                  "editableInline": false,
+                  "groupBy": [
+                    "project_type_id"
+                  ],
+                  "columns": {
+                    "student_id": {
+                      "visibleByDefault": true
+                    },
+                    "project_type_id": {
+                      "visibleByDefault": true
+                    },
+                    "start_date": {
+                      "visibleByDefault": true
+                    },
+                    "end_date": {
+                      "visibleByDefault": true
+                    },
+                    "notes": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
+              },
+              {
+                "id": "accompaniment_projects_form",
+                "component": "GenericForm",
+                "resourceKey": "student_accompaniment_projects",
+                "width": "40%"
+              }
+            ]
+          },
+          {
             "id": "subjects_setting",
             "icon": "book-open",
             "title": "Matières",

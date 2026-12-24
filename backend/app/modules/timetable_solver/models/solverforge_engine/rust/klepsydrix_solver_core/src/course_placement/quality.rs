@@ -23,13 +23,22 @@ use super::domain::{Course, Schedule, Timeslot};
 
 const COURSES_DESCRIPTOR_INDEX: usize = 0;
 
-/// Un profil d'élèves : tous les élèves d'une même classe qui suivent les mêmes parties de classe
-/// ont le même emploi du temps. `id` est libre (choisi par l'appelant).
+/// Un profil d'élèves : tous les élèves d'une même classe qui suivent les mêmes parties de classe,
+/// avec les mêmes aménagements, ont le même emploi du temps. `id` est libre (choisi par
+/// l'appelant). `added_course_ids` : cours (de premier niveau) où ces élèves sont détachés ;
+/// `removed_course_ids` : cours de leur structure qu'ils ne suivent pas (spec.md, « Élèves
+/// détachés et aménagements d'emploi du temps »). La règle de priorité n'a pas à être appliquée
+/// ici : le trou ne dépend que de la réunion des heures occupées, et un cours où l'élève est
+/// détaché couvre de toute façon la plage commune.
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct QualityProfile {
     pub id: usize,
     pub division_id: usize,
     pub class_part_ids: Vec<usize>,
+    #[serde(default)]
+    pub added_course_ids: Vec<usize>,
+    #[serde(default)]
+    pub removed_course_ids: Vec<usize>,
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -45,6 +54,12 @@ pub struct QualityReport {
 /// classe (`class_part_ids`, qui comprend celles des groupes du cours — voir
 /// `course_placement_common.py`).
 pub fn profile_attends(profile: &QualityProfile, course: &Course) -> bool {
+    if profile.added_course_ids.contains(&course.id) {
+        return true;
+    }
+    if profile.removed_course_ids.contains(&course.id) {
+        return false;
+    }
     course.division_ids.contains(&profile.division_id)
         || course.class_part_ids.iter().any(|cp| profile.class_part_ids.contains(cp))
 }

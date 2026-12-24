@@ -1,5 +1,6 @@
 import argparse
 import random
+from datetime import date
 from argon2 import PasswordHasher
 from sqlalchemy import text
 from backend.app.core.database import SessionLocal
@@ -715,6 +716,77 @@ def seed_demo_data():
                 db.execute(text("INSERT INTO course_teachers (course_id, teacher_id) VALUES (:course_id, :teacher_id)"), {"course_id": course_id, "teacher_id": t_id})
                 db.execute(text("INSERT INTO course_divisions (course_id, division_id) VALUES (:course_id, :division_id)"), {"course_id": course_id, "division_id": d_id})
                 course_count += 1
+
+        # 12bis. Élèves détachés et aménagements d'emploi du temps (spec.md, section du même nom) :
+        # un élève de 6A en ULIS (projets ULIS et PPS, accompagnante AESH), détaché dans un regroupement ULIS sans
+        # classe ; un élève allophone de 6B (projet UPE2A), détaché dans un cours de français langue
+        # seconde et qui ne suit pas un cours de français de sa classe. Projets sur l'année scolaire
+        # en cours, lignes sans dates (elles suivent le projet), sauf le cours non suivi.
+        today = date.today()
+        school_year = today.year if today.month >= 8 else today.year - 1
+        year_start, year_end = date(school_year, 9, 1), date(school_year + 1, 7, 4)
+        project_type_ids = {
+            code: db.execute(text("SELECT id FROM ref_accompaniment_project_types WHERE code = :code"), {"code": code}).scalar()
+            for code in ("ULIS", "PPS", "UPE2A")
+        }
+        clg_teacher_pool = [t[0] for t in teachers if t[1] == clg_id]
+
+        def first_student_of(div_code: str) -> int:
+            return db.execute(text(
+                "SELECT s.id FROM students s JOIN divisions d ON d.id = s.division_id WHERE d.code = :code ORDER BY s.id LIMIT 1"
+            ), {"code": div_code}).scalar()
+
+        def add_project(student_id: int, type_code: str, notes: str) -> int:
+            db.execute(text(
+                "INSERT INTO student_accompaniment_projects (student_id, project_type_id, start_date, end_date, notes) "
+                "VALUES (:student_id, :type_id, :start, :end, :notes)"
+            ), {"student_id": student_id, "type_id": project_type_ids[type_code], "start": year_start, "end": year_end, "notes": notes})
+            return db.execute(text("SELECT last_insert_rowid()")).scalar()
+
+        def add_course_without_class(subject_code: str, duration: int) -> int:
+            db.execute(text(
+                "INSERT INTO courses (subject_id, duration_minutes, is_composed, lock_structure, week_type, is_pinned, is_co_teaching, school_id, election_method_id, parent_timeslot_offset) "
+                "VALUES (:subject_id, :duration, 0, 0, 'W', 0, 0, :school_id, :election_method_id, 0)"
+            ), {"subject_id": subject_ids[subject_code], "duration": duration, "school_id": clg_id, "election_method_id": election_method_s_id})
+            course_id = db.execute(text("SELECT last_insert_rowid()")).scalar()
+            db.execute(text("INSERT INTO course_teachers (course_id, teacher_id) VALUES (:course_id, :teacher_id)"),
+                       {"course_id": course_id, "teacher_id": teacher_for_subject(subject_ids[subject_code], clg_id, clg_teacher_pool)})
+            return course_id
+
+        def add_line(student_id: int, course_id: int, mode: str, project_id=None, begin=None, comment=None):
+            db.execute(text(
+                "INSERT INTO student_course_adjustments (student_id, course_id, mode, accompaniment_project_id, begin_date, comment) "
+                "VALUES (:student_id, :course_id, :mode, :project_id, :begin, :comment)"
+            ), {"student_id": student_id, "course_id": course_id, "mode": mode, "project_id": project_id, "begin": begin, "comment": comment})
+
+        ulis_student = first_student_of("6A")
+        ulis_project = add_project(ulis_student, "ULIS", "Regroupement ULIS les lundis et jeudis")
+        pps_project = add_project(ulis_student, "PPS", "Notification MDPH, aide humaine mutualisée")
+        # Accompagnante (AESH) du PPS, 12 h par semaine notifiées ; lien sans dates : il suit le projet.
+        db.execute(text("UPDATE student_accompaniment_projects SET notified_accompaniment_minutes = 720 WHERE id = :id"), {"id": pps_project})
+        db.execute(text(
+            "INSERT INTO non_teaching_staffs (first_name, last_name, role, school_id) VALUES ('Nora', 'Benali', 'AESH', :school_id)"
+        ), {"school_id": clg_id})
+        aesh_id = db.execute(text("SELECT last_insert_rowid()")).scalar()
+        db.execute(text(
+            "INSERT INTO student_accompaniment_staff_links (project_id, non_teaching_staff_id) VALUES (:project_id, :staff_id)"
+        ), {"project_id": pps_project, "staff_id": aesh_id})
+        ulis_course = add_course_without_class("FRAN", 120)
+        course_count += 1
+        add_line(ulis_student, ulis_course, "DETACHED", project_id=ulis_project, comment="Regroupement ULIS")
+
+        upe2a_student = first_student_of("6B")
+        upe2a_project = add_project(upe2a_student, "UPE2A", "Français langue seconde, 6 h par semaine")
+        fls_course = add_course_without_class("FRAN", 60)
+        course_count += 1
+        add_line(upe2a_student, fls_course, "DETACHED", project_id=upe2a_project, comment="FLS")
+        class_french_course = db.execute(text(
+            "SELECT c.id FROM courses c JOIN course_divisions cd ON cd.course_id = c.id JOIN divisions d ON d.id = cd.division_id "
+            "WHERE d.code = '6B' AND c.subject_id = :subject_id AND c.is_composed = 0 ORDER BY c.id LIMIT 1"
+        ), {"subject_id": subject_ids["FRAN"]}).scalar()
+        if class_french_course:
+            add_line(upe2a_student, class_french_course, "NOT_FOLLOWED", begin=year_start, comment="Remplacé par le FLS")
+        db.commit()
 
         # 13. Création de contraintes métier entre les matières
         # Calendrier des semaines : engendre un lundi par semaine ouvree, etiquete A et B en

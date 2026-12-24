@@ -43,6 +43,7 @@ from backend.app.modules.base_school.models.group import ClassPart, Group
 from backend.app.modules.timetable_base.models.material import Material
 from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 from backend.app.modules.base_school.models.school import School
+from backend.app.modules.base_school.models.student import Student
 from backend.app.modules.base_school.models.subject import Subject
 from backend.app.core.models.system_setting import SystemSetting
 from backend.app.modules.base_school.models.teacher import Teacher
@@ -229,6 +230,10 @@ def _course_box_lines(course, labels: dict, printed_model: type, printed_resourc
         names = [by_id[rid].display_name for rid in ids if rid in by_id]
         if names:
             lines.append(", ".join(names))
+    # Emploi du temps d'un élève : cours de sa classe en partie remplacé par un cours où il est
+    # détaché (morceau de cours, voir _StudentFragmentCourse).
+    if getattr(course, "is_partial", False):
+        lines.append(_("partiel"))
     return lines
 
 
@@ -443,12 +448,31 @@ def _layout_course_boxes(
     return boxes
 
 
-def get_values_factory(model: type, language_field: str = None):
+def _resource_page_items(db: Session, model: type, resources: list, timeslot_lookup: dict) -> list:
+    """Une page par ressource imprimée, avec ses cours feuilles placés (cas des 7 ressources)."""
+    items = []
+    for resource in resources:
+        items.append({
+            "record": resource,
+            "courses": _leaf_courses_for_resource(db, model, resource.id),
+            "type_label": _RESOURCE_TYPE_LABEL_BY_MODEL[model],
+            "name": resource.display_name,
+            "school_id": getattr(resource, "school_id", None),
+            "printed_model": model,
+            "printed_id": resource.id,
+        })
+    return items
+
+
+def get_values_factory(model: type, language_field: str = None, *, page_items=None, color_mode: str = None):
     """Construit le `get_values(db, ids, params)` d'un `ReportDef` pour `model` — toute la logique
     (résolution des cours, grille jours/séquences, couleur, contenu des boîtes) est écrite une
-    seule fois ci-dessus et partagée par les 7 entrées du registre, seul le modèle (donc la table
-    d'association et le mode de couleur) change d'un appel à l'autre."""
-    color_mode = _COLOR_MODE_BY_MODEL[model]
+    seule fois ci-dessus et partagée par les entrées du registre, seul le modèle (donc la table
+    d'association et le mode de couleur) change d'un appel à l'autre. `page_items` : ce qui fait
+    une page (par défaut, une ressource et ses cours ; pour l'emploi du temps d'un élève, un élève
+    et les morceaux de cours qu'il suit réellement, voir _student_page_items)."""
+    color_mode = color_mode or _COLOR_MODE_BY_MODEL[model]
+    page_items = page_items or _resource_page_items
 
     def get_values(db: Session, ids: list, params: dict) -> dict:
         resources = model.browse(db, ids) if ids else model.read(db)
@@ -491,7 +515,9 @@ def get_values_factory(model: type, language_field: str = None):
         # — Teacher/NonTeachingStaff/Classroom/Division portent un school_id direct ; Material/Group/
         # ClassPart n'en ont aucun (pas de traversée indirecte via une relation pour ces derniers,
         # conformément à "si elle est liée à un établissement" : simplement rien à afficher alors).
-        resource_school_ids = {resource.school_id for resource in resources if getattr(resource, "school_id", None)}
+        timeslot_lookup = {(t.day_of_week, t.minutes_from_midnight): t for t in all_timeslots}
+        items = page_items(db, model, resources, timeslot_lookup)
+        resource_school_ids = {item["school_id"] for item in items if item["school_id"]}
         resource_schools_by_id = {s.id: s for s in School.read(db, domain={"id": list(resource_school_ids)})} if resource_school_ids else {}
 
         # Langue du destinataire (lot 11) : chaque page est rédigée dans la langue de la personne
@@ -511,18 +537,19 @@ def get_values_factory(model: type, language_field: str = None):
             return by_language[language]
 
         pages = []
-        for resource in resources:
+        for item in items:
+            resource = item["record"]
             language = recipient_language(language_field, resource) or printer_language
             context = language_context(language)
             day_labels = {day["value"]: day["label"] for day in context["days"]}
-            courses = _leaf_courses_for_resource(db, model, resource.id)
+            courses = item["courses"]
             labels = _resolve_course_labels(db, courses)
             courses_by_day = _group_courses_by_day(courses, timeslots_by_id, seq_to_row_index)
 
             day_columns = []
             for day in days:
                 entries = courses_by_day.get(day["value"], [])
-                boxes = _layout_course_boxes(entries, total_rows, std_duration, labels, color_mode, model, resource.id)
+                boxes = _layout_course_boxes(entries, total_rows, std_duration, labels, color_mode, item["printed_model"], item["printed_id"])
                 meta = day_meta[day["value"]]
                 day_columns.append({
                     "value": day["value"],
@@ -534,8 +561,8 @@ def get_values_factory(model: type, language_field: str = None):
                 })
 
             with use_language(language):
-                resource_name = f"{_(_RESOURCE_TYPE_LABEL_BY_MODEL[model])} {resource.display_name}"
-            resource_school = resource_schools_by_id.get(getattr(resource, "school_id", None))
+                resource_name = f"{_(item['type_label'])} {item['name']}"
+            resource_school = resource_schools_by_id.get(item["school_id"])
             pages.append({
                 "language": language,
                 "report_title": context["report_title"],
@@ -585,6 +612,66 @@ def _report_for(model: type, name: str, label: str, language_field: str = None) 
     )
 
 
+class _StudentFragmentCourse:
+    """
+    Un morceau de cours suivi par un élève (student_timetable.TimetableFragment), présenté au
+    gabarit comme un cours : mêmes associations (id du vrai cours), mais heure de début, durée et
+    semaines du morceau. Les morceaux tombent toujours sur les créneaux de la grille (pas horaire,
+    architecture.md § 10.C), d'où la correspondance directe avec un Timeslot.
+    """
+
+    def __init__(self, fragment, timeslot):
+        course = fragment.course
+        self.id = course.id
+        self.subject_id = course.subject_id
+        self.division_ids = getattr(course, "division_ids", [])
+        self.timeslot_id = timeslot.id if timeslot else None
+        self.duration_minutes = fragment.end - fragment.start
+        self.week_type = fragment.week_type
+        self.is_partial = fragment.partial
+
+
+def _student_pages_for(db: Session, students: list, timeslot_lookup: dict) -> list:
+    from backend.app.modules.timetable_base.models.student_timetable import effective_timetable
+
+    items = []
+    for student in students:
+        fragments = effective_timetable(db, student)
+        courses = [
+            _StudentFragmentCourse(f, timeslot_lookup.get((f.day_of_week, f.start)))
+            for f in fragments
+        ]
+        division = student.division
+        name = f"{student.display_name} — {division.display_name}" if division else student.display_name
+        items.append({
+            "record": student,
+            "courses": [c for c in courses if c.timeslot_id is not None],
+            "type_label": N_("Élève"),
+            "name": name,
+            "school_id": division.school_id if division else None,
+            "printed_model": Student,
+            "printed_id": student.id,
+        })
+    return items
+
+
+def _student_page_items(db: Session, model: type, resources: list, timeslot_lookup: dict) -> list:
+    """Emploi du temps imprimé d'élèves (spec.md, « Élèves détachés ») : leur emploi du temps
+    EFFECTIF, aménagements compris — un cours partiellement remplacé n'est imprimé que sur les
+    heures réellement suivies (« partiel »), un cours non suivi pas du tout."""
+    return _student_pages_for(db, resources, timeslot_lookup)
+
+
+def _division_student_page_items(db: Session, model: type, resources: list, timeslot_lookup: dict) -> list:
+    """« Emplois du temps des élèves » d'une classe : une page par élève, classe par classe, dans
+    l'ordre alphabétique (s'ajoute à « Emploi du temps (classe) », qui reste celui de la classe)."""
+    students = []
+    for division in resources:
+        members = Student.read(db, domain={"division_id": division.id})
+        students += sorted(members, key=lambda s: ((s.last_name or "").lower(), (s.first_name or "").lower()))
+    return _student_pages_for(db, students, timeslot_lookup)
+
+
 # Une personne imprimée reçoit son emploi du temps dans sa langue pour les documents (lot 11).
 REPORT_TEACHER = _report_for(Teacher, "timetable_teacher", N_("Emploi du temps (professeur)"), "document_language")
 REPORT_NON_TEACHING_STAFF = _report_for(NonTeachingStaff, "timetable_non_teaching_staff", N_("Emploi du temps (personnel)"), "document_language")
@@ -594,7 +681,33 @@ REPORT_DIVISION = _report_for(Division, "timetable_division", N_("Emploi du temp
 REPORT_GROUP = _report_for(Group, "timetable_group", N_("Emploi du temps (groupe)"))
 REPORT_CLASS_PART = _report_for(ClassPart, "timetable_class_part", N_("Emploi du temps (partie de classe)"))
 
+REPORT_STUDENT = ReportDef(
+    name="timetable_student",
+    label=N_("Emploi du temps (élève)"),
+    model=Student,
+    template="timetable.html",
+    get_values=get_values_factory(Student, "document_language", page_items=_student_page_items, color_mode="subject"),
+    filename=filename,
+    paperformat="a4-landscape",
+    document_title=_no_document_title,
+    extra_css="timetable.css",
+    language_field="document_language",
+)
+REPORT_DIVISION_STUDENTS = ReportDef(
+    name="timetable_division_students",
+    label=N_("Emplois du temps des élèves"),
+    model=Division,
+    template="timetable.html",
+    get_values=get_values_factory(Division, page_items=_division_student_page_items, color_mode="subject"),
+    filename=filename,
+    paperformat="a4-landscape",
+    document_title=_no_document_title,
+    extra_css="timetable.css",
+)
+
 ALL_REPORTS = [
+    REPORT_STUDENT,
+    REPORT_DIVISION_STUDENTS,
     REPORT_TEACHER,
     REPORT_NON_TEACHING_STAFF,
     REPORT_CLASSROOM,

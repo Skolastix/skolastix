@@ -1,4 +1,5 @@
 import { $gettext } from '../i18n';
+import { askSaveConfirmation } from '../composables/useSaveConfirmation';
 import { Course } from '../types';
 import { getSelectedDatabase, clearSelectedDatabase } from './dbSession';
 
@@ -364,8 +365,9 @@ export async function fetchDefaults(resourceName: string, context: Record<string
   return response.json();
 }
 
-export async function updateGenericItem(resourceName: string, id: number, payload: any): Promise<any> {
-  const response = await apiFetch(`/api/generic/${resourceName}/${id}`, {
+export async function updateGenericItem(resourceName: string, id: number, payload: any, confirmations?: Record<string, string>): Promise<any> {
+  const query = confirmations ? `?confirmations=${encodeURIComponent(JSON.stringify(confirmations))}` : '';
+  const response = await apiFetch(`/api/generic/${resourceName}/${id}${query}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -374,6 +376,14 @@ export async function updateGenericItem(resourceName: string, id: number, payloa
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
+    // Confirmation à l'enregistrement (composables/useSaveConfirmation.ts) : le serveur demande des
+    // choix avant d'écrire — boîte de dialogue, puis le même enregistrement rejoué avec les choix.
+    const spec = response.status === 409 && !confirmations ? errorData?.detail?.confirmation_required : null;
+    if (spec) {
+      const answers = await askSaveConfirmation(spec);
+      if (!answers) throw new Error($gettext('Enregistrement annulé.'));
+      return updateGenericItem(resourceName, id, payload, answers);
+    }
     let msg = $gettext('Erreur de mise à jour de la ressource %{name}', { name: resourceName });
     if (errorData.detail) {
       if (Array.isArray(errorData.detail)) {

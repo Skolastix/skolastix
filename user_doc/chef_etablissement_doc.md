@@ -801,6 +801,66 @@ globalement placé. Paramètres réglables :
 Usage typique : relancer périodiquement cette action pour affiner un emploi du temps déjà
 fonctionnel, plutôt que comme étape de mise en place initiale (rôle du Placement automatique).
 
+### 8.4 Élèves détachés et emplois du temps aménagés (ULIS, UPE2A…)
+
+Certains élèves ont un emploi du temps différent de celui de leur classe : un élève d'ULIS va en
+regroupement avec le coordonnateur, un élève allophone (UPE2A) suit des cours de français langue
+seconde, un élève de SEGPA suit les mathématiques dans une classe générale, un élève avec un PPS
+a une séance d'ergothérapie sur le temps scolaire. L'élève reste inscrit dans sa classe ; on
+**aménage** son emploi du temps.
+
+**La méthode : les classes d'abord, les aménagements ensuite.** Construisez l'emploi du temps des
+classes (8.1 à 8.3), puis saisissez les aménagements et placez les cours propres aux élèves
+détachés (le regroupement ULIS, par exemple).
+
+**Deux notions :**
+
+- **Élève détaché dans un cours** : l'élève suit un cours qui n'est pas celui de sa classe (cours
+  d'une autre classe, regroupement ULIS, ergothérapie). Ce cours **remplace** ceux de sa classe
+  pendant le temps où ils se recouvrent, et seulement pendant ce temps : un regroupement ULIS de
+  10 h à 11 h pendant des maths de 10 h à 12 h rend l'élève aux maths à 11 h. Il n'y a rien à
+  retirer.
+- **Cours non suivi** : l'élève ne suit pas un cours de sa classe, et rien ne le remplace. Sert aussi
+  à lui faire rater un cours entier quand un détachement n'en couvre qu'une partie.
+
+**Où les saisir :**
+
+- dans la **Fiche T** d'un cours, ou dans sa fiche : la ressource **« Élèves détachés »**, comme
+  les enseignants ou les salles. Un élève ajouté y est détaché à partir d'aujourd'hui (ou du
+  premier jour de l'année scolaire) ; un élève retiré voit son détachement s'arrêter la veille ;
+- dans la fiche de l'élève, rubrique **« Emploi du temps aménagé »** : toutes ses lignes, avec leurs
+  dates et leur dispositif ; c'est là qu'on saisit un cours *non suivi* ;
+- dans **Emploi du temps › Aménagements** : toutes les lignes de tous les élèves, avec leur état
+  (en cours, à venir, passé).
+
+**Le dispositif et les dates.** Une ligne peut être rattachée à un projet d'accompagnement de
+l'élève (ULIS, UPE2A, PPS : **Ressources › Projets d'accompagnement**). Laissez alors ses dates vides :
+elle suit celles du projet. Si vous changez les dates du projet alors que certaines lignes ont
+leurs propres dates, une fenêtre vous propose, ligne par ligne, de les raccourcir, de les décaler,
+de les détacher du projet ou de les supprimer.
+
+**Contrôles.** Un élève détaché ne peut pas être dans deux cours en même temps : le placement
+automatique, le glisser-déposer et l'enregistrement le vérifient, comme pour un enseignant. En
+revanche, un cours où l'élève est détaché peut tomber pendant un cours de sa classe : c'est
+justement le principe. Attention : relancer le placement automatique après coup peut changer le
+cours de la classe que remplace un détachement (le français au lieu des maths) ; vérifiez alors
+l'emploi du temps de l'élève.
+
+**Imprimer l'emploi du temps d'un élève** : bouton d'impression de la fiche ou de la liste des
+élèves, ou **« Imprimer les emplois du temps des élèves »** depuis une classe (une page par élève).
+C'est l'emploi du temps réellement suivi : un cours en partie remplacé porte la mention
+« partiel », un cours non suivi n'apparaît pas.
+
+**Accompagnants (AESH).** Dans le projet d'accompagnement, la rubrique **« Accompagnants »** liste
+les AESH avec leurs dates (vides : celles du projet ; quand l'AESH change, fermez une ligne et
+ouvrez-en une autre). Le bouton **« Affecter les accompagnants aux cours »** calcule les
+affectations : vous cochez celles à faire et les retraits à proposer, puis vous appliquez. Les cours
+que l'élève ne suit qu'en partie, ou pendant lesquels l'AESH est déjà pris ou indisponible, sont
+laissés de côté et listés. Le projet indique aussi les **heures d'accompagnement notifiées**, les
+heures de cours de l'élève et les heures accompagnées ; la fiche de l'élève liste ses **cours sans
+accompagnant**, avec les AESH disponibles et un bouton **« Affecter »** sur chaque ligne. Le tableau
+de bord signale les projets dont des cours n'ont aucun accompagnant.
+
 ## 9. Consulter et exploiter l'emploi du temps (Étape 6)
 
 Une fois l'emploi du temps construit, le visualiseur est l'écran que vous et vos équipes

@@ -15,8 +15,8 @@ export const MAX_DURATION_MINUTES = 480;
 // formatDuration, utils/format.ts). includeZero insère {value:0, label:"Aucune"} en tête — pour les champs
 // où 0 est une valeur valide signifiant "modalité non utilisée" (voir ColumnConfig/FormField
 // durationIncludeZero).
-export function getDurationOptions(stepMinutes: number, includeZero = false): Array<{ value: number; label: string }> {
-  const numSlots = Math.floor(MAX_DURATION_MINUTES / stepMinutes);
+export function getDurationOptions(stepMinutes: number, includeZero = false, maxMinutes: number = MAX_DURATION_MINUTES): Array<{ value: number; label: string }> {
+  const numSlots = Math.floor((maxMinutes || MAX_DURATION_MINUTES) / stepMinutes);
   const options = Array.from({ length: numSlots }, (_, i) => {
     const value = stepMinutes * (i + 1);
     const label = value >= 60 ? formatDuration(value) : formatMinutes(value);

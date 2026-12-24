@@ -800,3 +800,11 @@ msgstr "Show the “Lessons to schedule” panel"
 #: src/modules/timetable_base/components/GridFilterBar.vue
 msgid "Filtres"
 msgstr "Filters"
+
+#: src/modules/timetable_base/components/CoursePopin.vue
+msgid "Élèves détachés"
+msgstr "Detached students"
+
+#: src/modules/timetable_base/components/CoursePopin.vue
+msgid "élèves détachés"
+msgstr "detached students"

@@ -25,21 +25,25 @@ msgstr "National identifiers and codes (UAI, INE, EPP, BCN and MEF reference lis
 msgid "Programme Personnalisé de Réussite Éducative"
 msgstr "Personalised Educational Success Programme"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:12
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:13
 msgid "Plan d'Accompagnement Personnalisé"
 msgstr "Personalised Support Plan"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:16
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:18
 msgid "Projet Personnalisé de Scolarisation"
 msgstr "Personalised Schooling Project"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:20
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:23
 msgid "Projet d'Accueil Individualisé"
 msgstr "Individual Reception Project"
 
-#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:24
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:28
 msgid "Unité Localisée pour l'Inclusion Scolaire"
 msgstr "Local Unit for School Inclusion"
+
+#: backend/app/modules/base_school_french/data/ref_accompaniment_project_types.json:33
+msgid "Unité Pédagogique pour Élèves Allophones Arrivants"
+msgstr "Teaching unit for newly arrived non-French-speaking students"
 
 #: backend/app/modules/base_school_french/data/ref_administrative_groups.json:7
 msgid "Professeurs certifiés"

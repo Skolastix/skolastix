@@ -48,13 +48,33 @@
               :ariaLabel="`${col.label} — ${rowLabel(id)}`"
               @update:modelValue="(val) => onFkCellEdit(id, col, val)"
             />
-            <input
-              v-else-if="col.editable && isAssociationMode"
-              type="number"
+            <select
+              v-else-if="col.editable && isAssociationMode && columnKind(col) === 'select'"
               class="form-input cell-input"
               :aria-label="`${col.label} — ${rowLabel(id)}`"
               :disabled="disabled"
-              :value="draftValues[id + '-' + col.key] ?? getCellValue(id, col)"
+              :value="getRowData(id)[col.key] ?? ''"
+              @click.stop
+              @change="onCellEdit(id, col, $event)"
+            >
+              <option v-for="opt in columnSchema(col)?.options || []" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+            <input
+              v-else-if="col.editable && isAssociationMode && columnKind(col) === 'boolean'"
+              type="checkbox"
+              :aria-label="`${col.label} — ${rowLabel(id)}`"
+              :disabled="disabled"
+              :checked="!!getRowData(id)[col.key]"
+              @click.stop
+              @change="onCellEdit(id, col, $event)"
+            />
+            <input
+              v-else-if="col.editable && isAssociationMode"
+              :type="columnKind(col)"
+              class="form-input cell-input"
+              :aria-label="`${col.label} — ${rowLabel(id)}`"
+              :disabled="disabled"
+              :value="draftValues[id + '-' + col.key] ?? (columnKind(col) === 'number' ? getCellValue(id, col) : (getRowData(id)[col.key] ?? ''))"
               @click.stop
               @input="onCellInput(id, col, $event)"
               @change="onCellEdit(id, col, $event)"
@@ -546,8 +566,39 @@ function onCellInput(id: number, col: any, event: Event) {
   draftValues.value = { ...draftValues.value, [id + '-' + col.key]: (event.target as HTMLInputElement).value };
 }
 
+// Définition publiée d'une colonne (schéma de création du modèle des lignes) : son type de saisie.
+function columnSchema(col: any): any {
+  if (!props.field?.resource) return null;
+  return openApiSpec.value?.components?.schemas?.[`${props.field.resource}_CreatePayload`]?.properties?.[col.key] ?? null;
+}
+
+// Type de la cellule modifiable d'une colonne qui n'est pas une relation : date, liste de choix
+// (énumération), case à cocher, texte ou nombre — d'après le schéma publié du modèle des lignes.
+// Toutes ces colonnes étaient jusqu'ici des champs numériques (les dates des projets
+// d'accompagnement ou des parties de classe d'un élève s'y affichaient vides).
+function columnKind(col: any): 'date' | 'select' | 'boolean' | 'text' | 'number' {
+  const prop = columnSchema(col);
+  if (!prop) return 'number';
+  const variants = [prop, ...(prop.anyOf || [])];
+  if (variants.some((v: any) => v.ui_type === 'date' || v.format === 'date')) return 'date';
+  if (Array.isArray(prop.options) && prop.options.length) return 'select';
+  if (variants.some((v: any) => v.ui_type === 'boolean' || v.type === 'boolean')) return 'boolean';
+  if (variants.some((v: any) => v.type === 'string')) return 'text';
+  return 'number';
+}
+
+function cellValue(col: any, target: HTMLInputElement): any {
+  switch (columnKind(col)) {
+    case 'boolean': return target.checked;
+    case 'date':
+    case 'text':
+    case 'select': return target.value === '' ? null : target.value;
+    default: return Number(target.value) || 0;
+  }
+}
+
 async function onCellEdit(id: number, col: any, event: Event) {
-  const value = Number((event.target as HTMLInputElement).value) || 0;
+  const value = cellValue(col, event.target as HTMLInputElement);
   try {
     const updated = await updateGenericItem(props.field.resource, id, { [col.key]: value });
     notifyResourceMutated();

@@ -1,4 +1,20 @@
 import type { InjectionKey } from 'vue';
+import type { DomainNode } from '../utils/domain';
+
+// Bouton d'action sur chaque ligne d'une liste (listConfig.rowActions, architecture.md « Actions
+// par ligne des listes ») : appelle la méthode `method` du modèle par l'appel générique de méthode
+// (droits habituels). Dans une liste de ressource, sur l'enregistrement de la ligne ; dans une
+// liste intégrée (list_preview), sur l'enregistrement de la fiche, avec la ligne en paramètre
+// `row` (ListPreviewField.vue). `domain` : la ligne doit le satisfaire pour montrer le bouton (même
+// évaluateur que les filtres) ; `confirm` : question posée avant l'appel.
+export interface RowAction {
+  id: string;
+  label: string;
+  method: string;
+  icon?: string;
+  domain?: DomainNode;
+  confirm?: string;
+}
 
 // Contexte partagé entre GenericList.vue (racine, propriétaire de tout l'état) et les composants de
 // ligne qu'il instancie — GenericListRow.vue (ligne de donnée) et GenericListGroupHeaderRow.vue
@@ -11,6 +27,10 @@ export interface GenericListRowContext {
   isMultiSelectAllowed: () => boolean;
   isRowSelected: (id: number | string) => boolean;
   disableDelete: () => boolean;
+  // Actions par ligne (RowAction, GenericList.vue) visibles pour cette ligne, et leur exécution.
+  rowActions: (item: any) => RowAction[];
+  onRowAction: (action: RowAction, item: any) => void;
+  isRowActionPending: (action: RowAction, item: any) => boolean;
   getFieldDef: (key: string) => any;
   getWidgetComponent: (key: string) => any;
   isColumnReadOnly: (key: string, item?: any) => boolean;

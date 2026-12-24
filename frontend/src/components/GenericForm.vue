@@ -797,7 +797,9 @@ const layoutTree = computed<LayoutElement[]>(() => {
     label: fieldLabel(f),
     required: f.required === true,
     requiredExpr: f.requiredExpr,
-    disabled: false,
+    // readOnly statique du champ (info={"readOnly": True}), comme parseLayoutElement ci-dessus :
+    // une fiche sans mise en page déclarée laissait jusqu'ici modifiables ses champs calculés.
+    disabled: f.readOnly === true,
     readOnlyExpr: f.readOnlyExpr,
     invisibleExpr: f.invisibleExpr,
     widget: f.widget,
@@ -1097,6 +1099,9 @@ const FormLayoutGrid: any = defineComponent({
                 widgetParams: elem.widgetParams,
                 disabled: disabled,
                 parentRecord: gridProps.localModel,
+                // Ressource de la fiche : un widget qui appelle une méthode de l'enregistrement de
+                // la fiche (actions par ligne d'une liste intégrée, ListPreviewField.vue).
+                parentResource: props.resourceKey,
                 style: inputStyle,
                 'onUpdate:modelValue': (val: any) => {
                   gridProps.localModel[key] = val;
@@ -1323,6 +1328,9 @@ const FormLayoutGrid: any = defineComponent({
                 modelValue: gridProps.localModel[key] !== undefined ? gridProps.localModel[key] : null,
                 disabled: disabled,
                 includeZero: (field as any).durationIncludeZero,
+                // Durée plus longue qu'un cours (ex. heures hebdomadaires notifiées) : `max` du
+                // champ (info={"max": …}, en minutes), à défaut la durée maximale d'un cours.
+                max: field.max,
                 style: inputStyle,
                 onChange: (val: number | null) => {
                   gridProps.localModel[key] = val;

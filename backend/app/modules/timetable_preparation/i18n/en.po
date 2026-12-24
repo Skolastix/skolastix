@@ -275,11 +275,11 @@ msgstr "Alignment colour"
 msgid "Tous les services d'un même alignement doivent partager le même modèle de répartition."
 msgstr "All the teaching assignments in the same alignment must share the same distribution pattern."
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:649
+#: backend/app/modules/timetable_preparation/models/service_planning.py:650
 msgid "Il faut sélectionner au moins 2 services pour créer un alignement."
 msgstr "At least 2 teaching assignments must be selected to create an alignment."
 
-#: backend/app/modules/timetable_preparation/models/service_planning.py:651
+#: backend/app/modules/timetable_preparation/models/service_planning.py:652
 msgid "Tous les services sélectionnés doivent partager le même modèle de répartition pour être alignés."
 msgstr "All the selected teaching assignments must share the same distribution pattern to be aligned."
 

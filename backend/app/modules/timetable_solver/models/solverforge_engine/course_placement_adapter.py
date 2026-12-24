@@ -82,6 +82,9 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             id=c.id, parent_id=c.parent_id, subject_id=c.subject_id, duration_minutes=c.duration_minutes,
             period_mask=c.period_mask, week_type=c.week_type, week_type_range=list(c.week_type_range),
             teacher_ids=c.teacher_ids, non_teaching_staff_ids=c.non_teaching_staff_ids,
+            # Triplets (élève, début, fin) : tuples pour PyO3, tableaux dans le bundle JSON du
+            # navigateur — serde lit un tableau comme la structure `DetachedStudent` (domain.rs).
+            detached_students=[(d.student_id, d.begin_day, d.end_day) for d in c.detached_students],
             division_ids=c.division_ids, all_division_ids=c.all_division_ids,
             leaf_classroom_ids=c.leaf_classroom_ids, class_part_ids=c.class_part_ids,
             is_full_class=c.is_full_class, forbid_break_overlap=c.forbid_break_overlap,

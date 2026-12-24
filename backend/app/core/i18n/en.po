@@ -71,62 +71,62 @@ msgid "Le paramètre 'ids' doit être une liste d'entiers séparés par des virg
 msgstr "The 'ids' parameter must be a comma-separated list of integers."
 
 #: backend/app/core/api/generic.py:401 backend/app/core/api/generic.py:410
-#: backend/app/core/api/generic.py:436 backend/app/core/api/generic.py:511
+#: backend/app/core/api/generic.py:436 backend/app/core/api/generic.py:525
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: backend/app/core/api/generic.py:587
+#: backend/app/core/api/generic.py:601
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (méthode interne)."
 msgstr "Method '{method_name}' is not allowed as a remote call (internal method)."
 
-#: backend/app/core/api/generic.py:603
+#: backend/app/core/api/generic.py:617
 #, python-brace-format
 msgid "Méthode '{method_name}' non autorisée en appel distant (non décorée @requires_access)."
 msgstr "Method '{method_name}' is not allowed as a remote call (not decorated with @requires_access)."
 
-#: backend/app/core/api/generic.py:607
+#: backend/app/core/api/generic.py:621
 #, python-brace-format
 msgid "Droit « {required_operation} » refusé sur {tablename}."
 msgstr "“{required_operation}” permission denied on {tablename}."
 
-#: backend/app/core/api/generic.py:617
+#: backend/app/core/api/generic.py:631
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur le modèle {name}."
 msgstr "Method '{method_name}' not found on model {name}."
 
-#: backend/app/core/api/generic.py:621 backend/app/core/api/generic.py:662
+#: backend/app/core/api/generic.py:635 backend/app/core/api/generic.py:676
 #, python-brace-format
 msgid "L'attribut '{method_name}' n'est pas exécutable."
 msgstr "Attribute '{method_name}' is not callable."
 
-#: backend/app/core/api/generic.py:655
+#: backend/app/core/api/generic.py:669
 msgid "Instance introuvable."
 msgstr "Instance not found."
 
-#: backend/app/core/api/generic.py:658
+#: backend/app/core/api/generic.py:672
 #, python-brace-format
 msgid "Méthode '{method_name}' introuvable sur l'instance."
 msgstr "Method '{method_name}' not found on the instance."
 
-#: backend/app/core/api/generic.py:716
+#: backend/app/core/api/generic.py:730
 #: backend/app/core/data_exchange/wizard.py:74
 #, python-brace-format
 msgid "Droit refusé : il faut appartenir au groupe « {group} »."
 msgstr "Access denied: you must belong to the \"{group}\" group."
 
-#: backend/app/core/api/generic.py:741
+#: backend/app/core/api/generic.py:755
 #: backend/app/core/data_exchange/importer.py:478
 #: backend/app/core/data_exchange/wizard.py:64
 msgid "Cette liste ne peut pas être importée."
 msgstr "This list cannot be imported."
 
-#: backend/app/core/api/generic.py:761
+#: backend/app/core/api/generic.py:775
 #, python-brace-format
 msgid "Format d'export non pris en charge : {fmt}."
 msgstr "Unsupported export format: {fmt}."
 
-#: backend/app/core/api/generic.py:763
+#: backend/app/core/api/generic.py:777
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
@@ -252,12 +252,12 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/modules/base_school/models/student.py:18
 #: backend/app/modules/base_school/ui.json:580
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
-#: backend/app/modules/timetable_base/models/course.py:457
+#: backend/app/modules/timetable_base/models/course.py:515
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
 #: backend/app/modules/timetable_preparation/models/service_planning.py:357
 #: backend/app/modules/timetable_preparation/models/service_planning.py:497
 #: backend/app/modules/timetable_preparation/models/student_grouping_constraint.py:40
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:86
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:115
 msgid "Nom"
 msgstr "Last name"
 
@@ -547,7 +547,7 @@ msgstr[0] "{count} child row missing from the file will be deleted (\"Replace\" 
 msgstr[1] "{count} child rows missing from the file will be deleted (\"Replace\" option)."
 
 #: backend/app/core/data_exchange/wizard.py:127
-#: backend/app/modules/base_school/ui.json:1170
+#: backend/app/modules/base_school/ui.json:1213
 #: backend/app/modules/timetable_base/ui.json:302
 msgid "Liste"
 msgstr "List"
@@ -739,7 +739,7 @@ msgstr "Model (table name)"
 
 #: backend/app/core/models/access.py:116
 #: backend/app/modules/base_school/models/service.py:42
-#: backend/app/modules/timetable_base/reports/timetable.py:87
+#: backend/app/modules/timetable_base/reports/timetable.py:88
 msgid "Groupe"
 msgstr "Group"
 
@@ -951,7 +951,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/teacher.py:28
 #: backend/app/modules/base_school/ui.json:615
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
-#: backend/app/modules/timetable_base/models/course.py:458
+#: backend/app/modules/timetable_base/models/course.py:516
 msgid "Prénom"
 msgstr "First name"
 
@@ -984,9 +984,9 @@ msgstr "Identity providers"
 #: backend/app/modules/base_school/ui.json:639
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
-#: backend/app/modules/timetable_base/models/course.py:148
-#: backend/app/modules/timetable_base/models/course.py:234
-#: backend/app/modules/timetable_base/models/course.py:357
+#: backend/app/modules/timetable_base/models/course.py:164
+#: backend/app/modules/timetable_base/models/course.py:250
+#: backend/app/modules/timetable_base/models/course.py:373
 #: backend/app/modules/timetable_base/ui.json:275
 msgid "Groupes"
 msgstr "Groups"

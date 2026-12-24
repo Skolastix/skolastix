@@ -240,14 +240,157 @@ class StudentAccompanimentProject(Base):
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début")})
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin")})
     notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, info={"label": N_("Notes")})
+    # Durée hebdomadaire d'accompagnement humain notifiée par la MDPH (AESH) — comparée aux heures
+    # réellement accompagnées par le module emploi du temps (spec.md, « Accompagnants (AESH) »).
+    notified_accompaniment_minutes: Mapped[Optional[int]] = mapped_column(
+        Integer, nullable=True,
+        info={"label": N_("Heures d'accompagnement notifiées"), "type": "duration", "max": 2400, "help": N_("Durée hebdomadaire d'aide humaine de la notification MDPH.")},
+    )
 
     student: Mapped["Student"] = relationship("Student", back_populates="accompaniment_projects")
     project_type: Mapped["RefAccompanimentProjectType"] = relationship("RefAccompanimentProjectType")
+    # Accompagnants (AESH) du projet, datés : un changement d'accompagnant clôt un lien et en ouvre
+    # un autre, sans clore le projet (dont les dates viennent de la notification MDPH).
+    staff_links: Mapped[list["StudentAccompanimentStaffLink"]] = relationship(
+        "StudentAccompanimentStaffLink", back_populates="project", passive_deletes="all",
+        order_by="StudentAccompanimentStaffLink.begin_date",
+        info={
+            "label": N_("Accompagnants"),
+            "help": N_("Dates vides : celles du projet. Plusieurs accompagnants peuvent être actifs en même temps."),
+            "widget": "many2many_ordered_list",
+            "widgetParams": {
+                "pickResource": "non_teaching_staffs",
+                "pickField": "non_teaching_staff_id",
+                "parentField": "project_id",
+                "columns": [
+                    {"key": "non_teaching_staff_id", "label": N_("Accompagnant"), "editable": True},
+                    {"key": "begin_date", "label": N_("Date de début"), "editable": True},
+                    {"key": "end_date", "label": N_("Date de fin"), "editable": True},
+                ],
+            },
+        },
+    )
+
+    # --- Dates qui suivent le projet (spec.md, § « Dates qui suivent le projet ») -------------
+
+    def _period_dependents(self) -> list:
+        """Lignes datées qui suivent la période du projet : (préfixe, lignes, peut_détacher,
+        libellé). Étendu par le module emploi du temps (lignes d'emploi du temps aménagé)."""
+        return [("staff", list(self.staff_links), False,
+                 lambda link: _("Accompagnant {name}", name=link.non_teaching_staff.display_name if link.non_teaching_staff else "?"))]
+
+    def _new_period(self, vals: dict):
+        from backend.app.modules.base_school.models.dated_periods import coerce_date
+        new_begin = coerce_date(vals["start_date"]) if "start_date" in vals else self.start_date
+        new_end = coerce_date(vals["end_date"]) if "end_date" in vals else self.end_date
+        return new_begin, new_end
+
+    def save_confirmations(self, db: Session, vals: dict) -> Optional[dict]:
+        """
+        Mécanisme générique de confirmation à l'enregistrement (architecture.md) : effets d'un
+        changement de dates du projet sur les lignes qui ont leurs propres dates, à confirmer
+        avant d'enregistrer. None si rien n'est touché.
+        """
+        if "start_date" not in vals and "end_date" not in vals:
+            return None
+        from backend.app.modules.base_school.models.dated_periods import period_change_items
+        new_begin, new_end = self._new_period(vals)
+        items = period_change_items(self._period_dependents(), self.start_date, self.end_date, new_begin, new_end)
+        if not items:
+            return None
+        return {
+            "title": _("Changement de dates du projet"),
+            "message": _("Ces lignes ont leurs propres dates. Choisissez ce qu'elles deviennent avec les nouvelles dates du projet."),
+            "items": items,
+        }
+
+    def update(self, db: Session, vals: dict, **kwargs):
+        """Applique les choix confirmés (`_save_confirmation_answers`, posé par l'appel générique)
+        APRÈS la mise à jour du projet, puis vérifie qu'aucune ligne ne sort plus de ses dates."""
+        from backend.app.modules.base_school.models.dated_periods import apply_period_change, outside_lines, period_change_items
+        if "start_date" not in vals and "end_date" not in vals:
+            return super().update(db, vals, **kwargs)
+        old_begin, old_end = self.start_date, self.end_date
+        new_begin, new_end = self._new_period(vals)
+        dependents = self._period_dependents()
+        items = period_change_items(dependents, old_begin, old_end, new_begin, new_end)
+        answers = getattr(self, "_save_confirmation_answers", None)
+        if items and answers is None:
+            raise ValueError(_("Des lignes de ce projet ont leurs propres dates hors de la nouvelle période : {value}.", value=", ".join(item["label"] for item in items)))
+        result = super().update(db, vals, **kwargs)
+        lines_by_key = {f"{prefix}:{line.id}": (line, can_detach) for prefix, lines, can_detach, _label in dependents for line in lines}
+        for item in items:
+            line, can_detach = lines_by_key[item["key"]]
+            answer = (answers or {}).get(item["key"], item["default"])
+            apply_period_change(db, line, answer, old_begin, old_end, new_begin, new_end, "accompaniment_project_id" if can_detach else None)
+        db.refresh(self)
+        remaining = outside_lines(self._period_dependents(), new_begin, new_end)
+        if remaining:
+            raise ValueError(_("Ces lignes sortent encore des dates du projet : {value}.", value=", ".join(remaining)))
+        return result
+
+    @property
+    def display_name(self) -> str:
+        """« PPS — Paul Martin (01/09/2026 – 30/06/2027) » : un projet se lit avec son élève, ses dates
+        le distinguent d'un autre projet du même dispositif."""
+        code = self.project_type.code if self.project_type else "?"
+        student = self.student.display_name if self.student else "?"
+        start = self.start_date.strftime("%d/%m/%Y") if self.start_date else "…"
+        end = self.end_date.strftime("%d/%m/%Y") if self.end_date else "…"
+        return f"{code} — {student} ({start} – {end})"
 
     @constrains()
     def _check_end_date_after_start_date(self, db: Session):
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValueError(_("La date de fin doit être postérieure ou égale à la date de début."))
+
+
+class StudentAccompanimentStaffLink(Base):
+    """
+    Accompagnant (personnel non enseignant, typiquement un AESH) d'un projet d'accompagnement, sur
+    une période (spec.md, « Accompagnants (AESH) »). Dates vides : celles du projet ; comme
+    StudentClassPartLink, un lien clos est de l'historique.
+    """
+    __tablename__ = "student_accompaniment_staff_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    project_id: Mapped[int] = mapped_column(Integer, ForeignKey("student_accompaniment_projects.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Projet d'accompagnement")})
+    non_teaching_staff_id: Mapped[int] = mapped_column(Integer, ForeignKey("non_teaching_staffs.id", ondelete="CASCADE"), nullable=False, index=True, info={"label": N_("Accompagnant")})
+    begin_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de début"), "help": N_("Vide : celle du projet.")})
+    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, info={"label": N_("Date de fin"), "help": N_("Vide : celle du projet.")})
+
+    project: Mapped["StudentAccompanimentProject"] = relationship("StudentAccompanimentProject", back_populates="staff_links")
+    non_teaching_staff: Mapped["NonTeachingStaff"] = relationship("NonTeachingStaff")
+
+    @property
+    def effective_begin_date(self) -> Optional[date]:
+        return self.begin_date if self.begin_date is not None else (self.project.start_date if self.project else None)
+
+    @property
+    def effective_end_date(self) -> Optional[date]:
+        return self.end_date if self.end_date is not None else (self.project.end_date if self.project else None)
+
+    def is_active_on(self, on_date: date) -> bool:
+        begin, end = self.effective_begin_date, self.effective_end_date
+        return (begin is None or begin <= on_date) and (end is None or on_date <= end)
+
+    @property
+    def display_name(self) -> str:
+        staff = self.non_teaching_staff.display_name if self.non_teaching_staff else "?"
+        return f"{staff} — {self.project.display_name}" if self.project else staff
+
+    @constrains()
+    def _check_dates(self, db: Session):
+        begin, end = self.effective_begin_date, self.effective_end_date
+        if begin and end and end < begin:
+            raise ValueError(_("La date de fin doit être postérieure ou égale à la date de début."))
+        project = self.project
+        if project is None:
+            return
+        if self.begin_date and project.start_date and self.begin_date < project.start_date:
+            raise ValueError(_("L'accompagnement commence avant le projet ({value}).", value=project.start_date.strftime("%d/%m/%Y")))
+        if self.end_date and project.end_date and self.end_date > project.end_date:
+            raise ValueError(_("L'accompagnement finit après le projet ({value}).", value=project.end_date.strftime("%d/%m/%Y")))
 
 
 class StudentParentLink(Base):
