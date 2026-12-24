@@ -114,7 +114,11 @@ class TestParametresSysteme:
             settings["HALF_BOARD_BALANCE"].update(db, {"value": "oui"})
         settings["HALF_BOARD_BALANCE"].update(db, {"value": "false"})
         assert half_board_balance_enabled(db) is False
+        # Contrôle générique d'une liste déroulante d'un autre module (base_school). Le premier jour
+        # de la semaine garde son propre message, plus parlant (test_grid_settings.py).
         with pytest.raises(ValueError, match="valeurs permises"):
+            SystemSetting.create(db, {"key": "GROUP_NAME_NUMBER_FORMAT", "value": "zzz"})
+        with pytest.raises(ValueError, match="entre 1 \\(lundi\\) et 7"):
             SystemSetting.create(db, {"key": "FIRST_DAY_OF_THE_WEEK", "value": "9"})
 
     def test_type_de_saisie_publie(self):

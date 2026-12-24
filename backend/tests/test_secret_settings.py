@@ -16,7 +16,7 @@ from backend.app.core.database import current_db_user, get_db
 from backend.app.main import app
 from backend.app.core.models.base import Base
 from backend.app.core.models import system_setting as system_setting_module
-from backend.app.core.models.system_setting import SystemSetting, mask_secret_value, secret_setting_keys
+from backend.app.core.models.system_setting import SystemSetting, mask_secret_value, secret_setting_keys, setting_value_types
 from backend.tests.db_test_utils import make_admin_user_override, make_test_engine
 
 # Paramètres de base_school, sans contrôle de valeur.
@@ -95,7 +95,9 @@ def test_mask_shows_last_characters_of_long_secrets_only():
 def test_secret_keys_are_published_to_the_value_widget():
     assert SECRET_KEY in secret_setting_keys() and PLAIN_KEY not in secret_setting_keys()
     widget_params = SystemSetting.__table__.columns["value"].info["widgetParams"]()
-    assert widget_params == {"secretKeys": secret_setting_keys()}
+    # Le widget reçoit aussi le type de saisie de chaque paramètre (liste déroulante, case à
+    # cocher, nombre), voir system_setting.py::setting_value_types.
+    assert widget_params == {"secretKeys": secret_setting_keys(), "valueTypes": setting_value_types()}
 
 
 def test_read_returns_the_mask(settings):

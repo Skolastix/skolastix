@@ -84,12 +84,14 @@ class SystemSettingTimetable(ModelExtension):
         assume les dépositionnements induits ; il désactive donc ces vérifications croisées
         (déjà refaites par ses propres étapes) plutôt que de se heurter à un état intermédiaire
         transitoirement incohérent."""
-        super()._validate_value_for_key(db, key, value, bypass_grid_checks=bypass_grid_checks, **kwargs)
         key = key.value if hasattr(key, "value") else key
+        # Avant le contrôle générique du type déclaré (liste 1 à 7) : son message (« valeurs
+        # permises 1, 2, 3… ») dit moins bien ce qui est attendu que celui-ci.
         if key == SystemSettingKey.FIRST_DAY_OF_THE_WEEK.value:
             if not str(value).isdigit() or not (1 <= int(value) <= 7):
                 raise ValueError(_("Le premier jour de la semaine doit être un entier compris entre 1 (lundi) et 7 (dimanche)."))
-        elif key in (
+        super()._validate_value_for_key(db, key, value, bypass_grid_checks=bypass_grid_checks, **kwargs)
+        if key in (
             SystemSettingKey.HOUR_MORNING_BREAK_START_MINUTES_AFTER_MIDNIGHT.value,
             SystemSettingKey.HOUR_AFTERNOON_BREAK_START_MINUTES_AFTER_MIDNIGHT.value,
         ) and not bypass_grid_checks:
