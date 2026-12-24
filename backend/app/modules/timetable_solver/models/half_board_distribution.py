@@ -10,6 +10,10 @@ Une ligne par jour, semaine réelle (A/B seulement si l'emploi du temps alterne)
 les élèves sans place, ou d'un profil sans service libre, ont une ligne « Sans place ». Les périodes
 ne sont pas distinguées : tous les cours placés sont pris en compte, ce qui donne la journée la plus
 chargée de l'année.
+
+Avec l'équilibrage des services (paramètre HALF_BOARD_BALANCE), la répartition montrée est la plus
+égale possible : chaque service est plafonné à la plus petite charge maximale qui ne laisse pas plus
+d'élèves sans place (`balanced_capacities`, même calcul que `half_board_min_max_load` des moteurs).
 """
 from __future__ import annotations
 
@@ -67,6 +71,32 @@ def assign_seats(units: list[tuple[int, set]], capacities: list[Optional[int]]) 
     return assignment, unplaced
 
 
+def balanced_capacities(units: list[tuple[int, set]], capacities: list[Optional[int]]) -> list[Optional[int]]:
+    """
+    Capacités plafonnées pour une répartition la plus égale possible : la plus petite charge `c`
+    telle que plafonner chaque service à `c` (sans dépasser sa capacité) ne laisse pas plus d'élèves
+    sans place qu'avec les seules capacités. Recherche dichotomique sur `assign_seats`.
+    """
+    if len(capacities) < 2:
+        return list(capacities)
+    total = sum(seats for seats, free in units if free)
+    if total == 0:
+        return list(capacities)
+
+    def capped(limit: int) -> list[int]:
+        return [limit if capacity is None else min(capacity, limit) for capacity in capacities]
+
+    base = assign_seats(units, capacities)[1]
+    low, high = -(-total // len(capacities)), total
+    while low < high:
+        middle = (low + high) // 2
+        if assign_seats(units, capped(middle))[1] <= base:
+            high = middle
+        else:
+            low = middle + 1
+    return capped(low)
+
+
 class HalfBoardDistributionLine(TransientModel):
     __tablename__ = "half_board_distribution_lines"
 
@@ -122,7 +152,10 @@ def distribution_lines(db: Session, line_class=HalfBoardDistributionLine) -> lis
                 free = {i for i, s in enumerate(day_services)
                         if all(end <= s.start_minutes or start >= s.end_minutes for start, end in intervals)}
                 units.append((profile.seats_by_day[day], free))
-            assignment, _unplaced = assign_seats(units, [s.capacity for s in day_services])
+            capacities = [s.capacity for s in day_services]
+            if data.half_board_balance:
+                capacities = balanced_capacities(units, capacities)
+            assignment, _unplaced = assign_seats(units, capacities)
             week_label = _("Toutes") if week == "W" else week
             for profile, (seats, _free), placed_seats in zip(profiles, units, assignment):
                 for index, count in sorted(placed_seats.items()):

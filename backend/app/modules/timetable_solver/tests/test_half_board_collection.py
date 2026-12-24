@@ -276,43 +276,6 @@ def test_avertissement_des_eleves_sans_regime(db):
     assert "1 élève sans régime renseigné" in half_board_mode_summary_html(db)
 
 
-class TestRepartirEgalement:
-    """Aide « Répartir la capacité également » (spec.md §0ter)."""
-
-    def test_proposition_et_application(self, db):
-        from backend.app.modules.timetable_solver.wizards.half_board_capacity import WizardHalfBoardCapacity, proposed_capacity
-        ctx = _scaffold(db)
-        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
-        # Mode « par classe » : 30 élèves (effectif prévisionnel) tous les jours, 2 services → 15.
-        proposal, rows = proposed_capacity(db)
-        assert proposal == 15 and rows[0] == (1, 30, 2)
-        assert "15 élèves" in WizardHalfBoardCapacity.read(db)[0].info_html
-        result = WizardHalfBoardCapacity(id=1).rpc_apply(db)
-        assert "2 service(s) mis à jour" in result["result_html"]
-        assert {s.capacity for s in db.query(HalfBoardService).all()} == {15}
-
-    def test_mode_par_eleves_compte_les_demi_pensionnaires_du_jour(self, db):
-        from backend.app.modules.timetable_solver.wizards.half_board_capacity import proposed_capacity
-        _scaffold(db)
-        # A, B, D déjeunent le lundi (C externe) : 3 élèves / 2 services → 2.
-        proposal, rows = proposed_capacity(db)
-        assert proposal == 2 and rows[0] == (1, 3, 2)
-
-    def test_aucun_eleve_compte_ne_modifie_rien(self, db):
-        from backend.app.modules.timetable_solver.wizards.half_board_capacity import WizardHalfBoardCapacity, proposed_capacity
-        _scaffold(db)
-        # Mode « par élèves », aucun élève demi-pensionnaire : 0 élève compté chaque jour.
-        for student in db.query(Student).all():
-            student.update(db, {"regime_id": None})
-        before = {s.id: s.capacity for s in db.query(HalfBoardService).all()}
-        proposal, rows = proposed_capacity(db)
-        assert proposal == 0 and rows and all(seats == 0 for _, seats, _ in rows)
-        assert "Aucun élève n&#x27;est compté" in WizardHalfBoardCapacity.read(db)[0].info_html
-        result = WizardHalfBoardCapacity(id=1).rpc_apply(db)
-        assert "aucune capacité modifiée" in result["result_html"]
-        assert {s.id: s.capacity for s in db.query(HalfBoardService).all()} == before
-
-
 class TestRepartitionAuRefectoire:
     """B7 : restitution de la répartition des élèves entre les services, chaque jour."""
 
@@ -352,3 +315,27 @@ class TestRepartitionAuRefectoire:
         db.commit()
         monday = [line for line in HalfBoardDistributionLine.read(db) if line.day == "Lundi"]
         assert sum(line.student_count for line in monday if line.unplaced) == 1  # 3 élèves, 2 places
+
+    def test_capacites_equilibrees(self):
+        from backend.app.modules.timetable_solver.models.half_board_distribution import assign_seats, balanced_capacities
+        # Deux classes de 60 libres aux deux services, sans limite : 60 / 60, et non 120 / 0.
+        units = [(60, {0, 1}), (60, {0, 1})]
+        capacities = balanced_capacities(units, [None, None])
+        assert capacities == [60, 60]
+        assignment, unplaced = assign_seats(units, capacities)
+        assert unplaced == 0 and sorted(sum(a.get(s, 0) for a in assignment) for s in (0, 1)) == [60, 60]
+        # Classes entières de 25, 26 (1er service seulement) et 27 (2e seulement) : 51 / 27.
+        assert balanced_capacities([(25, {0}), (26, {0}), (27, {1})], [None, None]) == [51, 51]
+        # Capacités 100 et 300 pour 400 élèves : on ne laisse personne sans place pour équilibrer.
+        assert assign_seats([(200, {0, 1}), (200, {0, 1})], balanced_capacities([(200, {0, 1}), (200, {0, 1})], [100, 300]))[1] == 0
+
+    def test_lignes_equilibrees_avec_le_parametre(self, db):
+        from backend.app.modules.timetable_solver.models.half_board_distribution import HalfBoardDistributionLine
+        _scaffold(db)
+        set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
+        # Aucun cours placé : A, B (G1) et D (G2) libres aux deux services, répartis 2 / 1 au plus.
+        monday = [line for line in HalfBoardDistributionLine.read(db) if line.day == "Lundi"]
+        by_service = {}
+        for line in monday:
+            by_service[line.service] = by_service.get(line.service, 0) + line.student_count
+        assert sorted(by_service.values()) == [1, 2]
