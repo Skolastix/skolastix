@@ -359,11 +359,22 @@ trous : une classe de 30 entièrement mal placée pèse à peu près une heure d
 équilibrage se combinent : la capacité est la limite, l'équilibrage une préférence en deçà.
 
 **Répartition au réfectoire.** Le menu **Paramètres › Demi-pension › Répartition au réfectoire**
-montre, pour l'emploi du temps placé, chaque jour et chaque service, les classes ou groupes qui y
-déjeunent et combien d'élèves (une ligne « Sans place » quand la capacité est dépassée ; avec
-l'équilibrage, la répartition la plus égale possible) — de quoi
-renseigner la vie scolaire et le service de restauration. Les périodes ne sont pas distinguées :
-c'est la journée la plus chargée de l'année. Le tableau de bord signale les élèves sans place.
+montre, chaque jour et pour chaque service, les classes ou groupes qui peuvent y déjeuner et combien
+d'élèves (une ligne « Sans place » quand la capacité est dépassée ou qu'un groupe n'a aucun service
+libre ; avec l'équilibrage, la répartition la plus égale possible) — de quoi renseigner la vie
+scolaire et le service de restauration. Les périodes ne sont pas distinguées : c'est la journée la
+plus chargée de l'année. Le tableau de bord signale les élèves sans place.
+
+Ce tableau n'est pas une décision du logiciel, ni une répartition fixée à l'avance : c'est une
+**lecture de l'emploi du temps actuel**, recalculée à chaque ouverture à partir des cours placés à
+cet instant (calcul automatique, placement à la main ou données d'exemple). Le calcul place des
+cours ; il ne choisit pas de service, il vérifie seulement que les élèves pourront se répartir. Deux
+cas, donc :
+
+- un groupe qui a cours pendant un service ne peut déjeuner qu'aux autres : s'il ne lui en reste
+  qu'un, son service est **imposé** par les horaires ;
+- un groupe libre à plusieurs services pourrait aller à l'un ou à l'autre : la ligne n'est alors
+  qu'une **proposition**, que la vie scolaire reste libre d'organiser autrement.
 
 Si l'assistant **Grille horaire** (§4.1) change le pas horaire ou réduit les heures d'ouverture,
 son étape de confirmation liste les services qui ne seront plus conformes. La grille peut être
