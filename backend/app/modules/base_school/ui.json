@@ -379,102 +379,139 @@
             "title": "Référentiels",
             "children": [
               {
-                "id": "disciplines_setting",
-                "icon": "book",
-                "title": "Disciplines",
-                "layout": "VERTICAL",
-                "panels": [
+                "id": "ref_teaching_root",
+                "icon": "book-open",
+                "title": "Enseignement",
+                "sequence": 10,
+                "children": [
                   {
-                    "id": "disciplines_list",
-                    "component": "GenericList",
-                    "resourceKey": "disciplines",
-                    "width": "60%"
+                    "id": "disciplines_setting",
+                    "icon": "book",
+                    "title": "Disciplines",
+                    "sequence": 10,
+                    "layout": "VERTICAL",
+                    "panels": [
+                      {
+                        "id": "disciplines_list",
+                        "component": "GenericList",
+                        "resourceKey": "disciplines",
+                        "width": "60%"
+                      },
+                      {
+                        "id": "disciplines_form",
+                        "component": "GenericForm",
+                        "resourceKey": "disciplines",
+                        "width": "40%"
+                      }
+                    ]
                   },
                   {
-                    "id": "disciplines_form",
-                    "component": "GenericForm",
-                    "resourceKey": "disciplines",
-                    "width": "40%"
+                    "id": "ref_grades_setting",
+                    "icon": "box",
+                    "title": "Niveaux",
+                    "sequence": 20,
+                    "panels": [
+                      {
+                        "id": "ref_grades_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_grades",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
                   }
                 ]
               },
               {
-                "id": "ref_cities_setting",
-                "icon": "box",
-                "title": "Villes",
-                "panels": [
+                "id": "ref_staff_root",
+                "icon": "users",
+                "title": "Personnels",
+                "sequence": 20,
+                "children": [
                   {
-                    "id": "ref_cities_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_cities",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
+                    "id": "ref_titles_setting",
+                    "icon": "box",
+                    "title": "Civilités",
+                    "sequence": 10,
+                    "panels": [
+                      {
+                        "id": "ref_titles_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_titles",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
                   }
                 ]
               },
               {
-                "id": "ref_countries_setting",
-                "icon": "box",
-                "title": "Pays",
-                "panels": [
-                  {
-                    "id": "ref_countries_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_countries",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
+                "id": "ref_resources_root",
+                "icon": "briefcase",
+                "title": "Postes et moyens",
+                "sequence": 30,
+                "children": []
               },
               {
-                "id": "ref_external_schools_setting",
-                "icon": "box",
-                "title": "Autres établissements",
-                "panels": [
+                "id": "ref_territory_root",
+                "icon": "globe",
+                "title": "Territoire",
+                "sequence": 40,
+                "children": [
                   {
-                    "id": "ref_external_schools_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_external_schools",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_grades_setting",
-                "icon": "box",
-                "title": "Niveaux",
-                "panels": [
+                    "id": "ref_cities_setting",
+                    "icon": "box",
+                    "title": "Villes",
+                    "sequence": 30,
+                    "panels": [
+                      {
+                        "id": "ref_cities_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_cities",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
+                  },
                   {
-                    "id": "ref_grades_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_grades",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "ref_titles_setting",
-                "icon": "box",
-                "title": "Civilités",
-                "panels": [
+                    "id": "ref_countries_setting",
+                    "icon": "box",
+                    "title": "Pays",
+                    "sequence": 10,
+                    "panels": [
+                      {
+                        "id": "ref_countries_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_countries",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
+                  },
                   {
-                    "id": "ref_titles_list",
-                    "component": "GenericList",
-                    "resourceKey": "ref_titles",
-                    "width": "100%",
-                    "listConfig": {
-                      "editableInline": true
-                    }
+                    "id": "ref_external_schools_setting",
+                    "icon": "box",
+                    "title": "Autres établissements",
+                    "sequence": 40,
+                    "panels": [
+                      {
+                        "id": "ref_external_schools_list",
+                        "component": "GenericList",
+                        "resourceKey": "ref_external_schools",
+                        "width": "100%",
+                        "listConfig": {
+                          "editableInline": true
+                        }
+                      }
+                    ]
                   }
                 ]
               }

@@ -138,7 +138,9 @@ const TileHost = defineComponent({
   },
 });
 
-const ordered = computed(() => [...(props.tiles || [])].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)));
+// Tuiles déjà rangées par `sequence` à l'assemblage des ui.json (core/modules/ui.py::UiAssembler.order),
+// comme les menus : l'ordre reçu est l'ordre d'affichage.
+const ordered = computed(() => props.tiles || []);
 const steps = computed(() => ordered.value.filter((tile) => tile.type === 'step'));
 const counterTiles = computed(() => ordered.value.filter((tile) => tile.type === 'counter'));
 const side = computed(() => ordered.value.filter((tile) => tile.type !== 'step' && tile.type !== 'counter'));

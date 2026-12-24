@@ -1627,16 +1627,13 @@
     ]
   },
   {
-    "menu": "base_school.referentiels_root",
-    "after": [
-      "ref_academies_setting",
-      "alternations_setting"
-    ],
+    "menu": "base_school.ref_teaching_root",
     "insert": [
       {
         "id": "modalities_setting",
         "icon": "box",
         "title": "Modalités de cours",
+        "sequence": 30,
         "panels": [
           {
             "id": "modalities_list",

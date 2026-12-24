@@ -1175,6 +1175,10 @@ msgstr "Global settings"
 msgid "Référentiels"
 msgstr "Reference lists"
 
+#: backend/app/modules/base_school/ui.json:384
+msgid "Enseignement"
+msgstr "Teaching"
+
 #: backend/app/modules/base_school/ui.json:390
 msgid "Disciplines"
 msgstr "Disciplines"
@@ -1183,9 +1187,21 @@ msgstr "Disciplines"
 msgid "Niveaux"
 msgstr "Levels"
 
+#: backend/app/modules/base_school/ui.json:430
+msgid "Personnels"
+msgstr "Staff"
+
 #: backend/app/modules/base_school/ui.json:436
 msgid "Civilités"
 msgstr "Titles"
+
+#: backend/app/modules/base_school/ui.json:455
+msgid "Postes et moyens"
+msgstr "Posts and resources"
+
+#: backend/app/modules/base_school/ui.json:462
+msgid "Territoire"
+msgstr "Territory"
 
 #: backend/app/modules/base_school/ui.json:468
 msgid "Villes"

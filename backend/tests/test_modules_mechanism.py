@@ -314,6 +314,49 @@ class TestUiAssembly:
         with pytest.raises(ModuleError, match=message):
             _tree(operation)
 
+    def test_menus_with_a_sequence_are_ordered_whatever_the_module_order(self):
+        # Une rubrique dont toutes les entrées portent une `sequence` : chaque module y place la sienne
+        # sans connaître les autres, l'ordre ne dépend plus de celui des opérations.
+        base = [{"path": "$", "insert": [{"id": "root", "title": "Racine", "children": [
+            {"id": "group", "title": "Rubrique", "sequence": 20, "children": [
+                {"id": "b", "title": "B", "sequence": 20, "panels": []}]},
+            {"id": "first", "title": "Premier", "sequence": 10, "panels": []},
+        ]}]}]
+        tree = clean_for_output(assemble([
+            ("base", base),
+            ("mod", [{"menu": "base.group", "insert": [{"id": "c", "title": "C", "sequence": 30, "panels": []}]},
+                     {"menu": "base.group", "insert": [{"id": "a", "title": "A", "sequence": 10, "panels": []}]}]),
+        ]))
+        assert [c["id"] for c in tree[0]["children"]] == ["first", "group"]
+        assert [c["id"] for c in tree[0]["children"][1]["children"]] == ["a", "b", "c"]
+        # Sans `sequence` nulle part, l'ordre des opérations reste celui d'avant.
+        assert [c["id"] for c in _tree()[0]["children"]] == ["teachers", "rooms"]
+
+    @pytest.mark.parametrize("child, message", [
+        ({"id": "c", "title": "C", "panels": []}, "soit tous en ont une"),
+        ({"id": "c", "title": "C", "sequence": "30", "panels": []}, "est un entier"),
+    ])
+    def test_sequence_is_all_or_nothing_and_an_integer(self, child, message):
+        base = [{"path": "$", "insert": [{"id": "group", "title": "Rubrique", "children": [
+            {"id": "a", "title": "A", "sequence": 10, "panels": []}]}]}]
+        with pytest.raises(ModuleError, match=message):
+            assemble([("base", base), ("mod", [{"menu": "base.group", "insert": [child]}])])
+
+    def test_tiles_follow_the_same_sequence_rule_as_menus(self):
+        # Même règle et même fonction que les menus : tri à l'assemblage, tout ou rien.
+        base = [{"path": "$", "insert": [{"id": "home", "title": "Accueil", "panels": [
+            {"id": "dashboard_panel", "component": "GenericDashboard", "tiles": [
+                {"id": "rooms", "type": "step", "title": "Salles", "sequence": 50}]}]}]}]
+        tree = clean_for_output(assemble([
+            ("base", base),
+            ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles", "insert": [
+                {"id": "school", "type": "step", "title": "Établissement", "sequence": 10}]}]),
+        ]))
+        assert [t["id"] for t in tree[0]["panels"][0]["tiles"]] == ["school", "rooms"]
+        with pytest.raises(ModuleError, match="tuiles portent une « sequence », sauf « late »"):
+            assemble([("base", base), ("mod", [{"panel": "base.dashboard_panel", "collection": "tiles",
+                                                "insert": [{"id": "late", "type": "counter", "title": "x"}]}])])
+
     def test_tiles_are_inserted_by_other_modules_and_checked(self):
         # Tableau de bord (architecture.md § 28.Q) : un module crée le panneau et ses tuiles, un
         # autre y insère les siennes par la collection `tiles` ; la clé interne ne sort pas.

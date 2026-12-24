@@ -60,7 +60,7 @@ export function firstLeaf(node: NotebookNode, ancestors: NotebookNode[] = []): M
 }
 
 /**
- * Résout un chemin d'ids (ex. ['settings_root', 'referentiels_root', 'disciplines_setting']) dans
+ * Résout un chemin d'ids (ex. ['settings_root', 'referentiels_root', 'ref_teaching_root', 'disciplines_setting']) dans
  * l'arbre. Un chemin qui s'arrête sur une rubrique mène à son premier écran : une rubrique n'a pas de
  * contenu propre. `null` si un id du chemin n'existe pas à son niveau.
  */

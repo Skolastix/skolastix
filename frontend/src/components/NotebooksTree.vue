@@ -83,7 +83,7 @@
             <span class="breadcrumb-sep" v-if="i > 0" aria-hidden="true">/</span>
             <component :is="i === breadcrumbParts.length - 1 ? 'h1' : 'span'" class="breadcrumb-segment" :class="{ 'breadcrumb-last': i === breadcrumbParts.length - 1 }">
               <BaseIcon v-if="crumb.icon" :name="crumb.icon" />
-              {{ crumb.title }}
+              <span class="breadcrumb-text" :title="crumb.title">{{ crumb.title }}</span>
             </component>
           </template>
         </nav>
@@ -620,8 +620,13 @@ onUnmounted(() => {
 
 /* ── MAIN ── */
 .topbar { background: var(--color-surface); border-bottom: 1px solid var(--color-border); height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
-.topbar-title { font-size: var(--text-md); font-weight: 500; color: var(--color-text); display: flex; align-items: center; gap: 6px; }
-.breadcrumb-segment { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-muted); }
+.topbar-title { font-size: var(--text-md); font-weight: 500; color: var(--color-text); display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; overflow: hidden; margin-right: 12px; }
+/* Fil d'Ariane aussi long que le menu est profond : faute de place, les ancêtres se tronquent (texte
+   entier en infobulle) avant l'écran courant, qui ne se tronque qu'en dernier recours. */
+.breadcrumb-segment { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-muted); flex: 0 1 auto; min-width: 2.5em; white-space: nowrap; }
+.breadcrumb-segment.breadcrumb-last { flex-shrink: 0; min-width: 0; max-width: 100%; }
+.breadcrumb-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.breadcrumb-sep { flex-shrink: 0; }
 
 /* ── ACTIONS GLOBALES (barre du haut) — thème, base de données, utilisateur ── */
 .topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }

@@ -5977,6 +5977,30 @@ change pas** : clés internes et `id` des onglets et groupes en sont retirés, e
 propriété reprend sa forme courte. Une rubrique devenue vide (`children: []`) est masquée par le
 filtre des droits, ce qui permettra à un module de créer une rubrique que d'autres remplissent.
 
+**Ordre des menus et des tuiles : `sequence`** (depuis le 2026-12-24). Par défaut, des menus voisins gardent l'ordre
+des opérations, réglé par `before`/`after` ; quand plusieurs modules remplissent la même rubrique, chacun
+doit alors nommer les entrées des autres (Référentiels en était arrivé à des listes `after` de vingt
+identifiants, dont certains avaient quitté la rubrique). Une rubrique dont **toutes** les entrées portent
+un entier `sequence` les range par ordre croissant, une fois toutes les opérations appliquées
+(`UiAssembler.order`, avant la validation) : un module y place son entrée sans connaître les autres.
+Mélanger les deux dans une rubrique empêche le démarrage, avec les entrées en cause et leurs modules — un
+ordre à moitié déclaré dépendrait encore de celui des modules. Une rubrique sans aucune `sequence` est
+inchangée. **La même règle range les tuiles d'un tableau de bord** (§ 28.Q), par la même fonction
+(`UiAssembler._sort_by_sequence`) : une seule définition de `sequence` dans les `ui.json`. Entiers
+espacés de 10, pour qu'un module puisse s'intercaler.
+
+```json
+{"menu": "base_school.ref_staff_root", "insert": [{"id": "ref_inspectors_setting", "title": "Inspecteurs",
+  "sequence": 50, "panels": […]}]}
+```
+
+Premier emploi : **Paramètres › Référentiels**, rangés en quatre sous-rubriques créées par `base_school`
+(Enseignement, Personnels, Postes et moyens, Territoire), chacune remplie par plusieurs modules —
+`base_school`, `base_school_french`, `timetable_base`, `timetable_preparation`. Une sous-rubrique qu'aucun
+module actif ne remplit est masquée (ci-dessus) : sans le module français, il ne reste que Enseignement
+(Disciplines, Niveaux, Modalités de cours), Personnels (Civilités) et Territoire (Pays, Villes, Autres
+établissements).
+
 **Rapports.** Le registre (`reports/__init__.py::REGISTRY`) est assemblé, au premier accès, à partir
 du paquet `reports` de chaque module : `REPORTS` (ajouter), `HIDE` (masquer), `VALUE_EXTENDERS`
 (compléter les données passées au gabarit). Les gabarits sont empilés par
@@ -7010,7 +7034,10 @@ App.vue
 
 Chaque tuile porte un `id` (unique dans le panneau, pour être visée par les opérations `ui.json`), un
 `type`, un `title`, un `sequence` (ordre d'affichage, les modules s'ignorant les uns les autres) et un
-`resourceKey`.
+`resourceKey`. Les tuiles sont rangées par `sequence` à l'assemblage des `ui.json`, avec la règle des
+menus (§ 28.B, « Ordre des menus ») : toutes les tuiles d'un tableau de bord en portent une, sinon le
+démarrage échoue ; `GenericDashboard.vue` les affiche dans l'ordre reçu. (Jusqu'au 2026-12-24, le panneau
+les triait lui-même, une tuile sans `sequence` valant 0.)
 
 | `type` | Paramètres | Rendu |
 |---|---|---|

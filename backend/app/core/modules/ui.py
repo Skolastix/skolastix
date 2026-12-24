@@ -17,6 +17,12 @@ Le `ui.json` d'un module est une **liste d'opérations**. Chacune dit **où** ag
 | `move` | déplace l'élément avec son contenu (`into`, `before`, `after`, `before_field`, `after_field`) |
 | `remove` | retire l'élément et son contenu |
 
+**Ordre des menus voisins et des tuiles d'un tableau de bord** : par défaut, celui des opérations
+(`before`/`after`). Une rubrique dont les entrées portent toutes un entier `sequence`, ou un tableau de
+bord dont toutes les tuiles en portent un, les range par ordre croissant, une fois tous les modules
+appliqués : un module y place son élément sans connaître ceux des autres. Dans une même collection, soit
+tous les éléments ont une `sequence`, soit aucun (sinon le démarrage échoue, avec les éléments en cause).
+
 Les formes courtes `menu` et `panel` sont traduites en JSONPath : le chargeur inscrit sur chaque menu
 et panneau le module qui l'a créé (clé interne `__module__`). Une cible introuvable, un chemin qui
 trouve plusieurs éléments sans `"multiple": true`, un chemin par position (`[3]`), deux menus voisins
@@ -470,6 +476,43 @@ class UiAssembler:
         position = self._position(target, spec, module)
         target.insert(position, node)
 
+    @staticmethod
+    def _sort_by_sequence(items: list, kind: str, where: str) -> None:
+        """Range `items` par `sequence` si tous en portent une ; aucun : ordre inchangé ; mélange : erreur."""
+        elements = [item for item in items if isinstance(item, dict)]
+        sequenced = [item for item in elements if "sequence" in item]
+        if not sequenced:
+            return
+        missing = [item for item in elements if "sequence" not in item]
+        if missing:
+            names = ", ".join(f"« {item.get('id')} » ({item.get(MODULE_KEY)})" for item in missing)
+            raise ModuleError(
+                f"ui.json : {where}, les {kind} portent une « sequence », sauf {names} : "
+                "soit tous en ont une, soit aucun."
+            )
+        for item in sequenced:
+            value = item["sequence"]
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise ModuleError(
+                    f"ui.json : la « sequence » de « {item.get('id')} » ({item.get(MODULE_KEY)}) "
+                    f"est un entier, pas {value!r}."
+                )
+        items.sort(key=lambda item: item["sequence"])
+
+    def order(self) -> None:
+        """Range par `sequence` les menus voisins et les tuiles d'un tableau de bord (voir la docstring du module)."""
+        def walk(nodes: list, parent_label: str) -> None:
+            self._sort_by_sequence(nodes, "menus voisins", f"sous « {parent_label} »")
+            for node in nodes:
+                if not isinstance(node, dict):
+                    continue
+                if isinstance(node.get("children"), list):
+                    walk(node["children"], node.get("id"))
+                for panel in node.get("panels") or []:
+                    if isinstance(panel, dict) and isinstance(panel.get("tiles"), list):
+                        self._sort_by_sequence(panel["tiles"], "tuiles", f"dans le panneau « {panel.get('id')} »")
+        walk(self.root, "racine")
+
     def validate(self) -> None:
         def walk(nodes: list, parent_label: str) -> None:
             seen: dict[str, str] = {}
@@ -512,6 +555,7 @@ def assemble(modules: list[tuple[str, list]]) -> list:
             if not isinstance(op, dict):
                 raise ModuleError(f"Module « {module} » : opération invalide dans ui.json : {op!r}.")
             assembler.apply(op, module)
+    assembler.order()
     assembler.validate()
     return assembler.root
 

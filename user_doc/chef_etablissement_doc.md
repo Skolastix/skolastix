@@ -229,7 +229,7 @@ dès maintenant créer des comptes pour vos collègues (voir [§10.1](#101-compt
 
 Ces réglages sont dans le menu **Paramètres** : Grille horaire, **Demi-pension** (§4.5), Établissements, **Calendrier**
 (Vacances scolaires, Calendrier des semaines, Périodes, Alternances), Config globale, **Référentiels** (dont
-les Disciplines) et Comptes & droits.
+les Disciplines, dans Enseignement) et Comptes & droits.
 
 ### 4.1 Grille horaire
 
@@ -1134,21 +1134,26 @@ plutôt que de créer un second compte en double.
 ### 10.2 Référentiels
 
 Ensemble de listes de référence (données RH ou nomenclatures officielles STS-web), utilisées
-comme listes de choix ailleurs dans l'application plutôt que comme objets métier autonomes :
+comme listes de choix ailleurs dans l'application plutôt que comme objets métier autonomes. Elles
+sont rangées en quatre sous-rubriques :
 
-| Écran | Sert pour |
-|---|---|
-| Corps, Grades, Fonctions, Modalités de service, Missions Pacte, Missions particulières, Supports, Types de support, Inspecteurs | Dossier administratif des enseignants |
-| ARA, ARE, Modalités d'affectation, Modes d'élection, Pondérations, Diplômes, Civilités | Données RH complémentaires |
-| Villes, Pays, Autres établissements, Académies | Coordonnées (établissement, personnes) |
-| Modalités de cours | Type d'enseignement (à ne pas confondre avec « Modalités de service », qui qualifie le service de l'enseignant) |
-| Niveaux | Niveaux scolaires (avec le plafond de vœux de spécialité, §6.4) |
-| Disciplines | Regroupement des matières (voir §4.3) |
+| Sous-rubrique | Écrans | Sert pour |
+|---|---|---|
+| **Enseignement** | Disciplines, Niveaux, Modalités de cours, Modalités d'élection, Diplômes | Ce qui décrit l'enseignement : regroupement des matières (§4.3), niveaux scolaires (avec le plafond de vœux de spécialité, §6.4), type d'enseignement, statut d'une matière dans un MEF ou d'un choix de spécialité (obligatoire, optionnelle…) |
+| **Personnels** | Civilités, Corps, Grades, Fonctions, Inspecteurs, Modalités de service, Modalités d'affectation | Dossier administratif des enseignants et des personnels |
+| **Postes et moyens** | Supports, Types de support, Pondérations, ARA, ARE, Missions Pacte, Missions particulières | Postes, pondérations et heures de la préparation de rentrée |
+| **Territoire** | Pays, Académies, Villes, Autres établissements | Coordonnées (établissement, personnes) |
+
+Une sous-rubrique n'apparaît que si un module installé y range au moins un écran : sans les modules
+propres à l'Éducation nationale, il ne reste par exemple que Disciplines, Niveaux et Modalités de
+cours, Civilités, puis Pays, Villes et Autres établissements. « Modalités de cours » (type
+d'enseignement) ne se confond pas avec « Modalités de service », qui qualifie le service de
+l'enseignant.
 
 Points d'attention :
 - Créer un nouveau **Niveau** déclenche automatiquement la création d'une préférence par
   enseignant existant, sans action manuelle nécessaire.
-- Plusieurs référentiels (Modes d'élection, Modalités de cours, Pondérations) portent un indicateur
+- Plusieurs référentiels (Modalités d'élection, Modalités de cours, Pondérations) portent un indicateur
   « Conforme STS-web » en lecture seule sur les valeurs préexistantes — seules des lignes ajoutées
   localement peuvent être non conformes (et ne remonteront alors pas vers l'académie).
 - Le calendrier de l'année n'est plus dans les Référentiels mais dans **Paramètres ›

@@ -628,7 +628,7 @@ msgid "Diplômes"
 msgstr "Degrees"
 
 #: backend/app/modules/base_school_french/ui.json:15
-msgid "Modes d'élection"
+msgid "Modalités d'élection"
 msgstr "Election methods"
 
 #: backend/app/modules/base_school_french/ui.json:16
