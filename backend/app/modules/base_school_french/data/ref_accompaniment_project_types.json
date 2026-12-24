@@ -5,23 +5,33 @@
   "records": [
     {
       "code": "PPRE",
-      "name": "Programme Personnalisé de Réussite Éducative"
+      "name": "Programme Personnalisé de Réussite Éducative",
+      "has_timetable_adjustment": false
     },
     {
       "code": "PAP",
-      "name": "Plan d'Accompagnement Personnalisé"
+      "name": "Plan d'Accompagnement Personnalisé",
+      "has_timetable_adjustment": false
     },
     {
       "code": "PPS",
-      "name": "Projet Personnalisé de Scolarisation"
+      "name": "Projet Personnalisé de Scolarisation",
+      "has_timetable_adjustment": true
     },
     {
       "code": "PAI",
-      "name": "Projet d'Accueil Individualisé"
+      "name": "Projet d'Accueil Individualisé",
+      "has_timetable_adjustment": false
     },
     {
       "code": "ULIS",
-      "name": "Unité Localisée pour l'Inclusion Scolaire"
+      "name": "Unité Localisée pour l'Inclusion Scolaire",
+      "has_timetable_adjustment": true
+    },
+    {
+      "code": "UPE2A",
+      "name": "Unité Pédagogique pour Élèves Allophones Arrivants",
+      "has_timetable_adjustment": true
     }
   ]
 }

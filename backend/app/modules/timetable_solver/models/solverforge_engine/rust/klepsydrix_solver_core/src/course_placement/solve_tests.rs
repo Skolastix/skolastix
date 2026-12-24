@@ -36,7 +36,7 @@ fn minimal_course(id: usize, timeslot_idx: Option<usize>) -> Course {
         // Plage à une seule valeur ("W") — rien à résoudre ici, ce test porte sur `timeslot_idx`
         // (voir `domain.rs::Course::week_type_range` pour la convention complète).
         week_type_range: vec!["W".to_string()], week_type_choices: vec![0], week_type_choice_idx: Some(0),
-        teacher_ids: vec![], non_teaching_staff_ids: vec![],
+        teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![],
         division_ids: vec![], all_division_ids: vec![], leaf_classroom_ids: vec![],
         class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
         pedagogic_weight_total_x10: 0, original_timeslot_idx: timeslot_idx, is_pinned: false,

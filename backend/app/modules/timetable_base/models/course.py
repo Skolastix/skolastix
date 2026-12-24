@@ -96,6 +96,22 @@ course_periods = Table(
     extend_existing=True
 )
 
+def _detached_students_join():
+    """Condition de Course.detached_students : lignes *détaché* sans date de fin ou dont la date de
+    fin n'est pas passée. « Aujourd'hui » est la date LOCALE du serveur, liée à chaque requête
+    (bindparam à valeur calculée) — pas CURRENT_DATE, qui est en UTC sous SQLite et retarderait
+    d'un jour juste après minuit."""
+    from datetime import date as _date
+    from sqlalchemy import and_, bindparam, or_, Date
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+    today = bindparam("detached_today", callable_=_date.today, type_=Date)
+    return and_(
+        Course.id == StudentCourseAdjustment.course_id,
+        StudentCourseAdjustment.mode == "DETACHED",
+        or_(StudentCourseAdjustment.end_date.is_(None), StudentCourseAdjustment.end_date >= today),
+    )
+
+
 class Course(Base):
     __tablename__ = "courses"
     # "component" absent : GenericForm.vue route par défaut vers GenericWizard.vue (mécanisme
@@ -355,6 +371,28 @@ class Course(Base):
     periods: Mapped[list["Period"]] = relationship("Period", secondary=course_periods, info={"label": N_("Périodes")})
     class_parts: Mapped[list["ClassPart"]] = relationship("ClassPart", secondary=course_class_parts, info={"label": N_("Parties de classe")})
     groups: Mapped[list["Group"]] = relationship("Group", secondary=course_groups, back_populates="courses", info={"label": N_("Groupes")})
+    # Lignes d'emploi du temps aménagé visant ce cours (élèves détachés, cours non suivi), voir
+    # student_course_adjustment.py. Supprimées avec le cours (ondelete CASCADE).
+    student_adjustments: Mapped[list["StudentCourseAdjustment"]] = relationship(
+        "StudentCourseAdjustment", back_populates="course", passive_deletes="all",
+        info={"label": N_("Aménagements d'élèves"), "hidden": True},
+    )
+    # Élèves détachés dans ce cours (spec.md, « Élèves détachés »), lignes en cours ou à venir
+    # (pas de date de fin, ou une date de fin non passée) : une ressource du cours comme les autres,
+    # affichée dans la fiche cours et la Fiche T, et chemin du moteur de droits (« un élève ne voit
+    # que ses cours » : detached_students.user_id). Lecture seule au niveau SQL : une écriture de
+    # `detached_student_ids` est traduite en lignes par Course._sync_detached_students.
+    detached_students: Mapped[list["Student"]] = relationship(
+        "Student",
+        secondary="student_course_adjustments",
+        primaryjoin=lambda: _detached_students_join(),
+        secondaryjoin="StudentCourseAdjustment.student_id == Student.id",
+        viewonly=True,
+        info={
+            "label": N_("Élèves détachés"),
+            "help": N_("Élèves qui suivent ce cours hors de leur classe (ULIS, UPE2A, inclusion…). Il remplace leurs cours de classe sur la plage commune. Dates et dispositif se précisent sur la fiche de l'élève."),
+        },
+    )
 
     @property
     def has_conflict(self) -> bool:
@@ -372,13 +410,33 @@ class Course(Base):
 
     def _resolve_students(self) -> list:
         """
-        Élèves du cours — calculé à la demande, jamais stocké : union des élèves des parties de
-        classe et des divisions entières associées au cours (deux façons distinctes de rattacher
-        un cours à des élèves, voir Course.divisions/Course.class_parts). Confort d'affichage
-        (roster du cours) uniquement — le moteur de droits (voir architecture.md) traverse
-        class_parts/divisions directement, il ne dépend pas de ce champ. Factorisé entre
-        student_ids (juste les ids) et student_previews (nom/prénom/division, onglet "Élèves" du
-        formulaire) : même requête, deux formes de sortie.
+        Élèves du cours aujourd'hui, aménagements compris (spec.md, « Élèves détachés et
+        aménagements d'emploi du temps ») : voir student_timetable.effective_roster, qui part de
+        _resolve_structural_students ci-dessous. Factorisé entre student_ids (juste les ids) et
+        student_previews (onglet "Élèves" du formulaire).
+        """
+        return [student for student, _mention in self._resolve_roster()]
+
+    def _resolve_roster(self) -> list:
+        """(élève, mention) — mention : "detached", "partial" ou None (student_timetable.py)."""
+        from sqlalchemy.orm import object_session
+        from backend.app.modules.timetable_base.models.student_timetable import effective_roster
+
+        db = object_session(self)
+        if not db:
+            return []
+        if self.is_composed:
+            # Un cours composé n'est qu'un conteneur : les aménagements visent ses enfants.
+            return [(student, None) for student in self._resolve_structural_students()]
+        return effective_roster(db, self)
+
+    def _resolve_structural_students(self) -> list:
+        """
+        Élèves de la STRUCTURE du cours, avant aménagements — calculé à la demande, jamais stocké :
+        union des élèves des parties de classe et des divisions entières associées au cours (deux
+        façons distinctes de rattacher un cours à des élèves, voir Course.divisions/
+        Course.class_parts). Le moteur de droits (voir architecture.md) traverse class_parts/
+        divisions directement, il ne dépend pas de ce champ.
         """
         from sqlalchemy import or_
         from sqlalchemy.orm import object_session
@@ -454,19 +512,26 @@ class Course(Base):
         "widget": "list_preview",
         "widgetParams": {
             "columns": [
-                {"key": "last_name", "label": N_("Nom"), "width": "34%"},
-                {"key": "first_name", "label": N_("Prénom"), "width": "33%"},
-                {"key": "division_name", "label": N_("Division"), "width": "33%"},
+                {"key": "last_name", "label": N_("Nom"), "width": "30%"},
+                {"key": "first_name", "label": N_("Prénom"), "width": "28%"},
+                {"key": "division_name", "label": N_("Division"), "width": "22%"},
+                {"key": "mention", "label": N_("Mention"), "width": "20%"},
             ],
             "listConfig": {"editableInline": False, "disableAdd": True, "disableEditModal": True, "allowMultiSelect": False},
         },
     })
     @property
     def student_previews(self) -> list[dict]:
-        """Aperçu en lecture seule des élèves du cours (nom, prénom, division) — onglet "Élèves" du formulaire, voir _resolve_students."""
+        """Aperçu en lecture seule des élèves du cours (nom, prénom, division, mention « détaché » ou
+        « partiel ») — onglet "Élèves" du formulaire, voir _resolve_roster."""
+        labels = {"detached": _("détaché"), "partial": _("partiel")}
         return [
-            {"id": s.id, "last_name": s.last_name, "first_name": s.first_name, "division_name": s.division.name if s.division else None}
-            for s in self._resolve_students()
+            {
+                "id": s.id, "last_name": s.last_name, "first_name": s.first_name,
+                "division_name": s.division.name if s.division else None,
+                "mention": labels.get(mention) if mention else None,
+            }
+            for s, mention in self._resolve_roster()
         ]
 
     @exposed(info={"label": N_("Répartition initiale"), "readOnly": True})
@@ -768,6 +833,9 @@ class Course(Base):
         création qui ne fixe aucun de ces champs (cours "coquille" avant première affectation).
         """
         total = sum(len(getattr(self, rel)) for rel in self._RESOURCE_RELATIONS) + len(self.classroom_requirements)
+        # Un élève détaché est une ressource du cours comme les autres (séance d'ergothérapie sans
+        # enseignant, avec un seul élève détaché : valide).
+        total += sum(1 for line in self.student_adjustments if getattr(line.mode, "value", line.mode) == "DETACHED")
         if total == 0:
             raise ValueError(_("Impossible de retirer la dernière ressource d'un cours : au moins un professeur, personnel non enseignant, salle, classe, groupe, matériel ou partie de classe doit rester."))
 
@@ -965,6 +1033,42 @@ class Course(Base):
                     if target_start < break_minutes < target_end:
                         raise ValueError(_("Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée).", label=label))
 
+        get_conflict_query = self._conflict_query_builder(db, target_ts, target_start, target_end)
+
+        t_ids = [t.id for t in self.teachers]
+        if t_ids:
+            if get_conflict_query(Course.teachers.any(Teacher.id.in_(t_ids))).first():
+                raise ValueError(_("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"))
+
+        s_ids = [s.id for s in self.non_teaching_staffs]
+        if s_ids:
+            if get_conflict_query(Course.non_teaching_staffs.any(NonTeachingStaff.id.in_(s_ids))).first():
+                raise ValueError(_("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"))
+
+        # Uniquement les exigences sur salle-feuille précise (pas d'enfant dans l'arbre) : une
+        # exigence de groupe n'a pas d'équivalent « conflit immédiat » à la saisie manuelle, sa
+        # faisabilité relève du solveur (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT), pas de ce contrôle.
+        cr_ids = [r.classroom_id for r in self.classroom_requirements if not r.classroom.children_classrooms]
+        if cr_ids:
+            if get_conflict_query(Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id.in_(cr_ids))).first():
+                raise ValueError(_("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"))
+
+        d_ids = [d.id for d in self.divisions]
+        if d_ids:
+            if get_conflict_query(Course.divisions.any(Division.id.in_(d_ids))).first():
+                raise ValueError(_("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"))
+
+        self._check_detached_student_conflicts(db, get_conflict_query)
+
+    def _conflict_query_builder(self, db, target_ts, target_start: int, target_end: int):
+        """
+        Requête des cours qui chevauchent CE cours placé sur `target_ts` (BR-001 : même jour,
+        heures qui se recouvrent, hiérarchie, alternance, périodes), à restreindre par un filtre
+        de ressource. Partagée entre validate_placement_conflicts et le contrôle des élèves
+        détachés (_check_detached_student_conflicts) : une seule définition du chevauchement.
+        """
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
+
         target_week_type = getattr(self, 'week_type', 'W')
 
         
@@ -1018,29 +1122,51 @@ class Course(Base):
                 )
 
             return query
+        return get_conflict_query
 
-        t_ids = [t.id for t in self.teachers]
-        if t_ids:
-            if get_conflict_query(Course.teachers.any(Teacher.id.in_(t_ids))).first():
-                raise ValueError(_("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"))
+    def placed_conflict_query(self, db):
+        """_conflict_query_builder pour la position actuelle du cours ; None s'il n'est pas placé."""
+        from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
-        s_ids = [s.id for s in self.non_teaching_staffs]
-        if s_ids:
-            if get_conflict_query(Course.non_teaching_staffs.any(NonTeachingStaff.id.in_(s_ids))).first():
-                raise ValueError(_("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"))
+        if self.timeslot_id is None or getattr(self.week_type, "value", self.week_type) == "Q":
+            return None
+        target_ts = db.query(Timeslot).filter(Timeslot.id == self.timeslot_id).first()
+        if target_ts is None:
+            return None
+        start = target_ts.minutes_from_midnight
+        return self._conflict_query_builder(db, target_ts, start, start + self.duration_minutes)
 
-        # Uniquement les exigences sur salle-feuille précise (pas d'enfant dans l'arbre) : une
-        # exigence de groupe n'a pas d'équivalent « conflit immédiat » à la saisie manuelle, sa
-        # faisabilité relève du solveur (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT), pas de ce contrôle.
-        cr_ids = [r.classroom_id for r in self.classroom_requirements if not r.classroom.children_classrooms]
-        if cr_ids:
-            if get_conflict_query(Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id.in_(cr_ids))).first():
-                raise ValueError(_("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"))
+    def _check_detached_student_conflicts(self, db, get_conflict_query) -> None:
+        """
+        Un élève détaché est une ressource comme une autre (spec.md, « Élèves détachés ») : il ne
+        peut pas être dans deux cours qui se chevauchent, pendant les jours où ses deux lignes sont
+        actives. Les cours de sa classe ne sont jamais comparés : c'est la règle de priorité.
+        """
+        from backend.app.modules.timetable_base.models.student_course_adjustment import (
+            StudentCourseAdjustment, StudentCourseAdjustmentMode, periods_overlap,
+        )
 
-        d_ids = [d.id for d in self.divisions]
-        if d_ids:
-            if get_conflict_query(Course.divisions.any(Division.id.in_(d_ids))).first():
-                raise ValueError(_("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"))
+        own = [l for l in self.student_adjustments if l.mode == StudentCourseAdjustmentMode.DETACHED]
+        if not own or get_conflict_query is None:
+            return
+        others = db.query(StudentCourseAdjustment).filter(
+            StudentCourseAdjustment.student_id.in_({l.student_id for l in own}),
+            StudentCourseAdjustment.mode == StudentCourseAdjustmentMode.DETACHED,
+            StudentCourseAdjustment.course_id != self.id,
+        ).all()
+        candidates: dict = {}
+        for other in others:
+            for line in own:
+                if other.student_id == line.student_id and periods_overlap(
+                    line.effective_begin_date, line.effective_end_date, other.effective_begin_date, other.effective_end_date,
+                ):
+                    candidates.setdefault(other.course_id, line.student)
+        if not candidates:
+            return
+        conflicting = get_conflict_query(Course.id.in_(list(candidates))).first()
+        if conflicting is not None:
+            student = candidates[conflicting.id]
+            raise ValueError(_("Conflit : l'élève détaché {name} est déjà dans un autre cours sur ce créneau (chevauchement)", name=student.display_name if student else "?"))
 
     @classmethod
     def _sync_vals_from_parent(cls, db, vals: dict, instance=None):
@@ -1212,6 +1338,59 @@ class Course(Base):
 
     @classmethod
     def create(cls, db: Session, vals: dict):
+        detached_student_ids = vals.pop("detached_student_ids", None)
+        instance = cls._create_course(db, vals)
+        if detached_student_ids is not None:
+            instance._sync_detached_students(db, detached_student_ids)
+        return instance
+
+    @staticmethod
+    def _detachment_start_date(db: Session):
+        """Début d'une ligne créée depuis le cours : aujourd'hui, ou le premier jour de l'année
+        scolaire (début de la plus ancienne période) si elle n'a pas encore commencé."""
+        from datetime import date as _date
+        from sqlalchemy import func as sa_func
+        from backend.app.modules.base_school.models.period import Period
+        today = _date.today()
+        first = db.query(sa_func.min(Period.start_date)).scalar()
+        return first if first and first > today else today
+
+    def _sync_detached_students(self, db: Session, student_ids) -> None:
+        """
+        Écriture de la ressource « Élèves détachés » (fiche cours, Fiche T) : un élève ajouté reçoit
+        une ligne *détaché* sans dispositif, qui commence aujourd'hui (ou au premier jour de l'année
+        scolaire) ; un élève retiré voit sa ligne close la veille si elle avait commencé, supprimée
+        sinon — l'historique est conservé, comme pour les parties de classe.
+        """
+        from datetime import date as _date, timedelta
+        from backend.app.modules.timetable_base.models.student_course_adjustment import (
+            StudentCourseAdjustment, StudentCourseAdjustmentMode,
+        )
+        wanted = {int(i) for i in (student_ids or [])}
+        today = _date.today()
+        current_lines = [
+            line for line in self.student_adjustments
+            if line.mode == StudentCourseAdjustmentMode.DETACHED and (line.effective_end_date is None or line.effective_end_date >= today)
+        ]
+        current = {line.student_id for line in current_lines}
+        for line in current_lines:
+            if line.student_id in wanted:
+                continue
+            begin = line.effective_begin_date
+            if begin is not None and begin >= today:
+                line.delete(db)
+            else:
+                line.update(db, {"end_date": today - timedelta(days=1)})
+        start = self._detachment_start_date(db)
+        for student_id in sorted(wanted - current):
+            StudentCourseAdjustment.create(db, {
+                "student_id": student_id, "course_id": self.id,
+                "mode": StudentCourseAdjustmentMode.DETACHED, "begin_date": start,
+            })
+        db.refresh(self)
+
+    @classmethod
+    def _create_course(cls, db: Session, vals: dict):
         # 1. Synchronisation avec le parent (si applicable)
         cls._sync_vals_from_parent(db, vals)
 
@@ -1237,6 +1416,15 @@ class Course(Base):
         return instance
 
     def update(self, db: Session, vals: dict):
+        if "detached_student_ids" in vals:
+            vals = dict(vals)
+            detached_student_ids = vals.pop("detached_student_ids")
+            self._sync_detached_students(db, detached_student_ids)
+            if not vals:
+                return self
+        return self._update_course(db, vals)
+
+    def _update_course(self, db: Session, vals: dict):
         # Un cours épinglé (is_pinned=True, et le restant après cet appel) ne peut pas être
         # déplacé manuellement — créneau, salle ou semaine — miroir de la garde déjà appliquée
         # par le solveur (@PlanningPin sur PlanningCourse.is_pinned, qui gèle déjà timeslot et

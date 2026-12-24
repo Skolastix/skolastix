@@ -1,5 +1,5 @@
 // Outils de l'assistant fournis par le module timetable_solver (point d'extension `llmTools`, voir
-// specs/reflexion_integration_llm.md §6.E) : ils réutilisent ce que l'écran calcule déjà — le score
+// specs/archive/reflexion_integration_llm.md §6.E) : ils réutilisent ce que l'écran calcule déjà — le score
 // (fetchScore) et l'aide au placement (fetchHeatmap, dans le navigateur en mode client) — sans ouvrir
 // d'autre accès aux données. L'explication d'un placement vient du moteur, jamais d'une déduction du
 // modèle (§8).

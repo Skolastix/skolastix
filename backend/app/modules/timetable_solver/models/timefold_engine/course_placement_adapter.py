@@ -12,6 +12,7 @@ from backend.app.modules.timetable_solver.models.timefold_engine._termination im
 from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
     PlanningTeacher,
     PlanningNonTeachingStaff,
+    PlanningDetachedStudent,
     PlanningDivision,
     PlanningTimeslot,
     PlanningCourse,
@@ -75,6 +76,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             period_ids=c.period_ids,
             period_mask=c.period_mask,
             duration_minutes=c.duration_minutes,
+            detached_students=[PlanningDetachedStudent(d.student_id, d.begin_day, d.end_day) for d in c.detached_students],
         )
         for c in data.courses
     ]

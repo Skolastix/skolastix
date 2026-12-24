@@ -62,7 +62,15 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Rafinement de l'affichage de la grille pour impression
 - Gestion des récréations (par classe)
 - Gérer des groupes à effectfi variable, et la liste des participants à la semaine
-- Gérer les élèves déttachés
+- Élèves détachés et aménagements d'emploi du temps : *fait le 2026-12-24* (lignes de l'élève,
+  emploi du temps effectif, ressource du solveur, Fiche T, impression, accompagnants AESH, dates
+  qui suivent le projet — `spec.md`, section du même nom). Restes :
+    - filtre « Élève » du visualiseur, avec les morceaux de cours (carte découpée ou recouverte) ;
+    - droit pour un enseignant de détacher un élève dans ses propres cours ;
+    - mentions « détaché » et « partiel » sur la feuille d'appel, aménagements datés appliqués aux
+      séances (avec l'emploi du temps quotidien) ;
+    - dispenses annuelles, avec le module de suivi des absences ;
+    - accompagnants : détail des heures par lien, couleur selon l'écart à la notification.
 - Gestion des permanences / CDI
 - Recherche des salles disponibles
 - Gestion des statistiques
@@ -164,3 +172,39 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   l'application (par exemple le nom d'un cours composé), qui ne suivent pas encore la langue du
   lecteur ; et la relecture humaine des catalogues anglais, traduits automatiquement.*
 - Traduire en anglais, espagnol, portugais, italien et allemand les textes de l'application
+
+### 13. Assistant IA
+*Lots 0 à 7 livrés en décembre 2026 (module `llm_base`) : questions en langage naturel sur les données
+et sur le logiciel, en lecture seule, avec les droits de l'utilisateur — voir `spec.md`, « Assistant »,
+et `architecture.md` § 28.P. Conception et détail des lots restants :
+[archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md) (§ 9 et § 10).*
+
+- **Écriture par l'assistant** (lot 10) : faire exécuter des modifications décrites en langage naturel
+  — une contrainte ou une préférence (« pas de maths le vendredi après-midi pour les 6e »), une action
+  en masse (« décale tous les cours de M. X du lundi au mardi »), l'import du contenu d'une pièce
+  jointe. Principes déjà fixés :
+  - toute écriture est confirmée par l'utilisateur à l'écran, jamais par le modèle ;
+  - mêmes chemins que l'interface (API générique et méthodes RPC, avec la session de l'utilisateur) :
+    mêmes droits, mêmes validations (aucun chevauchement strict enregistré), champs d'audit à son
+    nom, jeton d'écriture respecté ;
+  - outils d'écriture génériques dans `llm_base`, outils métier dans le fichier `llmTools` de chaque
+    module ;
+  - des skills, probablement indispensables pour construire une contrainte avant de la soumettre ;
+  - la confirmation devient le garde-fou contre l'injection par les données.
+
+  À trancher au début du lot : la forme de la confirmation (carte récapitulative dans le panneau, ou
+  formulaire prérempli que l'utilisateur enregistre lui-même) et, pour une action en masse,
+  l'enregistrement en une fois (tout ou rien) et la possibilité d'annuler.
+- **Évaluation sur gpt-oss-120b et skills** (lot 8), préalable à toute mise en service : passer les
+  30 questions de référence sur gpt-oss-120b (`openweight-large` d'Albert, ou le même modèle chez un
+  autre fournisseur ; les essais sur d'autres modèles ne sont qu'indicatifs), corriger d'abord les
+  descriptions d'outils, l'aide des champs ou le prompt (Q11 et Q04 déjà repérées), puis écrire un
+  skill par échec récurrent à partir des quatre brouillons, relus par un personnel de direction.
+  L'assistant n'a encore jamais été essayé sur Albert avec une vraie clé.
+- **Pièces jointes dans le chat, en lecture** (lot 9) : tableurs, PDF, documents Word et images,
+  convertis dans le navigateur ; demande un modèle qui voit les images (`openweight-medium` d'Albert,
+  ou un paramètre `LLM_VISION_MODEL` réservé aux messages qui en contiennent).
+- Petits restes : aide des champs à compléter sur les objets principaux (les contraintes en ont, les
+  cours sur cinq champs seulement, les enseignants, classes et salles aucune) ; chapitre
+  `user_doc/comment_le_logiciel_calcule.md` à compléter de la demi-pension.
+

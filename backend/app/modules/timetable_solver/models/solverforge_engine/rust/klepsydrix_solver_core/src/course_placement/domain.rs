@@ -249,6 +249,16 @@ pub struct GroupDemand {
     pub group_leaf_ids: Vec<usize>,
 }
 
+/// Élève détaché dans un cours (spec.md, « Élèves détachés et aménagements d'emploi du temps »),
+/// avec la période de sa ligne en jours ordinaux — miroir de `PlanningDetachedStudent`
+/// (timefold_engine/constraints.py) et de `DetachedStudentData` (course_placement_common.py).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct DetachedStudent {
+    pub student_id: usize,
+    pub begin_day: i64,
+    pub end_day: i64,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 #[planning_entity]
 pub struct Course {
@@ -277,6 +287,9 @@ pub struct Course {
     pub week_type_choices: Vec<usize>,
     pub teacher_ids: Vec<usize>,
     pub non_teaching_staff_ids: Vec<usize>,
+    // Élèves détachés du cours et de ses enfants : une ressource comme une autre, voir
+    // `constraints.rs::detached_student_conflict`.
+    pub detached_students: Vec<DetachedStudent>,
     pub division_ids: Vec<usize>,
     // Champ DISTINCT de `division_ids` ci-dessus (comme `all_division_ids`/`divisions` le sont
     // déjà côté Python — deux champs séparés sur `PlanningCourse`, pas un raccourci de portage) :
@@ -711,6 +724,9 @@ pub struct CourseInput {
     pub week_type_range: Vec<String>,
     pub teacher_ids: Vec<usize>,
     pub non_teaching_staff_ids: Vec<usize>,
+    // Absent d'un ancien bundle JSON : aucun élève détaché.
+    #[serde(default)]
+    pub detached_students: Vec<DetachedStudent>,
     pub division_ids: Vec<usize>,
     pub all_division_ids: Vec<usize>,
     pub leaf_classroom_ids: Vec<usize>,
@@ -740,6 +756,7 @@ impl From<CourseInput> for Course {
             week_type_choices,
             teacher_ids: c.teacher_ids,
             non_teaching_staff_ids: c.non_teaching_staff_ids,
+            detached_students: c.detached_students,
             division_ids: c.division_ids,
             all_division_ids: c.all_division_ids,
             leaf_classroom_ids: c.leaf_classroom_ids,

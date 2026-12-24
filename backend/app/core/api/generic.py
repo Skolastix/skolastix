@@ -429,7 +429,7 @@ def make_create_endpoint(model, payload_schema):
     return create_endpoint
 
 def make_update_endpoint(model, payload_schema):
-    def update_endpoint(item_id: int, payload: payload_schema, db: Session = Depends(get_db)):
+    def update_endpoint(item_id: int, payload: payload_schema, confirmations: Optional[str] = None, db: Session = Depends(get_db)):
         items = model.read(db, domain={"id": item_id})
         item = items[0] if items else None
         if not item:
@@ -447,6 +447,20 @@ def make_update_endpoint(model, payload_schema):
             for field_name, mask in masked_values().items():
                 if field_name in cleaned_vals and cleaned_vals[field_name] == mask:
                     del cleaned_vals[field_name]
+        # Confirmation à l'enregistrement (architecture.md, « Confirmation à l'enregistrement ») : un
+        # modèle qui déclare `save_confirmations(db, vals)` peut demander des choix avant d'écrire
+        # (ex. lignes datées hors des nouvelles dates d'un projet). Sans réponses : 409 avec les
+        # effets à confirmer ; avec `?confirmations=<json>` : les réponses sont posées sur
+        # l'enregistrement (`_save_confirmation_answers`), que son update() applique.
+        hook = getattr(item, "save_confirmations", None)
+        if callable(hook):
+            import json as _json
+            answers = _json.loads(confirmations) if confirmations else None
+            spec = hook(db, cleaned_vals)
+            if spec and spec.get("items"):
+                if answers is None:
+                    raise HTTPException(status_code=409, detail={"confirmation_required": spec})
+                item._save_confirmation_answers = answers
         # Traduction des exceptions métier : core/error_handlers.py (voir create_endpoint).
         updated_item = item.update(db, cleaned_vals)
         if updated_item is None:

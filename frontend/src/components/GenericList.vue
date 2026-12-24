@@ -449,7 +449,7 @@ import GenericListGroupHeaderRow from './GenericListGroupHeaderRow.vue';
 import GenericListGroupByPicker from './GenericListGroupByPicker.vue';
 import GenericListFilterPicker from './GenericListFilterPicker.vue';
 import GenericListCustomFilterModal from './GenericListCustomFilterModal.vue';
-import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
+import { GENERIC_LIST_ROW_CONTEXT, type RowAction } from './genericListRowContext';
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
 import { getWidgetForContext } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
@@ -526,6 +526,7 @@ interface ListConfig {
   // Liste détail (ui.json, panneau `role: "detail"`) : champ du maître qui la filtre — lu par
   // App.vue pour charger les lignes, et ici pour se montrer quand les panneaux sont empilés.
   filterFromMasterField?: string;
+  rowActions?: RowAction[];
   editableInline?: boolean;
   allowMultiSelect?: boolean;
   disableAdd?: boolean;
@@ -670,6 +671,9 @@ function renderMarkdown(md: string | undefined): string {
 }
 
 const props = defineProps<{
+  // Exécution d'une action de ligne par le parent (liste intégrée sans ressource propre, voir
+  // RowAction) ; à défaut, appel de la méthode sur l'enregistrement de la ligne (ressource `title`).
+  rowActionHandler?: (action: RowAction, item: any) => Promise<void>;
   title: string;
   columns: ColumnDef[];
   items: any[];
@@ -2614,6 +2618,33 @@ function onDeleteItem(item: any) {
   emit('delete', item);
 }
 
+// Actions par ligne (voir RowAction) : visibles selon leur domaine, exécutées par le parent s'il
+// le demande (liste intégrée), sinon sur l'enregistrement de la ligne.
+const rowActionPending = ref<string | null>(null);
+
+function rowActionsFor(item: any): RowAction[] {
+  const actions = props.listConfig?.rowActions || [];
+  return actions.filter(action => !action.domain || evaluateDomain(item, action.domain));
+}
+
+async function onRowAction(action: RowAction, item: any) {
+  if (rowActionPending.value) return;
+  if (action.confirm && !window.confirm(action.confirm)) return;
+  rowActionPending.value = `${action.id}:${item.id}`;
+  try {
+    if (props.rowActionHandler) {
+      await props.rowActionHandler(action, item);
+    } else {
+      await api.callInstanceMethod(props.title, item.id, action.method);
+      window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.title } }));
+    }
+  } catch (error: any) {
+    notificationStore.showNotification('error', error?.message || $gettext("Échec de l'action."));
+  } finally {
+    rowActionPending.value = null;
+  }
+}
+
 // Supprimer la sélection (voir architecture.md § 15.AJ) : seulement si le parent la gère et que
 // la suppression n'est pas désactivée (droits en lecture seule, listConfig.disableDelete).
 const canBulkDelete = computed(() =>
@@ -2708,6 +2739,9 @@ provide(GENERIC_LIST_ROW_CONTEXT, {
   isMultiSelectAllowed: () => isMultiSelectAllowed.value,
   isRowSelected,
   disableDelete: () => !!props.listConfig?.disableDelete,
+  rowActions: rowActionsFor,
+  onRowAction,
+  isRowActionPending: (action: RowAction, item: any) => rowActionPending.value === `${action.id}:${item.id}`,
   getFieldDef,
   getWidgetComponent,
   isColumnReadOnly,

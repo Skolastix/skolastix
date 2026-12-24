@@ -99,6 +99,16 @@ class PlanningNonTeachingStaff:
     first_name: str
     last_name: str
 
+@dataclass
+class PlanningDetachedStudent:
+    """
+    Élève détaché dans un cours, avec la période de sa ligne en jours ordinaux (voir
+    course_placement_common.DetachedStudentData) — miroir de `DetachedStudent` (domain.rs).
+    """
+    student_id: int
+    begin_day: int
+    end_day: int
+
 
 @dataclass
 class PlanningClassroom:
@@ -311,6 +321,9 @@ class PlanningCourse:
     period_mask: int = 0
     all_division_ids: List[int] = field(default_factory=list)
     is_full_class: bool = False
+    # Élèves détachés du cours et de ses enfants (spec.md, « Élèves détachés ») : une ressource
+    # comme une autre, voir detached_student_conflict.
+    detached_students: List[PlanningDetachedStudent] = field(default_factory=list)
 
 @planning_solution
 @dataclass
@@ -355,6 +368,7 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         penalize_unassigned_course(constraint_factory),
         teacher_conflict(constraint_factory),
         non_teaching_staff_conflict(constraint_factory),
+        detached_student_conflict(constraint_factory),
         leaf_classroom_conflict(constraint_factory),
         leaf_classroom_unsuited(constraint_factory),
         classroom_group_capacity(constraint_factory),
@@ -555,6 +569,36 @@ def non_teaching_staff_conflict(constraint_factory: ConstraintFactory) -> Constr
         .filter(_check_non_teaching_staff_overlap)
         .penalize(HardMediumSoftScore.of_hard(1000))
         .as_constraint("Non-teaching staff conflict")
+    )
+
+def _check_detached_student_overlap(c1, c2):
+    """Même élève détaché dans les deux cours, ET périodes de ses deux lignes qui se recouvrent :
+    la seule condition propre à cette ressource (un élève détaché de septembre à février dans un
+    cours, puis de mars à juin dans un autre au même créneau, n'est pas en conflit)."""
+    for s1 in c1.detached_students:
+        for s2 in c2.detached_students:
+            if s1.student_id == s2.student_id and s1.begin_day <= s2.end_day and s2.begin_day <= s1.end_day:
+                return True
+    return False
+
+def detached_student_conflict(constraint_factory: ConstraintFactory) -> Constraint:
+    """
+    Copie structurelle exacte de non_teaching_staff_conflict, dernier filtre seul changé. La règle
+    de priorité reste hors du moteur : un cours où l'élève est détaché n'est jamais comparé aux
+    cours de sa classe (ceux-ci ne portent pas l'élève dans detached_students).
+    """
+    return (
+        constraint_factory.for_each_unique_pair(
+            PlanningCourse,
+            Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
+        )
+        .filter(lambda course1, course2: weeks_overlap(course1.week_type, course2.week_type))
+        .filter(lambda course1, course2: periods_overlap(course1.period_mask, course2.period_mask))
+        .filter(lambda course1, course2: hierarchy_overlap(course1, course2))
+        .filter(_courses_overlap_in_time)
+        .filter(_check_detached_student_overlap)
+        .penalize(HardMediumSoftScore.of_hard(1000))
+        .as_constraint("Detached student conflict")
     )
 
 def _check_leaf_classroom_overlap(c1, c2):

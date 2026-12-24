@@ -1,5 +1,5 @@
 // Module frontend de l'assistant (miroir du module backend llm_base, voir modules/registry.ts et
-// specs/reflexion_integration_llm.md) : panneau de chat en surimpression, bouton de la barre du
+// specs/archive/reflexion_integration_llm.md) : panneau de chat en surimpression, bouton de la barre du
 // haut, harnais qui exécute les outils dans le navigateur.
 import type { FrontendModuleDefinition } from '../registry';
 import { fetchWhoAmICached } from '../../services/api';

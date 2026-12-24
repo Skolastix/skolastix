@@ -37,25 +37,56 @@ def _slice(rows: list, domain: Optional[dict], limit: Optional[int], offset: Opt
 
 def student_profiles(db: Session) -> list[dict]:
     """
-    Profils d'élèves : les élèves qui ont la même classe et les mêmes parties de classe (liens en
-    cours, `Student.class_parts`) ont le même emploi du temps. Un profil par combinaison distincte,
-    avec son effectif — quelques centaines au plus, même pour un grand lycée.
+    Profils d'élèves : les élèves qui ont la même classe, les mêmes parties de classe (liens en
+    cours, `Student.class_parts`) et les mêmes aménagements actifs aujourd'hui (spec.md, « Élèves
+    détachés et aménagements d'emploi du temps ») ont le même emploi du temps. Un profil par
+    combinaison distincte, avec son effectif — quelques centaines au plus, même pour un grand lycée.
+
+    Les aménagements sont ramenés aux cours de PREMIER NIVEAU, les seuls que le moteur connaît :
+    un élève détaché dans un cours enfant suit son cours parent ; un cours non suivi n'est retiré
+    que s'il est lui-même de premier niveau (le retrait d'un enfant ne vide pas son parent).
     """
+    from datetime import date
     from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.timetable_base.models.course import Course
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustmentMode
+    from backend.app.modules.timetable_base.models.student_timetable import active_adjustments
+
+    # Un élève sans classe (pré-rentrée, spec.md §6ter) n'a pas encore d'emploi du temps : il
+    # n'entre dans aucun profil, ni donc dans les moyennes du tableau de bord.
+    students = db.query(Student).filter(Student.division_id.isnot(None)).all()
+    lines_by_student = active_adjustments(db, [s.id for s in students], date.today())
+    parent_of = dict(db.query(Course.id, Course.parent_id).all())
+
+    def top_level(course_id: int) -> int:
+        seen = set()
+        while parent_of.get(course_id) is not None and course_id not in seen:
+            seen.add(course_id)
+            course_id = parent_of[course_id]
+        return course_id
 
     profiles: dict[tuple, dict] = {}
-    for student in db.query(Student).all():
+    for student in students:
         parts = sorted(student.class_parts, key=lambda cp: cp.id)
-        key = (student.division_id, tuple(cp.id for cp in parts))
+        lines = lines_by_student.get(student.id, [])
+        added = sorted({top_level(l.course_id) for l in lines if l.mode == StudentCourseAdjustmentMode.DETACHED})
+        removed = sorted({l.course_id for l in lines if l.mode == StudentCourseAdjustmentMode.NOT_FOLLOWED and parent_of.get(l.course_id) is None})
+        key = (student.division_id, tuple(cp.id for cp in parts), tuple(added), tuple(removed))
         profile = profiles.get(key)
         if profile is None:
             division_name = student.division.name if student.division else "?"
             name = f"{division_name} — {', '.join(cp.name for cp in parts)}" if parts else division_name
             profile = profiles[key] = {
                 "id": len(profiles) + 1, "division_id": student.division_id,
-                "class_part_ids": [cp.id for cp in parts], "name": name, "student_count": 0,
+                "class_part_ids": [cp.id for cp in parts], "added_course_ids": added, "removed_course_ids": removed,
+                "name": name, "student_count": 0, "adjusted_students": [],
             }
         profile["student_count"] += 1
+        if added or removed:
+            profile["adjusted_students"].append(student.display_name)
+    for profile in profiles.values():
+        if profile["adjusted_students"]:
+            profile["name"] += " — " + _("aménagé : {names}", names=", ".join(profile["adjusted_students"][:3]))
     return sorted(profiles.values(), key=lambda p: p["id"])
 
 
@@ -111,7 +142,7 @@ class TimetableQualityLine(TransientModel):
         profiles = student_profiles(db)
         teacher_gaps, profile_gaps = course_placement_quality(
             problem.timeslots, problem.courses,
-            [(p["id"], p["division_id"], p["class_part_ids"]) for p in profiles],
+            [(p["id"], p["division_id"], p["class_part_ids"], p["added_course_ids"], p["removed_course_ids"]) for p in profiles],
             **_problem_kwargs(problem),
         )
         rows = []
@@ -148,6 +179,7 @@ HARD_CONSTRAINT_LABELS = {
     "Division conflict": N_("Conflit de classe"),
     "Group link conflict": N_("Conflit entre groupes d'élèves"),
     "Non-teaching staff conflict": N_("Conflit de personnel"),
+    "Detached student conflict": N_("Conflit d'élève détaché"),
     "Leaf classroom conflict": N_("Salle réservée deux fois"),
     "Leaf classroom unsuited": N_("Salle inadaptée"),
     "Classroom group capacity": N_("Pas assez de salles du type demandé"),

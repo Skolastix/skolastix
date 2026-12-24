@@ -559,8 +559,22 @@ d'heures programmées et le nombre d'enseignants réellement disponibles par dis
 ### 6.4 Élèves
 
 Fiche élève : Prénom, Nom, Division (classe), MEF, Tuteur, Responsables légaux 1 et 2, compte
-utilisateur associé (pour un accès éventuel à un futur portail). Le MEF renseigné sur l'élève
-doit obligatoirement faire partie des MEF liés à sa classe. Un élève ne peut pas appartenir à deux
+utilisateur associé (pour un accès éventuel à un futur portail). Le MEF est obligatoire ; quand
+l'élève a une classe, ce MEF doit faire partie des MEF liés à sa classe.
+
+**Élève sans classe.** La classe est facultative : à la pré-rentrée, les nouveaux inscrits sont
+connus avant d'être affectés. L'import SIECLE (Import / exports › Flux SIECLE BEE) crée sans classe
+un élève que le fichier ne rattache à aucune classe, et son bilan indique combien. L'assistant
+**▶ Affecter les élèves aux classes** leur donne ensuite une classe, en même temps qu'il peut
+redistribuer les autres ; on peut aussi la choisir à la main sur la fiche. Le filtre « Sans
+classe » de la liste des élèves les retrouve, et le tableau de bord les compte (« Élèves sans
+classe »). Tant qu'il n'a pas de classe, un élève n'a pas d'emploi du temps (sauf les cours où il
+est détaché, §8.4), n'est réparti dans aucun groupe de spécialité, et n'entre pas dans les
+moyennes de trous du tableau de bord.
+
+Quand la classe d'un élève change, ou qu'elle est vidée, ses appartenances aux parties de son
+ancienne classe (groupes, langues…) prennent fin. Supprimer une classe ne supprime plus ses
+élèves : ils redeviennent sans classe. Un élève ne peut pas appartenir à deux
 parties de classe (§5.2) qui proviennent du même découpage (Partition) — par exemple, pas dans
 deux groupes de dédoublement simultanément.
 
@@ -800,6 +814,66 @@ globalement placé. Paramètres réglables :
 
 Usage typique : relancer périodiquement cette action pour affiner un emploi du temps déjà
 fonctionnel, plutôt que comme étape de mise en place initiale (rôle du Placement automatique).
+
+### 8.4 Élèves détachés et emplois du temps aménagés (ULIS, UPE2A…)
+
+Certains élèves ont un emploi du temps différent de celui de leur classe : un élève d'ULIS va en
+regroupement avec le coordonnateur, un élève allophone (UPE2A) suit des cours de français langue
+seconde, un élève de SEGPA suit les mathématiques dans une classe générale, un élève avec un PPS
+a une séance d'ergothérapie sur le temps scolaire. L'élève reste inscrit dans sa classe ; on
+**aménage** son emploi du temps.
+
+**La méthode : les classes d'abord, les aménagements ensuite.** Construisez l'emploi du temps des
+classes (8.1 à 8.3), puis saisissez les aménagements et placez les cours propres aux élèves
+détachés (le regroupement ULIS, par exemple).
+
+**Deux notions :**
+
+- **Élève détaché dans un cours** : l'élève suit un cours qui n'est pas celui de sa classe (cours
+  d'une autre classe, regroupement ULIS, ergothérapie). Ce cours **remplace** ceux de sa classe
+  pendant le temps où ils se recouvrent, et seulement pendant ce temps : un regroupement ULIS de
+  10 h à 11 h pendant des maths de 10 h à 12 h rend l'élève aux maths à 11 h. Il n'y a rien à
+  retirer.
+- **Cours non suivi** : l'élève ne suit pas un cours de sa classe, et rien ne le remplace. Sert aussi
+  à lui faire rater un cours entier quand un détachement n'en couvre qu'une partie.
+
+**Où les saisir :**
+
+- dans la **Fiche T** d'un cours, ou dans sa fiche : la ressource **« Élèves détachés »**, comme
+  les enseignants ou les salles. Un élève ajouté y est détaché à partir d'aujourd'hui (ou du
+  premier jour de l'année scolaire) ; un élève retiré voit son détachement s'arrêter la veille ;
+- dans la fiche de l'élève, rubrique **« Emploi du temps aménagé »** : toutes ses lignes, avec leurs
+  dates et leur dispositif ; c'est là qu'on saisit un cours *non suivi* ;
+- dans **Emploi du temps › Aménagements** : toutes les lignes de tous les élèves, avec leur état
+  (en cours, à venir, passé).
+
+**Le dispositif et les dates.** Une ligne peut être rattachée à un projet d'accompagnement de
+l'élève (ULIS, UPE2A, PPS : **Ressources › Projets d'accompagnement**). Laissez alors ses dates vides :
+elle suit celles du projet. Si vous changez les dates du projet alors que certaines lignes ont
+leurs propres dates, une fenêtre vous propose, ligne par ligne, de les raccourcir, de les décaler,
+de les détacher du projet ou de les supprimer.
+
+**Contrôles.** Un élève détaché ne peut pas être dans deux cours en même temps : le placement
+automatique, le glisser-déposer et l'enregistrement le vérifient, comme pour un enseignant. En
+revanche, un cours où l'élève est détaché peut tomber pendant un cours de sa classe : c'est
+justement le principe. Attention : relancer le placement automatique après coup peut changer le
+cours de la classe que remplace un détachement (le français au lieu des maths) ; vérifiez alors
+l'emploi du temps de l'élève.
+
+**Imprimer l'emploi du temps d'un élève** : bouton d'impression de la fiche ou de la liste des
+élèves, ou **« Imprimer les emplois du temps des élèves »** depuis une classe (une page par élève).
+C'est l'emploi du temps réellement suivi : un cours en partie remplacé porte la mention
+« partiel », un cours non suivi n'apparaît pas.
+
+**Accompagnants (AESH).** Dans le projet d'accompagnement, la rubrique **« Accompagnants »** liste
+les AESH avec leurs dates (vides : celles du projet ; quand l'AESH change, fermez une ligne et
+ouvrez-en une autre). Le bouton **« Affecter les accompagnants aux cours »** calcule les
+affectations : vous cochez celles à faire et les retraits à proposer, puis vous appliquez. Les cours
+que l'élève ne suit qu'en partie, ou pendant lesquels l'AESH est déjà pris ou indisponible, sont
+laissés de côté et listés. Le projet indique aussi les **heures d'accompagnement notifiées**, les
+heures de cours de l'élève et les heures accompagnées ; la fiche de l'élève liste ses **cours sans
+accompagnant**, avec les AESH disponibles et un bouton **« Affecter »** sur chaque ligne. Le tableau
+de bord signale les projets dont des cours n'ont aucun accompagnant.
 
 ## 9. Consulter et exploiter l'emploi du temps (Étape 6)
 
@@ -1042,7 +1116,8 @@ Points d'attention :
 2. **Constituer les données de base** (§5) — import STS-web ou saisie manuelle des classes,
    enseignants, salles, matières.
 3. **Pré-rentrée** (§6), en suivant ses sous-groupes numérotés : MEF → Services et
-   **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves, seuils de spécialité
+   **Affecter les professeurs** → contrôle (TRMD, tableaux croisés) → élèves (import SIECLE, qui
+   peut créer des élèves sans classe, puis **Affecter les élèves aux classes**), seuils de spécialité
    et **Générer les groupes de spécialité** si lycée (puis nouveau contrôle) → **Générer les
    cours**.
 4. **Vœux et contraintes** (§7) sur les classes, enseignants, salles, matières et cours.
@@ -1062,6 +1137,11 @@ Finalisez le gabarit MEF avant d'affiner les Services classe par classe.
 marquée « Matière de Spécialité » (§5.7), et qu'un plafond de vœux est configuré pour le niveau de
 l'élève (référentiel « Niveaux », §10.2) — sans ce plafond, aucun vœu n'est accepté pour ce
 niveau.
+
+**Des élèves importés de SIECLE n'apparaissent dans aucune classe.** Ce sont des nouveaux inscrits
+que le fichier ne rattache à aucune classe : ils sont créés sans classe (§6.4). Lancez **Affecter
+les élèves aux classes** (Pré-rentrée › 4. Élèves), ou choisissez leur classe sur leur fiche ; le
+filtre « Sans classe » de la liste des élèves les retrouve.
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le

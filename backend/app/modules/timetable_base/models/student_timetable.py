@@ -1,0 +1,231 @@
+"""
+Emploi du temps effectif d'un élève (spec.md, « Élèves détachés et aménagements d'emploi du
+temps », § « Emploi du temps effectif d'un élève ») — **le seul** calcul de ce qu'un élève suit
+réellement, à une date donnée :
+
+1. les cours de sa **structure** : ceux qui visent sa classe, ou une de ses parties de classe en
+   cours (directement ou par un groupe, dont les parties sont recopiées sur le cours) ;
+2. **plus** les cours où il est **détaché** (ligne active à cette date) ;
+3. **moins**, pour chaque cours de la structure, sa plage commune (heures et semaines) avec un cours
+   où il est détaché — la règle de priorité ;
+4. **moins** les cours **non suivis** (ligne active à cette date), en entier.
+
+Le résultat est une liste de **morceaux** : un cours, son jour, ses heures réellement suivies et ses
+semaines. Les morceaux ne se chevauchent jamais (règle de priorité) et tombent sur les multiples du
+pas horaire, comme les cours eux-mêmes (architecture.md § 10.C).
+
+Seuls les cours réels comptent (simples ou enfants), jamais un cours composé parent, qui n'est
+qu'un conteneur ; un cours est actif à une date s'il n'a pas de période, ou si l'une de ses
+périodes la contient.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Iterable, Optional
+
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+ALL_WEEKS = frozenset({"A", "B"})
+
+KIND_STRUCTURE = "structure"
+KIND_DETACHED = "detached"
+
+MENTION_DETACHED = "detached"
+MENTION_PARTIAL = "partial"
+
+
+@dataclass(frozen=True)
+class CourseSlot:
+    day_of_week: int
+    start: int
+    end: int
+    weeks: frozenset
+
+
+@dataclass
+class TimetableFragment:
+    """Un morceau de cours réellement suivi : `start`/`end` en minutes depuis minuit."""
+    course: object
+    day_of_week: int
+    start: int
+    end: int
+    weeks: frozenset
+    kind: str
+    partial: bool = False
+
+    @property
+    def week_type(self) -> str:
+        return "W" if self.weeks == ALL_WEEKS else next(iter(self.weeks))
+
+
+def course_weeks(course) -> frozenset:
+    week = getattr(course.week_type, "value", course.week_type) or "W"
+    if week in ("A", "B"):
+        return frozenset({week})
+    return ALL_WEEKS
+
+
+def course_slot(course) -> Optional[CourseSlot]:
+    """Jour, heures et semaines d'un cours placé ; None s'il n'est pas placé (ou en quinzaine Q)."""
+    timeslot = course.timeslot
+    week = getattr(course.week_type, "value", course.week_type)
+    if timeslot is None or week == "Q":
+        return None
+    start = timeslot.minutes_from_midnight
+    return CourseSlot(timeslot.day_of_week, start, start + (course.duration_minutes or 0), course_weeks(course))
+
+
+def is_course_active_on(course, on_date: date) -> bool:
+    periods = list(course.periods or [])
+    if not periods:
+        return True
+    return any(p.start_date <= on_date <= p.end_date for p in periods if p.start_date and p.end_date)
+
+
+def follows_structurally(student, course) -> bool:
+    """Même règle que la liste des élèves d'un cours (Course._resolve_students, avant aménagements)."""
+    if any(d.id == student.division_id for d in course.divisions):
+        return True
+    student_parts = {cp.id for cp in student.class_parts}
+    return any(cp.id in student_parts for cp in course.class_parts)
+
+
+def _subtract(intervals: list[tuple[int, int]], cut_start: int, cut_end: int) -> list[tuple[int, int]]:
+    result = []
+    for start, end in intervals:
+        if cut_end <= start or end <= cut_start:
+            result.append((start, end))
+            continue
+        if start < cut_start:
+            result.append((start, cut_start))
+        if cut_end < end:
+            result.append((cut_end, end))
+    return result
+
+
+def remaining_intervals(slot: CourseSlot, detached_slots: Iterable[CourseSlot]) -> dict[str, list[tuple[int, int]]]:
+    """Heures d'un cours de la structure qui restent suivies, semaine par semaine, une fois ôtées les
+    plages communes avec les cours où l'élève est détaché."""
+    remaining = {week: [(slot.start, slot.end)] for week in slot.weeks}
+    for other in detached_slots:
+        if other.day_of_week != slot.day_of_week:
+            continue
+        for week in slot.weeks & other.weeks:
+            remaining[week] = _subtract(remaining[week], other.start, other.end)
+    return remaining
+
+
+def _fragments_from_remaining(course, slot: CourseSlot, remaining: dict[str, list[tuple[int, int]]]) -> list[TimetableFragment]:
+    full = [(slot.start, slot.end)]
+    partial = any(remaining[week] != full for week in slot.weeks)
+    by_interval: dict[tuple[int, int], set] = {}
+    for week, intervals in remaining.items():
+        for interval in intervals:
+            by_interval.setdefault(interval, set()).add(week)
+    return [
+        TimetableFragment(course, slot.day_of_week, start, end, frozenset(weeks), KIND_STRUCTURE, partial)
+        for (start, end), weeks in sorted(by_interval.items())
+    ]
+
+
+def active_adjustments(db: Session, student_ids: Iterable[int], on_date: date) -> dict[int, list]:
+    """Lignes actives à cette date, par élève."""
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustment
+
+    ids = list(set(student_ids))
+    if not ids:
+        return {}
+    by_student: dict[int, list] = {}
+    for line in db.query(StudentCourseAdjustment).filter(StudentCourseAdjustment.student_id.in_(ids)).all():
+        if line.is_active_on(on_date):
+            by_student.setdefault(line.student_id, []).append(line)
+    return by_student
+
+
+def _split_lines(lines: list, on_date: date) -> tuple[list, set[int]]:
+    from backend.app.modules.timetable_base.models.student_course_adjustment import StudentCourseAdjustmentMode
+
+    detached = [line.course for line in lines if line.mode == StudentCourseAdjustmentMode.DETACHED and is_course_active_on(line.course, on_date)]
+    not_followed = {line.course_id for line in lines if line.mode == StudentCourseAdjustmentMode.NOT_FOLLOWED}
+    return detached, not_followed
+
+
+def structural_courses(db: Session, student, on_date: date) -> list:
+    from backend.app.modules.base_school.models.group import ClassPart
+    from backend.app.modules.base_school.models.division import Division
+    from backend.app.modules.timetable_base.models.course import Course
+
+    part_ids = [cp.id for cp in student.class_parts]
+    conditions = [Course.divisions.any(Division.id == student.division_id)]
+    if part_ids:
+        conditions.append(Course.class_parts.any(ClassPart.id.in_(part_ids)))
+    courses = db.query(Course).filter(Course.is_composed == False, or_(*conditions)).all()  # noqa: E712
+    return [c for c in courses if is_course_active_on(c, on_date)]
+
+
+def effective_timetable(db: Session, student, on_date: Optional[date] = None) -> list[TimetableFragment]:
+    """Morceaux de cours suivis par l'élève à cette date (cours placés seulement), triés par jour et heure."""
+    on_date = on_date or date.today()
+    lines = active_adjustments(db, [student.id], on_date).get(student.id, [])
+    detached, not_followed = _split_lines(lines, on_date)
+    detached_slots = [s for s in (course_slot(c) for c in detached) if s is not None]
+
+    fragments: list[TimetableFragment] = []
+    for course in structural_courses(db, student, on_date):
+        if course.id in not_followed:
+            continue
+        slot = course_slot(course)
+        if slot is None:
+            continue
+        fragments += _fragments_from_remaining(course, slot, remaining_intervals(slot, detached_slots))
+    for course in detached:
+        slot = course_slot(course)
+        if slot is not None:
+            fragments.append(TimetableFragment(course, slot.day_of_week, slot.start, slot.end, slot.weeks, KIND_DETACHED))
+    return sorted(fragments, key=lambda f: (f.day_of_week, f.start, sorted(f.weeks)))
+
+
+def effective_roster(db: Session, course, on_date: Optional[date] = None) -> list[tuple[object, Optional[str]]]:
+    """
+    Élèves d'un cours à cette date, avec leur mention : `"detached"` (détaché dans ce cours),
+    `"partial"` (cours de sa classe en partie remplacé par un cours où il est détaché), ou None.
+    Un élève dont le cours est non suivi, ou entièrement remplacé, n'y figure pas.
+    """
+    from backend.app.modules.timetable_base.models.student_course_adjustment import (
+        StudentCourseAdjustment, StudentCourseAdjustmentMode,
+    )
+
+    on_date = on_date or date.today()
+    structural = course._resolve_structural_students()
+    adjustments = active_adjustments(db, [s.id for s in structural], on_date)
+    slot = course_slot(course)
+
+    roster: list[tuple[object, Optional[str]]] = []
+    for student in structural:
+        lines = adjustments.get(student.id, [])
+        detached, not_followed = _split_lines(lines, on_date)
+        if course.id in not_followed:
+            continue
+        mention = None
+        if slot is not None and detached:
+            detached_slots = [s for s in (course_slot(c) for c in detached) if s is not None]
+            remaining = remaining_intervals(slot, detached_slots)
+            if not any(remaining[week] for week in slot.weeks):
+                continue
+            if any(remaining[week] != [(slot.start, slot.end)] for week in slot.weeks):
+                mention = MENTION_PARTIAL
+        roster.append((student, mention))
+
+    seen = {s.id for s, _ in roster}
+    detached_lines = db.query(StudentCourseAdjustment).filter(
+        StudentCourseAdjustment.course_id == course.id,
+        StudentCourseAdjustment.mode == StudentCourseAdjustmentMode.DETACHED,
+    ).all()
+    for line in detached_lines:
+        if line.student_id in seen or not line.is_active_on(on_date):
+            continue
+        roster.append((line.student, MENTION_DETACHED))
+        seen.add(line.student_id)
+    return roster

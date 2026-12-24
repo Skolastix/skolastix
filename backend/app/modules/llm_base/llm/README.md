@@ -1,7 +1,7 @@
 # Skills de l'assistant
 
 Un skill est une procédure écrite pour le modèle de langage : comment répondre à un type de question
-avec les outils (voir `specs/reflexion_integration_llm.md` §6.K). Chaque module range les siens dans
+avec les outils (voir `specs/archive/reflexion_integration_llm.md` §6.K). Chaque module range les siens dans
 `<module>/llm/skills/*.md`, avec un en-tête :
 
 ```markdown

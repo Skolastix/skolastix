@@ -1,4 +1,4 @@
-"""Skills et recherche documentaire de l'assistant (lots 3 et 5 de specs/reflexion_integration_llm.md)."""
+"""Skills et recherche documentaire de l'assistant (lots 3 et 5 de specs/archive/reflexion_integration_llm.md)."""
 from dataclasses import dataclass
 from pathlib import Path
 

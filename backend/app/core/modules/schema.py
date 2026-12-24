@@ -204,4 +204,37 @@ def _rebuild_sqlite_from_master(connection: Connection, table_name: str, edit) -
         connection.execute(text(sql))
 
 
-__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "set_server_default", "Index"]
+def set_foreign_key_ondelete(connection: Connection, table_name: str, column_name: str, ondelete: str) -> bool:
+    """
+    Change la règle `ON DELETE` de la clé étrangère portée par une colonne (ex. `CASCADE` devenu
+    `SET NULL`) ; retourne True si elle a changé. Même principe que relax_not_null : sur PostgreSQL,
+    la contrainte est supprimée puis recréée sous le même nom ; sur SQLite, la table est recréée à
+    partir de sa propre définition, dont seule la clause `ON DELETE` de cette clé est modifiée.
+    """
+    foreign_keys = [fk for fk in inspect(connection).get_foreign_keys(table_name) if fk["constrained_columns"] == [column_name]]
+    if len(foreign_keys) != 1:
+        raise RuntimeError(f"Clé étrangère de {table_name}.{column_name} introuvable.")
+    foreign_key = foreign_keys[0]
+    current = (foreign_key.get("options") or {}).get("ondelete")
+    if (current or "").upper() == ondelete.upper():
+        return False
+    referred = foreign_key["referred_table"]
+    referred_columns = ", ".join(f'"{name}"' for name in foreign_key["referred_columns"])
+    if connection.dialect.name != "sqlite":
+        name = foreign_key["name"]
+        connection.execute(text(f'ALTER TABLE "{table_name}" DROP CONSTRAINT "{name}"'))
+        connection.execute(text(
+            f'ALTER TABLE "{table_name}" ADD CONSTRAINT "{name}" FOREIGN KEY ("{column_name}") '
+            f'REFERENCES "{referred}" ({referred_columns}) ON DELETE {ondelete}'
+        ))
+        return True
+    import re
+    pattern = re.compile(
+        rf'(FOREIGN KEY\s*\(\s*"?{re.escape(column_name)}"?\s*\)\s*REFERENCES\s*"?{re.escape(referred)}"?\s*\([^)]*\))(\s+ON DELETE\s+(?:SET NULL|SET DEFAULT|CASCADE|RESTRICT|NO ACTION))?',
+        re.IGNORECASE,
+    )
+    _rebuild_sqlite_from_master(connection, table_name, lambda sql: pattern.subn(rf"\1 ON DELETE {ondelete}", sql, count=1))
+    return True
+
+
+__all__ = ["add_missing_schema", "rebuild_sqlite_table", "relax_not_null", "set_foreign_key_ondelete", "set_server_default", "Index"]

@@ -1,5 +1,5 @@
 // Outils de l'assistant fournis par le module timetable_base (point d'extension `llmTools` du
-// registre, voir specs/reflexion_integration_llm.md §6.E) : ce que les outils génériques ne savent pas
+// registre, voir specs/archive/reflexion_integration_llm.md §6.E) : ce que les outils génériques ne savent pas
 // faire, parce qu'il faut croiser cours, créneaux, classes, groupes et salles. Lecture seule, par le
 // cache partagé (context.readAll), avec les droits de l'utilisateur.
 import type { LlmTool, LlmToolContext } from '../registry';

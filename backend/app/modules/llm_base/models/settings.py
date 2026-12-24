@@ -1,6 +1,6 @@
 """
 Paramètres système du module llm_base : adresse du fournisseur, clé d'accès (secrète) et modèle, réglés
-base par base (voir specs/reflexion_integration_llm.md §5, models/system_setting.py).
+base par base (voir specs/archive/reflexion_integration_llm.md §5, models/system_setting.py).
 """
 from urllib.parse import urlparse
 

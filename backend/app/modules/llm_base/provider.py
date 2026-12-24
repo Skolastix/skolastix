@@ -1,6 +1,6 @@
 """
 Client du fournisseur de modèle de langage (interface compatible OpenAI), utilisé par le relais
-/api/llm/chat (voir routes.py et specs/reflexion_integration_llm.md §6.B).
+/api/llm/chat (voir routes.py et specs/archive/reflexion_integration_llm.md §6.B).
 
 Tout est asynchrone : une réponse du modèle prend de une à plusieurs dizaines de secondes, et l'attendre
 dans un thread du serveur (routes `def`) bloquerait le reste de l'API dès quelques conversations

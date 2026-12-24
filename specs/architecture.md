@@ -2431,7 +2431,7 @@ class StsComplianceMixin:
 ### AF. Redimensionnement unifié des panneaux (`useDragResize.ts`, `ResizeHandle.vue`)
 
 Un seul geste de redimensionnement dans toute l'application (lot 0 de
-[reflexion_integration_llm.md](reflexion_integration_llm.md), §7). Avant, il était écrit trois fois,
+[archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md), §7). Avant, il était écrit trois fois,
 avec trois rendus et des couleurs en dur qui ne suivaient pas le thème sombre.
 
 - **`composables/useDragResize.ts`** : le geste seul. Suivi de la souris image par image
@@ -5228,26 +5228,30 @@ d'une cité scolaire passaient).
 Le masque traverse PyO3 vers un `i64` : au plus 63 tranches,
 `build_period_masks` lève une erreur explicite au-delà. Tests : `tests/test_period_masks.py`.
 
-**Demi-pension (BR-006) : profils d'élèves et capacité** (choix arrêtés le 2026-12-18, pas encore
-implémentés). La règle 1 s'évalue par profil d'élèves, la règle 2 sur l'ensemble des élèves d'une
-journée. Deux choix gardent ces calculs bornés :
+**Demi-pension (BR-006) : modes d'évaluation et capacité** (choix arrêtés le 2026-12-18, revus le
+2026-12-24, pas encore implémentés). Les deux règles sont deux contraintes du même calcul de
+placement. Ces choix gardent les calculs bornés :
 
-- **Profils fusionnés à la collecte.** La collecte (`course_placement_common.py`) énumère, pour
-  chaque classe, les profils maximaux (au plus une partie par partition, parties deux à deux
-  liées), puis calcule pour chacun l'ensemble des cours qui le concernent : ceux de la classe
-  entière et ceux de ses parties, directement ou par un groupe. Ces ensembles ne dépendent que des
-  données, pas du placement : ils se calculent une fois. Deux profils qui suivent exactement les
-  mêmes cours ont forcément le même emploi du temps réel : on n'en garde qu'un. Les moteurs
-  reçoivent donc des profils distincts, chacun sous la forme d'une liste d'identifiants de cours.
-  Exemple : si les demi-groupes G1 et G2 d'une partition « Demi-classe » n'ont encore aucun cours
-  propre, les profils G1+Espagnol et G2+Espagnol suivent les mêmes cours et n'en font qu'un.
-- **Garde-fou sur le nombre de profils.** L'énumération peut exploser : 5 partitions de 4 parties,
-  toutes liées, donnent 1024 combinaisons. Deux limites, en constantes nommées à calibrer sur des
-  bases réelles : un plafond de combinaisons explorées par classe, qui arrête l'énumération, et
-  un plafond de profils distincts après fusion. Au-delà, la collecte lève une erreur explicite qui
-  nomme la classe, et le calcul ne démarre pas, comme pour les 63 tranches de calendrier
-  ci-dessus. On ne retombe pas en silence sur une évaluation de la classe en bloc, qui
-  pénaliserait à tort des classes dont chaque élève peut déjeuner.
+- **Deux modes, un seul code moteur.** Le mode (`SystemSetting` `HALF_BOARD_EVALUATION_MODE`,
+  `auto` / `division` / `students`, réglé dans Paramètres > Demi-pension) est résolu une fois par
+  la collecte, et seule la collecte en dépend
+  (`course_placement_common.py`). En mode « par classe », chaque classe donne un seul « profil » :
+  tous ses cours, classe entière et groupes, avec son effectif prévisionnel
+  (`Division.total_forecast_student_count`, à défaut `student_count`). En mode « par élèves », la
+  collecte reprend les profils réels du tableau de bord de qualité
+  (`timetable_quality.py::student_profiles`, §28.Q) : une combinaison de parties de classe
+  réellement suivie, avec, pour la capacité, son nombre de demi-pensionnaires par jour (régime et
+  jours de demi-pension de chaque élève). Le moteur ne fait pas la différence : il reçoit, par
+  classe, des listes de cours et des effectifs par jour, et ne voit jamais les élèves.
+- **Nombre de profils borné par la réalité.** Il n'y a plus d'énumération des combinaisons
+  permises par la structure : un profil réel est une combinaison suivie par au moins un élève,
+  quelques-unes par classe. Aucun garde-fou n'est donc nécessaire. Les profils qui suivent
+  exactement les mêmes cours sont fusionnés à la collecte ; ces ensembles de cours ne dépendent que
+  des données, pas du placement, et se calculent une fois.
+- **Mode automatique.** `auto` se résout en `students` quand l'établissement compte au moins un
+  élève et aucun élève sans classe, en `division` sinon. Une seule fonction fait cette résolution,
+  appelée par la collecte : calcul, score, heatmap et tableau de bord passent tous par elle et ne
+  peuvent donc pas diverger. Un élève sans classe a `Student.division_id` vide (spec.md §6ter).
 - **Capacité regroupée par jour.** La contrainte `half_board_capacity` dépend des cours de tous
   les élèves d'un même jour : c'est la seule contrainte de demi-pension qui n'est pas propre à une
   ressource. Elle regroupe les cours par jour (`group_by` sur le jour du créneau, dans les deux
@@ -6037,6 +6041,15 @@ existantes passent par la migration `timetable_base/migrations/v1_2_0` :
 partir de sa propre définition (`sqlite_master`) — et non des modèles chargés, pour ne perdre aucune
 colonne d'un module absent.
 
+`schema.set_foreign_key_ondelete()` suit le même principe pour la règle `ON DELETE` d'une clé
+étrangère : contrainte supprimée puis recréée sous son nom sur PostgreSQL, table recréée depuis
+`sqlite_master` sur SQLite. Première utilisation : `base_school/migrations/v1_5_0` (élève sans
+classe, spec.md §6ter), où `students.division_id` devient facultatif et passe de `CASCADE` à
+`SET NULL` — supprimer une classe rend ses élèves « sans classe » au lieu de les supprimer.
+Le changement de classe clôt les rattachements de l'élève aux parties de l'ancienne classe
+(`Student._close_class_part_links_outside_division`, une cascade en mode système comme toute
+contrainte).
+
 **Points d'extension ajoutés au bloc**, sans effet sur son comportement :
 `Group._sanitize_generated_name()` (préfixe d'un nom de groupe généré),
 `WizardStsImport._programme_entry()` (valeurs tirées d'un programme du flux ; `timetable_french`
@@ -6254,7 +6267,7 @@ aussi permettra d'ajouter un paramètre sans toucher le frontend.
 
 **Paramètres secrets** (`declare_setting(..., secret=True)`, ex. une clé d'API) : la valeur ne quitte
 jamais le serveur en clair. Aucune clé livrée ne l'utilise encore ; le premier usage prévu est la clé
-d'accès au LLM ([reflexion_integration_llm.md](reflexion_integration_llm.md) § 5).
+d'accès au LLM ([archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md) § 5).
 
 - **Lecture** : l'API générique renvoie un masque (`mask_secret_value` : vide si aucune valeur,
   `••••` et les 4 derniers caractères à partir de 16 caractères, `••••••••` en deçà). Le
@@ -6659,9 +6672,9 @@ inchangé, destinataire anglophone imprimé seul, rapport sans `language_field`,
 intacte après le rendu, valeur refusée, chemins contrôlés. Vérifié aussi sur le PDF réel : un document
 de trois pages porte « Édité le… », « Printed on… », « Édité le… ».
 
-### P. Assistant conversationnel (module `llm_base`, lots 0 à 7 de la spec LLM)
+### P. Assistant conversationnel (module `llm_base`, lots 0 à 7 de la spec LLM archivée)
 
-Conception, choix et lots : [reflexion_integration_llm.md](reflexion_integration_llm.md). Fonctionnel :
+Conception, choix et lots : [archive/reflexion_integration_llm.md](archive/reflexion_integration_llm.md). Fonctionnel :
 `spec.md`, « Assistant ». Ce qui suit décrit les mécanismes en place.
 
 **Deux modules miroirs.** `backend/app/modules/llm_base/` (paramètres, relais, état, skills,
@@ -6786,6 +6799,26 @@ attendent ce passage dans `<module>/llm/skill_drafts/` (non chargés).
 Tests : `llm_base/tests/` (relais, erreurs, journal, installation, skills, documentation),
 `frontend/src/modules/llm_base/*.test.ts` (harnais, outils, Markdown, conversation), `llmTools.test.ts`
 des modules métier, `registry.test.ts`, `utils/domain.test.ts`.
+
+**Restes** (feuille de route, « Assistant IA » ; conception : lots 8 à 10 de la spec archivée).
+L'**écriture par l'assistant** se branchera sur les mécanismes ci-dessus sans les contourner :
+
+- le contrat `LlmTool` (`modules/registry.ts`) reçoit la notion d'outil d'écriture, dont l'exécution
+  passe par une confirmation de l'utilisateur dans le panneau avant tout appel ; le harnais
+  (`harness.ts::runTurn`) suspend le tour le temps de cette confirmation, et un refus revient au
+  modèle comme résultat de l'outil ;
+- les écritures passent par l'API générique et les routes métier existantes, avec la session de
+  l'utilisateur : droits, validations (aucun chevauchement strict) et jeton d'écriture
+  (`check_write_token`) s'appliquent tels quels ; un refus 409 est montré, jamais contourné ;
+- outils génériques (créer, modifier, supprimer) dans `llm_base`, outils métier (déplacer un cours…)
+  dans le `llmTools` de chaque module ;
+- `prompt.py` : la règle « tu ne peux rien modifier » devient « propose, l'utilisateur confirme » ;
+  le périmètre reste imposé par le relais ;
+- le jeu de questions de référence reçoit des questions d'écriture, dont des tentatives d'injection
+  qui cherchent à déclencher une écriture.
+
+Avant toute mise en service : le passage des 30 questions sur gpt-oss-120b et l'écriture des skills
+utiles (lot 8). Ensuite, les pièces jointes en lecture (lot 9), converties dans le navigateur.
 
 ### Q. Tableau de bord : tuiles génériques déclarées dans `ui.json`
 
@@ -7968,4 +8001,176 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
 - **Tests** : `utils/touchDragBridge.test.ts` ; `e2e/mobile.spec.ts`, projet « tablet » (gestes
   tactiles par le protocole de Chromium, écriture interceptée : le test vérifie que le déplacement
   est demandé sans toucher aux données).
+
+
+## 33. Élèves détachés et aménagements d'emploi du temps
+
+Fonctionnel : [spec.md](spec.md), « Élèves détachés et aménagements d'emploi du temps ». Ce chapitre
+décrit les mécanismes ; deux d'entre eux sont génériques et servent ailleurs : les **actions par
+ligne des listes** (§ 33.E) et la **confirmation à l'enregistrement** (§ 33.F).
+
+### A. Données
+
+| Objet | Module | Rôle |
+|---|---|---|
+| `StudentCourseAdjustment` (`student_course_adjustments`) | `timetable_base` | Ligne d'un élève : cours, mode `DETACHED` / `NOT_FOLLOWED`, dispositif facultatif (`accompaniment_project_id`, `RESTRICT`), dates (vides : celles du projet, `effective_begin_date`/`effective_end_date`), état calculé `current`/`upcoming`/`past` |
+| `RefAccompanimentProjectType.has_timetable_adjustment` | `base_school` | Le dispositif porte un emploi du temps aménagé (ULIS, UPE2A, PPS) ; données et script `post_` dans `base_school_french` 1.2.0 (UPE2A ajouté) |
+| `StudentAccompanimentProject.notified_accompaniment_minutes`, `staff_links` | `base_school` | Heures d'aide humaine notifiées ; accompagnants datés (`StudentAccompanimentStaffLink`) |
+
+Règles bloquantes de la ligne (`@constrains`) : cours réel (jamais composé) ; *détaché* sur un cours
+que l'élève ne suit pas par sa structure, *non suivi* sur un cours qu'il suit
+(`student_timetable.follows_structurally`, même règle que la liste des élèves d'un cours) ; pas
+deux lignes du même élève sur le même cours à périodes recouvrantes ; projet de l'élève, dont le type
+porte un emploi du temps aménagé, et dates dans celles du projet ; date de début obligatoire sans
+projet. Une ligne créée depuis la fiche du projet reçoit l'élève du projet (`create`).
+
+Les lignes sont exposées sur l'élève et sur le projet (extensions `StudentTimetable`,
+`StudentAccompanimentProjectTimetable`, widget `many2many_ordered_list`), et à plat dans
+**Emploi du temps › Aménagements** (`ui.json`).
+
+### B. Emploi du temps effectif (`timetable_base/models/student_timetable.py`)
+
+**Le seul** calcul de ce qu'un élève suit, à une date : cours de sa structure (classe entière, ou une
+de ses parties de classe en cours — les parties des groupes sont recopiées sur le cours), plus les
+cours où il est détaché, moins, pour chaque cours de la structure, sa plage commune avec un cours où
+il est détaché (heures et semaines, semaine par semaine : `remaining_intervals`), moins les cours non
+suivis. Résultat : des **morceaux** (`TimetableFragment` : cours, jour, début, fin, semaines,
+`structure`/`detached`, `partial`), qui ne se chevauchent jamais et tombent sur les multiples du pas
+horaire (§ 10.C). Un cours est actif à une date s'il n'a pas de période ou si une de ses périodes la
+contient ; seuls les cours réels comptent.
+
+Consommateurs :
+- `effective_roster(db, course)` → (élève, mention `detached`/`partial`/None) : liste des élèves d'un
+  cours (`Course._resolve_roster`, `student_ids`, `student_previews` avec la colonne « Mention »). Un
+  cours composé garde sa liste structurelle (`_resolve_structural_students`) ;
+- l'état imprimé de l'élève (§ 33.D) ;
+- les heures d'accompagnement (§ 33.G).
+
+Le tableau de bord (trous par élève, `timetable_quality.student_profiles`) ne refait pas ce calcul :
+il ajoute au profil (classe + parties) les cours de premier niveau ajoutés et retirés aujourd'hui,
+transmis au moteur Rust (`QualityProfile.added_course_ids`/`removed_course_ids`). La règle de priorité
+n'y a pas lieu d'être : un trou ne dépend que de la réunion des heures occupées.
+
+### C. Ressource du cours et du solveur
+
+**Côté cours.** `Course.detached_students` : relation en lecture seule vers `Student` par
+`student_course_adjustments`, lignes *détaché* en cours ou à venir. La condition compare `end_date`
+à la **date locale** du serveur par un `bindparam(callable_=date.today)` évalué à chaque requête — pas
+`CURRENT_DATE`, en UTC sous SQLite, qui retardait d'un jour juste après minuit. Elle est sérialisée
+en `detached_student_ids` (fiche cours, Fiche T) et sert de chemin au moteur de droits
+(`detached_students.user_id`). Une écriture de `detached_student_ids` est interceptée par
+`Course.create`/`update` et traduite en lignes (`_sync_detached_students` : ajout → ligne qui
+commence aujourd'hui, ou au début de la plus ancienne période si l'année n'a pas commencé ;
+retrait → ligne close la veille si commencée, supprimée sinon). La règle de la dernière ressource
+compte les élèves détachés.
+
+**Contrôle à l'enregistrement.** La requête de chevauchement de `validate_placement_conflicts` est
+extraite en `Course._conflict_query_builder` (et `placed_conflict_query` pour la position actuelle) :
+une seule définition du chevauchement (jour, heures, hiérarchie, alternance, périodes), réutilisée
+par `_check_detached_student_conflicts` (au placement d'un cours) et par
+`StudentCourseAdjustment._check_detached_conflicts` (à l'écriture d'une ligne). Seuls deux cours où le
+même élève est détaché, avec des lignes aux périodes recouvrantes, sont comparés ; jamais un cours de
+sa classe (règle de priorité).
+
+**Côté solveur**, ajouté pas à pas sur le modèle du personnel non enseignant :
+
+| Étape | Où |
+|---|---|
+| Données neutres : `DetachedStudentData(student_id, begin_day, end_day)` en jours ordinaux (`DETACHED_OPEN_*` pour une borne ouverte), regroupées sur le cours de **premier niveau** (`gather_detached_students`) | `course_placement_common.py` |
+| Timefold : `PlanningDetachedStudent`, `PlanningCourse.detached_students`, règle `detached_student_conflict` (« Detached student conflict », dure, 1000) | `timefold_engine/constraints.py`, `course_placement_adapter.py` |
+| Rust : `DetachedStudent`, `Course.detached_students` (`#[serde(default)]` dans `CourseInput`), `check_detached_student_overlap`, `detached_student_conflict` en copie structurelle de `non_teaching_staff_conflict` | `domain.rs`, `constraints.rs`, `mod.rs` |
+| Passerelle PyO3 : triplets `(élève, début, fin)` ; le bundle JSON du navigateur les sérialise en tableaux, que serde lit comme la structure | `klepsydrix_solver_py/src/course_placement.rs`, `solverforge_engine/course_placement_adapter.py` |
+| Libellé « Conflit d'élève détaché », ressource `detached_student_ids` | `timetable_quality.py`, `frontend/…/solver.ts` |
+
+⚠️ `impl_constraint_set_for_tuple!` (crate `solverforge-scoring`) plafonne un groupe de contraintes à
+32 éléments : le premier groupe de `define_constraints` était plein, la règle est dans le troisième.
+La seule condition propre à cette ressource est le recouvrement des périodes des deux lignes. Les
+élèves n'ont pas de vœux. Le glisser-déposer est contrôlé sans code à part (la grille recalcule le
+score). Tests : parité Python / Rust, périodes disjointes, cours de la classe jamais en conflit,
+cascade enfant → parent (`test_solver.py`).
+
+### D. Impression (`timetable_base/reports/timetable.py`)
+
+`get_values_factory` reçoit un `page_items(db, model, resources, timeslot_lookup)` (par défaut, une
+page par ressource et ses cours feuilles placés). Deux nouveaux états réutilisent tout le reste
+(grille, couleurs, boîtes) : `timetable_student` (élèves) et `timetable_division_students` (classes,
+« Emplois du temps des élèves », élèves par ordre alphabétique). Un morceau d'emploi du temps
+effectif est présenté au gabarit par `_StudentFragmentCourse` : id du vrai cours (associations),
+créneau de début du morceau (correspondance directe avec un `Timeslot`, § 10.C), durée et semaines
+du morceau, mention « partiel ». Actions `report` sur `Student` et `Division`.
+
+### E. Actions par ligne des listes (mécanisme générique)
+
+`listConfig.rowActions` (type `RowAction`, `components/genericListRowContext.ts`) : `{id, label,
+method, icon?, domain?, confirm?}`. `GenericListRow.vue` affiche un bouton libellé par action dans la
+cellule d'actions, pour les seules lignes qui satisfont `domain` (`utils/domain.ts::evaluateDomain`,
+le même évaluateur que les filtres). Au clic (`GenericList.vue::onRowAction`) :
+- liste de ressource : `callInstanceMethod(title, item.id, method)` (appel générique de méthode,
+  droits habituels), puis `resource:mutated` sur la ressource ;
+- liste intégrée (`ListPreviewField.vue`, prop `rowActionHandler`) : ses lignes ne sont pas des
+  enregistrements ; la méthode est celle de l'**enregistrement de la fiche**
+  (`parentResource`, désormais passé à tout widget par `GenericForm.vue`), avec la ligne en
+  paramètre `row`. Elle peut renvoyer `{mutated: [ressources]}` : ces ressources sont signalées
+  modifiées, en plus de celle de la fiche, rechargée.
+
+Premier usage : « Affecter » sur la liste des cours sans accompagnant (§ 33.G). Tests :
+`GenericList.rowActions.test.ts`.
+
+### F. Confirmation à l'enregistrement (mécanisme générique)
+
+Un modèle peut déclarer `save_confirmations(self, db, vals) -> dict | None` : les effets d'une
+modification à confirmer avant d'écrire, `{title, message, items: [{key, label, detail, choices:
+[{value, label}], default}]}`. Le point d'entrée générique `PATCH /api/generic/{resource}/{id}`
+(`generic.py::make_update_endpoint`) l'appelle : sans réponses, **409** avec
+`detail.confirmation_required` ; avec `?confirmations=<json>` (`{key: value}`), les réponses sont
+posées sur l'enregistrement (`_save_confirmation_answers`), que son `update()` applique. Côté
+interface, `services/api.ts::updateGenericItem` intercepte le 409, ouvre
+`SaveConfirmationDialog.vue` (montée une fois dans `App.vue`, état dans
+`composables/useSaveConfirmation.ts`, un groupe de boutons radio par effet, le défaut pré-choisi) et
+rejoue l'enregistrement avec les choix ; annuler lève « Enregistrement annulé. ». Toute modification
+générique en profite (formulaire, liste, widgets).
+
+Usages :
+- `StudentAccompanimentProject` (changement de dates) : `base_school/models/dated_periods.py`
+  classe chaque ligne datée qui a ses propres dates (`classify` : décaler/garder, raccourcir/détacher
+  ou supprimer, supprimer/détacher) ; `update()` met à jour le projet, applique les choix
+  (`apply_period_change`), puis vérifie qu'aucune ligne ne sort des dates (`outside_lines`). Sans
+  réponses alors qu'il y a des effets (appel Python direct), `update()` refuse. Les lignes concernées
+  viennent de `_period_dependents()` : accompagnants dans `base_school`, lignes d'emploi du temps
+  ajoutées par l'extension `timetable_base` (qui revérifie aussi les conflits d'élève détaché) ;
+- `StudentCourseAdjustment` : rattachée après coup à un projet aux mêmes dates, proposition de vider
+  ses dates pour qu'elle suive le projet.
+
+Tests : `test_save_confirmations_api.py` (409, puis enregistrement avec les choix),
+`test_student_course_adjustment.py::TestDatesQuiSuiventLeProjet`.
+
+### G. Accompagnants (`timetable_base/models/accompaniment.py`)
+
+- `accompaniment_hours(db, project)` : heures de cours (moyenne des semaines A et B), heures
+  accompagnées (un accompagnant actif du projet sur le cours), cours sans accompagnant — champs
+  calculés du projet (`course_minutes`, `accompanied_minutes`, `unaccompanied_course_count`,
+  `below_notification`), recalculés à chaque lecture (jamais mis en cache sur l'objet, qui survit aux
+  modifications dans la même session). Compteur différé du tableau de bord sur
+  `unaccompanied_course_count > 0`, évalué dans le navigateur (§ 28.Q) ;
+- `accompaniment_plan(db, project)` : affectations, cours laissés de côté (suivi en partie,
+  accompagnant déjà pris — `staff_busy`, même requête de chevauchement —, indisponible —
+  `staff_unavailable`, vœu `Unsuited` sur un créneau du cours), retraits proposés. Assistant
+  générique `assign_accompaniment` sur le projet (`rpc_preview_accompaniment`,
+  `rpc_apply_accompaniment`), lignes à case « Affecter »/« Retirer » ;
+- `unaccompanied_rows(db, student)` : champ calculé `Student.unaccompanied_courses` (liste intégrée)
+  avec l'action par ligne « Affecter » (`rpc_assign_staff_to_course`).
+
+### H. Corrections génériques faites au passage
+
+- **Champs en lecture seule d'une fiche sans mise en page déclarée** (`GenericForm.vue`) : la mise
+  en page automatique posait `disabled: false` en dur ; elle suit désormais `readOnly`, comme une
+  mise en page déclarée. Une liste intégrée qui porte des actions par ligne ne doit donc pas être
+  `readOnly` (elle serait désactivée) ; une liste intégrée désactivée masque ses actions.
+- **Cellules modifiables de `many2many_ordered_list`** : toute colonne modifiable qui n'était pas une
+  relation était un champ numérique (les dates des projets d'accompagnement ou des parties de classe
+  d'un élève s'y affichaient vides). Le type vient maintenant du schéma publié du modèle des lignes
+  (`columnKind` : date, liste de choix d'une énumération, case à cocher, texte, nombre).
+- **Durée plus longue qu'un cours** (`DurationInput.vue`, `utils/duration.ts`) : la liste s'arrêtait
+  à la durée maximale d'un cours (8 h) ; un champ peut déclarer `info={"max": …}` en minutes (heures
+  hebdomadaires notifiées : 40 h).
 

@@ -5,6 +5,7 @@
     :fields="fields"
     :items="rows"
     :listConfig="listConfig"
+    :rowActionHandler="runRowAction"
     @selection-change="onSelectionChange"
     @update-item="onUpdateItem"
     @add="onAdd"
@@ -48,6 +49,9 @@
 // éditée n'est jamais une vraie ressource /api/generic/{resource}, seulement le champ courant.
 import { computed } from 'vue';
 import GenericList from '../GenericList.vue';
+import type { RowAction } from '../genericListRowContext';
+import * as api from '../../services/api';
+import { $gettext } from '../../i18n';
 import { useGenericCache } from '../../composables/useGenericCache';
 
 const props = defineProps<{
@@ -56,6 +60,8 @@ const props = defineProps<{
   widgetParams?: any;
   disabled?: boolean;
   parentRecord?: any;
+  // Ressource de la fiche (GenericForm.vue) : cible des actions par ligne (voir runRowAction).
+  parentResource?: string;
 }>();
 
 const emit = defineEmits<{
@@ -130,8 +136,27 @@ const listConfig = computed(() => ({
     editableInline: false,
     disableAdd: true,
     disableDelete: true,
+    // Ni actions par ligne : un bouton sans effet serait trompeur (voir runRowAction).
+    rowActions: [],
   } : {}),
 }));
+
+// Actions par ligne (listConfig.rowActions, RowAction dans GenericList.vue) : une liste intégrée
+// n'a pas de ressource propre, ses lignes ne sont pas des enregistrements — l'action appelle donc
+// une méthode de l'ENREGISTREMENT DE LA FICHE, avec la ligne en paramètre `row`. La méthode peut
+// renvoyer `{ mutated: [ressources] }` : ces ressources sont signalées modifiées, en plus de celle
+// de la fiche (rechargée, ce qui recalcule la liste).
+async function runRowAction(action: RowAction, item: any) {
+  if (props.disabled) return;
+  if (!props.parentResource || props.parentRecord?.id == null) {
+    throw new Error($gettext("Enregistrez d'abord la fiche."));
+  }
+  const result = await api.callInstanceMethod(props.parentResource, props.parentRecord.id, action.method, { kwargs: { row: item } });
+  const mutated = new Set<string>([props.parentResource, ...((result && Array.isArray(result.mutated)) ? result.mutated : [])]);
+  for (const resource of mutated) {
+    window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: resource } }));
+  }
+}
 
 // En lecture seule (`disabled`), chaque gestionnaire ci-dessous ignore aussi l'événement : double
 // garde, au cas où la liste générique en émettrait un malgré le listConfig forcé plus haut.

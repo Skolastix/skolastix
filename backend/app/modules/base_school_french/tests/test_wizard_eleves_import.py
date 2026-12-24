@@ -225,6 +225,48 @@ class TestImportGroupes:
         assert "NOUVGRP" in result["result_html"]
 
 
+
+def _eleve_sans_classe(structures: str = "") -> bytes:
+    return f"""<BEE_ELEVES><PARAMETRES><UAJ>0750001A</UAJ><ANNEE_SCOLAIRE>2026</ANNEE_SCOLAIRE>
+    <HORODATAGE>01/01/2026 00:00:00</HORODATAGE></PARAMETRES><DONNEES>
+    <STRUCTURES><STRUCTURES_ELEVE ELEVE_ID="1">{structures}</STRUCTURES_ELEVE></STRUCTURES>
+    <ELEVES><ELEVE ELEVE_ID="1"><ID_NATIONAL>NOUVEAU1</ID_NATIONAL><NOM>NOUVEAU</NOM><PRENOM>Inscrit</PRENOM>
+    <CODE_MEF>10010012110</CODE_MEF></ELEVE></ELEVES></DONNEES></BEE_ELEVES>""".encode("utf-8")
+
+
+class TestImportSansClasse:
+    """Élève sans classe (spec.md §6ter) : un nouvel inscrit sans STRUCTURE de type D est créé."""
+
+    def test_eleve_sans_classe_cree(self, db_session):
+        _wizard().rpc_import(
+            db_session, students_file=_upload_bytes(_eleve_sans_classe()), parents_file=_minimal_responsables_upload(),
+            import_students=True,
+        )
+        student = db_session.query(Student).filter(Student.national_id == "NOUVEAU1").one()
+        assert student.division_id is None
+        assert student.mef.code_national == "10010012110"
+
+    def test_le_bilan_annonce_les_eleves_sans_classe(self, db_session):
+        result = _wizard().rpc_import(
+            db_session, students_file=_upload_bytes(_eleve_sans_classe()), parents_file=_minimal_responsables_upload(),
+            import_students=True,
+        )
+        assert "dont 1 sans classe" in result["result_html"]
+
+    def test_un_import_ulterieur_lui_donne_sa_classe(self, db_session):
+        _wizard().rpc_import(
+            db_session, students_file=_upload_bytes(_eleve_sans_classe()), parents_file=_minimal_responsables_upload(),
+            import_students=True,
+        )
+        avec_classe = _eleve_sans_classe("<STRUCTURE><CODE_STRUCTURE>6E1</CODE_STRUCTURE><TYPE_STRUCTURE>D</TYPE_STRUCTURE></STRUCTURE>")
+        _wizard().rpc_import(
+            db_session, students_file=_upload_bytes(avec_classe), parents_file=_minimal_responsables_upload(),
+            import_students=True,
+        )
+        student = db_session.query(Student).filter(Student.national_id == "NOUVEAU1").one()
+        assert student.division.code == "6E1"
+
+
 class TestImportOptions:
     def test_cree_le_voeu_de_specialite(self, db_session):
         _wizard().rpc_import(db_session, students_file=_eleves_upload(), parents_file=_minimal_responsables_upload(), import_students=True, import_options=True)

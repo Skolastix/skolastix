@@ -2219,3 +2219,19 @@ msgstr "In Safari: File menu, then “Add to Dock”."
 #: src/services/pwa.ts
 msgid "Dans le menu du navigateur, choisissez « Installer l'application » (ou l'icône d'installation de la barre d'adresse). Si rien n'est proposé, Skolastix est peut-être déjà installé, ou l'adresse n'est pas sécurisée (HTTPS)."
 msgstr "In the browser menu, choose “Install app” (or the install icon in the address bar). If nothing is offered, Skolastix may already be installed, or the address is not secure (HTTPS)."
+
+#: src/components/GenericListRow.vue
+msgid "%{action} « %{name} »"
+msgstr "%{action} “%{name}”"
+
+#: src/components/SaveConfirmationDialog.vue
+msgid "Confirmer l'enregistrement"
+msgstr "Confirm save"
+
+#: src/components/widgets/ListPreviewField.vue
+msgid "Enregistrez d'abord la fiche."
+msgstr "Save the record first."
+
+#: src/services/api.ts
+msgid "Enregistrement annulé."
+msgstr "Save cancelled."

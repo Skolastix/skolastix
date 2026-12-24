@@ -1,0 +1,77 @@
+/**
+ * Actions par ligne des listes (architecture.md, « Actions par ligne des listes ») : un bouton par
+ * action déclarée dans listConfig.rowActions, montré seulement pour les lignes qui satisfont son
+ * domaine ; un clic appelle la méthode sur l'enregistrement de la ligne, ou passe par le
+ * gestionnaire du parent (liste intégrée).
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+
+const callInstanceMethod = vi.fn(async () => ({ status: 'ok' }));
+
+vi.mock('../services/api', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  fetchWhoAmICached: async () => ({ id: 7, capabilities: { export: false, import: false } }),
+  fetchGenericActions: async () => [],
+  fetchAllGenericItems: async () => ({ items: [], total: 0 }),
+  callInstanceMethod: (...args: any[]) => callInstanceMethod(...(args as [])),
+}));
+
+import GenericList from './GenericList.vue';
+
+const ITEMS = [
+  { id: 1, name: 'Maths 4B', placed: true },
+  { id: 2, name: 'ULIS', placed: false },
+];
+
+const ACTION = { id: 'assign', label: 'Affecter', method: 'rpc_assign', domain: [['placed', '=', true]] };
+
+async function monter(props: any = {}) {
+  setActivePinia(createPinia());
+  const wrapper = mount(GenericList, {
+    props: {
+      title: 'courses',
+      columns: [{ key: 'name', label: 'Nom' }],
+      fields: [{ key: 'name', label: 'Nom', type: 'text' }] as any,
+      items: ITEMS,
+      listConfig: { disableDelete: true, rowActions: [ACTION] },
+      ...props,
+    },
+    attachTo: document.body,
+    global: { stubs: { GenericWizard: true, DataExportDialog: true, BaseModal: { template: '<div><slot /></div>' } } },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+beforeEach(() => { document.body.innerHTML = ''; callInstanceMethod.mockClear(); });
+
+describe('GenericList — actions par ligne', () => {
+  it('un bouton seulement pour les lignes qui satisfont le domaine', async () => {
+    const w = await monter();
+    const rows = w.findAll('tr.body-tr');
+    expect(rows[0].find('.btn-row-action').text()).toBe('Affecter');
+    expect(rows[1].find('.btn-row-action').exists()).toBe(false);
+  });
+
+  it('appelle la méthode sur l’enregistrement de la ligne et signale la ressource modifiée', async () => {
+    const mutated = vi.fn();
+    window.addEventListener('resource:mutated', mutated);
+    const w = await monter();
+    await w.find('.btn-row-action').trigger('click');
+    await flushPromises();
+    expect(callInstanceMethod).toHaveBeenCalledWith('courses', 1, 'rpc_assign');
+    expect(mutated).toHaveBeenCalled();
+    window.removeEventListener('resource:mutated', mutated);
+  });
+
+  it('passe par le gestionnaire du parent quand il est fourni (liste intégrée)', async () => {
+    const handler = vi.fn(async () => {});
+    const w = await monter({ rowActionHandler: handler });
+    await w.find('.btn-row-action').trigger('click');
+    await flushPromises();
+    expect(handler).toHaveBeenCalledWith(ACTION, ITEMS[0]);
+    expect(callInstanceMethod).not.toHaveBeenCalled();
+  });
+});

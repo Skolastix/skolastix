@@ -1,5 +1,5 @@
 """
-Relais de l'assistant (/api/llm, lot 1 de specs/reflexion_integration_llm.md) : configuration, droits,
+Relais de l'assistant (/api/llm, lot 1 de specs/archive/reflexion_integration_llm.md) : configuration, droits,
 relais vers un faux fournisseur, erreurs, journal sans contenu, installation du module.
 """
 import json

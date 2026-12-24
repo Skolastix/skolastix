@@ -385,6 +385,9 @@
                         },
                         "week_type": {
                           "visibleByDefault": false
+                        },
+                        "detached_student_ids": {
+                          "visibleByDefault": false
                         }
                       }
                     }
@@ -417,7 +420,8 @@
                                     "class_part_ids",
                                     "non_teaching_staff_ids",
                                     "material_ids",
-                                    "classroom_requirement_ids"
+                                    "classroom_requirement_ids",
+                                    "detached_student_ids"
                                   ]
                                 }
                               ]
@@ -639,6 +643,64 @@
                     }
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "id": "student_course_adjustments_setting",
+            "icon": "backpack",
+            "title": "Aménagements",
+            "layout": "VERTICAL",
+            "panels": [
+              {
+                "id": "student_course_adjustments_list",
+                "component": "GenericList",
+                "resourceKey": "student_course_adjustments",
+                "width": "60%",
+                "listConfig": {
+                  "editableInline": false,
+                  "groupBy": [
+                    "student_id"
+                  ],
+                  "columns": {
+                    "student_id": {
+                      "visibleByDefault": true
+                    },
+                    "course_id": {
+                      "visibleByDefault": true
+                    },
+                    "mode": {
+                      "visibleByDefault": true
+                    },
+                    "accompaniment_project_id": {
+                      "visibleByDefault": true
+                    },
+                    "effective_begin_date": {
+                      "visibleByDefault": true
+                    },
+                    "effective_end_date": {
+                      "visibleByDefault": true
+                    },
+                    "state": {
+                      "visibleByDefault": true
+                    },
+                    "begin_date": {
+                      "visibleByDefault": false
+                    },
+                    "end_date": {
+                      "visibleByDefault": false
+                    },
+                    "comment": {
+                      "visibleByDefault": false
+                    }
+                  }
+                }
+              },
+              {
+                "id": "student_course_adjustments_form",
+                "component": "GenericForm",
+                "resourceKey": "student_course_adjustments",
+                "width": "40%"
               }
             ]
           }
@@ -1635,6 +1697,24 @@
           ]
         ],
         "screen": "courses_list_tab"
+      },
+      {
+        "id": "unaccompanied_projects",
+        "type": "counter",
+        "sequence": 45,
+        "step": "placement",
+        "severity": "warning",
+        "title": "Projets d'accompagnement dont des cours n'ont aucun accompagnant",
+        "resourceKey": "student_accompaniment_projects",
+        "domain": [
+          [
+            "unaccompanied_course_count",
+            ">",
+            0
+          ]
+        ],
+        "screen": "accompaniment_projects_setting",
+        "deferred": true
       },
       {
         "id": "unventilated_composed_courses",

@@ -1,5 +1,5 @@
 """
-Ce que l'assistant sait sans lire la base (voir specs/reflexion_integration_llm.md §6.H et §6.K) :
+Ce que l'assistant sait sans lire la base (voir specs/archive/reflexion_integration_llm.md §6.H et §6.K) :
 
 - **skills** : procédures métier livrées par les modules (`<module>/llm/skills/*.md`, en-tête `name` et
   `description`), servies seulement pour les modules chargés et actifs dans la base ;

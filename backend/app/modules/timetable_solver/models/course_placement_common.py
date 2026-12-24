@@ -137,6 +137,65 @@ class GroupDemandData:
     group_leaf_ids: List[int] = field(default_factory=list)
 
 
+# Bornes ouvertes d'une ligne d'élève détaché (pas de date de début ou de fin), en jours ordinaux
+# (date.toordinal()) : les deux moteurs comparent des entiers, jamais des dates.
+DETACHED_OPEN_BEGIN = 0
+DETACHED_OPEN_END = 99_999_999
+
+
+@dataclass
+class DetachedStudentData:
+    """
+    Un élève détaché dans un cours (spec.md, « Élèves détachés et aménagements d'emploi du
+    temps »), avec la période de sa ligne : deux cours où le même élève est détaché ne se
+    chevauchent pas, PENDANT les jours où ses deux lignes sont actives (règle stricte « Conflit
+    d'élève détaché »). Les jours sont des ordinaux (DETACHED_OPEN_* pour une borne ouverte).
+    """
+    student_id: int
+    begin_day: int = DETACHED_OPEN_BEGIN
+    end_day: int = DETACHED_OPEN_END
+
+
+def detached_students_overlap(entries_a: List[DetachedStudentData], entries_b: List[DetachedStudentData]) -> bool:
+    """Même élève, et périodes des deux lignes qui ont au moins un jour commun."""
+    for a in entries_a:
+        for b in entries_b:
+            if a.student_id == b.student_id and a.begin_day <= b.end_day and b.begin_day <= a.end_day:
+                return True
+    return False
+
+
+def gather_detached_students(db: Session) -> dict:
+    """
+    Élèves détachés de chaque cours de PREMIER NIVEAU (le seul que le solveur place) : ceux du cours
+    lui-même et ceux de ses cours enfants, comme la cascade des autres ressources vers le parent
+    (Course._cascade_resources_to_parent). Une ligne vise toujours un cours réel (simple ou enfant).
+    """
+    from backend.app.modules.timetable_base.models.student_course_adjustment import (
+        StudentCourseAdjustment, StudentCourseAdjustmentMode,
+    )
+
+    parent_of = dict(db.execute(select(Course.id, Course.parent_id)).all())
+
+    def top_level(course_id: int) -> int:
+        seen = set()
+        while parent_of.get(course_id) is not None and course_id not in seen:
+            seen.add(course_id)
+            course_id = parent_of[course_id]
+        return course_id
+
+    by_course: dict = {}
+    lines = db.execute(select(StudentCourseAdjustment).filter(StudentCourseAdjustment.mode == StudentCourseAdjustmentMode.DETACHED)).scalars().all()
+    for line in lines:
+        begin, end = line.effective_begin_date, line.effective_end_date
+        by_course.setdefault(top_level(line.course_id), []).append(DetachedStudentData(
+            student_id=line.student_id,
+            begin_day=begin.toordinal() if begin else DETACHED_OPEN_BEGIN,
+            end_day=end.toordinal() if end else DETACHED_OPEN_END,
+        ))
+    return by_course
+
+
 @dataclass
 class CourseData:
     id: int
@@ -159,6 +218,7 @@ class CourseData:
     period_mask: int = 0
     all_division_ids: List[int] = field(default_factory=list)
     is_full_class: bool = False
+    detached_students: List[DetachedStudentData] = field(default_factory=list)
 
 
 @dataclass
@@ -200,6 +260,7 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     db_constraints = db.execute(select(ResourceConstraint)).scalars().unique().all()
     db_course_constraints = db.execute(select(CourseToCourseConstraint)).scalars().unique().all()
     db_periods = db.execute(select(Period)).scalars().unique().all()
+    detached_by_course = gather_detached_students(db)
 
     teachers_map = {t.id: TeacherData(t.id, t.display_name) for t in db_teachers}
     non_teaching_staffs_map = {s.id: NonTeachingStaffData(s.id, s.first_name, s.last_name) for s in db_non_teaching_staffs}
@@ -496,7 +557,8 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
             is_full_class=(len(c.divisions) > 0 and len(c.groups) == 0 and len(c.class_parts) == 0),
             period_ids=p_ids,
             period_mask=combined_period_mask(period_to_mask, p_ids),
-            duration_minutes=c.duration_minutes
+            duration_minutes=c.duration_minutes,
+            detached_students=detached_by_course.get(c.id, []),
         ))
 
     return CoursePlacementProblemData(

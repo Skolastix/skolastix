@@ -10,7 +10,7 @@ use pyo3::prelude::*;
 
 use klepsydrix_solver_core::course_placement::{
     ClassPartLinkInput, CourseInput, CourseToCourseConstraintInput, DivisionInput, GroupDemandInput,
-    PreferenceInput, ResourceConstraintInput, Schedule, ScheduleInput, TimeslotInput, MANAGER,
+    DetachedStudent, PreferenceInput, ResourceConstraintInput, Schedule, ScheduleInput, TimeslotInput, MANAGER,
 };
 use klepsydrix_solver_core::course_placement::quality::{placement_issues, timetable_quality, QualityProfile};
 use solverforge::{analyze, SolverEvent};
@@ -118,6 +118,9 @@ struct PyCourse {
     week_type_range: Vec<String>,
     teacher_ids: Vec<usize>,
     non_teaching_staff_ids: Vec<usize>,
+    // `[(student_id, begin_day, end_day)]` — toujours fourni par l'appelant Python (pas de
+    // défaut à cette frontière PyO3, voir `pedagogic_weight_total` plus bas).
+    detached_students: Vec<(usize, i64, i64)>,
     division_ids: Vec<usize>,
     all_division_ids: Vec<usize>,
     leaf_classroom_ids: Vec<usize>,
@@ -149,6 +152,11 @@ impl From<PyCourse> for CourseInput {
             week_type_range: c.week_type_range,
             teacher_ids: c.teacher_ids,
             non_teaching_staff_ids: c.non_teaching_staff_ids,
+            detached_students: c
+                .detached_students
+                .into_iter()
+                .map(|(student_id, begin_day, end_day)| DetachedStudent { student_id, begin_day, end_day })
+                .collect(),
             division_ids: c.division_ids,
             all_division_ids: c.all_division_ids,
             leaf_classroom_ids: c.leaf_classroom_ids,
@@ -434,7 +442,7 @@ fn score_course_placement(
 fn course_placement_quality(
     timeslots: Vec<PyTimeslot>,
     courses: Vec<PyCourse>,
-    profiles: Vec<(usize, usize, Vec<usize>)>,
+    profiles: Vec<(usize, usize, Vec<usize>, Vec<usize>, Vec<usize>)>,
     preferences: Vec<PyPreference>,
     class_part_links: Vec<PyClassPartLink>,
     teacher_ids: Vec<usize>,
@@ -449,7 +457,9 @@ fn course_placement_quality(
     );
     let profiles: Vec<QualityProfile> = profiles
         .into_iter()
-        .map(|(id, division_id, class_part_ids)| QualityProfile { id, division_id, class_part_ids })
+        .map(|(id, division_id, class_part_ids, added_course_ids, removed_course_ids)| QualityProfile {
+            id, division_id, class_part_ids, added_course_ids, removed_course_ids,
+        })
         .collect();
     let report = timetable_quality(&schedule, &profiles);
     (report.teachers, report.profiles)

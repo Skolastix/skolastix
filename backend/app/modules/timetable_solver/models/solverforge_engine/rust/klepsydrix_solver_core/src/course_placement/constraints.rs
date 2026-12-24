@@ -82,6 +82,15 @@ fn check_non_teaching_staff_overlap(c1_staff_ids: &[usize], c2_staff_ids: &[usiz
     c1_staff_ids.iter().any(|s1| c2_staff_ids.contains(s1))
 }
 
+/// Miroir exact de `constraints.py::_check_detached_student_overlap` : même élève détaché dans
+/// les deux cours, ET périodes de ses deux lignes qui se recouvrent — la seule condition propre à
+/// cette ressource (spec.md, « Élèves détachés et aménagements d'emploi du temps »).
+fn check_detached_student_overlap(c1: &[DetachedStudent], c2: &[DetachedStudent]) -> bool {
+    c1.iter().any(|s1| {
+        c2.iter().any(|s2| s1.student_id == s2.student_id && s1.begin_day <= s2.end_day && s2.begin_day <= s1.end_day)
+    })
+}
+
 /// Miroir exact de `constraints.py::_check_division_overlap` — même remarque que
 /// `check_non_teaching_staff_overlap` ci-dessus (duplication délibérée, fidèle à l'original).
 fn check_division_overlap(c1_division_ids: &[usize], c2_division_ids: &[usize]) -> bool {
@@ -179,7 +188,7 @@ use solverforge::stream::joiner::{equal_bi, equal_on, filtering_on};
 use solverforge::stream::relational::{operator::Pair, Leaf};
 
 use crate::course_placement::domain::{
-    ClassPartLink, Course, CourseToCourseConstraint, Division, GroupDemand, Preference,
+    ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division, GroupDemand, Preference,
     ResourceConstraint, Schedule, Teacher, Timeslot,
 };
 
@@ -287,6 +296,51 @@ pub fn non_teaching_staff_conflict() -> impl IncrementalConstraint<Schedule, Har
         })
         .penalize(HardMediumSoftScore::of_hard(1000))
         .named("Non-teaching staff conflict")
+}
+
+/// Miroir de `constraints.py::detached_student_conflict` — copie structurelle exacte de
+/// `non_teaching_staff_conflict` ci-dessus, dernier filtre seul changé
+/// (`check_detached_student_overlap`). La règle de priorité reste hors du moteur : un cours où
+/// l'élève est détaché n'est jamais comparé aux cours de sa classe.
+pub fn detached_student_conflict() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::courses())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |left: &Course, right: &Course| left.id < right.id,
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, Course>, Leaf<'_, Course>>| row.left.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Pair<Leaf<'_, Course>, Leaf<'_, Course>>, Leaf<'_, Timeslot>>| {
+                    row.left.right.entity.timeslot_idx
+                },
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
+            left_ts.day_of_week == right_ts.day_of_week
+                && weeks_overlap(left.week_type(), right.week_type())
+                && periods_overlap(left.period_mask, right.period_mask)
+                && hierarchy_overlap(
+                    left.id as i64, left.parent_id.map(|p| p as i64),
+                    right.id as i64, right.parent_id.map(|p| p as i64),
+                )
+                && courses_overlap_in_time(
+                    Some(left_ts.minutes_from_midnight), left.duration_minutes,
+                    Some(right_ts.minutes_from_midnight), right.duration_minutes,
+                )
+                && check_detached_student_overlap(&left.detached_students, &right.detached_students)
+        })
+        .penalize(HardMediumSoftScore::of_hard(1000))
+        .named("Detached student conflict")
 }
 
 /// Miroir de `constraints.py::division_conflict` — copie structurelle exacte de
@@ -4269,6 +4323,41 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             subject_max_hours_per_day_optional(),
             subject_max_hours_per_half_day_mandatory(),
             subject_max_hours_per_half_day_optional(),
+            // Ici plutôt qu'à côté de `non_teaching_staff_conflict` : le premier groupe est plein
+            // (32 éléments, limite de `impl_constraint_set_for_tuple!`, voir ci-dessus).
+            detached_student_conflict(),
         ),
     )
+}
+
+/// Condition propre à `detached_student_conflict` (spec.md, « Élèves détachés ») : même élève ET
+/// périodes des deux lignes qui se recouvrent. Le reste de la règle (jour, semaine, période du
+/// cours, hiérarchie, chevauchement horaire) est partagé avec les autres conflits de ressources et
+/// déjà couvert ; la parité avec Timefold est vérifiée par `test_solver.py`.
+#[cfg(test)]
+mod detached_student_tests {
+    use super::check_detached_student_overlap;
+    use crate::course_placement::domain::DetachedStudent;
+
+    fn line(student_id: usize, begin_day: i64, end_day: i64) -> DetachedStudent {
+        DetachedStudent { student_id, begin_day, end_day }
+    }
+
+    #[test]
+    fn same_student_with_overlapping_lines_conflicts() {
+        assert!(check_detached_student_overlap(&[line(1, 0, 99_999_999)], &[line(1, 0, 99_999_999)]));
+        assert!(check_detached_student_overlap(&[line(1, 10, 20)], &[line(1, 20, 30)]));
+    }
+
+    #[test]
+    fn disjoint_line_periods_do_not_conflict() {
+        // Septembre à février dans un cours, mars à juin dans un autre au même créneau.
+        assert!(!check_detached_student_overlap(&[line(1, 10, 19)], &[line(1, 20, 30)]));
+    }
+
+    #[test]
+    fn different_students_or_no_student_do_not_conflict() {
+        assert!(!check_detached_student_overlap(&[line(1, 0, 99)], &[line(2, 0, 99)]));
+        assert!(!check_detached_student_overlap(&[], &[line(2, 0, 99)]));
+    }
 }

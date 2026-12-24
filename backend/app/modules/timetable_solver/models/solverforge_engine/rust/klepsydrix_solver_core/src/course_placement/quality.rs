@@ -23,13 +23,22 @@ use super::domain::{Course, Schedule, Timeslot};
 
 const COURSES_DESCRIPTOR_INDEX: usize = 0;
 
-/// Un profil d'élèves : tous les élèves d'une même classe qui suivent les mêmes parties de classe
-/// ont le même emploi du temps. `id` est libre (choisi par l'appelant).
+/// Un profil d'élèves : tous les élèves d'une même classe qui suivent les mêmes parties de classe,
+/// avec les mêmes aménagements, ont le même emploi du temps. `id` est libre (choisi par
+/// l'appelant). `added_course_ids` : cours (de premier niveau) où ces élèves sont détachés ;
+/// `removed_course_ids` : cours de leur structure qu'ils ne suivent pas (spec.md, « Élèves
+/// détachés et aménagements d'emploi du temps »). La règle de priorité n'a pas à être appliquée
+/// ici : le trou ne dépend que de la réunion des heures occupées, et un cours où l'élève est
+/// détaché couvre de toute façon la plage commune.
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct QualityProfile {
     pub id: usize,
     pub division_id: usize,
     pub class_part_ids: Vec<usize>,
+    #[serde(default)]
+    pub added_course_ids: Vec<usize>,
+    #[serde(default)]
+    pub removed_course_ids: Vec<usize>,
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -45,6 +54,12 @@ pub struct QualityReport {
 /// classe (`class_part_ids`, qui comprend celles des groupes du cours — voir
 /// `course_placement_common.py`).
 pub fn profile_attends(profile: &QualityProfile, course: &Course) -> bool {
+    if profile.added_course_ids.contains(&course.id) {
+        return true;
+    }
+    if profile.removed_course_ids.contains(&course.id) {
+        return false;
+    }
     course.division_ids.contains(&profile.division_id)
         || course.class_part_ids.iter().any(|cp| profile.class_part_ids.contains(cp))
 }
@@ -148,4 +163,44 @@ pub fn placement_issues(schedule: &Schedule) -> Vec<PlacementIssue> {
         director.do_change(COURSES_DESCRIPTOR_INDEX, idx, |s| s.courses[idx].timeslot_idx = Some(timeslot_idx));
     }
     issues
+}
+
+/// Profil d'élèves aménagé (spec.md, « Élèves détachés ») : un cours ajouté est suivi même hors de
+/// la structure, un cours retiré ne l'est plus même s'il vise la classe.
+#[cfg(test)]
+mod tests {
+    use super::{profile_attends, QualityProfile};
+    use crate::course_placement::domain::Course;
+
+    fn course(id: usize, division_ids: Vec<usize>) -> Course {
+        Course {
+            id, parent_id: None, subject_id: None, duration_minutes: 60, period_mask: 0,
+            week_type_range: vec!["W".to_string()], week_type_choices: vec![0], week_type_choice_idx: Some(0),
+            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![],
+            division_ids, all_division_ids: vec![], leaf_classroom_ids: vec![],
+            class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
+            pedagogic_weight_total_x10: 0, original_timeslot_idx: None, is_pinned: false,
+            timeslot_idx: None,
+        }
+    }
+
+    fn profile(added: Vec<usize>, removed: Vec<usize>) -> QualityProfile {
+        QualityProfile { id: 1, division_id: 7, class_part_ids: vec![], added_course_ids: added, removed_course_ids: removed }
+    }
+
+    #[test]
+    fn structure_only_without_adjustments() {
+        assert!(profile_attends(&profile(vec![], vec![]), &course(1, vec![7])));
+        assert!(!profile_attends(&profile(vec![], vec![]), &course(2, vec![8])));
+    }
+
+    #[test]
+    fn added_course_is_attended_outside_the_structure() {
+        assert!(profile_attends(&profile(vec![2], vec![]), &course(2, vec![8])));
+    }
+
+    #[test]
+    fn removed_course_is_no_longer_attended() {
+        assert!(!profile_attends(&profile(vec![], vec![1]), &course(1, vec![7])));
+    }
 }

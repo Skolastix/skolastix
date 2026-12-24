@@ -1,6 +1,6 @@
 """
 Rejoue le jeu de questions de référence de l'assistant dans un vrai navigateur et écrit un rapport
-(lots 7 et 8 de specs/reflexion_integration_llm.md).
+(lots 7 et 8 de specs/archive/reflexion_integration_llm.md).
 
 L'assistant tourne dans le navigateur (les outils s'exécutent dans l'interface, avec les droits de
 l'utilisateur) : le seul moyen fidèle de l'évaluer est de lui poser les questions dans l'interface. Le

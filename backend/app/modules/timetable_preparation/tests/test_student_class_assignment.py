@@ -258,6 +258,31 @@ class TestApplyClassAssignmentPlan:
         assert result["changed_count"] == moved_to_b  # seuls les élèves déplacés vers div_b ont changé
 
 
+class TestElevesSansClasse:
+    """Élève sans classe (spec.md §6ter) : l'assistant donne leur classe aux élèves qui n'en ont pas."""
+
+    def test_place_les_eleves_sans_classe(self, db_session):
+        _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
+        for i in range(4):
+            Student.create(db_session, {"first_name": f"N{i}", "last_name": "Nouveau", "mef_id": mef.id})
+
+        plan = _compute_class_assignment_plan(db_session, ref_grade.id, _default_criteria())
+        result = _apply_class_assignment_plan(db_session, plan)
+
+        assert result["first_assignment_count"] == 4
+        assert db_session.query(Student).filter(Student.division_id.is_(None)).count() == 0
+        assert db_session.query(Student).filter(Student.division_id == div_a.id).count() == 2
+
+    def test_le_bilan_les_mentionne(self, db_session):
+        _, ref_grade, mef, (div_a, _div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)
+        _make_student(db_session, div_a, mef, first_name="Ancien")
+        Student.create(db_session, {"first_name": "N", "last_name": "Nouveau", "mef_id": mef.id})
+
+        result = WizardStudentClassAssignment(id=1).rpc_generate(db_session, ref_grade.id, **_default_criteria())
+
+        assert "dont <strong>1</strong> qui n'avai(en)t pas encore de classe" in result["result_html"]
+
+
 class TestWizardStudentClassAssignment:
     def test_rpc_preview_is_read_only(self, db_session):
         _, ref_grade, mef, (div_a, div_b) = _make_scaffold(db_session, division_count=2, forecast_per_division=2)

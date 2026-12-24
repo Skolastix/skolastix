@@ -26,6 +26,14 @@ class DivisionTimetable(ModelExtension):
             "icon": "fa-print",
             "report": "timetable_division",
         },
+        {
+            # Une page par élève, aménagements compris (spec.md, « Élèves détachés »).
+            "id": "print_student_timetables",
+            "label": N_("Imprimer les emplois du temps des élèves"),
+            "type": "report",
+            "icon": "fa-print",
+            "report": "timetable_division_students",
+        },
     ]
 
     preferred_classroom_id = mapped_column(Integer, ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, info={"after": "main_teacher_id", "label": N_("Salle préférée")})
