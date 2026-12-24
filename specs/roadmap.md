@@ -39,7 +39,7 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
     - Sites distants : temps de trajet entre sites, changement de site aux seules pauses, nombre
       maximal de changements de site par jour et par semaine (enseignants, classes), site d'un
       cours déduit de ses salles (un seul site par groupe de salles) — spécifié le 2026-12-24,
-      non implémenté (`spec.md`, BR-007, cinq lots ; tous les choix tranchés)
+      lot 1 (données et saisie) fait le 2026-12-24, lots 2 à 5 à faire (`spec.md`, BR-007)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

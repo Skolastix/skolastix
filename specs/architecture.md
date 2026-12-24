@@ -5415,8 +5415,9 @@ contraintes du même calcul de placement. Ces choix gardent les calculs bornés 
   expression génératrice. Tests : `test_half_board_engines.py` (scénarios dans les deux moteurs,
   parité, vraie résolution), tests unitaires Rust `half_board_tests`.
 
-- **Deux modes, un seul code moteur.** Le mode (paramètre système `HALF_BOARD_EVALUATION_MODE`,
-  `auto` / `division` / `students`, commun à la base, lu par `half_board_evaluation_setting`) est
+- **Deux modes, un seul code moteur.** Le mode (paramètre système `CLASS_EVALUATION_MODE`, nommé
+  `HALF_BOARD_EVALUATION_MODE` jusqu'à timetable_base 1.9.0, `auto` / `division` / `students`,
+  commun à la base et aux sites distants de BR-007, lu par `class_evaluation_setting`) est
   résolu une fois par la collecte, pour l'établissement de chaque classe, et seule la collecte en
   dépend
   (`course_placement_common.py`). En mode « par classe », chaque classe donne un seul « profil » :

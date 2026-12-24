@@ -101,6 +101,49 @@ class Classroom(Base):
         if self.ref_classroom_type_id is not None and self.children_classrooms:
             self.update(db, {"ref_classroom_type_id": None})
 
+    def _group_site_error(self, db: Session, group: "Classroom") -> ValueError:
+        from backend.app.modules.timetable_base.models.site import Site
+
+        def site_name(site_id):
+            site = db.get(Site, site_id) if site_id is not None else None
+            return site.name if site is not None else _("sans site")
+
+        return ValueError(_(
+            "La salle « {room} » ({room_site}) ne peut pas appartenir au groupe « {group} » ({group_site}) : "
+            "toutes les salles d'un groupe sont sur le même site. Changez le site du groupe : il s'applique à toutes ses salles.",
+            room=self.name, room_site=site_name(self.site_id), group=group.name, group_site=site_name(group.site_id),
+        ))
+
+    # Un seul site par groupe de salles (spec.md §10, BR-007) : toutes les salles d'un groupe,
+    # sous-groupes compris, ont le même site, ou aucune n'en a. C'est ce qui donne un site connu,
+    # dès le placement, à un cours qui demande un groupe. Les deux méthodes s'exécutent dans
+    # l'ordre alphabétique (_run_constraints) : rattachement d'abord, puis suivi du site.
+    @constrains('parent_classroom_id')
+    def _site_a_join_group(self, db: Session):
+        """Rattachement à un groupe : une salle sans site prend celui du groupe ; une salle d'un
+        autre site (ou un groupe sans site recevant une salle qui en a un) est refusée."""
+        if self.parent_classroom_id is None:
+            return
+        group = db.get(Classroom, self.parent_classroom_id)
+        if group is None or group.site_id == self.site_id:
+            return
+        if self.site_id is None:
+            self.update(db, {"site_id": group.site_id})
+            return
+        raise self._group_site_error(db, group)
+
+    @constrains('site_id')
+    def _site_b_follow_group(self, db: Session):
+        """Changement de site : refusé pour une salle membre d'un groupe d'un autre site ; reporté
+        sur toutes les salles et sous-groupes d'un groupe (récursivement, par leur propre update)."""
+        if self.parent_classroom_id is not None:
+            group = db.get(Classroom, self.parent_classroom_id)
+            if group is not None and group.site_id != self.site_id:
+                raise self._group_site_error(db, group)
+        for child in self.children_classrooms:
+            if child.site_id != self.site_id:
+                child.update(db, {"site_id": self.site_id})
+
     @constrains('capacity', 'parent_classroom_id')
     def _validate_capacity_homogeneity(self, db: Session):
         """Toutes les salles d'un même groupe (mêmes enfants directs d'un même parent) doivent

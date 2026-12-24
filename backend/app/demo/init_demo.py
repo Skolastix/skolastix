@@ -584,6 +584,24 @@ def seed_demo_data():
                 _insert_closure_row(sci_group_id, leaf_id, 2)
             db.commit()
 
+        # 11ter. Sites distants (spec.md BR-007) : la cité scolaire a deux bâtiments, le collège
+        # (salles 101 à 105) et le lycée (salles 106 à 110 et groupe « Salles science » entier, un
+        # seul site par groupe), à 10 minutes à pied, changement permis à tout moment. Le collège
+        # est créé en premier : la ligne de trajet range les deux sites dans l'ordre de leurs
+        # identifiants (SiteTravelTime, contrainte from_site_id < to_site_id).
+        db.execute(text("INSERT INTO sites (code, name, color) VALUES ('CLG', 'Bâtiment collège', '#0F766E')"))
+        db.execute(text("INSERT INTO sites (code, name, color) VALUES ('LYC', 'Bâtiment lycée', '#B45309')"))
+        db.commit()
+        clg_site_id = db.execute(text("SELECT id FROM sites WHERE code = 'CLG'")).scalar()
+        lyc_site_id = db.execute(text("SELECT id FROM sites WHERE code = 'LYC'")).scalar()
+        db.execute(text("UPDATE classrooms SET site_id = :site_id WHERE school_id = :school_id"), {"site_id": clg_site_id, "school_id": clg_id})
+        db.execute(text("UPDATE classrooms SET site_id = :site_id WHERE school_id = :school_id"), {"site_id": lyc_site_id, "school_id": lyc_id})
+        db.execute(text(
+            "INSERT INTO site_travel_times (from_site_id, to_site_id, duration_minutes, teacher_change_moment, division_change_moment) "
+            "VALUES (:a, :b, 10, 'anytime', 'anytime')"
+        ), {"a": min(clg_site_id, lyc_site_id), "b": max(clg_site_id, lyc_site_id)})
+        db.commit()
+
         # 12. Création d'une suite de cours & sessions (simple / complexes / co-enseignements)
         # Chaque classe a au moins 4 cours de base
         course_count = 0

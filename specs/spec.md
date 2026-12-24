@@ -1264,7 +1264,7 @@ deux niveaux (hard, soft).
 >
 > Le mode « par classe » est **prudent** : il garantit que tout le monde peut déjeuner, mais il est plus contraignant que la réalité. Une classe dédoublée au midi (G1 en cours de 11h30 à 12h30, G2 de 12h30 à 13h30) est en défaut, alors que chaque élève a un service libre ; et une classe compte pour tout son effectif, externes compris. Le mode « par élèves » lève ces deux excès, à condition que la répartition soit à jour.
 >
-> **Choix du mode : un réglage visible.** Le mode est un paramètre système, un seul pour toute la base : **Paramètres > Config globale**, « [Demi-pension] : mode d'évaluation des classes » (`HALF_BOARD_EVALUATION_MODE`). Ce réglage vaut aussi pour les règles de trajet entre sites (**BR-007**, « Classes : par classe ou par élèves ») : il sera renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) au lot 1 de BR-007, sans changer de valeur. Trois valeurs :
+> **Choix du mode : un réglage visible.** Le mode est un paramètre système, un seul pour toute la base : **Paramètres > Config globale**, « [Demi-pension] : mode d'évaluation des classes » (`HALF_BOARD_EVALUATION_MODE`). Ce réglage vaut aussi pour les règles de trajet entre sites (**BR-007**, « Classes : par classe ou par élèves ») : il est renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) depuis le lot 1 de BR-007 (timetable_base 1.9.0), sans changer de valeur. Trois valeurs :
 > - **Automatique** (par défaut) : le mode se déduit des données, à chaque évaluation, **établissement par établissement**. C'est le mode « par élèves » pour un établissement qui compte au moins un élève et **aucun élève sans classe** (un élève sans classe appartient à l'établissement de son MEF), le mode « par classe » sinon. Tant que la rentrée n'est pas faite (élèves pas encore importés, ou importés mais pas encore affectés à une classe), le calcul reste donc prudent ; il devient précis de lui-même une fois les classes peuplées. Dans une cité scolaire, le collège peut ainsi être évalué par élèves pendant que le lycée, pas encore réparti, l'est encore par classe ;
 > - **Par classe** : force le mode prudent pour tous les établissements, par exemple tant que la répartition des élèves dans les groupes n'est pas terminée ;
 > - **Par élèves** : force le mode précis pour tous les établissements.
@@ -1345,7 +1345,7 @@ deux niveaux (hard, soft).
 > 18. **Given** le réglage « Automatique » et un établissement dont tous les élèves ont une classe, **When** le score est calculé, **Then** la demi-pension est évaluée par élèves ; **Given** au moins un élève sans classe, **Then** elle est évaluée par classe. **Given** le réglage « Par classe », **When** tous les élèves ont une classe, **Then** elle reste évaluée par classe. Dans tous les cas, l'assistant « Placement automatique » affiche le mode retenu et sa raison, et le score, l'aide au placement et le calcul utilisent le même mode.
 
 **BR-007: Sites distants — temps de trajet et changements de site**
-> **Nature : 🔴 Hard Rule (Stricte), active dès qu'une donnée de site la déclenche** (un temps de trajet, un moment de changement « aux pauses » ou un nombre maximal de changements) — *spécifiée le 2026-12-24, non implémentée ; choix tranchés le 2026-12-24 (en fin de règle).*
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'une donnée de site la déclenche** (un temps de trajet, un moment de changement « aux pauses » ou un nombre maximal de changements) — *spécifiée le 2026-12-24 ; lot 1 (données et saisie) livré le 2026-12-24 avec timetable_base 1.9.0, lots 2 à 5 à faire ; choix tranchés le 2026-12-24 (en fin de règle).*
 >
 > **Besoin** : un établissement réparti sur plusieurs sites (bâtiments éloignés, annexe, gymnase municipal, lycée professionnel associé) doit laisser à un enseignant ou à une classe le temps d'aller d'un site à l'autre entre deux cours, et limiter le nombre de ces déplacements. Sans cette règle, le calcul automatique peut placer un cours au site principal de 9h00 à 10h00 puis un cours à l'annexe à 10h00, et l'enseignant comme la classe arrivent en retard.
 >
@@ -1413,7 +1413,7 @@ deux niveaux (hard, soft).
 >
 > **Mise en œuvre en cinq lots.** Chaque lot livre son code, ses tests, ses traductions et sa documentation, et laisse la base cohérente et l'application utilisable. Ordre : 1 → 2 → 3 → 4 ; le lot 5 ne dépend que du lot 1. Tant que le lot 3 n'est pas livré, les données de site n'ont aucun effet sur le calcul.
 >
-> **Lot 1 — Données et saisie** (module timetable_base). *À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
+> **Lot 1 — Données et saisie** (module timetable_base). *Fait le 2026-12-24 (timetable_base 1.9.0, migration `v1_9_0/pre_sites.py`, tests `backend/tests/test_sites.py`). À la fin : tout se saisit, le calcul n'en tient pas encore compte.* Ce qui existe déjà et reste tel quel : les tables `sites` (code, nom) et `site_travel_times` (couple de sites, durée de 0 à 180 minutes, une ligne par couple avec `from_site_id < to_site_id`), le site d'une salle (`Classroom.site_id`, déjà dans la fiche Salle), la table unique `ResourceConstraint` dont les colonnes servent aux enseignants comme aux classes, et le mécanisme des paramètres système. À faire :
 > - `Site.color` (couleur facultative, même sélecteur que la couleur des alternances) ;
 > - `SiteTravelTime` : les colonnes `teacher_change_moment` et `division_change_moment` (« À tout moment », par défaut, ou « Aux pauses ») ; les libellés « Site A » / « Site B » au lieu de « départ » / « arrivée » ; les deux sites rangés dans l'ordre avant l'enregistrement (aujourd'hui, une saisie dans l'autre ordre se heurte à une erreur brute de la base) ;
 > - `ResourceConstraint` : `max_site_changes_per_day` et `max_site_changes_per_week` (entiers facultatifs, vide = pas de limite) ; suppression de `max_travel_trips_per_day` et du type de ressource `Site` (jamais saisis) ;
@@ -1707,7 +1707,7 @@ Un créneau de repas de l'établissement, pendant lequel les élèves et les ens
 *   `capacity` : nombre maximal d'élèves accueillis par ce service (Entier, optionnel, vide = pas de limite). Compte des élèves, jamais les enseignants : l'effectif prévisionnel des classes en mode « par classe », les demi-pensionnaires et internes qui déjeunent ce jour-là en mode « par élèves » (BR-006, règle 2). C'est une donnée physique (les places du réfectoire, ou ce que la cuisine sert en un service) : pour une fréquentation égale entre les services, on active l'équilibrage (paramètre ci-dessous) plutôt que de serrer les capacités.
 
 **Paramètres système de la demi-pension** (`SystemSetting`, **Paramètres > Config globale**, déclarés par le module timetable_base) : communs à toute la base, comme les services, qui n'appartiennent à aucun établissement.
-*   `HALF_BOARD_EVALUATION_MODE` — « [Demi-pension] : mode d'évaluation des classes » : liste déroulante `auto` / `division` / `students` (« Automatique », « Par classe », « Par élèves »), par défaut `auto`. En position « Automatique », chaque établissement est évalué selon ses propres élèves ; une position forcée vaut pour tous. Voir **BR-006**, « Choix du mode ». **Commun avec BR-007** (sites distants), qui pose la même question pour les trajets des classes : renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) au lot 1 de BR-007, par une migration de timetable_base qui conserve la valeur ; il quittera alors le préfixe « [Demi-pension] ».
+*   `HALF_BOARD_EVALUATION_MODE` — « [Demi-pension] : mode d'évaluation des classes » : liste déroulante `auto` / `division` / `students` (« Automatique », « Par classe », « Par élèves »), par défaut `auto`. En position « Automatique », chaque établissement est évalué selon ses propres élèves ; une position forcée vaut pour tous. Voir **BR-006**, « Choix du mode ». **Commun avec BR-007** (sites distants), qui pose la même question pour les trajets des classes : renommé « Mode d'évaluation des classes » (`CLASS_EVALUATION_MODE`) au lot 1 de BR-007, par la migration 1.9.0 de timetable_base qui conserve la valeur.
 *   `HALF_BOARD_BALANCE` — « [Demi-pension] : équilibrer automatiquement les services » : case à cocher (`true` / `false`), par défaut `true`. Voir **BR-006**, « Équilibrage des services ».
 
 Une base neuve reçoit ces deux valeurs à l'installation ; une lecture sans valeur enregistrée retombe sur les mêmes. Jusqu'à la version 1.8.0 de timetable_base, le mode était un champ de l'établissement (`School.half_board_evaluation_mode`) : la mise à niveau le recopie s'il était le même pour tous les établissements (« Automatique » sinon), active l'équilibrage et supprime la colonne.
@@ -2303,7 +2303,7 @@ Modélise pour un établissement donné le découpage hebdomadaire de l'année s
 *   `id` : Clé primaire (Entier)
 *   `code` : Code unique (Chaîne, e.g. "CAMPUS_A")
 *   `name` : Nom du site géographique (Chaîne, e.g. "Campus Nord")
-*   `color` : Couleur du site (Chaîne, code hexadécimal, optionnel), pour colorer les cours selon leur site sur la grille (BR-007, lot 5). *Spécifié le 2026-12-24, non implémenté.*
+*   `color` : Couleur du site (Chaîne, code hexadécimal, optionnel), pour colorer les cours selon leur site sur la grille (BR-007, lot 5). *Champ livré au lot 1 (2026-12-24) ; son usage sur la grille au lot 5.*
 
 Un site sert aux règles de trajet (**BR-007**) à travers le site des salles et des groupes de salles (`Classroom.site_id`) : un cours est sur le site de ses salles. Saisie : **Paramètres > Sites** (BR-007, « Saisie »).
 
@@ -2317,7 +2317,7 @@ Matrice des temps de trajet entre sites : la durée nécessaire pour aller d'un 
 *   `division_change_moment` : Même chose pour une classe (Énumération, mêmes valeurs, par défaut `anytime`)
 *   **Une seule ligne par couple, valable dans les deux sens** (décidé le 2026-12-24) : contrainte `from_site_id < to_site_id` et unicité sur `(from_site_id, to_site_id)`, déjà en place. La durée et les moments valent pour l'aller comme pour le retour ; un trajet plus long dans un sens (une montée à pied) se saisit avec la durée la plus longue. L'écran présente donc « Site A » et « Site B », jamais « départ » et « arrivée », et range les deux sites dans l'ordre attendu quelle que soit la saisie. Sans ligne pour un couple, la durée vaut 0 et le changement est permis à tout moment.
 
-*État actuel (2026-12-24)* : la table existe avec la durée seule ; les deux colonnes de moment et l'écran restent à faire (BR-007, lot 1). Aucun moteur ne la lit.
+*État actuel (2026-12-24)* : colonnes de moment et écran **Paramètres > Sites › Temps de trajet** livrés (BR-007, lot 1) ; les sites saisis dans l'autre ordre sont rangés à l'enregistrement, un second trajet pour le même couple est refusé. Aucun moteur ne la lit encore (lots 2 à 4).
 
 ### 9. Material (Matériel / Équipement)
 *   `id` : Clé primaire (Entier)
@@ -2333,7 +2333,7 @@ Représente une salle physique unique, ou un **groupe de salles** interchangeabl
 *   `capacity` : Capacité maximale d'accueil d'élèves (Entier, optionnel — `NULL` signifie une capacité illimitée, jamais vérifiée par le solveur lors de l'attribution). Toutes les salles d'un même groupe (mêmes enfants directs d'un même parent) doivent être homogènes en capacité : soit toutes à `NULL`, soit toutes à la même valeur numérique — jamais un mélange.
 *   `parent_classroom_id` : Clé étrangère optionnelle vers une autre **Classroom** (Entier, relation N-à-1, suppression du parent → `NULL` sur les enfants plutôt que suppression en cascade) — désigne le groupe dont cette salle ou ce sous-groupe est membre direct. `NULL` pour une salle ou un groupe racine. Une salle devient un **groupe** dès qu'elle reçoit au moins un enfant, et redevient une salle simple dès qu'elle n'en a plus aucun — c'est purement dérivé de la présence d'enfants, pas un champ séparé. Toute tentative de cycle (rattacher une salle comme sa propre descendante, directement ou via un ancêtre commun) est rejetée.
 *   `ref_classroom_type_id` : Clé étrangère optionnelle vers **RefClassroomType** (section 10ter) — le type pédagogique de la salle (ex : Salle scientifique, CDI, Atelier). Réservé aux salles-feuilles : dès qu'une salle gagne son premier enfant (devient un groupe), ce champ est silencieusement remis à `NULL` (jamais un rejet de l'opération de rattachement).
-*   `site_id` : Clé étrangère vers le **Site** géographique (Entier, relation 1-à-N, optionnel). **Un seul site par groupe** (décidé le 2026-12-24, comme EDT) : toutes les salles d'un groupe, sous-groupes compris, ont le même site, ou aucune n'en a. Modifier le site d'un groupe le reporte sur toutes ses salles et sous-groupes ; rattacher à un groupe une salle ou un sous-groupe d'un autre site est refusé (message nommant la salle, son site et celui du groupe), de même que changer le site d'une salle membre d'un groupe. C'est ce qui donne à un cours qui demande un groupe un site connu dès le placement (**BR-007**, « Site d'un cours »). *Règle à implémenter au lot 1 de BR-007 ; une base existante dont un groupe mélange déjà plusieurs sites n'est pas corrigée d'office : les cours qui demandent ce groupe ont un site inconnu jusqu'à la correction.*
+*   `site_id` : Clé étrangère vers le **Site** géographique (Entier, relation 1-à-N, optionnel). **Un seul site par groupe** (décidé le 2026-12-24, comme EDT) : toutes les salles d'un groupe, sous-groupes compris, ont le même site, ou aucune n'en a. Modifier le site d'un groupe le reporte sur toutes ses salles et sous-groupes ; rattacher à un groupe une salle ou un sous-groupe d'un autre site est refusé (message nommant la salle, son site et celui du groupe), de même que changer le site d'une salle membre d'un groupe. C'est ce qui donne à un cours qui demande un groupe un site connu dès le placement (**BR-007**, « Site d'un cours »). Une salle sans site rattachée à un groupe prend le site du groupe (et un groupe sans site refuse une salle qui en a un). *Livré au lot 1 de BR-007 (2026-12-24) ; une base existante dont un groupe mélange déjà plusieurs sites n'est pas corrigée d'office : les cours qui demandent ce groupe auront un site inconnu jusqu'à la correction, que le changement du site du groupe opère d'un coup.*
 *   *Relations hiérarchiques* : `parent_classroom` (le groupe parent, le cas échéant), `children_classrooms` (Liste des salles ou sous-groupes membres directs)
 
 ### 10bis. CourseClassroomRequirement (Exigence de salle d'un cours)
@@ -2432,7 +2432,7 @@ complémentaire), `AT` (atelier), `TD` (travaux dirigés), `AP` (atelier de prat
 ### 15. ResourceConstraint (Contrainte de Ressource)
 L'objet générique portant les contraintes spécifiques à une ressource, définies de manière globale pour toute l'année d'enseignement (sans liaison temporelle avec les périodes).
 *   `id` : Clé primaire (Entier)
-*   `resource_type` : Type de ressource concernée (Chaîne : `Teacher`, `Division`, `Classroom` ; `Site` est appelé à disparaître, voir D)
+*   `resource_type` : Type de ressource concernée (Chaîne : `Teacher`, `Division`, `Classroom` ; `Site` a disparu, voir D)
 *   `resource_id` : Identifiant de la ressource concernée (Entier)
 
 #### Attributs spécifiques dynamiques selon le type de ressource :
@@ -2467,7 +2467,7 @@ Garantit les conditions de service et l'aménagement du temps de travail des pro
 *   **Demi-pension** (voir **BR-006**) :
     *   `half_board_exempt` : case « Pause déjeuner non exigée » — lève pour cet enseignant la règle de demi-pension : le calcul ne lui garantit plus de service libre (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
 
-*   **Sites** (voir **BR-007**, *spécifié le 2026-12-24, non implémenté*) :
+*   **Sites** (voir **BR-007**, *saisie livrée le 2026-12-24 ; pris en compte par le calcul au lot 4*) — groupe « Changements de site maximum » de l'onglet « Contraintes mobiles » :
     *   `max_site_changes_per_day` : Nombre maximum de changements de site par jour (Entier, optionnel ; vide = pas de limite)
     *   `max_site_changes_per_week` : Nombre maximum de changements de site par semaine (Entier, optionnel ; vide = pas de limite)
 
@@ -2496,15 +2496,15 @@ Délimite les conditions de travail des élèves d'une division (classe entière
 *   **Demi-pension** (voir **BR-006**) :
     *   `half_board_exempt` : case « Pause déjeuner non exigée » — lève pour cette classe la règle de demi-pension : le calcul ne lui garantit plus de service libre (Booléen, par défaut `False`). Sans service de demi-pension paramétré, ce champ est sans effet.
 
-*   **Sites** (voir **BR-007**, *spécifié le 2026-12-24, non implémenté*) :
+*   **Sites** (voir **BR-007**, *saisie livrée le 2026-12-24 ; pris en compte par le calcul au lot 4*) — groupe « Changements de site maximum » de l'onglet « Contraintes mobiles » :
     *   `max_site_changes_per_day` : Nombre maximum de changements de site par jour (Entier, optionnel ; vide = pas de limite)
     *   `max_site_changes_per_week` : Nombre maximum de changements de site par semaine (Entier, optionnel ; vide = pas de limite)
 
 *   **Préférences d'Optimisation** (Trous / Permanence des élèves) :
     *   `max_gap_hours_per_week` : Nombre d'heures de trous tolérées par semaine pour la classe (Entier, par défaut `2`)
 
-##### D. Contraintes de site (`resource_type == 'Site'`) — supprimées
-Le champ `max_travel_trips_per_day`, prévu sur une contrainte de type `Site`, ne correspondait à aucun besoin : le nombre de changements de site se limite **par enseignant ou par classe**, pas par site. Il est remplacé par `max_site_changes_per_day` et `max_site_changes_per_week` des contraintes enseignant (§15.A) et classe (§15.C), sans valeur par défaut globale (**BR-007**). Le champ et le type `Site` de `ResourceConstraint` disparaissent au lot 1 de BR-007 (jamais saisis : aucun écran ne les proposait).
+##### D. Contraintes de site (`resource_type == 'Site'`) — supprimées en 1.9.0
+Le champ `max_travel_trips_per_day`, prévu sur une contrainte de type `Site`, ne correspondait à aucun besoin : le nombre de changements de site se limite **par enseignant ou par classe**, pas par site. Il est remplacé par `max_site_changes_per_day` et `max_site_changes_per_week` des contraintes enseignant (§15.A) et classe (§15.C), sans valeur par défaut globale (**BR-007**). Le champ et le type `Site` de `ResourceConstraint` ont disparu au lot 1 de BR-007 (timetable_base 1.9.0 ; jamais saisis : aucun écran ne les proposait).
 
 ### 15bis. SubjectToSubjectConstraint (Contrainte Matière à Matière)
 Sert à définir l'espacement, la succession, la charge horaire maximale et l'ordre hebdomadaire des matières dans l'emploi du temps des élèves. Chaque ligne de contrainte s'applique à un couple de matières (Matière A et Matière B). N'appartenant à aucune des deux, une contrainte se gère dans son propre écran (« Contraintes 2 à 2 ») ; la fiche d'une matière liste en consultation celles où elle figure, en A ou en B (`Subject.subject_constraint_ids`, calculé), chaque ligne renvoyant à l'écran de gestion. **Nature** (`summary`, calculée, jamais stockée) : synthèse en clair des seuls réglages actifs, ex. « Pas Maths juste après EPS », « Vœu — Phys-Chimie et SVT pas la même demi-journée », « Au plus 4h cumulées de Maths et Français par jour » (« Aucune règle active » si rien n'est réglé), traduite dans la langue de l'utilisateur. C'est aussi le nom d'usage de la contrainte (`display_name`, partout où elle est référencée), au lieu de son numéro :

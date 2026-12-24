@@ -1134,6 +1134,24 @@
             "type": "group",
             "string": "Demi-pension",
             "col": 2
+          },
+          {
+            "id": "group_sites",
+            "children": [
+              {
+                "key": "max_site_changes_per_day",
+                "overrideLabel": "Par jour",
+                "readOnly": false
+              },
+              {
+                "key": "max_site_changes_per_week",
+                "overrideLabel": "Par semaine",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Changements de site maximum",
+            "col": 2
           }
         ]
       },
@@ -1358,6 +1376,24 @@
             "type": "group",
             "string": "Demi-pension",
             "col": 2
+          },
+          {
+            "id": "group_sites",
+            "children": [
+              {
+                "key": "max_site_changes_per_day",
+                "overrideLabel": "Par jour",
+                "readOnly": false
+              },
+              {
+                "key": "max_site_changes_per_week",
+                "overrideLabel": "Par semaine",
+                "readOnly": false
+              }
+            ],
+            "type": "group",
+            "string": "Changements de site maximum",
+            "col": 2
           }
         ]
       },
@@ -1540,6 +1576,55 @@
                     "for_divisions": {"visibleByDefault": true},
                     "for_teachers": {"visibleByDefault": true},
                     "capacity": {"visibleByDefault": true}
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sites_setting",
+        "icon": "building",
+        "title": "Sites",
+        "children": [
+          {
+            "id": "sites_tab",
+            "title": "Sites",
+            "panels": [
+              {
+                "id": "sites_list",
+                "component": "GenericList",
+                "resourceKey": "sites",
+                "width": "100%",
+                "listConfig": {
+                  "editableInline": true,
+                  "columns": {
+                    "code": {"visibleByDefault": true},
+                    "name": {"visibleByDefault": true},
+                    "color": {"visibleByDefault": true}
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "site_travel_times_tab",
+            "title": "Temps de trajet",
+            "panels": [
+              {
+                "id": "site_travel_times_list",
+                "component": "GenericList",
+                "resourceKey": "site_travel_times",
+                "width": "100%",
+                "listConfig": {
+                  "editableInline": true,
+                  "columns": {
+                    "from_site_id": {"visibleByDefault": true},
+                    "to_site_id": {"visibleByDefault": true},
+                    "duration_minutes": {"visibleByDefault": true},
+                    "teacher_change_moment": {"visibleByDefault": true},
+                    "division_change_moment": {"visibleByDefault": true}
                   }
                 }
               }

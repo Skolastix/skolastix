@@ -77,7 +77,7 @@ groupes. C'est prudent, mais plus contraignant que la réalité : une classe dé
 demi-groupe en cours pendant chaque service) est pénalisée alors que chaque élève peut déjeuner. Une
 fois les classes peuplées, le logiciel évalue chaque **groupe d'élèves qui suivent les mêmes cours**
 (mode « par élèves »), et ce cas n'est plus pénalisé. Le mode se règle dans Paramètres › Config
-globale, « [Demi-pension] : mode d'évaluation des classes » : « Automatique » (par défaut : par
+globale, « Mode d'évaluation des classes » (le même réglage servira aux sites distants) : « Automatique » (par défaut : par
 élèves, établissement par établissement, dès qu'aucun élève n'est sans classe), « Par classe » ou
 « Par élèves » (alors pour tous les établissements). Les assistants de calcul affichent le mode qui
 va s'appliquer et pourquoi.

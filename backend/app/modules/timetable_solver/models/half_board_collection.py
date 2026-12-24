@@ -11,7 +11,7 @@ Le moteur ne voit jamais les élèves. Il reçoit :
 
 Deux modes, résolus par établissement (`resolve_half_board_mode`, une seule fonction pour le calcul,
 le score, l'aide au placement et le tableau de bord) à partir du paramètre système
-HALF_BOARD_EVALUATION_MODE, commun à la base ; en position « Automatique », chaque établissement est
+CLASS_EVALUATION_MODE, commun à la base ; en position « Automatique », chaque établissement est
 évalué selon ses propres élèves :
 - « par classe » : un profil par classe, tous ses cours (classe entière, parties, groupes), son
   effectif prévisionnel tous les jours ;
@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_base.models.half_board import (
     EVALUATION_MODE_AUTO, EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS, HalfBoardService,
-    half_board_balance_enabled, half_board_evaluation_setting,
+    half_board_balance_enabled, class_evaluation_setting,
 )
 
 # Régimes qui déjeunent sur place (SIECLE `CODE_REGIME`) : demi-pensionnaires et internes, codes
@@ -110,7 +110,7 @@ def resolve_half_board_mode(db: Session, school) -> str:
     classe » sinon.
     """
     from backend.app.modules.base_school.models.student import Student
-    setting = half_board_evaluation_setting(db)
+    setting = class_evaluation_setting(db)
     if setting in (EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS):
         return setting
     students = school_students_query(db, school.id)
@@ -216,7 +216,7 @@ def resolve_half_board_mode_with_reason(db: Session, school) -> tuple[str, str]:
     """Mode effectif et sa raison, en clair, pour l'affichage dans les assistants de calcul."""
     from backend.app.core.i18n import _, ngettext
     from backend.app.modules.base_school.models.student import Student
-    setting = half_board_evaluation_setting(db)
+    setting = class_evaluation_setting(db)
     mode = resolve_half_board_mode(db, school)
     if setting != EVALUATION_MODE_AUTO:
         return mode, _("réglage forcé")

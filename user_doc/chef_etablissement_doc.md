@@ -323,8 +323,8 @@ Sinon, le menu **Paramètres › Demi-pension** liste les **services**, et deux 
   sont des multiples du pas horaire, et un service doit tenir dans les heures d'ouverture de chacun
   de ses jours. Deux services peuvent se chevaucher (11h30-12h30, 12h00-13h00, 12h30-13h30 : une
   heure de repas « glissante »). Les services apparaissent sur la grille par un liseré orangé.
-- **[Demi-pension] : mode d'évaluation des classes** (Config globale) : comment le calcul juge les
-  classes — « Automatique » (par défaut), « Par classe » ou « Par élèves ». Voir
+- **Mode d'évaluation des classes** (Config globale) : comment le calcul juge les classes, pour la
+  demi-pension comme pour les sites distants (§4.6) — « Automatique » (par défaut), « Par classe » ou « Par élèves ». Voir
   [comment_le_logiciel_calcule.md §1.6](comment_le_logiciel_calcule.md) pour la différence ; en
   bref, « par classe » est prudent tant que les élèves ne sont pas répartis, « par élèves » est
   précis une fois les classes et les groupes peuplés, et « Automatique » passe de l'un à l'autre,
@@ -380,6 +380,26 @@ Si l'assistant **Grille horaire** (§4.1) change le pas horaire ou réduit les h
 son étape de confirmation liste les services qui ne seront plus conformes. La grille peut être
 appliquée, mais le calcul automatique refusera de démarrer tant que ces services n'auront pas été
 corrigés ; le tableau de bord les signale.
+
+### 4.6 Sites
+
+Un établissement réparti sur plusieurs bâtiments ou sites (annexe, gymnase municipal, lycée
+professionnel associé) les déclare dans **Paramètres › Sites**, deux onglets :
+
+- **Sites** : code, nom et couleur facultative de chaque site ;
+- **Temps de trajet** : une ligne par couple de sites, valable dans les deux sens — Site A, Site B,
+  durée en minutes (0 à 180) et, pour les enseignants et pour les classes, le moment où le
+  changement de site est permis : « À tout moment » ou « Aux pauses » (seulement si une récréation
+  ou la césure de midi sépare les deux cours). Les deux sites se saisissent dans n'importe quel
+  ordre. Si le trajet est plus long dans un sens (une montée), saisissez la durée la plus longue.
+
+Le site d'une salle se renseigne dans sa fiche (§5.6). Toutes les salles d'un groupe de salles sont
+sur le même site : un cours qui demande un groupe a ainsi un site connu dès le placement. Le nombre
+maximal de changements de site par jour et par semaine se saisit dans les contraintes de chaque
+enseignant et de chaque classe (§7.1, §7.2).
+
+> **Où en est le calcul.** Ces données se saisissent dès maintenant, mais le calcul automatique n'en
+> tient pas encore compte : les règles de trajet arriveront dans une prochaine version.
 
 ## 5. Constituer les données de base (Étape 2)
 
@@ -500,7 +520,9 @@ illimitée), Type de salle (référentiel dédié), Groupe de salle (rattachemen
 
 Points d'attention : une salle qui regroupe des salles filles (« groupe de salles ») ne peut pas
 avoir de type propre ; toutes les salles d'un même groupe doivent partager la même capacité (ou
-être toutes à capacité illimitée). La liste s'affiche sous forme d'arbre pour refléter cette
+être toutes à capacité illimitée) et le même site (ou n'en avoir aucun). Une salle sans site
+rattachée à un groupe prend le site du groupe ; changer le site d'un groupe le change pour toutes
+ses salles ; une salle d'un autre site est refusée (§4.6). La liste s'affiche sous forme d'arbre pour refléter cette
 hiérarchie ; elle montre le nom, la capacité et le type (les autres colonnes s'ajoutent par le sélecteur
 de colonnes).
 
@@ -750,8 +772,9 @@ Tout se saisit dans la fiche de la classe (§5.2), sans écran séparé :
   sélectionnées ;
 - onglet **Contraintes mobiles** : les contraintes numériques — maximum horaire par jour,
   horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine,
-  et la case **Pause déjeuner non exigée** : la classe peut alors avoir cours pendant tous les
-  services de demi-pension d'une journée (§4.5).
+  la case **Pause déjeuner non exigée** : la classe peut alors avoir cours pendant tous les
+  services de demi-pension d'une journée (§4.5), et les **changements de site maximum** par jour et
+  par semaine (§4.6 ; vide : pas de limite).
 
 ### 7.2 Enseignants — vœux et contraintes
 
@@ -765,7 +788,9 @@ Tout se saisit dans la fiche de l'enseignant (§5.4), sans écran séparé :
   (nombre de jours de présence dans l'établissement) et les **plages libres garanties**
   (demi-journées à préserver systématiquement libres). La case **Pause déjeuner non exigée**
   lève pour lui la règle de demi-pension (§4.5) : le calcul ne lui garantit plus de pause
-  déjeuner, par exemple s'il ne travaille que le matin.
+  déjeuner, par exemple s'il ne travaille que le matin. Les **changements de site maximum** par
+  jour et par semaine se règlent comme pour les classes (§4.6). Pour donner la même valeur à
+  plusieurs enseignants, sélectionnez-les dans la liste (modification groupée).
 
 ### 7.3 Personnel non enseignant — vœux
 

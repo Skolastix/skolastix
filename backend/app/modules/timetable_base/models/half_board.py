@@ -1,6 +1,7 @@
 """
 Demi-pension (spec.md BR-006 et §0ter) : les services de repas de l'établissement, à heures fixes,
-et ses deux paramètres système : le mode d'évaluation des classes et l'équilibrage des services.
+et ses deux paramètres système : le mode d'évaluation des classes (commun avec les sites
+distants, BR-007) et l'équilibrage des services.
 
 Un service ne référence pas de créneau (`Timeslot`) : un créneau est un couple (jour, heure), alors
 qu'un service est ouvert plusieurs jours. Il se décrit donc comme un cours, par un début et une durée
@@ -38,21 +39,24 @@ EVALUATION_MODE_OPTIONS = [
 # Paramètres système de la demi-pension (spec.md §0ter), communs à toute la base : les services
 # n'appartiennent à aucun établissement. En position « Automatique », le mode s'évalue pourtant
 # établissement par établissement (voir timetable_solver, half_board_collection.py).
-HALF_BOARD_EVALUATION_MODE = declare_setting(
-    "HALF_BOARD_EVALUATION_MODE", N_("[Demi-pension] : mode d'évaluation des classes"),
+# Commun à la demi-pension (BR-006) et aux sites distants (BR-007), qui posent la même question
+# (les élèves sont-ils répartis dans les groupes ?) : nommé CLASS_EVALUATION_MODE jusqu'à la
+# version 1.9.0 de timetable_base (migration v1_9_0).
+CLASS_EVALUATION_MODE = declare_setting(
+    "CLASS_EVALUATION_MODE", N_("Mode d'évaluation des classes"),
     required=True, value_type="select", options=EVALUATION_MODE_OPTIONS, after=["PUBLIC_DISPLAY_HOURS_BY_SEQUENCE"],
 )
 HALF_BOARD_BALANCE = declare_setting(
     "HALF_BOARD_BALANCE", N_("[Demi-pension] : équilibrer automatiquement les services"),
-    required=True, value_type="boolean", after="HALF_BOARD_EVALUATION_MODE",
+    required=True, value_type="boolean", after="CLASS_EVALUATION_MODE",
 )
 # Valeurs d'une base neuve (hooks.py) et de la migration 1.8.0 ; aussi le repli d'une lecture sans ligne.
-HALF_BOARD_SETTING_DEFAULTS = [(HALF_BOARD_EVALUATION_MODE, EVALUATION_MODE_AUTO), (HALF_BOARD_BALANCE, "true")]
+HALF_BOARD_SETTING_DEFAULTS = [(CLASS_EVALUATION_MODE, EVALUATION_MODE_AUTO), (HALF_BOARD_BALANCE, "true")]
 
 
-def half_board_evaluation_setting(db: Session) -> str:
+def class_evaluation_setting(db: Session) -> str:
     """Position du réglage « mode d'évaluation des classes » : auto, division ou students."""
-    value = SystemSetting.get_system_setting_value(db, HALF_BOARD_EVALUATION_MODE)
+    value = SystemSetting.get_system_setting_value(db, CLASS_EVALUATION_MODE)
     return value if value in (EVALUATION_MODE_AUTO, EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS) else EVALUATION_MODE_AUTO
 
 

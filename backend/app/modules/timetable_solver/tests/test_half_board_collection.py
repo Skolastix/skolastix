@@ -33,7 +33,7 @@ TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_eng
 
 
 def set_half_board_setting(db, key, value):
-    """Paramètre système de la demi-pension (HALF_BOARD_EVALUATION_MODE, HALF_BOARD_BALANCE)."""
+    """Paramètre système de la demi-pension (CLASS_EVALUATION_MODE, HALF_BOARD_BALANCE)."""
     setting = db.query(SystemSetting).filter(SystemSetting.key == key).first()
     if setting:
         setting.update(db, {"value": value})
@@ -126,7 +126,7 @@ class TestMode:
 
     def test_le_reglage_force_le_mode(self, db):
         ctx = _scaffold(db)
-        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
+        set_half_board_setting(db, "CLASS_EVALUATION_MODE", "division")
         assert resolve_half_board_mode(db, ctx["school"]) == "division"
 
 
@@ -146,7 +146,7 @@ class TestCollecte:
 
     def test_mode_par_classe_un_profil_tous_les_cours_effectif_previsionnel(self, db):
         ctx = _scaffold(db)
-        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
+        set_half_board_setting(db, "CLASS_EVALUATION_MODE", "division")
         profiles = _profiles(gather_course_placement_data(db))
         assert len(profiles) == 1
         profile, courses = next(iter(profiles.values()))
@@ -210,9 +210,9 @@ class TestModeParametreSysteme:
     def test_position_forcee_pour_tous_les_etablissements(self, db):
         ctx = _scaffold(db)
         lycee = self._second_school_with_classless_student(db)
-        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "students")
+        set_half_board_setting(db, "CLASS_EVALUATION_MODE", "students")
         assert resolve_half_board_mode(db, ctx["school"]) == resolve_half_board_mode(db, lycee) == "students"
-        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
+        set_half_board_setting(db, "CLASS_EVALUATION_MODE", "division")
         assert resolve_half_board_mode(db, ctx["school"]) == resolve_half_board_mode(db, lycee) == "division"
 
     def test_equilibrage_transmis_au_calcul(self, db):
@@ -232,7 +232,7 @@ class TestResumeDansLesAssistants:
         for service in db.query(HalfBoardService).all():
             service.delete(db)
         assert half_board_mode_summary_html(db) == ""
-        assert db.query(SystemSetting).filter(SystemSetting.key == "HALF_BOARD_EVALUATION_MODE").first() is None
+        assert db.query(SystemSetting).filter(SystemSetting.key == "CLASS_EVALUATION_MODE").first() is None
 
     def test_mode_et_raison(self, db):
         from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html

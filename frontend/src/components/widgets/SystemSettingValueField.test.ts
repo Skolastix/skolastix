@@ -80,7 +80,7 @@ describe('SystemSettingValueField — booléen', () => {
 
 describe('SystemSettingValueField — type publié par le serveur', () => {
   const valueTypes = {
-    HALF_BOARD_EVALUATION_MODE: {
+    CLASS_EVALUATION_MODE: {
       type: 'select',
       options: [{ value: 'auto', label: 'Automatique' }, { value: 'division', label: 'Par classe' }],
     },
@@ -88,7 +88,7 @@ describe('SystemSettingValueField — type publié par le serveur', () => {
 
   it('rend la liste déroulante déclarée et émet la valeur choisie', async () => {
     const w = mount(SystemSettingValueField, {
-      props: { modelValue: 'auto', parentRecord: { key: 'HALF_BOARD_EVALUATION_MODE' }, widgetParams: { valueTypes } },
+      props: { modelValue: 'auto', parentRecord: { key: 'CLASS_EVALUATION_MODE' }, widgetParams: { valueTypes } },
     });
     const options = w.findAll('select option').map((o) => o.text());
     expect(options).toEqual(['Automatique', 'Par classe']);

@@ -96,20 +96,20 @@ class TestParametresSysteme:
 
     def test_valeurs_par_defaut(self, db):
         from backend.app.modules.timetable_base.models.half_board import (
-            HALF_BOARD_SETTING_DEFAULTS, half_board_balance_enabled, half_board_evaluation_setting,
+            HALF_BOARD_SETTING_DEFAULTS, half_board_balance_enabled, class_evaluation_setting,
         )
         # Base neuve (hooks.py) et migration 1.8.0 : « Automatique », équilibrage activé.
-        assert dict(HALF_BOARD_SETTING_DEFAULTS) == {"HALF_BOARD_EVALUATION_MODE": "auto", "HALF_BOARD_BALANCE": "true"}
+        assert dict(HALF_BOARD_SETTING_DEFAULTS) == {"CLASS_EVALUATION_MODE": "auto", "HALF_BOARD_BALANCE": "true"}
         # Sans ligne enregistrée, la lecture retombe sur les mêmes valeurs.
-        assert half_board_evaluation_setting(db) == "auto" and half_board_balance_enabled(db) is True
+        assert class_evaluation_setting(db) == "auto" and half_board_balance_enabled(db) is True
 
     def test_valeur_controlee_selon_le_type_declare(self, db):
-        from backend.app.modules.timetable_base.models.half_board import half_board_balance_enabled, half_board_evaluation_setting
+        from backend.app.modules.timetable_base.models.half_board import half_board_balance_enabled, class_evaluation_setting
         settings = self._seed(db)
         with pytest.raises(ValueError, match="valeurs permises auto, division, students"):
-            settings["HALF_BOARD_EVALUATION_MODE"].update(db, {"value": "classe"})
-        settings["HALF_BOARD_EVALUATION_MODE"].update(db, {"value": "division"})
-        assert half_board_evaluation_setting(db) == "division"
+            settings["CLASS_EVALUATION_MODE"].update(db, {"value": "classe"})
+        settings["CLASS_EVALUATION_MODE"].update(db, {"value": "division"})
+        assert class_evaluation_setting(db) == "division"
         with pytest.raises(ValueError, match="« true » ou « false »"):
             settings["HALF_BOARD_BALANCE"].update(db, {"value": "oui"})
         settings["HALF_BOARD_BALANCE"].update(db, {"value": "false"})
@@ -125,7 +125,7 @@ class TestParametresSysteme:
         from backend.app.core.models.system_setting import setting_value_types
         types = setting_value_types()
         assert types["HALF_BOARD_BALANCE"] == {"type": "boolean"}
-        assert [o["value"] for o in types["HALF_BOARD_EVALUATION_MODE"]["options"]] == ["auto", "division", "students"]
+        assert [o["value"] for o in types["CLASS_EVALUATION_MODE"]["options"]] == ["auto", "division", "students"]
         # Types repris de l'ancienne table de l'interface, et le premier jour de la semaine.
         assert types["GROUP_NAME_NUMBER_FORMAT"]["type"] == "select"
         assert types["STANDARD_TIMESLOT_DURATION"] == {"type": "number"}
