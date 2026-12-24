@@ -38,12 +38,24 @@ test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 
+def set_half_board_setting(db, key, value):
+    """Paramètre système de la demi-pension (HALF_BOARD_EVALUATION_MODE, HALF_BOARD_BALANCE)."""
+    setting = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+    if setting:
+        setting.update(db, {"value": value})
+    else:
+        SystemSetting.create(db, {"key": key, "value": value})
+
+
 @pytest.fixture
 def db():
     Base.metadata.create_all(bind=test_engine)
     session = TestSessionLocal()
     try:
         SystemSetting.create(session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+        # Équilibrage désactivé par défaut dans ces tests (activé dans une base réelle) : il ne
+        # change pas les scénarios des règles 1 et 2 ; ses propres tests l'activent.
+        SystemSetting.create(session, {"key": "HALF_BOARD_BALANCE", "value": "false"})
         table = Base.metadata.tables["grid_day_settings"]
         for day in range(1, 8):
             opening = {"hour_day_start_minutes_after_midnight": 480, "hour_day_end_minutes_after_midnight": 1080} if day <= 5 else {}
@@ -190,7 +202,7 @@ class TestScenario8DeuxModes:
         _services(db)
         b = _Builder(db)
         school = b.school
-        school.update(db, {"half_board_evaluation_mode": mode})
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", mode)
         grade = RefGrade.create(db, {"name": "6EME"})
         mef = Mef.create(db, {"school_id": school.id, "code_national": "MEF_6", "name": "6e", "ref_grade_id": grade.id,
                               "max_students_per_class": 30, "forecast_student_count": 30})
@@ -290,7 +302,7 @@ class TestRegle2Capacite:
     def test_scenario_12_et_17_capacite_par_classe(self, db, engine):
         self._services_with_capacity(db)
         b = _Builder(db)
-        b.school.update(db, {"half_board_evaluation_mode": "division"})
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
         sixth = [self._class(b, f"6{c}", 40) for c in "ABCD"]
         # Les quatre classes en cours pendant le 1er service : 160 élèves pour le 2e (100 places).
         for division in sixth:
@@ -302,7 +314,7 @@ class TestRegle2Capacite:
     def test_scenario_12_une_classe_libre_aux_deux_services(self, db, engine):
         self._services_with_capacity(db)
         b = _Builder(db)
-        b.school.update(db, {"half_board_evaluation_mode": "division"})
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
         first, second = self._class(b, "6A", 60), self._class(b, "6B", 60)
         b.course(MON, H12_30, H13_30, division_ids=[first.id])  # 6A : seulement le 1er service
         b.course(MON, H08, H11_30, division_ids=[second.id])     # 6B : libre aux deux
@@ -321,7 +333,7 @@ class TestRegle2Capacite:
         from backend.app.modules.base_school.models.ref_regime import RefRegime
         self._services_with_capacity(db, capacity=1)
         b = _Builder(db)
-        b.school.update(db, {"half_board_evaluation_mode": "students"})
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "students")
         grade = RefGrade.create(db, {"name": "6EME"})
         mef = Mef.create(db, {"school_id": b.school.id, "code_national": "MEF_6", "name": "6e", "ref_grade_id": grade.id,
                               "max_students_per_class": 30, "forecast_student_count": 30})

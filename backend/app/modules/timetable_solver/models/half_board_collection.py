@@ -10,7 +10,9 @@ Le moteur ne voit jamais les élèves. Il reçoit :
   `CourseData.half_board_profile_ids`) et le nombre de places qu'ils occupent chaque jour.
 
 Deux modes, résolus par établissement (`resolve_half_board_mode`, une seule fonction pour le calcul,
-le score, l'aide au placement et le tableau de bord) :
+le score, l'aide au placement et le tableau de bord) à partir du paramètre système
+HALF_BOARD_EVALUATION_MODE, commun à la base ; en position « Automatique », chaque établissement est
+évalué selon ses propres élèves :
 - « par classe » : un profil par classe, tous ses cours (classe entière, parties, groupes), son
   effectif prévisionnel tous les jours ;
 - « par élèves » : les profils réels du tableau de bord (`timetable_quality.student_profiles`),
@@ -26,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_base.models.half_board import (
     EVALUATION_MODE_AUTO, EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS, HalfBoardService,
+    half_board_balance_enabled, half_board_evaluation_setting,
 )
 
 # Régimes qui déjeunent sur place (SIECLE `CODE_REGIME`) : demi-pensionnaires et internes, codes
@@ -67,6 +70,9 @@ class HalfBoardData:
     # course_id -> ids des profils concernés (recopiés sur CourseData.half_board_profile_ids)
     profile_ids_by_course: dict = field(default_factory=dict)
     mode_by_school: dict = field(default_factory=dict)
+    # Paramètre HALF_BOARD_BALANCE : répartir les élèves également entre les services de chaque jour
+    # (préférence souple, contrainte « Half board balance »).
+    balance: bool = False
 
 
 def eats_at_school(student) -> bool:
@@ -98,12 +104,13 @@ def school_students_query(db: Session, school_id: int):
 
 def resolve_half_board_mode(db: Session, school) -> str:
     """
-    Mode effectif d'un établissement (spec.md BR-006, « Choix du mode ») : le réglage forcé, ou,
-    en « Automatique », « par élèves » quand l'établissement compte au moins un élève et aucun
-    élève sans classe, « par classe » sinon.
+    Mode effectif d'un établissement (spec.md BR-006, « Choix du mode ») : le paramètre système
+    s'il est forcé (il vaut alors pour tous les établissements), ou, en « Automatique », « par
+    élèves » quand l'établissement compte au moins un élève et aucun élève sans classe, « par
+    classe » sinon.
     """
     from backend.app.modules.base_school.models.student import Student
-    setting = getattr(school, "half_board_evaluation_mode", None) or EVALUATION_MODE_AUTO
+    setting = half_board_evaluation_setting(db)
     if setting in (EVALUATION_MODE_DIVISION, EVALUATION_MODE_STUDENTS):
         return setting
     students = school_students_query(db, school.id)
@@ -147,6 +154,7 @@ def gather_half_board_data(db: Session, courses: list, divisions: list) -> HalfB
     from backend.app.core.models.system_setting import SystemSetting
     raw_step = SystemSetting.get_system_setting_value(db, "STANDARD_TIMESLOT_DURATION")
     data.step_minutes = int(raw_step) if raw_step else 30
+    data.balance = half_board_balance_enabled(db)
 
     schools = {s.id: s for s in db.execute(select(School)).scalars().all()}
     data.mode_by_school = {school_id: resolve_half_board_mode(db, school) for school_id, school in schools.items()}
@@ -208,7 +216,7 @@ def resolve_half_board_mode_with_reason(db: Session, school) -> tuple[str, str]:
     """Mode effectif et sa raison, en clair, pour l'affichage dans les assistants de calcul."""
     from backend.app.core.i18n import _, ngettext
     from backend.app.modules.base_school.models.student import Student
-    setting = getattr(school, "half_board_evaluation_mode", None) or EVALUATION_MODE_AUTO
+    setting = half_board_evaluation_setting(db)
     mode = resolve_half_board_mode(db, school)
     if setting != EVALUATION_MODE_AUTO:
         return mode, _("réglage forcé")
@@ -224,9 +232,9 @@ def resolve_half_board_mode_with_reason(db: Session, school) -> tuple[str, str]:
 def half_board_mode_summary_html(db: Session) -> str:
     """
     Paragraphe des assistants « Placement automatique » et « Optimiser l'emploi du temps » (spec.md
-    BR-006, « Choix du mode ») : le mode qui va s'appliquer à chaque établissement, sa raison et un
-    lien vers le réglage. Rien sans service de demi-pension. Les assistants ne modifient jamais le
-    réglage.
+    BR-006, « Choix du mode ») : le mode qui va s'appliquer à chaque établissement et sa raison,
+    l'équilibrage des services, et un lien vers les paramètres système. Rien sans service de
+    demi-pension. Les assistants ne modifient jamais ces réglages.
     """
     from backend.app.core.html_text import esc
     from backend.app.core.i18n import _
@@ -236,21 +244,27 @@ def half_board_mode_summary_html(db: Session) -> str:
     from backend.app.core.i18n import ngettext
     from backend.app.modules.base_school.models.student import Student
     labels = {EVALUATION_MODE_DIVISION: _("par classe"), EVALUATION_MODE_STUDENTS: _("par élèves")}
-    with_capacity = db.query(HalfBoardService).filter(HalfBoardService.capacity.isnot(None)).count() > 0
+    balance = half_board_balance_enabled(db)
+    # Les élèves comptés servent à la capacité et à l'équilibrage des services.
+    counted = balance or db.query(HalfBoardService).filter(HalfBoardService.capacity.isnot(None)).count() > 0
     items = []
     for school in db.query(School).order_by(School.name).all():
         mode, reason = resolve_half_board_mode_with_reason(db, school)
         line = f"{esc(school.name)} : {esc(labels[mode])} ({esc(reason)})"
-        # Avertissement non bloquant (BR-006, règle 2) : un élève sans régime n'est pas compté dans
-        # la capacité ; une base dont les régimes n'ont pas été importés rendrait la règle muette.
-        if with_capacity and mode == EVALUATION_MODE_STUDENTS:
+        # Avertissement non bloquant (BR-006) : un élève sans régime n'est pas compté dans la capacité
+        # ni dans l'équilibrage ; une base dont les régimes n'ont pas été importés les rendrait muets.
+        if counted and mode == EVALUATION_MODE_STUDENTS:
             without_regime = school_students_query(db, school.id).filter(Student.regime_id.is_(None)).count()
             if without_regime:
                 line += " — " + esc(ngettext(
-                    "{count} élève sans régime renseigné n'est pas compté dans la capacité des services",
-                    "{count} élèves sans régime renseigné ne sont pas comptés dans la capacité des services",
+                    "{count} élève sans régime renseigné n'est pas compté pour la demi-pension",
+                    "{count} élèves sans régime renseigné ne sont pas comptés pour la demi-pension",
                     without_regime, count=without_regime,
                 ))
         items.append(f"<li>{line}</li>")
-    link = '<a href="/settings_root/half_board_setting/half_board_schools_tab">' + esc(_("Régler le mode")) + "</a>"
-    return f"<p>{esc(_('Demi-pension évaluée :'))}</p><ul>{''.join(items)}</ul><p>{link}</p>"
+    balance_line = _("Équilibrage des services : activé.") if balance else _("Équilibrage des services : désactivé.")
+    link = '<a href="/settings_root/system_settings_setting">' + esc(_("Régler ces paramètres")) + "</a>"
+    return (
+        f"<p>{esc(_('Demi-pension évaluée :'))}</p><ul>{''.join(items)}</ul>"
+        f"<p>{esc(balance_line)} {link}</p>"
+    )

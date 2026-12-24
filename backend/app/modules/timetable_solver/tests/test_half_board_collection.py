@@ -32,12 +32,24 @@ test_engine = make_test_engine()
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 
+def set_half_board_setting(db, key, value):
+    """Paramètre système de la demi-pension (HALF_BOARD_EVALUATION_MODE, HALF_BOARD_BALANCE)."""
+    setting = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+    if setting:
+        setting.update(db, {"value": value})
+    else:
+        SystemSetting.create(db, {"key": key, "value": value})
+
+
 @pytest.fixture
 def db():
     Base.metadata.create_all(bind=test_engine)
     session = TestSessionLocal()
     try:
         SystemSetting.create(session, {"key": "STANDARD_TIMESLOT_DURATION", "value": "30"})
+        # Équilibrage désactivé par défaut dans ces tests (activé dans une base réelle) : il ne
+        # change pas les scénarios des règles 1 et 2 ; ses propres tests l'activent.
+        SystemSetting.create(session, {"key": "HALF_BOARD_BALANCE", "value": "false"})
         table = Base.metadata.tables["grid_day_settings"]
         for day in range(1, 8):
             opening = {"hour_day_start_minutes_after_midnight": 480, "hour_day_end_minutes_after_midnight": 1080} if day <= 5 else {}
@@ -114,7 +126,7 @@ class TestMode:
 
     def test_le_reglage_force_le_mode(self, db):
         ctx = _scaffold(db)
-        ctx["school"].update(db, {"half_board_evaluation_mode": "division"})
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
         assert resolve_half_board_mode(db, ctx["school"]) == "division"
 
 
@@ -134,7 +146,7 @@ class TestCollecte:
 
     def test_mode_par_classe_un_profil_tous_les_cours_effectif_previsionnel(self, db):
         ctx = _scaffold(db)
-        ctx["school"].update(db, {"half_board_evaluation_mode": "division"})
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
         profiles = _profiles(gather_course_placement_data(db))
         assert len(profiles) == 1
         profile, courses = next(iter(profiles.values()))
@@ -177,6 +189,40 @@ class TestCollecte:
         assert merged.seats_by_day[1] == 2  # D (interne, G2) + E (demi-pensionnaire, sans demi-groupe)
 
 
+class TestModeParametreSysteme:
+    """Le mode est un paramètre système commun à la base ; « Automatique » s'évalue par établissement."""
+
+    def _second_school_with_classless_student(self, db):
+        lycee = School.create(db, {"uai": "7654321B", "name": "Lycée Test"})
+        grade = RefGrade.create(db, {"name": "2NDE"})
+        mef = Mef.create(db, {"school_id": lycee.id, "code_national": "MEF_2", "name": "2de", "ref_grade_id": grade.id,
+                              "max_students_per_class": 35, "forecast_student_count": 35})
+        Student.create(db, {"first_name": "Z", "last_name": "SansClasse", "mef_id": mef.id})
+        return lycee
+
+    def test_automatique_par_etablissement(self, db):
+        ctx = _scaffold(db)
+        lycee = self._second_school_with_classless_student(db)
+        # Collège peuplé : par élèves ; lycée avec un élève sans classe : par classe.
+        assert resolve_half_board_mode(db, ctx["school"]) == "students"
+        assert resolve_half_board_mode(db, lycee) == "division"
+
+    def test_position_forcee_pour_tous_les_etablissements(self, db):
+        ctx = _scaffold(db)
+        lycee = self._second_school_with_classless_student(db)
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "students")
+        assert resolve_half_board_mode(db, ctx["school"]) == resolve_half_board_mode(db, lycee) == "students"
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
+        assert resolve_half_board_mode(db, ctx["school"]) == resolve_half_board_mode(db, lycee) == "division"
+
+    def test_equilibrage_transmis_au_calcul(self, db):
+        from backend.app.modules.timetable_solver.models.half_board_collection import gather_half_board_data
+        _scaffold(db)
+        assert gather_half_board_data(db, [], db.query(Division).all()).balance is False
+        set_half_board_setting(db, "HALF_BOARD_BALANCE", "true")
+        assert gather_half_board_data(db, [], db.query(Division).all()).balance is True
+
+
 class TestResumeDansLesAssistants:
     """B4 : les assistants affichent le mode retenu et sa raison, sans jamais modifier le réglage."""
 
@@ -186,7 +232,7 @@ class TestResumeDansLesAssistants:
         for service in db.query(HalfBoardService).all():
             service.delete(db)
         assert half_board_mode_summary_html(db) == ""
-        assert ctx["school"].half_board_evaluation_mode == "auto"
+        assert db.query(SystemSetting).filter(SystemSetting.key == "HALF_BOARD_EVALUATION_MODE").first() is None
 
     def test_mode_et_raison(self, db):
         from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
@@ -196,7 +242,7 @@ class TestResumeDansLesAssistants:
             Student.create(db, {"first_name": f"N{i}", "last_name": "Nouveau", "mef_id": ctx["mef"].id})
         html = half_board_mode_summary_html(db)
         assert "par classe (2 élèves n&#x27;ont pas encore de classe)" in html  # apostrophe échappée
-        assert "half_board_schools_tab" in html
+        assert "system_settings_setting" in html and "Équilibrage des services : désactivé." in html
 
     def test_les_assistants_affichent_le_resume(self, db):
         from backend.app.modules.timetable_solver.wizards.course_placement import WizardCoursePlacement
@@ -236,7 +282,7 @@ class TestRepartirEgalement:
     def test_proposition_et_application(self, db):
         from backend.app.modules.timetable_solver.wizards.half_board_capacity import WizardHalfBoardCapacity, proposed_capacity
         ctx = _scaffold(db)
-        ctx["school"].update(db, {"half_board_evaluation_mode": "division"})
+        set_half_board_setting(db, "HALF_BOARD_EVALUATION_MODE", "division")
         # Mode « par classe » : 30 élèves (effectif prévisionnel) tous les jours, 2 services → 15.
         proposal, rows = proposed_capacity(db)
         assert proposal == 15 and rows[0] == (1, 30, 2)
