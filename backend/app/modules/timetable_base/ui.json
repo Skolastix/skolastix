@@ -1128,9 +1128,7 @@
             "children": [
               {
                 "key": "half_board_exempt",
-                "overrideLabel": "Dispensé de demi-pension",
-                "readOnly": false,
-                "help": "Aucun service de demi-pension libre n'est exigé pour cette ressource (ex. : ne travaille que le matin, classe d'externes).\n- **Impact** : Règle dure du solveur, sans effet si aucun service n'est paramétré."
+                "readOnly": false
               }
             ],
             "type": "group",
@@ -1354,9 +1352,7 @@
             "children": [
               {
                 "key": "half_board_exempt",
-                "overrideLabel": "Dispensé de demi-pension",
-                "readOnly": false,
-                "help": "Aucun service de demi-pension libre n'est exigé pour cette ressource (ex. : ne travaille que le matin, classe d'externes).\n- **Impact** : Règle dure du solveur, sans effet si aucun service n'est paramétré."
+                "readOnly": false
               }
             ],
             "type": "group",

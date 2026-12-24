@@ -36,6 +36,14 @@ class CourseToCourseConstraintScope(str, enum.Enum):
     QUINZAINE = 'QUINZAINE'
     CUSTOM_HALF_DAYS = 'CUSTOM_HALF_DAYS'
 
+# Libellé et aide de la case « Pause déjeuner non exigée » (spec.md BR-006), partagés par la colonne
+# ci-dessous et par les champs liés qui l'exposent sur l'enseignant et la classe (teacher.py,
+# division.py) : un champ lié ne reprend pas le libellé de sa cible.
+HALF_BOARD_EXEMPT_INFO = {
+    "label": N_("Pause déjeuner non exigée"),
+    "help": N_("Si coché, le calcul ne garantit plus à cette ressource une pause déjeuner : elle peut avoir cours pendant tous les services de demi-pension d'une même journée. Exemple : un enseignant qui ne travaille que le matin.\n- **Impact** : lève une règle stricte du calcul ; sans effet si aucun service de demi-pension n'est paramétré."),
+}
+
 class ResourceConstraint(Base):
     __tablename__ = "resource_constraints"
     # Jamais dupliqué seul (architecture.md § 15.AM) : une ligne de contraintes par ressource.
@@ -64,7 +72,7 @@ class ResourceConstraint(Base):
 
     # Demi-pension (spec.md BR-006) : dispense la ressource de la règle « un service libre » (un
     # enseignant qui ne travaille que le matin, une classe d'externes). Sans service, sans effet.
-    half_board_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info={"label": N_("Dispensé de demi-pension"), "help": N_("Si coché, aucun service de demi-pension libre n'est exigé pour cette ressource.")})
+    half_board_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false(), info=dict(HALF_BOARD_EXEMPT_INFO))
 
     # Attributs Site
     max_travel_trips_per_day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info={"min": 0, "label": N_("Déplacements inter-sites max"), "help": N_("Nombre maximum de changements de site autorisés par jour.")})

@@ -750,8 +750,8 @@ Tout se saisit dans la fiche de la classe (§5.2), sans écran séparé :
   sélectionnées ;
 - onglet **Contraintes mobiles** : les contraintes numériques — maximum horaire par jour,
   horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine,
-  et la case **Dispensé de demi-pension** (une classe d'externes, par exemple : aucun service
-  libre n'est exigé pour elle, §4.5).
+  et la case **Pause déjeuner non exigée** : la classe peut alors avoir cours pendant tous les
+  services de demi-pension d'une journée (§4.5).
 
 ### 7.2 Enseignants — vœux et contraintes
 
@@ -763,9 +763,9 @@ Tout se saisit dans la fiche de l'enseignant (§5.4), sans écran séparé :
 - onglet **Contraintes mobiles** : les contraintes numériques, plus riches que celles des
   classes — elles ajoutent au maximum horaire par jour/demi-journée le **maximum présentiel**
   (nombre de jours de présence dans l'établissement) et les **plages libres garanties**
-  (demi-journées à préserver systématiquement libres). La case **Dispensé de demi-pension**
-  dispense l'enseignant de la règle de demi-pension (§4.5), par exemple s'il ne travaille que le
-  matin.
+  (demi-journées à préserver systématiquement libres). La case **Pause déjeuner non exigée**
+  lève pour lui la règle de demi-pension (§4.5) : le calcul ne lui garantit plus de pause
+  déjeuner, par exemple s'il ne travaille que le matin.
 
 ### 7.3 Personnel non enseignant — vœux
 

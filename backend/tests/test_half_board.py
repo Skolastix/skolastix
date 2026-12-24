@@ -217,3 +217,33 @@ class TestApi:
         })
         assert response.status_code == 400
         assert "fermé" in response.text
+
+
+class TestCasePauseDejeunerNonExigee:
+    """La case `half_board_exempt` se saisit dans les fiches enseignant et classe (onglet
+    « Contraintes mobiles ») : elle y est exposée par un champ lié vers ResourceConstraint, avec
+    le libellé et l'aide du modèle. Sans ce champ lié, le formulaire affichait une case qui
+    n'existait pas dans le schéma de la ressource."""
+
+    def test_publiee_sur_les_fiches_enseignant_et_classe(self):
+        from backend.app.core.api.generic import make_pydantic_model
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.base_school.models.division import Division
+        for model in (Teacher, Division):
+            prop = make_pydantic_model(model, include_id=True).model_json_schema()["properties"]["half_board_exempt"]
+            assert prop["title"] == "Pause déjeuner non exigée"
+            assert prop["help"].startswith("Si coché, le calcul ne garantit plus à cette ressource une pause déjeuner")
+            assert {"type": "boolean"} in prop["anyOf"]
+
+    def test_cocher_la_case_de_la_fiche_ecrit_la_contrainte(self, db):
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.base_school.models.division import Division
+        school = db.query(School).first()
+        teacher = Teacher.create(db, {"code": "T1", "first_name": "Ada", "last_name": "Lovelace", "school_id": school.id})
+        division = Division.create(db, {"code": "6A", "name": "6ème A", "school_id": school.id})
+        assert teacher.half_board_exempt is False and division.half_board_exempt is False
+        teacher.update(db, {"half_board_exempt": True})
+        division.update(db, {"half_board_exempt": True})
+        for resource_type, resource in (("Teacher", teacher), ("Division", division)):
+            constraint = db.query(ResourceConstraint).filter_by(resource_type=resource_type, resource_id=resource.id).one()
+            assert constraint.half_board_exempt is True

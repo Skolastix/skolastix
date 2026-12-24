@@ -67,7 +67,8 @@ différentes. Sans service paramétré, la règle n'existe pas.
 - La pénalité est graduée : 1000 points par pas horaire occupé dans le service le moins occupé.
   Libérer une demi-heure améliore déjà le score.
 - Une ressource peut en être **dispensée** (contraintes de l'enseignant ou de la classe, case
-  « Dispensé de demi-pension ») : un enseignant qui ne travaille que le matin, une classe d'externes.
+  « Pause déjeuner non exigée ») : le calcul ne lui garantit plus de pause déjeuner. Exemple : un
+  enseignant qui ne travaille que le matin.
 
 **Comment sont évaluées les classes.** Tant que les élèves ne sont pas répartis dans les classes et
 les groupes, le logiciel ne sait pas qui suit quel cours : il évalue alors la **classe entière**
