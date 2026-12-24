@@ -5,6 +5,12 @@ import { shikiThemes } from './shikiThemes'
 
 export const REPO_URL = 'https://github.com/Skolastix/skolastix'
 export const FORUM_URL = 'https://skolastix.discourse.group/'
+/**
+ * URL prefix of the site, set by the GitHub Pages workflow: "/" with the custom domain
+ * (skolastix.app) and locally, "/skolastix/" on skolastix.github.io. Needed by the raw HTML links
+ * of the footer, which VitePress does not rewrite.
+ */
+const BASE = process.env.SITE_BASE || '/'
 
 /**
  * Heading anchors computed the way GitHub does (accents kept, punctuation dropped, spaces turned
@@ -95,7 +101,7 @@ const frenchTheme = {
   docVersions: selectorVersions('fr'),
   editLink: { pattern: editLinkPattern, text: 'Proposer une correction sur GitHub' },
   footer: {
-    message: `Logiciel libre sous licence <a href="${REPO_URL}/blob/main/LICENSE">GNU AGPL v3</a>.`,
+    message: `Logiciel libre sous licence <a href="${REPO_URL}/blob/main/LICENSE">GNU AGPL v3</a> · <a href="${BASE}privacy">Confidentialité et mentions légales</a>`,
     copyright: `Code sur <a href="${REPO_URL}">GitHub</a> · Échanges sur <a href="${FORUM_URL}">le forum</a>`,
   },
   outline: { level: [2, 3], label: 'Sur cette page' },
@@ -126,7 +132,7 @@ const englishTheme = {
   docVersions: selectorVersions('en'),
   editLink: { pattern: editLinkPattern, text: 'Suggest a correction on GitHub' },
   footer: {
-    message: `Free software under the <a href="${REPO_URL}/blob/main/LICENSE">GNU AGPL v3</a> license.`,
+    message: `Free software under the <a href="${REPO_URL}/blob/main/LICENSE">GNU AGPL v3</a> license · <a href="${BASE}en/privacy">Privacy and legal notice</a>`,
     copyright: `Code on <a href="${REPO_URL}">GitHub</a> · Discussions on <a href="${FORUM_URL}">the forum</a>`,
   },
   outline: { level: [2, 3], label: 'On this page' },
@@ -142,13 +148,14 @@ const SITE_URL = process.env.SITE_URL?.replace(/\/?$/, '/')
 
 export default defineConfig({
   title: 'Skolastix',
-  // Set by the GitHub Pages workflow: "/" with the custom domain (skolastix.app) and locally,
-  // "/skolastix/" on skolastix.github.io.
-  base: process.env.SITE_BASE || '/',
+  base: BASE,
   cleanUrls: true,
   // The install guides point to the local dev server (http://localhost:3000): expected.
   ignoreDeadLinks: 'localhostLinks',
-  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${process.env.SITE_BASE || '/'}favicon.svg` }]],
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
+    // Audience measurement (Umami Cloud): its script is loaded by theme/analytics.ts.
+  ],
 
   // Both languages have exactly the same pages (en/… mirrors the root): the language menu and the
   // language detection (theme/languageDetection.ts) switch between /page and /en/page.

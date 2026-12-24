@@ -5533,6 +5533,46 @@ actualités) vit dans `site/`, à côté du code, et se publie sur GitHub Pages 
   `vitepress-plugin-mermaid`, essayé d'abord, la préchargeait sur toutes les pages).
 - **Actualités** : un fichier `site/news/AAAA-MM-JJ-titre-en-anglais.md` par billet, avec `title`,
   `date` et `description` en en-tête ; la liste se construit seule (`posts.data.mts`).
+- **Mesure d'audience** : GitHub Pages ne donne aucune statistique (pas d'accès aux journaux du
+  serveur) ; le site charge donc le script d'**Umami Cloud**. Choix fait faute de serveur à soi
+  (2026-12-24) : offre gratuite, sans cookie, rapports de fréquentation, de parcours (« Journey »)
+  et de retour (« Retention »). Tout le mécanisme est dans `theme/analytics.ts`, appelé au démarrage
+  de l'application (`startAnalytics`) ; le script suit ensuite seul les changements de page de
+  VitePress (`history.pushState`).
+  - **Chargé par le thème, pas par le `head`** de `config.mts` : la balise doit porter
+    l'identifiant de visiteur, propre à chaque navigateur, que le HTML statique ne connaît pas.
+    Identifiant du site Umami (`UMAMI_WEBSITE_ID`) public.
+  - **Identifiant de visiteur** (`data-distinct-id`, que le script joint à chaque envoi) : un UUID
+    tiré au hasard à la première visite, rangé dans `localStorage["skolastix-visitor"]` avec sa date
+    d'expiration, **12 mois après sa création**, jamais prolongée (la CNIL tolère 13 mois). Expiré,
+    il est remplacé. Sans lui, Umami ne relie les visites que par un condensé de l'adresse IP et du
+    navigateur, renouvelé chaque mois : les retours d'un mois sur l'autre, ou après un changement
+    de réseau, seraient perdus. Usage réservé aux statistiques d'ensemble (combien de visiteurs
+    reviennent, au bout de combien de temps) : consulter l'historique d'un visiteur précis dans le
+    tableau de bord sortirait de la dispense de consentement.
+  - **Origine des visites et redirection de langue** : la détection de langue renvoie le visiteur
+    par `location.replace`, et la page d'arrivée verrait alors la page quittée comme référent ;
+    l'origine réelle (moteur de recherche, forum, lien d'un courriel) serait perdue. La détection
+    range donc le référent extérieur dans `sessionStorage` avant de rediriger, et `analytics.ts`
+    le rend à la première page vue par le crochet `data-before-send` du script. La page quittée
+    ne charge pas le script (pas de page vue en double). Les paramètres `utm_…` des campagnes,
+    eux, suivent seuls la redirection, qui garde les paramètres de l'adresse.
+  - `data-domains="skolastix.app"` : seules les visites du vrai site comptent ; `npm run dev`, un
+    aperçu local ou la copie d'un dépôt n'envoient rien (l'identifiant y est créé quand même, sans
+    effet).
+  - **Pas de bandeau** : mesure anonyme, réservée aux statistiques du site, traceur de 13 mois au
+    plus, donc dispensée de consentement selon les conditions de la CNIL (qui valent pour le stockage
+    local comme pour les cookies). L'information reste obligatoire : page `privacy.md`
+    (« Confidentialité et mentions légales », `en/privacy.md` en anglais), liée depuis le pied de
+    page. Elle porte le refus de la mesure (`theme/AnalyticsOptOut.vue`) : il pose
+    `localStorage["umami.disabled"]`, clé que le script d'Umami lit avant tout envoi, supprime
+    l'identifiant, et empêche le chargement du script aux visites suivantes. Accepter à nouveau
+    recrée un identifiant et relance la mesure sans recharger la page.
+  - Tout outil qualitatif (cartes de chaleur, enregistrement de sessions) sortirait de cette
+    dispense : il faudrait alors un vrai bandeau de consentement, et ne rien charger avant
+    l'accord du visiteur.
+  - Les liens du pied de page sont du HTML brut, que VitePress ne réécrit pas : ils reprennent le
+    chemin de base (`BASE`, tiré de `SITE_BASE`).
 - **Publication** : `.github/workflows/site.yml` construit et publie le site à chaque poussée sur
   `main` qui touche `site/` ou `user_doc/`, à la publication d'une Release (sa version devient
   `latest`), ou à la demande (`workflow_dispatch`). Il part toujours de `main`, avec toutes les
