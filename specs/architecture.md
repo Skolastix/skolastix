@@ -5229,8 +5229,28 @@ Le masque traverse PyO3 vers un `i64` : au plus 63 tranches,
 `build_period_masks` lève une erreur explicite au-delà. Tests : `tests/test_period_masks.py`.
 
 **Demi-pension (BR-006) : modes d'évaluation et capacité** (choix arrêtés le 2026-12-18, revus le
-2026-12-24, pas encore implémentés). Les deux règles sont deux contraintes du même calcul de
-placement. Ces choix gardent les calculs bornés :
+2026-12-24 ; règle 1 implémentée le 2026-12-24, règle 2 à venir). Les deux règles sont deux
+contraintes du même calcul de placement. Ces choix gardent les calculs bornés :
+
+- **Données et moteur.** Les services (`timetable_base/models/half_board.py`, `HalfBoardService` :
+  début + durée, jours, publics, capacité) et leurs contrôles de conformité (`service_problems`,
+  appelée à la saisie, par l'assistant « Grille horaire » et avant tout calcul, dans
+  `executor.request_solve`) vivent dans `timetable_base` ; la collecte
+  (`timetable_solver/models/half_board_collection.py`) produit les profils et leurs places par jour.
+  Côté SolverForge, un seul objet `HalfBoardInput` (services, profils et leurs cours, dispenses, pas
+  horaire) traverse PyO3 (paramètre facultatif `half_board`) et le bundle JSON du navigateur ;
+  `impl From<ScheduleInput> for Schedule` en tire les fenêtres `(début, fin, masque des jours)` posées
+  sur les enseignants, les classes et les faits `HalfBoardProfile`, et l'appartenance des cours aux
+  profils (`Course::half_board_profile_ids`). Les contraintes `Division half board` et `Teacher half
+  board` regroupent les cours placés d'une ressource et appellent `half_board_penalty` (service le
+  moins occupé, pire tranche de calendrier et pire semaine, 1000 points par pas) ; les fenêtres et le
+  pas sont dans la clé de regroupement, faute d'accès aux autres faits dans la pénalité. Le repas est
+  déduit du trou par `weekly_gap_minutes_of_with_half_board`, partagée par les quatre contraintes de
+  trous et le tableau de bord (`quality.rs`). Timefold a les mêmes contraintes, sous les mêmes noms,
+  avec des fenêtres à plat (`[début, fin, masque, …]`) et des boucles simples : sa traduction en Java
+  ne connaît ni la vérité d'une liste (`list.__bool__`), ni une fonction globale appelée depuis une
+  expression génératrice. Tests : `test_half_board_engines.py` (scénarios dans les deux moteurs,
+  parité, vraie résolution), tests unitaires Rust `half_board_tests`.
 
 - **Deux modes, un seul code moteur.** Le mode (`School.half_board_evaluation_mode`, `auto` /
   `division` / `students`, réglé par établissement dans Paramètres > Demi-pension > Évaluation des

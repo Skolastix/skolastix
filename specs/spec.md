@@ -1230,7 +1230,7 @@ deux niveaux (hard, soft).
 > La règle nommée est celle dont l'impact s'est le plus dégradé, avec un libellé en français quand il existe. Retirer un cours de la grille dégrade le score hard (un cours non placé coûte 1 point), mais n'enfreint aucune règle : l'alerte reste alors générique (« Le planning a été dégradé »).
 
 **BR-006: Demi-pension**
-> **Nature : 🔴 Hard Rule (Stricte), active dès qu'au moins un service de demi-pension est paramétré** — *spécifiée le 2026-12-18, revue le 2026-12-24, pas encore implémentée.*
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'au moins un service de demi-pension est paramétré** — *spécifiée le 2026-12-18, revue le 2026-12-24 ; règle 1 implémentée le 2026-12-24 dans les deux moteurs (« Division half board », « Teacher half board ») ; règle 2 (capacité) à venir.*
 >
 > **Besoin** : chaque élève et chaque enseignant doit pouvoir déjeuner. L'établissement sert ses repas en un ou plusieurs **services** à heures fixes (par exemple un 1er service de 11h30 à 12h30 et un 2e de 12h30 à 13h30), et chacun doit être libre pendant l'un d'eux. Le logiciel choisit lequel, en optimisant les emplois du temps, ce qui permet de faire déjeuner les classes à des heures différentes. Le réfectoire a une capacité : un service ne peut pas accueillir plus d'élèves qu'il n'a de places. Quand tout l'établissement déjeune à heure fixe selon un planning établi, la demi-pension n'a pas besoin d'être paramétrée : un créneau rouge dans la grille des vœux (BR-002) suffit.
 >

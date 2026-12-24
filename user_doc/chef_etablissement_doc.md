@@ -227,7 +227,7 @@ le reste : le calendrier de l'année, les horaires de la grille, la liste des di
 enseignées. C'est la première chose à faire à l'ouverture d'une nouvelle base — vous pouvez aussi
 dès maintenant créer des comptes pour vos collègues (voir [§10.1](#101-comptes--droits)).
 
-Ces réglages sont dans le menu **Paramètres** : Grille horaire, Établissements, **Calendrier**
+Ces réglages sont dans le menu **Paramètres** : Grille horaire, **Demi-pension** (§4.5), Établissements, **Calendrier**
 (Vacances scolaires, Calendrier des semaines, Périodes, Alternances), Config globale, **Référentiels** (dont
 les Disciplines) et Comptes & droits.
 
@@ -310,6 +310,33 @@ Fonctionnement du panneau de droite :
 À ne pas confondre avec les **Alternances** (semaines A/B, juste en dessous dans « Calendrier ») : les
 Périodes découpent le calendrier (trimestres/semestres), les Alternances gèrent la parité des
 semaines — les deux se combinent mais sont deux notions indépendantes.
+
+### 4.5 Demi-pension
+
+Facultatif : à paramétrer si les classes ou les enseignants ne déjeunent pas tous à heure fixe. Si
+tout l'établissement déjeune selon un planning établi, un créneau rouge dans les vœux suffit (§7).
+Sinon, le menu **Paramètres › Demi-pension** a deux écrans :
+
+- **Services** : la liste des services de repas — libellé, début, durée, jours d'ouverture, publics
+  accueillis (classes, enseignants ou les deux) et capacité en élèves (facultative). Début et durée
+  sont des multiples du pas horaire, et un service doit tenir dans les heures d'ouverture de chacun
+  de ses jours. Deux services peuvent se chevaucher (11h30-12h30, 12h00-13h00, 12h30-13h30 : une
+  heure de repas « glissante »). Les services apparaissent sur la grille par un liseré orangé.
+- **Évaluation des classes** : pour chaque établissement, comment le calcul juge les classes —
+  « Automatique » (par défaut), « Par classe » ou « Par élèves ». Voir
+  [comment_le_logiciel_calcule.md §1.6](comment_le_logiciel_calcule.md) pour la différence ; en
+  bref, « par classe » est prudent tant que les élèves ne sont pas répartis, « par élèves » est
+  précis une fois les classes et les groupes peuplés, et « Automatique » passe de l'un à l'autre
+  dès qu'aucun élève n'est sans classe.
+
+Dès qu'un service existe, le calcul exige pour chaque classe et chaque enseignant un service
+entièrement libre chaque jour où un service les concerne (règle stricte), et le temps du repas
+n'est plus compté comme un trou. Un enseignant ou une classe peut en être dispensé (§7.1, §7.2).
+
+Si l'assistant **Grille horaire** (§4.1) change le pas horaire ou réduit les heures d'ouverture,
+son étape de confirmation liste les services qui ne seront plus conformes. La grille peut être
+appliquée, mais le calcul automatique refusera de démarrer tant que ces services n'auront pas été
+corrigés ; le tableau de bord les signale.
 
 ## 5. Constituer les données de base (Étape 2)
 
@@ -679,7 +706,9 @@ Tout se saisit dans la fiche de la classe (§5.2), sans écran séparé :
   enregistrée ; en modification groupée, peindre une case s'applique à toutes les classes
   sélectionnées ;
 - onglet **Contraintes mobiles** : les contraintes numériques — maximum horaire par jour,
-  horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine.
+  horaires aménagés, maximum de demi-journées de présence, heures de trous tolérées par semaine,
+  et la case **Dispensé de demi-pension** (une classe d'externes, par exemple : aucun service
+  libre n'est exigé pour elle, §4.5).
 
 ### 7.2 Enseignants — vœux et contraintes
 
@@ -691,7 +720,9 @@ Tout se saisit dans la fiche de l'enseignant (§5.4), sans écran séparé :
 - onglet **Contraintes mobiles** : les contraintes numériques, plus riches que celles des
   classes — elles ajoutent au maximum horaire par jour/demi-journée le **maximum présentiel**
   (nombre de jours de présence dans l'établissement) et les **plages libres garanties**
-  (demi-journées à préserver systématiquement libres).
+  (demi-journées à préserver systématiquement libres). La case **Dispensé de demi-pension**
+  dispense l'enseignant de la règle de demi-pension (§4.5), par exemple s'il ne travaille que le
+  matin.
 
 ### 7.3 Personnel non enseignant — vœux
 
@@ -767,7 +798,10 @@ Un simple assistant de confirmation (« Voulez-vous placer automatiquement l'ens
 non placés ? »), sans paramètre à régler. Il détermine le créneau (jour/heure, semaine A ou B) de
 chaque cours non encore placé, mais **ne touche jamais aux salles** (voir §8.2). Le calcul
 s'arrête dès qu'une première solution réalisable est trouvée (généralement en quelques secondes),
-avec un plafond de sécurité de 5 minutes si aucune solution réalisable n'est trouvée.
+avec un plafond de sécurité de 5 minutes si aucune solution réalisable n'est trouvée. Quand la
+demi-pension est paramétrée (§4.5), l'assistant indique aussi, pour chaque établissement, comment
+les classes seront évaluées (« par classe » ou « par élèves ») et pourquoi, avec un lien vers le
+réglage ; il ne le modifie jamais.
 
 **Comprendre le score affiché (`Score : ?H / ?M / ?S`)**, visible dans les réglages de la grille
 du Visualiseur, rubrique « Provisoire » (§9.1). Ses trois niveaux se lisent **dans l'ordre** : M ne compte qu'à H égal, et S
@@ -1142,6 +1176,15 @@ niveau.
 que le fichier ne rattache à aucune classe : ils sont créés sans classe (§6.4). Lancez **Affecter
 les élèves aux classes** (Pré-rentrée › 4. Élèves), ou choisissez leur classe sur leur fiche ; le
 filtre « Sans classe » de la liste des élèves les retrouve.
+
+**Le calcul refuse de démarrer : « services de demi-pension non conformes ».** La grille horaire a
+changé (pas horaire, heures d'ouverture) et un service ne s'y cale plus. Corrigez-le dans
+Paramètres › Demi-pension › Services (§4.5), puis relancez.
+
+**Une classe dédoublée au midi est pénalisée alors que chaque élève peut déjeuner.** La
+demi-pension évalue encore la classe entière (mode « par classe »), parce que des élèves n'ont pas
+encore de classe ou que le mode est forcé. Une fois les élèves répartis, passez l'établissement en
+« Automatique » ou « Par élèves » (Paramètres › Demi-pension › Évaluation des classes, §4.5).
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le

@@ -49,6 +49,37 @@ trajet entre sites…) sont des plafonds stricts.
 Un cours dont l'option « ne pas chevaucher les récréations » est cochée ne peut pas contenir l'heure
 de début d'une récréation. Commencer ou finir exactement à cette heure est permis.
 
+### 1.6 La demi-pension : chacun doit pouvoir déjeuner
+
+Quand l'établissement a paramétré ses **services de demi-pension** (Paramètres › Demi-pension ›
+Services, par exemple un 1er service de 11h30 à 12h30 et un 2e de 12h30 à 13h30), chaque classe et
+chaque enseignant doit, chaque jour, être **entièrement libre pendant au moins un service** qui le
+concerne. Le logiciel choisit lequel, ce qui permet de faire déjeuner les classes à des heures
+différentes. Sans service paramétré, la règle n'existe pas.
+
+- Un service ne compte que les jours où il est ouvert et pour son public : un service réservé aux
+  enseignants ne libère pas une classe. Un jour sans aucun service (le mercredi, souvent) n'est pas
+  soumis à la règle.
+- Une heure libre à cheval sur deux services ne suffit pas : libre de 12h00 à 13h00 avec des services
+  11h30-12h30 et 12h30-13h30, une classe n'a aucun service entièrement libre.
+- Les semaines A et B, et les périodes (semestres, trimestres), sont examinées séparément : il suffit
+  que chaque semaine et chaque période laisse un service libre.
+- La pénalité est graduée : 1000 points par pas horaire occupé dans le service le moins occupé.
+  Libérer une demi-heure améliore déjà le score.
+- Une ressource peut en être **dispensée** (contraintes de l'enseignant ou de la classe, case
+  « Dispensé de demi-pension ») : un enseignant qui ne travaille que le matin, une classe d'externes.
+
+**Comment sont évaluées les classes.** Tant que les élèves ne sont pas répartis dans les classes et
+les groupes, le logiciel ne sait pas qui suit quel cours : il évalue alors la **classe entière**
+(mode « par classe »), qui doit avoir un service sans aucun cours, ni en classe entière ni dans ses
+groupes. C'est prudent, mais plus contraignant que la réalité : une classe dédoublée au midi (un
+demi-groupe en cours pendant chaque service) est pénalisée alors que chaque élève peut déjeuner. Une
+fois les classes peuplées, le logiciel évalue chaque **groupe d'élèves qui suivent les mêmes cours**
+(mode « par élèves »), et ce cas n'est plus pénalisé. Le mode se règle par établissement dans
+Paramètres › Demi-pension › Évaluation des classes : « Automatique » (par défaut : par élèves dès
+qu'aucun élève n'est sans classe), « Par classe » ou « Par élèves ». Les assistants de calcul
+affichent le mode qui va s'appliquer et pourquoi.
+
 ## 2. Les objectifs : ce qui est préférable
 
 Au-delà de l'interdit, le logiciel cherche le meilleur emploi du temps possible :
@@ -57,7 +88,9 @@ Au-delà de l'interdit, le logiciel cherche le meilleur emploi du temps possible
 - **vœux en vert** (souhait de présence) : le créneau est recherché ;
 - **trous** : le temps libre entre le premier et le dernier cours d'une journée d'un enseignant ou
   d'une classe est pénalisé, d'autant plus au-delà du maximum hebdomadaire saisi. Les trous sont
-  comptés séparément en semaine A et en semaine B, et la pire des deux est retenue ;
+  comptés séparément en semaine A et en semaine B, et la pire des deux est retenue. Quand la
+  demi-pension est paramétrée, le repas n'est pas un trou : le plus long service entièrement libre
+  situé entre le premier et le dernier cours est retiré du temps libre de la journée ;
 - **regroupement des cours d'une journée, variété des matières**, et les versions facultatives des
   contraintes entre cours et entre matières.
 
