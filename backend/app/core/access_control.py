@@ -7,9 +7,15 @@ effectif à un modèle pour une opération donnée (read/write/create/unlink).
 Compilateur récursif classique (dict/tuple -> clause SQLAlchemy), pas un nouveau sous-système : la
 seule partie non triviale est la traversée de chemin pointé (`class_parts.students.user_id`), un
 `.any(...)` (collection) ou `.has(...)` (many-to-one) imbriqué par segment.
+
+Une relation se désigne par sa clé (`teachers`) ou par le nom publié de la collection
+(`teacher_ids`, celui que voit l'interface). Sur une relation, au sens d'Odoo (architecture.md
+§ 15.AO) : `in`/`not in`/`=`/`!=` portent sur les numéros des enregistrements liés (`= false` : aucun
+lien), `ilike`/`like` cherchent dans les colonnes de nom du modèle lié (`_rec_names_search`, sinon
+`name`), `any` applique un sous-domaine au modèle lié.
 """
 import json
-from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_
+from sqlalchemy import Boolean, and_, cast, inspect, not_, null, or_, true
 from backend.app.core.i18n import _
 
 
@@ -135,21 +141,74 @@ _OPERATORS = {
 }
 
 
-def _compile_path(model, parts: list, op: str, value):
+def _relationship(model, name: str):
+    """Relation désignée par sa clé (`teachers`) ou par le nom publié de sa collection
+    (`teacher_ids`, même règle que l'API générique) ; None si `name` n'en désigne aucune."""
+    mapper = inspect(model)
+    if name in mapper.relationships:
+        return mapper.relationships[name]
+    from backend.app.core.api.generic import _collection_field_name  # import tardif, comme generic.py ici
+    for rel in mapper.relationships:
+        if rel.uselist and _collection_field_name(rel.key) == name:
+            return rel
+    return None
+
+
+def _name_search_clause(model, op: str, value):
+    """
+    Recherche par nom sur `model`, comme le `_name_search` d'Odoo : les chemins de
+    `_rec_names_search` (pointés au besoin, ex. `subject.name`), combinés en OU ; à défaut la colonne
+    `name`. Le nom d'usage (`display_name`) est calculé en Python, donc jamais interrogeable en SQL.
+    """
+    paths = getattr(model, "_rec_names_search", None)
+    if not paths:
+        if "name" not in model.__table__.columns:
+            raise ValueError(_("La recherche par nom n'est pas disponible sur {name}.", name=model.__name__))
+        paths = ["name"]
+    return or_(*[_compile_path(model, path.split("."), op, value) for path in paths])
+
+
+def _relation_clause(model, rel, op: str, value, user):
+    attr = getattr(model, rel.key)
+    target = rel.mapper.class_
+    wrap = attr.any if rel.uselist else attr.has
+    if op == "any":
+        return wrap(_compile_domain_list(target, value, user) if value else true())
+    if op in ("like", "ilike"):
+        return wrap(_name_search_clause(target, op, value))
+    if not rel.uselist:
+        raise ValueError(_("Opérateur « {op} » non supporté sur la relation « {field} » : utiliser sa colonne.", op=op, field=rel.key))
+    if op in ("=", "!="):
+        if value is False or value is None:
+            return ~attr.any() if op == "=" else attr.any()
+        linked = attr.any(target.id == value)
+        return linked if op == "=" else ~linked
+    if op == "in":
+        return attr.any(target.id.in_(value))
+    if op == "not in":
+        return ~attr.any(target.id.in_(value))
+    raise ValueError(_("Opérateur « {op} » non supporté sur la liste « {field} ».", op=op, field=rel.key))
+
+
+def _compile_path(model, parts: list, op: str, value, user=None):
     if len(parts) == 1:
+        rel = _relationship(model, parts[0])
+        if rel is not None:
+            return _relation_clause(model, rel, op, value, user)
         column = getattr(model, parts[0], None)
         if column is None:
             raise ValueError(_("« {value} » n'existe pas sur {name} (chemin de domaine invalide).", value=parts[0], name=model.__name__))
+        if op == "any":
+            raise ValueError(_("L'opérateur « any » s'applique à une relation, pas à « {field} ».", field=parts[0]))
         return _OPERATORS[op](column, value)
 
     head, *rest = parts
-    mapper = inspect(model)
-    if head not in mapper.relationships:
+    rel = _relationship(model, head)
+    if rel is None:
         raise ValueError(_("« {head} » n'est pas une relation de {name} (chemin de domaine invalide).", head=head, name=model.__name__))
-    rel = mapper.relationships[head]
     target_cls = rel.mapper.class_
-    sub_clause = _compile_path(target_cls, rest, op, value)
-    attr = getattr(model, head)
+    sub_clause = _compile_path(target_cls, rest, op, value, user)
+    attr = getattr(model, rel.key)
     return attr.any(sub_clause) if rel.uselist else attr.has(sub_clause)
 
 
@@ -168,16 +227,16 @@ def _compile_term(model, domain: list, pos: int, user):
         return not_(operand), pos
     field_path, op, value = token
     path = field_path.split(".")
-    if op not in _OPERATORS:
+    if op not in _OPERATORS and op != "any":
         raise ValueError(_("Opérateur de domaine non supporté : {op}", op=op))
     if _is_magic(value):
         value = _MAGIC_VALUES[value](user)
         if value is None:
             # Compilé pour rien d'autre que sa validation : un chemin invalide doit être signalé
             # quel que soit l'utilisateur (voir CustomFilter, qui valide ainsi un domaine saisi).
-            _compile_path(model, path, "=", None)
+            _compile_path(model, path, "=", None, user)
             return _unknown_clause(), pos + 1
-    return _compile_path(model, path, op, value), pos + 1
+    return _compile_path(model, path, op, value, user), pos + 1
 
 
 def compile_domain(model, domain_json: str, user):
@@ -187,6 +246,11 @@ def compile_domain(model, domain_json: str, user):
     domain = json.loads(domain_json)
     if not domain:
         return None
+    return _compile_domain_list(model, domain, user)
+
+
+def _compile_domain_list(model, domain: list, user):
+    """Domaine déjà décodé (liste de termes préfixés), non vide — aussi le sous-domaine d'un `any`."""
     clauses = []
     pos = 0
     while pos < len(domain):

@@ -510,6 +510,27 @@ msgstr "is one of"
 msgid "ne fait pas partie de"
 msgstr "is not one of"
 
+msgid "correspond à"
+msgstr "matches"
+
+msgid "contient l'un de"
+msgstr "contains any of"
+
+msgid "ne contient aucun de"
+msgstr "contains none of"
+
+msgid "contient le texte"
+msgstr "contains the text"
+
+msgid "est vide"
+msgstr "is empty"
+
+msgid "n'est pas vide"
+msgstr "is not empty"
+
+msgid "Valeurs de « %{label} »"
+msgstr "Values of “%{label}”"
+
 #: src/components/GenericListDomainGroupEditor.vue:125
 msgid "contient"
 msgstr "contains"

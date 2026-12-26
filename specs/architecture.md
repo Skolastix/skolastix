@@ -2914,9 +2914,52 @@ flèche de tri. Un clic dessus ne trie pas ; il ouvre la popin « Filtre personn
 - **Entrée** dans un champ de valeur valide la popin, exactement comme « Appliquer » : la popin se
   ferme et la liste est filtrée. Cela vaut pour toute condition, pas seulement pour le raccourci.
 
-**Colonne filtrable.** Une colonne dont le champ passe `isFieldFilterableInDomain` (ni
-many2many, ni one2many possédé, ni JSON, ni binaire) — la même règle que la liste des champs de la
-popin. Les autres colonnes n'ont pas d'entonnoir.
+**Colonne filtrable.** Une colonne dont le champ passe `isFieldFilterableInDomain` (ni one2many
+possédé, ni JSON, ni binaire) — la même règle que la liste des champs de la popin. Les autres
+colonnes n'ont pas d'entonnoir.
+
+**Listes multiples (many2many).** Une liste multiple (`teacher_ids` d'un cours, par exemple) est
+filtrable avec six opérateurs, au sens d'Odoo :
+
+| Opérateur | Libellé | Valeur | Vrai quand… |
+|---|---|---|---|
+| `in` | contient l'un de | enregistrements choisis par leur nom | au moins un des enregistrements liés est choisi |
+| `not in` | ne contient aucun de | idem | aucun des enregistrements liés n'est choisi |
+| `ilike` | contient le texte | texte | le nom d'usage d'au moins un enregistrement lié contient ce texte (casse ignorée) |
+| `any` | correspond à | sous-filtre sur la ressource liée | au moins un enregistrement lié vérifie le sous-filtre |
+| `=` `false` | est vide | — | aucun enregistrement lié |
+| `!=` `false` | n'est pas vide | — | au moins un enregistrement lié |
+
+L'entonnoir d'une liste multiple propose « contient le texte » : on tape un bout de nom puis Entrée.
+
+*Dans le navigateur* (`evaluateDomain`, `utils/domain.ts`), la liste ne porte que des numéros
+(`teacher_ids: [12, 15]`). Le nom d'usage et l'enregistrement complet viennent des options du
+champ, que `fkOptionsCache` remplit déjà pour l'affichage (`rawData`) : `GenericList` en fait un
+`DomainContext` (`relation(champ)` → enregistrements liés par numéro, et le contexte de leur propre
+ressource, pour un `any` imbriqué). Rien n'est chargé en plus.
+Le sous-filtre d'`any` est un domaine complet sur la ressource liée : dans l'arbre de l'éditeur, la
+valeur de la condition est un groupe ET/OU, converti en notation préfixée imbriquée
+(`["teacher_ids", "any", [["first_name", "ilike", "Jean"]]]`). Ses champs sont ceux de la ressource
+liée, fournis par `App.vue::getFormFieldsConfig` (injection `resolveResourceFields`) ; sans ce
+fournisseur (liste montée ailleurs), l'opérateur n'est pas proposé.
+
+*Sur le serveur* (`access_control.compile_domain`, qui valide un filtre enregistré et compile les
+domaines de droits), mêmes sens :
+- un segment de chemin peut être le nom publié d'une collection (`teacher_ids`) aussi bien que la
+  relation (`teachers`) ;
+- `in`/`not in`/`=`/`!=` sur une collection portent sur les numéros des enregistrements liés
+  (`teachers.any(Teacher.id.in_(…))`), `= false` sur l'absence de lien ;
+- `any` compile le sous-domaine sur le modèle lié, dans un `.any()` ;
+- `ilike`/`like` sur une relation (collection ou many2one) cherche dans les colonnes de nom du
+  modèle lié : `_rec_names_search` (comme Odoo), des chemins éventuellement pointés, combinés en OU ;
+  à défaut, la colonne `name`. Un modèle sans l'un ni l'autre refuse la recherche par nom
+  (message clair). Le nom d'usage, calculé en Python, n'est pas interrogeable en SQL : le navigateur
+  cherche dans le nom d'usage complet (« Jean Dupont »), le serveur colonne par colonne — même
+  approximation qu'Odoo.
+
+Les sous-listes (one2many possédées, « Salles requises ») restent hors de ce mécanisme : leurs
+lignes ne sont pas chargées avec la liste. Les filtrer suppose de confier le filtre au serveur
+(feuille de route : chemins pointés dans la popin).
 
 ## 16. Architecture Multi-Base et Routage HTTP
 

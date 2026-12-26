@@ -141,6 +141,12 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   - liste en panneau étroit (zoom à 200 %) : colonnes encore tronquées ;
   - couleur par module : titre de section du module dans le menu quand un deuxième module (Notes,
     Absences…) existera ; teintes `violet` et `raspberry` déjà prévues.
+- Filtres de liste à plusieurs objets (« niveau 2 », `architecture.md` § 15.AO) : chemins pointés
+  dans la popin « Filtre personnalisé » (flèche « › » pour descendre dans les champs d'une relation,
+  comme Odoo) et filtre sur les sous-listes (« cours dont une salle requise est sur le site
+  Annexe »). Suppose de confier le filtre au serveur : la route de lecture d'une liste accepte un
+  domaine, compilé par `compile_domain` (qui suit déjà les chemins), droits vérifiés à chaque
+  segment. Livré : listes multiples (contient l'un de, aucun de, texte, vide, correspond à).
 - Visualiseur d'emploi du temps : restes de la revue d'ergonomie du 2026-12-23
   ([archive/visualiseur_ergonomie/maquettes.html](archive/visualiseur_ergonomie/maquettes.html), `architecture.md`
   § 15.AL ; livrés : panneau de réglages mémorisés, plein cadre, sélecteurs avec recherche, infobulle

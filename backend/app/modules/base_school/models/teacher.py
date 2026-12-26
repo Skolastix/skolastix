@@ -19,6 +19,9 @@ teacher_subjects = Table(
 
 class Teacher(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "teachers"
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
+    # pas de colonne `name`, le nom d'usage est calculé.
+    _rec_names_search = ["last_name", "first_name", "code"]
 
     # Action « Imprimer l'emploi du temps » : ajoutée par le module timetable_base.
 

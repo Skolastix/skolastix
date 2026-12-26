@@ -158,6 +158,12 @@ sur cette colonne, ajoutée en « ET » à la fin des conditions déjà en place
 dans la case de la valeur : tapez la valeur puis **Entrée** — la fenêtre se ferme et la liste est
 filtrée.
 
+Une colonne qui contient plusieurs éléments (les enseignants ou les classes d'un cours, par
+exemple) se filtre avec : « contient le texte » (un bout de nom, proposé par l'entonnoir),
+« contient l'un de » et « ne contient aucun de » (choix dans la liste des noms), « est vide »,
+« n'est pas vide », et « correspond à », qui ouvre un sous-filtre sur les éléments liés (par
+exemple : les cours dont un enseignant a pour prénom « Jean »).
+
 **En-tête d'une fiche** : la fiche affiche à gauche le nom de l'élément ouvert, et à droite :
 - **Actions** : les actions propres à l'élément (assistants), sous « Imprimer » ses documents
   imprimables, et en dernier, en rouge, **Supprimer** l'élément (après confirmation) ;

@@ -2,7 +2,8 @@
  * Entonnoir d'un en-tête de colonne (architecture.md § 15.AO) : il ouvre « Filtre personnalisé »
  * avec une condition sur cette colonne ajoutée en ET à la fin, le curseur dans la valeur ; Entrée
  * applique le filtre et ferme la popin. Pas d'entonnoir sur une colonne qu'un filtre ne peut pas
- * porter (many2many…).
+ * porter (sous-liste…). Liste multiple : « contient le texte » sur le nom d'usage des
+ * enregistrements liés, « correspond à » quand l'application fournit les champs de la ressource liée.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
@@ -17,26 +18,40 @@ vi.mock('../services/api', async (importOriginal) => ({
 
 import GenericList from './GenericList.vue';
 
-async function monter() {
+const TAGS = [
+  { value: 7, label: 'Rénové', rawData: { id: 7, name: 'Rénové', color: 'vert' } },
+  { value: 8, label: 'Accessible', rawData: { id: 8, name: 'Accessible', color: 'bleu' } },
+];
+const TAG_FIELDS = [
+  { key: 'name', label: 'Nom', type: 'text' },
+  { key: 'color', label: 'Couleur', type: 'text' },
+];
+
+async function monter(provide: Record<string, any> = {}) {
   setActivePinia(createPinia());
   const wrapper = mount(GenericList, {
     props: {
       title: 'sites',
-      columns: [{ key: 'name', label: 'Nom' }, { key: 'code', label: 'Code' }, { key: 'tag_ids', label: 'Étiquettes' }],
+      columns: [
+        { key: 'name', label: 'Nom' }, { key: 'code', label: 'Code' },
+        { key: 'tag_ids', label: 'Étiquettes' }, { key: 'room_ids', label: 'Salles' },
+      ],
       fields: [
         { key: 'name', label: 'Nom', type: 'text' },
         { key: 'code', label: 'Code', type: 'text' },
-        { key: 'tag_ids', label: 'Étiquettes', type: 'multiselect' },
+        { key: 'tag_ids', label: 'Étiquettes', type: 'multiselect', resource: 'tags', options: TAGS },
+        // Sous-liste (one2many possédée) : jamais filtrable.
+        { key: 'room_ids', label: 'Salles', type: 'multiselect', resource: 'rooms', parentField: 'site_id' },
       ] as any,
       items: [
-        { id: 1, name: 'Principal', code: 'CLG', tag_ids: [] },
-        { id: 2, name: 'Annexe', code: 'ANX', tag_ids: [] },
-        { id: 3, name: 'Annexe sud', code: 'SUD', tag_ids: [] },
+        { id: 1, name: 'Principal', code: 'CLG', tag_ids: [7], room_ids: [] },
+        { id: 2, name: 'Annexe', code: 'ANX', tag_ids: [8], room_ids: [] },
+        { id: 3, name: 'Annexe sud', code: 'SUD', tag_ids: [], room_ids: [] },
       ],
       listConfig: {},
     },
     attachTo: document.body,
-    global: { stubs: { GenericWizard: true, DataExportDialog: true } },
+    global: { stubs: { GenericWizard: true, DataExportDialog: true }, provide },
   });
   await flushPromises();
   return wrapper;
@@ -51,7 +66,7 @@ describe('entonnoir de l\'en-tête de colonne', () => {
   it('n\'apparaît que sur les colonnes filtrables', async () => {
     const wrapper = await monter();
     const labels = wrapper.findAll('.th-filter-btn').map(b => b.attributes('aria-label'));
-    expect(labels).toEqual(['Filtrer sur « Nom »', 'Filtrer sur « Code »']);
+    expect(labels).toEqual(['Filtrer sur « Nom »', 'Filtrer sur « Code »', 'Filtrer sur « Étiquettes »']);
     wrapper.unmount();
   });
 
@@ -87,6 +102,48 @@ describe('entonnoir de l\'en-tête de colonne', () => {
     await flushPromises();
     expect(lignesAffichees(wrapper)).toHaveLength(1);
     expect(lignesAffichees(wrapper)[0]).toContain('Annexe sud');
+    wrapper.unmount();
+  });
+
+  it('liste multiple : « contient le texte » cherche dans le nom des enregistrements liés', async () => {
+    const wrapper = await monter();
+    await wrapper.findAll('.th-filter-btn')[2].trigger('click');
+    await flushPromises();
+    const operators = Array.from(document.querySelectorAll<HTMLOptionElement>('.domain-operator-select option')).map(o => o.textContent);
+    // Sans fournisseur des champs de la ressource liée, pas de « correspond à ».
+    expect(operators).toEqual(['contient le texte', "contient l'un de", 'ne contient aucun de', 'est vide', "n'est pas vide"]);
+    const input = document.activeElement as HTMLInputElement;
+    expect(input.classList.contains('domain-value-input')).toBe(true);
+    input.value = 'rénov';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Principal »']);
+    wrapper.unmount();
+  });
+
+  it('liste multiple : « correspond à » ouvre un sous-filtre sur la ressource liée', async () => {
+    const ensure = vi.fn();
+    const wrapper = await monter({ resolveResourceFields: (r: string) => (r === 'tags' ? TAG_FIELDS : []), ensureResourceOptions: ensure });
+    await wrapper.findAll('.th-filter-btn')[2].trigger('click');
+    await flushPromises();
+    const operator = document.querySelector<HTMLSelectElement>('.domain-operator-select')!;
+    expect(Array.from(operator.options).map(o => o.textContent)).toContain('correspond à');
+    operator.value = 'any';
+    operator.dispatchEvent(new Event('change'));
+    await flushPromises();
+    expect(ensure).toHaveBeenCalledWith('tags');
+    // Sous-filtre : champs de la ressource liée ; « Couleur contient bleu ».
+    const subRow = document.querySelector('.domain-any-block .domain-condition-row')!;
+    const subField = subRow.querySelector<HTMLSelectElement>('.domain-field-select')!;
+    expect(Array.from(subField.options).map(o => o.textContent)).toEqual(['Nom', 'Couleur']);
+    subField.value = 'color';
+    subField.dispatchEvent(new Event('change'));
+    await flushPromises();
+    const subInput = document.querySelector<HTMLInputElement>('.domain-any-block input.domain-value-input')!;
+    subInput.value = 'bleu';
+    subInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    expect(lignesAffichees(wrapper)).toEqual(['Supprimer « Annexe »']);
     wrapper.unmount();
   });
 });

@@ -637,6 +637,21 @@ const fkOptionsCache = ref<Record<string, { items: Array<{ value: any; label: st
 
 provide('fkOptionsCache', fkOptionsCache);
 
+// Filtre d'une liste multiple (architecture.md § 15.AO) : champs d'une autre ressource, pour le
+// sous-filtre « correspond à » (`any`) et son évaluation, et chargement unique des options de ses
+// relations (les listes déroulantes du sous-filtre). Fonctions hissées, définies plus bas.
+provide('resolveResourceFields', (resource: string) => getFormFieldsConfig(resource));
+const ensuredFilterResources = new Set<string>();
+provide('ensureResourceOptions', (resource: string) => {
+  if (ensuredFilterResources.has(resource) || !openApiSpec.value) return;
+  ensuredFilterResources.add(resource);
+  const schema = openApiSpec.value.components?.schemas?.[`${resource}_CreatePayload`];
+  for (const prop of Object.values<any>(schema?.properties || {})) {
+    const target = prop.resource || (prop.anyOf || []).find((o: any) => o.resource)?.resource;
+    if (target && !fkOptionsCache.value[target]) void refreshFkOptionsForResource(target);
+  }
+});
+
 function toFkOptions(items: any[]) {
   return (items || []).map((item: any) => ({
     value: item.id,

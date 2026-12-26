@@ -16,7 +16,7 @@ msgstr ""
 #: backend/app/modules/base_school/__manifest__.py:4
 #: backend/app/modules/base_school/models/division.py:21
 #: backend/app/modules/base_school/models/mef.py:13
-#: backend/app/modules/base_school/models/non_teaching_staff.py:24
+#: backend/app/modules/base_school/models/non_teaching_staff.py:27
 #: backend/app/modules/base_school/models/period.py:14
 #: backend/app/modules/base_school/ui.json:9
 msgid "Établissement"
@@ -126,8 +126,8 @@ msgstr "Headcounts by MEF"
 #: backend/app/modules/base_school/models/division.py:38
 #: backend/app/modules/base_school/models/mef.py:57
 #: backend/app/modules/base_school/models/mef.py:160
-#: backend/app/modules/base_school/models/service.py:65
-#: backend/app/modules/base_school/models/student.py:25
+#: backend/app/modules/base_school/models/service.py:68
+#: backend/app/modules/base_school/models/student.py:28
 #: backend/app/modules/base_school/ui.json:14
 msgid "MEF"
 msgstr "MEF"
@@ -228,8 +228,8 @@ msgstr "Special type"
 
 #: backend/app/modules/base_school/models/group.py:41
 #: backend/app/modules/base_school/models/group.py:284
-#: backend/app/modules/base_school/models/student.py:88
-#: backend/app/modules/base_school/models/student.py:95
+#: backend/app/modules/base_school/models/student.py:91
+#: backend/app/modules/base_school/models/student.py:98
 #: backend/app/modules/base_school/ui.json:231
 msgid "Parties de classe"
 msgstr "Class parts"
@@ -256,8 +256,8 @@ msgstr "A part cannot be added to or removed manually from a special partition (
 
 #: backend/app/modules/base_school/models/group.py:82
 #: backend/app/modules/base_school/models/mef.py:161
-#: backend/app/modules/base_school/models/service.py:64
-#: backend/app/modules/base_school/models/student.py:24
+#: backend/app/modules/base_school/models/service.py:67
+#: backend/app/modules/base_school/models/student.py:27
 msgid "Division"
 msgstr "Class"
 
@@ -272,9 +272,9 @@ msgstr "e.g. Spanish"
 #: backend/app/modules/base_school/models/group.py:84
 #: backend/app/modules/base_school/models/mef.py:35
 #: backend/app/modules/base_school/models/mef.py:58
-#: backend/app/modules/base_school/models/service.py:45
-#: backend/app/modules/base_school/models/student.py:119
-#: backend/app/modules/base_school/models/student.py:236
+#: backend/app/modules/base_school/models/service.py:48
+#: backend/app/modules/base_school/models/student.py:122
+#: backend/app/modules/base_school/models/student.py:239
 msgid "Matière"
 msgstr "Subject"
 
@@ -288,34 +288,34 @@ msgstr "Students (history)"
 
 #: backend/app/modules/base_school/models/group.py:112
 #: backend/app/modules/base_school/models/parent.py:72
-#: backend/app/modules/base_school/models/student.py:235
-#: backend/app/modules/base_school/models/student.py:281
-#: backend/app/modules/base_school/models/student.py:452
-#: backend/app/modules/base_school/models/student.py:501
+#: backend/app/modules/base_school/models/student.py:238
+#: backend/app/modules/base_school/models/student.py:284
+#: backend/app/modules/base_school/models/student.py:455
+#: backend/app/modules/base_school/models/student.py:504
 msgid "Élève"
 msgstr "Student"
 
 #: backend/app/modules/base_school/models/group.py:113
 #: backend/app/modules/base_school/models/holidays.py:22
 #: backend/app/modules/base_school/models/period.py:17
-#: backend/app/modules/base_school/models/student.py:103
-#: backend/app/modules/base_school/models/student.py:135
-#: backend/app/modules/base_school/models/student.py:283
-#: backend/app/modules/base_school/models/student.py:310
-#: backend/app/modules/base_school/models/student.py:402
-#: backend/app/modules/base_school/models/student.py:502
+#: backend/app/modules/base_school/models/student.py:106
+#: backend/app/modules/base_school/models/student.py:138
+#: backend/app/modules/base_school/models/student.py:286
+#: backend/app/modules/base_school/models/student.py:313
+#: backend/app/modules/base_school/models/student.py:405
+#: backend/app/modules/base_school/models/student.py:505
 msgid "Date de début"
 msgstr "Start date"
 
 #: backend/app/modules/base_school/models/group.py:114
 #: backend/app/modules/base_school/models/holidays.py:23
 #: backend/app/modules/base_school/models/period.py:18
-#: backend/app/modules/base_school/models/student.py:104
-#: backend/app/modules/base_school/models/student.py:136
-#: backend/app/modules/base_school/models/student.py:284
-#: backend/app/modules/base_school/models/student.py:311
-#: backend/app/modules/base_school/models/student.py:403
-#: backend/app/modules/base_school/models/student.py:503
+#: backend/app/modules/base_school/models/student.py:107
+#: backend/app/modules/base_school/models/student.py:139
+#: backend/app/modules/base_school/models/student.py:287
+#: backend/app/modules/base_school/models/student.py:314
+#: backend/app/modules/base_school/models/student.py:406
+#: backend/app/modules/base_school/models/student.py:506
 msgid "Date de fin"
 msgstr "End date"
 
@@ -397,7 +397,7 @@ msgstr "e.g. 6EME"
 #: backend/app/modules/base_school/models/mef.py:18
 #: backend/app/modules/base_school/models/mef.py:68
 #: backend/app/modules/base_school/models/ref_grade.py:18
-#: backend/app/modules/base_school/models/service.py:68
+#: backend/app/modules/base_school/models/service.py:71
 #: backend/app/modules/base_school/ui.json:1605
 msgid "Niveau"
 msgstr "Level"
@@ -418,14 +418,14 @@ msgstr "MEF teaching assignments"
 
 #: backend/app/modules/base_school/models/mef.py:36
 #: backend/app/modules/base_school/models/mef.py:59
-#: backend/app/modules/base_school/models/service.py:46
+#: backend/app/modules/base_school/models/service.py:49
 #: backend/app/modules/base_school/models/subject.py:21
-#: backend/app/modules/base_school/models/teacher.py:150
+#: backend/app/modules/base_school/models/teacher.py:153
 msgid "Discipline"
 msgstr "Discipline"
 
 #: backend/app/modules/base_school/models/mef.py:37
-#: backend/app/modules/base_school/models/service.py:48
+#: backend/app/modules/base_school/models/service.py:51
 #: backend/app/modules/base_school/ui.json:982
 msgid "Effectif"
 msgstr "Headcount"
@@ -446,44 +446,44 @@ msgstr "Generated teaching assignments"
 msgid "Un MefService existe déjà pour ce couple MEF/matière."
 msgstr "A MefService already exists for this MEF/subject pair."
 
-#: backend/app/modules/base_school/models/non_teaching_staff.py:20
+#: backend/app/modules/base_school/models/non_teaching_staff.py:23
 msgid "ex: Jean"
 msgstr "e.g. John"
 
-#: backend/app/modules/base_school/models/non_teaching_staff.py:21
-#: backend/app/modules/base_school/models/teacher.py:29
+#: backend/app/modules/base_school/models/non_teaching_staff.py:24
+#: backend/app/modules/base_school/models/teacher.py:32
 msgid "Nom de famille"
 msgstr "Last name"
 
-#: backend/app/modules/base_school/models/non_teaching_staff.py:21
-#: backend/app/modules/base_school/models/teacher.py:29
+#: backend/app/modules/base_school/models/non_teaching_staff.py:24
+#: backend/app/modules/base_school/models/teacher.py:32
 msgid "ex: Dupont"
 msgstr "e.g. Smith"
 
-#: backend/app/modules/base_school/models/non_teaching_staff.py:23
+#: backend/app/modules/base_school/models/non_teaching_staff.py:26
 msgid "Rôle / Fonction"
 msgstr "Role / Position"
 
-#: backend/app/modules/base_school/models/non_teaching_staff.py:23
+#: backend/app/modules/base_school/models/non_teaching_staff.py:26
 msgid "ex: AESH"
 msgstr "e.g. AESH"
 
-#: backend/app/modules/base_school/models/non_teaching_staff.py:25
+#: backend/app/modules/base_school/models/non_teaching_staff.py:28
 #: backend/app/modules/base_school/models/parent.py:20
-#: backend/app/modules/base_school/models/student.py:27
-#: backend/app/modules/base_school/models/teacher.py:26
+#: backend/app/modules/base_school/models/student.py:30
+#: backend/app/modules/base_school/models/teacher.py:29
 msgid "Compte utilisateur"
 msgstr "User account"
 
 #: backend/app/modules/base_school/models/parent.py:27
-#: backend/app/modules/base_school/models/student.py:31
-#: backend/app/modules/base_school/models/teacher.py:37
+#: backend/app/modules/base_school/models/student.py:34
+#: backend/app/modules/base_school/models/teacher.py:40
 msgid "Nom de naissance"
 msgstr "Birth name"
 
 #: backend/app/modules/base_school/models/parent.py:28
 #: backend/app/modules/base_school/models/ref_title.py:12
-#: backend/app/modules/base_school/models/teacher.py:35
+#: backend/app/modules/base_school/models/teacher.py:38
 msgid "Civilité"
 msgstr "Title"
 
@@ -514,45 +514,45 @@ msgstr "Postal communication"
 
 #: backend/app/modules/base_school/models/parent.py:46
 #: backend/app/modules/base_school/models/ref_external_school.py:22
-#: backend/app/modules/base_school/models/teacher.py:51
+#: backend/app/modules/base_school/models/teacher.py:54
 msgid "Adresse (ligne 1)"
 msgstr "Address (line 1)"
 
 #: backend/app/modules/base_school/models/parent.py:47
 #: backend/app/modules/base_school/models/ref_external_school.py:23
-#: backend/app/modules/base_school/models/teacher.py:52
+#: backend/app/modules/base_school/models/teacher.py:55
 msgid "Adresse (ligne 2)"
 msgstr "Address (line 2)"
 
 #: backend/app/modules/base_school/models/parent.py:48
 #: backend/app/modules/base_school/models/ref_external_school.py:24
-#: backend/app/modules/base_school/models/teacher.py:53
+#: backend/app/modules/base_school/models/teacher.py:56
 msgid "Adresse (ligne 3)"
 msgstr "Address (line 3)"
 
 #: backend/app/modules/base_school/models/parent.py:49
 #: backend/app/modules/base_school/models/ref_external_school.py:25
-#: backend/app/modules/base_school/models/teacher.py:54
+#: backend/app/modules/base_school/models/teacher.py:57
 msgid "Adresse (ligne 4)"
 msgstr "Address (line 4)"
 
 #: backend/app/modules/base_school/models/parent.py:50
 #: backend/app/modules/base_school/models/ref_city.py:14
 #: backend/app/modules/base_school/models/school.py:28
-#: backend/app/modules/base_school/models/teacher.py:57
+#: backend/app/modules/base_school/models/teacher.py:60
 msgid "Code postal"
 msgstr "Postcode"
 
 #: backend/app/modules/base_school/models/parent.py:51
 #: backend/app/modules/base_school/models/ref_city.py:12
-#: backend/app/modules/base_school/models/teacher.py:58
+#: backend/app/modules/base_school/models/teacher.py:61
 msgid "Ville"
 msgstr "Town"
 
 #: backend/app/modules/base_school/models/parent.py:52
 #: backend/app/modules/base_school/models/ref_city.py:13
 #: backend/app/modules/base_school/models/ref_country.py:12
-#: backend/app/modules/base_school/models/teacher.py:59
+#: backend/app/modules/base_school/models/teacher.py:62
 #: backend/app/modules/base_school/ui.json:485
 msgid "Pays"
 msgstr "Country"
@@ -563,15 +563,15 @@ msgstr "Linked students"
 
 #: backend/app/modules/base_school/models/parent.py:73
 #: backend/app/modules/base_school/models/ref_relative_link.py:16
-#: backend/app/modules/base_school/models/student.py:157
-#: backend/app/modules/base_school/models/student.py:455
+#: backend/app/modules/base_school/models/student.py:160
+#: backend/app/modules/base_school/models/student.py:458
 msgid "Lien de parenté"
 msgstr "Relationship"
 
 #: backend/app/modules/base_school/models/parent.py:74
 #: backend/app/modules/base_school/models/ref_legal_guardian.py:15
-#: backend/app/modules/base_school/models/student.py:158
-#: backend/app/modules/base_school/models/student.py:457
+#: backend/app/modules/base_school/models/student.py:161
+#: backend/app/modules/base_school/models/student.py:460
 msgid "Responsabilité légale"
 msgstr "Legal responsibility"
 
@@ -620,8 +620,8 @@ msgid "Code"
 msgstr "Code"
 
 #: backend/app/modules/base_school/models/ref_accompaniment_project_type.py:16
-#: backend/app/modules/base_school/models/student.py:134
-#: backend/app/modules/base_school/models/student.py:282
+#: backend/app/modules/base_school/models/student.py:137
+#: backend/app/modules/base_school/models/student.py:285
 msgid "Dispositif"
 msgstr "Scheme"
 
@@ -635,7 +635,7 @@ msgid "Une ville « {name} » avec le code postal « {zip_code} » existe déjà
 msgstr "A town “{name}” with postcode “{zip_code}” already exists."
 
 #: backend/app/modules/base_school/models/ref_exit_reason.py:16
-#: backend/app/modules/base_school/models/student.py:55
+#: backend/app/modules/base_school/models/student.py:58
 msgid "Motif de sortie"
 msgstr "Reason for leaving"
 
@@ -659,7 +659,7 @@ msgstr "PO box"
 
 #: backend/app/modules/base_school/models/ref_external_school.py:28
 #: backend/app/modules/base_school/models/school.py:30
-#: backend/app/modules/base_school/models/teacher.py:47
+#: backend/app/modules/base_school/models/teacher.py:50
 #: backend/app/modules/base_school/ui.json:1135
 msgid "Téléphone"
 msgstr "Phone"
@@ -674,7 +674,7 @@ msgid "Plafond de vœux de spécialité"
 msgstr "Specialist subject preferences limit"
 
 #: backend/app/modules/base_school/models/ref_regime.py:16
-#: backend/app/modules/base_school/models/student.py:36
+#: backend/app/modules/base_school/models/student.py:39
 msgid "Régime"
 msgstr "Boarding status"
 
@@ -710,32 +710,32 @@ msgstr "e.g. CLG"
 msgid "Adresse"
 msgstr "Address"
 
-#: backend/app/modules/base_school/models/service.py:42
+#: backend/app/modules/base_school/models/service.py:45
 msgid "Service MEF d'origine"
 msgstr "Original MEF teaching assignment"
 
-#: backend/app/modules/base_school/models/service.py:43
+#: backend/app/modules/base_school/models/service.py:46
 msgid "Lien MEF/Division"
 msgstr "MEF/class link"
 
-#: backend/app/modules/base_school/models/service.py:72
+#: backend/app/modules/base_school/models/service.py:75
 #: backend/app/modules/base_school/ui.json:1019
 msgid "Enseignants"
 msgstr "Teachers"
 
-#: backend/app/modules/base_school/models/service.py:92
+#: backend/app/modules/base_school/models/service.py:95
 msgid "Un service ne peut pas être rattaché à la fois à une Division (via MEF/Division) et à un Groupe."
 msgstr "A teaching assignment cannot be linked to both a class (via MEF/class) and a group."
 
-#: backend/app/modules/base_school/models/service.py:94
+#: backend/app/modules/base_school/models/service.py:97
 msgid "Un service doit être rattaché soit à une Division (via MEF/Division), soit à un Groupe."
 msgstr "A teaching assignment must be linked either to a class (via MEF/class) or to a group."
 
-#: backend/app/modules/base_school/models/service.py:100
+#: backend/app/modules/base_school/models/service.py:103
 msgid "Le service MEF d'origine et le lien MEF/Division doivent concerner le même MEF."
 msgstr "The original MEF teaching assignment and the MEF/class link must concern the same MEF."
 
-#: backend/app/modules/base_school/models/service.py:112
+#: backend/app/modules/base_school/models/service.py:115
 msgid "Un Service existe déjà pour ce couple MefService/MefDivision (générés automatiquement à la création du MefService ou du MefDivision)."
 msgstr "A teaching assignment already exists for this MefService/MefDivision pair (generated automatically when the MefService or MefDivision is created)."
 
@@ -796,244 +796,244 @@ msgstr "The system setting '{key}' cannot be deleted."
 msgid "L'année scolaire doit être un millésime à 4 chiffres (ex: 2026 pour l'année scolaire 2026-2027)."
 msgstr "The school year must be a 4-digit year (e.g. 2026 for the 2026-2027 school year)."
 
-#: backend/app/modules/base_school/models/student.py:26
+#: backend/app/modules/base_school/models/student.py:29
 msgid "Tuteur"
 msgstr "Guardian"
 
-#: backend/app/modules/base_school/models/student.py:32
-#: backend/app/modules/base_school/models/teacher.py:38
+#: backend/app/modules/base_school/models/student.py:35
+#: backend/app/modules/base_school/models/teacher.py:41
 msgid "Date de naissance"
 msgstr "Date of birth"
 
-#: backend/app/modules/base_school/models/student.py:33
-#: backend/app/modules/base_school/models/teacher.py:39
+#: backend/app/modules/base_school/models/student.py:36
+#: backend/app/modules/base_school/models/teacher.py:42
 msgid "Ville de naissance"
 msgstr "Town of birth"
 
-#: backend/app/modules/base_school/models/student.py:35
+#: backend/app/modules/base_school/models/student.py:38
 msgid "Redoublant"
 msgstr "Repeating the year"
 
-#: backend/app/modules/base_school/models/student.py:41
+#: backend/app/modules/base_school/models/student.py:44
 msgid "Jours de demi-pension"
 msgstr "Half-board days"
 
-#: backend/app/modules/base_school/models/student.py:43
+#: backend/app/modules/base_school/models/student.py:46
 msgid "Lundi"
 msgstr "Monday"
 
-#: backend/app/modules/base_school/models/student.py:43
+#: backend/app/modules/base_school/models/student.py:46
 msgid "Mardi"
 msgstr "Tuesday"
 
-#: backend/app/modules/base_school/models/student.py:43
+#: backend/app/modules/base_school/models/student.py:46
 msgid "Mercredi"
 msgstr "Wednesday"
 
-#: backend/app/modules/base_school/models/student.py:43
+#: backend/app/modules/base_school/models/student.py:46
 msgid "Jeudi"
 msgstr "Thursday"
 
-#: backend/app/modules/base_school/models/student.py:44
+#: backend/app/modules/base_school/models/student.py:47
 msgid "Vendredi"
 msgstr "Friday"
 
-#: backend/app/modules/base_school/models/student.py:44
+#: backend/app/modules/base_school/models/student.py:47
 msgid "Samedi"
 msgstr "Saturday"
 
-#: backend/app/modules/base_school/models/student.py:44
+#: backend/app/modules/base_school/models/student.py:47
 msgid "Dimanche"
 msgstr "Sunday"
 
-#: backend/app/modules/base_school/models/student.py:45
+#: backend/app/modules/base_school/models/student.py:48
 msgid "Vide : tous les jours où un service de demi-pension est ouvert. Sans effet pour un externe."
 msgstr "Empty: every day a half-board service is open. No effect for a day pupil."
 
-#: backend/app/modules/base_school/models/student.py:51
+#: backend/app/modules/base_school/models/student.py:54
 msgid "Date d'entrée"
 msgstr "Entry date"
 
-#: backend/app/modules/base_school/models/student.py:52
+#: backend/app/modules/base_school/models/student.py:55
 msgid "Date de sortie"
 msgstr "Leaving date"
 
-#: backend/app/modules/base_school/models/student.py:61
+#: backend/app/modules/base_school/models/student.py:64
 msgid "Classe l'an dernier"
 msgstr "Class last year"
 
-#: backend/app/modules/base_school/models/student.py:62
+#: backend/app/modules/base_school/models/student.py:65
 msgid "Établissement l'an dernier"
 msgstr "School last year"
 
-#: backend/app/modules/base_school/models/student.py:102
-#: backend/app/modules/base_school/models/student.py:500
+#: backend/app/modules/base_school/models/student.py:105
+#: backend/app/modules/base_school/models/student.py:503
 msgid "Partie de classe"
 msgstr "Class part"
 
-#: backend/app/modules/base_school/models/student.py:112
+#: backend/app/modules/base_school/models/student.py:115
 #: backend/app/modules/base_school/ui.json:219
 msgid "Vœux de spécialité et options"
 msgstr "Specialist subject preferences and options"
 
-#: backend/app/modules/base_school/models/student.py:127
+#: backend/app/modules/base_school/models/student.py:130
 #: backend/app/modules/base_school/ui.json:268
 msgid "Projets d'accompagnement"
 msgstr "Support projects"
 
-#: backend/app/modules/base_school/models/student.py:137
-#: backend/app/modules/base_school/models/student.py:285
+#: backend/app/modules/base_school/models/student.py:140
+#: backend/app/modules/base_school/models/student.py:288
 msgid "Notes"
 msgstr "Notes"
 
-#: backend/app/modules/base_school/models/student.py:149
+#: backend/app/modules/base_school/models/student.py:152
 #: backend/app/modules/base_school/ui.json:245
 msgid "Responsables"
 msgstr "Guardians"
 
-#: backend/app/modules/base_school/models/student.py:156
-#: backend/app/modules/base_school/models/student.py:453
+#: backend/app/modules/base_school/models/student.py:159
+#: backend/app/modules/base_school/models/student.py:456
 msgid "Responsable"
 msgstr "Guardian"
 
-#: backend/app/modules/base_school/models/student.py:159
-#: backend/app/modules/base_school/models/student.py:460
+#: backend/app/modules/base_school/models/student.py:162
+#: backend/app/modules/base_school/models/student.py:463
 msgid "Niveau de responsabilité"
 msgstr "Level of responsibility"
 
-#: backend/app/modules/base_school/models/student.py:160
-#: backend/app/modules/base_school/models/student.py:461
+#: backend/app/modules/base_school/models/student.py:163
+#: backend/app/modules/base_school/models/student.py:464
 msgid "Paie les frais scolaires"
 msgstr "Pays school fees"
 
-#: backend/app/modules/base_school/models/student.py:161
-#: backend/app/modules/base_school/models/student.py:462
+#: backend/app/modules/base_school/models/student.py:164
+#: backend/app/modules/base_school/models/student.py:465
 msgid "Responsable financier"
 msgstr "Financial guardian"
 
-#: backend/app/modules/base_school/models/student.py:162
-#: backend/app/modules/base_school/models/student.py:463
+#: backend/app/modules/base_school/models/student.py:165
+#: backend/app/modules/base_school/models/student.py:466
 msgid "Perçoit les aides financières"
 msgstr "Receives financial aid"
 
-#: backend/app/modules/base_school/models/student.py:163
-#: backend/app/modules/base_school/models/student.py:464
+#: backend/app/modules/base_school/models/student.py:166
+#: backend/app/modules/base_school/models/student.py:467
 msgid "Contact"
 msgstr "Contact"
 
-#: backend/app/modules/base_school/models/student.py:180
+#: backend/app/modules/base_school/models/student.py:183
 #, python-brace-format
 msgid "Le MEF de l'élève {first_name} {last_name} doit être l'un des MEF liés à sa division."
 msgstr "The MEF of student {first_name} {last_name} must be one of the MEFs linked to their class."
 
-#: backend/app/modules/base_school/models/student.py:209
+#: backend/app/modules/base_school/models/student.py:212
 msgid "La date de sortie doit être postérieure ou égale à la date d'entrée."
 msgstr "The leaving date must be on or after the entry date."
 
-#: backend/app/modules/base_school/models/student.py:237
+#: backend/app/modules/base_school/models/student.py:240
 msgid "Rang"
 msgstr "Rank"
 
-#: backend/app/modules/base_school/models/student.py:250
+#: backend/app/modules/base_school/models/student.py:253
 msgid "Le niveau de cet élève n'est pas configuré pour les enseignements de spécialité (RefGrade.specialty_choice_limit non défini)."
 msgstr "This student's level is not configured for specialist subjects (RefGrade.specialty_choice_limit is not set)."
 
-#: backend/app/modules/base_school/models/student.py:257
+#: backend/app/modules/base_school/models/student.py:260
 #, python-brace-format
 msgid "L'élève a déjà {limit} vœu(x) de spécialité, le plafond pour son niveau."
 msgstr "The student already has {limit} specialist subject preference(s), the limit for their level."
 
-#: backend/app/modules/base_school/models/student.py:267
+#: backend/app/modules/base_school/models/student.py:270
 msgid "Cet élève a déjà un vœu pour cette spécialité."
 msgstr "This student already has a preference for this specialist subject."
 
-#: backend/app/modules/base_school/models/student.py:290
+#: backend/app/modules/base_school/models/student.py:293
 msgid "Heures d'accompagnement notifiées"
 msgstr "Notified support hours"
 
-#: backend/app/modules/base_school/models/student.py:290
+#: backend/app/modules/base_school/models/student.py:293
 msgid "Durée hebdomadaire d'aide humaine de la notification MDPH."
 msgstr "Weekly human support time in the MDPH notification."
 
-#: backend/app/modules/base_school/models/student.py:301
+#: backend/app/modules/base_school/models/student.py:304
 msgid "Accompagnants"
 msgstr "Support staff"
 
-#: backend/app/modules/base_school/models/student.py:302
+#: backend/app/modules/base_school/models/student.py:305
 msgid "Dates vides : celles du projet. Plusieurs accompagnants peuvent être actifs en même temps."
 msgstr "Empty dates: the project's. Several support staff can be active at the same time."
 
-#: backend/app/modules/base_school/models/student.py:309
-#: backend/app/modules/base_school/models/student.py:401
+#: backend/app/modules/base_school/models/student.py:312
+#: backend/app/modules/base_school/models/student.py:404
 msgid "Accompagnant"
 msgstr "Support staff member"
 
-#: backend/app/modules/base_school/models/student.py:323
+#: backend/app/modules/base_school/models/student.py:326
 #, python-brace-format
 msgid "Accompagnant {name}"
 msgstr "Support staff {name}"
 
-#: backend/app/modules/base_school/models/student.py:345
+#: backend/app/modules/base_school/models/student.py:348
 msgid "Changement de dates du projet"
 msgstr "Project date change"
 
-#: backend/app/modules/base_school/models/student.py:346
+#: backend/app/modules/base_school/models/student.py:349
 msgid "Ces lignes ont leurs propres dates. Choisissez ce qu'elles deviennent avec les nouvelles dates du projet."
 msgstr "These lines have their own dates. Choose what becomes of them with the project's new dates."
 
-#: backend/app/modules/base_school/models/student.py:362
+#: backend/app/modules/base_school/models/student.py:365
 #, python-brace-format
 msgid "Des lignes de ce projet ont leurs propres dates hors de la nouvelle période : {value}."
 msgstr "Lines of this project have their own dates outside the new period: {value}."
 
-#: backend/app/modules/base_school/models/student.py:372
+#: backend/app/modules/base_school/models/student.py:375
 #, python-brace-format
 msgid "Ces lignes sortent encore des dates du projet : {value}."
 msgstr "These lines are still outside the project's dates: {value}."
 
-#: backend/app/modules/base_school/models/student.py:388
-#: backend/app/modules/base_school/models/student.py:429
-#: backend/app/modules/base_school/models/student.py:511
+#: backend/app/modules/base_school/models/student.py:391
+#: backend/app/modules/base_school/models/student.py:432
+#: backend/app/modules/base_school/models/student.py:514
 msgid "La date de fin doit être postérieure ou égale à la date de début."
 msgstr "The end date must be on or after the start date."
 
-#: backend/app/modules/base_school/models/student.py:400
+#: backend/app/modules/base_school/models/student.py:403
 msgid "Projet d'accompagnement"
 msgstr "Support project"
 
-#: backend/app/modules/base_school/models/student.py:402
-#: backend/app/modules/base_school/models/student.py:403
+#: backend/app/modules/base_school/models/student.py:405
+#: backend/app/modules/base_school/models/student.py:406
 msgid "Vide : celle du projet."
 msgstr "Empty: the project's."
 
-#: backend/app/modules/base_school/models/student.py:434
+#: backend/app/modules/base_school/models/student.py:437
 #, python-brace-format
 msgid "L'accompagnement commence avant le projet ({value})."
 msgstr "The support starts before the project ({value})."
 
-#: backend/app/modules/base_school/models/student.py:436
+#: backend/app/modules/base_school/models/student.py:439
 #, python-brace-format
 msgid "L'accompagnement finit après le projet ({value})."
 msgstr "The support ends after the project ({value})."
 
-#: backend/app/modules/base_school/models/student.py:479
+#: backend/app/modules/base_school/models/student.py:482
 msgid "Ce responsable est déjà rattaché à cet élève."
 msgstr "This guardian is already linked to this student."
 
-#: backend/app/modules/base_school/models/student.py:526
+#: backend/app/modules/base_school/models/student.py:529
 msgid "Cet élève a déjà un rattachement à cette partie de classe commençant à la même date."
 msgstr "This student already has an assignment to this class part starting on the same date."
 
-#: backend/app/modules/base_school/models/student.py:545
+#: backend/app/modules/base_school/models/student.py:548
 msgid "Cet élève a déjà un rattachement ouvert (sans date de fin) à cette partie de classe — clôturez-le (renseignez sa date de fin) avant d'en ouvrir un nouveau."
 msgstr "This student already has an open assignment (no end date) to this class part — close it (enter its end date) before opening a new one."
 
-#: backend/app/modules/base_school/models/student.py:569
+#: backend/app/modules/base_school/models/student.py:572
 #, python-brace-format
 msgid "L'élève {first_name} {last_name} ne peut pas appartenir à la partie de classe {name} car elle depend d'une autre division."
 msgstr "Student {first_name} {last_name} cannot belong to class part {name} because it depends on another class."
 
-#: backend/app/modules/base_school/models/student.py:581
+#: backend/app/modules/base_school/models/student.py:584
 #, python-brace-format
 msgid "L'élève {first_name} {last_name} ne peut pas appartenir à deux parties de la même partition."
 msgstr "Student {first_name} {last_name} cannot belong to two parts of the same partition."
@@ -1066,56 +1066,56 @@ msgstr "Specialist subject"
 msgid "Famille"
 msgstr "Family"
 
-#: backend/app/modules/base_school/models/teacher.py:27
+#: backend/app/modules/base_school/models/teacher.py:30
 msgid "Code Enseignant"
 msgstr "Teacher code"
 
-#: backend/app/modules/base_school/models/teacher.py:27
+#: backend/app/modules/base_school/models/teacher.py:30
 msgid "ex: T1"
 msgstr "e.g. T1"
 
-#: backend/app/modules/base_school/models/teacher.py:28
+#: backend/app/modules/base_school/models/teacher.py:31
 msgid "ex: Marc"
 msgstr "e.g. Marc"
 
-#: backend/app/modules/base_school/models/teacher.py:31
+#: backend/app/modules/base_school/models/teacher.py:34
 msgid "Établissement Principal"
 msgstr "Main school"
 
-#: backend/app/modules/base_school/models/teacher.py:43
+#: backend/app/modules/base_school/models/teacher.py:46
 #: backend/app/modules/base_school/ui.json:1107
 msgid "Photo"
 msgstr "Photo"
 
-#: backend/app/modules/base_school/models/teacher.py:44
+#: backend/app/modules/base_school/models/teacher.py:47
 msgid "Autorisation de diffuser la photo"
 msgstr "Permission to share the photo"
 
-#: backend/app/modules/base_school/models/teacher.py:48
+#: backend/app/modules/base_school/models/teacher.py:51
 msgid "Autorisation de diffuser le n° de téléphone"
 msgstr "Permission to share the phone number"
 
-#: backend/app/modules/base_school/models/teacher.py:50
+#: backend/app/modules/base_school/models/teacher.py:53
 msgid "Autorisation de diffuser l'adresse email"
 msgstr "Permission to share the email address"
 
-#: backend/app/modules/base_school/models/teacher.py:61
+#: backend/app/modules/base_school/models/teacher.py:64
 msgid "Membre du conseil d'administration"
 msgstr "Governing body member"
 
-#: backend/app/modules/base_school/models/teacher.py:72
+#: backend/app/modules/base_school/models/teacher.py:75
 msgid "Matières enseignées"
 msgstr "Subjects taught"
 
-#: backend/app/modules/base_school/models/teacher.py:90
+#: backend/app/modules/base_school/models/teacher.py:93
 msgid "Lignes Discipline"
 msgstr "Discipline lines"
 
-#: backend/app/modules/base_school/models/teacher.py:103
+#: backend/app/modules/base_school/models/teacher.py:106
 msgid "Un enseignant avec le même nom, prénom et date de naissance existe déjà."
 msgstr "A teacher with the same name, first name and date of birth already exists."
 
-#: backend/app/modules/base_school/models/teacher.py:176
+#: backend/app/modules/base_school/models/teacher.py:179
 msgid "Impossible de supprimer la dernière discipline d'un enseignant : un enseignant doit toujours être rattaché à au moins une discipline."
 msgstr "The last discipline of a teacher cannot be deleted: a teacher must always be linked to at least one discipline."
 

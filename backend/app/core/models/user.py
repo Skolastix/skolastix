@@ -49,6 +49,9 @@ def _validate_password_strength(password: str) -> None:
 
 class User(Base):
     __tablename__ = "users"
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
+    # pas de colonne `name`, le nom d'usage est calculé.
+    _rec_names_search = ["last_name", "first_name", "email"]
     # Jamais dupliqué seul (architecture.md § 15.AM) : un compte se crée, il ne se recopie pas (identifiants, accès).
     __copyable__ = False
     # Gestion des comptes/de la sécurité, orthogonale aux données de planning que le mode exclusif

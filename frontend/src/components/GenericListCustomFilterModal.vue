@@ -7,7 +7,14 @@
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div class="custom-filter-modal-body">
-      <GenericListDomainGroupEditor :node="tree" :fields="filterableFields" :depth="0" @update:node="tree = $event" @submit="apply" />
+      <GenericListDomainGroupEditor
+        :node="tree"
+        :fields="filterableFields"
+        :depth="0"
+        :resolve-fields="resolveFields"
+        @update:node="tree = $event"
+        @submit="apply"
+      />
 
       <div class="save-block">
         <label class="save-toggle">
@@ -61,8 +68,9 @@ import * as api from '../services/api';
 import { $gettext } from '../i18n';
 import {
   domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, appendConditionWithAnd, operatorsForFieldType,
-  type DomainGroupNode, type DomainNode, type DomainConditionNode,
+  isDomainGroupNode, type DomainGroupNode, type DomainNode, type DomainConditionNode,
 } from '../utils/domain';
+import type { ResolveResourceFields } from '../utils/domainContext';
 
 interface FilterableField {
   key: string;
@@ -82,6 +90,10 @@ const props = defineProps<{
   // Clé de la colonne dont l'entonnoir a ouvert la popin : une condition sur ce champ est ajoutée
   // en ET à la fin du filtre, et reçoit le focus.
   appendField?: string | null;
+  // Champs d'une autre ressource, pour le sous-filtre d'un « correspond à » (App.vue).
+  resolveFields?: ResolveResourceFields | null;
+  // Charge les options des relations d'une ressource (listes déroulantes du sous-filtre).
+  ensureResourceOptions?: ((resource: string) => void) | null;
 }>();
 
 // Champ de valeur de la dernière condition de la racine : celle que appendConditionWithAnd ajoute.
@@ -90,7 +102,8 @@ const APPENDED_VALUE_SELECTOR = '.domain-group.is-root > .domain-child-row:last-
 // Condition proposée par l'entonnoir : « contient (insensible à la casse) » pour un texte, valeur à
 // taper ; sinon le premier opérateur du type et la première option d'une liste.
 function conditionForField(field: FilterableField): DomainConditionNode {
-  const operator = field.type === 'text' ? 'ilike' : operatorsForFieldType(field.type)[0];
+  // Texte et liste multiple : « contient » un bout de texte (nom d'usage pour une liste multiple).
+  const operator = field.type === 'text' || field.type === 'multiselect' ? 'ilike' : operatorsForFieldType(field.type)[0];
   let value: any = '';
   if (field.type === 'boolean') value = true;
   else if (field.type === 'select') value = field.options?.[0]?.value ?? '';
@@ -132,6 +145,28 @@ watch(() => props.modelValue, (open) => {
   isShared.value = false;
   isAutoApply.value = false;
   errorMessage.value = '';
+});
+
+// Sous-filtres « correspond à » présents : leurs listes déroulantes ont besoin des options des
+// relations de la ressource liée (chargées une seule fois par App.vue).
+function anyResources(node: DomainGroupNode, fields: FilterableField[], found: Set<string>) {
+  for (const child of node.children) {
+    if (isDomainGroupNode(child)) {
+      anyResources(child, fields, found);
+    } else if (child.operator === 'any') {
+      const resource = fields.find(f => f.key === child.field)?.resource;
+      if (resource) {
+        found.add(resource);
+        if (isDomainGroupNode(child.value)) anyResources(child.value, (props.resolveFields?.(resource) || []) as FilterableField[], found);
+      }
+    }
+  }
+}
+watch(tree, (value) => {
+  if (!props.ensureResourceOptions) return;
+  const found = new Set<string>();
+  anyResources(value, filterableFields.value, found);
+  found.forEach(resource => props.ensureResourceOptions?.(resource));
 });
 
 async function apply() {

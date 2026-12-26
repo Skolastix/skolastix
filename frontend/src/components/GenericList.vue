@@ -438,6 +438,8 @@
       :fields="props.fields || []"
       :initial-domain="adhocCustomDomain"
       :append-field="customFilterAppendField"
+      :resolve-fields="resolveResourceFields"
+      :ensure-resource-options="ensureResourceOptions"
       @apply="onCustomFilterApplied"
       @saved="onCustomFilterSaved"
     />
@@ -446,7 +448,7 @@
 
 <script setup lang="ts">
 import BaseIcon from './BaseIcon.vue';
-import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue';
+import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, provide, inject } from 'vue';
 import DurationInput from './DurationInput.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SearchableMultiSelect from './SearchableMultiSelect.vue';
@@ -471,6 +473,7 @@ import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
 import { getWidgetForContext } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
+import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
 import * as api from '../services/api';
 import { $gettext, $ngettext } from '../i18n';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
@@ -1455,6 +1458,12 @@ const activePredefinedNames = ref<Set<string>>(new Set());
 const activeCustomIds = ref<Set<number>>(new Set());
 const adhocCustomDomain = ref<DomainNode>([]);
 const showCustomFilterModal = ref(false);
+// Champs d'une autre ressource (App.vue::getFormFieldsConfig) : sous-filtre d'un `any` sur une liste
+// multiple, et contexte d'évaluation imbriqué. Absent hors de l'application (tests, aperçus) :
+// l'opérateur « correspond à » n'est alors pas proposé.
+const resolveResourceFields = inject<ResolveResourceFields | null>('resolveResourceFields', null);
+// Charge (une fois) les options des relations d'une ressource, pour les listes du sous-filtre.
+const ensureResourceOptions = inject<((resource: string) => void) | null>('ensureResourceOptions', null);
 // Colonne dont l'entonnoir a ouvert la popin (null : bouton « Filtre personnalisé… »).
 const customFilterAppendField = ref<string | null>(null);
 
@@ -1897,7 +1906,9 @@ const filteredItems = computed(() => {
     result = [...props.items];
   } else {
     try {
-      result = props.items.filter(item => evaluateDomain(item, activeDomain.value));
+      // Enregistrements liés des listes multiples (ilike, any) : lus dans les options des champs.
+      const ctx = buildDomainContext(() => props.fields, resolveResourceFields);
+      result = props.items.filter(item => evaluateDomain(item, activeDomain.value, ctx));
     } catch (e) {
       console.warn('Domaine de filtre invalide, filtrage ignoré.', e);
       result = [...props.items];

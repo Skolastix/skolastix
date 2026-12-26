@@ -12,6 +12,9 @@ from backend.app.modules.base_school.models.document_language import HasDocument
 
 class Student(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "students"
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
+    # pas de colonne `name`, le nom d'usage est calculé.
+    _rec_names_search = ["last_name", "first_name"]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False, info={"label": N_("Prénom")})

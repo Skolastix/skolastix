@@ -11,6 +11,9 @@ from backend.app.modules.base_school.models.document_language import HasDocument
 
 class NonTeachingStaff(HasUserAccount, HasDocumentLanguage, Base):
     __tablename__ = "non_teaching_staffs"
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO) :
+    # pas de colonne `name`, le nom d'usage est calculé.
+    _rec_names_search = ["last_name", "first_name"]
 
     # Impression PDF (voir architecture.md §22, reports/timetable.py) — voir Teacher pour le
     # commentaire complet, même patron mutualisé sur les 7 ressources liées à un cours.

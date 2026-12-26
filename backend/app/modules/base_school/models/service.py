@@ -34,6 +34,9 @@ class Service(Base):
     __tablename__ = "services"
     # Jamais dupliqué seul (architecture.md § 15.AM) : générés automatiquement par couple service MEF/classe.
     __copyable__ = False
+    # Recherche par nom dans un filtre (access_control._name_search_clause, architecture.md § 15.AO),
+    # sur les parties du nom calculé : la matière, le groupe, la classe, le MEF.
+    _rec_names_search = ["subject.name", "group.name", "mef_division.division.name", "mef_service.mef.name"]
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
 
