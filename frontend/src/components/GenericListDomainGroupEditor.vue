@@ -32,6 +32,7 @@
         :depth="depth + 1"
         @update:node="updateChild(index, $event)"
         @remove="removeChild(index)"
+        @submit="$emit('submit')"
       />
       <div v-else class="domain-condition-row">
         <select class="domain-select domain-field-select" :value="child.field" @change="updateConditionField(index, ($event.target as HTMLSelectElement).value)">
@@ -46,6 +47,7 @@
           multiple
           :size="Math.min(4, Math.max(2, fieldDef(child.field)?.options?.length || 2))"
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
+          @keydown.enter.prevent="submitFromValue(index, $event, child.field, child.operator)"
         >
           <option
             v-for="opt in fieldDef(child.field)?.options || []"
@@ -59,6 +61,7 @@
           class="domain-select domain-value-input"
           :value="String(child.value)"
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
+          @keydown.enter.prevent="submitFromValue(index, $event, child.field, child.operator)"
         >
           <option value="true">{{ $gettext('Oui') }}</option>
           <option value="false">{{ $gettext('Non') }}</option>
@@ -68,6 +71,7 @@
           class="domain-select domain-value-input"
           :value="child.value"
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
+          @keydown.enter.prevent="submitFromValue(index, $event, child.field, child.operator)"
         >
           <option v-for="opt in fieldDef(child.field)?.options || []" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </select>
@@ -77,6 +81,7 @@
           :type="fieldDef(child.field)?.type === 'date' ? 'date' : (fieldDef(child.field)?.type === 'number' || fieldDef(child.field)?.type === 'duration') ? 'number' : 'text'"
           :value="child.value ?? ''"
           @change="updateConditionValueFromEvent(index, $event, child.field, child.operator)"
+          @keydown.enter.prevent="submitFromValue(index, $event, child.field, child.operator)"
         />
         <button type="button" class="domain-remove-condition-btn" :title="$gettext('Supprimer cette condition')" :aria-label="$gettext('Supprimer cette condition')" @click="removeChild(index)"><BaseIcon name="x" /></button>
       </div>
@@ -111,6 +116,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:node', value: DomainGroupNode): void;
   (e: 'remove'): void;
+  // Entrée dans un champ de valeur : la popin applique le filtre (voir GenericListCustomFilterModal).
+  (e: 'submit'): void;
 }>();
 
 function fieldDef(key: string): FilterableField | undefined {
@@ -191,6 +198,13 @@ function updateConditionValue(index: number, value: any) {
   const children = [...props.node.children];
   children[index] = { ...child, value };
   emit('update:node', { ...props.node, children });
+}
+
+// La valeur tapée n'est pas encore passée par `change` (émis au blur) : elle est prise en compte
+// avant de demander l'application, l'arbre du parent étant mis à jour de façon synchrone.
+function submitFromValue(index: number, event: Event, fieldKey: string, operator: DomainOperator) {
+  updateConditionValueFromEvent(index, event, fieldKey, operator);
+  emit('submit');
 }
 
 function updateConditionValueFromEvent(index: number, event: Event, fieldKey: string, operator: DomainOperator) {

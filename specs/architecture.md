@@ -2893,6 +2893,31 @@ le numéro, comme avant.
 d'identité de la session) : mesuré à 9-22 ms pour des listes de 2 à 48 lignes du jeu de démonstration.
 Tests : `backend/tests/test_display_names.py`.
 
+
+### AO. Filtrer depuis l'en-tête d'une colonne (`GenericList.vue`, `GenericListCustomFilterModal.vue`)
+
+**Le besoin.** Filtrer une liste sur une colonne demandait quatre gestes : « Filtrer », « Filtre
+personnalisé… », choisir le champ, puis l'opérateur. Le raccourci de l'en-tête les réduit à un
+clic, la valeur et Entrée.
+
+**Le geste.** Au survol de l'en-tête d'une colonne filtrable (ou quand le focus du clavier y est),
+un petit entonnoir apparaît à droite du libellé, sans réserver sa place le reste du temps, comme la
+flèche de tri. Un clic dessus ne trie pas ; il ouvre la popin « Filtre personnalisé » :
+- les conditions du filtre personnalisé déjà actif sont reprises, et une condition sur cette
+  colonne s'ajoute **à la fin, en ET** avec elles. Si la racine de l'arbre est un OU d'au moins
+  deux termes, elle devient le premier terme d'un nouveau ET (`appendConditionWithAnd`,
+  `utils/domain.ts`) ; sinon la condition rejoint simplement la racine ;
+- l'opérateur proposé est « contient (insensible à la casse) » pour un texte, le premier opérateur
+  du type sinon (« est égal à ») ;
+- le focus va directement dans le champ de la valeur (`initialFocus` de `BaseModal`, sur la
+  dernière condition de la racine) ;
+- **Entrée** dans un champ de valeur valide la popin, exactement comme « Appliquer » : la popin se
+  ferme et la liste est filtrée. Cela vaut pour toute condition, pas seulement pour le raccourci.
+
+**Colonne filtrable.** Une colonne dont le champ passe `isFieldFilterableInDomain` (ni
+many2many, ni one2many possédé, ni JSON, ni binaire) — la même règle que la liste des champs de la
+popin. Les autres colonnes n'ont pas d'entonnoir.
+
 ## 16. Architecture Multi-Base et Routage HTTP
 
 Une même instance Skolastix peut héberger plusieurs bases indépendantes (une par établissement/

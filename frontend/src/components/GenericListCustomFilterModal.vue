@@ -1,7 +1,13 @@
 <template>
-  <BaseModal :model-value="modelValue" :title="$gettext('Filtre personnalisé')" max-width="640px" @update:model-value="$emit('update:modelValue', $event)">
+  <BaseModal
+    :model-value="modelValue"
+    :title="$gettext('Filtre personnalisé')"
+    max-width="640px"
+    :initial-focus="appendField ? APPENDED_VALUE_SELECTOR : undefined"
+    @update:model-value="$emit('update:modelValue', $event)"
+  >
     <div class="custom-filter-modal-body">
-      <GenericListDomainGroupEditor :node="tree" :fields="filterableFields" :depth="0" @update:node="tree = $event" />
+      <GenericListDomainGroupEditor :node="tree" :fields="filterableFields" :depth="0" @update:node="tree = $event" @submit="apply" />
 
       <div class="save-block">
         <label class="save-toggle">
@@ -43,14 +49,20 @@
 // (bouton "Filtre personnalisé" qui l'ouvre) et utils/domain.ts (format du domaine). "Appliquer"
 // applique immédiatement le domaine construit (sans le persister) ; la case "Enregistrer ce filtre"
 // persiste en plus un CustomFilter via le CRUD générique (voir models/custom_filter.py côté
-// backend, aucune route dédiée nécessaire).
+// backend, aucune route dédiée nécessaire). Entrée dans un champ de valeur vaut « Appliquer ».
+// Ouverte depuis l'entonnoir d'un en-tête de colonne (appendField), elle ajoute une condition sur
+// cette colonne en ET à la fin du filtre et place le curseur dans sa valeur (architecture.md
+// § 15.AO).
 import { ref, computed, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import BaseButton from './BaseButton.vue';
 import GenericListDomainGroupEditor from './GenericListDomainGroupEditor.vue';
 import * as api from '../services/api';
 import { $gettext } from '../i18n';
-import { domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, type DomainGroupNode, type DomainNode } from '../utils/domain';
+import {
+  domainTreeToPrefix, prefixToDomainTree, isFieldFilterableInDomain, appendConditionWithAnd, operatorsForFieldType,
+  type DomainGroupNode, type DomainNode, type DomainConditionNode,
+} from '../utils/domain';
 
 interface FilterableField {
   key: string;
@@ -67,7 +79,24 @@ const props = defineProps<{
   fields: FilterableField[];
   // Domaine de départ (édition d'un filtre déjà appliqué) — vide pour un nouveau filtre.
   initialDomain?: DomainNode;
+  // Clé de la colonne dont l'entonnoir a ouvert la popin : une condition sur ce champ est ajoutée
+  // en ET à la fin du filtre, et reçoit le focus.
+  appendField?: string | null;
 }>();
+
+// Champ de valeur de la dernière condition de la racine : celle que appendConditionWithAnd ajoute.
+const APPENDED_VALUE_SELECTOR = '.domain-group.is-root > .domain-child-row:last-child .domain-value-input';
+
+// Condition proposée par l'entonnoir : « contient (insensible à la casse) » pour un texte, valeur à
+// taper ; sinon le premier opérateur du type et la première option d'une liste.
+function conditionForField(field: FilterableField): DomainConditionNode {
+  const operator = field.type === 'text' ? 'ilike' : operatorsForFieldType(field.type)[0];
+  let value: any = '';
+  if (field.type === 'boolean') value = true;
+  else if (field.type === 'select') value = field.options?.[0]?.value ?? '';
+  else if (field.type === 'number' || field.type === 'duration') value = null;
+  return { field: field.key, operator, value };
+}
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
@@ -92,7 +121,10 @@ watch(() => props.modelValue, (open) => {
   } catch {
     tree.value = { connector: '&', children: [] };
   }
-  if (tree.value.children.length === 0) {
+  const appended = props.appendField ? filterableFields.value.find(f => f.key === props.appendField) : undefined;
+  if (appended) {
+    tree.value = appendConditionWithAnd(tree.value, conditionForField(appended));
+  } else if (tree.value.children.length === 0) {
     tree.value = { connector: '&', children: [{ field: filterableFields.value[0]?.key || '', operator: '=', value: '' }] };
   }
   wantsToSave.value = false;

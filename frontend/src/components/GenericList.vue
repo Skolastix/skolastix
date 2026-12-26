@@ -42,7 +42,7 @@
           :has-custom-domain="adhocCustomDomain.length > 0"
           @toggle-predefined="togglePredefinedFilter"
           @toggle-custom="toggleCustomFilter"
-          @open-custom-builder="showCustomFilterModal = true"
+          @open-custom-builder="openCustomFilterModal(null)"
           @delete-custom-filter="deleteCustomFilter"
           @clear-custom-domain="adhocCustomDomain = []"
         />
@@ -185,6 +185,22 @@
                       <BaseIcon name="arrow-up" />
                     </span>
                   </component>
+                  <!-- Entonnoir (architecture.md § 15.AO) : au survol de l'en-tête, ou au focus du
+                       clavier, sans réserver sa place le reste du temps. Ouvre « Filtre personnalisé »
+                       avec une condition sur cette colonne, en ET à la fin, curseur dans la valeur.
+                       Le clic s'arrête ici : il ne trie pas la colonne. -->
+                  <button
+                    v-if="isColumnFilterable(cell.column.key)"
+                    type="button"
+                    class="th-filter-btn"
+                    :title="$gettext('Filtrer sur « %{label} »', { label: cell.column.label })"
+                    :aria-label="$gettext('Filtrer sur « %{label} »', { label: cell.column.label })"
+                    draggable="false"
+                    @click.stop="openCustomFilterModal(cell.column.key)"
+                    @mousedown.stop
+                  >
+                    <BaseIcon name="filter" />
+                  </button>
                 </div>
 
                 <!-- Poignée de redimensionnement manuel -->
@@ -421,6 +437,7 @@
       :resource="props.title"
       :fields="props.fields || []"
       :initial-domain="adhocCustomDomain"
+      :append-field="customFilterAppendField"
       @apply="onCustomFilterApplied"
       @saved="onCustomFilterSaved"
     />
@@ -453,7 +470,7 @@ import { GENERIC_LIST_ROW_CONTEXT, type RowAction } from './genericListRowContex
 import { GENERIC_LIST_GROUP_CONTEXT } from './genericListGroupContext';
 import { getWidgetForContext } from './widgets/registry';
 import { formatDuration, formatNumber } from '../utils/format';
-import { evaluateDomain, type DomainNode } from '../utils/domain';
+import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
 import * as api from '../services/api';
 import { $gettext, $ngettext } from '../i18n';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
@@ -1438,6 +1455,20 @@ const activePredefinedNames = ref<Set<string>>(new Set());
 const activeCustomIds = ref<Set<number>>(new Set());
 const adhocCustomDomain = ref<DomainNode>([]);
 const showCustomFilterModal = ref(false);
+// Colonne dont l'entonnoir a ouvert la popin (null : bouton « Filtre personnalisé… »).
+const customFilterAppendField = ref<string | null>(null);
+
+function openCustomFilterModal(fieldKey: string | null) {
+  customFilterAppendField.value = fieldKey;
+  showCustomFilterModal.value = true;
+}
+
+// Entonnoir d'en-tête : seulement pour une colonne dont le champ peut entrer dans un filtre — même
+// règle que la liste des champs de la popin (isFieldFilterableInDomain).
+function isColumnFilterable(key: string): boolean {
+  const field = (props.fields || []).find(f => f.key === key);
+  return !!field && isFieldFilterableInDomain(field);
+}
 const hasAppliedAutoFilters = ref(false);
 
 const capabilities = ref<{ export: boolean; import: boolean }>({ export: false, import: false });
@@ -3135,7 +3166,9 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
-  width: 100%;
+  /* Largeur de son contenu : l'entonnoir de filtre se place juste après le libellé (le clic sur le
+     reste de l'en-tête trie toujours, il passe par .th-content). */
+  flex: 0 1 auto;
   min-width: 0;
   padding: 0;
   border: none;
@@ -3194,6 +3227,32 @@ provide(GENERIC_LIST_GROUP_CONTEXT, {
 /* Frontière entre colonnes : visible au survol de l'en-tête seulement, là où l'on redimensionne. */
 .header-th:hover .resize-handle {
   background-color: var(--color-border-strong);
+}
+
+/* Entonnoir de filtre (voir le template) : masqué sans réserver sa place, comme la flèche de tri ;
+   visible au survol de l'en-tête ou quand le focus du clavier y est. */
+.th-filter-btn {
+  --icon-size: 13px;
+  display: none;
+  flex: none;
+  place-items: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.header-th:hover .th-filter-btn,
+.header-th:focus-within .th-filter-btn {
+  display: inline-grid;
+}
+.th-filter-btn:hover,
+.th-filter-btn:focus-visible {
+  color: var(--color-accent);
+  background-color: var(--color-bg-subtle);
 }
 
 .sort-indicator.sort-hint {

@@ -6,7 +6,7 @@
  * rien ici, tout est pur.
  */
 import { describe, it, expect } from 'vitest';
-import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, type DomainNode, type DomainGroupNode } from './domain';
+import { evaluateDomain, domainTreeToPrefix, prefixToDomainTree, appendConditionWithAnd, type DomainNode, type DomainGroupNode } from './domain';
 
 describe('evaluateDomain', () => {
   it('retourne true pour un domaine vide (aucun filtre actif)', () => {
@@ -148,5 +148,34 @@ describe('evaluateDomain : champs multiples et valeur vide (notation Odoo)', () 
     expect(evaluateDomain(course, [['timeslot_id', '=', false]])).toBe(true);
     expect(evaluateDomain(course, [['timeslot_id', '!=', false]])).toBe(false);
     expect(evaluateDomain({ division_ids: [] }, [['division_ids', '=', false]])).toBe(true);
+  });
+});
+
+// Entonnoir d'un en-tête de colonne (architecture.md § 15.AO) : la condition ajoutée vient en ET à
+// la fin de ce qui est déjà filtré, quelle que soit la forme de l'arbre.
+describe('appendConditionWithAnd', () => {
+  const cond = { field: 'name', operator: 'ilike' as const, value: '' };
+
+  it('ajoute la condition à la fin d\'une racine en ET', () => {
+    const tree: DomainGroupNode = { connector: '&', children: [{ field: 'a', operator: '=', value: 1 }] };
+    const result = appendConditionWithAnd(tree, cond);
+    expect(result).toEqual({ connector: '&', children: [{ field: 'a', operator: '=', value: 1 }, cond] });
+    expect(tree.children).toHaveLength(1); // l'arbre reçu n'est pas modifié
+  });
+
+  it('part d\'un arbre vide', () => {
+    expect(appendConditionWithAnd({ connector: '&', children: [] }, cond)).toEqual({ connector: '&', children: [cond] });
+  });
+
+  it('fait d\'une racine en OU le premier terme d\'un nouveau ET', () => {
+    const or: DomainGroupNode = { connector: '|', children: [{ field: 'a', operator: '=', value: 1 }, { field: 'b', operator: '=', value: 2 }] };
+    const result = appendConditionWithAnd(or, cond);
+    expect(result).toEqual({ connector: '&', children: [or, cond] });
+    expect(domainTreeToPrefix(result)).toEqual(['&', '|', ['a', '=', 1], ['b', '=', 2], ['name', 'ilike', '']]);
+  });
+
+  it('traite une racine en OU d\'un seul terme comme un ET', () => {
+    const single: DomainGroupNode = { connector: '|', children: [{ field: 'a', operator: '=', value: 1 }] };
+    expect(appendConditionWithAnd(single, cond)).toEqual({ connector: '&', children: [{ field: 'a', operator: '=', value: 1 }, cond] });
   });
 });

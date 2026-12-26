@@ -221,3 +221,14 @@ export function prefixToDomainTree(domain: DomainNode | null | undefined): Domai
   if (terms.length === 1 && isDomainGroupNode(terms[0])) return terms[0] as DomainGroupNode;
   return { connector: '&', children: terms };
 }
+
+// Ajoute une condition À LA FIN de l'arbre, en ET avec tout ce qui précède (filtre lancé depuis
+// l'entonnoir d'un en-tête de colonne, voir architecture.md § 15.AO). Racine en ET, ou avec un
+// seul terme (son connecteur n'a alors pas de sens) : la condition la rejoint. Racine en OU d'au
+// moins deux termes : elle devient le premier terme d'un nouveau ET. Ne modifie pas l'arbre reçu.
+export function appendConditionWithAnd(tree: DomainGroupNode, condition: DomainConditionNode): DomainGroupNode {
+  if (tree.connector === '&' || tree.children.length <= 1) {
+    return { connector: '&', children: [...tree.children, condition] };
+  }
+  return { connector: '&', children: [tree, condition] };
+}

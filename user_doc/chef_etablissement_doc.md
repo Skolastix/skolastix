@@ -152,6 +152,12 @@ le panneau (en faisant glisser la séparation) pour retrouver les libellés. Le 
 bout de l'en-tête de la liste choisit les colonnes affichées ; la liste des colonnes s'affiche en
 entier, avec un ascenseur seulement si la fenêtre est trop basse.
 
+**Filtrer sur une colonne** : survolez l'en-tête d'une colonne, puis cliquez sur le petit entonnoir
+qui apparaît à droite de son nom. La fenêtre « Filtre personnalisé » s'ouvre avec une condition
+sur cette colonne, ajoutée en « ET » à la fin des conditions déjà en place, et le curseur est
+dans la case de la valeur : tapez la valeur puis **Entrée** — la fenêtre se ferme et la liste est
+filtrée.
+
 **En-tête d'une fiche** : la fiche affiche à gauche le nom de l'élément ouvert, et à droite :
 - **Actions** : les actions propres à l'élément (assistants), sous « Imprimer » ses documents
   imprimables, et en dernier, en rouge, **Supprimer** l'élément (après confirmation) ;

@@ -522,6 +522,9 @@ msgstr "contains (case-insensitive)"
 msgid "Filtrer"
 msgstr "Filter"
 
+msgid "Filtrer sur « %{label} »"
+msgstr "Filter on “%{label}”"
+
 #: src/components/GenericListFilterPicker.vue:14
 msgid "Filtres prédéfinis"
 msgstr "Predefined filters"
