@@ -70,6 +70,13 @@ class MefService(Base):
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
     services: Mapped[list["Service"]] = relationship("Service", back_populates="mef_service", info={"label": N_("Services générés")})
 
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : la matière et le MEF, « Mathématiques — 6EME
+        GENERALE »."""
+        parts = [self.subject.name if self.subject else "", self.mef.name if self.mef else ""]
+        return " — ".join(part for part in parts if part) or str(self.id or "")
+
     @constrains()
     def _check_unique_mef_subject_pair(self, db: Session):
         """

@@ -48,6 +48,15 @@ class CourseTeacherWeighting(Base):
     # Nommée _ref, pas weighting_coefficient : voir Course.weighting_coefficient_ref.
     weighting_coefficient_ref: Mapped[Optional["RefWeightingCoefficient"]] = relationship("RefWeightingCoefficient")
 
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : « Prof Dupont — Maths 6A (pondération 1,1) »."""
+        parts = " — ".join(p for p in (self.teacher.display_name if self.teacher else "", self.course.display_name if self.course else "") if p)
+        coefficient = self.weighting_coefficient_ref.display_name if self.weighting_coefficient_ref else ""
+        if parts and coefficient:
+            return _("{name} (pondération {coefficient})", name=parts, coefficient=coefficient)
+        return parts or str(self.id or "")
+
     @constrains("teacher_id", "course_id")
     def _check_teacher_is_on_course(self, db: Session):
         """

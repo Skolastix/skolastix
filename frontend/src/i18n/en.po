@@ -2255,3 +2255,11 @@ msgstr "Save the record first."
 #: src/services/api.ts
 msgid "Enregistrement annulé."
 msgstr "Save cancelled."
+
+#: src/components/GenericListRow.vue
+msgid "Annuler l'ajout"
+msgstr "Cancel the addition"
+
+#: src/components/GenericListRow.vue
+msgid "Annuler l'ajout de cette ligne"
+msgstr "Cancel the addition of this row"

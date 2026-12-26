@@ -27,6 +27,7 @@
             :listConfig="accessAwareListConfig(panel)"
             @add="onAddDetailGeneric"
             @update-item="onUpdateDetailGenericInline"
+            @delete="onDeleteDetailGeneric"
           />
         </section>
 
@@ -236,6 +237,7 @@ import NotebooksTree from './components/NotebooksTree.vue';
 import ModulePanel from './components/ModulePanel.vue';
 import { activateModules, getModuleHooks, getModuleOverlays, isModulePage, missingFrontendModules, setAppHost } from './modules/registry';
 import * as api from './services/api';
+import { isDraftRecord } from './utils/draftRecords';
 import { loadScreens, screenForResource } from './services/screens';
 import { genericCacheKey } from './composables/useGenericCache';
 import { useNotificationStore } from './stores/notifications';
@@ -1187,6 +1189,14 @@ async function onUpdateGenericInline(item: any) {
   }
 }
 
+// Panneau détail : même chemin que la liste principale (annulation d'une ligne provisoire,
+// confirmation, impacts annoncés par les modules), sur la ressource du panneau détail.
+async function onDeleteDetailGeneric(item: any) {
+  const detailPanel = getDetailPanel();
+  if (!detailPanel?.resourceKey) return;
+  await deleteRecords([item], { resource: detailPanel.resourceKey, list: detailListItems, isMain: false });
+}
+
 async function onDeleteGeneric(item: any) {
   await deleteRecords([item]);
 }
@@ -1204,8 +1214,17 @@ function recordLabel(item: any): string {
 // Un seul chemin pour supprimer un ou plusieurs enregistrements de la ressource affichée :
 // confirmation (avec l'impact annoncé par les modules, cumulé sur tous les enregistrements), puis
 // suppression — DELETE /{id} pour un seul, une requête unique tout-ou-rien pour plusieurs.
-async function deleteRecords(items: any[]) {
-  const resource = activeAdminModel.value;
+// Liste visée par une suppression : la liste principale (ressource affichée, fiche associée), ou
+// celle du panneau détail (`isMain` faux : ni la fiche ni la liste principale ne sont touchées).
+interface DeleteTarget { resource: string; list: Ref<any[]>; isMain: boolean }
+
+async function deleteRecords(items: any[], target: DeleteTarget = { resource: activeAdminModel.value, list: genericItems, isMain: true }) {
+  // Lignes pas encore enregistrées (id provisoire « new_… », saisie directe) : leur ajout est
+  // annulé — retirées de la page, sans confirmation ni appel au serveur. Sans ce tri, la corbeille
+  // (devenue « Annuler l'ajout », GenericListRow.vue) d'une telle ligne ne faisait rien.
+  const drafts = new Set(items.filter(isDraftRecord).map(item => item.id));
+  if (drafts.size) target.list.value = target.list.value.filter(item => !drafts.has(item.id));
+  const resource = target.resource;
   const ids: number[] = items.map(item => item.id).filter((id: any) => typeof id === 'number');
   if (!ids.length) return;
   const many = ids.length > 1;
@@ -1226,8 +1245,21 @@ async function deleteRecords(items: any[]) {
     if (many) await api.deleteGenericItems(resource, ids);
     else await api.deleteGenericItem(resource, ids[0]);
     // La saisie en cours portait sur un enregistrement supprimé : plus rien à enregistrer (sans
-    // quoi la sélection qui change ensuite dans la liste demanderait confirmation).
-    discardUnsavedChanges();
+    // quoi la sélection qui change ensuite dans la liste demanderait confirmation). Pas pour le
+    // panneau détail : la fiche ouverte est celle de la liste principale.
+    if (target.isMain) discardUnsavedChanges();
+  };
+  // Après la suppression : la liste principale et sa fiche se rechargent ; le panneau détail retire
+  // simplement les lignes supprimées (le maître et sa sélection restent tels quels).
+  const refreshAfterDelete = async () => {
+    if (target.isMain) {
+      showFormModal.value = false;
+      formModel.value = {};
+      await loadGenericItems();
+    } else {
+      const deleted = new Set<any>(ids);
+      target.list.value = target.list.value.filter(item => !deleted.has(item.id));
+    }
   };
 
   if (impacts.length) {
@@ -1255,9 +1287,7 @@ async function deleteRecords(items: any[]) {
       showNotification('success', many
         ? $gettext('%{count} éléments supprimés et séances dépositionnées avec succès !', { count: ids.length })
         : $gettext('Ressource supprimée et séances dépositionnées avec succès !'));
-      showFormModal.value = false;
-      formModel.value = {};
-      await loadGenericItems();
+      await refreshAfterDelete();
       await reloadModuleData();
     };
     return;
@@ -1275,9 +1305,7 @@ async function deleteRecords(items: any[]) {
     showNotification('success', many
       ? $gettext('%{count} éléments supprimés avec succès !', { count: ids.length })
       : $gettext('Ressource supprimée avec succès !'));
-    showFormModal.value = false;
-    formModel.value = {};
-    loadGenericItems();
+    refreshAfterDelete();
     window.dispatchEvent(new CustomEvent('resource:mutated', {
       detail: { resource_name: resource }
     }));

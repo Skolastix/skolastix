@@ -247,8 +247,21 @@
           <BaseIcon v-if="action.icon" :name="action.icon" />
           <span>{{ action.label }}</span>
         </button>
+        <!-- Ligne pas encore enregistrée : on annule son ajout (flèche de retour), on ne la
+             supprime pas — elle n'existe que dans la page. Proposé même quand la suppression est
+             désactivée : seul celui qui peut ajouter voit une telle ligne. -->
         <button
-          v-if="!ctx.disableDelete()"
+          v-if="isDraft"
+          type="button"
+          class="btn-action btn-discard"
+          :title="$gettext('Annuler l\'ajout')"
+          :aria-label="$gettext('Annuler l\'ajout de cette ligne')"
+          @click.stop="ctx.onDeleteItem(item)"
+        >
+          <BaseIcon name="rotate-ccw" />
+        </button>
+        <button
+          v-else-if="!ctx.disableDelete()"
           type="button"
           class="btn-action btn-delete"
           :title="$gettext('Supprimer')"
@@ -284,11 +297,13 @@ import BaseCheckbox from './BaseCheckbox.vue';
 import JsonSummaryField from './JsonSummaryField.vue';
 import OwnedRelationField from './widgets/OwnedRelationField.vue';
 import { GENERIC_LIST_ROW_CONTEXT } from './genericListRowContext';
+import { isDraftRecord } from '../utils/draftRecords';
 import { $gettext, $ngettext } from '../i18n';
 
 const props = defineProps<{ item: any }>();
 
 const ctx = inject(GENERIC_LIST_ROW_CONTEXT)!;
+const isDraft = computed(() => isDraftRecord(props.item));
 
 // Relation d'une colonne many2one / many2many (architecture.md § 31.E) : mêmes fonctions qu'en
 // fiche — « Rechercher plus… », création, ouverture de la fiche liée, valeurs hors liste. Une
@@ -451,6 +466,11 @@ const treeMeta = computed(() => (ctx.isTreeMode() ? ctx.treeMetaFor(props.item.i
 .btn-delete:hover {
   background-color: var(--color-danger-bg);
   color: var(--color-danger);
+}
+
+.btn-discard:hover {
+  background-color: var(--color-hover);
+  color: var(--color-text);
 }
 
 .body-td.column-frozen {

@@ -71,6 +71,21 @@ class Service(Base):
     discipline: Mapped[Optional["Discipline"]] = relationship("Discipline")
     teachers: Mapped[list["Teacher"]] = relationship("Teacher", secondary=service_teachers, info={"label": N_("Enseignants")})
 
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : la matière et le public — le groupe, sinon la
+        classe, sinon le MEF —, « Mathématiques — 6A »."""
+        subject = self.subject.name if self.subject else ""
+        if self.group is not None:
+            audience = self.group.name
+        elif self.mef_division is not None and self.mef_division.division is not None:
+            audience = self.mef_division.division.name
+        elif self.mef_service is not None and self.mef_service.mef is not None:
+            audience = self.mef_service.mef.name
+        else:
+            audience = ""
+        return " — ".join(part for part in (subject, audience) if part) or str(self.id or "")
+
     @constrains()
     def _check_structure_exclusivity(self, db: Session):
         if self.mef_division_id and self.group_id:

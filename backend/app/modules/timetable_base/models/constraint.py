@@ -92,6 +92,14 @@ class ResourceConstraint(Base):
     max_site_changes_per_day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info=dict(SITE_CHANGES_PER_DAY_INFO))
     max_site_changes_per_week: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, info=dict(SITE_CHANGES_PER_WEEK_INFO))
 
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : « Contraintes de Prof Dupont » — la ressource
+        visée par le couple (type, identifiant)."""
+        from backend.app.modules.timetable_base.models.resource_names import resource_display_name
+        resource = resource_display_name(self, self.resource_type, self.resource_id)
+        return _("Contraintes de {resource}", resource=resource) if resource else str(self.id or "")
+
 
 from sqlalchemy import Table
 subject_constraint_division_associations = Table(

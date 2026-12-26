@@ -61,7 +61,12 @@ msgstr "Lesson"
 msgid "Enseignant"
 msgstr "Teacher"
 
-#: backend/app/modules/timetable_preparation/models/course_teacher.py:63
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:57
+#, python-brace-format
+msgid "{name} (pondération {coefficient})"
+msgstr "{name} (weighting {coefficient})"
+
+#: backend/app/modules/timetable_preparation/models/course_teacher.py:72
 msgid "Impossible de pondérer un enseignant qui n'intervient pas sur ce cours : ajoutez-le d'abord aux enseignants du cours."
 msgstr "A teacher who does not teach this lesson cannot be given a weighting: first add them to the lesson's teachers."
 

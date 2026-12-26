@@ -2634,6 +2634,19 @@ suppression, et elle est alors sautée.
 `applyChange`) est appliqué par des appels distincts, avant la suppression : si celle-ci est
 ensuite refusée, les séances restent dépositionnées.
 
+**Ligne pas encore enregistrée** (2026-12-26). Une ligne ajoutée en saisie directe porte un id
+provisoire « new_… » tant que le serveur ne l'a pas créée (`utils/draftRecords.ts`,
+`isDraftRecord`). Elle n'existe que dans la page : `GenericListRow.vue` lui donne, à la place de la
+corbeille, un bouton « Annuler l'ajout » (icône `rotate-ccw`), proposé même quand la suppression
+est désactivée ; il émet le même `delete`, et `deleteRecords` (`App.vue`) retire la ligne de la page
+sans confirmation ni appel au serveur. Auparavant, `deleteRecords` ne gardait que les ids numériques
+et s'arrêtait sans rien faire : la corbeille d'une telle ligne était muette. La liste du panneau
+détail passe par le même chemin (`onDeleteDetailGeneric`) : `deleteRecords` reçoit la ressource et la
+liste visées (`DeleteTarget`) ; pour le panneau détail (`isMain` faux), ni la fiche ni la liste
+principale ne sont touchées, les lignes supprimées sont retirées de la liste détail. Auparavant, la
+liste détail n'écoutait pas `delete` (sans effet visible : le seul panneau détail, « Services par
+classe », désactive la suppression). Test : `GenericList.draftRow.test.ts`.
+
 ### AK. Menu « Actions » de la barre de liste (`GenericList.vue`)
 
 **Le besoin** : la barre d'actions de la liste alignait jusqu'à trois boutons d'action à part
@@ -2845,6 +2858,40 @@ doit déclarer `copy`, sinon la copie violerait la contrainte) :
   cours/intervenant, besoin cours/salle, vœu par niveau, temps de trajet, contrainte entre
   matières, budget TRMD, lien entre parties de classe, vœu de spécialité, rattachement
   élève/partie de classe, lien élève/responsable, aménagement d'emploi du temps).
+
+### AN. Noms d'usage (`display_name`) : jamais un simple numéro
+
+**Le besoin.** Le nom d'usage d'un enregistrement sert partout : listes, sélecteurs, colonnes de
+relation, messages, confirmations (« Voulez-vous vraiment supprimer « … » ? »). Son repli historique
+(`CRUDMixin.display_name`, `core/models/base.py`) était le champ `name`, à défaut le **numéro** : 21
+modèles sans champ `name` s'affichaient « 1 », « 12 »… (constaté le 2026-12-26 sur la confirmation
+de suppression d'un service).
+
+**Repli générique.** À défaut de `name`, le nom d'usage assemble les noms d'usage des enregistrements
+auxquels la ligne est **obligatoirement** rattachée (relations many2one dont la clé étrangère est non
+nulle, hors `create_user_id` / `write_user_id`), dans l'ordre des colonnes, séparés par « — » ; un nom
+déjà présent n'est pas répété. « Prof Dupont — Mathématiques » (discipline d'enseignant), « Principal
+— Annexe » (temps de trajet), « Mathématiques — 1ERE » (seuil de spécialité). Les relations retenues
+sont calculées une fois par modèle (`_required_relation_keys`) ; la profondeur des noms imbriqués est
+bornée à 2 (`_display_name_depth`), pour ne jamais tourner en rond. À défaut de relation obligatoire,
+le numéro, comme avant.
+
+**Noms calculés.** Là où ce repli ne suffit pas, le modèle redéfinit `display_name` : un nom
+**calculé**, jamais saisi (aucune colonne, aucune zone de saisie) :
+
+| Modèle | Nom calculé |
+|---|---|
+| `Service` | matière — groupe, sinon classe, sinon MEF (« Mathématiques — 6A ») |
+| `MefService` | matière — MEF (« Mathématiques — 6EME GENERALE ») |
+| `ResourceConstraint` | « Contraintes de » + ressource visée (`resource_names.resource_display_name`) |
+| `ResourcePreference` | ressource visée — créneau (« Prof Dupont — Mercredi 08h00 ») |
+| `SystemSetting` | libellé déclaré du paramètre, traduit (à défaut, sa clé) |
+| `DataImportMapping` | « Import : » + titre de l'écran de la ressource (arbre des écrans) |
+| `CourseTeacherWeighting` | enseignant — cours (pondération) |
+
+**Coût.** Un nom assemblé lit les enregistrements rattachés (chargement paresseux de l'ORM, carte
+d'identité de la session) : mesuré à 9-22 ms pour des listes de 2 à 48 lignes du jeu de démonstration.
+Tests : `backend/tests/test_display_names.py`.
 
 ## 16. Architecture Multi-Base et Routage HTTP
 
@@ -3817,6 +3864,18 @@ depuis `main.py`) fait la traduction **une fois pour toutes les routes** :
 | `CompositionError` | 400 | composition de cours invalide |
 | `ValueError` | 400 | validation métier — convention du projet (une centaine d'occurrences) |
 | `IntegrityError` | 400 | contrainte SQL — message générique, le SQL est journalisé, jamais renvoyé |
+| `RequestValidationError` | 422 | données reçues non conformes au schéma (Pydantic) — voir ci-dessous |
+
+**Erreurs de validation de Pydantic, en clair** (2026-12-26). Une requête dont le corps ne respecte
+pas le schéma (champ obligatoire absent, texte à la place d'un nombre…) produisait la réponse brute
+de FastAPI, une liste `{loc, msg, type}`, que l'interface affichait telle quelle : « body.name :
+Field required ». `request_validation_error_handler` la remplace par une phrase par champ, dans la
+langue de l'utilisateur, avec le **libellé** du champ (« Le champ « Nom du site » est obligatoire. ») :
+le modèle est retrouvé d'après le chemin (premier segment qui est une ressource, `MODEL_MAP`), le
+libellé est le `title` de son schéma (`info["label"]`, traduit), le message dépend du `type` de
+l'erreur Pydantic 2 (`missing`, `int_parsing`, `string_too_long`, `greater_than_equal`…, repli
+générique). `detail` porte ces phrases, que l'interface affiche sans transformation ; le détail
+technique reste sous `errors`. Tests : `backend/tests/test_validation_errors.py`.
 
 **Tout le reste remonte en 500, avec sa traceback.** C'est le point de la centralisation. Chaque
 endpoint générique répétait auparavant la même cascade de branches, terminée par un `except

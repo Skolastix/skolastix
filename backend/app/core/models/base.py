@@ -1,4 +1,5 @@
 import logging
+import threading
 from typing import Optional
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, declared_attr, mapped_column
 from sqlalchemy import DateTime, ForeignKey, String, select, func
@@ -93,9 +94,69 @@ class CRUDMixin:
 
     @property
     def display_name(self) -> str:
+        """
+        Nom d'usage d'un enregistrement (listes, sélecteurs, messages, confirmations) : son champ
+        `name` ; à défaut, les noms des enregistrements auxquels il est **obligatoirement** rattaché,
+        dans l'ordre des champs (« Prof Dupont — Mathématiques » pour une discipline d'enseignant,
+        « Principal — Annexe » pour un temps de trajet) ; à défaut, son numéro. Un modèle peut le
+        redéfinir pour un nom plus juste (voir architecture.md § 15.AN).
+        """
         if hasattr(self, "name") and getattr(self, "name") is not None:
             return str(self.name)
+        parts = self._required_relation_names()
+        if parts:
+            return " — ".join(parts)
         return str(getattr(self, "id", "")) if getattr(self, "id", None) is not None else ""
+
+    # Profondeur de calcul des noms d'usage imbriqués (un nom fait de noms d'autres
+    # enregistrements, eux-mêmes faits de noms…) : bornée, pour ne jamais tourner en rond.
+    _display_name_depth = threading.local()
+
+    @classmethod
+    def _required_relation_keys(cls) -> list:
+        """Relations many2one obligatoires (clé étrangère non nulle), dans l'ordre des colonnes, hors
+        traçabilité (auteur, dernier modificateur). Calculé une fois par modèle."""
+        cached = cls.__dict__.get("_required_relation_keys_cache")
+        if cached is not None:
+            return cached
+        keys = []
+        try:
+            from sqlalchemy import inspect as sa_inspect
+            mapper = sa_inspect(cls)
+            table = cls.__table__
+            column_order = list(table.columns.keys())
+            found = []
+            for rel in mapper.relationships:
+                if rel.uselist:
+                    continue
+                local = [column.key for column in rel.local_columns]
+                if not local or any(name not in table.columns for name in local):
+                    continue
+                if any(name in ("create_user_id", "write_user_id") for name in local):
+                    continue
+                if all(not table.columns[name].nullable for name in local):
+                    found.append((column_order.index(local[0]), rel.key))
+            keys = [key for _, key in sorted(found)]
+        except Exception:
+            keys = []
+        cls._required_relation_keys_cache = keys
+        return keys
+
+    def _required_relation_names(self) -> list:
+        depth = getattr(CRUDMixin._display_name_depth, "value", 0)
+        if depth >= 2:
+            return []
+        CRUDMixin._display_name_depth.value = depth + 1
+        try:
+            parts = []
+            for key in type(self)._required_relation_keys():
+                related = getattr(self, key, None)
+                label = related.display_name if related is not None else ""
+                if label and label not in parts:  # « Mathématiques — Mathématiques » : une fois
+                    parts.append(label)
+            return parts
+        finally:
+            CRUDMixin._display_name_depth.value = depth
 
     @requires_access("read")
     def ensure_related_record(self, relation_name: str):

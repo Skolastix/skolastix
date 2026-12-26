@@ -61,6 +61,14 @@ class ResourcePreference(Base):
     timeslot: Mapped[Optional["Timeslot"]] = relationship("Timeslot")
     periods: Mapped[list["Period"]] = relationship("Period", secondary=preference_periods, info={"label": N_("Périodes")})
 
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : la ressource et le créneau, « Prof Dupont —
+        Mercredi 08h00 »."""
+        from backend.app.modules.timetable_base.models.resource_names import resource_display_name
+        parts = [resource_display_name(self, self.resource_type, self.resource_id), self.timeslot.display_name if self.timeslot else ""]
+        return " — ".join(part for part in parts if part) or str(self.id or "")
+
     @staticmethod
     def _validate_course_preference_scope(resource_type, week_type, has_periods: bool):
         """

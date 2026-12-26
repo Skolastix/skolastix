@@ -165,6 +165,14 @@ class SystemSetting(Base):
         "widgetParams": lambda: {"secretKeys": secret_setting_keys(), "valueTypes": setting_value_types()},
     })
 
+    @property
+    def display_name(self) -> str:
+        """Nom calculé (architecture.md § 15.AN) : le libellé déclaré du paramètre (« Pas horaire
+        standard… »), traduit ; à défaut, sa clé."""
+        from backend.app.core.i18n import translate_detail
+        declaration = _DECLARATIONS.get(self.key)
+        return translate_detail(declaration.label) if declaration is not None else (self.key or str(self.id or ""))
+
     @constrains("key")
     def _check_key_is_declared(self, db):
         if self.key not in _DECLARATIONS:
