@@ -5466,9 +5466,59 @@ contraintes du même calcul de placement. Ces choix gardent les calculs bornés 
   (`balanced_capacities`, sur son propre flot `assign_seats`) quand le paramètre est activé.
 - **Paramètres système.** Le mode et l'équilibrage sont déclarés par `timetable_base`
   (`models/half_board.py`, `declare_setting(..., value_type=...)`, §28.I), lus par
-  `half_board_evaluation_setting` et `half_board_balance_enabled` (repli sur les valeurs par défaut
-  sans ligne). Migration 1.8.0 (`pre_half_board_settings.py`) : recopie du mode s'il était le même
-  pour tous les établissements, puis `drop_column` sur `schools.half_board_evaluation_mode`.
+  `class_evaluation_setting` (ex-`half_board_evaluation_setting`) et `half_board_balance_enabled`
+  (repli sur les valeurs par défaut sans ligne). Migration 1.8.0 (`pre_half_board_settings.py`) :
+  recopie du mode s'il était le même pour tous les établissements, puis `drop_column` sur
+  `schools.half_board_evaluation_mode`.
+
+**Sites distants (BR-007) : préparation des données** (`timetable_solver/models/sites_collection.py`,
+lot 2, 2026-12-24 ; les contraintes des moteurs viennent aux lots 3 et 4).
+
+- **Des segments plutôt qu'un site par cours.** Le moteur ne place que les cours de premier niveau,
+  mais une ressource est sur le site du cours ENFANT qui la porte. La collecte donne donc à chaque
+  `CourseData` des `site_segments` : (type de ressource, ressource, décalage et durée relatifs au
+  début du cours, site ou `None`). Décalage = `parent_timeslot_offset` cumulé × pas horaire. Un
+  enseignant ou un personnel prend les enfants qui le portent, à défaut le parent ; le moteur n'a
+  qu'à ajouter l'heure du cours placé, sans rien savoir des cours composés.
+- **Site effectif** (`_SiteResolver`) : le site commun à toutes les salles-feuilles demandées (les
+  feuilles d'un groupe par `leaf_classroom_ids_under`, en cache) ; `None` sans salle, avec une salle
+  sans site ou avec des salles de plusieurs sites. Un segment `None` interrompt l'enchaînement.
+- **Unités de classe**, numérotées à part des profils de demi-pension (`SiteUnitData`) : la classe
+  entière en mode « par classe » (tout cours qui touche la classe, prudent) ; en mode « par
+  élèves », les profils de `student_profiles`, fusionnés quand ils suivent exactement les mêmes
+  couples (cours de premier niveau, cours enfant). Les profils fusionnés de la demi-pension ne
+  conviennent pas : deux demi-groupes d'un même cours composé y sont confondus, alors qu'ils ne
+  sont pas forcément sur le même site. Le mode est celui de `resolve_half_board_mode`
+  (`CLASS_EVALUATION_MODE`), établissement par établissement.
+- **Rien sans donnée déclenchante** (`SitesData.active`) : sans temps de trajet non nul, sans
+  changement « aux pauses » et sans maximum saisi, aucun segment n'est produit, et les moteurs
+  restent identiques (scénario 11). Autres données : matrice des trajets (`travel_between`, une
+  ligne par couple, défaut « durée nulle, à tout moment »), maximums des enseignants et des
+  classes, instants de pause (récréations et césure de midi), pas horaire, cours de site inconnu
+  (message des assistants, lot 3). Tests : `timetable_solver/tests/test_sites_collection.py`.
+- **Contraintes (lot 3, 2026-12-25)** : « Site travel time » et « Site change moment », dans les
+  deux moteurs. Une vue commune (`site_engine_view`) donne à chaque ressource une clé et met les
+  segments à plat. SolverForge : fait `SiteResource` (trajets vus par son public, pauses, pas,
+  maximums), `Course::site_segments` `(clé, décalage, durée, site ou -1)`, construits par
+  `impl From<ScheduleInput>` depuis `SitesInput` (paramètre `sites` du binding PyO3, clé `sites` du
+  paquet JSON du navigateur) ; Timefold : `PlanningSiteResource` et `PlanningCourse.site_segments`
+  à plat. Même enchaînement des deux côtés (`site_chain_penalties` / `_site_chain_penalties`) : un
+  cours suit un autre s'il commence à sa fin ou après sans autre début entre les deux ; par jour, pire
+  semaine et pire tranche ; délai 1000 points par pas manquant arrondi au supérieur, moment 1000
+  points par changement hors pause. Règle 2 (lot 4, « Site max changes ») : la même fonction compte
+  les changements ; maximum par jour = pire dépassement (semaine, tranche) de chaque jour, sommé ;
+  maximum par semaine = pire dépassement du total ; 1000 points par changement au-delà. Tests :
+  `test_sites_engines.py` (scénarios, parité, vraie résolution) et `site_tests` (Rust).
+  Mesure sur le jeu de démonstration (117 segments, 2026-12-25) : score détaillé 110 → 163 ms
+  (SolverForge) et 331 → 487 ms (Timefold), collecte comprise ; résolution SolverForge 5,3 → 5,7 s,
+  même score strict.
+- **Affichage (lot 5, 2026-12-25)** : l'interface charge les sites avec les autres listes du
+  visualiseur (`timetable.ts`, facultatif : sans droit de lecture, la grille s'affiche sans) et
+  calcule le site d'un cours par `dataStore.courseSiteId` (site commun des salles demandées, même
+  règle que la collecte). `CourseCard.vue` lit directement les réglages `courseColorMode` et
+  `showSiteOnCards` (`stores/grid.ts`, mémorisés dans le navigateur, proposés dans
+  `GridSettingsPanel.vue` seulement s'il existe au moins deux sites) ; la Fiche T
+  (`CoursePopin.vue`) affiche une ligne « Site » en lecture seule.
 
 ### E. Les deux moteurs
 

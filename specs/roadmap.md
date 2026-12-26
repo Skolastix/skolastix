@@ -38,8 +38,8 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
       2026-12-24 (`spec.md`, BR-006 ; `archive/plan_demi_pension.md`)
     - Sites distants : temps de trajet entre sites, changement de site aux seules pauses, nombre
       maximal de changements de site par jour et par semaine (enseignants, classes), site d'un
-      cours déduit de ses salles (un seul site par groupe de salles) — spécifié le 2026-12-24,
-      lot 1 (données et saisie) fait le 2026-12-24, lots 2 à 5 à faire (`spec.md`, BR-007)
+      cours déduit de ses salles (un seul site par groupe de salles), site sur la grille et dans la
+      Fiche T — fait le 2026-12-25, dans les deux moteurs (`spec.md`, BR-007)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement

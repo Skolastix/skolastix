@@ -44,7 +44,8 @@ class WizardCoursePlacement(TransientModel):
     @classmethod
     def read(cls, db: Session, domain: dict = None, limit: int = None, offset: int = None):
         from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
-        html = "<p>Voulez-vous placer automatiquement l'ensemble des cours non placés ?</p>" + half_board_mode_summary_html(db)
+        from backend.app.modules.timetable_solver.models.sites_collection import sites_summary_html
+        html = "<p>Voulez-vous placer automatiquement l'ensemble des cours non placés ?</p>" + half_board_mode_summary_html(db) + sites_summary_html(db)
         return [cls(id=1, info_html=html)]
 
     @requires_access("write")

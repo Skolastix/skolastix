@@ -88,6 +88,32 @@ pub struct Teacher {
 /// Fenêtre d'un service de demi-pension : `(début, fin, masque des jours)` — voir `Teacher`.
 pub type HalfBoardWindow = (i64, i64, i64);
 
+/// Sites distants (spec.md BR-007) : présence d'une ressource sur un site pendant un cours,
+/// `(clé de ressource, décalage, durée, site)` en minutes relatives au début du cours placé ;
+/// site `-1` : inconnu (interrompt l'enchaînement). Voir `sites_collection.py`.
+pub type SiteSegment = (usize, i64, i64, i64);
+
+/// Ligne de trajet entre deux sites, valable dans les deux sens : `(site a, site b, durée,
+/// changement permis aux seules pauses)` — le dernier champ propre au public de la ressource.
+pub type SiteTravel = (i64, i64, i64, bool);
+
+/// Sites distants (spec.md BR-007) : une ressource évaluée — un enseignant, un personnel, ou une
+/// unité de classe (la classe entière en mode « par classe », un profil d'élèves en mode « par
+/// élèves »). `id` est une clé propre aux sites, portée par les segments des cours
+/// (`Course::site_segments`). Porte les trajets vus par son public, les instants de pause, le pas
+/// horaire et ses maximums de changements (règle 2, lot 4). Jamais construit sans donnée de site.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[problem_fact]
+pub struct SiteResource {
+    #[planning_id]
+    pub id: usize,
+    pub travels: Vec<SiteTravel>,
+    pub pauses: Vec<i64>,
+    pub step_minutes: i64,
+    pub max_changes_per_day: Option<i64>,
+    pub max_changes_per_week: Option<i64>,
+}
+
 /// Demi-pension (spec.md BR-006) : un profil d'élèves d'une classe (la classe entière en mode
 /// « par classe », un groupe d'élèves qui suivent les mêmes cours en mode « par élèves »), avec
 /// les fenêtres des services qui accueillent les classes. Les cours qui le concernent portent son
@@ -342,6 +368,10 @@ pub struct Course {
     // par `impl From<ScheduleInput>` à partir des profils, vide sans demi-pension.
     #[serde(default)]
     pub half_board_profile_ids: Vec<usize>,
+    // Sites distants (BR-007) : présences des ressources du cours sur un site — renseigné par
+    // `impl From<ScheduleInput>` à partir de `SitesInput`, vide sans donnée de site.
+    #[serde(default)]
+    pub site_segments: Vec<SiteSegment>,
     pub division_ids: Vec<usize>,
     // Champ DISTINCT de `division_ids` ci-dessus (comme `all_division_ids`/`divisions` le sont
     // déjà côté Python — deux champs séparés sur `PlanningCourse`, pas un raccourci de portage) :
@@ -454,6 +484,11 @@ pub struct Schedule {
     #[problem_fact_collection]
     #[serde(default)]
     pub half_board_profiles: Vec<HalfBoardProfile>,
+
+    // Sites distants (BR-007) : ressources évaluées, vide sans donnée de site (règles sans effet).
+    #[problem_fact_collection]
+    #[serde(default)]
+    pub site_resources: Vec<SiteResource>,
 
     #[planning_entity_collection]
     pub courses: Vec<Course>,
@@ -837,6 +872,7 @@ impl From<CourseInput> for Course {
             pedagogic_weight_total_x10: (c.pedagogic_weight_total * 10.0).round() as i64,
             week_type_choice_idx,
             half_board_profile_ids: Vec::new(),
+            site_segments: Vec::new(),
         }
     }
 }
@@ -863,6 +899,51 @@ pub struct ScheduleInput {
     // Absent d'un ancien bundle JSON, ou sans service : demi-pension sans effet.
     #[serde(default)]
     pub half_board: Option<HalfBoardInput>,
+    // Sites distants (BR-007) : absent, ou sans donnée de site, règles sans effet.
+    #[serde(default)]
+    pub sites: Option<SitesInput>,
+}
+
+/// Ligne de trajet telle que l'envoie la collecte (`sites_collection.py`).
+#[derive(serde::Deserialize, Clone)]
+pub struct SiteTravelInput {
+    pub site_a_id: i64,
+    pub site_b_id: i64,
+    pub duration_minutes: i64,
+    pub teacher_breaks_only: bool,
+    pub division_breaks_only: bool,
+}
+
+/// Ressource évaluée : `audience` « teacher » (enseignants et personnels) ou « division » (unités
+/// de classe), qui choisit les moments de changement des trajets.
+#[derive(serde::Deserialize, Clone)]
+pub struct SiteResourceInput {
+    pub id: usize,
+    pub audience: String,
+    pub max_changes_per_day: Option<i64>,
+    pub max_changes_per_week: Option<i64>,
+}
+
+/// Segment tel que l'envoie la collecte : le cours de premier niveau, la clé de ressource, le
+/// décalage et la durée relatifs au début du cours, le site (`None` : inconnu).
+#[derive(serde::Deserialize, Clone)]
+pub struct SiteSegmentInput {
+    pub course_id: usize,
+    pub resource_id: usize,
+    pub offset_minutes: i64,
+    pub duration_minutes: i64,
+    pub site_id: Option<i64>,
+}
+
+/// Données de sites d'un problème (spec.md BR-007), converties en faits `SiteResource` et en
+/// segments sur les cours par `impl From<ScheduleInput> for Schedule`.
+#[derive(serde::Deserialize, Clone, Default)]
+pub struct SitesInput {
+    pub step_minutes: i64,
+    pub pause_minutes: Vec<i64>,
+    pub travels: Vec<SiteTravelInput>,
+    pub resources: Vec<SiteResourceInput>,
+    pub segments: Vec<SiteSegmentInput>,
 }
 
 /// Service de demi-pension tel que l'envoie la collecte (`half_board_collection.py`).
@@ -915,6 +996,28 @@ impl From<ScheduleInput> for Schedule {
         let teacher_windows = half_board_windows(&half_board.services, true);
         let division_windows = half_board_windows(&half_board.services, false);
         let mut courses: Vec<Course> = input.courses.into_iter().map(Course::from).collect();
+        let sites = input.sites.unwrap_or_default();
+        for segment in &sites.segments {
+            if let Some(course) = courses.iter_mut().find(|c| c.id == segment.course_id) {
+                course.site_segments.push((segment.resource_id, segment.offset_minutes, segment.duration_minutes, segment.site_id.unwrap_or(-1)));
+            }
+        }
+        let site_resources: Vec<SiteResource> = sites
+            .resources
+            .iter()
+            .map(|r| SiteResource {
+                id: r.id,
+                travels: sites
+                    .travels
+                    .iter()
+                    .map(|t| (t.site_a_id, t.site_b_id, t.duration_minutes, if r.audience == "division" { t.division_breaks_only } else { t.teacher_breaks_only }))
+                    .collect(),
+                pauses: sites.pause_minutes.clone(),
+                step_minutes: sites.step_minutes,
+                max_changes_per_day: r.max_changes_per_day,
+                max_changes_per_week: r.max_changes_per_week,
+            })
+            .collect();
         for profile in &half_board.profiles {
             for course in courses.iter_mut().filter(|c| profile.course_ids.contains(&c.id)) {
                 course.half_board_profile_ids.push(profile.id);
@@ -985,6 +1088,7 @@ impl From<ScheduleInput> for Schedule {
                 .collect(),
             group_demands: input.group_demands.into_iter().map(GroupDemand::from).collect(),
             half_board_profiles,
+            site_resources,
             courses,
             half_board_step_minutes: half_board.step_minutes,
             half_board_days,

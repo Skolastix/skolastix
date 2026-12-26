@@ -146,6 +146,7 @@ export async function loadData() {
       host().queryClient.invalidateQueries({ queryKey: genericCacheKey('courses') }),
       host().queryClient.invalidateQueries({ queryKey: genericCacheKey('timeslots', { active: true }) }),
       host().queryClient.invalidateQueries({ queryKey: genericCacheKey('course_classroom_requirements') }),
+      host().queryClient.invalidateQueries({ queryKey: genericCacheKey('sites') }),
     ]);
 
     const [teachersRes, classroomsRes, divisionsRes, nonTeachingRes, coursesRes, timeslotsRes, classroomRequirementsRes] = await Promise.all([
@@ -170,6 +171,14 @@ export async function loadData() {
     dataStore.setDivisions(divisionsRes.items);
     dataStore.setClassrooms(classroomsRes.items);
     dataStore.setCourseClassroomRequirements(classroomRequirementsRes.items);
+    // Sites distants (spec.md BR-007, lot 5) : nom et couleur du site sur les cartes et dans la
+    // Fiche T. Facultatif : sans droit de lecture ou en cas d'erreur, la grille s'affiche sans.
+    try {
+      const sitesRes = await host().queryClient.fetchQuery({ queryKey: genericCacheKey('sites'), queryFn: () => api.fetchAllGenericItems('sites') });
+      dataStore.setSites(sitesRes.items);
+    } catch {
+      dataStore.setSites([]);
+    }
 
     courses.value = coursesRes.items;
     timeslots.value = timeslotsRes.items;

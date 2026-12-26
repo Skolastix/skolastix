@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
+from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
 from klepsydrix_solver_py import score_course_placement, score_course_placement_heatmap, solve_course_placement
 
 
@@ -44,6 +45,8 @@ class SolverForgeCoursePlacementProblem:
     timeslot_id_by_index: List[int]
     # Demi-pension (BR-006) : `None` sans service — les deux règles sont alors sans effet.
     half_board: Optional[Any] = None
+    # Sites distants (BR-007) : `None` sans donnée de site — les règles sont alors sans effet.
+    sites: Optional[Any] = None
 
 
 @dataclass
@@ -173,6 +176,38 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             balance=bool(data.half_board_balance),
         )
 
+    # Sites distants (spec.md BR-007) : une clé par ressource et des segments à plat
+    # (sites_collection.site_engine_view, commune aux deux moteurs) ; les faits `SiteResource` et
+    # les segments des cours sont construits côté Rust (`impl From<ScheduleInput> for Schedule`).
+    sites = None
+    site_resources, site_segments = site_engine_view(data)
+    if site_resources:
+        sites = types.SimpleNamespace(
+            step_minutes=data.site_step_minutes,
+            pause_minutes=list(data.site_pause_minutes),
+            travels=[
+                types.SimpleNamespace(
+                    site_a_id=t.site_a_id, site_b_id=t.site_b_id, duration_minutes=t.duration_minutes,
+                    teacher_breaks_only=t.teacher_breaks_only, division_breaks_only=t.division_breaks_only,
+                )
+                for t in data.site_travels
+            ],
+            resources=[
+                types.SimpleNamespace(
+                    id=r.key, audience=r.audience,
+                    max_changes_per_day=r.max_changes_per_day, max_changes_per_week=r.max_changes_per_week,
+                )
+                for r in site_resources
+            ],
+            segments=[
+                types.SimpleNamespace(
+                    course_id=s.course_id, resource_id=s.resource_key, offset_minutes=s.offset_minutes,
+                    duration_minutes=s.duration_minutes, site_id=s.site_id,
+                )
+                for s in site_segments
+            ],
+        )
+
     return SolverForgeCoursePlacementProblem(
         timeslots=timeslots,
         courses=courses,
@@ -185,6 +220,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         group_demands=group_demands,
         timeslot_id_by_index=timeslot_id_by_index,
         half_board=half_board,
+        sites=sites,
     )
 
 
@@ -211,6 +247,7 @@ def course_placement_problem_to_json(
         "course_to_course_constraints": [vars(c) for c in problem.course_to_course_constraints],
         "group_demands": [vars(g) for g in problem.group_demands],
         "half_board": _half_board_to_json(problem.half_board),
+        "sites": _sites_to_json(problem.sites),
         "spent_limit_seconds": spent_limit_seconds,
         "best_score_feasible": best_score_feasible,
         "unimproved_spent_limit_seconds": unimproved_spent_limit_seconds,
@@ -227,6 +264,18 @@ def _half_board_to_json(half_board) -> Optional[dict]:
         "exempt_teacher_ids": list(half_board.exempt_teacher_ids),
         "exempt_division_ids": list(half_board.exempt_division_ids),
         "balance": bool(getattr(half_board, "balance", False)),
+    }
+
+
+def _sites_to_json(sites) -> Optional[dict]:
+    if sites is None:
+        return None
+    return {
+        "step_minutes": sites.step_minutes,
+        "pause_minutes": list(sites.pause_minutes),
+        "travels": [vars(t) for t in sites.travels],
+        "resources": [vars(r) for r in sites.resources],
+        "segments": [vars(s) for s in sites.segments],
     }
 
 
@@ -268,7 +317,7 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
         on_progress=on_progress, on_started=on_started,
     )
     return SolverForgeCoursePlacementSolution(
@@ -326,7 +375,7 @@ def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
     )
 
     heatmap: Dict[str, Any] = {}
@@ -378,7 +427,7 @@ def _explain_timetable_score_solverforge(db: Session, school_id: Optional[int] =
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
     )
 
     triggered = [

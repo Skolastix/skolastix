@@ -161,6 +161,20 @@ class PlanningHalfBoardProfile:
     half_board_step: int = 30
 
 
+@dataclass
+class PlanningSiteResource:
+    """Sites distants (spec.md BR-007) : une ressource évaluée (enseignant, personnel ou unité de
+    classe), avec les trajets vus par son public à plat [site a, site b, durée, aux pauses (0/1),
+    ...], les instants de pause, le pas horaire et ses maximums de changements. Les cours portent
+    ses segments (`PlanningCourse.site_segments`). Miroir de `SiteResource` (domain.rs)."""
+    id: int
+    travels: List[int] = field(default_factory=list)
+    pauses: List[int] = field(default_factory=list)
+    step: int = 30
+    max_changes_per_day: typing.Optional[int] = None
+    max_changes_per_week: typing.Optional[int] = None
+
+
 @dataclass(frozen=True)
 class PlanningTimeslot:
     """frozen=True (et non le simple @dataclass des autres faits de ce fichier) : nécessaire pour
@@ -358,6 +372,9 @@ class PlanningCourse:
     detached_students: List[PlanningDetachedStudent] = field(default_factory=list)
     # Demi-pension (BR-006) : profils d'élèves que ce cours concerne.
     half_board_profile_ids: List[int] = field(default_factory=list)
+    # Sites distants (BR-007) : segments à plat [clé de ressource, décalage, durée, site (-1 :
+    # inconnu), ...], relatifs au début du cours — miroir de `Course::site_segments` (domain.rs).
+    site_segments: List[int] = field(default_factory=list)
 
 @planning_solution
 @dataclass
@@ -376,6 +393,7 @@ class PlanningTimetable:
     course_to_course_constraints: Annotated[List[PlanningCourseToCourseConstraint], ProblemFactCollectionProperty] = field(default_factory=list)
     half_board_profiles: Annotated[List[PlanningHalfBoardProfile], ProblemFactCollectionProperty] = field(default_factory=list)
     half_board_days: Annotated[List[PlanningHalfBoardDay], ProblemFactCollectionProperty] = field(default_factory=list)
+    site_resources: Annotated[List[PlanningSiteResource], ProblemFactCollectionProperty] = field(default_factory=list)
     score: Annotated[HardMediumSoftScore, PlanningScoreMediumLong] = None
 
 
@@ -480,6 +498,9 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         teacher_half_board(constraint_factory),
         half_board_capacity(constraint_factory),
         half_board_balance(constraint_factory),
+        site_travel_time(constraint_factory),
+        site_change_moment(constraint_factory),
+        site_max_changes(constraint_factory),
     ]
 
 
@@ -1131,6 +1152,240 @@ def _half_board_penalty(rows: list, flat_windows: list, step: int) -> int:
                 worst = max(worst, least)
         total += ((worst + step - 1) // step) * 1000
     return total
+
+
+def _site_travel_between(flat_travels: list, x: int, y: int) -> tuple:
+    """Ligne de trajet entre deux sites, dans un sens ou dans l'autre : (durée, aux pauses) ; sans
+    ligne, (0, False). Miroir de `site_travel_between` (constraints.rs)."""
+    a = min(x, y)
+    b = max(x, y)
+    i = 0
+    while i + 3 < len(flat_travels):
+        if flat_travels[i] == a and flat_travels[i + 1] == b:
+            return (flat_travels[i + 2], flat_travels[i + 3] != 0)
+        i += 4
+    return (0, False)
+
+
+def _site_chain_day(sessions: list, flat_travels: list, pauses: list, step: int) -> tuple:
+    """Une journée réelle d'une ressource : `sessions` = (début, fin, site). Retourne (points de
+    délai, points de moment, changements de site). Miroir de `site_chain_day` (constraints.rs)."""
+    delay = 0
+    moment = 0
+    changes = 0
+    for c1 in sessions:
+        next_start = -1
+        for s in sessions:
+            if s[0] >= c1[1] and (next_start < 0 or s[0] < next_start):
+                next_start = s[0]
+        if next_start < 0:
+            continue
+        for c2 in sessions:
+            if c2[0] != next_start:
+                continue
+            if c1[2] < 0 or c2[2] < 0 or c1[2] == c2[2]:
+                continue
+            changes += 1
+            travel = _site_travel_between(flat_travels, c1[2], c2[2])
+            gap = c2[0] - c1[1]
+            if gap < travel[0]:
+                delay += ((travel[0] - gap + step - 1) // step) * 1000
+            if travel[1]:
+                at_pause = False
+                for p in pauses:
+                    if c1[1] <= p and p <= c2[0]:
+                        at_pause = True
+                if not at_pause:
+                    moment += 1000
+    return (delay, moment, changes)
+
+
+def _site_chain_penalties(rows: list, flat_travels: list, pauses: list, step: int) -> tuple:
+    """
+    Règle 1 des sites distants (spec.md BR-007) pour une ressource, en points hard : (délai,
+    moment). `rows` = (jour, début du cours, segments [(décalage, durée, site)], semaine, masque de
+    périodes). Pire semaine et pire tranche de chaque jour, somme sur les jours. Miroir de
+    `site_chain_penalties` (constraints.rs).
+    """
+    if len(rows) == 0:
+        return (0, 0)
+    step = max(step, 1)
+    bits = []
+    for row in rows:
+        if row[4] != 0:
+            for b in range(63):
+                if row[4] & (1 << b) != 0 and b not in bits:
+                    bits.append(b)
+    slices = []
+    for b in bits:
+        slices.append(b)
+    if len(slices) == 0:
+        slices.append(-1)
+    total_delay = 0
+    total_moment = 0
+    for day in range(1, 8):
+        has_day = False
+        for r in rows:
+            if r[0] == day:
+                has_day = True
+        if not has_day:
+            continue
+        worst_delay = 0
+        worst_moment = 0
+        for week in ("A", "B"):
+            for bit in slices:
+                sessions = []
+                for r in rows:
+                    if r[0] == day and weeks_overlap(r[3], week) and (bit < 0 or r[4] == 0 or r[4] & (1 << bit) != 0):
+                        for seg in r[2]:
+                            sessions.append((r[1] + seg[0], r[1] + seg[0] + seg[1], seg[2]))
+                result = _site_chain_day(sessions, flat_travels, pauses, step)
+                worst_delay = max(worst_delay, result[0])
+                worst_moment = max(worst_moment, result[1])
+        total_delay += worst_delay
+        total_moment += worst_moment
+    return (total_delay, total_moment)
+
+
+def _site_segments_of(flat_segments: list, key: int) -> list:
+    """Segments d'une ressource dans un cours : [(décalage, durée, site)]."""
+    result = []
+    i = 0
+    while i + 3 < len(flat_segments):
+        if flat_segments[i] == key:
+            result.append((flat_segments[i + 1], flat_segments[i + 2], flat_segments[i + 3]))
+        i += 4
+    return result
+
+
+def _course_has_site_segment(resource, course) -> bool:
+    segments = course.site_segments
+    i = 0
+    while i + 3 < len(segments):
+        if segments[i] == resource.id:
+            return True
+        i += 4
+    return False
+
+
+def _site_resource_has_breaks(resource) -> bool:
+    travels = resource.travels
+    i = 0
+    while i + 3 < len(travels):
+        if travels[i + 3] != 0:
+            return True
+        i += 4
+    return False
+
+
+def site_travel_time(constraint_factory: ConstraintFactory) -> Constraint:
+    """Sites distants, règle 1, délai (spec.md BR-007) : entre deux cours qui se suivent sur deux
+    sites, au moins le temps de trajet. Miroir de `site_travel_time` (constraints.rs)."""
+    return (
+        constraint_factory.for_each(PlanningSiteResource)
+        .join(PlanningCourse, Joiners.filtering(_course_has_site_segment))
+        .filter(lambda resource, course: course.timeslot is not None)
+        .group_by(
+            lambda resource, course: resource.id,
+            ConstraintCollectors.to_list(lambda resource, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight,
+                 _site_segments_of(course.site_segments, resource.id), course.week_type, course.period_mask))
+        )
+        .join(PlanningSiteResource, Joiners.equal(lambda resource_id, rows: resource_id, lambda resource: resource.id))
+        .penalize(HardMediumSoftScore.ONE_HARD,
+                  lambda resource_id, rows, resource: _site_chain_penalties(rows, resource.travels, resource.pauses, resource.step)[0])
+        .as_constraint("Site travel time")
+    )
+
+
+def site_change_moment(constraint_factory: ConstraintFactory) -> Constraint:
+    """Sites distants, règle 1, moment : un changement permis « aux pauses » seulement exige qu'une
+    pause tombe entre les deux cours. Miroir de `site_change_moment` (constraints.rs)."""
+    return (
+        constraint_factory.for_each(PlanningSiteResource)
+        .filter(_site_resource_has_breaks)
+        .join(PlanningCourse, Joiners.filtering(_course_has_site_segment))
+        .filter(lambda resource, course: course.timeslot is not None)
+        .group_by(
+            lambda resource, course: resource.id,
+            ConstraintCollectors.to_list(lambda resource, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight,
+                 _site_segments_of(course.site_segments, resource.id), course.week_type, course.period_mask))
+        )
+        .join(PlanningSiteResource, Joiners.equal(lambda resource_id, rows: resource_id, lambda resource: resource.id))
+        .penalize(HardMediumSoftScore.ONE_HARD,
+                  lambda resource_id, rows, resource: _site_chain_penalties(rows, resource.travels, resource.pauses, resource.step)[1])
+        .as_constraint("Site change moment")
+    )
+
+
+def _site_max_changes_penalty(rows: list, max_per_day, max_per_week) -> int:
+    """
+    Règle 2 des sites distants (spec.md BR-007) pour une ressource, en points hard : 1000 points par
+    changement de site au-delà du maximum par jour (pire semaine et pire tranche de chaque jour,
+    somme sur les jours) et au-delà du maximum par semaine (pire total). Miroir de
+    `site_max_changes_penalty` (constraints.rs).
+    """
+    if len(rows) == 0 or (max_per_day is None and max_per_week is None):
+        return 0
+    bits = []
+    for row in rows:
+        if row[4] != 0:
+            for b in range(63):
+                if row[4] & (1 << b) != 0 and b not in bits:
+                    bits.append(b)
+    slices = []
+    for b in bits:
+        slices.append(b)
+    if len(slices) == 0:
+        slices.append(-1)
+    worst_by_day = [0, 0, 0, 0, 0, 0, 0, 0]
+    worst_week = 0
+    for week in ("A", "B"):
+        for bit in slices:
+            week_total = 0
+            for day in range(1, 8):
+                sessions = []
+                for r in rows:
+                    if r[0] == day and weeks_overlap(r[3], week) and (bit < 0 or r[4] == 0 or r[4] & (1 << bit) != 0):
+                        for seg in r[2]:
+                            sessions.append((r[1] + seg[0], r[1] + seg[0] + seg[1], seg[2]))
+                changes = _site_chain_day(sessions, [], [], 1)[2]
+                week_total += changes
+                if max_per_day is not None:
+                    worst_by_day[day] = max(worst_by_day[day], changes - max_per_day)
+            if max_per_week is not None:
+                worst_week = max(worst_week, week_total - max_per_week)
+    total = worst_week
+    for excess in worst_by_day:
+        total += excess
+    return total * 1000
+
+
+def _site_resource_has_maximum(resource) -> bool:
+    return resource.max_changes_per_day is not None or resource.max_changes_per_week is not None
+
+
+def site_max_changes(constraint_factory: ConstraintFactory) -> Constraint:
+    """Sites distants, règle 2 (spec.md BR-007) : le nombre de changements de site d'une ressource ne
+    dépasse ni son maximum par jour, ni son maximum par semaine. Miroir de `site_max_changes`
+    (constraints.rs)."""
+    return (
+        constraint_factory.for_each(PlanningSiteResource)
+        .filter(_site_resource_has_maximum)
+        .join(PlanningCourse, Joiners.filtering(_course_has_site_segment))
+        .filter(lambda resource, course: course.timeslot is not None)
+        .group_by(
+            lambda resource, course: resource.id,
+            ConstraintCollectors.to_list(lambda resource, course:
+                (course.timeslot.day_of_week, course.timeslot.minutes_from_midnight,
+                 _site_segments_of(course.site_segments, resource.id), course.week_type, course.period_mask))
+        )
+        .join(PlanningSiteResource, Joiners.equal(lambda resource_id, rows: resource_id, lambda resource: resource.id))
+        .penalize(HardMediumSoftScore.ONE_HARD,
+                  lambda resource_id, rows, resource: _site_max_changes_penalty(rows, resource.max_changes_per_day, resource.max_changes_per_week))
+        .as_constraint("Site max changes")
+    )
 
 
 def _weekly_gap_minutes(rows: list, windows: list = None) -> int:

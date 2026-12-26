@@ -26,6 +26,9 @@ from backend.app.modules.timetable_solver.models.period_masks import build_perio
 from backend.app.modules.timetable_solver.models.half_board_collection import (
     HalfBoardData, HalfBoardProfileData, HalfBoardServiceData, gather_half_board_data,
 )
+from backend.app.modules.timetable_solver.models.sites_collection import (
+    SiteMaxChangesData, SiteSegmentData, SiteTravelData, SiteUnitData, gather_sites_data,
+)
 
 
 @dataclass
@@ -224,6 +227,9 @@ class CourseData:
     detached_students: List[DetachedStudentData] = field(default_factory=list)
     # Demi-pension (BR-006) : profils d'élèves que ce cours concerne (voir half_board_collection.py).
     half_board_profile_ids: List[int] = field(default_factory=list)
+    # Sites distants (BR-007) : présences des ressources du cours sur un site, relatives à son
+    # début (voir sites_collection.py) ; vide tant qu'aucune donnée de site ne déclenche la règle.
+    site_segments: List[SiteSegmentData] = field(default_factory=list)
 
 
 @dataclass
@@ -246,6 +252,16 @@ class CoursePlacementProblemData:
     half_board_step_minutes: int = 30
     # Paramètre HALF_BOARD_BALANCE : équilibrage des services (préférence souple).
     half_board_balance: bool = False
+    # Sites distants (BR-007) : `sites_active` faux tant qu'aucun temps de trajet, changement « aux
+    # pauses » ni maximum de changements n'est saisi — les règles sont alors sans effet. Les classes
+    # sont évaluées par unités (classe entière ou profil d'élèves, voir sites_collection.py).
+    sites_active: bool = False
+    site_travels: List[SiteTravelData] = field(default_factory=list)
+    site_units: List[SiteUnitData] = field(default_factory=list)
+    site_teacher_max_changes: List[SiteMaxChangesData] = field(default_factory=list)
+    site_pause_minutes: List[int] = field(default_factory=list)
+    site_step_minutes: int = 30
+    site_unknown_course_ids: List[int] = field(default_factory=list)
 
 
 def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -> CoursePlacementProblemData:
@@ -577,6 +593,9 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
     half_board = gather_half_board_data(db, courses_list, db_divisions)
     for course in courses_list:
         course.half_board_profile_ids = sorted(half_board.profile_ids_by_course.get(course.id, []))
+    sites = gather_sites_data(db, db_courses, db_divisions, list(timeslots_map.values()))
+    for course in courses_list:
+        course.site_segments = sites.segments_by_course.get(course.id, [])
 
     return CoursePlacementProblemData(
         half_board_services=half_board.services,
@@ -585,6 +604,13 @@ def gather_course_placement_data(db: Session, school_id: Optional[int] = None) -
         half_board_exempt_division_ids=half_board.exempt_division_ids,
         half_board_step_minutes=half_board.step_minutes,
         half_board_balance=half_board.balance,
+        sites_active=sites.active,
+        site_travels=sites.travels,
+        site_units=sites.units,
+        site_teacher_max_changes=sites.teacher_max_changes,
+        site_pause_minutes=sites.pause_minutes,
+        site_step_minutes=sites.step_minutes,
+        site_unknown_course_ids=sites.unknown_site_course_ids,
         teachers=list(teachers_map.values()),
         non_teaching_staffs=list(non_teaching_staffs_map.values()),
         divisions=list(divisions_map.values()),

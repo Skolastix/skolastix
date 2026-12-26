@@ -11,6 +11,8 @@ export const useDataStore = defineStore('data', () => {
   const timeslots = ref<Timeslot[]>([]);
   const courses = ref<Course[]>([]);
   const courseClassroomRequirements = ref<CourseClassroomRequirement[]>([]);
+  // Sites distants (spec.md BR-007) : id, code, nom, couleur facultative.
+  const sites = ref<{ id: number; code: string; name: string; color?: string | null }[]>([]);
 
   // Dictionnaires pour un accès en O(1)
   const teacherMap = computed(() => {
@@ -67,6 +69,30 @@ export const useDataStore = defineStore('data', () => {
     }, {} as Record<number, number[]>);
   });
 
+  const siteMap = computed(() => {
+    return sites.value.reduce((map, s) => {
+      map[s.id] = s;
+      return map;
+    }, {} as Record<number, { id: number; code: string; name: string; color?: string | null }>);
+  });
+
+  // Site de chaque cours (spec.md BR-007, « Site d'un cours ») : le site commun à toutes les salles
+  // qu'il demande (un groupe de salles n'a qu'un site, porté par le groupe lui-même) ; null sans
+  // salle, avec une salle sans site ou avec des salles de plusieurs sites. Même règle que la
+  // collecte du calcul (sites_collection.py), pour l'affichage seulement.
+  const courseSiteIdMap = computed(() => {
+    const result: Record<number, number | null> = {};
+    for (const [courseId, classroomIds] of Object.entries(courseClassroomIdsMap.value)) {
+      const siteIds = new Set(classroomIds.map(id => (classroomMap.value[id] as any)?.site_id ?? null));
+      result[Number(courseId)] = siteIds.size === 1 ? [...siteIds][0] : null;
+    }
+    return result;
+  });
+
+  function courseSiteId(courseId: number): number | null {
+    return courseSiteIdMap.value[courseId] ?? null;
+  }
+
   // Helper pour trouver un timeslot par jour/heure en O(1)
   // Clé: `day_of_week-hour`
   const timeslotByTimeMap = computed(() => {
@@ -90,11 +116,12 @@ export const useDataStore = defineStore('data', () => {
   function setTimeslots(data: Timeslot[]) { timeslots.value = data; }
   function setCourses(data: Course[]) { courses.value = data; }
   function setCourseClassroomRequirements(data: CourseClassroomRequirement[]) { courseClassroomRequirements.value = data; }
+  function setSites(data: { id: number; code: string; name: string; color?: string | null }[]) { sites.value = data; }
 
   return {
-    teachers, classrooms, divisions, nonTeachingStaffs, timeslots, courses, courseClassroomRequirements,
-    teacherMap, classroomMap, divisionMap, nonTeachingStaffMap, timeslotMap, courseMap, courseClassroomIdsMap,
-    getTimeslot,
-    setTeachers, setClassrooms, setDivisions, setNonTeachingStaffs, setTimeslots, setCourses, setCourseClassroomRequirements
+    teachers, classrooms, divisions, nonTeachingStaffs, timeslots, courses, courseClassroomRequirements, sites,
+    teacherMap, classroomMap, divisionMap, nonTeachingStaffMap, timeslotMap, courseMap, courseClassroomIdsMap, siteMap, courseSiteIdMap,
+    getTimeslot, courseSiteId,
+    setTeachers, setClassrooms, setDivisions, setNonTeachingStaffs, setTimeslots, setCourses, setCourseClassroomRequirements, setSites
   };
 });

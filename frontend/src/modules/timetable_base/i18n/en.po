@@ -808,3 +808,31 @@ msgstr "Detached students"
 #: src/modules/timetable_base/components/CoursePopin.vue
 msgid "élèves détachés"
 msgstr "detached students"
+
+#: src/modules/timetable_base/components/CoursePopin.vue
+msgid "Site"
+msgstr "Site"
+
+#: src/modules/timetable_base/components/CoursePopin.vue
+msgid "inconnu"
+msgstr "unknown"
+
+#: src/modules/timetable_base/components/CoursePopin.vue
+msgid "inconnu (salles sans site unique)"
+msgstr "unknown (rooms without a single site)"
+
+#: src/modules/timetable_base/components/CoursePopin.vue
+msgid "Le site d'un cours est celui de ses salles : sans salle, avec une salle sans site ou des salles de plusieurs sites, il est inconnu et le cours échappe aux temps de trajet."
+msgstr "A lesson's site is that of its rooms: with no room, a room without a site or rooms on several sites, it is unknown and the lesson is not subject to travel times."
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue
+msgid "Couleur des cours"
+msgstr "Lesson colour"
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue
+msgid "Par site : un cours sans site connu (sans salle, ou salle sans site) reste gris."
+msgstr "By site: a lesson with no known site (no room, or a room without a site) stays grey."
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue
+msgid "Afficher le site sur les cours"
+msgstr "Show the site on lessons"

@@ -13,6 +13,7 @@ from backend.app.core.models.base import TransientModel, requires_access
 from backend.app.modules.timetable_solver.models.config import solver_config
 from backend.app.core import db_registry
 from backend.app.core.i18n import _, N_
+from backend.app.modules.timetable_solver.models.sites_collection import sites_summary_html
 from backend.app.modules.timetable_solver.models.half_board_collection import half_board_mode_summary_html
 
 
@@ -75,7 +76,7 @@ class WizardOptimizeTimetable(TransientModel):
             max_compute_seconds=solver_config.optimize_default_max_compute_seconds,
             max_no_progress_seconds=solver_config.optimize_default_max_no_progress_seconds,
             replace_rooms_with_groups=False,
-            half_board_html=half_board_mode_summary_html(db),
+            half_board_html=half_board_mode_summary_html(db) + sites_summary_html(db),
         )]
 
     @requires_access("write")

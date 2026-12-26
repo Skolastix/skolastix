@@ -393,13 +393,19 @@ professionnel associé) les déclare dans **Paramètres › Sites**, deux onglet
   ou la césure de midi sépare les deux cours). Les deux sites se saisissent dans n'importe quel
   ordre. Si le trajet est plus long dans un sens (une montée), saisissez la durée la plus longue.
 
-Le site d'une salle se renseigne dans sa fiche (§5.6). Toutes les salles d'un groupe de salles sont
+Le site d'une salle se renseigne dans sa fiche (§5.6). Sur la grille, les cours peuvent prendre la
+couleur de leur site et afficher son nom (réglages de la grille, §9.1) ; la Fiche T montre le site du
+cours sélectionné. Toutes les salles d'un groupe de salles sont
 sur le même site : un cours qui demande un groupe a ainsi un site connu dès le placement. Le nombre
 maximal de changements de site par jour et par semaine se saisit dans les contraintes de chaque
 enseignant et de chaque classe (§7.1, §7.2).
 
-> **Où en est le calcul.** Ces données se saisissent dès maintenant, mais le calcul automatique n'en
-> tient pas encore compte : les règles de trajet arriveront dans une prochaine version.
+Le calcul automatique laisse le temps du trajet entre deux cours sur deux sites, respecte les
+changements « aux pauses » et le nombre maximal de changements de site de chacun ; un placement à la
+main qui enfreint ces règles affiche une alerte sans être bloqué (voir
+[comment_le_logiciel_calcule.md §1.7](comment_le_logiciel_calcule.md)). Les assistants de calcul
+indiquent combien de cours n'ont pas de site connu (pas de salle, salle sans site) et échappent donc
+à ces règles.
 
 ## 5. Constituer les données de base (Étape 2)
 
@@ -1044,6 +1050,10 @@ la barre de filtres (« Semaine B seule × », « T1, T2 × ») : sa croix réta
   grilles côte à côte) — utile avec plusieurs ressources choisies à la fois.
 - **Cours composés** : *Compact* montre un cours composé (dédoublement…) comme une seule carte ;
   *Détaillé* montre chacun de ses composants côte à côte (§6.7).
+- **Couleur des cours** et **Afficher le site sur les cours**, proposés seulement s'il existe au
+  moins deux sites (§4.6) : les cartes prennent la couleur de la *matière* (par défaut) ou celle du
+  *site* — un cours sans site connu, ou d'un site sans couleur, reste gris — et peuvent afficher le
+  nom du site (🏢). Le site d'un cours est celui de ses salles.
 - **Afficher le volet « Cours à planifier »** : *seulement s'il reste des cours à placer* (par
   défaut), *toujours* ou *jamais*. Avec *jamais*, une languette « N à placer » au bord gauche de la
   grille rouvre le volet le temps du placement.

@@ -8,6 +8,7 @@ from timefold.solver.config import SolverConfig, SolverConfigOverride, ScoreDire
 
 from backend.app.modules.timetable_solver.models.course_placement_common import gather_course_placement_data, write_back_course_placement_assignments
 from backend.app.modules.timetable_solver.models.engine_protocol import SolverEngine, TerminationPolicy
+from backend.app.modules.timetable_solver.models.sites_collection import site_engine_view
 from backend.app.modules.timetable_solver.models.timefold_engine._termination import to_timefold_termination_config
 from backend.app.modules.timetable_solver.models.timefold_engine.constraints import (
     PlanningTeacher,
@@ -23,6 +24,7 @@ from backend.app.modules.timetable_solver.models.timefold_engine.constraints imp
     PlanningGroupDemand,
     PlanningHalfBoardDay,
     PlanningHalfBoardProfile,
+    PlanningSiteResource,
     PlanningTimetable,
     define_constraints,
 )
@@ -98,6 +100,25 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
         t.noon_boundary_minutes, t.morning_break_minutes, t.afternoon_break_minutes,
     ) for t in data.timeslots}
 
+    # Sites distants (spec.md BR-007) : une clé par ressource et ses segments à plat (vue commune aux
+    # deux moteurs, sites_collection.site_engine_view).
+    site_resources, site_segments = site_engine_view(data)
+    site_segments_by_course = {}
+    for s in site_segments:
+        site_segments_by_course.setdefault(s.course_id, []).extend(
+            [s.resource_key, s.offset_minutes, s.duration_minutes, s.site_id if s.site_id is not None else -1]
+        )
+    planning_site_resources = []
+    for r in site_resources:
+        travels = []
+        for travel in data.site_travels:
+            breaks_only = travel.division_breaks_only if r.audience == "division" else travel.teacher_breaks_only
+            travels += [travel.site_a_id, travel.site_b_id, travel.duration_minutes, 1 if breaks_only else 0]
+        planning_site_resources.append(PlanningSiteResource(
+            id=r.key, travels=travels, pauses=list(data.site_pause_minutes), step=data.site_step_minutes,
+            max_changes_per_day=r.max_changes_per_day, max_changes_per_week=r.max_changes_per_week,
+        ))
+
     courses_list = [
         PlanningCourse(
             id=c.id,
@@ -122,6 +143,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             duration_minutes=c.duration_minutes,
             detached_students=[PlanningDetachedStudent(d.student_id, d.begin_day, d.end_day) for d in c.detached_students],
             half_board_profile_ids=list(c.half_board_profile_ids),
+            site_segments=list(site_segments_by_course.get(c.id, [])),
         )
         for c in data.courses
     ]
@@ -148,6 +170,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             id=p.id, division_id=p.division_id, half_board_windows=list(division_windows), half_board_step=step,
         ) for p in data.half_board_profiles],
         half_board_days=_half_board_days(data),
+        site_resources=planning_site_resources,
         score=None,
     )
 

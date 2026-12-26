@@ -51,6 +51,7 @@
           <span v-if="divisionsText" class="text-truncate">👥 {{ divisionsText }}</span>
           <span v-if="classroomsText" class="text-truncate">📍 {{ classroomsText }}</span>
         </div>
+        <div v-if="siteLabel" class="text-truncate placed-site">🏢 {{ siteLabel }}</div>
       </div>
 
       <div v-if="course.week_type === 'A' || course.week_type === 'B'" class="week-indicator" :class="'week-' + course.week_type">
@@ -66,6 +67,8 @@ import BaseIcon from '../../../components/BaseIcon.vue';
 import { Course } from '../../../types';
 import { $gettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
+import { useDataStore } from '../../../stores/data';
+import { useGridStore } from '../../../stores/grid';
 
 const props = defineProps<{
   course: Course;
@@ -98,7 +101,23 @@ const formattedDuration = computed(() => {
 // repris tels quels des usages existants avant cette conversion (Sidebar.vue/TimetableGrid.vue
 // pour la couleur, CoursePopin.vue pour le libellé).
 const resolvedSubject = computed(() => props.subjects?.find((s: any) => s.id === props.course.subject_id));
-const resolvedColor = computed(() => resolvedSubject.value?.color || '#cbd5e1');
+
+// Sites distants (spec.md BR-007, lot 5) : réglages de la grille « Couleur des cours » et « Afficher
+// le site sur les cours », actifs seulement s'il existe au moins deux sites. Le site d'un cours est
+// celui de ses salles (dataStore.courseSiteId) ; sans site connu ou sans couleur de site, gris neutre.
+const dataStore = useDataStore();
+const gridStore = useGridStore();
+const severalSites = computed(() => dataStore.sites.length >= 2);
+const courseSite = computed(() => {
+  const siteId = dataStore.courseSiteId(props.course.id);
+  return siteId !== null ? dataStore.siteMap[siteId] : undefined;
+});
+const NEUTRAL_COLOR = '#cbd5e1';
+const resolvedColor = computed(() => {
+  if (severalSites.value && gridStore.courseColorMode === 'site') return courseSite.value?.color || NEUTRAL_COLOR;
+  return resolvedSubject.value?.color || NEUTRAL_COLOR;
+});
+const siteLabel = computed(() => (severalSites.value && gridStore.showSiteOnCards ? courseSite.value?.name || '' : ''));
 const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name || $gettext('Aucune Matière'));
 </script>
 

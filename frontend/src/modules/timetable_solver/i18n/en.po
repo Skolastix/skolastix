@@ -281,6 +281,18 @@ msgid "Demi-pension : services déséquilibrés"
 msgstr "Half board: unbalanced services"
 
 #: src/modules/timetable_solver/solver.ts
+msgid "Sites : temps de trajet insuffisant"
+msgstr "Sites: travel time too short"
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Sites : changement de site hors pause"
+msgstr "Sites: site change outside a break"
+
+#: src/modules/timetable_solver/solver.ts
+msgid "Sites : trop de changements de site"
+msgstr "Sites: too many site changes"
+
+#: src/modules/timetable_solver/solver.ts
 msgid "Ce déplacement prive une classe ou un groupe d'élèves de tout service de demi-pension libre ce jour-là."
 msgstr "This move leaves a class or group of students without any free half-board service that day."
 

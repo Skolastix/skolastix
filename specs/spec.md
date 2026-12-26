@@ -1345,7 +1345,7 @@ deux niveaux (hard, soft).
 > 18. **Given** le réglage « Automatique » et un établissement dont tous les élèves ont une classe, **When** le score est calculé, **Then** la demi-pension est évaluée par élèves ; **Given** au moins un élève sans classe, **Then** elle est évaluée par classe. **Given** le réglage « Par classe », **When** tous les élèves ont une classe, **Then** elle reste évaluée par classe. Dans tous les cas, l'assistant « Placement automatique » affiche le mode retenu et sa raison, et le score, l'aide au placement et le calcul utilisent le même mode.
 
 **BR-007: Sites distants — temps de trajet et changements de site**
-> **Nature : 🔴 Hard Rule (Stricte), active dès qu'une donnée de site la déclenche** (un temps de trajet, un moment de changement « aux pauses » ou un nombre maximal de changements) — *spécifiée le 2026-12-24 ; lot 1 (données et saisie) livré le 2026-12-24 avec timetable_base 1.9.0, lots 2 à 5 à faire ; choix tranchés le 2026-12-24 (en fin de règle).*
+> **Nature : 🔴 Hard Rule (Stricte), active dès qu'une donnée de site la déclenche** (un temps de trajet, un moment de changement « aux pauses » ou un nombre maximal de changements) — *spécifiée le 2026-12-24 ; lots 1 à 5 livrés les 2026-12-24 et 2026-12-25 (données et saisie, timetable_base 1.9.0 ; préparation des données du calcul ; règles 1 et 2 dans les deux moteurs ; affichage) ; choix tranchés le 2026-12-24 (en fin de règle).*
 >
 > **Besoin** : un établissement réparti sur plusieurs sites (bâtiments éloignés, annexe, gymnase municipal, lycée professionnel associé) doit laisser à un enseignant ou à une classe le temps d'aller d'un site à l'autre entre deux cours, et limiter le nombre de ces déplacements. Sans cette règle, le calcul automatique peut placer un cours au site principal de 9h00 à 10h00 puis un cours à l'annexe à 10h00, et l'enseignant comme la classe arrivent en retard.
 >
@@ -1424,23 +1424,23 @@ deux niveaux (hard, soft).
 > - jeu de démonstration : deux sites, des salles et des groupes sur chacun, quelques trajets, sans empêcher le placement automatique de trouver une solution ;
 > - tests : règle des groupes, rangement des sites, migration ; guide du chef d'établissement (paramétrage des sites).
 >
-> **Lot 2 — Préparation des données du calcul**, commune aux deux moteurs (module timetable_solver, sur le modèle de la préparation de la demi-pension). *À la fin : rien de visible, tout se teste à part.*
+> **Lot 2 — Préparation des données du calcul**, commune aux deux moteurs (module timetable_solver, sur le modèle de la préparation de la demi-pension). *Fait le 2026-12-24 (`sites_collection.py`, architecture.md § 26.D, tests `test_sites_collection.py`). À la fin : rien de visible, tout se teste à part.*
 > - le site effectif de chaque cours **pour chacune de ses ressources** : pour un cours composé, celui du cours enfant qui porte l'enseignant ou le groupe ; le marqueur « site inconnu » qui interrompt l'enchaînement ;
 > - la matrice des trajets et ses moments, les instants de pause (récréations et césure de midi), les maximums de chaque enseignant et de chaque classe ;
 > - le mode d'évaluation et les profils d'élèves, repris de la demi-pension ;
 > - tests unitaires : site déduit d'une salle ou d'un groupe, cours composé, salles de plusieurs sites, cours sans salle, salle sans site.
 >
-> **Lot 3 — Règle 1, délai et moment**, dans les deux moteurs. *À la fin : le placement automatique respecte les temps de trajet et les pauses ; un déplacement manuel fautif déclenche l'alerte.*
+> **Lot 3 — Règle 1, délai et moment**, dans les deux moteurs. *Fait le 2026-12-25 (contraintes « Site travel time » et « Site change moment », tests `test_sites_engines.py` et tests Rust `site_tests`). À la fin : le placement automatique respecte les temps de trajet et les pauses ; un déplacement manuel fautif déclenche l'alerte.*
 > - SolverForge : contraintes `site_travel_time` et `site_change_moment`, évaluées par ressource, jour, tranche de calendrier et semaine, avec les fonctions de la demi-pension ; liaison Python et moteur WebAssembly du navigateur reconstruits ;
 > - Timefold : les mêmes contraintes ;
 > - libellés pour l'alerte après un déplacement (BR-005) et le tableau de bord ; message des assistants (cours de site inconnu, mode d'évaluation retenu) ; vérification de l'aide au placement (heatmap), qui suit le score ;
 > - tests : les deux moteurs comparés sur les scénarios 1 à 4, 7, 8 et 10 à 14 ; temps de calcul mesuré sur le jeu de démonstration.
 >
-> **Lot 4 — Règle 2, nombre de changements**, dans les deux moteurs. *À la fin : les maximums par jour et par semaine sont respectés.*
+> **Lot 4 — Règle 2, nombre de changements**, dans les deux moteurs. *Fait le 2026-12-25 (contrainte « Site max changes »). À la fin : les maximums par jour et par semaine sont respectés.*
 > - contrainte `site_max_changes`, comptée sur les enchaînements du lot 3, avec les maximums préparés au lot 2 ;
 > - libellé, traductions, scénarios 5 et 6.
 >
-> **Lot 5 — Affichage.** *À la fin : on voit sur la grille où se passe chaque cours.*
+> **Lot 5 — Affichage.** *Fait le 2026-12-25 (site calculé côté interface par `dataStore.courseSiteId`, même règle que le calcul). À la fin : on voit sur la grille où se passe chaque cours.*
 > - **Réglages de la grille**, section « Présentation » (réglages mémorisés dans le navigateur) : une ligne « Couleur des cours » (« Matière », par défaut, ou « Site »), proposée seulement s'il existe au moins deux sites ; un cours de site inconnu, ou d'un site sans couleur, en gris neutre ; un interrupteur « Afficher le site sur les cours » ;
 > - une ligne « Site » dans la Fiche T, déduite des salles, en lecture seule.
 >

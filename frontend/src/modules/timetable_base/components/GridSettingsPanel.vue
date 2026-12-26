@@ -112,6 +112,23 @@
                 </button>
               </div>
             </div>
+            <!-- Sites distants (spec.md BR-007, lot 5) : seulement s'il existe au moins deux sites. -->
+            <template v-if="hasSeveralSites">
+              <div class="gs-line gs-line-top">
+                <span class="gs-label" :id="`${panelId}-color`">{{ $gettext('Couleur des cours') }}</span>
+                <div class="gs-radios" role="radiogroup" :aria-labelledby="`${panelId}-color`">
+                  <label v-for="choice in colorChoices" :key="choice.value" class="gs-check">
+                    <input type="radio" :name="`${panelId}-color`" :value="choice.value" :checked="courseColorMode === choice.value" @change="courseColorMode = choice.value" />
+                    <span>{{ choice.label }}</span>
+                  </label>
+                </div>
+                <span class="gs-help">{{ $gettext('Par site : un cours sans site connu (sans salle, ou salle sans site) reste gris.') }}</span>
+              </div>
+              <div class="gs-line">
+                <span class="gs-label" :id="`${panelId}-site`">{{ $gettext('Afficher le site sur les cours') }}</span>
+                <BaseToggle v-model="showSiteOnCards" :labelId="`${panelId}-site`" :ariaLabel="$gettext('Afficher le site sur les cours')" />
+              </div>
+            </template>
             <div class="gs-line gs-line-top">
               <span class="gs-label" :id="`${panelId}-unplaced`">{{ $gettext('Afficher le volet « Cours à planifier »') }}</span>
               <div class="gs-radios" role="radiogroup" :aria-labelledby="`${panelId}-unplaced`">
@@ -158,7 +175,8 @@ import { storeToRefs } from 'pinia';
 import BaseIcon from '../../../components/BaseIcon.vue';
 import BaseToggle from '../../../components/BaseToggle.vue';
 import { useFloatingDropdown } from '../../../composables/useFloatingDropdown';
-import { useGridStore, GRID_PREFERENCE_DEFAULTS, type GridLayoutMode, type UnplacedPanelMode } from '../../../stores/grid';
+import { useGridStore, GRID_PREFERENCE_DEFAULTS, type CourseColorMode, type GridLayoutMode, type UnplacedPanelMode } from '../../../stores/grid';
+import { useDataStore } from '../../../stores/data';
 import { $gettext } from '../../../i18n';
 
 const props = withDefaults(defineProps<{
@@ -187,7 +205,13 @@ const emit = defineEmits<{
 }>();
 
 const gridStore = useGridStore();
-const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel } = storeToRefs(gridStore);
+const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards } = storeToRefs(gridStore);
+const dataStore = useDataStore();
+const hasSeveralSites = computed(() => dataStore.sites.length >= 2);
+const colorChoices = computed<{ value: CourseColorMode; label: string }[]>(() => [
+  { value: 'subject', label: $gettext('Matière') },
+  { value: 'site', label: $gettext('Site') },
+]);
 
 const panelId = `grid-settings-${useId()}`;
 const isOpen = ref(false);
@@ -317,7 +341,9 @@ const hasNonDefault = computed(() =>
   || layoutMode.value !== GRID_PREFERENCE_DEFAULTS.layoutMode
   || placementAssistantActive.value !== GRID_PREFERENCE_DEFAULTS.placementAssistantActive
   || isDetailedView.value !== GRID_PREFERENCE_DEFAULTS.isDetailedView
-  || unplacedPanel.value !== GRID_PREFERENCE_DEFAULTS.unplacedPanel,
+  || unplacedPanel.value !== GRID_PREFERENCE_DEFAULTS.unplacedPanel
+  || (hasSeveralSites.value && courseColorMode.value !== GRID_PREFERENCE_DEFAULTS.courseColorMode)
+  || (hasSeveralSites.value && showSiteOnCards.value !== GRID_PREFERENCE_DEFAULTS.showSiteOnCards),
 );
 
 function resetDefaults() {

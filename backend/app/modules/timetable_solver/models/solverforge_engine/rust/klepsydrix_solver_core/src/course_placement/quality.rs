@@ -182,7 +182,7 @@ mod tests {
         Course {
             id, parent_id: None, subject_id: None, duration_minutes: 60, period_mask: 0,
             week_type_range: vec!["W".to_string()], week_type_choices: vec![0], week_type_choice_idx: Some(0),
-            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![], half_board_profile_ids: vec![],
+            teacher_ids: vec![], non_teaching_staff_ids: vec![], detached_students: vec![], half_board_profile_ids: vec![], site_segments: vec![],
             division_ids, all_division_ids: vec![], leaf_classroom_ids: vec![],
             class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
             pedagogic_weight_total_x10: 0, original_timeslot_idx: None, is_pinned: false,

@@ -97,6 +97,36 @@ compare à celle qu'on obtiendrait si tout le monde était libre à tous les ser
 d'écart coûte 2 points, au niveau des trous. Ce n'est donc qu'une préférence : avec trois classes de
 25, 26 et 27 élèves, 51 et 27 coûte 24 points, sans jamais rendre l'emploi du temps impossible.
 
+### 1.7 Les sites distants : le temps d'aller d'un site à l'autre
+
+Quand l'établissement a plusieurs sites et que des temps de trajet sont saisis (Paramètres › Sites),
+deux cours qui se suivent sur deux sites différents doivent laisser le temps du trajet : un
+enseignant qui finit à 10h00 au site principal ne peut pas commencer à 10h00 à l'annexe si le trajet
+dure 30 minutes. Si le changement de site n'est permis qu'« aux pauses », il faut en plus qu'une
+récréation ou la césure de midi tombe entre les deux cours.
+
+- **Le site d'un cours** est celui de ses salles (une salle précise ou un groupe de salles, toutes sur
+  le même site). Un cours sans salle, avec une salle sans site, ou avec des salles de plusieurs sites
+  a un site inconnu : il n'est pas soumis à la règle, et coupe l'enchaînement de part et d'autre. Les
+  assistants de calcul disent combien de cours sont dans ce cas.
+- **Qui est concerné** : chaque enseignant et chaque personnel, et les classes, évaluées comme pour la
+  demi-pension (§1.6) : la classe entière tant que les élèves ne sont pas répartis (prudent), chaque
+  groupe d'élèves qui suivent les mêmes cours ensuite (exact). Dans un cours composé (des groupes en
+  même temps), chacun est sur le site de son propre groupe.
+- **Un cours suit un autre** quand il commence à la fin du premier ou après, sans autre cours entre
+  les deux. Les semaines A et B et les périodes de l'année sont vues séparément, la pire est retenue.
+- **La pénalité** : 1000 points par pas horaire de trajet manquant (un trajet de 45 minutes enchaîné
+  sans délai, avec un pas de 30 minutes, coûte 2000 points), et 1000 points par changement de site
+  hors pause. Personne n'en est dispensé : on ne se téléporte pas.
+- **Le placement à la main n'est jamais bloqué** : déposer un cours trop près d'un autre sur un autre
+  site affiche l'alerte « Sites : temps de trajet insuffisant ».
+
+**Le nombre de changements de site.** Le maximum par jour et par semaine, saisi dans les contraintes
+de chaque enseignant et de chaque classe (vide : pas de limite), est une règle stricte : 1000 points
+par changement de site au-delà, compté sur la pire semaine et la pire période. Les classes en mode
+« par élèves » : chaque groupe d'élèves reçoit le maximum de sa classe. Un maximum vide ne lève jamais
+le temps de trajet.
+
 ## 2. Les objectifs : ce qui est préférable
 
 Au-delà de l'interdit, le logiciel cherche le meilleur emploi du temps possible :

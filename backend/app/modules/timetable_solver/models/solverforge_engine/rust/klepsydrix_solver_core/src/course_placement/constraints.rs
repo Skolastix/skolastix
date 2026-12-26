@@ -189,7 +189,7 @@ use solverforge::stream::relational::{operator::Pair, Leaf};
 
 use crate::course_placement::domain::{
     ClassPartLink, Course, CourseToCourseConstraint, DetachedStudent, Division, GroupDemand, Preference,
-    HalfBoardDay, HalfBoardProfile, HalfBoardWindow, ResourceConstraint, Schedule, Teacher, Timeslot,
+    HalfBoardDay, HalfBoardProfile, HalfBoardWindow, ResourceConstraint, Schedule, SiteResource, SiteTravel, Teacher, Timeslot,
 };
 
 /// Miroir de `constraints.py::teacher_conflict` : auto-jointure de paire unique sur `Course`
@@ -1376,6 +1376,239 @@ pub fn teacher_half_board() -> impl IncrementalConstraint<Schedule, HardMediumSo
             HardMediumSoftScore::of_hard(half_board_penalty(&rows, &key.1, key.2))
         })
         .named("Teacher half board")
+}
+
+/// Ligne de cours collectée pour une ressource de site : `(jour, début du cours, segments de la
+/// ressource dans ce cours (décalage, durée, site ou -1), semaine, masque de périodes)`.
+pub type SiteRow = (i64, i64, Vec<(i64, i64, i64)>, String, i64);
+
+/// Ligne de trajet entre deux sites, dans un sens ou dans l'autre ; sans ligne : durée nulle,
+/// changement permis à tout moment (spec.md BR-007, règle 1).
+fn site_travel_between(travels: &[SiteTravel], x: i64, y: i64) -> (i64, bool) {
+    let (a, b) = (x.min(y), x.max(y));
+    travels.iter().find(|t| t.0 == a && t.1 == b).map(|t| (t.2, t.3)).unwrap_or((0, false))
+}
+
+/// Règle 1 de BR-007 pour UNE journée réelle d'une ressource (un jour, une semaine, une tranche) :
+/// `sessions` = (début, fin, site). Un cours C2 suit C1 quand il commence à la fin de C1 ou après,
+/// et qu'aucun autre cours ne commence entre la fin de C1 et le début de C2 (plusieurs C2 possibles
+/// s'ils commencent ensemble). Retourne (points de délai, points de moment, changements de site).
+fn site_chain_day(sessions: &[(i64, i64, i64)], travels: &[SiteTravel], pauses: &[i64], step: i64) -> (i64, i64, i64) {
+    let (mut delay, mut moment, mut changes) = (0, 0, 0);
+    for c1 in sessions {
+        let next_start = sessions.iter().filter(|s| s.0 >= c1.1).map(|s| s.0).min();
+        let Some(next_start) = next_start else { continue };
+        for c2 in sessions.iter().filter(|s| s.0 == next_start) {
+            if c1.2 < 0 || c2.2 < 0 || c1.2 == c2.2 {
+                continue;
+            }
+            changes += 1;
+            let (duration, breaks_only) = site_travel_between(travels, c1.2, c2.2);
+            let gap = c2.0 - c1.1;
+            if gap < duration {
+                delay += ((duration - gap + step - 1) / step) * 1000;
+            }
+            if breaks_only && !pauses.iter().any(|p| c1.1 <= *p && *p <= c2.0) {
+                moment += 1000;
+            }
+        }
+    }
+    (delay, moment, changes)
+}
+
+/// Règle 1 de BR-007 (délai de trajet et moment du changement) pour UNE ressource, en points hard :
+/// `(délai, moment)`. Pour chaque jour, chaque semaine réelle (A, B) et chaque tranche de calendrier,
+/// les cours présents sont enchaînés (`site_chain_day`) ; on retient la pire semaine et la pire
+/// tranche du jour, puis on additionne sur les jours. Délai : 1000 points par pas horaire manquant,
+/// arrondi au pas supérieur ; moment : 1000 points par changement hors pause. Miroir de
+/// `_site_chain_penalties` (timefold_engine/constraints.py).
+pub fn site_chain_penalties(rows: &[SiteRow], travels: &[SiteTravel], pauses: &[i64], step_minutes: i64) -> (i64, i64) {
+    if rows.is_empty() {
+        return (0, 0);
+    }
+    let step = step_minutes.max(1);
+    let mut bits: Vec<i64> = Vec::new();
+    for row in rows {
+        if row.4 != 0 {
+            for b in 0..63 {
+                if row.4 & (1i64 << b) != 0 && !bits.contains(&b) {
+                    bits.push(b);
+                }
+            }
+        }
+    }
+    let slices: Vec<Option<i64>> = if bits.is_empty() { vec![None] } else { bits.into_iter().map(Some).collect() };
+    let (mut total_delay, mut total_moment) = (0, 0);
+    for day in 1..=7i64 {
+        if !rows.iter().any(|r| r.0 == day) {
+            continue;
+        }
+        let (mut worst_delay, mut worst_moment) = (0, 0);
+        for week in ["A", "B"] {
+            for slice in &slices {
+                let sessions: Vec<(i64, i64, i64)> = rows
+                    .iter()
+                    .filter(|r| r.0 == day && weeks_overlap(&r.3, week))
+                    .filter(|r| slice.map_or(true, |b| r.4 == 0 || r.4 & (1i64 << b) != 0))
+                    .flat_map(|r| r.2.iter().map(move |s| (r.1 + s.0, r.1 + s.0 + s.1, s.2)))
+                    .collect();
+                let (delay, moment, _) = site_chain_day(&sessions, travels, pauses, step);
+                worst_delay = worst_delay.max(delay);
+                worst_moment = worst_moment.max(moment);
+            }
+        }
+        total_delay += worst_delay;
+        total_moment += worst_moment;
+    }
+    (total_delay, total_moment)
+}
+
+/// Règle 2 de BR-007 (nombre de changements de site) pour UNE ressource, en points hard. Pour
+/// chaque semaine réelle (A, B) et chaque tranche de calendrier, on compte les changements de site
+/// de chaque jour (`site_chain_day`). Maximum par jour : pour chaque jour, le pire dépassement
+/// (semaine, tranche), additionné sur les jours ; maximum par semaine : le pire dépassement du total
+/// de la semaine. 1000 points par changement au-delà. Sans maximum, zéro. Miroir de
+/// `_site_max_changes_penalty` (timefold_engine/constraints.py).
+pub fn site_max_changes_penalty(rows: &[SiteRow], max_per_day: Option<i64>, max_per_week: Option<i64>) -> i64 {
+    if rows.is_empty() || (max_per_day.is_none() && max_per_week.is_none()) {
+        return 0;
+    }
+    let mut bits: Vec<i64> = Vec::new();
+    for row in rows {
+        if row.4 != 0 {
+            for b in 0..63 {
+                if row.4 & (1i64 << b) != 0 && !bits.contains(&b) {
+                    bits.push(b);
+                }
+            }
+        }
+    }
+    let slices: Vec<Option<i64>> = if bits.is_empty() { vec![None] } else { bits.into_iter().map(Some).collect() };
+    let mut worst_by_day = [0i64; 8];
+    let mut worst_week = 0i64;
+    for week in ["A", "B"] {
+        for slice in &slices {
+            let mut week_total = 0;
+            for day in 1..=7i64 {
+                let sessions: Vec<(i64, i64, i64)> = rows
+                    .iter()
+                    .filter(|r| r.0 == day && weeks_overlap(&r.3, week))
+                    .filter(|r| slice.map_or(true, |b| r.4 == 0 || r.4 & (1i64 << b) != 0))
+                    .flat_map(|r| r.2.iter().map(move |s| (r.1 + s.0, r.1 + s.0 + s.1, s.2)))
+                    .collect();
+                let (_, _, changes) = site_chain_day(&sessions, &[], &[], 1);
+                week_total += changes;
+                if let Some(max) = max_per_day {
+                    worst_by_day[day as usize] = worst_by_day[day as usize].max(changes - max);
+                }
+            }
+            if let Some(max) = max_per_week {
+                worst_week = worst_week.max(week_total - max);
+            }
+        }
+    }
+    (worst_by_day.iter().sum::<i64>() + worst_week) * 1000
+}
+
+/// Lignes de cours d'une ressource de site : seuls ses segments dans le cours.
+fn site_rows_of(resource: &SiteResource, course: &Course, ts: &Timeslot) -> SiteRow {
+    let segments = course.site_segments.iter().filter(|s| s.0 == resource.id).map(|s| (s.1, s.2, s.3)).collect();
+    (ts.day_of_week, ts.minutes_from_midnight, segments, course.week_type().to_string(), course.period_mask)
+}
+
+/// Sites distants, règle 1, délai (spec.md BR-007, nom technique `site_travel_time`) : entre deux
+/// cours qui se suivent sur deux sites, au moins le temps de trajet. Miroir de
+/// `constraints.py::site_travel_time`.
+pub fn site_travel_time() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::site_resources())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |resource: &SiteResource, course: &Course| course.site_segments.iter().any(|s| s.0 == resource.id),
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, SiteResource>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .group_by(
+            |resource: &SiteResource, _course: &Course, _ts: &Timeslot| {
+                (resource.id, resource.travels.clone(), resource.pauses.clone(), resource.step_minutes)
+            },
+            collect_vec(|(resource, course, ts): (&SiteResource, &Course, &Timeslot)| site_rows_of(resource, course, ts)),
+        )
+        .penalize(|key: &(usize, Vec<SiteTravel>, Vec<i64>, i64), rows: &CollectedVec<SiteRow>| {
+            let rows: Vec<SiteRow> = rows.iter().cloned().collect();
+            HardMediumSoftScore::of_hard(site_chain_penalties(&rows, &key.1, &key.2, key.3).0)
+        })
+        .named("Site travel time")
+}
+
+/// Sites distants, règle 1, moment (nom technique `site_change_moment`) : un changement de site
+/// permis « aux pauses » seulement exige qu'une pause tombe entre les deux cours. Miroir de
+/// `constraints.py::site_change_moment`.
+pub fn site_change_moment() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::site_resources())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |resource: &SiteResource, course: &Course| {
+                resource.travels.iter().any(|t| t.3) && course.site_segments.iter().any(|s| s.0 == resource.id)
+            },
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, SiteResource>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .group_by(
+            |resource: &SiteResource, _course: &Course, _ts: &Timeslot| {
+                (resource.id, resource.travels.clone(), resource.pauses.clone(), resource.step_minutes)
+            },
+            collect_vec(|(resource, course, ts): (&SiteResource, &Course, &Timeslot)| site_rows_of(resource, course, ts)),
+        )
+        .penalize(|key: &(usize, Vec<SiteTravel>, Vec<i64>, i64), rows: &CollectedVec<SiteRow>| {
+            let rows: Vec<SiteRow> = rows.iter().cloned().collect();
+            HardMediumSoftScore::of_hard(site_chain_penalties(&rows, &key.1, &key.2, key.3).1)
+        })
+        .named("Site change moment")
+}
+
+/// Sites distants, règle 2 (spec.md BR-007, nom technique `site_max_changes`) : le nombre de
+/// changements de site d'une ressource ne dépasse ni son maximum par jour, ni son maximum par
+/// semaine. Miroir de `constraints.py::site_max_changes`.
+pub fn site_max_changes() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::site_resources())
+        .join((
+            ConstraintFactory::<Schedule, HardMediumSoftScore>::new().for_each(Schedule::courses()),
+            |resource: &SiteResource, course: &Course| {
+                (resource.max_changes_per_day.is_some() || resource.max_changes_per_week.is_some())
+                    && course.site_segments.iter().any(|s| s.0 == resource.id)
+            },
+        ))
+        .join((
+            Schedule::timeslots(),
+            equal_on(
+                |row: &Pair<Leaf<'_, SiteResource>, Leaf<'_, Course>>| row.right.entity.timeslot_idx,
+                |ts: &Leaf<'_, Timeslot>| Some(ts.entity.index),
+            ),
+        ))
+        .group_by(
+            |resource: &SiteResource, _course: &Course, _ts: &Timeslot| {
+                (resource.id, resource.max_changes_per_day, resource.max_changes_per_week)
+            },
+            collect_vec(|(resource, course, ts): (&SiteResource, &Course, &Timeslot)| site_rows_of(resource, course, ts)),
+        )
+        .penalize(|key: &(usize, Option<i64>, Option<i64>), rows: &CollectedVec<SiteRow>| {
+            let rows: Vec<SiteRow> = rows.iter().cloned().collect();
+            HardMediumSoftScore::of_hard(site_max_changes_penalty(&rows, key.1, key.2))
+        })
+        .named("Site max changes")
 }
 
 /// Élèves qui ne trouvent pas de place, pour une semaine et une tranche données : répartition
@@ -4696,6 +4929,11 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             teacher_half_board(),
             half_board_capacity(),
             half_board_balance(),
+            // Sites distants (spec.md BR-007), règle 1.
+            site_travel_time(),
+            site_change_moment(),
+            // Règle 2.
+            site_max_changes(),
         ),
     )
 }
@@ -4903,5 +5141,90 @@ mod half_board_tests {
         // 8h-12h puis 13h-17h : aucun service entièrement libre → le trou reste entier.
         let rows = vec![(MON, 480, 240), (MON, 780, 240)];
         assert_eq!(gap_minutes_for_single_week_view_with_half_board(&rows, &services()), 60);
+    }
+}
+
+/// Règle 1 des sites distants (spec.md BR-007, scénarios d'acceptation) sur la fonction de
+/// pénalité seule ; la parité avec Timefold et le passage par les contraintes sont vérifiés par
+/// `test_sites_engines.py`. Sites : 1 = Principal, 2 = Annexe ; pas de 30 minutes.
+#[cfg(test)]
+mod site_tests {
+    use super::{site_chain_penalties, SiteRow};
+
+    const MAIN: i64 = 1;
+    const ANNEX: i64 = 2;
+
+    fn row(day: i64, start: i64, duration: i64, site: i64, week: &str) -> SiteRow {
+        (day, start, vec![(0, duration, site)], week.to_string(), 0)
+    }
+
+    #[test]
+    fn trajet_trop_court_puis_suffisant() {
+        let travels = [(MAIN, ANNEX, 30, false)];
+        let tight = [row(1, 540, 60, MAIN, "W"), row(1, 600, 60, ANNEX, "W")];
+        assert_eq!(site_chain_penalties(&tight, &travels, &[], 30), (1000, 0));
+        let ok = [row(1, 540, 60, MAIN, "W"), row(1, 630, 60, ANNEX, "W")];
+        assert_eq!(site_chain_penalties(&ok, &travels, &[], 30), (0, 0));
+    }
+
+    #[test]
+    fn trajet_de_45_minutes_deux_pas_manquants() {
+        let travels = [(MAIN, ANNEX, 45, false)];
+        let rows = [row(1, 540, 60, MAIN, "W"), row(1, 600, 60, ANNEX, "W")];
+        assert_eq!(site_chain_penalties(&rows, &travels, &[], 30).0, 2000);
+    }
+
+    #[test]
+    fn changement_aux_pauses() {
+        let travels = [(MAIN, ANNEX, 30, true)];
+        let without_pause = [row(1, 480, 60, MAIN, "W"), row(1, 570, 60, ANNEX, "W")];
+        assert_eq!(site_chain_penalties(&without_pause, &travels, &[600], 30), (0, 1000));
+        let across_break = [row(1, 540, 60, MAIN, "W"), row(1, 630, 60, ANNEX, "W")];
+        assert_eq!(site_chain_penalties(&across_break, &travels, &[600], 30), (0, 0));
+    }
+
+    #[test]
+    fn site_inconnu_interrompt_l_enchainement() {
+        let travels = [(MAIN, ANNEX, 30, false)];
+        let rows = [row(1, 480, 60, MAIN, "W"), row(1, 540, 60, -1, "W"), row(1, 600, 60, ANNEX, "W")];
+        assert_eq!(site_chain_penalties(&rows, &travels, &[], 30), (0, 0));
+    }
+
+    #[test]
+    fn pire_semaine_retenue() {
+        let travels = [(MAIN, ANNEX, 30, false)];
+        let rows = [row(1, 540, 60, MAIN, "W"), row(1, 600, 60, ANNEX, "A"), row(1, 600, 60, MAIN, "B")];
+        assert_eq!(site_chain_penalties(&rows, &travels, &[], 30), (1000, 0));
+    }
+
+    #[test]
+    fn maximum_par_jour() {
+        use super::site_max_changes_penalty;
+        let rows = [row(1, 480, 60, MAIN, "W"), row(1, 600, 60, ANNEX, "W"), row(1, 720, 60, MAIN, "W")];
+        assert_eq!(site_max_changes_penalty(&rows, Some(1), None), 1000);
+        assert_eq!(site_max_changes_penalty(&rows, Some(2), None), 0);
+        assert_eq!(site_max_changes_penalty(&rows, None, None), 0);
+        assert_eq!(site_max_changes_penalty(&rows, Some(0), None), 2000);
+    }
+
+    #[test]
+    fn maximum_par_semaine_additionne_les_jours() {
+        use super::site_max_changes_penalty;
+        let rows = [row(1, 480, 60, MAIN, "W"), row(1, 600, 60, ANNEX, "W"), row(2, 480, 60, MAIN, "W"), row(2, 600, 60, ANNEX, "W")];
+        assert_eq!(site_max_changes_penalty(&rows, None, Some(1)), 1000);
+        assert_eq!(site_max_changes_penalty(&rows, Some(1), Some(2)), 0);
+    }
+
+    #[test]
+    fn maximum_pire_semaine() {
+        use super::site_max_changes_penalty;
+        let rows = [row(1, 480, 60, MAIN, "W"), row(1, 600, 60, ANNEX, "A"), row(1, 600, 60, MAIN, "B")];
+        assert_eq!(site_max_changes_penalty(&rows, Some(0), None), 1000);
+    }
+
+    #[test]
+    fn sans_ligne_de_trajet_ni_pause_aucune_penalite() {
+        let rows = [row(1, 540, 60, MAIN, "W"), row(1, 600, 60, ANNEX, "W")];
+        assert_eq!(site_chain_penalties(&rows, &[], &[], 30), (0, 0));
     }
 }

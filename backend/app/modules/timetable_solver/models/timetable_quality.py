@@ -98,7 +98,7 @@ def _problem_kwargs(problem) -> dict:
         preferences=problem.preferences, class_part_links=problem.class_part_links,
         teacher_ids=problem.teacher_ids, resource_constraints=problem.resource_constraints,
         divisions=problem.divisions, course_to_course_constraints=problem.course_to_course_constraints,
-        group_demands=problem.group_demands, half_board=problem.half_board,
+        group_demands=problem.group_demands, half_board=problem.half_board, sites=problem.sites,
     )
 
 
@@ -192,6 +192,9 @@ HARD_CONSTRAINT_LABELS = {
     "Division half board": N_("Demi-pension : aucun service libre (classe)"),
     "Teacher half board": N_("Demi-pension : aucun service libre (enseignant)"),
     "Half board capacity": N_("Demi-pension : élèves sans place au réfectoire"),
+    "Site travel time": N_("Sites : temps de trajet insuffisant"),
+    "Site change moment": N_("Sites : changement de site hors pause"),
+    "Site max changes": N_("Sites : trop de changements de site"),
 }
 
 

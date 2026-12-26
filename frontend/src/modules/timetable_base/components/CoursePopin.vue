@@ -101,6 +101,13 @@
         </div>
       </div>
 
+      <!-- Site (spec.md BR-007, lot 5) : déduit des salles, en lecture seule ; seulement si des
+           sites sont saisis. -->
+      <div v-if="dataStore.sites.length > 0" class="popin-row">
+        <span class="row-label">{{ $gettext('Site') }}</span>
+        <span :class="siteSummary.known ? 'row-text' : 'row-empty'" :title="siteSummary.known ? undefined : $gettext('Le site d\'un cours est celui de ses salles : sans salle, avec une salle sans site ou des salles de plusieurs sites, il est inconnu et le cours échappe aux temps de trajet.')">{{ siteSummary.label }}</span>
+      </div>
+
       <div v-if="isSingle && hiddenOptionalTypes.length > 0" class="popin-more">
         <span>{{ $gettext('Ajouter :') }}</span>
         <button v-for="rt in hiddenOptionalTypes" :key="rt.key" type="button" class="more-link" @click="revealed.add(rt.key)">
@@ -161,6 +168,22 @@ const emit = defineEmits<{
 }>();
 
 const isSingle = computed(() => props.courses.length === 1);
+
+// Site des cours sélectionnés (spec.md BR-007) : le site de leurs salles ; plusieurs noms si la
+// sélection en couvre plusieurs, « inconnu » si aucun cours n'a de site.
+const siteSummary = computed(() => {
+  const names = new Set<string>();
+  let unknown = 0;
+  for (const course of props.courses) {
+    const siteId = dataStore.courseSiteId(course.id);
+    const site = siteId !== null ? dataStore.siteMap[siteId] : undefined;
+    if (site) names.add(site.name);
+    else unknown += 1;
+  }
+  if (names.size === 0) return { known: false, label: $gettext('inconnu (salles sans site unique)') };
+  const label = [...names].join(', ') + (unknown > 0 ? ` + ${$gettext('inconnu')}` : '');
+  return { known: true, label };
+});
 const singleCourse = computed(() => props.courses[0]);
 
 const totalDurationHours = computed(() => {
@@ -735,6 +758,11 @@ const consolidatedSubjects = computed(() => {
 .row-empty {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
+}
+
+.row-text {
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
 
 .chips-container {

@@ -92,10 +92,12 @@ msgid "aucun élève n'est encore saisi"
 msgstr "no student entered yet"
 
 #: backend/app/modules/timetable_solver/models/half_board_collection.py:246
+#: backend/app/modules/timetable_solver/models/sites_collection.py:385
 msgid "par classe"
 msgstr "by class"
 
 #: backend/app/modules/timetable_solver/models/half_board_collection.py:246
+#: backend/app/modules/timetable_solver/models/sites_collection.py:385
 msgid "par élèves"
 msgstr "by students"
 
@@ -157,6 +159,21 @@ msgstr "No seat"
 #: backend/app/modules/timetable_solver/models/half_board_distribution.py:159
 msgid "Toutes"
 msgstr "All"
+
+#: backend/app/modules/timetable_solver/models/sites_collection.py:390
+msgid "Sites distants : classes évaluées"
+msgstr "Remote sites: classes evaluated"
+
+#: backend/app/modules/timetable_solver/models/sites_collection.py:393
+#, python-brace-format
+msgid "{count} cours n'a pas de site connu : il n'est pas soumis aux temps de trajet."
+msgid_plural "{count} cours n'ont pas de site connu : ils ne sont pas soumis aux temps de trajet."
+msgstr[0] "{count} lesson has no known site: it is not subject to travel times."
+msgstr[1] "{count} lessons have no known site: they are not subject to travel times."
+
+#: backend/app/modules/timetable_solver/models/sites_collection.py:397
+msgid "Voir les cours"
+msgstr "See the lessons"
 
 #: backend/app/modules/timetable_solver/models/timetable_quality.py:92
 #, python-brace-format
@@ -240,19 +257,31 @@ msgstr "Half board: no free service (teacher)"
 msgid "Demi-pension : élèves sans place au réfectoire"
 msgstr "Half board: students without a seat in the canteen"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:213
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:195
+msgid "Sites : temps de trajet insuffisant"
+msgstr "Sites: travel time too short"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:196
+msgid "Sites : changement de site hors pause"
+msgstr "Sites: site change outside a break"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:197
+msgid "Sites : trop de changements de site"
+msgstr "Sites: too many site changes"
+
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:216
 msgid "Cours"
 msgstr "Lessons"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:214
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:217
 msgid "Matière, public, créneau"
 msgstr "Subject, audience, slot"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:215
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:218
 msgid "Règles enfreintes"
 msgstr "Rules broken"
 
-#: backend/app/modules/timetable_solver/models/timetable_quality.py:216
+#: backend/app/modules/timetable_solver/models/timetable_quality.py:219
 msgid "Contraintes"
 msgstr "Constraints"
 
@@ -281,7 +310,7 @@ msgid "Attribuer les salles"
 msgstr "Assign rooms"
 
 #: backend/app/modules/timetable_solver/ui.json:4
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:39
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:40
 msgid "Optimiser l'emploi du temps"
 msgstr "Optimise the timetable"
 
@@ -345,31 +374,31 @@ msgstr "Minimise class movements"
 msgid "Priorité de continuité invalide."
 msgstr "Invalid continuity priority."
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:26
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:55
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:27
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:56
 msgid "Durée de calcul maximale (secondes)"
 msgstr "Maximum calculation time (seconds)"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:30
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:56
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:31
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:57
 msgid "Arrêt si aucune amélioration pendant (secondes)"
 msgstr "Stop if no improvement for (seconds)"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:33
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:57
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:34
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:58
 msgid "Remettre les salles déjà attribuées à l'état groupe avant de les réattribuer"
 msgstr "Reset rooms already assigned to group status before reassigning them"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:44
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:45
 msgid "Paramètres de l'optimisation"
 msgstr "Optimisation settings"
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:88
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:89
 #, python-brace-format
 msgid "La durée de calcul maximale doit être comprise entre 1 et {optimize_max_compute_ceiling_seconds} secondes."
 msgstr "The maximum calculation time must be between 1 and {optimize_max_compute_ceiling_seconds} seconds."
 
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:92
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:93
 msgid "L'arrêt sans amélioration doit être compris entre 1 seconde et la durée de calcul maximale."
 msgstr "The no-improvement stop must be between 1 second and the maximum calculation time."
 
