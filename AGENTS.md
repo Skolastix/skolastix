@@ -13,6 +13,9 @@ Contexte du projet, à lire avant d'intervenir :
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
+  - [proposition_barre_du_haut.md](specs/proposition_barre_du_haut.md) — proposition (non décidée)
+    de réorganisation de la barre du haut : menu Aide (guide, forum), menu du compte, sélecteur de
+    base, avec maquettes dans [barre_du_haut/](specs/barre_du_haut/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
