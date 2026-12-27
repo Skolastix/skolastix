@@ -54,7 +54,9 @@ export interface AppHost {
   loading: Ref<boolean>;
   /** Demande aux modules de recharger leurs données (branchement `reloadData`). */
   reloadData: () => void;
-  notify: (type: NotificationType, message: string) => void;
+  /** Notification ; `action` ajoute un bouton (« Réactiver », « Annuler »…) qui l'exécute puis
+   *  ferme la notification (stores/notifications.ts). */
+  notify: (type: NotificationType, message: string, options?: { action?: { label: string; handler: () => void } }) => void;
   /** Cache des requêtes de l'application (TanStack Query), partagé avec les écrans génériques. */
   queryClient: QueryClient;
   /** Marque périmées les listes et options d'une ressource modifiée. */

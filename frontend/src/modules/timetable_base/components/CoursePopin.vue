@@ -90,6 +90,7 @@
             :modelValue="(singleCourse as any)[rt.key]"
             :options="rt.options.value"
             :highlightValues="highlightFor(rt.key)"
+            :dragType="RESOURCE_DRAG_TYPES[rt.key]"
             :ariaLabel="rt.label"
             @update:modelValue="(ids: number[]) => updateCourseField(rt.key, ids)"
           />
@@ -423,6 +424,12 @@ type ResourceType = typeof RESOURCE_TYPES[number];
 
 // Rubriques facultatives ouvertes par « Ajouter : … » (oubliées au changement de cours).
 const revealed = reactive(new Set<string>());
+// Ressources qu'on peut glisser de la fiche vers une grille par ressource (proposition § 5).
+const RESOURCE_DRAG_TYPES: Record<string, string | undefined> = {
+  teacher_ids: 'teacher',
+  division_ids: 'division',
+  non_teaching_staff_ids: 'non_teaching_staff',
+};
 watch(() => props.courses.map(c => c.id).join(','), () => revealed.clear());
 
 function isRowVisible(rt: ResourceType): boolean {
@@ -636,7 +643,12 @@ watch(() => props.courses.map(c => `${c.id}:${c.timeslot_id}:${c.week_type}`).jo
 });
 
 // Masquée pendant un glisser-déposer, pour ne pas cacher les cases visées.
-function onDocDragStart() { hiddenDuringDrag.value = true; }
+// Sauf si le glisser part de la fiche elle-même (une ressource glissée vers une grille,
+// proposition § 5) : la cacher ferait disparaître l'élément d'origine du glisser.
+function onDocDragStart(event: DragEvent) {
+  if (containerRef.value && event.target instanceof Node && containerRef.value.contains(event.target)) return;
+  hiddenDuringDrag.value = true;
+}
 function onDocDragEnd() {
   hiddenDuringDrag.value = false;
   if (props.show && !detached.value) anchor();

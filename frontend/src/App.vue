@@ -2014,7 +2014,7 @@ async function saveRecordDialog(dialog: RecordDialog, value: Record<string, any>
 setAppHost({
   loading,
   reloadData: () => { reloadModuleData(); },
-  notify: (type, message) => showNotification(type, message),
+  notify: (type, message, options) => { notificationStore.showNotification(type, message, options); },
   queryClient,
   invalidateResource: (resourceName) => invalidateFkCache(resourceName),
   schools: schoolsList,

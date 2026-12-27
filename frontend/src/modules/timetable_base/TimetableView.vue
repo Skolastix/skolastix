@@ -11,10 +11,19 @@
       :subjects="subjectsList"
       :schools="host.schools.value"
       v-model:schoolId="schoolId"
-      v-model:selectedTeacherIds="selectedTeacherIds"
-      v-model:selectedNonTeachingStaffIds="selectedNonTeachingStaffIds"
-      v-model:selectedDivisionIds="selectedDivisionIds"
-      v-model:selectedClassroomIds="selectedClassroomIds"
+      :selectedTeacherIds="selectedTeacherIds"
+      :selectedNonTeachingStaffIds="selectedNonTeachingStaffIds"
+      :selectedDivisionIds="selectedDivisionIds"
+      :selectedClassroomIds="selectedClassroomIds"
+      @update:selectedTeacherIds="(ids: number[]) => setResourceFilter('teacher', ids)"
+      @update:selectedNonTeachingStaffIds="(ids: number[]) => setResourceFilter('non_teaching_staff', ids)"
+      @update:selectedDivisionIds="(ids: number[]) => setResourceFilter('division', ids)"
+      @update:selectedClassroomIds="(ids: number[]) => setResourceFilter('classroom', ids)"
+      :resourceOrder="resourceOrder"
+      @replaceResource="replaceResource"
+      @addResource="addResource"
+      @removeResource="removeResource"
+      @bringResource="bringResourceTo"
       v-model:weekType="weekType"
       v-model:periodTypeId="periodTypeId"
       v-model:periodIds="periodIds"
@@ -63,6 +72,7 @@ import {
   onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,
   placeCourses, placementAvailable, unassignToPanel,
   pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing, onResizeCourse,
+  resourceOrder, setResourceFilter, replaceResource, addResource, removeResource, bringResourceTo,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
 

@@ -17,6 +17,10 @@ export function getClassroomName(classrooms: any[] | undefined, id: number | nul
   return store.classroomMap[id]?.display_name || $gettext('Salle inconnue');
 }
 
+// Type de donnée d'une ressource glissée (enseignant, classe, personnel) vers une grille par
+// ressource ; valeur « type:id ». Distinct de text/plain, qui porte l'identifiant d'un cours glissé.
+export const RESOURCE_DRAG_MIME = 'application/x-skolastix-resource';
+
 export function onCourseDragStart(event: DragEvent, courseId: number) {
   if (event.dataTransfer) {
     event.dataTransfer.setData('text/plain', courseId.toString());

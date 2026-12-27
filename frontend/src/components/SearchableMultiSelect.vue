@@ -9,7 +9,9 @@
         v-for="val in selectedOptions"
         :key="val.value"
         class="tag-badge"
-        :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color }"
+        :class="{ 'tag-badge-highlight': isHighlighted(val.value), 'is-out-of-list': val.outOfList, 'is-colored': !!val.color, 'is-draggable': !!dragType }"
+        :draggable="dragType ? 'true' : undefined"
+        @dragstart="onTagDragStart(val.value, $event)"
         :style="val.color && !isHighlighted(val.value) ? { '--tag-bg': val.color, '--tag-fg': readableTextOn(val.color) } : undefined"
         :title="val.outOfList ? $gettext('Valeur hors de la liste proposée') : undefined"
       >
@@ -153,6 +155,7 @@
 </template>
 
 <script setup lang="ts">
+import { RESOURCE_DRAG_MIME } from '../utils/resourceFormatters';
 import BaseIcon from './BaseIcon.vue';
 import { ref, computed, watch, onMounted, onUnmounted, useId } from 'vue';
 import { fetchGenericList } from '../services/api';
@@ -201,7 +204,17 @@ const props = defineProps<{
   // choisies, sélection fermante, « Rechercher plus… », création, étiquettes colorées et valeurs
   // hors liste (architecture.md § 31.E). Absent : liste de valeurs fixes, comportement d'origine.
   relation?: RelationConfig;
+  // Étiquettes glissables vers une zone qui accepte ce type de ressource : le glisser porte
+  // `application/x-skolastix-resource` = « dragType:valeur » (ex. une ressource de la fiche T
+  // glissée sur une grille par ressource). Jamais `text/plain`, que d'autres zones lisent.
+  dragType?: string;
 }>();
+
+function onTagDragStart(value: any, event: DragEvent) {
+  if (!props.dragType || !event.dataTransfer) return;
+  event.dataTransfer.setData(RESOURCE_DRAG_MIME, `${props.dragType}:${value}`);
+  event.dataTransfer.effectAllowed = 'copy';
+}
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: any[]): void;
@@ -620,6 +633,7 @@ onUnmounted(() => {
   color: var(--color-text-muted);
 }
 
+.tag-badge.is-draggable { cursor: grab; }
 .tag-badge {
   display: inline-flex;
   align-items: center;

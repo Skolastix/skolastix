@@ -79,28 +79,119 @@ function notifyCourseMoved(courseId: number, timeslotId: number | null, weekType
   for (const hook of getModuleHooks('courseMoved')) hook(courseId, timeslotId, weekType);
 }
 
+// --- Ressources affichées, dans l'ordre (proposition_visualiseur_evolutions.md § 5). Les quatre listes
+// de filtres restent la seule vérité ; `resourceOrder` ne fait que mémoriser l'ordre dans lequel
+// les ressources ont été choisies (clés « type:id »), pour les grilles et colonnes par ressource.
+export type ResourceType = 'teacher' | 'division' | 'classroom' | 'non_teaching_staff';
+export const resourceOrder = ref<string[]>([]);
+const RESOURCE_LISTS: Record<ResourceType, typeof selectedTeacherIds> = {
+  teacher: selectedTeacherIds,
+  division: selectedDivisionIds,
+  classroom: selectedClassroomIds,
+  non_teaching_staff: selectedNonTeachingStaffIds,
+};
+export const resourceKey = (type: string, id: number) => `${type}:${id}`;
+function parseResourceKey(key: string): { type: ResourceType; id: number } {
+  const [type, id] = key.split(':');
+  return { type: type as ResourceType, id: Number(id) };
+}
+function currentResourceKeys(): string[] {
+  return (Object.keys(RESOURCE_LISTS) as ResourceType[]).flatMap(type => RESOURCE_LISTS[type].value.map(id => resourceKey(type, id)));
+}
+// Une ressource cochée s'ajoute à la fin, une ressource décochée sort de l'ordre.
+watch([selectedTeacherIds, selectedDivisionIds, selectedClassroomIds, selectedNonTeachingStaffIds], () => {
+  const keys = currentResourceKeys();
+  const present = new Set(keys);
+  const kept = resourceOrder.value.filter(k => present.has(k));
+  const known = new Set(kept);
+  resourceOrder.value = [...kept, ...keys.filter(k => !known.has(k))];
+});
+
+// Ciblage automatique : les ressources du cours, dans un ordre fixe — classes, enseignants, salles,
+// personnels (la classe est la vue qu'on vérifie d'abord).
+function applyAutoTarget(course: Course | undefined) {
+  const teachersIds = course ? [...(course.teacher_ids || [])] : [];
+  const divisionIds = course ? [...(course.division_ids || [])] : [];
+  const classroomIds = course ? [...(dataStore.courseClassroomIdsMap[course.id] || [])] : [];
+  const staffIds = course ? [...(course.non_teaching_staff_ids || [])] : [];
+  selectedTeacherIds.value = teachersIds;
+  selectedNonTeachingStaffIds.value = staffIds;
+  selectedDivisionIds.value = divisionIds;
+  selectedClassroomIds.value = classroomIds;
+  resourceOrder.value = [
+    ...divisionIds.map(id => resourceKey('division', id)),
+    ...teachersIds.map(id => resourceKey('teacher', id)),
+    ...classroomIds.map(id => resourceKey('classroom', id)),
+    ...staffIds.map(id => resourceKey('non_teaching_staff', id)),
+  ];
+}
+
+// Choisir une ressource à la main coupe le ciblage automatique (décision du 27 décembre) : sinon, le
+// prochain clic sur un cours effacerait ce choix sans prévenir.
+function stopAutoTargetForManualChoice() {
+  if (!gridStore.autoTarget) return;
+  gridStore.autoTarget = false;
+  host().notify('info', $gettext('Ciblage auto désactivé : vous avez choisi les ressources à la main.'), {
+    action: { label: $gettext('Réactiver'), handler: () => { gridStore.autoTarget = true; } },
+  });
+}
+
+/** Filtre de ressources changé par l'utilisateur (barre de filtres). */
+export function setResourceFilter(type: ResourceType, ids: number[]) {
+  stopAutoTargetForManualChoice();
+  RESOURCE_LISTS[type].value = ids;
+}
+
+/** Remplace une ressource affichée par une autre, à la même place (en-tête de grille, dépôt d'une
+ *  ressource de la fiche T sur une grille). */
+export function replaceResource(oldKey: string, newKey: string) {
+  if (oldKey === newKey) return;
+  stopAutoTargetForManualChoice();
+  const order = resourceOrder.value.filter(k => k !== newKey);
+  const index = order.indexOf(oldKey);
+  const old = parseResourceKey(oldKey);
+  const next = parseResourceKey(newKey);
+  RESOURCE_LISTS[old.type].value = RESOURCE_LISTS[old.type].value.filter(id => id !== old.id);
+  if (!RESOURCE_LISTS[next.type].value.includes(next.id)) RESOURCE_LISTS[next.type].value = [...RESOURCE_LISTS[next.type].value, next.id];
+  if (index !== -1) order.splice(index, 1, newKey);
+  else order.push(newKey);
+  resourceOrder.value = order;
+}
+
+/** Ajoute une ressource à la fin (tuile « Ajouter une grille »). */
+export function addResource(key: string) {
+  stopAutoTargetForManualChoice();
+  const { type, id } = parseResourceKey(key);
+  if (!RESOURCE_LISTS[type].value.includes(id)) RESOURCE_LISTS[type].value = [...RESOURCE_LISTS[type].value, id];
+}
+
+/** Retire une ressource affichée (croix d'une grille). */
+export function removeResource(key: string) {
+  stopAutoTargetForManualChoice();
+  const { type, id } = parseResourceKey(key);
+  RESOURCE_LISTS[type].value = RESOURCE_LISTS[type].value.filter(x => x !== id);
+}
+
+/** Amène une ressource non affichée (au-delà de 4) à la place d'une ressource affichée. */
+export function bringResourceTo(hiddenKey: string, visibleKey: string) {
+  stopAutoTargetForManualChoice();
+  const order = [...resourceOrder.value];
+  const from = order.indexOf(hiddenKey);
+  const to = order.indexOf(visibleKey);
+  if (from === -1 || to === -1) return;
+  order[from] = visibleKey;
+  order[to] = hiddenKey;
+  resourceOrder.value = order;
+}
+
 export function toggleCourseSelection(id: number, event?: MouseEvent) {
   const isMulti = !!(event && (event.ctrlKey || event.metaKey));
   gridStore.toggleCourseSelection(id, isMulti);
-  
-  // Auto target logic : Si activé, le clic met à jour les filtres
+
+  // Ciblage automatique : le clic met à jour les filtres sur les ressources du dernier cours cliqué.
   if (gridStore.autoTarget) {
-    if (gridStore.selectedCourseIds.length > 0) {
-      const targetId = gridStore.selectedCourseIds[gridStore.selectedCourseIds.length - 1];
-      const course = dataStore.courseMap[targetId];
-      if (course) {
-        selectedTeacherIds.value = [...(course.teacher_ids || [])];
-        selectedNonTeachingStaffIds.value = [...(course.non_teaching_staff_ids || [])];
-        selectedDivisionIds.value = [...(course.division_ids || [])];
-        selectedClassroomIds.value = [...(dataStore.courseClassroomIdsMap[course.id] || [])];
-      }
-    } else {
-      // Si on a tout désélectionné
-      selectedTeacherIds.value = [];
-      selectedNonTeachingStaffIds.value = [];
-      selectedDivisionIds.value = [];
-      selectedClassroomIds.value = [];
-    }
+    const targetId = gridStore.selectedCourseIds[gridStore.selectedCourseIds.length - 1];
+    applyAutoTarget(targetId !== undefined ? dataStore.courseMap[targetId] : undefined);
   }
 }
 
@@ -109,12 +200,7 @@ export function toggleCourseSelection(id: number, event?: MouseEvent) {
 export function clearCourseSelection() {
   if (gridStore.selectedCourseIds.length === 0) return;
   gridStore.clearCourseSelection();
-  if (gridStore.autoTarget) {
-    selectedTeacherIds.value = [];
-    selectedNonTeachingStaffIds.value = [];
-    selectedDivisionIds.value = [];
-    selectedClassroomIds.value = [];
-  }
+  if (gridStore.autoTarget) applyAutoTarget(undefined);
 }
 
 // Chargement initial des données de la grille EDT — auparavant un seul round-trip bespoke
@@ -685,12 +771,7 @@ export function setupTimetable(_appHost: AppHost): AppHooks {
       // Si activé, on applique immédiatement les filtres du cours actuellement sélectionné
       const id = gridStore.selectedCourseIds[gridStore.selectedCourseIds.length - 1];
       const course = dataStore.courseMap[id];
-      if (course) {
-        selectedTeacherIds.value = [...(course.teacher_ids || [])];
-        selectedNonTeachingStaffIds.value = [...(course.non_teaching_staff_ids || [])];
-        selectedDivisionIds.value = [...(course.division_ids || [])];
-        selectedClassroomIds.value = [...(dataStore.courseClassroomIdsMap[course.id] || [])];
-      }
+      if (course) applyAutoTarget(course);
     }
   });
 

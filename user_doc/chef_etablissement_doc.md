@@ -1165,6 +1165,13 @@ une semaine sur deux, ou l'inverse, change le volume d'enseignement : une confir
 Avec deux cours (ou plus) en semaine A et B sur le même créneau, **Inverser A et B** échange leurs
 semaines en une fois — ce qu'on ne peut pas faire cours par cours.
 
+Avec la mise en page **« Une grille par ressource »**, chaque grille a son propre en-tête : choisissez
+la ressource à afficher dans la liste, passez à la précédente ou à la suivante avec ◀ ▶, fermez la
+grille avec ×, ou ajoutez-en une avec la tuile **Ajouter une grille** (quatre au plus). Vous pouvez
+aussi glisser un enseignant, une classe ou un personnel depuis la fiche T et le lâcher sur une grille :
+il la remplace. En **ciblage auto**, une puce le rappelle dans la barre ; dès que vous choisissez une
+ressource à la main, le ciblage se coupe (une notification permet de le réactiver).
+
 Sur ordinateur, vous pouvez aussi **tirer le bord bas ou haut d'un cours** pour l'allonger ou le
 raccourcir (au pas de la grille) ; une étiquette donne la nouvelle plage. Ce geste se coupe dans les
 réglages de la grille (« Gestes sur la grille »).

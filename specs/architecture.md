@@ -1715,6 +1715,27 @@ Tests : `backend/tests/test_api.py` (liste complète, retrait-placement, refus d
 conflit restant annulé, échange, inversion des semaines, durée) ; `PlacementConflictDialog.test.ts`,
 `CourseCard.resize.test.ts`, `CoursePopin.footer.test.ts`.
 
+### O ter. Grilles par ressource : ordre choisi, en-têtes, ressource glissée
+
+- **Une seule vérité** : les quatre listes de filtres (`timetable.ts::selected*Ids`). `resourceOrder`
+  (clés « type:id ») ne fait que retenir l'ordre de choix : un `watch` sur les quatre listes ajoute
+  les nouvelles clés à la fin et retire les absentes ; `TimetableGrid.vue::activeResources` trie
+  par cet ordre. Le ciblage automatique (`applyAutoTarget`) pose l'ordre fixe classes, enseignants,
+  salles, personnels.
+- **Choix manuel** : la vue passe par `setResourceFilter` (plus de `v-model` direct sur les listes),
+  et les en-têtes par `replaceResource` / `addResource` / `removeResource` / `bringResourceTo` ; tous
+  coupent le ciblage automatique (`stopAutoTargetForManualChoice`, notification avec action
+  « Réactiver » — `AppHost.notify` accepte désormais `{ action: { label, handler } }`, déjà géré par
+  `stores/notifications.ts`).
+- **Ressource glissée** : `SearchableMultiSelect` accepte `dragType` ; ses étiquettes posent alors
+  `application/x-skolastix-resource` = « type:valeur » (`RESOURCE_DRAG_MIME`), jamais `text/plain`,
+  que les cases lisent comme l'identifiant d'un cours glissé. `GridContainer.vue` n'accepte le dépôt
+  sur une grille ou sur la tuile que pour ce type ; `TimetableGrid.vue::onDragOver` ignore tout
+  glisser qui n'est pas un cours (pas d'ombre portée). La Fiche T ne se cache plus quand le glisser
+  part d'elle.
+
+Tests : `GridContainer.resources.test.ts`.
+
 ### P. Layout à Onglets Générique (`notebook`/`page`, façon Odoo)
 
 **Le besoin** : le formulaire Enseignant, largement enrichi (état civil, coordonnées, dossier administratif...), ne tient plus dans un unique formulaire à défilement — il faut un découpage en onglets, entièrement piloté par `ui.json` comme tout le reste du moteur de formulaire générique, sans composant Vue dédié à écrire pour chaque nouveau formulaire à onglets.

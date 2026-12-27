@@ -41,6 +41,12 @@
       :hideResourceSelectors="false"
       :hideSchoolSelector="false"
       :activeResources="activeResources"
+      :resourceOptions="resourceOptions"
+      :resourceNeighbors="resourceNeighbors"
+      @replace-resource="(oldKey: string, newKey: string) => $emit('replaceResource', oldKey, newKey)"
+      @add-resource="(key: string) => $emit('addResource', key)"
+      @remove-resource="(key: string) => $emit('removeResource', key)"
+      @bring-resource="(hiddenKey: string, visibleKey: string) => $emit('bringResource', hiddenKey, visibleKey)"
       :dragOverCells="activeDragCells"
       :draggedCourseWeekType="draggedCourseWeekType"
       @cell-dragover="onDragOver"
@@ -191,6 +197,8 @@ const props = defineProps<{
   fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
   // Placement automatique fourni par un module (bouton « Placer les N » du volet).
   canPlace?: boolean;
+  // Ordre des ressources affichées (clés « type:id », timetable.ts::resourceOrder).
+  resourceOrder?: string[];
 }>();
 
 // Cours composés compact/détaillé et volet des cours à placer : réglages mémorisés du store (le
@@ -207,6 +215,10 @@ const emit = defineEmits<{
   (e: 'placeCourses', courseIds: number[]): void;
   (e: 'unassignToPanel', courseId: number): void;
   (e: 'resizeCourse', courseId: number, edge: 'top' | 'bottom', deltaMinutes: number): void;
+  (e: 'replaceResource', oldKey: string, newKey: string): void;
+  (e: 'addResource', key: string): void;
+  (e: 'removeResource', key: string): void;
+  (e: 'bringResource', hiddenKey: string, visibleKey: string): void;
   (e: 'update:selectedTeacherIds', value: number[]): void;
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
@@ -240,7 +252,39 @@ const activeResources = computed(() => {
   props.selectedNonTeachingStaffIds.forEach(id => {
     res.push({ type: 'non_teaching_staff', id, display_name: _getNonTeachingStaffName(props.nonTeachingStaffs, id) });
   });
-  return res;
+  // Ordre choisi par l'utilisateur (ou fixe en ciblage automatique, timetable.ts::resourceOrder) ;
+  // une ressource absente de l'ordre garde l'ordre des types, à la fin.
+  const order = props.resourceOrder || [];
+  const rank = (r: { type: string; id: number }) => {
+    const index = order.indexOf(`${r.type}:${r.id}`);
+    return index === -1 ? order.length : index;
+  };
+  return res.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map(({ r }) => r);
+});
+
+// --- En-têtes des grilles par ressource (proposition_visualiseur_evolutions.md § 5) : toutes les
+// ressources, pour le sélecteur qui remplace celle d'une grille, et la précédente / suivante du
+// même type, dans l'ordre alphabétique des sélecteurs de la barre.
+const RESOURCE_TYPE_LABELS: Record<string, string> = {
+  teacher: $gettext('enseignant'), division: $gettext('classe'), classroom: $gettext('salle'), non_teaching_staff: $gettext('personnel'),
+};
+const resourcesByType = computed<Record<string, { key: string; label: string }[]>>(() => {
+  const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, undefined, { numeric: true });
+  return {
+    division: props.divisions.map(d => ({ key: `division:${d.id}`, label: _getDivisionName(props.divisions, d.id) })).sort(byName),
+    teacher: props.teachers.map(t => ({ key: `teacher:${t.id}`, label: _getTeacherName(props.teachers, t.id) })).sort(byName),
+    classroom: props.classrooms.map(c => ({ key: `classroom:${c.id}`, label: _getClassroomName(props.classrooms, c.id) })).sort(byName),
+    non_teaching_staff: props.nonTeachingStaffs.map(n => ({ key: `non_teaching_staff:${n.id}`, label: _getNonTeachingStaffName(props.nonTeachingStaffs, n.id) })).sort(byName),
+  };
+});
+const resourceOptions = computed(() => Object.entries(resourcesByType.value).flatMap(([type, list]) =>
+  list.map(item => ({ value: item.key, label: `${item.label} · ${RESOURCE_TYPE_LABELS[type]}` }))));
+const resourceNeighbors = computed(() => {
+  const result: Record<string, { prev?: string; next?: string }> = {};
+  for (const list of Object.values(resourcesByType.value)) {
+    list.forEach((item, i) => { result[item.key] = { prev: list[i - 1]?.key, next: list[i + 1]?.key }; });
+  }
+  return result;
 });
 
 function getCourseHeight(course: Course) {
@@ -530,6 +574,8 @@ function occupiedCellSuffixes(day: number, hour: number, weekHalf?: 'A' | 'B'): 
 }
 
 function onDragOver(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B') {
+  // Une ressource glissée depuis la fiche T (vers l'en-tête d'une grille) n'est pas un cours.
+  if (!draggedCourse.value) return;
   occupiedCellSuffixes(day, hour, weekHalf).forEach(key => { activeDragCells.value[key] = true; });
   // Infobulle de la case visée pendant le glisser (le title natif ne s'y affiche jamais).
   if (!tooltipCell.value || tooltipCell.value.day !== day || tooltipCell.value.hour !== hour) {

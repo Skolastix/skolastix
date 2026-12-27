@@ -630,7 +630,7 @@ msgid "-- Divergent (Modifier) --"
 msgstr "-- Differing (Edit) --"
 
 #: src/components/GenericForm.vue:1326
-#: src/components/SearchableMultiSelect.vue:61
+#: src/components/SearchableMultiSelect.vue:63
 #: src/components/SearchableSelect.vue:17
 msgid "-- Choisir --"
 msgstr "-- Choose --"
@@ -1392,52 +1392,52 @@ msgstr "Error: %{message}"
 msgid "Confirmer l'enregistrement"
 msgstr "Confirm save"
 
-#: src/components/SearchableMultiSelect.vue:14
+#: src/components/SearchableMultiSelect.vue:16
 #: src/components/SearchableSelect.vue:16
 msgid "Valeur hors de la liste proposée"
 msgstr "Value not in the offered list"
 
-#: src/components/SearchableMultiSelect.vue:21
+#: src/components/SearchableMultiSelect.vue:23
 #: src/components/SearchableSelect.vue:46
 #: src/components/SearchableSelect.vue:80
 msgid "Ouvrir « %{name} »"
 msgstr "Open “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:33
+#: src/components/SearchableMultiSelect.vue:35
 msgid "Mode pour « %{name} »"
 msgstr "Mode for “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:50
+#: src/components/SearchableMultiSelect.vue:52
 #: src/components/widgets/Many2ManyOrderedList.vue:96
 msgid "Retirer « %{name} »"
 msgstr "Remove “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:84
+#: src/components/SearchableMultiSelect.vue:86
 #: src/components/SearchableSelect.vue:50
 msgid "Aucun"
 msgstr "None"
 
-#: src/components/SearchableMultiSelect.vue:95
+#: src/components/SearchableMultiSelect.vue:97
 #: src/components/SearchableSelect.vue:91
 msgid "Aucun résultat trouvé"
 msgstr "No results found"
 
-#: src/components/SearchableMultiSelect.vue:142
+#: src/components/SearchableMultiSelect.vue:144
 #: src/components/SearchableSelect.vue:138
 msgid "Rechercher : %{label}"
 msgstr "Search: %{label}"
 
-#: src/components/SearchableMultiSelect.vue:373
+#: src/components/SearchableMultiSelect.vue:386
 #: src/components/SearchableSelect.vue:360
 msgid "Rechercher plus…"
 msgstr "Search more…"
 
-#: src/components/SearchableMultiSelect.vue:374
+#: src/components/SearchableMultiSelect.vue:387
 #: src/components/SearchableSelect.vue:362
 msgid "Créer « %{name} »"
 msgstr "Create “%{name}”"
 
-#: src/components/SearchableMultiSelect.vue:375
+#: src/components/SearchableMultiSelect.vue:388
 #: src/components/SearchableSelect.vue:363
 msgid "Créer et modifier…"
 msgstr "Create and edit…"
@@ -2658,7 +2658,7 @@ msgstr "Unassigned"
 msgid "Salle inconnue"
 msgstr "Unknown room"
 
-#: src/utils/resourceFormatters.ts:29
+#: src/utils/resourceFormatters.ts:33
 msgid "Personnel inconnu"
 msgstr "Unknown staff member"
 
