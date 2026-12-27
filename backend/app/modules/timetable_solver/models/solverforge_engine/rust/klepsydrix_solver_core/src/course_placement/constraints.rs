@@ -142,6 +142,13 @@ fn courses_share_division(c1_all_division_ids: &[usize], c2_all_division_ids: &[
     c1_all_division_ids.iter().any(|d1| c2_all_division_ids.contains(d1))
 }
 
+/// Deux cours bout à bout le même jour : l'un finit quand l'autre commence, quel que soit celui
+/// qui vient en premier dans la paire. Miroir de `constraints.py::_back_to_back`. (Comparer l'écart
+/// des débuts à la durée du cours de GAUCHE ne marchait que pour deux cours de même durée.)
+fn back_to_back(left_start: i64, left_duration: i64, right_start: i64, right_duration: i64) -> bool {
+    left_start + left_duration == right_start || right_start + right_duration == left_start
+}
+
 /// Miroir exact de `constraints.py::_courses_match_rc_divisions` — famille `subject_*`
 /// (`ResourceConstraint.division_ids` vide = "toutes classes", sinon intersection avec le
 /// périmètre déclaré).
@@ -644,7 +651,7 @@ pub fn student_group_subject_variety() -> impl IncrementalConstraint<Schedule, H
         .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
             left.subject_id == right.subject_id
                 && left_ts.day_of_week == right_ts.day_of_week
-                && (left_ts.minutes_from_midnight - right_ts.minutes_from_midnight).abs() == left.duration_minutes
+                && back_to_back(left_ts.minutes_from_midnight, left.duration_minutes, right_ts.minutes_from_midnight, right.duration_minutes)
                 && courses_share_division(&left.all_division_ids, &right.all_division_ids)
         })
         .penalize(HardMediumSoftScore::ONE_MEDIUM)
@@ -682,7 +689,7 @@ pub fn teacher_time_efficiency() -> impl IncrementalConstraint<Schedule, HardMed
         ))
         .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
             left_ts.day_of_week == right_ts.day_of_week
-                && (left_ts.minutes_from_midnight - right_ts.minutes_from_midnight).abs() == left.duration_minutes
+                && back_to_back(left_ts.minutes_from_midnight, left.duration_minutes, right_ts.minutes_from_midnight, right.duration_minutes)
                 && courses_share_teacher(&left.teacher_ids, &right.teacher_ids)
         })
         .reward(HardMediumSoftScore::ONE_MEDIUM)
@@ -717,7 +724,7 @@ pub fn division_time_efficiency() -> impl IncrementalConstraint<Schedule, HardMe
         ))
         .filter(|left: &Course, right: &Course, left_ts: &Timeslot, right_ts: &Timeslot| {
             left_ts.day_of_week == right_ts.day_of_week
-                && (left_ts.minutes_from_midnight - right_ts.minutes_from_midnight).abs() == left.duration_minutes
+                && back_to_back(left_ts.minutes_from_midnight, left.duration_minutes, right_ts.minutes_from_midnight, right.duration_minutes)
                 && courses_share_division(&left.all_division_ids, &right.all_division_ids)
         })
         .reward(HardMediumSoftScore::ONE_MEDIUM)

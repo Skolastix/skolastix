@@ -527,7 +527,12 @@ Comme les autres règles « matières », chacune existe en paire **Mandatory** 
 
 Quatre objectifs posés dès la V1 (mai 2026), toujours actifs. Leurs noms sont identiques dans les
 deux moteurs (`constraints.rs` de SolverForge, `constraints.py` de Timefold). « Consécutifs »
-signifie : le même jour, le second commence exactement à la fin du premier.
+signifie : le même jour, le second commence exactement à la fin du premier. Le test est commun aux trois
+règles (`back_to_back` / `_back_to_back`) et vaut pour deux cours de durées différentes, dans
+n'importe quel ordre. Jusqu'au 2026-12-27, il comparait l'écart des débuts à la durée du premier
+cours *de la paire* (ordre des identifiants), pas du premier de la journée : un cours de 1 h 30 suivi
+d'un cours de 1 h n'était pas vu comme consécutif (fausse alerte « trou » sur la grille), et deux
+cours séparés d'une demi-heure pouvaient l'être.
 
 | Contrainte | Score | Intention |
 |---|---|---|

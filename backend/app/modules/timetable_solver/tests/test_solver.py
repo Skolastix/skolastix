@@ -3174,6 +3174,58 @@ def test_time_efficiency_and_variety_matches_rust_port(db_session: Session):
     assert breakdown_not_adjacent.get("Student group subject variety", (0, 0, 0))[:3] == (0, 0, 0)
 
 
+def test_back_to_back_courses_of_different_durations(db_session: Session):
+    """Deux cours sont bout à bout quand l'un finit quand l'autre commence, quel que soit l'ordre de
+    la paire : le cours créé en premier (1 h à 10 h) suit ici un cours de 1 h 30 à 8 h 30 (bug
+    signalé : allonger le français de la 6A vers 8 h 30 annonçait un « trou » qui n'existait pas).
+    À l'inverse, 8 h 30 – 9 h 30 puis 10 h ne sont pas bout à bout (l'ancienne règle, qui comparait
+    l'écart des débuts à la durée du premier cours de la paire, les comptait). Les deux moteurs."""
+    from backend.app.modules.timetable_solver.models.timefold_engine.course_placement_adapter import explain_timetable_score
+    from klepsydrix_solver_py import score_course_placement
+
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    teacher = Teacher.create(db_session, {"code": "T_B2B", "first_name": "Prof", "last_name": "B2B", "school_id": school.id})
+    division = Division.create(db_session, {"code": "DIV_B2B", "name": "Div B2B", "student_count": 25, "color": "#CCCCCC", "school_id": school.id})
+    db_session.commit()
+    ts_830 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 510})
+    ts_1000 = Timeslot.create(db_session, {"day_of_week": 1, "minutes_from_midnight": 600})
+    later = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 60,
+        "teacher_ids": [teacher.id], "division_ids": [division.id], "timeslot_id": ts_1000.id, "is_pinned": True,
+    })
+    earlier = Course.create(db_session, {
+        "subject_id": subject.id, "school_id": school.id, "duration_minutes": 90,
+        "teacher_ids": [teacher.id], "division_ids": [division.id], "timeslot_id": ts_830.id, "is_pinned": True,
+    })
+    db_session.commit()
+
+    def rust_breakdown(later_duration: int, earlier_duration: int):
+        _, _, _, breakdown = score_course_placement(
+            [_rust_ts(0, 1, 510), _rust_ts(1, 1, 600)],
+            [
+                _rust_course(later.id, 1, duration_minutes=later_duration, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
+                _rust_course(earlier.id, 0, duration_minutes=earlier_duration, subject_id=subject.id, teacher_ids=[teacher.id], division_ids=[division.id], all_division_ids=[division.id]),
+            ],
+        )
+        return tuple(breakdown.get(name, (0, 0, 0))[1] for name in ("Teacher time efficiency", "Division time efficiency", "Student group subject variety"))
+
+    # 8 h 30 – 10 h, puis 10 h – 11 h : bout à bout.
+    matches = explain_timetable_score(db_session, school.id)["matches"]
+    python = tuple(matches.get(name, {}).get("medium", 0) for name in ("Teacher time efficiency", "Division time efficiency", "Student group subject variety"))
+    assert python == (1, 1, -1)
+    assert rust_breakdown(60, 90) == python
+
+    # 8 h 30 – 9 h 30, puis 10 h – 11 h 30 : une demi-heure d'écart, pas bout à bout.
+    earlier.update(db_session, {"duration_minutes": 60})
+    later.update(db_session, {"duration_minutes": 90})
+    db_session.commit()
+    matches = explain_timetable_score(db_session, school.id)["matches"]
+    python = tuple(matches.get(name, {}).get("medium", 0) for name in ("Teacher time efficiency", "Division time efficiency", "Student group subject variety"))
+    assert python == (0, 0, 0)
+    assert rust_breakdown(90, 60) == python
+
+
 def test_resource_preference_hard_matches_rust_port(db_session: Session):
     """`resource_preference_hard` : même fixture que `test_course_heatmap_with_indisponibility`
     plus haut (préférence "Indisponible" (Unsuited) sur le professeur, pour un créneau précis)."""

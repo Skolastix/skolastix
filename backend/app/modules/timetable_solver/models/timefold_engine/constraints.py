@@ -922,7 +922,7 @@ def student_group_subject_variety(constraint_factory: ConstraintFactory) -> Cons
             Joiners.equal(lambda course: course.subject_id),
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: course1.timeslot is not None and course2.timeslot is not None and abs(course1.timeslot.minutes_from_midnight - course2.timeslot.minutes_from_midnight) == course1.duration_minutes)
+        .filter(_back_to_back)
         .filter(_courses_share_division)
         .penalize(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Student group subject variety")
@@ -934,7 +934,7 @@ def teacher_time_efficiency(constraint_factory: ConstraintFactory) -> Constraint
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: course1.timeslot is not None and course2.timeslot is not None and abs(course1.timeslot.minutes_from_midnight - course2.timeslot.minutes_from_midnight) == course1.duration_minutes)
+        .filter(_back_to_back)
         .filter(_courses_share_teacher)
         .reward(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Teacher time efficiency")
@@ -946,7 +946,7 @@ def division_time_efficiency(constraint_factory: ConstraintFactory) -> Constrain
             PlanningCourse,
             Joiners.equal(lambda course: course.timeslot.day_of_week if course.timeslot is not None else -1)
         )
-        .filter(lambda course1, course2: course1.timeslot is not None and course2.timeslot is not None and abs(course1.timeslot.minutes_from_midnight - course2.timeslot.minutes_from_midnight) == course1.duration_minutes)
+        .filter(_back_to_back)
         .filter(_courses_share_division)
         .reward(HardMediumSoftScore.ONE_MEDIUM)
         .as_constraint("Division time efficiency")
@@ -1009,6 +1009,15 @@ def _courses_share_teacher(c1, c2):
             if t1.id == t2.id:
                 return True
     return False
+
+def _back_to_back(course1, course2) -> bool:
+    """Deux cours placés bout à bout : l'un finit quand l'autre commence, quel que soit l'ordre de
+    la paire (le jour est déjà joint). Comparer l'écart des débuts à la durée de `course1` ne
+    marchait que pour deux cours de même durée. Miroir de `constraints.rs::back_to_back`."""
+    if course1.timeslot is None or course2.timeslot is None:
+        return False
+    start1, start2 = course1.timeslot.minutes_from_midnight, course2.timeslot.minutes_from_midnight
+    return start1 + course1.duration_minutes == start2 or start2 + course2.duration_minutes == start1
 
 def _courses_share_division(c1, c2):
     for d1 in c1.all_division_ids:
