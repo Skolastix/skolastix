@@ -14,7 +14,7 @@ vi.mock('../../services/api', async (importOriginal) => ({
 
 import * as api from '../../services/api';
 import { setAppHost } from '../registry';
-import { courses, setupTimetable, onUnassignCourse, undoLast, lastUndo } from './timetable';
+import { courses, timeslots, setupTimetable, onUnassignCourse, undoLast, lastUndo } from './timetable';
 
 const notify = vi.fn((..._args: any[]): number => 41);
 const dismissNotification = vi.fn();
@@ -27,7 +27,8 @@ beforeEach(() => {
   const host = { notify, dismissNotification } as any;
   setAppHost(host);
   setupTimetable(host);
-  courses.value = [{ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 90 } as any];
+  courses.value = [{ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 90, display_name: 'Histoire-Géographie - 6A' } as any];
+  timeslots.value = [{ id: 12, day_of_week: 1, minutes_from_midnight: 600 } as any];
 });
 
 describe('Annuler un geste sur la grille', () => {
@@ -42,6 +43,9 @@ describe('Annuler un geste sur la grille', () => {
       { id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 90 },
     ]));
     await vi.waitFor(() => expect(courses.value[0].timeslot_id).toBe(12));
+    // Le message dit le geste annulé et où le cours est revenu.
+    await vi.waitFor(() => expect(notify).toHaveBeenLastCalledWith('success',
+      'Retrait annulé : « Histoire-Géographie - 6A » revient lundi 10h00 – 11h30, semaine A.'));
   });
 
   it('Ctrl+Z annule le dernier geste, une seule fois, et ferme sa notification', async () => {

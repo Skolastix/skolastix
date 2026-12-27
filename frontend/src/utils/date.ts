@@ -9,6 +9,14 @@ export function dayNames(): Record<number, string> {
   };
 }
 
+// Jour au fil d'une phrase (« revient lundi 10h00 ») : en minuscule en français, pas en anglais.
+export function dayNameInSentence(dayOfWeek: number): string {
+  const names: Record<number, string> = {
+    1: $gettext('lundi'), 2: $gettext('mardi'), 3: $gettext('mercredi'), 4: $gettext('jeudi'), 5: $gettext('vendredi'), 6: $gettext('samedi'), 7: $gettext('dimanche'),
+  };
+  return names[dayOfWeek] || dayOfWeekLabel(dayOfWeek);
+}
+
 // Mirroir exact de day_of_week_label (backend). Convention day_of_week: 1=lundi ... 7=dimanche.
 export function dayOfWeekLabel(dayOfWeek: number): string {
   return dayNames()[dayOfWeek] || $gettext('Jour %{day}', { day: dayOfWeek });

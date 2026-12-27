@@ -153,7 +153,7 @@ msgstr "Item duplicated."
 msgid "Impossible de dupliquer."
 msgstr "Could not duplicate."
 
-#: src/App.vue:1404 src/App.vue:2053
+#: src/App.vue:1404 src/App.vue:2054
 msgid "Échec de l'opération de suppression."
 msgstr "Deletion failed."
 
@@ -177,7 +177,7 @@ msgstr "Create: %{screen}"
 msgid "Échec de l'enregistrement."
 msgstr "Failed to save."
 
-#: src/App.vue:2067
+#: src/App.vue:2068
 msgid ""
 "Le module « %{module} » attend des composants absents de cette interface (%"
 "{missing}). Recompiler l'interface avec ces dossiers frontend."
@@ -185,7 +185,7 @@ msgstr ""
 "The module “%{module}” expects components that are missing from this "
 "interface (%{missing}). Rebuild the interface with these frontend folders."
 
-#: src/App.vue:2109
+#: src/App.vue:2110
 msgid ""
 "Les données ont été modifiées entre-temps (ex: une résolution automatique "
 "vient de se terminer). Votre action n'a pas été appliquée — les données à "
@@ -195,7 +195,7 @@ msgstr ""
 "finished). Your action was not applied — the up-to-date data has been "
 "reloaded, please try again."
 
-#: src/App.vue:2111
+#: src/App.vue:2112
 msgid ""
 "Les données ont été mises à jour en arrière-plan (ex: une résolution "
 "automatique vient de se terminer) et ont été rechargées."
@@ -1896,7 +1896,7 @@ msgid ""
 "application)."
 msgstr "No webcam available (it may be in use by another application)."
 
-#: src/composables/useTimeslotGrid.ts:103 src/utils/date.ts:14
+#: src/composables/useTimeslotGrid.ts:103 src/utils/date.ts:22
 msgid "Jour %{day}"
 msgstr "Day %{day}"
 
@@ -2576,6 +2576,34 @@ msgstr "Saturday"
 
 #: src/utils/date.ts:8
 msgid "Dimanche"
+msgstr "Sunday"
+
+#: src/utils/date.ts:15
+msgid "lundi"
+msgstr "Monday"
+
+#: src/utils/date.ts:15
+msgid "mardi"
+msgstr "Tuesday"
+
+#: src/utils/date.ts:15
+msgid "mercredi"
+msgstr "Wednesday"
+
+#: src/utils/date.ts:15
+msgid "jeudi"
+msgstr "Thursday"
+
+#: src/utils/date.ts:15
+msgid "vendredi"
+msgstr "Friday"
+
+#: src/utils/date.ts:15
+msgid "samedi"
+msgstr "Saturday"
+
+#: src/utils/date.ts:15
+msgid "dimanche"
 msgstr "Sunday"
 
 #: src/utils/format.ts:39

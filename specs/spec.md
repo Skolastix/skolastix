@@ -2946,6 +2946,9 @@ le retirer de la grille (bouton ou dépôt sur le volet), changer sa durée à l
 et B », « Échanger les deux cours », « Retirer N cours et placer » (le cours posé et les cours
 retirés reprennent leur place ; un replacement automatique en cours n'est pas arrêté). Annuler rend
 aux cours touchés **leur créneau, leur semaine et leur durée d'avant, en une seule transaction**.
+Le message dit ce qui a été défait et où sont revenus les cours : « Retrait annulé :
+« Histoire-Géographie - 6A » revient lundi 10h00 – 11h00. » (trois cours nommés au plus, puis « et
+N autres cours ») ; une règle de nouveau enfreinte s'y ajoute.
 Une **duplication** et une **création en dessinant** s'annulent en supprimant le cours créé. Si la
 grille a changé depuis (un autre cours occupe la place, le cours a été épinglé), rien n'est modifié
 et un message le dit. On annule un geste une fois : sa notification se ferme alors, par Ctrl+Z
