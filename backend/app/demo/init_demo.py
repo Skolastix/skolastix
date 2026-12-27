@@ -136,6 +136,9 @@ def seed_demo_data():
         # établissements ci-dessus). On l'aligne, sans quoi tout import de flux STS sur la base de
         # démonstration serait refusé par le contrôle d'année du wizard.
         db.execute(text("UPDATE system_settings SET value = '2026' WHERE key = 'SCHOOL_YEAR'"))
+        # Nom de la base, affiché par le sélecteur de base (voir core/database_summary.py) : posé
+        # d'ordinaire par la console d'administration, à la création de la base.
+        db.execute(text("INSERT INTO system_settings (key, value) VALUES ('DATABASE_LABEL', 'Emploi du temps')"))
         db.commit()
 
         # 6ter. Demi-pension (spec.md BR-006) — démo UNIQUEMENT : deux services d'une heure, du

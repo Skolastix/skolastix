@@ -13,9 +13,6 @@ Contexte du projet, à lire avant d'intervenir :
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
-  - [proposition_barre_du_haut.md](specs/proposition_barre_du_haut.md) — proposition (non décidée)
-    de réorganisation de la barre du haut : menu Aide (guide, forum), menu du compte, sélecteur de
-    base, avec maquettes dans [barre_du_haut/](specs/barre_du_haut/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),
@@ -27,6 +24,9 @@ Contexte du projet, à lire avant d'intervenir :
     Odoo, droits appliqués à toute lecture de l'ORM, lots 0 à 3),
     [audit_design_rgaa.md](specs/archive/audit_design_rgaa.md) (audit de design et d'accessibilité
     RGAA, revue des widgets, ambiance et couleur par module, avec maquettes avant/après),
+    [proposition_barre_du_haut.md](specs/archive/proposition_barre_du_haut.md) (barre du haut : menu
+    Aide avec guide et forum, menu du compte, sélecteur de base en tête du menu ; maquettes dans
+    [barre_du_haut/](specs/archive/barre_du_haut/)),
     [visualiseur_ergonomie/](specs/archive/visualiseur_ergonomie/) (revue d'ergonomie du
     visualiseur d'emploi du temps, maquettes et script de capture ; restes dans `roadmap.md`),
     [plan_pwa_mobile.md](specs/archive/plan_pwa_mobile.md) (tablette et téléphone : petits écrans,

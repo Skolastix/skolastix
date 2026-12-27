@@ -666,3 +666,16 @@ html.demo-instance {
 .hue-slate { --hue: var(--hue-slate); --hue-subtle: var(--hue-slate-subtle); --hue-ink: var(--hue-slate-ink); }
 .hue-violet { --hue: var(--hue-violet); --hue-subtle: var(--hue-violet-subtle); --hue-ink: var(--hue-violet-ink); }
 .hue-raspberry { --hue: var(--hue-raspberry); --hue-subtle: var(--hue-raspberry-subtle); --hue-ink: var(--hue-raspberry-ink); }
+
+/* Texte réservé aux lecteurs d'écran (ex. « nouvel onglet » d'un lien externe, RGAA 13.2). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

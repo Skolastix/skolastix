@@ -494,7 +494,8 @@ Conception et choix : [archive/reflexion_integration_llm.md](archive/reflexion_i
 
 ### Langue de l'interface
 
-Chaque utilisateur choisit sa langue (français ou anglais) depuis le menu de son compte ; sans choix,
+Chaque utilisateur choisit sa langue (français ou anglais) depuis le menu de son compte (sous-menu
+« Langue ») ; sans choix,
 c'est la langue de l'instance (français par défaut), et avant la connexion celle du navigateur. Deux
 personnes connectées en même temps à la même base peuvent donc travailler l'une en français, l'autre
 en anglais : menus, écrans, libellés des champs, messages d'erreur, et **rapports imprimés** (dans la
@@ -517,6 +518,64 @@ d'imprimer. L'en-tête répété (« Édité le… — Page… ») suit la langu
 les documents, ou pour un document qui ne s'adresse pas à une personne (emploi du temps d'une salle,
 d'une classe, liste des cours), c'est la langue de celui qui imprime. Aujourd'hui, les emplois du temps
 d'un enseignant et d'un personnel suivent cette règle.
+
+### Barre du haut, aide et choix de la base
+
+> *Spécifié et implémenté le 2026-12-27.* Proposition et maquettes :
+> [archive/proposition_barre_du_haut.md](archive/proposition_barre_du_haut.md) ; mécanismes :
+> [architecture.md § 15.AP et § 16.H](architecture.md) ; guides : `user_doc/chef_etablissement_doc.md`
+> (§ 3) et `user_doc/superadmin_doc.md`.
+
+**Où l'on travaille, en tête du menu.** Le premier élément du menu latéral est le **sélecteur de
+base** : l'établissement (plusieurs noms pour une cité scolaire), l'année scolaire (« 2026-2027 ») et
+le **nom de la base** (« Emploi du temps », « Essai demi-groupes »). Une pastille aux initiales de
+l'établissement le représente quand le menu est replié ; sur téléphone, il est en tête du tiroir. Un
+clic ouvre la liste des bases où l'utilisateur a un compte, regroupées par établissement (avec le
+code UAI), années les plus récentes d'abord, la base ouverte cochée ; au-delà de 7 bases, un champ
+de recherche (établissement, code UAI, année, nom). « Toutes mes bases… » ouvre la page de choix de
+base, qui affiche les mêmes libellés.
+
+- **Changer de base** recharge l'application sur le même écran, sans la fiche qui était ouverte (les
+  enregistrements diffèrent d'une base à l'autre). Une saisie non enregistrée déclenche d'abord la
+  question habituelle (Enregistrer, Abandonner, Rester). La conversation de l'assistant est propre à
+  chaque base.
+- **Compte local** (identifiant et mot de passe propres à une base) : son mot de passe ne vaut que
+  pour la base où il a été créé ; le sélecteur n'affiche qu'elle, avec ce message : « Votre mot de
+  passe ne vaut que pour cette base. Pour en ouvrir une autre, déconnectez-vous et connectez-vous
+  avec le compte de cette base. » Une même adresse ne prouve pas qu'il s'agit de la même personne
+  d'une base à l'autre (l'administrateur d'une base écrit lui-même l'adresse des comptes locaux).
+  Les comptes ENT ou OpenID voient toutes leurs bases.
+- **Nom de la base** : saisi par celui qui crée la base (console d'administration, aujourd'hui le
+  super-administrateur), à la création ou à la duplication, et modifiable au même endroit
+  (« Renommer ») ; affiché en lecture seule dans « Paramètres système ». Sans nom, le sélecteur
+  affiche le nom technique.
+- **Plusieurs onglets** : chaque onglet garde la base qu'il a ouverte. Si un autre onglet ouvre une
+  autre base, cet onglet affiche un bandeau (« Cet onglet affiche … ; un autre onglet a ouvert une
+  autre base. Les enregistrements sont bloqués ici. ») et refuse tout enregistrement jusqu'à ce que
+  l'utilisateur clique sur « Revenir à cette base » ; il continue d'afficher les données de sa base.
+
+**La barre du haut** ne garde que trois éléments, de gauche à droite : ceux des modules (l'Assistant
+IA), le menu **Aide** et le menu du **compte** (pastille aux initiales). Sous 1 024 px de large,
+icônes seules ; sur téléphone, trois boutons, et le titre de l'écran garde sa place.
+
+**Aide et forum.** Le menu « Aide » propose :
+
+- **Aide sur « *écran* »** : la section du guide du chef d'établissement qui traite l'écran affiché
+  (ou, à défaut, sa rubrique) ; absente si aucune ne s'applique ;
+- **Guide de l'utilisateur** ; sur téléphone, le guide **Sur tablette et téléphone** en plus ;
+- **Forum d'entraide** (poser une question, proposer une idée) et **Nouveautés** du site ;
+- en pied, la **version** de Skolastix et la base ouverte, avec un bouton **Copier** qui place ces
+  informations (et le navigateur utilisé) dans le presse-papiers, à coller dans un message du forum.
+
+Les liens s'ouvrent dans un nouvel onglet. Les adresses sont celles du projet (site skolastix.app,
+forum), sans réglage par instance ; le guide ouvert est celui de la version installée (`latest` tant
+qu'aucune version n'est publiée).
+
+**Le menu du compte** : nom et adresse ; **Apparence** (Clair, Sombre, Contrasté), mémorisée sur
+l'appareil ; **Langue**, en sous-menu (chaque langue écrite dans sa propre langue, puis dans celle de
+l'interface : « Deutsch — Allemand »), qui s'ouvre à côté du menu sur ordinateur et à sa place sur
+téléphone ; Notifications, Installer l'application, Changer mon mot de passe (mêmes conditions
+qu'avant) ; **Console d'administration** (administrateurs seulement) ; Se déconnecter.
 
 ### Tablette et téléphone
 
@@ -550,8 +609,8 @@ sert à un ordinateur très zoomé) :
 
 - **Menu** en tiroir, ouvert par le bouton ☰ de la barre du haut, refermé par le fond, Échap ou le
   choix d'un écran. Sur tablette, le menu reste à gauche, replié en icônes.
-- **Barre du haut** : icônes seules ; le nom de l'utilisateur n'est plus écrit (le bouton de son
-  menu garde son chevron).
+- **Barre du haut** : trois boutons (assistant, aide, compte) ; la base se choisit en tête du
+  tiroir du menu (voir « Barre du haut, aide et choix de la base »).
 - **Liste et fiche** : une seule à la fois. La liste occupe l'écran (le tableau défile
   horizontalement s'il a beaucoup de colonnes) ; ouvrir ou créer un enregistrement, ou choisir une
   ligne d'une liste maître, affiche la fiche ou la liste détail, avec un bouton « Retour à la
@@ -2578,6 +2637,7 @@ La structure générale de l'interface de l'application est définie par un arbr
 *   `backgroundColor` : code couleur de fond de l'ancien onglet ; encore présent sur une entrée, il n'est plus affiché par l'interface actuelle.
 *   `borderColor` : **teinte du module**, sur une racine du menu seulement, par un nom de la palette contrôlée (`teal`, `slate`, `violet`, `raspberry`) — jamais un code couleur libre. Elle colore la pastille d'icône de la rubrique, l'entrée active du menu, la bande en tête d'écran et l'onglet actif d'une fiche ; voir `architecture.md` § 30, « Une couleur par module ». (Ancien « liseré supérieur de l'onglet » de l'interface à onglets.)
 *   `children` : Liste optionnelle de sous-onglets (nœuds enfants) pour les niveaux imbriqués (ex: les menus de gestion du socle dans "Paramètres").
+*   `guide` : page du guide en ligne, et ancre, qui traite l'écran (ex. `"school-head-guide#52-classes"`), ouverte par « Aide sur cet écran » du menu « Aide » ; héritée de la rubrique parente la plus proche. Ancres calculées comme sur GitHub et sur le site (titres de `user_doc/`) ; un test vérifie que chacune existe.
 *   `layout` : Type de disposition des panneaux de l'onglet feuille (Enum : `VERTICAL`, `HORIZONTAL`, par défaut `VERTICAL`).
 *   `panels` : Liste optionnelle de panneaux de contenu pour les onglets feuilles (niveau le plus bas). Chaque panneau possède :
     *   `id` : Identifiant unique du panneau (Chaîne)

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version:  Skolastix\n"
+"Project-Id-Version: Skolastix\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-18 13:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -77,7 +77,7 @@ msgstr "e.g. Mathematics"
 
 #: backend/app/modules/base_school/models/discipline.py:17
 #: backend/app/modules/base_school/models/family.py:18
-#: backend/app/modules/base_school/ui.json:1042
+#: backend/app/modules/base_school/ui.json:1055
 msgid "Matières"
 msgstr "Subjects"
 
@@ -119,7 +119,7 @@ msgid "Professeur principal"
 msgstr "Head teacher"
 
 #: backend/app/modules/base_school/models/division.py:31
-#: backend/app/modules/base_school/ui.json:796
+#: backend/app/modules/base_school/ui.json:807
 msgid "Effectifs par MEF"
 msgstr "Headcounts by MEF"
 
@@ -128,7 +128,7 @@ msgstr "Headcounts by MEF"
 #: backend/app/modules/base_school/models/mef.py:160
 #: backend/app/modules/base_school/models/service.py:68
 #: backend/app/modules/base_school/models/student.py:28
-#: backend/app/modules/base_school/ui.json:14
+#: backend/app/modules/base_school/ui.json:15
 msgid "MEF"
 msgstr "MEF"
 
@@ -142,13 +142,13 @@ msgid "Effectif calculé"
 msgstr "Calculated headcount"
 
 #: backend/app/modules/base_school/models/division.py:45
-#: backend/app/modules/base_school/ui.json:833
+#: backend/app/modules/base_school/ui.json:844
 msgid "Partitions"
 msgstr "Partitions"
 
 #: backend/app/modules/base_school/models/division.py:46
 #: backend/app/modules/base_school/models/group.py:102
-#: backend/app/modules/base_school/ui.json:42
+#: backend/app/modules/base_school/ui.json:44
 msgid "Élèves"
 msgstr "Students"
 
@@ -230,7 +230,7 @@ msgstr "Special type"
 #: backend/app/modules/base_school/models/group.py:284
 #: backend/app/modules/base_school/models/student.py:91
 #: backend/app/modules/base_school/models/student.py:98
-#: backend/app/modules/base_school/ui.json:231
+#: backend/app/modules/base_school/ui.json:233
 msgid "Parties de classe"
 msgstr "Class parts"
 
@@ -398,7 +398,7 @@ msgstr "e.g. 6EME"
 #: backend/app/modules/base_school/models/mef.py:68
 #: backend/app/modules/base_school/models/ref_grade.py:18
 #: backend/app/modules/base_school/models/service.py:71
-#: backend/app/modules/base_school/ui.json:1605
+#: backend/app/modules/base_school/ui.json:1620
 msgid "Niveau"
 msgstr "Level"
 
@@ -412,7 +412,7 @@ msgstr "Maximum capacity per class"
 
 #: backend/app/modules/base_school/models/mef.py:28
 #: backend/app/modules/base_school/models/subject.py:27
-#: backend/app/modules/base_school/ui.json:1589
+#: backend/app/modules/base_school/ui.json:1604
 msgid "Services MEF"
 msgstr "MEF teaching assignments"
 
@@ -426,7 +426,7 @@ msgstr "Discipline"
 
 #: backend/app/modules/base_school/models/mef.py:37
 #: backend/app/modules/base_school/models/service.py:51
-#: backend/app/modules/base_school/ui.json:982
+#: backend/app/modules/base_school/ui.json:994
 msgid "Effectif"
 msgstr "Headcount"
 
@@ -553,7 +553,7 @@ msgstr "Town"
 #: backend/app/modules/base_school/models/ref_city.py:13
 #: backend/app/modules/base_school/models/ref_country.py:12
 #: backend/app/modules/base_school/models/teacher.py:62
-#: backend/app/modules/base_school/ui.json:485
+#: backend/app/modules/base_school/ui.json:492
 msgid "Pays"
 msgstr "Country"
 
@@ -604,7 +604,7 @@ msgid "ex: Trimestre"
 msgstr "e.g. Term"
 
 #: backend/app/modules/base_school/models/period_type.py:16
-#: backend/app/modules/base_school/ui.json:338
+#: backend/app/modules/base_school/ui.json:343
 msgid "Périodes"
 msgstr "Periods"
 
@@ -615,7 +615,7 @@ msgstr "Periods"
 #: backend/app/modules/base_school/models/ref_regime.py:15
 #: backend/app/modules/base_school/models/ref_relative_link.py:15
 #: backend/app/modules/base_school/models/ref_title.py:19
-#: backend/app/modules/base_school/ui.json:849
+#: backend/app/modules/base_school/ui.json:860
 msgid "Code"
 msgstr "Code"
 
@@ -660,7 +660,7 @@ msgstr "PO box"
 #: backend/app/modules/base_school/models/ref_external_school.py:28
 #: backend/app/modules/base_school/models/school.py:30
 #: backend/app/modules/base_school/models/teacher.py:50
-#: backend/app/modules/base_school/ui.json:1135
+#: backend/app/modules/base_school/ui.json:1148
 msgid "Téléphone"
 msgstr "Phone"
 
@@ -719,7 +719,7 @@ msgid "Lien MEF/Division"
 msgstr "MEF/class link"
 
 #: backend/app/modules/base_school/models/service.py:75
-#: backend/app/modules/base_school/ui.json:1019
+#: backend/app/modules/base_school/ui.json:1032
 msgid "Enseignants"
 msgstr "Teachers"
 
@@ -872,12 +872,12 @@ msgid "Partie de classe"
 msgstr "Class part"
 
 #: backend/app/modules/base_school/models/student.py:115
-#: backend/app/modules/base_school/ui.json:219
+#: backend/app/modules/base_school/ui.json:221
 msgid "Vœux de spécialité et options"
 msgstr "Specialist subject preferences and options"
 
 #: backend/app/modules/base_school/models/student.py:130
-#: backend/app/modules/base_school/ui.json:268
+#: backend/app/modules/base_school/ui.json:270
 msgid "Projets d'accompagnement"
 msgstr "Support projects"
 
@@ -887,7 +887,7 @@ msgid "Notes"
 msgstr "Notes"
 
 #: backend/app/modules/base_school/models/student.py:152
-#: backend/app/modules/base_school/ui.json:245
+#: backend/app/modules/base_school/ui.json:247
 msgid "Responsables"
 msgstr "Guardians"
 
@@ -1083,7 +1083,7 @@ msgid "Établissement Principal"
 msgstr "Main school"
 
 #: backend/app/modules/base_school/models/teacher.py:46
-#: backend/app/modules/base_school/ui.json:1107
+#: backend/app/modules/base_school/ui.json:1120
 msgid "Photo"
 msgstr "Photo"
 
@@ -1119,232 +1119,232 @@ msgstr "A teacher with the same name, first name and date of birth already exist
 msgid "Impossible de supprimer la dernière discipline d'un enseignant : un enseignant doit toujours être rattaché à au moins une discipline."
 msgstr "The last discipline of a teacher cannot be deleted: a teacher must always be linked to at least one discipline."
 
-#: backend/app/modules/base_school/ui.json:54
+#: backend/app/modules/base_school/ui.json:56
 msgid "Sans classe"
 msgstr "Without a class"
 
-#: backend/app/modules/base_school/ui.json:114
+#: backend/app/modules/base_school/ui.json:116
 msgid "État civil"
 msgstr "Civil status"
 
-#: backend/app/modules/base_school/ui.json:139
+#: backend/app/modules/base_school/ui.json:141
 msgid "Compte et documents"
 msgstr "Account and documents"
 
-#: backend/app/modules/base_school/ui.json:155
+#: backend/app/modules/base_school/ui.json:157
 msgid "Scolarité"
 msgstr "Schooling"
 
-#: backend/app/modules/base_school/ui.json:160
+#: backend/app/modules/base_school/ui.json:162
 msgid "Suivi"
 msgstr "Follow-up"
 
-#: backend/app/modules/base_school/ui.json:174
+#: backend/app/modules/base_school/ui.json:176
 msgid "Demi-pension"
 msgstr "Half board"
 
-#: backend/app/modules/base_school/ui.json:188
+#: backend/app/modules/base_school/ui.json:190
 msgid "Entrée et sortie"
 msgstr "Entry and exit"
 
-#: backend/app/modules/base_school/ui.json:205
+#: backend/app/modules/base_school/ui.json:207
 msgid "Année précédente"
 msgstr "Previous year"
 
-#: backend/app/modules/base_school/ui.json:263
+#: backend/app/modules/base_school/ui.json:265
 msgid "Accompagnement"
 msgstr "Support"
 
-#: backend/app/modules/base_school/ui.json:297
+#: backend/app/modules/base_school/ui.json:301
 msgid "Établissements"
 msgstr "Schools"
 
-#: backend/app/modules/base_school/ui.json:317
+#: backend/app/modules/base_school/ui.json:321
 msgid "Calendrier"
 msgstr "Calendar"
 
-#: backend/app/modules/base_school/ui.json:322
+#: backend/app/modules/base_school/ui.json:326
 msgid "Vacances scolaires"
 msgstr "School holidays"
 
-#: backend/app/modules/base_school/ui.json:363
+#: backend/app/modules/base_school/ui.json:368
 msgid "Config globale"
 msgstr "Global settings"
 
-#: backend/app/modules/base_school/ui.json:379
+#: backend/app/modules/base_school/ui.json:385
 msgid "Référentiels"
 msgstr "Reference lists"
 
-#: backend/app/modules/base_school/ui.json:384
+#: backend/app/modules/base_school/ui.json:390
 msgid "Enseignement"
 msgstr "Teaching"
 
-#: backend/app/modules/base_school/ui.json:390
+#: backend/app/modules/base_school/ui.json:397
 msgid "Disciplines"
 msgstr "Disciplines"
 
-#: backend/app/modules/base_school/ui.json:411
+#: backend/app/modules/base_school/ui.json:418
 msgid "Niveaux"
 msgstr "Levels"
 
-#: backend/app/modules/base_school/ui.json:430
+#: backend/app/modules/base_school/ui.json:437
 msgid "Personnels"
 msgstr "Staff"
 
-#: backend/app/modules/base_school/ui.json:436
+#: backend/app/modules/base_school/ui.json:443
 msgid "Civilités"
 msgstr "Titles"
 
-#: backend/app/modules/base_school/ui.json:455
+#: backend/app/modules/base_school/ui.json:462
 msgid "Postes et moyens"
 msgstr "Posts and resources"
 
-#: backend/app/modules/base_school/ui.json:462
+#: backend/app/modules/base_school/ui.json:469
 msgid "Territoire"
 msgstr "Territory"
 
-#: backend/app/modules/base_school/ui.json:468
+#: backend/app/modules/base_school/ui.json:475
 msgid "Villes"
 msgstr "Towns"
 
-#: backend/app/modules/base_school/ui.json:502
+#: backend/app/modules/base_school/ui.json:509
 msgid "Autres établissements"
 msgstr "Other schools"
 
-#: backend/app/modules/base_school/ui.json:523
+#: backend/app/modules/base_school/ui.json:531
 msgid "Comptes & droits"
 msgstr "Accounts & permissions"
 
-#: backend/app/modules/base_school/ui.json:546
+#: backend/app/modules/base_school/ui.json:554
 msgid "Groupes de droits"
 msgstr "Permission groups"
 
-#: backend/app/modules/base_school/ui.json:565
+#: backend/app/modules/base_school/ui.json:573
 msgid "Traces de connexions"
 msgstr "Connection logs"
 
-#: backend/app/modules/base_school/ui.json:597
+#: backend/app/modules/base_school/ui.json:606
 msgid "Tableau de bord"
 msgstr "Dashboard"
 
-#: backend/app/modules/base_school/ui.json:611
+#: backend/app/modules/base_school/ui.json:620
 #, python-brace-format
 msgid "%{count} classes"
 msgstr "%{count} classes"
 
-#: backend/app/modules/base_school/ui.json:620
+#: backend/app/modules/base_school/ui.json:629
 msgid "Classes sans élève"
 msgstr "Classes without students"
 
-#: backend/app/modules/base_school/ui.json:637
+#: backend/app/modules/base_school/ui.json:646
 msgid "Élèves sans classe"
 msgstr "Students without a class"
 
-#: backend/app/modules/base_school/ui.json:662
+#: backend/app/modules/base_school/ui.json:672
 msgid "Ressources"
 msgstr "Resources"
 
-#: backend/app/modules/base_school/ui.json:667
+#: backend/app/modules/base_school/ui.json:678
 msgid "Classes"
 msgstr "Classes"
 
-#: backend/app/modules/base_school/ui.json:726
+#: backend/app/modules/base_school/ui.json:737
 msgid "Général"
 msgstr "General"
 
-#: backend/app/modules/base_school/ui.json:731
+#: backend/app/modules/base_school/ui.json:742
 msgid "Identification"
 msgstr "Identification"
 
-#: backend/app/modules/base_school/ui.json:755
+#: backend/app/modules/base_school/ui.json:766
 msgid "Encadrement"
 msgstr "Supervision"
 
-#: backend/app/modules/base_school/ui.json:769
+#: backend/app/modules/base_school/ui.json:780
 msgid "Effectifs"
 msgstr "Headcount"
 
-#: backend/app/modules/base_school/ui.json:783
+#: backend/app/modules/base_school/ui.json:794
 msgid "Total prévu (MEF)"
 msgstr "Forecast total (MEF)"
 
-#: backend/app/modules/base_school/ui.json:788
+#: backend/app/modules/base_school/ui.json:799
 msgid "Total calculé (MEF)"
 msgstr "Computed total (MEF)"
 
-#: backend/app/modules/base_school/ui.json:810
+#: backend/app/modules/base_school/ui.json:821
 msgid "MEF et services"
 msgstr "MEF and services"
 
-#: backend/app/modules/base_school/ui.json:1062
+#: backend/app/modules/base_school/ui.json:1075
 msgid "État civil & Coordonnées"
 msgstr "Civil status & contact details"
 
-#: backend/app/modules/base_school/ui.json:1067
+#: backend/app/modules/base_school/ui.json:1080
 msgid "État Civil"
 msgstr "Civil status"
 
-#: backend/app/modules/base_school/ui.json:1123
+#: backend/app/modules/base_school/ui.json:1136
 msgid "Coordonnées"
 msgstr "Contact details"
 
-#: backend/app/modules/base_school/ui.json:1146
+#: backend/app/modules/base_school/ui.json:1159
 msgid "Diffusion autorisée"
 msgstr "Sharing permissions"
 
-#: backend/app/modules/base_school/ui.json:1173
+#: backend/app/modules/base_school/ui.json:1186
 msgid "Adresse postale"
 msgstr "Postal address"
 
-#: backend/app/modules/base_school/ui.json:1218
+#: backend/app/modules/base_school/ui.json:1231
 msgid "Enseignements"
 msgstr "Teaching"
 
-#: backend/app/modules/base_school/ui.json:1223
+#: backend/app/modules/base_school/ui.json:1236
 msgid "Contrat & Rattachement"
 msgstr "Contract & assignment"
 
-#: backend/app/modules/base_school/ui.json:1228
+#: backend/app/modules/base_school/ui.json:1241
 msgid "Établissement principal"
 msgstr "Main school"
 
-#: backend/app/modules/base_school/ui.json:1249
+#: backend/app/modules/base_school/ui.json:1262
 msgid "Données administratives"
 msgstr "Administrative data"
 
-#: backend/app/modules/base_school/ui.json:1268
+#: backend/app/modules/base_school/ui.json:1281
 msgid "Données propres à l'enseignement"
 msgstr "Teaching-related data"
 
-#: backend/app/modules/base_school/ui.json:1277
+#: backend/app/modules/base_school/ui.json:1290
 msgid "Volumes horaires annexes"
 msgstr "Additional hours"
 
-#: backend/app/modules/base_school/ui.json:1287
+#: backend/app/modules/base_school/ui.json:1300
 msgid "Volumes par discipline"
 msgstr "Hours by discipline"
 
-#: backend/app/modules/base_school/ui.json:1313
+#: backend/app/modules/base_school/ui.json:1327
 msgid "Pers. non enseignant"
 msgstr "Non-teaching staff"
 
-#: backend/app/modules/base_school/ui.json:1390
+#: backend/app/modules/base_school/ui.json:1404
 msgid "Fonction"
 msgstr "Position"
 
-#: backend/app/modules/base_school/ui.json:1559
+#: backend/app/modules/base_school/ui.json:1574
 msgid "Classement"
 msgstr "Classification"
 
-#: backend/app/modules/base_school/ui.json:1575
+#: backend/app/modules/base_school/ui.json:1590
 msgid "Caractéristiques"
 msgstr "Characteristics"
 
-#: backend/app/modules/base_school/ui.json:1610
+#: backend/app/modules/base_school/ui.json:1625
 msgid "Effectif attendu"
 msgstr "Expected headcount"
 
-#: backend/app/modules/base_school/ui.json:1614
+#: backend/app/modules/base_school/ui.json:1629
 msgid "Durée hebdomadaire"
 msgstr "Weekly duration"
 

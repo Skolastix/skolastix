@@ -10,6 +10,7 @@
         "children": [
           {
             "id": "mefs_setting",
+            "guide": "school-head-guide#61-mef",
             "icon": "school",
             "title": "MEF",
             "layout": "VERTICAL",
@@ -38,6 +39,7 @@
           },
           {
             "id": "students_setting",
+            "guide": "school-head-guide#64-élèves",
             "icon": "backpack",
             "title": "Élèves",
             "layout": "VERTICAL",
@@ -287,12 +289,14 @@
       },
       {
         "id": "settings_root",
+        "guide": "school-head-guide#4-paramétrer-létablissement-étape-1",
         "borderColor": "slate",
         "icon": "cog",
         "title": "Paramètres",
         "children": [
           {
             "id": "schools_setting",
+            "guide": "school-head-guide#42-établissements",
             "icon": "school",
             "title": "Établissements",
             "layout": "VERTICAL",
@@ -334,6 +338,7 @@
               },
               {
                 "id": "periods_setting",
+                "guide": "school-head-guide#44-périodes",
                 "icon": "calendar",
                 "title": "Périodes",
                 "layout": "VERTICAL",
@@ -375,6 +380,7 @@
           },
           {
             "id": "referentiels_root",
+            "guide": "school-head-guide#102-référentiels",
             "icon": "box",
             "title": "Référentiels",
             "children": [
@@ -386,6 +392,7 @@
                 "children": [
                   {
                     "id": "disciplines_setting",
+                    "guide": "school-head-guide#43-disciplines",
                     "icon": "book",
                     "title": "Disciplines",
                     "sequence": 10,
@@ -519,6 +526,7 @@
           },
           {
             "id": "accounts_setting",
+            "guide": "school-head-guide#101-comptes--droits",
             "icon": "users",
             "title": "Comptes & droits",
             "children": [
@@ -592,6 +600,7 @@
     "insert": [
       {
         "id": "dashboard",
+        "guide": "school-head-guide#le-tableau-de-bord",
         "borderColor": "slate",
         "icon": "dashboard",
         "title": "Tableau de bord",
@@ -657,12 +666,14 @@
     "insert": [
       {
         "id": "ressources_root",
+        "guide": "school-head-guide#5-constituer-les-données-de-base-étape-2",
         "borderColor": "teal",
         "icon": "box",
         "title": "Ressources",
         "children": [
           {
             "id": "divisions_setting",
+            "guide": "school-head-guide#52-classes",
             "icon": "backpack",
             "title": "Classes",
             "layout": "VERTICAL",
@@ -900,6 +911,7 @@
           },
           {
             "id": "groups_setting",
+            "guide": "school-head-guide#53-groupes",
             "icon": "users",
             "title": "Groupes",
             "layout": "VERTICAL",
@@ -1015,6 +1027,7 @@
           },
           {
             "id": "teachers_setting",
+            "guide": "school-head-guide#54-enseignants",
             "icon": "teacher",
             "title": "Enseignants",
             "layout": "VERTICAL",
@@ -1309,6 +1322,7 @@
           },
           {
             "id": "non_teaching_staffs_setting",
+            "guide": "school-head-guide#55-personnel-non-enseignant",
             "icon": "briefcase",
             "title": "Pers. non enseignant",
             "layout": "VERTICAL",
@@ -1470,6 +1484,7 @@
           },
           {
             "id": "subjects_setting",
+            "guide": "school-head-guide#57-matières",
             "icon": "book-open",
             "title": "Matières",
             "children": [

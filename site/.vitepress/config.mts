@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 import { shikiThemes } from './shikiThemes'
+// Forum address, written once in the application code (its "Help" menu uses it too).
+import { FORUM_URL } from '../../frontend/src/externalLinks'
 
 export const REPO_URL = 'https://github.com/Skolastix/skolastix'
-export const FORUM_URL = 'https://skolastix.discourse.group/'
 /**
  * URL prefix of the site, set by the GitHub Pages workflow: "/" with the custom domain
  * (skolastix.app) and locally, "/skolastix/" on skolastix.github.io. Needed by the raw HTML links

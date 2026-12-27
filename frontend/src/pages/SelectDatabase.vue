@@ -15,9 +15,12 @@
         {{ $gettext('Aucune base de données n\'est associée à votre compte sur cette instance. Rapprochez-vous de l\'administrateur de votre établissement.') }}
       </div>
       <ul v-else class="database-list">
-        <li v-for="slug in databases" :key="slug">
-          <button class="database-item" @click="select(slug)">
-            <span class="database-name">{{ slug }}</span>
+        <li v-for="database in databases" :key="database.slug">
+          <button class="database-item" @click="select(database.slug)">
+            <span class="database-text">
+              <span class="database-name">{{ schoolsLabel(database) }}</span>
+              <span v-if="databaseDetail(database)" class="database-detail">{{ databaseDetail(database) }}</span>
+            </span>
             <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
           </button>
         </li>
@@ -30,13 +33,14 @@
 import { setPageScreen } from '../composables/usePageTitle';
 import { ref, onMounted } from 'vue';
 import { setSelectedDatabase } from '../services/dbSession';
+import { databaseDetail, fetchMyDatabases, NotAuthenticatedError, schoolsLabel, type DatabaseSummary } from '../services/databases';
 import BaseLogo from '../components/BaseLogo.vue';
 import { $gettext } from '../i18n';
 
 // Titre de l'onglet du navigateur (RGAA 8.6, voir composables/usePageTitle.ts).
 setPageScreen($gettext('Sélection de la base de données'));
 
-const databases = ref<string[]>([]);
+const databases = ref<DatabaseSummary[]>([]);
 const loading = ref(true);
 const error = ref('');
 
@@ -58,22 +62,22 @@ onMounted(async () => {
     // où l'identité connectée a réellement un compte (voir instance_admin.py::
     // databases_for_identity) : plus aucune ressource anonyme ne divulgue la liste des
     // établissements hébergés.
-    const response = await fetch('/api/instance/my-databases');
-    if (response.status === 401) {
+    let result;
+    try {
+      result = await fetchMyDatabases();
+    } catch (e) {
+      if (!(e instanceof NotAuthenticatedError)) throw new Error($gettext('Erreur lors de la récupération de la liste des bases.'));
       // Pas encore connecté : c'est le formulaire de connexion qui porte le champ « base », saisi
       // par l'utilisateur (voir architecture.md §17.F). On y renvoie en conservant la destination.
       const next = new URLSearchParams(window.location.search).get('next') || '/';
       window.location.href = `/login?next=${encodeURIComponent(next)}`;
       return;
     }
-    if (!response.ok) {
-      throw new Error($gettext('Erreur lors de la récupération de la liste des bases.'));
-    }
-    const data = await response.json();
-    databases.value = data.databases || [];
-    // Une seule base disponible : sélection automatique, l'utilisateur ne voit jamais cet écran.
-    if (databases.value.length === 1) {
-      select(databases.value[0]);
+    databases.value = result.databases;
+    // Une seule base disponible : sélection automatique, l'utilisateur ne voit jamais cet écran —
+    // sauf s'il vient de demander la liste (« Toutes mes bases… » du sélecteur, `?all=1`).
+    if (databases.value.length === 1 && !new URLSearchParams(window.location.search).has('all')) {
+      select(databases.value[0].slug);
       return;
     }
   } catch (e) {
@@ -156,7 +160,18 @@ h1 {
   height: 18px;
   color: var(--color-text-muted);
 }
+.database-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  text-align: left;
+}
 .database-name {
   font-weight: 500;
+}
+.database-detail {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 </style>

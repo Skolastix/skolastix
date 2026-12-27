@@ -748,8 +748,10 @@ niveau d'accès : choisir les modules actifs, sauvegarder, dupliquer, restaurer,
 Deux niveaux d'accès à cette console (bandeau en haut de page) :
 - **Super-administrateur** : voit et administre **toutes** les bases de l'instance.
 - **Admin d'une base** (membre du groupe "Admin" dans cette base précise) : ne voit que cette
-  base, et seulement les actions Modules/Sauvegarder/Restaurer/Supprimer (jamais Créer ni
-  Dupliquer).
+  base, et seulement les actions Modules/Sauvegarder/Restaurer/Supprimer (jamais Créer, Dupliquer
+  ni Renommer).
+
+La colonne **Nom** montre le nom affiché de chaque base (voir ci-dessous).
 
 ### Créer une base
 
@@ -757,8 +759,12 @@ Deux niveaux d'accès à cette console (bandeau en haut de page) :
 ![Créer une base](screenshots/superadmin/admin-console-create.png)
 
 Réservé au super-administrateur. Renseigner :
-- **Nom de la base** (`slug`) : identifiant technique de la base (ex. `college-jean-jaures`),
-  utilisé ensuite dans les URLs et pour retrouver le fichier `*.db` (SQLite) ou la base PostgreSQL.
+- **Nom technique de la base** (`slug`) : identifiant technique de la base (ex.
+  `college-jean-jaures`), utilisé ensuite dans les URLs et pour retrouver le fichier `*.db` (SQLite)
+  ou la base PostgreSQL. Il ne se change plus ensuite.
+- **Nom affiché** (facultatif) : ce que les utilisateurs voient dans le sélecteur de base, après
+  l'établissement et l'année scolaire (ex. « Emploi du temps », « Essai demi-groupes »). Sans nom,
+  le sélecteur affiche le nom technique. Il se change ensuite par **Renommer**.
 - **Email de l'admin désigné** : un compte est créé pour cette adresse, membre du groupe "Admin"
   de la nouvelle base. Par défaut il reste "en attente" (`provider_key: pending`) et se rattache
   automatiquement au premier fournisseur d'identité (local ou OIDC) avec lequel cette personne se
@@ -816,7 +822,14 @@ Après une purge, remettre le module dans la liste le réinstalle comme neuf.
 
 Réservé au super-administrateur. Copie intégrale d'une base existante (schéma + données) vers un
 nouveau `slug` — utile pour préparer un environnement de test à partir de données réelles, ou
-comme filet de sécurité avant une opération risquée sur une base de production.
+comme filet de sécurité avant une opération risquée sur une base de production. Le **nom affiché**
+de la nouvelle base se saisit au même moment ; laissé vide, elle garde celui de la base copiée.
+
+### Renommer une base
+
+Réservé au super-administrateur (le droit de créer une base). Change le **nom affiché** d'une base
+dans le sélecteur de base des utilisateurs, jamais son nom technique ; un nom vide le retire. Il
+apparaît aussi, en lecture seule, dans « Paramètres système » de la base (`DATABASE_LABEL`).
 
 ### Sauvegarder / Restaurer
 

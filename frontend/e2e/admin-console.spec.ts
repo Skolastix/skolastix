@@ -121,7 +121,7 @@ test("un admin de base (non super-admin) ne voit pas les actions réservées au 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ databases: ['timetable'], is_super_admin: false }),
+      body: JSON.stringify({ databases: ['timetable'], labels: { timetable: 'Emploi du temps' }, is_super_admin: false }),
     });
   });
   await page.goto('/admin');

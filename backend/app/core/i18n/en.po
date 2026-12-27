@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version:  Skolastix\n"
+"Project-Id-Version: Skolastix\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-18 13:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -150,34 +150,35 @@ msgstr "Unsupported export format: {fmt}."
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
-#: backend/app/core/api/instance_endpoints.py:83
-#: backend/app/core/api/instance_endpoints.py:142
+#: backend/app/core/api/instance_endpoints.py:124
+#: backend/app/core/api/instance_endpoints.py:187
 msgid "Nom de base invalide (lettres, chiffres, tirets, underscores uniquement)."
 msgstr "Invalid database name (letters, digits, hyphens and underscores only)."
 
-#: backend/app/core/api/instance_endpoints.py:86
-#: backend/app/core/api/instance_endpoints.py:145
+#: backend/app/core/api/instance_endpoints.py:127
+#: backend/app/core/api/instance_endpoints.py:190
 msgid "Cette base existe déjà."
 msgstr "This database already exists."
 
-#: backend/app/core/api/instance_endpoints.py:88
+#: backend/app/core/api/instance_endpoints.py:129
 msgid "Le fournisseur \"local\" n'est pas actif sur cette instance."
 msgstr "The \"local\" provider is not active on this instance."
 
-#: backend/app/core/api/instance_endpoints.py:140
-#: backend/app/core/api/instance_endpoints.py:153
-#: backend/app/core/api/instance_endpoints.py:202
-#: backend/app/core/api/instance_endpoints.py:224
-#: backend/app/core/api/instance_endpoints.py:240
+#: backend/app/core/api/instance_endpoints.py:185
+#: backend/app/core/api/instance_endpoints.py:208
+#: backend/app/core/api/instance_endpoints.py:216
+#: backend/app/core/api/instance_endpoints.py:265
+#: backend/app/core/api/instance_endpoints.py:287
+#: backend/app/core/api/instance_endpoints.py:303
 msgid "Base introuvable."
 msgstr "Database not found."
 
-#: backend/app/core/api/instance_endpoints.py:204
-#: backend/app/core/api/instance_endpoints.py:226
+#: backend/app/core/api/instance_endpoints.py:267
+#: backend/app/core/api/instance_endpoints.py:289
 msgid "La confirmation ne correspond pas au nom de la base."
 msgstr "The confirmation does not match the database name."
 
-#: backend/app/core/api/instance_endpoints.py:208
+#: backend/app/core/api/instance_endpoints.py:271
 msgid "Fichier illisible (encodage base64 invalide)."
 msgstr "Unreadable file (invalid base64 encoding)."
 
@@ -270,7 +271,7 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/core/models/user.py:63
 #: backend/app/modules/base_school/models/parent.py:15
 #: backend/app/modules/base_school/models/student.py:21
-#: backend/app/modules/base_school/ui.json:845
+#: backend/app/modules/base_school/ui.json:856
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
 #: backend/app/modules/timetable_base/models/course.py:515
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
@@ -567,8 +568,8 @@ msgstr[0] "{count} child row missing from the file will be deleted (\"Replace\" 
 msgstr[1] "{count} child rows missing from the file will be deleted (\"Replace\" option)."
 
 #: backend/app/core/data_exchange/wizard.py:127
-#: backend/app/modules/base_school/ui.json:1478
-#: backend/app/modules/timetable_base/ui.json:302
+#: backend/app/modules/base_school/ui.json:1493
+#: backend/app/modules/timetable_base/ui.json:307
 msgid "Liste"
 msgstr "List"
 
@@ -666,6 +667,10 @@ msgstr "Close"
 #: backend/app/core/database.py:93
 msgid "Les données ont été modifiées depuis votre dernier chargement (ex: une résolution automatique vient de se terminer). Rechargez la page avant de réessayer."
 msgstr "The data has been modified since you last loaded it (e.g. an automatic solve has just finished). Reload the page before trying again."
+
+#: backend/app/core/database_summary.py:27
+msgid "Nom de la base (console d'administration)"
+msgstr "Database name (administration console)"
 
 #: backend/app/core/db_admin_ops.py:111
 #, python-brace-format
@@ -806,7 +811,7 @@ msgid "Groupes impliqués"
 msgstr "Included groups"
 
 #: backend/app/core/models/access.py:61
-#: backend/app/modules/base_school/ui.json:527
+#: backend/app/modules/base_school/ui.json:535
 msgid "Utilisateurs"
 msgstr "Users"
 
@@ -1024,7 +1029,7 @@ msgid "Un modèle d'export doit contenir au moins une colonne."
 msgstr "An export template must contain at least one column."
 
 #: backend/app/core/models/password_reset_token.py:38
-#: backend/app/modules/base_school/ui.json:1370
+#: backend/app/modules/base_school/ui.json:1384
 msgid "Identité"
 msgstr "Identity"
 
@@ -1091,7 +1096,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/parent.py:16
 #: backend/app/modules/base_school/models/student.py:20
 #: backend/app/modules/base_school/models/teacher.py:31
-#: backend/app/modules/base_school/ui.json:880
+#: backend/app/modules/base_school/ui.json:891
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
 #: backend/app/modules/timetable_base/models/course.py:516
 msgid "Prénom"
@@ -1101,7 +1106,7 @@ msgstr "First name"
 #: backend/app/modules/base_school/models/parent.py:18
 #: backend/app/modules/base_school/models/ref_external_school.py:27
 #: backend/app/modules/base_school/models/teacher.py:52
-#: backend/app/modules/base_school/ui.json:1153
+#: backend/app/modules/base_school/ui.json:1166
 msgid "Email"
 msgstr "Email"
 
@@ -1123,13 +1128,13 @@ msgstr "Identity providers"
 
 #: backend/app/core/models/user.py:100
 #: backend/app/modules/base_school/models/group.py:92
-#: backend/app/modules/base_school/ui.json:904
+#: backend/app/modules/base_school/ui.json:916
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
 #: backend/app/modules/timetable_base/models/course.py:164
 #: backend/app/modules/timetable_base/models/course.py:250
 #: backend/app/modules/timetable_base/models/course.py:373
-#: backend/app/modules/timetable_base/ui.json:275
+#: backend/app/modules/timetable_base/ui.json:279
 msgid "Groupes"
 msgstr "Groups"
 
@@ -1162,7 +1167,7 @@ msgid "Dernière connexion"
 msgstr "Last login"
 
 #: backend/app/core/models/user.py:166
-#: backend/app/modules/base_school/ui.json:292
+#: backend/app/modules/base_school/ui.json:295
 msgid "Paramètres"
 msgstr "Settings"
 

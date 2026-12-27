@@ -147,6 +147,15 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
   Annexe »). Suppose de confier le filtre au serveur : la route de lecture d'une liste accepte un
   domaine, compilé par `compile_domain` (qui suit déjà les chemins), droits vérifiés à chaque
   segment. Livré : listes multiples (contient l'un de, aucun de, texte, vide, correspond à).
+- Barre du haut et sélecteur de base : restes du chantier de décembre 2026
+  ([archive/proposition_barre_du_haut.md](archive/proposition_barre_du_haut.md) ; livré : menu Aide
+  avec aide par écran, guide et forum, menu du compte avec langue en sous-menu, sélecteur de base en
+  tête du menu, bandeau « autre onglet » — `spec.md`, « Barre du haut, aide et choix de la base ») :
+  - pastille d'état des bases (en service, en préparation, archivée) et liste sans ouvrir chaque
+    base : avec le catalogue d'instance (plan de montée en charge, lot 3) ;
+  - comptes locaux sur plusieurs bases : fournisseur d'identité local au niveau de l'instance
+    (option 2 de la proposition, § 5.3), ou serveur OpenID externe documenté pour l'hébergeur ;
+  - clé `guide` sur les écrans qui n'en ont pas encore (ils héritent de leur rubrique).
 - Visualiseur d'emploi du temps : restes de la revue d'ergonomie du 2026-12-23
   ([archive/visualiseur_ergonomie/maquettes.html](archive/visualiseur_ergonomie/maquettes.html), `architecture.md`
   § 15.AL ; livrés : panneau de réglages mémorisés, plein cadre, sélecteurs avec recherche, infobulle

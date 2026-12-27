@@ -26,6 +26,10 @@
         <div class="sidebar-header">
           <BaseLogo size="sm" />
         </div>
+        <!-- Où l'on travaille : établissement, année, nom de la base (spec.md, « Choisir sa base »). -->
+        <div class="sidebar-database">
+          <DatabaseSwitcher :collapsed="railMode" @loaded="onDatabaseLoaded" />
+        </div>
 
         <div class="sidebar-body">
           <template v-for="l1 in config" :key="l1.id">
@@ -88,61 +92,24 @@
           </template>
         </nav>
 
-        <!-- Actions globales (thème, base, utilisateur) — anciennement en bas de la sidebar
-             (.sidebar-footer), remontées ici pour rester visibles même sidebar repliée, et
-             volontairement compactes : seule une icône pour le thème, seul le nom pour
-             l'utilisateur (déconnexion/mot de passe regroupés dans son menu déroulant). -->
+        <!-- Actions globales (spec.md, « Barre du haut ») : éléments des modules (l'assistant),
+             aide (guide, forum), compte (apparence, langue, console, déconnexion). La base se
+             choisit en tête du menu latéral. -->
         <div class="topbar-actions">
           <!-- Éléments ajoutés par les modules (ex. le bouton de l'assistant, module llm_base). -->
           <component v-for="(item, name) in moduleTopbarItems" :key="name" :is="item" />
-          <button type="button" class="topbar-icon-btn" @click="toggleTheme" :title="$gettext('Changer le thème')" :aria-label="$gettext('Changer le thème')">
-            <BaseIcon :name="currentThemeIndex === 1 ? 'moon' : currentThemeIndex === 2 ? 'contrast' : 'sun'" />
-          </button>
-          <button
-            type="button"
-            class="topbar-db-btn"
-            @click="goToDatabaseSelection"
-            :title="$gettext('Changer de base de données (%{name})', { name: String(currentDatabase) })"
-          >
-            <BaseIcon name="database" class="topbar-icon" />
-            <span class="topbar-db-label">{{ currentDatabase || $gettext('Base inconnue') }}</span>
-          </button>
-          <a v-if="whoAmI?.is_admin" href="/admin" class="topbar-icon-btn topbar-admin-link" :title="$gettext('Console d\'administration')" :aria-label="$gettext('Console d\'administration')"><BaseIcon name="cog" /></a>
-          <div class="topbar-user-wrapper" ref="userMenuRef">
-            <button type="button" class="topbar-user-btn" aria-haspopup="true" :aria-expanded="showUserMenu ? 'true' : 'false'" @click="showUserMenu = !showUserMenu">
-              <span class="topbar-user-name">{{ whoAmI?.display_name || '…' }}</span>
-              <BaseIcon name="chevron-down" class="topbar-user-chevron" />
-            </button>
-            <div v-if="showUserMenu" class="topbar-user-menu">
-              <a v-if="!demoInstance" href="/password-change" class="topbar-user-menu-item">
-                <BaseIcon name="key" class="topbar-icon" /> {{ $gettext('Changer mon mot de passe') }}
-              </a>
-              <!-- Installer Skolastix comme application (architecture.md § 32.D) ; absent une fois installé. -->
-              <button v-if="!appInstalled" type="button" class="topbar-user-menu-item" @click="onInstallApp">
-                <BaseIcon name="download" class="topbar-icon" /> {{ $gettext('Installer l\'application') }}
-              </button>
-              <!-- Notifications de l'appareil (architecture.md § 32.E) : seulement si l'instance les propose. -->
-              <a v-if="pushAvailable" href="/notifications" class="topbar-user-menu-item">
-                <BaseIcon name="bell" class="topbar-icon" /> {{ $gettext('Notifications') }}
-              </a>
-              <!-- Langue de l'interface et des rapports (voir i18n.ts) : enregistrée sur le compte. -->
-              <button
-                v-for="(label, code) in languages"
-                :key="code"
-                type="button"
-                class="topbar-user-menu-item"
-                :class="{ 'topbar-user-menu-item-active': code === language }"
-                @click="onChangeLanguage(code as string)"
-              >
-                <BaseIcon name="globe" class="topbar-icon" /> {{ label }}
-              </button>
-              <button type="button" class="topbar-user-menu-item" @click="logout">
-                <BaseIcon name="log-out" class="topbar-icon" /> {{ $gettext('Se déconnecter') }}
-              </button>
-            </div>
-          </div>
+          <HelpMenu
+            :help-target="activeHelpTarget"
+            :screen-title="activeLeafNode?.title"
+            :database-slug="currentDatabase"
+            :database-name="currentDatabaseName"
+          />
+          <span class="topbar-separator" aria-hidden="true"></span>
+          <AccountMenu :who-am-i="whoAmI" />
         </div>
       </header>
+      <!-- Un autre onglet a ouvert une autre base : enregistrements bloqués ici (dbSession.ts). -->
+      <DatabaseChangedBanner :database-name="currentDatabaseName" />
       <main id="main-content" class="content" tabindex="-1">
         <!-- Bande à la teinte du module de l'écran (audit § 5, piste D) : seul repère en tête
              d'écran, le menu dit le reste. -->
@@ -175,11 +142,15 @@ import { computed, ref, shallowRef, onMounted, onUnmounted, watch, provide, type
 import SplitPanel from './SplitPanel.vue';
 import BaseIcon from './BaseIcon.vue';
 import BaseLogo from './BaseLogo.vue';
-import { fetchMenus, fetchWhoAmI, fetchGenericList, saveLanguage } from '../services/api';
-import { $gettext, changeLanguage, language, languages } from '../i18n';
-import { getSelectedDatabase, clearSelectedDatabase } from '../services/dbSession';
+import { fetchMenus, fetchWhoAmI, fetchGenericList } from '../services/api';
+import { $gettext } from '../i18n';
+import { getSelectedDatabase } from '../services/dbSession';
+import { databaseDetail, schoolsLabel, type DatabaseSummary } from '../services/databases';
+import DatabaseSwitcher from './DatabaseSwitcher.vue';
+import DatabaseChangedBanner from './DatabaseChangedBanner.vue';
+import HelpMenu from './topbar/HelpMenu.vue';
+import AccountMenu from './topbar/AccountMenu.vue';
 import { getModuleTopbarItems } from '../modules/registry';
-import { useDemoInstance } from '../composables/useDemoInstance';
 import { setPageScreen } from '../composables/usePageTitle';
 import { useMenuGuidance } from '../composables/useMenuGuidance';
 import type { GuidedMenuNode } from '../utils/tiles';
@@ -188,8 +159,6 @@ import MenuBranch from './MenuBranch.vue';
 import MenuCollapse from './MenuCollapse.vue';
 import { MENU_TREE_KEY, findLocation, firstLeaf, isGroup, pathIds, type NotebookNode } from './menuTree';
 import { useViewport } from '../composables/useViewport';
-import { fetchPushConfig, installApp, isInstalled } from '../services/pwa';
-import { useNotificationStore } from '../stores/notifications';
 
 const moduleTopbarItems = getModuleTopbarItems();
 
@@ -228,6 +197,8 @@ function hueClass(node: NotebookNode | null | undefined): string {
   return `hue-${hue && MODULE_HUES.has(hue) ? hue : 'slate'}`;
 }
 const breadcrumbParts = ref<{ title: string; icon?: string }[]>([]);
+// Page du guide (et ancre) de l'écran affiché, pour le menu « Aide » (clé `guide` des menus).
+const activeHelpTarget = ref<string | null>(null);
 
 const activePopupNode = ref<NotebookNode | null>(null);
 const popupPos = ref({ top: 0, left: 0 });
@@ -242,58 +213,20 @@ const { groupStates, leafBadges } = useMenuGuidance(config as Ref<GuidedMenuNode
 // Ce dont chaque branche du menu a besoin, à toute profondeur (MenuBranch.vue, menuTree.ts).
 provide(MENU_TREE_KEY, { activeLeafId, groupStates, leafBadges, isGroupOpen, toggleGroup, leafHref, onLeafClick, selectLeaf });
 
-const themes = ['light', 'dark', 'strict'];
-const currentThemeIndex = ref(0);
-
-// Nom de la base courante, affiché sous le sélecteur de thème (voir architecture.md, multi-base).
+// Base de cet onglet (dbSession.ts) et son libellé lisible, une fois la liste chargée par le
+// sélecteur de base : affichés par le menu « Aide » (support) et le bandeau « autre onglet ».
 const currentDatabase = ref(getSelectedDatabase());
+const currentDatabaseName = ref('');
+function onDatabaseLoaded(current: DatabaseSummary | null) {
+  currentDatabaseName.value = current && current.schools.length
+    ? [schoolsLabel(current), databaseDetail(current)].filter(Boolean).join(' — ')
+    : '';
+}
 
 // Identité connectée + statut admin (voir architecture.md §19, ui_endpoints.py::whoami) — purement
-// cosmétique (lien vers la console, identité sur le bouton de déconnexion) : un échec ici ne doit
-// jamais bloquer le reste de l'IHM, `whoAmI` reste simplement `null` (les éléments qui en dépendent
-// ne s'affichent pas, comportement identique à avant l'ajout de cet appel).
+// cosmétique (menu du compte, lien vers la console) : un échec ici ne doit jamais bloquer le reste
+// de l'IHM, `whoAmI` reste simplement `null` (les éléments qui en dépendent ne s'affichent pas).
 const whoAmI = ref<{ display_name: string; email: string | null; is_admin: boolean; must_change_password: boolean } | null>(null);
-
-// Menu déroulant du bloc utilisateur (barre du haut) — déconnexion + changement de mot de passe,
-// voir onDocClick pour la fermeture au clic extérieur.
-const showUserMenu = ref(false);
-// Instance de démonstration : le compte est partagé, son mot de passe ne se change pas.
-const demoInstance = useDemoInstance();
-// Entrée « Notifications » du menu du compte : présente si l'instance a une clé VAPID (§ 32.E).
-const pushAvailable = ref(false);
-fetchPushConfig().then((config) => { pushAvailable.value = config.enabled; }).catch(() => undefined);
-// Entrée « Installer l'application » : installation directe ou marche à suivre (services/pwa.ts).
-const appInstalled = isInstalled();
-const notifications = useNotificationStore();
-async function onInstallApp() {
-  showUserMenu.value = false;
-  const howTo = await installApp();
-  if (howTo) notifications.showNotification('info', howTo, { action: { label: $gettext('Compris'), handler: () => undefined } });
-}
-const userMenuRef = ref<HTMLElement | null>(null);
-
-function goToDatabaseSelection() {
-  clearSelectedDatabase();
-  const next = window.location.pathname + window.location.search;
-  window.location.href = `/select-database?next=${encodeURIComponent(next)}`;
-}
-
-async function onChangeLanguage(code: string) {
-  showUserMenu.value = false;
-  if (code === language.value) return;
-  await changeLanguage(code, saveLanguage);
-}
-
-async function logout() {
-  try {
-    await fetch('/api/auth/logout', { method: 'POST' });
-  } finally {
-    // Données de session de l'interface (conversation de l'assistant, module llm_base) : elles ne
-    // survivent pas à la déconnexion.
-    sessionStorage.clear();
-    window.location.href = '/login';
-  }
-}
 
 // Chemin d'IDs ui.json (racine -> feuille) à restaurer depuis l'URL — voir architecture.md, "URLs
 // profondes". Surveillé en continu (pas juste lu au montage) : App.vue le remet à jour sur un
@@ -326,16 +259,6 @@ watch(() => activeLeafNode.value?.title, (title) => setPageScreen(title || ''), 
 function toggleSidebar() {
   isSidebarCollapsed.value = !isSidebarCollapsed.value;
   activePopupNode.value = null;
-}
-
-function toggleTheme() {
-  currentThemeIndex.value = (currentThemeIndex.value + 1) % themes.length;
-  const newTheme = themes[currentThemeIndex.value];
-  if (newTheme === 'light') {
-    document.documentElement.removeAttribute('data-theme');
-  } else {
-    document.documentElement.setAttribute('data-theme', newTheme);
-  }
 }
 
 // Racine du menu : déplie sa rubrique, ou l'ouvre en fenêtre quand le menu est replié en rail.
@@ -426,6 +349,8 @@ function selectLeaf(leaf: NotebookNode, ancestors: NotebookNode[]) {
   activeRootId.value = activeL1Id;
 
   breadcrumbParts.value = [...ancestors, leaf].map((node) => ({ title: node.title, icon: node.icon }));
+  // Aide de l'écran : la sienne, sinon celle de la rubrique la plus proche qui en a une.
+  activeHelpTarget.value = [...ancestors, leaf].reverse().find((node) => node.guide)?.guide ?? null;
 
   activePopupNode.value = null;
   // Chemin racine -> feuille, quelle que soit la profondeur de la feuille : App.vue s'en sert pour
@@ -469,9 +394,6 @@ function onDocClick(e: Event) {
   const target = e.target as HTMLElement;
   if (!target.closest('.mini-popup') && !target.closest('.nav-group-header')) {
     activePopupNode.value = null;
-  }
-  if (!target.closest('.topbar-user-wrapper')) {
-    showUserMenu.value = false;
   }
 }
 
@@ -563,7 +485,8 @@ onUnmounted(() => {
 .sidebar-inner { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
 
 /* ── DISQUE TOGGLE ── */
-.sidebar-toggle { position: absolute; top: 68px; right: -12px; width: 24px; height: 24px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 100; box-shadow: var(--shadow-sm); padding: 0; transition: background 0.12s, box-shadow 0.12s; }
+/* Au niveau de l'en-tête du menu : en dessous, le sélecteur de base occupe toute la largeur. */
+.sidebar-toggle { position: absolute; top: 10px; right: -12px; width: 24px; height: 24px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 100; box-shadow: var(--shadow-sm); padding: 0; transition: background 0.12s, box-shadow 0.12s; }
 .sidebar-toggle:hover { background: var(--color-hover); box-shadow: var(--shadow-md); }
 .sidebar-toggle svg { width: 13px; height: 13px; stroke: var(--color-text-secondary); transition: transform 0.22s cubic-bezier(.4,0,.2,1); }
 .sidebar.collapsed .sidebar-toggle svg { transform: rotate(180deg); }
@@ -572,6 +495,11 @@ onUnmounted(() => {
 .sidebar-header { display: flex; align-items: center; padding: 0 24px 0 14px; border-bottom: 1px solid var(--color-border); height: 44px; flex-shrink: 0; }
 .sidebar.collapsed .sidebar-header { padding: 0; justify-content: center; }
 .sidebar-header :deep(.base-logo-text) { opacity: 1; transition: opacity 0.15s; }
+/* Sélecteur de base (DatabaseSwitcher.vue), en tête du menu ; replié : la pastille seule. */
+.sidebar-database { padding: 8px 8px 4px; flex-shrink: 0; display: flex; }
+.sidebar-database > :deep(.popover-menu) { width: 100%; }
+.sidebar.collapsed .sidebar-database { padding: 8px 0 4px; justify-content: center; }
+.sidebar.collapsed .sidebar-database > :deep(.popover-menu) { width: auto; }
 .sidebar.collapsed :deep(.base-logo-text) { opacity: 0; width: 0; }
 
 /* ── NAV ── */
@@ -628,7 +556,7 @@ onUnmounted(() => {
 .breadcrumb-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .breadcrumb-sep { flex-shrink: 0; }
 
-/* ── ACTIONS GLOBALES (barre du haut) — thème, base de données, utilisateur ── */
+/* ── ACTIONS GLOBALES (barre du haut) — modules, aide, compte ── */
 .topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .topbar-icon { --icon-size: 15px; flex-shrink: 0; }
 
@@ -641,50 +569,13 @@ onUnmounted(() => {
   transition: background 0.12s, border-color 0.12s;
 }
 .topbar-icon-btn:hover { background: var(--color-hover); color: var(--color-text); }
+.topbar-separator { width: 1px; height: 20px; background: var(--color-border); margin: 0 4px; flex-shrink: 0; }
 
-.topbar-db-btn {
-  display: flex; align-items: center; gap: 6px;
-  padding: 0 10px; height: max(30px, var(--target-min));
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
-  color: var(--color-text-secondary); font-size: var(--text-xs); font-weight: 500; cursor: pointer;
-  white-space: nowrap; max-width: 160px;
-  transition: background 0.12s, border-color 0.12s;
-}
-.topbar-db-btn:hover { background: var(--color-hover); color: var(--color-text); }
-.topbar-db-label { overflow: hidden; text-overflow: ellipsis; }
-
-.topbar-user-wrapper { position: relative; }
-.topbar-user-btn {
-  display: flex; align-items: center; gap: 4px;
-  padding: 0 10px; height: max(30px, var(--target-min));
-  background: transparent; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill);
-  color: var(--color-text); font-size: var(--text-xs); font-weight: 600; cursor: pointer;
-  white-space: nowrap; max-width: 160px;
-  transition: background 0.12s;
-}
-.topbar-user-btn:hover { background: var(--color-hover); }
-.topbar-user-name { overflow: hidden; text-overflow: ellipsis; }
-.topbar-user-chevron { --icon-size: 14px; flex-shrink: 0; color: var(--color-text-muted); }
-
-.topbar-user-menu {
-  position: absolute; top: calc(100% + 6px); right: 0;
-  min-width: 210px;
-  background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-container);
-  box-shadow: var(--shadow-lg); z-index: 300; padding: 4px; display: flex; flex-direction: column; gap: 2px;
-}
-.topbar-user-menu-item {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 10px; border: none; background: transparent; border-radius: var(--radius-control);
-  color: var(--color-text); font-size: var(--text-sm); text-align: left; text-decoration: none; cursor: pointer;
-  width: 100%;
-}
-.topbar-user-menu-item { --icon-size: 15px; }
-.topbar-user-menu-item:hover { background: var(--color-hover); }
-.topbar-user-menu-item-active { font-weight: 600; }
 .breadcrumb-segment .icon { width: 16px; height: 16px; }
 .breadcrumb-last { color: var(--color-text); font-weight: 600; }
 .breadcrumb-sep { color: var(--color-text-disabled); font-size: var(--text-sm); margin: 0 2px; }
-.content { flex: 1; height: calc(var(--app-height) - 44px); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+/* Hauteur : le reste de la colonne, sous la barre du haut et l'éventuel bandeau « autre onglet ». */
+.content { flex: 1; min-height: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; }
 
 /* Teinte de module (audit § 5, piste D) : pastille d'icône des rubriques racines, pleine pour la
    rubrique de l'écran ; bande en tête de la zone principale. */
@@ -757,11 +648,8 @@ h1.breadcrumb-segment { font-size: inherit; font-weight: 600; margin: 0; }
   .topbar-actions { gap: 2px; }
   /* Un panneau latéral de module (l'assistant) passe par-dessus sur téléphone : rien à resserrer. */
   .shell { width: 100vw; }
-  /* Nom masqué à l'œil seulement (lu par les lecteurs d'écran) : le bouton garde son chevron. */
-  .topbar-user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .topbar-user-btn { padding: 0 8px; }
-  .topbar-user-menu { max-width: calc(100vw - 12px); }
   .topbar :deep(.assistant-toggle-label) { display: none; }
+  .topbar-separator { display: none; }
   .topbar-title { overflow: hidden; white-space: nowrap; flex: 1; }
   .breadcrumb-last { overflow: hidden; text-overflow: ellipsis; display: block; }
 }
@@ -769,8 +657,7 @@ h1.breadcrumb-segment { font-size: inherit; font-weight: 600; margin: 0; }
 /* Écran étroit (zoom à 200 %) : la barre du haut garde ses icônes, pas ses libellés. */
 @media (max-width: 1023px) {
   .topbar { padding: 0 10px; gap: 8px; }
-  .topbar-db-label, .topbar :deep(.assistant-toggle-label) { display: none; }
-  .topbar-user-btn { max-width: 120px; }
+  .topbar :deep(.assistant-toggle-label) { display: none; }
   .breadcrumb-segment:not(.breadcrumb-last), .breadcrumb-sep { display: none; }
 }
 </style>

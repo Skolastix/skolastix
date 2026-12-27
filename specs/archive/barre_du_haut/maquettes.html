@@ -4,16 +4,16 @@
 <meta charset="UTF-8">
 <title>Maquettes — barre du haut : aide, forum, compte et choix de la base</title>
 <!--
-  Maquettes de la proposition specs/proposition_barre_du_haut.md (2026-12-26), non décidée.
+  Maquettes de la proposition specs/archive/proposition_barre_du_haut.md (2026-12-26), non décidée.
   « État actuel » reprend l'écran réel (NotebooksTree.vue, AssistantToggle.vue, SelectDatabase.vue) ;
   les autres figures sont des propositions. Le texte des notes prime sur le dessin.
   Gabarit commun repris de specs/archive/audit_design_rgaa/ : la page s'ouvre seule (la police Inter
-  locale est facultative). Capture : node specs/barre_du_haut/capture.mjs
+  locale est facultative). Capture : node specs/archive/barre_du_haut/capture.mjs
 -->
 <style>
 @font-face {
   font-family: 'InterLocal';
-  src: url('../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
+  src: url('../../../site/node_modules/vitepress/dist/client/theme-default/fonts/inter-roman-latin.woff2') format('woff2');
   font-weight: 100 900;
   font-display: block;
 }
@@ -154,6 +154,21 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
 .banner .btn { margin-left: auto; }
 .btn { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1.2 'InterLocal', 'Inter', system-ui, sans-serif; padding: 6px 11px; border-radius: 6px; border: 1px solid var(--strong); background: #fff; color: var(--text); white-space: nowrap; }
 .btn.p { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Champ de liste, fenêtre */
+.selfld { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; padding: 0 8px; border: 1px solid #8A8A93; border-radius: 6px; min-width: 150px; font-size: 12.5px; background: #fff; color: var(--text); }
+.selfld.open { border-color: var(--accent); box-shadow: 0 0 0 2px #E3F1EF; }
+.selfld > .ic { color: var(--muted); }
+.fld { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid #8A8A93; border-radius: 6px; font-size: 12.5px; background: #fff; }
+.fld.focus { border-color: var(--accent); box-shadow: 0 0 0 2px #E3F1EF; }
+.fld .ph { color: var(--muted); }
+.flab { font-size: 12px; font-weight: 600; color: var(--text2); margin: 8px 0 4px; }
+.dialog { background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 24px -6px rgba(9,9,11,.22); }
+.dialog .dh { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 14px; }
+.dialog .db { padding: 6px 16px 12px; font-size: 12.5px; color: var(--text2); }
+.dialog .df { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--bgs); border-radius: 0 0 10px 10px; }
+.lang { justify-content: space-between; }
+.lang small { color: var(--muted); font-size: 11.5px; margin-left: 8px; }
 
 /* Téléphone */
 .phone { width: 375px; flex: none; border: 1px solid #C4C4CC; border-radius: 22px; overflow: hidden; background: var(--page); position: relative; box-shadow: 0 0 0 5px #F4F4F5; }
@@ -348,7 +363,7 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
 
 <!-- ====================================================================================== -->
 <figure class="cmp" id="m2-proposition-b">
-  <div class="fig-title">B. La base en tête du menu, l'aide et le compte à droite <span class="tag-reco">RECOMMANDÉE</span><span class="tag-cost">travaux moyens · frontend + une route</span></div>
+  <div class="fig-title">B. La base en tête du menu, l'aide et le compte à droite <span class="tag-reco">RETENUE</span><span class="tag-cost">travaux moyens · frontend + une route</span></div>
   <div class="fig-sub">Le sélecteur de base devient le <b>premier élément du menu latéral</b>, comme l'espace de travail dans Slack ou Notion : il dit <i>où</i> l'on travaille, au-dessus de <i>ce</i> qu'on y fait. La barre du haut ne garde que trois boutons.</div>
   <div class="app">
     <div class="col-label a"><span class="dot"></span>Ordinateur — sélecteur de base ouvert</div>
@@ -437,7 +452,7 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
       </div>
     </div>
     <ol class="notes">
-      <li><b>Sélecteur de base</b> : établissement en gras, puis l'année et le nom de la base sur deux lignes (le menu fait 220 px) ; la pastille reprend les initiales de l'établissement et sa couleur dit l'état de la base (sarcelle en service, ambre en préparation, gris archivée) — on ne modifie pas l'année suivante par mégarde. Contenu du menu : figure 6. Une seule base accessible : bloc affiché sans chevron, non cliquable.</li>
+      <li><b>Sélecteur de base</b> : établissement en gras, puis l'année et le nom de la base sur deux lignes (le menu fait 220 px) ; la pastille reprend les initiales de l'établissement et sa couleur dit l'état de la base (sarcelle en service, ambre en préparation, gris archivée) — on ne modifie pas l'année suivante par mégarde. Contenu du menu : figure 6. Une seule base accessible (cas d'un compte local) : le menu ne montre qu'elle, avec un message qui explique pourquoi (figure 6).</li>
       <li><b>Aide</b> : même menu qu'en A (figure 4).</li>
       <li><b>Compte</b> : pastille aux initiales ; thème, langue, notifications, installation, mot de passe et console d'administration dans son menu (figure 5).</li>
       <li><b>Téléphone</b> : trois boutons, le titre retrouve ~190 px ; la base se change depuis le tiroir, où elle apparaît en premier — c'est là que la cherche celui qui veut « aller ailleurs ».</li>
@@ -521,7 +536,7 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
 <!-- ====================================================================================== -->
 <figure class="cmp" id="m4-menu-aide">
   <div class="fig-title">4. Le menu « Aide » (commun à A, B et C)</div>
-  <div class="fig-sub">Toutes les adresses viennent de la configuration de l'instance (une instance installée sans accès à Internet peut les masquer ou les remplacer). Les liens s'ouvrent dans un nouvel onglet, signalé par l'icône et pour les lecteurs d'écran (RGAA 13.2).</div>
+  <div class="fig-sub">Les adresses sont écrites une seule fois dans le code du frontend. Les liens s'ouvrent dans un nouvel onglet, signalé par l'icône et pour les lecteurs d'écran (RGAA 13.2).</div>
   <div class="app">
     <div class="flex">
       <div>
@@ -563,8 +578,8 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
         <ol class="notes" style="margin-top:28px">
           <li><b>Aide contextuelle</b> : une clé <code>help</code> facultative sur les entrées de <code>ui.json</code> (ex. <code>"help": "school-head-guide#8-construire-lemploi-du-temps-étape-5"</code>) ; héritée de la rubrique parente si l'écran n'en a pas ; ligne absente si aucune n'est trouvée. Les ancres sont celles du site (titres de <code>user_doc/</code>, mêmes ancres que GitHub). Un test vérifie que chaque ancre existe dans le guide.</li>
           <li><b>Guide</b> : la version du guide qui correspond à la version installée (<code>site/guide/&lt;version&gt;/</code>), <code>latest</code> tant qu'aucune version n'est publiée. Sur téléphone, le guide « Sur tablette et téléphone » remplace « Comment le logiciel calcule ».</li>
-          <li><b>Forum</b> : <code>skolastix.discourse.group</code> par défaut. Paramètres d'instance proposés : <code>help.guide_url</code>, <code>help.forum_url</code>, <code>help.news_url</code> ; vides = ligne masquée (et bouton masqué si tout est vide).</li>
-          <li><b>Pour le support</b> : version et base courante, avec un bouton qui copie ces informations (et le navigateur) à coller dans un message du forum. Facultatif : la version de l'application n'est aujourd'hui exposée nulle part côté interface.</li>
+          <li><b>Adresses</b> (guide, forum, nouveautés) : une seule constante dans le code du frontend, sans réglage d'instance. Le site public la réutilise au lieu de garder sa propre copie de l'adresse du forum.</li>
+          <li><b>Pour le support</b> : version et base courante, avec un bouton qui copie ces informations (et le navigateur) à coller dans un message du forum. La version de l'application n'est aujourd'hui exposée nulle part côté interface : il faudra l'exposer.</li>
         </ol>
       </div>
     </div>
@@ -574,7 +589,7 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
 <!-- ====================================================================================== -->
 <figure class="cmp" id="m5-menu-compte">
   <div class="fig-title">5. Le menu du compte : réglages groupés, console d'administration à part</div>
-  <div class="fig-sub">Thème et langue deviennent des choix visibles (et non une icône qui fait défiler ou une liste de langues) ; la console d'administration quitte la barre et prend une icône qui ne la confond plus avec « Paramètres ».</div>
+  <div class="fig-sub">Le thème et la langue deviennent des choix visibles (et non une icône qui fait défiler ou une ligne par langue) ; la console d'administration quitte la barre et prend une icône qui ne la confond plus avec « Paramètres ».</div>
   <div class="app">
     <div class="flex">
       <div>
@@ -594,7 +609,7 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
           <div class="who"><span class="av lg">DS</span><span><div class="n">Démo Skolastix</div><div class="e">demo@skolastix.app</div></span></div>
           <div class="sep"></div>
           <div class="optrow"><span class="l">Apparence</span><span class="seg"><span class="on"><svg class="ic"><use href="#i-sun"/></svg>Clair</span><span><svg class="ic"><use href="#i-moon"/></svg>Sombre</span><span><svg class="ic"><use href="#i-contrast"/></svg>Contrasté</span></span></div>
-          <div class="optrow"><span class="l">Langue</span><span class="seg"><span class="on">Français</span><span>English</span></span></div>
+          <div class="mi"><svg class="ic s14"><use href="#i-globe"/></svg>Langue<span class="ext" style="font-size:12px;display:inline-flex;align-items:center;gap:4px">Français<svg class="ic s14"><use href="#i-right"/></svg></span></div>
           <div class="sep"></div>
           <div class="mi"><svg class="ic s14"><use href="#i-bell"/></svg>Notifications</div>
           <div class="mi"><svg class="ic s14"><use href="#i-dl"/></svg>Installer l'application</div>
@@ -609,7 +624,7 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
         <ul class="notes" style="margin-top:28px">
           <li><b>En-tête</b> : nom et adresse ; la pastille du bouton prend les initiales (repli sur l'icône utilisateur faute de nom).</li>
           <li><b>Apparence</b> : trois boutons radio (<code>role="radiogroup"</code>) au lieu d'un bouton qui fait défiler ; « Contrasté » nomme le thème <code>strict</code>. Changement immédiat, menu laissé ouvert.</li>
-          <li><b>Langue</b> : même contrôle ; au-delà de trois langues, une liste déroulante.</li>
+          <li><b>Langue</b> : une ligne qui ouvre un sous-menu, et tient avec 2 comme avec 20 langues (figure 5 bis).</li>
           <li><b>Console d'administration</b> : seulement pour un administrateur (<code>whoAmI.is_admin</code>), dans un groupe à part ; icône bouclier, et l'indication qu'elle ouvre une autre application.</li>
           <li>Les entrées conditionnelles d'aujourd'hui restent conditionnelles (mot de passe masqué sur l'instance de démonstration, notifications seulement si l'instance a une clé VAPID, installation absente une fois installée).</li>
           <li><b>Raccourci</b> facultatif : <span class="kbd" style="margin:0">?</span> ouvre le menu Aide, comme dans GitHub ou Gmail.</li>
@@ -620,9 +635,76 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
 </figure>
 
 <!-- ====================================================================================== -->
+<figure class="cmp" id="m5b-langue">
+  <div class="fig-title">5 bis. La langue dans un sous-menu <span class="tag-reco">RETENU</span></div>
+  <div class="fig-sub">La ligne « Langue » du menu du compte montre la langue courante et ouvre la liste à côté (ordinateur) ou à la place du menu (téléphone). Chaque langue est écrite <b>dans sa propre langue</b> (« Deutsch », pas « Allemand ») : c'est ce que cherche quelqu'un qui ne lit pas la langue affichée ; le nom en français vient en second.</div>
+  <div class="app">
+    <div class="flex" style="gap:28px">
+      <div>
+        <div class="col-label a"><span class="dot"></span>Ordinateur — sous-menu ouvert</div>
+        <div style="position:relative;height:330px;width:560px">
+          <div class="menu" style="position:relative;width:345px">
+            <div class="who"><span class="av lg">DS</span><span><div class="n">Démo Skolastix</div><div class="e">demo@skolastix.app</div></span></div>
+            <div class="sep"></div>
+            <div class="optrow"><span class="l">Apparence</span><span class="seg"><span class="on"><svg class="ic"><use href="#i-sun"/></svg>Clair</span><span><svg class="ic"><use href="#i-moon"/></svg>Sombre</span><span><svg class="ic"><use href="#i-contrast"/></svg>Contrasté</span></span></div>
+            <div class="mi hl"><svg class="ic s14"><use href="#i-globe"/></svg>Langue<span class="ext" style="font-size:12px;display:inline-flex;align-items:center;gap:4px">Français<svg class="ic s14"><use href="#i-right"/></svg></span></div>
+            <div class="sep"></div>
+            <div class="mi"><svg class="ic s14"><use href="#i-bell"/></svg>Notifications</div>
+            <div class="mi"><svg class="ic s14"><use href="#i-key"/></svg>Changer mon mot de passe</div>
+            <div class="sep"></div>
+            <div class="mi"><svg class="ic s14"><use href="#i-out"/></svg>Se déconnecter</div>
+          </div>
+          <div class="menu" style="top:84px;left:349px;width:210px">
+              <div class="mi lang"><span>Deutsch<small>Allemand</small></span></div>
+              <div class="mi lang"><span>English<small>Anglais</small></span></div>
+              <div class="mi lang hl"><span>Español<small>Espagnol</small></span></div>
+              <div class="mi lang b"><span>Français</span><svg class="ic s14 check"><use href="#i-check"/></svg></div>
+              <div class="mi lang"><span>Italiano<small>Italien</small></span></div>
+              <div class="mi lang"><span>Nederlands<small>Néerlandais</small></span></div>
+              <div class="mi lang"><span>Polski<small>Polonais</small></span></div>
+              <div class="mi lang"><span>Português<small>Portugais</small></span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="col-label a"><span class="dot"></span>Téléphone — la liste remplace le menu</div>
+        <div class="phone" style="height:420px">
+          <div class="tb">
+            <span class="tib"><svg class="ic"><use href="#i-menu"/></svg></span>
+            <div class="crumb"><svg class="ic"><use href="#i-dash"/></svg><span class="t">Tableau de bord</span></div>
+            <span class="tib"><svg class="ic"><use href="#i-spark"/></svg></span>
+            <span class="tib"><svg class="ic"><use href="#i-help"/></svg></span>
+            <span class="tib" style="background:#F4F4F5;border-radius:6px"><span class="av">DS</span></span>
+            <div class="menu" style="top:44px">
+              <div class="mi b" style="padding:9px 10px"><svg class="ic s14"><use href="#i-left"/></svg>Langue</div>
+              <div class="sep"></div>
+              <div class="mi lang"><span>Deutsch<small>Allemand</small></span></div>
+              <div class="mi lang"><span>English<small>Anglais</small></span></div>
+              <div class="mi lang"><span>Español<small>Espagnol</small></span></div>
+              <div class="mi lang b"><span>Français</span><svg class="ic s14 check"><use href="#i-check"/></svg></div>
+              <div class="mi lang"><span>Italiano<small>Italien</small></span></div>
+              <div class="mi lang"><span>Nederlands<small>Néerlandais</small></span></div>
+              <div class="mi lang"><span>Polski<small>Polonais</small></span></div>
+              <div class="mi lang"><span>Português<small>Portugais</small></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ul class="notes" style="columns:2;column-gap:36px">
+          <li><b>Ouverture</b> au clic, à <span class="kbd" style="margin:0">Entrée</span> ou à <span class="kbd" style="margin:0">→</span>, jamais au seul survol (le survol seul se manie mal à la souris tremblante, au doigt et au clavier) ; <span class="kbd" style="margin:0">←</span> ou <span class="kbd" style="margin:0">Échap</span> revient au menu, le focus sur la ligne « Langue ».</li>
+          <li><b>Téléphone</b> : pas de place à côté ; la liste prend la place du menu, avec une ligne « ‹ Langue » pour revenir. Même composant, la règle est dans son CSS.</li>
+          <li><b>Accessibilité</b> : <code>role="menu"</code> et <code>menuitemradio</code>, <code>aria-checked</code> sur la langue courante, <code>lang</code> sur chaque nom de langue (lecture correcte de « Deutsch » par un lecteur d'écran).</li>
+          <li>Au-delà d'une quinzaine de langues, un champ de recherche en tête du sous-menu.</li>
+          <li><b>Écartées</b> : la liste déroulante avec recherche (un champ dans un menu, deux ouvertures imbriquées) et la fenêtre « Préférences » (un clic et une fenêtre de plus pour un réglage d'un instant).</li>
+        </ul>
+  </div>
+</figure>
+
+<!-- ====================================================================================== -->
 <figure class="cmp" id="m6-selecteur-bases">
   <div class="fig-title">6. Le sélecteur de base : contenu, cas limites et sécurité du changement</div>
-  <div class="fig-sub">Pour B et C. Une ligne par base : regroupées par établissement, puis l'année scolaire et le nom de la base. Le choix recharge l'application sur la même rubrique du menu, sans la fiche ouverte (les identifiants diffèrent d'une base à l'autre).</div>
+  <div class="fig-sub">Une ligne par base : regroupées par établissement, puis l'année scolaire et le nom de la base. Le choix recharge l'application sur la même rubrique du menu, sans la fiche ouverte (les identifiants diffèrent d'une base à l'autre).</div>
   <div class="app">
     <div class="flex">
       <div>
@@ -657,12 +739,12 @@ body { background: #E9EAEC; padding: 24px; font-family: 'InterLocal', 'Inter', s
       </div>
     </div>
     <ul class="notes" style="columns:2;column-gap:36px">
-          <li><b>Libellés</b> : établissement = <code>School.name</code> (plusieurs noms pour une cité scolaire) ; année = <code>SCHOOL_YEAR</code> affichée « 2026-2027 » ; <b>nom de la base</b> = nouveau paramètre (ex. « Emploi du temps », « Essai demi-groupes »), à défaut le nom technique.</li>
+          <li><b>Libellés</b> : établissement = <code>School.name</code> (plusieurs noms pour une cité scolaire) ; année = <code>SCHOOL_YEAR</code> affichée « 2026-2027 » ; <b>nom de la base</b> = nouveau paramètre (ex. « Emploi du temps », « Essai demi-groupes »), saisi par celui qui crée la base, à défaut le nom technique.</li>
           <li><b>État</b> (en service, en préparation, archivée) : prévu par le catalogue d'instance du plan de montée en charge (lot 3). Sans catalogue, aucune pastille d'état n'est affichée.</li>
           <li><b>Recherche</b> au-delà de 7 bases ; « Toutes mes bases… » ouvre la page actuelle, qui reprend les mêmes libellés.</li>
-          <li><b>Compte local</b> : le mot de passe vit dans une base (<code>databases_for_identity</code>) ; le sélecteur ne peut proposer qu'elle, il le dit au lieu de paraître vide.</li>
+          <li><b>Compte local</b> (retenu : une seule base) : le mot de passe vit dans une base (<code>databases_for_identity</code>) ; le sélecteur n'affiche qu'elle et le dit au lieu de paraître vide. L'adresse seule ne prouve rien d'une base à l'autre (voir la proposition, § 5.3, qui décrit aussi l'option d'un fournisseur d'identité local au niveau de l'instance, pour plus tard).</li>
           <li><b>Changement</b> : passe par la garde des modifications non enregistrées (<code>UnsavedChangesDialog</code>) ; vide la conversation de l'assistant, liée à la base.</li>
-          <li><b>Plusieurs onglets</b> : la base est aujourd'hui un cookie commun à tous les onglets, relu à chaque requête. Un changement en un clic rend probable qu'un onglet resté ouvert écrive dans une autre base sans le montrer. Il faut donc mémoriser la base <b>par onglet</b> (en-tête envoyé depuis l'onglet, le cookie ne servant qu'aux nouveaux onglets), ou au minimum détecter le changement et afficher ce bandeau en bloquant l'enregistrement.</li>
+          <li><b>Plusieurs onglets</b> (retenu : le bandeau) : la base est un cookie commun à tous les onglets, relu à chaque requête. Quand un onglet revient au premier plan ou va enregistrer, il compare ce cookie à la base qu'il affiche ; s'ils diffèrent, il bloque l'enregistrement et affiche ce bandeau. « Revenir à cette base » remet le cookie sur la base de l'onglet.</li>
         </ul>
   </div>
 </figure>

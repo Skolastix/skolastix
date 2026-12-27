@@ -37,8 +37,9 @@ cet appareil.
   passer au jour suivant ou précédent. Toucher un cours ouvre sa fiche (la « fiche T »).
 - **Les entrées de menu qui lancent un calcul** (placement automatique, attribution des salles,
   optimisation) n'apparaissent pas sur un téléphone.
-- **Le nom de l'utilisateur** n'est plus écrit dans la barre du haut, faute de place : son menu
-  s'ouvre par la petite flèche à droite.
+- **La barre du haut** garde trois boutons : l'assistant (✦), l'aide (?) et votre compte (pastille
+  à vos initiales). La base ouverte (établissement, année) s'affiche et se change en tête du menu,
+  dans le tiroir. Le menu Aide propose aussi ce guide.
 
 ## 3. Sur une tablette
 

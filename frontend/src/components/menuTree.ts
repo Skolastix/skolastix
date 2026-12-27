@@ -30,6 +30,9 @@ export interface NotebookNode {
   // Entrée réservée aux écrans d'au moins 640 px (ex. lancer un calcul) : masquée sur téléphone par
   // une seule règle CSS (spec.md, « Tablette et téléphone »).
   wideScreenOnly?: boolean;
+  // Page du guide en ligne (et ancre) qui traite cet écran, ouverte par le menu « Aide »
+  // (`school-head-guide#52-classes`) ; héritée de la rubrique parente si l'écran n'en a pas.
+  guide?: string;
 }
 
 /** Une feuille et ses ancêtres, de la racine du menu à son parent direct. */

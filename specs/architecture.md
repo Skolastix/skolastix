@@ -2961,6 +2961,47 @@ Les sous-listes (one2many possédées, « Salles requises ») restent hors de ce
 lignes ne sont pas chargées avec la liste. Les filtrer suppose de confier le filtre au serveur
 (feuille de route : chemins pointés dans la popin).
 
+### AP. Barre du haut et menus riches (`PopoverMenu.vue`, `components/topbar/`)
+
+Fonctionnel : `spec.md`, « Barre du haut, aide et choix de la base ». Proposition et maquettes
+archivées : `archive/proposition_barre_du_haut.md`.
+
+- **`PopoverMenu.vue`** : bouton qui ouvre un menu au **contenu libre** (icônes, sous-titres, boutons
+  radio, sous-menu), pendant riche de `DropdownMenuButton.vue` qui ne sait afficher qu'une liste de
+  libellés. Il garde la mécanique : panneau téléporté et positionné par `useFloatingDropdown`
+  (`fitViewportHeight`), `z-index` 1300 au-dessus du tiroir du menu (1200), pleine largeur sous
+  640 px par une règle CSS du composant ; motif WAI-ARIA « menu button » (Entrée, Espace, flèches,
+  Début, Fin parmi `menuitem`/`menuitemradio`/`menuitemcheckbox` **affichés** — `checkVisibility`,
+  une règle CSS peut masquer une entrée —, Échap rend le focus au bouton, Tab ferme) ; clic extérieur.
+  Un panneau rattaché (sous-menu téléporté à part) porte `data-popover-owner="<ownerId>"`, fourni au
+  contenu, pour compter comme intérieur. Un gestionnaire de touches du contenu qui appelle
+  `preventDefault` passe avant celui du menu (sous-menu, champ de recherche). Classes d'entrées
+  communes non scopées : `popover-menu-item`, `-item-text`, `-item-end`, `-section`, `-separator`,
+  `-note`. À réutiliser pour tout nouveau menu de ce genre.
+- **`HelpMenu.vue`** : aide de l'écran (clé `guide` des menus, ci-dessous), guide, guide des petits
+  écrans (téléphone seulement, règle CSS), forum, nouveautés ; pied « version · base » et « Copier »
+  (`navigator.clipboard`, notification de succès ou d'échec).
+- **`AccountMenu.vue`** : identité, thème (`composables/useTheme.ts` : `[data-theme]` sur `<html>`,
+  mémorisé dans `localStorage` `skolastix.theme`, appliqué par `main.ts` avant le premier rendu),
+  langue en **sous-menu** — à côté (`useFloatingDropdown` ancré à la ligne « Langue », `left-start`)
+  sur un écran large, à la place du menu sur téléphone (`useViewport().isPhone` : panneau empilé,
+  exception admise aux règles du § 32 comme le tiroir) ; nom de chaque langue dans sa langue
+  (attribut `lang`), puis dans celle de l'interface par `Intl.DisplayNames`.
+- **Liens externes** : `frontend/src/externalLinks.ts`, **seul endroit** des adresses du site, du
+  guide et du forum ; `site/.vitepress/config.mts` l'importe pour son lien « Forum » au lieu d'en
+  garder une copie. Le fichier ne lit les constantes de compilation qu'à l'appel (il est chargé hors
+  de l'interface par la configuration du site). `guideUrl("page#ancre")` vise
+  `guide/<version>/` : version du guide = étiquette de version portée exactement par le commit
+  compilé (`v1.2.3`, même règle que `site/scripts/sync-docs.mjs`), sinon `latest`.
+- **Constantes de compilation** : `frontend/build-constants.ts`, partagé par `vite.config.ts` et
+  `vitest.config.ts` (`define`) : `__SKOLASTIX_BUILD_ID__` (§ 32.D), `__SKOLASTIX_VERSION__`
+  (`package.json`), `__SKOLASTIX_GUIDE_VERSION__` ; déclarées dans `src/build.d.ts`.
+- **Clé `guide` des menus** (`ui.json`, `menuTree.ts`) : `"school-head-guide#52-classes"`, page du
+  site (table `GUIDES` de `sync-docs.mjs`) et ancre calculée comme GitHub ; `NotebooksTree.vue` prend
+  celle de l'écran ou de l'ancêtre le plus proche. Pas `help` : c'est une clé d'affichage traduite
+  (bulles d'aide des champs, `DISPLAY_KEYS` du § 28.L), relevée et traduite comme un texte.
+  `backend/tests/test_menu_help_links.py` vérifie que chaque cible existe dans `user_doc/`.
+
 ## 16. Architecture Multi-Base et Routage HTTP
 
 Une même instance Skolastix peut héberger plusieurs bases indépendantes (une par établissement/
@@ -3038,8 +3079,9 @@ l'exécuteur (appel direct en `server_executor: in_web`, canal local en `separat
 
 ### D. Frontend — cookie, écho d'en-tête, sélecteur de base
 
-`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Skolastix-Database` depuis le
-cookie `skolastix_db` (`services/dbSession.ts`, `SameSite=Lax`, non-HttpOnly) sur chaque requête —
+`apiFetch()` (`frontend/src/services/api.ts`) pose l'en-tête `X-Skolastix-Database` sur chaque
+requête, depuis la **base de l'onglet** (`services/dbSession.ts` : celle du cookie `skolastix_db`,
+`SameSite=Lax`, non-HttpOnly, au chargement de la page, gardée ensuite en mémoire — voir § 16.H) —
 extension directe du mécanisme déjà en place pour `X-Write-Token` (même wrapper, même fichier), pas
 un nouveau pattern. Deux anomalies distinctes, deux réactions distinctes :
 - Le backend rejette explicitement la base (corps `{"detail": {"code": "DATABASE_REQUIRED" |
@@ -3067,8 +3109,9 @@ lisible en JS), la page de provenance est portée explicitement via `?next=<url 
 chaque redirection. `App.vue` redirige vers `/select-database` dès son montage si aucun cookie
 n'est présent, avant tout appel API (sans quoi ces appels échoueraient en boucle en 428).
 
-Le nom de la base courante est affiché dans `NotebooksTree.vue` (`sidebar-footer`, sous « Changer de
-Thème »), cliquable pour revenir au sélecteur.
+La base courante s'affiche et se change par le sélecteur en tête du menu latéral
+(`DatabaseSwitcher.vue`, § 16.H) ; « Toutes mes bases… » ouvre `/select-database?all=1`, qui ne
+sélectionne alors pas automatiquement une base unique.
 
 ### E. Tests frontend (Vitest + Playwright) — lot 6
 
@@ -3225,6 +3268,37 @@ Note : `login_local` continue d'inclure explicitement la base dans le TEXTE de s
 ("base : `<slug>`", voir §17.H) — désormais redondant avec le `[db=...]` externe, corrigé, mais
 laissé tel quel (pas de risque à le garder, la duplication est inoffensive) plutôt que retouché
 sans nécessité.
+
+### H. Sélecteur de base, base de l'onglet, nom et résumé d'une base
+
+- **Résumé d'une base** (`core/database_summary.py`) : `{slug, label, schools, school_year}`. Le
+  socle ne connaît ni les établissements ni l'année scolaire : chaque module enregistre
+  `register_database_summary(module, fonction(db, résumé))` (base_school : `schools`, `SCHOOL_YEAR` ;
+  base_school_french : UAI de chaque établissement), appelée seulement si le module est actif dans la
+  base ; un échec (base pas encore mise à niveau) est journalisé sans empêcher les autres.
+  `GET /api/instance/my-databases` renvoie les résumés des bases de `databases_for_identity`, plus
+  `local_identity` (compte local : une seule base, le sélecteur l'explique). Une session par base lue,
+  comme `databases_for_identity` : à remplacer par le catalogue d'instance (plan de montée en charge,
+  lot 3), qui portera aussi l'état des bases (en service, en préparation, archivée).
+- **Nom de la base** : paramètre système du socle `DATABASE_LABEL`, déclaré `read_only` (lecture
+  seule à l'écran) ; écrit en SQL direct par `set_database_label` (console, sans utilisateur de la
+  base) : `POST /api/instance/admin/databases` et `…/duplicate` (champ `label`, absent : la copie garde
+  celui de la source), `PUT …/{slug}/label` ; tous réservés au super-administrateur, comme la
+  création. `GET /api/instance/admin/databases` renvoie aussi `labels`.
+- **Base de l'onglet** (`services/dbSession.ts`) : `getSelectedDatabase()` lit le cookie au premier
+  appel puis garde la valeur ; `setSelectedDatabase`/`clearSelectedDatabase` changent les deux. Un
+  autre onglet ne change donc que le cookie (`getCookieDatabase()`), jamais l'en-tête des requêtes de
+  cet onglet. `databaseChangedElsewhere()` détecte l'écart : `apiFetch` refuse alors toute écriture
+  (`POST`/`PUT`/`PATCH`/`DELETE`) sans l'envoyer, par une réponse 409 fabriquée sur place dont le
+  `detail` texte s'affiche comme une erreur serveur, et émet `database:changed-elsewhere` ;
+  `DatabaseChangedBanner.vue` (sous la barre du haut) écoute cet évènement, `focus` et
+  `visibilitychange`, et « Revenir à cette base » (`restoreTabDatabase`) remet le cookie sur la base
+  de l'onglet. Les lectures continuent vers la base de l'onglet.
+- **`DatabaseSwitcher.vue`** (sur `PopoverMenu`, § 15.AP) : libellés, initiales, regroupement et
+  recherche dans `services/databases.ts` (aussi utilisé par `SelectDatabase.vue`). Changer de base :
+  `confirmLeave()` (§ 15.AI), `setSelectedDatabase`, puis `location.href = pathname` (même écran,
+  sans la fiche : la requête porte les identifiants d'enregistrements). Menu replié : pastille seule,
+  menu ouvert à droite (`right-start`, composant remonté par `:key` quand le repli change).
 
 ## 17. Utilisateurs, Fournisseurs d'Identité et Authentification
 
@@ -6906,7 +6980,10 @@ la montée de `base_school` en 1.1.0.
 | Heures, durées, dates, nombres | `formatTime`, `formatDuration`, `formatDate`, `formatDateTime`, `formatNumber` (`frontend/src/utils/format.ts`) ; `format_time`… (`core/i18n`) | Jamais de format écrit à la main, voir plus bas |
 
 Le premier argument d'une fonction de traduction est **toujours un texte littéral** : ni variable, ni
-concaténation (`$gettext('a' + 'b')` serait relevé « a »).
+concaténation (`$gettext('a' + 'b')` serait relevé « a »). Côté interface, un appel placé dans un
+gabarit de chaîne lui-même imbriqué dans un autre (`` `${a ? `${b}` : c} ${$gettext('…')}` ``)
+échappe à `vue-gettext-extract` : le texte passe en obsolète au relevé suivant. Sortir l'appel dans
+une variable ; le test `src/i18n/catalogs.test.ts` signale le cas.
 
 **Traduction à la sortie.** Les structures assemblées une fois restent en français et ne sont jamais
 modifiées : menus (`/api/ui/menus`), actions (`/api/generic/<ressource>/actions`) et schéma sont
@@ -8335,8 +8412,8 @@ Pour que l'application reste utilisable au doigt et sur petit écran :
   volet se replie en languette quel que soit le réglage, jusqu'à ce qu'on la touche ou qu'il ne
   reste plus rien à placer ; elle remplace l'ancien bouton « Masquer le volet » du mode « Jamais ».
 - **Cibles** : `--target-min` passe à 44 px sous `@media (pointer: coarse)` ; la barre du haut s'y
-  aligne (`max(32px, var(--target-min))`) et, sur téléphone, n'écrit plus le nom de l'utilisateur
-  (masqué à l'œil seulement).
+  aligne (`max(32px, var(--target-min))`) ; sur téléphone, elle garde trois boutons (assistant,
+  aide, compte) et la base se change en tête du tiroir (§ 15.AP, § 16.H).
 - **Emploi du temps** : `BaseGrid.vue` donne à chaque jour `minmax(var(--grid-day-min, 0px), 1fr)` ;
   sous 640 px, `main.css` pose `--grid-day-min: calc(100cqw - 60px)` (le `.grid-wrapper` devient
   conteneur, `container-type: inline-size`) et un défilement aimanté sur les en-têtes de jour. Les

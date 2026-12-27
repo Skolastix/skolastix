@@ -38,7 +38,8 @@ test('un utilisateur connecté peut changer son mot de passe depuis le formulair
 
   try {
     await page.goto('/');
-    await page.locator('.sidebar-footer a', { hasText: 'Changer mon mot de passe' }).click();
+    await page.locator('.topbar-account-trigger').click();
+    await page.getByRole('menuitem', { name: 'Changer mon mot de passe' }).click();
     await expect(page).toHaveURL(/\/password-change/);
 
     await page.locator('input[autocomplete="current-password"]').fill(DEMO_PASSWORD);
@@ -82,7 +83,8 @@ test('un utilisateur connecté peut changer son mot de passe depuis le formulair
 test('un mot de passe trop faible est refusé avec un message explicite', async ({ page }) => {
   await loginAsDemo(page);
   await page.goto('/');
-  await page.locator('.sidebar-footer a', { hasText: 'Changer mon mot de passe' }).click();
+  await page.locator('.topbar-account-trigger').click();
+  await page.getByRole('menuitem', { name: 'Changer mon mot de passe' }).click();
 
   await page.locator('input[autocomplete="current-password"]').fill(DEMO_PASSWORD);
   const newPasswordInputs = page.locator('input[autocomplete="new-password"]');

@@ -5,12 +5,14 @@
     "insert": [
       {
         "id": "timetable_root",
+        "guide": "school-head-guide#8-construire-lemploi-du-temps-étape-5",
         "borderColor": "teal",
         "icon": "calendar",
         "title": "Emploi du temps",
         "children": [
           {
             "id": "timetable_viewer",
+            "guide": "school-head-guide#91-visualiseur-grille-edt",
             "icon": "search",
             "title": "Visualiseur",
             "panels": [
@@ -24,6 +26,7 @@
           },
           {
             "id": "classrooms_setting",
+            "guide": "school-head-guide#56-salles",
             "icon": "building",
             "title": "Salles",
             "layout": "VERTICAL",
@@ -179,6 +182,7 @@
           },
           {
             "id": "materials_setting",
+            "guide": "school-head-guide#58-matériels",
             "icon": "wrench",
             "title": "Matériels",
             "layout": "VERTICAL",
@@ -299,6 +303,7 @@
             "children": [
               {
                 "id": "courses_list_tab",
+                "guide": "school-head-guide#67-cours--consulter-et-ajuster-la-liste-générée",
                 "title": "Liste",
                 "layout": "VERTICAL",
                 "panels": [
@@ -552,6 +557,7 @@
               },
               {
                 "id": "courses_constraints_tab",
+                "guide": "school-head-guide#76-cours--vœux-et-contraintes",
                 "title": "Contraintes",
                 "layout": "VERTICAL",
                 "panels": [
@@ -648,6 +654,7 @@
           },
           {
             "id": "student_course_adjustments_setting",
+            "guide": "school-head-guide#84-élèves-détachés-et-emplois-du-temps-aménagés-ulis-upe2a",
             "icon": "backpack",
             "title": "Aménagements",
             "layout": "VERTICAL",
@@ -728,6 +735,7 @@
     "insert": [
       {
         "id": "subjects_constraints_tab",
+        "guide": "school-head-guide#75-matières--contraintes-deux-à-deux",
         "title": "Contraintes 2 à 2",
         "layout": "VERTICAL",
         "panels": [
@@ -1545,6 +1553,7 @@
     "insert": [
       {
         "id": "grid_settings_action",
+        "guide": "school-head-guide#41-grille-horaire",
         "icon": "wrench",
         "title": "Grille horaire",
         "action": {
@@ -1554,6 +1563,7 @@
       },
       {
         "id": "half_board_setting",
+        "guide": "school-head-guide#45-demi-pension",
         "icon": "clock",
         "title": "Demi-pension",
         "children": [
@@ -1585,6 +1595,7 @@
       },
       {
         "id": "sites_setting",
+        "guide": "school-head-guide#46-sites",
         "icon": "building",
         "title": "Sites",
         "children": [

@@ -1,7 +1,7 @@
 import { $gettext } from '../i18n';
 import { askSaveConfirmation } from '../composables/useSaveConfirmation';
 import { Course } from '../types';
-import { getSelectedDatabase, clearSelectedDatabase } from './dbSession';
+import { getSelectedDatabase, clearSelectedDatabase, databaseChangedElsewhere } from './dbSession';
 
 // ==========================================
 // JETON D'ÉCRITURE (voir architecture.md, "mode exclusif") — apiFetch()
@@ -26,7 +26,8 @@ export function getWriteToken(): string | null {
 // BASE COURANTE (voir architecture.md, multi-base) — même wrapper apiFetch()
 // ==========================================
 // Extension directe du mécanisme ci-dessus, pas un nouveau pattern : l'en-tête
-// X-Skolastix-Database est posé depuis le cookie sur CHAQUE requête, et l'écho de cet en-tête en
+// X-Skolastix-Database est posé sur CHAQUE requête, depuis la base DE CET ONGLET (dbSession.ts —
+// celle du cookie au chargement de la page), et l'écho de cet en-tête en
 // réponse est comparé à ce qui a été envoyé. Deux anomalies distinctes, deux réactions distinctes :
 // - Le backend rejette explicitement la base (428/404, code DATABASE_REQUIRED/DATABASE_UNKNOWN) :
 //   le cookie est invalide/périmé, on redirige vers le sélecteur de base plutôt que de laisser
@@ -70,7 +71,22 @@ async function errorCode(response: Response): Promise<string | undefined> {
   }
 }
 
+// Un autre onglet a ouvert une autre base (le cookie ne désigne plus celle de cet onglet) : aucune
+// écriture ne part tant que l'utilisateur n'est pas revenu à sa base par le bandeau
+// (DatabaseChangedBanner.vue, qui écoute l'évènement). Réponse 409 fabriquée sur place, dont le
+// `detail` texte est affiché tel quel par les écrans, comme toute erreur du serveur.
+export const DATABASE_CHANGED_ELSEWHERE_EVENT = 'database:changed-elsewhere';
+
+function refuseWriteInChangedDatabase(): Response {
+  window.dispatchEvent(new CustomEvent(DATABASE_CHANGED_ELSEWHERE_EVENT));
+  const detail = $gettext('Un autre onglet a ouvert une autre base : revenez à la base de cet onglet pour enregistrer.');
+  return new Response(JSON.stringify({ detail }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+}
+
 export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  if (WRITE_METHODS.has((init.method || 'GET').toUpperCase()) && databaseChangedElsewhere()) {
+    return refuseWriteInChangedDatabase();
+  }
   const headers = new Headers(init.headers || {});
   if (currentWriteToken) {
     headers.set('X-Write-Token', currentWriteToken);

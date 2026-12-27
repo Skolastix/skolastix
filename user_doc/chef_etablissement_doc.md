@@ -92,8 +92,8 @@ Un bandeau s'affiche si vous êtes redirigé ici parce que votre compte a été 
 <!-- SCREENSHOT: login -->
 ![Écran de connexion](screenshots/chef_etablissement/login.png)
 
-**Changer son mot de passe** : lien « Changer mon mot de passe » en pied de l'arborescence
-(§3) — accessible à tout moment une fois connecté, ou imposé automatiquement à la connexion si
+**Changer son mot de passe** : « Changer mon mot de passe » dans le menu de votre compte, en haut
+à droite (§3) — accessible à tout moment une fois connecté, ou imposé automatiquement à la connexion si
 un administrateur a coché « Doit changer son mot de passe à la prochaine connexion » sur votre
 compte (voir [§10.1](#101-comptes--droits)).
 
@@ -105,7 +105,8 @@ autre administrateur de la base peut vous aider — mais il ne peut pas non plus
 de passe à votre place (voir [§10.1](#101-comptes--droits), le champ mot de passe n'est jamais
 éditable depuis l'écran Comptes).
 
-**Langue** : le menu de votre compte (en haut à droite) propose « Français » et « English ».
+**Langue** : le menu de votre compte (en haut à droite) propose le sous-menu **Langue**, avec
+« Français » et « English » (chaque langue écrite dans sa propre langue).
 Le choix vaut pour vous seul, dans cette base : écrans, messages et documents imprimés passent dans
 cette langue, la page se recharge aussitôt. Les autres utilisateurs gardent la leur. Les valeurs
 saisies par l'établissement (noms des classes, des matières…) ne sont jamais traduites. En anglais, les
@@ -118,8 +119,18 @@ l'écran sélectionné. Sur tablette et téléphone, la disposition s'adapte (me
 une fiche à la fois, un jour par écran) : voir le guide
 [Skolastix sur tablette et téléphone](tablette_et_telephone.md).
 
-**Arborescence** (barre latérale, repliable via le bouton en haut à gauche) : en tête, l'entrée
-**Tableau de bord** (voir ci-dessous), puis trois groupes de
+**Où vous travaillez** : en tête de l'arborescence, un bloc rappelle la base ouverte —
+l'établissement, l'année scolaire (« 2026-2027 ») et le nom de la base (« Emploi du temps »). Un clic
+ouvre la liste des bases auxquelles votre compte a accès, regroupées par établissement, la base
+ouverte cochée (avec une recherche au-delà de 7 bases) : choisir une autre base recharge
+l'application sur le même écran. Avec un compte local (identifiant et mot de passe propres à une
+base), seule la base ouverte apparaît : pour en ouvrir une autre, déconnectez-vous et connectez-vous
+avec le compte de cette base. Menu replié, le bloc se réduit à une pastille aux initiales de
+l'établissement. Si un autre onglet de votre navigateur ouvre une autre base, un bandeau orange
+l'indique et bloque les enregistrements dans cet onglet : cliquez sur **Revenir à cette base**.
+
+**Arborescence** (barre latérale, repliable via le bouton rond en haut, au bord du menu) : sous la
+base, l'entrée **Tableau de bord** (voir ci-dessous), puis trois groupes de
 premier niveau — **Emploi du temps**, **Pré-rentrée**, **Paramètres** — chacun dépliable/repliable
 en cliquant sur son en-tête. À l'intérieur, certaines entrées sont elles-mêmes des sous-groupes à
 onglets (ex. « Classes » → « Liste » / « Vœux et contraintes »), d'autres sont des écrans directs
@@ -226,11 +237,18 @@ Quatre écrans en lecture seule servent de destination aux points à traiter : *
 lancer l'assistant), **Emploi du temps › Qualité** et **Emploi du temps › Règles strictes
 enfreintes** (chaque cours placé qui enfreint une règle stricte, avec les règles en cause).
 
-**Pied de l'arborescence** : icônes pour changer de thème (clair/sombre/contraste), le nom de la
-base courante (cliquer dessus ouvre le sélecteur de base — utile si votre compte a accès à
-plusieurs bases), un lien « Console d'administration » (visible seulement si votre compte est
-administrateur — voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)),
-« Changer mon mot de passe », et « Se déconnecter ».
+**Barre du haut**, à droite : le bouton de l'**Assistant IA** (§ 13), le menu **Aide** et le menu de
+votre **compte** (pastille à vos initiales).
+
+- **Aide** : « Aide sur *l'écran affiché* » ouvre directement la section de ce guide qui en parle ;
+  puis le guide complet, le **forum d'entraide** (poser une question, proposer une idée) et les
+  **nouveautés** du site, dans un nouvel onglet. En bas du menu, **Copier** place dans le
+  presse-papiers la version de Skolastix, la base ouverte et votre navigateur : collez-les dans
+  votre message sur le forum, cela aide à vous répondre.
+- **Compte** : votre nom et votre adresse ; **Apparence** (Clair, Sombre, Contrasté — mémorisée sur
+  cet appareil) ; **Langue** (§ 2) ; Notifications, Installer l'application, « Changer mon mot de
+  passe » ; **Console d'administration** (visible seulement si votre compte est administrateur —
+  voir [superadmin_doc.md §7](superadmin_doc.md#7-console-dadministration)) ; « Se déconnecter ».
 
 ## 4. Paramétrer l'établissement (Étape 1)
 
