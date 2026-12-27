@@ -2380,7 +2380,7 @@ def _rust_ts(index, day_of_week, minutes_from_midnight, absolute_end_of_day=1440
     )
 
 
-def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, is_pinned=False, pedagogic_weight_total=0.0, is_full_class=False, detached_students=()):
+def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_id=None, period_mask=0, week_type="W", week_type_range=None, teacher_ids=(), non_teaching_staff_ids=(), division_ids=(), all_division_ids=(), leaf_classroom_ids=(), class_part_ids=(), forbid_break_overlap=False, original_timeslot_idx=None, is_pinned=False, pedagogic_weight_total=0.0, is_full_class=False, detached_students=(), move_penalized=False):
     """Construit un objet Course pour `klepsydrix_solver_py.score_course_placement`/
     `solve_course_placement` (voir `_rust_ts` ci-dessus pour pourquoi un `SimpleNamespace` plutôt
     qu'un tuple).
@@ -2404,6 +2404,8 @@ def _rust_course(id, timeslot_idx, duration_minutes=60, parent_id=None, subject_
         forbid_break_overlap=forbid_break_overlap,
         original_timeslot_idx=original_timeslot_idx, is_pinned=is_pinned, timeslot_idx=timeslot_idx,
         pedagogic_weight_total=pedagogic_weight_total,
+        # Gel souple (placement d'une sélection) — même défaut explicite que is_pinned (PyO3, sans défaut).
+        move_penalized=move_penalized,
         # [(student_id, begin_day, end_day)] — même défaut explicite que is_pinned (PyO3, sans défaut).
         detached_students=list(detached_students),
     )

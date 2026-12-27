@@ -577,6 +577,41 @@ pub fn stability_penalty() -> impl IncrementalConstraint<Schedule, HardMediumSof
         .named("Minimize timetable disruption")
 }
 
+/// Coût d'un déplacement de cours gelé souple, au niveau des objectifs — miroir de
+/// `course_placement_common.py::SOFT_FREEZE_MOVE_PENALTY` (même valeur, même justification :
+/// au-delà de tout gain d'objectif d'un seul déplacement, sous le niveau dur).
+pub const SOFT_FREEZE_MOVE_PENALTY: i64 = 100_000;
+/// Miroir de `course_placement_common.py::SOFT_FREEZE_UNPLACED_PENALTY` (niveau dur).
+pub const SOFT_FREEZE_UNPLACED_PENALTY: i64 = 1_000_000;
+
+/// Miroir de `constraints.py::frozen_course_unplaced` — gel souple : un cours `move_penalized` ne
+/// finit jamais non placé (il part non placé, voir `PlacementScope` côté Python, et la
+/// construction doit le remettre quelque part).
+pub fn frozen_course_unplaced() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::courses())
+        .filter(|course: &Course| course.move_penalized && course.timeslot_idx.is_none())
+        .penalize(HardMediumSoftScore::of_hard(SOFT_FREEZE_UNPLACED_PENALTY))
+        .named("Frozen course unplaced")
+}
+
+/// Miroir de `constraints.py::frozen_course_moved` — gel souple du placement d'une sélection : un
+/// cours `move_penalized` qui quitte son créneau ou sa semaine d'origine coûte
+/// `SOFT_FREEZE_MOVE_PENALTY` (medium). Le niveau dur domine toujours : déplacer des cours gelés
+/// pour placer un cours de plus est accepté, les déplacer pour un objectif ne l'est jamais. Un
+/// cours rendu non placé compte aussi comme déplacé (en plus de `penalize_unassigned_course`).
+pub fn frozen_course_moved() -> impl IncrementalConstraint<Schedule, HardMediumSoftScore> {
+    ConstraintFactory::<Schedule, HardMediumSoftScore>::new()
+        .for_each(Schedule::courses())
+        .filter(|course: &Course| {
+            course.move_penalized
+                && (course.timeslot_idx != course.original_timeslot_idx
+                    || course.week_type_choice_idx != course.original_week_type_choice_idx)
+        })
+        .penalize(HardMediumSoftScore::of_medium(SOFT_FREEZE_MOVE_PENALTY))
+        .named("Frozen course moved")
+}
+
 /// Miroir de `constraints.py::student_group_subject_variety` — auto-jointure de paire unique sur
 /// `Course` (comme `teacher_conflict`), filtrée ensuite sur `subject_id` ET `day_of_week` (les
 /// DEUX clés du `for_each_unique_pair(..., Joiners.equal(subject_id), Joiners.equal(day_of_week))`
@@ -4934,6 +4969,9 @@ pub fn define_constraints() -> impl ConstraintSet<Schedule, HardMediumSoftScore>
             site_change_moment(),
             // Règle 2.
             site_max_changes(),
+            // Gel souple du placement d'une sélection (spec.md, « Placer une sélection de cours »).
+            frozen_course_moved(),
+            frozen_course_unplaced(),
         ),
     )
 }

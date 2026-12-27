@@ -11,6 +11,7 @@ import { useLocalHeatmap } from './useLocalHeatmap';
 import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
 import { $gettext } from '../../i18n';
 import { notifyLocally } from '../../services/pwa';
+import { reportPlacement, takePlacementSnapshot, type PlacementSnapshot } from './placementReport';
 
 // État d'un calcul en cours, lu par SolverProgressOverlay.vue — que le calcul tourne sur le serveur
 // (sondage de GET /api/timetable/status) ou dans le navigateur (useClientSolve.ts).
@@ -71,26 +72,53 @@ const OPTIMIZE_PIPELINE_MUTATED_RESOURCES = ['courses', 'course_classroom_requir
 // immédiatement, et la couche de progression prend le relais ; les données sont rechargées une
 // fois le calcul RÉEL terminé (équivalent client de checkStatus() sur la transition SOLVING ->
 // fini côté serveur).
+// Placement d'une sélection (spec.md, « Placer une sélection de cours ») : photo des cours prise
+// avant le calcul, pour le bilan de fin (placementReport.ts). Calcul serveur : la photo attend dans
+// `serverPlacementCandidate` que l'assistant confirme le lancement (backgroundJobStarted), puis dans
+// `serverPlacementPending` la fin du calcul (checkStatus). Une demande refusée par le serveur
+// n'appelle jamais backgroundJobStarted : sa photo est écrasée par la demande suivante.
+let serverPlacementCandidate: PlacementSnapshot | null = null;
+let serverPlacementPending: PlacementSnapshot | null = null;
+
+async function snapshotSelection(rpc: string, kwargs: Record<string, any>): Promise<PlacementSnapshot | null> {
+  if (rpc !== 'rpc_start_course_placement' || !Array.isArray(kwargs.course_ids)) return null;
+  try {
+    return await takePlacementSnapshot(kwargs.course_ids, !!kwargs.soft_freeze);
+  } catch {
+    return null; // Pas de bilan, mais le calcul part quand même.
+  }
+}
+
 async function rpcOverride(rpc: string, kwargs: Record<string, any>): Promise<any> {
   const isOptimizePipeline = rpc === OPTIMIZE_PIPELINE_RPC;
   const entry = SOLVER_RPC[rpc];
   if (!isOptimizePipeline && !entry) return null;
   const mode = await api.fetchSolverMode();
-  if (mode.execution_mode !== 'client') return null;
+  const snapshot = await snapshotSelection(rpc, kwargs);
+  if (mode.execution_mode !== 'client') {
+    serverPlacementCandidate = snapshot;
+    return null;
+  }
 
   clientSolveActive.value = true;
   const mutatedResources = isOptimizePipeline ? OPTIMIZE_PIPELINE_MUTATED_RESOURCES : entry!.mutatedResources;
+  const courseIds = Array.isArray(kwargs.course_ids) ? kwargs.course_ids : undefined;
   const solvePromise = isOptimizePipeline
     ? clientSolve.runOptimizePipeline(kwargs.max_compute_seconds, kwargs.max_no_progress_seconds, kwargs.replace_rooms_with_groups)
-    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target, Array.isArray(kwargs.course_ids) ? kwargs.course_ids : undefined);
+    : clientSolve.runSolve(entry!.kind, kwargs.optimize_target, courseIds, {
+      maxNoProgressSeconds: kwargs.max_no_progress_seconds, softFreeze: !!kwargs.soft_freeze,
+    });
 
   solvePromise
     // Calcul dans le navigateur : l'onglet prévient lui-même s'il n'est pas au premier plan (le
     // serveur n'en sait rien) — architecture.md § 32.E.
-    .then(({ cancelled }) => notifyLocally(
-      cancelled ? 'solver_stopped' : 'solver_done', 'Skolastix',
-      cancelled ? $gettext('Calcul arrêté.') : $gettext('Calcul terminé.'),
-    ))
+    .then(({ cancelled }) => {
+      if (snapshot) void reportPlacement(snapshot, host.notify);
+      return notifyLocally(
+        cancelled ? 'solver_stopped' : 'solver_done', 'Skolastix',
+        cancelled ? $gettext('Calcul arrêté.') : $gettext('Calcul terminé.'),
+      );
+    })
     .catch((err: any) => {
       host.notify('error', err?.message || $gettext('Erreur pendant la résolution.'));
       void notifyLocally('solver_failed', 'Skolastix', $gettext('Le calcul a échoué.'));
@@ -128,6 +156,10 @@ async function checkStatus() {
       if (host.loading.value) {
         host.loading.value = false;
         host.reloadData();
+        if (serverPlacementPending) {
+          void reportPlacement(serverPlacementPending, host.notify);
+          serverPlacementPending = null;
+        }
       }
       solverIsQueued.value = false;
       solverProgress.value = null;
@@ -167,6 +199,8 @@ async function checkStatus() {
 // navigateur. Le chemin client gère déjà entièrement sa propre fin (voir rpcOverride).
 function backgroundJobStarted() {
   if (!clientSolveActive.value) {
+    serverPlacementPending = serverPlacementCandidate;
+    serverPlacementCandidate = null;
     host.loading.value = true;
     checkStatus();
   }

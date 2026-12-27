@@ -5640,6 +5640,52 @@ l'utilisent toutes les deux (`is_movable`) :
 - `write_back` ne réécrit jamais un cours hors périmètre (filet de sécurité, indépendant de toute
   garantie interne au moteur).
 
+**Gel souple** (`soft_freeze`, case de l'assistant). Un cours placé hors sélection de
+l'établissement (et non épinglé) n'est plus épinglé mais `move_penalized` : la contrainte
+« Frozen course moved » lui coûte `SOFT_FREEZE_MOVE_PENALTY` (100 000, niveau moyen) s'il quitte son
+créneau ou sa semaine d'origine, et « Frozen course unplaced » `SOFT_FREEZE_UNPLACED_PENALTY`
+(1 000 000, niveau dur) s'il finit non placé — les deux dans SolverForge (`constraints.rs`, 3ᵉ
+groupe du tuple de contraintes, les deux premiers étant pleins) et Timefold (`constraints.py`), mêmes
+constantes. Le niveau dur domine toujours : déplacer pour placer un cours de plus est accepté ;
+déplacer pour un objectif ne l'est jamais. Quatre choix, chacun imposé par un essai :
+- **deux passes** : le gel souple lance d'abord une passe stricte (cours gelés épinglés), puis la
+  passe souple seulement s'il reste des cours sélectionnés non placés (`selection_has_unplaced`).
+  Calcul serveur : deux phases, la seconde conditionnelle (`run_if(db)`, lu par
+  `_run_job_phases`, `total_steps` = 2) ; navigateur : `useClientSolve.runSolve` enchaîne les deux
+  aller-retours `problem`/`result` (`selectionHasUnplaced` sur le résultat de la première). Une
+  passe souple seule échouait sur SolverForge là où la passe stricte réussit (deux cours en
+  quinzaine sur un même créneau : 5 échecs sur 6), et quand la passe stricte place tout, aucun
+  cours non sélectionné n'a bougé, garanti ;
+- **point de départ des cours gelés souples, propre à chaque moteur** :
+  - SolverForge (défaut, seul moteur du navigateur) : ils partent **à leur place**, et sa recherche
+    locale sait faire de la place. Partis non placés, sa construction « first fit » prenait le
+    premier créneau venu (tout vaut mieux que la pénalité d'un cours gelé non placé), conflits
+    compris, et la recherche locale, partie de scores très bas, ne s'en remettait pas — constaté
+    dans le navigateur sur le jeu de démo (deux cours d'une même classe sur le même créneau) ;
+  - Timefold : ils partent **non placés** (son adaptateur ; créneau d'origine dans
+    `original_timeslot_id`), la sélection en tête de la liste. Laissés à leur place, ils ne
+    bougeaient jamais : faire de la place commence par un pas qui dégrade le score, que sa
+    recherche locale refuse. Sa construction, qui choisit le meilleur créneau de chaque cours, les
+    reconstruit après la sélection : chacun retrouve sa place si elle est libre ;
+- **pas d'arrêt à la première solution faisable** en gel souple : elle peut porter un déplacement
+  inutile de cours gelé (Timefold : la sélection a pris son créneau alors qu'un autre était libre),
+  et seule la recherche locale le remet en place. L'arrêt est donc « sans amélioration » ;
+- **`write_back` ne retire jamais un cours gelé souple** de la grille (filet de sécurité derrière
+  la pénalité dure).
+
+Arrêt « sans amélioration » d'une sélection (`max_no_progress_seconds`, réglé dans l'assistant,
+défaut `SELECTION_DEFAULT_MAX_NO_PROGRESS_SECONDS` = 30 s, borné par
+`course_placement_ceiling_seconds`) : `TerminationPolicy.unimproved_spent_limit_seconds`, combiné
+à la première solution faisable en gel strict. Côté Timefold, `_termination.py` ajoute ce troisième
+critère à la composition « OU » ; côté navigateur, le Worker le suit déjà d'un paquet à l'autre.
+
+**Bilan de fin de calcul** (`frontend/src/modules/timetable_solver/placementReport.ts`) : une photo
+des cours (créneau et semaine) est prise avant le lancement, dans `solver.ts::rpcOverride`, puis
+comparée aux cours relus à la fin — à la fin du Worker en mode navigateur, à la fin du calcul suivi
+par `checkStatus` en mode serveur (la photo n'y devient « en attente » qu'une fois le lancement
+confirmé par `backgroundJobStarted`). Même code pour les deux modes, aucun champ de plus côté
+serveur.
+
 `movable_selected_course_ids` refuse une sélection sans cours déplaçable (tous épinglés). Elle est
 appelée par les deux chemins : la méthode de l'assistant (calcul sur le serveur, `course_ids` dans
 la demande enregistrée, puis la phase) et `GET /api/solver/COURSE_PLACEMENT/problem?course_ids=…`

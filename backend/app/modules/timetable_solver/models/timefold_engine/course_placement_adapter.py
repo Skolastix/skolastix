@@ -52,7 +52,8 @@ def _half_board_days(data) -> list:
     return days
 
 
-def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None) -> PlanningTimetable:
+def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None,
+                                    soft_freeze: bool = False) -> PlanningTimetable:
     """
     Domaine COURSE_PLACEMENT (voir plan salles §2) : ne résout que timeslot/week_type. La salle
     n'est pas une PlanningVariable ; elle devient une ressource contrainte via
@@ -64,7 +65,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
     cette fonction ne fait plus qu'une conversion champ à champ, strictement mécanique, des DTOs
     neutres vers les types Timefold — aucune règle métier nouvelle ici.
     """
-    data = gather_course_placement_data(db, school_id, course_ids)
+    data = gather_course_placement_data(db, school_id, course_ids, soft_freeze)
 
     # Demi-pension (BR-006) : fenêtres à plat [début, fin, masque des jours, ...], comme
     # `impl From<ScheduleInput> for Schedule` côté Rust (domain.rs) — mêmes données, même règle.
@@ -126,11 +127,16 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             teachers=[teachers_map[tid] for tid in c.teacher_ids if tid in teachers_map],
             non_teaching_staffs=[non_teaching_staffs_map[sid] for sid in c.non_teaching_staff_ids if sid in non_teaching_staffs_map],
             divisions=[divisions_map[did] for did in c.division_ids if did in divisions_map],
-            timeslot=timeslots_map.get(c.timeslot_id) if c.timeslot_id else None,
+            # Gel souple : un cours gelé souple part NON placé pour Timefold (son créneau d'origine
+            # reste dans original_timeslot_id) — sinon sa recherche locale ne le déplace jamais,
+            # voir course_placement_common.py::PlacementScope.
+            timeslot=timeslots_map.get(c.timeslot_id) if c.timeslot_id and not c.move_penalized else None,
             leaf_classroom_ids=c.leaf_classroom_ids,
             is_pinned=c.is_pinned,
             forbid_break_overlap=c.forbid_break_overlap,
             original_timeslot_id=c.original_timeslot_id,
+            original_week_type=c.week_type,
+            move_penalized=c.move_penalized,
             parent_id=c.parent_id,
             pedagogic_weight_total=c.pedagogic_weight_total,
             week_type=c.week_type,
@@ -209,7 +215,7 @@ def _get_solver_factory():
     return _SOLVER_FACTORY_CACHE
 
 
-def _write_back_course_placement(db, school_id, solution, course_ids=None):
+def _write_back_course_placement(db, school_id, solution, course_ids=None, soft_freeze: bool = False):
     """Implémentation Timefold de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
     traduire `solution.courses` (liste de `PlanningCourse`) vers la forme commune `{course_id:
     (timeslot_id réel ou None, week_type)}`, puis délègue à `write_back_course_placement_
@@ -219,7 +225,7 @@ def _write_back_course_placement(db, school_id, solution, course_ids=None):
     ne résout plus que timeslot/week_type (voir plan salles §2), l'attribution des salles précises
     est du ressort du domaine CLASSROOM_ASSIGNMENT (classroom_assignment_adapter.py)."""
     assignments = {pc.id: (pc.timeslot.id if pc.timeslot else None, pc.week_type) for pc in solution.courses}
-    write_back_course_placement_assignments(db, school_id, assignments, course_ids)
+    write_back_course_placement_assignments(db, school_id, assignments, course_ids, soft_freeze)
 
 
 def _run_solve(problem, policy: TerminationPolicy, on_progress, on_started):

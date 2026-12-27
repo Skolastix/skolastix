@@ -42,7 +42,9 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
       Fiche T — fait le 2026-12-25, dans les deux moteurs (`spec.md`, BR-007)
     - Placer une sélection de cours (le reste gelé), depuis le menu « Actions » de la liste des
       cours — fait le 2026-12-27, dans les deux moteurs et dans le navigateur (`spec.md`,
-      « Placer une sélection de cours » ; `architecture.md` § 26.D, `PlacementScope`)
+      « Placer une sélection de cours » ; `architecture.md` § 26.D, `PlacementScope`) ; complété
+      le même jour du gel souple (déplacer d'autres cours seulement s'il le faut), d'un arrêt
+      « sans amélioration » réglable et d'un bilan de fin de calcul
     - *Proposé, à valider* : placer d'abord les cours les plus contraints lors de la construction
       de la solution initiale (tri par difficulté, « First Fit Decreasing »), à mesurer sur des
       jeux d'essai avant toute adoption. C'est l'équivalent, dans le moteur, du conseil d'EDT de

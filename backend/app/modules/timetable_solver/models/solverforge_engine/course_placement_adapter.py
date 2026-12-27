@@ -67,9 +67,10 @@ class SolverForgeCoursePlacementSolution:
     soft_score: int
 
 
-def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None) -> SolverForgeCoursePlacementProblem:
-    # course_ids : périmètre du calcul (PlacementScope, course_placement_common.py).
-    data = gather_course_placement_data(db, school_id, course_ids)
+def _build_course_placement_problem(db: Session, school_id: Optional[int] = None, course_ids=None,
+                                    soft_freeze: bool = False) -> SolverForgeCoursePlacementProblem:
+    # course_ids/soft_freeze : périmètre du calcul (PlacementScope, course_placement_common.py).
+    data = gather_course_placement_data(db, school_id, course_ids, soft_freeze)
 
     timeslot_id_by_index = [t.id for t in data.timeslots]
     index_by_timeslot_id = {t.id: i for i, t in enumerate(data.timeslots)}
@@ -96,6 +97,7 @@ def _build_course_placement_problem(db: Session, school_id: Optional[int] = None
             is_full_class=c.is_full_class, forbid_break_overlap=c.forbid_break_overlap,
             original_timeslot_idx=index_by_timeslot_id.get(c.original_timeslot_id),
             is_pinned=c.is_pinned,
+            move_penalized=c.move_penalized,
             timeslot_idx=index_by_timeslot_id.get(c.timeslot_id),
             pedagogic_weight_total=c.pedagogic_weight_total,
         )
@@ -327,7 +329,8 @@ def _run_solve(problem: SolverForgeCoursePlacementProblem, policy: TerminationPo
     )
 
 
-def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlacementSolution, course_ids=None):
+def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlacementSolution, course_ids=None,
+                                 soft_freeze: bool = False):
     """Implémentation SolverForge de `SolverEngine.write_back` (engine_protocol.py) — ne fait que
     traduire `solution.assignments` (dict indexé par `timeslot_idx`, espace interne Rust) vers la
     forme commune `{course_id: (timeslot_id réel ou None, week_type)}` via `timeslot_id_by_index`,
@@ -338,7 +341,7 @@ def _write_back_course_placement(db, school_id, solution: SolverForgeCoursePlace
         course_id: (solution.timeslot_id_by_index[timeslot_idx] if timeslot_idx is not None else None, week_type)
         for course_id, (timeslot_idx, week_type) in solution.assignments.items()
     }
-    write_back_course_placement_assignments(db, school_id, assignments, course_ids)
+    write_back_course_placement_assignments(db, school_id, assignments, course_ids, soft_freeze)
 
 
 def _calculate_course_heatmap_solverforge(db: Session, course_id: int, school_id: Optional[int] = None) -> dict:

@@ -40,6 +40,7 @@ fn minimal_course(id: usize, timeslot_idx: Option<usize>) -> Course {
         division_ids: vec![], all_division_ids: vec![], leaf_classroom_ids: vec![],
         class_part_ids: vec![], is_full_class: false, forbid_break_overlap: false,
         pedagogic_weight_total_x10: 0, original_timeslot_idx: timeslot_idx, is_pinned: false,
+        move_penalized: false, original_week_type_choice_idx: Some(0),
         timeslot_idx,
     }
 }

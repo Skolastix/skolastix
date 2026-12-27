@@ -913,7 +913,23 @@ automatiquement la sélection**. Le même assistant s'ouvre, avec le rappel « P
 sélectionnées ». Seuls les cours cochés peuvent bouger, y compris ceux déjà placés ; tous les
 autres restent exactement où ils sont, et les cours non placés qui ne sont pas cochés restent non
 placés. Un cours épinglé reste à sa place même s'il est coché, et cocher le cours enfant d'un cours
-composé revient à cocher le cours composé. Quelques usages :
+composé revient à cocher le cours composé.
+
+L'assistant propose deux réglages pour une sélection :
+- **Arrêt si aucune amélioration pendant (secondes)**, 30 par défaut : si la sélection ne peut pas
+  être entièrement placée, le calcul s'arrête au bout de ce délai sans progrès, au lieu d'aller
+  jusqu'au plafond de 5 minutes ;
+- **Déplacer d'autres cours si c'est nécessaire pour placer la sélection** : sans cette case, un
+  cours coché qui ne trouve pas de place parmi les cours déjà posés reste non placé, même si un
+  placement complet l'aurait placé en décalant d'autres cours. Avec la case, le calcul peut décaler
+  des cours non cochés, mais seulement quand c'est indispensable pour placer un cours de plus —
+  jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais, et aucun cours non
+  coché n'est retiré de la grille.
+
+À la fin du calcul, un message indique les cours cochés qui n'ont pas pu être placés et, si vous
+avez coché la case, le nombre de cours non cochés qui ont été déplacés.
+
+Quelques usages :
 - placer des cours ajoutés en cours d'année sans déranger le reste de l'emploi du temps ;
 - poser d'abord une ossature (alignements, options), la vérifier, l'épingler, puis placer le reste ;
 - replacer les cours d'une classe après les avoir retirés de la grille.

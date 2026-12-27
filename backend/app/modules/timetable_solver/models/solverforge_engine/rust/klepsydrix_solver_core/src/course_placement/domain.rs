@@ -396,6 +396,13 @@ pub struct Course {
     // raisonnement que `Preference::timeslot_idx` (voir plus haut) : le mapping id BDD -> index
     // reste un détail du futur `build_problem` réel (§2.1.b, pas encore écrit).
     pub original_timeslot_idx: Option<usize>,
+    // Gel souple (placement d'une sélection, `course_placement_common.py::PlacementScope.
+    // soft_freeze`) : un cours hors sélection, non épinglé, qui coûte `SOFT_FREEZE_MOVE_PENALTY`
+    // s'il quitte son créneau ou sa semaine d'origine (`frozen_course_moved`, constraints.rs).
+    // `original_week_type_choice_idx` : la semaine de départ, figée à la conversion depuis
+    // l'entrée (`impl From<CourseInput> for Course`), jamais fournie par l'appelant.
+    pub move_penalized: bool,
+    pub original_week_type_choice_idx: Option<usize>,
     // Verrouillage (plan_migration_multi_solver.md, annexe) — `#[planning_pin]` EST un mécanisme
     // natif de `solverforge`, exactement l'équivalent du `@PlanningPin` de Timefold : un champ
     // ainsi marqué gèle TOUTES les variables de planification de l'entité (ici `timeslot_idx` ET
@@ -838,6 +845,9 @@ pub struct CourseInput {
     pub forbid_break_overlap: bool,
     pub original_timeslot_idx: Option<usize>,
     pub is_pinned: bool,
+    // Absent d'un ancien bundle JSON : pas de gel souple.
+    #[serde(default)]
+    pub move_penalized: bool,
     pub timeslot_idx: Option<usize>,
     pub pedagogic_weight_total: f64,
 }
@@ -867,6 +877,8 @@ impl From<CourseInput> for Course {
             is_full_class: c.is_full_class,
             forbid_break_overlap: c.forbid_break_overlap,
             original_timeslot_idx: c.original_timeslot_idx,
+            move_penalized: c.move_penalized,
+            original_week_type_choice_idx: week_type_choice_idx,
             is_pinned: c.is_pinned,
             timeslot_idx: c.timeslot_idx,
             pedagogic_weight_total_x10: (c.pedagogic_weight_total * 10.0).round() as i64,

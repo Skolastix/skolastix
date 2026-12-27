@@ -21,7 +21,7 @@ msgstr "Automatic timetable calculation"
 msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
 msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
 
-#: backend/app/modules/timetable_solver/models/course_placement_common.py:236
+#: backend/app/modules/timetable_solver/models/course_placement_common.py:286
 msgid "Aucun cours à déplacer dans la sélection : les cours sélectionnés sont tous épinglés."
 msgstr "No course to move in the selection: all the selected courses are pinned."
 
@@ -59,8 +59,8 @@ msgstr "{kind}: the calculation was interrupted."
 
 #: backend/app/modules/timetable_solver/models/executor.py:53
 #: backend/app/modules/timetable_solver/ui.json:2
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:39
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:44
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:55
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:60
 msgid "Placement automatique"
 msgstr "Automatic placement"
 
@@ -289,22 +289,22 @@ msgstr "Rules broken"
 msgid "Contraintes"
 msgstr "Constraints"
 
-#: backend/app/modules/timetable_solver/solver_routes.py:102
+#: backend/app/modules/timetable_solver/solver_routes.py:113
 msgid "OPTIMIZE_COURSE_PLACEMENT exige max_compute_seconds et max_no_progress_seconds en query params."
 msgstr "OPTIMIZE_COURSE_PLACEMENT requires max_compute_seconds and max_no_progress_seconds as query params."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:143
+#: backend/app/modules/timetable_solver/solver_routes.py:155
 #, python-brace-format
 msgid "Liste de cours illisible : {raw!r}."
 msgstr "Unreadable course list: {raw!r}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:156
-#: backend/app/modules/timetable_solver/solver_routes.py:195
+#: backend/app/modules/timetable_solver/solver_routes.py:168
+#: backend/app/modules/timetable_solver/solver_routes.py:207
 #, python-brace-format
 msgid "Domaine solveur inconnu ou non WASM-portable : {kind!r}."
 msgstr "Unknown solver domain or domain not portable to WASM: {kind!r}."
 
-#: backend/app/modules/timetable_solver/solver_routes.py:201
+#: backend/app/modules/timetable_solver/solver_routes.py:213
 #, python-brace-format
 msgid "Champ manquant dans le corps de la requête : {error}."
 msgstr "Missing field in the request body: {error}."
@@ -383,19 +383,41 @@ msgstr "Minimise class movements"
 msgid "Priorité de continuité invalide."
 msgstr "Invalid continuity priority."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:71
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:44
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:78
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:31
+#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:57
+msgid "Arrêt si aucune amélioration pendant (secondes)"
+msgstr "Stop if no improvement for (seconds)"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:48
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:80
+msgid "Déplacer d'autres cours si c'est nécessaire pour placer la sélection"
+msgstr "Move other courses if needed to place the selection"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:49
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:81
+msgid "Les cours non sélectionnés ne bougent que si cela permet de placer un cours de plus, jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais."
+msgstr "Unselected courses only move if this places one more course, never to improve a timetable. Pinned courses never move."
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:102
 msgid "Voulez-vous placer automatiquement l'ensemble des cours non placés ?"
 msgstr "Do you want to automatically place all the unplaced courses?"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:73
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:104
 msgid "Voulez-vous placer automatiquement les cours sélectionnés ?"
 msgstr "Do you want to automatically place the selected courses?"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:75
-msgid "Seuls ces cours peuvent être déplacés, y compris ceux déjà placés. Les cours épinglés restent à leur place, et tous les autres cours de l'emploi du temps sont gelés."
-msgstr "Only these courses can be moved, including those already placed. Pinned courses stay where they are, and all the other courses of the timetable are frozen."
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:106
+msgid "Seuls ces cours peuvent être déplacés, y compris ceux déjà placés. Les cours épinglés restent à leur place, et tous les autres cours de l'emploi du temps sont gelés, sauf si vous autorisez ci-dessous à les déplacer quand c'est nécessaire."
+msgstr "Only these courses can be moved, including those already placed. Pinned courses stay where they are, and all the other courses of the timetable are frozen, unless you allow below to move them when needed."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:103
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:137
+#, python-brace-format
+msgid "L'arrêt sans amélioration doit être compris entre 1 et {ceiling} secondes."
+msgstr "The no-improvement stop must be between 1 and {ceiling} seconds."
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:152
 msgid "Placer automatiquement la sélection"
 msgstr "Automatically place the selection"
 
@@ -403,11 +425,6 @@ msgstr "Automatically place the selection"
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:56
 msgid "Durée de calcul maximale (secondes)"
 msgstr "Maximum calculation time (seconds)"
-
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:31
-#: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:57
-msgid "Arrêt si aucune amélioration pendant (secondes)"
-msgstr "Stop if no improvement for (seconds)"
 
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:34
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:58

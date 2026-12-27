@@ -14,6 +14,7 @@ from timefold.solver.domain import (
     PlanningPin,
 )
 from timefold.solver.score import constraint_provider, ConstraintFactory, Joiners, Constraint, HardMediumSoftScore
+from backend.app.modules.timetable_solver.models.course_placement_common import SOFT_FREEZE_MOVE_PENALTY, SOFT_FREEZE_UNPLACED_PENALTY
 
 # Patch PlanningScore to enforce HardSoftLongScore type in Java layer
 # to avoid translation type issues in JPype/Timefold
@@ -329,6 +330,10 @@ class PlanningCourse:
     is_pinned: Annotated[bool, PlanningPin] = False
     forbid_break_overlap: bool = False
     original_timeslot_id: typing.Optional[int] = None
+    # Gel souple (course_placement_common.py, PlacementScope.soft_freeze) : semaine d'origine, et
+    # pénalité « Frozen course moved » si le cours quitte son créneau ou sa semaine d'origine.
+    original_week_type: typing.Optional[str] = None
+    move_penalized: bool = False
     parent_id: typing.Optional[int] = None
     pedagogic_weight_total: float = 0.0
     # `classroom` n'est plus une @PlanningVariable de ce domaine (COURSE_PLACEMENT) — la salle
@@ -431,6 +436,8 @@ def define_constraints(constraint_factory: ConstraintFactory) -> list[Constraint
         course_day_overflow(constraint_factory),
         course_break_overlap(constraint_factory),
         stability_penalty(constraint_factory),
+        frozen_course_moved(constraint_factory),
+        frozen_course_unplaced(constraint_factory),
         student_group_subject_variety(constraint_factory),
         teacher_time_efficiency(constraint_factory),
         division_time_efficiency(constraint_factory),
@@ -877,6 +884,31 @@ def stability_penalty(constraint_factory: ConstraintFactory) -> Constraint:
         .filter(lambda course: course.original_timeslot_id is not None and course.timeslot is not None and course.original_timeslot_id != (course.timeslot.id if course.timeslot is not None else -1))
         .penalize(HardMediumSoftScore.ONE_SOFT)
         .as_constraint("Minimize timetable disruption")
+    )
+
+def frozen_course_moved(constraint_factory: ConstraintFactory) -> Constraint:
+    """Gel souple (placement d'une sélection, PlacementScope.soft_freeze) : un cours hors sélection
+    qui quitte son créneau ou sa semaine d'origine coûte SOFT_FREEZE_MOVE_PENALTY au niveau des
+    objectifs — jamais rentable pour un objectif, toujours accepté pour placer un cours de plus
+    (niveau dur). Miroir de `constraints.rs::frozen_course_moved`."""
+    return (
+        constraint_factory.for_each_including_unassigned(PlanningCourse)
+        .filter(lambda course: course.move_penalized and (
+            (course.timeslot.id if course.timeslot is not None else None) != course.original_timeslot_id
+            or course.week_type != course.original_week_type))
+        .penalize(HardMediumSoftScore.of_medium(SOFT_FREEZE_MOVE_PENALTY))
+        .as_constraint("Frozen course moved")
+    )
+
+def frozen_course_unplaced(constraint_factory: ConstraintFactory) -> Constraint:
+    """Gel souple : un cours hors sélection ne finit jamais non placé — SOFT_FREEZE_UNPLACED_PENALTY
+    au niveau dur, bien au-delà d'une infraction à une règle stricte. Miroir de
+    `constraints.rs::frozen_course_unplaced`."""
+    return (
+        constraint_factory.for_each_including_unassigned(PlanningCourse)
+        .filter(lambda course: course.move_penalized and course.timeslot is None)
+        .penalize(HardMediumSoftScore.of_hard(SOFT_FREEZE_UNPLACED_PENALTY))
+        .as_constraint("Frozen course unplaced")
     )
 
 # teacher_room_stability supprimée — dépendait de `classroom`, plus une PlanningVariable ici.

@@ -413,6 +413,12 @@ def _run_job_phases(db, db_session, school_id, slug, kind, phases, state=None):
             if state.is_stop_requested(slug):
                 break
 
+            # Phase conditionnelle (`run_if(db)`, ex. la passe souple du placement d'une sélection,
+            # utile seulement si la passe stricte a laissé des cours sélectionnés non placés).
+            run_if = phase.get("run_if")
+            if run_if is not None and not run_if(db):
+                continue
+
             mutation_before = phase.get("mutation_before")
             if mutation_before is not None:
                 mutation_before(db)
