@@ -53,123 +53,123 @@ msgstr "Success"
 msgid "Fermer"
 msgstr "Close"
 
-#: src/App.vue:374 src/App.vue:932
+#: src/App.vue:375 src/App.vue:935
 msgid "Modifier l'élément"
 msgstr "Edit the item"
 
-#: src/App.vue:374 src/App.vue:898
+#: src/App.vue:375 src/App.vue:901
 msgid "Ajouter un élément"
 msgstr "Add an item"
 
-#: src/App.vue:632
+#: src/App.vue:635
 msgid "Erreur lors du chargement des ressources"
 msgstr "Error loading the resources"
 
-#: src/App.vue:1029
+#: src/App.vue:1032
 msgid "Aucun champ modifié n'a été détecté."
 msgstr "No modified field was detected."
 
-#: src/App.vue:1055
+#: src/App.vue:1058
 msgid "Ressources modifiées en masse avec succès !"
 msgstr "Resources successfully modified in bulk!"
 
-#: src/App.vue:1076 src/App.vue:1978
+#: src/App.vue:1079 src/App.vue:1981
 msgid "Ressource modifiée avec succès !"
 msgstr "Resource successfully modified!"
 
-#: src/App.vue:1117 src/App.vue:1978
+#: src/App.vue:1120 src/App.vue:1981
 msgid "Ressource créée avec succès !"
 msgstr "Resource successfully created!"
 
-#: src/App.vue:1149
+#: src/App.vue:1152
 msgid "Impossible d'enregistrer la ressource."
 msgstr "Unable to save the resource."
 
-#: src/App.vue:1174 src/App.vue:1632
+#: src/App.vue:1177 src/App.vue:1635
 msgid "Élément créé directement !"
 msgstr "Item created directly!"
 
-#: src/App.vue:1192 src/App.vue:1644
+#: src/App.vue:1195 src/App.vue:1647
 msgid "Élément mis à jour directement !"
 msgstr "Item updated directly!"
 
-#: src/App.vue:1199 src/App.vue:1650
+#: src/App.vue:1202 src/App.vue:1653
 msgid "Échec de l'enregistrement en ligne."
 msgstr "Inline save failed."
 
-#: src/App.vue:1226
+#: src/App.vue:1229
 msgid "cet élément"
 msgstr "this item"
 
-#: src/App.vue:1282
+#: src/App.vue:1285
 msgid "Suppression de %{count} éléments"
 msgstr "Deleting %{count} items"
 
-#: src/App.vue:1283
+#: src/App.vue:1286
 msgid "Suppression de %{name}"
 msgstr "Deleting %{name}"
 
-#: src/App.vue:1283
+#: src/App.vue:1286
 msgid "la ressource"
 msgstr "the resource"
 
-#: src/App.vue:1303
+#: src/App.vue:1306
 msgid "%{count} éléments supprimés et séances dépositionnées avec succès !"
 msgstr "%{count} items deleted and sessions unplaced successfully!"
 
-#: src/App.vue:1304
+#: src/App.vue:1307
 msgid "Ressource supprimée et séances dépositionnées avec succès !"
 msgstr "Resource deleted and lessons unplaced successfully!"
 
-#: src/App.vue:1314
+#: src/App.vue:1317
 msgid ""
 "Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est "
 "irréversible."
 msgstr ""
 "Do you really want to delete these %{count} items? This cannot be undone."
 
-#: src/App.vue:1315
+#: src/App.vue:1318
 msgid ""
 "Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
 msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
 
-#: src/App.vue:1321
+#: src/App.vue:1324
 msgid "%{count} éléments supprimés avec succès !"
 msgstr "%{count} items deleted successfully!"
 
-#: src/App.vue:1322
+#: src/App.vue:1325
 msgid "Ressource supprimée avec succès !"
 msgstr "Resource successfully deleted!"
 
-#: src/App.vue:1364
+#: src/App.vue:1367
 msgid "%{count} éléments dupliqués."
 msgstr "%{count} items duplicated."
 
-#: src/App.vue:1365
+#: src/App.vue:1368
 msgid "Élément dupliqué."
 msgstr "Item duplicated."
 
-#: src/App.vue:1377
+#: src/App.vue:1380
 msgid "Impossible de dupliquer."
 msgstr "Could not duplicate."
 
-#: src/App.vue:1391
+#: src/App.vue:1394
 msgid "Échec de l'opération de suppression."
 msgstr "Deletion failed."
 
-#: src/App.vue:1567
+#: src/App.vue:1570
 msgid "Erreur lors du chargement de la liste détaillée"
 msgstr "Error loading the detailed list"
 
-#: src/App.vue:1940 src/App.vue:1943
+#: src/App.vue:1943 src/App.vue:1946
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: src/App.vue:1954
+#: src/App.vue:1957
 msgid "Créer : %{screen}"
 msgstr "Create: %{screen}"
 
-#: src/App.vue:1983 src/components/GenericListModal.vue:371
+#: src/App.vue:1986 src/components/GenericListModal.vue:371
 #: src/components/widgets/Many2ManyOrderedList.vue:506
 #: src/components/widgets/Many2ManyOrderedList.vue:607
 #: src/components/widgets/Many2ManyOrderedList.vue:633
@@ -177,7 +177,7 @@ msgstr "Create: %{screen}"
 msgid "Échec de l'enregistrement."
 msgstr "Failed to save."
 
-#: src/App.vue:2030
+#: src/App.vue:2034
 msgid ""
 "Le module « %{module} » attend des composants absents de cette interface (%"
 "{missing}). Recompiler l'interface avec ces dossiers frontend."
@@ -185,7 +185,7 @@ msgstr ""
 "The module “%{module}” expects components that are missing from this "
 "interface (%{missing}). Rebuild the interface with these frontend folders."
 
-#: src/App.vue:2072
+#: src/App.vue:2076
 msgid ""
 "Les données ont été modifiées entre-temps (ex: une résolution automatique "
 "vient de se terminer). Votre action n'a pas été appliquée — les données à "
@@ -195,7 +195,7 @@ msgstr ""
 "finished). Your action was not applied — the up-to-date data has been "
 "reloaded, please try again."
 
-#: src/App.vue:2074
+#: src/App.vue:2078
 msgid ""
 "Les données ont été mises à jour en arrière-plan (ex: une résolution "
 "automatique vient de se terminer) et ont été rechargées."
@@ -444,7 +444,7 @@ msgstr "%{count} row(s) exported: the selection, or the whole displayed list."
 msgid "Aucune ligne à exporter."
 msgstr "No row to export."
 
-#: src/components/DataExportDialog.vue:94 src/components/GenericList.vue:1514
+#: src/components/DataExportDialog.vue:94 src/components/GenericList.vue:1515
 msgid "Exporter"
 msgstr "Export"
 
@@ -465,7 +465,7 @@ msgstr "Could not save the export template."
 msgid "Impossible de supprimer le modèle."
 msgstr "Could not delete the template."
 
-#: src/components/DataExportDialog.vue:296 src/components/GenericList.vue:1725
+#: src/components/DataExportDialog.vue:296 src/components/GenericList.vue:1744
 #: src/services/api.ts:653
 msgid "Erreur lors de l'export."
 msgstr "Export failed."
@@ -568,7 +568,7 @@ msgstr ""
 msgid "Les champs marqués d'un astérisque (*) sont obligatoires."
 msgstr "Fields marked with an asterisk (*) are required."
 
-#: src/components/GenericForm.vue:245 src/components/GenericList.vue:1578
+#: src/components/GenericForm.vue:245 src/components/GenericList.vue:1581
 #: src/components/widgets/ReportPrintMenu.vue:26
 msgid "Imprimer"
 msgstr "Print"
@@ -747,35 +747,35 @@ msgstr "Last page"
 msgid "Importer des données"
 msgstr "Import data"
 
-#: src/components/GenericList.vue:1512
+#: src/components/GenericList.vue:1513
 msgid "Importer / Exporter"
 msgstr "Import / Export"
 
-#: src/components/GenericList.vue:1514
+#: src/components/GenericList.vue:1515
 msgid "Importer"
 msgstr "Import"
 
-#: src/components/GenericList.vue:1522
+#: src/components/GenericList.vue:1523
 msgid "Exporter (Excel, .xlsx)"
 msgstr "Export (Excel, .xlsx)"
 
-#: src/components/GenericList.vue:1523
+#: src/components/GenericList.vue:1524
 msgid "Exporter (LibreOffice, .ods)"
 msgstr "Export (LibreOffice, .ods)"
 
-#: src/components/GenericList.vue:1524
+#: src/components/GenericList.vue:1525
 msgid "Exporter (CSV)"
 msgstr "Export (CSV)"
 
-#: src/components/GenericList.vue:1525
+#: src/components/GenericList.vue:1526
 msgid "Exporter en choisissant les colonnes…"
 msgstr "Export with chosen columns…"
 
-#: src/components/GenericList.vue:1528
+#: src/components/GenericList.vue:1529
 msgid "Exporter pour réimporter (Excel, .xlsx)"
 msgstr "Export for re-import (Excel, .xlsx)"
 
-#: src/components/GenericList.vue:1529
+#: src/components/GenericList.vue:1530
 msgid ""
 "Avec la colonne « id » et les relations par identifiant : modifiez le "
 "fichier, puis réimportez-le pour mettre à jour ces lignes."
@@ -783,126 +783,130 @@ msgstr ""
 "With the \"id\" column and relations by identifier: edit the file, then re-"
 "import it to update these rows."
 
-#: src/components/GenericList.vue:1534
+#: src/components/GenericList.vue:1535
 msgid "Importer…"
 msgstr "Import…"
 
-#: src/components/GenericList.vue:1580
+#: src/components/GenericList.vue:1583
 msgid "Imprimer uniquement les %{count} ligne(s) sélectionnée(s)"
 msgstr "Print only the %{count} selected row(s)"
 
-#: src/components/GenericList.vue:1581
+#: src/components/GenericList.vue:1584
 msgid "Imprimer toute la liste (aucune ligne sélectionnée)"
 msgstr "Print the whole list (no row selected)"
 
-#: src/components/GenericList.vue:1588
+#: src/components/GenericList.vue:1591
 msgid "Exporter uniquement les %{count} ligne(s) sélectionnée(s)"
 msgstr "Export only the %{count} selected row(s)"
 
-#: src/components/GenericList.vue:1589
+#: src/components/GenericList.vue:1592
 msgid "Exporter toute la liste affichée (aucune ligne sélectionnée)"
 msgstr "Export the whole displayed list (no row selected)"
 
-#: src/components/GenericList.vue:1597
+#: src/components/GenericList.vue:1600
 msgid "Dupliquer la ligne sélectionnée"
 msgid_plural "Dupliquer les %{count} lignes sélectionnées"
 msgstr[0] "Duplicate the selected row"
 msgstr[1] "Duplicate the %{count} selected rows"
 
-#: src/components/GenericList.vue:1605
+#: src/components/GenericList.vue:1608
 msgid "Supprimer la ligne sélectionnée"
 msgid_plural "Supprimer les %{count} lignes sélectionnées"
 msgstr[0] "Delete the selected row"
 msgstr[1] "Delete the %{count} selected rows"
 
-#: src/components/GenericList.vue:1653 src/components/GenericList.vue:2714
+#: src/components/GenericList.vue:1664
+msgid "Impossible d'ouvrir l'assistant."
+msgstr "Could not open the wizard."
+
+#: src/components/GenericList.vue:1672 src/components/GenericList.vue:2733
 #: src/components/GenericPivot.vue:366
 msgid "Échec de l'action."
 msgstr "Action failed."
 
-#: src/components/GenericList.vue:1681
+#: src/components/GenericList.vue:1700
 msgid ""
 "%{count} ligne(s) collée(s) : vérifiez la correspondance, testez, puis "
 "importez."
 msgstr "%{count} row(s) pasted: check the mapping, test, then import."
 
-#: src/components/GenericList.vue:1697 src/services/api.ts:678
+#: src/components/GenericList.vue:1716 src/services/api.ts:678
 msgid "Impossible d'ouvrir l'import."
 msgstr "Could not open the import."
 
-#: src/components/GenericList.vue:1712
+#: src/components/GenericList.vue:1731
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
-#: src/components/GenericList.vue:1749
+#: src/components/GenericList.vue:1768
 msgid "%{count} ligne(s) copiée(s) : collez-les dans un tableur."
 msgstr "%{count} row(s) copied: paste them into a spreadsheet."
 
-#: src/components/GenericList.vue:1751
+#: src/components/GenericList.vue:1770
 msgid "Le navigateur a refusé l'accès au presse-papiers."
 msgstr "The browser denied access to the clipboard."
 
-#: src/components/GenericList.vue:1775
+#: src/components/GenericList.vue:1794
 msgid "Échec de la suppression du filtre."
 msgstr "Failed to delete the filter."
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Janvier"
 msgstr "January"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Février"
 msgstr "February"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Mars"
 msgstr "March"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Avril"
 msgstr "April"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Mai"
 msgstr "May"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Juin"
 msgstr "June"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Juillet"
 msgstr "July"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Août"
 msgstr "August"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Septembre"
 msgstr "September"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Octobre"
 msgstr "October"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Novembre"
 msgstr "November"
 
-#: src/components/GenericList.vue:1998
+#: src/components/GenericList.vue:2017
 msgid "Décembre"
 msgstr "December"
 
-#: src/components/GenericList.vue:2005
+#: src/components/GenericList.vue:2024
 msgid "Semaine du %{date}"
 msgstr "Week of %{date}"
 
-#: src/components/GenericList.vue:2012
+#: src/components/GenericList.vue:2031
 msgid "%{year} - T%{quarter}"
 msgstr "%{year} - Q%{quarter}"
 
-#: src/components/GenericList.vue:2025
+#: src/components/GenericList.vue:2044
 msgid "Aucune valeur"
 msgstr "No value"
 
@@ -1687,11 +1691,17 @@ msgstr "%{value} is before the earliest time (%{bound})"
 msgid "%{value} dépasse l'heure maximale (%{bound})"
 msgstr "%{value} is after the latest time (%{bound})"
 
-#: src/components/widgets/GenericWizard.vue:32
+#: src/components/widgets/GenericWizard.vue:9
+msgid "Porte sur la ligne sélectionnée."
+msgid_plural "Porte sur les %{count} lignes sélectionnées."
+msgstr[0] "Applies to the selected row."
+msgstr[1] "Applies to the %{count} selected rows."
+
+#: src/components/widgets/GenericWizard.vue:36
 msgid "Précédent"
 msgstr "Previous"
 
-#: src/components/widgets/GenericWizard.vue:216
+#: src/components/widgets/GenericWizard.vue:226
 msgid "Erreur lors de l'exécution de l'étape."
 msgstr "Error while running the step."
 

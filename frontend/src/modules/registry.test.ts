@@ -71,6 +71,7 @@ describe('registre des modules frontend', () => {
       invalidateResource: () => {}, schools: ref([]), periodTypes: ref([]),
       selection: { resourceKey: ref('schools'), selectedIds: ref([]), record: ref({}), leafId: ref(undefined) },
       navigate: () => {}, setSidePanelWidth: () => {}, openRecordForm: async () => null,
+      triggerAction: async () => {},
     };
     setAppHost(host);
     let received: AppHost | null = null;

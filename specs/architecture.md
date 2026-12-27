@@ -327,6 +327,9 @@ L'attribut de classe `__actions__` définit la liste des actions disponibles pou
 **Types d'actions supportées**
 - **Type `api`** : Déclenche un appel RPC asynchrone vers une méthode backend d'instance via l'endpoint générique `POST /api/generic/.../call/{id}`. C'est idéal pour un bouton d'action simple ("Valider", "Générer", etc.).
 - **Type `wizard`** : Ouvre une modale contenant soit un composant Vue.js bespoke (déclaré via `component`, échappatoire pour un besoin qui ne rentrerait pas dans le moule générique), soit — cas par défaut quand `component` est absent — `GenericWizard.vue`, piloté par une liste `steps` déclarée sur l'action elle-même. Voir section 15.M pour le détail du mécanisme `steps`.
+- **Type `bulk_api`** : appelle une méthode de classe sur la sélection d'une liste ou d'un pivot, avec le paramètre `ids` (section 15.L, § 15.AK).
+- **Type `bulk_wizard`** : ouvre, depuis le menu « Actions » d'une liste, l'assistant d'une **autre** ressource en lui transmettant la sélection — l'équivalent des `active_ids` d'Odoo. Voir § 15.AK.
+- **Type `report`** : imprime la sélection ou l'enregistrement affiché (section 22.D).
 
 **Affichage dynamique (Condition)**
 La clé `condition` accepte une expression JavaScript brute. Le frontend l'évalue dynamiquement à chaque rendu (via une sandbox basique) en lui passant l'état actuel du `record`. Cela permet d'afficher ou de cacher instantanément un bouton selon les valeurs du formulaire (ex: afficher le bouton uniquement si le cours est composé et non placé).
@@ -2663,6 +2666,8 @@ fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** 
    pivot : `api.callClassMethod(ressource, action.id, { kwargs: { ids } })`, puis
    `resource:mutated` pour recharger la liste ; un échec s'affiche en notification. Les actions
    unitaires (`api`, `wizard`) restent dans la fiche : elles portent sur un seul enregistrement.
+   Les actions `type: "bulk_wizard"` (ci-dessous) se rangent au même endroit, sous les mêmes
+   conditions.
 2. **Section « Imprimer »** : les rapports (`type: "report"`), lancés par
    `services/reportPrint.ts::runReportAction` sur la sélection, sinon toute la liste accessible
    (§ 22.D). L'intitulé de section porte le nombre de lignes sélectionnées (« Imprimer (2) »), et
@@ -2673,6 +2678,45 @@ fiche (§ AH), les actions sont regroupées dans **un seul menu « Actions »** 
    lignes sélectionnées », à part (`separated`).
 5. **Supprimer la sélection** (§ AJ) : dernière entrée, à part et en rouge (`separated`, `danger`),
    « Supprimer les N lignes sélectionnées ».
+
+**Assistant lancé sur la sélection (`type: "bulk_wizard"`)**. Une action groupée qui demande une
+confirmation, des réglages ou un suivi de calcul ne peut pas être un simple `bulk_api` : il lui
+faut un assistant. Plutôt que de dupliquer un assistant existant pour chaque liste, l'action
+désigne l'assistant d'une autre ressource, avec la même forme qu'une feuille `action` du menu
+(`ui.json`). Exemple, pour le placement automatique d'une sélection de cours (premier usage
+prévu) :
+
+```python
+__actions__ = [{
+    "id": "place_selected_courses",
+    "label": N_("Placer automatiquement la sélection"),
+    "type": "bulk_wizard",
+    "resourceKey": "wizard_course_placements",   # ressource (singleton) qui porte l'assistant
+    "actionId": "start_course_placement",        # action `wizard` de cette ressource
+    "condition": "records.some(r => !r.is_pinned)",
+}]
+```
+
+- **Lancement** : la liste appelle `getAppHost().triggerAction({ resourceKey, actionId, context })`,
+  le même chemin qu'une feuille `action` du menu (`App.vue::onTriggerAction`, instance invisible de
+  `GenericForm` qui ouvre l'assistant). Passer par l'hôte plutôt que par un événement de composant
+  fait marcher l'action dans toute liste générique (écran, fenêtre `GenericListModal`…), sans
+  câblage propre à chaque endroit où une liste est montée.
+- **Contexte** : `context = { active_model, active_ids }` — la ressource de la liste et les ids
+  sélectionnés (les mêmes que `bulk_api`). `onTriggerAction` les verse dans l'enregistrement de
+  l'assistant, donc dans le brouillon de `GenericWizard`. L'assistant les lit comme n'importe quel
+  champ : une étape déclare par exemple `"rpcParams": {"course_ids": "active_ids"}`. Ouvert depuis
+  le menu de gauche, sans sélection, `active_ids` est absent, le paramètre n'est pas envoyé et la
+  méthode garde sa valeur par défaut : **un même assistant sert les deux points d'entrée**.
+- **Bandeau** : quand le brouillon porte `active_ids`, `GenericWizard` affiche en tête « Porte sur
+  les N lignes sélectionnées », pour que le texte d'un assistant écrit pour « tout » ne laisse pas
+  croire que la sélection est ignorée.
+- **Module inactif** : `resourceKey` est au premier niveau de l'action, exprès — `filter_actions`
+  (`core/modules/activation.py`) retire déjà toute action dont la ressource appartient à un module
+  inactif, sans rien de plus à écrire. Déclarer l'action dans le module de l'assistant (extension
+  du modèle visé, comme `ServicePlanning`) la fait de toute façon disparaître avec lui.
+- **Droits** : la condition n'est qu'un filtre d'affichage ; la méthode de l'assistant reste seule
+  juge (`@requires_access`, règles métier sur les ids reçus).
 
 Le menu est absent quand il n'a aucune entrée (ex. liste transitoire `list_preview` sans rapport
 ni capacité). Il suit le mode compact de la barre (§ AG) : icône seule, « Actions » en infobulle.

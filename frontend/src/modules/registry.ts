@@ -73,6 +73,17 @@ export interface AppHost {
    *  fenêtre au-dessus de l'écran en cours, avec la mise en page de l'écran de la ressource
    *  (architecture.md § 31.E). Rend l'enregistrement sauvegardé, ou null si l'utilisateur annule. */
   openRecordForm: (resource: string, options?: { id?: number | string; defaults?: Record<string, any>; readOnly?: boolean }) => Promise<any | null>;
+  /** Ouvre l'assistant `actionId` de la ressource `resourceKey`, comme une feuille `action` du menu.
+   *  `context` est versé dans le brouillon de l'assistant (ex. `active_model` et `active_ids` d'une
+   *  action `bulk_wizard`, architecture.md § 15.AK). */
+  triggerAction: (action: TriggerActionRequest) => Promise<void>;
+}
+
+/** Demande d'ouverture d'un assistant (menu de gauche, action `bulk_wizard` d'une liste). */
+export interface TriggerActionRequest {
+  resourceKey: string;
+  actionId: string;
+  context?: { active_model?: string; active_ids?: (number | string)[] } & Record<string, any>;
 }
 
 /** Ce que l'assistant met à disposition d'un outil pendant son exécution (module llm_base). */

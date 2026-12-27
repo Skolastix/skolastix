@@ -475,6 +475,7 @@ import { formatDuration, formatNumber } from '../utils/format';
 import { evaluateDomain, isFieldFilterableInDomain, type DomainNode } from '../utils/domain';
 import { buildDomainContext, type ResolveResourceFields } from '../utils/domainContext';
 import * as api from '../services/api';
+import { getAppHost } from '../modules/registry';
 import { $gettext, $ngettext } from '../i18n';
 import { useFloatingDropdown } from '../composables/useFloatingDropdown';
 import { useCompactToolbar } from '../composables/useCompactToolbar';
@@ -1554,11 +1555,13 @@ const selectedRecords = computed(() => {
   return [...selectedIds.value].map(id => byId.get(id)).filter(Boolean);
 });
 
-// Actions groupées métier (`type: "bulk_api"`, comme dans GenericPivot.vue, § 15.L) : seulement sur
+// Actions groupées métier : `bulk_api` (méthode de classe, comme dans GenericPivot.vue, § 15.L) et
+// `bulk_wizard` (assistant d'une autre ressource, ouvert sur la sélection, § 15.AK). Seulement sur
 // une sélection, et si leur `condition` (évaluée sur le tableau `records`) est vraie.
+const BULK_ACTION_TYPES = new Set(['bulk_api', 'bulk_wizard']);
 const bulkActions = computed(() => {
   if (!selectedRecords.value.length) return [];
-  return modelActions.value.filter((action: any) => action.type === 'bulk_api').filter((action: any) => {
+  return modelActions.value.filter((action: any) => BULK_ACTION_TYPES.has(action.type)).filter((action: any) => {
     if (!action.condition) return true;
     try {
       return !!new Function('records', `return ${action.condition}`)(selectedRecords.value);
@@ -1643,9 +1646,25 @@ async function onActionsMenuSelect(item: DropdownMenuItem) {
   }
 }
 
-// Même appel que GenericPivot.vue : `kwargs` (jamais `args`, collision avec l'injection de `db`)
-// et le nom de paramètre générique `ids` attendu par toute action `bulk_api` (§ 15.L).
+// `bulk_api` : même appel que GenericPivot.vue — `kwargs` (jamais `args`, collision avec
+// l'injection de `db`) et le nom de paramètre générique `ids` (§ 15.L).
+// `bulk_wizard` : ouvre l'assistant désigné par le même chemin qu'une feuille `action` du menu,
+// avec la sélection en contexte (`active_model`, `active_ids`, § 15.AK). Le rechargement viendra de
+// l'assistant lui-même (`resource:mutated` à sa dernière étape), pas d'ici : à ce stade rien n'a
+// encore changé, l'utilisateur peut annuler.
 async function runBulkAction(action: any) {
+  if (action.type === 'bulk_wizard') {
+    try {
+      await getAppHost().triggerAction({
+        resourceKey: action.resourceKey,
+        actionId: action.actionId,
+        context: { active_model: props.title, active_ids: resolveListPrintIds() },
+      });
+    } catch (error: any) {
+      notificationStore.showNotification('error', error?.message || $gettext("Impossible d'ouvrir l'assistant."));
+    }
+    return;
+  }
   try {
     await api.callClassMethod(props.title, action.id, { kwargs: { ids: resolveListPrintIds() } });
     window.dispatchEvent(new CustomEvent('resource:mutated', { detail: { resource_name: props.title } }));

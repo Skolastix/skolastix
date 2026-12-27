@@ -236,6 +236,7 @@ import type { Component, Ref } from 'vue';
 import NotebooksTree from './components/NotebooksTree.vue';
 import ModulePanel from './components/ModulePanel.vue';
 import { activateModules, getModuleHooks, getModuleOverlays, isModulePage, missingFrontendModules, setAppHost } from './modules/registry';
+import type { TriggerActionRequest } from './modules/registry';
 import * as api from './services/api';
 import { isDraftRecord } from './utils/draftRecords';
 import { loadScreens, screenForResource } from './services/screens';
@@ -430,7 +431,9 @@ const actionWizardModel = ref<any>(null);
 const actionWizardNonce = ref(0);
 
 
-async function onTriggerAction(action: { resourceKey: string; actionId: string }) {
+// `context` (action `bulk_wizard` d'une liste, architecture.md § 15.AK) : versé par-dessus
+// l'enregistrement de l'assistant, donc dans son brouillon (`active_ids`, lu par `rpcParams`).
+async function onTriggerAction(action: TriggerActionRequest) {
   try {
     // loadFkOptionsForModel : contrairement aux autres points d'entrée d'un GenericForm (onglet,
     // panneau détail — voir les appels équivalents plus bas dans ce fichier), une action de menu
@@ -448,7 +451,7 @@ async function onTriggerAction(action: { resourceKey: string; actionId: string }
       console.error(`Aucun enregistrement pour la ressource singleton ${action.resourceKey}`);
       return;
     }
-    actionWizardModel.value = { ...record };
+    actionWizardModel.value = { ...record, ...(action.context || {}) };
     actionWizardResourceKey.value = action.resourceKey;
     actionWizardActionId.value = action.actionId;
     // Force le remontage de l'instance headless à chaque déclenchement (même resourceKey/actionId
@@ -2017,6 +2020,7 @@ setAppHost({
     document.documentElement.style.setProperty('--module-side-panel-width', `${Math.max(0, Math.round(px))}px`);
   },
   openRecordForm,
+  triggerAction: onTriggerAction,
 });
 
 // Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont
