@@ -1172,6 +1172,11 @@ aussi glisser un enseignant, une classe ou un personnel depuis la fiche T et le 
 il la remplace. En **ciblage auto**, une puce le rappelle dans la barre ; dès que vous choisissez une
 ressource à la main, le ciblage se coupe (une notification permet de le réactiver).
 
+Pour **créer un cours directement sur la grille**, appuyez dans une case vide et étirez vers le bas
+dans la même journée, puis relâchez : une petite fenêtre demande la matière, les classes, les
+enseignants et la semaine (la durée est celle de la plage, la classe filtrée est déjà proposée).
+**Créer et placer** le pose aussitôt ; **Plus d'options…** ouvre la fiche complète du cours.
+
 Sur ordinateur, vous pouvez aussi **tirer le bord bas ou haut d'un cours** pour l'allonger ou le
 raccourcir (au pas de la grille) ; une étiquette donne la nouvelle plage. Ce geste se coupe dans les
 réglages de la grille (« Gestes sur la grille »).

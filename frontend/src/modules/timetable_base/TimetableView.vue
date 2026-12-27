@@ -41,6 +41,7 @@
       @placeCourses="(ids: number[]) => placeCourses(ids, 'unplaced_panel')"
       @unassignToPanel="unassignToPanel"
       @resizeCourse="onResizeCourse"
+      @createCourseAt="startCourseCreation"
       @move="onMoveCourse"
       @unassign="onUnassignCourse"
       @togglePin="onTogglePinCourse"
@@ -56,6 +57,16 @@
       @cancel="cancelConflict"
       @swap="resolveConflictBySwap"
       @displace="resolveConflictByDisplacing"
+    />
+    <QuickCourseDialog
+      :creation="pendingCreation"
+      :timeslots="timeslots"
+      :subjects="subjectsList"
+      :divisions="divisions"
+      :teachers="teachers"
+      @cancel="cancelCourseCreation"
+      @create="createAndPlaceCourse"
+      @more="openFullCourseCreation"
     />
   </main>
 </template>
@@ -73,6 +84,7 @@ import {
   placeCourses, placementAvailable, unassignToPanel,
   pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing, onResizeCourse,
   resourceOrder, setResourceFilter, replaceResource, addResource, removeResource, bringResourceTo,
+  pendingCreation, startCourseCreation, cancelCourseCreation, createAndPlaceCourse, openFullCourseCreation,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
 
@@ -80,6 +92,7 @@ defineProps<{ panel: any }>();
 
 const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableGrid.vue'));
 const PlacementConflictDialog = defineAsyncComponent(() => import('./components/PlacementConflictDialog.vue'));
+const QuickCourseDialog = defineAsyncComponent(() => import('./components/QuickCourseDialog.vue'));
 
 const host = getAppHost();
 const { autoTarget, layoutMode, placementAssistantActive, selectedCourseIds } = storeToRefs(useGridStore());

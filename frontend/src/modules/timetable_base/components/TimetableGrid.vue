@@ -47,7 +47,9 @@
       @add-resource="(key: string) => $emit('addResource', key)"
       @remove-resource="(key: string) => $emit('removeResource', key)"
       @bring-resource="(hiddenKey: string, visibleKey: string) => $emit('bringResource', hiddenKey, visibleKey)"
-      :dragOverCells="activeDragCells"
+      :dragOverCells="gridShadowCells"
+      @cell-mousedown="onCellMouseDown"
+      @cell-mouseenter="onCellMouseEnter"
       :draggedCourseWeekType="draggedCourseWeekType"
       @cell-dragover="onDragOver"
       @cell-dragleave="onDragLeave"
@@ -141,6 +143,7 @@
       </template>
     </GridContainer>
     <HeatmapTooltip :anchor="tooltipAnchor" :info="tooltipInfo" />
+    <div v-if="drawing && drawLabel" class="draw-label" :style="{ left: `${drawing.x + 14}px`, top: `${drawing.y + 14}px` }">{{ drawLabel }}</div>
   </div>
 </template>
 
@@ -152,7 +155,8 @@ import HeatmapTooltip, { type HeatmapTooltipInfo, type HeatmapTooltipReason } fr
 import { useGridStore } from '../../../stores/grid';
 import { groupsList } from '../timetable';
 import { dayOfWeekLabel } from '../../../utils/date';
-import { formatTime } from '../../../utils/format';
+import { formatDuration, formatTime } from '../../../utils/format';
+import { fetchResourceAccess } from '../../../services/access';
 import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../../types';
 import BaseGrid from '../../../components/BaseGrid.vue';
 import BaseTooltip from '../../../components/BaseTooltip.vue';
@@ -216,6 +220,7 @@ const emit = defineEmits<{
   (e: 'unassignToPanel', courseId: number): void;
   (e: 'resizeCourse', courseId: number, edge: 'top' | 'bottom', deltaMinutes: number): void;
   (e: 'replaceResource', oldKey: string, newKey: string): void;
+  (e: 'createCourseAt', payload: { timeslotId: number; durationMinutes: number; resource?: { type: string; id: number } }): void;
   (e: 'addResource', key: string): void;
   (e: 'removeResource', key: string): void;
   (e: 'bringResource', hiddenKey: string, visibleKey: string): void;
@@ -597,6 +602,72 @@ function getTimeslot(day: number, hour: number): Timeslot | undefined {
 // de ses enfants), et pointeur précis (pas sur écran tactile : appuyer-étirer y fait défiler).
 const finePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   ? window.matchMedia('(pointer: fine)').matches : true;
+// --- Créer un cours en dessinant une plage (proposition_visualiseur_evolutions.md § 6) : appuyer dans
+// une case vide, étirer dans la même colonne de jour, relâcher. Un simple clic (sans changer de
+// case) garde son sens : il désélectionne. Réglage « Créer un cours en dessinant », droit de créer
+// des cours, pointeur précis.
+const canCreateCourses = ref(false);
+fetchResourceAccess('courses').then((access) => { canCreateCourses.value = access.create; });
+const drawing = ref<{ day: number; start: number; end: number; resource?: { type: string; id: number }; x: number; y: number } | null>(null);
+
+function onCellMouseDown(day: number, hour: number, event: MouseEvent, resource?: { type: string; id: number }) {
+  if (event.button !== 0 || !gridStore.drawToCreate || !finePointer || !canCreateCourses.value) return;
+  if ((event.target as HTMLElement | null)?.closest('.placed-course, button, input, select, a')) return;
+  if (!getTimeslot(day, hour)) return;
+  event.preventDefault(); // pas de sélection de texte pendant le geste
+  drawing.value = { day, start: hour, end: hour, resource, x: event.clientX, y: event.clientY };
+  document.addEventListener('mousemove', onDrawMove);
+  document.addEventListener('mouseup', onDrawEnd, { once: true });
+}
+
+function onCellMouseEnter(day: number, hour: number) {
+  const d = drawing.value;
+  if (d && day === d.day && getTimeslot(day, hour)) d.end = hour;
+}
+
+function onDrawMove(event: MouseEvent) {
+  if (drawing.value) { drawing.value.x = event.clientX; drawing.value.y = event.clientY; }
+}
+
+function drawRange(d: { start: number; end: number }) {
+  const step = currentStandardDuration.value / 60;
+  const from = Math.min(d.start, d.end);
+  return { from, to: Math.max(d.start, d.end) + step };
+}
+
+function onDrawEnd() {
+  document.removeEventListener('mousemove', onDrawMove);
+  const d = drawing.value;
+  drawing.value = null;
+  if (!d || d.start === d.end) return;
+  const { from, to } = drawRange(d);
+  const ts = getTimeslot(d.day, from);
+  if (!ts) return;
+  emit('createCourseAt', { timeslotId: ts.id, durationMinutes: Math.round((to - from) * 60), resource: d.resource });
+}
+
+onUnmounted(() => document.removeEventListener('mousemove', onDrawMove));
+
+// Cases de l'aperçu (même ombre que le glisser-déposer) et étiquette qui suit le pointeur.
+const drawCells = computed<Record<string, boolean>>(() => {
+  const d = drawing.value;
+  if (!d || d.start === d.end) return {};
+  const { from, to } = drawRange(d);
+  const step = currentStandardDuration.value / 60;
+  const cells: Record<string, boolean> = {};
+  for (let h = from; h < to - 0.001; h += step) cells[getCellKey(d.day, h)] = true;
+  return cells;
+});
+const gridShadowCells = computed(() => ({ ...activeDragCells.value, ...drawCells.value }));
+const drawLabel = computed(() => {
+  const d = drawing.value;
+  if (!d || d.start === d.end) return '';
+  const { from, to } = drawRange(d);
+  const start = Math.round(from * 60);
+  const end = Math.round(to * 60);
+  return `${dayOfWeekLabel(d.day)} ${formatTime(start, { padHour: false })} – ${formatTime(end, { padHour: false })} · ${formatDuration(end - start)}`;
+});
+
 function isResizable(course: Course): boolean {
   return gridStore.resizeGestures && finePointer && !!course.timeslot_id && !course.is_pinned && !parentIdsSet.value.has(course.id);
 }
@@ -810,6 +881,11 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
 </script>
 
 <style scoped>
+.draw-label {
+  position: fixed; z-index: 2000; pointer-events: none; white-space: nowrap;
+  background: var(--color-text); color: var(--color-surface); border-radius: var(--radius-control);
+  padding: 4px 8px; font-size: var(--text-xs); font-weight: 600; box-shadow: var(--shadow-md);
+}
 .unassign-btn {
   background: transparent;
   border: none;

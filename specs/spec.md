@@ -2906,6 +2906,24 @@ Glisser un cours A sur la moitié B de la case occupée par l'autre cours de la 
 fenêtre de conflit, dont « Échanger les deux cours » échange les semaines. Aucun geste sur les bords
 latéraux des cartes : une demi-carte A ou B mesure environ 50 px et porte déjà ses icônes.
 
+
+### 10. Créer un cours en dessinant
+
+Sur ordinateur, avec le droit de créer des cours et le réglage « Créer un cours en dessinant »
+(rubrique « Gestes sur la grille », activé par défaut) : **appuyer dans une case vide, étirer dans
+la même colonne de jour, relâcher**. Pendant le geste, les cases visées sont ombrées et une étiquette
+suit le pointeur (« Mardi 10h00 – 12h00 · 2h »). Un simple clic, sans changer de case, garde son sens :
+il désélectionne. Au relâchement, la fenêtre **« Nouveau cours · Mardi 10h00 – 12h00 »** demande la
+matière, les classes, les enseignants et la semaine ; la durée est celle de la plage. Elle propose ce
+qui n'est pas ambigu : la ressource de la grille où l'on dessine (mise en page « une grille par
+ressource »), sinon la seule classe et le seul enseignant filtrés ; la semaine affichée si une seule
+l'est. L'établissement du cours est celui de sa classe ou de son enseignant, sinon celui du filtre,
+sinon le seul de la base ; ambigu, la création est refusée avec un message. **« Créer et placer »**
+crée le cours, puis le place comme un glisser-déposer : un chevauchement ouvre la fenêtre « Ce
+créneau est occupé », et le cours attend dans le volet si l'on renonce. **« Plus d'options… »** ouvre
+la fiche complète du cours, en fenêtre, avec ces valeurs et la plage. Un cours créé ainsi ne vient
+pas d'une répartition de service : il ajoute des heures au service de ses enseignants.
+
 ---
 
 ## Échanges avec STS-web

@@ -112,7 +112,7 @@
                 @cell-dragover="(day, time, ev, weekHalf) => $emit('cell-dragover', day, time, ev, weekHalf)"
                 @cell-dragleave="(day, time, ev, weekHalf) => $emit('cell-dragleave', day, time, ev, weekHalf)"
                 @cell-drop="(day, time, ev, weekHalf) => $emit('cell-drop', day, time, ev, weekHalf)"
-                @cell-mousedown="(day, time, ev) => $emit('cell-mousedown', day, time, ev)"
+                @cell-mousedown="(day, time, ev) => $emit('cell-mousedown', day, time, ev, res)"
                 @cell-mouseenter="(day, time, ev) => $emit('cell-mouseenter', day, time, ev)"
                 @cell-mouseleave="(day, time, ev) => $emit('cell-mouseleave', day, time, ev)"
                 @cell-mousemove="(day, time, ev) => $emit('cell-mousemove', day, time, ev)"
@@ -318,7 +318,7 @@ const emit = defineEmits<{
   (e: 'cell-dragover', day: number, time: number, event: DragEvent, weekHalf?: 'A' | 'B'): void;
   (e: 'cell-dragleave', day: number, time: number, event: DragEvent, weekHalf?: 'A' | 'B'): void;
   (e: 'cell-drop', day: number, time: number, event: DragEvent, weekHalf?: 'A' | 'B'): void;
-  (e: 'cell-mousedown', day: number, time: number, event: MouseEvent): void;
+  (e: 'cell-mousedown', day: number, time: number, event: MouseEvent, resource?: { type: string; id: number }): void;
   (e: 'cell-mouseenter', day: number, time: number, event: MouseEvent): void;
   (e: 'cell-mouseleave', day: number, time: number, event: MouseEvent): void;
   (e: 'cell-mousemove', day: number, time: number, event: MouseEvent): void;

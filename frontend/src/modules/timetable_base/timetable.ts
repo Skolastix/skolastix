@@ -496,6 +496,79 @@ export async function onResizeCourse(courseId: number, edge: 'top' | 'bottom', d
   }
 }
 
+// --- Créer un cours en dessinant une plage (proposition § 6 ; spec.md, « Créer un cours en dessinant »).
+
+export interface PendingCreation {
+  timeslotId: number;
+  durationMinutes: number;
+  // Valeurs proposées, sans deviner : ressource de la grille où l'on dessine, ou la seule classe
+  // (le seul enseignant) filtrée ; semaine affichée si une seule l'est.
+  defaults: { subject_id: number | null; division_ids: number[]; teacher_ids: number[]; week_type: 'W' | 'A' | 'B' };
+}
+
+export const pendingCreation = ref<PendingCreation | null>(null);
+
+export function startCourseCreation(payload: { timeslotId: number; durationMinutes: number; resource?: { type: string; id: number } }) {
+  const res = payload.resource;
+  const division_ids = res?.type === 'division' ? [res.id] : (selectedDivisionIds.value.length === 1 ? [...selectedDivisionIds.value] : []);
+  const teacher_ids = res?.type === 'teacher' ? [res.id] : (selectedTeacherIds.value.length === 1 ? [...selectedTeacherIds.value] : []);
+  pendingCreation.value = {
+    timeslotId: payload.timeslotId,
+    durationMinutes: payload.durationMinutes,
+    defaults: { subject_id: null, division_ids, teacher_ids, week_type: weekType.value },
+  };
+}
+
+export function cancelCourseCreation() {
+  pendingCreation.value = null;
+}
+
+// Établissement du nouveau cours : celui de sa classe ou de son enseignant, sinon celui du filtre,
+// sinon le seul de la base. Ambigu (cité scolaire, filtre « Tous », sans classe ni enseignant) : null.
+function creationSchoolId(values: PendingCreation['defaults']): number | null {
+  const division = divisions.value.find(d => values.division_ids.includes(d.id)) as any;
+  if (division?.school_id) return division.school_id;
+  const teacher = teachers.value.find(t => values.teacher_ids.includes(t.id)) as any;
+  if (teacher?.school_id) return teacher.school_id;
+  if (schoolId.value !== null) return schoolId.value;
+  const schools = host().schools.value || [];
+  return schools.length === 1 ? schools[0].id : null;
+}
+
+/** « Créer et placer » : le cours est créé non placé, puis placé comme par un glisser-déposer —
+ *  un chevauchement ouvre la fenêtre de conflit, et le cours attend dans le volet si on renonce. */
+export async function createAndPlaceCourse(values: PendingCreation['defaults']) {
+  const pending = pendingCreation.value;
+  if (!pending) return;
+  const school = creationSchoolId(values);
+  if (school === null) {
+    host().notify('error', $gettext('Choisissez une classe ou un enseignant : ils disent à quel établissement appartient le cours.'));
+    return;
+  }
+  try {
+    const created = await api.createGenericItem('courses', {
+      subject_id: values.subject_id, division_ids: values.division_ids, teacher_ids: values.teacher_ids,
+      week_type: values.week_type, duration_minutes: pending.durationMinutes, school_id: school,
+    });
+    pendingCreation.value = null;
+    await host().invalidateResource('courses');
+    await loadData();
+    await onMoveCourse(created.id, pending.timeslotId);
+  } catch (err: any) {
+    host().notify('error', err.message || $gettext('Impossible de créer le cours.'));
+  }
+}
+
+/** « Plus d'options… » : la fiche complète du cours, en fenêtre, avec ces valeurs et la plage. */
+export async function openFullCourseCreation(values: PendingCreation['defaults']) {
+  const pending = pendingCreation.value;
+  if (!pending) return;
+  pendingCreation.value = null;
+  await host().openRecordForm('courses', {
+    defaults: { ...values, duration_minutes: pending.durationMinutes, timeslot_id: pending.timeslotId, school_id: creationSchoolId(values) },
+  });
+}
+
 /** « Inverser A et B » (proposition § 7 bis) : une seule transaction côté serveur. */
 export async function swapCourseWeeks(courseIds: number[]) {
   const oldScore = scoreData.value ? { ...scoreData.value } : null;

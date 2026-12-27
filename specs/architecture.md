@@ -1736,6 +1736,16 @@ conflit restant annulé, échange, inversion des semaines, durée) ; `PlacementC
 
 Tests : `GridContainer.resources.test.ts`.
 
+**Créer en dessinant** : `TimetableGrid.vue` écoute `cell-mousedown` / `cell-mouseenter` de `BaseGrid`
+(déjà émis pour le pinceau des vœux ; `GridContainer` ajoute la ressource de la grille en mise en
+page « une grille par ressource »). Le `mousedown` est ignoré sur une carte, un bouton ou un champ,
+sans le réglage, sans le droit de création (`fetchResourceAccess('courses').create`) ou sans
+pointeur précis ; l'aperçu réutilise l'ombre portée du glisser-déposer (`dragOverCells`). Le
+relâchement émet `createCourseAt` ; `timetable.ts::startCourseCreation` prépare les valeurs proposées
+et `QuickCourseDialog.vue` les fait compléter ; `createAndPlaceCourse` crée le cours non placé
+(`POST /api/generic/courses`) puis appelle `onMoveCourse`, donc la fenêtre de conflit le cas échéant.
+Tests : `QuickCourseDialog.test.ts`.
+
 ### P. Layout à Onglets Générique (`notebook`/`page`, façon Odoo)
 
 **Le besoin** : le formulaire Enseignant, largement enrichi (état civil, coordonnées, dossier administratif...), ne tient plus dans un unique formulaire à défilement — il faut un découpage en onglets, entièrement piloté par `ui.json` comme tout le reste du moteur de formulaire générique, sans composant Vue dédié à écrire pour chaque nouveau formulaire à onglets.

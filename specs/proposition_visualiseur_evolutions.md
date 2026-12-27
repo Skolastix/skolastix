@@ -519,7 +519,7 @@ Ce correctif est **indépendant** des évolutions du visualiseur et peut passer 
 | B | Point 3 : conflits structurés côté serveur, retrait atomique, fenêtre, échange, replacement — **fait** (sans case par cours gênant : il faut tous les retirer) | A (placement de la sélection depuis la grille) |
 | C | Point 7 version « échanger A et B » (inverser une paire, menu de semaine), puis point 8 (poignées de durée, puce de durée), réglage « Gestes sur la grille » — **fait** ; durée et semaine dans le corps de la fiche T (l'en-tête n'avait pas la place) ; pas d'alerte en rouge pendant le geste, la fenêtre de conflit s'ouvre au relâchement | B (fenêtre de conflit, échange) ; 0 pour les chiffres de volume |
 | D | Point 5 : sélection ordonnée, en-têtes de grille, glisser depuis la fiche T sur toute la grille, puce « Ciblage auto », annonce « +N » — **fait** pour « une grille par ressource » (la mise en page « une colonne par ressource » suit l'ordre, sans en-têtes modifiables ; les salles, relation possédée, ne se glissent pas encore depuis la fiche T) | — |
-| E | Point 6 : création en dessinant | B, C (réglage) |
+| E | Point 6 : création en dessinant — **fait** (fenêtre centrée plutôt que fiche flottante ; pas en mise en page « une colonne par ressource » pour le préremplissage de la colonne) | B, C (réglage) |
 | A' | Point 9 : retirer en glissant vers le volet affiché (zone de dépose, refus) — **fait** (sans « Annuler », § 11) | — (peut rejoindre le lot A) |
 | F | Point 4 : route de l'emploi du temps effectif, sélecteur, morceaux de cours selon les règles de l'impression | — |
 
