@@ -478,6 +478,37 @@ def test_swap_courses_exchanges_their_places(db_session: Session):
     assert placed == {maths_6a.id: ts.id, maths_6b.id: ts2.id}
 
 
+def test_restore_places_undoes_a_swap_in_one_go(db_session: Session):
+    """« Annuler » d'un échange : les deux cours reprennent leurs places d'avant, en une transaction
+    (une par une, la première remise chevaucherait l'autre)."""
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    francais_6a._via_crud_mixin_update = True
+    francais_6a.timeslot_id = None
+    db_session.commit()
+    assert client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id}).status_code == 200
+    before = [{"id": c.id, "timeslot_id": t, "week_type": "W", "duration_minutes": c.duration_minutes}
+              for c, t in ((maths_6a, ts2.id), (maths_6b, ts.id))]
+    assert client.post(f"/api/timetable/courses/{maths_6a.id}/swap", json={"other_id": maths_6b.id, "timeslot_id": ts.id}).status_code == 200
+    one_by_one = client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id})
+    assert one_by_one.status_code == 409
+    response = client.post("/api/timetable/courses/restore-places", json={"places": before})
+    assert response.status_code == 200, response.text
+    placed = {c["id"]: c["timeslot_id"] for c in response.json()["courses"]}
+    assert placed == {maths_6a.id: ts2.id, maths_6b.id: ts.id}
+
+
+def test_restore_places_refuses_a_conflict_and_keeps_everything(db_session: Session):
+    """La grille a changé depuis le geste : rien n'est remis, la réponse 409 liste ce qui gêne."""
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    response = client.post("/api/timetable/courses/restore-places", json={"places": [
+        {"id": maths_6a.id, "timeslot_id": ts.id, "week_type": "W", "duration_minutes": maths_6a.duration_minutes},
+    ]})
+    assert response.status_code == 409
+    assert response.json()["conflicts"]
+    db_session.expire_all()
+    assert db_session.get(Course, maths_6a.id).timeslot_id is None
+
+
 def test_student_timetable_for_the_viewer(db_session: Session):
     """Filtre « Élèves » du visualiseur : la route rend l'élève, la date retenue et les morceaux
     de son emploi du temps effectif posés sur les créneaux ; élève inconnu : 404."""

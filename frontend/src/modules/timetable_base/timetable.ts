@@ -380,7 +380,8 @@ export function updateDefaultSelection() {
 
 // Actualisation centralisée du score, après une modification à la main : le module qui fournit le
 // score décrit son évolution (règle enfreinte, amélioration) ; sinon, simple confirmation.
-export async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = $gettext('Modification appliquée')) {
+export async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = $gettext('Modification appliquée'), undo?: UndoEntry) {
+  const options = undo ? offerUndo(undo) : undefined;
   try {
     const newScore = await fetchModuleScore();
     scoreData.value = newScore;
@@ -388,19 +389,79 @@ export async function refreshScoreAndNotify(oldScore: TimetableScore | null, act
     const [describe] = getModuleHooks('scoreChangeNotification');
     const notification = oldScore && newScore && describe ? describe(oldScore, newScore) : null;
     if (notification) {
-      host().notify(notification.type, notification.message);
+      host().notify(notification.type, notification.message, options);
     } else {
-      host().notify('success', actionName);
+      host().notify('success', actionName, options);
     }
   } catch (e) {
     console.error("Score could not be fetched", e);
-    host().notify('success', actionName);
+    host().notify('success', actionName, options);
+  }
+}
+
+// --- « Annuler » un geste sur la grille (proposition_visualiseur_evolutions.md § 11 ; spec.md,
+// « Annuler un geste sur la grille ») : la notification du geste offre « Annuler », et Ctrl+Z annule
+// le dernier. Avant le geste, on note la place des cours touchés (créneau, semaine, durée) ;
+// annuler les y remet en une transaction (POST /courses/restore-places). Une duplication ou une
+// création s'annule en supprimant le cours créé.
+
+export interface UndoEntry {
+  run: () => Promise<void>;
+}
+
+/** Dernier geste annulable (Ctrl+Z) ; remplacé par le suivant, vidé une fois annulé. */
+export const lastUndo = ref<UndoEntry | null>(null);
+
+function offerUndo(entry: UndoEntry) {
+  lastUndo.value = entry;
+  return { action: { label: $gettext('Annuler'), handler: () => { undoLast(entry); } } };
+}
+
+/** Place actuelle des cours (pour la leur rendre). */
+function snapshotPlaces(ids: number[]): api.CoursePlace[] {
+  return ids.flatMap(id => {
+    const course = courses.value.find(c => c.id === id);
+    return course ? [{ id, timeslot_id: course.timeslot_id, week_type: course.week_type, duration_minutes: course.duration_minutes }] : [];
+  });
+}
+
+function restorePlacesUndo(places: api.CoursePlace[]): UndoEntry {
+  return {
+    run: async () => {
+      const response = await api.restoreCoursePlaces(places);
+      applyServerCourses(response.courses);
+    },
+  };
+}
+
+function deleteCreatedUndo(ids: number[]): UndoEntry {
+  return {
+    run: async () => {
+      await api.deleteGenericItems('courses', ids);
+      gridStore.clearCourseSelection();
+      await host().invalidateResource('courses');
+      await loadData();
+    },
+  };
+}
+
+/** Annule un geste (bouton de la notification) ou le dernier (Ctrl+Z, sans argument). */
+export async function undoLast(entry: UndoEntry | null = lastUndo.value) {
+  if (!entry) return;
+  if (lastUndo.value === entry) lastUndo.value = null;
+  const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  try {
+    await entry.run();
+    await refreshScoreAndNotify(oldScore, $gettext('Geste annulé.'));
+  } catch (err: any) {
+    host().notify('error', $gettext('Impossible d\'annuler : %{reason}', { reason: err.message || $gettext('la grille a changé depuis.') }));
   }
 }
 
 // Actions de planification
-export async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A' | 'B') {
+export async function onMoveCourse(courseId: number, timeslotId: number, weekType?: 'A' | 'B', undo?: UndoEntry) {
   const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
+  const before = snapshotPlaces([courseId]);
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
 
   const courseIndex = courses.value.findIndex(c => c.id === courseId);
@@ -426,7 +487,7 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
         notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
-    await refreshScoreAndNotify(oldScore, $gettext('Le cours a été planifié avec succès.'));
+    await refreshScoreAndNotify(oldScore, $gettext('Le cours a été planifié avec succès.'), undo ?? restorePlacesUndo(before));
     
     // Alerte en cas de placement sur un créneau indisponible (Rouge / Unsuited) - T025b
     if (courseObj) {
@@ -497,6 +558,7 @@ export async function resolveConflictByDisplacing(replaceAutomatically: boolean)
   if (!pending) return;
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   const displaceIds = pending.conflicts.map(c => c.course_id);
+  const before = snapshotPlaces([pending.courseId, ...displaceIds]);
   try {
     const response = await api.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType, pending.durationMinutes);
     pendingConflict.value = null;
@@ -504,7 +566,7 @@ export async function resolveConflictByDisplacing(replaceAutomatically: boolean)
     await refreshScoreAndNotify(oldScore, $ngettext(
       'Cours placé ; %{count} cours retiré de la grille.',
       'Cours placé ; %{count} cours retirés de la grille.',
-      displaceIds.length, { count: displaceIds.length }));
+      displaceIds.length, { count: displaceIds.length }), restorePlacesUndo(before));
     const [place] = getModuleHooks('placeCourses');
     if (replaceAutomatically && place) await place(displaceIds, { origin: 'conflict', silent: true, softFreeze: false });
   } catch (err: any) {
@@ -522,11 +584,12 @@ export async function resolveConflictBySwap() {
   const pending = pendingConflict.value;
   if (!pending || pending.conflicts.length !== 1) return;
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  const before = snapshotPlaces([pending.courseId, pending.conflicts[0].course_id]);
   try {
     const response = await api.swapCourses(pending.courseId, pending.conflicts[0].course_id, pending.timeslotId, pending.weekType);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
-    await refreshScoreAndNotify(oldScore, $gettext('Les deux cours ont été échangés.'));
+    await refreshScoreAndNotify(oldScore, $gettext('Les deux cours ont été échangés.'), restorePlacesUndo(before));
   } catch (err: any) {
     pendingConflict.value = null;
     host().notify('error', err.message || $gettext('Impossible d\'échanger les deux cours.'));
@@ -552,10 +615,11 @@ export async function onResizeCourse(courseId: number, edge: 'top' | 'bottom', d
     timeslotId = target.id;
   }
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  const before = snapshotPlaces([courseId]);
   try {
     const response = await api.resizeCourse(courseId, duration, timeslotId);
     applyServerCourses(response.courses);
-    await refreshScoreAndNotify(oldScore, $gettext('La durée du cours a été modifiée.'));
+    await refreshScoreAndNotify(oldScore, $gettext('La durée du cours a été modifiée.'), restorePlacesUndo(before));
   } catch (err: any) {
     if (err instanceof api.PlacementConflictError) {
       pendingConflict.value = { courseId, timeslotId: timeslotId ?? ts.id, durationMinutes: duration, conflicts: err.conflicts };
@@ -622,7 +686,8 @@ export async function createAndPlaceCourse(values: PendingCreation['defaults']) 
     pendingCreation.value = null;
     await host().invalidateResource('courses');
     await loadData();
-    await onMoveCourse(created.id, pending.timeslotId);
+    // Annuler la création supprime le cours (son placement avec lui).
+    await onMoveCourse(created.id, pending.timeslotId, undefined, deleteCreatedUndo([created.id]));
   } catch (err: any) {
     host().notify('error', err.message || $gettext('Impossible de créer le cours.'));
   }
@@ -641,10 +706,11 @@ export async function openFullCourseCreation(values: PendingCreation['defaults']
 /** « Inverser A et B » (proposition § 7 bis) : une seule transaction côté serveur. */
 export async function swapCourseWeeks(courseIds: number[]) {
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  const before = snapshotPlaces(courseIds);
   try {
     const response = await api.swapCourseWeeks(courseIds);
     applyServerCourses(response.courses);
-    await refreshScoreAndNotify(oldScore, $gettext('Les semaines A et B ont été inversées.'));
+    await refreshScoreAndNotify(oldScore, $gettext('Les semaines A et B ont été inversées.'), restorePlacesUndo(before));
   } catch (err: any) {
     host().notify('error', err.message || $gettext('Impossible d\'inverser les semaines.'));
   }
@@ -652,6 +718,7 @@ export async function swapCourseWeeks(courseIds: number[]) {
 
 export async function onUnassignCourse(courseId: number) {
   const previousCoursesState = JSON.parse(JSON.stringify(courses.value));
+  const before = snapshotPlaces([courseId]);
   const courseIndex = courses.value.findIndex(c => c.id === courseId);
   if (courseIndex !== -1) {
     courses.value[courseIndex].timeslot_id = null;
@@ -669,7 +736,7 @@ export async function onUnassignCourse(courseId: number) {
         notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
-    host().notify('success', $gettext('Le cours a été retiré de la grille.'));
+    host().notify('success', $gettext('Le cours a été retiré de la grille.'), offerUndo(restorePlacesUndo(before)));
   } catch (err: any) {
     courses.value = previousCoursesState;
     host().notify('error', err.message || $gettext('Impossible de retirer le cours.'));
@@ -754,7 +821,7 @@ export async function duplicateCourses(ids: number[]) {
     host().notify('success', $ngettext(
       'Cours dupliqué : la copie attend dans les cours à placer.',
       '%{count} cours dupliqués : les copies attendent dans les cours à placer.',
-      copies.length, { count: copies.length }));
+      copies.length, { count: copies.length }), offerUndo(deleteCreatedUndo(copies.map((copy: any) => copy.id))));
   } catch (err: any) {
     host().notify('error', err.message || $gettext('Impossible de dupliquer le cours.'));
   }

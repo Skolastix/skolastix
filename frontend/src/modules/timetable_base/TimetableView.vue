@@ -77,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onUnmounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { getAppHost } from '../registry';
 import { useGridStore } from '../../stores/grid';
@@ -91,6 +91,7 @@ import {
   resourceOrder, setResourceFilter, replaceResource, addResource, removeResource, bringResourceTo,
   students, selectedStudentIds, studentCourses, studentTimetables,
   pendingCreation, startCourseCreation, cancelCourseCreation, createAndPlaceCourse, openFullCourseCreation,
+  undoLast,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
 
@@ -106,4 +107,18 @@ const showScore = computed(() => scoreAvailable());
 const fetchHeatmap = computed(() => heatmapProvider());
 
 useTimetableLists();
+
+// Ctrl+Z (⌘Z) annule le dernier geste sur la grille (spec.md, « Annuler un geste sur la grille ») :
+// pas pendant la saisie dans un champ, ni quand une fenêtre modale est ouverte (elle a ses propres
+// raccourcis) ; la fiche T, non modale, ne l'empêche pas.
+function onUndoKey(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'z') return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (document.querySelector('[aria-modal="true"], [role="alertdialog"]')) return;
+  event.preventDefault();
+  undoLast();
+}
+onMounted(() => document.addEventListener('keydown', onUndoKey));
+onUnmounted(() => document.removeEventListener('keydown', onUndoKey));
 </script>

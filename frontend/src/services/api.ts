@@ -337,6 +337,23 @@ export async function fetchStudentTimetable(studentId: number): Promise<StudentT
   return response.json();
 }
 
+export interface CoursePlace {
+  id: number;
+  timeslot_id: number | null;
+  week_type: string;
+  duration_minutes: number;
+}
+
+/** « Annuler » d'un geste de la grille : remet les cours à leur place d'avant, en une transaction. */
+export async function restoreCoursePlaces(places: CoursePlace[]) {
+  const response = await apiFetch('/api/timetable/courses/restore-places', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ places }),
+  });
+  return readPlacementResponse(response);
+}
+
 /** « Inverser A et B » : les cours en semaine A passent en B et inversement, en une transaction. */
 export async function swapCourseWeeks(courseIds: number[]) {
   const response = await apiFetch('/api/timetable/courses/swap-weeks', {

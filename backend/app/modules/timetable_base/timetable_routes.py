@@ -281,6 +281,48 @@ def swap_weeks(payload: SwapWeeksPayload, db: Session = Depends(get_db)):
     return {"status": "success", "courses": _serialized_with_children(courses)}
 
 
+class CoursePlace(BaseModel):
+    id: int
+    timeslot_id: Optional[int] = None
+    week_type: str
+    duration_minutes: int
+
+
+class RestorePlacesPayload(BaseModel):
+    places: list[CoursePlace]
+
+
+@router.post("/courses/restore-places")
+def restore_places(payload: RestorePlacesPayload, db: Session = Depends(get_db)):
+    """
+    « Annuler » d'une notification de la grille (spec.md, « Annuler un geste sur la grille ») :
+    remet des cours à la place qu'ils avaient avant le geste — créneau, semaine, durée —, en une
+    seule transaction. Les cours sont d'abord tous retirés, puis remis : un échange s'annule ainsi
+    sans chevauchement intermédiaire. Un cours épinglé depuis n'est pas touché ; un conflit (la grille
+    a changé depuis) n'enregistre rien et renvoie 409.
+    """
+    places = {place.id: place for place in payload.places}
+    courses = [_readable_course(db, course_id) for course_id in places]
+    pinned = [c.display_name for c in courses if c.is_pinned]
+    if pinned:
+        raise ValueError(_("Impossible d'annuler : un cours a été épinglé depuis ({names}).", names=", ".join(pinned)))
+    try:
+        for course in courses:
+            if course.timeslot_id is not None:
+                course.update(db, {"timeslot_id": None})
+        for course in courses:
+            place = places[course.id]
+            course.update(db, {"week_type": place.week_type, "duration_minutes": place.duration_minutes})
+        for course in courses:
+            place = places[course.id]
+            if place.timeslot_id is not None:
+                course.update(db, {"timeslot_id": place.timeslot_id})
+    except PlacementConflictError as e:
+        db.rollback()
+        return _conflict_response(e)
+    return {"status": "success", "courses": _serialized_with_children(courses)}
+
+
 @router.get("/students/{student_id}/timetable")
 def student_timetable(student_id: int, db: Session = Depends(get_db)):
     """

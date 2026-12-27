@@ -1763,6 +1763,15 @@ groupe). Le bandeau passe par l'emplacement `banner` de `GridContainer`. Tests :
 `test_student_course_adjustment.py::TestGrilleDeLEleve`, `test_api.py::test_student_timetable_for_the_viewer`,
 `ResourceFilterPicker.test.ts`, `CourseCard.resize.test.ts`.
 
+**Annuler un geste** : chaque geste de `timetable.ts` note avant l'appel la place des cours touchés
+(`snapshotPlaces` : créneau, semaine, durée) et passe à `refreshScoreAndNotify` (ou à `notify`) une
+`UndoEntry` ; `offerUndo` en fait le bouton « Annuler » de la notification et la mémorise dans
+`lastUndo`, que Ctrl+Z (`TimetableView.vue`) rejoue par `undoLast`. Rendre une place passe par
+`POST /api/timetable/courses/restore-places` : tous les cours sont retirés, reçoivent semaine et
+durée, puis sont reposés, en une transaction (un échange s'annule sans chevauchement
+intermédiaire ; conflit : 409, rien n'est enregistré). Duplication et création s'annulent par
+`deleteGenericItems`. Tests : `timetable.undo.test.ts`, `test_api.py::test_restore_places_*`.
+
 ### P. Layout à Onglets Générique (`notebook`/`page`, façon Odoo)
 
 **Le besoin** : le formulaire Enseignant, largement enrichi (état civil, coordonnées, dossier administratif...), ne tient plus dans un unique formulaire à défilement — il faut un découpage en onglets, entièrement piloté par `ui.json` comme tout le reste du moteur de formulaire générique, sans composant Vue dédié à écrire pour chaque nouveau formulaire à onglets.

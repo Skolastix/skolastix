@@ -1183,6 +1183,10 @@ dans la même journée, puis relâchez : une petite fenêtre demande la matière
 enseignants et la semaine (la durée est celle de la plage, la classe filtrée est déjà proposée).
 **Créer et placer** le pose aussitôt ; **Plus d'options…** ouvre la fiche complète du cours.
 
+Un geste malheureux sur la grille (déplacement, retrait, durée, échange…) ? Cliquez sur **Annuler**
+dans la notification qui s'affiche, ou faites <kbd>Ctrl</kbd>+<kbd>Z</kbd> : les cours reprennent
+leur place d'avant.
+
 Sur ordinateur, vous pouvez aussi **tirer le bord bas ou haut d'un cours** pour l'allonger ou le
 raccourcir (au pas de la grille) ; une étiquette donne la nouvelle plage. Ce geste se coupe dans les
 réglages de la grille (« Gestes sur la grille »).

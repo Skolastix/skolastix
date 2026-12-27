@@ -2937,6 +2937,21 @@ créneau est occupé », et le cours attend dans le volet si l'on renonce. **« 
 la fiche complète du cours, en fenêtre, avec ces valeurs et la plage. Un cours créé ainsi ne vient
 pas d'une répartition de service : il ajoute des heures au service de ses enseignants.
 
+### 11. Annuler un geste sur la grille
+
+La notification d'un geste sur la grille offre **« Annuler »**, et <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+(<kbd>⌘</kbd>+<kbd>Z</kbd> sur Mac) annule le dernier geste, sauf pendant une saisie ou quand une
+fenêtre est ouverte (la fiche T ne l'empêche pas). Gestes concernés : déplacer ou poser un cours,
+le retirer de la grille (bouton ou dépôt sur le volet), changer sa durée à la souris, « Inverser A
+et B », « Échanger les deux cours », « Retirer N cours et placer » (le cours posé et les cours
+retirés reprennent leur place ; un replacement automatique en cours n'est pas arrêté). Annuler rend
+aux cours touchés **leur créneau, leur semaine et leur durée d'avant, en une seule transaction**.
+Une **duplication** et une **création en dessinant** s'annulent en supprimant le cours créé. Si la
+grille a changé depuis (un autre cours occupe la place, le cours a été épinglé), rien n'est modifié
+et un message le dit. On annule un geste une fois ; il n'y a pas de « Rétablir ». Les changements
+faits dans la fiche T (durée, semaine, ressources) se défont dans la fiche T elle-même, et une
+suppression n'a pas d'« Annuler » : sa confirmation en tient lieu.
+
 ---
 
 ## Échanges avec STS-web

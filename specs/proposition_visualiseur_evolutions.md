@@ -499,7 +499,8 @@ Ce correctif est **indépendant** des évolutions du visualiseur et peut passer 
 - **Annuler.** Les points 1, 3, 7 et 8 multiplient les modifications directes. Une notification avec
   « Annuler » (et <kbd>Ctrl</kbd>+<kbd>Z</kbd> pour la dernière action de la grille) rétablit l'état
   d'avant par le même chemin d'API. C'est simple pour un déplacement, un redimensionnement ou une
-  duplication. Pour une suppression, la confirmation tient lieu d'annulation.
+  duplication. Pour une suppression, la confirmation tient lieu d'annulation. — **fait** (gestes de la grille ; les champs
+  de la fiche T se défont dans la fiche, pas de « Rétablir »).
 - **Une alternative au clavier pour chaque geste** (RGAA) : sélecteur d'en-tête de grille (5), puce
   de semaine (7), puce de durée (8). La création (6) a déjà « Plus d'options… » et la fiche complète.
 - **Droits** : les actions et les gestes n'apparaissent qu'avec le droit correspondant (écriture
