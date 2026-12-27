@@ -1,5 +1,15 @@
 <template>
-  <aside class="app-sidebar">
+  <!-- Zone de dépose pendant le glisser d'un cours posé : le lâcher ici le retire de la grille
+       (proposition_visualiseur_evolutions.md § 9). Seulement volet affiché : replié, réglé sur
+       « jamais », vide et masqué, ou tiroir masqué sur téléphone, il n'y a pas de dépôt. -->
+  <aside
+    class="app-sidebar"
+    :class="{ 'is-drop-target': dropState === 'accept', 'is-drop-refused': dropState === 'refuse' }"
+    @dragenter="onPanelDragEnter"
+    @dragover="onPanelDragOver"
+    @dragleave="onPanelDragLeave"
+    @drop="onPanelDrop"
+  >
     <div class="sidebar-header">
       <h2 class="sidebar-title">
         {{ $gettext('Cours à placer') }}
@@ -21,6 +31,9 @@
       </button>
     </div>
 
+    <div v-if="dropState" class="panel-drop-message" :class="{ 'is-refused': dropState === 'refuse' }" role="status">
+      {{ dropState === 'refuse' ? $gettext('Cours verrouillé : déverrouillez-le pour le retirer de la grille') : $gettext('Déposer ici pour retirer de la grille') }}
+    </div>
     <div class="courses-list" ref="listRef">
       <CourseCard
         v-for="course in unassignedCourses"
@@ -66,6 +79,9 @@ const props = defineProps<{
   currentStandardDuration?: number;
   // Un module fournit le placement automatique (bouton « Placer les N »).
   canPlace?: boolean;
+  // Cours en cours de glisser (TimetableGrid.vue::draggedCourse) : un cours posé fait du volet une
+  // zone de dépose ; un cours verrouillé y est refusé.
+  draggedCourse?: Course | null;
 }>();
 
 function getSidebarCourseHeight(course: Course) {
@@ -80,7 +96,41 @@ const emit = defineEmits<{
   (e: 'dragend'): void;
   (e: 'close'): void;
   (e: 'place', courseIds: number[]): void;
+  (e: 'unassign', courseId: number): void;
 }>();
+
+// --- Retrait par glisser vers le volet. Le compteur absorbe les dragenter/dragleave des enfants.
+const hovering = ref(0);
+const dropState = computed<'accept' | 'refuse' | null>(() => {
+  const course = props.draggedCourse;
+  if (!course || course.timeslot_id === null || hovering.value === 0) return null;
+  return course.is_pinned ? 'refuse' : 'accept';
+});
+function isPlacedCourseDrag(): boolean {
+  return !!props.draggedCourse && props.draggedCourse.timeslot_id !== null;
+}
+function onPanelDragEnter(event: DragEvent) {
+  if (!isPlacedCourseDrag()) return;
+  event.preventDefault();
+  hovering.value++;
+}
+function onPanelDragOver(event: DragEvent) {
+  if (!isPlacedCourseDrag()) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = props.draggedCourse!.is_pinned ? 'none' : 'move';
+}
+function onPanelDragLeave() {
+  if (hovering.value > 0) hovering.value--;
+}
+function onPanelDrop(event: DragEvent) {
+  const course = props.draggedCourse;
+  hovering.value = 0;
+  if (!course || course.timeslot_id === null || course.is_pinned) return;
+  event.preventDefault();
+  emit('unassign', course.id);
+}
+// Fin du glisser (dépôt ailleurs, Échap) : la zone s'éteint.
+watch(() => props.draggedCourse, (course) => { if (!course) hovering.value = 0; });
 
 const unassignedCourses = computed(() => {
   return props.courses.filter(c => c.timeslot_id === null && !c.parent_id);
@@ -132,6 +182,14 @@ function onDragStart(event: DragEvent, courseId: number) {
 </script>
 
 <style scoped>
+.app-sidebar.is-drop-target { outline: 2px dashed var(--color-accent); outline-offset: -3px; background: var(--color-accent-subtle); }
+.app-sidebar.is-drop-refused { outline: 2px dashed var(--color-warning); outline-offset: -3px; background: var(--color-warning-bg); }
+.panel-drop-message {
+  margin: 8px 10px 0; padding: 12px; border: 1.5px dashed var(--color-accent); border-radius: var(--radius-control);
+  background: var(--color-surface); color: var(--color-accent);
+  font-size: var(--text-sm); font-weight: 600; text-align: center; pointer-events: none;
+}
+.panel-drop-message.is-refused { border-color: var(--color-warning); color: var(--color-warning); }
 .sidebar-place-btn {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
   height: 28px; padding: 0 9px; margin-left: 8px;

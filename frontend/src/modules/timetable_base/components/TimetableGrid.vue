@@ -70,7 +70,9 @@
           :selectedCourseIds="selectedCourseIds"
           :currentStandardDuration="currentStandardDuration"
           :canPlace="canPlace"
+          :draggedCourse="draggedCourse"
           @place="(ids: number[]) => $emit('placeCourses', ids)"
+          @unassign="(id: number) => $emit('unassignToPanel', id)"
           @selectCourse="(id, ev) => $emit('selectCourse', id, ev)"
           @dragstart="onDragStart"
           @dragend="onDragEnd"
@@ -199,6 +201,7 @@ const emit = defineEmits<{
   (e: 'selectCourse', courseId: number, event: MouseEvent): void;
   (e: 'clearSelection'): void;
   (e: 'placeCourses', courseIds: number[]): void;
+  (e: 'unassignToPanel', courseId: number): void;
   (e: 'update:selectedTeacherIds', value: number[]): void;
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;

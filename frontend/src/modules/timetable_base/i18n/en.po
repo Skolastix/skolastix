@@ -149,8 +149,8 @@ msgid "Ouvrir la fiche"
 msgstr "Open the form"
 
 #: src/modules/timetable_base/components/CoursePopin.vue:137
-#: src/modules/timetable_base/components/Sidebar.vue:15
-#: src/modules/timetable_base/components/Sidebar.vue:17
+#: src/modules/timetable_base/components/Sidebar.vue:25
+#: src/modules/timetable_base/components/Sidebar.vue:27
 msgid "Placer les %{count}"
 msgstr "Place the %{count}"
 
@@ -245,7 +245,7 @@ msgstr[0] "%{count} lesson"
 msgstr[1] "%{count} lessons"
 
 #: src/modules/timetable_base/components/CoursePopin.vue:343
-#: src/modules/timetable_base/components/TimetableGrid.vue:366
+#: src/modules/timetable_base/components/TimetableGrid.vue:369
 msgid "Aucune matière"
 msgstr "No subject"
 
@@ -738,7 +738,7 @@ msgid "Seulement"
 msgstr "Only"
 
 #: src/modules/timetable_base/components/ResourceFilterPicker.vue:107
-#: src/modules/timetable_base/components/TimetableGrid.vue:489
+#: src/modules/timetable_base/components/TimetableGrid.vue:492
 msgid "%{count} à placer"
 msgid_plural "%{count} à placer"
 msgstr[0] "%{count} to place"
@@ -790,23 +790,31 @@ msgstr "Results"
 msgid "Autres"
 msgstr "Others"
 
-#: src/modules/timetable_base/components/Sidebar.vue:5
+#: src/modules/timetable_base/components/Sidebar.vue:15
 msgid "Cours à placer"
 msgstr "Lessons to place"
 
-#: src/modules/timetable_base/components/Sidebar.vue:19
+#: src/modules/timetable_base/components/Sidebar.vue:29
 msgid "Masquer le volet"
 msgstr "Hide the panel"
 
-#: src/modules/timetable_base/components/Sidebar.vue:42
+#: src/modules/timetable_base/components/Sidebar.vue:35
+msgid "Cours verrouillé : déverrouillez-le pour le retirer de la grille"
+msgstr "Locked lesson: unlock it to remove it from the grid"
+
+#: src/modules/timetable_base/components/Sidebar.vue:35
+msgid "Déposer ici pour retirer de la grille"
+msgstr "Drop here to remove from the grid"
+
+#: src/modules/timetable_base/components/Sidebar.vue:55
 msgid "Tous les cours ont été planifiés !"
 msgstr "All lessons have been scheduled!"
 
-#: src/modules/timetable_base/components/Sidebar.vue:100
+#: src/modules/timetable_base/components/Sidebar.vue:150
 msgid "Placer automatiquement les cours sélectionnés dans le volet"
 msgstr "Automatically place the lessons selected in the panel"
 
-#: src/modules/timetable_base/components/Sidebar.vue:101
+#: src/modules/timetable_base/components/Sidebar.vue:151
 msgid "Placer automatiquement tous les cours à placer"
 msgstr "Automatically place all the lessons to place"
 
@@ -822,15 +830,15 @@ msgstr "Score: %{hard}H / %{medium}M / %{soft}S"
 msgid "Réinitialiser"
 msgstr "Reset"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:113
+#: src/modules/timetable_base/components/TimetableGrid.vue:115
 msgid "Évaluation de la Heatmap..."
 msgstr "Evaluating the heatmap..."
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:399
+#: src/modules/timetable_base/components/TimetableGrid.vue:402
 msgid "%{resource} a déjà %{subject} avec %{audience}"
 msgstr "%{resource} already has %{subject} with %{audience}"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:400
+#: src/modules/timetable_base/components/TimetableGrid.vue:403
 msgid "%{resource} a déjà %{subject}"
 msgstr "%{resource} already has %{subject}"
 
@@ -887,15 +895,15 @@ msgstr[1] ""
 msgid "Impossible de dupliquer le cours."
 msgstr "Unable to duplicate the lesson."
 
-#: src/modules/timetable_base/timetable.ts:445
+#: src/modules/timetable_base/timetable.ts:455
 msgid "Tous les cours ont été retirés de la grille."
 msgstr "All lessons have been removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:447
+#: src/modules/timetable_base/timetable.ts:457
 msgid "Erreur lors de la réinitialisation"
 msgstr "Error during reset"
 
-#: src/modules/timetable_base/timetable.ts:515
+#: src/modules/timetable_base/timetable.ts:525
 msgid "Veuillez d'abord générer la grille des créneaux (Paramètres > Périodes)"
 msgstr "Please generate the time slot grid first (Settings > Periods)"
 

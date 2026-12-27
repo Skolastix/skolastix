@@ -520,7 +520,7 @@ Ce correctif est **indépendant** des évolutions du visualiseur et peut passer 
 | C | Point 7 version « échanger A et B » (inverser une paire, menu de semaine), puis point 8 (poignées de durée, puce de durée), réglage « Gestes sur la grille » | B (fenêtre de conflit, échange) ; 0 pour les chiffres de volume |
 | D | Point 5 : sélection ordonnée, en-têtes de grille, glisser depuis la fiche T sur toute la grille, puce « Ciblage auto », annonce « +N » | — |
 | E | Point 6 : création en dessinant | B, C (réglage) |
-| A' | Point 9 : retirer en glissant vers le volet affiché (zone de dépose, refus, « Annuler ») | — (peut rejoindre le lot A) |
+| A' | Point 9 : retirer en glissant vers le volet affiché (zone de dépose, refus) — **fait** (sans « Annuler », § 11) | — (peut rejoindre le lot A) |
 | F | Point 4 : route de l'emploi du temps effectif, sélecteur, morceaux de cours selon les règles de l'impression | — |
 
 Chaque lot suit le cycle habituel : le fonctionnel dans `spec.md` (sections « Grille temporelle »

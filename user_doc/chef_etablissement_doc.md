@@ -1164,6 +1164,11 @@ les cours du volet que vous avez sélectionnés, ou sur tous s'il n'y en a aucun
 d'autres cours si c'est nécessaire pour placer la sélection » y est cochée d'office : les cours déjà
 placés ne bougent que si cela permet de placer un cours de plus.
 
+Pour **retirer un cours de la grille**, vous pouvez aussi le glisser jusqu'au volet des cours à
+placer, quand il est affiché : il y arrive sélectionné, prêt à être reposé ailleurs. Un cours
+verrouillé ne peut pas être retiré ainsi (déverrouillez-le d'abord). Quand le volet est masqué,
+utilisez le bouton « retirer de la grille » de la carte ou de la fiche T.
+
 Avec le **placement assisté**, la grille se colore pendant qu'un seul cours est sélectionné, **et
 aussi pendant que vous glissez un cours**, même non sélectionné : chaque créneau montre ce que
 donnerait le cours s'il y démarrait — **vert** = libre, **orange** = possible mais pénalisé (un

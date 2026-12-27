@@ -420,6 +420,16 @@ export async function deleteCourses(ids: number[]) {
   if (deleted) gridStore.clearCourseSelection();
 }
 
+/** Cours posé lâché sur le volet des cours à placer (proposition § 9) : retiré de la grille comme
+ *  par le bouton, puis sélectionné seul, pour que l'aide au placement montre où le reposer. */
+export async function unassignToPanel(courseId: number) {
+  await onUnassignCourse(courseId);
+  const course = courses.value.find(c => c.id === courseId);
+  if (!course || course.timeslot_id !== null) return; // retrait refusé (erreur déjà notifiée)
+  gridStore.clearCourseSelection();
+  gridStore.toggleCourseSelection(courseId, false);
+}
+
 /** Placement automatique fourni par un module (timetable_solver) ; sans lui, rien n'est proposé. */
 export function placementAvailable(): boolean {
   return getModuleHooks('placeCourses').length > 0;
