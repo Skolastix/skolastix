@@ -184,6 +184,12 @@ calcul.
   qui l'assure.
 - Les heures se comptent de deux façons : les **heures enseignées** (durée des cours) et les **heures
   pondérées**, quand un coefficient de pondération s'applique à un cours pour un enseignant.
+- Les heures enseignées sont une **moyenne par semaine** : un cours qui n'a lieu qu'une semaine sur
+  deux (semaine A, semaine B ou quinzaine à déterminer) compte pour la moitié de sa durée, et un
+  cours qui n'a lieu que sur une partie de l'année (un trimestre, un semestre) compte pour la part
+  de l'année que couvrent ses périodes. Un enseignant qui fait 1 h de SVT à une moitié de classe en
+  semaine A et 1 h à l'autre moitié en semaine B a donc 1 h de service, pas 2 h. C'est la même règle
+  que pour le besoin, où une ligne de répartition « une semaine sur deux » compte pour moitié.
 - La **synthèse du TRMD** compare, discipline par discipline, les besoins (heures pondérées, plus les
   ARE) aux moyens réellement affectés (enseignants définitifs et provisoires, moins les heures
   données à un autre établissement). L'écart dit s'il y a un surplus de moyens, ou combien d'heures

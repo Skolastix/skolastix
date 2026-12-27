@@ -420,6 +420,72 @@ class TestTeacherComputedDurations:
         assert teacher.taught_raw_duration_minutes == 90
         assert teacher.taught_weighted_duration_minutes == 60 * 1.5 + 30 * 1.0
 
+    def test_a_fortnightly_course_counts_for_half_its_duration(self, db_session):
+        """Durée hebdomadaire moyenne (Course.week_fraction, spec.md « Champs calculés HSA ») : une
+        quinzaine compte pour moitié, comme une répartition « une semaine sur deux » dans le
+        besoin. SVT à une moitié de classe en semaine A et à l'autre en semaine B : 1 h de service,
+        pas 2 h."""
+        school, discipline, subject, ref_grade, mef, division, mef_division, mef_service, service = _base_setup(db_session)
+        teacher = _make_teacher(db_session, school, "T1", discipline, discipline_minutes=60)
+        weighting_10 = _weighting_id(db_session, 1.0)
+        course_a = Course.create(db_session, {
+            "school_id": school.id, "subject_id": subject.id, "teacher_ids": [teacher.id],
+            "duration_minutes": 60, "week_type": "A", "weighting_coefficient_id": weighting_10,
+        })
+        Course.create(db_session, {
+            "school_id": school.id, "subject_id": subject.id, "teacher_ids": [teacher.id],
+            "duration_minutes": 60, "week_type": "B", "weighting_coefficient_id": weighting_10,
+        })
+
+        db_session.refresh(teacher)
+        assert course_a.weekly_average_duration_minutes == 30
+        assert teacher.taught_raw_duration_minutes == 60
+        assert teacher.taught_weighted_duration_minutes == 60
+        assert teacher.hsa_duration_minutes == 0
+
+    def test_an_undecided_fortnight_counts_for_half_and_weighting_applies_after(self, db_session):
+        """Un cours Q (quinzaine à déterminer, ce que la génération des cours produit pour une
+        répartition « une semaine sur deux ») n'a pas d'alternance, mais compte pour moitié ; la
+        pondération s'applique à la durée moyenne."""
+        school, discipline, subject, ref_grade, mef, division, mef_division, mef_service, service = _base_setup(db_session)
+        teacher = _make_teacher(db_session, school, "T1", discipline, discipline_minutes=0)
+        Course.create(db_session, {
+            "school_id": school.id, "subject_id": subject.id, "teacher_ids": [teacher.id],
+            "duration_minutes": 60, "week_type": "Q", "weighting_coefficient_id": _weighting_id(db_session, 1.5),
+        })
+
+        db_session.refresh(teacher)
+        assert teacher.taught_raw_duration_minutes == 30
+        assert teacher.taught_weighted_duration_minutes == 45
+
+    def test_a_course_on_part_of_the_year_counts_for_its_share_of_the_year(self, db_session):
+        """Un cours du seul premier semestre compte pour la part de l'année que couvre sa période
+        (jours de ses périodes / jours de toutes les périodes du type)."""
+        import datetime
+        from backend.app.modules.base_school.models.period import Period
+        from backend.app.modules.base_school.models.period_type import PeriodType
+        school, discipline, subject, ref_grade, mef, division, mef_division, mef_service, service = _base_setup(db_session)
+        teacher = _make_teacher(db_session, school, "T1", discipline, discipline_minutes=0)
+        semester = PeriodType.create(db_session, {"name": "Semestre"})
+        s1 = Period.create(db_session, {"period_type_id": semester.id, "school_id": school.id, "code": "S1", "name": "S1",
+                                        "start_date": datetime.date(2026, 9, 1), "end_date": datetime.date(2026, 9, 10)})
+        Period.create(db_session, {"period_type_id": semester.id, "school_id": school.id, "code": "S2", "name": "S2",
+                                   "start_date": datetime.date(2026, 9, 11), "end_date": datetime.date(2026, 9, 20)})
+        course = Course.create(db_session, {
+            "school_id": school.id, "subject_id": subject.id, "teacher_ids": [teacher.id],
+            "duration_minutes": 120, "weighting_coefficient_id": _weighting_id(db_session, 1.0),
+        })
+        course.update(db_session, {"period_type_id": semester.id, "period_ids": [s1.id]})
+
+        db_session.refresh(teacher)
+        assert course.week_fraction() == 0.5
+        assert teacher.taught_raw_duration_minutes == 60
+
+        # Les deux semestres : toute l'année, la durée entière.
+        course.update(db_session, {"period_ids": [p.id for p in semester.periods]})
+        db_session.refresh(teacher)
+        assert teacher.taught_raw_duration_minutes == 120
+
     def test_hsa_duration_adds_are_ara_csd_and_subtracts_ors(self, db_session):
         school, discipline, subject, ref_grade, mef, division, mef_division, mef_service, service = _base_setup(db_session)
         teacher = _make_teacher(db_session, school, "T1", discipline, discipline_minutes=90)

@@ -47,7 +47,15 @@ msgstr "Only to be filled in for teachers whose weighting differs from that of t
 msgid "Durée pondérée"
 msgstr "Weighted duration"
 
-#: backend/app/modules/timetable_preparation/models/course.py:55
+#: backend/app/modules/timetable_preparation/models/course.py:70
+msgid "Durée hebdomadaire moyenne"
+msgstr "Average weekly duration"
+
+#: backend/app/modules/timetable_preparation/models/course.py:71
+msgid "Durée comptée dans le service de l'enseignant : la moitié pour un cours une semaine sur deux (A, B ou quinzaine), et la part de l'année couverte par ses périodes s'il n'a pas lieu toute l'année."
+msgstr "Duration counted in the teacher's service: half for a course held every other week (A, B or fortnight), and the share of the year covered by its periods if it does not run all year."
+
+#: backend/app/modules/timetable_preparation/models/course.py:87
 msgid "Pondérations hétérogènes"
 msgstr "Mixed weightings"
 
@@ -168,7 +176,7 @@ msgstr "Number of occurrences"
 #: backend/app/modules/timetable_preparation/models/teacher.py:77
 #: backend/app/modules/timetable_preparation/models/teacher.py:94
 #: backend/app/modules/timetable_preparation/models/teacher.py:111
-#: backend/app/modules/timetable_preparation/models/teacher.py:301
+#: backend/app/modules/timetable_preparation/models/teacher.py:306
 #: backend/app/modules/timetable_preparation/ui.json:20
 msgid "Durée"
 msgstr "Duration"
@@ -452,11 +460,11 @@ msgstr "Hours given to another school"
 msgid "Heures enseignées (brutes)"
 msgstr "Hours taught (gross)"
 
-#: backend/app/modules/timetable_preparation/models/teacher.py:272
+#: backend/app/modules/timetable_preparation/models/teacher.py:275
 msgid "Heures enseignées (pondérées)"
 msgstr "Hours taught (weighted)"
 
-#: backend/app/modules/timetable_preparation/models/teacher.py:277
+#: backend/app/modules/timetable_preparation/models/teacher.py:282
 msgid "HSA (surservice, si > 0) / Sous-service (si < 0)"
 msgstr "HSA (overtime, if > 0) / Undertime (if < 0)"
 

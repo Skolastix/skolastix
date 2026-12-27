@@ -13,6 +13,11 @@ Contexte du projet, à lire avant d'intervenir :
   - [reflexion_annees_versions_edt_quotidien.md](specs/reflexion_annees_versions_edt_quotidien.md)
     — réflexion (non décidée) sur une base par gestionnaire et par année, les photos et versions de
     l'emploi du temps, l'emploi du temps quotidien en séances datées, les modules à venir ;
+  - [proposition_visualiseur_evolutions.md](specs/proposition_visualiseur_evolutions.md) —
+    proposition (en partie décidée) de neuf évolutions du visualiseur : actions de la fiche T, bouton
+    « Placer » du volet, fenêtre de conflit au dépôt, filtre par élève, contenu de chaque grille,
+    création en dessinant, semaine A/B et durée à la souris, retrait par glisser vers le volet ; maquettes dans
+    [visualiseur_evolutions/](specs/visualiseur_evolutions/) ;
   - [archive/](specs/archive/) — documents de chantiers terminés ou de réflexion, dont
     [plan_migration_multi_solver.md](specs/archive/plan_migration_multi_solver.md) (migration vers
     SolverForge, distribution Windows, déploiement…),

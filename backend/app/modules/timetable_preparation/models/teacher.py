@@ -265,14 +265,19 @@ class TeacherPlanning(ModelExtension):
     @exposed(info={"after": "other_school_duration_minutes", "label": N_("Heures enseignées (brutes)"), "type": "duration", "readOnly": True})
     @property
     def taught_raw_duration_minutes(self) -> int:
-        """Cours réels (placés ou non) rattachés au professeur, hors cours composés parents (voir
-        Course.children) : seuls les cours SANS enfant portent une durée réelle."""
-        return sum(c.duration_minutes for c in self.courses if not c.children)
+        """Moyenne hebdomadaire des cours réels (placés ou non) rattachés au professeur, hors cours
+        composés parents (voir Course.children) : seuls les cours SANS enfant portent une durée
+        réelle. Un cours une semaine sur deux compte pour moitié, un cours d'une partie de l'année
+        pour sa part de l'année (Course.week_fraction) — comme le besoin, qui compte une
+        répartition « une semaine sur deux » pour moitié. Arrondi une seule fois, sur la somme."""
+        return round(sum(c.duration_minutes * c.week_fraction() for c in self.courses if not c.children))
 
     @exposed(info={"after": "taught_raw_duration_minutes", "label": N_("Heures enseignées (pondérées)"), "type": "duration", "readOnly": True})
     @property
     def taught_weighted_duration_minutes(self) -> int:
-        return sum(c.weighted_duration_minutes for c in self.courses if not c.children)
+        def coefficient(course) -> float:
+            return course.weighting_coefficient_ref.weighting_coefficient if course.weighting_coefficient_ref else 1.0
+        return round(sum(c.duration_minutes * c.week_fraction() * coefficient(c) for c in self.courses if not c.children))
 
     @exposed(info={"after": "taught_weighted_duration_minutes", "label": N_("HSA (surservice, si > 0) / Sous-service (si < 0)"), "type": "duration", "readOnly": True})
     @property
