@@ -62,6 +62,24 @@
         </div>
       </div>
 
+      <!-- Durée et semaine modifiables au clic et au clavier (proposition § 7 et § 8) : un seul
+           cours, simple (la durée et la semaine d'un cours composé se déduisent de ses enfants),
+           non verrouillé. L'en-tête, déjà plein, garde les puces en lecture seule. -->
+      <div v-if="canEditTiming" class="popin-row">
+        <span class="row-label">{{ $gettext('Durée') }}</span>
+        <span class="duration-stepper">
+          <button type="button" class="stepper-btn" :aria-label="$gettext('Raccourcir le cours')" :title="$gettext('Raccourcir le cours')" :disabled="(singleCourse.duration_minutes || 0) <= stepMinutes" @click="changeDuration(-stepMinutes)">−</button>
+          <span class="stepper-value">{{ totalDurationHours }}</span>
+          <button type="button" class="stepper-btn" :aria-label="$gettext('Allonger le cours')" :title="$gettext('Allonger le cours')" @click="changeDuration(stepMinutes)">+</button>
+        </span>
+      </div>
+      <div v-if="canEditTiming && weekChoices.length" class="popin-row">
+        <span class="row-label" :id="weekLabelId">{{ $gettext('Semaine') }}</span>
+        <span class="week-segment" role="radiogroup" :aria-labelledby="weekLabelId">
+          <button v-for="opt in weekChoices" :key="opt.value" type="button" role="radio" class="week-option" :class="{ 'is-current': opt.value === singleCourse.week_type }" :aria-checked="opt.value === singleCourse.week_type ? 'true' : 'false'" @click="chooseWeek(opt.value)">{{ shortWeekLabel(opt) }}</button>
+        </span>
+      </div>
+
       <!-- Ressources N-N : le cœur (enseignants, classes) toujours, les autres si renseignées ou
            demandées par « Ajouter : … ». -->
       <template v-for="rt in RESOURCE_TYPES" :key="rt.key">
@@ -136,6 +154,13 @@
         @click="$emit('place', courseIds)"
       ><BaseIcon name="sparkles" />{{ $gettext('Placer les %{count}', { count: courses.length }) }}</button>
       <button
+        v-if="canSwapWeeks"
+        type="button"
+        class="footer-btn"
+        :title="$gettext('Les cours de semaine A passent en semaine B et inversement, en une fois')"
+        @click="$emit('swap-weeks', courseIds)"
+      ><BaseIcon name="refresh-cw" />{{ $gettext('Inverser A et B') }}</button>
+      <button
         v-if="canDuplicate"
         type="button"
         class="footer-btn"
@@ -151,6 +176,16 @@
         @click="$emit('delete', courseIds)"
       ><BaseIcon name="trash" /></button>
     </div>
+    <!-- Hebdomadaire ↔ quinzaine change le volume d'enseignement : confirmation chiffrée. -->
+    <ConfirmModal
+      :show="pendingWeek !== null"
+      :title="$gettext('Changer l\'alternance du cours ?')"
+      :message="pendingWeekMessage"
+      :confirmLabel="$gettext('Changer')"
+      variant="primary"
+      @confirm="confirmWeek"
+      @cancel="pendingWeek = null"
+    />
   </div>
 </template>
 
@@ -173,6 +208,8 @@ import { useDataStore } from '../../../stores/data';
 import { useGenericCache } from '../../../composables/useGenericCache';
 import * as api from '../../../services/api';
 import { FULL_ACCESS, fetchResourceAccess, type ResourceAccess } from '../../../services/access';
+import ConfirmModal from '../../../components/ConfirmModal.vue';
+import { useTimeslotGrid } from '../../../composables/useTimeslotGrid';
 import { $gettext, $ngettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
 
@@ -208,7 +245,64 @@ const emit = defineEmits<{
   (e: 'duplicate', courseIds: number[]): void;
   (e: 'delete', courseIds: number[]): void;
   (e: 'place', courseIds: number[]): void;
+  (e: 'swap-weeks', courseIds: number[]): void;
 }>();
+
+// --- Durée et semaine (proposition § 7 et § 8), un seul cours simple, non verrouillé.
+const { currentStandardDuration } = useTimeslotGrid();
+const stepMinutes = computed(() => currentStandardDuration.value || 60);
+const canEditTiming = computed(() => isSingle.value && !singleCourse.value.is_pinned
+  && !(singleCourse.value.children_ids && singleCourse.value.children_ids.length) && access.value.write);
+
+function changeDuration(delta: number) {
+  const duration = (singleCourse.value.duration_minutes || 0) + delta;
+  if (duration > 0) updateCourseField('duration_minutes', duration);
+}
+
+const weekLabelId = `popin-week-${Math.random().toString(36).slice(2, 8)}`;
+// Libellés courts dans le sélecteur (le libellé complet reste en infobulle de l'en-tête).
+function shortWeekLabel(opt: { value: string; label: string }): string {
+  if (opt.value === 'W') return $gettext('Hebdo.');
+  if (opt.value === 'A') return $gettext('Sem. A');
+  if (opt.value === 'B') return $gettext('Sem. B');
+  return $gettext('Quinzaine');
+}
+// Quinzaine à déterminer : seulement pour un cours non placé (un cours placé a sa semaine).
+const weekChoices = computed(() => weekTypeOptions.value.filter((o: any) => o.value !== 'Q' || !singleCourse.value.timeslot_id));
+const pendingWeek = ref<string | null>(null);
+const pendingWeekMessage = computed(() => {
+  const duration = formatDuration(singleCourse.value.duration_minutes || 0);
+  return pendingWeek.value === 'W'
+    ? $gettext('Le cours aura lieu chaque semaine : %{duration} par semaine au lieu d\'une semaine sur deux. Le service de ses enseignants augmente d\'autant.', { duration })
+    : $gettext('Le cours n\'aura lieu qu\'une semaine sur deux : %{duration} par quinzaine au lieu de chaque semaine. Le service de ses enseignants compte pour moitié.', { duration });
+});
+
+function chooseWeek(value: string) {
+  const current = singleCourse.value.week_type;
+  if (value === current) return;
+  // A ↔ B (ou Q) ne change que la semaine ; hebdomadaire ↔ quinzaine change le volume.
+  if ((current === 'W') !== (value === 'W')) {
+    pendingWeek.value = value;
+    return;
+  }
+  updateCourseField('week_type', value);
+}
+
+function confirmWeek() {
+  const value = pendingWeek.value;
+  pendingWeek.value = null;
+  if (value) updateCourseField('week_type', value);
+}
+
+// « Inverser A et B » : plusieurs cours placés, non verrouillés, tous en semaine A ou B, les deux
+// semaines représentées, sur le même créneau (une paire, ou toutes les moitiés d'une classe).
+const canSwapWeeks = computed(() => {
+  const list = props.courses;
+  if (list.length < 2 || !access.value.write) return false;
+  if (list.some(c => !c.timeslot_id || c.is_pinned || (c.week_type !== 'A' && c.week_type !== 'B'))) return false;
+  if (new Set(list.map(c => c.timeslot_id)).size !== 1) return false;
+  return list.some(c => c.week_type === 'A') && list.some(c => c.week_type === 'B');
+});
 
 // Droits sur les cours (GET /api/ui/access, mis en cache pour la page) : les boutons du pied
 // n'apparaissent qu'avec le droit correspondant.
@@ -764,6 +858,24 @@ const consolidatedSubjects = computed(() => {
 }
 
 .header-btn.is-danger { color: var(--color-danger); }
+
+/* Durée : − 1h00 + ; semaine : Hebdo. | Sem. A | Sem. B. */
+.duration-stepper { justify-self: start; width: max-content; display: inline-flex; align-items: center; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); overflow: hidden; }
+.stepper-btn {
+  width: 28px; height: 28px; border: 0; background: var(--color-surface); color: var(--color-text);
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.stepper-btn:hover:not(:disabled) { background: var(--color-hover); }
+.stepper-btn:disabled { opacity: 0.35; cursor: default; }
+.stepper-value { min-width: 56px; text-align: center; font-weight: 600; border-left: 1px solid var(--color-border); border-right: 1px solid var(--color-border); line-height: 28px; }
+.week-segment { justify-self: start; width: max-content; display: inline-flex; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); overflow: hidden; }
+.week-option {
+  padding: 0 10px; height: 28px; border: 0; background: var(--color-surface); color: var(--color-text-secondary);
+  font: inherit; font-size: var(--text-xs); font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.week-option + .week-option { border-left: 1px solid var(--color-border); }
+.week-option:hover { background: var(--color-hover); }
+.week-option.is-current { background: var(--color-accent-subtle); color: var(--color-text); font-weight: 600; }
 .header-btn.is-danger:hover { background: var(--color-danger-bg); color: var(--color-danger); }
 
 /* Pied : actions sur le cours ou la sélection. */

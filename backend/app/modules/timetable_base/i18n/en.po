@@ -1284,6 +1284,7 @@ msgid "Impossible de changer la salle d'un cours épinglé : déverrouillez-le d
 msgstr "Unable to change the room of a pinned lesson: unlock it first."
 
 #: backend/app/modules/timetable_base/models/course.py:1533
+#: backend/app/modules/timetable_base/timetable_routes.py:270
 msgid "Impossible de changer la semaine d'un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to change the week of a pinned lesson: unlock it first."
 
@@ -2256,19 +2257,28 @@ msgstr "“{operation}” permission denied on courses."
 msgid "Cette action porte sur l'ensemble des cours, or votre droit d'écriture est restreint à une partie d'entre eux."
 msgstr "This action concerns all the lessons, but your write permission is restricted to some of them."
 
-#: backend/app/modules/timetable_base/timetable_routes.py:122
-#: backend/app/modules/timetable_base/timetable_routes.py:152
+#: backend/app/modules/timetable_base/timetable_routes.py:125
+#: backend/app/modules/timetable_base/timetable_routes.py:155
 msgid "Cours non trouvé"
 msgstr "Lesson not found"
 
-#: backend/app/modules/timetable_base/timetable_routes.py:190
-#, fuzzy, python-brace-format
+#: backend/app/modules/timetable_base/timetable_routes.py:194
+#, python-brace-format
 msgid "Impossible de retirer un cours épinglé : déverrouillez-le d'abord ({names})."
 msgstr "Unable to remove a pinned lesson: unlock it first ({names})."
 
-#: backend/app/modules/timetable_base/timetable_routes.py:221
+#: backend/app/modules/timetable_base/timetable_routes.py:227
 msgid "Impossible d'échanger un cours épinglé : déverrouillez-le d'abord."
 msgstr "Unable to swap a pinned lesson: unlock it first."
+
+#: backend/app/modules/timetable_base/timetable_routes.py:264
+msgid "Sélectionnez au moins deux cours en semaine A et B."
+msgstr "Select at least two lessons in weeks A and B."
+
+#: backend/app/modules/timetable_base/timetable_routes.py:268
+#, python-brace-format
+msgid "Seuls des cours placés en semaine A ou B peuvent échanger leurs semaines ({name})."
+msgstr "Only lessons placed in week A or B can swap their weeks ({name})."
 
 #: backend/app/modules/timetable_base/ui.json:17
 msgid "Visualiseur"

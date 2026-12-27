@@ -154,6 +154,22 @@
             </div>
           </section>
 
+          <!-- Gestes à la souris sur la grille (proposition_visualiseur_evolutions.md § 6 et § 8),
+               désactivables pour qui ne veut que le glisser-déposer. -->
+          <section v-if="showAutoTargetToggle" class="gs-section">
+            <h3 class="gs-section-title">{{ $gettext('Gestes sur la grille') }}</h3>
+            <div class="gs-line gs-line-help">
+              <span class="gs-label" :id="`${panelId}-draw`">{{ $gettext('Créer un cours en dessinant') }}</span>
+              <BaseToggle v-model="drawToCreate" :labelId="`${panelId}-draw`" :ariaLabel="$gettext('Créer un cours en dessinant')" />
+              <span class="gs-help">{{ $gettext('Appuyer dans une case vide et étirer ouvre la création d\'un cours sur cette plage.') }}</span>
+            </div>
+            <div class="gs-line gs-line-help">
+              <span class="gs-label" :id="`${panelId}-resize`">{{ $gettext('Changer la durée à la souris') }}</span>
+              <BaseToggle v-model="resizeGestures" :labelId="`${panelId}-resize`" :ariaLabel="$gettext('Changer la durée à la souris')" />
+              <span class="gs-help">{{ $gettext('Tirer le bord haut ou bas d\'un cours change sa durée.') }}</span>
+            </div>
+          </section>
+
           <section v-if="$slots.extra" class="gs-section gs-section-temp">
             <h3 class="gs-section-title">{{ $gettext('Provisoire') }}</h3>
             <div class="gs-extra"><slot name="extra"></slot></div>
@@ -205,7 +221,7 @@ const emit = defineEmits<{
 }>();
 
 const gridStore = useGridStore();
-const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards } = storeToRefs(gridStore);
+const { autoTarget, layoutMode, placementAssistantActive, isDetailedView, unplacedPanel, courseColorMode, showSiteOnCards, drawToCreate, resizeGestures } = storeToRefs(gridStore);
 const dataStore = useDataStore();
 const hasSeveralSites = computed(() => dataStore.sites.length >= 2);
 const colorChoices = computed<{ value: CourseColorMode; label: string }[]>(() => [
@@ -343,7 +359,9 @@ const hasNonDefault = computed(() =>
   || isDetailedView.value !== GRID_PREFERENCE_DEFAULTS.isDetailedView
   || unplacedPanel.value !== GRID_PREFERENCE_DEFAULTS.unplacedPanel
   || (hasSeveralSites.value && courseColorMode.value !== GRID_PREFERENCE_DEFAULTS.courseColorMode)
-  || (hasSeveralSites.value && showSiteOnCards.value !== GRID_PREFERENCE_DEFAULTS.showSiteOnCards),
+  || (hasSeveralSites.value && showSiteOnCards.value !== GRID_PREFERENCE_DEFAULTS.showSiteOnCards)
+  || drawToCreate.value !== GRID_PREFERENCE_DEFAULTS.drawToCreate
+  || resizeGestures.value !== GRID_PREFERENCE_DEFAULTS.resizeGestures,
 );
 
 function resetDefaults() {

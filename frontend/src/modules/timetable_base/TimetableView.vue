@@ -31,6 +31,7 @@
       :canPlace="placementAvailable()"
       @placeCourses="(ids: number[]) => placeCourses(ids, 'unplaced_panel')"
       @unassignToPanel="unassignToPanel"
+      @resizeCourse="onResizeCourse"
       @move="onMoveCourse"
       @unassign="onUnassignCourse"
       @togglePin="onTogglePinCourse"
@@ -61,7 +62,7 @@ import {
   weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
   onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,
   placeCourses, placementAvailable, unassignToPanel,
-  pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing,
+  pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing, onResizeCourse,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
 

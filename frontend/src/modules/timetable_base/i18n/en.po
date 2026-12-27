@@ -64,24 +64,32 @@ msgstr[1] "%{count} of %{total} lessons have this attribute (%{label})"
 msgid "Attribut commun aux %{total} cours sélectionnés"
 msgstr "Attribute shared by the %{total} selected lessons"
 
-#: src/modules/timetable_base/components/CourseCard.vue:27
+#: src/modules/timetable_base/components/CourseCard.vue:29
 #: src/modules/timetable_base/components/CoursePopin.vue:31
 #: src/modules/timetable_base/components/CoursePopin.vue:32
 msgid "Déverrouiller le cours"
 msgstr "Unlock the lesson"
 
-#: src/modules/timetable_base/components/CourseCard.vue:27
+#: src/modules/timetable_base/components/CourseCard.vue:29
 msgid "Verrouiller le cours"
 msgstr "Lock the lesson"
 
-#: src/modules/timetable_base/components/CourseCard.vue:35
+#: src/modules/timetable_base/components/CourseCard.vue:37
 #: src/modules/timetable_base/components/CoursePopin.vue:38
 #: src/modules/timetable_base/components/CoursePopin.vue:39
 msgid "Retirer de la grille"
 msgstr "Remove from the grid"
 
-#: src/modules/timetable_base/components/CourseCard.vue:121
-#: src/modules/timetable_base/components/CoursePopin.vue:643
+#: src/modules/timetable_base/components/CourseCard.vue:68
+msgid "Tirer pour changer le début"
+msgstr "Drag to change the start"
+
+#: src/modules/timetable_base/components/CourseCard.vue:69
+msgid "Tirer pour changer la fin"
+msgstr "Drag to change the end"
+
+#: src/modules/timetable_base/components/CourseCard.vue:193
+#: src/modules/timetable_base/components/CoursePopin.vue:737
 msgid "Aucune Matière"
 msgstr "No subject"
 
@@ -101,7 +109,7 @@ msgstr "Close"
 
 #: src/modules/timetable_base/components/CoursePopin.vue:50
 #: src/modules/timetable_base/components/CoursePopin.vue:56
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:212
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:228
 msgid "Matière"
 msgstr "Subject"
 
@@ -109,22 +117,39 @@ msgstr "Subject"
 msgid "-- Aucune matière --"
 msgstr "-- No subject --"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:86
-#: src/modules/timetable_base/components/CoursePopin.vue:364
+#: src/modules/timetable_base/components/CoursePopin.vue:69
+msgid "Durée"
+msgstr "Duration"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:71
+msgid "Raccourcir le cours"
+msgstr "Shorten the lesson"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:73
+msgid "Allonger le cours"
+msgstr "Lengthen the lesson"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:77
+#: src/modules/timetable_base/components/GridFilterBar.vue:50
+msgid "Semaine"
+msgstr "Week"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:104
+#: src/modules/timetable_base/components/CoursePopin.vue:458
 #: src/modules/timetable_base/components/GridFilterBar.vue:222
 msgid "Salles"
 msgstr "Rooms"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:100
+#: src/modules/timetable_base/components/CoursePopin.vue:118
 msgid "aucune"
 msgstr "none"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:107
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:213
+#: src/modules/timetable_base/components/CoursePopin.vue:125
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:229
 msgid "Site"
 msgstr "Site"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:108
+#: src/modules/timetable_base/components/CoursePopin.vue:126
 msgid ""
 "Le site d'un cours est celui de ses salles : sans salle, avec une salle sans "
 "site ou des salles de plusieurs sites, il est inconnu et le cours échappe "
@@ -134,126 +159,170 @@ msgstr ""
 "rooms on several sites, it is unknown and the lesson is not subject to "
 "travel times."
 
-#: src/modules/timetable_base/components/CoursePopin.vue:112
+#: src/modules/timetable_base/components/CoursePopin.vue:130
 msgid "Ajouter :"
 msgstr "Add:"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:128
+#: src/modules/timetable_base/components/CoursePopin.vue:146
 msgid ""
 "Ouvrir la fiche complète du cours (Ctrl+clic : dans la liste des cours, "
 "nouvel onglet)"
 msgstr "Open the full lesson form (Ctrl+click: in the lesson list, new tab)"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:131
+#: src/modules/timetable_base/components/CoursePopin.vue:149
 msgid "Ouvrir la fiche"
 msgstr "Open the form"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:137
+#: src/modules/timetable_base/components/CoursePopin.vue:155
 #: src/modules/timetable_base/components/Sidebar.vue:25
 #: src/modules/timetable_base/components/Sidebar.vue:27
 msgid "Placer les %{count}"
 msgstr "Place the %{count}"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:143
+#: src/modules/timetable_base/components/CoursePopin.vue:160
+msgid "Les cours de semaine A passent en semaine B et inversement, en une fois"
+msgstr "Week A lessons move to week B and vice versa, in one go"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:162
+msgid "Inverser A et B"
+msgstr "Swap A and B"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:168
 msgid "Dupliquer"
 msgstr "Duplicate"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:149
-#: src/modules/timetable_base/components/CoursePopin.vue:150
+#: src/modules/timetable_base/components/CoursePopin.vue:174
+#: src/modules/timetable_base/components/CoursePopin.vue:175
 msgid "Supprimer le cours"
 msgstr "Delete the lesson"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:149
-#: src/modules/timetable_base/components/CoursePopin.vue:150
+#: src/modules/timetable_base/components/CoursePopin.vue:174
+#: src/modules/timetable_base/components/CoursePopin.vue:175
 msgid "Supprimer les cours sélectionnés"
 msgstr "Delete the selected lessons"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:238
+#: src/modules/timetable_base/components/CoursePopin.vue:182
+msgid "Changer l'alternance du cours ?"
+msgstr "Change the lesson's alternation?"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:184
+msgid "Changer"
+msgstr "Change"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:265
+msgid "Hebdo."
+msgstr "Weekly"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:266
+msgid "Sem. A"
+msgstr "Wk A"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:267
+msgid "Sem. B"
+msgstr "Wk B"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:268
+msgid "Quinzaine"
+msgstr "Fortnight"
+
+#: src/modules/timetable_base/components/CoursePopin.vue:276
+msgid ""
+"Le cours aura lieu chaque semaine : %{duration} par semaine au lieu d'une "
+"semaine sur deux. Le service de ses enseignants augmente d'autant."
+msgstr "The lesson will take place every week: %{duration} per week instead of every other week. Its teachers' service increases accordingly."
+
+#: src/modules/timetable_base/components/CoursePopin.vue:277
+msgid ""
+"Le cours n'aura lieu qu'une semaine sur deux : %{duration} par quinzaine au "
+"lieu de chaque semaine. Le service de ses enseignants compte pour moitié."
+msgstr "The lesson will only take place every other week: %{duration} per fortnight instead of every week. Its teachers' service counts for half."
+
+#: src/modules/timetable_base/components/CoursePopin.vue:332
 msgid "inconnu (salles sans site unique)"
 msgstr "unknown (rooms without a single site)"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:239
+#: src/modules/timetable_base/components/CoursePopin.vue:333
 msgid "inconnu"
 msgstr "unknown"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:267
+#: src/modules/timetable_base/components/CoursePopin.vue:361
 msgid "Semaines multiples"
 msgstr "Multiple weeks"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:320
+#: src/modules/timetable_base/components/CoursePopin.vue:414
 #: src/modules/timetable_base/components/GridFilterBar.vue:219
 msgid "Enseignants"
 msgstr "Teachers"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:321
+#: src/modules/timetable_base/components/CoursePopin.vue:415
 #: src/modules/timetable_base/components/GridFilterBar.vue:221
 msgid "Classes"
 msgstr "Classes"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:322
+#: src/modules/timetable_base/components/CoursePopin.vue:416
 msgid "Groupes"
 msgstr "Groups"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:322
+#: src/modules/timetable_base/components/CoursePopin.vue:416
 msgid "groupe"
 msgstr "group"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:322
-#: src/modules/timetable_base/components/CoursePopin.vue:323
-#: src/modules/timetable_base/components/CoursePopin.vue:325
-#: src/modules/timetable_base/components/CoursePopin.vue:326
+#: src/modules/timetable_base/components/CoursePopin.vue:416
+#: src/modules/timetable_base/components/CoursePopin.vue:417
+#: src/modules/timetable_base/components/CoursePopin.vue:419
+#: src/modules/timetable_base/components/CoursePopin.vue:420
 msgid "Inconnu"
 msgstr "Unknown"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:323
+#: src/modules/timetable_base/components/CoursePopin.vue:417
 msgid "Parties de classe"
 msgstr "Class parts"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:323
+#: src/modules/timetable_base/components/CoursePopin.vue:417
 msgid "partie de classe"
 msgstr "class part"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:324
+#: src/modules/timetable_base/components/CoursePopin.vue:418
 #: src/modules/timetable_base/components/GridFilterBar.vue:220
 msgid "Personnels"
 msgstr "Staff"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:324
+#: src/modules/timetable_base/components/CoursePopin.vue:418
 msgid "personnel"
 msgstr "staff member"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:325
+#: src/modules/timetable_base/components/CoursePopin.vue:419
 msgid "Matériels"
 msgstr "Equipment"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:325
+#: src/modules/timetable_base/components/CoursePopin.vue:419
 msgid "matériel"
 msgstr "equipment"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:326
+#: src/modules/timetable_base/components/CoursePopin.vue:420
 msgid "Élèves détachés"
 msgstr "Detached students"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:326
+#: src/modules/timetable_base/components/CoursePopin.vue:420
 msgid "élèves détachés"
 msgstr "detached students"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:341
+#: src/modules/timetable_base/components/CoursePopin.vue:435
 msgid "%{count} cours"
 msgid_plural "%{count} cours"
 msgstr[0] "%{count} lesson"
 msgstr[1] "%{count} lessons"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:343
-#: src/modules/timetable_base/components/TimetableGrid.vue:369
+#: src/modules/timetable_base/components/CoursePopin.vue:437
+#: src/modules/timetable_base/components/TimetableGrid.vue:374
 msgid "Aucune matière"
 msgstr "No subject"
 
-#: src/modules/timetable_base/components/CoursePopin.vue:456
+#: src/modules/timetable_base/components/CoursePopin.vue:550
 msgid "Erreur lors de la mise à jour du cours."
 msgstr "Error updating the lesson."
 
-#: src/modules/timetable_base/components/CoursePopin.vue:609
+#: src/modules/timetable_base/components/CoursePopin.vue:703
 msgid "Non défini"
 msgstr "Not defined"
 
@@ -276,10 +345,6 @@ msgstr "School"
 #: src/modules/timetable_base/components/ResourceFilterPicker.vue:172
 msgid "Tous"
 msgstr "All"
-
-#: src/modules/timetable_base/components/GridFilterBar.vue:50
-msgid "Semaine"
-msgstr "Week"
 
 #: src/modules/timetable_base/components/GridFilterBar.vue:57
 #: src/modules/timetable_base/components/GridFilterBar.vue:221
@@ -399,23 +464,47 @@ msgstr "Auto-targeting"
 msgid "Filtre la vue sur les ressources du cours cliqué."
 msgstr "Filters the view on the resources of the clicked lesson."
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:158
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:160
+msgid "Gestes sur la grille"
+msgstr "Grid gestures"
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:162
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:163
+msgid "Créer un cours en dessinant"
+msgstr "Create a lesson by drawing"
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:164
+msgid ""
+"Appuyer dans une case vide et étirer ouvre la création d'un cours sur cette "
+"plage."
+msgstr "Pressing in an empty cell and stretching opens the creation of a lesson over that range."
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:167
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:168
+msgid "Changer la durée à la souris"
+msgstr "Change the duration with the mouse"
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:169
+msgid "Tirer le bord haut ou bas d'un cours change sa durée."
+msgstr "Dragging a lesson's top or bottom edge changes its duration."
+
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:174
 msgid "Provisoire"
 msgstr "Temporary"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:164
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:180
 msgid "Rétablir les réglages par défaut"
 msgstr "Restore default settings"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:165
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:181
 msgid "Échap pour fermer"
 msgstr "Esc to close"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:285
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:301
 msgid "Assemblé sur la grille"
 msgstr "Combined on the grid"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:286
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:302
 msgid ""
 "Tous les cours des ressources choisies sur une même grille ; les jours sont "
 "les seules colonnes."
@@ -423,11 +512,11 @@ msgstr ""
 "All lessons of the chosen resources on a single grid; days are the only "
 "columns."
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:291
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:307
 msgid "Une colonne par ressource"
 msgstr "One column per resource"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:292
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:308
 msgid ""
 "Chaque jour est partagé en colonnes, une par ressource affichée (une par "
 "classe, par enseignant…)."
@@ -435,39 +524,39 @@ msgstr ""
 "Each day is split into columns, one per displayed resource (one per class, "
 "per teacher…)."
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:297
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:313
 msgid "Une grille par ressource"
 msgstr "One grid per resource"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:298
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:314
 msgid "Une grille complète par ressource choisie, jusqu'à quatre côte à côte."
 msgstr "A full grid per chosen resource, up to four side by side."
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:306
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:322
 msgid "Compact"
 msgstr "Compact"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:307
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:323
 msgid "Un cours composé (ex. dédoublement) est une seule carte."
 msgstr "A composed lesson (e.g. a split class) is a single card."
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:312
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:328
 msgid "Détaillé"
 msgstr "Detailed"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:313
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:329
 msgid "Un cours composé montre chacun de ses composants côte à côte."
 msgstr "A composed lesson shows each of its components side by side."
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:319
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:335
 msgid "Seulement s'il reste des cours à placer"
 msgstr "Only while lessons remain to be placed"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:320
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:336
 msgid "Toujours"
 msgstr "Always"
 
-#: src/modules/timetable_base/components/GridSettingsPanel.vue:321
+#: src/modules/timetable_base/components/GridSettingsPanel.vue:337
 msgid "Jamais"
 msgstr "Never"
 
@@ -521,7 +610,9 @@ msgstr "Automatically re-place the removed lessons"
 
 #: src/modules/timetable_base/components/PlacementConflictDialog.vue:38
 msgid "Calcul limité à ces cours ; le reste de l'emploi du temps ne bouge pas."
-msgstr "Computation limited to these lessons; the rest of the timetable does not move."
+msgstr ""
+"Computation limited to these lessons; the rest of the timetable does not "
+"move."
 
 #: src/modules/timetable_base/components/PlacementConflictDialog.vue:44
 msgid "Annuler"
@@ -776,7 +867,7 @@ msgid "Seulement"
 msgstr "Only"
 
 #: src/modules/timetable_base/components/ResourceFilterPicker.vue:107
-#: src/modules/timetable_base/components/TimetableGrid.vue:492
+#: src/modules/timetable_base/components/TimetableGrid.vue:497
 msgid "%{count} à placer"
 msgid_plural "%{count} à placer"
 msgstr[0] "%{count} to place"
@@ -868,15 +959,15 @@ msgstr "Score: %{hard}H / %{medium}M / %{soft}S"
 msgid "Réinitialiser"
 msgstr "Reset"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:115
+#: src/modules/timetable_base/components/TimetableGrid.vue:119
 msgid "Évaluation de la Heatmap..."
 msgstr "Evaluating the heatmap..."
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:402
+#: src/modules/timetable_base/components/TimetableGrid.vue:407
 msgid "%{resource} a déjà %{subject} avec %{audience}"
 msgstr "%{resource} already has %{subject} with %{audience}"
 
-#: src/modules/timetable_base/components/TimetableGrid.vue:403
+#: src/modules/timetable_base/components/TimetableGrid.vue:408
 msgid "%{resource} a déjà %{subject}"
 msgstr "%{resource} already has %{subject}"
 
@@ -901,45 +992,66 @@ msgstr "Warning: time slot locked or unavailable (red) for this resource!"
 msgid "Créneau horaire ou salle indisponible."
 msgstr "Time slot or room unavailable."
 
-#: src/modules/timetable_base/timetable.ts:347
+#: src/modules/timetable_base/timetable.ts:349
 msgid "Cours placé ; %{count} cours retiré de la grille."
 msgid_plural "Cours placé ; %{count} cours retirés de la grille."
 msgstr[0] "Lesson placed; %{count} lesson removed from the grid."
 msgstr[1] "Lesson placed; %{count} lessons removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:359
+#: src/modules/timetable_base/timetable.ts:361
 msgid "Impossible de retirer les cours gênants."
 msgstr "Unable to remove the blocking lessons."
 
-#: src/modules/timetable_base/timetable.ts:372
+#: src/modules/timetable_base/timetable.ts:374
 msgid "Les deux cours ont été échangés."
 msgstr "The two lessons have been swapped."
 
-#: src/modules/timetable_base/timetable.ts:375
+#: src/modules/timetable_base/timetable.ts:377
 msgid "Impossible d'échanger les deux cours."
 msgstr "Unable to swap the two lessons."
 
-#: src/modules/timetable_base/timetable.ts:398
+#: src/modules/timetable_base/timetable.ts:394
+msgid ""
+"Le cours ne peut pas commencer à cette heure : aucun créneau de la grille."
+msgstr "The lesson cannot start at this time: no grid slot."
+
+#: src/modules/timetable_base/timetable.ts:403
+msgid "La durée du cours a été modifiée."
+msgstr "The lesson's duration has been changed."
+
+#: src/modules/timetable_base/timetable.ts:409
+msgid "Impossible de changer la durée du cours."
+msgstr "Unable to change the lesson's duration."
+
+#: src/modules/timetable_base/timetable.ts:419
+msgid "Les semaines A et B ont été inversées."
+msgstr "Weeks A and B have been swapped."
+
+#: src/modules/timetable_base/timetable.ts:421
+msgid "Impossible d'inverser les semaines."
+msgstr "Unable to swap the weeks."
+
+#: src/modules/timetable_base/timetable.ts:444
 msgid "Le cours a été retiré de la grille."
 msgstr "The lesson has been removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:401
+#: src/modules/timetable_base/timetable.ts:447
 msgid "Impossible de retirer le cours."
 msgstr "Unable to remove the lesson."
 
-#: src/modules/timetable_base/timetable.ts:442
+#: src/modules/timetable_base/timetable.ts:488
 msgid "Le cours a été verrouillé."
 msgstr "The lesson has been locked."
 
-#: src/modules/timetable_base/timetable.ts:442
+#: src/modules/timetable_base/timetable.ts:488
 msgid "Le cours a été déverrouillé."
 msgstr "The lesson has been unlocked."
 
-#: src/modules/timetable_base/timetable.ts:445
+#: src/modules/timetable_base/timetable.ts:491
 msgid "Impossible de modifier le verrouillage du cours."
 msgstr "Unable to change the lesson lock."
 
-#: src/modules/timetable_base/timetable.ts:480
+#: src/modules/timetable_base/timetable.ts:526
 msgid "Cours dupliqué : la copie attend dans les cours à placer."
 msgid_plural ""
 "%{count} cours dupliqués : les copies attendent dans les cours à placer."
@@ -947,19 +1059,19 @@ msgstr[0] "Lesson duplicated: the copy is waiting in the lessons to place."
 msgstr[1] ""
 "%{count} lessons duplicated: the copies are waiting in the lessons to place."
 
-#: src/modules/timetable_base/timetable.ts:485
+#: src/modules/timetable_base/timetable.ts:531
 msgid "Impossible de dupliquer le cours."
 msgstr "Unable to duplicate the lesson."
 
-#: src/modules/timetable_base/timetable.ts:529
+#: src/modules/timetable_base/timetable.ts:575
 msgid "Tous les cours ont été retirés de la grille."
 msgstr "All lessons have been removed from the grid."
 
-#: src/modules/timetable_base/timetable.ts:531
+#: src/modules/timetable_base/timetable.ts:577
 msgid "Erreur lors de la réinitialisation"
 msgstr "Error during reset"
 
-#: src/modules/timetable_base/timetable.ts:599
+#: src/modules/timetable_base/timetable.ts:645
 msgid "Veuillez d'abord générer la grille des créneaux (Paramètres > Périodes)"
 msgstr "Please generate the time slot grid first (Settings > Periods)"
 

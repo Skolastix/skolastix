@@ -2836,6 +2836,7 @@ Maquettes : [`archive/visualiseur_ergonomie/maquettes.html`](archive/visualiseur
     *   *Une grille par ressource* : Divise la zone principale en plusieurs quadrants (jusqu'à 4 grilles affichées simultanément sous la forme 2x2). Chaque grille affiche indépendamment l'emploi du temps complet d'une des ressources sélectionnées. S'il y a plus de 4 ressources sélectionnées, seules les 4 premières sont affichées.
 *   **Cours composés (Compact / Détaillé)** : deux vignettes ; la vue compacte montre les cours composés, la vue détaillée le détail de leurs composants.
 *   **Afficher le volet « Cours à placer »** : *seulement s'il reste des cours à placer* (défaut), *toujours* ou *jamais* (voir § 2).
+*   **Gestes sur la grille** : « Créer un cours en dessinant » et « Changer la durée à la souris » (§ 8), activés par défaut, pour qui ne veut que le glisser-déposer.
 *   **Aide au placement (Heatmap)** : interrupteur, **activé par défaut** (proposé seulement si un module fournit la heatmap), qui, lorsqu'un seul cours est sélectionné **ou pendant qu'on glisse un cours**, colore chaque créneau en arrière-plan selon le score du solveur : vert (libre), orange (possible, pénalisé), rouge (impossible). Sans cours sélectionné ni glissé, la grille reste blanche. Au survol d'un créneau, et pendant un glisser sur la case visée, une **infobulle en français** donne le verdict en mots, une ligne par règle enfreinte et, pour un conflit de ressource, le cours qui l'occupe déjà (« Prof X a déjà Maths avec 6B », même si 6B n'est pas affichée) ; le score brut reste en pied d'infobulle. **Note d'intelligence du moteur** : La heatmap ne se contente pas de vérifier la disponibilité du créneau unitaire ciblé ; elle simule le démarrage complet du cours sélectionné à ce créneau précis. Si le cours possède une durée (`step`, ex: 1 heure) supérieure à la durée d'un créneau de base (ex: 30 minutes), la heatmap anticipe les débordements. Elle colorera ainsi en rouge (conflit) un créneau apparemment libre à l'instant T, s'il s'avère que le cours, en se prolongeant, entrera en collision avec une ressource occupée (salle, professeur, classe) sur le créneau suivant.
 *   **Ciblage automatique (On/Off)** : filtre automatiquement la grille temporelle sur toutes les ressources du cours sur lequel l'utilisateur clique. Il s'applique rétroactivement au dernier cours sélectionné s'il est activé a posteriori, et vide les filtres lors d'une désélection.
 *   **Provisoire** : le score et le bouton « Réinitialiser », appelés à disparaître.
@@ -2873,6 +2874,37 @@ propose :
 Seuls les conflits stricts ouvrent la fenêtre : un dépôt qui ne fait que dégrader un objectif (vœu
 indisponible, trou) reste une simple notification. Écart avec la proposition : pas de case par cours
 gênant, puisque le placement exige de les retirer tous.
+
+
+### 8. Allonger ou raccourcir un cours
+
+Sur ordinateur (pointeur précis), un cours placé, non verrouillé et simple (pas un cours composé
+parent, dont la durée se déduit de ses enfants) montre au survol une poignée sur son **bord haut**
+et sur son **bord bas**. Tirer le bord bas déplace la fin ; tirer le bord haut déplace le début, et
+donc le créneau. Le geste suit le pas de la grille, ne descend jamais sous un pas, et une étiquette
+donne pendant le geste la plage, la durée et l'écart (« 9h00 – 11h00 · 2h (+1h) »). Au relâchement :
+même contrôle qu'un déplacement ; un chevauchement strict ouvre la fenêtre « Ce créneau est occupé »
+(§ 7), dont « Retirer et placer » applique aussi la nouvelle durée (l'échange n'y est pas proposé).
+Le réglage « Changer la durée à la souris » (rubrique « Gestes sur la grille », activé par défaut)
+coupe le geste. Sans souris, la Fiche T d'un cours simple non verrouillé porte une ligne **Durée**
+(« − 1h00 + », au pas de la grille). Changer la durée change aussi le service des enseignants.
+
+### 9. Changer la semaine d'un cours ; échanger les semaines A et B
+
+La Fiche T d'un cours simple non verrouillé porte une ligne **Semaine** : *Hebdo.*, *Sem. A*,
+*Sem. B* (et *Quinzaine* à déterminer pour un cours non placé). Passer de A à B ne change que la
+semaine ; passer d'hebdomadaire à quinzaine, ou l'inverse, change le volume d'enseignement et
+demande une confirmation chiffrée (« 1h par quinzaine au lieu de chaque semaine ; le service de
+ses enseignants compte pour moitié »).
+
+**« Inverser A et B »** : quand la sélection ne contient que des cours placés, non verrouillés, en
+semaine A ou B, tous sur le même créneau et les deux semaines représentées (une paire SVT A /
+physique B, ou toutes les moitiés d'une classe), le pied de la Fiche T propose d'inverser leurs
+semaines, en une seule opération. Changer les semaines une par une est impossible : le premier
+changement mettrait les deux cours dans la même semaine, chevauchement que le contrôle refuse.
+Glisser un cours A sur la moitié B de la case occupée par l'autre cours de la paire ouvre aussi la
+fenêtre de conflit, dont « Échanger les deux cours » échange les semaines. Aucun geste sur les bords
+latéraux des cartes : une demi-carte A ou B mesure environ 50 px et porte déjà ses icônes.
 
 ---
 

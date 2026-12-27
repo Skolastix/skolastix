@@ -1701,8 +1701,19 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
   place de celui-ci (avec sa semaine, si les deux sont en quinzaine) — ou laissé dans les cours à
   placer si celui-ci n'était pas placé. Tout ou rien.
 
+- **Inverser A et B** : `POST /api/timetable/courses/swap-weeks {course_ids}` retire tous les cours
+  puis les replace avec l'autre semaine, dans la même transaction — les changer un par un ferait
+  passer la paire par un état où les deux cours sont dans la même semaine, que le contrôle refuse.
+- **Durée à la souris** : `PUT /api/timetable/courses/{id}` accepte `duration_minutes` (avec
+  `timeslot_id` pour le bord haut) et passe par le même contrôle, donc la même 409 ;
+  `place-displacing` accepte aussi `duration_minutes`. Côté grille, `CourseCard.vue` mesure un pas
+  (hauteur de la carte / nombre de pas), arrondit le déplacement du pointeur au pas, redessine la
+  carte pendant le geste et n'émet qu'au relâchement (`resize`, en minutes). Les poignées sont des
+  `mousedown` avec `preventDefault`, ce qui empêche le glisser-déposer HTML5 de la carte de partir.
+
 Tests : `backend/tests/test_api.py` (liste complète, retrait-placement, refus d'un cours épinglé,
-conflit restant annulé, échange) ; `PlacementConflictDialog.test.ts`.
+conflit restant annulé, échange, inversion des semaines, durée) ; `PlacementConflictDialog.test.ts`,
+`CourseCard.resize.test.ts`, `CoursePopin.footer.test.ts`.
 
 ### P. Layout à Onglets Générique (`notebook`/`page`, façon Odoo)
 

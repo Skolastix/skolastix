@@ -110,6 +110,9 @@ class CourseUpdate(BaseModel):
     # CourseClassroomRequirement (quantity).
     classroom_requirement_ids: Optional[list] = None
     week_type: Optional[str] = None
+    # Durée changée à la souris sur la grille (bords haut et bas du cours, spec.md « Allonger ou
+    # raccourcir un cours ») : avec timeslot_id pour le bord haut, seule pour le bord bas.
+    duration_minutes: Optional[int] = None
 
 @router.put("/courses/{course_id}")
 def update_course(course_id: int, payload: CourseUpdate, db: Session = Depends(get_db)):
@@ -173,6 +176,7 @@ def _serialized_with_children(courses) -> list:
 class PlaceDisplacingPayload(BaseModel):
     timeslot_id: int
     week_type: Optional[str] = None
+    duration_minutes: Optional[int] = None
     displace_ids: list[int]
 
 
@@ -191,6 +195,8 @@ def place_displacing(course_id: int, payload: PlaceDisplacingPayload, db: Sessio
     vals = {"timeslot_id": payload.timeslot_id}
     if payload.week_type:
         vals["week_type"] = payload.week_type
+    if payload.duration_minutes:
+        vals["duration_minutes"] = payload.duration_minutes
     try:
         for other in displaced:
             other.update(db, {"timeslot_id": None})
@@ -238,6 +244,41 @@ def swap_courses(course_id: int, payload: SwapPayload, db: Session = Depends(get
         db.rollback()
         return _conflict_response(e)
     return {"status": "success", "courses": _serialized_with_children([course, other])}
+
+
+class SwapWeeksPayload(BaseModel):
+    course_ids: list[int]
+
+
+@router.post("/courses/swap-weeks")
+def swap_weeks(payload: SwapWeeksPayload, db: Session = Depends(get_db)):
+    """
+    « Inverser A et B » : les cours en semaine A passent en B et inversement, en une seule
+    transaction (spec.md, « Échanger les semaines A et B »). Changer les semaines une par une est
+    impossible : le premier changement mettrait deux cours d'une paire dans la même semaine, ce que
+    le contrôle de chevauchement refuse. Les cours sont donc retirés, puis replacés avec l'autre
+    semaine. Seulement des cours placés, en semaine A ou B, non épinglés.
+    """
+    courses = [_readable_course(db, course_id) for course_id in dict.fromkeys(payload.course_ids)]
+    if len(courses) < 2:
+        raise ValueError(_("Sélectionnez au moins deux cours en semaine A et B."))
+    for course in courses:
+        week = getattr(course.week_type, "value", course.week_type)
+        if course.timeslot_id is None or week not in ("A", "B"):
+            raise ValueError(_("Seuls des cours placés en semaine A ou B peuvent échanger leurs semaines ({name}).", name=course.display_name))
+        if course.is_pinned:
+            raise ValueError(_("Impossible de changer la semaine d'un cours épinglé : déverrouillez-le d'abord."))
+    places = {c.id: (c.timeslot_id, "B" if getattr(c.week_type, "value", c.week_type) == "A" else "A") for c in courses}
+    try:
+        for course in courses:
+            course.update(db, {"timeslot_id": None})
+        for course in courses:
+            timeslot_id, week = places[course.id]
+            course.update(db, {"timeslot_id": timeslot_id, "week_type": week})
+    except PlacementConflictError as e:
+        db.rollback()
+        return _conflict_response(e)
+    return {"status": "success", "courses": _serialized_with_children(courses)}
 
 
 @router.post("/structures/simulate-change")

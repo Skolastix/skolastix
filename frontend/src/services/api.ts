@@ -303,12 +303,33 @@ async function readPlacementResponse(response: Response): Promise<{ status: stri
   return response.json();
 }
 
-/** Retire les cours gênants puis place le cours, en une seule transaction (tout ou rien). */
-export async function placeCourseDisplacing(courseId: number, timeslotId: number, displaceIds: number[], weekType?: 'A' | 'B') {
+/** Retire les cours gênants puis place le cours, en une seule transaction (tout ou rien) — avec
+ *  sa nouvelle durée s'il s'agit d'un changement de durée à la souris. */
+export async function placeCourseDisplacing(courseId: number, timeslotId: number, displaceIds: number[], weekType?: 'A' | 'B', durationMinutes?: number) {
   const response = await apiFetch(`/api/timetable/courses/${courseId}/place-displacing`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ timeslot_id: timeslotId, week_type: weekType, displace_ids: displaceIds }),
+    body: JSON.stringify({ timeslot_id: timeslotId, week_type: weekType, duration_minutes: durationMinutes, displace_ids: displaceIds }),
+  });
+  return readPlacementResponse(response);
+}
+
+/** Change la durée d'un cours placé (bord bas), et son créneau pour le bord haut. */
+export async function resizeCourse(courseId: number, durationMinutes: number, timeslotId?: number) {
+  const response = await apiFetch(`/api/timetable/courses/${courseId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(timeslotId !== undefined ? { timeslot_id: timeslotId, duration_minutes: durationMinutes } : { duration_minutes: durationMinutes }),
+  });
+  return readPlacementResponse(response);
+}
+
+/** « Inverser A et B » : les cours en semaine A passent en B et inversement, en une transaction. */
+export async function swapCourseWeeks(courseIds: number[]) {
+  const response = await apiFetch('/api/timetable/courses/swap-weeks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ course_ids: courseIds }),
   });
   return readPlacementResponse(response);
 }

@@ -1159,6 +1159,16 @@ Le **pied de la fiche** regroupe les actions sur le cours (selon vos droits) :
 - avec **plusieurs cours** sélectionnés, **Placer les N** ouvre le placement automatique sur ces seuls
   cours (§8.1).
 
+Avec un seul cours (simple, non verrouillé), la fiche porte aussi une ligne **Durée** (« − 1h00 + »,
+au pas de la grille) et une ligne **Semaine** (*Hebdo.*, *Sem. A*, *Sem. B*). Passer d'hebdomadaire à
+une semaine sur deux, ou l'inverse, change le volume d'enseignement : une confirmation vous le dit.
+Avec deux cours (ou plus) en semaine A et B sur le même créneau, **Inverser A et B** échange leurs
+semaines en une fois — ce qu'on ne peut pas faire cours par cours.
+
+Sur ordinateur, vous pouvez aussi **tirer le bord bas ou haut d'un cours** pour l'allonger ou le
+raccourcir (au pas de la grille) ; une étiquette donne la nouvelle plage. Ce geste se coupe dans les
+réglages de la grille (« Gestes sur la grille »).
+
 Dans l'en-tête du **volet des cours à placer**, **Placer les N** ouvre le placement automatique sur
 les cours du volet que vous avez sélectionnés, ou sur tous s'il n'y en a aucun. La case « Déplacer
 d'autres cours si c'est nécessaire pour placer la sélection » y est cochée d'office : les cours déjà

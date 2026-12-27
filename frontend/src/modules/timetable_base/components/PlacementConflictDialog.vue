@@ -101,7 +101,7 @@ function slotLabel(timeslotId: number | null, durationMinutes: number): string {
 
 const targetSlot = computed(() => {
   if (!props.conflict) return '';
-  const label = slotLabel(props.conflict.timeslotId, movingCourse.value?.duration_minutes || 0);
+  const label = slotLabel(props.conflict.timeslotId, props.conflict.durationMinutes ?? (movingCourse.value?.duration_minutes || 0));
   return props.conflict.weekType ? `${label} (${$gettext('semaine %{week}', { week: props.conflict.weekType })})` : label;
 });
 
@@ -111,7 +111,7 @@ const hasPinned = computed(() => !!props.conflict?.conflicts.some(c => c.pinned)
 // que l'ancienne place du cours déposé lui convient, sinon l'échange est refusé et annoncé).
 const canSwap = computed(() => {
   const c = props.conflict;
-  return !!c && c.conflicts.length === 1 && !c.conflicts[0].pinned
+  return !!c && c.durationMinutes === undefined && c.conflicts.length === 1 && !c.conflicts[0].pinned
     && c.conflicts[0].duration_minutes === movingCourse.value?.duration_minutes;
 });
 </script>

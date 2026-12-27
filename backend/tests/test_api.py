@@ -471,11 +471,53 @@ def test_swap_courses_exchanges_their_places(db_session: Session):
     francais_6a._via_crud_mixin_update = True
     francais_6a.timeslot_id = None
     db_session.commit()
-    client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id})
+    assert client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id}).status_code == 200
     response = client.post(f"/api/timetable/courses/{maths_6a.id}/swap", json={"other_id": maths_6b.id, "timeslot_id": ts.id})
     assert response.status_code == 200, response.text
     placed = {c["id"]: c["timeslot_id"] for c in response.json()["courses"]}
     assert placed == {maths_6a.id: ts.id, maths_6b.id: ts2.id}
+
+
+def test_swap_weeks_exchanges_a_and_b_in_one_go(db_session: Session):
+    """« Inverser A et B » : SVT en A et physique en B, au même créneau pour la même classe,
+    échangent leurs semaines — impossible une par une (les deux en A d'abord : chevauchement)."""
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    d5b = Division(code="DIV_W5B", name="5B", student_count=25, color="#CCCCCC", school_id=school.id)
+    ts = Timeslot(day_of_week=3, minutes_from_midnight=600)
+    for obj in (d5b, ts):
+        obj._via_crud_mixin_create = True
+    db_session.add_all([d5b, ts])
+    db_session.commit()
+    svt = Course(subject_id=subject.id, divisions=[d5b], timeslot_id=ts.id, week_type="A", school_id=school.id)
+    phys = Course(subject_id=subject.id, divisions=[d5b], timeslot_id=ts.id, week_type="B", school_id=school.id)
+    for obj in (svt, phys):
+        obj._via_crud_mixin_create = True
+    db_session.add_all([svt, phys])
+    db_session.commit()
+    one_by_one = client.put(f"/api/timetable/courses/{svt.id}", json={"week_type": "B"})
+    assert one_by_one.status_code in (400, 409)
+    response = client.post("/api/timetable/courses/swap-weeks", json={"course_ids": [svt.id, phys.id]})
+    assert response.status_code == 200, response.text
+    weeks = {c["id"]: (c["week_type"], c["timeslot_id"]) for c in response.json()["courses"]}
+    assert weeks == {svt.id: ("B", ts.id), phys.id: ("A", ts.id)}
+
+
+def test_update_course_duration_from_the_grid(db_session: Session):
+    """Bord bas du cours tiré sur la grille : la durée passe par la route de placement, avec le
+    même contrôle de chevauchement (409 et liste des cours gênants)."""
+    ts, ts2, prof_a, d6a, maths_6b, francais_6a, maths_6a = _conflict_setup(db_session)
+    francais_6a._via_crud_mixin_update = True
+    francais_6a.timeslot_id = None
+    db_session.commit()
+    ok = client.put(f"/api/timetable/courses/{maths_6b.id}", json={"duration_minutes": 90})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["courses"][0]["duration_minutes"] == 90
+    assert client.put(f"/api/timetable/courses/{maths_6a.id}", json={"timeslot_id": ts2.id}).status_code == 200
+    # maths_6a (Prof A) à ts2 = 10h ; maths_6b (Prof A) de 8h : l'allonger à 3 h heurte maths_6a.
+    blocked = client.put(f"/api/timetable/courses/{maths_6b.id}", json={"duration_minutes": 180})
+    assert blocked.status_code == 409
+    assert {c["course_id"] for c in blocked.json()["conflicts"]} >= {maths_6a.id}
 
 
 def test_course_placement_respects_pin(db_session: Session):

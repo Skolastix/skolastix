@@ -100,6 +100,10 @@
           @click="(id, ev) => $emit('selectCourse', id, ev)"
           @togglePin="$emit('togglePin', $event)"
           @unassign="$emit('unassign', $event)"
+          :resizable="isResizable(course)"
+          :stepMinutes="currentStandardDuration"
+          :startMinutes="courseStartMinutes(course)"
+          @resize="(id: number, edge: 'top' | 'bottom', delta: number) => $emit('resizeCourse', id, edge, delta)"
         />
       </template>
 
@@ -202,6 +206,7 @@ const emit = defineEmits<{
   (e: 'clearSelection'): void;
   (e: 'placeCourses', courseIds: number[]): void;
   (e: 'unassignToPanel', courseId: number): void;
+  (e: 'resizeCourse', courseId: number, edge: 'top' | 'bottom', deltaMinutes: number): void;
   (e: 'update:selectedTeacherIds', value: number[]): void;
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
@@ -539,6 +544,19 @@ function onDragLeave(day: number, hour: number, event: DragEvent, weekHalf?: 'A'
 
 function getTimeslot(day: number, hour: number): Timeslot | undefined {
   return dataStore.getTimeslot(day, hour);
+}
+
+// Durée à la souris (proposition_visualiseur_evolutions.md § 8) : réglage « Changer la durée à la
+// souris », cours placé, non verrouillé, simple (pas un cours composé parent, dont la durée se déduit
+// de ses enfants), et pointeur précis (pas sur écran tactile : appuyer-étirer y fait défiler).
+const finePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(pointer: fine)').matches : true;
+function isResizable(course: Course): boolean {
+  return gridStore.resizeGestures && finePointer && !!course.timeslot_id && !course.is_pinned && !parentIdsSet.value.has(course.id);
+}
+function courseStartMinutes(course: Course): number | undefined {
+  const ts = course.timeslot_id ? timeslotMap.value.get(course.timeslot_id) : undefined;
+  return ts ? ts.minutes_from_midnight : undefined;
 }
 
 const parentIdsSet = computed(() => {

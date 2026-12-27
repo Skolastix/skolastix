@@ -81,4 +81,20 @@ describe('CoursePopin — pied d\'actions', () => {
     expect(w.find('.popin-footer .is-danger').exists()).toBe(false);
     w.unmount();
   });
+  it('une paire de cours A et B au même créneau : « Inverser A et B »', async () => {
+    const w = monter([course(7, { week_type: 'A' }), course(8, { week_type: 'B' })]);
+    await flushPromises();
+    await footerButton(w, 'Inverser A et B').trigger('click');
+    expect(w.emitted('swap-weeks')).toEqual([[[7, 8]]]);
+    w.unmount();
+  });
+
+  it('pas d\'inversion si les semaines ne forment pas une paire ou si un cours est verrouillé', async () => {
+    const w1 = monter([course(7, { week_type: 'A' }), course(8, { week_type: 'A' })]);
+    const w2 = monter([course(7, { week_type: 'A' }), course(8, { week_type: 'B', is_pinned: true })]);
+    await flushPromises();
+    expect(footerButton(w1, 'Inverser')).toBeUndefined();
+    expect(footerButton(w2, 'Inverser')).toBeUndefined();
+    w1.unmount(); w2.unmount();
+  });
 });

@@ -315,6 +315,8 @@ export interface PendingConflict {
   courseId: number;
   timeslotId: number;
   weekType?: 'A' | 'B';
+  // Changement de durée à la souris (bords haut et bas) : la nouvelle durée, placée avec le cours.
+  durationMinutes?: number;
   conflicts: api.PlacementConflict[];
 }
 
@@ -341,7 +343,7 @@ export async function resolveConflictByDisplacing(replaceAutomatically: boolean)
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   const displaceIds = pending.conflicts.map(c => c.course_id);
   try {
-    const response = await api.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType);
+    const response = await api.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType, pending.durationMinutes);
     pendingConflict.value = null;
     applyServerCourses(response.courses);
     await refreshScoreAndNotify(oldScore, $ngettext(
@@ -373,6 +375,50 @@ export async function resolveConflictBySwap() {
   } catch (err: any) {
     pendingConflict.value = null;
     host().notify('error', err.message || $gettext('Impossible d\'échanger les deux cours.'));
+  }
+}
+
+/** Durée changée à la souris (proposition § 8) : bord bas, la fin bouge ; bord haut, le début bouge
+ *  et le créneau avec. Un chevauchement ouvre la fenêtre de conflit, avec la nouvelle durée. */
+export async function onResizeCourse(courseId: number, edge: 'top' | 'bottom', deltaMinutes: number) {
+  const course = courses.value.find(c => c.id === courseId);
+  const ts = course?.timeslot_id ? timeslots.value.find(t => t.id === course.timeslot_id) : undefined;
+  if (!course || !ts || !deltaMinutes) return;
+  const duration = (course.duration_minutes || 0) + (edge === 'bottom' ? deltaMinutes : -deltaMinutes);
+  if (duration <= 0) return;
+  let timeslotId: number | undefined;
+  if (edge === 'top') {
+    const start = ts.minutes_from_midnight + deltaMinutes;
+    const target = timeslots.value.find(t => t.day_of_week === ts.day_of_week && t.minutes_from_midnight === start);
+    if (!target) {
+      host().notify('error', $gettext('Le cours ne peut pas commencer à cette heure : aucun créneau de la grille.'));
+      return;
+    }
+    timeslotId = target.id;
+  }
+  const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  try {
+    const response = await api.resizeCourse(courseId, duration, timeslotId);
+    applyServerCourses(response.courses);
+    await refreshScoreAndNotify(oldScore, $gettext('La durée du cours a été modifiée.'));
+  } catch (err: any) {
+    if (err instanceof api.PlacementConflictError) {
+      pendingConflict.value = { courseId, timeslotId: timeslotId ?? ts.id, durationMinutes: duration, conflicts: err.conflicts };
+      return;
+    }
+    host().notify('error', err.message || $gettext('Impossible de changer la durée du cours.'));
+  }
+}
+
+/** « Inverser A et B » (proposition § 7 bis) : une seule transaction côté serveur. */
+export async function swapCourseWeeks(courseIds: number[]) {
+  const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  try {
+    const response = await api.swapCourseWeeks(courseIds);
+    applyServerCourses(response.courses);
+    await refreshScoreAndNotify(oldScore, $gettext('Les semaines A et B ont été inversées.'));
+  } catch (err: any) {
+    host().notify('error', err.message || $gettext('Impossible d\'inverser les semaines.'));
   }
 }
 
