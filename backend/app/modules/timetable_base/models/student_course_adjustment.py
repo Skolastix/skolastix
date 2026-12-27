@@ -223,7 +223,7 @@ class StudentCourseAdjustment(Base):
     @constrains("course_id", "student_id", "mode", "begin_date", "end_date", "accompaniment_project_id")
     def _check_detached_conflicts(self, db: Session):
         """Un élève détaché ne peut pas être dans deux cours qui se chevauchent (ressource comme une
-        autre) : même contrôle qu'au placement d'un cours (Course._check_detached_student_conflicts),
+        autre) : même contrôle qu'au placement d'un cours (Course._collect_detached_student_conflicts),
         vu depuis la ligne qu'on ajoute ou modifie."""
         if self.mode != StudentCourseAdjustmentMode.DETACHED or self.course is None:
             return

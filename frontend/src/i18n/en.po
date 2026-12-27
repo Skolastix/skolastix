@@ -449,7 +449,7 @@ msgid "Exporter"
 msgstr "Export"
 
 #: src/components/DataExportDialog.vue:190
-#: src/components/DataExportDialog.vue:306 src/services/api.ts:687
+#: src/components/DataExportDialog.vue:306 src/services/api.ts:733
 msgid "Erreur lors de la récupération des champs."
 msgstr "Could not load the fields."
 
@@ -466,7 +466,7 @@ msgid "Impossible de supprimer le modèle."
 msgstr "Could not delete the template."
 
 #: src/components/DataExportDialog.vue:296 src/components/GenericList.vue:1744
-#: src/services/api.ts:653
+#: src/services/api.ts:699
 msgid "Erreur lors de l'export."
 msgstr "Export failed."
 
@@ -830,7 +830,7 @@ msgid ""
 "importez."
 msgstr "%{count} row(s) pasted: check the mapping, test, then import."
 
-#: src/components/GenericList.vue:1716 src/services/api.ts:678
+#: src/components/GenericList.vue:1716 src/services/api.ts:724
 msgid "Impossible d'ouvrir l'import."
 msgstr "Could not open the import."
 
@@ -2472,51 +2472,51 @@ msgstr "Error retrieving the modules"
 msgid "Erreur lors de la réinitialisation de l'emploi du temps"
 msgstr "Error resetting the timetable"
 
-#: src/services/api.ts:275
+#: src/services/api.ts:299
 msgid "Conflit de planification détecté"
 msgstr "Scheduling conflict detected"
 
-#: src/services/api.ts:311
+#: src/services/api.ts:357
 msgid "Erreur lors du chargement de la ressource %{name}"
 msgstr "Error loading the resource %{name}"
 
-#: src/services/api.ts:352
+#: src/services/api.ts:398
 msgid "Erreur de création de la ressource %{name}"
 msgstr "Error creating the resource %{name}"
 
-#: src/services/api.ts:400
+#: src/services/api.ts:446
 msgid "Enregistrement annulé."
 msgstr "Save cancelled."
 
-#: src/services/api.ts:403
+#: src/services/api.ts:449
 msgid "Erreur de mise à jour de la ressource %{name}"
 msgstr "Error updating the resource %{name}"
 
-#: src/services/api.ts:422 src/services/api.ts:467
+#: src/services/api.ts:468 src/services/api.ts:513
 msgid "Erreur de suppression de la ressource %{name}"
 msgstr "Error deleting the resource %{name}"
 
-#: src/services/api.ts:445
+#: src/services/api.ts:491
 msgid "Erreur de duplication de la ressource %{name}"
 msgstr "Error duplicating the resource %{name}"
 
-#: src/services/api.ts:500
+#: src/services/api.ts:546
 msgid "Erreur lors de la simulation de changement de structure"
 msgstr "Error simulating the structure change"
 
-#: src/services/api.ts:518
+#: src/services/api.ts:564
 msgid "Erreur lors de l'application de changement de structure"
 msgstr "Error applying the structure change"
 
-#: src/services/api.ts:538 src/services/api.ts:557
+#: src/services/api.ts:584 src/services/api.ts:603
 msgid "Erreur d'appel de méthode %{method} sur la ressource %{name}"
 msgstr "Error calling method %{method} on the resource %{name}"
 
-#: src/services/api.ts:565
+#: src/services/api.ts:611
 msgid "Erreur de chargement des actions pour %{name}"
 msgstr "Error loading the actions for %{name}"
 
-#: src/services/api.ts:600 src/services/reportPrint.ts:17
+#: src/services/api.ts:646 src/services/reportPrint.ts:17
 msgid "Erreur lors de la génération du document."
 msgstr "Error generating the document."
 

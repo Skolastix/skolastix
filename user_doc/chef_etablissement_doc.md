@@ -1186,6 +1186,14 @@ placé ou à déplacer.
 placer ou sur le fond de la barre de filtres, ou appuyez sur **Échap** : la fiche T se ferme et la
 grille redevient blanche. La sélection est aussi vidée quand vous quittez le visualiseur.
 
+**Déposer un cours sur un créneau occupé** (un enseignant, une classe, une salle déjà pris) ouvre la
+fenêtre **« Ce créneau est occupé »** : elle liste les cours qui gênent et ce qu'ils partagent avec
+le vôtre. **Retirer N cours et placer** les renvoie dans les cours à placer et pose le vôtre ; avec
+la case **Replacer automatiquement les cours retirés** (cochée par défaut), le placement automatique
+cherche aussitôt une place à ces seuls cours, sans toucher au reste. Quand un seul cours gêne et qu'il
+a la même durée, **Échanger les deux cours** le met à l'ancienne place du vôtre. Un cours verrouillé
+n'est jamais retiré : déverrouillez-le d'abord.
+
 **Après un déplacement manuel** (glisser-déposer, retrait d'un cours, verrouillage), le score est
 recalculé et un message vous indique l'effet de votre geste :
 - « 🚨 Attention : … » si vous avez créé un conflit (score H dégradé), avec la règle enfreinte ;

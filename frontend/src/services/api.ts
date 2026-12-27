@@ -270,11 +270,57 @@ export async function updateCourse(
       week_type: weekType,
     }),
   });
+  return readPlacementResponse(response);
+}
+
+/** Cours qui empêche un placement (réponse 409 des routes de placement de la grille). */
+export interface PlacementConflict {
+  course_id: number;
+  name: string;
+  pinned: boolean;
+  timeslot_id: number | null;
+  week_type: string;
+  duration_minutes: number;
+  resources: { type: 'teacher' | 'non_teaching_staff' | 'classroom' | 'division' | 'detached_student'; id: number | null; name: string }[];
+}
+
+/** Placement refusé pour chevauchement strict : le message du premier conflit, et la liste de tous
+ *  les cours qui gênent (fenêtre de conflit de la grille). */
+export class PlacementConflictError extends Error {
+  constructor(message: string, public conflicts: PlacementConflict[]) {
+    super(message);
+    this.name = 'PlacementConflictError';
+  }
+}
+
+async function readPlacementResponse(response: Response): Promise<{ status: string; courses: Course[] }> {
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || $gettext('Conflit de planification détecté'));
+    const message = errorData.detail || $gettext('Conflit de planification détecté');
+    if (response.status === 409 && Array.isArray(errorData.conflicts)) throw new PlacementConflictError(message, errorData.conflicts);
+    throw new Error(message);
   }
   return response.json();
+}
+
+/** Retire les cours gênants puis place le cours, en une seule transaction (tout ou rien). */
+export async function placeCourseDisplacing(courseId: number, timeslotId: number, displaceIds: number[], weekType?: 'A' | 'B') {
+  const response = await apiFetch(`/api/timetable/courses/${courseId}/place-displacing`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timeslot_id: timeslotId, week_type: weekType, displace_ids: displaceIds }),
+  });
+  return readPlacementResponse(response);
+}
+
+/** Échange deux cours : celui-ci prend la place visée, l'autre l'ancienne place de celui-ci. */
+export async function swapCourses(courseId: number, otherId: number, timeslotId: number, weekType?: 'A' | 'B') {
+  const response = await apiFetch(`/api/timetable/courses/${courseId}/swap`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ other_id: otherId, timeslot_id: timeslotId, week_type: weekType }),
+  });
+  return readPlacementResponse(response);
 }
 
 // ==========================================

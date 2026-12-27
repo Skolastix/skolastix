@@ -38,6 +38,15 @@
       @clearSelection="clearCourseSelection"
       @reset="onReset"
     />
+    <PlacementConflictDialog
+      :conflict="pendingConflict"
+      :courses="courses"
+      :timeslots="timeslots"
+      :canReplace="placementAvailable()"
+      @cancel="cancelConflict"
+      @swap="resolveConflictBySwap"
+      @displace="resolveConflictByDisplacing"
+    />
   </main>
 </template>
 
@@ -52,12 +61,14 @@ import {
   weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
   onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,
   placeCourses, placementAvailable, unassignToPanel,
+  pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
 
 defineProps<{ panel: any }>();
 
 const TimetableGrid = defineAsyncComponent(() => import('./components/TimetableGrid.vue'));
+const PlacementConflictDialog = defineAsyncComponent(() => import('./components/PlacementConflictDialog.vue'));
 
 const host = getAppHost();
 const { autoTarget, layoutMode, placementAssistantActive, selectedCourseIds } = storeToRefs(useGridStore());

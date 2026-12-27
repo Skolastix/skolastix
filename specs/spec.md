@@ -2850,6 +2850,30 @@ L'interaction de sélection sur les cartes de cours (`CourseCard`) obéit aux st
 *   **Désélection au clic extérieur** : un clic dans une case vide de la grille, sur le fond du volet des cours à placer ou sur le fond de la barre de filtres vide la sélection (la Fiche T se ferme, la grille redevient blanche) ; la touche Échap fait de même. Un clic dans la Fiche T ou dans les menus qu'elle ouvre ne désélectionne pas.
 *   **Réinitialisation au changement d'écran** : La sélection est vidée dès que le planificateur navigue vers un autre point du menu (même en dehors du Visualiseur) — la Fiche T ne doit jamais rester affichée, avec une sélection obsolète, derrière un autre écran de l'application.
 
+
+### 7. Déposer un cours sur un créneau occupé
+
+Quand un cours déposé sur la grille heurte une ressource déjà occupée (chevauchement strict :
+enseignant, personnel, salle précise, classe, élève détaché), le dépôt n'est plus simplement refusé :
+une fenêtre **« Ce créneau est occupé »** liste **tous** les cours qui gênent, avec la ressource
+qu'ils partagent avec le cours déposé (même s'ils ne sont pas affichés par les filtres). Elle
+propose :
+*   **« Retirer N cours et placer »** : les cours gênants sont retirés de la grille et le cours est
+    placé, en une seule opération (tout ou rien). Un cours **épinglé** n'est jamais retiré : il est
+    signalé (« déverrouillez-le pour le retirer ») et le bouton reste inactif ;
+*   la case **« Replacer automatiquement les cours retirés »**, cochée par défaut, si le module de
+    calcul est actif : le placement automatique part aussitôt sur ces seuls cours, sans assistant,
+    en gel strict (le cours qu'on vient de poser ne bouge pas, le reste non plus) ; le bilan de fin
+    dit ceux qui n'ont pas trouvé de place ;
+*   **« Échanger les deux cours »**, quand un seul cours gêne, de même durée et non épinglé : il
+    prend l'ancienne place du cours déposé (créneau, et semaine si les deux sont en quinzaine), ou
+    retourne dans les cours à placer si le cours déposé venait du volet. Refusé s'il n'y tient pas ;
+*   **« Annuler »** : rien ne change.
+
+Seuls les conflits stricts ouvrent la fenêtre : un dépôt qui ne fait que dégrader un objectif (vœu
+indisponible, trou) reste une simple notification. Écart avec la proposition : pas de case par cours
+gênant, puisque le placement exige de les retirer tous.
+
 ---
 
 ## Échanges avec STS-web

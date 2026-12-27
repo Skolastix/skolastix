@@ -298,7 +298,81 @@ export async function onMoveCourse(courseId: number, timeslotId: number, weekTyp
     }
   } catch (err: any) {
     courses.value = previousCoursesState;
+    // Chevauchement strict : la fenêtre de conflit liste les cours qui gênent et propose de les
+    // retirer (PlacementConflictDialog.vue) ; toute autre erreur reste une notification.
+    if (err instanceof api.PlacementConflictError) {
+      pendingConflict.value = { courseId, timeslotId, weekType, conflicts: err.conflicts };
+      return;
+    }
     host().notify('error', err.message || $gettext('Créneau horaire ou salle indisponible.'));
+  }
+}
+
+// --- Fenêtre de conflit au dépôt (specs/proposition_visualiseur_evolutions.md § 3 ; spec.md,
+// « Déposer un cours sur un créneau occupé »).
+
+export interface PendingConflict {
+  courseId: number;
+  timeslotId: number;
+  weekType?: 'A' | 'B';
+  conflicts: api.PlacementConflict[];
+}
+
+/** Dépôt refusé pour chevauchement, en attente de la décision de l'utilisateur. */
+export const pendingConflict = ref<PendingConflict | null>(null);
+
+function applyServerCourses(updated: Course[]) {
+  for (const course of updated) {
+    const idx = courses.value.findIndex(c => c.id === course.id);
+    if (idx !== -1) courses.value[idx] = course;
+    notifyCourseMoved(course.id, course.timeslot_id, course.week_type);
+  }
+}
+
+export function cancelConflict() {
+  pendingConflict.value = null;
+}
+
+/** « Retirer N cours et placer » : une seule transaction côté serveur ; puis, si demandé, placement
+ *  automatique des seuls cours retirés, en gel strict — le cours qu'on vient de poser ne bouge pas. */
+export async function resolveConflictByDisplacing(replaceAutomatically: boolean) {
+  const pending = pendingConflict.value;
+  if (!pending) return;
+  const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  const displaceIds = pending.conflicts.map(c => c.course_id);
+  try {
+    const response = await api.placeCourseDisplacing(pending.courseId, pending.timeslotId, displaceIds, pending.weekType);
+    pendingConflict.value = null;
+    applyServerCourses(response.courses);
+    await refreshScoreAndNotify(oldScore, $ngettext(
+      'Cours placé ; %{count} cours retiré de la grille.',
+      'Cours placé ; %{count} cours retirés de la grille.',
+      displaceIds.length, { count: displaceIds.length }));
+    const [place] = getModuleHooks('placeCourses');
+    if (replaceAutomatically && place) await place(displaceIds, { origin: 'conflict', silent: true, softFreeze: false });
+  } catch (err: any) {
+    if (err instanceof api.PlacementConflictError) {
+      pendingConflict.value = { ...pending, conflicts: err.conflicts };
+      return;
+    }
+    pendingConflict.value = null;
+    host().notify('error', err.message || $gettext('Impossible de retirer les cours gênants.'));
+  }
+}
+
+/** « Échanger les deux cours » : un seul cours gêne ; il prend l'ancienne place du cours déposé. */
+export async function resolveConflictBySwap() {
+  const pending = pendingConflict.value;
+  if (!pending || pending.conflicts.length !== 1) return;
+  const oldScore = scoreData.value ? { ...scoreData.value } : null;
+  try {
+    const response = await api.swapCourses(pending.courseId, pending.conflicts[0].course_id, pending.timeslotId, pending.weekType);
+    pendingConflict.value = null;
+    applyServerCourses(response.courses);
+    await refreshScoreAndNotify(oldScore, $gettext('Les deux cours ont été échangés.'));
+  } catch (err: any) {
+    pendingConflict.value = null;
+    host().notify('error', err.message || $gettext('Impossible d\'échanger les deux cours.'));
   }
 }
 

@@ -273,7 +273,7 @@ msgstr "The \"{label}\" field cannot be exported."
 #: backend/app/modules/base_school/models/student.py:21
 #: backend/app/modules/base_school/ui.json:856
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:132
-#: backend/app/modules/timetable_base/models/course.py:515
+#: backend/app/modules/timetable_base/models/course.py:528
 #: backend/app/modules/timetable_base/models/ref_classroom_type.py:12
 #: backend/app/modules/timetable_preparation/models/service_planning.py:359
 #: backend/app/modules/timetable_preparation/models/service_planning.py:499
@@ -1098,7 +1098,7 @@ msgstr "The password must combine at least 3 of the following 4 categories: uppe
 #: backend/app/modules/base_school/models/teacher.py:31
 #: backend/app/modules/base_school/ui.json:891
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:133
-#: backend/app/modules/timetable_base/models/course.py:516
+#: backend/app/modules/timetable_base/models/course.py:529
 msgid "Prénom"
 msgstr "First name"
 
@@ -1131,9 +1131,9 @@ msgstr "Identity providers"
 #: backend/app/modules/base_school/ui.json:916
 #: backend/app/modules/base_school_french/wizards/eleves_export.py:134
 #: backend/app/modules/base_school_french/wizards/sts_import.py:981
-#: backend/app/modules/timetable_base/models/course.py:164
-#: backend/app/modules/timetable_base/models/course.py:250
-#: backend/app/modules/timetable_base/models/course.py:373
+#: backend/app/modules/timetable_base/models/course.py:177
+#: backend/app/modules/timetable_base/models/course.py:263
+#: backend/app/modules/timetable_base/models/course.py:386
 #: backend/app/modules/timetable_base/ui.json:279
 msgid "Groupes"
 msgstr "Groups"

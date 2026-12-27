@@ -112,6 +112,19 @@ def _detached_students_join():
     )
 
 
+
+class PlacementConflictError(ValueError):
+    """
+    Placement refusé pour chevauchement strict d'une ou plusieurs ressources. Reste une
+    `ValueError` (message du premier conflit, comme avant) ; porte en plus la liste de TOUS les
+    cours gênants (`conflicts`), que la route de déplacement renvoie dans sa réponse 409 pour la
+    fenêtre de conflit de la grille.
+    """
+
+    def __init__(self, message: str, conflicts: list):
+        super().__init__(message)
+        self.conflicts = conflicts
+
 class Course(Base):
     __tablename__ = "courses"
     # "component" absent : GenericForm.vue route par défaut vers GenericWizard.vue (mécanisme
@@ -1034,38 +1047,78 @@ class Course(Base):
                         raise ValueError(_("Le cours chevauche la {label} (option « Ne pas chevaucher les récréations » activée).", label=label))
 
         get_conflict_query = self._conflict_query_builder(db, target_ts, target_start, target_end)
+        message, conflicts = self._resource_conflicts(db, get_conflict_query)
+        if conflicts:
+            raise PlacementConflictError(message, conflicts)
 
-        t_ids = [t.id for t in self.teachers]
-        if t_ids:
-            if get_conflict_query(Course.teachers.any(Teacher.id.in_(t_ids))).first():
-                raise ValueError(_("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"))
+    def _resource_conflicts(self, db, get_conflict_query):
+        """
+        TOUS les cours qui empêchent ce placement (chevauchement strict d'une ressource), et non le
+        premier trouvé : la grille les liste dans sa fenêtre de conflit et propose de les retirer
+        (spec.md, « Déposer un cours sur un créneau occupé »). Rend `(message, conflits)` : le
+        message du premier type de ressource en conflit, dans l'ordre historique des contrôles
+        (enseignant, personnel, salle, division, élève détaché), et une entrée par cours gênant avec
+        les ressources partagées.
+        """
+        from backend.app.modules.base_school.models.teacher import Teacher
+        from backend.app.modules.timetable_base.models.course_classroom_requirement import CourseClassroomRequirement
+        from backend.app.modules.base_school.models.division import Division
+        from backend.app.modules.base_school.models.non_teaching_staff import NonTeachingStaff
 
-        s_ids = [s.id for s in self.non_teaching_staffs]
-        if s_ids:
-            if get_conflict_query(Course.non_teaching_staffs.any(NonTeachingStaff.id.in_(s_ids))).first():
-                raise ValueError(_("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"))
+        conflicts: dict = {}
+        messages: list = []
+
+        def collect(kind: str, message: str, resource_filter, shared_of, names: dict):
+            found = get_conflict_query(resource_filter).all()
+            if not found:
+                return
+            messages.append(message)
+            for other in found:
+                entry = conflicts.setdefault(other.id, {
+                    "course_id": other.id,
+                    "name": other.display_name,
+                    "pinned": bool(other.is_pinned),
+                    "timeslot_id": other.timeslot_id,
+                    "week_type": getattr(other.week_type, "value", other.week_type),
+                    "duration_minutes": other.duration_minutes,
+                    "resources": [],
+                })
+                for resource_id in sorted(shared_of(other) & set(names)):
+                    entry["resources"].append({"type": kind, "id": resource_id, "name": names[resource_id]})
+
+        teachers = {t.id: t.display_name for t in self.teachers}
+        if teachers:
+            collect("teacher", _("Conflit : L'enseignant est déjà occupé sur ce créneau (chevauchement)"),
+                    Course.teachers.any(Teacher.id.in_(list(teachers))), lambda c: {t.id for t in c.teachers}, teachers)
+
+        staffs = {s.id: s.display_name for s in self.non_teaching_staffs}
+        if staffs:
+            collect("non_teaching_staff", _("Conflit : Le membre du personnel est déjà occupé sur ce créneau (chevauchement)"),
+                    Course.non_teaching_staffs.any(NonTeachingStaff.id.in_(list(staffs))), lambda c: {s.id for s in c.non_teaching_staffs}, staffs)
 
         # Uniquement les exigences sur salle-feuille précise (pas d'enfant dans l'arbre) : une
         # exigence de groupe n'a pas d'équivalent « conflit immédiat » à la saisie manuelle, sa
         # faisabilité relève du solveur (COURSE_PLACEMENT/CLASSROOM_ASSIGNMENT), pas de ce contrôle.
-        cr_ids = [r.classroom_id for r in self.classroom_requirements if not r.classroom.children_classrooms]
-        if cr_ids:
-            if get_conflict_query(Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id.in_(cr_ids))).first():
-                raise ValueError(_("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"))
+        rooms = {r.classroom_id: r.classroom.display_name for r in self.classroom_requirements if not r.classroom.children_classrooms}
+        if rooms:
+            collect("classroom", _("Conflit : La salle est déjà occupée sur ce créneau (chevauchement)"),
+                    Course.classroom_requirements.any(CourseClassroomRequirement.classroom_id.in_(list(rooms))),
+                    lambda c: {r.classroom_id for r in c.classroom_requirements}, rooms)
 
-        d_ids = [d.id for d in self.divisions]
-        if d_ids:
-            if get_conflict_query(Course.divisions.any(Division.id.in_(d_ids))).first():
-                raise ValueError(_("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"))
+        divisions = {d.id: d.display_name for d in self.divisions}
+        if divisions:
+            collect("division", _("Conflit : La division est déjà occupée sur ce créneau (chevauchement)"),
+                    Course.divisions.any(Division.id.in_(list(divisions))), lambda c: {d.id for d in c.divisions}, divisions)
 
-        self._check_detached_student_conflicts(db, get_conflict_query)
+        self._collect_detached_student_conflicts(db, get_conflict_query, conflicts, messages)
+        return (messages[0] if messages else None), list(conflicts.values())
 
     def _conflict_query_builder(self, db, target_ts, target_start: int, target_end: int):
         """
         Requête des cours qui chevauchent CE cours placé sur `target_ts` (BR-001 : même jour,
         heures qui se recouvrent, hiérarchie, alternance, périodes), à restreindre par un filtre
         de ressource. Partagée entre validate_placement_conflicts et le contrôle des élèves
-        détachés (_check_detached_student_conflicts) : une seule définition du chevauchement.
+        détachés (_collect_detached_student_conflicts) : une seule définition du chevauchement.
         """
         from backend.app.modules.timetable_base.models.timeslot import Timeslot
 
@@ -1136,7 +1189,7 @@ class Course(Base):
         start = target_ts.minutes_from_midnight
         return self._conflict_query_builder(db, target_ts, start, start + self.duration_minutes)
 
-    def _check_detached_student_conflicts(self, db, get_conflict_query) -> None:
+    def _collect_detached_student_conflicts(self, db, get_conflict_query, conflicts: dict, messages: list) -> None:
         """
         Un élève détaché est une ressource comme une autre (spec.md, « Élèves détachés ») : il ne
         peut pas être dans deux cours qui se chevauchent, pendant les jours où ses deux lignes sont
@@ -1163,10 +1216,18 @@ class Course(Base):
                     candidates.setdefault(other.course_id, line.student)
         if not candidates:
             return
-        conflicting = get_conflict_query(Course.id.in_(list(candidates))).first()
-        if conflicting is not None:
-            student = candidates[conflicting.id]
-            raise ValueError(_("Conflit : l'élève détaché {name} est déjà dans un autre cours sur ce créneau (chevauchement)", name=student.display_name if student else "?"))
+        found = get_conflict_query(Course.id.in_(list(candidates))).all()
+        for index, other in enumerate(found):
+            student = candidates[other.id]
+            name = student.display_name if student else "?"
+            if index == 0:
+                messages.append(_("Conflit : l'élève détaché {name} est déjà dans un autre cours sur ce créneau (chevauchement)", name=name))
+            entry = conflicts.setdefault(other.id, {
+                "course_id": other.id, "name": other.display_name, "pinned": bool(other.is_pinned),
+                "timeslot_id": other.timeslot_id, "week_type": getattr(other.week_type, "value", other.week_type),
+                "duration_minutes": other.duration_minutes, "resources": [],
+            })
+            entry["resources"].append({"type": "detached_student", "id": student.id if student else None, "name": name})
 
     @classmethod
     def _sync_vals_from_parent(cls, db, vals: dict, instance=None):

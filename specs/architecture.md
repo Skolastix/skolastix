@@ -1680,6 +1680,30 @@ Piège : posé dans le `v-for` des lignes d'en-tête, un `ref="…"` par nom dev
 
 **Non vérifiable par l'IA** : le rendu visuel réel (positionnement du contour, lisibilité de l'ombre, comportement au relâchement) — test navigateur exclu par la constitution du projet (Principe II). Confirmation visuelle utilisateur nécessaire après toute modification de cette couche.
 
+### O bis. Conflit au dépôt : tous les cours gênants, retrait atomique, échange
+
+- **Contrôle** : `Course.validate_placement_conflicts` ne s'arrête plus au premier conflit de
+  ressource. `_resource_conflicts` rassemble TOUS les cours gênants (enseignant, personnel, salle
+  précise, classe, élève détaché — même requête de chevauchement `_conflict_query_builder`), avec les
+  ressources partagées, et lève `PlacementConflictError` : une `ValueError` (message du premier
+  conflit, comme avant, donc tous les appelants existants sont inchangés) qui porte `conflicts`.
+- **Réponse** : `PUT /api/timetable/courses/{id}` la traduit en 409 `{detail, conflicts}` ; le
+  frontend (`api.ts::readPlacementResponse`) en fait une `PlacementConflictError`, et
+  `timetable.ts::onMoveCourse` ouvre la fenêtre (`PlacementConflictDialog.vue`) au lieu de notifier.
+  La règle n'est jamais recopiée dans le navigateur.
+- **Retirer et placer** : `POST /api/timetable/courses/{id}/place-displacing {timeslot_id,
+  week_type?, displace_ids}` retire les cours puis place celui-ci dans la transaction de la requête
+  (`update()` ne fait que des flush ; `get_db` valide à la fin, annule sur erreur). Un cours épinglé
+  n'est jamais retiré (400). S'il reste un conflit : `db.rollback()` et 409 avec ce qui gêne encore.
+  Le replacement des cours retirés passe par le branchement `placeCourses` en `silent`, gel strict.
+- **Échanger** : `POST /api/timetable/courses/{id}/swap {other_id, timeslot_id, week_type?}` :
+  l'autre cours est d'abord retiré, celui-ci posé à la place visée, puis l'autre posé à l'ancienne
+  place de celui-ci (avec sa semaine, si les deux sont en quinzaine) — ou laissé dans les cours à
+  placer si celui-ci n'était pas placé. Tout ou rien.
+
+Tests : `backend/tests/test_api.py` (liste complète, retrait-placement, refus d'un cours épinglé,
+conflit restant annulé, échange) ; `PlacementConflictDialog.test.ts`.
+
 ### P. Layout à Onglets Générique (`notebook`/`page`, façon Odoo)
 
 **Le besoin** : le formulaire Enseignant, largement enrichi (état civil, coordonnées, dossier administratif...), ne tient plus dans un unique formulaire à défilement — il faut un découpage en onglets, entièrement piloté par `ui.json` comme tout le reste du moteur de formulaire générique, sans composant Vue dédié à écrire pour chaque nouveau formulaire à onglets.
