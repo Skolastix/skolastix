@@ -2948,7 +2948,8 @@ retirés reprennent leur place ; un replacement automatique en cours n'est pas a
 aux cours touchés **leur créneau, leur semaine et leur durée d'avant, en une seule transaction**.
 Une **duplication** et une **création en dessinant** s'annulent en supprimant le cours créé. Si la
 grille a changé depuis (un autre cours occupe la place, le cours a été épinglé), rien n'est modifié
-et un message le dit. On annule un geste une fois ; il n'y a pas de « Rétablir ». Les changements
+et un message le dit. On annule un geste une fois : sa notification se ferme alors, par Ctrl+Z
+comme par son bouton ; il n'y a pas de « Rétablir ». Les changements
 faits dans la fiche T (durée, semaine, ressources) se défont dans la fiche T elle-même, et une
 suppression n'a pas d'« Annuler » : sa confirmation en tient lieu.
 

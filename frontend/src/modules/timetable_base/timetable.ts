@@ -381,7 +381,6 @@ export function updateDefaultSelection() {
 // Actualisation centralisée du score, après une modification à la main : le module qui fournit le
 // score décrit son évolution (règle enfreinte, amélioration) ; sinon, simple confirmation.
 export async function refreshScoreAndNotify(oldScore: TimetableScore | null, actionName: string = $gettext('Modification appliquée'), undo?: UndoEntry) {
-  const options = undo ? offerUndo(undo) : undefined;
   try {
     const newScore = await fetchModuleScore();
     scoreData.value = newScore;
@@ -389,13 +388,13 @@ export async function refreshScoreAndNotify(oldScore: TimetableScore | null, act
     const [describe] = getModuleHooks('scoreChangeNotification');
     const notification = oldScore && newScore && describe ? describe(oldScore, newScore) : null;
     if (notification) {
-      host().notify(notification.type, notification.message, options);
+      notifyWithUndo(notification.type, notification.message, undo);
     } else {
-      host().notify('success', actionName, options);
+      notifyWithUndo('success', actionName, undo);
     }
   } catch (e) {
     console.error("Score could not be fetched", e);
-    host().notify('success', actionName, options);
+    notifyWithUndo('success', actionName, undo);
   }
 }
 
@@ -407,14 +406,22 @@ export async function refreshScoreAndNotify(oldScore: TimetableScore | null, act
 
 export interface UndoEntry {
   run: () => Promise<void>;
+  // Notification qui offre « Annuler » : fermée dès que le geste est annulé, par elle ou par Ctrl+Z.
+  notificationId?: number;
 }
 
 /** Dernier geste annulable (Ctrl+Z) ; remplacé par le suivant, vidé une fois annulé. */
 export const lastUndo = ref<UndoEntry | null>(null);
 
-function offerUndo(entry: UndoEntry) {
-  lastUndo.value = entry;
-  return { action: { label: $gettext('Annuler'), handler: () => { undoLast(entry); } } };
+/** Notification d'un geste, avec « Annuler » quand le geste s'annule. */
+function notifyWithUndo(type: Parameters<AppHost['notify']>[0], message: string, undo?: UndoEntry) {
+  if (!undo) {
+    host().notify(type, message);
+    return;
+  }
+  lastUndo.value = undo;
+  const id = host().notify(type, message, { action: { label: $gettext('Annuler'), handler: () => { undoLast(undo); } } });
+  if (typeof id === 'number') undo.notificationId = id;
 }
 
 /** Place actuelle des cours (pour la leur rendre). */
@@ -449,6 +456,8 @@ function deleteCreatedUndo(ids: number[]): UndoEntry {
 export async function undoLast(entry: UndoEntry | null = lastUndo.value) {
   if (!entry) return;
   if (lastUndo.value === entry) lastUndo.value = null;
+  // Par Ctrl+Z, la notification du geste resterait affichée avec un « Annuler » sans objet.
+  if (entry.notificationId !== undefined) host().dismissNotification(entry.notificationId);
   const oldScore = scoreData.value ? { ...scoreData.value } : null;
   try {
     await entry.run();
@@ -736,7 +745,7 @@ export async function onUnassignCourse(courseId: number) {
         notifyCourseMoved(updatedCourse.id, updatedCourse.timeslot_id, updatedCourse.week_type);
       });
     }
-    host().notify('success', $gettext('Le cours a été retiré de la grille.'), offerUndo(restorePlacesUndo(before)));
+    notifyWithUndo('success', $gettext('Le cours a été retiré de la grille.'), restorePlacesUndo(before));
   } catch (err: any) {
     courses.value = previousCoursesState;
     host().notify('error', err.message || $gettext('Impossible de retirer le cours.'));
@@ -818,10 +827,10 @@ export async function duplicateCourses(ids: number[]) {
     await loadData();
     gridStore.clearCourseSelection();
     copies.forEach((copy: any, index: number) => gridStore.toggleCourseSelection(copy.id, index > 0));
-    host().notify('success', $ngettext(
+    notifyWithUndo('success', $ngettext(
       'Cours dupliqué : la copie attend dans les cours à placer.',
       '%{count} cours dupliqués : les copies attendent dans les cours à placer.',
-      copies.length, { count: copies.length }), offerUndo(deleteCreatedUndo(copies.map((copy: any) => copy.id))));
+      copies.length, { count: copies.length }), deleteCreatedUndo(copies.map((copy: any) => copy.id)));
   } catch (err: any) {
     host().notify('error', err.message || $gettext('Impossible de dupliquer le cours.'));
   }

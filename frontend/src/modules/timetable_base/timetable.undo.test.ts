@@ -16,13 +16,15 @@ import * as api from '../../services/api';
 import { setAppHost } from '../registry';
 import { courses, setupTimetable, onUnassignCourse, undoLast, lastUndo } from './timetable';
 
-const notify = vi.fn();
+const notify = vi.fn((..._args: any[]): number => 41);
+const dismissNotification = vi.fn();
 
 beforeEach(() => {
   setActivePinia(createPinia());
   notify.mockClear();
+  dismissNotification.mockClear();
   vi.mocked(api.restoreCoursePlaces).mockClear();
-  const host = { notify } as any;
+  const host = { notify, dismissNotification } as any;
   setAppHost(host);
   setupTimetable(host);
   courses.value = [{ id: 7, timeslot_id: 12, week_type: 'A', duration_minutes: 90 } as any];
@@ -42,10 +44,11 @@ describe('Annuler un geste sur la grille', () => {
     await vi.waitFor(() => expect(courses.value[0].timeslot_id).toBe(12));
   });
 
-  it('Ctrl+Z annule le dernier geste, une seule fois', async () => {
+  it('Ctrl+Z annule le dernier geste, une seule fois, et ferme sa notification', async () => {
     await onUnassignCourse(7);
     expect(lastUndo.value).not.toBeNull();
     await undoLast();
+    expect(dismissNotification).toHaveBeenCalledWith(41);
     expect(api.restoreCoursePlaces).toHaveBeenCalledTimes(1);
     expect(lastUndo.value).toBeNull();
     await undoLast();
