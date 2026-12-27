@@ -69,6 +69,8 @@
           :subjects="subjects"
           :selectedCourseIds="selectedCourseIds"
           :currentStandardDuration="currentStandardDuration"
+          :canPlace="canPlace"
+          @place="(ids: number[]) => $emit('placeCourses', ids)"
           @selectCourse="(id, ev) => $emit('selectCourse', id, ev)"
           @dragstart="onDragStart"
           @dragend="onDragEnd"
@@ -181,6 +183,8 @@ const props = defineProps<{
   // modules/timetable_solver/solver.ts) — absente sans lui : l'interrupteur « Placement assisté »
   // n'est alors pas proposé. Retourne `null` quand il n'y a rien à afficher.
   fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
+  // Placement automatique fourni par un module (bouton « Placer les N » du volet).
+  canPlace?: boolean;
 }>();
 
 // Cours composés compact/détaillé et volet des cours à placer : réglages mémorisés du store (le
@@ -194,6 +198,7 @@ const emit = defineEmits<{
   (e: 'togglePin', courseId: number): void;
   (e: 'selectCourse', courseId: number, event: MouseEvent): void;
   (e: 'clearSelection'): void;
+  (e: 'placeCourses', courseIds: number[]): void;
   (e: 'update:selectedTeacherIds', value: number[]): void;
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
@@ -467,7 +472,7 @@ function onDocumentKeydown(event: KeyboardEvent) {
 onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
 onUnmounted(() => document.removeEventListener('keydown', onDocumentKeydown));
 
-// --- Volet des cours à placer (réglage « Afficher le volet « Cours à planifier » », spec.md § 2).
+// --- Volet des cours à placer (réglage « Afficher le volet « Cours à placer » », spec.md § 2).
 const unassignedCount = computed(() => props.courses.filter(c => c.timeslot_id === null && !c.parent_id).length);
 const sidebarTemporarilyOpen = ref(false);
 // Replié par sa croix : reste en languette jusqu'à ce qu'on la touche (ou qu'il n'y ait plus rien à placer).

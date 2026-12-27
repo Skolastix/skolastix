@@ -184,7 +184,7 @@
       :impactedCount="impactedSessionsCount"
       :impactedSessions="impactedSessions"
       @confirm="onConfirmPendingDelete"
-      @cancel="showImpactModal = false"
+      @cancel="onCancelPendingDelete"
     />
 
     <!-- Confirmation de suppression générique (voir onDeleteGeneric) — remplace window.confirm(),
@@ -197,7 +197,7 @@
       :confirm-label="$gettext('Supprimer')"
       variant="danger"
       @confirm="onConfirmPendingDelete"
-      @cancel="showDeleteConfirmModal = false; pendingDeleteCallback = null"
+      @cancel="onCancelPendingDelete"
     />
 
     <!-- Système de notifications -->
@@ -554,6 +554,14 @@ const impactedSessions = ref<any[]>([]);
 // simple — voir onDeleteGeneric) : un seul point d'exécution, deux présentations visuelles.
 const pendingDeleteCallback = ref<(() => Promise<void>) | null>(null);
 const showDeleteConfirmModal = ref(false);
+// Suppression demandée par un module (AppHost.deleteRecords) : la promesse rendue au module se
+// résout à la fin du parcours de confirmation — vrai si la suppression a eu lieu.
+let pendingDeleteResolve: ((deleted: boolean) => void) | null = null;
+function settlePendingDelete(deleted: boolean) {
+  const resolve = pendingDeleteResolve;
+  pendingDeleteResolve = null;
+  resolve?.(deleted);
+}
 const deleteConfirmMessage = ref('');
 
 // Notifications — état déplacé dans stores/notifications.ts (voir plus haut) pour qu'un composant
@@ -1387,15 +1395,25 @@ async function duplicateRecords(items: any[]) {
 async function onConfirmPendingDelete() {
   showImpactModal.value = false;
   showDeleteConfirmModal.value = false;
+  let deleted = false;
   if (pendingDeleteCallback.value) {
     try {
       await pendingDeleteCallback.value();
+      deleted = true;
     } catch (err: any) {
       showNotification('error', err.message || $gettext('Échec de l\'opération de suppression.'));
     } finally {
       pendingDeleteCallback.value = null;
     }
   }
+  settlePendingDelete(deleted);
+}
+
+function onCancelPendingDelete() {
+  showImpactModal.value = false;
+  showDeleteConfirmModal.value = false;
+  pendingDeleteCallback.value = null;
+  settlePendingDelete(false);
 }
 
 // Mesure réelle (canvas) de la largeur d'un texte, plutôt qu'une estimation par nombre de
@@ -2021,6 +2039,21 @@ setAppHost({
   },
   openRecordForm,
   triggerAction: onTriggerAction,
+  // Même parcours que la corbeille d'une liste (deleteRecords), sur une liste à part : ni la liste
+  // ni la fiche affichées ne sont touchées. Une demande encore ouverte est abandonnée.
+  deleteRecords: (resource, items) => new Promise<boolean>((resolve) => {
+    settlePendingDelete(false);
+    pendingDeleteResolve = resolve;
+    deleteRecords(items, { resource, list: ref<any[]>([...items]), isMain: false })
+      .then(() => {
+        // Rien à confirmer (aucun identifiant enregistré) : la promesse ne resterait jamais tranchée.
+        if (!showImpactModal.value && !showDeleteConfirmModal.value) settlePendingDelete(false);
+      })
+      .catch((err: any) => {
+        showNotification('error', err?.message || $gettext('Échec de l\'opération de suppression.'));
+        settlePendingDelete(false);
+      });
+  }),
 });
 
 // Modules chargés par le serveur (/api/ui/modules, voir core/modules/) : leurs composants graphiques sont

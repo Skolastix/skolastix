@@ -150,35 +150,35 @@ msgstr "Unsupported export format: {fmt}."
 msgid "Aucune colonne à exporter."
 msgstr "No column to export."
 
-#: backend/app/core/api/instance_endpoints.py:124
-#: backend/app/core/api/instance_endpoints.py:187
+#: backend/app/core/api/instance_endpoints.py:126
+#: backend/app/core/api/instance_endpoints.py:189
 msgid "Nom de base invalide (lettres, chiffres, tirets, underscores uniquement)."
 msgstr "Invalid database name (letters, digits, hyphens and underscores only)."
 
-#: backend/app/core/api/instance_endpoints.py:127
-#: backend/app/core/api/instance_endpoints.py:190
+#: backend/app/core/api/instance_endpoints.py:129
+#: backend/app/core/api/instance_endpoints.py:192
 msgid "Cette base existe déjà."
 msgstr "This database already exists."
 
-#: backend/app/core/api/instance_endpoints.py:129
+#: backend/app/core/api/instance_endpoints.py:131
 msgid "Le fournisseur \"local\" n'est pas actif sur cette instance."
 msgstr "The \"local\" provider is not active on this instance."
 
-#: backend/app/core/api/instance_endpoints.py:185
-#: backend/app/core/api/instance_endpoints.py:208
-#: backend/app/core/api/instance_endpoints.py:216
-#: backend/app/core/api/instance_endpoints.py:265
-#: backend/app/core/api/instance_endpoints.py:287
-#: backend/app/core/api/instance_endpoints.py:303
+#: backend/app/core/api/instance_endpoints.py:187
+#: backend/app/core/api/instance_endpoints.py:210
+#: backend/app/core/api/instance_endpoints.py:218
+#: backend/app/core/api/instance_endpoints.py:267
+#: backend/app/core/api/instance_endpoints.py:289
+#: backend/app/core/api/instance_endpoints.py:305
 msgid "Base introuvable."
 msgstr "Database not found."
 
-#: backend/app/core/api/instance_endpoints.py:267
-#: backend/app/core/api/instance_endpoints.py:289
+#: backend/app/core/api/instance_endpoints.py:269
+#: backend/app/core/api/instance_endpoints.py:291
 msgid "La confirmation ne correspond pas au nom de la base."
 msgstr "The confirmation does not match the database name."
 
-#: backend/app/core/api/instance_endpoints.py:271
+#: backend/app/core/api/instance_endpoints.py:273
 msgid "Fichier illisible (encodage base64 invalide)."
 msgstr "Unreadable file (invalid base64 encoding)."
 

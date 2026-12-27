@@ -55,4 +55,8 @@ describe('GenericWizard — assistant ouvert sur une sélection', () => {
     // Clé présente mais indéfinie : JSON.stringify l'omet, la méthode garde sa valeur par défaut.
     expect(JSON.parse(JSON.stringify(kwargs))).toEqual({});
   });
+  it('dit la portée choisie par l\'appelant (scope_label) au lieu des « lignes sélectionnées »', () => {
+    const w = monter({ id: 1, info_html: '<p>Placer</p>', active_model: 'courses', active_ids: [4, 9], scope_label: 'Porte sur les 2 cours à placer.' });
+    expect(w.find('.wizard-selection-scope').text()).toBe('Porte sur les 2 cours à placer.');
+  });
 });

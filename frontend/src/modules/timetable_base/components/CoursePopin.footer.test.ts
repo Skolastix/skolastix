@@ -1,0 +1,84 @@
+/**
+ * Fiche T : pied d'actions (specs/proposition_visualiseur_evolutions.md § 1) — « Ouvrir la fiche »
+ * (Ctrl+clic : nouvel onglet), « Dupliquer », la corbeille et, en sélection multiple, « Placer les N »
+ * quand un module fournit le placement. Chaque bouton suit les droits sur les cours.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { computed } from 'vue';
+import { mount, flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+
+let access = { read: true, write: true, create: true, unlink: true };
+vi.mock('../../../services/api', () => ({ updateGenericItem: vi.fn() }));
+vi.mock('../../../services/access', () => ({
+  FULL_ACCESS: { read: true, write: true, create: true, unlink: true },
+  fetchResourceAccess: async () => access,
+}));
+vi.mock('../../../composables/useGenericCache', () => ({
+  useGenericCache: () => ({ items: computed(() => []) }),
+  genericCacheKey: (name: string) => [name],
+}));
+
+import CoursePopin from './CoursePopin.vue';
+
+const course = (id: number, extra: Record<string, any> = {}) => ({
+  id, subject_id: null, duration_minutes: 60, week_type: 'W', timeslot_id: 3, teacher_ids: [], division_ids: [], group_ids: [],
+  class_part_ids: [], non_teaching_staff_ids: [], material_ids: [], detached_student_ids: [], ...extra,
+});
+
+function monter(courses: any[], canPlace = true) {
+  setActivePinia(createPinia());
+  return mount(CoursePopin, {
+    props: {
+      show: true, courses, teachers: [], nonTeachingStaffs: [], divisions: [], classrooms: [], timeslots: [], groups: [],
+      classParts: [], materials: [], periods: [], subjects: [], canPlace,
+    },
+    global: { stubs: { SearchableMultiSelect: true, SearchableSelect: true, OwnedRelationField: true, ConsolidatedChip: true, BaseIcon: true } },
+    attachTo: document.body,
+  });
+}
+
+const footerButton = (w: any, text: string) => w.findAll('.popin-footer button').find((b: any) => b.text().includes(text));
+
+describe('CoursePopin — pied d\'actions', () => {
+  beforeEach(() => { access = { read: true, write: true, create: true, unlink: true }; });
+
+  it('un cours : ouvrir (en fenêtre ou, avec Ctrl, dans un nouvel onglet), dupliquer, supprimer', async () => {
+    const w = monter([course(7)]);
+    await flushPromises();
+    await footerButton(w, 'Ouvrir la fiche').trigger('click');
+    await footerButton(w, 'Ouvrir la fiche').trigger('click', { ctrlKey: true });
+    expect(w.emitted('open-form')).toEqual([[7, false], [7, true]]);
+    await footerButton(w, 'Dupliquer').trigger('click');
+    expect(w.emitted('duplicate')).toEqual([[[7]]]);
+    await w.find('.popin-footer .is-danger').trigger('click');
+    expect(w.emitted('delete')).toEqual([[[7]]]);
+    expect(footerButton(w, 'Placer')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('plusieurs cours : « Placer les N », sans « Ouvrir la fiche »', async () => {
+    const w = monter([course(7), course(8)]);
+    await flushPromises();
+    expect(footerButton(w, 'Ouvrir la fiche')).toBeUndefined();
+    await footerButton(w, 'Placer les 2').trigger('click');
+    expect(w.emitted('place')).toEqual([[[7, 8]]]);
+    w.unmount();
+  });
+
+  it('sans module de placement, pas de « Placer les N »', async () => {
+    const w = monter([course(7), course(8)], false);
+    await flushPromises();
+    expect(footerButton(w, 'Placer')).toBeUndefined();
+    w.unmount();
+  });
+
+  it('sans droit de création ni de suppression : ni « Dupliquer » ni corbeille', async () => {
+    access = { read: true, write: true, create: false, unlink: false };
+    const w = monter([course(7)]);
+    await flushPromises();
+    expect(footerButton(w, 'Dupliquer')).toBeUndefined();
+    expect(w.find('.popin-footer .is-danger').exists()).toBe(false);
+    w.unmount();
+  });
+});

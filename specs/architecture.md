@@ -2720,7 +2720,11 @@ condition y serait apparue, sans effet au clic.
   méthode garde sa valeur par défaut : **un même assistant sert les deux points d'entrée**.
 - **Bandeau** : quand le brouillon porte `active_ids`, `GenericWizard` affiche en tête « Porte sur
   les N lignes sélectionnées », pour que le texte d'un assistant écrit pour « tout » ne laisse pas
-  croire que la sélection est ignorée.
+  croire que la sélection est ignorée. L'appelant peut dire la portée autrement par `scope_label`
+  dans le contexte, quand « lignes sélectionnées » serait faux : le volet des cours à placer de la
+  grille ouvre l'assistant de placement sur tous ses cours, sans sélection (« Porte sur les 12 cours
+  à placer »). Le même contexte peut porter tout autre champ du brouillon (`origin`, `soft_freeze`
+  coché d'office…), que l'assistant lit comme les siens (`invisibleExpr: "model.origin !== …"`).
 - **Module inactif** : `resourceKey` est au premier niveau de l'action, exprès — `filter_actions`
   (`core/modules/activation.py`) retire déjà toute action dont la ressource appartient à un module
   inactif, sans rien de plus à écrire. Déclarer l'action dans le module de l'assistant (extension
@@ -6813,8 +6817,12 @@ forme un fichier séparé, téléchargé seulement si le serveur l'annonce comme
   remplacement d'un RPC d'assistant, traitement lancé en arrière-plan, aide au placement, score et
   message après une modification à la main, cours déplacé, données changées ; depuis le lot 8 aussi
   rechargement des données du module, ressource modifiée, changement de feuille, impact d'une
-  suppression (confirmé dans la boîte d'App.vue, puis appliqué) et options des champs horaires. Sans
-  module qui les fournit, l'application fait sans. App.vue active les modules **avant** le premier
+  suppression (confirmé dans la boîte d'App.vue, puis appliqué) et options des champs horaires ; et
+  le placement automatique d'une sélection de cours (`placeCourses(courseIds, { origin, softFreeze,
+  silent })`, fourni par `timetable_solver` : sans `silent`, l'assistant de placement s'ouvre sur la
+  sélection par `triggerAction` ; avec `silent`, le calcul part sans assistant, dans le mode
+  d'exécution courant, par le même chemin que l'assistant — `rpcOverride`, sinon le RPC puis
+  `backgroundJobStarted`). Sans module qui les fournit, l'application fait sans. App.vue active les modules **avant** le premier
   chargement des données, dont le score dépend. L'hôte prête aussi le cache des requêtes, les
   établissements et types de période, et la sélection en cours (ressource, lignes, enregistrement,
   feuille).
@@ -8379,6 +8387,13 @@ ressource, avec le `listConfig` de son écran, en lecture seule, chargée depuis
 (enregistrements complets, `rawData`) ; un champ « Rechercher » prérempli par la saisie filtre sans
 accents ; `single` choisit d'un clic sur la ligne, `multiple` coche et « Ajouter (n) » ; « Créer… »
 en pied si la création est permise. Événements `select(ids)` et `create(saisie)`.
+
+**Supprimer depuis un module** — `AppHost.deleteRecords(resource, items)` reprend le parcours de la
+corbeille des listes (`App.vue::deleteRecords` : impacts annoncés par `deleteImpact`, boîte d'impact
+ou confirmation simple, suppression, rechargement), sur une liste à part qui ne touche ni la liste ni
+la fiche affichées. La promesse se résout à la fin du parcours : vrai si la suppression a eu lieu,
+faux si l'utilisateur a renoncé ou si elle a échoué (erreur déjà notifiée). Premier usage : la
+corbeille du pied de la Fiche T.
 
 **Fiche en fenêtre** — `AppHost.openRecordForm(resource, { id?, defaults?, readOnly? })`
 (`modules/registry.ts`, mis en œuvre dans `App.vue`) : `GenericForm` en mode fenêtre, empilable,

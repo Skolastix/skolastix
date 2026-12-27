@@ -954,7 +954,7 @@ qu'à H et M égaux.
 - **S (stabilité)** = nombre de cours éloignés de la place qu'ils occupaient avant le calcul. Il
   ne sert qu'à départager deux solutions égales sur H et M : le moteur ne sacrifie jamais un
   objectif pour éviter de déplacer un cours.
-- La liste des cours **encore non placés** reste visible dans le volet « Cours à planifier » du
+- La liste des cours **encore non placés** reste visible dans le volet « Cours à placer » du
   Visualiseur — c'est elle qu'il faut positionner à la main si le placement automatique n'a pas
   tout résolu. Le sélecteur de chaque ressource indique combien de ses cours restent à placer.
 
@@ -1115,7 +1115,7 @@ la barre de filtres (« Semaine B seule × », « T1, T2 × ») : sa croix réta
   moins deux sites (§4.6) : les cartes prennent la couleur de la *matière* (par défaut) ou celle du
   *site* — un cours sans site connu, ou d'un site sans couleur, reste gris — et peuvent afficher le
   nom du site (🏢). Le site d'un cours est celui de ses salles.
-- **Afficher le volet « Cours à planifier »** : *seulement s'il reste des cours à placer* (par
+- **Afficher le volet « Cours à placer »** : *seulement s'il reste des cours à placer* (par
   défaut), *toujours* ou *jamais*. Avec *jamais*, une languette « N à placer » au bord gauche de la
   grille rouvre le volet le temps du placement.
 
@@ -1135,7 +1135,7 @@ qui dépose tous les cours de la grille — à utiliser avec précaution. Ces de
 <!-- SCREENSHOT: timetable-course-sheet -->
 ![Visualiseur — fiche T, carte de chaleur et infobulle](screenshots/chef_etablissement/timetable-course-sheet.png)
 
-**Cliquer sur un cours** (sur la grille ou dans le volet des cours à planifier) le sélectionne ;
+**Cliquer sur un cours** (sur la grille ou dans le volet des cours à placer) le sélectionne ;
 Ctrl + clic (Cmd + clic sur Mac) ajoute un cours à la sélection ou l'en retire.
 
 La **fiche T** s'ouvre alors **à côté du cours**, accrochée à lui par une petite flèche (à droite,
@@ -1148,6 +1148,21 @@ fait apparaître. Avec **un seul cours sélectionné**, chaque ressource se modi
 fiche, sans ouvrir d'autre écran ; avec plusieurs, la fiche résume la sélection en lecture seule et
 signale les valeurs qui diffèrent d'un cours à l'autre. Pour la poser ailleurs, **glissez son
 en-tête** : elle se détache du cours, et se raccrochera au prochain cours sélectionné.
+
+Le **pied de la fiche** regroupe les actions sur le cours (selon vos droits) :
+- **Ouvrir la fiche** : la fiche complète du cours (périodes, pondération, contraintes…) s'ouvre dans
+  une fenêtre, par-dessus la grille ; vos filtres sont conservés. **Ctrl + clic** (ou clic du
+  milieu) l'ouvre plutôt dans la liste des cours, dans un nouvel onglet.
+- **Dupliquer** : la copie reprend tout le cours sauf son créneau et son verrou. Elle arrive dans le
+  volet des cours à placer, déjà sélectionnée : la grille montre où la poser.
+- la **corbeille** supprime le cours, après la même confirmation que dans les listes.
+- avec **plusieurs cours** sélectionnés, **Placer les N** ouvre le placement automatique sur ces seuls
+  cours (§8.1).
+
+Dans l'en-tête du **volet des cours à placer**, **Placer les N** ouvre le placement automatique sur
+les cours du volet que vous avez sélectionnés, ou sur tous s'il n'y en a aucun. La case « Déplacer
+d'autres cours si c'est nécessaire pour placer la sélection » y est cochée d'office : les cours déjà
+placés ne bougent que si cela permet de placer un cours de plus.
 
 Avec le **placement assisté**, la grille se colore pendant qu'un seul cours est sélectionné, **et
 aussi pendant que vous glissez un cours**, même non sélectionné : chaque créneau montre ce que
@@ -1333,7 +1348,7 @@ des classes », §4.5).
 
 **Le placement automatique ne place pas tous les cours.** Regardez le score `?H` (§8.1) : s'il
 est proche de 0, il ne reste que quelques cours non placés à positionner à la main (liste dans le
-volet « Cours à planifier » du Visualiseur, §9.1 — le « Placement assisté » et son infobulle aident
+volet « Cours à placer » du Visualiseur, §9.1 — le « Placement assisté » et son infobulle aident
 à trouver un créneau compatible). S'il est très négatif, cherchez plutôt un vrai conflit de contraintes dures (vœu
 « Indisponible » trop restrictif, salle manquante...).
 

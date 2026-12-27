@@ -16,8 +16,13 @@
     :subjects="subjectsList"
     :anchorCourseId="selectedCourseIds.length ? selectedCourseIds[selectedCourseIds.length - 1] : null"
     @close="clearCourseSelection"
+    :canPlace="placementAvailable()"
     @toggle-pin="onTogglePinCourse"
     @unassign="onUnassignCourse"
+    @open-form="openCourseForm"
+    @duplicate="duplicateCourses"
+    @delete="deleteCourses"
+    @place="(ids: number[]) => placeCourses(ids, 'selection')"
     @course-updated="onCoursePopinCourseUpdated"
     @error="(message: string) => host.notify('error', message)"
   />
@@ -31,7 +36,8 @@ import { useGridStore } from '../../stores/grid';
 import {
   courses, teachers, nonTeachingStaffs, divisions, classrooms, timeslots, groupsList, classPartsList,
   materialsList, periodsList, subjectsList, onCoursePopinCourseUpdated, clearCourseSelection,
-  onTogglePinCourse, onUnassignCourse,
+  onTogglePinCourse, onUnassignCourse, openCourseForm, duplicateCourses, deleteCourses, placeCourses,
+  placementAvailable,
 } from './timetable';
 
 const CoursePopin = defineAsyncComponent(() => import('./components/CoursePopin.vue'));

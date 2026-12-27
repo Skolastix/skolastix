@@ -6,7 +6,7 @@
     <div v-if="errorMessage" class="wizard-error">{{ errorMessage }}</div>
     <div v-if="selectionCount" class="wizard-selection-scope" role="status">
       <BaseIcon name="list" />
-      <span>{{ $ngettext('Porte sur la ligne sélectionnée.', 'Porte sur les %{count} lignes sélectionnées.', selectionCount, { count: selectionCount }) }}</span>
+      <span>{{ scopeLabel || $ngettext('Porte sur la ligne sélectionnée.', 'Porte sur les %{count} lignes sélectionnées.', selectionCount, { count: selectionCount }) }}</span>
     </div>
 
     <div v-if="steps.length > 1" class="wizard-steps-indicator">
@@ -145,6 +145,10 @@ const currentStep = computed<WizardStep | undefined>(() => props.steps[currentSt
 // `active_ids` arrive dans le brouillon avec l'enregistrement. Le bandeau dit la portée, que le
 // texte de l'assistant (souvent écrit pour « tout ») ne dit pas forcément.
 const selectionCount = computed(() => (Array.isArray(draft.active_ids) ? draft.active_ids.length : 0));
+// Portée dite autrement par l'appelant (`scope_label` du contexte de triggerAction) quand
+// « lignes sélectionnées » serait faux : ex. le volet des cours à placer, où l'assistant porte sur
+// tous les cours du volet sans que l'utilisateur en ait sélectionné un seul.
+const scopeLabel = computed(() => (typeof draft.scope_label === 'string' ? draft.scope_label : ''));
 
 // Injecte dans widgetParams le contexte que seul le wizard connaît (l'enregistrement concret sur
 // lequel il opère) — les steps sont déclarées génériquement sur le modèle, sans connaître à

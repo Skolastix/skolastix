@@ -4,12 +4,13 @@
 // changement de comportement : App.vue appelle ces branchements sans rien savoir du calcul, et
 // fonctionne sans eux quand le module n'est pas chargé (placement des cours à la main).
 import { ref } from 'vue';
-import type { AppHooks, AppHost, TimetableScore } from '../registry';
+import type { AppHooks, AppHost, PlaceCoursesOptions, TimetableScore } from '../registry';
+import { callInstanceMethod } from '../../services/api';
 import * as api from './api';
 import { useClientSolve } from './useClientSolve';
 import { useLocalHeatmap } from './useLocalHeatmap';
 import { compareScore, mostDegradedConstraint, scoreLevels } from './scoreComparison';
-import { $gettext } from '../../i18n';
+import { $gettext, $ngettext } from '../../i18n';
 import { notifyLocally } from '../../services/pwa';
 import { reportPlacement, takePlacementSnapshot, type PlacementSnapshot } from './placementReport';
 
@@ -206,6 +207,48 @@ function backgroundJobStarted() {
   }
 }
 
+// Placement automatique d'une sélection de cours demandé par la grille (branchement placeCourses,
+// specs/proposition_visualiseur_evolutions.md § 2 et § 3) :
+// - par défaut, l'assistant « Placement automatique » s'ouvre sur la sélection (mêmes réglages que
+//   depuis la liste des cours) ; depuis le volet des cours à placer, son texte le dit (`origin`) et
+//   le gel souple est coché d'office ;
+// - `silent` (cours retirés par la fenêtre de conflit) : le calcul part sans assistant, en gel strict
+//   sauf demande contraire — le cours que l'utilisateur vient de poser ne doit pas bouger —, par le
+//   même chemin que l'assistant : rpcOverride en mode navigateur, sinon le RPC de l'assistant puis le
+//   suivi du calcul serveur (backgroundJobStarted).
+const PLACEMENT_WIZARD = 'wizard_course_placements';
+const PLACEMENT_ACTION = 'start_course_placement';
+// L'assistant est un modèle transitoire à un seul enregistrement (wizards/course_placement.py::read).
+const PLACEMENT_WIZARD_RECORD_ID = 1;
+
+async function placeCourses(courseIds: number[], options: PlaceCoursesOptions = {}) {
+  if (!courseIds.length) return;
+  if (!options.silent) {
+    const softFreeze = options.softFreeze ?? options.origin === 'unplaced_panel';
+    await host.triggerAction({
+      resourceKey: PLACEMENT_WIZARD,
+      actionId: PLACEMENT_ACTION,
+      context: {
+        active_model: 'courses', active_ids: courseIds, origin: options.origin, soft_freeze: softFreeze,
+        ...(options.origin === 'unplaced_panel' ? {
+          scope_label: $ngettext('Porte sur le cours à placer.', 'Porte sur les %{count} cours à placer.', courseIds.length, { count: courseIds.length }),
+        } : {}),
+      },
+    });
+    return;
+  }
+  const kwargs = { course_ids: courseIds, soft_freeze: !!options.softFreeze };
+  try {
+    const started = await rpcOverride('rpc_start_course_placement', kwargs);
+    if (!started) {
+      await callInstanceMethod(PLACEMENT_WIZARD, PLACEMENT_WIZARD_RECORD_ID, 'rpc_start_course_placement', { kwargs });
+      backgroundJobStarted();
+    }
+  } catch (err: any) {
+    host.notify('error', err?.message || $gettext('Impossible de lancer le placement automatique.'));
+  }
+}
+
 /** Bouton « Arrêter le calcul » de SolverProgressOverlay.vue. */
 export async function stopSolve() {
   if (clientSolveActive.value) {
@@ -354,6 +397,7 @@ export function setupSolver(appHost: AppHost): AppHooks {
     start: checkStatus,
     rpcOverride,
     backgroundJobStarted,
+    placeCourses,
     fetchHeatmap,
     fetchScore: api.fetchTimetableScore,
     scoreChangeNotification,

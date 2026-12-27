@@ -12,7 +12,7 @@ import { useDataStore } from '../../stores/data';
 import { useGridStore, readGridPreferences, writeGridPreferences } from '../../stores/grid';
 import { genericCacheKey } from '../../composables/useGenericCache';
 import { getTimeslotHour } from '../../composables/useTimeslotGrid';
-import { $gettext } from '../../i18n';
+import { $gettext, $ngettext } from '../../i18n';
 import { timeInputValueToMinutes } from '../../utils/date';
 import { formatTime } from '../../utils/format';
 
@@ -370,6 +370,65 @@ export async function onTogglePinCourse(courseId: number) {
     courses.value = previousCoursesState;
     host().notify('error', err.message || $gettext('Impossible de modifier le verrouillage du cours.'));
   }
+}
+
+// --- Actions de la Fiche T et du volet des cours à placer (specs/proposition_visualiseur_evolutions.md,
+// § 1 et § 2 ; spec.md, US 3).
+
+// Écran de la liste des cours (ui.json du module) : « Ouvrir la fiche » dans un nouvel onglet y
+// ouvre le cours par l'URL profonde `?id=` (services/urlState.ts).
+const COURSE_LIST_PATH = '/timetable_root/courses_setting/courses_list_tab';
+
+/** Fiche complète du cours : en fenêtre par-dessus la grille (filtres conservés), ou dans un nouvel
+ *  onglet sur la liste des cours. L'enregistrement en fenêtre recharge la grille de lui-même
+ *  (événement `resource:mutated`, branchement `resourceMutated`). */
+export async function openCourseForm(courseId: number, inNewTab = false) {
+  if (inNewTab) {
+    window.open(`${COURSE_LIST_PATH}?id=${courseId}`, '_blank', 'noopener');
+    return;
+  }
+  // La fiche T se ferme : la fiche complète prend le relais (et passerait sinon par-dessus elle).
+  clearCourseSelection();
+  await host().openRecordForm('courses', { id: courseId });
+}
+
+/** Duplique les cours (duplication générique, architecture.md § 15.AM) : les copies n'ont ni
+ *  créneau ni verrou ; elles arrivent dans le volet des cours à placer, sélectionnées, pour que
+ *  l'aide au placement montre aussitôt où les poser. */
+export async function duplicateCourses(ids: number[]) {
+  if (!ids.length) return;
+  try {
+    const copies = await api.copyGenericItems('courses', ids);
+    await host().invalidateResource('courses');
+    await loadData();
+    gridStore.clearCourseSelection();
+    copies.forEach((copy: any, index: number) => gridStore.toggleCourseSelection(copy.id, index > 0));
+    host().notify('success', $ngettext(
+      'Cours dupliqué : la copie attend dans les cours à placer.',
+      '%{count} cours dupliqués : les copies attendent dans les cours à placer.',
+      copies.length, { count: copies.length }));
+  } catch (err: any) {
+    host().notify('error', err.message || $gettext('Impossible de dupliquer le cours.'));
+  }
+}
+
+/** Supprime les cours par le parcours des listes (impact, confirmation, suppression). */
+export async function deleteCourses(ids: number[]) {
+  const items = courses.value.filter(c => ids.includes(c.id));
+  if (!items.length) return;
+  const deleted = await host().deleteRecords('courses', items as any[]);
+  if (deleted) gridStore.clearCourseSelection();
+}
+
+/** Placement automatique fourni par un module (timetable_solver) ; sans lui, rien n'est proposé. */
+export function placementAvailable(): boolean {
+  return getModuleHooks('placeCourses').length > 0;
+}
+
+export async function placeCourses(ids: number[], origin: 'unplaced_panel' | 'selection') {
+  const [place] = getModuleHooks('placeCourses');
+  if (!place || !ids.length) return;
+  await place(ids, { origin });
 }
 
 export async function onReset() {

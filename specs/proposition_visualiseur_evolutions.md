@@ -515,7 +515,7 @@ Ce correctif est **indépendant** des évolutions du visualiseur et peut passer 
 | Lot | Contenu | Dépend de |
 |---|---|---|
 | 0 | § 10 : durée hebdomadaire moyenne du cours, service et HSA corrigés — **fait** | — (indépendant) |
-| A | Points 1 et 2 ; renommer « Cours à placer » ; libellé de l'assistant ouvert depuis le volet | placement d'une sélection, placement souple |
+| A | Points 1 et 2 ; renommer « Cours à placer » ; libellé de l'assistant ouvert depuis le volet — **fait** (pas encore d'« Annuler » dans les notifications, § 11) | placement d'une sélection, placement souple |
 | B | Point 3 : conflits structurés côté serveur, retrait atomique, fenêtre, échange, replacement | A (placement de la sélection depuis la grille) |
 | C | Point 7 version « échanger A et B » (inverser une paire, menu de semaine), puis point 8 (poignées de durée, puce de durée), réglage « Gestes sur la grille » | B (fenêtre de conflit, échange) ; 0 pour les chiffres de volume |
 | D | Point 5 : sélection ordonnée, en-têtes de grille, glisser depuis la fiche T sur toute la grille, puce « Ciblage auto », annonce « +N » | — |

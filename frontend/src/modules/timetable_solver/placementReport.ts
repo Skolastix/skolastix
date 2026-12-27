@@ -71,7 +71,7 @@ export function placementReportMessage(snapshot: PlacementSnapshot, coursesAfter
 }
 
 /** Relit les cours et affiche le bilan ; silencieux en cas d'échec de lecture (le calcul, lui, a
- *  bien eu lieu, et le volet « Cours à planifier » reste à jour). */
+ *  bien eu lieu, et le volet « Cours à placer » reste à jour). */
 export async function reportPlacement(snapshot: PlacementSnapshot, notify: (type: 'info', message: string) => void): Promise<void> {
   try {
     const message = placementReportMessage(snapshot, await fetchCourses());

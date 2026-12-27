@@ -77,6 +77,21 @@ export interface AppHost {
    *  `context` est versé dans le brouillon de l'assistant (ex. `active_model` et `active_ids` d'une
    *  action `bulk_wizard`, architecture.md § 15.AK). */
   triggerAction: (action: TriggerActionRequest) => Promise<void>;
+  /** Supprime des enregistrements par le même chemin que les listes : impact annoncé par les
+   *  modules (`deleteImpact`), confirmation, suppression, rechargement. Rend vrai si la suppression
+   *  a eu lieu, faux si l'utilisateur a renoncé ou si elle a échoué (erreur déjà notifiée). */
+  deleteRecords: (resource: string, items: Array<{ id: number } & Record<string, any>>) => Promise<boolean>;
+}
+
+/** Placement automatique d'une sélection de cours (`AppHooks.placeCourses`). */
+export interface PlaceCoursesOptions {
+  /** D'où vient la demande : le volet des cours à placer (« Placer les N »), une sélection de la
+   *  grille (fiche T) ou la fenêtre de conflit (cours retirés à replacer). */
+  origin?: 'unplaced_panel' | 'selection' | 'conflict';
+  /** Gel souple : déplacer d'autres cours s'il le faut pour placer la sélection. */
+  softFreeze?: boolean;
+  /** Lancer le calcul sans ouvrir l'assistant (fenêtre de conflit). */
+  silent?: boolean;
 }
 
 /** Demande d'ouverture d'un assistant (menu de gauche, action `bulk_wizard` d'une liste). */
@@ -135,6 +150,9 @@ export interface AppHooks {
   rpcOverride?: (rpc: string, kwargs: Record<string, any>) => Promise<any | null>;
   /** Un assistant vient de lancer un traitement en arrière-plan (`startsBackgroundJob`). */
   backgroundJobStarted?: () => void;
+  /** Placement automatique d'une sélection de cours, fourni par le module de calcul ; sans lui, la
+   *  grille ne propose pas « Placer les N ». */
+  placeCourses?: (courseIds: number[], options?: PlaceCoursesOptions) => Promise<void>;
   /** Aide au placement d'un cours, par créneau ; `null` : rien à afficher. */
   fetchHeatmap?: (courseId: number) => Promise<Record<string, any> | null>;
   /** Score de l'emploi du temps. */

@@ -130,7 +130,7 @@
               </div>
             </template>
             <div class="gs-line gs-line-top">
-              <span class="gs-label" :id="`${panelId}-unplaced`">{{ $gettext('Afficher le volet « Cours à planifier »') }}</span>
+              <span class="gs-label" :id="`${panelId}-unplaced`">{{ $gettext('Afficher le volet « Cours à placer »') }}</span>
               <div class="gs-radios" role="radiogroup" :aria-labelledby="`${panelId}-unplaced`">
                 <label v-for="choice in unplacedChoices" :key="choice.value" class="gs-check">
                   <input type="radio" :name="`${panelId}-unplaced`" :value="choice.value" :checked="unplacedPanel === choice.value" @change="unplacedPanel = choice.value" />

@@ -21,7 +21,7 @@ msgstr "Automatic timetable calculation"
 msgid "Moteurs de calcul (SolverForge, Timefold), placement automatique des cours, attribution des salles, optimisation, score et aide au placement. Sans lui, les cours se placent à la main."
 msgstr "Calculation engines (SolverForge, Timefold), automatic lesson placement, room assignment, optimisation, score and placement assistance. Without it, lessons are placed by hand."
 
-#: backend/app/modules/timetable_solver/models/course_placement_common.py:286
+#: backend/app/modules/timetable_solver/models/course_placement_common.py:293
 msgid "Aucun cours à déplacer dans la sélection : les cours sélectionnés sont tous épinglés."
 msgstr "No course to move in the selection: all the selected courses are pinned."
 
@@ -59,8 +59,8 @@ msgstr "{kind}: the calculation was interrupted."
 
 #: backend/app/modules/timetable_solver/models/executor.py:53
 #: backend/app/modules/timetable_solver/ui.json:2
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:55
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:60
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:56
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:61
 msgid "Placement automatique"
 msgstr "Automatic placement"
 
@@ -383,41 +383,49 @@ msgstr "Minimise class movements"
 msgid "Priorité de continuité invalide."
 msgstr "Invalid continuity priority."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:44
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:78
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:45
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:82
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:31
 #: backend/app/modules/timetable_solver/wizards/optimize_timetable.py:57
 msgid "Arrêt si aucune amélioration pendant (secondes)"
 msgstr "Stop if no improvement for (seconds)"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:48
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:80
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:49
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:84
 msgid "Déplacer d'autres cours si c'est nécessaire pour placer la sélection"
 msgstr "Move other courses if needed to place the selection"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:49
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:81
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:50
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:85
 msgid "Les cours non sélectionnés ne bougent que si cela permet de placer un cours de plus, jamais pour améliorer un emploi du temps. Les cours épinglés ne bougent jamais."
 msgstr "Unselected courses only move if this places one more course, never to improve a timetable. Pinned courses never move."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:102
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:107
 msgid "Voulez-vous placer automatiquement l'ensemble des cours non placés ?"
 msgstr "Do you want to automatically place all the unplaced courses?"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:104
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:109
 msgid "Voulez-vous placer automatiquement les cours sélectionnés ?"
 msgstr "Do you want to automatically place the selected courses?"
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:106
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:111
 msgid "Seuls ces cours peuvent être déplacés, y compris ceux déjà placés. Les cours épinglés restent à leur place, et tous les autres cours de l'emploi du temps sont gelés, sauf si vous autorisez ci-dessous à les déplacer quand c'est nécessaire."
 msgstr "Only these courses can be moved, including those already placed. Pinned courses stay where they are, and all the other courses of the timetable are frozen, unless you allow below to move them when needed."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:137
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:117
+msgid "Voulez-vous placer automatiquement ces cours ?"
+msgstr "Do you want to automatically place these courses?"
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:119
+msgid "Les cours déjà placés restent où ils sont, sauf si vous autorisez ci-dessous à les déplacer quand c'est nécessaire. Les cours épinglés ne bougent jamais."
+msgstr "Courses already placed stay where they are, unless you allow below moving them when needed. Pinned courses never move."
+
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:150
 #, python-brace-format
 msgid "L'arrêt sans amélioration doit être compris entre 1 et {ceiling} secondes."
 msgstr "The no-improvement stop must be between 1 and {ceiling} seconds."
 
-#: backend/app/modules/timetable_solver/wizards/course_placement.py:152
+#: backend/app/modules/timetable_solver/wizards/course_placement.py:165
 msgid "Placer automatiquement la sélection"
 msgstr "Automatically place the selection"
 

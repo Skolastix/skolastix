@@ -28,6 +28,8 @@
       :showScore="showScore"
       :selectedCourseIds="selectedCourseIds"
       :fetchHeatmap="fetchHeatmap"
+      :canPlace="placementAvailable()"
+      @placeCourses="(ids: number[]) => placeCourses(ids, 'unplaced_panel')"
       @move="onMoveCourse"
       @unassign="onUnassignCourse"
       @togglePin="onTogglePinCourse"
@@ -48,6 +50,7 @@ import {
   schoolId, selectedTeacherIds, selectedNonTeachingStaffIds, selectedDivisionIds, selectedClassroomIds,
   weekType, periodTypeId, periodIds, scoreData, scoreAvailable, heatmapProvider,
   onMoveCourse, onUnassignCourse, onTogglePinCourse, toggleCourseSelection, clearCourseSelection, onReset,
+  placeCourses, placementAvailable,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';
 

@@ -33,13 +33,14 @@ SELECTION_DEFAULT_MAX_NO_PROGRESS_SECONDS = 30
 
 class WizardCoursePlacement(TransientModel):
     __tablename__ = "wizard_course_placements"
-    _fields = ["id", "intro_all_html", "intro_selection_html", "max_no_progress_seconds", "soft_freeze", "info_html"]
+    _fields = ["id", "intro_all_html", "intro_selection_html", "intro_unplaced_html", "max_no_progress_seconds", "soft_freeze", "info_html"]
     # Label non vide (espace) : un label "" retombe sur la clé du champ comme libellé affiché
     # (App.vue, `prop.title || key` — "" est falsy en JS), ce qu'on veut justement éviter pour un
     # simple bloc de texte formaté qui n'a pas besoin d'étiquette.
     _field_info = {
         "intro_all_html": {"type": "html", "label": " ", "readOnly": True},
         "intro_selection_html": {"type": "html", "label": " ", "readOnly": True},
+        "intro_unplaced_html": {"type": "html", "label": " ", "readOnly": True},
         "max_no_progress_seconds": {
             "label": N_("Arrêt si aucune amélioration pendant (secondes)"), "type": "number",
             "min": 1, "max": solver_config.course_placement_ceiling_seconds,
@@ -74,7 +75,10 @@ class WizardCoursePlacement(TransientModel):
                     # dès que l'étape porte des champs étiquetés (les deux réglages de la sélection),
                     # les textes glissaient dans la colonne de droite.
                     {"key": "intro_all_html", "type": "html", "label": None, "invisibleExpr": "!!model.active_ids"},
-                    {"key": "intro_selection_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids"},
+                    {"key": "intro_selection_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin === 'unplaced_panel'"},
+                    # Ouvert depuis le volet des cours à placer de la grille (`origin`, branchement
+                    # placeCourses de timetable_solver/solver.ts) : les cours du volet, sans sélection.
+                    {"key": "intro_unplaced_html", "type": "html", "label": None, "invisibleExpr": "!model.active_ids || model.origin !== 'unplaced_panel'"},
                     {"key": "max_no_progress_seconds", "label": N_("Arrêt si aucune amélioration pendant (secondes)"), "type": "number",
                      "min": 1, "max": solver_config.course_placement_ceiling_seconds, "invisibleExpr": "!model.active_ids"},
                     {"key": "soft_freeze", "label": N_("Déplacer d'autres cours si c'est nécessaire pour placer la sélection"), "type": "boolean",
@@ -86,11 +90,12 @@ class WizardCoursePlacement(TransientModel):
         ],
     }]
 
-    def __init__(self, id, intro_all_html, intro_selection_html, info_html,
+    def __init__(self, id, intro_all_html, intro_selection_html, info_html, intro_unplaced_html="",
                  max_no_progress_seconds=SELECTION_DEFAULT_MAX_NO_PROGRESS_SECONDS, soft_freeze=False):
         self.id = id
         self.intro_all_html = intro_all_html
         self.intro_selection_html = intro_selection_html
+        self.intro_unplaced_html = intro_unplaced_html
         self.max_no_progress_seconds = max_no_progress_seconds
         self.soft_freeze = soft_freeze
         self.info_html = info_html
@@ -108,8 +113,16 @@ class WizardCoursePlacement(TransientModel):
                 "vous autorisez ci-dessous à les déplacer quand c'est nécessaire."
             ) + "</p>"
         )
+        intro_unplaced = (
+            "<p>" + _("Voulez-vous placer automatiquement ces cours ?") + "</p>"
+            "<p>" + _(
+                "Les cours déjà placés restent où ils sont, sauf si vous autorisez ci-dessous à les "
+                "déplacer quand c'est nécessaire. Les cours épinglés ne bougent jamais."
+            ) + "</p>"
+        )
         info = half_board_mode_summary_html(db) + sites_summary_html(db)
-        return [cls(id=1, intro_all_html=intro_all, intro_selection_html=intro_selection, info_html=info)]
+        return [cls(id=1, intro_all_html=intro_all, intro_selection_html=intro_selection,
+                    intro_unplaced_html=intro_unplaced, info_html=info)]
 
     @requires_access("write")
     def rpc_start_course_placement(self, db: Session, course_ids: Optional[List[int]] = None,

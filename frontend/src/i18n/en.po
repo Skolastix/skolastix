@@ -30,7 +30,7 @@ msgid "Confirmer la suppression"
 msgstr "Confirm deletion"
 
 #: src/App.vue:197 src/components/GenericForm.vue:112
-#: src/components/GenericForm.vue:264 src/components/GenericListRow.vue:267
+#: src/components/GenericForm.vue:269 src/components/GenericListRow.vue:267
 #: src/components/widgets/ImageField.vue:58 src/pages/AdminConsole.vue:43
 #: src/pages/AdminConsole.vue:168
 msgid "Supprimer"
@@ -53,123 +53,123 @@ msgstr "Success"
 msgid "Fermer"
 msgstr "Close"
 
-#: src/App.vue:375 src/App.vue:935
+#: src/App.vue:375 src/App.vue:943
 msgid "Modifier l'élément"
 msgstr "Edit the item"
 
-#: src/App.vue:375 src/App.vue:901
+#: src/App.vue:375 src/App.vue:909
 msgid "Ajouter un élément"
 msgstr "Add an item"
 
-#: src/App.vue:635
+#: src/App.vue:643
 msgid "Erreur lors du chargement des ressources"
 msgstr "Error loading the resources"
 
-#: src/App.vue:1032
+#: src/App.vue:1040
 msgid "Aucun champ modifié n'a été détecté."
 msgstr "No modified field was detected."
 
-#: src/App.vue:1058
+#: src/App.vue:1066
 msgid "Ressources modifiées en masse avec succès !"
 msgstr "Resources successfully modified in bulk!"
 
-#: src/App.vue:1079 src/App.vue:1981
+#: src/App.vue:1087 src/App.vue:1999
 msgid "Ressource modifiée avec succès !"
 msgstr "Resource successfully modified!"
 
-#: src/App.vue:1120 src/App.vue:1981
+#: src/App.vue:1128 src/App.vue:1999
 msgid "Ressource créée avec succès !"
 msgstr "Resource successfully created!"
 
-#: src/App.vue:1152
+#: src/App.vue:1160
 msgid "Impossible d'enregistrer la ressource."
 msgstr "Unable to save the resource."
 
-#: src/App.vue:1177 src/App.vue:1635
+#: src/App.vue:1185 src/App.vue:1653
 msgid "Élément créé directement !"
 msgstr "Item created directly!"
 
-#: src/App.vue:1195 src/App.vue:1647
+#: src/App.vue:1203 src/App.vue:1665
 msgid "Élément mis à jour directement !"
 msgstr "Item updated directly!"
 
-#: src/App.vue:1202 src/App.vue:1653
+#: src/App.vue:1210 src/App.vue:1671
 msgid "Échec de l'enregistrement en ligne."
 msgstr "Inline save failed."
 
-#: src/App.vue:1229
+#: src/App.vue:1237
 msgid "cet élément"
 msgstr "this item"
 
-#: src/App.vue:1285
+#: src/App.vue:1293
 msgid "Suppression de %{count} éléments"
 msgstr "Deleting %{count} items"
 
-#: src/App.vue:1286
+#: src/App.vue:1294
 msgid "Suppression de %{name}"
 msgstr "Deleting %{name}"
 
-#: src/App.vue:1286
+#: src/App.vue:1294
 msgid "la ressource"
 msgstr "the resource"
 
-#: src/App.vue:1306
+#: src/App.vue:1314
 msgid "%{count} éléments supprimés et séances dépositionnées avec succès !"
 msgstr "%{count} items deleted and sessions unplaced successfully!"
 
-#: src/App.vue:1307
+#: src/App.vue:1315
 msgid "Ressource supprimée et séances dépositionnées avec succès !"
 msgstr "Resource deleted and lessons unplaced successfully!"
 
-#: src/App.vue:1317
+#: src/App.vue:1325
 msgid ""
 "Voulez-vous vraiment supprimer ces %{count} éléments ? Cette action est "
 "irréversible."
 msgstr ""
 "Do you really want to delete these %{count} items? This cannot be undone."
 
-#: src/App.vue:1318
+#: src/App.vue:1326
 msgid ""
 "Voulez-vous vraiment supprimer « %{name} » ? Cette action est irréversible."
 msgstr "Do you really want to delete “%{name}”? This action cannot be undone."
 
-#: src/App.vue:1324
+#: src/App.vue:1332
 msgid "%{count} éléments supprimés avec succès !"
 msgstr "%{count} items deleted successfully!"
 
-#: src/App.vue:1325
+#: src/App.vue:1333
 msgid "Ressource supprimée avec succès !"
 msgstr "Resource successfully deleted!"
 
-#: src/App.vue:1367
+#: src/App.vue:1375
 msgid "%{count} éléments dupliqués."
 msgstr "%{count} items duplicated."
 
-#: src/App.vue:1368
+#: src/App.vue:1376
 msgid "Élément dupliqué."
 msgstr "Item duplicated."
 
-#: src/App.vue:1380
+#: src/App.vue:1388
 msgid "Impossible de dupliquer."
 msgstr "Could not duplicate."
 
-#: src/App.vue:1394
+#: src/App.vue:1404 src/App.vue:2053
 msgid "Échec de l'opération de suppression."
 msgstr "Deletion failed."
 
-#: src/App.vue:1570
+#: src/App.vue:1588
 msgid "Erreur lors du chargement de la liste détaillée"
 msgstr "Error loading the detailed list"
 
-#: src/App.vue:1943 src/App.vue:1946
+#: src/App.vue:1961 src/App.vue:1964
 msgid "Élément introuvable."
 msgstr "Item not found."
 
-#: src/App.vue:1957
+#: src/App.vue:1975
 msgid "Créer : %{screen}"
 msgstr "Create: %{screen}"
 
-#: src/App.vue:1986 src/components/GenericListModal.vue:371
+#: src/App.vue:2004 src/components/GenericListModal.vue:371
 #: src/components/widgets/Many2ManyOrderedList.vue:506
 #: src/components/widgets/Many2ManyOrderedList.vue:607
 #: src/components/widgets/Many2ManyOrderedList.vue:633
@@ -177,7 +177,7 @@ msgstr "Create: %{screen}"
 msgid "Échec de l'enregistrement."
 msgstr "Failed to save."
 
-#: src/App.vue:2034
+#: src/App.vue:2067
 msgid ""
 "Le module « %{module} » attend des composants absents de cette interface (%"
 "{missing}). Recompiler l'interface avec ces dossiers frontend."
@@ -185,7 +185,7 @@ msgstr ""
 "The module “%{module}” expects components that are missing from this "
 "interface (%{missing}). Rebuild the interface with these frontend folders."
 
-#: src/App.vue:2076
+#: src/App.vue:2109
 msgid ""
 "Les données ont été modifiées entre-temps (ex: une résolution automatique "
 "vient de se terminer). Votre action n'a pas été appliquée — les données à "
@@ -195,7 +195,7 @@ msgstr ""
 "finished). Your action was not applied — the up-to-date data has been "
 "reloaded, please try again."
 
-#: src/App.vue:2078
+#: src/App.vue:2111
 msgid ""
 "Les données ont été mises à jour en arrière-plan (ex: une résolution "
 "automatique vient de se terminer) et ont été rechargées."
@@ -568,92 +568,92 @@ msgstr ""
 msgid "Les champs marqués d'un astérisque (*) sont obligatoires."
 msgstr "Fields marked with an asterisk (*) are required."
 
-#: src/components/GenericForm.vue:245 src/components/GenericList.vue:1581
+#: src/components/GenericForm.vue:250 src/components/GenericList.vue:1581
 #: src/components/widgets/ReportPrintMenu.vue:26
 msgid "Imprimer"
 msgstr "Print"
 
-#: src/components/GenericForm.vue:255
+#: src/components/GenericForm.vue:260
 msgid "Dupliquer l'élément"
 msgid_plural "Dupliquer les %{count} éléments"
 msgstr[0] "Duplicate the item"
 msgstr[1] "Duplicate the %{count} items"
 
-#: src/components/GenericForm.vue:256 src/pages/AdminConsole.vue:41
+#: src/components/GenericForm.vue:261 src/pages/AdminConsole.vue:41
 #: src/pages/AdminConsole.vue:96
 msgid "Dupliquer"
 msgstr "Duplicate"
 
-#: src/components/GenericForm.vue:272
+#: src/components/GenericForm.vue:277
 msgid "Supprimer l'élément"
 msgid_plural "Supprimer les %{count} éléments"
 msgstr[0] "Delete the item"
 msgstr[1] "Delete the %{count} items"
 
-#: src/components/GenericForm.vue:339
+#: src/components/GenericForm.vue:344
 msgid "Assistant"
 msgstr "Wizard"
 
-#: src/components/GenericForm.vue:1005
+#: src/components/GenericForm.vue:1010
 msgid "Enregistrez d'abord l'élément pour accéder à ce panneau."
 msgstr "Save the item first to access this panel."
 
-#: src/components/GenericForm.vue:1175 src/components/GenericForm.vue:1203
-#: src/components/GenericForm.vue:1248
+#: src/components/GenericForm.vue:1180 src/components/GenericForm.vue:1208
+#: src/components/GenericForm.vue:1253
 msgid "Valeurs différentes"
 msgstr "Different values"
 
-#: src/components/GenericForm.vue:1227
+#: src/components/GenericForm.vue:1232
 msgid "(Valeurs multiples - Saisir pour modifier)"
 msgstr "(Multiple values - Type to modify)"
 
-#: src/components/GenericForm.vue:1294
+#: src/components/GenericForm.vue:1299
 msgid "Divergent (cliquez pour cocher)"
 msgstr "Differing (click to tick)"
 
-#: src/components/GenericForm.vue:1294
+#: src/components/GenericForm.vue:1299
 #: src/components/GenericListDomainGroupEditor.vue:80
 #: src/components/widgets/Many2ManyOrderedList.vue:340
 #: src/components/widgets/OwnedRelationField.vue:261
 msgid "Oui"
 msgstr "Yes"
 
-#: src/components/GenericForm.vue:1294
+#: src/components/GenericForm.vue:1299
 #: src/components/GenericListDomainGroupEditor.vue:81
 #: src/components/widgets/Many2ManyOrderedList.vue:340
 #: src/components/widgets/OwnedRelationField.vue:261
 msgid "Non"
 msgstr "No"
 
-#: src/components/GenericForm.vue:1321
+#: src/components/GenericForm.vue:1326
 msgid "-- Divergent (Modifier) --"
 msgstr "-- Differing (Edit) --"
 
-#: src/components/GenericForm.vue:1321
+#: src/components/GenericForm.vue:1326
 #: src/components/SearchableMultiSelect.vue:61
 #: src/components/SearchableSelect.vue:17
 msgid "-- Choisir --"
 msgstr "-- Choose --"
 
-#: src/components/GenericForm.vue:1346
+#: src/components/GenericForm.vue:1351
 msgid "Divergent (cliquez pour choisir)"
 msgstr "Differing (click to choose)"
 
-#: src/components/GenericForm.vue:1575
+#: src/components/GenericForm.vue:1580
 msgid "Onglet %{number}"
 msgstr "Tab %{number}"
 
-#: src/components/GenericForm.vue:1580
+#: src/components/GenericForm.vue:1585
 msgid "%{count} réglage actif"
 msgid_plural "%{count} réglages actifs"
 msgstr[0] "%{count} active setting"
 msgstr[1] "%{count} active settings"
 
-#: src/components/GenericForm.vue:1693
+#: src/components/GenericForm.vue:1698
 msgid "Le champ « %{label} » est obligatoire."
 msgstr "The “%{label}” field is required."
 
-#: src/components/GenericForm.vue:1966
+#: src/components/GenericForm.vue:1971
 msgid "Modification groupée"
 msgstr "Bulk edit"
 
@@ -1701,7 +1701,7 @@ msgstr[1] "Applies to the %{count} selected rows."
 msgid "Précédent"
 msgstr "Previous"
 
-#: src/components/widgets/GenericWizard.vue:226
+#: src/components/widgets/GenericWizard.vue:230
 msgid "Erreur lors de l'exécution de l'étape."
 msgstr "Error while running the step."
 

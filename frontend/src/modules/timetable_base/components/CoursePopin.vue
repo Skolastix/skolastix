@@ -115,6 +115,42 @@
         </button>
       </div>
     </div>
+
+    <!-- Pied : actions sur le cours ou la sélection (proposition_visualiseur_evolutions.md § 1).
+         L'en-tête est déjà plein : ici, des libellés, et la suppression isolée à droite. Chaque
+         bouton suit les droits de l'utilisateur sur les cours (simple affichage : le serveur
+         revérifie). -->
+    <div v-if="hasFooterActions" class="popin-footer">
+      <button
+        v-if="isSingle"
+        type="button"
+        class="footer-btn"
+        :title="$gettext('Ouvrir la fiche complète du cours (Ctrl+clic : dans la liste des cours, nouvel onglet)')"
+        @click="(ev: MouseEvent) => $emit('open-form', singleCourse.id, ev.ctrlKey || ev.metaKey)"
+        @auxclick.prevent="(ev: MouseEvent) => ev.button === 1 && $emit('open-form', singleCourse.id, true)"
+      ><BaseIcon name="external-link" />{{ $gettext('Ouvrir la fiche') }}</button>
+      <button
+        v-if="!isSingle && canPlace && access.write"
+        type="button"
+        class="footer-btn is-primary"
+        @click="$emit('place', courseIds)"
+      ><BaseIcon name="sparkles" />{{ $gettext('Placer les %{count}', { count: courses.length }) }}</button>
+      <button
+        v-if="canDuplicate"
+        type="button"
+        class="footer-btn"
+        @click="$emit('duplicate', courseIds)"
+      ><BaseIcon name="copy" />{{ $gettext('Dupliquer') }}</button>
+      <span class="header-spacer"></span>
+      <button
+        v-if="access.unlink"
+        type="button"
+        class="header-btn is-danger"
+        :aria-label="isSingle ? $gettext('Supprimer le cours') : $gettext('Supprimer les cours sélectionnés')"
+        :title="isSingle ? $gettext('Supprimer le cours') : $gettext('Supprimer les cours sélectionnés')"
+        @click="$emit('delete', courseIds)"
+      ><BaseIcon name="trash" /></button>
+    </div>
   </div>
 </template>
 
@@ -136,6 +172,7 @@ import { getTeacherName, getDivisionName, getClassroomName, getNonTeachingStaffN
 import { useDataStore } from '../../../stores/data';
 import { useGenericCache } from '../../../composables/useGenericCache';
 import * as api from '../../../services/api';
+import { FULL_ACCESS, fetchResourceAccess, type ResourceAccess } from '../../../services/access';
 import { $gettext, $ngettext } from '../../../i18n';
 import { formatDuration } from '../../../utils/format';
 
@@ -157,6 +194,8 @@ const props = defineProps<{
   // Cours auquel la fiche s'accroche (le dernier sélectionné) ; sans carte visible, elle se place
   // en haut à droite.
   anchorCourseId?: number | null;
+  // Un module fournit le placement automatique d'une sélection (« Placer les N »).
+  canPlace?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -165,7 +204,23 @@ const emit = defineEmits<{
   (e: 'error', message: string): void;
   (e: 'toggle-pin', courseId: number): void;
   (e: 'unassign', courseId: number): void;
+  (e: 'open-form', courseId: number, inNewTab: boolean): void;
+  (e: 'duplicate', courseIds: number[]): void;
+  (e: 'delete', courseIds: number[]): void;
+  (e: 'place', courseIds: number[]): void;
 }>();
+
+// Droits sur les cours (GET /api/ui/access, mis en cache pour la page) : les boutons du pied
+// n'apparaissent qu'avec le droit correspondant.
+const access = ref<ResourceAccess>(FULL_ACCESS);
+fetchResourceAccess('courses').then((result) => { access.value = result; });
+const courseIds = computed(() => props.courses.map(c => c.id));
+// Duplicable : le schéma ne publie pas `copyable: false` (architecture.md § 15.AM) et l'utilisateur
+// peut créer des cours.
+const canDuplicate = computed(() => access.value.create
+  && openApiSpec.value?.components?.schemas?.courses_CreatePayload?.copyable !== false);
+const hasFooterActions = computed(() => isSingle.value || canDuplicate.value || access.value.unlink
+  || (props.canPlace && access.value.write));
 
 const isSingle = computed(() => props.courses.length === 1);
 
@@ -707,6 +762,49 @@ const consolidatedSubjects = computed(() => {
   background: var(--color-hover);
   color: var(--color-text);
 }
+
+.header-btn.is-danger { color: var(--color-danger); }
+.header-btn.is-danger:hover { background: var(--color-danger-bg); color: var(--color-danger); }
+
+/* Pied : actions sur le cours ou la sélection. */
+.popin-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 6px 7px 12px;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius-container) var(--radius-container);
+  background: var(--color-bg-subtle);
+  flex-shrink: 0;
+}
+
+.footer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  --icon-size: 14px;
+}
+
+.footer-btn:hover { background: var(--color-hover); }
+
+.footer-btn.is-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+
+.footer-btn.is-primary:hover { background: var(--color-accent-hover); }
 
 .header-btn.is-on {
   color: var(--color-warning);

@@ -10,6 +10,11 @@ import { createPinia, setActivePinia } from 'pinia';
 
 const updateGenericItem = vi.fn(async (_r: string, id: number, vals: any) => ({ id, ...vals }));
 vi.mock('../../../services/api', () => ({ updateGenericItem: (...args: any[]) => updateGenericItem(...(args as [string, number, any])) }));
+// Droits sur les cours (pied de la fiche) : tout permis, sans appel au serveur.
+vi.mock('../../../services/access', () => ({
+  FULL_ACCESS: { read: true, write: true, create: true, unlink: true },
+  fetchResourceAccess: async () => ({ read: true, write: true, create: true, unlink: true }),
+}));
 vi.mock('../../../composables/useGenericCache', () => ({
   useGenericCache: () => ({ items: computed(() => [
     { id: 5, display_name: 'Paul Martin', division_id: 2 },
