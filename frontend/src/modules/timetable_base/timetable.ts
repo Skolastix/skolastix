@@ -3,7 +3,7 @@
 // verrouiller, réinitialiser) et score. Repris d'App.vue (specs/archive/plan_modularite.md, lot 8) sans changement
 // de comportement : l'application ne connaît plus l'emploi du temps, elle appelle les branchements
 // renvoyés par `setupTimetable` (rechargement, ressource modifiée, impact d'une suppression…).
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { AppHooks, AppHost, DeleteImpact, TimetableScore } from '../registry';
 import { getAppHost, getModuleHooks } from '../registry';
 import type { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../types';
@@ -15,6 +15,7 @@ import { getTimeslotHour } from '../../composables/useTimeslotGrid';
 import { $gettext, $ngettext } from '../../i18n';
 import { timeInputValueToMinutes } from '../../utils/date';
 import { formatTime } from '../../utils/format';
+import { fetchResourceAccess } from '../../services/access';
 
 const host = (): AppHost => getAppHost();
 
@@ -31,6 +32,10 @@ export const selectedTeacherIds = ref<number[]>([]);
 export const selectedNonTeachingStaffIds = ref<number[]>([]);
 export const selectedDivisionIds = ref<number[]>([]);
 export const selectedClassroomIds = ref<number[]>([]);
+// Filtre « Élèves » (proposition_visualiseur_evolutions.md § 4) : un élève n'est pas une ressource du
+// placement ; la grille montre les morceaux de son emploi du temps effectif (studentCourses).
+export const selectedStudentIds = ref<number[]>([]);
+export const students = ref<{ id: number; label: string; division: string; school_id: number | null }[]>([]);
 // Semaines et période sont mémorisées dans le navigateur avec les autres réglages de la grille
 // (stores/grid.ts, une clé par base) : relues dans setupTimetable, une fois la base connue.
 export const weekType = ref<'W' | 'A' | 'B'>('W');
@@ -82,13 +87,14 @@ function notifyCourseMoved(courseId: number, timeslotId: number | null, weekType
 // --- Ressources affichées, dans l'ordre (proposition_visualiseur_evolutions.md § 5). Les quatre listes
 // de filtres restent la seule vérité ; `resourceOrder` ne fait que mémoriser l'ordre dans lequel
 // les ressources ont été choisies (clés « type:id »), pour les grilles et colonnes par ressource.
-export type ResourceType = 'teacher' | 'division' | 'classroom' | 'non_teaching_staff';
+export type ResourceType = 'teacher' | 'division' | 'classroom' | 'non_teaching_staff' | 'student';
 export const resourceOrder = ref<string[]>([]);
 const RESOURCE_LISTS: Record<ResourceType, typeof selectedTeacherIds> = {
   teacher: selectedTeacherIds,
   division: selectedDivisionIds,
   classroom: selectedClassroomIds,
   non_teaching_staff: selectedNonTeachingStaffIds,
+  student: selectedStudentIds,
 };
 export const resourceKey = (type: string, id: number) => `${type}:${id}`;
 function parseResourceKey(key: string): { type: ResourceType; id: number } {
@@ -99,7 +105,7 @@ function currentResourceKeys(): string[] {
   return (Object.keys(RESOURCE_LISTS) as ResourceType[]).flatMap(type => RESOURCE_LISTS[type].value.map(id => resourceKey(type, id)));
 }
 // Une ressource cochée s'ajoute à la fin, une ressource décochée sort de l'ordre.
-watch([selectedTeacherIds, selectedDivisionIds, selectedClassroomIds, selectedNonTeachingStaffIds], () => {
+watch([selectedTeacherIds, selectedDivisionIds, selectedClassroomIds, selectedNonTeachingStaffIds, selectedStudentIds], () => {
   const keys = currentResourceKeys();
   const present = new Set(keys);
   const kept = resourceOrder.value.filter(k => present.has(k));
@@ -108,8 +114,9 @@ watch([selectedTeacherIds, selectedDivisionIds, selectedClassroomIds, selectedNo
 });
 
 // Ciblage automatique : les ressources du cours, dans un ordre fixe — classes, enseignants, salles,
-// personnels (la classe est la vue qu'on vérifie d'abord).
+// personnels (la classe est la vue qu'on vérifie d'abord). Jamais d'élève : le ciblage les retire.
 function applyAutoTarget(course: Course | undefined) {
+  selectedStudentIds.value = [];
   const teachersIds = course ? [...(course.teacher_ids || [])] : [];
   const divisionIds = course ? [...(course.division_ids || [])] : [];
   const classroomIds = course ? [...(dataStore.courseClassroomIdsMap[course.id] || [])] : [];
@@ -274,6 +281,7 @@ export async function loadData() {
     classrooms.value = classroomsRes.items;
 
     ownTeacherId = await resolveOwnTeacherId();
+    await loadStudents();
     updateDefaultSelection();
 
     try {
@@ -286,6 +294,67 @@ export async function loadData() {
   }
 }
 
+
+// --- Filtre « Élèves » (proposition_visualiseur_evolutions.md § 4 ; spec.md, « Filtre par élève »).
+
+// Liste des élèves, groupée par classe dans le sélecteur ; sans droit de lecture, pas de sélecteur.
+async function loadStudents() {
+  try {
+    const access = await fetchResourceAccess('students');
+    if (!access.read) { students.value = []; return; }
+    await host().queryClient.invalidateQueries({ queryKey: genericCacheKey('students') });
+    const res = await host().queryClient.fetchQuery({ queryKey: genericCacheKey('students'), queryFn: () => api.fetchAllGenericItems('students') });
+    const divisionById = new Map(divisions.value.map(d => [d.id, d]));
+    students.value = res.items.map((st: any) => {
+      const division = divisionById.get(st.division_id) as any;
+      return {
+        id: st.id,
+        label: st.display_name || `${st.last_name || ''} ${st.first_name || ''}`.trim(),
+        division: division?.display_name || $gettext('Sans classe'),
+        school_id: division?.school_id ?? null,
+      };
+    }).sort((a: any, b: any) => a.division.localeCompare(b.division, undefined, { numeric: true }) || a.label.localeCompare(b.label));
+  } catch {
+    students.value = [];
+  }
+}
+
+// Emploi du temps effectif de chaque élève choisi, recalculé par le serveur à chaque changement
+// d'un cours (déplacement, durée, semaine…) : même calcul et même mise en forme que l'impression.
+export const studentTimetables = ref<Record<number, api.StudentTimetable>>({});
+let studentFetchToken = 0;
+async function refreshStudentTimetables() {
+  const ids = [...selectedStudentIds.value];
+  const token = ++studentFetchToken;
+  if (ids.length === 0) { studentTimetables.value = {}; return; }
+  try {
+    const results = await Promise.all(ids.map(id => api.fetchStudentTimetable(id)));
+    if (token !== studentFetchToken) return;
+    studentTimetables.value = Object.fromEntries(results.map(r => [r.student.id, r]));
+  } catch (err: any) {
+    if (token === studentFetchToken) host().notify('error', err.message || $gettext('Impossible de charger l\'emploi du temps de l\'élève.'));
+  }
+}
+// Signature des cours : ce qui change l'emploi du temps d'un élève.
+const coursesSignature = computed(() => courses.value
+  .map(c => `${c.id}:${c.timeslot_id}:${c.duration_minutes}:${c.week_type}`).join('|'));
+watch([selectedStudentIds, coursesSignature], () => { refreshStudentTimetables(); });
+
+/** Morceaux des élèves choisis, prêts pour la grille : copie du cours, heure et durée du morceau. */
+export const studentCourses = computed<Course[]>(() => {
+  const byId = new Map(courses.value.map(c => [c.id, c]));
+  return selectedStudentIds.value.flatMap(studentId => (studentTimetables.value[studentId]?.fragments || []).flatMap(f => {
+    const course = byId.get(f.course_id);
+    if (!course) return [];
+    return [{
+      ...course,
+      timeslot_id: f.timeslot_id,
+      duration_minutes: f.duration_minutes,
+      week_type: f.week_type,
+      student_piece: { student_id: studentId, key: `${studentId}-${f.course_id}-${f.timeslot_id}-${f.week_type}`, partial: f.partial },
+    }];
+  }));
+});
 
 // « Mon emploi du temps » (spec.md, « Tablette et téléphone ») : un compte rattaché à un enseignant
 // ouvre le visualiseur sur cet enseignant, sur tout appareil ; sinon, la première classe.
@@ -300,7 +369,7 @@ async function resolveOwnTeacherId(): Promise<number | null> {
 }
 
 export function updateDefaultSelection() {
-  if (selectedDivisionIds.value.length === 0 && selectedTeacherIds.value.length === 0 && selectedClassroomIds.value.length === 0 && selectedNonTeachingStaffIds.value.length === 0) {
+  if (selectedDivisionIds.value.length === 0 && selectedTeacherIds.value.length === 0 && selectedClassroomIds.value.length === 0 && selectedNonTeachingStaffIds.value.length === 0 && selectedStudentIds.value.length === 0) {
     if (ownTeacherId !== null && teachers.value.some((t) => t.id === ownTeacherId)) {
       selectedTeacherIds.value = [ownTeacherId];
     } else if (divisions.value.length > 0) {
@@ -837,6 +906,7 @@ export function setupTimetable(_appHost: AppHost): AppHooks {
     selectedNonTeachingStaffIds.value = [];
     selectedDivisionIds.value = [];
     selectedClassroomIds.value = [];
+    selectedStudentIds.value = [];
   });
 
   watch(() => gridStore.autoTarget, (newVal) => {

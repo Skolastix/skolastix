@@ -78,7 +78,8 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
 - Élèves détachés et aménagements d'emploi du temps : *fait le 2026-12-24* (lignes de l'élève,
   emploi du temps effectif, ressource du solveur, Fiche T, impression, accompagnants AESH, dates
   qui suivent le projet — `spec.md`, section du même nom). Restes :
-    - filtre « Élève » du visualiseur, avec les morceaux de cours (carte découpée ou recouverte) ;
+    - ~~filtre « Élève » du visualiseur~~ : *fait le 2026-12-27* (morceaux de cours, bandeau) ;
+      reste la recherche des élèves sur le serveur au-delà de quelques milliers d'élèves ;
     - droit pour un enseignant de détacher un élève dans ses propres cours ;
     - mentions « détaché » et « partiel » sur la feuille d'appel, aménagements datés appliqués aux
       séances (avec l'emploi du temps quotidien) ;

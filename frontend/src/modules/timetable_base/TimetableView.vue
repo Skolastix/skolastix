@@ -19,6 +19,11 @@
       @update:selectedNonTeachingStaffIds="(ids: number[]) => setResourceFilter('non_teaching_staff', ids)"
       @update:selectedDivisionIds="(ids: number[]) => setResourceFilter('division', ids)"
       @update:selectedClassroomIds="(ids: number[]) => setResourceFilter('classroom', ids)"
+      :students="students"
+      :selectedStudentIds="selectedStudentIds"
+      @update:selectedStudentIds="(ids: number[]) => setResourceFilter('student', ids)"
+      :studentCourses="studentCourses"
+      :studentTimetables="studentTimetables"
       :resourceOrder="resourceOrder"
       @replaceResource="replaceResource"
       @addResource="addResource"
@@ -84,6 +89,7 @@ import {
   placeCourses, placementAvailable, unassignToPanel,
   pendingConflict, cancelConflict, resolveConflictBySwap, resolveConflictByDisplacing, onResizeCourse,
   resourceOrder, setResourceFilter, replaceResource, addResource, removeResource, bringResourceTo,
+  students, selectedStudentIds, studentCourses, studentTimetables,
   pendingCreation, startCourseCreation, cancelCourseCreation, createAndPlaceCourse, openFullCourseCreation,
 } from './timetable';
 import { useTimetableLists } from './useTimetableLists';

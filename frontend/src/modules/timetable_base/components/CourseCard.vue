@@ -56,6 +56,7 @@
         <div v-if="siteLabel" class="text-truncate placed-site">🏢 {{ siteLabel }}</div>
       </div>
 
+      <span v-if="partial" class="partial-badge" :title="$gettext('Cours suivi en partie : l\'élève est détaché sur le reste')">{{ $gettext('partiel') }}</span>
       <div v-if="course.week_type === 'A' || course.week_type === 'B'" class="week-indicator" :class="'week-' + course.week_type">
         {{ course.week_type }}
       </div>
@@ -96,6 +97,8 @@ const props = defineProps<{
   resizable?: boolean;
   stepMinutes?: number;
   startMinutes?: number;
+  // Morceau d'un cours partiellement remplacé, dans la vue d'un élève (mention « partiel »).
+  partial?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -333,6 +336,16 @@ const resolvedSubjectLabel = computed(() => resolvedSubject.value?.short_name ||
   font-family: monospace;
 }
 
+.partial-badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  font-style: italic;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.7);
+  color: #334155;
+}
 .week-indicator {
   font-size: 11px;
   font-weight: 800;

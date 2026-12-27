@@ -29,6 +29,9 @@
       @update:selectedDivisionIds="$emit('update:selectedDivisionIds', $event)"
       :selectedClassroomIds="selectedClassroomIds"
       @update:selectedClassroomIds="$emit('update:selectedClassroomIds', $event)"
+      :students="students"
+      :selectedStudentIds="selectedStudentIds"
+      @update:selectedStudentIds="$emit('update:selectedStudentIds', $event)"
       :weekType="weekType"
       @update:weekType="$emit('update:weekType', $event)"
       :autoTarget="autoTarget"
@@ -88,15 +91,28 @@
         />
       </template>
 
+      <!-- Vue d'un élève (proposition_visualiseur_evolutions.md § 4) : date, élève et groupes, et le
+           rappel qu'un déplacement vaut pour tous les élèves du cours. -->
+      <template v-if="studentBanner.length" #banner>
+        <div class="student-banner" role="status">
+          <BaseIcon name="graduation-cap" />
+          <div>
+            <div v-for="line in studentBanner" :key="line">{{ line }}</div>
+            <div class="student-banner-hint">{{ $gettext('Emploi du temps effectif, comme à l\'impression. Déplacer un cours le déplace pour tous les élèves qui le suivent.') }}</div>
+          </div>
+        </div>
+      </template>
+
       <!-- Slot de contenu (Foreground) -->
       <template #cell-content="{ day, time, resource }">
         <CourseCard
           v-for="course in getCoursesAt(day, time, resource)"
-          :key="course.id"
+          :key="course.student_piece?.key ?? course.id"
           :course="course"
           :isPlaced="true"
-          :overlapIndex="getOverlapInfo(course.id).index"
-          :overlapCount="getOverlapInfo(course.id).count"
+          :partial="!!course.student_piece?.partial"
+          :overlapIndex="getOverlapInfo(course, resource).index"
+          :overlapCount="getOverlapInfo(course, resource).count"
           :isSelected="(selectedCourseIds || []).includes(course.id)"
           :subjects="subjects"
           :height="getCourseHeight(course)"
@@ -158,6 +174,7 @@ import { dayOfWeekLabel } from '../../../utils/date';
 import { formatDuration, formatTime } from '../../../utils/format';
 import { fetchResourceAccess } from '../../../services/access';
 import { Course, Timeslot, Teacher, NonTeachingStaff, Division, Classroom } from '../../../types';
+import type { StudentTimetable } from '../../../services/api';
 import BaseGrid from '../../../components/BaseGrid.vue';
 import BaseTooltip from '../../../components/BaseTooltip.vue';
 import BaseButton from '../../../components/BaseButton.vue';
@@ -179,6 +196,12 @@ const props = defineProps<{
   selectedNonTeachingStaffIds: number[];
   selectedDivisionIds: number[];
   selectedClassroomIds: number[];
+  // Filtre « Élèves » : liste, élèves choisis, morceaux de leur emploi du temps effectif
+  // (timetable.ts::studentCourses) et réponses du serveur (pour le bandeau).
+  students?: { id: number; label: string; division: string; school_id: number | null }[];
+  selectedStudentIds?: number[];
+  studentCourses?: Course[];
+  studentTimetables?: Record<number, StudentTimetable>;
   weekType?: 'W' | 'A' | 'B';
   loading: boolean;
   selectedCourseIds?: number[];
@@ -228,6 +251,7 @@ const emit = defineEmits<{
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
   (e: 'update:selectedClassroomIds', value: number[]): void;
+  (e: 'update:selectedStudentIds', value: number[]): void;
   (e: 'update:weekType', value: 'W' | 'A' | 'B'): void;
   (e: 'reset'): void;
   (e: 'update:periodTypeId', value: number | null): void;
@@ -257,6 +281,9 @@ const activeResources = computed(() => {
   props.selectedNonTeachingStaffIds.forEach(id => {
     res.push({ type: 'non_teaching_staff', id, display_name: _getNonTeachingStaffName(props.nonTeachingStaffs, id) });
   });
+  (props.selectedStudentIds || []).forEach(id => {
+    res.push({ type: 'student', id, display_name: studentName(id) });
+  });
   // Ordre choisi par l'utilisateur (ou fixe en ciblage automatique, timetable.ts::resourceOrder) ;
   // une ressource absente de l'ordre garde l'ordre des types, à la fin.
   const order = props.resourceOrder || [];
@@ -272,7 +299,12 @@ const activeResources = computed(() => {
 // même type, dans l'ordre alphabétique des sélecteurs de la barre.
 const RESOURCE_TYPE_LABELS: Record<string, string> = {
   teacher: $gettext('enseignant'), division: $gettext('classe'), classroom: $gettext('salle'), non_teaching_staff: $gettext('personnel'),
+  student: $gettext('élève'),
 };
+function studentName(id: number): string {
+  const student = (props.students || []).find(s => s.id === id);
+  return student ? `${student.label} (${student.division})` : String(id);
+}
 const resourcesByType = computed<Record<string, { key: string; label: string }[]>>(() => {
   const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, undefined, { numeric: true });
   return {
@@ -280,6 +312,8 @@ const resourcesByType = computed<Record<string, { key: string; label: string }[]
     teacher: props.teachers.map(t => ({ key: `teacher:${t.id}`, label: _getTeacherName(props.teachers, t.id) })).sort(byName),
     classroom: props.classrooms.map(c => ({ key: `classroom:${c.id}`, label: _getClassroomName(props.classrooms, c.id) })).sort(byName),
     non_teaching_staff: props.nonTeachingStaffs.map(n => ({ key: `non_teaching_staff:${n.id}`, label: _getNonTeachingStaffName(props.nonTeachingStaffs, n.id) })).sort(byName),
+    // Déjà rangés par classe puis par nom : la voisine d'un élève est d'abord dans sa classe.
+    student: (props.students || []).map(st => ({ key: `student:${st.id}`, label: `${st.label} (${st.division})` })),
   };
 });
 const resourceOptions = computed(() => Object.entries(resourcesByType.value).flatMap(([type, list]) =>
@@ -669,7 +703,8 @@ const drawLabel = computed(() => {
 });
 
 function isResizable(course: Course): boolean {
-  return gridStore.resizeGestures && finePointer && !!course.timeslot_id && !course.is_pinned && !parentIdsSet.value.has(course.id);
+  // Pas sur un morceau d'élève : sa durée n'est pas celle du cours.
+  return gridStore.resizeGestures && finePointer && !!course.timeslot_id && !course.is_pinned && !parentIdsSet.value.has(course.id) && !course.student_piece;
 }
 function courseStartMinutes(course: Course): number | undefined {
   const ts = course.timeslot_id ? timeslotMap.value.get(course.timeslot_id) : undefined;
@@ -698,7 +733,7 @@ const displayedCourses = computed(() => {
       if (courseWeek !== 'W' && courseWeek !== selectedWeek) return false;
     }
 
-    const noSelection = props.selectedTeacherIds.length === 0 && props.selectedDivisionIds.length === 0 && props.selectedClassroomIds.length === 0 && props.selectedNonTeachingStaffIds.length === 0;
+    const noSelection = props.selectedTeacherIds.length === 0 && props.selectedDivisionIds.length === 0 && props.selectedClassroomIds.length === 0 && props.selectedNonTeachingStaffIds.length === 0 && !(props.selectedStudentIds || []).length;
 
     const isTeacherMatch = props.selectedTeacherIds.length > 0 && course.teacher_ids && course.teacher_ids.some(id => props.selectedTeacherIds.includes(id));
     const isDivisionMatch = props.selectedDivisionIds.length > 0 && course.division_ids && course.division_ids.some(id => props.selectedDivisionIds.includes(id));
@@ -709,6 +744,44 @@ const displayedCourses = computed(() => {
     return noSelection || isTeacherMatch || isDivisionMatch || isClassroomMatch || isNonTeachingMatch;
   });
 });
+
+// Cours affichés, morceaux des élèves compris (proposition_visualiseur_evolutions.md § 4) : un
+// morceau ne passe pas par le filtre de granularité (le serveur part des cours simples) ; en vue
+// assemblée, il s'efface devant le cours entier déjà affiché par une autre ressource.
+const displayedItems = computed<Course[]>(() => {
+  const selectedWeek = props.weekType || 'W';
+  const pieces = (props.studentCourses || []).filter(c => selectedWeek === 'W' || c.week_type === 'W' || c.week_type === selectedWeek);
+  if (pieces.length === 0) return displayedCourses.value;
+  if (props.layoutMode !== 'merged') return [...displayedCourses.value, ...pieces];
+  const shown = new Set(displayedCourses.value.map(c => c.id));
+  const seen = new Set<string>();
+  return [...displayedCourses.value, ...pieces.filter(p => {
+    const slotKey = `${p.id}-${p.timeslot_id}-${p.week_type}`;
+    if (shown.has(p.id) || seen.has(slotKey)) return false;
+    seen.add(slotKey);
+    return true;
+  })];
+});
+
+// Un cours entier appartient aux grilles de ses ressources ; un morceau, à la grille de son élève.
+function belongsTo(c: Course, res: { type: string; id: number }): boolean {
+  if (c.student_piece) return res.type === 'student' && c.student_piece.student_id === res.id;
+  if (res.type === 'teacher') return !!c.teacher_ids && c.teacher_ids.includes(res.id);
+  if (res.type === 'division') return !!c.division_ids && c.division_ids.includes(res.id);
+  if (res.type === 'classroom') return (dataStore.courseClassroomIdsMap[c.id] || []).includes(res.id);
+  if (res.type === 'non_teaching_staff') return !!c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(res.id);
+  return false;
+}
+const itemKey = (c: Course) => c.student_piece?.key ?? String(c.id);
+
+// Bandeau de la vue élève : « Paul Martin — 4e B · groupes : 4B G1 — au 27/12/2026 ».
+const studentBanner = computed(() => (props.selectedStudentIds || []).flatMap(id => {
+  const data = props.studentTimetables?.[id];
+  if (!data) return [];
+  const date = new Date(data.date + 'T00:00:00').toLocaleDateString();
+  const where = [data.student.division, ...data.student.groups].filter(Boolean).join(', ');
+  return [$gettext('%{name} (%{where}) — au %{date}', { name: data.student.name, where: where || $gettext('sans classe'), date })];
+}));
 
 const timeslotMap = computed(() => {
   const map = new Map<number, Timeslot>();
@@ -757,7 +830,7 @@ const overlapInfoMap = computed(() => {
         const count = columns.length;
         for (let i = 0; i < columns.length; i++) {
           for (const item of columns[i]) {
-            info.set(`${prefixKey}_${item.course.id}`, { index: i, count: count });
+            info.set(`${prefixKey}_${itemKey(item.course)}`, { index: i, count: count });
           }
         }
       };
@@ -782,43 +855,28 @@ const overlapInfoMap = computed(() => {
   };
 
   if (props.layoutMode === 'merged' || activeResources.value.length === 0) {
-    computeClusterInfo(displayedCourses.value, 'merged');
+    computeClusterInfo(displayedItems.value, 'merged');
   } else {
     // Mode dégroupé (ressource_grids ou ressource_columns) : on calcule les chevauchements colonne par colonne
     for (const res of activeResources.value) {
-      const subset = displayedCourses.value.filter(c => {
-        if (res.type === 'teacher') return c.teacher_ids && c.teacher_ids.includes(res.id);
-        if (res.type === 'division') return c.division_ids && c.division_ids.includes(res.id);
-        if (res.type === 'classroom') return (dataStore.courseClassroomIdsMap[c.id] || []).includes(res.id);
-        if (res.type === 'non_teaching_staff') return c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(res.id);
-        return false;
-      });
-      computeClusterInfo(subset, `${res.type}_${res.id}`);
+      computeClusterInfo(displayedItems.value.filter(c => belongsTo(c, res)), `${res.type}_${res.id}`);
     }
   }
   
   return info;
 });
 
-function getOverlapInfo(courseId: number, resource?: { type: string, id: number }) {
+function getOverlapInfo(course: Course, resource?: { type: string, id: number }) {
   const prefix = (props.layoutMode === 'merged' || !resource) ? 'merged' : `${resource.type}_${resource.id}`;
-  return overlapInfoMap.value.get(`${prefix}_${courseId}`) || { index: 0, count: 1 };
+  return overlapInfoMap.value.get(`${prefix}_${itemKey(course)}`) || { index: 0, count: 1 };
 }
 
 function getCoursesAt(day: number, hour: number, resource?: { type: string, id: number }): Course[] {
   const ts = getTimeslot(day, hour);
   if (!ts) return [];
   
-  let result = displayedCourses.value.filter(c => c.timeslot_id === ts.id);
-  
-  if (resource) {
-    if (resource.type === 'teacher') result = result.filter(c => c.teacher_ids && c.teacher_ids.includes(resource.id));
-    if (resource.type === 'division') result = result.filter(c => c.division_ids && c.division_ids.includes(resource.id));
-    if (resource.type === 'classroom') result = result.filter(c => (dataStore.courseClassroomIdsMap[c.id] || []).includes(resource.id));
-    if (resource.type === 'non_teaching_staff') result = result.filter(c => c.non_teaching_staff_ids && c.non_teaching_staff_ids.includes(resource.id));
-  }
-  
-  return result;
+  const result = displayedItems.value.filter(c => c.timeslot_id === ts.id);
+  return resource ? result.filter(c => belongsTo(c, resource)) : result;
 }
 
 import { getTeacherName as _getTeacherName, getDivisionName as _getDivisionName, getClassroomName as _getClassroomName, getNonTeachingStaffName as _getNonTeachingStaffName, onCourseDragStart } from '../../../utils/resourceFormatters';
@@ -881,6 +939,9 @@ function onDrop(day: number, hour: number, event: DragEvent, weekHalf?: 'A' | 'B
 </script>
 
 <style scoped>
+.student-banner { display: flex; gap: 10px; align-items: flex-start; margin: 0 16px 8px; padding: 8px 12px; border: 1px solid var(--color-border); border-left: 3px solid var(--color-accent); border-radius: var(--radius-control); background: var(--color-accent-subtle); font-size: var(--text-sm); color: var(--color-text); }
+.student-banner > :first-child { margin-top: 2px; color: var(--color-accent); flex: none; }
+.student-banner-hint { color: var(--color-text-secondary); }
 .draw-label {
   position: fixed; z-index: 2000; pointer-events: none; white-space: nowrap;
   background: var(--color-text); color: var(--color-surface); border-radius: var(--radius-control);

@@ -61,3 +61,13 @@ describe('CourseCard — durée à la souris', () => {
     w.unmount();
   });
 });
+
+describe('CourseCard — morceau d\'un élève', () => {
+  it('affiche la mention « partiel » seulement pour un morceau partiel', async () => {
+    setActivePinia(createPinia());
+    const w = mount(CourseCard, { props: { course: COURSE, isPlaced: true, partial: true }, global: { stubs: { BaseIcon: true } } });
+    expect(w.find('.partial-badge').text()).toBe('partiel');
+    await w.setProps({ partial: false });
+    expect(w.find('.partial-badge').exists()).toBe(false);
+  });
+});

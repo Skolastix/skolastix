@@ -620,32 +620,30 @@ class _StudentFragmentCourse:
     architecture.md § 10.C), d'où la correspondance directe avec un Timeslot.
     """
 
-    def __init__(self, fragment, timeslot):
+    def __init__(self, fragment, timeslot_id):
         course = fragment.course
         self.id = course.id
         self.subject_id = course.subject_id
         self.division_ids = getattr(course, "division_ids", [])
-        self.timeslot_id = timeslot.id if timeslot else None
+        self.timeslot_id = timeslot_id
         self.duration_minutes = fragment.end - fragment.start
         self.week_type = fragment.week_type
         self.is_partial = fragment.partial
 
 
 def _student_pages_for(db: Session, students: list, timeslot_lookup: dict) -> list:
-    from backend.app.modules.timetable_base.models.student_timetable import effective_timetable
+    from backend.app.modules.timetable_base.models.student_timetable import placed_fragments, timetable_date
 
+    # Même date et mêmes morceaux que la grille du visualiseur (filtre « Élèves »).
+    on_date = timetable_date(db)
     items = []
     for student in students:
-        fragments = effective_timetable(db, student)
-        courses = [
-            _StudentFragmentCourse(f, timeslot_lookup.get((f.day_of_week, f.start)))
-            for f in fragments
-        ]
+        courses = [_StudentFragmentCourse(f, ts_id) for f, ts_id in placed_fragments(db, student, on_date, timeslot_lookup)]
         division = student.division
         name = f"{student.display_name} — {division.display_name}" if division else student.display_name
         items.append({
             "record": student,
-            "courses": [c for c in courses if c.timeslot_id is not None],
+            "courses": courses,
             "type_label": N_("Élève"),
             "name": name,
             "school_id": division.school_id if division else None,

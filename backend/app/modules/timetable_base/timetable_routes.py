@@ -281,6 +281,34 @@ def swap_weeks(payload: SwapWeeksPayload, db: Session = Depends(get_db)):
     return {"status": "success", "courses": _serialized_with_children(courses)}
 
 
+@router.get("/students/{student_id}/timetable")
+def student_timetable(student_id: int, db: Session = Depends(get_db)):
+    """
+    Emploi du temps effectif d'un élève pour le filtre « Élèves » du visualiseur, avec les règles de
+    l'emploi du temps imprimé (spec.md) : morceaux réellement suivis, « partiel » pour un cours
+    partiellement remplacé, cours non suivis absents, à la date du jour (ou au premier jour de
+    l'année scolaire). Droits : ceux de lecture de l'élève et des cours.
+    """
+    from backend.app.modules.base_school.models.student import Student
+    from backend.app.modules.timetable_base.models.student_timetable import fragment_rows, timetable_date
+    _require_course_access(db, "read")
+    items = Student.read(db, domain={"id": student_id})
+    if not items:
+        raise HTTPException(status_code=404, detail=_("Élève non trouvé"))
+    student = items[0]
+    on_date = timetable_date(db)
+    return {
+        "date": on_date.isoformat(),
+        "student": {
+            "id": student.id,
+            "name": student.display_name,
+            "division": student.division.display_name if student.division else None,
+            "groups": sorted(cp.display_name for cp in student.class_parts),
+        },
+        "fragments": fragment_rows(db, student, on_date),
+    }
+
+
 @router.post("/structures/simulate-change")
 def simulate_change(request_data: Dict[str, Any], db: Session = Depends(get_db)):
     _require_course_access(db, "read")

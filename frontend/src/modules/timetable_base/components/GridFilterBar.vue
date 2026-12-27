@@ -150,6 +150,9 @@ const props = withDefaults(defineProps<{
   selectedNonTeachingStaffIds?: number[];
   selectedDivisionIds?: number[];
   selectedClassroomIds?: number[];
+  // Filtre « Élèves » : la liste (vide sans droit de lecture, et le sélecteur disparaît).
+  students?: { id: number; label: string; division: string; school_id: number | null }[];
+  selectedStudentIds?: number[];
   
   schoolId?: number | null;
   weekType?: 'W' | 'A' | 'B';
@@ -177,6 +180,8 @@ const props = withDefaults(defineProps<{
   selectedNonTeachingStaffIds: () => [],
   selectedDivisionIds: () => [],
   selectedClassroomIds: () => [],
+  students: () => [],
+  selectedStudentIds: () => [],
   schoolId: null,
   weekType: 'W',
   periodTypeId: null,
@@ -195,6 +200,7 @@ const emit = defineEmits<{
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
   (e: 'update:selectedClassroomIds', value: number[]): void;
+  (e: 'update:selectedStudentIds', value: number[]): void;
   (e: 'update:schoolId', value: number | null): void;
   (e: 'update:weekType', value: 'W' | 'A' | 'B'): void;
   (e: 'update:periodTypeId', value: number | null): void;
@@ -224,11 +230,18 @@ const filteredClassrooms = computed(() => {
 
 const toOptions = (list: any[]) => list.map((r: any) => ({ id: r.id, label: r.display_name || r.name || String(r.id) }));
 
+// Élèves groupés par classe (la liste arrive triée par classe puis par nom, timetable.ts).
+const studentOptions = computed(() => (props.schoolId ? props.students.filter(s => s.school_id === props.schoolId) : props.students)
+  .map(s => ({ id: s.id, label: s.label, group: s.division })));
+
 const resourceTypes = computed(() => [
   { key: 'teacher', label: $gettext('Enseignants'), icon: 'teacher', allLabel: $gettext('Tous'), options: toOptions(filteredTeachers.value), selected: props.selectedTeacherIds },
   { key: 'non_teaching_staff', label: $gettext('Personnels'), icon: 'briefcase', allLabel: $gettext('Tous'), options: toOptions(filteredNonTeachingStaffs.value), selected: props.selectedNonTeachingStaffIds },
   { key: 'division', label: $gettext('Classes'), icon: 'users', allLabel: $gettext('Toutes'), options: toOptions(filteredDivisions.value), selected: props.selectedDivisionIds },
   { key: 'classroom', label: $gettext('Salles'), icon: 'building', allLabel: $gettext('Toutes'), options: toOptions(filteredClassrooms.value), selected: props.selectedClassroomIds },
+  ...(props.mode === 'timetable' && props.students.length > 0
+    ? [{ key: 'student', label: $gettext('Élèves'), icon: 'graduation-cap', allLabel: $gettext('Aucun'), options: studentOptions.value, selected: props.selectedStudentIds }]
+    : []),
 ]);
 
 // Tiroir des filtres (téléphone) et rappel de la sélection sur son bouton (« 6A », « Prof X, 6B »).
@@ -242,6 +255,7 @@ function emitUpdateForType(type: string, ids: number[]) {
   if (type === 'non_teaching_staff') emit('update:selectedNonTeachingStaffIds', ids);
   if (type === 'division') emit('update:selectedDivisionIds', ids);
   if (type === 'classroom') emit('update:selectedClassroomIds', ids);
+  if (type === 'student') emit('update:selectedStudentIds', ids);
 }
 
 // Period types selection logic

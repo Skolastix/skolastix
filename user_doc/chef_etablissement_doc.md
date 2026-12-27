@@ -1172,6 +1172,12 @@ aussi glisser un enseignant, une classe ou un personnel depuis la fiche T et le 
 il la remplace. En **ciblage auto**, une puce le rappelle dans la barre ; dès que vous choisissez une
 ressource à la main, le ciblage se coupe (une notification permet de le réactiver).
 
+Pour voir **l'emploi du temps d'un élève**, choisissez-le dans le sélecteur **Élèves** (rangé par
+classe ; tapez un nom ou « 6A »). La grille montre ce qu'il suit vraiment, comme sur son emploi du
+temps imprimé : un cours dont il est en partie détaché n'apparaît que sur les heures suivies, avec
+la mention « partiel ». Attention : déplacer un cours depuis cette vue le déplace pour toute la
+classe, ce que rappelle le bandeau en haut de la grille.
+
 Pour **créer un cours directement sur la grille**, appuyez dans une case vide et étirez vers le bas
 dans la même journée, puis relâchez : une petite fenêtre demande la matière, les classes, les
 enseignants et la semaine (la durée est celle de la plage, la classe filtrée est déjà proposée).

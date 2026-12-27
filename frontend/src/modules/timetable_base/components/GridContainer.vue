@@ -13,6 +13,8 @@
       :selectedNonTeachingStaffIds="selectedNonTeachingStaffIds"
       :selectedDivisionIds="selectedDivisionIds"
       :selectedClassroomIds="selectedClassroomIds"
+      :students="students"
+      :selectedStudentIds="selectedStudentIds"
       :schoolId="schoolId"
       :weekType="weekType"
       :periodTypeId="periodTypeId"
@@ -25,6 +27,7 @@
       @update:selectedNonTeachingStaffIds="$emit('update:selectedNonTeachingStaffIds', $event)"
       @update:selectedDivisionIds="$emit('update:selectedDivisionIds', $event)"
       @update:selectedClassroomIds="$emit('update:selectedClassroomIds', $event)"
+      @update:selectedStudentIds="$emit('update:selectedStudentIds', $event)"
       @update:schoolId="$emit('update:schoolId', $event)"
       @update:weekType="$emit('update:weekType', $event)"
       @update:periodTypeId="$emit('update:periodTypeId', $event)"
@@ -44,6 +47,9 @@
         </slot>
       </template>
     </GridFilterBar>
+
+    <!-- Bandeau d'information sous la barre (vue d'un élève, voir TimetableGrid.vue). -->
+    <slot name="banner"></slot>
 
     <!-- Main Workspace (Sidebar + Grid) -->
     <div class="workspace-layout" ref="workspaceRef">
@@ -243,6 +249,8 @@ const props = withDefaults(defineProps<{
   selectedNonTeachingStaffIds?: number[];
   selectedDivisionIds?: number[];
   selectedClassroomIds?: number[];
+  students?: { id: number; label: string; division: string; school_id: number | null }[];
+  selectedStudentIds?: number[];
   schoolId?: number | null;
   weekType?: 'W' | 'A' | 'B';
   periodTypeId?: number | null;
@@ -285,6 +293,8 @@ const props = withDefaults(defineProps<{
   selectedNonTeachingStaffIds: () => [],
   selectedDivisionIds: () => [],
   selectedClassroomIds: () => [],
+  students: () => [],
+  selectedStudentIds: () => [],
   schoolId: null,
   weekType: 'W',
   periodTypeId: null,
@@ -309,6 +319,7 @@ const emit = defineEmits<{
   (e: 'update:selectedNonTeachingStaffIds', value: number[]): void;
   (e: 'update:selectedDivisionIds', value: number[]): void;
   (e: 'update:selectedClassroomIds', value: number[]): void;
+  (e: 'update:selectedStudentIds', value: number[]): void;
   (e: 'update:schoolId', value: number | null): void;
   (e: 'update:weekType', value: 'W' | 'A' | 'B'): void;
   (e: 'update:periodTypeId', value: number | null): void;

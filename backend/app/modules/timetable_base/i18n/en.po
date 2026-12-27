@@ -1865,7 +1865,7 @@ msgstr[0] "{count} removal made."
 msgstr[1] "{count} removals made."
 
 #: backend/app/modules/timetable_base/models/student_course_adjustment.py:49
-#: backend/app/modules/timetable_base/reports/timetable.py:649
+#: backend/app/modules/timetable_base/reports/timetable.py:650
 msgid "Élève"
 msgstr "Student"
 
@@ -2212,39 +2212,39 @@ msgstr "Teacher"
 msgid "Salle"
 msgstr "Room"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:676
+#: backend/app/modules/timetable_base/reports/timetable.py:677
 msgid "Emploi du temps (professeur)"
 msgstr "Timetable (teacher)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:677
+#: backend/app/modules/timetable_base/reports/timetable.py:678
 msgid "Emploi du temps (personnel)"
 msgstr "Timetable (staff)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:678
+#: backend/app/modules/timetable_base/reports/timetable.py:679
 msgid "Emploi du temps (salle)"
 msgstr "Timetable (room)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:679
+#: backend/app/modules/timetable_base/reports/timetable.py:680
 msgid "Emploi du temps (matériel)"
 msgstr "Timetable (equipment)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:680
+#: backend/app/modules/timetable_base/reports/timetable.py:681
 msgid "Emploi du temps (classe)"
 msgstr "Timetable (class)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:681
+#: backend/app/modules/timetable_base/reports/timetable.py:682
 msgid "Emploi du temps (groupe)"
 msgstr "Timetable (group)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:682
+#: backend/app/modules/timetable_base/reports/timetable.py:683
 msgid "Emploi du temps (partie de classe)"
 msgstr "Timetable (class part)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:686
+#: backend/app/modules/timetable_base/reports/timetable.py:687
 msgid "Emploi du temps (élève)"
 msgstr "Timetable (student)"
 
-#: backend/app/modules/timetable_base/reports/timetable.py:698
+#: backend/app/modules/timetable_base/reports/timetable.py:699
 msgid "Emplois du temps des élèves"
 msgstr "Students' timetables"
 
@@ -2279,6 +2279,10 @@ msgstr "Select at least two lessons in weeks A and B."
 #, python-brace-format
 msgid "Seuls des cours placés en semaine A ou B peuvent échanger leurs semaines ({name})."
 msgstr "Only lessons placed in week A or B can swap their weeks ({name})."
+
+#: backend/app/modules/timetable_base/timetable_routes.py:297
+msgid "Élève non trouvé"
+msgstr "Student not found"
 
 #: backend/app/modules/timetable_base/ui.json:17
 msgid "Visualiseur"

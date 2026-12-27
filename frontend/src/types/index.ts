@@ -91,6 +91,10 @@ export interface Course {
   // classroom_requirement_ids : dict {classroom_id: quantité restante}, pas un tableau plat comme
   // les 6 autres relations (voir plan salles §1.5) — CourseClassroomRequirement.quantity oblige.
   underventilated_resource_ids?: (Record<string, number[]> & { classroom_requirement_ids?: Record<string, number> }) | null;
+  // Morceau de l'emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur) : copie du
+  // cours avec l'heure, la durée et les semaines du morceau. `id` reste celui du vrai cours, que la
+  // fiche T et le glisser-déposer déplacent en entier.
+  student_piece?: { student_id: number; key: string; partial: boolean };
 }
 
 export interface CourseClassroomRequirement {

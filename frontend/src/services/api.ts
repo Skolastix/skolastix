@@ -324,6 +324,19 @@ export async function resizeCourse(courseId: number, durationMinutes: number, ti
   return readPlacementResponse(response);
 }
 
+export interface StudentTimetable {
+  date: string;
+  student: { id: number; name: string; division: string | null; groups: string[] };
+  fragments: { course_id: number; timeslot_id: number; duration_minutes: number; week_type: 'W' | 'A' | 'B'; kind: string; partial: boolean }[];
+}
+
+/** Emploi du temps effectif d'un élève (filtre « Élèves » du visualiseur), règles de l'impression. */
+export async function fetchStudentTimetable(studentId: number): Promise<StudentTimetable> {
+  const response = await apiFetch(`/api/timetable/students/${studentId}/timetable`);
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || response.statusText);
+  return response.json();
+}
+
 /** « Inverser A et B » : les cours en semaine A passent en B et inversement, en une transaction. */
 export async function swapCourseWeeks(courseIds: number[]) {
   const response = await apiFetch('/api/timetable/courses/swap-weeks', {

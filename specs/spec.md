@@ -1037,7 +1037,20 @@ n'a pas commencé) :
   pas ([architecture.md § 10.C](architecture.md)), donc toute plage commune et tout reste aussi ;
 - un cours non suivi n'est pas imprimé ; un cours où l'élève est détaché l'est comme les autres.
 
-Le visualiseur n'a pas de filtre « Élève » : il reste dans « Plus tard ».
+**Filtre « Élèves » du visualiseur.** La barre du visualiseur a un sélecteur **« Élèves »**, à côté
+des enseignants, personnels, classes et salles, quand la base compte des élèves et que l'utilisateur
+a le droit de les lire. La liste est rangée par classe ; la recherche trouve un nom ou une classe
+(« 6A »). Pour chaque élève choisi, la grille montre **son emploi du temps effectif, avec les règles
+de l'impression ci-dessus, à la même date** : morceaux réellement suivis, mention « partiel », cours
+où il est détaché comme les autres, cours non suivis absents. Un bandeau sous la barre rappelle
+l'élève, sa classe et ses groupes, la date, et que **déplacer un cours le déplace pour tous les
+élèves qui le suivent** : un élève n'est pas une ressource du placement. Glisser un morceau déplace
+le cours entier ; un morceau n'a pas de poignées de durée. En vue assemblée, un morceau s'efface
+devant le cours entier quand une autre ressource choisie l'affiche déjà ; la mise en page « une
+grille par ressource » compare plusieurs élèves (◀ ▶ passent à l'élève voisin, dans sa classe
+d'abord). Le ciblage automatique ne choisit jamais d'élève : il retire ceux qui sont choisis, et
+choisir un élève à la main le coupe, comme toute ressource. La grille se recalcule après chaque
+changement d'un cours.
 
 #### Accompagnants (AESH)
 

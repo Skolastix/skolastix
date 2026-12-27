@@ -467,3 +467,28 @@ class TestDatesQuiSuiventLeProjet:
         line.update(db_session, {"accompaniment_project_id": project.id})
         db_session.refresh(line)
         assert (line.begin_date, line.end_date, line.effective_end_date) == (None, None, date(2027, 7, 4))
+
+
+class TestGrilleDeLEleve:
+    """Filtre « Élèves » du visualiseur (proposition_visualiseur_evolutions.md § 4) : mêmes morceaux
+    que l'impression, posés sur les créneaux de la grille, date du jour ou premier jour de l'année."""
+
+    def test_morceaux_poses_sur_la_grille(self, db_session, ctx):
+        from backend.app.modules.timetable_base.models.student_timetable import fragment_rows
+        _line(db_session, ctx["paul"], ctx["ulis_course"])
+        rows = fragment_rows(db_session, ctx["paul"], TODAY)
+        assert [(r["course_id"], r["timeslot_id"], r["duration_minutes"], r["kind"], r["partial"]) for r in rows] == [
+            (ctx["ulis_course"].id, _slot(db_session, 600).id, 60, "detached", False),
+            (ctx["maths_4b"].id, _slot(db_session, 660).id, 60, "structure", True),
+        ]
+
+    def test_date_premier_jour_si_l_annee_n_a_pas_commence(self, db_session, ctx):
+        from backend.app.modules.base_school.models.period import Period
+        from backend.app.modules.base_school.models.period_type import PeriodType
+        from backend.app.modules.timetable_base.models.student_timetable import timetable_date
+        assert timetable_date(db_session) == TODAY
+        later = date(TODAY.year + 1, 9, 1)
+        period_type = PeriodType.create(db_session, {"name": "Trimestres"})
+        Period.create(db_session, {"code": "T1", "name": "T1", "period_type_id": period_type.id, "school_id": ctx["school"].id,
+                                   "start_date": later, "end_date": date(TODAY.year + 1, 12, 1)})
+        assert timetable_date(db_session) == later

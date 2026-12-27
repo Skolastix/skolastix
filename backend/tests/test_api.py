@@ -478,6 +478,44 @@ def test_swap_courses_exchanges_their_places(db_session: Session):
     assert placed == {maths_6a.id: ts.id, maths_6b.id: ts2.id}
 
 
+def test_student_timetable_for_the_viewer(db_session: Session):
+    """Filtre « Élèves » du visualiseur : la route rend l'élève, la date retenue et les morceaux
+    de son emploi du temps effectif posés sur les créneaux ; élève inconnu : 404."""
+    from backend.app.modules.base_school.models.student import Student
+    school = db_session.query(School).first()
+    subject = db_session.query(Subject).first()
+    d5c = Division(code="DIV_ST5C", name="5C", student_count=25, color="#CCCCCC", school_id=school.id)
+    ts = Timeslot(day_of_week=4, minutes_from_midnight=540)
+    for obj in (d5c, ts):
+        obj._via_crud_mixin_create = True
+    db_session.add_all([d5c, ts])
+    db_session.commit()
+    course = Course(subject_id=subject.id, divisions=[d5c], timeslot_id=ts.id, duration_minutes=60, school_id=school.id)
+    from backend.app.modules.base_school.models.mef import Mef
+    from backend.app.modules.base_school.models.ref_grade import RefGrade
+    grade = RefGrade(name="5EME_ST")
+    grade._via_crud_mixin_create = True
+    db_session.add(grade)
+    db_session.commit()
+    mef = Mef(school_id=school.id, code_national="MEF5ST", name="5e", ref_grade_id=grade.id)
+    mef._via_crud_mixin_create = True
+    db_session.add(mef)
+    db_session.commit()
+    student = Student(first_name="Zoé", last_name="Blanc", division_id=d5c.id, mef_id=mef.id)
+    for obj in (course, student):
+        obj._via_crud_mixin_create = True
+    db_session.add_all([course, student])
+    db_session.commit()
+    response = client.get(f"/api/timetable/students/{student.id}/timetable")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["student"]["division"] == d5c.display_name
+    assert [(f["course_id"], f["timeslot_id"], f["duration_minutes"], f["partial"]) for f in body["fragments"]] == [
+        (course.id, ts.id, 60, False),
+    ]
+    assert client.get("/api/timetable/students/999999/timetable").status_code == 404
+
+
 def test_swap_weeks_exchanges_a_and_b_in_one_go(db_session: Session):
     """« Inverser A et B » : SVT en A et physique en B, au même créneau pour la même classe,
     échangent leurs semaines — impossible une par une (les deux en A d'abord : chevauchement)."""

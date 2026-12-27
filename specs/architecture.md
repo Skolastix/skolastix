@@ -1746,6 +1746,23 @@ et `QuickCourseDialog.vue` les fait compléter ; `createAndPlaceCourse` crée le
 (`POST /api/generic/courses`) puis appelle `onMoveCourse`, donc la fenêtre de conflit le cas échéant.
 Tests : `QuickCourseDialog.test.ts`.
 
+**Filtre « Élèves »** : `GET /api/timetable/students/{id}/timetable` (droit de lecture des cours,
+élève lu par l'ORM, donc ses droits) renvoie l'élève (nom, classe, groupes), la date retenue et les
+morceaux de `student_timetable.fragment_rows` — créneau de début, durée, semaines, partiel — à la
+date de `timetable_date` (aujourd'hui, ou le début de la plus ancienne période). L'impression
+(`reports/timetable.py::_student_pages_for`) prend la même date et les mêmes morceaux posés sur la
+grille (`placed_fragments`) : les deux ne divergent pas. Côté
+écran, l'élève est un cinquième type de ressource (`timetable.ts::RESOURCE_LISTS.student`), donc
+ordre, en-têtes de grille et ◀ ▶ viennent seuls ; `studentTimetables` est rechargé à chaque
+changement de la signature des cours (id, créneau, durée, semaine) et `studentCourses` en fait des
+copies de cours marquées `student_piece` (`types/index.ts`). `TimetableGrid.vue::displayedItems`
+les ajoute aux cours affichés, `belongsTo` range un morceau dans la seule grille de son élève, et
+les chevauchements sont calculés par clé de morceau (deux morceaux d'un même cours). Le sélecteur
+réutilise `ResourceFilterPicker` avec l'option `group` (en-têtes par classe, recherche sur le
+groupe). Le bandeau passe par l'emplacement `banner` de `GridContainer`. Tests :
+`test_student_course_adjustment.py::TestGrilleDeLEleve`, `test_api.py::test_student_timetable_for_the_viewer`,
+`ResourceFilterPicker.test.ts`, `CourseCard.resize.test.ts`.
+
 ### P. Layout à Onglets Générique (`notebook`/`page`, façon Odoo)
 
 **Le besoin** : le formulaire Enseignant, largement enrichi (état civil, coordonnées, dossier administratif...), ne tient plus dans un unique formulaire à défilement — il faut un découpage en onglets, entièrement piloté par `ui.json` comme tout le reste du moteur de formulaire générique, sans composant Vue dédié à écrire pour chaque nouveau formulaire à onglets.
