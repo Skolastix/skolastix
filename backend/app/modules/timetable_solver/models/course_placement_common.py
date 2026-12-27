@@ -294,6 +294,70 @@ def movable_selected_course_ids(db: Session, course_ids: Iterable[int]) -> List[
     return sorted(movable)
 
 
+# Ordre de construction (lot 3, roadmap.md) : les cours les plus contraints d'abord. Interrupteur
+# lu par gather_course_placement_data, coupé par le banc de mesure (backend/tools/
+# bench_construction_order.py) pour comparer avec et sans tri.
+ORDER_COURSES_BY_DIFFICULTY = True
+
+
+def _unsuited_minutes_by_resource(preferences, timeslots) -> dict:
+    """{(type de ressource, id): {jour: [minutes de début des créneaux « Indisponible »]}} — seules
+    les préférences de niveau « Unsuited » (indisponibilité stricte) comptent."""
+    slot_by_id = {t.id: t for t in timeslots}
+    unsuited: dict = {}
+    for pref in preferences:
+        if pref.preference_level != "Unsuited" or pref.timeslot_id not in slot_by_id:
+            continue
+        slot = slot_by_id[pref.timeslot_id]
+        unsuited.setdefault((pref.resource_type, pref.resource_id), {}).setdefault(slot.day_of_week, []).append(slot.minutes_from_midnight)
+    return unsuited
+
+
+def construction_order_key(course: "CourseData", unsuited: dict, timeslots) -> tuple:
+    """Clé de tri « le plus contraint d'abord » d'un cours, croissante :
+    1. le nombre de créneaux de début encore possibles — le cours tient dans la journée, et aucune
+       de ses ressources (enseignants, personnels, classes, le cours lui-même) n'est indisponible
+       pendant sa durée (le moins de choix d'abord : c'est le critère qui compte le plus) ;
+    2. la durée, la plus longue d'abord ;
+    3. le nombre de ressources engagées, le plus grand d'abord.
+    Estimation volontairement simple (semaines A/B et périodes ignorées) : elle ne sert qu'à
+    ordonner, jamais à décider d'un placement."""
+    resources = (
+        [("Teacher", r) for r in course.teacher_ids]
+        + [("NonTeachingStaff", r) for r in course.non_teaching_staff_ids]
+        + [("Division", r) for r in (course.all_division_ids or course.division_ids)]
+        + [("Course", course.id)]
+    )
+    blocked_by_day: dict = {}
+    for resource in resources:
+        for day, minutes in unsuited.get(resource, {}).items():
+            blocked_by_day.setdefault(day, []).extend(minutes)
+    duration = course.duration_minutes or 0
+    possible = 0
+    for slot in timeslots:
+        start, end = slot.minutes_from_midnight, slot.minutes_from_midnight + duration
+        if end > slot.absolute_end_of_day:
+            continue
+        if any(start <= minute < end for minute in blocked_by_day.get(slot.day_of_week, ())):
+            continue
+        possible += 1
+    resource_count = (len(course.teacher_ids) + len(course.non_teaching_staff_ids)
+                      + len(course.all_division_ids or course.division_ids) + len(course.class_part_ids)
+                      + len(course.leaf_classroom_ids))
+    return (possible, -duration, -resource_count)
+
+
+def order_courses_for_construction(courses: List["CourseData"], preferences, timeslots) -> List["CourseData"]:
+    """Cours triés pour l'heuristique de construction — « first fit » de SolverForge et de Timefold
+    parcourt les cours dans l'ordre de la liste : les plus contraints d'abord
+    (construction_order_key), comme le conseil d'EDT de placer d'abord les cours difficiles, mais
+    sans rien demander à l'utilisateur. En gel souple, la sélection reste en tête (cours non
+    `move_penalized` d'abord, voir PlacementScope). Tri stable ; sans effet sur les cours déjà
+    placés, que la construction ne touche pas."""
+    unsuited = _unsuited_minutes_by_resource(preferences, timeslots)
+    return sorted(courses, key=lambda c: (c.move_penalized, construction_order_key(c, unsuited, timeslots)))
+
+
 def selection_has_unplaced(db: Session, course_ids: Iterable[int]) -> bool:
     """Reste-t-il un cours déplaçable de la sélection sans créneau ? Condition de la passe souple
     du placement d'une sélection (course_placement_solver.py::build_course_placement_phases)."""
@@ -741,6 +805,9 @@ def gather_course_placement_data(
             duration_minutes=c.duration_minutes,
             detached_students=detached_by_course.get(c.id, []),
         ))
+
+    if ORDER_COURSES_BY_DIFFICULTY:
+        courses_list = order_courses_for_construction(courses_list, preferences_list, list(timeslots_map.values()))
 
     half_board = gather_half_board_data(db, courses_list, db_divisions)
     for course in courses_list:

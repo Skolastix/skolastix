@@ -6068,6 +6068,61 @@ anormalement lente (plan, points 31 et 38).
 
 ---
 
+### K. Ordre de construction : les cours les plus contraints d'abord (lot 3)
+
+**Ce que fait la construction de chaque moteur** (vérifié dans leur code le 2026-12-27 : sources
+Rust de `solverforge-solver` 0.32, classes compilées de `timefold-solver-core` 1.24.0 lues avec
+`javap`) :
+
+| | Ordre des cours | Créneau retenu pour chaque cours |
+|---|---|---|
+| SolverForge, `FirstFit` (notre réglage, `domain.rs::course_placement_solver_config`) | ordre de la liste | **le premier** dont le score est strictement meilleur que « non placé » (`decision.rs::is_first_fit_improvement`), sans regarder les suivants |
+| SolverForge, `CheapestInsertion` | ordre de la liste | **le meilleur** (`BestFitForager`) |
+| Timefold, réglage par défaut (aucune phase déclarée : `ALLOCATE_ENTITY_FROM_QUEUE`) | ordre de la liste (aucun ordre de difficulté déclaré) | **le meilleur** : `DefaultConstructionHeuristicForager` en `NEVER`, score maximal sur tous les créneaux |
+
+Même nom, sens différent : le « first » de `FirstFit` porte, chez SolverForge, sur le créneau ;
+toutes les variantes de Timefold (`FIRST_FIT`, `FIRST_FIT_DECREASING`…) ne diffèrent que par
+l'ordre de parcours et gardent le meilleur créneau. SolverForge offre aussi `FirstFitDecreasing`
+(clé `construction_entity_order_key` sur la variable, ordre décroissant, recalculée en cours de
+construction).
+
+**Le tri** (`course_placement_common.py::order_courses_for_construction`, appliqué en fin de
+`gather_course_placement_data`, interrupteur `ORDER_COURSES_BY_DIFFICULTY`) : les cours du
+problème sont rangés du plus contraint au moins contraint (`construction_order_key`) — nombre de
+créneaux de début encore possibles (le cours tient dans la journée, aucune de ses ressources n'est
+« Indisponible » pendant sa durée), puis durée décroissante, puis nombre de ressources
+décroissant ; en gel souple, la sélection reste en tête. Trier la liste côté Python équivaut à une
+clé `FirstFitDecreasing` fixe, et vaut pour les deux moteurs et pour le calcul dans le navigateur,
+sans recompiler. Estimation volontairement simple (semaines A/B et périodes ignorées) : elle
+ordonne, elle ne décide d'aucun placement.
+
+**Mesures** (`backend/tools/bench_construction_order.py`, 2026-12-27, SolverForge, deux calculs par
+variante et par jeu). Jeux générés : 6 ou 12 classes, 126 ou 252 cours de 1 h ou 2 h, 27 h par
+classe sur 40 h ouvertes, enseignants à 18 h au plus avec une ou deux demi-journées
+d'indisponibilité. Cours encore non placés en fin de calcul :
+
+| Jeu | 15 s, sans tri | 15 s, avec tri | 90 s, sans tri | 90 s, avec tri |
+|---|---|---|---|---|
+| petit 1 | 82, 91 | 51, 58 | 0 (en 40 et 67 s) | 0 (en 46 et 47 s) |
+| petit 2 | 70, 68 | 43, 52 | 2, 2 | 1, 1 |
+| petit 3 | 71, 100 | 48, 51 | 1, 1 | 2, 2 |
+| moyen 1 | 239, 239 | 238, 230 | 178, 170 | 152, 153 |
+| moyen 2 | 245, 246 | 207, 206 | 217, 219 | 126, 138 |
+
+**Décision : tri adopté** (activé par défaut). À temps égal, il laisse nettement moins de cours non
+placés (25 à 40 % de moins sur les petits jeux, jusqu'à 40 % sur le moyen 2), sans être jamais
+nettement moins bon ; les 464 tests du module passent avec lui. Le critère prévu — le temps jusqu'à
+une première solution faisable — n'a pas pu trancher : un seul jeu en atteint une en 90 s (médiane
+46 s avec tri, 53 s sans). Le score des objectifs ne se compare pas d'une variante à l'autre : plus
+de cours placés, c'est aussi plus de pénalités de trous.
+
+**Constat ouvert, plus important que l'ordre : la construction de SolverForge ralentit très fort
+avec la taille du problème.** Sur le jeu moyen (252 cours), elle ne se termine ni en 30 ni en 90 s
+— le score ne bouge qu'au départ et à la limite de temps, la meilleure solution n'étant mise à jour
+qu'en fin de phase de construction — alors que le jeu de démonstration (50 cours) se construit en
+quelques centièmes de seconde. Hypothèse non vérifiée : une ou plusieurs contraintes recalculées en
+entier à chaque essai de créneau au lieu d'être incrémentales. Voir `roadmap.md`.
+
 ## 27. Déploiement et Exploitation
 
 ### A. Installation et mise à jour : `install.sh`

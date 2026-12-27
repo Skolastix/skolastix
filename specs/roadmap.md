@@ -45,10 +45,14 @@ l'application est décrit par [spec.md](spec.md) et les guides de [user_doc/](..
       « Placer une sélection de cours » ; `architecture.md` § 26.D, `PlacementScope`) ; complété
       le même jour du gel souple (déplacer d'autres cours seulement s'il le faut), d'un arrêt
       « sans amélioration » réglable et d'un bilan de fin de calcul
-    - *Proposé, à valider* : placer d'abord les cours les plus contraints lors de la construction
-      de la solution initiale (tri par difficulté, « First Fit Decreasing »), à mesurer sur des
-      jeux d'essai avant toute adoption. C'est l'équivalent, dans le moteur, du conseil d'EDT de
-      placer d'abord les cours difficiles, sans rien demander à l'utilisateur.
+    - Placer d'abord les cours les plus contraints lors de la construction de la solution
+      initiale (tri par difficulté, équivalent d'un « First Fit Decreasing ») — mesuré et adopté
+      le 2026-12-27 (`architecture.md` § 26.K, outil `backend/tools/bench_construction_order.py`)
+    - *À faire en priorité* : la construction de SolverForge ralentit très fort avec la taille du
+      problème (252 cours : pas terminée en 90 s ; 50 cours : quelques centièmes de seconde).
+      Trouver la ou les contraintes qui coûtent (recalcul complet à chaque essai de créneau ?) ;
+      ensuite seulement, évaluer `CheapestInsertion` (meilleur créneau au lieu du premier), plus
+      coûteux par nature (`architecture.md` § 26.K)
 
 - Paramétrage : 
     - du calendrier de l'année (jours travaillés, horaires, etc) de chaque établissement
